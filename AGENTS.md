@@ -87,4 +87,4 @@
 
 - script-src: nonce + 'self' and allowed hosts, no strict-dynamic/unsafe-inline; HTML private. Why: hosting adds nonce-free scripts.
 
-- Wellness/at-home hubs use the shared category layout at root; ROOT_CATEGORY_ALIASES maps empty slugs (in memo key). Why: consistent pages.
+- Category hubs share one layout; ROOT_CATEGORY_ALIASES maps empty slugs.
