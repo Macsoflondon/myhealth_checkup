@@ -1678,6 +1678,7 @@ export type Database = {
           user_agent: string | null
           user_id: string
           version: string
+          wording_hash: string | null
         }
         Insert: {
           consent_type: string
@@ -1692,6 +1693,7 @@ export type Database = {
           user_agent?: string | null
           user_id: string
           version?: string
+          wording_hash?: string | null
         }
         Update: {
           consent_type?: string
@@ -1706,6 +1708,7 @@ export type Database = {
           user_agent?: string | null
           user_id?: string
           version?: string
+          wording_hash?: string | null
         }
         Relationships: []
       }
@@ -2682,6 +2685,8 @@ export type Database = {
           collected_at: string | null
           created_at: string
           external_id: string | null
+          extraction_route: string | null
+          extraction_version: string | null
           health_profile_id: string
           id: string
           laboratory_name: string | null
@@ -2701,6 +2706,8 @@ export type Database = {
           collected_at?: string | null
           created_at?: string
           external_id?: string | null
+          extraction_route?: string | null
+          extraction_version?: string | null
           health_profile_id: string
           id?: string
           laboratory_name?: string | null
@@ -2720,6 +2727,8 @@ export type Database = {
           collected_at?: string | null
           created_at?: string
           external_id?: string | null
+          extraction_route?: string | null
+          extraction_version?: string | null
           health_profile_id?: string
           id?: string
           laboratory_name?: string | null
@@ -3373,37 +3382,28 @@ export type Database = {
       health_profiles: {
         Row: {
           created_at: string
-          date_of_birth: string | null
           display_name: string | null
-          gender_identity: string | null
           id: string
           is_primary: boolean
           relationship: string
-          sex_at_birth: string | null
           updated_at: string
           user_id: string
         }
         Insert: {
           created_at?: string
-          date_of_birth?: string | null
           display_name?: string | null
-          gender_identity?: string | null
           id?: string
           is_primary?: boolean
           relationship?: string
-          sex_at_birth?: string | null
           updated_at?: string
           user_id: string
         }
         Update: {
           created_at?: string
-          date_of_birth?: string | null
           display_name?: string | null
-          gender_identity?: string | null
           id?: string
           is_primary?: boolean
           relationship?: string
-          sex_at_birth?: string | null
           updated_at?: string
           user_id?: string
         }
@@ -9396,6 +9396,10 @@ export type Database = {
         }[]
       }
       get_registered_user_count: { Args: never; Returns: number }
+      has_live_consent: {
+        Args: { p_type: string; p_user: string }
+        Returns: boolean
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -9543,6 +9547,75 @@ export type Database = {
       personal_health_records_enabled: { Args: never; Returns: boolean }
       provider_test_product_path: { Args: { u: string }; Returns: string }
       reconcile_delisted_provider_tests: { Args: never; Returns: Json }
+      record_add_manual: {
+        Args: { p_document_id: string; p_items: Json; p_report: Json }
+        Returns: Json
+      }
+      record_admin_stats: { Args: never; Returns: Json }
+      record_begin_upload: {
+        Args: {
+          p_bytes: number
+          p_declared_own: boolean
+          p_mime: string
+          p_sha256: string
+        }
+        Returns: Json
+      }
+      record_delete_all: { Args: never; Returns: number }
+      record_delete_report: {
+        Args: { p_report_id: string }
+        Returns: undefined
+      }
+      record_edit_observation: {
+        Args: {
+          p_flag: string
+          p_observation_id: string
+          p_range_high: number
+          p_range_low: number
+          p_range_text: string
+          p_unit: string
+          p_value: string
+          p_value_numeric: number
+        }
+        Returns: string
+      }
+      record_get_drafts: { Args: never; Returns: Json }
+      record_grant_consent: {
+        Args: { p_type: string; p_version: string; p_wording_hash: string }
+        Returns: string
+      }
+      record_purge_complete: {
+        Args: { p_error?: string; p_queue_id: number }
+        Returns: undefined
+      }
+      record_purge_due: {
+        Args: { p_limit?: number }
+        Returns: {
+          queue_id: number
+          storage_bucket: string
+          storage_path: string
+        }[]
+      }
+      record_reject_observation: {
+        Args: { p_observation_id: string }
+        Returns: undefined
+      }
+      record_release_report: {
+        Args: { p_report_id: string }
+        Returns: undefined
+      }
+      record_save_drafts: {
+        Args: {
+          p_document_id: string
+          p_items: Json
+          p_report: Json
+          p_route: string
+          p_version: string
+        }
+        Returns: Json
+      }
+      record_verify: { Args: { p_observation_ids: string[] }; Returns: number }
+      record_withdraw_consent: { Args: { p_type: string }; Returns: undefined }
       refresh_provider_test_biomarkers: { Args: never; Returns: Json }
       refresh_provider_test_biomarkers_impl: { Args: never; Returns: Json }
       regenerate_mfa_backup_codes: { Args: never; Returns: string[] }
