@@ -5,7 +5,6 @@ import { ApiResponse } from "./base";
 // Storage bucket for test result files
 const TEST_RESULTS_BUCKET = "test-results";
 
-// Signed URL expiry time (1 hour in seconds)
 // 15 minutes, as committed in DPIA-MHC-2026-STAGE2 section 1.3.
 const SIGNED_URL_EXPIRY = 900;
 
