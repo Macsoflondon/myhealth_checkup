@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef } from "react";
 
-import TestCategoryTicker from "@/components/sections/TestCategoryTicker";
 import BrowseByCategoryBar from "@/components/layout/BrowseByCategoryBar";
 import { DesktopCategoryToolbar } from "@/components/layout/DesktopCategoryToolbar";
 
@@ -132,11 +131,6 @@ export default function HeroMasthead() {
 
   return (
     <section className="rounded-t-none rounded-b-none overflow-visible bg-[#081129] md:bg-white border-0 sm:border sm:border-b-0 sm:border-white/10 md:border-0 shadow-[0_30px_80px_rgba(8,17,41,0.10)] md:shadow-none px-3 sm:px-6 md:px-0 pt-0 pb-0 min-h-[68svh] sm:min-h-[100svh] flex flex-col">
-      <TestCategoryTicker
-        variant="inline"
-        className="bg-white border-b-2 border-[#22c0d4] -mx-3 sm:-mx-6 md:mx-0"
-      />
-
       {/* Brand bar: wordmark, slogan and the menu drawer that carries every
           category and section link. The desktop pill toolbar was removed on
           29 October 2026, so the drawer is the nav entry point at all widths.

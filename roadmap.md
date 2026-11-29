@@ -1,5 +1,9 @@
 # Roadmap
 
+## 29 November top category carousel
+- [x] Move the existing category ticker into the shared brand bar, including its sticky header, without duplicating the homepage ticker.
+- [x] Verified animated ticker, sticky visibility and menu access on homepage, comparison, heart category, cookies and Clinilabs profile at 375/390/1280px; no overflow or page errors. All 1,376 unit tests, changed-file lint and automatic compilation passed. JS smoke runner cannot launch its missing Chromium binary; Python browser checks passed. No publication or database changes.
+
 ## 27 November screening, part 16
 - [x] Removed strict-dynamic from script-src only; nonce, sources, Cookiebot nonce, private HTML caching and all other directives preserved.
 - [x] 1,369 unit tests, changed-file lint and automatic compilation passed. Four browser routes returned 200 with zero CSP/page errors; filtering and nonce-free same-origin script execution verified. No publication/migrations. Separate production build unavailable because manual builds are prohibited; details in docs/SCREENING_PART_16.md.

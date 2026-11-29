@@ -16,6 +16,7 @@ import {
 import { LanguageAccordion } from "@/components/header/LanguageSwitcher";
 import { MobileAccountLinks } from "@/components/header/MobileAccountLinks";
 import { BrandWordmark } from "@/components/brand/BrandWordmark";
+import TestCategoryTicker from "@/components/sections/TestCategoryTicker";
 import {
   Sheet,
   SheetContent,
@@ -258,9 +259,13 @@ export default function BrowseByCategoryBar({
         className="w-full shrink-0 basis-full relative"
         data-testid="brand-bar"
       >
+        <TestCategoryTicker
+          variant="inline"
+          className="bg-white border-b-2 border-brand-turquoise"
+        />
         <div
           data-scrolled={scrolled}
-          className={`flex flex-col px-4 sm:px-6 md:px-9 min-h-[96px] md:min-h-[120px] py-3 md:py-4 transition-[background-color,border-color,box-shadow] duration-300 ease-out border-b-2 bg-white ${placement === "hero" ? "border-brand-pink" : "border-brand-turquoise"}`}
+          className={`relative flex flex-col px-4 sm:px-6 md:px-9 min-h-[96px] md:min-h-[120px] py-3 md:py-4 transition-[background-color,border-color,box-shadow] duration-300 ease-out border-b-2 bg-white ${placement === "hero" ? "border-brand-pink" : "border-brand-turquoise"}`}
         >
           <div className="flex items-start w-full shrink-0">
             <div className="flex flex-col min-w-0 pr-14">
@@ -312,6 +317,10 @@ export default function BrowseByCategoryBar({
               // inert, not aria-hidden: while hidden it must leave the tab order.
               inert={!mobileBarOut || mobileOpen}
             >
+              <TestCategoryTicker
+                variant="inline"
+                className="bg-white border-b-2 border-brand-turquoise"
+              />
               {/* Phones/tablets: a compact sticky bar so visitors can browse
                   tests from anywhere on the page. Desktop keeps the floating
                   menu button only. */}
