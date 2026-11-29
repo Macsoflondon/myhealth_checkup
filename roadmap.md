@@ -1,5 +1,11 @@
 # Roadmap
 
+## 29 November Stage 2 activation request
+- [x] Inspect live ownership policies, consent fields and the disabled database gate; correct the earlier unverified launch-readiness claims.
+- [x] Prepare an unapplied SQL review draft outside the managed migrations directory, preserving the existing Stage 1 triggers and storage gates.
+- [x] Six existing Stage 1 gate regressions passed; diff checks and automatic compilation passed. Draft SQL has not been executed or acceptance-tested.
+- [ ] Activation is blocked on Claude applying a reviewed migration, verified governance sign-off, versioned consent capture/enforcement, and two-member access/upload/score verification; application flags remain disabled. No publication or database changes.
+
 ## 29 November top category carousel
 - [x] Move the existing category ticker into the shared brand bar, including its sticky header, without duplicating the homepage ticker.
 - [x] Verified animated ticker, sticky visibility and menu access on homepage, comparison, heart category, cookies and Clinilabs profile at 375/390/1280px; no overflow or page errors. All 1,376 unit tests, changed-file lint and automatic compilation passed. JS smoke runner cannot launch its missing Chromium binary; Python browser checks passed. No publication or database changes.
