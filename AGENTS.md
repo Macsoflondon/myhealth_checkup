@@ -86,3 +86,5 @@
 - AI test finder serves guests AI results; per-IP caps bound cost. Why: no account gate.
 
 - script-src: nonce + 'self' and allowed hosts, no strict-dynamic/unsafe-inline; HTML private. Why: hosting adds nonce-free scripts.
+
+- General health and at-home hubs render the shared category layout at their root (hero subtitle, chips, live cards); empty display slugs read canonical categories via ROOT_CATEGORY_ALIASES, included in the SSR memo key. Why: every category page must look and behave the same.
