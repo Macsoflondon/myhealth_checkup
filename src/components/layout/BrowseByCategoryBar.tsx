@@ -308,10 +308,10 @@ export default function BrowseByCategoryBar({
       {hydrated && typeof document !== "undefined"
         ? createPortal(
             <div
-              className={`fixed inset-x-0 top-0 z-[1200] transition-all duration-300 ease-out motion-reduce:transition-none ${
+              className={`fixed inset-x-0 top-0 z-[1200] transition-opacity duration-150 ease-out motion-reduce:transition-none ${
                 mobileBarOut && !mobileOpen
-                  ? "opacity-100 translate-y-0"
-                  : "opacity-0 -translate-y-3 pointer-events-none"
+                  ? "opacity-100"
+                  : "opacity-0 pointer-events-none"
               }`}
               data-testid="sticky-menu-trigger"
               // inert, not aria-hidden: while hidden it must leave the tab order.
@@ -324,10 +324,10 @@ export default function BrowseByCategoryBar({
               {/* Phones/tablets: a compact sticky bar so visitors can browse
                   tests from anywhere on the page. Desktop keeps the floating
                   menu button only. */}
-              <div className="flex items-center gap-2 bg-white/95 backdrop-blur-md border-b border-[#22c0d4]/40 shadow-[0_6px_18px_-10px_rgba(8,17,41,0.35)] px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] lg:bg-transparent lg:border-0 lg:shadow-none lg:backdrop-blur-none lg:justify-end lg:pointer-events-none">
+              <div className={`flex items-center gap-2 bg-white border-b-2 ${placement === "hero" ? "border-brand-pink" : "border-brand-turquoise"} shadow-[0_6px_18px_-10px_rgba(8,17,41,0.35)] px-4 sm:px-6 md:px-9 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] lg:bg-transparent lg:border-0 lg:shadow-none lg:backdrop-blur-none lg:justify-end lg:pointer-events-none`}>
                 <Link
                   to="/"
-                  className="lg:hidden min-w-0 flex-1 no-underline font-[Montserrat] font-extrabold tracking-[-0.02em] text-[clamp(24px,7.6vw,40px)] leading-none flex flex-col justify-center gap-1 py-1"
+                  className="lg:hidden min-w-0 flex-1 no-underline font-[Montserrat] font-extrabold tracking-[-0.02em] text-[clamp(24px,7.6vw,40px)] leading-none flex flex-col items-start justify-center gap-1 py-1"
                 >
                   <BrandWordmark />
                   <span className="block whitespace-nowrap font-bold text-[clamp(11px,3.3vw,16px)] uppercase tracking-[0.12em] leading-snug">
