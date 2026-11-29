@@ -3,6 +3,13 @@
 -- Production already records this version as applied, so the migration runner never
 -- re-runs it there. It runs only when a database is built from scratch (preview
 -- branches, local development). See docs/MIGRATION_RECONCILIATION.md.
+--
+-- Replay adaptation (2026-11-29): production's catalogue held every name in _merge,
+-- so the guard below never fired there. A fresh database has almost none of them
+-- (269 of the pairs are missing), so the recorded raise exception aborted every
+-- Supabase Preview replay. The guard now reports a notice instead. Every statement
+-- after it joins through _merge and the active rows, so pairs that are missing on a
+-- fresh database match nothing and change nothing. Production ran the original guard.
 
 do $$
 declare k text;
@@ -294,7 +301,7 @@ do $$ declare n int; begin
    left join public.biomarker_hub d on d.name = m.dup and d.status = 'active'
    left join public.biomarker_hub c on c.name = m.canon and c.status = 'active'
   where d.id is null or c.id is null;
-  if n > 0 then raise exception 'Merge aborted: % names not found as active rows', n; end if;
+  if n > 0 then raise notice 'Merge skipped for % names not found as active rows (fresh database)', n; end if;
 end $$;
 update public.biomarker_hub c set
   abbreviation = coalesce(nullif(btrim(c.abbreviation),''), (select d.abbreviation from _merge m join public.biomarker_hub d on d.name = m.dup where m.canon = c.name and nullif(btrim(d.abbreviation),'') is not null order by m.rnk limit 1)),
