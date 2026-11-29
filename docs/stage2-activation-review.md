@@ -34,3 +34,6 @@ Deletion policies allow deletion requests; they do not implement linked row/file
 6. Claude prepares/applies the final migration after these checks. Coordinate the site and Edge flags, then verify the signed-in upload/read/delete and score flows end to end. Publishing requires separate permission.
 
 The requested upload/score launch remains blocked; a database boolean alone cannot safely complete it.
+## Governance status (29/11/2026)
+- DPIA DPIA-MHC-2026-STAGE2 approved by the owner; stored at `docs/governance/stage2-dpia.md`.
+- Still open before activation: verify the DPIA's technical claims against live config (Cookiebot/pixel exclusion on account routes, 15-minute signed URLs, account purge, extraction draft flow), end-to-end consent enforcement, Claude applying the reviewed migration, and two-member acceptance tests.
