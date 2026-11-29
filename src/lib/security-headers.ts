@@ -75,6 +75,20 @@ export const isAdminSurfacePath = (pathname: string): boolean =>
   /^\/(admin|control)(\/|$)/i.test(pathname);
 
 /**
+ * Signed-in account surfaces that may show personal or health information.
+ * Like admin surfaces they load no consent script, analytics or RUM, so
+ * nothing about a member's account reaches a third party (DPIA-MHC-2026-STAGE2).
+ */
+export const isAccountSurfacePath = (pathname: string): boolean =>
+  /^\/(account|portal|dashboard|health-dashboard|profile)(\/|$)/i.test(
+    pathname,
+  );
+
+/** Admin or account surface: no third-party script and no tracking. */
+export const isTrackingFreePath = (pathname: string): boolean =>
+  isAdminSurfacePath(pathname) || isAccountSurfacePath(pathname);
+
+/**
  * Every host the site displays images from, so img-src no longer allows any
  * https host. An injected script can otherwise send stolen data out as an
  * image request, the route skimmers use when connect-src is locked down.
@@ -155,7 +169,7 @@ export const buildContentSecurityPolicy = (
   const admin = isAdminSurfacePath(pathname);
   // Cookiebot is the only third-party script on the public site. Admin
   // surfaces do not load it (see RootShell), so their policy omits it.
-  const thirdParty = admin ? [] : COOKIEBOT;
+  const thirdParty = isTrackingFreePath(pathname) ? [] : COOKIEBOT;
   const frameAncestors = preview
     ? ["'self'", ...EDITOR_FRAME_ANCESTORS]
     : ["'none'"];
