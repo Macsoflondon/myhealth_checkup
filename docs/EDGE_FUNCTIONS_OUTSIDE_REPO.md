@@ -22,6 +22,8 @@ Reference copies (MD5 of `index.ts`):
 
 - `mhc-edge-sync/index.ts` `470ad942d0d9c8a0172ae9a2a74c5da3`
 
+`landing-signup` has no entry in `supabase/config.toml`. A `[functions.*]` entry with no source folder makes every Supabase Preview fail with "failed to bundle function", so the entry added on 29/11/2026 was removed the same day. The deployed function keeps `verify_jwt = false`; that setting is held by the deployment, not by this file. Add the entry back only in the same change that adds `supabase/functions/landing-signup/`.
+
 There is no copy of `mhc-biomarker-extract`. `mhc-edge-sync` imports the repository's `_shared/errors.ts`, `_shared/mhc-auth.ts`, `_shared/provider-upsert.ts` and `_shared/scrape/edge-source.ts`. No `supabase/functions/mhc-edge-sync` folder is added; this reference is not an automatic deployment entry point.
 
 Owner-applied migration `20261127213546_mhc_edge_price_sync_schedule.sql` is copied unchanged (MD5 `b71324f554199b745ddbc78241784026`), not executed. It schedules `mhc-edge` with header auth and adds `sports-blood-tests` to `mhc_price_sync_jobs`. The Deno parser copy has MD5 `30d01aa5efab401e8b697edc02bb9993`; `src/lib/edge-source-parity.test.ts` guards its import-only difference from the app parser.
