@@ -25,10 +25,14 @@ declare global {
   }
 }
 
+import { isTrackingFreePath } from "@/lib/security-headers";
+
 const isBrowser = typeof window !== "undefined";
 
 export function trackEvent(event: string, props: AnalyticsProps = {}): void {
   if (!isBrowser) return;
+  // Account and admin pages never send analytics events.
+  if (isTrackingFreePath(window.location.pathname)) return;
 
   const payload = { event, ...props, ts: Date.now() };
 

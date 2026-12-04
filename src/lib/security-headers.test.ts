@@ -257,3 +257,31 @@ describe("per-request script nonce", () => {
     expect(json.headers.get("Content-Security-Policy")).not.toContain("nonce-");
   });
 });
+
+describe("account surfaces carry no tracking", () => {
+  it("treats member account pages as tracking-free", async () => {
+    const { isAccountSurfacePath, isTrackingFreePath } =
+      await import("./security-headers");
+    for (const p of [
+      "/portal",
+      "/dashboard",
+      "/health-dashboard/x",
+      "/account",
+    ]) {
+      expect(isAccountSurfacePath(p)).toBe(true);
+      expect(isTrackingFreePath(p)).toBe(true);
+    }
+    expect(isTrackingFreePath("/control")).toBe(true);
+    expect(isTrackingFreePath("/compare")).toBe(false);
+    expect(isTrackingFreePath("/dashboards-guide")).toBe(false);
+  });
+
+  it("omits Cookiebot from the account page policy only", async () => {
+    const { buildContentSecurityPolicy } = await import("./security-headers");
+    const host = "myhealthcheckup.co.uk";
+    expect(buildContentSecurityPolicy(host, "/portal")).not.toContain(
+      "cookiebot",
+    );
+    expect(buildContentSecurityPolicy(host, "/compare")).toContain("cookiebot");
+  });
+});

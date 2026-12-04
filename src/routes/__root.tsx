@@ -41,7 +41,7 @@ import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import { reportLovableError } from "@/lib/lovable-error-reporting";
 import { lazyWithRetry } from "@/lib/lazyWithRetry";
 import { COOKIEBOT_SCRIPT_ID, loadCookiebotWhenIdle } from "@/lib/consent";
-import { isAdminSurfacePath } from "@/lib/security-headers";
+import { isTrackingFreePath } from "@/lib/security-headers";
 import { AutoReveal } from "@/components/common/AutoReveal";
 
 // The Radix toast renderer (and its dismissable-layer and collection code)
@@ -111,14 +111,14 @@ const ORG_JSONLD = JSON.stringify({
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   {
-    // Admin surfaces must run without third-party script. A visitor who
+    // Admin and account surfaces must run without third-party script. A visitor who
     // reaches /admin or /control by an in-app link from a public page still
     // has the consent script in memory, so load the admin page as a fresh
     // document instead; it then gets the admin CSP and no consent script.
     beforeLoad: ({ location }) => {
       if (typeof document === "undefined") return;
       if (
-        isAdminSurfacePath(location.pathname) &&
+        isTrackingFreePath(location.pathname) &&
         document.getElementById(COOKIEBOT_SCRIPT_ID)
       ) {
         throw redirect({ href: location.href, reloadDocument: true });
@@ -204,7 +204,7 @@ function RootShell({ children }: { children: React.ReactNode }) {
   // idle moment (at most 2 s) so it does not compete with hydration on
   // mobile, and admin surfaces never load it (see beforeLoad above).
   useEffect(() => {
-    if (isAdminSurfacePath(window.location.pathname)) return;
+    if (isTrackingFreePath(window.location.pathname)) return;
     return loadCookiebotWhenIdle();
   }, []);
 

@@ -17,7 +17,6 @@ import {
   CategoryPageLayout,
   CategoryTestItem,
 } from "@/components/category/CategoryPageLayout";
-import { AtHomeSectionGrid } from "@/components/athome/AtHomeSectionGrid";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,6 +24,7 @@ import {
   type AtHomeTest,
 } from "@/hooks/queries/useAtHomeTests";
 import { AT_HOME_SECTIONS, findAtHomeSection } from "@/config/atHomeSections";
+import { SubcategoryChips } from "@/components/category/SubcategoryChips";
 import { normalizeBiomarkers } from "@/utils/normalize-biomarkers";
 import { categoryMenuIconFor } from "@/components/header/menuIcons";
 import { describeSampleType } from "@/lib/sampleType";
@@ -106,7 +106,10 @@ const StatusShell: React.FC<{ children: React.ReactNode }> = ({ children }) => (
     <div className="min-h-screen flex flex-col">
       <Header />
       <main className="flex-1">
-        <CategoryStandardHero pillLabel="At-home test kits" />
+        <CategoryStandardHero
+          pillLabel="At-home test kits"
+          subtitle="Compare at-home test kits from UKAS-accredited UK providers: finger-prick, saliva, stool and urine samples, with clear pricing, full biomarker lists and typical turnaround times."
+        />
         <section className="pt-8 pb-[72px] px-4 sm:px-6 lg:px-10 bg-white min-h-[60vh]">
           <div className="max-w-[1280px] mx-auto">{children}</div>
         </section>
@@ -180,24 +183,35 @@ const AtHomeTestsPage: React.FC = () => {
   const [params] = useSearchParams();
   const section = findAtHomeSection(params.get("subcategory"));
 
-  /** Live kit count per landing section. */
-  const counts = useMemo(() => {
-    const result: Record<string, number> = {};
-    for (const def of AT_HOME_SECTIONS) {
-      result[def.slug] = (atHomeTests ?? []).filter((t) =>
-        def.categories.includes(t.canonical_category ?? ""),
-      ).length;
-    }
-    return result;
-  }, [atHomeTests]);
-
   const totalKits = atHomeTests?.length ?? 0;
 
+  /** Health-area chips, limited to areas that currently have kits. */
+  const sectionChips = useMemo(
+    () =>
+      AT_HOME_SECTIONS.filter((def) =>
+        (atHomeTests ?? []).some((t) =>
+          def.categories.includes(t.canonical_category ?? ""),
+        ),
+      ).map((def) => ({ slug: def.slug, label: def.label })),
+    [atHomeTests],
+  );
+
   const tests: CategoryTestItem[] = useMemo(() => {
-    if (!atHomeTests || !section) return [];
-    return atHomeTests
-      .filter((t) => section.categories.includes(t.canonical_category ?? ""))
-      .map(toCategoryTestItem);
+    if (!atHomeTests) return [];
+    if (section) {
+      return atHomeTests
+        .filter((t) => section.categories.includes(t.canonical_category ?? ""))
+        .map(toCategoryTestItem);
+    }
+    // Landing view: every kit, tagged by health area so the top filter pills
+    // match the shared category layout.
+    return atHomeTests.map((t) => {
+      const area = AT_HOME_SECTIONS.find((def) =>
+        def.categories.includes(t.canonical_category ?? ""),
+      );
+      const item = toCategoryTestItem(t);
+      return area ? { ...item, tag: area.label, badge: area.label } : item;
+    });
   }, [atHomeTests, section]);
 
   const filters = useMemo(() => {
@@ -229,17 +243,40 @@ const AtHomeTestsPage: React.FC = () => {
     );
   }
 
-  // Landing view — category sections rather than one undifferentiated list.
   if (!section) {
     return (
-      <StatusShell>
-        <div className="mt-10 mb-10 text-center">
-          <p className="text-[#060b18] font-medium max-w-2xl mx-auto">
-            At-home test kits are grouped by health area.
-          </p>
-        </div>
-        <AtHomeSectionGrid counts={counts} />
-      </StatusShell>
+      <CategoryPageLayout
+        seoTitle={SEO.title}
+        seoDescription={SEO.description}
+        seoKeywords={SEO.keywords}
+        canonicalUrl={SEO.canonical}
+        pillLabel="At-home test kits"
+        headline="At-home test kits"
+        subtitle="Compare at-home test kits from UKAS-accredited UK providers: finger-prick, saliva, stool and urine samples, with clear pricing, full biomarker lists and typical turnaround times."
+        searchPlaceholder="Search by test name or biomarker…"
+        trustStats={[
+          { value: `${tests.length}`, label: "At-home kits" },
+          { value: "UKAS", label: "Accredited labs" },
+          { value: "Fast", label: "Online results" },
+        ]}
+        filters={filters}
+        tests={tests}
+        subsectionNav={
+          <SubcategoryChips
+            canonicalCategory="at-home"
+            parentPath="/at-home-tests"
+            activeSlug={null}
+            items={sectionChips}
+          />
+        }
+        categoryAccent="At Home Test Kits"
+        benefitsTitle="Why choose at home testing?"
+        benefits={[HERO_BENEFITS[0], HERO_BENEFITS[1], HERO_BENEFITS[2]]}
+        breadcrumbs={[
+          { label: "Home", href: "/" },
+          { label: "At-home test kits" },
+        ]}
+      />
     );
   }
 
@@ -260,6 +297,14 @@ const AtHomeTestsPage: React.FC = () => {
       ]}
       filters={filters}
       tests={tests}
+      subsectionNav={
+        <SubcategoryChips
+          canonicalCategory="at-home"
+          parentPath="/at-home-tests"
+          activeSlug={section.slug}
+          items={sectionChips}
+        />
+      }
       categoryAccent="At Home Test Kits"
       benefitsTitle="Why choose at home testing?"
       benefits={[HERO_BENEFITS[0], HERO_BENEFITS[1], HERO_BENEFITS[2]]}

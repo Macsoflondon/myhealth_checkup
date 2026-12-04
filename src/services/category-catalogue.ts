@@ -12,6 +12,14 @@ import {
   type ProviderTestRow,
 } from "@/lib/categoryTestMapper";
 
+/**
+ * Display hubs whose own slug holds no catalogue rows read these canonical
+ * categories at their root (no subcategory selected).
+ */
+const ROOT_CATEGORY_ALIASES: Record<string, readonly string[]> = {
+  wellness: ["general-health"],
+};
+
 export function categoryTestsQueryOptions(
   queryClient: QueryClient,
   canonicalCategory: string,
@@ -22,7 +30,12 @@ export function categoryTestsQueryOptions(
     queryKey: ["category-tests-db", canonicalCategory, sub?.slug ?? null],
     queryFn: (): Promise<CategoryTestItem[]> =>
       publicCatalogueRead(
-        JSON.stringify(["category", canonicalCategory, sub?.slug ?? null]),
+        JSON.stringify([
+          "category",
+          canonicalCategory,
+          sub?.slug ?? null,
+          ROOT_CATEGORY_ALIASES[canonicalCategory] ?? null,
+        ]),
         async () => {
           // DHT applies to both sexes — surface it on Men's and Women's pages
           // while keeping its canonical_category as 'hormones'.
@@ -36,7 +49,10 @@ export function categoryTestsQueryOptions(
             .eq("is_active", true)
             .not("url", "is", null);
 
-          const siblings = sub?.siblingCategories ?? [];
+          const siblings =
+            sub?.siblingCategories ??
+            ROOT_CATEGORY_ALIASES[canonicalCategory] ??
+            [];
           const cats = Array.from(new Set([canonicalCategory, ...siblings]));
           const inList = cats.map((c) => `"${c}"`).join(",");
 

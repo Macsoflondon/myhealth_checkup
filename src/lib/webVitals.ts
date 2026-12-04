@@ -1,3 +1,4 @@
+import { isTrackingFreePath } from "@/lib/security-headers";
 // Web Vitals RUM reporter. Batches samples and beacons them to the ingest edge function.
 // Only runs in the browser, only in production, and only once per page.
 
@@ -118,6 +119,8 @@ const MAX_METRIC_VALUE = 60_000;
 
 function push(sample: Sample): void {
   if (!Number.isFinite(sample.value) || sample.value < 0) return;
+  // No RUM from account or admin pages.
+  if (isTrackingFreePath(window.location.pathname)) return;
   // Clamp pathological cold-load timings so the whole batch isn't rejected server-side.
   BATCH.push({ ...sample, value: Math.min(sample.value, MAX_METRIC_VALUE) });
   if (BATCH.length >= 10) {

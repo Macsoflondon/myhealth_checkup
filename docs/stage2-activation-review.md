@@ -42,7 +42,7 @@ The requested upload/score launch remains blocked; a database boolean alone cann
 | DPIA claim | Status |
 |---|---|
 | File links expire after 15 minutes | Fixed: `SIGNED_URL_EXPIRY` 3600 → 900 in `src/api/supabase/healthData.api.ts` |
-| Cookiebot/pixels/analytics excluded from `/account`, `/portal`, `/control` | Gap: only `/admin` and `/control` are excluded (`isAdminSurfacePath`); `/portal`, `/dashboard`, `/health-dashboard` still load Cookiebot and `trackEvent` |
+| Cookiebot/pixels/analytics excluded from `/account`, `/portal`, `/control` | Done 29/11/2026: `isTrackingFreePath` excludes `/account`, `/portal`, `/dashboard`, `/health-dashboard`, `/profile`, `/admin`, `/control` from Cookiebot (script, CSP), `trackEvent` and web-vitals RUM; browser-checked on `/portal` |
 | Account-level purge of rows and files | Gap: no account deletion path exists in app or functions |
 | Extraction drafts (`extraction_items`) before trusted observations | Gap: no extraction tables or code exist |
 | Consent enforced per step | Gap: `user_consents` is not read by any app code |
