@@ -71,7 +71,10 @@ function mockClient(results: Record<string, Result>) {
         Promise.resolve(results[table] ?? {}).then(resolveResult);
       return chain;
     },
-    rpc: async () => ({}),
+    rpc: async (fn: string, args: unknown) => {
+      calls.push({ table: `rpc:${fn}`, method: "rpc", args: [args] });
+      return results[`rpc:${fn}`] ?? {};
+    },
   };
   return { client, calls };
 }
@@ -88,15 +91,14 @@ describe("FHIR shared export consent", () => {
 
   it.each([
     { data: null },
-    { data: { consent_given: true, consent_withdrawn_date: "2026-10-29" } },
-    { data: { consent_given: false, consent_withdrawn_date: null } },
+    { data: { id: "c1", expires_at: "2020-01-01" } },
     { error: { message: "unavailable" } },
   ])(
-    "blocks private reads when latest consent is inactive or unavailable",
+    "blocks private reads when consent is absent, expired or unavailable",
     async (consent) => {
       const { client, calls } = mockClient({
         data_sharing_grants: { data: grant },
-        user_consents: consent,
+        clinical_consent_records: consent,
       });
       const response = await loadHandler(
         "fhir-export",
@@ -108,54 +110,99 @@ describe("FHIR shared export consent", () => {
           ["uploaded_test_results", "biomarker_readings"].includes(call.table),
         ),
       ).toBe(false);
-      expect(
-        calls.some(
-          (call) =>
-            call.table === "user_consents" &&
-            call.method === "eq" &&
-            call.args[0] === "consent_given",
-        ),
-      ).toBe(false);
+      expect(calls.some((call) => call.table === "user_consents")).toBe(false);
     },
   );
 
-  it("preserves consented sharing without caching health data", async () => {
-    const { client } = mockClient({
+  it("reads only a live fhir_data_export consent for the grant owner", async () => {
+    const { client, calls } = mockClient({
       data_sharing_grants: { data: grant },
-      user_consents: {
-        data: { consent_given: true, consent_withdrawn_date: null },
-      },
+      clinical_consent_records: { data: { id: "c1", expires_at: null } },
     });
     const response = await loadHandler("fhir-export", () => client)(request());
     expect(response.status).toBe(200);
     expect(response.headers.get("Cache-Control")).toBe("no-store");
+    const consentCalls = calls.filter(
+      (call) => call.table === "clinical_consent_records",
+    );
+    const has = (method: string, a0: unknown, a1: unknown) =>
+      consentCalls.some(
+        (c) => c.method === method && c.args[0] === a0 && c.args[1] === a1,
+      );
+    expect(has("eq", "user_id", "owner")).toBe(true);
+    expect(has("eq", "consent_type", "fhir_data_export")).toBe(true);
+    expect(has("eq", "granted", true)).toBe(true);
+    expect(has("is", "revoked_at", null)).toBe(true);
   });
 
-  it("withdraws every active consent and does not report success on failure", async () => {
-    const { client, calls } = mockClient({
-      user_consents: { error: { message: "unavailable" } },
+  const consentPost = (body: unknown) =>
+    new Request("https://example.test/fhir-export/consent", {
+      method: "POST",
+      headers: { Authorization: "Bearer test" },
+      body: JSON.stringify(body),
+    });
+
+  it("grants through record_grant_consent with the shown wording hash", async () => {
+    const { client, calls } = mockClient({});
+    const hash = "a".repeat(64);
+    const response = await loadHandler(
+      "fhir-export",
+      () => client,
+    )(consentPost({ grant: true, version: "1.0", wording_hash: hash }));
+    expect(response.status).toBe(200);
+    expect(calls.some((call) => call.table === "user_consents")).toBe(false);
+    expect(
+      calls.find((call) => call.table === "rpc:record_grant_consent")?.args[0],
+    ).toEqual({
+      p_type: "fhir_data_export",
+      p_version: "1.0",
+      p_wording_hash: hash,
+    });
+  });
+
+  it("refuses a grant without the wording hash", async () => {
+    const { client, calls } = mockClient({});
+    const response = await loadHandler(
+      "fhir-export",
+      () => client,
+    )(consentPost({ grant: true }));
+    expect(response.status).toBe(400);
+    expect(calls.some((call) => call.method === "rpc")).toBe(false);
+  });
+
+  it("passes the database reason through when a grant is refused", async () => {
+    const { client } = mockClient({
+      "rpc:record_grant_consent": {
+        error: { code: "P0001", hint: "gate_closed" },
+      },
     });
     const response = await loadHandler(
       "fhir-export",
       () => client,
     )(
-      new Request("https://example.test/fhir-export/consent", {
-        method: "POST",
-        headers: { Authorization: "Bearer test" },
-        body: JSON.stringify({ grant: false }),
+      consentPost({
+        grant: true,
+        version: "1.0",
+        wording_hash: "b".repeat(64),
       }),
     );
-    expect(response.status).toBe(500);
-    expect(calls.some((call) => call.method === "update")).toBe(true);
-    expect(calls.some((call) => call.method === "limit")).toBe(false);
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ error: "gate_closed" });
+  });
+
+  it("withdraws through record_withdraw_consent and reports failure", async () => {
+    const { client, calls } = mockClient({
+      "rpc:record_withdraw_consent": { error: { message: "unavailable" } },
+    });
+    const response = await loadHandler(
+      "fhir-export",
+      () => client,
+    )(consentPost({ grant: false }));
+    expect(response.status).toBe(400);
     expect(
-      calls.some(
-        (call) =>
-          call.method === "eq" &&
-          call.args[0] === "user_id" &&
-          call.args[1] === "verified-user",
-      ),
-    ).toBe(true);
+      calls.find((call) => call.table === "rpc:record_withdraw_consent")
+        ?.args[0],
+    ).toEqual({ p_type: "fhir_data_export" });
   });
 });
 

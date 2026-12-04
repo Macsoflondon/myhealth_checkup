@@ -240,3 +240,9 @@ verify_jwt = false
 # call_edge_with_service_role. Security: service-role bearer checked in code.
 [functions.refresh-trustpilot-ratings]
 verify_jwt = false
+
+# My Health Record deletion queue: removes uploaded files and completes purge
+# rows. Run hourly by pg_cron via call_edge_with_service_role.
+# Security: service-role bearer checked in code (constant time).
+[functions.record-purge]
+verify_jwt = false

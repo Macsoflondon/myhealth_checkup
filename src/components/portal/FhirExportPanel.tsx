@@ -7,6 +7,51 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { logger } from "@/lib/logger";
 
+// The consent record stores a SHA-256 hash of exactly this wording, so the
+// panel renders these strings and hashes the same strings. Change the version
+// whenever the wording changes.
+const FHIR_CONSENT_VERSION = "1.0";
+const FHIR_CONSENT_INTRO =
+  "Download your uploaded blood-test results as a FHIR R4 Bundle: Patient, DiagnosticReport and Observation resources you can share with a clinician or another platform. Consent is required (UK GDPR Article 20, data portability) and every export is audit-logged.";
+const FHIR_CONSENT_LABEL = "Consent to FHIR export";
+const FHIR_CONSENT_NOTE = "You can withdraw this at any time.";
+
+async function fhirConsentWordingHash(): Promise<string> {
+  const wording = [
+    FHIR_CONSENT_INTRO,
+    FHIR_CONSENT_LABEL,
+    FHIR_CONSENT_NOTE,
+  ].join("\n");
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(wording),
+  );
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+const CONSENT_REASONS: Record<string, string> = {
+  aal2_required:
+    "Sign in with two-factor authentication to change this consent.",
+  gate_closed: "My Health Record is not available on your account yet.",
+  "consent_required:health_record_storage":
+    "Agree to store your health record before you consent to export it.",
+};
+
+async function consentFailureMessage(error: unknown): Promise<string> {
+  const context = (error as { context?: Response })?.context;
+  try {
+    const body = (await context?.json()) as { error?: string } | undefined;
+    if (body?.error && CONSENT_REASONS[body.error]) {
+      return CONSENT_REASONS[body.error];
+    }
+  } catch {
+    // Fall through to the general message.
+  }
+  return "Could not update consent";
+}
+
 export function FhirExportPanel() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -36,7 +81,13 @@ export function FhirExportPanel() {
         "fhir-export/consent",
         {
           method: "POST",
-          body: { grant },
+          body: grant
+            ? {
+                grant,
+                version: FHIR_CONSENT_VERSION,
+                wording_hash: await fhirConsentWordingHash(),
+              }
+            : { grant },
         },
       );
       if (error) throw error;
@@ -47,7 +98,7 @@ export function FhirExportPanel() {
       );
     } catch (e) {
       logger.error("consent toggle failed", e);
-      toast.error("Could not update consent");
+      toast.error(await consentFailureMessage(e));
     } finally {
       setBusy(false);
     }
@@ -155,18 +206,11 @@ export function FhirExportPanel() {
         <ShieldCheck className="h-6 w-6" />
         FHIR data export
       </h2>
-      <p className="text-sm text-muted-foreground mb-4">
-        Download your uploaded blood-test results as a FHIR R4 Bundle — Patient,
-        DiagnosticReport and Observation resources you can share with a
-        clinician or another platform. Consent is required (GDPR Art. 20 data
-        portability) and every export is audit-logged.
-      </p>
+      <p className="text-sm text-muted-foreground mb-4">{FHIR_CONSENT_INTRO}</p>
       <div className="flex items-center justify-between border rounded-lg p-4 mb-4">
         <div>
-          <p className="font-medium">Consent to FHIR export</p>
-          <p className="text-xs text-muted-foreground">
-            You can withdraw this at any time.
-          </p>
+          <p className="font-medium">{FHIR_CONSENT_LABEL}</p>
+          <p className="text-xs text-muted-foreground">{FHIR_CONSENT_NOTE}</p>
         </div>
         <Switch
           checked={consented}
