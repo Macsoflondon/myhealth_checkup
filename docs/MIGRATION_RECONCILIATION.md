@@ -183,6 +183,33 @@ stands: commit the migration file first, then apply it.
 
 The sections below are the original 14 September inventory, kept for the record.
 
+## Update, 29 November 2026: biomarker audit tail restored, preview replay unblocked
+
+Six migrations from the 27 November biomarker audit were applied to production on
+29 November through the Supabase tool without a file reaching this repository. The
+remote parity check caught all six.
+
+- **Six production-only versions restored verbatim.** Each file carries the standard
+  header and the md5 of the recorded statement, checked against `schema_migrations`
+  before the file was written.
+
+  | Version          | Name                                                                      |
+  | ---------------- | ------------------------------------------------------------------------- |
+  | `20261129010654` | biomarker_audit_20261127_23a_reference_additions_organ_hormone            |
+  | `20261129010947` | biomarker_audit_20261127_23b_reference_additions_immunity_infection_other |
+  | `20261129011023` | biomarker_audit_20261127_24_refresh_provider_links                        |
+  | `20261129011437` | biomarker_audit_20261127_25_unlinked_label_resolution                     |
+  | `20261129011545` | biomarker_audit_20261127_26_exact_label_synonyms                          |
+  | `20261129011713` | biomarker_audit_20261127_27_drop_audit_tooling                            |
+
+- **One replay adaptation.** `20261127031716` (merge duplicates) raised an exception when
+  any of its duplicate or canonical names was missing as an active `biomarker_hub` row.
+  Production held all of them, so the guard never fired there. A fresh database holds
+  almost none (269 missing), so every Supabase Preview replay since 27 November aborted
+  at that statement. The guard now reports a notice. Every later statement joins through
+  the merge list and the active rows, so missing pairs match nothing. Production ran the
+  original guard.
+
 ## The numbers
 
 Measured 14 September 2026 against `supabase_migrations.schema_migrations`
