@@ -85,9 +85,13 @@ for (const path of ROUTES) {
 test("client-side navigation between comparison routes stays stable", async ({
   page,
 }) => {
-  const fatal = collectErrors(page);
-
+  // Warm-up pass, as in the per-route tests: the first cold hit compiles
+  // lazy chunks on demand and produces dev-only hydration noise.
   await page.goto("/", { waitUntil: "domcontentloaded" });
+  await settle(page);
+
+  const fatal = collectErrors(page);
+  await page.reload({ waitUntil: "domcontentloaded" });
   await settle(page);
 
   for (const path of ["/compare", "/compare/goals", "/compare/symptoms", "/"]) {
@@ -95,12 +99,19 @@ test("client-side navigation between comparison routes stays stable", async ({
       window.history.pushState({}, "", target);
       window.dispatchEvent(new PopStateEvent("popstate"));
     }, path);
-    await page.waitForTimeout(600);
-    const bodyText = (await page.locator("body").innerText()).trim();
-    expect(
-      bodyText.length,
-      `rendered text length after navigating to ${path}`,
-    ).toBeGreaterThan(50);
+    // A crashed tree stays empty, while a route whose chunk the dev server is
+    // still compiling (or a dev-only dependency re-optimisation reload) fills
+    // in shortly after. A fixed 600 ms wait failed CI on the second kind, so
+    // wait for content, bounded, and keep failing on a tree that never mounts.
+    await expect
+      .poll(
+        async () => (await page.locator("body").innerText()).trim().length,
+        {
+          message: `rendered text length after navigating to ${path}`,
+          timeout: 15_000,
+        },
+      )
+      .toBeGreaterThan(50);
   }
 
   expect(fatal, "fatal render errors during client-side navigation").toEqual(
