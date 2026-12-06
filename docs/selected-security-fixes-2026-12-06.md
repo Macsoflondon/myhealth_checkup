@@ -29,3 +29,8 @@ Read-only production policy inspection confirms AAL2 SELECT restrictions are mis
 Proposed change requiring owner confirmation: retire the application's caller-reported shared-network throttle and stop its client calls, retaining Supabase Auth's native sign-in controls and the existing local lockout. This changes sign-in protection behaviour; no partial fix or silent retirement was made. Alternatively, design a verified, session-isolated mechanism after agreeing its tradeoffs.
 
 No site publication or database/cron changes were performed.
+
+## Update, later on 06/12/2026
+
+- Owner asked for all findings to be fixed. `auth-throttle` is now an inert HTTP 410 stub and the sign-in page no longer calls it; Supabase Auth's native limits and the local lockout remain.
+- The database draft moved to `supabase/migrations/20261206073000_mfa_read_gates_and_retention_lockdown.sql` (not applied). Member tables now require the second step only for members who have set it up, through `public.current_user_has_verified_mfa()`, because `authenticated` cannot read `auth.mfa_factors` here.

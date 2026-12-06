@@ -13,7 +13,7 @@
 - Medical Diagnosis batches sitemap and stored paths five ways; only priced product pages refresh validation or reverse recent automatic delists, never manual delists. Why: discovery gaps and unreadable prices must not masquerade as freshness.
 
 - Scraper identity matching prefers stored product URLs before name fallbacks; URL verification rejects homepage/non-product redirects. Why: provider renames must not freeze prices or send booking clicks to unrelated pages.
-- Auth throttle accepts only email and check/failure, with bounded strict validation and no password verification. Why: a caller-scoped failure bucket must not become a password oracle.
+- Sign-in limiting: Supabase Auth limits plus local lockout; `auth-throttle` stays an inert 410 stub. Why: caller-claimed failures let shared-network users lock others out.
 
 
 - Public catalogue loaders and rendering hooks share query factories; router dehydration restores successful query data once. Why: listing cards must render in initial HTML without duplicate hydration fetches.

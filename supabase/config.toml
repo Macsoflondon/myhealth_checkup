@@ -148,7 +148,7 @@ verify_jwt = false
 [functions.csp-report]
 verify_jwt = false
 
-# Sign-in Brute-Force Throttle (called pre-auth, no JWT)
+# Retired sign-in throttle: inert HTTP 410 stub (no JWT, no database access)
 [functions.auth-throttle]
 verify_jwt = false
 
