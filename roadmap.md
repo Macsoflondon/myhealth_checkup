@@ -234,4 +234,5 @@
 - [ ] Apply and verify the five database fixes: blocked on Claude review/application, with no database changes permitted here.
 - [ ] Sign-in throttle redesign needs confirmation before removing its shared-network blocking behaviour.
 - [x] Deployed three changed functions; live invalid credentials return 401. Seven selected statuses updated, none ignored; 1,380 unit and 12 focused Deno tests plus changed-code lint passed.
-- [ ] App compilation is blocked by an unrelated nullable-JSON error in socIncidents.api.ts:37, outside selected scope; authenticated production success flows were not run on real accounts/catalogue data.
+- [x] Corrected the incident-event detail type to exclude null; automatic preview build is OK and all 1,380 unit tests passed.
+- [ ] Authenticated production success flows remain unverified without an approved real account/catalogue replay.

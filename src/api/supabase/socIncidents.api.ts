@@ -26,7 +26,7 @@ async function currentUserId(): Promise<string | null> {
 async function logEvent(
   incidentId: string,
   eventType: string,
-  detail: Json = {},
+  detail: NonNullable<Json> = {},
 ): Promise<void> {
   const actor = await currentUserId();
   if (!actor) return;
