@@ -1,6 +1,6 @@
 // sync-apify-data — manual recovery tool: re-apply a specific Apify dataset when the apify-ingest webhook is missed or fails — not part of the normal pipeline, not called from any UI.
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.42.7";
+import { matchesApifyRun } from "../_shared/apify-run-binding.ts";
 import {
   applyProviderRows,
   type ProviderDatasetRow,
@@ -52,7 +52,7 @@ async function isAuthorised(req: Request): Promise<boolean> {
   }
 }
 
-serve(async (req) => {
+Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
@@ -65,6 +65,11 @@ serve(async (req) => {
   }
 
   try {
+    if (req.method !== "POST")
+      return new Response("Method not allowed", {
+        status: 405,
+        headers: corsHeaders,
+      });
     const supabaseClient = createClient(
       Deno.env.get("SUPABASE_URL") ?? "",
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
@@ -122,6 +127,28 @@ serve(async (req) => {
       );
     }
 
+    const { data: recordedRuns, error: bindingError } = await supabaseClient
+      .from("scrape_runs")
+      .select("provider_id, scraper_function, metadata")
+      .eq("provider_id", providerId)
+      .eq("scraper_function", "apify-scrape-provider")
+      .contains("metadata", { apify_dataset_id: datasetId })
+      .limit(2);
+    if (
+      bindingError ||
+      !Array.isArray(recordedRuns) ||
+      recordedRuns.length !== 1 ||
+      !matchesApifyRun(recordedRuns[0], providerId, datasetId)
+    ) {
+      return new Response(
+        JSON.stringify({ error: "Dataset not authorised for this provider" }),
+        {
+          status: 403,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        },
+      );
+    }
+
     const response = await fetch(
       `https://api.apify.com/v2/datasets/${encodeURIComponent(datasetId)}/items?clean=true&format=json`,
       { headers: { Authorization: `Bearer ${apifyToken}` } },
@@ -148,10 +175,6 @@ serve(async (req) => {
         },
       );
     }
-
-    console.log(
-      `Syncing ${items.length} items from Apify dataset ${datasetId} for provider ${providerId}`,
-    );
 
     const result = await applyProviderRows(supabaseClient, providerId, items);
 

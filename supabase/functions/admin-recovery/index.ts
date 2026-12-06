@@ -119,10 +119,6 @@ const handleIssue = async (req: Request, body: Record<string, unknown>) => {
   // The user object has no aal field; the claim lives in the verified JWT.
   const aal = readAalClaim(jwt);
   if (!(await isAdmin(admin, caller.id))) {
-    console.warn("admin-recovery: non-admin issue attempt", {
-      userId: caller.id,
-      ip: clientIp(req),
-    });
     return json({ error: "Admin role required" }, 403);
   }
   if (aal !== "aal2") {
@@ -202,13 +198,6 @@ const handleIssue = async (req: Request, body: Record<string, unknown>) => {
     return json({ error: "Could not send the recovery email" }, 502);
   }
 
-  console.log("admin-recovery: token issued", {
-    issuedBy: caller.id,
-    targetUserId: target.id,
-    expiresAt,
-    ip: clientIp(req),
-  });
-
   return json({
     success: true,
     delivered: true,
@@ -253,9 +242,6 @@ const handleRedeem = async (req: Request, body: Record<string, unknown>) => {
     record.target_email.toLowerCase() !== email.toLowerCase();
 
   if (invalid) {
-    console.warn("admin-recovery: invalid redeem attempt", {
-      ip: clientIp(req),
-    });
     return json(
       { error: "Recovery token is invalid, expired or already used" },
       401,
@@ -301,13 +287,6 @@ const handleRedeem = async (req: Request, body: Record<string, unknown>) => {
       id: factor.id,
     });
   }
-
-  console.log("admin-recovery: token redeemed", {
-    tokenId: record.id,
-    targetUserId: record.target_user_id,
-    factorsCleared: factors.length,
-    ip: clientIp(req),
-  });
 
   return json({
     success: true,

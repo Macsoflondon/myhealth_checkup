@@ -226,3 +226,12 @@
 - [ ] Health-data removal — ON HOLD: conflicts with 29/10/2026 owner rule withdrawing the prohibition; needs confirmation
 - [x] bun.lock only: workflows to setup-bun, delete package-lock.json, docs
 - [x] Delete blog-aggregate.yml; update CLAUDE.md and EDGE_FUNCTIONS_OUTSIDE_REPO.md
+
+## 6 December selected security findings
+- [x] Bind Apify imports to server-recorded provider runs; both handlers reject unbound datasets before fetch/write and accept simulated bound imports.
+- [x] Remove recovery IP addresses from diagnostic logs; all four simulated paths passed.
+- [x] Prepare docs/selected-security-review.sql for Claude; production read-only inspection confirms five database findings remain active until application and verification.
+- [ ] Apply and verify the five database fixes: blocked on Claude review/application, with no database changes permitted here.
+- [ ] Sign-in throttle redesign needs confirmation before removing its shared-network blocking behaviour.
+- [x] Deployed three changed functions; live invalid credentials return 401. Seven selected statuses updated, none ignored; 1,380 unit and 12 focused Deno tests plus changed-code lint passed.
+- [ ] App compilation is blocked by an unrelated nullable-JSON error in socIncidents.api.ts:37, outside selected scope; authenticated production success flows were not run on real accounts/catalogue data.
