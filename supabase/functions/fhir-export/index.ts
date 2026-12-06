@@ -1,4 +1,3 @@
-import { clientIp as trustedClientIp } from "../_shared/client-ip.ts";
 /* eslint-disable @typescript-eslint/no-explicit-any -- TODO: type properly; inherited from upstream merge 2026-07-10 */
 // FHIR R4 export + async bulk-data pattern + consent-based sharing grants.
 //
@@ -98,19 +97,34 @@ async function fetchUserData(
   };
 }
 
+function consentError(error: { code?: string; hint?: string | null }) {
+  // Pass the database's reason code (aal2_required, gate_closed,
+  // consent_required:health_record_storage) so the page can explain it.
+  const reason = error.hint || "consent_update_failed";
+  return json(error.code === "42501" || error.code === "P0001" ? 403 : 400, {
+    error: reason,
+  });
+}
+
 async function activeConsent(
   supabase: ReturnType<typeof createClient>,
   userId: string,
 ) {
+  // clinical_consent_records is the single consent table (My Health Record A3).
+  // Signed-in callers read their own rows through RLS; the service client reads
+  // the grant owner's rows for the recipient view.
   const { data, error } = await supabase
-    .from("user_consents")
-    .select("consent_given, consent_withdrawn_date")
+    .from("clinical_consent_records")
+    .select("id, expires_at")
     .eq("user_id", userId)
     .eq("consent_type", CONSENT_TYPE)
-    .order("consent_date", { ascending: false })
+    .eq("granted", true)
+    .is("revoked_at", null)
     .limit(1)
     .maybeSingle();
-  return !error && data?.consent_given === true && !data.consent_withdrawn_date;
+  if (error || !data) return false;
+  const expires = (data as { expires_at: string | null }).expires_at;
+  return !expires || new Date(expires).getTime() > Date.now();
 }
 
 async function auditRead(
@@ -222,45 +236,44 @@ Deno.serve(async (req) => {
   const userId = claimsData.claims.sub as string;
 
   // ---- consent ----
+  // Grants and withdrawals go through record_grant_consent and
+  // record_withdraw_consent, which check two-factor sign-in, the My Health
+  // Record gate and the storage consent, and store only a trusted address hash.
   if (path === "/consent") {
     if (req.method === "GET") {
       const { data } = await supabase
-        .from("user_consents")
-        .select("consent_given, consent_date, consent_withdrawn_date, version")
+        .from("clinical_consent_records")
+        .select("granted_at, revoked_at, version, expires_at")
         .eq("user_id", userId)
         .eq("consent_type", CONSENT_TYPE)
-        .order("consent_date", { ascending: false })
+        .order("granted_at", { ascending: false })
         .limit(1)
         .maybeSingle();
-      const active = !!data?.consent_given && !data?.consent_withdrawn_date;
+      const active = await activeConsent(supabase, userId);
       return json(200, { active, record: data ?? null });
     }
     if (req.method === "POST") {
       const body = await req.json().catch(() => ({}));
       const grant = body?.grant === true;
-      const ip = trustedClientIp(req.headers);
-      const ua = req.headers.get("user-agent") ?? null;
       if (grant) {
-        const { error } = await supabase.from("user_consents").insert({
-          user_id: userId,
-          consent_type: CONSENT_TYPE,
-          consent_given: true,
-          consent_date: new Date().toISOString(),
-          ip_address: ip,
-          user_agent: ua,
-          version: "1.0",
+        const version = typeof body?.version === "string" ? body.version : "";
+        const wordingHash =
+          typeof body?.wording_hash === "string" ? body.wording_hash : "";
+        if (!version || !/^[0-9a-f]{64}$/.test(wordingHash)) {
+          return json(400, { error: "consent_wording_required" });
+        }
+        const { error } = await supabase.rpc("record_grant_consent", {
+          p_type: CONSENT_TYPE,
+          p_version: version,
+          p_wording_hash: wordingHash,
         });
-        if (error) return json(400, { error: error.message });
+        if (error) return consentError(error);
         return json(200, { active: true });
       }
-      const { error } = await supabase
-        .from("user_consents")
-        .update({ consent_withdrawn_date: new Date().toISOString() })
-        .eq("user_id", userId)
-        .eq("consent_type", CONSENT_TYPE)
-        .eq("consent_given", true)
-        .is("consent_withdrawn_date", null);
-      if (error) return json(500, { error: "consent_withdrawal_failed" });
+      const { error } = await supabase.rpc("record_withdraw_consent", {
+        p_type: CONSENT_TYPE,
+      });
+      if (error) return consentError(error);
       return json(200, { active: false });
     }
   }
