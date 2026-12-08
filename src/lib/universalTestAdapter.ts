@@ -68,6 +68,8 @@ export interface SearchTestRow {
   home_kit_available: boolean | null;
   clinic_visit_available: boolean | null;
   is_addon: boolean | null;
+  purchase_notes?: string | null;
+  source_section_label?: string | null;
   collection_options: Record<string, unknown> | null;
   home_phlebotomy_cost: number | null;
 }
@@ -93,6 +95,7 @@ export function fromSearchRow(t: SearchTestRow): UniversalTestData {
     collection_options: t.collection_options,
     home_phlebotomy_cost: t.home_phlebotomy_cost,
     is_addon: isTestAddon(t),
+    purchase_notes: t.purchase_notes ?? null,
     url_verified: t.url_verified,
   };
 }
