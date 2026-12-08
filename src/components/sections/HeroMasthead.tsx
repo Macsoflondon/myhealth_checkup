@@ -22,6 +22,7 @@ import {
 } from "@/components/sections/hero-slides";
 import heroVideoMp4 from "@/assets/hero/hero-video.mp4.asset.json";
 import heroVideoWebm from "@/assets/hero/hero-video.webm.asset.json";
+import heroVideoPhoneMp4 from "@/assets/hero/hero-video-mobile.mp4.asset.json";
 
 /** "pending" until the browser has been asked what it can take. */
 type HeroMode = "pending" | "video" | "stills";
@@ -80,6 +81,8 @@ export default function HeroMasthead() {
 
   const [mode, setMode] = useState<HeroMode>("pending");
   const [reducedMotion, setReducedMotion] = useState(false);
+  /** Below md: the same five scenes from the smaller 480p file. */
+  const [phone, setPhone] = useState(false);
   // Nothing beyond the first photo is fetched until the page has loaded and
   // the browser is idle, so the video and the later stills never compete with
   // the HTML, CSS, scripts and the first-paint photo (the LCP element).
@@ -112,12 +115,12 @@ export default function HeroMasthead() {
       "(prefers-reduced-motion: reduce)",
     ).matches;
     setReducedMotion(reduce);
-    // No <video>, no source and no preload below the md breakpoint, for
-    // reduced-motion visitors, with Save-Data on, or on 2G-class connections.
-    // Approved by the owner on 27/11/2026: the phone loop cost ~0.9 MB per
-    // visit for a background effect. Those visitors get the stills only.
+    // No <video>, no source and no preload for reduced-motion visitors, with
+    // Save-Data on, or on 2G-class connections: they get the stills only.
+    // Phones play the scenes too (owner's decision, 08/12/2026, replacing the
+    // 27/11/2026 stills-only rule), from the 480p file with the same cuts.
+    setPhone(!window.matchMedia("(min-width: 768px)").matches);
     const noVideo =
-      !window.matchMedia("(min-width: 768px)").matches ||
       reduce ||
       Boolean(connection?.saveData) ||
       /(^|-)2g$/.test(connection?.effectiveType ?? "");
@@ -446,8 +449,14 @@ export default function HeroMasthead() {
                   setMode("stills");
                 }}
               >
-                <source src={heroVideoMp4.url} type="video/mp4" />
-                <source src={heroVideoWebm.url} type="video/webm" />
+                {phone ? (
+                  <source src={heroVideoPhoneMp4.url} type="video/mp4" />
+                ) : (
+                  <>
+                    <source src={heroVideoMp4.url} type="video/mp4" />
+                    <source src={heroVideoWebm.url} type="video/webm" />
+                  </>
+                )}
               </video>
             )}
             {videoMounted && (

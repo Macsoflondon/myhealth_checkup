@@ -26,6 +26,14 @@ const STILL_ORDER = [
   "home-test-kits",
 ];
 
+/** Save-Data keeps a visitor on the stills at any width. */
+function setSaveData(on: boolean) {
+  Object.defineProperty(navigator, "connection", {
+    configurable: true,
+    get: () => (on ? { saveData: true, effectiveType: "4g" } : undefined),
+  });
+}
+
 function setMedia(matching: readonly string[]) {
   Object.defineProperty(window, "matchMedia", {
     configurable: true,
@@ -101,7 +109,10 @@ describe("hero sequence data", () => {
     expect(kit?.kind).toBe("still");
     if (kit?.kind !== "still") return;
     expect(kit.id).toBe("home-test-kits");
-    expect(kit.copy.headlineLines).toEqual(["Home test kits,", "side by side."]);
+    expect(kit.copy.headlineLines).toEqual([
+      "Home test kits,",
+      "side by side.",
+    ]);
     expect(kit.zoom).toBe(true);
     expect(heroCopyKey(kit)).toBe("home-test-kits");
   });
@@ -143,11 +154,13 @@ describe("HeroMasthead", () => {
     vi.useFakeTimers();
   });
   afterEach(() => {
+    setSaveData(false);
     vi.useRealTimers();
   });
 
   it("keeps exactly one H1 through the whole rotation", () => {
     setMedia([]);
+    setSaveData(true);
     render(<HeroMasthead />);
     for (let i = 0; i < 7; i += 1) {
       const headings = screen.getAllByRole("heading");
@@ -162,13 +175,32 @@ describe("HeroMasthead", () => {
 
   it("has no live region, so rotations are not announced", () => {
     setMedia([]);
+    setSaveData(true);
     const { container } = render(<HeroMasthead />);
     expect(container.querySelector("[aria-live]")).toBeNull();
     expect(container.querySelector('[role="status"]')).toBeNull();
   });
 
-  it("phones get the stills only, every 12 seconds, with no video", () => {
+  it("phones play the scenes from the smaller phone file", () => {
     setMedia([]);
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+    vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(
+      () => undefined,
+    );
+    const { container } = render(<HeroMasthead />);
+    tick(2000);
+    expect(stage().dataset["heroMode"]).toBe("video");
+    expect(stage().dataset["heroStep"]).toBe("scene-gym");
+    const sources = [...container.querySelectorAll("video source")].map((s) =>
+      s.getAttribute("src"),
+    );
+    expect(sources).toHaveLength(1);
+    expect(sources[0]).toContain("hero-video-mobile");
+  });
+
+  it("Save-Data visitors get the stills only, with no video", () => {
+    setMedia([]);
+    setSaveData(true);
     const { container } = render(<HeroMasthead />);
     expect(stage().dataset["heroMode"]).toBe("stills");
     expect(stage().dataset["heroStep"]).toBe("first-photo");
@@ -183,6 +215,7 @@ describe("HeroMasthead", () => {
 
   it("loads later stills one ahead, not all at once", () => {
     setMedia([]);
+    setSaveData(true);
     render(<HeroMasthead />);
     tick(2000);
     const loaded = () =>
@@ -196,6 +229,7 @@ describe("HeroMasthead", () => {
 
   it("pause stops the rotation and play resumes it", () => {
     setMedia([]);
+    setSaveData(true);
     render(<HeroMasthead />);
     fireEvent.click(
       screen.getByRole("button", { name: "Pause hero rotation" }),
@@ -210,6 +244,7 @@ describe("HeroMasthead", () => {
 
   it("pauses while the tab is hidden", () => {
     setMedia([]);
+    setSaveData(true);
     render(<HeroMasthead />);
     Object.defineProperty(document, "visibilityState", {
       configurable: true,
@@ -249,8 +284,9 @@ describe("HeroMasthead", () => {
     ).toBeTruthy();
   });
 
-  it("the home test kit section zooms on phones without reduced motion", () => {
+  it("the home test kit photo zooms in stills mode without reduced motion", () => {
     setMedia([]);
+    setSaveData(true);
     render(<HeroMasthead />);
     tick(HERO_STILL_HOLD_MS * 5);
     const kit = screen
@@ -283,6 +319,7 @@ describe("HeroMasthead", () => {
 
   it("shows live text for each still and keeps the stage link", () => {
     setMedia([]);
+    setSaveData(true);
     render(<HeroMasthead />);
     expect(screen.getByText("Test early.")).toBeTruthy();
     expect(screen.getByText("Health checks for")).toBeTruthy();

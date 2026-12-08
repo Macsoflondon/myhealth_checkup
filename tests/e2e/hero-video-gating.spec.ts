@@ -1,9 +1,9 @@
 import { test, expect, type Page } from "@playwright/test";
 
 /**
- * The hero video scenes are a desktop-only enhancement. Phones (below md),
- * reduced-motion visitors and Save-Data visitors get photos only: no <video>
- * element and no video request at all.
+ * Reduced-motion and Save-Data visitors get photos only: no <video> element
+ * and no video request at all. Phones (below md) play the same scenes from
+ * the smaller 480p file (owner's decision, 08/12/2026).
  */
 
 const HERO_STILL = 'img[fetchpriority="high"], picture img';
@@ -37,14 +37,21 @@ async function settle(page: Page) {
 
 test.describe("Hero video gating", () => {
   for (const width of [360, 390, 767]) {
-    test(`phone width ${width}px renders the still only`, async ({ page }) => {
+    test(`phone width ${width}px plays the phone video only`, async ({
+      page,
+    }) => {
       await page.setViewportSize({ width, height: 800 });
       const videos = trackVideoRequests(page);
       await page.goto("/");
       await expect(page.locator(HERO_STILL).first()).toBeVisible();
-      await settle(page);
-      await expect(page.locator("video")).toHaveCount(0);
-      expect(videos).toEqual([]);
+      await expect(page.getByTestId("hero-stage")).toHaveAttribute(
+        "data-hero-step",
+        "scene-gym",
+        { timeout: 15000 },
+      );
+      await expect(page.locator("video")).toHaveCount(1);
+      expect(videos.length).toBeGreaterThan(0);
+      expect(videos.every((u) => u.includes("hero-video-mobile"))).toBe(true);
     });
   }
 
@@ -155,24 +162,34 @@ test.describe("Hero sequence", () => {
     await expect(page.locator("video")).toHaveCount(1);
   });
 
-  test("phone: stills rotate in order with no video", async ({ page }) => {
-    test.setTimeout(90000);
+  test("phone: each scene is followed by its still", async ({ page }) => {
+    test.setTimeout(120000);
     await page.setViewportSize({ width: 390, height: 844 });
-    const videos = trackVideoRequests(page);
     await page.goto("/");
     const stage = page.getByTestId("hero-stage");
-    await expect(stage).toHaveAttribute("data-hero-mode", "stills");
-    for (const id of STILLS) {
-      await expect(stage).toHaveAttribute("data-hero-step", id, {
-        timeout: 14000,
+    await expect(stage).toHaveAttribute("data-hero-mode", "video");
+    const scenes = [
+      "scene-gym",
+      "scene-shoelace",
+      "scene-cooking",
+      "scene-bench",
+      "scene-phone",
+    ];
+    for (const [i, scene] of scenes.entries()) {
+      await expect(stage).toHaveAttribute("data-hero-step", scene, {
+        timeout: 15000,
+      });
+      await expect(stage).toHaveAttribute("data-hero-step", STILLS[i] ?? "", {
+        timeout: 12000,
       });
     }
-    await expect(page.locator("video")).toHaveCount(0);
-    expect(videos).toEqual([]);
+    await expect(page.locator("h1")).toHaveCount(1);
+    await expect(page.locator("video")).toHaveCount(1);
   });
 
   test("pause control stops and restarts the rotation", async ({ page }) => {
     test.setTimeout(60000);
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/");
     const stage = page.getByTestId("hero-stage");
