@@ -60,69 +60,56 @@ describe("hero sequence data", () => {
       "still:preventative-screening",
       "video:scene-shoelace",
       "still:healthy-ageing",
-      "video:scene-cooking",
-      "still:cancer-screening",
-      "video:scene-bench",
-      "still:blood-tests",
-      "video:scene-kit",
       "video:scene-phone",
+      "still:cancer-screening",
+      "video:scene-cooking",
+      "still:blood-tests",
+      "video:scene-bench",
+      "still:home-test-kits",
     ]);
   });
 
-  it("stores the six scene boundaries of the hero video", () => {
+  it("plays the five scenes of the original video, phone scene third", () => {
     const scenes = HERO_STEPS.flatMap((s) =>
       s.kind === "video" ? [[s.start, s.end]] : [],
     );
     expect(scenes).toEqual([
       [0, 5],
       [5, 10],
+      [20, 24],
       [10, 15],
       [15, 20],
-      [24, 32],
-      [20, 24],
     ]);
   });
 
-  it("holds every still for 12 seconds and crossfades in about 600 ms", () => {
-    expect(HERO_STILL_HOLD_MS).toBe(12_000);
+  it("holds every still for 10 seconds and crossfades in about 600 ms", () => {
+    expect(HERO_STILL_HOLD_MS).toBe(10_000);
     expect(HERO_CROSSFADE_MS).toBe(600);
     for (const step of HERO_STEPS) {
-      if (step.kind === "still") expect(step.holdMs).toBe(12_000);
+      if (step.kind === "still") expect(step.holdMs).toBe(10_000);
     }
   });
 
-  it("the kit step is a video scene with its own copy and a zooming still fallback", () => {
-    const kit = HERO_STEPS[8];
-    expect(kit?.kind).toBe("video");
-    if (kit?.kind !== "video") return;
-    expect(kit.copy?.eyebrow).toBe("At-home blood test kits");
-    expect(kit.copy?.headlineLines).toEqual([
-      "Home test kits,",
-      "side by side.",
-    ]);
-    expect(kit.copy?.align).toBe("right");
-    expect(kit.stillFallback?.id).toBe("home-test-kits");
-    expect(kit.stillFallback?.zoom).toBe(true);
-    expect(heroCopyKey(kit)).toBe("home-test-kits");
-    expect(heroCopyKey(kit.stillFallback)).toBe("home-test-kits");
-    const zooming = heroSequence(false).flatMap((s) =>
-      s.kind === "still" && s.zoom ? [s.id] : [],
-    );
-    expect(zooming).toEqual(["home-test-kits"]);
+  it("follows every video scene with a still", () => {
+    HERO_STEPS.forEach((step, i) => {
+      expect(step.kind).toBe(i % 2 === 0 ? "video" : "still");
+    });
   });
 
-  it("only the kit scene swaps the H1 block out during video", () => {
-    const keys = HERO_STEPS.flatMap((s) =>
-      s.kind === "video" ? [heroCopyKey(s)] : [],
-    );
-    expect(keys).toEqual([
-      "main",
-      "main",
-      "main",
-      "main",
-      "home-test-kits",
-      "main",
-    ]);
+  it("the kit photo is the last still, with its own copy and slow zoom", () => {
+    const kit = HERO_STEPS[9];
+    expect(kit?.kind).toBe("still");
+    if (kit?.kind !== "still") return;
+    expect(kit.id).toBe("home-test-kits");
+    expect(kit.copy.headlineLines).toEqual(["Home test kits,", "side by side."]);
+    expect(kit.zoom).toBe(true);
+    expect(heroCopyKey(kit)).toBe("home-test-kits");
+  });
+
+  it("every video scene keeps the H1 block", () => {
+    for (const step of HERO_STEPS) {
+      if (step.kind === "video") expect(heroCopyKey(step)).toBe("main");
+    }
   });
 
   it("places copy left for steps 2, 4 and 6 and right for 8 and 9", () => {
@@ -287,9 +274,8 @@ describe("HeroMasthead", () => {
     expect(container.querySelector("video")?.hasAttribute("loop")).toBe(false);
     expect(stage().dataset["heroStep"]).toBe("scene-gym");
     expect(screen.getByTestId("hero-copy-main").dataset["active"]).toBe("true");
-    // One copy block for the kit, shared by the scene and its still.
     expect(screen.getAllByText("Home test kits,")).toHaveLength(1);
-    // The kit photo is not downloaded when the kit plays as video.
+    // Later stills are not downloaded ahead of time.
     expect(
       screen.getByTestId("hero-still-home-test-kits").querySelector("img"),
     ).toBeNull();

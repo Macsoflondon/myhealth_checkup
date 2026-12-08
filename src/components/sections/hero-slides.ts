@@ -110,12 +110,12 @@ export const HERO_CAPTION =
   "Your trusted platform for comparing private health and cancer screening tests.";
 
 // ---------------------------------------------------------------------------
-// Hero sequence, approved by the owner on 08/12/2026: five scenes from the
-// existing hero video alternate with four stills and one slow-zoom section.
+// Hero sequence, set by the owner on 08/12/2026: each of the five scenes of
+// the original hero video is followed by one still, held for ten seconds.
 // ---------------------------------------------------------------------------
 
 /** How long each still (and the zoom section) stays on screen. */
-export const HERO_STILL_HOLD_MS = 12_000;
+export const HERO_STILL_HOLD_MS = 10_000;
 /** Crossfade between steps. */
 export const HERO_CROSSFADE_MS = 600;
 /** Slow zoom on the home test kit section: 100% to 108%. */
@@ -180,10 +180,7 @@ const HOME_KIT_COPY: HeroStillCopy = {
   align: "right",
 };
 
-/**
- * The kit photo with a slow CSS zoom. Visitors without video (phones,
- * Save-Data, 2G, reduced motion) get this in place of the kit video scene.
- */
+/** The kit photo with a slow CSS zoom: the still after the last scene. */
 export const HOME_KIT_STILL: HeroStillStep = {
   kind: "still",
   id: "home-test-kits",
@@ -214,8 +211,8 @@ export const HOME_KIT_STILL: HeroStillStep = {
 // same photographs with old copy baked in, so they are not used here.
 // Scene boundaries found with ffmpeg scene detection (threshold 0.25) on
 // hero-video-scenes-v2.mp4/.webm: cuts at 5, 10, 15, 20 and 24 s of 32 s.
-// The kit scene (24 to 32 s) is appended to the file but plays before the
-// phone scene (20 to 24 s).
+// The first 24 s are the original video; the sequence plays the phone scene
+// (20 to 24 s) third. The kit clip appended at 24 to 32 s is not played.
 export const HERO_STEPS: readonly HeroStep[] = [
   scene("scene-gym", "Woman in the gym, sweating", 0, 5),
   {
@@ -295,7 +292,7 @@ export const HERO_STEPS: readonly HeroStep[] = [
       alt: "Older couple walking through a park carrying yoga mats",
     },
   },
-  scene("scene-cooking", "Two dads cooking with their daughter", 10, 15),
+  scene("scene-phone", "Hand holding a phone at a kitchen table", 20, 24),
   {
     kind: "still",
     id: "cancer-screening",
@@ -334,7 +331,7 @@ export const HERO_STEPS: readonly HeroStep[] = [
       alt: "Woman talking with her doctor in a clinic waiting area",
     },
   },
-  scene("scene-bench", "Woman sitting on the bench", 15, 20),
+  scene("scene-cooking", "Two dads cooking with their daughter", 10, 15),
   {
     kind: "still",
     id: "blood-tests",
@@ -363,12 +360,8 @@ export const HERO_STEPS: readonly HeroStep[] = [
       alt: "Woman jogging along a path at sunrise with a city skyline behind her",
     },
   },
-  {
-    ...scene("scene-kit", "Home blood test kit, slow push-in", 24, 32),
-    copy: HOME_KIT_COPY,
-    stillFallback: HOME_KIT_STILL,
-  },
-  scene("scene-phone", "Hand holding a phone at a kitchen table", 20, 24),
+  scene("scene-bench", "Woman sitting on the bench", 15, 20),
+  HOME_KIT_STILL,
 ];
 
 /**

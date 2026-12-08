@@ -113,7 +113,7 @@ test.describe("Hero sequence", () => {
     ).toBeVisible();
   });
 
-  test("desktop: scene 1 plays once, then the first still holds 12 seconds", async ({
+  test("desktop: scene 1 plays once, then the first still holds 10 seconds", async ({
     page,
   }) => {
     test.setTimeout(60000);
@@ -134,37 +134,25 @@ test.describe("Hero sequence", () => {
       timeout: 15000,
     });
     const held = Date.now() - shownAt;
-    expect(held).toBeGreaterThanOrEqual(11000);
-    expect(held).toBeLessThanOrEqual(14000);
+    expect(held).toBeGreaterThanOrEqual(9000);
+    expect(held).toBeLessThanOrEqual(12000);
   });
 
-  test("desktop: the kit scene plays as video with its own copy, H1 kept", async ({
+  test("desktop: the phone scene follows the second still", async ({
     page,
   }) => {
     test.setTimeout(120000);
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto("/");
     const stage = page.getByTestId("hero-stage");
-    await expect(stage).toHaveAttribute("data-hero-step", "scene-kit", {
-      timeout: 90000,
+    await expect(stage).toHaveAttribute("data-hero-step", "healthy-ageing", {
+      timeout: 60000,
     });
-    await expect(page.getByTestId("hero-copy-home-test-kits")).toHaveAttribute(
-      "data-active",
-      "true",
-    );
-    await expect(page.getByTestId("hero-copy-main")).toHaveAttribute(
-      "data-active",
-      "false",
-    );
+    await expect(stage).toHaveAttribute("data-hero-step", "scene-phone", {
+      timeout: 15000,
+    });
     await expect(page.locator("h1")).toHaveCount(1);
     await expect(page.locator("video")).toHaveCount(1);
-    await expect(stage).toHaveAttribute("data-hero-step", "scene-phone", {
-      timeout: 12000,
-    });
-    await expect(page.getByTestId("hero-copy-main")).toHaveAttribute(
-      "data-active",
-      "true",
-    );
   });
 
   test("phone: stills rotate in order with no video", async ({ page }) => {
