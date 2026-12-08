@@ -62,19 +62,17 @@ export function HeroPopularTests() {
           <div className="flex items-center justify-center gap-2 mb-2">
             <div className="h-px w-6 sm:w-9 bg-brand-pink" />
             <span className="text-sm sm:text-base font-semibold uppercase tracking-[0.22em] text-brand-turquoise-text">
-              Across our providers
+              OUR PROVIDERS MOST POPULAR TESTS
             </span>
             <div className="h-px w-6 sm:w-9 bg-brand-pink" />
           </div>
           <SectionHeading
             title="Explore tests"
-            gradientText=" this week"
+            gradientText=" of the week"
             titleClassName="text-tertiary"
           />
           <p className="text-sm sm:text-base font-semibold text-tertiary mx-auto leading-snug mt-1.5 text-center max-w-2xl">
-            Explore our nine-provider catalogue. We prioritise provider-listed
-            popular tests where rankings are available; other selections are
-            unranked.
+            Explore our nine-provider catalogue. We prioritise provider-listed popular tests.
           </p>
         </div>
 
