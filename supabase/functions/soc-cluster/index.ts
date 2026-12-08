@@ -2,6 +2,7 @@
 // Runs every 5 minutes via pg_cron.
 
 import { createClient, SupabaseClient } from "npm:@supabase/supabase-js@2";
+import { isAdminCaller } from "./admin-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -516,23 +517,7 @@ Deno.serve(async (req) => {
   if (!allowed && bearer && bearer === serviceKey) allowed = true;
   if (!allowed && bearer) {
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
-    if (anonKey) {
-      const anon = createClient(url, anonKey, {
-        global: { headers: { Authorization: authHeader } },
-      });
-      const { data: claimsData } = await anon.auth.getClaims(bearer);
-      const uid = claimsData?.claims?.sub as string | undefined;
-      if (uid) {
-        const svc = createClient(url, serviceKey, {
-          auth: { persistSession: false },
-        });
-        const { data: isAdmin } = await svc.rpc("has_role", {
-          _user_id: uid,
-          _role: "admin",
-        });
-        allowed = isAdmin === true;
-      }
-    }
+    if (anonKey) allowed = await isAdminCaller(url, anonKey, authHeader);
   }
   if (!allowed) {
     return new Response(JSON.stringify({ error: "unauthorized" }), {

@@ -5,6 +5,7 @@ import {
   assert,
   assertEquals,
 } from "https://deno.land/std@0.224.0/assert/mod.ts";
+import { type CallerClientFactory, isAdminCaller } from "./admin-auth.ts";
 
 // Re-implement the sub-set of pure helpers we care about, mirroring index.ts.
 // These tests document the invariants; if index.ts logic drifts they fail here first.
@@ -152,3 +153,97 @@ Deno.test("hourBucket ignores minutes and seconds", () => {
     hourBucket("2026-07-05T10:59:59Z"),
   );
 });
+
+// --- Admin JWT path: has_role runs as the caller, never as service role ---
+
+interface FactoryCall {
+  key: string;
+  authorization: string;
+}
+
+function fakeFactory(
+  sub: unknown,
+  roleResult: { data: unknown; error: unknown },
+  calls: FactoryCall[],
+  rpcCalls: Array<{ _user_id: string; _role: string }>,
+): CallerClientFactory {
+  return (_url, key, options) => {
+    calls.push({ key, authorization: options.global.headers.Authorization });
+    return {
+      auth: {
+        getClaims: () => Promise.resolve({ data: { claims: { sub } } }),
+      },
+      rpc: (_name, args) => {
+        rpcCalls.push(args);
+        return Promise.resolve(roleResult);
+      },
+    };
+  };
+}
+
+Deno.test(
+  "admin check calls has_role with the caller's own token",
+  async () => {
+    const calls: FactoryCall[] = [];
+    const rpcCalls: Array<{ _user_id: string; _role: string }> = [];
+    const ok = await isAdminCaller(
+      "https://example.test",
+      "anon-key",
+      "Bearer caller-jwt",
+      fakeFactory("user-1", { data: true, error: null }, calls, rpcCalls),
+    );
+    assert(ok);
+    assertEquals(calls, [
+      { key: "anon-key", authorization: "Bearer caller-jwt" },
+    ]);
+    assertEquals(rpcCalls, [{ _user_id: "user-1", _role: "admin" }]);
+  },
+);
+
+Deno.test(
+  "admin check refuses when has_role is false, errors or has no subject",
+  async () => {
+    const run = (sub: unknown, result: { data: unknown; error: unknown }) =>
+      isAdminCaller(
+        "https://example.test",
+        "anon-key",
+        "Bearer caller-jwt",
+        fakeFactory(sub, result, [], []),
+      );
+    // An admin whose session has not completed the two-step check gets false
+    // from has_role, because the database reads the caller's aal.
+    assertEquals(await run("user-1", { data: false, error: null }), false);
+    assertEquals(
+      await run("user-1", { data: true, error: { message: "x" } }),
+      false,
+    );
+    assertEquals(await run(undefined, { data: true, error: null }), false);
+  },
+);
+
+Deno.test(
+  "admin check refuses a missing or non-bearer Authorization header",
+  async () => {
+    const calls: FactoryCall[] = [];
+    const factory = fakeFactory(
+      "user-1",
+      { data: true, error: null },
+      calls,
+      [],
+    );
+    assertEquals(
+      await isAdminCaller("https://example.test", "anon-key", "", factory),
+      false,
+    );
+    assertEquals(
+      await isAdminCaller(
+        "https://example.test",
+        "anon-key",
+        "Basic abc",
+        factory,
+      ),
+      false,
+    );
+    assertEquals(calls.length, 0);
+  },
+);
