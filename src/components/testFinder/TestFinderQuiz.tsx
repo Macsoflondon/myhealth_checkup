@@ -53,14 +53,9 @@ const DECISION_TREE: Record<QuizNodeId, DecisionNode> = {
     answers: [
       {
         label: "General health check",
-        next_node: "juno_results",
-        products: [
-          "optimal-health-blood-test",
-          "well-man-advanced-blood-test",
-          "health-and-lifestyle-check-blood-test",
-          "core-health-blood-test",
-        ],
-        is_terminal: true,
+        next_node: "m_general_reason",
+        products: [],
+        is_terminal: false,
       },
       {
         label: "Hormones",
@@ -126,14 +121,9 @@ const DECISION_TREE: Record<QuizNodeId, DecisionNode> = {
     answers: [
       {
         label: "General health check",
-        next_node: "juno_results",
-        products: [
-          "optimal-health-blood-test",
-          "well-woman-advanced-blood-test",
-          "health-and-lifestyle-check-blood-test",
-          "core-health-blood-test",
-        ],
-        is_terminal: true,
+        next_node: "f_general_reason",
+        products: [],
+        is_terminal: false,
       },
       {
         label: "Hormones",
@@ -191,6 +181,66 @@ const DECISION_TREE: Record<QuizNodeId, DecisionNode> = {
     description: "contact_form",
     type: "terminal",
     answers: [],
+  },
+  m_general_reason: {
+    id: "m_general_reason",
+    question: "What is the main reason for your health check?",
+    description: "Pick the one that fits you best.",
+    type: "question",
+    answers: [
+      {
+        label: "Routine check-up, no symptoms",
+        next_node: "juno_results",
+        products: [
+          "optimal-health-blood-test",
+          "well-man-advanced-blood-test",
+          "health-and-lifestyle-check-blood-test",
+          "core-health-blood-test",
+        ],
+        is_terminal: true,
+      },
+      {
+        label: "I feel tired or low on energy",
+        next_node: "juno_results",
+        products: [
+          "optimal-health-blood-test",
+          "well-man-advanced-blood-test",
+          "health-and-lifestyle-check-blood-test",
+          "core-health-blood-test",
+        ],
+        is_terminal: true,
+      },
+      {
+        label: "Heart, cholesterol and blood sugar",
+        next_node: "juno_results",
+        products: [
+          "health-and-lifestyle-check-blood-test",
+          "core-health-blood-test",
+        ],
+        is_terminal: true,
+      },
+      {
+        label: "Liver and kidney health",
+        next_node: "juno_results",
+        products: [
+          "health-and-lifestyle-check-blood-test",
+          "core-health-blood-test",
+        ],
+        is_terminal: true,
+      },
+      {
+        label: "Healthy ageing",
+        next_node: "juno_results",
+        products: ["optimal-health-blood-test", "well-man-advanced-blood-test"],
+        is_terminal: true,
+      },
+      {
+        label: "The most complete check",
+        next_node: "juno_results",
+        products: ["optimal-health-blood-test", "well-man-advanced-blood-test"],
+        is_terminal: true,
+      },
+    ],
   },
   m_hormones_symptoms: {
     id: "m_hormones_symptoms",
@@ -606,6 +656,72 @@ const DECISION_TREE: Record<QuizNodeId, DecisionNode> = {
           "ultimate-performance-blood-test",
           "male-hormone-check-blood-test",
           "testosterone-blood-test",
+        ],
+        is_terminal: true,
+      },
+    ],
+  },
+  f_general_reason: {
+    id: "f_general_reason",
+    question: "What is the main reason for your health check?",
+    description: "Pick the one that fits you best.",
+    type: "question",
+    answers: [
+      {
+        label: "Routine check-up, no symptoms",
+        next_node: "juno_results",
+        products: [
+          "optimal-health-blood-test",
+          "well-woman-advanced-blood-test",
+          "health-and-lifestyle-check-blood-test",
+          "core-health-blood-test",
+        ],
+        is_terminal: true,
+      },
+      {
+        label: "I feel tired or low on energy",
+        next_node: "juno_results",
+        products: [
+          "optimal-health-blood-test",
+          "well-woman-advanced-blood-test",
+          "health-and-lifestyle-check-blood-test",
+          "core-health-blood-test",
+        ],
+        is_terminal: true,
+      },
+      {
+        label: "Heart, cholesterol and blood sugar",
+        next_node: "juno_results",
+        products: [
+          "health-and-lifestyle-check-blood-test",
+          "core-health-blood-test",
+        ],
+        is_terminal: true,
+      },
+      {
+        label: "Liver and kidney health",
+        next_node: "juno_results",
+        products: [
+          "health-and-lifestyle-check-blood-test",
+          "core-health-blood-test",
+        ],
+        is_terminal: true,
+      },
+      {
+        label: "Healthy ageing",
+        next_node: "juno_results",
+        products: [
+          "optimal-health-blood-test",
+          "well-woman-advanced-blood-test",
+        ],
+        is_terminal: true,
+      },
+      {
+        label: "The most complete check",
+        next_node: "juno_results",
+        products: [
+          "optimal-health-blood-test",
+          "well-woman-advanced-blood-test",
         ],
         is_terminal: true,
       },
@@ -1156,6 +1272,18 @@ const ContactFallback = ({ onRestart }: { onRestart: () => void }) => (
 
 // ─── Additional context step ────────────────────────────────────────────────────
 
+/** The engine accepts 1,000 characters in total; the rest is kept for the quiz path. */
+const MAX_QUERY_LENGTH = 1_000;
+const MAX_CONTEXT_LENGTH = 800;
+
+const CONTEXT_PROMPTS = [
+  "How you have been feeling, and for how long",
+  "What you eat and drink, and how active you are",
+  "How well you sleep",
+  "Any health problems that run in your family",
+  "What you would like to find out",
+] as const;
+
 interface AdditionalContextProps {
   userContext: string;
   onContextChange: (value: string) => void;
@@ -1185,9 +1313,23 @@ const AdditionalContextStep = ({
           Additional context
         </h2>
       </div>
-      <p className="text-[#081129]/60 text-sm max-w-md mx-auto">
-        Help our AI provide more personalised recommendations
+      <p className="font-heading text-base sm:text-lg font-bold text-brand-navy max-w-xl mx-auto">
+        Add as much information as you can to get a better result.
       </p>
+      <p className="text-brand-navy/70 text-sm max-w-xl mx-auto">
+        Help our AI provide more personalised recommendations. The more you tell
+        us, the better it can search the tests from all our providers and
+        suggest the ones that fit you.
+      </p>
+    </div>
+
+    <div className="rounded-xl bg-brand-turquoise/5 border border-brand-turquoise/35 p-4 text-sm text-brand-navy">
+      <p className="font-heading font-semibold">You could tell us:</p>
+      <ul className="mt-2 list-disc pl-5 space-y-1">
+        {CONTEXT_PROMPTS.map((prompt) => (
+          <li key={prompt}>{prompt}</li>
+        ))}
+      </ul>
     </div>
 
     <div className="space-y-3">
@@ -1196,17 +1338,31 @@ const AdditionalContextStep = ({
         className="block text-sm font-medium text-[#081129]"
         style={{ fontFamily: "'Montserrat', sans-serif" }}
       >
-        Any specific concerns or details about your lifestyle you would like the
-        AI to assess? (e.g., symptoms, diet, or specific goals)
+        What would you like us to know? Write it in your own words. There are no
+        wrong answers.
       </label>
       <textarea
         id="specific-concerns"
         value={userContext}
         onChange={(e) => onContextChange(e.target.value)}
-        placeholder="E.g. I've been feeling fatigued for the past 3 months, I follow a vegan diet, I'm training for a marathon..."
+        maxLength={MAX_CONTEXT_LENGTH}
+        aria-describedby="specific-concerns-help"
+        placeholder="E.g. I have felt very tired for three months. I do not eat meat. My dad has high cholesterol. I want to check my iron and vitamins."
         className="w-full min-h-[160px] p-4 rounded-xl border-2 border-[#081129]/12 bg-white text-[#081129] text-sm placeholder:text-[#081129]/40 focus:border-[#22c0d4] focus:ring-2 focus:ring-[#22c0d4]/20 outline-none transition-all resize-y"
         style={{ fontFamily: "'Montserrat', sans-serif" }}
       />
+      <div
+        id="specific-concerns-help"
+        className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-brand-navy/70"
+      >
+        <span>
+          You can skip this. Please do not add your name, address or contact
+          details.
+        </span>
+        <span>
+          {userContext.length} of {MAX_CONTEXT_LENGTH} characters
+        </span>
+      </div>
     </div>
 
     <div className="flex flex-col sm:flex-row items-center gap-3 pt-2">
@@ -1276,9 +1432,11 @@ export const TestFinderQuiz = () => {
     setIsAnalysing(true);
 
     const pathString = pathLabels.join(" \u2192 ");
-    const queryText = context.trim()
-      ? `Path: ${pathString} | User Context: ${context.trim()}`
-      : `Path: ${pathString}`;
+    const queryText = (
+      context.trim()
+        ? `Path: ${pathString} | User Context: ${context.trim()}`
+        : `Path: ${pathString}`
+    ).slice(0, MAX_QUERY_LENGTH);
 
     try {
       const { data, error } = await supabase.functions.invoke(

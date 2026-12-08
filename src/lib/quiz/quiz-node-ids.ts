@@ -6,6 +6,8 @@ export const QUIZ_NODE_IDS = [
   "m_2",
   "f_2",
   "o_2",
+  "m_general_reason",
+  "f_general_reason",
   "m_hormones_symptoms",
   "m_thyroid_diagnosis",
   "m_thyroid_condition_yes",

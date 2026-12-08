@@ -134,7 +134,7 @@ describe("TestFinderQuiz — Medichecks Decision Tree", () => {
     // Should show the Additional context step
     expect(screen.getByText("Additional context")).toBeInTheDocument();
     expect(
-      screen.getByText(/Any specific concerns or details about your lifestyle/),
+      screen.getByText(/What would you like us to know/),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /See Results/ }),
@@ -210,6 +210,37 @@ describe("TestFinderQuiz — Medichecks Decision Tree", () => {
       expect(screen.getByText("Your personalised results")).toBeInTheDocument();
     });
     expect(await screen.findByText("Thyroid Function")).toBeInTheDocument();
+  });
+
+  it("asks why before the context step on a general health check", async () => {
+    mockInvoke.mockResolvedValue({ data: null, error: new Error("stop") });
+    render(<TestFinderQuiz />, { wrapper: TestProviders });
+    fireEvent.click(screen.getByText("Female"));
+    fireEvent.click(screen.getByText("General health check"));
+
+    expect(
+      screen.getByText("What is the main reason for your health check?"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Additional context")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByText("I feel tired or low on energy"));
+    expect(
+      screen.getByText(
+        "Add as much information as you can to get a better result.",
+      ),
+    ).toBeInTheDocument();
+
+    const textarea = screen.getByRole("textbox");
+    expect(textarea).toHaveAttribute("maxlength", "800");
+    fireEvent.change(textarea, { target: { value: "x".repeat(990) } });
+    fireEvent.click(screen.getByRole("button", { name: /See Results/ }));
+
+    await waitFor(() => expect(mockInvoke).toHaveBeenCalled());
+    const body = mockInvoke.mock.calls[0]?.[1]?.body as { query_text: string };
+    expect(body.query_text).toHaveLength(1000);
+    expect(body.query_text).toContain(
+      "Path: Female \u2192 General health check \u2192 I feel tired or low on energy | User Context: x",
+    );
   });
 
   it("calls ai-human-context with path only when textarea is empty", async () => {
@@ -290,6 +321,7 @@ describe("TestFinderQuiz — Medichecks Decision Tree", () => {
     render(<TestFinderQuiz />, { wrapper: TestProviders });
     fireEvent.click(screen.getByText("Male"));
     fireEvent.click(screen.getByText(/General health check/));
+    fireEvent.click(screen.getByText("Routine check-up, no symptoms"));
 
     // Context step appears, click See Results
     fireEvent.click(screen.getByRole("button", { name: /See Results/ }));
