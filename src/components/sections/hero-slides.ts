@@ -111,11 +111,12 @@ export const HERO_CAPTION =
 
 // ---------------------------------------------------------------------------
 // Hero sequence, set by the owner on 08/12/2026: each of the five scenes of
-// the original hero video is followed by one still, held for ten seconds.
+// the original hero video is followed by one still. The hold was shortened
+// from ten to four seconds on the same day so the video returns sooner.
 // ---------------------------------------------------------------------------
 
 /** How long each still (and the zoom section) stays on screen. */
-export const HERO_STILL_HOLD_MS = 10_000;
+export const HERO_STILL_HOLD_MS = 4_000;
 /** Crossfade between steps. */
 export const HERO_CROSSFADE_MS = 600;
 /** Slow zoom on the home test kit section: 100% to 108%. */
@@ -364,7 +365,8 @@ export const HERO_STEPS: readonly HeroStep[] = [
 ];
 
 /**
- * The steps a visitor gets. Without video (Save-Data, 2G) only the stills and each scene's still fallback rotate.
+ * The steps a visitor gets. Without video (2G-class connections, or a video
+ * that fails to load) only the stills and each scene's still fallback rotate.
  */
 export const heroSequence = (videoEnabled: boolean): readonly HeroStep[] =>
   videoEnabled

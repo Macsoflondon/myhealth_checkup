@@ -108,23 +108,21 @@ export default function HeroMasthead() {
   useEffect(() => {
     const connection = (
       navigator as Navigator & {
-        connection?: { saveData?: boolean; effectiveType?: string };
+        connection?: { effectiveType?: string };
       }
     ).connection;
     const reduce = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
     setReducedMotion(reduce);
-    // No <video>, no source and no preload with Save-Data on or on 2G-class
-    // connections: those visitors get the stills only. Reduced-motion
-    // visitors get the video too (owner's decision, 08/12/2026): the scenes
-    // are part of the hero, the pause button stays, and only the zoom is off.
+    // Everyone gets the video, including reduced-motion and Save-Data
+    // visitors (owner's decision, 08/12/2026): the scenes are part of the
+    // hero, the pause button stays, and only the zoom is off for reduced
+    // motion. Only 2G-class connections, which cannot play it, get stills.
     // Phones play the scenes too (owner's decision, 08/12/2026, replacing the
     // 27/11/2026 stills-only rule), from the 480p file with the same cuts.
     setPhone(!window.matchMedia("(min-width: 768px)").matches);
-    const noVideo =
-      Boolean(connection?.saveData) ||
-      /(^|-)2g$/.test(connection?.effectiveType ?? "");
+    const noVideo = /(^|-)2g$/.test(connection?.effectiveType ?? "");
     setMode(noVideo ? "stills" : "video");
 
     const idleWindow = window as Window & {

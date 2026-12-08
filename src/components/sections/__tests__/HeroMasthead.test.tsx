@@ -26,11 +26,11 @@ const STILL_ORDER = [
   "home-test-kits",
 ];
 
-/** Save-Data keeps a visitor on the stills at any width. */
-function setSaveData(on: boolean) {
+/** A 2G-class connection keeps a visitor on the stills at any width. */
+function setSlowConnection(on: boolean) {
   Object.defineProperty(navigator, "connection", {
     configurable: true,
-    get: () => (on ? { saveData: true, effectiveType: "4g" } : undefined),
+    get: () => (on ? { saveData: false, effectiveType: "2g" } : undefined),
   });
 }
 
@@ -90,11 +90,11 @@ describe("hero sequence data", () => {
     ]);
   });
 
-  it("holds every still for 10 seconds and crossfades in about 600 ms", () => {
-    expect(HERO_STILL_HOLD_MS).toBe(10_000);
+  it("holds every still for 4 seconds and crossfades in about 600 ms", () => {
+    expect(HERO_STILL_HOLD_MS).toBe(4_000);
     expect(HERO_CROSSFADE_MS).toBe(600);
     for (const step of HERO_STEPS) {
-      if (step.kind === "still") expect(step.holdMs).toBe(10_000);
+      if (step.kind === "still") expect(step.holdMs).toBe(4_000);
     }
   });
 
@@ -154,13 +154,13 @@ describe("HeroMasthead", () => {
     vi.useFakeTimers();
   });
   afterEach(() => {
-    setSaveData(false);
+    setSlowConnection(false);
     vi.useRealTimers();
   });
 
   it("keeps exactly one H1 through the whole rotation", () => {
     setMedia([]);
-    setSaveData(true);
+    setSlowConnection(true);
     render(<HeroMasthead />);
     for (let i = 0; i < 7; i += 1) {
       const headings = screen.getAllByRole("heading");
@@ -175,7 +175,7 @@ describe("HeroMasthead", () => {
 
   it("has no live region, so rotations are not announced", () => {
     setMedia([]);
-    setSaveData(true);
+    setSlowConnection(true);
     const { container } = render(<HeroMasthead />);
     expect(container.querySelector("[aria-live]")).toBeNull();
     expect(container.querySelector('[role="status"]')).toBeNull();
@@ -198,9 +198,9 @@ describe("HeroMasthead", () => {
     expect(sources[0]).toContain("hero-video-mobile");
   });
 
-  it("Save-Data visitors get the stills only, with no video", () => {
+  it("2G visitors get the stills only, with no video", () => {
     setMedia([]);
-    setSaveData(true);
+    setSlowConnection(true);
     const { container } = render(<HeroMasthead />);
     expect(stage().dataset["heroMode"]).toBe("stills");
     expect(stage().dataset["heroStep"]).toBe("first-photo");
@@ -215,7 +215,7 @@ describe("HeroMasthead", () => {
 
   it("loads later stills one ahead, not all at once", () => {
     setMedia([]);
-    setSaveData(true);
+    setSlowConnection(true);
     render(<HeroMasthead />);
     tick(2000);
     const loaded = () =>
@@ -229,7 +229,7 @@ describe("HeroMasthead", () => {
 
   it("pause stops the rotation and play resumes it", () => {
     setMedia([]);
-    setSaveData(true);
+    setSlowConnection(true);
     render(<HeroMasthead />);
     fireEvent.click(
       screen.getByRole("button", { name: "Pause hero rotation" }),
@@ -244,7 +244,7 @@ describe("HeroMasthead", () => {
 
   it("pauses while the tab is hidden", () => {
     setMedia([]);
-    setSaveData(true);
+    setSlowConnection(true);
     render(<HeroMasthead />);
     Object.defineProperty(document, "visibilityState", {
       configurable: true,
@@ -278,9 +278,21 @@ describe("HeroMasthead", () => {
     ).toBeTruthy();
   });
 
-  it("reduced motion with Save-Data: stills rotate with no zoom", () => {
+  it("Save-Data visitors on a normal connection still get the video", () => {
+    setMedia(["(min-width: 768px)"]);
+    Object.defineProperty(navigator, "connection", {
+      configurable: true,
+      get: () => ({ saveData: true, effectiveType: "4g" }),
+    });
+    const { container } = render(<HeroMasthead />);
+    tick(3000);
+    expect(stage().dataset["heroMode"]).toBe("video");
+    expect(container.querySelector("video")).not.toBeNull();
+  });
+
+  it("reduced motion on 2G: stills rotate with no zoom", () => {
     setMedia(["(min-width: 768px)", "(prefers-reduced-motion: reduce)"]);
-    setSaveData(true);
+    setSlowConnection(true);
     const { container } = render(<HeroMasthead />);
     tick(3000);
     expect(stage().dataset["heroMode"]).toBe("stills");
@@ -299,7 +311,7 @@ describe("HeroMasthead", () => {
 
   it("the home test kit photo zooms in stills mode without reduced motion", () => {
     setMedia([]);
-    setSaveData(true);
+    setSlowConnection(true);
     render(<HeroMasthead />);
     tick(HERO_STILL_HOLD_MS * 5);
     const kit = screen
@@ -332,7 +344,7 @@ describe("HeroMasthead", () => {
 
   it("shows live text for each still and keeps the stage link", () => {
     setMedia([]);
-    setSaveData(true);
+    setSlowConnection(true);
     render(<HeroMasthead />);
     expect(screen.getByText("Test early.")).toBeTruthy();
     expect(screen.getByText("Health checks for")).toBeTruthy();

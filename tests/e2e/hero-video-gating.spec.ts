@@ -1,9 +1,9 @@
 import { test, expect, type Page } from "@playwright/test";
 
 /**
- * Save-Data visitors get photos only: no <video> element and no video
- * request at all. Reduced-motion visitors get the video with the pause
- * button and no zoom (owner's decision, 08/12/2026). Phones (below md) play the same scenes from
+ * 2G-class visitors get photos only: no <video> element and no video
+ * request at all. Reduced-motion and Save-Data visitors get the video with
+ * the pause button (owner's decision, 08/12/2026). Phones (below md) play the same scenes from
  * the smaller 480p file (owner's decision, 08/12/2026).
  */
 
@@ -72,13 +72,11 @@ test.describe("Hero video gating", () => {
     ).toBeVisible();
   });
 
-  test("Save-Data at desktop width renders the still only", async ({
-    page,
-  }) => {
+  test("2G at desktop width renders the still only", async ({ page }) => {
     await page.addInitScript(() => {
       Object.defineProperty(navigator, "connection", {
         configurable: true,
-        get: () => ({ saveData: true, effectiveType: "4g" }),
+        get: () => ({ saveData: false, effectiveType: "2g" }),
       });
     });
     await page.setViewportSize({ width: 1280, height: 900 });
@@ -125,7 +123,7 @@ test.describe("Hero sequence", () => {
     ).toBeVisible();
   });
 
-  test("desktop: scene 1 plays once, then the first still holds 10 seconds", async ({
+  test("desktop: scene 1 plays once, then the first still holds 4 seconds", async ({
     page,
   }) => {
     test.setTimeout(60000);
@@ -146,8 +144,8 @@ test.describe("Hero sequence", () => {
       timeout: 15000,
     });
     const held = Date.now() - shownAt;
-    expect(held).toBeGreaterThanOrEqual(9000);
-    expect(held).toBeLessThanOrEqual(12000);
+    expect(held).toBeGreaterThanOrEqual(3400);
+    expect(held).toBeLessThanOrEqual(6000);
   });
 
   test("desktop: the cooking scene follows the second still", async ({
@@ -197,7 +195,7 @@ test.describe("Hero sequence", () => {
     await page.addInitScript(() => {
       Object.defineProperty(navigator, "connection", {
         configurable: true,
-        get: () => ({ saveData: true, effectiveType: "4g" }),
+        get: () => ({ saveData: false, effectiveType: "2g" }),
       });
     });
     await page.setViewportSize({ width: 390, height: 844 });
@@ -217,7 +215,7 @@ test.describe("Hero sequence", () => {
     );
   });
 
-  test("reduced motion with Save-Data: stills rotate without video or zoom", async ({
+  test("reduced motion on 2G: stills rotate without video or zoom", async ({
     page,
   }) => {
     test.setTimeout(90000);
@@ -225,7 +223,7 @@ test.describe("Hero sequence", () => {
     await page.addInitScript(() => {
       Object.defineProperty(navigator, "connection", {
         configurable: true,
-        get: () => ({ saveData: true, effectiveType: "4g" }),
+        get: () => ({ saveData: false, effectiveType: "2g" }),
       });
     });
     await page.setViewportSize({ width: 1280, height: 900 });
