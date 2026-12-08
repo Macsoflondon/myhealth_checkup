@@ -682,7 +682,9 @@ export default function FeaturedPartnerWheel({
   return (
     <div ref={activityRef} style={{ fontFamily: BODY }}>
       <style>{`@keyframes gbpop{from{transform:translate(-50%,14px)}to{transform:translate(-50%,0)}}@keyframes gbpopc{from{transform:translateY(10px) scale(.985)}to{transform:translateY(0) scale(1)}}
-.gbp-preview{display:flex;gap:22px;align-items:center;background:rgba(255,255,255,0.97);border-radius:22px;padding:22px 26px;box-shadow:0 30px 70px -22px rgba(0,0,0,.7);border:1px solid rgba(34,192,212,.25)}
+.gbp-preview{display:flex;gap:22px;align-items:center;background:rgba(255,255,255,0.97);border-radius:22px;padding:22px 26px;box-shadow:0 30px 70px -22px rgba(0,0,0,.7);border:2px solid var(--color-brand-turquoise)}
+.gbp-box{border:2px solid var(--color-brand-turquoise);transition:border-color .2s}
+.gbp-box:hover{border-color:var(--color-brand-pink)}
 .gbp-face{flex:none;width:88px;height:119px;border-radius:14px;overflow:hidden;box-shadow:0 8px 20px -10px rgba(8,17,41,.45)}
 .gbp-text{flex:1;min-width:0;text-align:left}
 .gbp-side{flex:none;text-align:right;padding-left:8px;border-left:1px solid #eef2f5}
@@ -784,8 +786,8 @@ export default function FeaturedPartnerWheel({
                       cursor: "pointer",
                       transition: "box-shadow .28s",
                       boxShadow: on
-                        ? "0 30px 60px -24px rgba(8,17,41,.35),0 0 0 2px #22C0D4"
-                        : "0 22px 44px -26px rgba(8,17,41,.28),0 0 0 1px rgba(8,17,41,0.06)",
+                        ? "0 30px 60px -24px rgba(8,17,41,.35),0 0 0 2px var(--color-brand-pink)"
+                        : "0 22px 44px -26px rgba(8,17,41,.28),0 0 0 2px var(--color-brand-turquoise)",
                     }}
                   >
                     <KitFace
@@ -948,7 +950,7 @@ export default function FeaturedPartnerWheel({
                 fontSize: 14,
                 padding: "13px 26px",
                 borderRadius: 999,
-                border: "none",
+                border: "1px solid var(--color-brand-navy)",
                 color: "#fff",
                 cursor: "pointer",
                 boxShadow: "0 10px 24px -10px rgba(8,17,41,.5)",
@@ -968,7 +970,7 @@ export default function FeaturedPartnerWheel({
                 fontSize: 14,
                 padding: "13px 26px",
                 borderRadius: 999,
-                border: "1px solid #081129",
+                border: "1px solid var(--color-brand-navy)",
                 background: "transparent",
                 color: "#081129",
 
@@ -1005,6 +1007,7 @@ export default function FeaturedPartnerWheel({
             }}
           >
             <div
+              className="gbp-box"
               onClick={(e) => e.stopPropagation()}
               style={{
                 position: "relative",
@@ -1033,7 +1036,7 @@ export default function FeaturedPartnerWheel({
                   width: 38,
                   height: 38,
                   borderRadius: "50%",
-                  border: "none",
+                  border: "1px solid var(--color-brand-navy)",
                   background: "rgba(8,17,41,.06)",
                   color: "#081129",
                   cursor: "pointer",
@@ -1158,12 +1161,12 @@ export default function FeaturedPartnerWheel({
                   {selKit.about}
                 </p>
                 <div
+                  className="gbp-box"
                   style={{
                     margin: "20px 0 0",
                     padding: "14px 16px",
                     background: "#f7f9fb",
                     borderRadius: 14,
-                    border: "1px dashed #cdd7e0",
                   }}
                 >
                   <div
@@ -1212,7 +1215,7 @@ export default function FeaturedPartnerWheel({
                     fontSize: 15,
                     padding: 15,
                     borderRadius: 14,
-                    border: "none",
+                    border: "1px solid var(--color-brand-navy)",
                     background: "#22c0d4",
                     color: "#fff",
                     cursor: "pointer",
@@ -1234,7 +1237,7 @@ export default function FeaturedPartnerWheel({
                     fontSize: 15,
                     padding: "15px 22px",
                     borderRadius: 14,
-                    border: "1px solid #d4dbe4",
+                    border: "1px solid var(--color-brand-navy)",
                     background: "#fff",
                     color: "#081129",
                     cursor: "pointer",
