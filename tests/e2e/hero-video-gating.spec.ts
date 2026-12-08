@@ -1,8 +1,9 @@
 import { test, expect, type Page } from "@playwright/test";
 
 /**
- * Reduced-motion and Save-Data visitors get photos only: no <video> element
- * and no video request at all. Phones (below md) play the same scenes from
+ * Save-Data visitors get photos only: no <video> element and no video
+ * request at all. Reduced-motion visitors get the video with the pause
+ * button and no zoom (owner's decision, 08/12/2026). Phones (below md) play the same scenes from
  * the smaller 480p file (owner's decision, 08/12/2026).
  */
 
@@ -55,16 +56,20 @@ test.describe("Hero video gating", () => {
     });
   }
 
-  test("reduced motion at desktop width renders the still only", async ({
+  test("reduced motion at desktop width still plays the video", async ({
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width: 1280, height: 900 });
-    const videos = trackVideoRequests(page);
     await page.goto("/");
-    await settle(page);
-    await expect(page.locator("video")).toHaveCount(0);
-    expect(videos).toEqual([]);
+    await expect(page.getByTestId("hero-stage")).toHaveAttribute(
+      "data-hero-mode",
+      "video",
+    );
+    await expect(page.locator("video")).toHaveCount(1, { timeout: 15000 });
+    await expect(
+      page.getByRole("button", { name: "Pause hero rotation" }),
+    ).toBeVisible();
   });
 
   test("Save-Data at desktop width renders the still only", async ({
@@ -189,7 +194,12 @@ test.describe("Hero sequence", () => {
 
   test("pause control stops and restarts the rotation", async ({ page }) => {
     test.setTimeout(60000);
-    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "connection", {
+        configurable: true,
+        get: () => ({ saveData: true, effectiveType: "4g" }),
+      });
+    });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/");
     const stage = page.getByTestId("hero-stage");
@@ -207,11 +217,17 @@ test.describe("Hero sequence", () => {
     );
   });
 
-  test("reduced motion: stills rotate without video or zoom", async ({
+  test("reduced motion with Save-Data: stills rotate without video or zoom", async ({
     page,
   }) => {
     test.setTimeout(90000);
     await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "connection", {
+        configurable: true,
+        get: () => ({ saveData: true, effectiveType: "4g" }),
+      });
+    });
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto("/");
     const stage = page.getByTestId("hero-stage");

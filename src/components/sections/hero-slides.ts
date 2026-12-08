@@ -364,8 +364,7 @@ export const HERO_STEPS: readonly HeroStep[] = [
 ];
 
 /**
- * The steps a visitor gets. Without video (phones, Save-Data, 2G, reduced
- * motion) only the stills and each scene's still fallback rotate.
+ * The steps a visitor gets. Without video (Save-Data, 2G) only the stills and each scene's still fallback rotate.
  */
 export const heroSequence = (videoEnabled: boolean): readonly HeroStep[] =>
   videoEnabled

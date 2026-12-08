@@ -49,6 +49,54 @@ export function fromAtHomeTest(t: AtHomeTest): UniversalTestData {
   };
 }
 
+/** A provider_tests row as returned by the catalogue search. */
+export interface SearchTestRow {
+  id: string;
+  provider_id: string;
+  test_name: string;
+  category: string | null;
+  canonical_category: string | null;
+  description: string | null;
+  biomarkers_list: { value: string }[] | string[] | null;
+  biomarker_count: number | null;
+  price: number | null;
+  url: string | null;
+  url_verified: boolean | null;
+  image_url: string | null;
+  sample_type: string | null;
+  turnaround_days_text: string | null;
+  home_kit_available: boolean | null;
+  clinic_visit_available: boolean | null;
+  is_addon: boolean | null;
+  collection_options: Record<string, unknown> | null;
+  home_phlebotomy_cost: number | null;
+}
+
+/** Adapter: search result row → UniversalTestData */
+export function fromSearchRow(t: SearchTestRow): UniversalTestData {
+  return {
+    id: t.id,
+    provider_id: t.provider_id,
+    test_name: t.test_name,
+    category: t.category,
+    category_color: resolvedCategoryColor(t.category),
+    description: t.description,
+    price: t.price,
+    turnaround_days_text: t.turnaround_days_text,
+    sample_type: t.sample_type,
+    biomarker_count: t.biomarker_count,
+    biomarkers_list: t.biomarkers_list,
+    url: t.url,
+    image_url: t.image_url,
+    home_kit_available: t.home_kit_available ?? false,
+    clinic_visit_available: t.clinic_visit_available ?? false,
+    collection_options: t.collection_options,
+    home_phlebotomy_cost: t.home_phlebotomy_cost,
+    is_addon: isTestAddon(t),
+    url_verified: t.url_verified,
+  };
+}
+
 /** Adapter: ProviderTestCardData → UniversalTestData */
 export function fromProviderTest(t: ProviderTestCardData): UniversalTestData {
   return {

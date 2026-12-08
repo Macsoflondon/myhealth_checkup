@@ -22,7 +22,7 @@
 
 - EDGE sync uses external mhc-edge-sync, byte-exact docs source and app/Deno parity. Why: GitHub 403.
 
-- Navigation: the brand-bar drawer is the full nav at every width; DesktopCategoryToolbar renders below it in the homepage hero and MainLayout's inner-page header. Why: public desktop pages need consistent category access without duplicating the homepage toolbar.
+- Navigation: the brand-bar drawer is the full nav at every width; DesktopCategoryToolbar renders below it in the hero, MainLayout and legacy Header. Why: public desktop pages need consistent category access without duplicating the homepage toolbar.
 
 - FHIR shared reads require the owner's latest export consent and prohibit response caching; withdrawal updates all active export-consent records so older grants cannot restore access.
 - Translation quotas use the server-verified user ID and fail closed on quota-storage errors, because request forwarding headers are caller-controlled.

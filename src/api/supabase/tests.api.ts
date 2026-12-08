@@ -96,7 +96,7 @@ class TestsApi {
       const { data, error } = await supabase
         .from("provider_tests")
         .select(
-          "id, test_name, provider_id, category, canonical_category, description, biomarkers_list, biomarker_count, price, url, url_verified, image_url, is_active, created_at, updated_at",
+          "id, test_name, provider_id, category, canonical_category, description, biomarkers_list, biomarker_count, price, url, url_verified, image_url, sample_type, turnaround_days_text, home_kit_available, clinic_visit_available, is_addon, collection_options, home_phlebotomy_cost, is_active, created_at, updated_at",
         )
         .eq("is_active", true)
         .or(

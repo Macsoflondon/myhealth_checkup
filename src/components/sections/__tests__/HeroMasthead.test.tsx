@@ -266,8 +266,21 @@ describe("HeroMasthead", () => {
     expect(stage().dataset["heroStep"]).toBe("preventative-screening");
   });
 
-  it("reduced motion at desktop width: no video, no zoom, stills still rotate", () => {
+  it("reduced motion: the video scenes still play, with a pause button", () => {
     setMedia(["(min-width: 768px)", "(prefers-reduced-motion: reduce)"]);
+    const { container } = render(<HeroMasthead />);
+    tick(3000);
+    expect(stage().dataset["heroMode"]).toBe("video");
+    expect(container.querySelector("video")).not.toBeNull();
+    expect(stage().dataset["heroStep"]).toBe("scene-gym");
+    expect(
+      screen.getByRole("button", { name: "Pause hero rotation" }),
+    ).toBeTruthy();
+  });
+
+  it("reduced motion with Save-Data: stills rotate with no zoom", () => {
+    setMedia(["(min-width: 768px)", "(prefers-reduced-motion: reduce)"]);
+    setSaveData(true);
     const { container } = render(<HeroMasthead />);
     tick(3000);
     expect(stage().dataset["heroMode"]).toBe("stills");

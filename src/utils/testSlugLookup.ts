@@ -134,20 +134,8 @@ async function findRawTestByIdOrSlug(
   providerId: string,
   testId: string,
 ): Promise<TestData | null> {
-  // First try exact match on provider_test_id
-  const { data: exactMatch } = await supabase
-    .from("provider_tests")
-    .select(SELECT_FIELDS)
-    .eq("provider_id", providerId)
-    .eq("provider_test_id", testId)
-    .eq("is_active", true)
-    .single();
-
-  if (exactMatch) {
-    return parseTestData(exactMatch);
-  }
-
-  // Try UUID match on id field
+  // Internal links carry the row's UUID, so try that first: asking for it as
+  // a provider_test_id only costs a failed round trip.
   const uuidRegex =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   if (uuidRegex.test(testId)) {
@@ -157,11 +145,24 @@ async function findRawTestByIdOrSlug(
       .eq("provider_id", providerId)
       .eq("id", testId)
       .eq("is_active", true)
-      .single();
+      .maybeSingle();
 
     if (uuidMatch) {
       return parseTestData(uuidMatch);
     }
+  }
+
+  // Exact match on provider_test_id
+  const { data: exactMatch } = await supabase
+    .from("provider_tests")
+    .select(SELECT_FIELDS)
+    .eq("provider_id", providerId)
+    .eq("provider_test_id", testId)
+    .eq("is_active", true)
+    .maybeSingle();
+
+  if (exactMatch) {
+    return parseTestData(exactMatch);
   }
 
   // Generate slug variations to try

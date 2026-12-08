@@ -1,25 +1,17 @@
-import React from "react";
-import { Helmet } from "react-helmet-async";
-import Header from "@/components/layout/Header";
-import Footer from "@/components/layout/Footer";
+import MainLayout from "@/layouts/MainLayout";
 import IntelligentSearch from "@/components/search/IntelligentSearch";
 import PageBanner from "@/components/sections/PageBanner";
 
 const IntelligentSearchPage = () => {
   return (
-    <div className="min-h-screen flex flex-col">
-      <Helmet></Helmet>
-      <Header />
-      <main className="flex-grow bg-gray-50">
-        <PageBanner
-          title="Intelligent"
-          accent="Search"
-          subtitle="Find the right health test for your needs with our smart search tool."
-        />
-        <IntelligentSearch />
-      </main>
-      <Footer />
-    </div>
+    <MainLayout>
+      <PageBanner
+        title="Intelligent"
+        accent="Search"
+        subtitle="Search private blood tests by name, biomarker or category."
+      />
+      <IntelligentSearch />
+    </MainLayout>
   );
 };
 

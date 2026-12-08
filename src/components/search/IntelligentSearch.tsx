@@ -1,10 +1,8 @@
-/* eslint-disable @typescript-eslint/no-explicit-any -- TODO: type properly; inherited from upstream merge 2026-07-10 */
 import React, { useState, useEffect, useMemo } from "react";
-import { Search, Brain, TrendingUp, X, ExternalLink } from "lucide-react";
-import { Link, useSearchParams } from "@/lib/router-compat";
+import { Search, TrendingUp, X } from "lucide-react";
+import { useSearchParams } from "@/lib/router-compat";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useSearchTestsQuery } from "@/hooks/queries/useTestsQuery";
 import { useActiveTestCount } from "@/hooks/queries/useActiveTestCount";
@@ -12,8 +10,8 @@ import {
   getSupportedProviderIds,
   normalizeProviderId,
 } from "@/constants/providers";
-import { getTestDetailUrl } from "@/utils/providerRoutes";
-import { canBookDirect } from "@/lib/booking-link-state";
+import { UniversalTestCard } from "@/components/cards/UniversalTestCard";
+import { fromSearchRow, type SearchTestRow } from "@/lib/universalTestAdapter";
 
 const POPULAR_SEARCHES = [
   "Thyroid function",
@@ -61,15 +59,13 @@ const IntelligentSearch = () => {
   );
 
   const results = useMemo(() => {
-    const arr = [...rawResults];
+    const arr = [...(rawResults as unknown as SearchTestRow[])];
     if (sortBy === "price-low") {
-      return arr.sort(
-        (a: any, b: any) => (a.price ?? Infinity) - (b.price ?? Infinity),
-      );
+      return arr.sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity));
     }
     if (sortBy === "price-high") {
       return arr.sort(
-        (a: any, b: any) => (b.price ?? -Infinity) - (a.price ?? -Infinity),
+        (a, b) => (b.price ?? -Infinity) - (a.price ?? -Infinity),
       );
     }
     return arr;
@@ -100,11 +96,11 @@ const IntelligentSearch = () => {
   const noResults = hasQuery && !isLoading && results.length === 0;
 
   return (
-    <div className="max-w-4xl mx-auto p-6">
+    <div className="mx-auto max-w-6xl p-6">
       <div className="text-center mb-8">
-        <h1 className="text-3xl font-bold mb-4 text-navy">
-          Find your perfect health test
-        </h1>
+        <h2 className="type-section-title mb-4 text-brand-navy">
+          Find a health test to compare
+        </h2>
         <p className="text-brand-navy">
           Search across {roundedTestCount}+ tests from {providerCount} UK
           providers — by name, biomarker, condition or category.
@@ -191,93 +187,15 @@ const IntelligentSearch = () => {
                 onChange={(e) => setSortBy(e.target.value as SortKey)}
               >
                 <option value="relevance">Relevance</option>
-                <option value="price-low">Price: Low to High</option>
-                <option value="price-high">Price: High to Low</option>
+                <option value="price-low">Price: low to high</option>
+                <option value="price-high">Price: high to low</option>
               </select>
             </div>
           </div>
 
-          <div className="space-y-4">
-            {results.map((r: any) => (
-              <Card
-                key={r.id}
-                className="p-4 hover:shadow-md transition-shadow bg-white border border-brand-navy"
-              >
-                <div className="flex items-center justify-between gap-4">
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-2 flex-wrap">
-                      <h3 className="font-semibold text-lg text-brand-navy">
-                        <Link
-                          to={getTestDetailUrl(r.provider_id ?? "", r.id)}
-                          className="hover:underline"
-                        >
-                          {r.test_name}
-                        </Link>
-                      </h3>
-                      {r.canonical_category && (
-                        <Badge variant="outline" className="text-xs">
-                          {r.canonical_category}
-                        </Badge>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-3 text-sm text-brand-navy flex-wrap">
-                      {r.provider_id && (
-                        <span className="capitalize">
-                          {r.provider_id.replace(/-/g, " ")}
-                        </span>
-                      )}
-                      {r.category && (
-                        <>
-                          <span>•</span>
-                          <span>{r.category}</span>
-                        </>
-                      )}
-                      {r.biomarker_count != null && (
-                        <>
-                          <span>•</span>
-                          <span>{r.biomarker_count} biomarkers</span>
-                        </>
-                      )}
-                    </div>
-                    {r.description && (
-                      <p className="mt-2 text-sm text-brand-navy line-clamp-2">
-                        {r.description}
-                      </p>
-                    )}
-                  </div>
-                  <div className="text-right shrink-0">
-                    {r.price != null && (
-                      <div className="text-2xl font-bold text-health-600 mb-2">
-                        £{r.price}
-                      </div>
-                    )}
-                    <div className="flex gap-2 justify-end">
-                      <Button asChild size="sm" variant="outline">
-                        <Link to={getTestDetailUrl(r.provider_id ?? "", r.id)}>
-                          View details
-                        </Link>
-                      </Button>
-                      {canBookDirect(r.url, r.url_verified) && (
-                        <Button
-                          asChild
-                          size="sm"
-                          className="bg-brand-pink hover:bg-brand-pink/90 text-white"
-                        >
-                          <a
-                            href={r.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            aria-label={`Book ${r.test_name} on ${r.provider_id ? String(r.provider_id).replace(/-/g, " ") : "the provider"}'s website (opens in a new tab)`}
-                          >
-                            <ExternalLink className="h-4 w-4 mr-1" />
-                            Book
-                          </a>
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </Card>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
+            {results.map((row) => (
+              <UniversalTestCard key={row.id} test={fromSearchRow(row)} />
             ))}
           </div>
         </div>

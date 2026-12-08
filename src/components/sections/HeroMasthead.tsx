@@ -115,13 +115,14 @@ export default function HeroMasthead() {
       "(prefers-reduced-motion: reduce)",
     ).matches;
     setReducedMotion(reduce);
-    // No <video>, no source and no preload for reduced-motion visitors, with
-    // Save-Data on, or on 2G-class connections: they get the stills only.
+    // No <video>, no source and no preload with Save-Data on or on 2G-class
+    // connections: those visitors get the stills only. Reduced-motion
+    // visitors get the video too (owner's decision, 08/12/2026): the scenes
+    // are part of the hero, the pause button stays, and only the zoom is off.
     // Phones play the scenes too (owner's decision, 08/12/2026, replacing the
     // 27/11/2026 stills-only rule), from the 480p file with the same cuts.
     setPhone(!window.matchMedia("(min-width: 768px)").matches);
     const noVideo =
-      reduce ||
       Boolean(connection?.saveData) ||
       /(^|-)2g$/.test(connection?.effectiveType ?? "");
     setMode(noVideo ? "stills" : "video");
