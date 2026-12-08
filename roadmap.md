@@ -1,5 +1,13 @@
 # Roadmap
 
+## 8 December launch and private sign-in
+- [x] Remove header/menu account access, public sitemap account entries and active guest sign-in prompts; /auth redirects to admin login and original account code is retained.
+- [x] Put admin sign-in beneath Follow us, followed by a separate medical disclosure region.
+- [x] Verify navigation, footer and redirects at 375/768/1280px, and all nine general kit images at 375/1280px; 1,404 unit tests and changed-file lint pass.
+- [x] Confirm live profile/order MFA policies now exist and clear obsolete findings; the support account is a verified admin with a verified MFA factor.
+- [ ] Owner-only access awaits Claude reviewing/applying docs/launch-owner-admin-access.sql and verifying the Auth configuration; one other admin currently remains. The migration-history folder refused an unapplied draft; no database changes made here.
+- [ ] Publication waits on requested owner-only access and full launch acceptance. The first publish was refused before the obsolete finding was cleared; full-project lint still has 1,576 errors and 48 warnings, while typecheck passed.
+
 ## 29 November Stage 2 activation request
 - [x] Inspect live ownership policies, consent fields and the disabled database gate; correct the earlier unverified launch-readiness claims.
 - [x] Prepare an unapplied SQL review draft outside the managed migrations directory, preserving the existing Stage 1 triggers and storage gates.

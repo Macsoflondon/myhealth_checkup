@@ -14,7 +14,6 @@ import {
   MENU_TURQUOISE as TURQUOISE,
 } from "@/components/header/menuIcons";
 import { LanguageAccordion } from "@/components/header/LanguageSwitcher";
-import { MobileAccountLinks } from "@/components/header/MobileAccountLinks";
 import { BrandWordmark } from "@/components/brand/BrandWordmark";
 import TestCategoryTicker from "@/components/sections/TestCategoryTicker";
 import {
@@ -114,12 +113,6 @@ export default function BrowseByCategoryBar({
         </SheetHeader>
         <nav className="px-3 py-4 overflow-y-auto flex-1">
           <div className="space-y-6">
-            <div>
-              <h3 className="px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-[#081129]/70 mb-3">
-                Account
-              </h3>
-              <MobileAccountLinks onNavigate={() => setMobileOpen(false)} />
-            </div>
             <div>
               <h3 className="px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-[#081129]/70 mb-3">
                 Language
@@ -324,7 +317,9 @@ export default function BrowseByCategoryBar({
               {/* Phones/tablets: a compact sticky bar so visitors can browse
                   tests from anywhere on the page. Desktop keeps the floating
                   menu button only. */}
-              <div className={`flex items-center gap-2 bg-white border-b-2 ${placement === "hero" ? "border-brand-pink" : "border-brand-turquoise"} shadow-[0_6px_18px_-10px_rgba(8,17,41,0.35)] px-4 sm:px-6 md:px-9 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] lg:bg-transparent lg:border-0 lg:shadow-none lg:backdrop-blur-none lg:justify-end lg:pointer-events-none`}>
+              <div
+                className={`flex items-center gap-2 bg-white border-b-2 ${placement === "hero" ? "border-brand-pink" : "border-brand-turquoise"} shadow-[0_6px_18px_-10px_rgba(8,17,41,0.35)] px-4 sm:px-6 md:px-9 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] lg:bg-transparent lg:border-0 lg:shadow-none lg:backdrop-blur-none lg:justify-end lg:pointer-events-none`}
+              >
                 <Link
                   to="/"
                   className="lg:hidden min-w-0 flex-1 no-underline font-[Montserrat] font-extrabold tracking-[-0.02em] text-[clamp(24px,7.6vw,40px)] leading-none flex flex-col items-start justify-center gap-1 py-1"

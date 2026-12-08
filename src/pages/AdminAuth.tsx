@@ -342,10 +342,10 @@ const AdminAuth = () => {
           <div className="mt-8 text-center">
             <button
               type="button"
-              onClick={() => navigate("/auth")}
+              onClick={() => navigate("/")}
               className="text-white/78 hover:text-white/78 text-xs transition-colors"
             >
-              ← Back to user sign in
+              ← Back to the site
             </button>
           </div>
         </div>

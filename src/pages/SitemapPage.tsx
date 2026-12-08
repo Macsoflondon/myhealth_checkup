@@ -1,5 +1,4 @@
 import React from "react";
-import { Helmet } from "react-helmet-async";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import { Link } from "@/lib/router-compat";
@@ -9,7 +8,6 @@ import {
   FlaskConical,
   Info,
   ShieldCheck,
-  UserRound,
   LifeBuoy,
   type LucideIcon,
 } from "lucide-react";
@@ -66,22 +64,11 @@ const siteStructure: SitemapSection[] = [
       { name: "Accessibility", path: "/accessibility" },
     ],
   },
-  {
-    title: "User account",
-    icon: UserRound,
-    links: [
-      { name: "Sign in / register", path: "/auth" },
-      { name: "Dashboard", path: "/health-dashboard" },
-    ],
-  },
 ];
 
 const SitemapPage = () => {
   return (
     <div className="min-h-screen flex flex-col">
-      <Helmet>
-        <meta property="og:type" content="website" />
-      </Helmet>
       <Header />
       <main className="flex-grow bg-[#f7f9fc]">
         <PageBanner

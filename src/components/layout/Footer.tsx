@@ -141,40 +141,18 @@ const StayInformedSection = () => {
             </SocialIcon>
           </div>
 
+          <Link
+            to="/admin/login"
+            className="mt-4 inline-flex min-h-11 items-center rounded-full border border-brand-turquoise/35 px-4 text-sm text-on-dark-muted hover:text-brand-turquoise transition-colors"
+          >
+            Sign in
+          </Link>
+
           {/* Copyright + Medical Disclaimer — pushed to bottom of column */}
           <div className="mt-6 sm:mt-auto w-full space-y-2 px-1">
             <p className="text-xs text-white/78 leading-snug text-center break-words">
               © 2026 MYHEALTHCHECKUP LTD. Registered in England &amp; Wales,
               Company No. 16589056. All rights reserved.
-            </p>
-            <p data-disclaimer className="text-[13px] text-on-dark-muted leading-snug text-center break-words">
-              <span className="text-brand-pink-on-dark font-semibold">
-                Medical disclaimer:
-              </span>{" "}
-              This site provides comparison information only and does not
-              constitute medical advice.{" "}
-              <Link
-                to="/legal"
-                className="inline-block py-1.5 underline hover:text-brand-pink transition-colors"
-              >
-                Legal hub
-              </Link>
-              {" · "}
-              <Link
-                to="/trust"
-                className="inline-block py-1.5 underline hover:text-brand-pink transition-colors"
-              >
-                Trust &amp; security
-              </Link>
-            </p>
-            <p className="text-xs text-white/78 leading-snug text-center break-words">
-              <Link
-                to="/auth"
-                className="inline-block py-1.5 underline hover:text-brand-pink transition-colors"
-              >
-                Sign in
-              </Link>
-
             </p>
           </div>
         </div>
@@ -219,6 +197,36 @@ const StayInformedSection = () => {
             We will never share your email. Unsubscribe at any time.
           </p>
         </div>
+      </div>
+
+      <div
+        role="region"
+        aria-label="Medical disclosure"
+        className="mt-6 border-t border-brand-turquoise/20 pt-4"
+      >
+        <p
+          data-disclaimer
+          className="text-[13px] text-on-dark-muted leading-snug text-center break-words"
+        >
+          <span className="text-brand-pink-on-dark font-semibold">
+            Medical disclaimer:
+          </span>{" "}
+          This site provides comparison information only and does not constitute
+          medical advice.{" "}
+          <Link
+            to="/legal"
+            className="inline-block py-1.5 underline hover:text-brand-pink transition-colors"
+          >
+            Legal hub
+          </Link>
+          {" · "}
+          <Link
+            to="/trust"
+            className="inline-block py-1.5 underline hover:text-brand-pink transition-colors"
+          >
+            Trust &amp; security
+          </Link>
+        </p>
       </div>
 
       {/* Brand Bar — moved to where medical disclaimer was */}

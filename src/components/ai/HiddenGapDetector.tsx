@@ -241,14 +241,7 @@ const HiddenGapDetector = () => {
         data: { session },
       } = await supabase.auth.getSession();
       if (!session) {
-        toast.error("Please sign in to run the gap analysis.", {
-          action: {
-            label: "Sign in",
-            onClick: () => {
-              window.location.href = "/auth";
-            },
-          },
-        });
+        toast.error("Public account access is temporarily unavailable.");
         return;
       }
 

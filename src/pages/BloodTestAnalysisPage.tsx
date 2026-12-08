@@ -1,7 +1,6 @@
 import { useState, useEffect } from "react";
 import type { User } from "@supabase/supabase-js";
 import { Helmet } from "react-helmet-async";
-import { useNavigate } from "@/lib/router-compat";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import {
@@ -46,7 +45,6 @@ export default function BloodTestAnalysisPage() {
   const [previousQueries, setPreviousQueries] = useState<HistoricalQuery[]>([]);
   const [activeTab, setActiveTab] = useState("input");
   const { toast } = useToast();
-  const navigate = useNavigate();
 
   useEffect(() => {
     const checkAuth = async () => {
@@ -206,9 +204,9 @@ export default function BloodTestAnalysisPage() {
                     Your readings are used for this analysis and are not saved
                     to your account.
                   </p>
-                  <Button onClick={() => navigate("/auth")}>
-                    Sign in to continue
-                  </Button>
+                  <p className="text-muted-foreground">
+                    Public account access is temporarily unavailable.
+                  </p>
                 </CardContent>
               </Card>
             ) : (
