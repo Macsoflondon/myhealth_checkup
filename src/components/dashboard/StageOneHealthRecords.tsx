@@ -19,6 +19,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useAuth } from "@/context/AuthContext";
+import { openStoredFile } from "@/lib/open-stored-file";
 
 type StoredRecordKind =
   "upload" | "legacy-result" | "reading" | "health-data" | "health-score";
@@ -28,7 +29,7 @@ interface StoredRecord {
   kind: StoredRecordKind;
   title: string;
   date: string | null;
-  fileUrl?: string;
+  filePath?: string;
   details: Array<{ label: string; value: string }>;
 }
 
@@ -45,7 +46,7 @@ const uploadedRecord = (result: UploadedTestResult): StoredRecord => ({
   kind: "upload",
   title: result.test_name,
   date: result.test_date,
-  ...(result.file_url ? { fileUrl: result.file_url } : {}),
+  ...(result.file_url ? { filePath: result.file_url } : {}),
   details: [
     { label: "Record type", value: "Uploaded test result" },
     { label: "Test date", value: dateValue(result.test_date) },
@@ -59,7 +60,7 @@ const legacyRecord = (result: LegacyTestResult): StoredRecord => ({
   kind: "legacy-result",
   title: "Provider test result",
   date: result.result_date,
-  ...(result.pdf_url ? { fileUrl: result.pdf_url } : {}),
+  ...(result.pdf_url ? { filePath: result.pdf_url } : {}),
   details: [
     { label: "Record type", value: "Provider test result" },
     { label: "Result date", value: dateValue(result.result_date) },
@@ -155,6 +156,12 @@ export const StageOneHealthRecords = () => {
     void loadRecords();
   }, [loadRecords]);
 
+  const handleViewFile = async (record: StoredRecord) => {
+    if (!record.filePath) return;
+    const opened = await openStoredFile(record.filePath);
+    if (!opened) toast.error("The file could not be opened");
+  };
+
   const handleDelete = async (record: StoredRecord) => {
     if (!window.confirm("Are you sure you want to delete this stored record?"))
       return;
@@ -208,16 +215,14 @@ export const StageOneHealthRecords = () => {
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  {record.fileUrl ? (
-                    <Button variant="outline" size="sm" asChild>
-                      <a
-                        href={record.fileUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        <ExternalLink className="mr-1 h-4 w-4" />
-                        View
-                      </a>
+                  {record.filePath ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void handleViewFile(record)}
+                    >
+                      <ExternalLink className="mr-1 h-4 w-4" />
+                      View
                     </Button>
                   ) : (
                     <Button

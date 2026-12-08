@@ -5,8 +5,8 @@ import { ApiResponse } from "./base";
 // Storage bucket for test result files
 const TEST_RESULTS_BUCKET = "test-results";
 
-// 15 minutes, as committed in DPIA-MHC-2026-STAGE2 section 1.3.
-const SIGNED_URL_EXPIRY = 900;
+const isExternalUrl = (value: string): boolean =>
+  value.startsWith("http://") || value.startsWith("https://");
 
 export interface UploadedTestResult {
   id: string;
@@ -72,38 +72,25 @@ export interface HealthScore {
 
 class HealthDataApi {
   /**
-   * Generate a signed URL for secure file access
-   * URLs expire after 1 hour for security
+   * Read a stored result file through the member's own session.
+   * No signed link is issued, so nothing shareable can outlive a consent
+   * withdrawal or a deletion: access always depends on the live session
+   * and the storage rules at the moment of the request.
    */
-  async getSecureFileUrl(filePath: string): Promise<string | null> {
-    if (!filePath) return null;
+  async downloadStoredFile(filePath: string): Promise<Blob | null> {
+    if (!filePath || isExternalUrl(filePath)) return null;
 
-    // If it's already a full URL (external), return as-is
-    if (filePath.startsWith("http://") || filePath.startsWith("https://")) {
-      // For external URLs, we can't generate signed URLs
-      // Consider migrating to Supabase storage for security
-      return filePath;
-    }
+    const { data, error } = await supabase.storage
+      .from(TEST_RESULTS_BUCKET)
+      .download(filePath);
 
-    try {
-      const { data, error } = await supabase.storage
-        .from(TEST_RESULTS_BUCKET)
-        .createSignedUrl(filePath, SIGNED_URL_EXPIRY);
-
-      if (error) {
-        console.error("Failed to generate signed URL:", error);
-        return null;
-      }
-
-      return data.signedUrl;
-    } catch (error) {
-      console.error("Error generating signed URL:", error);
-      return null;
-    }
+    if (error || !data) return null;
+    return data;
   }
 
   /**
-   * Get uploaded test results with secure file URLs
+   * Get uploaded test results. file_url is the stored file path; open it
+   * with openStoredFile(), never as a link.
    */
   async getUploadedTestResults(
     userId: string,
@@ -114,21 +101,7 @@ class HealthDataApi {
       .eq("user_id", userId)
       .order("test_date", { ascending: false });
 
-    if (error || !data) {
-      return { data, error, count };
-    }
-
-    // Generate signed URLs for file access
-    const resultsWithSignedUrls = await Promise.all(
-      data.map(async (result) => ({
-        ...result,
-        file_url: result.file_url
-          ? await this.getSecureFileUrl(result.file_url)
-          : null,
-      })),
-    );
-
-    return { data: resultsWithSignedUrls, error, count };
+    return { data, error, count };
   }
 
   async getLegacyTestResults(
@@ -140,17 +113,7 @@ class HealthDataApi {
       .eq("user_id", userId)
       .order("result_date", { ascending: false });
 
-    if (error || !data) return { data, error, count };
-
-    const resultsWithSignedUrls = await Promise.all(
-      data.map(async (result) => ({
-        ...result,
-        pdf_url: result.pdf_url
-          ? await this.getSecureFileUrl(result.pdf_url)
-          : null,
-      })),
-    );
-    return { data: resultsWithSignedUrls, error, count };
+    return { data, error, count };
   }
 
   async uploadTestResult(
@@ -174,8 +137,8 @@ class HealthDataApi {
   }
 
   async deleteTestResult(id: string): Promise<ApiResponse<null>> {
-    // Remove the stored file first so previously issued signed links stop
-    // working; the row is only deleted once the object is gone.
+    // Remove the stored file first; the row is only deleted once the object
+    // is gone.
     const { data: row, error: readError } = await supabase
       .from("uploaded_test_results")
       .select("file_url")

@@ -136,7 +136,6 @@ serve(async (req) => {
     }
 
     const userId = user.id;
-    console.log("Authenticated user:", userId);
 
     const body = await req.json();
 
@@ -152,12 +151,6 @@ serve(async (req) => {
 
     const { athleteType, trainingGoals, experience, age, gender } =
       validation.data;
-
-    console.log("Received validated recommendation request:", {
-      athleteType,
-      trainingGoals: trainingGoals.slice(0, 50),
-      experience,
-    });
 
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) {

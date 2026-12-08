@@ -286,7 +286,15 @@ Deno.serve(async (req) => {
 
     const results = await Promise.all(
       parsed.data.items.map(async (item) => {
-        const hit = cacheMap.get(item.id);
+        // Cached rows are served only when the caller's id, provider and URL
+        // match the public catalogue row, so an id alone never reads the cache.
+        const known = knownTests.get(item.id);
+        const belongsToCatalogue = Boolean(
+          known &&
+            known.provider_id === item.provider_id &&
+            normaliseUrl(known.url) === normaliseUrl(item.url),
+        );
+        const hit = belongsToCatalogue ? cacheMap.get(item.id) : undefined;
         if (
           hit &&
           hit.fetched_at &&
@@ -306,13 +314,7 @@ Deno.serve(async (req) => {
           const fresh = await scrapeProductPage(item);
           // Only cache when the caller's id genuinely belongs to this provider
           // and URL in the catalogue — never trust caller-chosen ids.
-          const known = knownTests.get(item.id);
-          if (
-            sb &&
-            known &&
-            known.provider_id === item.provider_id &&
-            normaliseUrl(known.url) === normaliseUrl(item.url)
-          ) {
+          if (sb && known && belongsToCatalogue) {
             await sb.from("popular_test_enrichment_cache").upsert({
               test_id: item.id,
               provider_id: known.provider_id,

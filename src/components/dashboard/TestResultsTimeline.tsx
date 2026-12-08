@@ -16,6 +16,7 @@ import {
 } from "@/api/supabase/healthData.api";
 import { useAuth } from "@/context/AuthContext";
 import { format } from "date-fns";
+import { openStoredFile } from "@/lib/open-stored-file";
 
 export const TestResultsTimeline = () => {
   const { user } = useAuth();
@@ -34,6 +35,12 @@ export const TestResultsTimeline = () => {
       setResults(data || []);
     }
     setLoading(false);
+  };
+
+  const handleViewFile = async (filePath: string | null | undefined) => {
+    if (!filePath) return;
+    const opened = await openStoredFile(filePath);
+    if (!opened) toast.error("The file could not be opened");
   };
 
   useEffect(() => {
@@ -118,14 +125,12 @@ export const TestResultsTimeline = () => {
 
               <div className="flex items-center gap-2">
                 {result.file_url && (
-                  <Button variant="outline" size="sm" asChild>
-                    <a
-                      href={result.file_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      View file
-                    </a>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void handleViewFile(result.file_url)}
+                  >
+                    View file
                   </Button>
                 )}
 

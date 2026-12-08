@@ -2,7 +2,12 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { StageOneHealthRecords } from "../StageOneHealthRecords";
 
-const { deleteTestResult } = vi.hoisted(() => ({ deleteTestResult: vi.fn() }));
+const { deleteTestResult, openStoredFile } = vi.hoisted(() => ({
+  deleteTestResult: vi.fn(),
+  openStoredFile: vi.fn(),
+}));
+
+vi.mock("@/lib/open-stored-file", () => ({ openStoredFile }));
 
 vi.mock("@/context/AuthContext", () => ({
   useAuth: () => ({ user: { id: "user-1" } }),
@@ -22,7 +27,7 @@ vi.mock("@/api/supabase/healthData.api", () => ({
           test_name: "Full blood count",
           test_date: "2026-11-01",
           uploaded_at: "2026-11-02T09:00:00Z",
-          file_url: "https://example.test/signed-result",
+          file_url: "user-1/result.pdf",
           created_at: "2026-11-02T09:00:00Z",
           updated_at: "2026-11-02T09:00:00Z",
         },
@@ -44,6 +49,7 @@ vi.mock("@/api/supabase/healthData.api", () => ({
 describe("stage 1 stored health records", () => {
   beforeEach(() => {
     deleteTestResult.mockReset().mockResolvedValue({ data: null, error: null });
+    openStoredFile.mockReset().mockResolvedValue(true);
     vi.spyOn(window, "confirm").mockReturnValue(true);
   });
 
@@ -56,9 +62,12 @@ describe("stage 1 stored health records", () => {
     expect(document.querySelector('input[type="file"]')).toBeNull();
     expect(screen.queryByRole("button", { name: /upload/i })).toBeNull();
     expect(await screen.findByText("Full blood count")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "View" })).toHaveAttribute(
-      "href",
-      "https://example.test/signed-result",
+    // The file opens through the member's session; no link is rendered that
+    // could be copied and opened after consent is withdrawn.
+    expect(screen.queryByRole("link", { name: "View" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "View" }));
+    await waitFor(() =>
+      expect(openStoredFile).toHaveBeenCalledWith("user-1/result.pdf"),
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));

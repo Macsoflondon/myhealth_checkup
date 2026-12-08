@@ -33,6 +33,12 @@ BEGIN
     'seo_keyword_rankings','seo_page_metrics','siem_export_cursor','soc_incident_events',
     'soc_incidents','sync_heartbeat','user_events','user_sessions','web_vitals'
   ] LOOP
+    -- Skip a policy an earlier, narrower migration already created
+    -- (20261208050000 for scraper_alerts).
+    CONTINUE WHEN EXISTS (
+      SELECT 1 FROM pg_policies
+      WHERE schemaname = 'public' AND tablename = t
+        AND policyname = t || '_read_requires_mfa');
     EXECUTE format(
       'CREATE POLICY %I ON public.%I AS RESTRICTIVE FOR SELECT TO authenticated '
       'USING ((SELECT auth.jwt() ->> ''aal'') = ''aal2'')',
