@@ -1,13 +1,18 @@
--- NOT APPLIED. Drafted by Lovable on 06/12/2026 for Claude to review and apply
--- AFTER 20261206073000 (it uses public.current_user_has_verified_mfa()).
+-- Applied by Claude on 08/12/2026 as version 20261208050450. Drafted by Lovable
+-- on 06/12/2026. Runs after 20261206073000 (it uses
+-- public.current_user_has_verified_mfa()).
+--
+-- clinical_loinc_mappings and clinical_snomed_mappings are NOT in the list
+-- below. Both sit behind biomarker_ddl_guard, which blocked the policy change,
+-- and the lock was not bypassed. Both are admin-only, and private.has_role
+-- already returns false for the admin role unless the JWT is aal2, so their
+-- reads are already gated.
 --
 -- The scanner named four tables, but the same gap exists wherever the app shows
 -- data only after the two-step check while the table's read policy does not
 -- ask for it. Live pg_policies was read on 06/12/2026 to build these lists.
 -- Additive only: restrictive SELECT policies, nothing existing is altered.
 -- Does not touch personal_health_records_enabled() or any stage 2 gate.
-
-BEGIN;
 
 -- 1. Tables whose only readers are admins (every permissive SELECT/ALL policy
 --    is has_role(auth.uid(),'admin')). Admin reads always need aal2.
@@ -18,8 +23,8 @@ BEGIN
   FOREACH t IN ARRAY ARRAY[
     'affiliate_clicks','affiliate_conversions','ai_operation_logs','ai_prompt_versions',
     'ai_vector_index_log','apify_provider_configs','audit_retention_policy',
-    'benchmark_cohort_policies','biomarker_audit_runs','clinical_loinc_mappings',
-    'clinical_reference_ranges','clinical_snomed_mappings','cron_run_log','csp_reports',
+    'benchmark_cohort_policies','biomarker_audit_runs',
+    'clinical_reference_ranges','cron_run_log','csp_reports',
     'edge_function_logs','encryption_keys','engine_audit_log','engine_checkpoints',
     'engine_freezes','engine_runs','funnel_events','ingestion_adapters','ingestion_events',
     'landing_signups','newsletter_subscribers','operational_alerts','os_plugin_settings',
@@ -34,7 +39,7 @@ BEGIN
     'soc_incidents','sync_heartbeat','user_events','user_sessions','web_vitals'
   ] LOOP
     -- Skip a policy an earlier, narrower migration already created
-    -- (20261208050000 for scraper_alerts).
+    -- (20261208050416 for scraper_alerts).
     CONTINUE WHEN EXISTS (
       SELECT 1 FROM pg_policies
       WHERE schemaname = 'public' AND tablename = t
@@ -75,8 +80,6 @@ USING (
   OR (SELECT auth.jwt() ->> 'aal') = 'aal2'
   OR NOT (SELECT public.current_user_has_verified_mfa())
 );
-
-COMMIT;
 
 -- LEFT FOR CLAUDE'S DECISION (not changed here, each needs its own rule):
 --  a. Tables read by admins AND by members for their own rows:

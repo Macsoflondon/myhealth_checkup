@@ -1,4 +1,4 @@
--- NOT APPLIED. Drafted by Lovable on 08/12/2026 for Claude to review and apply.
+-- Applied by Claude on 08/12/2026 as version 20261208050416. Drafted by Lovable.
 --
 -- Security finding lov_finding_0c16edf8b374e90d: an administrator whose session
 -- has not completed the two-step check (aal1) can read public.scraper_alerts
@@ -9,8 +9,11 @@
 -- this table, so nobody else is affected. service_role bypasses RLS, so the
 -- scraper pipeline keeps writing and reading alerts as before.
 --
--- This is the scraper_alerts part of 20261206073100 on its own, so it can be
--- applied first. 20261206073100 skips a policy that already exists.
+-- This is the scraper_alerts part of 20261208050450 on its own, applied first.
+-- 20261208050450 skips a policy that already exists.
+--
+-- Defence in depth: private.has_role already returns false for the admin role
+-- unless the JWT is aal2, so this read was already refused at aal1.
 
 BEGIN;
 
