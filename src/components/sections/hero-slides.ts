@@ -210,9 +210,8 @@ export const HOME_KIT_STILL: HeroStillStep = {
 // "wellness-choice", "healthy-ageing" and "screening-clarity" files are the
 // same photographs with old copy baked in, so they are not used here.
 // Scene boundaries found with ffmpeg scene detection (threshold 0.25) on
-// hero-video-scenes-v2.mp4/.webm: cuts at 5, 10, 15, 20 and 24 s of 32 s.
-// The first 24 s are the original video; the sequence plays the phone scene
-// (20 to 24 s) third. The kit clip appended at 24 to 32 s is not played.
+// the original hero-video-scenes.mp4/.webm: cuts at 5, 10, 15 and 20 s of
+// 24 s. Scenes play in the video's own order.
 export const HERO_STEPS: readonly HeroStep[] = [
   scene("scene-gym", "Woman in the gym, sweating", 0, 5),
   {
@@ -292,7 +291,7 @@ export const HERO_STEPS: readonly HeroStep[] = [
       alt: "Older couple walking through a park carrying yoga mats",
     },
   },
-  scene("scene-phone", "Hand holding a phone at a kitchen table", 20, 24),
+  scene("scene-cooking", "Two dads cooking with their daughter", 10, 15),
   {
     kind: "still",
     id: "cancer-screening",
@@ -331,7 +330,7 @@ export const HERO_STEPS: readonly HeroStep[] = [
       alt: "Woman talking with her doctor in a clinic waiting area",
     },
   },
-  scene("scene-cooking", "Two dads cooking with their daughter", 10, 15),
+  scene("scene-bench", "Woman sitting on the bench", 15, 20),
   {
     kind: "still",
     id: "blood-tests",
@@ -360,7 +359,7 @@ export const HERO_STEPS: readonly HeroStep[] = [
       alt: "Woman jogging along a path at sunrise with a city skyline behind her",
     },
   },
-  scene("scene-bench", "Woman sitting on the bench", 15, 20),
+  scene("scene-phone", "Hand holding a phone at a kitchen table", 20, 24),
   HOME_KIT_STILL,
 ];
 

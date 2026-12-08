@@ -60,25 +60,25 @@ describe("hero sequence data", () => {
       "still:preventative-screening",
       "video:scene-shoelace",
       "still:healthy-ageing",
-      "video:scene-phone",
-      "still:cancer-screening",
       "video:scene-cooking",
-      "still:blood-tests",
+      "still:cancer-screening",
       "video:scene-bench",
+      "still:blood-tests",
+      "video:scene-phone",
       "still:home-test-kits",
     ]);
   });
 
-  it("plays the five scenes of the original video, phone scene third", () => {
+  it("plays the five scenes of the original video in its own order", () => {
     const scenes = HERO_STEPS.flatMap((s) =>
       s.kind === "video" ? [[s.start, s.end]] : [],
     );
     expect(scenes).toEqual([
       [0, 5],
       [5, 10],
-      [20, 24],
       [10, 15],
       [15, 20],
+      [20, 24],
     ]);
   });
 

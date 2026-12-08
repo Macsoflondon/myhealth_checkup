@@ -138,7 +138,7 @@ test.describe("Hero sequence", () => {
     expect(held).toBeLessThanOrEqual(12000);
   });
 
-  test("desktop: the phone scene follows the second still", async ({
+  test("desktop: the cooking scene follows the second still", async ({
     page,
   }) => {
     test.setTimeout(120000);
@@ -148,7 +148,7 @@ test.describe("Hero sequence", () => {
     await expect(stage).toHaveAttribute("data-hero-step", "healthy-ageing", {
       timeout: 60000,
     });
-    await expect(stage).toHaveAttribute("data-hero-step", "scene-phone", {
+    await expect(stage).toHaveAttribute("data-hero-step", "scene-cooking", {
       timeout: 15000,
     });
     await expect(page.locator("h1")).toHaveCount(1);
