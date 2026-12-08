@@ -9592,6 +9592,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      current_user_has_verified_mfa: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       get_apify_token: { Args: Record<PropertyKey, never>; Returns: string }
       get_biomarker_validation_issues: {
         Args: Record<PropertyKey, never>
