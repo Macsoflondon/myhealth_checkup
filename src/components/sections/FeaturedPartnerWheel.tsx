@@ -357,16 +357,19 @@ function KitFace({
                 {
                   fontFamily: HEAD,
                   fontWeight: 600,
-                  fontSize: "max(12px, 3.4cqw)",
-                  letterSpacing: ".02em",
+                  // Sized to the rail so "Goodbody" always fits on one line
+                  // with "Clinic" beneath it, as on the provider's kit box.
+                  fontSize: "4.1cqw",
+                  lineHeight: 1.25,
+                  letterSpacing: ".01em",
                   color: "#0e1b3d",
                   textAlign: "center",
-                  whiteSpace: "normal",
-                  overflowWrap: "anywhere",
+                  whiteSpace: "nowrap",
                 } as React.CSSProperties
               }
             >
-              Goodbody Clinic
+              <span style={{ display: "block" }}>Goodbody</span>
+              <span style={{ display: "block" }}>Clinic</span>
             </div>
           </div>
         </div>
