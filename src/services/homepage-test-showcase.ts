@@ -42,7 +42,7 @@ export async function getHomepageShowcaseTests() {
         },
       ];
     });
-    return selectHomepageProviderTests(candidates).map((test) => ({
+    return selectHomepageProviderTests(candidates, 27).map((test) => ({
       ...test,
       provider_name: getProviderName(test.provider_id),
       category: test.category_primary,

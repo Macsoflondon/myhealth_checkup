@@ -25,6 +25,29 @@ export interface ShowcaseCandidate {
   popularity_rank?: number | null;
 }
 
+/** Reserve the upper selection before allocating distinct general listings. */
+export function selectHomepageTestSections<T extends ShowcaseCandidate>(
+  tests: readonly T[],
+): { weekly: T[]; general: T[] } {
+  const weekly = selectHomepageProviderTests(tests);
+  const ids = new Set(weekly.map((test) => test.id));
+  const identities = new Set(
+    weekly.map(
+      (test) => `${test.provider_id}:${test.test_name.trim().toLowerCase()}`,
+    ),
+  );
+  const general = selectHomepageProviderTests(
+    tests.filter(
+      (test) =>
+        !ids.has(test.id) &&
+        !identities.has(
+          `${test.provider_id}:${test.test_name.trim().toLowerCase()}`,
+        ),
+    ),
+  );
+  return { weekly, general };
+}
+
 export function selectHomepageProviderTests<T extends ShowcaseCandidate>(
   tests: readonly T[],
   limit = 9,

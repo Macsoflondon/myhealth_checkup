@@ -3,6 +3,7 @@ import type { CollectionFeeType } from "@/lib/comparisonFormat";
 import { mergeActiveRows, toViewPricing } from "@/lib/viewPricing";
 import { homepageShowcaseQueryOptions } from "@/services/homepage-test-showcase";
 import { useTestDetailsByIds } from "./useTestDetailsByIds";
+import { selectHomepageTestSections } from "@/lib/homepage-provider-selection";
 
 export interface HeroPopularTest {
   id: string;
@@ -81,7 +82,7 @@ export function useHeroPopularTests() {
     ...homepageShowcaseQueryOptions,
     select: (tests): HeroPopularTest[] =>
       mapHeroRows(
-        tests,
+        selectHomepageTestSections(tests).weekly,
         new Map(tests.map((test) => [test.id, toViewPricing(test)])),
       ),
   });

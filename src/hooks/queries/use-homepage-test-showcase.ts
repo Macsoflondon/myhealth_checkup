@@ -2,12 +2,13 @@ import { useQuery } from "@tanstack/react-query";
 import { homepageShowcaseQueryOptions } from "@/services/homepage-test-showcase";
 import type { PopularTest } from "@/hooks/usePopularTestsFromDatabase";
 import type { CollectionFeeType } from "@/lib/comparisonFormat";
+import { selectHomepageTestSections } from "@/lib/homepage-provider-selection";
 
 export function useHomepagePopularShowcase() {
   return useQuery({
     ...homepageShowcaseQueryOptions,
     select: (tests): PopularTest[] =>
-      tests.map((test) => ({
+      selectHomepageTestSections(tests).general.map((test) => ({
         id: test.id,
         test_name: test.test_name,
         provider_id: test.provider_id,

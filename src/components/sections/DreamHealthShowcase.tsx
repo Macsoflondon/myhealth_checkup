@@ -187,8 +187,8 @@ const DreamHealthShowcase = () => {
           Find your perfect test match
         </h2>
         <p className="mt-4 text-base lg:text-lg text-[#081129]/70 max-w-2xl mx-auto whitespace-pre-line">
-          Compare provider-listed popular tests and unranked catalogue
-          selections.
+          Explore more provider-listed popular tests and unranked catalogue
+          selections, separate from our tests of the week.
         </p>
         <div className="mt-6 flex justify-center">
           <button

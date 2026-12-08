@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   HOMEPAGE_PROVIDER_IDS,
   selectHomepageProviderTests,
+  selectHomepageTestSections,
   type ShowcaseCandidate,
 } from "./homepage-provider-selection";
 
@@ -28,6 +29,26 @@ const candidates: ShowcaseCandidate[] = HOMEPAGE_PROVIDER_IDS.flatMap(
 );
 
 describe("homepage provider coverage", () => {
+  it("allocates different tests to the weekly and general sections", () => {
+    const { weekly, general } = selectHomepageTestSections(candidates);
+    expect(weekly).toHaveLength(9);
+    expect(general).toHaveLength(9);
+    expect(general.map((test) => test.provider_id)).toEqual([
+      ...HOMEPAGE_PROVIDER_IDS,
+    ]);
+    expect(
+      general.every((test) => !weekly.some((upper) => upper.id === test.id)),
+    ).toBe(true);
+    expect(general.every((test) => test.is_popular === false)).toBe(true);
+  });
+  it("does not reuse a weekly test when no alternative is available", () => {
+    const { weekly, general } = selectHomepageTestSections([
+      candidates[0],
+      { ...candidates[0], id: "duplicate-row" },
+    ]);
+    expect(weekly).toHaveLength(1);
+    expect(general).toEqual([]);
+  });
   it("represents all nine providers by default without excluding EDGE", () => {
     const selected = selectHomepageProviderTests(candidates);
     expect(selected).toHaveLength(9);
