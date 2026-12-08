@@ -47,6 +47,7 @@
 
 - Randox scrapers share their pure sample parser under `_shared/scrape`, because edge deployment bundles include shared files but not sibling function folders.
 
+- The homepage hero plays the step list in `hero-slides.ts` (video scenes by start/end time, stills by hold time); the H1 block stays mounted for every step, other headlines are plain text, and photos with baked-in copy are never used. Why: one H1, live text and no extra video files.
 - Homepage bands use the hero's available outer width and homepage-section-inner for shared gutters; the featured partner is not hidden behind a lazy-mount reveal, so empty navy reservations cannot precede its heading.
 
 - Test-card pictures share TestCardImage and use source product URLs with a neutral failure fallback; provider identity logos remain separate so image behaviour cannot drift across listings.

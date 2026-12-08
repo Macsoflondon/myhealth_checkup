@@ -1302,6 +1302,24 @@ body {
     will-change: transform;
   }
 }
+/* Home test kit hero section: slow zoom from 100% to 108%. Not applied
+   for visitors who prefer reduced motion. */
+@keyframes hero-kit-zoom {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.08);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hero-kit-zoom {
+    animation: hero-kit-zoom 10s ease-out forwards;
+  }
+  .hero-kit-zoom[data-paused="true"] {
+    animation-play-state: paused;
+  }
+}
 /* Hero slide responsive focal points (per-slide via CSS vars) */
 .hero-slide {
   object-position: var(--pos-m, center center);

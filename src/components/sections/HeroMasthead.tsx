@@ -1,22 +1,71 @@
-import { useState, useEffect, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Pause, Play } from "lucide-react";
 
 import BrowseByCategoryBar from "@/components/layout/BrowseByCategoryBar";
 import { DesktopCategoryToolbar } from "@/components/layout/DesktopCategoryToolbar";
 
 import {
   HERO_COPY,
+  HERO_CROSSFADE_MS,
   HERO_POSTER_SRC,
   HERO_POSTER_WEBP_SRCSET,
+  HERO_STILL_HOLD_MS,
   FIRST_SLIDE_AVIF_SRCSET,
   FIRST_SLIDE_LQIP,
+  heroSequence,
+  nextHeroIndex,
+  type HeroStillStep,
+  type HeroStep,
 } from "@/components/sections/hero-slides";
 import heroVideoMp4 from "@/assets/hero/hero-video.mp4.asset.json";
 import heroVideoWebm from "@/assets/hero/hero-video.webm.asset.json";
 
-/** Normal speed: half speed made still scenes look frozen. */
-const HERO_PLAYBACK_RATE = 1;
+/** "pending" until the browser has been asked what it can take. */
+type HeroMode = "pending" | "video" | "stills";
+
+const TICK_MS = 200;
+/** Stop a scene just before its last frame so the next scene never flashes. */
+const SCENE_END_MARGIN = 0.05;
+
+const isStill = (step: HeroStep | undefined): step is HeroStillStep =>
+  step?.kind === "still";
+
+const copyLayout = (align: "left" | "right", overPhoto = false): string =>
+  [
+    // Daylight photos need a stronger top wash on phones to keep copy legible.
+    overPhoto
+      ? "items-start pt-16 bg-gradient-to-b from-brand-navy/85 via-brand-navy/55 to-transparent"
+      : "items-start pt-16 bg-gradient-to-b from-brand-navy/70 via-brand-navy/25 to-transparent",
+    align === "right"
+      ? "sm:bg-gradient-to-l sm:from-brand-navy/90 sm:via-brand-navy/50 sm:to-transparent justify-end text-right"
+      : "sm:bg-gradient-to-r sm:from-brand-navy/90 sm:via-brand-navy/50 sm:to-transparent justify-start text-left",
+  ].join(" ");
+
+const COPY_SHELL =
+  "pointer-events-none absolute inset-0 z-10 flex px-5 transition-opacity ease-in-out sm:items-center sm:px-10 sm:pb-0 sm:pt-0 md:px-12 lg:px-16 xl:px-20";
+const COPY_BOX =
+  "@container w-full max-w-4xl text-primary-foreground sm:w-[var(--copy-width-t)] sm:min-w-[19rem] lg:w-[var(--copy-width-d)]";
+const EYEBROW =
+  "mb-3 whitespace-nowrap text-xs font-bold uppercase tracking-[0.18em] text-brand-turquoise sm:text-sm";
+const HEADLINE =
+  "font-display text-[clamp(1.5rem,10cqw,3.5rem)] font-extrabold leading-[1.12]";
+const SUPPORTING =
+  "mt-3 max-w-[40ch] text-[clamp(0.875rem,3.4cqw,1.125rem)] [text-wrap:pretty] font-medium leading-relaxed text-primary-foreground/90 sm:mt-4";
+
+function BrandRule({ right }: { right: boolean }) {
+  return (
+    <div
+      aria-hidden
+      className={`mt-4 flex h-1 w-28 overflow-hidden rounded-full sm:mt-5 sm:w-36 ${right ? "ml-auto" : ""}`}
+    >
+      <span className="w-2/3 bg-brand-turquoise" />
+      <span className="w-1/3 bg-brand-pink" />
+    </div>
+  );
+}
 
 export default function HeroMasthead() {
+  const stageRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const posterRef = useRef<HTMLImageElement>(null);
   const [posterLoaded, setPosterLoaded] = useState(false);
@@ -24,11 +73,28 @@ export default function HeroMasthead() {
     // The photo can finish loading before hydration attaches onLoad.
     if (posterRef.current?.complete) setPosterLoaded(true);
   }, []);
-  // The ~3.6 MB loop is fetched only after the page has loaded and the
-  // browser is idle, so it never competes with the HTML, CSS, scripts and the
-  // hero photo for bandwidth. Until it is playing, the responsive photo below
-  // (AVIF/WebP, 11-60 KB) is the visible hero and the LCP element.
-  const [videoAllowed, setVideoAllowed] = useState(false);
+
+  const [mode, setMode] = useState<HeroMode>("pending");
+  const [reducedMotion, setReducedMotion] = useState(false);
+  // Nothing beyond the first photo is fetched until the page has loaded and
+  // the browser is idle, so the video and the later stills never compete with
+  // the HTML, CSS, scripts and the first-paint photo (the LCP element).
+  const [idleReady, setIdleReady] = useState(false);
+  /** -1 is the first-paint photo; otherwise an index into `sequence`. */
+  const [index, setIndex] = useState(-1);
+  const [previousStillId, setPreviousStillId] = useState<string | null>(null);
+  const [mountedStills, setMountedStills] = useState<readonly string[]>([]);
+  const [userPaused, setUserPaused] = useState(false);
+  const [tabVisible, setTabVisible] = useState(true);
+  const [onScreen, setOnScreen] = useState(true);
+  const [videoFaded, setVideoFaded] = useState(false);
+
+  const running = !userPaused && tabVisible && onScreen;
+  const sequence = useMemo(
+    () => (mode === "pending" ? [] : heroSequence(mode === "video")),
+    [mode],
+  );
+  const step = index >= 0 ? sequence[index] : undefined;
 
   useEffect(() => {
     const connection = (
@@ -36,22 +102,21 @@ export default function HeroMasthead() {
         connection?: { saveData?: boolean; effectiveType?: string };
       }
     ).connection;
-    // The still photo is the whole hero (no <video>, no source, no preload)
-    // below the md breakpoint, for reduced-motion visitors, with Save-Data on,
-    // or on 2G-class connections. Approved by the owner on 27/11/2026: the
-    // phone loop cost ~0.9 MB per visit for a background effect.
-    if (
+    const reduce = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    setReducedMotion(reduce);
+    // No <video>, no source and no preload below the md breakpoint, for
+    // reduced-motion visitors, with Save-Data on, or on 2G-class connections.
+    // Approved by the owner on 27/11/2026: the phone loop cost ~0.9 MB per
+    // visit for a background effect. Those visitors get the stills only.
+    const noVideo =
       !window.matchMedia("(min-width: 768px)").matches ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
-      connection?.saveData ||
-      /(^|-)2g$/.test(connection?.effectiveType ?? "")
-    ) {
-      return;
-    }
-    // Mount the <video> (which starts the download) only once the window
-    // load event has fired and the main thread is idle. Setting this straight
-    // after hydration started the loop download while scripts and the hero
-    // photo were still loading, which delayed the page on mobile networks.
+      reduce ||
+      Boolean(connection?.saveData) ||
+      /(^|-)2g$/.test(connection?.effectiveType ?? "");
+    setMode(noVideo ? "stills" : "video");
+
     const idleWindow = window as Window & {
       requestIdleCallback?: (
         cb: () => void,
@@ -63,7 +128,7 @@ export default function HeroMasthead() {
     let idleHandle: number | undefined;
     let timer: number | undefined;
     const allow = () => {
-      if (!cancelled) setVideoAllowed(true);
+      if (!cancelled) setIdleReady(true);
     };
     const scheduleWhenIdle = () => {
       if (idleWindow.requestIdleCallback) {
@@ -82,52 +147,185 @@ export default function HeroMasthead() {
     };
   }, []);
 
+  // Pause while the tab is hidden or the hero is scrolled out of view.
+  useEffect(() => {
+    const onVisibility = () =>
+      setTabVisible(document.visibilityState !== "hidden");
+    onVisibility();
+    document.addEventListener("visibilitychange", onVisibility);
+    const stage = stageRef.current;
+    let observer: IntersectionObserver | undefined;
+    if (stage && "IntersectionObserver" in window) {
+      observer = new IntersectionObserver((entries) => {
+        const entry = entries[entries.length - 1];
+        if (entry) setOnScreen(entry.isIntersecting);
+      });
+      observer.observe(stage);
+    }
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      observer?.disconnect();
+    };
+  }, []);
+
+  const advance = useCallback(() => {
+    setIndex((current) => {
+      const leaving = current >= 0 ? sequence[current] : undefined;
+      setPreviousStillId(isStill(leaving) ? leaving.id : null);
+      return nextHeroIndex(current, sequence.length);
+    });
+  }, [sequence]);
+
+  // Release the outgoing still once the incoming one has faded in over it.
+  useEffect(() => {
+    if (previousStillId === null) return;
+    const timer = window.setTimeout(
+      () => setPreviousStillId(null),
+      HERO_CROSSFADE_MS + 50,
+    );
+    return () => window.clearTimeout(timer);
+  }, [previousStillId, index]);
+
+  // Mount the current still and the one after it, never further ahead.
+  useEffect(() => {
+    if (!idleReady || sequence.length === 0) return;
+    const wanted: string[] = [];
+    if (isStill(step)) wanted.push(step.id);
+    for (let offset = 1; offset <= sequence.length; offset += 1) {
+      const candidate =
+        sequence[(Math.max(index, -1) + offset) % sequence.length];
+      if (isStill(candidate)) {
+        wanted.push(candidate.id);
+        break;
+      }
+    }
+    setMountedStills((mounted) => {
+      const missing = wanted.filter((id) => !mounted.includes(id));
+      return missing.length === 0 ? mounted : [...mounted, ...missing];
+    });
+  }, [idleReady, index, sequence, step]);
+
+  // Hold timer for the first-paint photo (stills mode) and every still. It
+  // counts only while the rotation is running, so pausing keeps the place.
+  const elapsedRef = useRef(0);
+  useEffect(() => {
+    elapsedRef.current = 0;
+  }, [index, mode]);
+  const holdMs =
+    mode === "stills" && index === -1
+      ? HERO_STILL_HOLD_MS
+      : isStill(step)
+        ? step.holdMs
+        : null;
+  useEffect(() => {
+    if (holdMs === null || !running) return;
+    const timer = window.setInterval(() => {
+      elapsedRef.current += TICK_MS;
+      if (elapsedRef.current >= holdMs) {
+        elapsedRef.current = 0;
+        advance();
+      }
+    }, TICK_MS);
+    return () => window.clearInterval(timer);
+  }, [advance, holdMs, running]);
+
+  // Video mode starts with scene 1 as soon as the video may load. Its first
+  // frame is the first-paint photo, so the start is seamless.
+  const videoMounted = mode === "video" && idleReady;
+  useEffect(() => {
+    if (videoMounted && index === -1) setIndex(0);
+  }, [videoMounted, index]);
+
+  const enteredSceneRef = useRef(-1);
   useEffect(() => {
     const video = videoRef.current;
-    if (!video || !videoAllowed) return;
+    if (!video || !videoMounted) return;
     // iOS Safari only autoplays when the muted attribute is present in the
     // DOM; React's `muted` prop sets the property but not the attribute.
     video.setAttribute("muted", "");
     video.muted = true;
     video.defaultMuted = true;
-    video.defaultPlaybackRate = HERO_PLAYBACK_RATE;
-    video.playbackRate = HERO_PLAYBACK_RATE;
-    const resume = () => {
+
+    if (step?.kind !== "video") {
+      video.pause();
+      enteredSceneRef.current = -1;
+      // Once the still has faded in over the video, cue the next scene
+      // underneath so it is ready when the still fades out.
+      const upcoming = sequence
+        .slice(index + 1)
+        .concat(sequence.slice(0, Math.max(index, 0)))
+        .find((s) => s.kind === "video");
+      if (upcoming?.kind !== "video") return;
+      const timer = window.setTimeout(() => {
+        video.currentTime = upcoming.start;
+      }, HERO_CROSSFADE_MS + 100);
+      return () => window.clearTimeout(timer);
+    }
+
+    if (enteredSceneRef.current !== index) {
+      enteredSceneRef.current = index;
+      if (Math.abs(video.currentTime - step.start) > SCENE_END_MARGIN) {
+        video.currentTime = step.start;
+      }
+      setVideoFaded(false);
+    }
+    if (!running) {
+      video.pause();
+      return;
+    }
+
+    const play = () => {
       if (video.paused) void video.play().catch(() => undefined);
     };
-    // Low-power modes can refuse the first play(); retry once data is ready,
-    // when the tab is shown again, and on the visitor's first interaction.
-    const onVisible = () => {
-      if (document.visibilityState === "visible") resume();
-    };
-    const interactionEvents = [
-      "pointerdown",
-      "touchstart",
-      "scroll",
-      "keydown",
-    ] as const;
-    video.addEventListener("canplay", resume);
-    video.addEventListener("pause", onVisible);
-    document.addEventListener("visibilitychange", onVisible);
+    // Low-power modes can refuse the first play(); retry once data is ready
+    // and on the visitor's first interaction.
+    const interactionEvents = ["pointerdown", "touchstart", "keydown"] as const;
+    video.addEventListener("canplay", play);
     for (const e of interactionEvents)
-      window.addEventListener(e, resume, { passive: true });
-    resume();
-    return () => {
-      video.removeEventListener("canplay", resume);
-      video.removeEventListener("pause", onVisible);
-      document.removeEventListener("visibilitychange", onVisible);
-      for (const e of interactionEvents) window.removeEventListener(e, resume);
-    };
-  }, [videoAllowed]);
+      window.addEventListener(e, play, { passive: true });
+    play();
 
-  const mobilePlacement =
-    HERO_COPY.copyPlacementMobile === "bottom"
-      ? "items-end pb-20 bg-gradient-to-t from-brand-navy/75 via-brand-navy/30 to-transparent"
-      : "items-start pt-16 bg-gradient-to-b from-brand-navy/70 via-brand-navy/25 to-transparent";
-  const desktopGradient =
-    HERO_COPY.align === "right"
-      ? "sm:bg-gradient-to-l sm:from-brand-navy/90 sm:via-brand-navy/50 sm:to-transparent"
-      : "sm:bg-gradient-to-r sm:from-brand-navy/90 sm:via-brand-navy/50 sm:to-transparent";
+    let frame = 0;
+    let fadeTimer: number | undefined;
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      video.pause();
+      const following = sequence[nextHeroIndex(index, sequence.length)];
+      if (following?.kind === "video") {
+        // Scene to scene: fade the video out to the photo beneath, then
+        // start the next scene as it fades back in.
+        setVideoFaded(true);
+        fadeTimer = window.setTimeout(advance, HERO_CROSSFADE_MS);
+      } else {
+        advance();
+      }
+    };
+    const watch = () => {
+      if (video.ended || video.currentTime >= step.end - SCENE_END_MARGIN) {
+        finish();
+        return;
+      }
+      frame = window.requestAnimationFrame(watch);
+    };
+    frame = window.requestAnimationFrame(watch);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      if (fadeTimer !== undefined && !finished) window.clearTimeout(fadeTimer);
+      video.removeEventListener("canplay", play);
+      for (const e of interactionEvents) window.removeEventListener(e, play);
+    };
+  }, [advance, index, running, sequence, step, videoMounted]);
+
+  const stills = useMemo(() => heroSequence(false).filter(isStill), []);
+  const activeStill = isStill(step) ? step : undefined;
+  const mainCopyActive = !activeStill || activeStill.usesMainHeading;
+  const mainSupporting = activeStill?.usesMainHeading
+    ? activeStill.copy.supportingCopy
+    : HERO_COPY.supportingCopy;
+  const fade = { transitionDuration: `${HERO_CROSSFADE_MS}ms` };
+  const mainRight = HERO_COPY.align === "right";
 
   return (
     <section className="rounded-t-none rounded-b-none overflow-visible bg-[#081129] md:bg-white border-0 sm:border sm:border-b-0 sm:border-white/10 md:border-0 shadow-[0_30px_80px_rgba(8,17,41,0.10)] md:shadow-none px-3 sm:px-6 md:px-0 pt-0 pb-0 min-h-[68svh] sm:min-h-[100svh] flex flex-col">
@@ -147,7 +345,14 @@ export default function HeroMasthead() {
         className="order-2 -mx-3 sm:-mx-6 md:mx-0 h-0 bg-white"
       />
 
-      <div className="relative overflow-hidden mt-0 -mx-3 sm:-mx-6 md:mx-0 flex-1 min-h-[34svh] sm:min-h-0 bg-[#081129] order-3 pb-16 md:pb-20 md:rounded-2xl md:border md:border-[rgba(34,192,212,0.35)] md:shadow-[0_0_0_1px_rgba(34,192,212,0.20),0_8px_28px_rgba(34,192,212,0.18)]">
+      <div
+        ref={stageRef}
+        data-testid="hero-stage"
+        data-hero-mode={mode}
+        data-hero-step={step?.id ?? "first-photo"}
+        data-hero-running={running ? "true" : "false"}
+        className="relative overflow-hidden mt-0 -mx-3 sm:-mx-6 md:mx-0 flex-1 min-h-[34svh] sm:min-h-0 bg-[#081129] order-3 pb-16 md:pb-20 md:rounded-2xl md:border md:border-[rgba(34,192,212,0.35)] md:shadow-[0_0_0_1px_rgba(34,192,212,0.20),0_8px_28px_rgba(34,192,212,0.18)]"
+      >
         {/* Blurred LQIP + gradient placeholder — fades out once the poster paints */}
         <div
           aria-hidden
@@ -168,13 +373,13 @@ export default function HeroMasthead() {
           data-testid="hero-slide-1"
           data-active="true"
         >
-          {/* The whole video area links to the live site. */}
+          {/* The whole stage links to the live site. */}
           <a
             href="https://myhealthcheckup.co.uk"
             aria-label="myhealth checkup — visit myhealthcheckup.co.uk"
             className="hero-slide absolute inset-0 block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-turquoise"
           >
-            {/* Hero photo: visible from first paint and the LCP element. The
+            {/* First photo: visible from first paint and the LCP element. The
                 route head preloads the matching AVIF candidate. */}
             <picture>
               <source
@@ -201,64 +406,163 @@ export default function HeroMasthead() {
                 className="absolute inset-0 h-full w-full object-cover object-[80%_center] sm:object-center"
               />
             </picture>
-            {videoAllowed && (
+            {videoMounted && (
               <video
                 ref={videoRef}
-                className={`absolute inset-0 h-full w-full object-cover object-[80%_center] sm:object-center`}
+                data-testid="hero-video"
+                className={`absolute inset-0 h-full w-full object-cover object-[80%_center] transition-opacity ease-in-out sm:object-center ${videoFaded ? "opacity-0" : "opacity-100"}`}
+                style={fade}
                 muted
-                loop
                 playsInline
-                autoPlay
                 preload="metadata"
                 aria-hidden
+                onError={() => {
+                  setIndex(-1);
+                  setMode("stills");
+                }}
               >
                 <source src={heroVideoMp4.url} type="video/mp4" />
                 <source src={heroVideoWebm.url} type="video/webm" />
               </video>
             )}
+            {stills.map((still) => {
+              const active = activeStill?.id === still.id;
+              // The outgoing still stays opaque beneath the incoming one, so
+              // a still-to-still change never shows the layer below.
+              const held =
+                !active && previousStillId === still.id && Boolean(activeStill);
+              // Keeps zooming while it fades out, so it never snaps back.
+              const zooming =
+                still.zoom &&
+                !reducedMotion &&
+                (active || previousStillId === still.id);
+              return (
+                <div
+                  key={still.id}
+                  data-testid={`hero-still-${still.id}`}
+                  data-active={active ? "true" : "false"}
+                  className={`absolute inset-0 overflow-hidden transition-opacity ease-in-out ${active ? "z-[2] opacity-100" : held ? "z-[1] opacity-100" : "z-[1] opacity-0"}`}
+                  style={fade}
+                >
+                  {mountedStills.includes(still.id) ? (
+                    <picture>
+                      {still.image.mobile ? (
+                        <>
+                          <source
+                            media="(max-width: 767px)"
+                            type="image/avif"
+                            srcSet={still.image.mobile.avifSrcSet}
+                            sizes="100vw"
+                          />
+                          <source
+                            media="(max-width: 767px)"
+                            type="image/webp"
+                            srcSet={still.image.mobile.webpSrcSet}
+                            sizes="100vw"
+                          />
+                        </>
+                      ) : null}
+                      <source
+                        type="image/avif"
+                        srcSet={still.image.avifSrcSet}
+                        sizes="100vw"
+                      />
+                      <source
+                        type="image/webp"
+                        srcSet={still.image.webpSrcSet}
+                        sizes="100vw"
+                      />
+                      <img
+                        src={still.image.src}
+                        alt={still.image.alt}
+                        width={1200}
+                        height={675}
+                        sizes="100vw"
+                        loading="lazy"
+                        decoding="async"
+                        data-zoom={zooming ? "true" : "false"}
+                        data-paused={running ? "false" : "true"}
+                        className={`absolute inset-0 h-full w-full object-cover object-center ${zooming ? "hero-kit-zoom" : ""}`}
+                      />
+                    </picture>
+                  ) : null}
+                </div>
+              );
+            })}
           </a>
 
+          {/* Main copy: the page's only H1. It stays in the document for the
+              whole rotation; nothing here is a live region, so screen readers
+              are not interrupted when the step changes. */}
           <div
-            className={`pointer-events-none absolute inset-0 z-10 flex px-5 sm:items-center sm:px-10 sm:pb-0 sm:pt-0 md:px-12 lg:px-16 xl:px-20 ${mobilePlacement} ${desktopGradient} ${HERO_COPY.align === "right" ? "justify-end text-right" : "justify-start text-left"}`}
+            data-testid="hero-copy-main"
+            data-active={mainCopyActive ? "true" : "false"}
+            className={`${COPY_SHELL} ${copyLayout(HERO_COPY.align ?? "left")} ${mainCopyActive ? "opacity-100" : "opacity-0"}`}
+            style={fade}
           >
-            <div className="@container w-full max-w-4xl text-primary-foreground sm:w-[var(--copy-width-t)] sm:min-w-[19rem] lg:w-[var(--copy-width-d)]">
-              {HERO_COPY.eyebrow ? (
-                <p className="mb-3 whitespace-nowrap text-xs font-bold uppercase tracking-[0.18em] text-brand-turquoise sm:text-sm">
-                  {HERO_COPY.eyebrow}
-                </p>
-              ) : null}
-              <h1 className="font-display text-[clamp(1.5rem,10cqw,3.5rem)] font-extrabold leading-[1.12]">
-                {HERO_COPY.headlineLines
-                  ? HERO_COPY.headlineLines.map((line) => (
-                      <span key={line} className="block whitespace-nowrap">
-                        {line}{" "}
-                      </span>
-                    ))
-                  : HERO_COPY.headline}
+            <div className={COPY_BOX}>
+              <p className={EYEBROW}>{HERO_COPY.eyebrow}</p>
+              <h1 className={HEADLINE}>
+                {(HERO_COPY.headlineLines ?? []).map((line) => (
+                  <span key={line} className="block whitespace-nowrap">
+                    {line}{" "}
+                  </span>
+                ))}
               </h1>
-              {HERO_COPY.supportingCopy ? (
-                <p
-                  className={`mt-3 max-w-[40ch] text-[clamp(0.875rem,3.4cqw,1.125rem)] [text-wrap:pretty] font-medium leading-relaxed text-primary-foreground/90 sm:mt-4 ${
-                    HERO_COPY.align === "right" ? "ml-auto" : ""
-                  }`}
-                >
-                  {HERO_COPY.supportingCopy}
-                </p>
-              ) : null}
-              <div
-                aria-hidden
-                className={`mt-4 flex h-1 w-28 overflow-hidden rounded-full sm:mt-5 sm:w-36 ${
-                  HERO_COPY.align === "right" ? "ml-auto" : ""
-                }`}
-              >
-                <span className="w-2/3 bg-brand-turquoise" />
-                <span className="w-1/3 bg-brand-pink" />
-              </div>
+              <p className={`${SUPPORTING} ${mainRight ? "ml-auto" : ""}`}>
+                {mainSupporting}
+              </p>
+              <BrandRule right={mainRight} />
             </div>
           </div>
+
+          {stills
+            .filter((still) => !still.usesMainHeading)
+            .map((still) => {
+              const active = activeStill?.id === still.id;
+              const right = still.copy.align === "right";
+              return (
+                <div
+                  key={still.id}
+                  data-testid={`hero-copy-${still.id}`}
+                  data-active={active ? "true" : "false"}
+                  className={`${COPY_SHELL} ${copyLayout(still.copy.align, true)} ${active ? "opacity-100" : "opacity-0"}`}
+                  style={fade}
+                >
+                  <div className={COPY_BOX}>
+                    <p className={EYEBROW}>{still.copy.eyebrow}</p>
+                    <p className={HEADLINE}>
+                      {still.copy.headlineLines.map((line) => (
+                        <span key={line} className="block whitespace-nowrap">
+                          {line}{" "}
+                        </span>
+                      ))}
+                    </p>
+                    <p className={`${SUPPORTING} ${right ? "ml-auto" : ""}`}>
+                      {still.copy.supportingCopy}
+                    </p>
+                    <BrandRule right={right} />
+                  </div>
+                </div>
+              );
+            })}
         </div>
 
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#081129]/10 via-transparent to-[#081129]/15" />
+
+        {/* Visible stop/start for the rotation (WCAG 2.2.2). */}
+        <button
+          type="button"
+          onClick={() => setUserPaused((paused) => !paused)}
+          aria-label={userPaused ? "Play hero rotation" : "Pause hero rotation"}
+          className="absolute bottom-4 left-4 z-20 inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/40 bg-brand-navy/70 text-primary-foreground backdrop-blur-sm transition-colors hover:bg-brand-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-turquoise md:bottom-6 md:left-6"
+        >
+          {userPaused ? (
+            <Play aria-hidden className="h-5 w-5" />
+          ) : (
+            <Pause aria-hidden className="h-5 w-5" />
+          )}
+        </button>
 
         {/* Turquoise section dividers — inside the rounded stage so they stop at the curve */}
         <div className="absolute top-0 inset-x-0 w-full max-w-none z-10 border-t-2 border-[#22c0d4]" />

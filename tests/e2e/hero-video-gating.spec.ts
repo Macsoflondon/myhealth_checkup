@@ -1,8 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
 
 /**
- * The hero loop is a desktop-only enhancement. Phones (below md), reduced-
- * motion visitors and Save-Data visitors get the still photo only: no <video>
+ * The hero video scenes are a desktop-only enhancement. Phones (below md),
+ * reduced-motion visitors and Save-Data visitors get photos only: no <video>
  * element and no video request at all.
  */
 
@@ -77,9 +77,120 @@ test.describe("Hero video gating", () => {
     expect(videos).toEqual([]);
   });
 
-  test("desktop keeps the video loop", async ({ page }) => {
+  test("desktop plays the existing video as scenes, not a loop", async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto("/");
-    await expect(page.locator("video")).toHaveCount(1, { timeout: 15000 });
+    const video = page.locator("video");
+    await expect(video).toHaveCount(1, { timeout: 15000 });
+    await expect(video).not.toHaveAttribute("loop", /.*/);
+    await expect(page.getByTestId("hero-stage")).toHaveAttribute(
+      "data-hero-step",
+      "scene-gym",
+    );
+  });
+});
+
+test.describe("Hero sequence", () => {
+  const STILLS = [
+    "preventative-screening",
+    "healthy-ageing",
+    "cancer-screening",
+    "blood-tests",
+    "home-test-kits",
+  ];
+
+  test("keeps one H1 from first paint", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/");
+    await expect(page.locator("h1")).toHaveCount(1);
+    await expect(
+      page.getByRole("heading", {
+        level: 1,
+        name: "Compare private blood tests.",
+      }),
+    ).toBeVisible();
+  });
+
+  test("desktop: scene 1 plays once, then the first still holds 12 seconds", async ({
+    page,
+  }) => {
+    test.setTimeout(60000);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/");
+    const stage = page.getByTestId("hero-stage");
+    await expect(stage).toHaveAttribute("data-hero-step", "scene-gym", {
+      timeout: 15000,
+    });
+    await expect(stage).toHaveAttribute(
+      "data-hero-step",
+      "preventative-screening",
+      { timeout: 12000 },
+    );
+    const shownAt = Date.now();
+    await expect(page.locator("h1")).toHaveCount(1);
+    await expect(stage).toHaveAttribute("data-hero-step", "scene-shoelace", {
+      timeout: 15000,
+    });
+    const held = Date.now() - shownAt;
+    expect(held).toBeGreaterThanOrEqual(11000);
+    expect(held).toBeLessThanOrEqual(14000);
+  });
+
+  test("phone: stills rotate in order with no video", async ({ page }) => {
+    test.setTimeout(90000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const videos = trackVideoRequests(page);
+    await page.goto("/");
+    const stage = page.getByTestId("hero-stage");
+    await expect(stage).toHaveAttribute("data-hero-mode", "stills");
+    for (const id of STILLS) {
+      await expect(stage).toHaveAttribute("data-hero-step", id, {
+        timeout: 14000,
+      });
+    }
+    await expect(page.locator("video")).toHaveCount(0);
+    expect(videos).toEqual([]);
+  });
+
+  test("pause control stops and restarts the rotation", async ({ page }) => {
+    test.setTimeout(60000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    const stage = page.getByTestId("hero-stage");
+    await expect(stage).toHaveAttribute("data-hero-mode", "stills");
+    await page.getByRole("button", { name: "Pause hero rotation" }).click();
+    await expect(stage).toHaveAttribute("data-hero-running", "false");
+    // Longer than one hold: the step must not change while paused.
+    await page.waitForTimeout(13000);
+    await expect(stage).toHaveAttribute("data-hero-step", "first-photo");
+    await page.getByRole("button", { name: "Play hero rotation" }).click();
+    await expect(stage).toHaveAttribute(
+      "data-hero-step",
+      "preventative-screening",
+      { timeout: 14000 },
+    );
+  });
+
+  test("reduced motion: stills rotate without video or zoom", async ({
+    page,
+  }) => {
+    test.setTimeout(90000);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/");
+    const stage = page.getByTestId("hero-stage");
+    await expect(stage).toHaveAttribute("data-hero-mode", "stills");
+    await expect(
+      page.getByRole("button", { name: "Pause hero rotation" }),
+    ).toBeVisible();
+    await expect(stage).toHaveAttribute(
+      "data-hero-step",
+      "preventative-screening",
+      { timeout: 14000 },
+    );
+    await expect(page.locator("video")).toHaveCount(0);
+    await expect(page.locator(".hero-kit-zoom")).toHaveCount(0);
   });
 });
