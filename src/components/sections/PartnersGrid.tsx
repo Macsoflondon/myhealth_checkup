@@ -8,7 +8,7 @@ import { SectionHeading } from "@/components/ui/section-heading";
 import { EyebrowBadge } from "@/components/ui/EyebrowBadge";
 
 const PartnersGrid = () => {
-  const { ref: trackRef, active } = useVisibleActivity<HTMLDivElement>();
+  const { ref: trackRef, active } = useVisibleActivity<HTMLDivElement>(false);
   useCompositorMarquee(trackRef, providers.length);
 
   // Quadruple for seamless loop

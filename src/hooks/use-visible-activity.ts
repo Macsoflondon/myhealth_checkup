@@ -30,13 +30,15 @@ export function observeVisibleActivity(
   };
 }
 
-export function useVisibleActivity<T extends HTMLElement>() {
+export function useVisibleActivity<T extends HTMLElement>(
+  respectReducedMotion = true,
+) {
   const ref = useRef<T>(null);
   const [active, setActive] = useState(false);
   useEffect(() => {
     if (!ref.current) return;
-    return observeVisibleActivity(ref.current, setActive);
-  }, []);
+    return observeVisibleActivity(ref.current, setActive, respectReducedMotion);
+  }, [respectReducedMotion]);
   return { ref, active };
 }
 

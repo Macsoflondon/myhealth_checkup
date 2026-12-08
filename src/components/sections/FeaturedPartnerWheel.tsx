@@ -654,13 +654,18 @@ export default function FeaturedPartnerWheel({
       st.pos += live.current.autoDriftSpeed * dt; // gentle auto drift
     };
     const disconnect = activityRef.current
-      ? observeVisibleActivity(activityRef.current, (active) => {
-          cancelAnimationFrame(clock.raf);
-          if (active) {
-            clock.last = performance.now();
-            clock.raf = requestAnimationFrame(loop);
-          }
-        })
+      ? observeVisibleActivity(
+          activityRef.current,
+          (active) => {
+            cancelAnimationFrame(clock.raf);
+            if (active) {
+              clock.last = performance.now();
+              clock.raf = requestAnimationFrame(loop);
+            }
+          },
+          // Keeps drifting for reduced-motion visitors (owner's request).
+          false,
+        )
       : undefined;
 
     return () => {

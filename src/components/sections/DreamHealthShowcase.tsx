@@ -127,7 +127,7 @@ const resolveImage = (t: PopularTest): string | null =>
 const DreamHealthShowcase = () => {
   const navigate = useNavigate();
   const { data: popularTests, isLoading } = useHomepagePopularShowcase();
-  const { ref: trackRef, active } = useVisibleActivity<HTMLDivElement>();
+  const { ref: trackRef, active } = useVisibleActivity<HTMLDivElement>(false);
   const [selectedTest, setSelectedTest] = useState<PopularTest | null>(null);
   const orderedTests = useMemo(() => popularTests ?? [], [popularTests]);
 

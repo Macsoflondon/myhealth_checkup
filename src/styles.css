@@ -1701,6 +1701,16 @@ html {
 }
 .performance-marquee[data-active="true"] { animation-play-state: running; }
 .performance-marquee:hover { animation-play-state: paused; }
-@media (prefers-reduced-motion: reduce) {
-  .performance-marquee { animation: none; }
+/* Owner's request: the provider and test strips keep moving for visitors who
+   prefer reduced motion. Written in the base layer because the reduced-motion
+   safety net lives there, and a layered !important beats an unlayered one.
+   The strips still stop off-screen and while hovered. */
+@layer base {
+  @media (prefers-reduced-motion: reduce) {
+    /* Doubled class: also outranks the injected ".mobile-device *" rule. */
+    .performance-marquee.performance-marquee {
+      animation-duration: var(--marquee-duration, 120s) !important;
+      animation-iteration-count: infinite !important;
+    }
+  }
 }

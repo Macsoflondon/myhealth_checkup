@@ -53,4 +53,34 @@ describe("visible animation activity", () => {
     expect(observer.disconnect).toHaveBeenCalledOnce();
     visible.mockRestore();
   });
+  it("keeps running with reduced motion when the caller opts out", () => {
+    const media = {
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    };
+    vi.stubGlobal("matchMedia", () => media);
+    const callbacks: { intersection?: IntersectionObserverCallback } = {};
+    window.IntersectionObserver = class extends originalObserver {
+      constructor(callback: IntersectionObserverCallback) {
+        super(callback);
+        callbacks.intersection = callback;
+      }
+      observe = vi.fn();
+      disconnect = vi.fn();
+    };
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    const onChange = vi.fn();
+    const stop = observeVisibleActivity(
+      document.createElement("section"),
+      onChange,
+      false,
+    );
+    callbacks.intersection?.(
+      [{ isIntersecting: true } as IntersectionObserverEntry],
+      {} as IntersectionObserver,
+    );
+    expect(onChange).toHaveBeenLastCalledWith(true);
+    stop();
+  });
 });
