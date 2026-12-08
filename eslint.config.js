@@ -12,6 +12,7 @@ export default tseslint.config(
       "dist",
       ".output",
       ".vinxi",
+      ".oj-cache",
       "docs/edge-functions-outside-repo/**",
     ],
   },
