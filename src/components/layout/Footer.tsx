@@ -244,8 +244,7 @@ const StayInformedSection = () => {
             </div>
             <p className="font-heading font-bold text-xs sm:text-sm md:text-base text-white">
               Your <span className="text-brand-turquoise">health.</span> Your{" "}
-              <span className="text-brand-pink-on-dark">choice.</span> One{" "}
-              <span className="text-white">trusted</span> platform.
+              <span className="text-brand-pink-on-dark">choice.</span>
             </p>
           </div>
         </div>
