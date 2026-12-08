@@ -193,7 +193,8 @@ interface ProviderTestRow {
 }
 
 const requestSchema = z.object({
-  query_text: z.string().trim().min(3).max(1_000),
+  // Keep in step with MAX_QUERY_LENGTH in src/components/testFinder/TestFinderQuiz.tsx.
+  query_text: z.string().trim().min(3).max(2_400),
   gender: z.enum(["male", "female", "other"]).nullable().optional(),
   age: z.number().int().min(16).max(120).nullable().optional(),
   method_preference: z.enum(["home", "clinic", "either"]).nullable().optional(),

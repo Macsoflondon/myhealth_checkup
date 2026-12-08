@@ -89,27 +89,27 @@ const DECISION_TREE: Record<QuizNodeId, DecisionNode> = {
       },
       {
         label: "Bowel",
-        next_node: "juno_results",
+        next_node: "m_bowel",
         products: ["qfit-bowel-cancer-test"],
-        is_terminal: true,
+        is_terminal: false,
       },
       {
         label: "Prostate",
-        next_node: "juno_results",
+        next_node: "m_prostate",
         products: ["psa-prostate-specific-antigen-blood-test"],
-        is_terminal: true,
+        is_terminal: false,
       },
       {
         label: "Skin",
-        next_node: "juno_results",
+        next_node: "m_skin",
         products: ["skin-iq-blood-test"],
-        is_terminal: true,
+        is_terminal: false,
       },
       {
         label: "Weight management",
-        next_node: "juno_results",
+        next_node: "m_weight",
         products: ["weight-loss-injection-glp-1-monitoring-blood-test"],
-        is_terminal: true,
+        is_terminal: false,
       },
     ],
   },
@@ -157,21 +157,21 @@ const DECISION_TREE: Record<QuizNodeId, DecisionNode> = {
       },
       {
         label: "Bowel",
-        next_node: "juno_results",
+        next_node: "f_bowel",
         products: ["qfit-bowel-cancer-test"],
-        is_terminal: true,
+        is_terminal: false,
       },
       {
         label: "Skin",
-        next_node: "juno_results",
+        next_node: "f_skin",
         products: ["skin-iq-blood-test"],
-        is_terminal: true,
+        is_terminal: false,
       },
       {
         label: "Weight management",
-        next_node: "juno_results",
+        next_node: "f_weight",
         products: ["weight-loss-injection-glp-1-monitoring-blood-test"],
-        is_terminal: true,
+        is_terminal: false,
       },
     ],
   },
@@ -181,6 +181,312 @@ const DECISION_TREE: Record<QuizNodeId, DecisionNode> = {
     description: "contact_form",
     type: "terminal",
     answers: [],
+  },
+  m_bowel: {
+    id: "m_bowel",
+    question: "What is the main reason for your bowel check?",
+    description:
+      "Pick the one that fits you best. If you have blood in your poo, or a change in your toilet habits that has lasted three weeks or more, please also speak to your GP.",
+    type: "question",
+    answers: [
+      {
+        label: "Routine check, no symptoms",
+        next_node: "juno_results",
+        products: ["qfit-bowel-cancer-test"],
+        is_terminal: true,
+      },
+      {
+        label: "My toilet habits have changed",
+        next_node: "juno_results",
+        products: ["qfit-bowel-cancer-test"],
+        is_terminal: true,
+      },
+      {
+        label: "I have seen blood in my poo",
+        next_node: "juno_results",
+        products: ["qfit-bowel-cancer-test"],
+        is_terminal: true,
+      },
+      {
+        label: "Tummy pain, bloating or wind",
+        next_node: "juno_results",
+        products: ["qfit-bowel-cancer-test"],
+        is_terminal: true,
+      },
+      {
+        label: "Bowel problems run in my family",
+        next_node: "juno_results",
+        products: ["qfit-bowel-cancer-test"],
+        is_terminal: true,
+      },
+      {
+        label: "I have a gut condition and want to keep an eye on it",
+        next_node: "juno_results",
+        products: ["qfit-bowel-cancer-test"],
+        is_terminal: true,
+      },
+    ],
+  },
+  m_prostate: {
+    id: "m_prostate",
+    question: "What is the main reason for your prostate check?",
+    description: "Pick the one that fits you best.",
+    type: "question",
+    answers: [
+      {
+        label: "Routine check, no symptoms",
+        next_node: "juno_results",
+        products: ["psa-prostate-specific-antigen-blood-test"],
+        is_terminal: true,
+      },
+      {
+        label: "I need to pee more often, or I get up at night to pee",
+        next_node: "juno_results",
+        products: ["psa-prostate-specific-antigen-blood-test"],
+        is_terminal: true,
+      },
+      {
+        label: "It is hard to start peeing, or the flow is weak",
+        next_node: "juno_results",
+        products: ["psa-prostate-specific-antigen-blood-test"],
+        is_terminal: true,
+      },
+      {
+        label: "Prostate cancer runs in my family",
+        next_node: "juno_results",
+        products: ["psa-prostate-specific-antigen-blood-test"],
+        is_terminal: true,
+      },
+      {
+        label: "I have had a PSA test before and want to check again",
+        next_node: "juno_results",
+        products: ["psa-prostate-specific-antigen-blood-test"],
+        is_terminal: true,
+      },
+    ],
+  },
+  m_skin: {
+    id: "m_skin",
+    question: "What would you most like to look into?",
+    description: "Pick the one that fits you best.",
+    type: "question",
+    answers: [
+      {
+        label: "Spots or acne",
+        next_node: "juno_results",
+        products: ["skin-iq-blood-test"],
+        is_terminal: true,
+      },
+      {
+        label: "Dry, itchy or flaky skin",
+        next_node: "juno_results",
+        products: ["skin-iq-blood-test"],
+        is_terminal: true,
+      },
+      {
+        label: "Hair thinning or hair loss",
+        next_node: "juno_results",
+        products: ["skin-iq-blood-test"],
+        is_terminal: true,
+      },
+      {
+        label: "Skin changes that may be linked to my hormones",
+        next_node: "juno_results",
+        products: ["skin-iq-blood-test"],
+        is_terminal: true,
+      },
+      {
+        label: "Vitamins and minerals for skin, hair and nails",
+        next_node: "juno_results",
+        products: ["skin-iq-blood-test"],
+        is_terminal: true,
+      },
+      {
+        label: "No skin problems, I am just curious",
+        next_node: "juno_results",
+        products: ["skin-iq-blood-test"],
+        is_terminal: true,
+      },
+    ],
+  },
+  m_weight: {
+    id: "m_weight",
+    question: "Which of these best describes you?",
+    description:
+      "Pick the one that fits you best. If you have lost weight without trying, please also speak to your GP.",
+    type: "question",
+    answers: [
+      {
+        label: "I use, or plan to use, weight-loss injections",
+        next_node: "juno_results",
+        products: ["weight-loss-injection-glp-1-monitoring-blood-test"],
+        is_terminal: true,
+      },
+      {
+        label: "I find it hard to lose weight",
+        next_node: "juno_results",
+        products: ["weight-loss-injection-glp-1-monitoring-blood-test"],
+        is_terminal: true,
+      },
+      {
+        label: "I have put on weight and do not know why",
+        next_node: "juno_results",
+        products: ["weight-loss-injection-glp-1-monitoring-blood-test"],
+        is_terminal: true,
+      },
+      {
+        label: "I have lost weight without trying",
+        next_node: "juno_results",
+        products: ["weight-loss-injection-glp-1-monitoring-blood-test"],
+        is_terminal: true,
+      },
+      {
+        label: "I want to check my blood sugar and cholesterol",
+        next_node: "juno_results",
+        products: ["weight-loss-injection-glp-1-monitoring-blood-test"],
+        is_terminal: true,
+      },
+      {
+        label: "I want a check before I change my diet or exercise",
+        next_node: "juno_results",
+        products: ["weight-loss-injection-glp-1-monitoring-blood-test"],
+        is_terminal: true,
+      },
+    ],
+  },
+  f_bowel: {
+    id: "f_bowel",
+    question: "What is the main reason for your bowel check?",
+    description:
+      "Pick the one that fits you best. If you have blood in your poo, or a change in your toilet habits that has lasted three weeks or more, please also speak to your GP.",
+    type: "question",
+    answers: [
+      {
+        label: "Routine check, no symptoms",
+        next_node: "juno_results",
+        products: ["qfit-bowel-cancer-test"],
+        is_terminal: true,
+      },
+      {
+        label: "My toilet habits have changed",
+        next_node: "juno_results",
+        products: ["qfit-bowel-cancer-test"],
+        is_terminal: true,
+      },
+      {
+        label: "I have seen blood in my poo",
+        next_node: "juno_results",
+        products: ["qfit-bowel-cancer-test"],
+        is_terminal: true,
+      },
+      {
+        label: "Tummy pain, bloating or wind",
+        next_node: "juno_results",
+        products: ["qfit-bowel-cancer-test"],
+        is_terminal: true,
+      },
+      {
+        label: "Bowel problems run in my family",
+        next_node: "juno_results",
+        products: ["qfit-bowel-cancer-test"],
+        is_terminal: true,
+      },
+      {
+        label: "I have a gut condition and want to keep an eye on it",
+        next_node: "juno_results",
+        products: ["qfit-bowel-cancer-test"],
+        is_terminal: true,
+      },
+    ],
+  },
+  f_skin: {
+    id: "f_skin",
+    question: "What would you most like to look into?",
+    description: "Pick the one that fits you best.",
+    type: "question",
+    answers: [
+      {
+        label: "Spots or acne",
+        next_node: "juno_results",
+        products: ["skin-iq-blood-test"],
+        is_terminal: true,
+      },
+      {
+        label: "Dry, itchy or flaky skin",
+        next_node: "juno_results",
+        products: ["skin-iq-blood-test"],
+        is_terminal: true,
+      },
+      {
+        label: "Hair thinning or hair loss",
+        next_node: "juno_results",
+        products: ["skin-iq-blood-test"],
+        is_terminal: true,
+      },
+      {
+        label: "Skin changes that may be linked to my hormones",
+        next_node: "juno_results",
+        products: ["skin-iq-blood-test"],
+        is_terminal: true,
+      },
+      {
+        label: "Vitamins and minerals for skin, hair and nails",
+        next_node: "juno_results",
+        products: ["skin-iq-blood-test"],
+        is_terminal: true,
+      },
+      {
+        label: "No skin problems, I am just curious",
+        next_node: "juno_results",
+        products: ["skin-iq-blood-test"],
+        is_terminal: true,
+      },
+    ],
+  },
+  f_weight: {
+    id: "f_weight",
+    question: "Which of these best describes you?",
+    description:
+      "Pick the one that fits you best. If you have lost weight without trying, please also speak to your GP.",
+    type: "question",
+    answers: [
+      {
+        label: "I use, or plan to use, weight-loss injections",
+        next_node: "juno_results",
+        products: ["weight-loss-injection-glp-1-monitoring-blood-test"],
+        is_terminal: true,
+      },
+      {
+        label: "I find it hard to lose weight",
+        next_node: "juno_results",
+        products: ["weight-loss-injection-glp-1-monitoring-blood-test"],
+        is_terminal: true,
+      },
+      {
+        label: "I have put on weight and do not know why",
+        next_node: "juno_results",
+        products: ["weight-loss-injection-glp-1-monitoring-blood-test"],
+        is_terminal: true,
+      },
+      {
+        label: "I have lost weight without trying",
+        next_node: "juno_results",
+        products: ["weight-loss-injection-glp-1-monitoring-blood-test"],
+        is_terminal: true,
+      },
+      {
+        label: "I want to check my blood sugar and cholesterol",
+        next_node: "juno_results",
+        products: ["weight-loss-injection-glp-1-monitoring-blood-test"],
+        is_terminal: true,
+      },
+      {
+        label: "I want a check before I change my diet or exercise",
+        next_node: "juno_results",
+        products: ["weight-loss-injection-glp-1-monitoring-blood-test"],
+        is_terminal: true,
+      },
+    ],
   },
   m_general_reason: {
     id: "m_general_reason",
@@ -1272,9 +1578,11 @@ const ContactFallback = ({ onRestart }: { onRestart: () => void }) => (
 
 // ─── Additional context step ────────────────────────────────────────────────────
 
-/** The engine accepts 1,000 characters in total; the rest is kept for the quiz path. */
-const MAX_QUERY_LENGTH = 1_000;
-const MAX_CONTEXT_LENGTH = 800;
+/** Must match `query_text` max in supabase/functions/ai-human-context. The
+ * difference is kept for the quiz path, so typed context is never cut. */
+const MAX_QUERY_LENGTH = 2_400;
+const MAX_CONTEXT_LENGTH = 2_000;
+const formatCount = (n: number) => n.toLocaleString("en-GB");
 
 const CONTEXT_PROMPTS = [
   "How you have been feeling, and for how long",
@@ -1359,8 +1667,12 @@ const AdditionalContextStep = ({
           You can skip this. Please do not add your name, address or contact
           details.
         </span>
-        <span>
-          {userContext.length} of {MAX_CONTEXT_LENGTH} characters
+        <span aria-live="polite" className="font-medium tabular-nums">
+          {formatCount(userContext.length)} of {formatCount(MAX_CONTEXT_LENGTH)}{" "}
+          characters used
+          {userContext.length >= MAX_CONTEXT_LENGTH
+            ? ". You have reached the limit."
+            : ""}
         </span>
       </div>
     </div>

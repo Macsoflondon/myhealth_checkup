@@ -47,7 +47,7 @@ describe("quiz event endpoint", () => {
     expect(r.status).toBe(204);
     expect(rows[0]).toMatchObject({ entity_type: "test", entity_id: TEST_ID, provider_id: "medichecks" });
   });
-  it("knows all 29 quiz nodes", () => expect(QUIZ_NODE_IDS).toHaveLength(29));
+  it("knows all 36 quiz nodes", () => expect(QUIZ_NODE_IDS).toHaveLength(36));
 
   it.each([
     ["unknown event", { ...start, event: "page_view" }],

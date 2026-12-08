@@ -130,6 +130,7 @@ describe("TestFinderQuiz — Medichecks Decision Tree", () => {
     render(<TestFinderQuiz />, { wrapper: TestProviders });
     fireEvent.click(screen.getByText("Male"));
     fireEvent.click(screen.getByText("Bowel"));
+    fireEvent.click(screen.getByText("Routine check, no symptoms"));
 
     // Should show the Additional context step
     expect(screen.getByText("Additional context")).toBeInTheDocument();
@@ -231,13 +232,17 @@ describe("TestFinderQuiz — Medichecks Decision Tree", () => {
     ).toBeInTheDocument();
 
     const textarea = screen.getByRole("textbox");
-    expect(textarea).toHaveAttribute("maxlength", "800");
-    fireEvent.change(textarea, { target: { value: "x".repeat(990) } });
+    expect(textarea).toHaveAttribute("maxlength", "2000");
+    fireEvent.change(textarea, { target: { value: "x".repeat(2_000) } });
+    expect(
+      screen.getByText(/2,000 of 2,000 characters used/),
+    ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /See Results/ }));
 
     await waitFor(() => expect(mockInvoke).toHaveBeenCalled());
     const body = mockInvoke.mock.calls[0]?.[1]?.body as { query_text: string };
-    expect(body.query_text).toHaveLength(1000);
+    expect(body.query_text.length).toBeLessThanOrEqual(2_400);
+    expect(body.query_text.endsWith("x".repeat(2_000))).toBe(true);
     expect(body.query_text).toContain(
       "Path: Female \u2192 General health check \u2192 I feel tired or low on energy | User Context: x",
     );
@@ -270,6 +275,8 @@ describe("TestFinderQuiz — Medichecks Decision Tree", () => {
     render(<TestFinderQuiz />, { wrapper: TestProviders });
     fireEvent.click(screen.getByText("Male"));
     fireEvent.click(screen.getByText("Bowel"));
+    expect(screen.queryByText("Additional context")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText("Routine check, no symptoms"));
 
     // Context step appears
     expect(screen.getByText("Additional context")).toBeInTheDocument();
@@ -285,7 +292,7 @@ describe("TestFinderQuiz — Medichecks Decision Tree", () => {
 
     expect(mockInvoke).toHaveBeenCalledWith("ai-human-context", {
       body: {
-        query_text: "Path: Male \u2192 Bowel",
+        query_text: "Path: Male \u2192 Bowel \u2192 Routine check, no symptoms",
         gender: "male",
         age: null,
         method_preference: null,
@@ -293,10 +300,36 @@ describe("TestFinderQuiz — Medichecks Decision Tree", () => {
     });
   });
 
+  it.each([
+    ["Male", "Bowel", "I have seen blood in my poo"],
+    ["Male", "Prostate", "Prostate cancer runs in my family"],
+    ["Female", "Skin", "Hair thinning or hair loss"],
+    ["Female", "Weight management", "I find it hard to lose weight"],
+  ])(
+    "asks a follow-up for %s \u2192 %s and sends the answer",
+    async (sex, topic, answer) => {
+      mockInvoke.mockResolvedValue({ data: null, error: new Error("stop") });
+      render(<TestFinderQuiz />, { wrapper: TestProviders });
+      fireEvent.click(screen.getByText(sex));
+      fireEvent.click(screen.getByText(topic));
+      expect(screen.queryByText("Additional context")).not.toBeInTheDocument();
+      fireEvent.click(screen.getByText(answer));
+      fireEvent.click(screen.getByRole("button", { name: /See Results/ }));
+      await waitFor(() => expect(mockInvoke).toHaveBeenCalled());
+      const body = mockInvoke.mock.calls[0]?.[1]?.body as {
+        query_text: string;
+      };
+      expect(body.query_text).toBe(
+        `Path: ${sex} \u2192 ${topic} \u2192 ${answer}`,
+      );
+    },
+  );
+
   it("allows going back from Additional context step", () => {
     render(<TestFinderQuiz />, { wrapper: TestProviders });
     fireEvent.click(screen.getByText("Male"));
     fireEvent.click(screen.getByText("Bowel"));
+    fireEvent.click(screen.getByText("Routine check, no symptoms"));
 
     // Context step
     expect(screen.getByText("Additional context")).toBeInTheDocument();
@@ -304,11 +337,10 @@ describe("TestFinderQuiz — Medichecks Decision Tree", () => {
     // Click Back
     fireEvent.click(screen.getByText("Back"));
 
-    // Should be back at health concerns
+    // Should be back at the bowel follow-up question
     expect(
-      screen.getByText("Do you have any health concerns or areas of interest?"),
+      screen.getByText("What is the main reason for your bowel check?"),
     ).toBeInTheDocument();
-    expect(screen.getByText("Bowel")).toBeInTheDocument();
   });
 
   it("shows error toast on API failure and returns from loading", async () => {
@@ -349,6 +381,7 @@ describe("TestFinderQuiz — Medichecks Decision Tree", () => {
     render(<TestFinderQuiz />, { wrapper: TestProviders });
     fireEvent.click(screen.getByText("Male"));
     fireEvent.click(screen.getByText("Prostate"));
+    fireEvent.click(screen.getByText("Routine check, no symptoms"));
 
     // Context step
     fireEvent.click(screen.getByRole("button", { name: /See Results/ }));
@@ -394,6 +427,7 @@ describe("TestFinderQuiz — Medichecks Decision Tree", () => {
     render(<TestFinderQuiz />, { wrapper: TestProviders });
     fireEvent.click(screen.getByText("Male"));
     fireEvent.click(screen.getByText("Bowel"));
+    fireEvent.click(screen.getByText("Routine check, no symptoms"));
 
     // Type in textarea
     const textarea = screen.getByRole("textbox");
@@ -404,7 +438,7 @@ describe("TestFinderQuiz — Medichecks Decision Tree", () => {
     fireEvent.click(screen.getByText("Back"));
 
     // Go forward again
-    fireEvent.click(screen.getByText("Bowel"));
+    fireEvent.click(screen.getByText("Routine check, no symptoms"));
 
     // Textarea should still have the value (state persists)
     const textareaAgain = screen.getByRole("textbox");

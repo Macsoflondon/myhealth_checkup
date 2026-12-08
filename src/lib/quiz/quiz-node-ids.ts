@@ -6,6 +6,13 @@ export const QUIZ_NODE_IDS = [
   "m_2",
   "f_2",
   "o_2",
+  "m_bowel",
+  "m_prostate",
+  "m_skin",
+  "m_weight",
+  "f_bowel",
+  "f_skin",
+  "f_weight",
   "m_general_reason",
   "f_general_reason",
   "m_hormones_symptoms",
@@ -36,5 +43,7 @@ export const QUIZ_NODE_IDS = [
 export type QuizNodeId = (typeof QUIZ_NODE_IDS)[number];
 
 export function isQuizNodeId(v: unknown): v is QuizNodeId {
-  return typeof v === "string" && (QUIZ_NODE_IDS as readonly string[]).includes(v);
+  return (
+    typeof v === "string" && (QUIZ_NODE_IDS as readonly string[]).includes(v)
+  );
 }
