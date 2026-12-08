@@ -88,6 +88,5 @@
 - script-src: nonce + 'self' and allowed hosts, no strict-dynamic/unsafe-inline; HTML private. Why: hosting adds nonce-free scripts.
 
 - Category hubs share one layout; ROOT_CATEGORY_ALIASES maps empty slugs.
-
-- Stored result files open through `openStoredFile()` (session-authenticated storage download shown from a local object URL); never issue signed links for the `test-results` bucket. Why: a link must not outlive a consent withdrawal or deletion.
-- `popular-test-website-data` serves cached rows only when the caller's id, provider and URL match the catalogue row, the same check that guards cache writes. Why: an id alone must not read an admin-only cache.
+- Result files open via `openStoredFile()` (session download); no signed links. Why: links outlive consent withdrawal.
+- `popular-test-website-data` cache reads need the same id/provider/URL catalogue match as writes.
