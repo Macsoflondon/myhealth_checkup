@@ -81,12 +81,12 @@ const StartJourneySection = () => {
           <LiveCatalogueComparison
             panel={left}
             loading={comparisonsLoading}
-            tone="navy"
+            tone="turquoise"
           />
           <LiveCatalogueComparison
             panel={right}
             loading={comparisonsLoading}
-            tone="navy"
+            tone="turquoise"
           />
         </div>
       </div>
