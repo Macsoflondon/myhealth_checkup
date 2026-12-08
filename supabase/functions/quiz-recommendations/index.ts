@@ -438,7 +438,8 @@ Based on this profile, recommend the 3 best tests. Return ONLY the JSON object.`
         .trim();
       parsed = JSON.parse(jsonStr);
     } catch (e) {
-      console.error("Failed to parse AI response:", content);
+      // The reply is derived from the caller's screening answers: never log it.
+      console.error("Failed to parse AI response: invalid JSON");
       return new Response(
         JSON.stringify({ error: "Failed to parse recommendations" }),
         {

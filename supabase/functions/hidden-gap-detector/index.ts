@@ -307,7 +307,8 @@ Rules:
     try {
       result = JSON.parse(content) as GapResult;
     } catch (parseError) {
-      console.error("Failed to parse AI response:", content);
+      // The reply is derived from the caller's health answers: never log it.
+      console.error("Failed to parse AI response: invalid JSON");
       throw new Error("Failed to parse AI response");
     }
 
