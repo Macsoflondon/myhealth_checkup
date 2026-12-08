@@ -34,12 +34,11 @@ const SCENE_END_MARGIN = 0.05;
 const isStill = (step: HeroStep | undefined): step is HeroStillStep =>
   step?.kind === "still";
 
-const copyLayout = (align: "left" | "right", overPhoto = false): string =>
+const copyLayout = (align: "left" | "right"): string =>
   [
-    // Daylight photos need a stronger top wash on phones to keep copy legible.
-    overPhoto
-      ? "items-start pt-16 bg-gradient-to-b from-brand-navy/85 via-brand-navy/55 to-transparent"
-      : "items-start pt-16 bg-gradient-to-b from-brand-navy/70 via-brand-navy/25 to-transparent",
+    // Phones: copy sits over the picture itself (daylight photos, the white
+    // phone screen in the last scene), so every block gets the strong top wash.
+    "items-start pt-10 bg-gradient-to-b from-brand-navy/85 via-brand-navy/55 to-transparent",
     align === "right"
       ? "sm:bg-gradient-to-l sm:from-brand-navy/90 sm:via-brand-navy/50 sm:to-transparent justify-end text-right"
       : "sm:bg-gradient-to-r sm:from-brand-navy/90 sm:via-brand-navy/50 sm:to-transparent justify-start text-left",
@@ -48,7 +47,7 @@ const copyLayout = (align: "left" | "right", overPhoto = false): string =>
 const COPY_SHELL =
   "pointer-events-none absolute inset-0 z-10 flex px-5 transition-opacity ease-in-out sm:items-center sm:px-10 sm:pb-0 sm:pt-0 md:px-12 lg:px-16 xl:px-20";
 const COPY_BOX =
-  "@container w-full max-w-4xl text-primary-foreground sm:w-[var(--copy-width-t)] sm:min-w-[19rem] lg:w-[var(--copy-width-d)]";
+  "@container w-full max-w-4xl text-primary-foreground max-sm:drop-shadow-[0_1px_6px_var(--color-brand-navy)] sm:w-[var(--copy-width-t)] sm:min-w-[19rem] lg:w-[var(--copy-width-d)]";
 const EYEBROW =
   "mb-3 whitespace-nowrap text-xs font-bold uppercase tracking-[0.18em] text-brand-turquoise sm:text-sm";
 const HEADLINE =
@@ -60,7 +59,7 @@ function BrandRule({ right }: { right: boolean }) {
   return (
     <div
       aria-hidden
-      className={`mt-4 flex h-1 w-28 overflow-hidden rounded-full sm:mt-5 sm:w-36 ${right ? "ml-auto" : ""}`}
+      className={`mt-4 flex h-1 w-28 overflow-hidden rounded-full max-[359px]:hidden sm:mt-5 sm:w-36 ${right ? "ml-auto" : ""}`}
     >
       <span className="w-2/3 bg-brand-turquoise" />
       <span className="w-1/3 bg-brand-pink" />
@@ -354,6 +353,11 @@ export default function HeroMasthead() {
     : HERO_COPY.supportingCopy;
   const fade = { transitionDuration: `${HERO_CROSSFADE_MS}ms` };
   const mainRight = HERO_COPY.align === "right";
+  // On phones the pause button sits on the side away from the copy, so it
+  // never covers the last line or the brand rule on short screens.
+  const copyRight = mainCopyActive
+    ? mainRight
+    : activeStill?.copy.align === "right";
 
   return (
     <section className="rounded-t-none rounded-b-none overflow-visible bg-[#081129] md:bg-white border-0 sm:border sm:border-b-0 sm:border-white/10 md:border-0 shadow-[0_30px_80px_rgba(8,17,41,0.10)] md:shadow-none px-3 sm:px-6 md:px-0 pt-0 pb-0 min-h-[68svh] sm:min-h-[100svh] flex flex-col">
@@ -568,7 +572,7 @@ export default function HeroMasthead() {
                 key={key}
                 data-testid={`hero-copy-${key}`}
                 data-active={active ? "true" : "false"}
-                className={`${COPY_SHELL} ${copyLayout(copy.align, true)} ${active ? "opacity-100" : "opacity-0"}`}
+                className={`${COPY_SHELL} ${copyLayout(copy.align)} ${active ? "opacity-100" : "opacity-0"}`}
                 style={fade}
               >
                 <div className={COPY_BOX}>
@@ -597,7 +601,8 @@ export default function HeroMasthead() {
           type="button"
           onClick={() => setUserPaused((paused) => !paused)}
           aria-label={userPaused ? "Play hero rotation" : "Pause hero rotation"}
-          className="absolute bottom-4 left-4 z-20 inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/40 bg-brand-navy/70 text-primary-foreground backdrop-blur-sm transition-colors hover:bg-brand-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-turquoise md:bottom-6 md:left-6"
+          data-side={copyRight ? "left" : "right"}
+          className={`absolute bottom-4 ${copyRight ? "left-4" : "right-4"} md:right-auto md:left-6 z-20 inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/40 bg-brand-navy/70 text-primary-foreground backdrop-blur-sm transition-colors hover:bg-brand-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-turquoise md:bottom-6`}
         >
           {userPaused ? (
             <Play aria-hidden className="h-5 w-5" />
