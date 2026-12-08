@@ -202,7 +202,9 @@ test.describe("Hero sequence", () => {
     await page.goto("/");
     const stage = page.getByTestId("hero-stage");
     await expect(stage).toHaveAttribute("data-hero-mode", "stills");
-    await page.getByRole("button", { name: "Pause hero rotation" }).click();
+    // The button is hidden until reached with the keyboard.
+    await page.getByRole("button", { name: "Pause hero rotation" }).focus();
+    await page.keyboard.press("Enter");
     await expect(stage).toHaveAttribute("data-hero-running", "false");
     // Longer than one hold: the step must not change while paused.
     await page.waitForTimeout(13000);

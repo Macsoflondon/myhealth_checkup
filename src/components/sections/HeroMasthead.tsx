@@ -596,13 +596,15 @@ export default function HeroMasthead() {
 
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#081129]/10 via-transparent to-[#081129]/15" />
 
-        {/* Visible stop/start for the rotation (WCAG 2.2.2). */}
+        {/* Stop/start for the rotation (WCAG 2.2.2). Hidden from view at the
+            owner's request (08/12/2026): it appears only when reached with
+            the keyboard, and takes no taps or clicks while hidden. */}
         <button
           type="button"
           onClick={() => setUserPaused((paused) => !paused)}
           aria-label={userPaused ? "Play hero rotation" : "Pause hero rotation"}
           data-side={copyRight ? "left" : "right"}
-          className={`absolute bottom-4 ${copyRight ? "left-4" : "right-4"} md:right-auto md:left-6 z-20 inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/40 bg-brand-navy/70 text-primary-foreground backdrop-blur-sm transition-colors hover:bg-brand-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-turquoise md:bottom-6`}
+          className={`absolute bottom-4 ${copyRight ? "left-4" : "right-4"} md:right-auto md:left-6 z-20 pointer-events-none opacity-0 focus-visible:pointer-events-auto focus-visible:opacity-100 inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/40 bg-brand-navy/70 text-primary-foreground backdrop-blur-sm transition-colors hover:bg-brand-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-turquoise md:bottom-6`}
         >
           {userPaused ? (
             <Play aria-hidden className="h-5 w-5" />
