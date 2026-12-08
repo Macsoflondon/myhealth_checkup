@@ -6,6 +6,7 @@ import {
   HERO_CROSSFADE_MS,
   HERO_STEPS,
   HERO_STILL_HOLD_MS,
+  heroCopyKey,
   heroSequence,
   nextHeroIndex,
 } from "@/components/sections/hero-slides";
@@ -63,12 +64,12 @@ describe("hero sequence data", () => {
       "still:cancer-screening",
       "video:scene-bench",
       "still:blood-tests",
-      "still:home-test-kits",
+      "video:scene-kit",
       "video:scene-phone",
     ]);
   });
 
-  it("stores the five scene boundaries of the existing video", () => {
+  it("stores the six scene boundaries of the hero video", () => {
     const scenes = HERO_STEPS.flatMap((s) =>
       s.kind === "video" ? [[s.start, s.end]] : [],
     );
@@ -77,6 +78,7 @@ describe("hero sequence data", () => {
       [5, 10],
       [10, 15],
       [15, 20],
+      [24, 32],
       [20, 24],
     ]);
   });
@@ -89,15 +91,42 @@ describe("hero sequence data", () => {
     }
   });
 
-  it("zooms only the home test kit section", () => {
-    const zooming = HERO_STEPS.flatMap((s) =>
+  it("the kit step is a video scene with its own copy and a zooming still fallback", () => {
+    const kit = HERO_STEPS[8];
+    expect(kit?.kind).toBe("video");
+    if (kit?.kind !== "video") return;
+    expect(kit.copy?.eyebrow).toBe("At-home blood test kits");
+    expect(kit.copy?.headlineLines).toEqual([
+      "Home test kits,",
+      "side by side.",
+    ]);
+    expect(kit.copy?.align).toBe("right");
+    expect(kit.stillFallback?.id).toBe("home-test-kits");
+    expect(kit.stillFallback?.zoom).toBe(true);
+    expect(heroCopyKey(kit)).toBe("home-test-kits");
+    expect(heroCopyKey(kit.stillFallback)).toBe("home-test-kits");
+    const zooming = heroSequence(false).flatMap((s) =>
       s.kind === "still" && s.zoom ? [s.id] : [],
     );
     expect(zooming).toEqual(["home-test-kits"]);
   });
 
+  it("only the kit scene swaps the H1 block out during video", () => {
+    const keys = HERO_STEPS.flatMap((s) =>
+      s.kind === "video" ? [heroCopyKey(s)] : [],
+    );
+    expect(keys).toEqual([
+      "main",
+      "main",
+      "main",
+      "main",
+      "home-test-kits",
+      "main",
+    ]);
+  });
+
   it("places copy left for steps 2, 4 and 6 and right for 8 and 9", () => {
-    const sides = HERO_STEPS.flatMap((s) =>
+    const sides = heroSequence(false).flatMap((s) =>
       s.kind === "still" ? [s.copy.align] : [],
     );
     expect(sides).toEqual(["left", "left", "left", "right", "right"]);
@@ -258,6 +287,12 @@ describe("HeroMasthead", () => {
     expect(container.querySelector("video")?.hasAttribute("loop")).toBe(false);
     expect(stage().dataset["heroStep"]).toBe("scene-gym");
     expect(screen.getByTestId("hero-copy-main").dataset["active"]).toBe("true");
+    // One copy block for the kit, shared by the scene and its still.
+    expect(screen.getAllByText("Home test kits,")).toHaveLength(1);
+    // The kit photo is not downloaded when the kit plays as video.
+    expect(
+      screen.getByTestId("hero-still-home-test-kits").querySelector("img"),
+    ).toBeNull();
   });
 
   it("shows live text for each still and keeps the stage link", () => {

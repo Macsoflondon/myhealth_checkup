@@ -12,8 +12,11 @@ import {
   HERO_STILL_HOLD_MS,
   FIRST_SLIDE_AVIF_SRCSET,
   FIRST_SLIDE_LQIP,
+  HERO_STEPS,
+  heroCopyKey,
   heroSequence,
   nextHeroIndex,
+  type HeroStillCopy,
   type HeroStillStep,
   type HeroStep,
 } from "@/components/sections/hero-slides";
@@ -67,6 +70,7 @@ function BrandRule({ right }: { right: boolean }) {
 export default function HeroMasthead() {
   const stageRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const freezeRef = useRef<HTMLCanvasElement>(null);
   const posterRef = useRef<HTMLImageElement>(null);
   const [posterLoaded, setPosterLoaded] = useState(false);
   useEffect(() => {
@@ -87,7 +91,9 @@ export default function HeroMasthead() {
   const [userPaused, setUserPaused] = useState(false);
   const [tabVisible, setTabVisible] = useState(true);
   const [onScreen, setOnScreen] = useState(true);
-  const [videoFaded, setVideoFaded] = useState(false);
+  // Scene-to-scene changes: the outgoing frame is held on a canvas above the
+  // video and fades out once the next scene is playing beneath it.
+  const [frameHeld, setFrameHeld] = useState(false);
 
   const running = !userPaused && tabVisible && onScreen;
   const sequence = useMemo(
@@ -265,9 +271,13 @@ export default function HeroMasthead() {
     if (enteredSceneRef.current !== index) {
       enteredSceneRef.current = index;
       if (Math.abs(video.currentTime - step.start) > SCENE_END_MARGIN) {
+        video.addEventListener("seeked", () => setFrameHeld(false), {
+          once: true,
+        });
         video.currentTime = step.start;
+      } else {
+        setFrameHeld(false);
       }
-      setVideoFaded(false);
     }
     if (!running) {
       video.pause();
@@ -286,21 +296,26 @@ export default function HeroMasthead() {
     play();
 
     let frame = 0;
-    let fadeTimer: number | undefined;
     let finished = false;
     const finish = () => {
       if (finished) return;
       finished = true;
       video.pause();
       const following = sequence[nextHeroIndex(index, sequence.length)];
-      if (following?.kind === "video") {
-        // Scene to scene: fade the video out to the photo beneath, then
-        // start the next scene as it fades back in.
-        setVideoFaded(true);
-        fadeTimer = window.setTimeout(advance, HERO_CROSSFADE_MS);
-      } else {
-        advance();
+      const canvas = freezeRef.current;
+      if (following?.kind === "video" && canvas) {
+        // Scene to scene: hold this scene's last frame above the video so
+        // the next scene crossfades in from it.
+        try {
+          canvas
+            .getContext("2d")
+            ?.drawImage(video, 0, 0, canvas.width, canvas.height);
+          setFrameHeld(true);
+        } catch {
+          // No frame to hold: the next scene simply starts.
+        }
       }
+      advance();
     };
     const watch = () => {
       if (video.ended || video.currentTime >= step.end - SCENE_END_MARGIN) {
@@ -312,7 +327,6 @@ export default function HeroMasthead() {
     frame = window.requestAnimationFrame(watch);
     return () => {
       window.cancelAnimationFrame(frame);
-      if (fadeTimer !== undefined && !finished) window.clearTimeout(fadeTimer);
       video.removeEventListener("canplay", play);
       for (const e of interactionEvents) window.removeEventListener(e, play);
     };
@@ -320,7 +334,19 @@ export default function HeroMasthead() {
 
   const stills = useMemo(() => heroSequence(false).filter(isStill), []);
   const activeStill = isStill(step) ? step : undefined;
-  const mainCopyActive = !activeStill || activeStill.usesMainHeading;
+  const copyKey = heroCopyKey(step);
+  const mainCopyActive = copyKey === "main";
+  // Every step with its own copy block; a scene and its still fallback share one.
+  const ownCopyBlocks = useMemo(() => {
+    const blocks: { key: string; copy: HeroStillCopy }[] = [];
+    for (const candidate of HERO_STEPS) {
+      const key = heroCopyKey(candidate);
+      if (key === "main" || !candidate.copy) continue;
+      if (!blocks.some((b) => b.key === key))
+        blocks.push({ key, copy: candidate.copy });
+    }
+    return blocks;
+  }, []);
   const mainSupporting = activeStill?.usesMainHeading
     ? activeStill.copy.supportingCopy
     : HERO_COPY.supportingCopy;
@@ -410,8 +436,7 @@ export default function HeroMasthead() {
               <video
                 ref={videoRef}
                 data-testid="hero-video"
-                className={`absolute inset-0 h-full w-full object-cover object-[80%_center] transition-opacity ease-in-out sm:object-center ${videoFaded ? "opacity-0" : "opacity-100"}`}
-                style={fade}
+                className="absolute inset-0 h-full w-full object-cover object-[80%_center] sm:object-center"
                 muted
                 playsInline
                 preload="metadata"
@@ -424,6 +449,17 @@ export default function HeroMasthead() {
                 <source src={heroVideoMp4.url} type="video/mp4" />
                 <source src={heroVideoWebm.url} type="video/webm" />
               </video>
+            )}
+            {videoMounted && (
+              <canvas
+                ref={freezeRef}
+                width={1280}
+                height={720}
+                aria-hidden
+                data-testid="hero-frame-hold"
+                className={`pointer-events-none absolute inset-0 h-full w-full object-cover object-[80%_center] ease-in-out sm:object-center ${frameHeld ? "opacity-100" : "opacity-0 transition-opacity"}`}
+                style={frameHeld ? undefined : fade}
+              />
             )}
             {stills.map((still) => {
               const active = activeStill?.id === still.id;
@@ -516,36 +552,34 @@ export default function HeroMasthead() {
             </div>
           </div>
 
-          {stills
-            .filter((still) => !still.usesMainHeading)
-            .map((still) => {
-              const active = activeStill?.id === still.id;
-              const right = still.copy.align === "right";
-              return (
-                <div
-                  key={still.id}
-                  data-testid={`hero-copy-${still.id}`}
-                  data-active={active ? "true" : "false"}
-                  className={`${COPY_SHELL} ${copyLayout(still.copy.align, true)} ${active ? "opacity-100" : "opacity-0"}`}
-                  style={fade}
-                >
-                  <div className={COPY_BOX}>
-                    <p className={EYEBROW}>{still.copy.eyebrow}</p>
-                    <p className={HEADLINE}>
-                      {still.copy.headlineLines.map((line) => (
-                        <span key={line} className="block whitespace-nowrap">
-                          {line}{" "}
-                        </span>
-                      ))}
-                    </p>
-                    <p className={`${SUPPORTING} ${right ? "ml-auto" : ""}`}>
-                      {still.copy.supportingCopy}
-                    </p>
-                    <BrandRule right={right} />
-                  </div>
+          {ownCopyBlocks.map(({ key, copy }) => {
+            const active = copyKey === key;
+            const right = copy.align === "right";
+            return (
+              <div
+                key={key}
+                data-testid={`hero-copy-${key}`}
+                data-active={active ? "true" : "false"}
+                className={`${COPY_SHELL} ${copyLayout(copy.align, true)} ${active ? "opacity-100" : "opacity-0"}`}
+                style={fade}
+              >
+                <div className={COPY_BOX}>
+                  <p className={EYEBROW}>{copy.eyebrow}</p>
+                  <p className={HEADLINE}>
+                    {copy.headlineLines.map((line) => (
+                      <span key={line} className="block whitespace-nowrap">
+                        {line}{" "}
+                      </span>
+                    ))}
+                  </p>
+                  <p className={`${SUPPORTING} ${right ? "ml-auto" : ""}`}>
+                    {copy.supportingCopy}
+                  </p>
+                  <BrandRule right={right} />
                 </div>
-              );
-            })}
+              </div>
+            );
+          })}
         </div>
 
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#081129]/10 via-transparent to-[#081129]/15" />

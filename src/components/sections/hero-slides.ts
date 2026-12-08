@@ -142,9 +142,13 @@ export type HeroVideoStep = {
   id: string;
   /** What the scene shows, for maintainers. */
   description: string;
-  /** Seconds into hero-video-scenes.mp4/.webm (30 fps, 24 s). */
+  /** Seconds into the hero video (30 fps, 32 s). */
   start: number;
   end: number;
+  /** Own copy block shown while the scene plays; without it the H1 block shows. */
+  copy?: HeroStillCopy;
+  /** What visitors without video get in this scene's place. */
+  stillFallback?: HeroStillStep;
 };
 
 export type HeroStillStep = {
@@ -168,11 +172,50 @@ const scene = (
   end: number,
 ): HeroVideoStep => ({ kind: "video", id, description, start, end });
 
+const HOME_KIT_COPY: HeroStillCopy = {
+  eyebrow: "At-home blood test kits",
+  headlineLines: ["Home test kits,", "side by side."],
+  supportingCopy:
+    "Check the sample method, lab accreditation and turnaround before you order.",
+  align: "right",
+};
+
+/**
+ * The kit photo with a slow CSS zoom. Visitors without video (phones,
+ * Save-Data, 2G, reduced motion) get this in place of the kit video scene.
+ */
+export const HOME_KIT_STILL: HeroStillStep = {
+  kind: "still",
+  id: "home-test-kits",
+  holdMs: HERO_STILL_HOLD_MS,
+  zoom: true,
+  usesMainHeading: false,
+  copy: HOME_KIT_COPY,
+  image: {
+    src: kit1200Webp,
+    avifSrcSet: srcSet(
+      [kit480Avif, 480],
+      [kit768Avif, 768],
+      [kit1200Avif, 1200],
+      [kit1590Avif, 1590],
+    ),
+    webpSrcSet: srcSet(
+      [kit480Webp, 480],
+      [kit768Webp, 768],
+      [kit1200Webp, 1200],
+      [kit1590Webp, 1590],
+    ),
+    alt: "Hands opening a home blood test kit on a kitchen worktop",
+  },
+};
+
 // The three stock photos use the clean "-desktop" and "-mobile" crops. The
 // "wellness-choice", "healthy-ageing" and "screening-clarity" files are the
 // same photographs with old copy baked in, so they are not used here.
 // Scene boundaries found with ffmpeg scene detection (threshold 0.25) on
-// hero-video-scenes.mp4: cuts at 5 s, 10 s, 15 s and 20 s of 24 s.
+// hero-video-scenes-v2.mp4/.webm: cuts at 5, 10, 15, 20 and 24 s of 32 s.
+// The kit scene (24 to 32 s) is appended to the file but plays before the
+// phone scene (20 to 24 s).
 export const HERO_STEPS: readonly HeroStep[] = [
   scene("scene-gym", "Woman in the gym, sweating", 0, 5),
   {
@@ -321,44 +364,34 @@ export const HERO_STEPS: readonly HeroStep[] = [
     },
   },
   {
-    kind: "still",
-    id: "home-test-kits",
-    holdMs: HERO_STILL_HOLD_MS,
-    zoom: true,
-    usesMainHeading: false,
-    copy: {
-      eyebrow: "At-home blood test kits",
-      headlineLines: ["Home test kits,", "side by side."],
-      supportingCopy:
-        "Check the sample method, lab accreditation and turnaround before you order.",
-      align: "right",
-    },
-    image: {
-      src: kit1200Webp,
-      avifSrcSet: srcSet(
-        [kit480Avif, 480],
-        [kit768Avif, 768],
-        [kit1200Avif, 1200],
-        [kit1590Avif, 1590],
-      ),
-      webpSrcSet: srcSet(
-        [kit480Webp, 480],
-        [kit768Webp, 768],
-        [kit1200Webp, 1200],
-        [kit1590Webp, 1590],
-      ),
-      alt: "Hands opening a home blood test kit on a kitchen worktop",
-    },
+    ...scene("scene-kit", "Home blood test kit, slow push-in", 24, 32),
+    copy: HOME_KIT_COPY,
+    stillFallback: HOME_KIT_STILL,
   },
   scene("scene-phone", "Hand holding a phone at a kitchen table", 20, 24),
 ];
 
 /**
  * The steps a visitor gets. Without video (phones, Save-Data, 2G, reduced
- * motion) only the stills and the home kit section rotate.
+ * motion) only the stills and each scene's still fallback rotate.
  */
 export const heroSequence = (videoEnabled: boolean): readonly HeroStep[] =>
-  videoEnabled ? HERO_STEPS : HERO_STEPS.filter((s) => s.kind === "still");
+  videoEnabled
+    ? HERO_STEPS
+    : HERO_STEPS.flatMap((s) =>
+        s.kind === "still" ? [s] : s.stillFallback ? [s.stillFallback] : [],
+      );
+
+/**
+ * Which copy block a step shows: "main" is the H1 block; anything else is
+ * the id of a step's own block. A video scene and its still fallback share
+ * one block.
+ */
+export const heroCopyKey = (step: HeroStep | undefined): string => {
+  if (!step) return "main";
+  if (step.kind === "still") return step.usesMainHeading ? "main" : step.id;
+  return step.copy ? (step.stillFallback?.id ?? step.id) : "main";
+};
 
 /** Index of the step after `index`; -1 is the first-paint photo. */
 export const nextHeroIndex = (index: number, length: number): number =>

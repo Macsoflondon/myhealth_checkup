@@ -1,11 +1,11 @@
 {
   "version": 1,
-  "asset_id": "cdc728a0-e4da-4f83-bbcb-a5e1aa0517b3",
+  "asset_id": "ada0556b-f61e-4124-b87c-fd7c8e9716dc",
   "project_id": "37e227e1-0d67-4515-b064-99c243036534",
-  "url": "/__l5e/assets-v1/cdc728a0-e4da-4f83-bbcb-a5e1aa0517b3/hero-video-scenes.webm",
-  "r2_key": "a/v1/37e227e1-0d67-4515-b064-99c243036534/cdc728a0-e4da-4f83-bbcb-a5e1aa0517b3/hero-video-scenes.webm",
-  "original_filename": "hero-video-scenes.webm",
-  "size": 2942488,
+  "url": "/__l5e/assets-v1/ada0556b-f61e-4124-b87c-fd7c8e9716dc/hero-video-scenes-v2.webm",
+  "r2_key": "a/v1/37e227e1-0d67-4515-b064-99c243036534/ada0556b-f61e-4124-b87c-fd7c8e9716dc/hero-video-scenes-v2.webm",
+  "original_filename": "hero-video-scenes-v2.webm",
+  "size": 3565213,
   "content_type": "video/webm",
-  "created_at": "2026-10-23T14:11:12Z"
+  "created_at": "2026-12-08T05:50:15Z"
 }

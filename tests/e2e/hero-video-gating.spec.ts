@@ -138,6 +138,35 @@ test.describe("Hero sequence", () => {
     expect(held).toBeLessThanOrEqual(14000);
   });
 
+  test("desktop: the kit scene plays as video with its own copy, H1 kept", async ({
+    page,
+  }) => {
+    test.setTimeout(120000);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/");
+    const stage = page.getByTestId("hero-stage");
+    await expect(stage).toHaveAttribute("data-hero-step", "scene-kit", {
+      timeout: 90000,
+    });
+    await expect(page.getByTestId("hero-copy-home-test-kits")).toHaveAttribute(
+      "data-active",
+      "true",
+    );
+    await expect(page.getByTestId("hero-copy-main")).toHaveAttribute(
+      "data-active",
+      "false",
+    );
+    await expect(page.locator("h1")).toHaveCount(1);
+    await expect(page.locator("video")).toHaveCount(1);
+    await expect(stage).toHaveAttribute("data-hero-step", "scene-phone", {
+      timeout: 12000,
+    });
+    await expect(page.getByTestId("hero-copy-main")).toHaveAttribute(
+      "data-active",
+      "true",
+    );
+  });
+
   test("phone: stills rotate in order with no video", async ({ page }) => {
     test.setTimeout(90000);
     await page.setViewportSize({ width: 390, height: 844 });
