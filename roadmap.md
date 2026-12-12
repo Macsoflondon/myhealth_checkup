@@ -1,5 +1,10 @@
 # Roadmap
 
+## 12 December selected price-sync security finding
+- [x] Confirm the live status function checks the admin role but not completed two-step sign-in; anonymous execution is already denied.
+- [x] Prepare docs/price-sync-status-mfa-review.sql with a fail-closed admin and AAL2 guard, unchanged aggregation and acceptance checks.
+- [ ] Claude must apply a new reviewed migration and verify non-admin, admin AAL1, missing-assurance and admin AAL2 sessions. The finding remains active; no database changes are permitted here.
+
 ## 8 December launch and private sign-in
 - [x] Remove header/menu account access, public sitemap account entries and active guest sign-in prompts; /auth redirects to admin login and original account code is retained.
 - [x] Put admin sign-in beneath Follow us, followed by a separate medical disclosure region.
