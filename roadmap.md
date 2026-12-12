@@ -18,6 +18,12 @@ Part 2 (12/12/2026), all deployed and checked live:
 - [x] `submit-complaint` sends the internal notification once; redeployed. Not run live (it would send a real email).
 - [x] Migration parity file `20261212061707_rate_limit_hit_shared_counter.sql` added, not executed.
 
+Part 3 (12/12/2026):
+
+- [x] Homepage assistant (`/api/public/assistant`) uses the shared `public.rate_limit_hit` counter (endpoint `site-assistant`, 10 per 60 seconds, IP HMAC) before any body parsing, and fails closed with 503 "The assistant is busy. Please try again shortly." The in-memory `createRateLimiter` is removed. The archived homepage test explainer was served by no route, so its code was deleted. Ready, takes effect when the site is next published.
+- [x] `docs/CYBER_ESSENTIALS.md` corrected to the live platform (headers as served, v3.3, MFA on every cloud service, 14-day patch SLA, new Gap rows for admin accounts, self-registration and email authentication).
+- [ ] Follow-up found, not changed: `ai-human-context` stores `ip:<address>` as its rate-limit key in `api_rate_limits` for up to one hour. Move it to an IP HMAC if wanted.
+
 ## 8 December launch and private sign-in
 - [x] Remove header/menu account access, public sitemap account entries and active guest sign-in prompts; /auth redirects to admin login and original account code is retained.
 - [x] Put admin sign-in beneath Follow us, followed by a separate medical disclosure region.

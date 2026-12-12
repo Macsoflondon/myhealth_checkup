@@ -108,8 +108,6 @@ const DEFERRED_SECTIONS = (
         </SectionReveal>
       </Suspense>
     </HydrateOnVisible>
-    {/* Test explainer archived 03/11/2026 at the owner's request; component
-        kept in src/components/sections/TestExplainerSection.tsx to restore. */}
   </>
 );
 

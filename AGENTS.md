@@ -65,7 +65,7 @@
 - Reusable library exports live in the self-contained `src/design-system` subtree; preview routes and data services stay outside it so attached consumers receive no application dependencies.
 - The library barrel imports its self-contained theme, not the preview stylesheet, so attached consumers receive the comparison utilities and tokens without site-wide application styling.
 - Medical Diagnosis kit boxes are pre-rendered per test name in `src/assets/providers/medical-diagnosis-kits` and take priority over stored provider photos for that provider, so every Medical Diagnosis card looks consistent.
-- The test explainer lives in `src/lib/ai/` (types / server-only Claude call / public server functions) with the UI in `src/components/sections/TestExplainerSection.tsx`; it was archived from the homepage on 03/11/2026 at the owner's request and the component is kept to restore. Explanations are zod-validated with a catalogue-only fallback and a fixed server-side disclaimer. Why: AI output must never reach the page unvalidated, and anonymous homepage traffic is cost-controlled by a per-test cache plus per-IP limit instead of sign-in.
+- Paid public AI endpoints on the site server count visitors through `sharedRateLimit` (`src/lib/server/shared-rate-limit.ts`, database counter, IP HMAC) and fail closed with 503. Why: per-isolate counters never trip and each call costs credits. The homepage test explainer was deleted on 12/12/2026 (git history holds it).
 
 - Page, section and card headings use the shared type-page-title / type-section-title / type-card-title / type-body utilities in src/styles.css, sized to the homepage standard. Why: per-file hardcoded sizes caused heading drift across pages.
 

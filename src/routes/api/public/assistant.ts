@@ -1,4 +1,3 @@
-import { clientIp } from "@/lib/mcp/rate-limit";
 import { createFileRoute } from "@tanstack/react-router";
 import { createOpenAI } from "@ai-sdk/openai";
 import { createClient } from "@supabase/supabase-js";
@@ -13,8 +12,11 @@ import { z } from "zod";
 import {
   ASSISTANT_INSTRUCTIONS,
   ASSISTANT_MODEL,
-  createRateLimiter,
 } from "@/lib/assistant/assistant-prompt";
+import {
+  secondsLeftInWindow,
+  sharedRateLimit,
+} from "@/lib/server/shared-rate-limit";
 import {
   createLovableAiGatewayRunIdFetch,
   withLovableAiGatewayRunIdHeader,
@@ -26,8 +28,10 @@ import {
   signAssistantStream,
 } from "@/lib/assistant/signed-history.server";
 
-// Public, sign-in free: bounded by a per-address limit and input caps.
-const allow = createRateLimiter(10, 60_000);
+// Public, sign-in free: bounded by a per-address limit and input caps. The
+// limit is the shared database counter, and fails closed because every
+// request that passes spends paid AI credits.
+const ASSISTANT_RATE = { endpoint: "site-assistant", limit: 10 };
 
 interface AssistantTestRow {
   id: string | null;
@@ -79,9 +83,17 @@ function catalogueClient() {
 const MAX_BODY_BYTES = 64 * 1024;
 
 async function handle(request: Request): Promise<Response> {
-  const ip = clientIp(request.headers) ?? "unknown";
-  if (!allow(ip))
-    return json(429, "You're sending messages quickly. Please wait a minute.");
+  const rate = await sharedRateLimit(request, ASSISTANT_RATE);
+  if (rate === "unavailable")
+    return json(503, "The assistant is busy. Please try again shortly.");
+  if (rate === "limited") {
+    const limited = json(
+      429,
+      "You're sending messages quickly. Please wait a minute.",
+    );
+    limited.headers.set("Retry-After", String(secondsLeftInWindow()));
+    return limited;
+  }
 
   const apiKey = process.env["LOVABLE_API_KEY"];
   const chatSigningSecret = process.env["CHAT_SIGNING_SECRET"];

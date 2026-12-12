@@ -27,23 +27,10 @@ Hard limits:
 
 /** Strip control characters and cap length of user-supplied text. */
 export function sanitiseUserText(text: string): string {
-  // eslint-disable-next-line no-control-regex
-  return text
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
-    .slice(0, ASSISTANT_MAX_INPUT_CHARS);
-}
-
-/** Simple in-memory fixed-window limiter, keyed per client. */
-export function createRateLimiter(limit: number, windowMs: number) {
-  const hits = new Map<string, { count: number; start: number }>();
-  return (key: string, now = Date.now()): boolean => {
-    const entry = hits.get(key);
-    if (!entry || now - entry.start >= windowMs) {
-      hits.set(key, { count: 1, start: now });
-      if (hits.size > 5000) hits.clear();
-      return true;
-    }
-    entry.count += 1;
-    return entry.count <= limit;
-  };
+  return (
+    text
+      // eslint-disable-next-line no-control-regex
+      .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
+      .slice(0, ASSISTANT_MAX_INPUT_CHARS)
+  );
 }

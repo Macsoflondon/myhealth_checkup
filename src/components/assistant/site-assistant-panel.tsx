@@ -139,11 +139,13 @@ export const ChatPanel = ({ onClose }: { onClose: () => void }) => {
         setRestarted(true);
         return;
       }
-      const msg = error.message.includes("429")
+      const msg = /429|sending messages quickly/.test(error.message)
         ? "You're sending messages quickly. Please wait a minute."
-        : error.message.includes("402")
-          ? "The assistant is temporarily unavailable."
-          : "Something went wrong. Please try again.";
+        : /503|assistant is busy/.test(error.message)
+          ? "The assistant is busy. Please try again shortly."
+          : error.message.includes("402")
+            ? "The assistant is temporarily unavailable."
+            : "Something went wrong. Please try again.";
       toast.error(msg);
     },
   });
