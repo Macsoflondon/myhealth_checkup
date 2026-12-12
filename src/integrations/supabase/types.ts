@@ -9778,6 +9778,15 @@ export type Database = {
         Returns: boolean
       }
       provider_test_product_path: { Args: { u: string }; Returns: string }
+      rate_limit_hit: {
+        Args: {
+          p_client_key: string
+          p_endpoint: string
+          p_limit: number
+          p_window_seconds?: number
+        }
+        Returns: boolean
+      }
       reconcile_delisted_provider_tests: {
         Args: Record<PropertyKey, never>
         Returns: Json
