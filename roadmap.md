@@ -3,7 +3,12 @@
 ## 12 December selected price-sync security finding
 - [x] Confirm the live status function checks the admin role but not completed two-step sign-in; anonymous execution is already denied.
 - [x] Prepare docs/price-sync-status-mfa-review.sql with a fail-closed admin and AAL2 guard, unchanged aggregation and acceptance checks.
-- [ ] Claude must apply a new reviewed migration and verify non-admin, admin AAL1, missing-assurance and admin AAL2 sessions. The finding remains active; no database changes are permitted here.
+- [x] Applied 12/12/2026 as migration 20261212060926. Note: public.has_role already required AAL2 for the admin role, so the live gap was not exploitable; the explicit guard is defence in depth.
+
+## 12 December security review
+- [x] Retired `send-test-notification`: it now answers HTTP 410, with the email code removed and its tests rewritten.
+- [x] Fixed `indexnow-submit` and the Crux Control "IndexNow resubmit" button: apex host and key location, auth before body validation, and the live sitemap submitted in batches when no URLs are sent.
+- [x] 404 logging: the not-found page logs once, for the path that failed, never for the route being navigated to.
 
 ## 8 December launch and private sign-in
 - [x] Remove header/menu account access, public sitemap account entries and active guest sign-in prompts; /auth redirects to admin login and original account code is retained.

@@ -1,5 +1,5 @@
-import { useLocation, Link, useNavigate } from "@/lib/router-compat";
-import { useEffect, useState } from "react";
+import { Link, useNavigate } from "@/lib/router-compat";
+import { useState } from "react";
 import { Helmet } from "react-helmet-async";
 import {
   Search,
@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
-import { logger } from "@/lib/logger";
+import { useNotFoundLog } from "@/hooks/use-not-found-log";
 import PageHeading from "@/components/ui/page-heading";
 
 const POPULAR_DESTINATIONS = [
@@ -34,16 +34,10 @@ const POPULAR_CATEGORIES = [
 ];
 
 const NotFound = () => {
-  const location = useLocation();
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
 
-  useEffect(() => {
-    logger.error(
-      "404 Error: User attempted to access non-existent route:",
-      location.pathname,
-    );
-  }, [location.pathname]);
+  useNotFoundLog();
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();

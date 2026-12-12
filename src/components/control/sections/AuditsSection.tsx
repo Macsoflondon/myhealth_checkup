@@ -58,6 +58,8 @@ const TASKS: AuditTask[] = [
     label: "IndexNow resubmit",
     description: "Push current sitemap URLs to IndexNow-participating engines.",
     fn: "indexnow-submit",
+    // No urls: the function reads the live sitemap and submits every URL.
+    body: {},
   },
   {
     id: "gsc-sitemap",

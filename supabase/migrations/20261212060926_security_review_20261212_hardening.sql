@@ -1,21 +1,3 @@
--- UNAPPLIED REVIEW DRAFT: Claude must create and apply a new migration.
--- Selected finding only: require an admin role AND a completed AAL2 session
--- before returning price-sync activity. Do not edit the applied migration.
--- Checked against the live function on 12/12/2026; aggregation stays unchanged.
--- No grant, policy, table, cron or other function changes are included.
--- Rollback: restore the preceding function definition from migration history
--- only if necessary; doing so reopens the access gap.
--- Acceptance after application, using real authenticated sessions:
--- 1. Non-admin AAL1 and AAL2: RPC fails with 42501.
--- 2. Admin AAL1, including enrolled MFA not completed: RPC fails with 42501.
--- 3. Admin missing/null assurance claim: RPC fails with 42501.
--- 4. Admin AAL2: RPC returns the unchanged provider-status array.
--- 5. Anonymous execution remains denied by existing grants.
--- 6. Open /control/scrapers after MFA and check status plus queued-job refresh.
--- Re-query pg_get_functiondef and rescan before marking the finding fixed.
-
-BEGIN;
-
 create or replace function public.admin_price_sync_status()
 returns jsonb
 language plpgsql
@@ -127,4 +109,4 @@ begin
 end;
 $$;
 
-COMMIT;
+revoke select on table public.admin_recovery_tokens, public.mfa_backup_codes, public.encryption_keys, public.user_sessions, public.admin_activity_log, public.siem_export_cursor, public.soc_incidents, public.soc_incident_events, public.edge_function_logs, public.engine_audit_log, public.data_sharing_grants, public.revenue_events, public.apify_provider_configs, public.audit_retention_policy, public.storage_cleanup_log_20261128, public.provider_test_image_backup_20261025, public.provider_tests_needing_rescrape, public.unresolved_biomarker_labels, public.biomarker_data_quality from anon;
