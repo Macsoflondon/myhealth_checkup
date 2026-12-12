@@ -5,9 +5,9 @@ import {
   DAILY_WINDOW_MS,
   GLOBAL_DAILY_CLIENT_KEY,
   GLOBAL_DAILY_ENDPOINT,
-  clientIpFrom,
   decideDailyCap,
   decideGlobalDailyCap,
+  rateLimitClientKey,
   recommendationMode,
 } from "./rate-limit.ts";
 
@@ -89,14 +89,48 @@ Deno.test("the global ceiling uses a fresh rolling 24-hour window", () => {
   );
 });
 
-Deno.test("prefers the Cloudflare client IP header", () => {
-  const h = new Headers({
-    "cf-connecting-ip": "1.1.1.1",
-    "x-forwarded-for": "2.2.2.2, 3.3.3.3",
-  });
-  assert.equal(clientIpFrom(h), "1.1.1.1");
+Deno.test(
+  "keys the visitor by an HMAC-SHA-256 of the trusted IP, never the IP",
+  async () => {
+    const key = await rateLimitClientKey(
+      new Headers({
+        "cf-connecting-ip": "1.1.1.1",
+        "x-forwarded-for": "2.2.2.2, 3.3.3.3",
+      }),
+      "secret",
+    );
+    assert.match(key, /^[0-9a-f]{64}$/);
+    assert.equal(key.includes("1.1.1.1"), false);
+    assert.equal(
+      key,
+      await rateLimitClientKey(
+        new Headers({ "cf-connecting-ip": "1.1.1.1" }),
+        "secret",
+      ),
+    );
+    assert.notEqual(
+      key,
+      await rateLimitClientKey(
+        new Headers({ "cf-connecting-ip": "1.1.1.2" }),
+        "secret",
+      ),
+    );
+    assert.notEqual(
+      key,
+      await rateLimitClientKey(
+        new Headers({ "cf-connecting-ip": "1.1.1.1" }),
+        "other-secret",
+      ),
+    );
+  },
+);
+
+Deno.test("uses the literal key unknown without a trusted IP", async () => {
   assert.equal(
-    clientIpFrom(new Headers({ "x-forwarded-for": "2.2.2.2, 3.3.3.3" })),
+    await rateLimitClientKey(
+      new Headers({ "x-forwarded-for": "2.2.2.2, 3.3.3.3" }),
+      "secret",
+    ),
     "unknown",
   );
 });

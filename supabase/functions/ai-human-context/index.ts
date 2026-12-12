@@ -9,9 +9,9 @@ import {
   GLOBAL_DAILY_CLIENT_KEY,
   GLOBAL_DAILY_ENDPOINT,
   MINUTE_LIMIT,
-  clientIpFrom,
   decideDailyCap,
   decideGlobalDailyCap,
+  rateLimitClientKey,
   recommendationMode,
 } from "./rate-limit.ts";
 import { canUsePersonalHealthRecordHistory } from "../_shared/personal-health-records.ts";
@@ -662,7 +662,8 @@ Deno.serve(async (req) => {
   const userId = await getOptionalUserId(supabaseUrl, supabaseAnonKey, req);
   // Anonymous visitors receive AI matching too (owner decision 27/11/2026);
   // cost is bounded by the per-IP minute and daily caps below.
-  const clientKey = `ip:${clientIpFrom(req.headers)}`;
+  // The key is a keyed hash of the trusted IP; the raw IP is never stored.
+  const clientKey = await rateLimitClientKey(req.headers, supabaseServiceKey);
 
   try {
     const rawBody = await req.json();

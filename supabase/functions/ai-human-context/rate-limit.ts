@@ -76,7 +76,30 @@ export function recommendationMode(
   return hasOpenAiKey && globalCapAllowed ? "paid-ai" : "keyword-scoring";
 }
 
-/** Client IP from validated edge headers, never caller-controlled forwarding lists. */
-export function clientIpFrom(headers: Headers): string {
-  return clientIp(headers) ?? "unknown";
+export const UNKNOWN_CLIENT_KEY = "unknown";
+
+/**
+ * Rate-limit key for the per-minute and daily per-IP rows: HMAC-SHA-256 (hex)
+ * of the trusted client IP under the service-role key, or "unknown" when no
+ * trusted IP is present. The IP comes only from validated edge headers, never
+ * caller-controlled forwarding lists, and the raw IP is never stored or logged.
+ */
+export async function rateLimitClientKey(
+  headers: Headers,
+  secret: string,
+): Promise<string> {
+  const ip = clientIp(headers);
+  if (!ip) return UNKNOWN_CLIENT_KEY;
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const mac = await crypto.subtle.sign("HMAC", key, encoder.encode(ip));
+  return Array.from(new Uint8Array(mac), (b) =>
+    b.toString(16).padStart(2, "0"),
+  ).join("");
 }

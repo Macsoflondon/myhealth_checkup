@@ -22,7 +22,8 @@ Part 3 (12/12/2026):
 
 - [x] Homepage assistant (`/api/public/assistant`) uses the shared `public.rate_limit_hit` counter (endpoint `site-assistant`, 10 per 60 seconds, IP HMAC) before any body parsing, and fails closed with 503 "The assistant is busy. Please try again shortly." The in-memory `createRateLimiter` is removed. The archived homepage test explainer was served by no route, so its code was deleted. Ready, takes effect when the site is next published.
 - [x] `docs/CYBER_ESSENTIALS.md` corrected to the live platform (headers as served, v3.3, MFA on every cloud service, 14-day patch SLA, new Gap rows for admin accounts, self-registration and email authentication).
-- [ ] Follow-up found, not changed: `ai-human-context` stores `ip:<address>` as its rate-limit key in `api_rate_limits` for up to one hour. Move it to an IP HMAC if wanted.
+- [x] `ai-human-context` now keys its per-minute and daily per-IP rate-limit rows by an HMAC-SHA-256 of the trusted IP ("unknown" without one); the global `all-visitors` row is unchanged. Redeployed 12/12/2026. Live: one call answered 200 and wrote `ai-human-context` and `ai-human-context-daily` rows with 64-character hex keys; no `ip:` rows remain.
+- [x] Rate-limit clean-up fix (applied in production by the owner as migration `20261212063143`): the hourly job deleted every `api_rate_limits` row after one hour, so the AI test finder's 24-hour caps reset hourly. Rows for endpoints ending in `-daily` are now kept for 25 hours, the rest for one hour. Parity file added, not executed.
 
 ## 8 December launch and private sign-in
 - [x] Remove header/menu account access, public sitemap account entries and active guest sign-in prompts; /auth redirects to admin login and original account code is retained.

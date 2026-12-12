@@ -125,7 +125,8 @@ requirements · Op = operational control, outside the repo · Gap = open work.
   shared counter `public.rate_limit_hit` (10 requests a minute per IP, keyed by
   a keyed hash of the IP, never the raw IP) and fails closed if the counter is
   unavailable. The AI test finder (`ai-human-context`) is limited per IP and
-  currently stores the address itself as the key for up to one hour. Signed-in
+  keys its rows by a keyed hash of the IP. Its daily windows are kept for 25
+  hours and its per-minute rows for one hour. Signed-in
   AI endpoints are limited per user.
 - Audit log retention: 90 days for protected calls, 365 days for role changes.
 - Trust Centre at `/trust` and a published `/.well-known/security.txt`.
