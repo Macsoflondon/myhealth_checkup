@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate, useSearchParams } from "@/lib/router-compat";
+import { Link, useNavigate, useSearchParams } from "@/lib/router-compat";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,7 @@ import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
 import { MfaStepUp } from "@/components/auth/MfaStepUp";
 import { getAalStatus } from "@/lib/mfa";
 import { Helmet } from "react-helmet-async";
+import { SIGN_IN_ONLY, loadAuthSettings } from "@/lib/auth-settings";
 
 const Auth = () => {
   const { user, isLoading } = useAuth();
@@ -34,7 +35,12 @@ const Auth = () => {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [loading, setLoading] = useState(false);
-  const [isSignUp, setIsSignUp] = useState(false);
+  const [signUpRequested, setIsSignUp] = useState(false);
+  // What the sign-in server currently accepts. Sign-in only until it answers.
+  const [authSettings, setAuthSettings] = useState(SIGN_IN_ONLY);
+  const [signupClosed, setSignupClosed] = useState(false);
+  const signupEnabled = authSettings.signupEnabled && !signupClosed;
+  const isSignUp = signUpRequested && signupEnabled;
   const [isForgotPassword, setIsForgotPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [emailError, setEmailError] = useState("");
@@ -48,6 +54,16 @@ const Auth = () => {
     rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "";
   const afterAuthTarget = nextPath || "/health-dashboard";
   const passwordStrength = validatePassword(password);
+
+  useEffect(() => {
+    let active = true;
+    void loadAuthSettings().then((settings) => {
+      if (active) setAuthSettings(settings);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Clear any stale lockout data and load saved email on mount
   useEffect(() => {
@@ -177,7 +193,14 @@ const Auth = () => {
         });
         if (error) {
           // Handle specific auth errors
-          if (error.message.includes("User already registered")) {
+          if (error.code === "signup_disabled") {
+            // The owner closed sign-up after this page loaded.
+            toast.error(
+              "New accounts are closed. Accounts are by invitation only.",
+            );
+            setSignupClosed(true);
+            setIsSignUp(false);
+          } else if (error.message.includes("User already registered")) {
             toast.error(
               "An account with this email already exists. Try signing in instead.",
             );
@@ -347,20 +370,17 @@ const Auth = () => {
   return (
     <div className="min-h-screen flex flex-col">
       <Helmet>
-        <title>Sign in or create account | myhealth checkup</title>
+        <title>Sign in | myhealth checkup</title>
         <meta
           name="description"
-          content="Sign in or create your myhealth checkup account to compare private UK health tests, save favourites and track orders across accredited providers."
+          content="Sign in to your myhealth checkup account."
         />
         <link rel="canonical" href="https://myhealthcheckup.co.uk/auth" />
         <meta name="robots" content="noindex, follow" />
-        <meta
-          property="og:title"
-          content="Sign in or create account | myhealth checkup"
-        />
+        <meta property="og:title" content="Sign in | myhealth checkup" />
         <meta
           property="og:description"
-          content="Access your myhealth checkup account to compare and manage private UK health tests."
+          content="Sign in to your myhealth checkup account."
         />
         <meta property="og:url" content="https://myhealthcheckup.co.uk/auth" />
         <meta property="og:type" content="website" />
@@ -530,37 +550,54 @@ const Auth = () => {
               {loading ? "Processing..." : isSignUp ? "Sign up" : "Sign in"}
             </Button>
 
-            <div className="relative my-4">
-              <div className="absolute inset-0 flex items-center">
-                <span className="w-full border-t border-muted" />
-              </div>
-              <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-tertiary px-2 text-white">
-                  Or continue with
-                </span>
-              </div>
-            </div>
+            {authSettings.googleEnabled && (
+              <>
+                <div className="relative my-4">
+                  <div className="absolute inset-0 flex items-center">
+                    <span className="w-full border-t border-muted" />
+                  </div>
+                  <div className="relative flex justify-center text-xs uppercase">
+                    <span className="bg-tertiary px-2 text-white">
+                      Or continue with
+                    </span>
+                  </div>
+                </div>
 
-            <div className="flex flex-col gap-3">
-              <GoogleSignInButton
-                mode={isSignUp ? "signup" : "signin"}
-                disabled={loading || (!isSignUp && isLocked)}
-                onLoading={setLoading}
-                nextPath={nextPath}
-              />
-            </div>
+                <div className="flex flex-col gap-3">
+                  <GoogleSignInButton
+                    mode={isSignUp ? "signup" : "signin"}
+                    disabled={loading || (!isSignUp && isLocked)}
+                    onLoading={setLoading}
+                    nextPath={nextPath}
+                  />
+                </div>
+              </>
+            )}
 
-            <div className="text-center mt-2">
-              <button
-                type="button"
-                onClick={() => setIsSignUp(!isSignUp)}
-                className="hover:underline text-center text-base font-medium !text-white"
-              >
-                {isSignUp
-                  ? "Already have an account? Sign in"
-                  : "Don't have an account? Sign up"}
-              </button>
-            </div>
+            {signupEnabled ? (
+              <div className="text-center mt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsSignUp(!isSignUp)}
+                  className="hover:underline text-center text-base font-medium !text-white"
+                >
+                  {isSignUp
+                    ? "Already have an account? Sign in"
+                    : "Don't have an account? Sign up"}
+                </button>
+              </div>
+            ) : (
+              <p className="text-center text-sm font-normal text-white mt-2">
+                Accounts are by invitation only. You can{" "}
+                <Link
+                  to="/compare"
+                  className="text-[#22c0d4] hover:underline font-medium"
+                >
+                  compare tests
+                </Link>{" "}
+                without an account.
+              </p>
+            )}
 
             {/* Subtle admin access */}
             {!isSignUp && (

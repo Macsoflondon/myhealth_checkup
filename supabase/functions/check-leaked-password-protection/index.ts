@@ -2,27 +2,35 @@
  * Probes whether Supabase Auth's "Leaked Password Protection" (HaveIBeenPwned
  * integration) is enabled on this project.
  *
- * Strategy: attempt to sign up an ephemeral fake user with a known-pwned
- * password ("Password123!"). If the project has the protection on, Supabase
- * returns error code `weak_password` with `reasons: ["pwned"]`. We immediately
- * delete the ephemeral user (if one was somehow created) using the service
- * role key, so this probe has no lasting side-effects.
+ * Method: with the service-role client, call `auth.admin.createUser` for an
+ * ephemeral address with a known-leaked password ("Password123!"). GoTrue runs
+ * the same password strength check, HaveIBeenPwned included, on admin-created
+ * users with a plaintext password. With the protection on it answers
+ * `weak_password` with `reasons: ["pwned"]` and creates nothing. With it off a
+ * probe user is created, and is deleted at once; a failed delete is reported
+ * in the result with the probe user id so a leftover account is visible.
  *
- * The probe ALSO requires the password to be otherwise valid (length, complexity)
- * so the only failure mode we care about is the pwned check.
+ * Changed 12/12/2026: the probe used the public `auth.signUp`. Public sign-up
+ * is now switched off, so GoTrue refused every call with `signup_disabled`
+ * before it looked at the password and the probe always reported "unknown".
+ * The admin API ignores the sign-up switch.
  *
- * Auth: requires the caller to have the `admin` role.
+ * The probe password meets the length and character rules, so a
+ * `weak_password` answer without "pwned" means another rule changed; that is
+ * reported as "unknown" with the reasons (see `classify.ts`).
+ *
+ * Auth: requires the caller to have the `admin` role (checked through the
+ * user-scoped client, so two-step sign-in applies).
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { getErrorMessage } from "../_shared/errors.ts";
+import { classifyProbe, type Status } from "./classify.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
     "authorization, x-client-info, apikey, content-type",
 };
-
-type Status = "enabled" | "disabled" | "unknown";
 
 interface ProbeResult {
   status: Status;
@@ -65,59 +73,39 @@ Deno.serve(async (req) => {
       return json({ error: "Forbidden: admin role required" }, 403);
     }
 
-    // --- 2. Probe with a known-pwned password -----------------------------
+    // --- 2. Probe through the admin API with a known-leaked password ------
     // Random ephemeral email so we never collide with a real account.
     const probeEmail = `lpp-probe-${crypto.randomUUID()}@probe.invalid`;
     const probePassword = "Password123!"; // appears in HIBP breach lists
 
-    const probeClient = createClient(SUPABASE_URL, ANON_KEY);
-    const { data: signUpData, error: signUpErr } =
-      await probeClient.auth.signUp({
+    const { data: created, error: createErr } =
+      await admin.auth.admin.createUser({
         email: probeEmail,
         password: probePassword,
+        email_confirm: false,
       });
 
-    let result: ProbeResult;
+    const probeUserId = created?.user?.id ?? null;
+    const classification = classifyProbe({
+      error: createErr,
+      userId: probeUserId,
+    });
+    let detail = classification.detail;
 
-    if (signUpErr) {
-      const msg = signUpErr.message.toLowerCase();
-      // Supabase returns: "Password is known to be weak and easy to guess,
-      // please choose a different one." with code `weak_password` when HIBP
-      // protection is on.
-      if (
-        msg.includes("pwned") ||
-        msg.includes("known to be weak") ||
-        msg.includes("compromised") ||
-        (signUpErr as unknown as { code?: string }).code === "weak_password"
-      ) {
-        result = {
-          status: "enabled",
-          detail:
-            "Supabase rejected a known-pwned password — leaked password protection is ACTIVE.",
-          checked_at: new Date().toISOString(),
-        };
-      } else {
-        // Some other signup error (rate limit, etc.) — we can't conclude.
-        result = {
-          status: "unknown",
-          detail: `Probe inconclusive: ${signUpErr.message}`,
-          checked_at: new Date().toISOString(),
-        };
-      }
-    } else {
-      // Signup succeeded with a pwned password → protection is OFF.
-      result = {
-        status: "disabled",
-        detail:
-          "Supabase accepted a known-pwned password — leaked password protection is OFF.",
-        checked_at: new Date().toISOString(),
-      };
-
-      // Best-effort cleanup of the ephemeral user.
-      if (signUpData.user?.id) {
-        await admin.auth.admin.deleteUser(signUpData.user.id).catch(() => {});
+    // Never leave the probe account behind, whatever the classification.
+    if (probeUserId) {
+      const { error: deleteErr } =
+        await admin.auth.admin.deleteUser(probeUserId);
+      if (deleteErr) {
+        detail += ` The probe user ${probeUserId} could not be deleted (${deleteErr.message}) and must be removed by hand.`;
       }
     }
+
+    const result: ProbeResult = {
+      status: classification.status,
+      detail,
+      checked_at: new Date().toISOString(),
+    };
 
     return json(result, 200);
   } catch (err) {

@@ -25,6 +25,13 @@ Part 3 (12/12/2026):
 - [x] `ai-human-context` now keys its per-minute and daily per-IP rate-limit rows by an HMAC-SHA-256 of the trusted IP ("unknown" without one); the global `all-visitors` row is unchanged. Redeployed 12/12/2026. Live: one call answered 200 and wrote `ai-human-context` and `ai-human-context-daily` rows with 64-character hex keys; no `ip:` rows remain.
 - [x] Rate-limit clean-up fix (applied in production by the owner as migration `20261212063143`): the hourly job deleted every `api_rate_limits` row after one hour, so the AI test finder's 24-hour caps reset hourly. Rows for endpoints ending in `-daily` are now kept for 25 hours, the rest for one hour. Parity file added, not executed.
 
+Part 5 (12/12/2026), after the owner switched off public sign-up and the GitHub provider:
+
+- [x] `src/pages/Auth.tsx` reads `GET /auth/v1/settings` once per page load (`src/lib/auth-settings.ts`, 5 second timeout) and offers sign-up or Google only when the server allows them; otherwise it shows sign-in only with "Accounts are by invitation only." A `signup_disabled` answer shows a plain message and returns to sign-in. Title and descriptions now say "Sign in". Note: the `/auth` route still redirects to `/admin/login` (8 December launch decision), so this page is not served until that redirect is lifted.
+- [x] `check-leaked-password-protection` probes through `auth.admin.createUser` instead of public sign-up, which `signup_disabled` now blocks. "enabled" needs a `weak_password` error whose reasons include "pwned"; a created probe user is deleted at once and a failed delete is reported with its id. Redeployed. Live: without a session it answers 401; the admin path needs a two-step admin session, so press the check in Crux Control to confirm.
+- [x] `docs/CYBER_ESSENTIALS.md`: self-registration Gap closed (verified by `GET /auth/v1/settings`: `disable_signup` true, email provider only), verified password policy recorded.
+- [ ] Owner items in Supabase Auth: CAPTCHA is off; manual identity linking is on and can go off; magic links and email OTP are on and unused (switch off only after confirming password reset still works).
+
 ## 8 December launch and private sign-in
 - [x] Remove header/menu account access, public sitemap account entries and active guest sign-in prompts; /auth redirects to admin login and original account code is retained.
 - [x] Put admin sign-in beneath Follow us, followed by a separate medical disclosure region.
