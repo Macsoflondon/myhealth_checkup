@@ -21,8 +21,10 @@ import { clientIp as trustedClientIp } from "../_shared/client-ip.ts";
 //   POST /mcp                    MCP server (streamable HTTP, stateless, tools only)
 //
 // Design rules (from the myhealth checkup operating standards):
-//   * No user data. Nothing personal is read, stored or logged. IPs are only
-//     hashed in memory for rate limiting and never persisted.
+//   * No user data. Nothing personal is read or logged. A keyed hash
+//     (HMAC-SHA-256) of the caller's IP is held for up to one hour in
+//     api_rate_limits for rate limiting and then deleted. The raw IP is never
+//     stored or logged.
 //   * Default ordering is by price. Nothing is ranked by commission.
 //   * Every response carries a timestamp, a disclaimer and known limitations.
 //   * Links go straight to the provider's own page.
@@ -1181,29 +1183,59 @@ function cacheSet(key: string, status: number, text: string) {
   responseCache.set(key, { status, text, expires: Date.now() + CACHE_TTL_MS });
 }
 
-const buckets = new Map<string, { count: number; windowStart: number }>();
+// Shared counter in the database (public.rate_limit_hit), so the limit holds
+// across every edge isolate. The client key is an HMAC of the trusted IP.
+const RATE_LIMIT_ENDPOINT = "public-api";
+const RATE_WINDOW_SECONDS = 60;
+
+let rateHmacKey: Promise<CryptoKey> | null = null;
+
+function rateKey(): Promise<CryptoKey> {
+  rateHmacKey ??= crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  return rateHmacKey;
+}
 
 async function clientKey(req: Request): Promise<string> {
-  const ip = trustedClientIp(req.headers) ?? "unknown";
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(`mhc-public-api:${ip}`),
+  const ip = trustedClientIp(req.headers);
+  if (!ip) return "unknown";
+  const mac = await crypto.subtle.sign(
+    "HMAC",
+    await rateKey(),
+    new TextEncoder().encode(ip),
   );
-  return Array.from(new Uint8Array(digest).slice(0, 12), (x) =>
+  return Array.from(new Uint8Array(mac), (x) =>
     x.toString(16).padStart(2, "0"),
   ).join("");
 }
 
-function rateLimited(key: string): boolean {
-  const now = Date.now();
-  const b = buckets.get(key);
-  if (!b || now - b.windowStart > 60_000) {
-    if (buckets.size > 10_000) buckets.clear();
-    buckets.set(key, { count: 1, windowStart: now });
+/** True when the caller is over the limit. Fails open so the API stays up. */
+async function rateLimited(req: Request): Promise<boolean> {
+  try {
+    const { data, error } = await supabase.rpc("rate_limit_hit", {
+      p_endpoint: RATE_LIMIT_ENDPOINT,
+      p_client_key: await clientKey(req),
+      p_limit: RATE_LIMIT_PER_MINUTE,
+      p_window_seconds: RATE_WINDOW_SECONDS,
+    });
+    if (error) {
+      console.warn("public-api: rate limit check failed, request allowed");
+      return false;
+    }
+    return data === false;
+  } catch {
+    console.warn("public-api: rate limit check failed, request allowed");
     return false;
   }
-  b.count += 1;
-  return b.count > RATE_LIMIT_PER_MINUTE;
+}
+
+function retryAfterSeconds(now = Date.now()): number {
+  return RATE_WINDOW_SECONDS - (Math.floor(now / 1000) % RATE_WINDOW_SECONDS);
 }
 
 const BASE_HEADERS: Record<string, string> = {
@@ -1802,8 +1834,7 @@ Deno.serve(async (req) => {
   const url = new URL(req.url);
   const path = normalisePath(url.pathname);
 
-  const key = await clientKey(req);
-  if (req.method !== "OPTIONS" && rateLimited(key)) {
+  if (req.method !== "OPTIONS" && (await rateLimited(req))) {
     return respond(
       req,
       429,
@@ -1813,7 +1844,7 @@ Deno.serve(async (req) => {
           message: `Limit is ${RATE_LIMIT_PER_MINUTE} requests a minute. Try again shortly.`,
         },
       }),
-      { "Retry-After": "60" },
+      { "Retry-After": String(retryAfterSeconds()) },
     );
   }
 

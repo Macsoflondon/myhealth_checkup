@@ -12,22 +12,24 @@ import { z } from "npm:zod@^4.6.6";
 // src/lib/mcp/shared.ts
 import { createClient } from "npm:@supabase/supabase-js@2.111.0";
 var PRICE_NOTE = "Prices are the provider's own published prices on the date shown in updated_at and can change. Confirm the final price on the provider's page. For comparison only; not medical advice.";
+function publishableKey() {
+  const key = process.env.SUPABASE_PUBLISHABLE_KEY ?? process.env.SUPABASE_ANON_KEY;
+  if (!key)
+    throw new Error(
+      "MCP server is misconfigured: neither SUPABASE_PUBLISHABLE_KEY nor SUPABASE_ANON_KEY is set."
+    );
+  return key;
+}
 function anonClient() {
-  return createClient(
-    process.env.SUPABASE_URL,
-    process.env.SUPABASE_PUBLISHABLE_KEY,
-    { auth: { persistSession: false, autoRefreshToken: false } }
-  );
+  return createClient(process.env.SUPABASE_URL, publishableKey(), {
+    auth: { persistSession: false, autoRefreshToken: false }
+  });
 }
 function userClient(ctx) {
-  return createClient(
-    process.env.SUPABASE_URL,
-    process.env.SUPABASE_PUBLISHABLE_KEY,
-    {
-      global: { headers: { Authorization: `Bearer ${ctx.getToken()}` } },
-      auth: { persistSession: false, autoRefreshToken: false }
-    }
-  );
+  return createClient(process.env.SUPABASE_URL, publishableKey(), {
+    global: { headers: { Authorization: `Bearer ${ctx.getToken()}` } },
+    auth: { persistSession: false, autoRefreshToken: false }
+  });
 }
 function ok(payload) {
   return {

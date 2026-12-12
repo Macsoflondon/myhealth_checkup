@@ -56,7 +56,9 @@
 
 - Collection variants use the view's selected-route pricing and public provider fee rules for additional routes; availability flags, not charges, establish clinic options so postage and clinical review cannot become blood-draw fees.
 
-- Public MCP server lives in `src/lib/mcp/public.ts` and is generated into `supabase/functions/mcp-public`. It needs no sign-in, has seven read-only catalogue tools and allows 60 requests per minute per IP through a `Deno.serve` wrapper. Why: the SDK can't set sign-in per tool and has no middleware hook.
+- Public MCP server lives in `src/lib/mcp/public.ts` and is generated into `supabase/functions/mcp-public`. It needs no sign-in, has seven read-only catalogue tools and is limited to 60 requests per minute through a `Deno.serve` wrapper. Why: the SDK can't set sign-in per tool and has no middleware hook.
+- `mcp-public`/`public-api` limits use `rate_limit_hit` with an IP HMAC, fail open. Why: per-isolate counters never trip.
+- MCP key: `SUPABASE_PUBLISHABLE_KEY ?? SUPABASE_ANON_KEY`. Why: edge sets the latter.
 - The signed-in MCP server (`src/lib/mcp/index.ts` → `supabase/functions/mcp`) keeps OAuth, admin role checks and audit logging. Why: favourites and admin tools need a verified user.
 - The Human Context Engine resolves OpenAI credentials through its local configuration helper, preferring the canonical secret and accepting the existing legacy name so deployed naming differences do not disable recommendations.
 - Homepage comparison slots share one cached service-layer catalogue query and a single compact presentation component, so their appearance and panel allocation cannot drift.

@@ -10,8 +10,8 @@ const corsHeaders = {
 };
 
 const GATEWAY = "https://connector-gateway.lovable.dev/google_search_console";
-const SITE = "https://www.myhealthcheckup.co.uk/";
-const SITEMAP = "https://www.myhealthcheckup.co.uk/sitemap.xml";
+const SITE = "https://myhealthcheckup.co.uk/";
+const SITEMAP = "https://myhealthcheckup.co.uk/sitemap.xml";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS")

@@ -2,8 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import publicMcp, { PUBLIC_TOOLS } from "../public";
 import {
   clientIp,
-  createRateLimiter,
+  clientKeyFor,
+  hmacHex,
   installDenoServeRateLimit,
+  secondsLeftInWindow,
   withRateLimit,
 } from "../rate-limit";
 
@@ -51,22 +53,27 @@ describe("public MCP server", () => {
 });
 
 describe("rate limiter", () => {
-  it("allows 60 requests per window then blocks", () => {
-    const rl = createRateLimiter(60, 60_000);
-    for (let i = 0; i < 60; i++)
-      expect(rl.check("1.2.3.4", 1000).allowed).toBe(true);
-    const blocked = rl.check("1.2.3.4", 1000);
-    expect(blocked.allowed).toBe(false);
-    expect(blocked.retryAfterSeconds).toBe(60);
-    expect(rl.check("5.6.7.8", 1000).allowed).toBe(true);
+  const post = (headers: Record<string, string> = {}) =>
+    new Request("https://x/mcp", { method: "POST", headers });
+
+  it("keys the caller by an HMAC-SHA-256 of the trusted IP, never the IP", async () => {
+    // RFC 4231 test case 2.
+    expect(await hmacHex("Jefe", "what do ya want for nothing?")).toBe(
+      "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843",
+    );
+    const key = await clientKeyFor(
+      new Headers({ "cf-connecting-ip": "8.8.8.8" }),
+      "secret",
+    );
+    expect(key).toBe(await hmacHex("secret", "8.8.8.8"));
+    expect(key).toMatch(/^[0-9a-f]{64}$/);
+    expect(key).not.toContain("8.8.8.8");
   });
 
-  it("resets after the window", () => {
-    const rl = createRateLimiter(2, 60_000);
-    rl.check("a", 0);
-    rl.check("a", 0);
-    expect(rl.check("a", 0).allowed).toBe(false);
-    expect(rl.check("a", 60_000).allowed).toBe(true);
+  it("uses the literal key unknown when no trusted IP is present", async () => {
+    expect(
+      await clientKeyFor(new Headers({ "x-forwarded-for": "9.9.9.9" }), "s"),
+    ).toBe("unknown");
   });
 
   it("reads the client IP from proxy headers", () => {
@@ -79,24 +86,52 @@ describe("rate limiter", () => {
     expect(clientIp(new Headers())).toBeNull();
   });
 
-  it("returns HTTP 429 after the limit and skips preflights", async () => {
+  it("reports the seconds left in the current 60-second window", () => {
+    expect(secondsLeftInWindow(120_000)).toBe(60);
+    expect(secondsLeftInWindow(130_000)).toBe(50);
+    expect(secondsLeftInWindow(179_999)).toBe(1);
+  });
+
+  it("returns HTTP 429 with Retry-After when the shared counter says no", async () => {
     const inner = vi.fn(async () => new Response("ok"));
-    const handler = withRateLimit(inner, createRateLimiter(1, 60_000));
-    const req = () =>
-      new Request("https://x/mcp", {
-        method: "POST",
-        headers: { "x-forwarded-for": "1.1.1.1" },
-      });
-    expect((await handler(req())).status).toBe(200);
-    const res = await handler(req());
-    expect(res.status).toBe(429);
-    expect(res.headers.get("retry-after")).not.toBeNull();
-    const pre = new Request("https://x/mcp", {
-      method: "OPTIONS",
-      headers: { "x-forwarded-for": "1.1.1.1" },
+    const check = vi.fn(async () => false);
+    const handler = withRateLimit(inner, {
+      check,
+      secret: () => "secret",
+      now: () => 135_000,
     });
+    const res = await handler(post({ "cf-connecting-ip": "1.1.1.1" }));
+    expect(res.status).toBe(429);
+    expect(res.headers.get("retry-after")).toBe("45");
+    expect(check).toHaveBeenCalledWith(await hmacHex("secret", "1.1.1.1"));
+    expect(inner).not.toHaveBeenCalled();
+  });
+
+  it("passes requests within the limit and skips preflights", async () => {
+    const inner = vi.fn(async () => new Response("ok"));
+    const check = vi.fn(async () => true);
+    const handler = withRateLimit(inner, { check, secret: () => "secret" });
+    expect((await handler(post())).status).toBe(200);
+    expect(check).toHaveBeenCalledWith("unknown");
+    const pre = new Request("https://x/mcp", { method: "OPTIONS" });
     expect((await handler(pre)).status).toBe(200);
-    expect(inner).toHaveBeenCalledTimes(2);
+    expect(check).toHaveBeenCalledTimes(1);
+  });
+
+  it("allows the request and warns without the IP when the counter fails", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const inner = vi.fn(async () => new Response("ok"));
+    const handler = withRateLimit(inner, {
+      check: async () => {
+        throw new Error("down");
+      },
+      secret: () => "secret",
+    });
+    const res = await handler(post({ "cf-connecting-ip": "7.7.7.7" }));
+    expect(res.status).toBe(200);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain("7.7.7.7");
+    warn.mockRestore();
   });
 
   it("wraps Deno.serve only when Deno exists", () => {

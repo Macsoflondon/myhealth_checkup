@@ -12,23 +12,31 @@ export type ToolTextResult = {
 export const PRICE_NOTE =
   "Prices are the provider's own published prices on the date shown in updated_at and can change. Confirm the final price on the provider's page. For comparison only; not medical advice.";
 
+/**
+ * The public key. Lovable hosting sets SUPABASE_PUBLISHABLE_KEY; the Supabase
+ * edge runtime sets SUPABASE_ANON_KEY instead.
+ */
+export function publishableKey(): string {
+  const key =
+    process.env.SUPABASE_PUBLISHABLE_KEY ?? process.env.SUPABASE_ANON_KEY;
+  if (!key)
+    throw new Error(
+      "MCP server is misconfigured: neither SUPABASE_PUBLISHABLE_KEY nor SUPABASE_ANON_KEY is set.",
+    );
+  return key;
+}
+
 export function anonClient(): SupabaseClient {
-  return createClient(
-    process.env.SUPABASE_URL!,
-    process.env.SUPABASE_PUBLISHABLE_KEY!,
-    { auth: { persistSession: false, autoRefreshToken: false } },
-  );
+  return createClient(process.env.SUPABASE_URL!, publishableKey(), {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
 }
 
 export function userClient(ctx: ToolContext): SupabaseClient {
-  return createClient(
-    process.env.SUPABASE_URL!,
-    process.env.SUPABASE_PUBLISHABLE_KEY!,
-    {
-      global: { headers: { Authorization: `Bearer ${ctx.getToken()}` } },
-      auth: { persistSession: false, autoRefreshToken: false },
-    },
-  );
+  return createClient(process.env.SUPABASE_URL!, publishableKey(), {
+    global: { headers: { Authorization: `Bearer ${ctx.getToken()}` } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
 }
 
 export function ok(payload: Record<string, unknown>): ToolTextResult {

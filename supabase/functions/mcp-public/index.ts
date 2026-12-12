@@ -12,12 +12,18 @@ import { z } from "npm:zod@^4.6.6";
 // src/lib/mcp/shared.ts
 import { createClient } from "npm:@supabase/supabase-js@2.111.0";
 var PRICE_NOTE = "Prices are the provider's own published prices on the date shown in updated_at and can change. Confirm the final price on the provider's page. For comparison only; not medical advice.";
+function publishableKey() {
+  const key = process.env.SUPABASE_PUBLISHABLE_KEY ?? process.env.SUPABASE_ANON_KEY;
+  if (!key)
+    throw new Error(
+      "MCP server is misconfigured: neither SUPABASE_PUBLISHABLE_KEY nor SUPABASE_ANON_KEY is set."
+    );
+  return key;
+}
 function anonClient() {
-  return createClient(
-    process.env.SUPABASE_URL,
-    process.env.SUPABASE_PUBLISHABLE_KEY,
-    { auth: { persistSession: false, autoRefreshToken: false } }
-  );
+  return createClient(process.env.SUPABASE_URL, publishableKey(), {
+    auth: { persistSession: false, autoRefreshToken: false }
+  });
 }
 function ok(payload) {
   return {
@@ -483,36 +489,11 @@ var find_tests_by_biomarker_default = defineTool7({
 });
 
 // src/lib/mcp/rate-limit.ts
+import { createClient as createClient2 } from "npm:@supabase/supabase-js@2.111.0";
 var PUBLIC_RATE_LIMIT = 60;
-var PUBLIC_RATE_WINDOW_MS = 6e4;
-function createRateLimiter(limit = PUBLIC_RATE_LIMIT, windowMs = PUBLIC_RATE_WINDOW_MS) {
-  const buckets = /* @__PURE__ */ new Map();
-  const sweep = (now) => {
-    for (const [key, b] of buckets) {
-      if (now - b.windowStart >= windowMs) buckets.delete(key);
-    }
-  };
-  return {
-    check: (key, now = Date.now()) => {
-      if (buckets.size > 1e4) sweep(now);
-      const existing = buckets.get(key);
-      if (!existing || now - existing.windowStart >= windowMs) {
-        buckets.set(key, { count: 1, windowStart: now });
-        return { allowed: true, retryAfterSeconds: 0 };
-      }
-      existing.count += 1;
-      if (existing.count > limit) {
-        const retry = Math.max(
-          1,
-          Math.ceil((existing.windowStart + windowMs - now) / 1e3)
-        );
-        return { allowed: false, retryAfterSeconds: retry };
-      }
-      return { allowed: true, retryAfterSeconds: 0 };
-    },
-    size: () => buckets.size
-  };
-}
+var PUBLIC_RATE_WINDOW_SECONDS = 60;
+var PUBLIC_RATE_ENDPOINT = "mcp-public";
+var UNKNOWN_CLIENT_KEY = "unknown";
 function clientIp(headers) {
   for (const name of ["cf-connecting-ip", "x-real-ip"]) {
     const value = headers.get(name)?.trim();
@@ -532,12 +513,60 @@ function isIpLiteral(value) {
     return false;
   }
 }
-function withRateLimit(handler, limiter = createRateLimiter()) {
-  return (request) => {
+async function hmacHex(secret, value) {
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const mac = await crypto.subtle.sign("HMAC", key, encoder.encode(value));
+  return Array.from(
+    new Uint8Array(mac),
+    (b) => b.toString(16).padStart(2, "0")
+  ).join("");
+}
+async function clientKeyFor(headers, secret) {
+  const ip = clientIp(headers);
+  if (!ip) return UNKNOWN_CLIENT_KEY;
+  if (!secret) throw new Error("rate limit secret is not set");
+  return hmacHex(secret, ip);
+}
+function secondsLeftInWindow(now = Date.now(), windowSeconds = PUBLIC_RATE_WINDOW_SECONDS) {
+  const elapsed = Math.floor(now / 1e3) % windowSeconds;
+  return windowSeconds - elapsed;
+}
+function createSharedRateCheck() {
+  let client = null;
+  return async (clientKey) => {
+    const url = process.env.SUPABASE_URL;
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!url || !key) throw new Error("rate limit backend is not configured");
+    client ??= createClient2(url, key, {
+      auth: { persistSession: false, autoRefreshToken: false }
+    });
+    const { data, error } = await client.rpc("rate_limit_hit", {
+      p_endpoint: PUBLIC_RATE_ENDPOINT,
+      p_client_key: clientKey,
+      p_limit: PUBLIC_RATE_LIMIT,
+      p_window_seconds: PUBLIC_RATE_WINDOW_SECONDS
+    });
+    if (error) throw new Error("rate limit call failed");
+    return data !== false;
+  };
+}
+function withRateLimit(handler, deps) {
+  return async (request) => {
     if (request.method === "OPTIONS") return handler(request);
-    const { allowed, retryAfterSeconds } = limiter.check(
-      clientIp(request.headers) ?? "unknown"
-    );
+    let allowed = true;
+    try {
+      const key = await clientKeyFor(request.headers, deps.secret());
+      allowed = await deps.check(key);
+    } catch {
+      console.warn("mcp-public: rate limit check failed, request allowed");
+    }
     if (!allowed) {
       return new Response(
         JSON.stringify({
@@ -547,7 +576,9 @@ function withRateLimit(handler, limiter = createRateLimiter()) {
           status: 429,
           headers: {
             "content-type": "application/json",
-            "retry-after": String(retryAfterSeconds),
+            "retry-after": String(
+              secondsLeftInWindow((deps.now ?? Date.now)())
+            ),
             "access-control-allow-origin": "*"
           }
         }
@@ -560,8 +591,11 @@ function installDenoServeRateLimit(target = globalThis) {
   const deno = target.Deno;
   if (!deno || typeof deno.serve !== "function") return false;
   const original = deno.serve.bind(deno);
-  const limiter = createRateLimiter();
-  deno.serve = (handler) => original(withRateLimit(handler, limiter));
+  const deps = {
+    check: createSharedRateCheck(),
+    secret: () => process.env.SUPABASE_SERVICE_ROLE_KEY
+  };
+  deno.serve = (handler) => original(withRateLimit(handler, deps));
   return true;
 }
 

@@ -10,6 +10,14 @@
 - [x] Fixed `indexnow-submit` and the Crux Control "IndexNow resubmit" button: apex host and key location, auth before body validation, and the live sitemap submitted in batches when no URLs are sent.
 - [x] 404 logging: the not-found page logs once, for the path that failed, never for the route being navigated to.
 
+Part 2 (12/12/2026), all deployed and checked live:
+
+- [x] Both MCP servers read the public key as `SUPABASE_PUBLISHABLE_KEY ?? SUPABASE_ANON_KEY` and throw a clear error if neither is set; `mcp` and `mcp-public` regenerated from source and redeployed. Live: all seven public tools (search_tests, get_test, list_providers, list_categories, get_provider, compare_tests, find_tests_by_biomarker) answered 200 with data and no isError; `mcp` without a token answers 401.
+- [x] `public-api` (120/min) and `mcp-public` (60/min) use the shared `public.rate_limit_hit` counter, keyed by an HMAC-SHA-256 of the trusted IP; they fail open with a warning if the counter errors, and OPTIONS is exempt. Live: 140 parallel requests to public-api/categories gave 120 x 200 and 20 x 429 (Retry-After 32), then 200 after the window reset; 90 parallel requests to mcp-public gave 60 x 200 and 30 x 429 (Retry-After 55), then 200. Stored keys are 64-character hex.
+- [x] `gsc-resubmit-sitemap` targets the apex site and sitemap; redeployed. Not run live (needs an admin or cron call).
+- [x] `submit-complaint` sends the internal notification once; redeployed. Not run live (it would send a real email).
+- [x] Migration parity file `20261212061707_rate_limit_hit_shared_counter.sql` added, not executed.
+
 ## 8 December launch and private sign-in
 - [x] Remove header/menu account access, public sitemap account entries and active guest sign-in prompts; /auth redirects to admin login and original account code is retained.
 - [x] Put admin sign-in beneath Follow us, followed by a separate medical disclosure region.
