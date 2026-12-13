@@ -10,6 +10,8 @@
         "@ai-sdk/react": "^4.0.147",
         "@fontsource-variable/montserrat": "^5.3.0",
         "@fontsource/eb-garamond": "^5.3.0",
+        "@fontsource/jetbrains-mono": "^5.3.1",
+        "@fontsource/lato": "^5.3.1",
         "@hookform/resolvers": "^5.2.2",
         "@lovable.dev/mcp-js": "^0.26.3",
         "@radix-ui/react-accordion": "^1.2.12",
@@ -274,6 +276,10 @@
     "@fontsource-variable/montserrat": ["@fontsource-variable/montserrat@5.3.0", "", {}, "sha512-7PaZoxaxrWLAyrhO46v65An9LhUhfkTExWLhfbywYZCnZEgg/W1rEHnlNmZKjNZ3nJTVYyicqxlJt10z/26yTA=="],
 
     "@fontsource/eb-garamond": ["@fontsource/eb-garamond@5.3.0", "https://europe-west4-npm.pkg.dev/lovable-core-prod/sandbox-npm-cache/@fontsource/eb-garamond/-/eb-garamond-5.3.0.tgz", {}, "sha512-VplwHpB8FLuzl+4G5LDci1b3Z4SghiuXH8XEgaxjnOb5aue5mEt1njmDKeO6iyLeGa73LffU7PC7hzncLRx0ZA=="],
+
+    "@fontsource/jetbrains-mono": ["@fontsource/jetbrains-mono@5.3.1", "", {}, "sha512-3OfoLKmS/+uhTMWUhJRlrzkw/1L0fFQ76nMa6KEa4XooF2vI1h8kFIf2G7LOt9GMiYnXWHBfFKwDjrpjqy/5bQ=="],
+
+    "@fontsource/lato": ["@fontsource/lato@5.3.1", "", {}, "sha512-3fCexcl0jgsXaKforqhq4OW8R+Fumi0hJMwQGFfbr6yOBWpKhv8HF5DeLnNMB2LKGbTnh8Mv2jvXIXSsEeZHGg=="],
 
     "@hono/node-server": ["@hono/node-server@2.1.9", "", { "peerDependencies": { "hono": "^4 || ^5.0.0-0" } }, "sha512-Sk4NQd3GFY0WZWCzndwFMPwJhtD0y9qjsQ+pjID0/03nK9pxyBCUoUHCho8QYBLBVhi0ssL8UkNPHqbgSOFPIQ=="],
 

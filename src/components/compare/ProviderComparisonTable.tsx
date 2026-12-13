@@ -1,7 +1,5 @@
-import React, { useMemo } from "react";
-import { TestCardImage } from "@/components/tests/test-card-image";
-import { resolveTestCardImage } from "@/lib/resolve-test-card-image";
-import { Plus, Check } from "lucide-react";
+import { useMemo, useState, type ReactNode } from "react";
+import { Check } from "lucide-react";
 import type { CompareTestData } from "@/types";
 import { canBookDirect } from "@/lib/booking-link-state";
 import { PROVIDER_LOGOS } from "@/constants/providers";
@@ -12,13 +10,13 @@ import {
   computeTotalExpectedCost,
 } from "@/lib/comparisonFormat";
 import { describeBiomarkers, parseCollection } from "@/lib/resolve-test-fields";
-import { headerPriceParts } from "@/lib/comparison-header-price";
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 
 const PROVIDER_NAME_TO_ID: Record<string, string> = {
   medichecks: "medichecks",
@@ -44,114 +42,231 @@ interface ProviderComparisonTableProps {
   tests: CompareTestData[];
 }
 
-const NAVY = "#081129";
-const TURQUOISE = "#22c0d4";
-const PINK = "#e70d69";
-const TINT = "#f0f4fa";
-const DIVIDER = "#e2e8f0";
-const MUTED = "#94a3b8";
+type SortKey = "cost" | "biomarkers" | "speed" | "sample";
 
-const MIN_COLS = 3;
-const MAX_COLS = 8;
-
-type Slot = CompareTestData | null;
+const SORT_OPTIONS: ReadonlyArray<{
+  key: SortKey;
+  label: string;
+  phrase: string;
+}> = [
+  { key: "cost", label: "All-in cost", phrase: "all-in cost" },
+  { key: "biomarkers", label: "Biomarkers", phrase: "biomarker count" },
+  { key: "speed", label: "Fastest results", phrase: "fastest results" },
+  { key: "sample", label: "Sample method", phrase: "sample method" },
+];
 
 const formatPrice = (price: number): string =>
   price == null || Number.isNaN(price) ? "—" : `£${price.toFixed(2)}`;
 
-const Dash: React.FC = () => <span style={{ color: MUTED }}>—</span>;
+const Dash = () => <span className="text-[#94a3b8]">—</span>;
 
-const cellBase = (bg: string): React.CSSProperties => ({
-  background: bg,
-  minWidth: 160,
-  fontSize: 14,
-  fontFamily: "Montserrat, system-ui, sans-serif",
-  padding: "14px 16px",
-  color: NAVY,
-  textAlign: "center",
-  verticalAlign: "middle",
-});
+/** Total expected cost. A real price is always present, so the fallback is type narrowing. */
+const allInCost = (t: CompareTestData): number =>
+  computeTotalExpectedCost(
+    t.price,
+    t.collectionFeeType,
+    t.collectionFeeAmount,
+    t.clinicalReviewType,
+    t.clinicalReviewFee,
+  ) ?? t.price;
 
-interface RowProps {
-  label: string;
-  index: number;
-  slots: Slot[];
-  render: (t: CompareTestData, i: number) => React.ReactNode;
-  placeholder?: React.ReactNode;
-}
+const biomarkerInfo = (t: CompareTestData) =>
+  describeBiomarkers({
+    biomarker_count: t.biomarkerCount,
+    biomarkers_list: t.biomarkersList,
+  });
 
-const Row: React.FC<RowProps> = ({
+const biomarkerCount = (t: CompareTestData): number | null =>
+  biomarkerInfo(t).count ?? t.biomarkerCount ?? null;
+
+const sampleLabel = (t: CompareTestData): string | null => {
+  if (t.collectionMethod) return COLLECTION_METHOD_LABELS[t.collectionMethod];
+  const parsed = parseCollection(t.features?.collection || "");
+  return parsed.label && parsed.label !== "—" ? parsed.label : null;
+};
+
+/** Typical turnaround in days, from the stored figure or the first number in the listing text. */
+const turnaroundValue = (t: CompareTestData): number | null => {
+  if (typeof t.turnaroundDays === "number" && Number.isFinite(t.turnaroundDays))
+    return t.turnaroundDays;
+  const text = t.features?.turnaround ?? "";
+  const match = /\d+(?:\.\d+)?/.exec(text);
+  if (!match) return null;
+  const value = Number(match[0]);
+  return /hour|hr/i.test(text) ? value / 24 : value;
+};
+
+const missingLast = (
+  a: number | null,
+  b: number | null,
+  direction: 1 | -1,
+): number => {
+  if (a == null && b == null) return 0;
+  if (a == null) return 1;
+  if (b == null) return -1;
+  return (a - b) * direction;
+};
+
+const compareBy = (
+  key: SortKey,
+  a: CompareTestData,
+  b: CompareTestData,
+): number => {
+  switch (key) {
+    case "biomarkers":
+      return missingLast(biomarkerCount(a), biomarkerCount(b), -1);
+    case "speed":
+      return missingLast(turnaroundValue(a), turnaroundValue(b), 1);
+    case "sample": {
+      const la = sampleLabel(a);
+      const lb = sampleLabel(b);
+      if (la == null || lb == null)
+        return la == null && lb == null ? 0 : la == null ? 1 : -1;
+      return la.localeCompare(lb, "en-GB");
+    }
+    default:
+      return 0;
+  }
+};
+
+const HEAD_CELL =
+  "bg-brand-navy px-2 py-2.5 text-left align-top font-heading text-xs font-semibold uppercase tracking-[0.08em] text-white sm:p-4";
+const BODY_CELL =
+  "border-b border-[#e2e8f0] px-2 py-2.5 text-left align-top font-lato text-[13px] font-normal text-brand-navy group-last:border-b-0 sm:p-4 sm:text-[15px]";
+const FEE_PILL =
+  "inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold";
+
+const NotedPill = ({
   label,
-  index,
-  slots,
-  render,
-  placeholder,
+  note,
+  className,
+}: {
+  label: string;
+  note: string | null | undefined;
+  className: string;
 }) => {
-  const bg = index % 2 === 0 ? "#ffffff" : TINT;
+  if (!note) return <span className={cn(FEE_PILL, className)}>{label}</span>;
   return (
-    <tr style={{ borderBottom: `1px solid ${DIVIDER}` }}>
-      <th
-        scope="row"
-        className="sticky left-0 z-10 text-left"
-        style={{
-          background: NAVY,
-          color: "#ffffff",
-          fontFamily: "'Montserrat', sans-serif",
-          fontWeight: 500,
-          fontSize: 13,
-          width: 160,
-          minWidth: 160,
-          padding: "14px 16px",
-          borderBottom: `1px solid rgba(255,255,255,0.08)`,
-        }}
-      >
-        {label}
-      </th>
-      {slots.map((slot, i) => (
-        <td key={i} style={cellBase(bg)}>
-          {slot ? (
-            slot.available === false ? (
-              <Dash />
-            ) : (
-              render(slot, i)
-            )
-          ) : (
-            (placeholder ?? <Dash />)
-          )}
-        </td>
-      ))}
-    </tr>
+    <TooltipProvider delayDuration={150}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span tabIndex={0} className={cn(FEE_PILL, "cursor-help", className)}>
+            {label}*
+          </span>
+        </TooltipTrigger>
+        <TooltipContent className="max-w-[280px] text-xs">
+          {note}
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   );
 };
 
-const PlaceholderHeader: React.FC = () => (
-  <div
-    className="flex flex-col items-center justify-center text-center"
-    style={{
-      minHeight: 96,
-      border: "2px dashed rgba(255,255,255,0.15)",
-      borderRadius: 8,
-      padding: "12px 8px",
-    }}
-  >
-    <Plus size={20} color={TURQUOISE} />
-    <div
-      className="mt-2"
-      style={{
-        fontFamily: "Montserrat, system-ui, sans-serif",
-        fontSize: 12,
-        color: "rgba(255,255,255,0.5)",
-      }}
-    >
-      Select a test
-    </div>
-  </div>
-);
+const CollectionFeeCell = ({ test }: { test: CompareTestData }) => {
+  const fee = formatCollectionFee(
+    test.collectionFeeType,
+    test.collectionFeeAmount,
+  );
+  if (fee.label === "—") return <Dash />;
+  const label = fee.isFree ? "Included" : fee.label;
+  if (fee.isFree && !test.collectionFeeNote)
+    return <span className="font-semibold text-[#15803d]">{label}</span>;
+  return (
+    <NotedPill
+      label={label}
+      note={test.collectionFeeNote}
+      className={
+        fee.isFree
+          ? "bg-[#dcfce7] text-[#15803d]"
+          : "bg-[#fef3c7] text-[#92400e]"
+      }
+    />
+  );
+};
 
-export const ProviderComparisonTable: React.FC<
-  ProviderComparisonTableProps
-> = ({ tests }) => {
-  const columns = useMemo(() => {
+const PaidReviewPill = ({ test }: { test: CompareTestData }) => {
+  const review = formatClinicalReview(
+    test.clinicalReviewType,
+    test.clinicalReviewFee,
+  );
+  if (!review.isAvailable || review.isIncluded) return null;
+  return (
+    <div className="mt-1.5">
+      <NotedPill
+        label={`Clinical review: ${review.label}`}
+        note={test.clinicalReviewNote}
+        className="bg-[#fef3c7] text-[#92400e]"
+      />
+    </div>
+  );
+};
+
+const BookCell = ({ test }: { test: CompareTestData }) =>
+  canBookDirect(test.url, test.url_verified) ? (
+    <a
+      href={test.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-block whitespace-nowrap rounded-full bg-brand-pink px-4 py-2.5 text-center font-heading text-[13px] font-bold text-white transition-colors hover:bg-[#c40a5a]"
+    >
+      Book now
+      <span className="sr-only">
+        {" "}
+        with {test.provider} (opens in a new tab)
+      </span>
+    </a>
+  ) : (
+    <button
+      type="button"
+      disabled
+      className="cursor-not-allowed whitespace-nowrap rounded-full bg-[#cbd5e1] px-4 py-2.5 font-heading text-[13px] font-semibold text-white"
+    >
+      Unavailable
+    </button>
+  );
+
+const ProviderCell = ({ test }: { test: CompareTestData }) => {
+  const logo = resolveLogo(test);
+  return (
+    <div className="flex items-start gap-2 sm:gap-3">
+      <div className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-[#e2e8f0] bg-white p-0.5">
+        {logo ? (
+          <img
+            src={logo}
+            alt=""
+            width={32}
+            height={32}
+            loading="lazy"
+            className="max-h-full max-w-full object-contain"
+          />
+        ) : (
+          <span
+            aria-hidden="true"
+            className="font-heading text-xs font-bold text-brand-navy"
+          >
+            {test.provider.slice(0, 2).toUpperCase()}
+          </span>
+        )}
+      </div>
+      <div className="min-w-0 flex-1 break-words">
+        <div className="font-heading font-bold text-brand-navy">
+          {test.provider}
+        </div>
+        <div className="mt-0.5 text-[13px] font-normal text-[#64748b]">
+          {test.name.replace(/\s*\(\d+\s+Biomarkers?\)\s*$/i, "")}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export const ProviderComparisonTable = ({
+  tests,
+}: ProviderComparisonTableProps) => {
+  const [sortKey, setSortKey] = useState<SortKey>("cost");
+
+  // One test per provider, first selected wins.
+  const rows = useMemo(() => {
     const seen = new Set<string>();
     const picked: CompareTestData[] = [];
     for (const t of tests) {
@@ -159,475 +274,156 @@ export const ProviderComparisonTable: React.FC<
       seen.add(t.provider);
       picked.push(t);
     }
-    return picked.slice(0, MAX_COLS);
+    return picked;
   }, [tests]);
 
-  // Note: when no providers are selected, the table still renders with placeholder
-  // columns so users can see the structure they're filling in.
+  const sorted = useMemo(
+    () =>
+      [...rows].sort((a, b) => {
+        const aOff = a.available === false;
+        const bOff = b.available === false;
+        if (aOff !== bOff) return aOff ? 1 : -1;
+        return compareBy(sortKey, a, b) || allInCost(a) - allInCost(b);
+      }),
+    [rows, sortKey],
+  );
 
-  const colCount = Math.min(MAX_COLS, Math.max(MIN_COLS, columns.length));
-  const slots: Slot[] = Array.from(
-    { length: colCount },
-    (_, i) => columns[i] ?? null,
+  const activePhrase =
+    SORT_OPTIONS.find((o) => o.key === sortKey)?.phrase ?? "all-in cost";
+
+  const cell = (test: CompareTestData, content: ReactNode, extra?: string) => (
+    <td className={cn(BODY_CELL, extra)}>
+      {test.available === false ? <Dash /> : content}
+    </td>
   );
 
   return (
     <div className="w-full">
-      <style>{`
-        @media (max-width: 640px) {
-          .comparison-table th[scope="col"],
-          .comparison-table th[scope="row"],
-          .comparison-table td {
-            padding: 10px 8px !important;
-            font-size: 12px !important;
-          }
-          .comparison-table th[scope="row"],
-          .comparison-table thead th:first-child {
-            width: 108px !important;
-            min-width: 108px !important;
-          }
-          .comparison-table thead th:not(:first-child) {
-            min-width: 168px !important;
-          }
-          .comparison-table .provider-name {
-            font-size: 12px !important;
-            word-break: break-word;
-          }
-          .comparison-table .provider-test-name {
-            font-size: 11px !important;
-          }
-        }
-        .comparison-table .provider-name,
-        .comparison-table .provider-test-name {
-          overflow-wrap: anywhere;
-          word-break: break-word;
-        }
-      `}</style>
-
-      <div
-        style={{
-          overflowX: "auto",
-          WebkitOverflowScrolling: "touch",
-          borderRadius: 12,
-          boxShadow: "0 4px 20px rgba(8,17,41,0.08)",
-          border: `1px solid ${DIVIDER}`,
-        }}
-      >
-        <table
-          className="comparison-table"
-          style={{
-            borderCollapse: "collapse",
-            width: "100%",
-            background: "#ffffff",
-          }}
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+        <p aria-live="polite" className="font-lato text-base text-[#475569]">
+          Sorted by {activePhrase}. No provider can pay for placement on
+          myhealth checkup.
+        </p>
+        <div
+          role="group"
+          aria-label="Sort tests"
+          className="flex flex-wrap gap-2"
         >
+          {SORT_OPTIONS.map((option) => (
+            <button
+              key={option.key}
+              type="button"
+              aria-pressed={sortKey === option.key}
+              onClick={() => setSortKey(option.key)}
+              className={cn(
+                "h-11 rounded-full border-2 border-brand-turquoise px-5 font-heading text-sm font-semibold text-brand-navy transition-colors",
+                sortKey === option.key ? "bg-brand-turquoise" : "bg-white",
+              )}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[960px] border-separate border-spacing-0 overflow-clip rounded-2xl border border-[#e2e8f0] bg-white">
           <thead>
             <tr>
               <th
                 scope="col"
-                className="sticky left-0 z-20"
-                style={{
-                  background: NAVY,
-                  color: "#ffffff",
-                  width: 160,
-                  minWidth: 160,
-                  padding: "20px 16px",
-                  textAlign: "left",
-                  fontFamily: "'Montserrat', sans-serif",
-                  fontSize: 13,
-                  textTransform: "uppercase",
-                  letterSpacing: "0.05em",
-                }}
+                className={cn(
+                  HEAD_CELL,
+                  "sticky left-0 z-20 w-40 min-w-40 max-w-40 rounded-tl-[15px] sm:w-[20%] sm:max-w-none",
+                )}
               >
-                Providers
+                Provider and test
               </th>
-              {slots.map((test, i) => {
-                if (!test) {
-                  return (
-                    <th
-                      key={`ph-${i}`}
-                      scope="col"
-                      style={{
-                        background: NAVY,
-                        minWidth: 170,
-                        padding: "20px 16px",
-                        verticalAlign: "top",
-                      }}
-                    >
-                      <PlaceholderHeader />
-                    </th>
-                  );
-                }
-                return (
-                  <th
-                    key={test.id}
-                    scope="col"
-                    style={{
-                      background: NAVY,
-                      color: "#ffffff",
-                      minWidth: 170,
-                      padding: "20px 16px",
-                      textAlign: "left",
-                      verticalAlign: "top",
-                    }}
-                  >
-                    {test.available !== false && (
-                      <TestCardImage
-                        displayWidth={180}
-                        sizes="180px"
-                        imageUrl={resolveTestCardImage({
-                          providerId: test.provider,
-                          imageUrl: test.image_url,
-                          testName: test.name,
-                        })}
-                        testName={test.name}
-                        providerName={test.provider}
-                        className="mb-3 h-36 rounded-lg"
-                      />
-                    )}
-                    <div className="flex items-start gap-3">
-                      <div
-                        className="rounded-lg flex-shrink-0 flex items-center justify-center"
-                        style={{
-                          background: "#ffffff",
-                          width: 48,
-                          height: 48,
-                          padding: 5,
-                        }}
-                      >
-                        {(() => {
-                          const logo = resolveLogo(test);
-                          return logo ? (
-                            <img
-                              width={160}
-                              height={64}
-                              src={logo}
-                              alt={`${test.provider} logo`}
-                              className="max-w-full max-h-full object-contain"
-                            />
-                          ) : (
-                            <span
-                              className="font-montserrat font-bold text-xs"
-                              style={{ color: NAVY }}
-                            >
-                              {test.provider.slice(0, 2).toUpperCase()}
-                            </span>
-                          );
-                        })()}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div
-                          className="provider-name"
-                          style={{
-                            fontFamily: "'Montserrat', sans-serif",
-                            fontWeight: 600,
-                            fontSize: 13,
-                            color: TURQUOISE,
-                          }}
-                        >
-                          {test.provider}
-                        </div>
-                        <div
-                          className="provider-test-name line-clamp-2 mt-0.5"
-                          style={{
-                            fontFamily: "Montserrat, system-ui, sans-serif",
-                            fontSize: 12,
-                            color: "#ffffff",
-                            opacity: 0.85,
-                          }}
-                        >
-                          {test.name.replace(
-                            /\s*\(\d+\s+Biomarkers?\)\s*$/i,
-                            "",
-                          )}
-                        </div>
-                        <div
-                          className="mt-2"
-                          style={{
-                            fontFamily: "'Montserrat', sans-serif",
-                            fontWeight: 700,
-                            fontSize: 20,
-                            color: PINK,
-                            lineHeight: 1,
-                          }}
-                        >
-                          {test.available === false ? (
-                            <span
-                              style={{
-                                fontSize: 12,
-                                fontWeight: 500,
-                                color: "rgba(255,255,255,0.6)",
-                              }}
-                            >
-                              Not offered
-                            </span>
-                          ) : (
-                            (() => {
-                              const parts = headerPriceParts(test);
-                              return (
-                                <>
-                                  {formatPrice(parts.total)}
-                                  {parts.breakdown && (
-                                    <span className="mt-1 block text-xs font-medium leading-snug text-white/75">
-                                      {parts.breakdown}
-                                    </span>
-                                  )}
-                                </>
-                              );
-                            })()
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </th>
-                );
-              })}
+              <th scope="col" className={cn(HEAD_CELL, "sm:w-[10%]")}>
+                Biomarkers
+              </th>
+              <th scope="col" className={cn(HEAD_CELL, "sm:w-[16%]")}>
+                Sample
+              </th>
+              <th scope="col" className={cn(HEAD_CELL, "sm:w-[11%]")}>
+                Test price
+              </th>
+              <th scope="col" className={cn(HEAD_CELL, "sm:w-[13%]")}>
+                Collection
+              </th>
+              <th scope="col" className={cn(HEAD_CELL, "sm:w-[12%]")}>
+                All-in cost
+              </th>
+              <th scope="col" className={cn(HEAD_CELL, "sm:w-[9%]")}>
+                Results
+              </th>
+              <th
+                scope="col"
+                className={cn(HEAD_CELL, "rounded-tr-[15px] sm:w-[9%]")}
+              >
+                <span className="sr-only">Book</span>
+              </th>
             </tr>
           </thead>
           <tbody>
-            <Row
-              label="Biomarkers"
-              index={0}
-              slots={slots}
-              render={(t) => (
-                <span className="font-semibold">
-                  {
-                    describeBiomarkers({
-                      biomarker_count: t.biomarkerCount,
-                      biomarkers_list: t.biomarkersList,
-                    }).label
-                  }
-                </span>
-              )}
-            />
-            <Row
-              label="Turnaround Time"
-              index={1}
-              slots={slots}
-              render={(t) => <span>{t.features?.turnaround || "—"}</span>}
-            />
-            <Row
-              label="Collection method"
-              index={2}
-              slots={slots}
-              render={(t) => {
-                if (t.collectionMethod) {
-                  return (
-                    <span className="inline-flex items-center gap-1.5">
-                      <Check size={14} color={TURQUOISE} />
-                      <span>
-                        {COLLECTION_METHOD_LABELS[t.collectionMethod]}
+            {sorted.map((test) => {
+              const sample = sampleLabel(test);
+              return (
+                <tr key={test.id} className="group">
+                  <th
+                    scope="row"
+                    className={cn(
+                      BODY_CELL,
+                      "sticky left-0 z-10 w-40 min-w-40 max-w-40 bg-white group-last:rounded-bl-[15px] sm:w-[20%] sm:max-w-none",
+                    )}
+                  >
+                    <ProviderCell test={test} />
+                  </th>
+                  {cell(
+                    test,
+                    <span className="font-data font-medium">
+                      {biomarkerInfo(test).label}
+                    </span>,
+                  )}
+                  {cell(
+                    test,
+                    sample ? (
+                      <span className="inline-flex items-start gap-1.5">
+                        <Check
+                          size={14}
+                          aria-hidden="true"
+                          className="mt-1 shrink-0 text-brand-turquoise"
+                        />
+                        <span>{sample}</span>
                       </span>
-                    </span>
-                  );
-                }
-                const parsed = parseCollection(t.features?.collection || "");
-                if (parsed.label && parsed.label !== "—") {
-                  return (
-                    <span className="inline-flex items-center gap-1.5">
-                      <Check size={14} color={TURQUOISE} />
-                      <span>{parsed.label}</span>
-                    </span>
-                  );
-                }
-                return <Dash />;
-              }}
-            />
-            <Row
-              label="Additional collection fees"
-              index={3}
-              slots={slots}
-              render={(t) => {
-                const fee = formatCollectionFee(
-                  t.collectionFeeType,
-                  t.collectionFeeAmount,
-                );
-                const label = t.collectionFeeNote ? `${fee.label}*` : fee.label;
-                const pill = (
-                  <span
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      padding: "4px 10px",
-                      borderRadius: 999,
-                      background: fee.isFree ? "#dcfce7" : "#fef3c7",
-                      color: fee.isFree ? "#15803d" : "#92400e",
-                      fontWeight: 600,
-                      fontSize: 12,
-                      cursor: t.collectionFeeNote ? "help" : "default",
-                    }}
-                  >
-                    {label}
-                  </span>
-                );
-
-                if (!t.collectionFeeNote) {
-                  return fee.isFree ? (
-                    <span style={{ color: "#15803d", fontWeight: 600 }}>
-                      {fee.label}
-                    </span>
-                  ) : (
-                    pill
-                  );
-                }
-
-                return (
-                  <TooltipProvider delayDuration={150}>
-                    <Tooltip>
-                      <TooltipTrigger asChild>{pill}</TooltipTrigger>
-                      <TooltipContent className="max-w-[280px] text-xs">
-                        {t.collectionFeeNote}
-                      </TooltipContent>
-                    </Tooltip>
-                  </TooltipProvider>
-                );
-              }}
-            />
-            <Row
-              label="Total expected cost"
-              index={4}
-              slots={slots}
-              render={(t) => {
-                // t.price is always a real number here, so this never
-                // actually falls back — the `?? t.price` is type narrowing.
-                const total =
-                  computeTotalExpectedCost(
-                    t.price,
-                    t.collectionFeeType,
-                    t.collectionFeeAmount,
-                    t.clinicalReviewType,
-                    t.clinicalReviewFee,
-                  ) ?? t.price;
-                return (
-                  <span style={{ color: NAVY, fontWeight: 800, fontSize: 16 }}>
-                    {formatPrice(total)}
-                  </span>
-                );
-              }}
-            />
-            <Row
-              label="Clinical review"
-              index={5}
-              slots={slots}
-              render={(t) => {
-                const r = formatClinicalReview(
-                  t.clinicalReviewType,
-                  t.clinicalReviewFee,
-                );
-                if (!r.isAvailable) return <Dash />;
-                if (r.isIncluded) {
-                  return (
-                    <span
-                      className="inline-flex items-center gap-1.5"
-                      style={{ color: "#15803d", fontWeight: 600 }}
-                    >
-                      <Check size={14} /> {r.label}
-                    </span>
-                  );
-                }
-                const note = t.clinicalReviewNote;
-                const label = note ? `${r.label}*` : r.label;
-                const pill = (
-                  <span
-                    style={{
-                      display: "inline-flex",
-                      padding: "4px 10px",
-                      borderRadius: 999,
-                      background: "#fef3c7",
-                      color: "#92400e",
-                      fontWeight: 600,
-                      fontSize: 12,
-                      cursor: note ? "help" : "default",
-                    }}
-                  >
-                    {label}
-                  </span>
-                );
-
-                if (!note) return pill;
-
-                return (
-                  <TooltipProvider delayDuration={150}>
-                    <Tooltip>
-                      <TooltipTrigger asChild>{pill}</TooltipTrigger>
-                      <TooltipContent className="max-w-[280px] text-xs">
-                        {note}
-                      </TooltipContent>
-                    </Tooltip>
-                  </TooltipProvider>
-                );
-              }}
-            />
-            <Row
-              label="Book"
-              index={6}
-              slots={slots}
-              placeholder={
-                <button
-                  type="button"
-                  disabled
-                  className="block w-full rounded-full"
-                  style={{
-                    background: "transparent",
-                    color: MUTED,
-                    padding: "10px 14px",
-                    fontSize: 13,
-                    fontFamily: "'Montserrat', sans-serif",
-                    fontWeight: 600,
-                    border: `2px dashed ${DIVIDER}`,
-                    cursor: "not-allowed",
-                  }}
-                >
-                  Add test
-                </button>
-              }
-              render={(t) => {
-                const available = canBookDirect(t.url, t.url_verified);
-                return available ? (
-                  <>
-                    <a
-                      href={t.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="block w-full text-center rounded-full"
-                      style={{
-                        background: PINK,
-                        color: "#ffffff",
-                        padding: "10px 14px",
-                        fontSize: 13,
-                        fontFamily: "'Montserrat', sans-serif",
-                        fontWeight: 600,
-                      }}
-                      onMouseEnter={(e) =>
-                        (e.currentTarget.style.background = TURQUOISE)
-                      }
-                      onMouseLeave={(e) =>
-                        (e.currentTarget.style.background = PINK)
-                      }
-                    >
-                      Book Now
-                    </a>
-                  </>
-                ) : (
-                  <button
-                    type="button"
-                    disabled
-                    className="block w-full rounded-full"
-                    style={{
-                      background: "#cbd5e1",
-                      color: "#ffffff",
-                      padding: "10px 14px",
-                      fontSize: 13,
-                      fontFamily: "'Montserrat', sans-serif",
-                      fontWeight: 600,
-                      cursor: "not-allowed",
-                    }}
-                  >
-                    Unavailable
-                  </button>
-                );
-              }}
-            />
+                    ) : (
+                      <Dash />
+                    ),
+                  )}
+                  {cell(
+                    test,
+                    <span className="font-data font-medium">
+                      {formatPrice(test.price)}
+                    </span>,
+                  )}
+                  {cell(test, <CollectionFeeCell test={test} />)}
+                  <td className={BODY_CELL}>
+                    {test.available === false ? (
+                      <span className="text-[#64748b]">Not offered</span>
+                    ) : (
+                      <>
+                        <span className="font-data font-semibold text-brand-pink">
+                          {formatPrice(allInCost(test))}
+                        </span>
+                        <PaidReviewPill test={test} />
+                      </>
+                    )}
+                  </td>
+                  {cell(test, test.features?.turnaround || <Dash />)}
+                  {cell(test, <BookCell test={test} />)}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

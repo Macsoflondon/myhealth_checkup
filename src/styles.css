@@ -5,6 +5,9 @@
 @import "@fontsource/eb-garamond/latin-600.css";
 @import "@fontsource/eb-garamond/latin-700.css";
 @import "@fontsource/eb-garamond/latin-500-italic.css";
+@import "@fontsource/lato/latin-400.css";
+@import "@fontsource/jetbrains-mono/latin-500.css";
+@import "@fontsource/jetbrains-mono/latin-600.css";
 @import "tailwindcss";
 
 /* Keep the existing family name for legacy typography and the deliberate brand bar. */
@@ -145,6 +148,8 @@
   --font-elegant: "EB Garamond", Georgia, serif;
   --font-serif: "EB Garamond", ui-serif, Georgia, Cambria, serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-lato: Lato, Montserrat, ui-sans-serif, system-ui, sans-serif;
+  --font-data: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* Breakpoints */
   --breakpoint-xs: 375px;

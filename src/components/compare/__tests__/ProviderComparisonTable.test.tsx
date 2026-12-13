@@ -1,0 +1,103 @@
+import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import type { CompareTestData } from "@/types";
+import { ProviderComparisonTable } from "../ProviderComparisonTable";
+
+const make = (over: Partial<CompareTestData>): CompareTestData => ({
+  id: "x",
+  name: "Test",
+  provider: "Provider",
+  price: 100,
+  category: "general-health",
+  description: "",
+  available: true,
+  features: { turnaround: "2 days", collection: "Finger-prick" },
+  providerLogo: "",
+  ...over,
+});
+
+const tests: CompareTestData[] = [
+  make({
+    id: "a",
+    provider: "Alpha",
+    name: "Alpha panel (12 Biomarkers)",
+    price: 150,
+    biomarkerCount: 12,
+    features: { turnaround: "5 days", collection: "Finger-prick" },
+  }),
+  make({
+    id: "b",
+    provider: "Bravo",
+    name: "Bravo panel",
+    // £60 + £35 collection = £95 all-in: cheapest list price, not cheapest total.
+    price: 60,
+    collectionFeeType: "fixed",
+    collectionFeeAmount: 35,
+    biomarkerCount: 40,
+    features: { turnaround: "3 days", collection: "Venous" },
+  }),
+  make({
+    id: "c",
+    provider: "Charlie",
+    name: "Charlie panel",
+    price: 80,
+    biomarkerCount: 25,
+    features: { turnaround: "1 day", collection: "Finger-prick" },
+  }),
+  make({
+    id: "d",
+    provider: "Delta",
+    name: "Delta panel",
+    price: 10,
+    available: false,
+    biomarkerCount: 99,
+  }),
+  make({ id: "e", provider: "Alpha", name: "Second Alpha test", price: 1 }),
+];
+
+const providerOrder = (): string[] =>
+  screen
+    .getAllByRole("rowheader")
+    .map((cell) => cell.textContent?.match(/Alpha|Bravo|Charlie|Delta/)?.[0])
+    .filter((name): name is string => Boolean(name));
+
+describe("ProviderComparisonTable", () => {
+  it("orders rows by ascending all-in cost by default, not-offered last", () => {
+    render(<ProviderComparisonTable tests={tests} />);
+    expect(providerOrder()).toEqual(["Charlie", "Bravo", "Alpha", "Delta"]);
+    const pressed = screen.getByRole("button", { name: "All-in cost" });
+    expect(pressed.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByText(/Sorted by all-in cost\./)).toBeTruthy();
+  });
+
+  it("reorders by biomarker count, highest first, when Biomarkers is clicked", () => {
+    render(<ProviderComparisonTable tests={tests} />);
+    fireEvent.click(screen.getByRole("button", { name: "Biomarkers" }));
+    expect(providerOrder()).toEqual(["Bravo", "Charlie", "Alpha", "Delta"]);
+    expect(screen.getByText(/Sorted by biomarker count\./)).toBeTruthy();
+  });
+
+  it("sorts by fastest results and by sample method", () => {
+    render(<ProviderComparisonTable tests={tests} />);
+    fireEvent.click(screen.getByRole("button", { name: "Fastest results" }));
+    expect(providerOrder()).toEqual(["Charlie", "Bravo", "Alpha", "Delta"]);
+    fireEvent.click(screen.getByRole("button", { name: "Sample method" }));
+    // "At-home kit" before "Venous draw", ties broken by all-in cost.
+    expect(providerOrder()).toEqual(["Charlie", "Alpha", "Bravo", "Delta"]);
+  });
+
+  it("shows one row per provider, no placeholders, and marks unavailable tests", () => {
+    render(<ProviderComparisonTable tests={tests} />);
+    expect(screen.getAllByRole("rowheader")).toHaveLength(4);
+    expect(screen.queryByText("Select a test")).toBeNull();
+    expect(screen.queryByText("Add test")).toBeNull();
+    expect(screen.queryByText("Second Alpha test")).toBeNull();
+    expect(screen.getByText("Alpha panel")).toBeTruthy();
+    const delta = screen.getByText("Delta").closest("tr");
+    expect(delta).not.toBeNull();
+    expect(within(delta as HTMLElement).getByText("Not offered")).toBeTruthy();
+    const bravo = screen.getByText("Bravo").closest("tr") as HTMLElement;
+    expect(within(bravo).getByText("£95.00")).toBeTruthy();
+    expect(within(bravo).getByText("£60.00")).toBeTruthy();
+  });
+});

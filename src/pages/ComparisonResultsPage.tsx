@@ -60,7 +60,7 @@ const ComparisonResultsPage = () => {
                   <ProviderComparisonTable tests={selected} />
                 </div>
 
-                <div className="mt-4 space-y-1 text-center text-xs text-muted-foreground">
+                <div className="mt-3.5 space-y-1 rounded-md border-l-[3px] border-brand-turquoise bg-[#f0f4fa] px-4 py-3 text-left font-lato text-[13px] text-[#475569]">
                   <p>
                     Prices, turnaround times and inclusions are taken from
                     provider listings and can change. Turnaround times are
@@ -68,9 +68,8 @@ const ComparisonResultsPage = () => {
                     provide medical care or diagnosis.
                   </p>
                   <p>
-                    We may earn a commission if you book through this link.
-                    This does not change the price you pay or how we rank
-                    results.
+                    We may earn a commission if you book through this link. This
+                    does not change the price you pay or how we rank results.
                   </p>
                 </div>
 

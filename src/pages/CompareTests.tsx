@@ -5,7 +5,6 @@ import { compareStore, useCompareItems } from "@/stores/compareStore";
 import MainLayout from "@/layouts/MainLayout";
 
 import { UnifiedTestCard } from "@/components/cards/UnifiedTestCard";
-import { ProviderComparisonTable } from "@/components/compare/ProviderComparisonTable";
 import ComparisonSectionHeading from "@/components/sections/ComparisonSectionHeading";
 import type { CompareTestData } from "@/services/CompareService";
 import { Button } from "@/components/ui/button";
