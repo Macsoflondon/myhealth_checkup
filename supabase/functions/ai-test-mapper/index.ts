@@ -406,7 +406,10 @@ serve(async (req) => {
 
       supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
-      const { data: isAdmin, error: roleError } = await supabase.rpc(
+      // has_role must run as the caller: for the admin role it reads the
+      // session's two-step sign-in level from the caller's token. Asked with
+      // the service key it answers false for every admin.
+      const { data: isAdmin, error: roleError } = await userClient.rpc(
         "has_role",
         {
           _user_id: user.id,

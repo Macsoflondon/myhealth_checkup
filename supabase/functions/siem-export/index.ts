@@ -159,7 +159,9 @@ Deno.serve(async (req) => {
     const { data } = await anon.auth.getClaims(jwt);
     const uid = data?.claims?.sub as string | undefined;
     if (uid) {
-      const { data: role } = await sb.rpc("has_role", {
+      // As the caller, never the service key: has_role reads the caller's
+      // two-step sign-in level and answers false without it.
+      const { data: role } = await anon.rpc("has_role", {
         _user_id: uid,
         _role: "admin",
       });
