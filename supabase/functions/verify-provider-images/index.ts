@@ -4,6 +4,7 @@
 // reachable, and serves an image content-type. Results land in
 // public.provider_image_audit, scoped by run_id.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { withInvocationLog } from "../_shared/invocation-log.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -124,7 +125,8 @@ async function checkOne(row: Row): Promise<Result> {
   }
 }
 
-Deno.serve(async (req) => {
+Deno.serve(
+  withInvocationLog("verify-provider-images", async (req) => {
   if (req.method === "OPTIONS")
     return new Response("ok", { headers: corsHeaders });
 
@@ -216,4 +218,5 @@ Deno.serve(async (req) => {
     JSON.stringify({ run_id, checked: records.length, summary }, null, 2),
     { headers: { ...corsHeaders, "content-type": "application/json" } },
   );
-});
+  }),
+);

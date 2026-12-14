@@ -6,6 +6,7 @@ import {
   withoutOpenDuplicates,
   type AlertRow,
 } from "./rules.ts";
+import { withInvocationLog } from "../_shared/invocation-log.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -17,7 +18,8 @@ const corsHeaders = {
 const DROP_PCT = 0.25;
 const NO_PRODUCTS_WINDOW_MS = 24 * 3600_000;
 
-Deno.serve(async (req) => {
+Deno.serve(
+  withInvocationLog("scraper-health-check", async (req) => {
   if (req.method === "OPTIONS")
     return new Response(null, { headers: corsHeaders });
 
@@ -228,4 +230,5 @@ Deno.serve(async (req) => {
       },
     );
   }
-});
+  }),
+);

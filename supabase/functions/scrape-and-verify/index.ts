@@ -50,6 +50,7 @@ import {
   finalRunDetails,
   runBudgetedPool,
 } from "./run-budget.ts";
+import { withInvocationLog } from "../_shared/invocation-log.ts";
 
 declare const EdgeRuntime: { waitUntil: (task: Promise<unknown>) => void };
 
@@ -336,7 +337,8 @@ export async function runVerification(
   }
 }
 
-Deno.serve(async (req) => {
+Deno.serve(
+  withInvocationLog("scrape-and-verify", async (req) => {
   if (req.method === "OPTIONS")
     return new Response("ok", { headers: corsHeaders });
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
@@ -384,4 +386,5 @@ Deno.serve(async (req) => {
   } catch (error) {
     return internalErrorResponse("scrape-and-verify start", error, corsHeaders);
   }
-});
+  }),
+);

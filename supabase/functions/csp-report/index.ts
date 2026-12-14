@@ -4,6 +4,7 @@ import { clientIp as trustedClientIp } from "../_shared/client-ip.ts";
 // Rate-limited per IP, payload capped, never reflects input back.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { summariseCspReports } from "../_shared/csp-sanitise.ts";
+import { withInvocationLog } from "../_shared/invocation-log.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -16,7 +17,8 @@ const MAX_REPORTS_PER_HOUR = 200;
 
 const MAX_ROWS_PER_REQUEST = 20;
 
-Deno.serve(async (req) => {
+Deno.serve(
+  withInvocationLog("csp-report", async (req) => {
   if (req.method === "OPTIONS")
     return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") {
@@ -99,4 +101,5 @@ Deno.serve(async (req) => {
   } catch {
     return new Response(null, { status: 500, headers: corsHeaders });
   }
-});
+  }),
+);

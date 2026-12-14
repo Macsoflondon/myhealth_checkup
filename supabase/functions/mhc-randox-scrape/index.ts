@@ -21,6 +21,7 @@ import { parseRandoxWhatsIncluded } from "../_shared/scrape/biomarkerParsers.ts"
 import { checkMhcSyncSecret } from "../_shared/mhc-auth.ts";
 import { turnaroundColumns } from "../_shared/scrape/parseTurnaround.ts";
 import { deriveRandoxSample } from "../_shared/scrape/randoxSample.ts";
+import { withInvocationLog } from "../_shared/invocation-log.ts";
 const PROVIDER = "randox";
 const SITEMAPS = ["https://randoxhealth.com/sitemap.xml"];
 const URLMATCH = /\/en-GB\/product\//i;
@@ -223,7 +224,8 @@ function parsePage(html: string, url: string) {
   );
   return { name, price, taText, taDays, sample, descriptionScraped, bios };
 }
-Deno.serve(async (req) => {
+Deno.serve(
+  withInvocationLog("mhc-randox-scrape", async (req) => {
   const u = new URL(req.url);
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -523,4 +525,5 @@ Deno.serve(async (req) => {
     ),
     { headers: { "content-type": "application/json" } },
   );
-});
+  }),
+);

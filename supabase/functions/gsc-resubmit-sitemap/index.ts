@@ -2,6 +2,7 @@
 // Trigger: HTTP (manual / webhook / GitHub Action) or pg_cron schedule.
 import { logProtectedCall } from "../_shared/audit.ts";
 import { internalErrorResponse } from "../_shared/errors.ts";
+import { withInvocationLog } from "../_shared/invocation-log.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -13,7 +14,8 @@ const GATEWAY = "https://connector-gateway.lovable.dev/google_search_console";
 const SITE = "https://myhealthcheckup.co.uk/";
 const SITEMAP = "https://myhealthcheckup.co.uk/sitemap.xml";
 
-Deno.serve(async (req) => {
+Deno.serve(
+  withInvocationLog("gsc-resubmit-sitemap", async (req) => {
   if (req.method === "OPTIONS")
     return new Response("ok", { headers: corsHeaders });
 
@@ -71,7 +73,8 @@ Deno.serve(async (req) => {
       body: { ok: false },
     });
   }
-});
+  }),
+);
 
 function json(b: unknown, status = 200) {
   return new Response(JSON.stringify(b), {

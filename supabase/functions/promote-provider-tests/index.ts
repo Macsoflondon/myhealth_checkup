@@ -4,6 +4,7 @@
 // Creates new tests_master entries when no match is found, then upserts the mapping.
 import "https://deno.land/std@0.224.0/dotenv/load.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { withInvocationLog } from "../_shared/invocation-log.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -51,7 +52,8 @@ function parseTurnaroundDays(text: string | null): number | null {
   return m ? parseInt(m[1], 10) : null;
 }
 
-Deno.serve(async (req) => {
+Deno.serve(
+  withInvocationLog("promote-provider-tests", async (req) => {
   if (req.method === "OPTIONS")
     return new Response("ok", { headers: corsHeaders });
 
@@ -216,7 +218,8 @@ Deno.serve(async (req) => {
     }),
     { headers: { ...corsHeaders, "Content-Type": "application/json" } },
   );
-});
+  }),
+);
 
 // Lightweight Dice coefficient (bigram) similarity — close enough to trigram for our needs
 function similarity(a: string, b: string): number {

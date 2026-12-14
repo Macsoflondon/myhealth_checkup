@@ -1,9 +1,14 @@
 /**
  * Admin: Query & Runtime Performance (P2)
- * Aggregates edge_function_logs, web_vitals, cron_run_log to surface slow paths.
+ * Edge function timings from edge_function_logs, web vitals through
+ * mcp_web_vitals_summary() and cron jobs through admin_cron_overview().
  */
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import {
+  fetchCronOverview,
+  fetchWebVitalsSummary,
+} from "@/api/supabase/control.api";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -49,7 +54,7 @@ interface CronStat {
   job_name: string;
   runs: number;
   failures: number;
-  p95: number;
+  avg: number | null;
   last_status: string;
   last_at: string;
 }
@@ -68,6 +73,7 @@ const AdminPerformancePage = () => {
   const [fnStats, setFnStats] = useState<FnStat[]>([]);
   const [vitalStats, setVitalStats] = useState<VitalStat[]>([]);
   const [cronStats, setCronStats] = useState<CronStat[]>([]);
+  const [vitalSamples, setVitalSamples] = useState(0);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -79,24 +85,17 @@ const AdminPerformancePage = () => {
           (window === "1h" ? 3600e3 : window === "24h" ? 86400e3 : 7 * 86400e3),
       ).toISOString();
 
-      const [{ data: fnLogs }, { data: vitals }, { data: cron }] =
-        await Promise.all([
-          supabase
-            .from("edge_function_logs")
-            .select("function_name,duration_ms,status,http_status,created_at")
-            .gte("created_at", since)
-            .limit(10000),
-          supabase
-            .from("web_vitals")
-            .select("metric,route,value,rating,created_at")
-            .gte("created_at", since)
-            .limit(10000),
-          supabase
-            .from("cron_run_log")
-            .select("job_name,duration_ms,status,started_at")
-            .gte("started_at", since)
-            .limit(5000),
-        ]);
+      // Vitals are summarised by whole days, so the 1-hour view shows 24 hours.
+      const vitalDays = window === "7d" ? 7 : 1;
+      const [{ data: fnLogs }, vitals, cron] = await Promise.all([
+        supabase
+          .from("edge_function_logs")
+          .select("function_name,duration_ms,status,http_status,created_at")
+          .gte("created_at", since)
+          .limit(10000),
+        fetchWebVitalsSummary(vitalDays, 40).catch(() => null),
+        fetchCronOverview().catch(() => []),
+      ]);
       if (cancelled) return;
 
       // fn aggregation
@@ -124,70 +123,29 @@ const AdminPerformancePage = () => {
         })
         .sort((a, b) => b.p95 - a.p95);
 
-      // vitals aggregation by metric+route
-      const vMap = new Map<string, { values: number[]; poor: number }>();
-      for (const v of vitals ?? []) {
-        const key = `${v.metric}||${v.route}`;
-        const rec = vMap.get(key) ?? { values: [], poor: 0 };
-        rec.values.push(v.value);
-        if (v.rating === "poor") rec.poor++;
-        vMap.set(key, rec);
-      }
-      const vAgg: VitalStat[] = [...vMap.entries()]
-        .map(([k, r]) => {
-          const [metric, route] = k.split("||");
-          const s = [...r.values].sort((a, b) => a - b);
-          return {
-            metric,
-            route,
-            count: s.length,
-            p75: percentile(s, 75),
-            poor: r.poor,
-          };
-        })
-        .sort((a, b) => b.poor - a.poor || b.p75 - a.p75)
-        .slice(0, 40);
+      const vAgg: VitalStat[] = (vitals?.rows ?? []).slice(0, 40).map((r) => ({
+        metric: r.metric,
+        route: r.route,
+        count: r.samples,
+        p75: r.p75,
+        poor: r.poor,
+      }));
 
-      // cron aggregation
-      const cMap = new Map<
-        string,
-        {
-          runs: number;
-          failures: number;
-          durations: number[];
-          last: { status: string; at: string } | null;
-        }
-      >();
-      for (const c of cron ?? []) {
-        const rec = cMap.get(c.job_name) ?? {
-          runs: 0,
-          failures: 0,
-          durations: [],
-          last: null,
-        };
-        rec.runs++;
-        if (c.status === "error") rec.failures++;
-        if (c.duration_ms != null) rec.durations.push(c.duration_ms);
-        if (!rec.last || c.started_at > rec.last.at)
-          rec.last = { status: c.status, at: c.started_at };
-        cMap.set(c.job_name, rec);
-      }
-      const cAgg: CronStat[] = [...cMap.entries()]
-        .map(([job, r]) => {
-          const s = [...r.durations].sort((a, b) => a - b);
-          return {
-            job_name: job,
-            runs: r.runs,
-            failures: r.failures,
-            p95: percentile(s, 95),
-            last_status: r.last?.status ?? "-",
-            last_at: r.last?.at ?? "",
-          };
-        })
-        .sort((a, b) => b.failures - a.failures || b.p95 - a.p95);
+      // Every pg_cron job, with its last 24 hours.
+      const cAgg: CronStat[] = cron
+        .map((job) => ({
+          job_name: job.jobname,
+          runs: job.runs_24h,
+          failures: job.failures_24h,
+          avg: job.avg_duration_ms_24h,
+          last_status: !job.active ? "paused" : (job.last_status ?? "not run yet"),
+          last_at: job.last_run_at ?? "",
+        }))
+        .sort((a, b) => b.failures - a.failures || (b.avg ?? 0) - (a.avg ?? 0));
 
       setFnStats(fnAgg);
       setVitalStats(vAgg);
+      setVitalSamples(vitals?.totalSamples ?? 0);
       setCronStats(cAgg);
       setLoading(false);
     };
@@ -201,9 +159,9 @@ const AdminPerformancePage = () => {
     () => ({
       fnCalls: fnStats.reduce((s, r) => s + r.count, 0),
       fnErrors: fnStats.reduce((s, r) => s + r.errors, 0),
-      vitals: vitalStats.reduce((s, r) => s + r.count, 0),
+      vitals: vitalSamples,
     }),
-    [fnStats, vitalStats],
+    [fnStats, vitalSamples],
   );
 
   return (
@@ -374,7 +332,7 @@ const AdminPerformancePage = () => {
 
       <Card>
         <CardHeader>
-          <CardTitle>Cron job performance</CardTitle>
+          <CardTitle>Cron job performance (last 24 hours)</CardTitle>
         </CardHeader>
         <CardContent>
           {loading ? (
@@ -386,7 +344,7 @@ const AdminPerformancePage = () => {
                   <TableHead>Job</TableHead>
                   <TableHead className="text-right">Runs</TableHead>
                   <TableHead className="text-right">Failures</TableHead>
-                  <TableHead className="text-right">p95</TableHead>
+                  <TableHead className="text-right">Average</TableHead>
                   <TableHead>Last</TableHead>
                 </TableRow>
               </TableHeader>
@@ -404,13 +362,15 @@ const AdminPerformancePage = () => {
                         "0"
                       )}
                     </TableCell>
-                    <TableCell className="text-right">{r.p95}ms</TableCell>
+                    <TableCell className="text-right">
+                      {r.avg != null ? `${r.avg}ms` : "—"}
+                    </TableCell>
                     <TableCell>
                       <Badge
                         variant={
-                          r.last_status === "error"
+                          r.last_status === "failed"
                             ? "destructive"
-                            : r.last_status === "success"
+                            : r.last_status === "succeeded"
                               ? "outline"
                               : "secondary"
                         }
@@ -426,7 +386,7 @@ const AdminPerformancePage = () => {
                       colSpan={5}
                       className="text-center text-muted-foreground"
                     >
-                      No cron runs in window
+                      No scheduled jobs found
                     </TableCell>
                   </TableRow>
                 )}

@@ -16,6 +16,7 @@ import {
   fetchShopifyFeedPage,
   shopifyFeedUrl,
 } from "../_shared/scrape/shopify-feed.ts";
+import { withInvocationLog } from "../_shared/invocation-log.ts";
 
 type Variant = { price: string; option1?: string; title?: string };
 type Product = {
@@ -163,7 +164,8 @@ function stripHtml(html: string | null | undefined): string | null {
   return text ? text.slice(0, 4000) : null;
 }
 
-Deno.serve(async (req) => {
+Deno.serve(
+  withInvocationLog("mhc-shopify-rich-sync", async (req) => {
   const url = new URL(req.url);
   const supabase = createClient(
     Deno.env.get("SUPABASE_URL")!,
@@ -429,4 +431,5 @@ Deno.serve(async (req) => {
     ),
     { headers: { "content-type": "application/json" } },
   );
-});
+  }),
+);

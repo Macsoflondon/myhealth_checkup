@@ -32,6 +32,7 @@ import {
   shopifyFeedUrl,
   type ShopifyProduct,
 } from "../_shared/scrape/shopify-feed.ts";
+import { withInvocationLog } from "../_shared/invocation-log.ts";
 
 const PROVIDER = "medichecks";
 const BASE = "https://www.medichecks.com";
@@ -74,7 +75,8 @@ function stripHtml(html: string | null | undefined): string | null {
   return text ? text.slice(0, 4000) : null;
 }
 
-Deno.serve(async (req: Request) => {
+Deno.serve(
+  withInvocationLog("mhc-medichecks-sync", async (req: Request) => {
   const url = new URL(req.url);
   const supabase = createClient(
     Deno.env.get("SUPABASE_URL")!,
@@ -394,4 +396,5 @@ Deno.serve(async (req: Request) => {
       { body: { ok: false, page, seen } },
     );
   }
-});
+  }),
+);

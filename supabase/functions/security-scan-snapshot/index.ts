@@ -18,6 +18,7 @@
  */
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";
+import { withInvocationLog } from "../_shared/invocation-log.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -38,7 +39,8 @@ interface RawRow {
   [k: string]: unknown;
 }
 
-Deno.serve(async (req) => {
+Deno.serve(
+  withInvocationLog("security-scan-snapshot", async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
@@ -218,7 +220,8 @@ Deno.serve(async (req) => {
     console.error("security-scan-snapshot error:", err);
     return json({ error: "Internal server error" }, 500);
   }
-});
+  }),
+);
 
 function json(body: unknown, status: number) {
   return new Response(JSON.stringify(body), {

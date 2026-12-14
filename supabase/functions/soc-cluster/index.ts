@@ -11,26 +11,20 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-type Severity = "critical" | "high" | "medium" | "low" | "info";
-const SEV_RANK: Record<Severity, number> = {
-  critical: 5,
-  high: 4,
-  medium: 3,
-  low: 2,
-  info: 1,
-};
-const higherSeverity = (a: Severity, b: Severity): Severity =>
-  SEV_RANK[a] >= SEV_RANK[b] ? a : b;
-
-interface RawSignal {
-  id: string;
-  source: string;
-  entity: string;
-  severity: Severity;
-  title: string;
-  summary: string;
-  occurredAt: string;
-}
+import {
+  type Cluster,
+  clusterSignals,
+  findOpenIncident,
+  higherSeverity,
+  hourBucket,
+  mergeIntoIncident,
+  type OpenIncident,
+  type RawSignal,
+  SCRAPER_ALERTS_CLEARED_NOTE,
+  scraperAlertsCleared,
+  type Severity,
+} from "./cluster.ts";
+import { withInvocationLog } from "../_shared/invocation-log.ts";
 
 function normSev(v: unknown): Severity {
   if (typeof v !== "string") return "info";
@@ -49,11 +43,6 @@ function sevFromHttp(status: number | null | undefined): Severity {
   if (status >= 500) return "high";
   if (status >= 400) return "medium";
   return "info";
-}
-
-function hourBucket(iso: string): string {
-  const d = new Date(iso);
-  return `${d.getUTCFullYear()}-${d.getUTCMonth() + 1}-${d.getUTCDate()}T${d.getUTCHours()}`;
 }
 
 async function collectSignals(
@@ -180,80 +169,32 @@ async function collectSignals(
   return signals;
 }
 
-interface Cluster {
-  cluster_key: string;
-  source: string;
-  entity: string;
-  severity: Severity;
-  title: string;
-  summary: string;
-  first_seen_at: string;
-  last_seen_at: string;
-  signal_ids: string[];
-}
-
-function clusterSignals(signals: RawSignal[]): Cluster[] {
-  const clusters = new Map<string, Cluster>();
-  for (const s of signals) {
-    const bucket = hourBucket(s.occurredAt);
-    const key = `${s.source}::${s.entity}::${bucket}`;
-    const existing = clusters.get(key);
-    if (existing) {
-      existing.signal_ids.push(s.id);
-      existing.severity = higherSeverity(existing.severity, s.severity);
-      if (s.occurredAt < existing.first_seen_at)
-        existing.first_seen_at = s.occurredAt;
-      if (s.occurredAt > existing.last_seen_at)
-        existing.last_seen_at = s.occurredAt;
-    } else {
-      clusters.set(key, {
-        cluster_key: key,
-        source: s.source,
-        entity: s.entity,
-        severity: s.severity,
-        title: s.title,
-        summary: s.summary,
-        first_seen_at: s.occurredAt,
-        last_seen_at: s.occurredAt,
-        signal_ids: [s.id],
-      });
-    }
-  }
-  return Array.from(clusters.values());
-}
-
+// Attach to the open or acknowledged incident for the same source and entity,
+// and create one only when none is open.
 async function upsertIncident(
   supabase: SupabaseClient,
   c: Cluster,
 ): Promise<"created" | "updated" | "skipped"> {
-  const { data: existing } = await supabase
+  const { data: candidates, error: lookupError } = await supabase
     .from("soc_incidents")
-    .select("id, signal_count, sample_signal_ids, severity, last_seen_at")
-    .eq("cluster_key", c.cluster_key)
+    .select(
+      "id, cluster_key, signal_count, sample_signal_ids, severity, last_seen_at",
+    )
+    .eq("source", c.source)
+    .eq("entity", c.entity)
     .in("status", ["open", "acknowledged"])
-    .maybeSingle();
+    .order("last_seen_at", { ascending: false })
+    .limit(50);
+  // A failed lookup must not open a duplicate.
+  if (lookupError) return "skipped";
+  const existing = findOpenIncident((candidates ?? []) as OpenIncident[], c);
 
   if (existing) {
-    const existingIds = new Set<string>(existing.sample_signal_ids ?? []);
-    const newIds = c.signal_ids.filter((id) => !existingIds.has(id));
-    if (newIds.length === 0) return "skipped";
-    const mergedSamples = Array.from(existingIds);
-    for (const id of newIds) {
-      if (mergedSamples.length >= 20) break;
-      mergedSamples.push(id);
-    }
-    const nextSeverity = higherSeverity(
-      existing.severity as Severity,
-      c.severity,
-    );
+    const merge = mergeIntoIncident(existing, c);
+    if (!merge) return "skipped";
     const { error } = await supabase
       .from("soc_incidents")
-      .update({
-        signal_count: (existing.signal_count ?? 0) + newIds.length,
-        sample_signal_ids: mergedSamples,
-        severity: nextSeverity,
-        last_seen_at: c.last_seen_at,
-      })
+      .update(merge.patch)
       .eq("id", existing.id);
     if (error) return "skipped";
     await supabase.from("soc_incident_events").insert({
@@ -261,9 +202,9 @@ async function upsertIncident(
       actor_id: null,
       event_type: "signal_added",
       detail: {
-        added: newIds.length,
-        new_ids: newIds.slice(0, 10),
-        severity: nextSeverity,
+        added: merge.added,
+        new_ids: merge.new_ids,
+        severity: merge.patch.severity,
       },
     });
     return "updated";
@@ -281,8 +222,8 @@ async function upsertIncident(
       summary: c.summary,
       first_seen_at: c.first_seen_at,
       last_seen_at: c.last_seen_at,
-      signal_count: c.signal_ids.length,
-      sample_signal_ids: c.signal_ids.slice(0, 20),
+      signal_count: c.signals.length,
+      sample_signal_ids: c.signals.slice(0, 20).map((signal) => signal.id),
     })
     .select("id")
     .single();
@@ -293,12 +234,63 @@ async function upsertIncident(
     actor_id: null,
     event_type: "created",
     detail: {
-      signal_count: c.signal_ids.length,
+      signal_count: c.signals.length,
       source: c.source,
       entity: c.entity,
     },
   });
   return "created";
+}
+
+// Resolve a scraper-alert incident once every alert behind it is acknowledged.
+async function resolveClearedScraperIncidents(
+  supabase: SupabaseClient,
+): Promise<number> {
+  const { data: incidents, error } = await supabase
+    .from("soc_incidents")
+    .select("id, sample_signal_ids")
+    .eq("source", "scraper-alert")
+    .in("status", ["open", "acknowledged"])
+    .limit(500);
+  if (error || !incidents?.length) return 0;
+  const ids = [
+    ...new Set(
+      incidents.flatMap((i) => (i.sample_signal_ids ?? []) as string[]),
+    ),
+  ];
+  const alerts: Array<{ id: string; acknowledged: boolean }> = [];
+  for (let at = 0; at < ids.length; at += 200) {
+    const { data, error: alertError } = await supabase
+      .from("scraper_alerts")
+      .select("id, acknowledged")
+      .in("id", ids.slice(at, at + 200));
+    // Without the alert rows nothing can be shown to be cleared.
+    if (alertError) return 0;
+    alerts.push(...((data ?? []) as typeof alerts));
+  }
+  let resolved = 0;
+  for (const incident of incidents) {
+    if (!scraperAlertsCleared(incident.sample_signal_ids, alerts)) continue;
+    const now = new Date().toISOString();
+    const { error: updateError } = await supabase
+      .from("soc_incidents")
+      .update({
+        status: "resolved",
+        resolved_at: now,
+        resolution_note: SCRAPER_ALERTS_CLEARED_NOTE,
+      })
+      .eq("id", incident.id)
+      .in("status", ["open", "acknowledged"]);
+    if (updateError) continue;
+    await supabase.from("soc_incident_events").insert({
+      incident_id: incident.id,
+      actor_id: null,
+      event_type: "note",
+      detail: { note: SCRAPER_ALERTS_CLEARED_NOTE, automatic: true },
+    });
+    resolved++;
+  }
+  return resolved;
 }
 
 // ============ COR-2 anomaly baselines ============
@@ -364,11 +356,12 @@ async function detectAnomalies(supabase: SupabaseClient): Promise<Cluster[]> {
       severity: rec.count >= 20 ? "critical" : "high",
       title: `Anomaly · ${rec.count} ${rec.source} signals for ${rec.entity}`,
       summary: `${rec.count} signals in last hour vs baseline of ${expected.toFixed(2)}/h (ratio ${ratio.toFixed(1)}x)`,
+      kind: "anomaly",
       first_seen_at: oneHourAgo,
       last_seen_at: rec.last,
-      signal_ids: recentSignals
+      signals: recentSignals
         .filter((s) => s.source === rec.source && s.entity === rec.entity)
-        .map((s) => s.id)
+        .map((s) => ({ id: s.id, at: s.occurredAt }))
         .slice(0, 20),
     });
   }
@@ -407,9 +400,10 @@ async function detectPatterns(supabase: SupabaseClient): Promise<Cluster[]> {
         severity: "high",
         title: `Pattern · role grant followed by ${count} denied calls`,
         summary: `User ${g.target_user_id} was granted role ${g.role} at ${g.created_at} and then triggered ${count} denied protected calls`,
+        kind: "pattern:role-grant-abuse",
         first_seen_at: g.created_at,
         last_seen_at: nowIso,
-        signal_ids: [g.id],
+        signals: [{ id: g.id, at: g.created_at }],
       });
     }
   }
@@ -429,7 +423,7 @@ async function detectPatterns(supabase: SupabaseClient): Promise<Cluster[]> {
     const key = d.caller_id ?? d.ip_address ?? "anon";
     const rec = grouped.get(key) ?? {
       fns: new Set<string>(),
-      ids: [],
+      ids: [] as string[],
       last: d.created_at,
     };
     rec.fns.add(d.function_name ?? "unknown");
@@ -446,9 +440,10 @@ async function detectPatterns(supabase: SupabaseClient): Promise<Cluster[]> {
         severity: "high",
         title: `Pattern · ${rec.ids.length} denied calls across ${rec.fns.size} functions from ${caller}`,
         summary: `Functions probed: ${Array.from(rec.fns).slice(0, 5).join(", ")}`,
+        kind: "pattern:caller-fanout",
         first_seen_at: fifteenMinAgo,
         last_seen_at: rec.last,
-        signal_ids: rec.ids.slice(0, 20),
+        signals: rec.ids.slice(0, 20).map((id) => ({ id, at: rec.last })),
       });
     }
   }
@@ -467,7 +462,7 @@ async function detectPatterns(supabase: SupabaseClient): Promise<Cluster[]> {
     const key = r.violated_directive ?? "unknown";
     const rec = cspGrouped.get(key) ?? {
       uris: new Set<string>(),
-      ids: [],
+      ids: [] as string[],
       last: r.received_at,
     };
     if (r.blocked_uri) rec.uris.add(r.blocked_uri);
@@ -484,9 +479,10 @@ async function detectPatterns(supabase: SupabaseClient): Promise<Cluster[]> {
         severity: "medium",
         title: `Pattern · CSP burst · ${rec.uris.size} distinct URIs on ${directive}`,
         summary: `${rec.ids.length} reports covering ${rec.uris.size} unique blocked URIs in the last 15 min`,
+        kind: "pattern:csp-burst",
         first_seen_at: fifteenMinAgo,
         last_seen_at: rec.last,
-        signal_ids: rec.ids.slice(0, 20),
+        signals: rec.ids.slice(0, 20).map((id) => ({ id, at: rec.last })),
       });
     }
   }
@@ -494,7 +490,8 @@ async function detectPatterns(supabase: SupabaseClient): Promise<Cluster[]> {
   return patterns;
 }
 
-Deno.serve(async (req) => {
+Deno.serve(
+  withInvocationLog("soc-cluster", async (req) => {
   if (req.method === "OPTIONS")
     return new Response(null, { headers: corsHeaders });
 
@@ -531,6 +528,7 @@ Deno.serve(async (req) => {
   });
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
 
+  const autoResolved = await resolveClearedScraperIncidents(supabase);
   const signals = await collectSignals(supabase, since);
   const baseClusters = clusterSignals(signals);
   const anomalies = await detectAnomalies(supabase);
@@ -553,8 +551,10 @@ Deno.serve(async (req) => {
       patterns: patterns.length,
       incidents_created: created,
       incidents_updated: updated,
+      incidents_auto_resolved: autoResolved,
       window_since: since,
     }),
     { headers: { ...corsHeaders, "Content-Type": "application/json" } },
   );
-});
+  }),
+);

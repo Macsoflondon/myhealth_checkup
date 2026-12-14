@@ -15,6 +15,7 @@ import { htmlToText } from "../_shared/scrape/html.ts";
 import { parseMedicalDiagnosisTestsIncluded } from "../_shared/scrape/biomarkerParsers.ts";
 import { checkMhcSyncSecret } from "../_shared/mhc-auth.ts";
 import { turnaroundColumns } from "../_shared/scrape/parseTurnaround.ts";
+import { withInvocationLog } from "../_shared/invocation-log.ts";
 
 const PROVIDERS: Record<
   string,
@@ -316,7 +317,8 @@ async function getUrls(cfg: {
   };
 }
 
-Deno.serve(async (req) => {
+Deno.serve(
+  withInvocationLog("mhc-page-scrape", async (req) => {
   const u = new URL(req.url);
   const databaseUrl = Deno.env.get("SUPABASE_URL");
   const databaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -700,4 +702,5 @@ Deno.serve(async (req) => {
     ),
     { headers: { "content-type": "application/json" } },
   );
-});
+  }),
+);

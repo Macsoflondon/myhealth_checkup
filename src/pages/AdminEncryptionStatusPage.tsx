@@ -42,10 +42,8 @@ interface PiiAuditRow {
 interface EncryptionStatusResponse {
   secrets: {
     encryption_key_present: boolean;
-    legacy_vite_key_present: boolean;
-    keys_match: boolean | null;
+    key_source: "environment" | "vault" | null;
     active_key_fingerprint: string | null;
-    legacy_key_fingerprint: string | null;
   };
   pii_audit: PiiAuditRow[];
   declared_but_missing_in_schema: string[];
@@ -202,18 +200,23 @@ const AdminEncryptionStatusPage: React.FC = () => {
                 <CardTitle>Encryption secrets</CardTitle>
               </div>
               <CardDescription>
-                Which secret the{" "}
+                The key the{" "}
                 <code className="text-xs">encrypt-sensitive-data</code> edge
-                function is reading. Fingerprints are the first 8 hex chars of
-                SHA-256 — safe to display.
+                function reads: the function secret first, then Vault. The
+                fingerprint is the first 8 hex characters of SHA-256 and is
+                safe to display.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="flex items-center justify-between gap-4 flex-wrap">
                 <div>
-                  <div className="font-medium">ENCRYPTION_KEY</div>
+                  <div className="font-medium">Encryption key</div>
                   <div className="text-xs text-muted-foreground">
-                    Active secret used by the edge function.
+                    {data.secrets.key_source === "environment"
+                      ? "Read from the ENCRYPTION_KEY function secret."
+                      : data.secrets.key_source === "vault"
+                        ? "Read from the Vault secret encryption_key."
+                        : "Not found in the function secrets or in Vault."}
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
@@ -232,46 +235,6 @@ const AdminEncryptionStatusPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="flex items-center justify-between gap-4 flex-wrap">
-                <div>
-                  <div className="font-medium">
-                    VITE_ENCRYPTION_KEY (legacy)
-                  </div>
-                  <div className="text-xs text-muted-foreground">
-                    Should be removed — the <code>VITE_</code> prefix risks
-                    bundling into client JS.
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  {data.secrets.legacy_vite_key_present ? (
-                    <>
-                      <Badge variant="destructive">Present (delete)</Badge>
-                      <code className="text-xs bg-muted px-2 py-1 rounded">
-                        {data.secrets.legacy_key_fingerprint}
-                      </code>
-                    </>
-                  ) : (
-                    <Badge className="bg-green-600 hover:bg-green-600">
-                      Removed
-                    </Badge>
-                  )}
-                </div>
-              </div>
-
-              {data.secrets.keys_match !== null && (
-                <div className="flex items-center justify-between gap-4 flex-wrap pt-2 border-t">
-                  <div className="font-medium">Both keys identical?</div>
-                  {data.secrets.keys_match ? (
-                    <Badge variant="secondary">
-                      Yes — safe to delete the legacy one
-                    </Badge>
-                  ) : (
-                    <Badge variant="destructive">
-                      No — fingerprints differ
-                    </Badge>
-                  )}
-                </div>
-              )}
             </CardContent>
           </Card>
 

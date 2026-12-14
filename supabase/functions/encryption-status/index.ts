@@ -1,5 +1,6 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";
+import { withInvocationLog } from "../_shared/invocation-log.ts";
+import { loadEncryptionKey } from "../_shared/encryption-key.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -84,7 +85,8 @@ async function fingerprint(value: string): Promise<string> {
     .join("");
 }
 
-serve(async (req) => {
+Deno.serve(
+  withInvocationLog("encryption-status", async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
@@ -132,18 +134,16 @@ serve(async (req) => {
     const admin = createClient(supabaseUrl, serviceRoleKey);
 
     // ---- Secret inspection ----
-    const encryptionKey = Deno.env.get("ENCRYPTION_KEY") ?? null;
-    const legacyKey = Deno.env.get("VITE_ENCRYPTION_KEY") ?? null;
+    // Environment first, then Vault through get_encryption_key().
+    const resolvedKey = await loadEncryptionKey();
+    const encryptionKey = resolvedKey?.key ?? null;
 
     const secrets = {
       encryption_key_present: !!encryptionKey,
-      legacy_vite_key_present: !!legacyKey,
-      keys_match:
-        encryptionKey && legacyKey ? encryptionKey === legacyKey : null,
+      key_source: resolvedKey?.source ?? null,
       active_key_fingerprint: encryptionKey
         ? await fingerprint(encryptionKey)
         : null,
-      legacy_key_fingerprint: legacyKey ? await fingerprint(legacyKey) : null,
     };
 
     // ---- PII audit on user_profiles ----
@@ -261,14 +261,14 @@ serve(async (req) => {
     if (!encryptionKey) {
       rotation_safety = "edge_function_broken";
       verdict_reason =
-        "ENCRYPTION_KEY is not set. The encrypt-sensitive-data edge function will fail on every call until you add it.";
+        "No encryption key is set in the function secrets or in Vault. The encrypt-sensitive-data edge function will fail on every call until one is added.";
     } else if (totalEncrypted === 0) {
       rotation_safety = "safe";
       verdict_reason =
         "No encrypted PII exists in the database. You can rotate to a freshly generated random key with zero data loss.";
     } else if (decryption_probe.attempted && !decryption_probe.success) {
       rotation_safety = "data_at_risk";
-      verdict_reason = `${totalEncrypted} encrypted value(s) exist but the active ENCRYPTION_KEY cannot decrypt them. Restore the original key before rotating, or this data becomes unreadable.`;
+      verdict_reason = `${totalEncrypted} encrypted value(s) exist but the active encryption key cannot decrypt them. Restore the original key before rotating, or this data becomes unreadable.`;
     } else {
       rotation_safety = "data_at_risk";
       verdict_reason = `${totalEncrypted} encrypted value(s) are currently readable with the active key. Rotating the key will make this data unreadable unless you decrypt and re-encrypt first.`;
@@ -308,4 +308,5 @@ serve(async (req) => {
       },
     );
   }
-});
+  }),
+);

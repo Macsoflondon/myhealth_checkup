@@ -9,6 +9,7 @@
 // accepts a fixed payload shape — no data leakage risk.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { withInvocationLog } from "../_shared/invocation-log.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -113,7 +114,8 @@ function escapeHtml(s: string): string {
   );
 }
 
-Deno.serve(async (req) => {
+Deno.serve(
+  withInvocationLog("security-alert-notify", async (req) => {
   if (req.method === "OPTIONS")
     return new Response("ok", { headers: corsHeaders });
 
@@ -252,4 +254,5 @@ Deno.serve(async (req) => {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
-});
+  }),
+);

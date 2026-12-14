@@ -8,6 +8,7 @@ import {
   Zap,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchCronOverview } from "@/api/supabase/control.api";
 import { formatSocDateTime } from "@/lib/socWatchUtils";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -30,7 +31,7 @@ interface CronSummary {
   runs: number;
   errors: number;
   last_status: string;
-  last_started: string;
+  last_started: string | null;
   avg_ms: number;
 }
 interface EdgeSummary {
@@ -59,31 +60,24 @@ export default function AdminOpsPage() {
   const cronQuery = useQuery({
     queryKey: ["ops-cron", since],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("cron_run_log")
-        .select("job_name, status, started_at, duration_ms, error_message")
-        .gte("started_at", since)
-        .order("started_at", { ascending: false })
-        .limit(5000);
-      if (error) throw error;
-      const map = new Map<string, CronSummary>();
-      for (const r of data ?? []) {
-        const s = map.get(r.job_name) ?? {
-          job_name: r.job_name,
-          runs: 0,
-          errors: 0,
-          last_status: r.status,
-          last_started: r.started_at,
-          avg_ms: 0,
-        };
-        s.runs++;
-        if (r.status === "error") s.errors++;
-        s.avg_ms = s.avg_ms + ((r.duration_ms ?? 0) - s.avg_ms) / s.runs;
-        map.set(r.job_name, s);
-      }
-      return Array.from(map.values()).sort(
-        (a, b) => b.errors - a.errors || b.runs - a.runs,
-      );
+      // One row per pg_cron job from admin_cron_overview(), last 24 hours.
+      const jobs = await fetchCronOverview();
+      return jobs
+        .map(
+          (job): CronSummary => ({
+            job_name: job.jobname,
+            runs: job.runs_24h,
+            errors: job.failures_24h,
+            last_status: !job.active
+              ? "paused"
+              : job.last_status === "failed"
+                ? "error"
+                : (job.last_status ?? "not run yet"),
+            last_started: job.last_run_at,
+            avg_ms: job.avg_duration_ms_24h ?? 0,
+          }),
+        )
+        .sort((a, b) => b.errors - a.errors || b.runs - a.runs);
     },
     refetchInterval: 60_000,
   });
@@ -251,7 +245,7 @@ export default function AdminOpsPage() {
                         <span className="ml-1 capitalize">{r.last_status}</span>
                       </TableCell>
                       <TableCell className="text-muted-foreground">
-                        {formatSocDateTime(r.last_started)}
+                        {r.last_started ? formatSocDateTime(r.last_started) : "—"}
                       </TableCell>
                     </TableRow>
                   ))}
@@ -261,7 +255,7 @@ export default function AdminOpsPage() {
                         colSpan={7}
                         className="py-8 text-center text-muted-foreground"
                       >
-                        No cron runs in this window.
+                        No scheduled jobs found.
                       </TableCell>
                     </TableRow>
                   )}

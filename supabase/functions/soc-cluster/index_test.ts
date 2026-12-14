@@ -1,76 +1,42 @@
-// Lightweight unit tests for soc-cluster helper logic.
-// Runs without hitting the DB — imports pure functions via dynamic module re-eval.
+// Unit tests for the soc-cluster incident rules and the admin check.
+// The rules are imported from cluster.ts, the same module index.ts runs.
 
 import {
   assert,
   assertEquals,
 } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { type CallerClientFactory, isAdminCaller } from "./admin-auth.ts";
+import {
+  clusterSignals,
+  findOpenIncident,
+  higherSeverity,
+  hourBucket,
+  incidentKind,
+  mergeIntoIncident,
+  type OpenIncident,
+  type RawSignal,
+  scraperAlertsCleared,
+} from "./cluster.ts";
 
-// Re-implement the sub-set of pure helpers we care about, mirroring index.ts.
-// These tests document the invariants; if index.ts logic drifts they fail here first.
-
-type Severity = "critical" | "high" | "medium" | "low" | "info";
-const SEV_RANK: Record<Severity, number> = {
-  critical: 5,
-  high: 4,
-  medium: 3,
-  low: 2,
-  info: 1,
-};
-const higherSeverity = (a: Severity, b: Severity): Severity =>
-  SEV_RANK[a] >= SEV_RANK[b] ? a : b;
-
-function hourBucket(iso: string): string {
-  const d = new Date(iso);
-  return `${d.getUTCFullYear()}-${d.getUTCMonth() + 1}-${d.getUTCDate()}T${d.getUTCHours()}`;
-}
-
-interface RawSignal {
-  id: string;
-  source: string;
-  entity: string;
-  severity: Severity;
-  title: string;
-  summary: string;
-  occurredAt: string;
-}
-interface Cluster {
-  cluster_key: string;
-  source: string;
-  entity: string;
-  severity: Severity;
-  signal_ids: string[];
-  first_seen_at: string;
-  last_seen_at: string;
-}
-
-function clusterSignals(signals: RawSignal[]): Cluster[] {
-  const clusters = new Map<string, Cluster>();
-  for (const s of signals) {
-    const key = `${s.source}::${s.entity}::${hourBucket(s.occurredAt)}`;
-    const existing = clusters.get(key);
-    if (existing) {
-      existing.signal_ids.push(s.id);
-      existing.severity = higherSeverity(existing.severity, s.severity);
-      if (s.occurredAt < existing.first_seen_at)
-        existing.first_seen_at = s.occurredAt;
-      if (s.occurredAt > existing.last_seen_at)
-        existing.last_seen_at = s.occurredAt;
-    } else {
-      clusters.set(key, {
-        cluster_key: key,
-        source: s.source,
-        entity: s.entity,
-        severity: s.severity,
-        signal_ids: [s.id],
-        first_seen_at: s.occurredAt,
-        last_seen_at: s.occurredAt,
-      });
-    }
-  }
-  return [...clusters.values()];
-}
+const signal = (id: string, at: string, extra: Partial<RawSignal> = {}): RawSignal => ({
+  id,
+  source: "scraper-alert",
+  entity: "randox:broken_url",
+  severity: "medium",
+  title: "t",
+  summary: "s",
+  occurredAt: at,
+  ...extra,
+});
+const incident = (extra: Partial<OpenIncident> = {}): OpenIncident => ({
+  id: "inc-1",
+  cluster_key: "scraper-alert::randox:broken_url::2026-12-13T9",
+  signal_count: 1,
+  sample_signal_ids: ["a"],
+  severity: "medium",
+  last_seen_at: "2026-12-13T09:10:00Z",
+  ...extra,
+});
 
 Deno.test("higherSeverity picks the more severe of two", () => {
   assertEquals(higherSeverity("low", "critical"), "critical");
@@ -78,73 +44,28 @@ Deno.test("higherSeverity picks the more severe of two", () => {
   assertEquals(higherSeverity("info", "info"), "info");
 });
 
-Deno.test("clusterSignals groups by source+entity+hour bucket", () => {
-  const t = "2026-07-05T10:15:00Z";
-  const t2 = "2026-07-05T10:45:00Z"; // same hour bucket
-  const t3 = "2026-07-05T11:05:00Z"; // different hour
+Deno.test("signals for one source and entity form one cluster across hours", () => {
   const clusters = clusterSignals([
-    {
-      id: "a",
-      source: "csp",
-      entity: "img-src",
-      severity: "low",
-      title: "",
-      summary: "",
-      occurredAt: t,
-    },
-    {
-      id: "b",
-      source: "csp",
-      entity: "img-src",
-      severity: "medium",
-      title: "",
-      summary: "",
-      occurredAt: t2,
-    },
-    {
-      id: "c",
-      source: "csp",
-      entity: "img-src",
-      severity: "high",
-      title: "",
-      summary: "",
-      occurredAt: t3,
-    },
+    signal("a", "2026-12-13T09:10:00Z"),
+    signal("b", "2026-12-13T10:05:00Z", { severity: "high" }),
+    signal("c", "2026-12-14T02:00:00Z"),
   ]);
-  assertEquals(clusters.length, 2);
-  const first = clusters.find((c) => c.signal_ids.includes("a"));
-  assert(first);
-  assertEquals(first!.signal_ids.sort(), ["a", "b"]);
+  assertEquals(clusters.length, 1);
+  const [c] = clusters;
+  assertEquals(c?.signals.map((s) => s.id), ["a", "b", "c"]);
   assertEquals(
-    first!.severity,
-    "medium",
-    "cluster severity should escalate to highest member",
+    [c?.severity, c?.first_seen_at, c?.last_seen_at, c?.kind],
+    ["high", "2026-12-13T09:10:00Z", "2026-12-14T02:00:00Z", "base"],
   );
 });
 
-Deno.test("clusterSignals never mixes different entities", () => {
-  const t = "2026-07-05T10:00:00Z";
+Deno.test("clusterSignals never mixes different entities or sources", () => {
   const clusters = clusterSignals([
-    {
-      id: "1",
-      source: "protected-call",
-      entity: "user-A",
-      severity: "medium",
-      title: "",
-      summary: "",
-      occurredAt: t,
-    },
-    {
-      id: "2",
-      source: "protected-call",
-      entity: "user-B",
-      severity: "medium",
-      title: "",
-      summary: "",
-      occurredAt: t,
-    },
+    signal("a", "2026-12-13T09:10:00Z"),
+    signal("b", "2026-12-13T09:11:00Z", { entity: "medichecks:broken_url" }),
+    signal("c", "2026-12-13T09:12:00Z", { source: "cron" }),
   ]);
-  assertEquals(clusters.length, 2);
+  assertEquals(clusters.length, 3);
 });
 
 Deno.test("hourBucket ignores minutes and seconds", () => {
@@ -152,6 +73,98 @@ Deno.test("hourBucket ignores minutes and seconds", () => {
     hourBucket("2026-07-05T10:00:00Z"),
     hourBucket("2026-07-05T10:59:59Z"),
   );
+});
+
+Deno.test("a new hour joins the open incident instead of opening another", () => {
+  const [cluster] = clusterSignals([
+    signal("a", "2026-12-13T09:10:00Z"),
+    signal("b", "2026-12-13T15:00:00Z"),
+  ]);
+  assert(cluster);
+  // The open incident was created under an older, hour-stamped key.
+  const open = findOpenIncident([incident()], cluster);
+  assertEquals(open?.id, "inc-1");
+  const merge = mergeIntoIncident(incident(), cluster);
+  assertEquals(merge?.added, 1);
+  assertEquals(merge?.new_ids, ["b"]);
+  assertEquals(merge?.patch, {
+    signal_count: 2,
+    sample_signal_ids: ["a", "b"],
+    severity: "medium",
+    last_seen_at: "2026-12-13T15:00:00Z",
+  });
+  // The same signals on the next run add nothing.
+  assertEquals(
+    mergeIntoIncident(
+      incident({ ...merge!.patch }),
+      cluster,
+    ),
+    null,
+  );
+});
+
+Deno.test("no open incident for the source and entity means create one", () => {
+  const [cluster] = clusterSignals([signal("a", "2026-12-13T09:10:00Z")]);
+  assert(cluster);
+  assertEquals(findOpenIncident([], cluster), null);
+});
+
+Deno.test("anomaly, pattern and base incidents never share one incident", () => {
+  assertEquals(incidentKind("scraper-alert::randox:broken_url::2026-12-13T9"), "base");
+  assertEquals(incidentKind("anomaly::csp::img-src::2026-12-13T9"), "anomaly");
+  assertEquals(
+    incidentKind("pattern::csp-burst::img-src::2026-12-13T9"),
+    "pattern:csp-burst",
+  );
+  const [base] = clusterSignals([signal("a", "2026-12-13T09:10:00Z")]);
+  assert(base);
+  const anomaly = { ...base, kind: "anomaly" };
+  const candidates = [
+    incident({ id: "base-incident" }),
+    incident({
+      id: "anomaly-old",
+      cluster_key: "anomaly::scraper-alert::randox:broken_url::2026-12-13T8",
+      last_seen_at: "2026-12-13T08:00:00Z",
+    }),
+    incident({
+      id: "anomaly-new",
+      cluster_key: "anomaly::scraper-alert::randox:broken_url::2026-12-13T9",
+      last_seen_at: "2026-12-13T09:00:00Z",
+    }),
+  ];
+  assertEquals(findOpenIncident(candidates, base)?.id, "base-incident");
+  // The same anomaly an hour later attaches to the most recent open one.
+  assertEquals(findOpenIncident(candidates, anomaly)?.id, "anomaly-new");
+});
+
+Deno.test("samples stop at 20 and a full incident only counts later signals", () => {
+  const samples = Array.from({ length: 20 }, (_, n) => `s${n}`);
+  const full = incident({
+    sample_signal_ids: samples,
+    signal_count: 30,
+    last_seen_at: "2026-12-13T12:00:00Z",
+  });
+  const [cluster] = clusterSignals([
+    signal("old-unsampled", "2026-12-13T11:00:00Z"),
+    signal("later", "2026-12-13T13:00:00Z"),
+  ]);
+  assert(cluster);
+  const merge = mergeIntoIncident(full, cluster);
+  assertEquals([merge?.added, merge?.patch.signal_count], [1, 31]);
+  assertEquals(merge?.patch.sample_signal_ids, samples);
+});
+
+Deno.test("a scraper-alert incident clears only when every alert is acknowledged", () => {
+  const rows = (a: boolean, b: boolean) => [
+    { id: "a", acknowledged: a },
+    { id: "b", acknowledged: b },
+  ];
+  assertEquals(scraperAlertsCleared(["a", "b"], rows(true, true)), true);
+  assertEquals(scraperAlertsCleared(["a", "b"], rows(true, false)), false);
+  // An alert that was deleted counts as cleared.
+  assertEquals(scraperAlertsCleared(["a", "gone"], rows(true, true)), true);
+  assertEquals(scraperAlertsCleared([], rows(true, true)), false);
+  assertEquals(scraperAlertsCleared(null, []), false);
 });
 
 // --- Admin JWT path: has_role runs as the caller, never as service role ---

@@ -2,6 +2,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { internalErrorResponse } from "../_shared/errors.ts";
 import { decodeEntities, htmlToText } from "../_shared/scrape/html.ts";
+import { withInvocationLog } from "../_shared/invocation-log.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -437,7 +438,8 @@ async function scrapeLmlDescription(url: string): Promise<string | null> {
 }
 
 // ---------- main ----------
-Deno.serve(async (req) => {
+Deno.serve(
+  withInvocationLog("scrape-popular-tests", async (req) => {
   if (req.method === "OPTIONS")
     return new Response(null, { headers: corsHeaders });
 
@@ -628,4 +630,5 @@ Deno.serve(async (req) => {
       body: { success: false },
     });
   }
-});
+  }),
+);

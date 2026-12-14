@@ -1,6 +1,6 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { Resend } from "https://esm.sh/resend@2.0.0";
+import { withInvocationLog } from "../_shared/invocation-log.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -28,7 +28,8 @@ interface PriceChange {
   changed_at: string;
 }
 
-serve(async (req) => {
+Deno.serve(
+  withInvocationLog("price-alert-checker", async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
@@ -228,4 +229,5 @@ serve(async (req) => {
       },
     );
   }
-});
+  }),
+);

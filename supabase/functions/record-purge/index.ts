@@ -14,6 +14,7 @@
 // can be purged, whatever the queue row says.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { constantTimeEqual } from "../_shared/mhc-auth.ts";
+import { withInvocationLog } from "../_shared/invocation-log.ts";
 
 const ALLOWED_BUCKETS = new Set(["test-results"]);
 // One claim per run: a row whose removal fails is retried next hour rather
@@ -29,7 +30,8 @@ function json(status: number, body: unknown) {
   });
 }
 
-Deno.serve(async (req) => {
+Deno.serve(
+  withInvocationLog("record-purge", async (req) => {
   if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
 
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -85,4 +87,5 @@ Deno.serve(async (req) => {
   }
 
   return json(200, { removed, failed });
-});
+  }),
+);

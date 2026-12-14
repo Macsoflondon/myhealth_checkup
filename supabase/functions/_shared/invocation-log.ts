@@ -1,0 +1,189 @@
+// One row in public.edge_function_logs per invocation, written with the
+// service role after the response is ready. Logging never delays or fails a
+// response: the write is handed to EdgeRuntime.waitUntil and every error is
+// swallowed.
+//
+// A row holds the function name, outcome, HTTP status, duration and who
+// triggered it. It never holds a request or response body, a URL, a header
+// value or an address. error_message is "HTTP <status>" for an error status,
+// or the thrown error's message with email addresses removed, at most 500
+// characters.
+//
+// Imports nothing, so Deno tests and Vitest can both load it.
+
+export type TriggeredBy = "cron" | "admin" | "public" | "service";
+
+export interface InvocationLogRow {
+  function_name: string;
+  status: "success" | "error";
+  http_status: number | null;
+  duration_ms: number;
+  error_message: string | null;
+  triggered_by: TriggeredBy;
+}
+
+declare const EdgeRuntime:
+  { waitUntil: (task: Promise<unknown>) => void } | undefined;
+
+const MAX_ERROR_LENGTH = 500;
+
+/** Thrown-error text made safe to store: no emails, bounded length. */
+export function safeErrorMessage(error: unknown): string {
+  const raw =
+    error instanceof Error
+      ? `${error.name}: ${error.message}`
+      : typeof error === "string"
+        ? error
+        : "Unknown error";
+  return raw
+    .replace(/[\w.+-]+(?:@|%40)[\w-]+(?:\.[\w-]+)+/gi, "[email]")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, MAX_ERROR_LENGTH);
+}
+
+/**
+ * Who called, from the request alone. A label for the log, never an
+ * authorisation decision: tokens are read, not verified.
+ *  - cron: pg_cron calls arrive through pg_net, or carry a sync secret header
+ *  - service: another server holding the service role key
+ *  - admin: a signed-in user's token (these functions only accept admins)
+ *  - public: everything else
+ */
+export function triggeredBy(req: Request, serviceRoleKey: string): TriggeredBy {
+  const agent = req.headers.get("user-agent") ?? "";
+  if (
+    /^pg_net\b/i.test(agent) ||
+    req.headers.has("x-mhc-sync-secret") ||
+    req.headers.has("x-cron-secret")
+  )
+    return "cron";
+  const auth = req.headers.get("authorization") ?? "";
+  const bearer = /^Bearer\s+(.+)$/i.exec(auth)?.[1]?.trim() ?? "";
+  if (!bearer) return "public";
+  if (serviceRoleKey && bearer === serviceRoleKey) return "service";
+  const payload = bearer.split(".")[1];
+  if (!payload) return "public";
+  try {
+    const padded = payload.replace(/-/g, "+").replace(/_/g, "/");
+    const claims = JSON.parse(atob(padded)) as { role?: unknown };
+    if (claims.role === "service_role") return "service";
+    if (claims.role === "authenticated") return "admin";
+  } catch {
+    // Not a readable token: treated as an anonymous caller.
+  }
+  return "public";
+}
+
+/**
+ * A scheduled or server call that gets any error status has failed. A public
+ * or admin caller getting a 4xx is the function working as designed, so only
+ * 5xx counts as an error there.
+ */
+export function outcome(
+  httpStatus: number,
+  caller: TriggeredBy,
+): "success" | "error" {
+  if (httpStatus >= 500) return "error";
+  if (httpStatus >= 400 && (caller === "cron" || caller === "service"))
+    return "error";
+  return "success";
+}
+
+export function buildInvocationRow(input: {
+  functionName: string;
+  caller: TriggeredBy;
+  durationMs: number;
+  httpStatus?: number;
+  thrown?: unknown;
+}): InvocationLogRow {
+  const threw = input.thrown !== undefined;
+  const httpStatus = threw ? null : (input.httpStatus ?? null);
+  const status = threw
+    ? "error"
+    : outcome(input.httpStatus ?? 200, input.caller);
+  return {
+    function_name: input.functionName.slice(0, 100),
+    status,
+    http_status: httpStatus,
+    duration_ms: Math.max(0, Math.round(input.durationMs)),
+    error_message: threw
+      ? safeErrorMessage(input.thrown)
+      : status === "error"
+        ? `HTTP ${httpStatus}`
+        : null,
+    triggered_by: input.caller,
+  };
+}
+
+async function writeRow(row: InvocationLogRow): Promise<void> {
+  try {
+    const url = Deno.env.get("SUPABASE_URL");
+    const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!url || !key) return;
+    const res = await fetch(`${url}/rest/v1/edge_function_logs`, {
+      method: "POST",
+      headers: {
+        apikey: key,
+        Authorization: `Bearer ${key}`,
+        "Content-Type": "application/json",
+        Prefer: "return=minimal",
+      },
+      body: JSON.stringify(row),
+      signal: AbortSignal.timeout(5000),
+    });
+    await res.body?.cancel();
+  } catch {
+    // Logging must never surface.
+  }
+}
+
+function record(row: InvocationLogRow): void {
+  try {
+    const task = writeRow(row);
+    if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(task);
+  } catch {
+    // Logging must never surface.
+  }
+}
+
+type Handler = (req: Request) => Response | Promise<Response>;
+
+/** Wraps a Deno.serve handler. CORS preflights are not logged. */
+export function withInvocationLog(
+  functionName: string,
+  handler: Handler,
+): (req: Request) => Promise<Response> {
+  return async (req) => {
+    if (req.method === "OPTIONS") return await handler(req);
+    const started = Date.now();
+    let caller: TriggeredBy = "public";
+    try {
+      caller = triggeredBy(req, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "");
+    } catch {
+      // Keep the default label.
+    }
+    try {
+      const response = await handler(req);
+      record(
+        buildInvocationRow({
+          functionName,
+          caller,
+          durationMs: Date.now() - started,
+          httpStatus: response.status,
+        }),
+      );
+      return response;
+    } catch (error) {
+      record(
+        buildInvocationRow({
+          functionName,
+          caller,
+          durationMs: Date.now() - started,
+          thrown: error,
+        }),
+      );
+      throw error;
+    }
+  };
+}

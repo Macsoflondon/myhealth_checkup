@@ -16,8 +16,13 @@ export type PerformanceBucket = {
 };
 
 export type AffiliatePerformance = {
+  /** How clicks are counted, as stated by the database function. */
+  clicks_rule?: string;
   totals: {
+    /** Qualified clicks: automated traffic and page sweeps left out. */
     clicks: number;
+    recorded_clicks?: number;
+    automated_clicks?: number;
     conversions: number;
     conversion_rate: number | null;
     commission_gbp: number;

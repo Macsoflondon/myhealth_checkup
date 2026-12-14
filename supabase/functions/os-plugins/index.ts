@@ -37,6 +37,7 @@ import {
   toStatus,
 } from "./lib/runner.ts";
 import { VaultReadError } from "./lib/secrets.ts";
+import { withInvocationLog } from "../_shared/invocation-log.ts";
 
 const ACTIONS = ["status", "sync", "test", "brief"] as const;
 type Action = (typeof ACTIONS)[number];
@@ -59,7 +60,8 @@ function serviceDb() {
   });
 }
 
-Deno.serve(async (req) => {
+Deno.serve(
+  withInvocationLog("os-plugins", async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
@@ -197,4 +199,5 @@ Deno.serve(async (req) => {
     }
     return internalErrorResponse(FUNCTION_NAME, e, corsHeaders);
   }
-});
+  }),
+);

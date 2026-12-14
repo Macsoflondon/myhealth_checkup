@@ -1,5 +1,5 @@
 // mhc-shopify-sync — generic Shopify catalogue sync for myhealth checkup.
-// Handles providers whose product .json has sparse tags (Clinilabs, Lola).
+// Handles providers whose product .json has sparse tags (Clinilabs).
 // Captures reliably-available fields: base_price, test_name, url, category. Never fabricates biomarkers/turnaround.
 //
 // 2026-09-01: capture body_html into description_scraped. Shopify already
@@ -19,65 +19,90 @@
 // No secret is committed here.
 // 2026-12-14: a feed with no products is a failed run ("Shopify product feed
 // empty"), never a success, and nothing is deactivated. Lola Health left
-// Shopify around 10/12/2026 (its /products.json is now an empty array), so an
-// empty Lola feed also starts the page-by-page fallback in
-// ../_shared/scrape/lola-fallback.ts. Clinilabs keeps the feed path only.
+// Shopify around 10/12/2026, so ?provider=lola-health no longer reads a feed:
+// it runs the sitemap and product-page sync in
+// ../_shared/scrape/lola-page-sync.ts. Clinilabs keeps the feed path.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { getErrorMessage, internalErrorResponse } from "../_shared/errors.ts";
 import { htmlToText } from "../_shared/scrape/html.ts";
 import { checkMhcSyncSecret } from "../_shared/mhc-auth.ts";
-import { turnaroundColumns } from "../_shared/scrape/parseTurnaround.ts";
 import {
   fetchShopifyFeedPage,
   shopifyFeedUrl,
   type ShopifyProduct,
-  type ShopifyVariant,
 } from "../_shared/scrape/shopify-feed.ts";
 import {
-  runLolaFallback,
-  type LolaFallbackReport,
+  runLolaPageSync,
+  type LolaPageSyncReport,
   type LolaStoredRow,
-} from "../_shared/scrape/lola-fallback.ts";
-import {
-  hasLolaVariantFlags,
-  isLolaTestProduct,
-  lolaPanelBiomarkers,
-  lolaPriceModel,
-  lolaSampleType,
-  lolaTurnaround,
-} from "../_shared/scrape/lola-catalogue.ts";
+} from "../_shared/scrape/lola-page-sync.ts";
+import { withInvocationLog } from "../_shared/invocation-log.ts";
 
 declare const EdgeRuntime:
   { waitUntil: (task: Promise<unknown>) => void } | undefined;
 
 /**
- * Lola fallback writes are OFF. While false the fallback changes nothing in
- * provider_tests: it only records what it found in scrape_runs.metadata
- * (products found, matched, unmatched and up to 20 sample prices). Turning
- * this on lets it update price and availability on matched rows, and nothing
- * else. It never deactivates a row either way.
+ * Lola page sync writes are ON. Matched rows get price, base_price,
+ * total_expected_cost, in_stock and fresh last_validated_at / scraped_at.
+ * Phlebotomy and collection fee fields are never written. With this false
+ * the sync writes nothing to provider_tests and only records what it found.
  */
-export const LOLA_FALLBACK_WRITES = false;
+export const LOLA_PAGE_SYNC_WRITES = true;
 export const EMPTY_FEED_MESSAGE = "Shopify product feed empty";
 const SYNC_USER_AGENT =
   "myhealthcheckup-comparison-bot/1.0 (+https://myhealthcheckup.co.uk)";
-const LOLA_FALLBACK_BUDGET_MS = 300_000;
+const LOLA_PAGE_SYNC_BUDGET_MS = 300_000;
 const LOLA_PAGE_TIMEOUT_MS = 10_000;
+const LOLA = "lola-health";
 
 // deno-lint-ignore no-explicit-any
 type Db = any;
 
-async function lolaFallback(supabase: Db, runId: string | null) {
-  let report: LolaFallbackReport | { error: string };
+/** Row ids the last completed Lola run found gone (first of the two runs). */
+async function lolaPreviousPending(
+  supabase: Db,
+  runId: string | null,
+): Promise<string[]> {
+  const { data } = await supabase
+    .from("scrape_runs")
+    .select("id, metadata")
+    .eq("provider_id", LOLA)
+    .eq("scraper_function", "mhc-shopify-sync")
+    .in("status", ["success", "partial"])
+    .order("started_at", { ascending: false })
+    .limit(3);
+  const previous = ((data ?? []) as Array<{ id: string; metadata: unknown }>)
+    .filter((run) => run.id !== runId)
+    .map((run) => run.metadata as Record<string, unknown> | null)
+    .find((metadata) => metadata && metadata["dry_run"] !== true);
+  const sync = previous?.["lola_page_sync"] as
+    { delisting?: { pending_ids?: unknown } } | undefined;
+  const ids = sync?.delisting?.pending_ids;
+  return Array.isArray(ids)
+    ? ids.filter((id): id is string => typeof id === "string")
+    : [];
+}
+
+async function lolaPageSync(
+  supabase: Db,
+  runId: string | null,
+  writes: boolean,
+) {
+  let report: LolaPageSyncReport | null = null;
+  let failure: string | null = null;
+  const writeErrors: string[] = [];
   try {
     const { data, error } = await supabase
       .from("provider_tests")
-      .select("id, url, price, in_stock")
-      .eq("provider_id", "lola-health")
+      .select(
+        "id, url, test_name, price, total_expected_cost, in_stock, clinic_phlebotomy_cost",
+      )
+      .eq("provider_id", LOLA)
       .eq("is_active", true)
+      .order("last_validated_at", { ascending: true, nullsFirst: true })
       .limit(1000);
     if (error) throw new Error("catalogue read failed");
-    report = await runLolaFallback({
+    report = await runLolaPageSync({
       fetchText: async (pageUrl) => {
         try {
           const res = await fetch(pageUrl, {
@@ -88,47 +113,135 @@ async function lolaFallback(supabase: Db, runId: string | null) {
             redirect: "follow",
             signal: AbortSignal.timeout(LOLA_PAGE_TIMEOUT_MS),
           });
-          return { status: res.status, text: await res.text() };
+          return {
+            status: res.status,
+            text: await res.text(),
+            finalUrl: res.url || pageUrl,
+          };
         } catch {
-          return { status: 0, text: "" };
+          return { status: 0, text: "", finalUrl: pageUrl };
         }
       },
       sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
       now: Date.now,
-      deadline: Date.now() + LOLA_FALLBACK_BUDGET_MS,
+      deadline: Date.now() + LOLA_PAGE_SYNC_BUDGET_MS,
       rows: (data ?? []) as LolaStoredRow[],
-      writes: LOLA_FALLBACK_WRITES,
-      // Price and availability only. Never is_active.
-      update: async (id, patch) => {
-        if (!LOLA_FALLBACK_WRITES) return false;
+      writes,
+      previousPendingIds: writes
+        ? await lolaPreviousPending(supabase, runId)
+        : [],
+      update: async (row, patch, changed) => {
+        if (!writes) return false;
         const { error: updateError } = await supabase
           .from("provider_tests")
           .update(patch)
-          .eq("id", id);
-        return !updateError;
+          .eq("id", row.id)
+          .eq("provider_id", LOLA);
+        if (updateError) {
+          writeErrors.push(`${row.test_name ?? row.id}: update failed`);
+          return false;
+        }
+        if (changed) {
+          try {
+            await supabase.from("provider_test_history").insert({
+              provider_test_id: row.id,
+              provider_id: LOLA,
+              test_name: row.test_name,
+              price: patch.price,
+              total_expected_cost: patch.total_expected_cost,
+              scrape_source_url: row.url,
+            });
+          } catch (e) {
+            console.error(
+              "[mhc-shopify-sync] provider_test_history write failed:",
+              getErrorMessage(e),
+            );
+          }
+        }
+        return true;
+      },
+      deactivate: async (row, reason) => {
+        if (!writes) return false;
+        const { error: updateError } = await supabase
+          .from("provider_tests")
+          .update({
+            is_active: false,
+            data_status: "stale",
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", row.id)
+          .eq("provider_id", LOLA);
+        if (updateError) {
+          writeErrors.push(`${row.test_name ?? row.id}: deactivation failed`);
+          return false;
+        }
+        try {
+          await supabase.from("product_change_log").insert({
+            provider_test_id: row.id,
+            provider_id: LOLA,
+            change_type: "delisted_auto",
+            old_value: {
+              is_active: true,
+              test_name: row.test_name,
+              price: row.price,
+              url: row.url,
+            },
+            new_value: { is_active: false, reason },
+            changed_by: "mhc-shopify-sync",
+            scrape_run_id: runId,
+          });
+        } catch (e) {
+          console.error(
+            "[mhc-shopify-sync] product_change_log write failed:",
+            getErrorMessage(e),
+          );
+        }
+        return true;
       },
     });
   } catch (e) {
-    report = { error: getErrorMessage(e).slice(0, 200) };
+    failure = getErrorMessage(e).slice(0, 200);
   }
-  if (!runId) return report;
-  try {
-    await supabase
-      .from("scrape_runs")
-      .update({
-        metadata: {
-          feed_empty: true,
-          lola_fallback: { ...report, finished_at: new Date().toISOString() },
-        },
-      })
-      .eq("id", runId);
-  } catch (e) {
-    console.error(
-      "[mhc-shopify-sync] fallback metadata write failed:",
-      getErrorMessage(e),
-    );
+  const fatal = failure ?? report?.error ?? null;
+  // Pages that could not be read are real failures; delisting is not.
+  const errors = [
+    ...(fatal ? [{ message: fatal }] : []),
+    ...(report?.failed_pages ?? []).map((page) => ({
+      test: page.handle,
+      message: page.reason,
+    })),
+    ...writeErrors.map((message) => ({ message })),
+  ].slice(0, 20);
+  const status = fatal ? "error" : errors.length ? "partial" : "success";
+  if (runId) {
+    try {
+      await supabase
+        .from("scrape_runs")
+        .update({
+          status,
+          finished_at: new Date().toISOString(),
+          tests_seen: report?.matched ?? 0,
+          tests_updated: writes ? (report?.updated ?? 0) : 0,
+          tests_unchanged: writes
+            ? (report?.unchanged ?? 0)
+            : (report?.matched ?? 0),
+          tests_deactivated: report?.delisting.deactivated.length ?? 0,
+          errors,
+          metadata: {
+            source: "lola-page-sync",
+            dry_run: !writes,
+            lola_page_sync: report ?? { error: fatal },
+          },
+        })
+        .eq("id", runId);
+    } catch (e) {
+      console.error(
+        "[mhc-shopify-sync] scrape_runs write failed:",
+        getErrorMessage(e),
+      );
+    }
   }
-  return report;
+  return { status, report };
 }
 
 function stripHtml(html: string | null | undefined): string | null {
@@ -152,21 +265,10 @@ const PROVIDERS: Record<
       tags.includes("giftcard") ||
       /gift ?card|phlebotomy|venous draw/i.test(title),
   },
-  "lola-health": {
-    domain: "https://lolahealth.com",
-    // Allowlist first: Lola's feed also sells medicines (see lola-catalogue.ts).
-    junk: (title, ptype, tags) =>
-      !isLolaTestProduct(ptype) ||
-      ptype.toLowerCase() === "giftcard" ||
-      tags.includes("giftcard") ||
-      tags.includes("category:gift-card") ||
-      /gift ?card|membership|deposit|e-?voucher|nmn|supplement|consultation|top ?up|biological kit/i.test(
-        title,
-      ),
-  },
 };
 
-Deno.serve(async (req: Request) => {
+Deno.serve(
+  withInvocationLog("mhc-shopify-sync", async (req: Request) => {
   const url = new URL(req.url);
   const supabase = createClient(
     Deno.env.get("SUPABASE_URL")!,
@@ -180,6 +282,48 @@ Deno.serve(async (req: Request) => {
     });
   }
   const provider = url.searchParams.get("provider") ?? "";
+  if (provider === LOLA) {
+    // Lola has no feed. ?dry=1 reads the pages and writes nothing.
+    const writes =
+      LOLA_PAGE_SYNC_WRITES && url.searchParams.get("dry") !== "1";
+    let lolaRunId: string | null = null;
+    try {
+      const { data } = await supabase
+        .from("scrape_runs")
+        .insert({
+          provider_id: LOLA,
+          scraper_function: "mhc-shopify-sync",
+          status: "running",
+          started_at: new Date().toISOString(),
+          metadata: { source: "lola-page-sync", dry_run: !writes },
+        })
+        .select("id")
+        .single();
+      lolaRunId = data?.id ?? null;
+    } catch (e) {
+      console.error(
+        "[mhc-shopify-sync] scrape_runs write failed:",
+        getErrorMessage(e),
+      );
+    }
+    const task = lolaPageSync(supabase, lolaRunId, writes);
+    let outcome: Awaited<typeof task> | null = null;
+    // The sync outlasts the caller's timeout, so it finishes in the background.
+    if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(task);
+    else outcome = await task;
+    return new Response(
+      JSON.stringify({
+        ok: true,
+        provider,
+        mode: "page-sync",
+        writes,
+        run_id: lolaRunId,
+        state: outcome ? "finished" : "started",
+        status: outcome?.status,
+      }),
+      { headers: { "Content-Type": "application/json" } },
+    );
+  }
   const cfg = PROVIDERS[provider];
   if (!cfg)
     return new Response(
@@ -259,18 +403,6 @@ Deno.serve(async (req: Request) => {
           );
         }
       }
-      let fallback: "not_applicable" | "started" | "finished" =
-        "not_applicable";
-      if (provider === "lola-health" && !dryRun) {
-        const task = lolaFallback(supabase, runId);
-        if (typeof EdgeRuntime !== "undefined") {
-          EdgeRuntime.waitUntil(task);
-          fallback = "started";
-        } else {
-          await task;
-          fallback = "finished";
-        }
-      }
       return new Response(
         JSON.stringify({
           ok: false,
@@ -280,9 +412,6 @@ Deno.serve(async (req: Request) => {
           feed_source: feed.source,
           seen: 0,
           error: EMPTY_FEED_MESSAGE,
-          lola_fallback: fallback,
-          lola_fallback_writes:
-            provider === "lola-health" ? LOLA_FALLBACK_WRITES : undefined,
         }),
         { headers: { "Content-Type": "application/json" } },
       );
@@ -311,22 +440,7 @@ Deno.serve(async (req: Request) => {
         continue;
       }
 
-      // Lola: kit-price model (migration 20261005004752). price is the cheapest
-      // variant; clinic and home phlebotomy fees are stored separately.
-      const lola =
-        provider === "lola-health"
-          ? lolaPriceModel(
-              (Array.isArray(p?.variants) ? p.variants : []).map(
-                (v: ShopifyVariant) => ({
-                  title: String(v?.title ?? ""),
-                  price: v?.price,
-                }),
-              ),
-            )
-          : null;
-      const basePrice = lola
-        ? lola.price
-        : parseFloat(p?.variants?.[0]?.price ?? "");
+      const basePrice = parseFloat(p?.variants?.[0]?.price ?? "");
       if (!Number.isFinite(basePrice) || basePrice <= 0) {
         noPrice++;
         continue;
@@ -342,28 +456,15 @@ Deno.serve(async (req: Request) => {
         base_price: basePrice,
         price: basePrice,
         category: category,
-        // Non-Lola: collection fees unknown for these, so TEC = base for now.
-        total_expected_cost: lola ? lola.total_expected_cost : basePrice,
+        // Collection fees are unknown from the feed, so TEC = base for now.
+        total_expected_cost: basePrice,
         collection_fee: 0,
         is_active: true,
         last_validated_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       };
-      // Feed publishes no turnaround; only non-Lola rows default to not stated.
-      if (!lola) row.turnaround_unit = "not_stated";
-      if (lola) {
-        row.clinic_phlebotomy_cost = lola.clinic_phlebotomy_cost;
-        row.home_phlebotomy_cost = lola.home_phlebotomy_cost;
-        // Multi-variant products only. Single-variant rows keep their stored
-        // flags and sample type (GutID = Stool, Urinalysis = Urine).
-        if (hasLolaVariantFlags(lola)) {
-          row.clinic_visit_available = lola.clinic_visit_available;
-          row.home_phlebotomy_option = lola.home_phlebotomy_option;
-          row.home_kit_available = lola.home_kit_available;
-          const sampleType = lolaSampleType(lola);
-          if (sampleType) row.sample_type = sampleType;
-        }
-      }
+      // The feed publishes no turnaround.
+      row.turnaround_unit = "not_stated";
       if (descriptionScraped) {
         row.description_scraped = descriptionScraped;
         row.description = descriptionScraped;
@@ -406,32 +507,9 @@ Deno.serve(async (req: Request) => {
         rowId = existing.id;
         updated++;
       } else {
-        // Lola: turnaround and panel biomarkers come from the catalogue only
-        // when a product is new. Updates leave them alone, so hand corrections
-        // made since (as for Peak Insights 70) are never overwritten.
-        const panel =
-          provider === "lola-health" ? lolaPanelBiomarkers(title) : null;
-        const insertRow =
-          provider === "lola-health"
-            ? {
-                ...row,
-                turnaround_days_text: lolaTurnaround(title),
-                turnaround_not_stated: false,
-                // Store raw/days/hours/unit only when the text parses.
-                turnaround_raw: null,
-                ...(turnaroundColumns(lolaTurnaround(title)) ?? {}),
-                ...(panel
-                  ? {
-                      biomarkers_list: panel,
-                      biomarker_count: panel.length,
-                      biomarkers_not_stated: false,
-                    }
-                  : {}),
-              }
-            : row;
         const { data: ins, error } = await supabase
           .from("provider_tests")
-          .insert(insertRow)
+          .insert(row)
           .select("id")
           .single();
         if (!error) {
@@ -552,4 +630,5 @@ Deno.serve(async (req: Request) => {
       { body: { ok: false, provider, page, seen } },
     );
   }
-});
+  }),
+);

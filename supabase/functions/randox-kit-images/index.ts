@@ -11,6 +11,7 @@
 // Auth: x-mhc-sync-secret header only, against Vault mhc_sync_secret; a ?secret= URL is refused (401).
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { checkMhcSyncSecret } from "../_shared/mhc-auth.ts";
+import { withInvocationLog } from "../_shared/invocation-log.ts";
 
 const BLOB =
   "https://stesrhplatforma071.blob.core.windows.net/images/Images/HTK/";
@@ -129,7 +130,8 @@ const json = (b: unknown, status = 200) =>
     headers: { "content-type": "application/json" },
   });
 
-Deno.serve(async (req) => {
+Deno.serve(
+  withInvocationLog("randox-kit-images", async (req) => {
   const u = new URL(req.url);
   const supabase = createClient(
     Deno.env.get("SUPABASE_URL")!,
@@ -208,4 +210,5 @@ Deno.serve(async (req) => {
       `[randox-kit-images] ${unmapped.length} active Randox tests have no kit box mapped: ${unmapped.map((x) => x.path).join(", ")}`,
     );
   return json({ ok, active: rows.length, unmapped, results });
-});
+  }),
+);

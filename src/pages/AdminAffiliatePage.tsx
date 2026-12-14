@@ -48,7 +48,7 @@ function BucketTable({
                   {keyName === "provider_id" ? "Provider" : "Placement"}
                 </th>
                 <th className="whitespace-nowrap py-2 pl-6 text-right font-medium">
-                  Clicks
+                  Qualified clicks
                 </th>
                 <th className="whitespace-nowrap py-2 pl-6 text-right font-medium">
                   Conversions
@@ -193,9 +193,21 @@ export default function AdminAffiliatePage() {
       )}
 
       {t && (
-        <div className="grid gap-4 sm:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-6">
           {[
-            ["Clicks", t.clicks.toLocaleString("en-GB")],
+            ["Qualified clicks", t.clicks.toLocaleString("en-GB")],
+            [
+              "Recorded clicks",
+              t.recorded_clicks != null
+                ? t.recorded_clicks.toLocaleString("en-GB")
+                : "Not available",
+            ],
+            [
+              "Automated clicks",
+              t.automated_clicks != null
+                ? t.automated_clicks.toLocaleString("en-GB")
+                : "Not available",
+            ],
             ["Conversions", t.conversions.toLocaleString("en-GB")],
             ["Conversion rate", pct(t.conversion_rate)],
             ["Commission", gbp(t.commission_gbp)],
@@ -211,9 +223,15 @@ export default function AdminAffiliatePage() {
       )}
       {t && (
         <p className="text-xs text-muted-foreground">
-          Conversion rate is the share of clicks that led to a matched
-          conversion; conversions without a matched click are counted separately
-          as unattributed.
+          Conversion rate is the share of qualified clicks that led to a
+          matched conversion. Conversions without a matched click are counted
+          separately as unattributed.
+          {perf.data?.clicks_rule ? (
+            <>
+              {" "}
+              Clicks rule: {perf.data.clicks_rule}.
+            </>
+          ) : null}
         </p>
       )}
 

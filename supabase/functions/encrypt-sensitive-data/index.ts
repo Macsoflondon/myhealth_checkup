@@ -1,5 +1,6 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";
+import { withInvocationLog } from "../_shared/invocation-log.ts";
+import { loadEncryptionKey } from "../_shared/encryption-key.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -15,20 +16,14 @@ const SALT_LENGTH = 16;
 const ITERATIONS = 100000;
 
 /**
- * Get encryption key from environment (securely stored in edge function secrets).
- * This key is NEVER sent to the client.
- *
- * SECURITY: We deliberately do NOT read VITE_* prefixed env vars here. Vite
- * inlines any VITE_* variable into the client JS bundle, so naming an
- * encryption secret with that prefix would risk leaking the AES-GCM key
- * to every browser visitor. Use ENCRYPTION_KEY only.
+ * The encryption key: the ENCRYPTION_KEY function secret, else the Vault
+ * secret read through get_encryption_key() as the service role. It is never
+ * sent to the client, and a VITE_-prefixed name is never read.
  */
-function getEncryptionSecret(): string {
-  const key = Deno.env.get("ENCRYPTION_KEY");
-  if (!key) {
-    throw new Error("ENCRYPTION_KEY environment variable is not configured");
-  }
-  return key;
+async function getEncryptionSecret(): Promise<string> {
+  const resolved = await loadEncryptionKey();
+  if (!resolved) throw new Error("Encryption key is not configured");
+  return resolved.key;
 }
 
 /**
@@ -72,7 +67,7 @@ async function encryptField(plaintext: string): Promise<string> {
   const salt = crypto.getRandomValues(new Uint8Array(SALT_LENGTH));
   const iv = crypto.getRandomValues(new Uint8Array(IV_LENGTH));
 
-  const key = await deriveKey(getEncryptionSecret(), salt);
+  const key = await deriveKey(await getEncryptionSecret(), salt);
 
   const ciphertext = await crypto.subtle.encrypt(
     { name: ALGORITHM, iv: iv.buffer as ArrayBuffer },
@@ -119,7 +114,7 @@ async function decryptField(encryptedText: string): Promise<string> {
   const iv = combined.slice(SALT_LENGTH, SALT_LENGTH + IV_LENGTH);
   const ciphertext = combined.slice(SALT_LENGTH + IV_LENGTH);
 
-  const key = await deriveKey(getEncryptionSecret(), salt);
+  const key = await deriveKey(await getEncryptionSecret(), salt);
 
   const plaintext = await crypto.subtle.decrypt(
     { name: ALGORITHM, iv: iv.buffer as ArrayBuffer },
@@ -158,7 +153,8 @@ const SENSITIVE_FIELDS = [
   ...SENSITIVE_WEARABLE_FIELDS,
 ];
 
-serve(async (req) => {
+Deno.serve(
+  withInvocationLog("encrypt-sensitive-data", async (req) => {
   // Handle CORS preflight
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -400,4 +396,5 @@ serve(async (req) => {
       },
     );
   }
-});
+  }),
+);

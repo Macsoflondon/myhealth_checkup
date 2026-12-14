@@ -5,6 +5,12 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { decodeHtmlEntities } from "@/utils/decode-html-entities";
+import {
+  AUDIT_OLDER_RUNS_AFTER_DAYS,
+  auditApplyBlockReason,
+  isOlderAuditRun,
+  junkLabelSet,
+} from "@/lib/admin/biomarker-audit-rules";
 
 type AuditRow = {
   id: string;
@@ -50,6 +56,10 @@ export default function AdminBiomarkerAuditPage() {
   const [running, setRunning] = useState(false);
   const [provider, setProvider] = useState<string>("goodbody-clinic");
   const [filterDelta, setFilterDelta] = useState<string>("all");
+  const [showOlder, setShowOlder] = useState(false);
+  const [junkLabels, setJunkLabels] = useState<Set<string>>(new Set());
+  // Null until the junk list has loaded: Apply stays off until it has.
+  const [junkLoaded, setJunkLoaded] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -66,6 +76,14 @@ export default function AdminBiomarkerAuditPage() {
       });
     } else {
       setRows((data as unknown as AuditRow[]) ?? []);
+    }
+    const junk = await supabase
+      .from("known_scrape_junk_labels")
+      .select("label")
+      .limit(2000);
+    if (!junk.error) {
+      setJunkLabels(junkLabelSet((junk.data ?? []).map((r) => r.label)));
+      setJunkLoaded(true);
     }
     setLoading(false);
   };
@@ -103,6 +121,8 @@ export default function AdminBiomarkerAuditPage() {
 
   const applyCorrection = async (row: AuditRow) => {
     if (!row.scraped_biomarkers || row.scraped_biomarkers.length === 0) return;
+    if (!junkLoaded || auditApplyBlockReason(row, junkLabels, Date.now()))
+      return;
     const { error } = await supabase
       .from("provider_tests" as never)
       .update({
@@ -135,13 +155,24 @@ export default function AdminBiomarkerAuditPage() {
     await load();
   };
 
-  const filtered = useMemo(() => {
+  const matching = useMemo(() => {
     return rows.filter(
       (r) =>
         (provider === "all" || r.provider_id === provider) &&
         (filterDelta === "all" || r.delta === filterDelta),
     );
   }, [rows, provider, filterDelta]);
+  const olderCount = useMemo(
+    () => matching.filter((r) => isOlderAuditRun(r.created_at, Date.now())).length,
+    [matching],
+  );
+  const filtered = useMemo(
+    () =>
+      showOlder
+        ? matching
+        : matching.filter((r) => !isOlderAuditRun(r.created_at, Date.now())),
+    [matching, showOlder],
+  );
 
   return (
     <div className="space-y-6">
@@ -187,8 +218,22 @@ export default function AdminBiomarkerAuditPage() {
         <Button variant="outline" onClick={load} disabled={loading}>
           Refresh
         </Button>
+        {olderCount > 0 && (
+          <Button
+            variant="outline"
+            aria-pressed={showOlder}
+            onClick={() => setShowOlder((v) => !v)}
+          >
+            {showOlder
+              ? "Hide older runs"
+              : `Show older runs (${olderCount})`}
+          </Button>
+        )}
         <span className="text-sm text-muted-foreground ml-auto">
           {filtered.length} rows shown
+          {!showOlder && olderCount > 0
+            ? `, ${olderCount} older than ${AUDIT_OLDER_RUNS_AFTER_DAYS} days hidden`
+            : ""}
         </span>
       </Card>
 
@@ -261,18 +306,31 @@ export default function AdminBiomarkerAuditPage() {
             {!row.approved &&
               row.delta !== "match" &&
               row.scraped_biomarkers &&
-              row.scraped_biomarkers.length > 0 && (
-                <div className="mt-3 flex justify-end">
-                  <Button size="sm" onClick={() => applyCorrection(row)}>
-                    Apply scraped values to provider_tests
-                  </Button>
-                </div>
-              )}
+              row.scraped_biomarkers.length > 0 &&
+              (() => {
+                const blocked = !junkLoaded
+                  ? "Apply is off: the junk label list could not be loaded."
+                  : auditApplyBlockReason(row, junkLabels, Date.now());
+                return (
+                  <div className="mt-3 flex flex-wrap items-center justify-end gap-3">
+                    {blocked && (
+                      <p className="text-xs text-muted-foreground">{blocked}</p>
+                    )}
+                    <Button
+                      size="sm"
+                      disabled={blocked !== null}
+                      onClick={() => applyCorrection(row)}
+                    >
+                      Apply scraped values to provider_tests
+                    </Button>
+                  </div>
+                );
+              })()}
           </Card>
         ))}
         {filtered.length === 0 && !loading && (
           <p className="text-muted-foreground text-center py-8">
-            No audit rows yet — run an audit to populate.
+            No audit rows to show. Run an audit to populate.
           </p>
         )}
       </div>

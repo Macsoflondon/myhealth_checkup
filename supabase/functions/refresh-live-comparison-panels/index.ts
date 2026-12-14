@@ -4,6 +4,7 @@
 // scraped from a provider page.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { withInvocationLog } from "../_shared/invocation-log.ts";
 
 type Row = {
   name: string;
@@ -189,7 +190,8 @@ function findProviderTest(
   );
 }
 
-Deno.serve(async (req) => {
+Deno.serve(
+  withInvocationLog("refresh-live-comparison-panels", async (req) => {
   if (req.method === "OPTIONS")
     return new Response("ok", { headers: corsHeaders });
 
@@ -280,4 +282,5 @@ Deno.serve(async (req) => {
   return new Response(JSON.stringify({ success: true, summary }), {
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
-});
+  }),
+);

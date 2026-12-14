@@ -13,6 +13,7 @@
  * Auth: service-role bearer only.
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";
+import { withInvocationLog } from "../_shared/invocation-log.ts";
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
 
@@ -120,7 +121,8 @@ async function fetchHtml(
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-Deno.serve(async (req) => {
+Deno.serve(
+  withInvocationLog("refresh-trustpilot-ratings", async (req) => {
   const svc = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
   if (!svc || (req.headers.get("Authorization") ?? "") !== `Bearer ${svc}`) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), {
@@ -250,4 +252,5 @@ Deno.serve(async (req) => {
     }),
     { headers: JSON_HEADERS },
   );
-});
+  }),
+);

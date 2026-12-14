@@ -11,6 +11,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { htmlToText } from "../_shared/scrape/html.ts";
 import { checkMhcSyncSecret } from "../_shared/mhc-auth.ts";
 import { turnaroundColumns } from "../_shared/scrape/parseTurnaround.ts";
+import { withInvocationLog } from "../_shared/invocation-log.ts";
 const PROVIDER = "london-medical-laboratory";
 function stripTags(s: string | null | undefined): string {
   return htmlToText(s || "");
@@ -123,7 +124,8 @@ function parsePage(html: string) {
     descriptionScraped,
   };
 }
-Deno.serve(async (req) => {
+Deno.serve(
+  withInvocationLog("mhc-lml-scrape", async (req) => {
   const u = new URL(req.url);
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -295,4 +297,5 @@ Deno.serve(async (req) => {
     ),
     { headers: { "content-type": "application/json" } },
   );
-});
+  }),
+);
