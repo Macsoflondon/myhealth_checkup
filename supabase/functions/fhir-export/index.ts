@@ -19,6 +19,7 @@ import {
   buildCapabilityStatement,
   validateBundle,
 } from "../_shared/fhir.ts";
+import { outputAccessError, type StoredExportJob } from "./output-access.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -391,12 +392,15 @@ Deno.serve(async (req) => {
       .eq("id", jobId)
       .maybeSingle();
     if (!job) return json(404, { error: "job_not_found" });
-    if (job.user_id !== userId) return json(403, { error: "forbidden" });
-    if (job.status !== "completed") return json(425, { error: "not_ready" });
-    if (new Date(job.expires_at as string).getTime() < Date.now())
-      return json(410, { error: "expired" });
-    const bundle = (job.output as any)?.bundle;
-    if (!bundle) return json(404, { error: "no_bundle" });
+    const accessError = await outputAccessError(
+      job as StoredExportJob,
+      userId,
+      () => activeConsent(supabase, userId),
+    );
+    if (accessError) {
+      return json(accessError.status, { error: accessError.error });
+    }
+    const bundle = (job.output as StoredExportJob["output"])?.bundle;
     const filename = `myhealthcheckup-fhir-${userId}-${new Date().toISOString().slice(0, 10)}.json`;
     return fhirJson(200, bundle, {
       "Content-Disposition": `attachment; filename="${filename}"`,
