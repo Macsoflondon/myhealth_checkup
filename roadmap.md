@@ -291,3 +291,24 @@ Part 5 (12/12/2026), after the owner switched off public sign-up and the GitHub 
 - [ ] C10 owner decision: turn Lola fallback writes on (8 stored prices are £10 below the site).
 - [x] D11 to D16 admin fixes: image hosts, probe wording, recovery email field, 15-minute wording, single ops subtitle, affiliate table spacing, live unmapped count.
 - [ ] D12 to D16 not checked in a signed-in admin browser session; site not published.
+
+## Crux Control fixes, part 2 (14/12/2026)
+- [x] A1 to A5 Lola: sitemap and product-page sync is the normal path, writes on (`LOLA_PAGE_SYNC_WRITES`), two-run delisting rule. Deployed. One authorised run: 95 seen, 8 updated, 87 unchanged, 9 pending deactivation.
+- [ ] A1 follow-up: remove Lola from `mhc_prefetch_shopify_feeds()` (database function). SQL for review in docs/lola-prefetch-removal-review.sql.
+- [ ] A4 follow-up: the 9 pending Lola rows are deactivated on the next run (06:08 UTC cron) if still gone. Confirm.
+- [ ] A follow-up: Lola products new to the sitemap are listed in run metadata, never inserted. 42 unlisted today are gift cards and MRI scans.
+- [x] A6 Ten Lola images copied to storage; all 104 active Lola images are now in our storage.
+- [x] B7/B8 Performance, Automations and Operations status read admin_cron_overview() and mcp_web_vitals_summary().
+- [x] B9 Invocation log helper on 24 functions. Deployed; rows confirmed in edge_function_logs.
+- [x] B10 Encryption key from ENCRYPTION_KEY then Vault; status page shows the source; VITE_ENCRYPTION_KEY secret deleted.
+- [x] B11 soc-cluster attaches to the open incident for the same source and entity; scraper-alert incidents auto-resolve. Deployed; first attach confirmed live.
+- [x] B12 Platform health uses head-only counts in parallel.
+- [x] B13 Affiliate imports: qualified, recorded and automated clicks with the clicks rule.
+- [x] B14 Biomarker audit: Apply blocked for junk labels, errored runs and runs over 14 days; older runs behind a toggle.
+- [x] B15 Parity file supabase/migrations/20261214040000_crux_control_fixes.sql written, not executed.
+- [x] C16 Biomarker lists: Goodbody 30 to 46 listings with a list, 12 marked not stated; Clinilabs 134 to 139.
+- [x] C17 Lupus Anticoagulant: page is live but out of stock with no price, so each run leaves it untouched. Not a delisting case by the page rule.
+- [x] D18 Search and Export built behind admin and two-step server checks.
+- [x] D19 csp-report deployed; stored report confirmed sanitised.
+- [x] D20 Scan re-run; saved-tests finding marked fixed.
+- [ ] Not checked in a signed-in admin browser session (no admin session available here); site not published.

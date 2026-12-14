@@ -91,4 +91,5 @@
 - Result files open via `openStoredFile()` (session download); no signed links. Why: links outlive consent withdrawal.
 - `popular-test-website-data` cache reads need the same id/provider/URL catalogue match as writes.
 
-- `ProviderComparisonTable` is row-per-test with client sorting; Lato and JetBrains Mono are self-hosted via @fontsource (`font-lato`, `font-data`). Why: CSP allows no font CDN.
+- `ProviderComparisonTable` is row-per-test with client sorting; Lato and JetBrains Mono are self-hosted via @fontsource (`font-lato`, `font-data`); no font CDN.
+- See also `supabase/functions/AGENTS.md`, `src/lib/admin/AGENTS.md`.
