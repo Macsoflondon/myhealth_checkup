@@ -9523,6 +9523,21 @@ export type Database = {
       }
     }
     Functions: {
+      admin_cron_overview: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          active: boolean
+          avg_duration_ms_24h: number
+          failures_24h: number
+          jobname: string
+          last_duration_ms: number
+          last_error: string
+          last_run_at: string
+          last_status: string
+          runs_24h: number
+          schedule: string
+        }[]
+      }
       admin_price_sync_status: {
         Args: Record<PropertyKey, never>
         Returns: Json
@@ -9612,6 +9627,7 @@ export type Database = {
           url: string
         }[]
       }
+      get_encryption_key: { Args: Record<PropertyKey, never>; Returns: string }
       get_registered_user_count: {
         Args: Record<PropertyKey, never>
         Returns: number
