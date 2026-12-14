@@ -17,6 +17,7 @@ import {
   shopifyFeedUrl,
 } from "../_shared/scrape/shopify-feed.ts";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
+import { parseGoodbodyMarkers } from "../_shared/scrape/provider-markers.ts";
 
 type Variant = { price: string; option1?: string; title?: string };
 type Product = {
@@ -27,10 +28,20 @@ type Product = {
 };
 const PROVIDERS: Record<
   string,
-  { domain: string; junk: (p: Product) => boolean }
+  {
+    domain: string;
+    junk: (p: Product) => boolean;
+    /**
+     * Fill an empty biomarkers_list from the description's "Measures" line or
+     * marker table, and say "not stated" when the provider lists nothing.
+     * Only Goodbody's description format is known, so only Goodbody has it.
+     */
+    markersFromDescription?: boolean;
+  }
 > = {
   "goodbody-clinic": {
     domain: "https://goodbodyclinic.com",
+    markersFromDescription: true,
     junk: (p) =>
       /gift card|deposit|consultation|membership|cancellation|appointment|recharge test product|tube and|lancets/i.test(
         p.title || "",
@@ -190,7 +201,9 @@ Deno.serve(
     );
   const { data: rows, error: rErr } = await supabase
     .from("provider_tests")
-    .select("id, test_name, biomarker_count, url")
+    .select(
+      "id, test_name, biomarker_count, url, biomarkers_list, biomarkers_not_stated",
+    )
     .eq("provider_id", providerId)
     .eq("is_active", true);
   if (rErr)
@@ -247,6 +260,7 @@ Deno.serve(
         toks: tokens(p.title),
         bio: bioInTitle(p.title),
         descriptionScraped: stripHtml(p.body_html),
+        bodyHtml: p.body_html ?? null,
       };
     });
   type FeedEntry = (typeof feed)[number];
@@ -270,6 +284,8 @@ Deno.serve(
     turnaround_text: string | null;
     turnaround_days: number | null;
     description_scraped: string | null;
+    /** Set only for a listing whose stored biomarker list is empty. */
+    markers?: { list: string[] | null; reason: string };
   };
   const decisions: Decision[] = [];
   const usedFeed = new Set<string>();
@@ -331,10 +347,19 @@ Deno.serve(
       turnaround_text: best?.ta.text ?? null,
       turnaround_days: best?.ta.days ?? null,
       description_scraped: best?.descriptionScraped ?? null,
+      ...(cfg.markersFromDescription &&
+      best &&
+      confident &&
+      (!Array.isArray(r.biomarkers_list) || r.biomarkers_list.length === 0)
+        ? { markers: parseGoodbodyMarkers(best.bodyHtml, r.biomarker_count) }
+        : {}),
     });
   }
 
   let written = 0;
+  let markerLists = 0;
+  let markersNotStated = 0;
+  const markerNotes: string[] = [];
   const writeErrors: string[] = [];
   if (!dry) {
     for (const d of decisions) {
@@ -363,6 +388,17 @@ Deno.serve(
         upd.description = d.description_scraped;
         upd.description_source = "scraped_verbatim";
         upd.description_generated_at = new Date().toISOString();
+      }
+      // Empty stored list only. The advertised biomarker_count is never changed.
+      if (d.markers?.list) {
+        upd.biomarkers_list = d.markers.list;
+        upd.biomarkers_not_stated = false;
+        markerLists++;
+      } else if (d.markers) {
+        upd.biomarkers_not_stated = true;
+        markersNotStated++;
+        if (markerNotes.length < 50)
+          markerNotes.push(`${d.db_name}: ${d.markers.reason}`.slice(0, 200));
       }
       const { error: uErr } = await supabase
         .from("provider_tests")
@@ -402,6 +438,9 @@ Deno.serve(
         confident: confidentCount,
         needs_review: needsReview,
         needs_review_ratio: +reviewRatio.toFixed(2),
+        biomarker_lists_filled: markerLists,
+        biomarkers_not_stated_set: markersNotStated,
+        biomarker_notes: markerNotes,
         fuzzy,
         dry,
       },

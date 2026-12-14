@@ -60,7 +60,11 @@ function install(
             },
           ]);
         // maybeSingle lookup of an existing row by URL.
-        return Response.json({ id: "existing-row" });
+        return Response.json({
+          id: "existing-row",
+          biomarkers_list: url.search.includes("has-list") ? ["Stored"] : [],
+          biomarker_count: null,
+        });
       }
       return Response.json({ id: "written" });
     }
@@ -136,6 +140,46 @@ Deno.test(
       assertEquals((update.body as Record<string, unknown>)["price"], 49);
       const final = runUpdates(env.db).at(-1);
       assertEquals([final?.["status"], final?.["tests_seen"]], ["success", 2]);
+    } finally {
+      env.restore();
+    }
+  },
+);
+
+Deno.test(
+  "Clinilabs: a Single Marker product with an empty list stores the analyte; a stored list is kept",
+  async () => {
+    const product = (handle: string, title: string, product_type: string) => ({
+      handle,
+      title,
+      product_type,
+      tags: [],
+      variants: [{ title: "Default", price: "39.00" }],
+    });
+    const env = install((url) =>
+      url.pathname === "/products.json"
+        ? Response.json({
+            products: [
+              product("amylase-blood-test", "Amylase Blood Test", "Single Marker"),
+              product("has-list-blood-test", "Ferritin Blood Test", "Single Marker"),
+              product("well-man", "Well Man Blood Test", "Blood Test"),
+            ],
+          })
+        : null,
+    );
+    try {
+      await (await call("clinilabs")).json();
+      const byName = (name: string) =>
+        catalogueWrites(env.db).find(
+          (r) => (r.body as Record<string, unknown>)["test_name"] === name,
+        )?.body as Record<string, unknown>;
+      const amylase = byName("Amylase Blood Test");
+      assertEquals(
+        [amylase["biomarkers_list"], amylase["biomarkers_not_stated"], amylase["biomarker_count"]],
+        [["Amylase"], false, 1],
+      );
+      assertEquals("biomarkers_list" in byName("Ferritin Blood Test"), false);
+      assertEquals("biomarkers_list" in byName("Well Man Blood Test"), false);
     } finally {
       env.restore();
     }

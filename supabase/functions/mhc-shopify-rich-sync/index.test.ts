@@ -105,3 +105,82 @@ Deno.test(
     }
   },
 );
+
+Deno.test(
+  "Goodbody: an empty biomarker list is filled from the Measures line, or marked not stated, and a stored list is left alone",
+  async () => {
+    const originalFetch = globalThis.fetch;
+    const originalUrl = Deno.env.get("SUPABASE_URL");
+    const originalKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    Deno.env.set("SUPABASE_URL", "https://database.test");
+    Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "test-only-key");
+    const body = (label: string, text: string) =>
+      `<h2>Key facts</h2><ul><li><strong>${label}:</strong> ${text}</li></ul>`;
+    const row = (id: string, count: number, list: string[] | null) => ({
+      id,
+      test_name: id,
+      biomarker_count: count,
+      url: `https://goodbodyclinic.com/products/${id}`,
+      biomarkers_list: list,
+      biomarkers_not_stated: false,
+    });
+    const rows = [
+      row("liver", 3, []),
+      row("allergy", 300, null),
+      row("kept", 2, ["Hand corrected A", "Hand corrected B"]),
+    ];
+    const product = (handle: string, html: string) => ({
+      title: handle,
+      handle,
+      body_html: html,
+      variants: [{ price: "49.00" }],
+    });
+    const patches: Record<string, Record<string, unknown>> = {};
+    globalThis.fetch = async (input, init) => {
+      const req = input instanceof Request ? input : new Request(input, init);
+      const url = new URL(req.url);
+      if (url.pathname.endsWith("mhc_sync_secret"))
+        return Response.json("test-sync-secret");
+      if (url.pathname.endsWith("edge_function_logs"))
+        return new Response(null, { status: 201 });
+      if (url.pathname.endsWith("provider_tests")) {
+        if (req.method === "GET") return Response.json(rows);
+        const id = (url.searchParams.get("id") ?? "").replace("eq.", "");
+        patches[id] = (await req.json()) as Record<string, unknown>;
+        return Response.json([]);
+      }
+      if (url.pathname.endsWith("products.json"))
+        return Response.json({
+          products: [
+            product("liver", body("Measures", "ALT, ALP and albumin; all three from the finger-prick sample")),
+            product("allergy", body("Tests", "295 individual allergens plus total IgE")),
+            product("kept", body("Measures", "ferritin and iron")),
+          ],
+        });
+      return Response.json({ id: "run" });
+    };
+    try {
+      const response = await handler(
+        new Request("https://test.local?provider=goodbody-clinic", {
+          headers: { "x-mhc-sync-secret": "test-sync-secret" },
+        }),
+      );
+      assertEquals(response.status, 200);
+      await response.json();
+      assertEquals(patches["liver"]?.["biomarkers_list"], ["ALT", "ALP", "Albumin"]);
+      assertEquals(patches["liver"]?.["biomarkers_not_stated"], false);
+      assertEquals("biomarker_count" in (patches["liver"] ?? {}), false);
+      assertEquals(patches["allergy"]?.["biomarkers_not_stated"], true);
+      assertEquals("biomarkers_list" in (patches["allergy"] ?? {}), false);
+      assertEquals("biomarkers_list" in (patches["kept"] ?? {}), false);
+      assertEquals("biomarkers_not_stated" in (patches["kept"] ?? {}), false);
+    } finally {
+      globalThis.fetch = originalFetch;
+      if (originalUrl === undefined) Deno.env.delete("SUPABASE_URL");
+      else Deno.env.set("SUPABASE_URL", originalUrl);
+      if (originalKey === undefined)
+        Deno.env.delete("SUPABASE_SERVICE_ROLE_KEY");
+      else Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", originalKey);
+    }
+  },
+);

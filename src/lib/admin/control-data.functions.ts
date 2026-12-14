@@ -62,17 +62,16 @@ export const adminExport = createServerFn({ method: "POST" })
   .inputValidator((input) =>
     z
       .object({
-        dataset: z.enum(EXPORT_DATASET_IDS as [ExportDatasetId, ...ExportDatasetId[]]),
+        dataset: z.enum(
+          EXPORT_DATASET_IDS as [ExportDatasetId, ...ExportDatasetId[]],
+        ),
       })
       .strict()
       .parse(input),
   )
   .handler(async ({ context, data }) => {
     await requireAdminMfa(context as unknown as AdminContext);
-    const result = await readExport(data.dataset);
-    // Plain JSON only: values are strings, numbers, booleans, lists or null.
-    return JSON.parse(JSON.stringify(result)) as {
-      rows: Record<string, string | number | boolean | null | unknown[]>[];
-      capped: boolean;
-    };
+    const { rows, capped } = await readExport(data.dataset);
+    // Sent as JSON text: rows hold lists and nested values of mixed shape.
+    return { json: JSON.stringify(rows), capped };
   });

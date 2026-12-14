@@ -502,7 +502,16 @@ Deno.serve(
     }
     const p = parsePage(html);
     if (!medicalDiagnosisProductPage(html, finalUrl) || p.price === null) {
-      runErrors.push({ url, message: "price not readable" });
+      // The row is left untouched either way, so the 72-hour stale rule
+      // (reconcile_delisted_provider_tests) delists it if this persists.
+      runErrors.push({
+        url,
+        message: /<body\b[^>]*class=["'][^"']*\boutofstock\b|\bclass=["'][^"']*\bproduct\b[^"']*\boutofstock\b/i.test(
+          html,
+        )
+          ? "out of stock on the provider site: no price shown"
+          : "price not readable",
+      });
       continue;
     }
     if (!p.name || p.name.includes("[PARAM]")) {

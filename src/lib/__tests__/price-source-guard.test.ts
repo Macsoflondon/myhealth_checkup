@@ -11,6 +11,9 @@ const ROOT = join(process.cwd(), "src");
 const ALLOWED = new Set([
   "lib/viewPricing.ts",
   "integrations/supabase/types.ts",
+  // Column list for the admin-only raw catalogue export. Nothing here is a
+  // displayed price: the file is downloaded as stored.
+  "lib/admin/control-data.ts",
 ]);
 
 function files(dir: string): string[] {

@@ -36,6 +36,7 @@ import {
   type LolaPageSyncReport,
   type LolaStoredRow,
 } from "../_shared/scrape/lola-page-sync.ts";
+import { clinilabsSingleMarker } from "../_shared/scrape/provider-markers.ts";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
 
 declare const EdgeRuntime:
@@ -489,11 +490,27 @@ Deno.serve(
       const existing = (
         await supabase
           .from("provider_tests")
-          .select("id")
+          .select("id, biomarkers_list, biomarker_count")
           .eq("provider_id", provider)
           .eq("url", productUrl)
           .maybeSingle()
       ).data;
+      // Clinilabs "Single Marker" products: the analyte itself, and only when
+      // the stored list is empty. A stated count is never overwritten.
+      const single =
+        provider === "clinilabs"
+          ? clinilabsSingleMarker({ handle, title, product_type: ptype })
+          : null;
+      const storedList = existing?.biomarkers_list;
+      if (
+        single &&
+        (!existing || !Array.isArray(storedList) || storedList.length === 0)
+      ) {
+        row.biomarkers_list = [single];
+        row.biomarkers_not_stated = false;
+        if (!existing || existing.biomarker_count == null)
+          row.biomarker_count = 1;
+      }
       let rowId: string | null = null;
       if (existing?.id) {
         const { error } = await supabase

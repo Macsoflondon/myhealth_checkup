@@ -176,9 +176,14 @@ Deno.test(
     });
     const checked: string[] = [];
     const logs: Array<Record<string, unknown>> = [];
+    const invocationLogs: Array<Record<string, unknown>> = [];
     globalThis.fetch = async (input, init) => {
       const req = input instanceof Request ? input : new Request(input, init);
       const url = new URL(req.url);
+      if (url.pathname.endsWith("edge_function_logs")) {
+        invocationLogs.push((await req.json()) as Record<string, unknown>);
+        return new Response(null, { status: 201 });
+      }
       if (url.pathname.endsWith("scrape_run_log")) {
         if (req.method === "POST") return Response.json({ id: "run-test" });
         logs.push((await req.json()) as Record<string, unknown>);
@@ -227,10 +232,20 @@ Deno.test(
         run_id: "run-test",
         status: "accepted",
       });
-      assertEquals(tasks.length, 1);
+      // The link check and the invocation log row, both after the response.
+      assertEquals(tasks.length, 2);
       assertEquals(checked.length, 0);
       release?.();
       await Promise.all(tasks);
+      assertEquals(
+        invocationLogs.map((row) => [
+          row["function_name"],
+          row["status"],
+          row["http_status"],
+          row["triggered_by"],
+        ]),
+        [["scrape-and-verify", "success", 202, "service"]],
+      );
       assertEquals(checked, ["/tests/never", "/tests/old", "/tests/new"]);
       assertEquals(logs[0]?.["status"], "completed");
       const details = logs[0]?.["details"] as Record<string, unknown>;

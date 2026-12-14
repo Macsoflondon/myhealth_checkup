@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { getJunkScrapeLabels } from "@/lib/admin/control-data.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -51,6 +53,7 @@ const DELTA_COLOURS: Record<string, string> = {
 
 export default function AdminBiomarkerAuditPage() {
   const { toast } = useToast();
+  const fetchJunkLabels = useServerFn(getJunkScrapeLabels);
   const [rows, setRows] = useState<AuditRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [running, setRunning] = useState(false);
@@ -77,13 +80,12 @@ export default function AdminBiomarkerAuditPage() {
     } else {
       setRows((data as unknown as AuditRow[]) ?? []);
     }
-    const junk = await supabase
-      .from("known_scrape_junk_labels")
-      .select("label")
-      .limit(2000);
-    if (!junk.error) {
-      setJunkLabels(junkLabelSet((junk.data ?? []).map((r) => r.label)));
+    // The junk list is a server-only table, read through an admin check.
+    try {
+      setJunkLabels(junkLabelSet(await fetchJunkLabels()));
       setJunkLoaded(true);
+    } catch {
+      setJunkLoaded(false);
     }
     setLoading(false);
   };
@@ -163,7 +165,8 @@ export default function AdminBiomarkerAuditPage() {
     );
   }, [rows, provider, filterDelta]);
   const olderCount = useMemo(
-    () => matching.filter((r) => isOlderAuditRun(r.created_at, Date.now())).length,
+    () =>
+      matching.filter((r) => isOlderAuditRun(r.created_at, Date.now())).length,
     [matching],
   );
   const filtered = useMemo(
@@ -224,9 +227,7 @@ export default function AdminBiomarkerAuditPage() {
             aria-pressed={showOlder}
             onClick={() => setShowOlder((v) => !v)}
           >
-            {showOlder
-              ? "Hide older runs"
-              : `Show older runs (${olderCount})`}
+            {showOlder ? "Hide older runs" : `Show older runs (${olderCount})`}
           </Button>
         )}
         <span className="text-sm text-muted-foreground ml-auto">
