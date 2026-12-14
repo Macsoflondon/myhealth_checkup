@@ -5,6 +5,10 @@ import {
   parseLolaProductPage,
   lolaGoneReason,
   runLolaPageSync,
+  lolaExcludedKind,
+  lolaNewProductBlock,
+  parseLolaProductFacts,
+  type LolaNewRow,
 } from "./lola-page-sync.ts";
 
 const ld = (value: unknown) =>
@@ -246,8 +250,12 @@ Deno.test("with writes off the run reports and changes nothing", async () => {
   const pages = d.fetched.slice(1);
   assertEquals(
     pages.map((p) => p.url.split("/").pop()),
-    ["retired", "shaky", "alpha", "beta", "panel"],
+    ["retired", "shaky", "alpha", "beta", "panel", "new-one"],
   );
+  // A sitemap product with no readable page is listed with its reason.
+  assertEquals(report.new_products.skipped, [
+    { handle: "new-one", reason: "HTTP 404" },
+  ]);
   for (let i = 1; i < pages.length; i++)
     assertEquals((pages[i]?.at ?? 0) - (pages[i - 1]?.at ?? 0) >= 1500, true);
 });
@@ -368,3 +376,314 @@ Deno.test(
     assertEquals(empty.fetched.length, 1);
   },
 );
+
+
+// ---------------------------------------------------------------------------
+// New products
+// ---------------------------------------------------------------------------
+
+/** A Lola product page as the site serves it: JSON-LD plus the embedded record. */
+const productPage = (o: {
+  handle: string;
+  title: string;
+  type?: string;
+  giftCard?: boolean;
+  section?: [string, string];
+  markers?: string[];
+  total?: number;
+  timing?: string;
+  ld?: unknown;
+  record?: boolean;
+}) => {
+  const typeId = "ptyp_TYPE1";
+  const parts: string[] = [];
+  if (o.record !== false)
+    parts.push(
+      JSON.stringify({
+        product: {
+          id: "prod_ABC123",
+          title: o.title,
+          subtitle: null,
+          description: `About "${o.title}".`,
+          handle: o.handle,
+          is_giftcard: o.giftCard ?? false,
+          discountable: true,
+          thumbnail: `https://shop.lolahealth.com/api/media/file/${o.handle}.png`,
+          collection_id: null,
+          type_id: typeId,
+        },
+        type: { id: typeId, value: o.type ?? "test" },
+      }),
+    );
+  if (o.markers)
+    parts.push(
+      JSON.stringify({
+        heading: "What gets tested",
+        unit: "biomarker",
+        total: o.total ?? o.markers.length,
+        categories: [
+          {
+            key: "blood",
+            title: "Blood [panel]",
+            markers: o.markers.map((name, id) => ({ id, name, aliases: [] })),
+          },
+        ],
+      }),
+    );
+  if (o.timing)
+    parts.push(JSON.stringify({ source: "text", icon: "results", label: o.timing }));
+  const [name, href] = o.section ?? ["Blood tests", "https://lolahealth.com/blood-tests"];
+  const scripts = [
+    {
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Home", item: "https://lolahealth.com/" },
+        { "@type": "ListItem", position: 2, name, item: href },
+        { "@type": "ListItem", position: 3, name: o.title },
+      ],
+    },
+    o.ld ?? { "@type": "Product", name: o.title, offers: offer("49.00", "once") },
+  ]
+    .map((node) => `<script type="application/ld+json">${JSON.stringify(node)}</script>`)
+    .join("");
+  // Split across two chunks, as the site does, to prove they are joined.
+  const text = parts.join(",");
+  const half = Math.floor(text.length / 2);
+  const chunk = (value: string) =>
+    `<script>self.__next_f.push([1,${JSON.stringify(value)}])</script>`;
+  return `<html>${scripts}${chunk(text.slice(0, half))}${chunk(text.slice(half))}</html>`;
+};
+
+const NEW_SITEMAP = `<urlset>
+  <url><loc>https://lolahealth.com/products/alpha</loc></url>
+  <url><loc>https://lolahealth.com/products/apo-b</loc></url>
+  <url><loc>https://lolahealth.com/products/new-panel</loc></url>
+  <url><loc>https://lolahealth.com/products/gift-card-vital-check-56</loc></url>
+  <url><loc>https://lolahealth.com/products/lola-health-gift-card</loc></url>
+  <url><loc>https://lolahealth.com/products/brain-mri-scan</loc></url>
+  <url><loc>https://lolahealth.com/products/mrcp-scan</loc></url>
+  <url><loc>https://lolahealth.com/products/voucher</loc></url>
+  <url><loc>https://lolahealth.com/products/body-check</loc></url>
+  <url><loc>https://lolahealth.com/products/age-kit</loc></url>
+  <url><loc>https://lolahealth.com/products/urine-check</loc></url>
+  <url><loc>https://lolahealth.com/products/old-kit</loc></url>
+</urlset>`;
+const u = (handle: string) => `https://lolahealth.com/products/${handle}`;
+const NEW_PAGES: Record<string, string | Page> = {
+  "https://lolahealth.com/sitemap.xml": NEW_SITEMAP,
+  [u("alpha")]: PAGES[u("alpha")] as string,
+  // An add-on blood test with one marker and no stated turnaround.
+  [u("apo-b")]: productPage({
+    handle: "apo-b",
+    title: "Apolipoprotein B",
+    type: "add_on",
+    markers: ["Apolipoprotein B"],
+  }),
+  // A panel with collection variants, a marker list and a stated turnaround.
+  [u("new-panel")]: productPage({
+    handle: "new-panel",
+    title: "New Panel 3",
+    markers: ["Ferritin", "Folate", "Vitamin D"],
+    timing: "Results in 2 working days",
+    ld: {
+      "@type": "ProductGroup",
+      name: "New Panel 3",
+      hasVariant: [
+        variant("Phlebotomist for a Home Visit", "135.00"),
+        variant("Book a venous draw at a clinic", "135.00"),
+        variant("Arrange your own Phlebotomist", "100.00"),
+        { ...variant("Subscribe", "90.00"), offers: offer("90.00", "sub6") },
+      ],
+    },
+  }),
+  // A gift card whose address does not say so: the page record does.
+  [u("voucher")]: productPage({
+    handle: "voucher",
+    title: "Present",
+    type: "gift_card",
+    giftCard: true,
+    section: ["Tests and kits", "https://lolahealth.com/collections/all"],
+  }),
+  // A scan whose address does not say so: no product record, Scans section.
+  [u("body-check")]: productPage({
+    handle: "body-check",
+    title: "Body Check",
+    record: false,
+    section: ["Scans", "https://lolahealth.com/scans"],
+  }),
+  [u("age-kit")]: productPage({
+    handle: "age-kit",
+    title: "Age Kit",
+    type: "biological_age",
+    section: ["Biological age", "https://lolahealth.com/biological-age"],
+  }),
+  [u("urine-check")]: productPage({
+    handle: "urine-check",
+    title: "Urine Check",
+    section: ["Tests and kits", "https://lolahealth.com/collections/all"],
+  }),
+  // Would be eligible, but its stored row is inactive.
+  [u("old-kit")]: productPage({ handle: "old-kit", title: "Old Kit" }),
+};
+const newDeps = (writes: boolean) => {
+  const d = deps(writes, NEW_PAGES);
+  const inserted: LolaNewRow[] = [];
+  return {
+    ...d,
+    inserted,
+    value: {
+      ...d.value,
+      rows: [row("a", "alpha", 110)],
+      inactiveUrls: [u("old-kit")],
+      insert: (r: LolaNewRow) => {
+        inserted.push(r);
+        return Promise.resolve(true);
+      },
+    },
+  };
+};
+
+Deno.test(
+  "eligible new blood tests are added; gift cards and MRI scans never are",
+  async () => {
+    const d = newDeps(true);
+    const report = await runLolaPageSync(d.value);
+    assertEquals(d.inserted.map((r) => r.provider_test_id), ["apo-b", "new-panel"]);
+    const fresh = report.new_products;
+    assertEquals(
+      fresh.added.map((e) => [e.handle, e.test_name, e.price, e.total_expected_cost, e.is_addon, e.biomarkers]),
+      [
+        ["apo-b", "Apolipoprotein B", 49, 49, true, 1],
+        ["new-panel", "New Panel 3", 100, 135, false, 3],
+      ],
+    );
+    // Two gift cards and two scans are excluded by address, with no request.
+    assertEquals([fresh.gift_cards, fresh.mri_scans], [2, 2]);
+    const requested = d.fetched.map((f) => f.url.split("/").pop());
+    for (const handle of ["gift-card-vital-check-56", "lola-health-gift-card", "brain-mri-scan", "mrcp-scan", "old-kit"])
+      assertEquals(requested.includes(handle), false, handle);
+    assertEquals(fresh.skipped, [
+      { handle: "voucher", reason: "gift card" },
+      { handle: "body-check", reason: "no product record on the page" },
+      { handle: "age-kit", reason: 'product type "biological_age" is not a blood test type' },
+      { handle: "urine-check", reason: 'listed under "Tests and kits", not Blood tests' },
+    ]);
+    assertEquals(fresh.inactive_in_catalogue, ["old-kit"]);
+    assertEquals(report.failed_pages, []);
+    // Stored rows are read before any new product, still 1.5 seconds apart.
+    assertEquals(requested.slice(1, 3), ["alpha", "apo-b"]);
+    const pages = d.fetched.slice(1);
+    for (let i = 1; i < pages.length; i++)
+      assertEquals((pages[i]?.at ?? 0) - (pages[i - 1]?.at ?? 0) >= 1500, true);
+  },
+);
+
+Deno.test("a new row carries only what the page states", async () => {
+  const d = newDeps(true);
+  await runLolaPageSync(d.value);
+  const [addOn, panel] = d.inserted;
+  assertEquals(
+    {
+      id: addOn?.provider_test_id,
+      url: addOn?.url,
+      addon: addOn?.is_addon,
+      price: [addOn?.price, addOn?.["base_price"], addOn?.total_expected_cost],
+      fees: [addOn?.["clinic_phlebotomy_cost"], addOn?.["home_phlebotomy_cost"]],
+      markers: [addOn?.["biomarker_count"], addOn?.["biomarkers_list"], addOn?.["biomarkers_not_stated"]],
+      turnaround: [addOn?.["turnaround_unit"], addOn?.["turnaround_not_stated"], addOn?.["turnaround_raw"]],
+      description: [addOn?.["description"], addOn?.["description_scraped"], addOn?.["description_source"]],
+      status: addOn?.["data_status"],
+      image: addOn?.["image_url"],
+    },
+    {
+      id: "apo-b",
+      url: u("apo-b"),
+      addon: true,
+      price: [49, 49, 49],
+      fees: [0, 0],
+      markers: [1, ["Apolipoprotein B"], false],
+      // No turnaround on the page: flagged, never defaulted.
+      turnaround: ["not_stated", true, undefined],
+      description: ['About "Apolipoprotein B".', 'About "Apolipoprotein B".', "scraped_verbatim"],
+      status: "partial",
+      image: "https://shop.lolahealth.com/api/media/file/apo-b.png",
+    },
+  );
+  assertEquals(
+    {
+      // Lowest one-off variant, never the subscription; fees from the variants.
+      price: [panel?.price, panel?.total_expected_cost],
+      fees: [panel?.["clinic_phlebotomy_cost"], panel?.["home_phlebotomy_cost"]],
+      flags: [panel?.["clinic_visit_available"], panel?.["home_phlebotomy_option"], panel?.["home_kit_available"]],
+      turnaround: [panel?.["turnaround_raw"], panel?.["turnaround_days_text"], panel?.["turnaround_days"], panel?.["turnaround_unit"]],
+      addon: panel?.is_addon,
+      status: panel?.["data_status"],
+    },
+    {
+      price: [100, 135],
+      fees: [35, 35],
+      flags: [true, true, false],
+      turnaround: ["Results in 2 working days", "2 working days", 2, "days"],
+      addon: false,
+      status: "complete",
+    },
+  );
+  for (const r of d.inserted)
+    for (const key of ["lab_ukas_accredited", "collection_fee_type", "category", "gp_review_included"])
+      assertEquals(key in r, false, key);
+});
+
+Deno.test("with writes off eligible tests are reported, not inserted", async () => {
+  const d = newDeps(false);
+  const report = await runLolaPageSync(d.value);
+  assertEquals(d.inserted, []);
+  assertEquals(report.new_products.added, []);
+  assertEquals(report.new_products.eligible.map((e) => e.handle), ["apo-b", "new-panel"]);
+});
+
+Deno.test("a marker list that disagrees with the advertised count is not stored", () => {
+  const html = productPage({
+    handle: "big-panel",
+    title: "Big Panel",
+    markers: ["A", "B"],
+    total: 5,
+  });
+  const facts = parseLolaProductFacts(html, "big-panel");
+  assertEquals([facts?.markerTotal, facts?.markers], [5, ["A", "B"]]);
+  // Another product's record on the same page is never read.
+  assertEquals(parseLolaProductFacts(html, "other"), null);
+});
+
+Deno.test("gift cards and scans are recognised by address, title and record", () => {
+  assertEquals(
+    ["gift-card-truage", "lola-health-gift-card", "GIFT CARD (TruAge)", "full-body-mri-scan", "mrcp-scan", "Brain MRI Scan", "ferritin", "arthritis-screen", "Vital Check 56"].map(
+      (text) => lolaExcludedKind(text),
+    ),
+    ["gift card", "gift card", "gift card", "MRI scan", "MRI scan", "MRI scan", null, null, null],
+  );
+  const facts = parseLolaProductFacts(productPage({ handle: "x", title: "X" }), "x");
+  assertEquals(lolaNewProductBlock("x", facts), null);
+  assertEquals(lolaNewProductBlock("x-mri-scan", facts), "MRI scan");
+  assertEquals(lolaNewProductBlock("x", null), "no product record on the page");
+  assertEquals(
+    lolaNewProductBlock("x", facts && { ...facts, title: "Gift Card" }),
+    "gift card",
+  );
+  assertEquals(
+    lolaNewProductBlock("x", facts && { ...facts, type: null }),
+    'product type "not stated" is not a blood test type',
+  );
+});
+
+Deno.test("no more than the per-run cap of new pages is read", async () => {
+  const handles = Array.from({ length: 34 }, (_, i) => `fresh-${i}`);
+  const d = deps(true, {
+    "https://lolahealth.com/sitemap.xml": `<urlset>${handles
+      .map((h) => `<url><loc>${u(h)}</loc></url>`)
+      .join("")}</urlset>`,
+  });
+  d.value.rows = [];
+  d.value.deadline = 10_000_000;
+  const report = await runLolaPageSync(d.value);
+  assertEquals([report.new_products.pages_read, report.new_products.not_reached], [30, 4]);
+});

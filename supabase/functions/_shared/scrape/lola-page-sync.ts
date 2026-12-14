@@ -13,8 +13,20 @@
 // lists it AND its page answers 404 or 410 or lands on a listing page, on
 // two consecutive runs. 403, 429, 5xx and timeouts never deactivate.
 //
+// New products: a sitemap product with no stored row is added only when its
+// page proves it is a blood test: Lola's own product record for that handle
+// says it is not a gift card, its product type is a test or an add-on, and
+// its breadcrumb sits under Blood tests. Gift cards and MRI scans are
+// excluded by address before any request, and again from the page. Anything
+// else is listed with its reason and never inserted.
+//
 // Imports nothing from Deno, npm or esm.sh, so Vitest can load it too.
-import { lolaPriceModel } from "./lola-catalogue.ts";
+import {
+  lolaCollectionFields,
+  lolaPanelBiomarkers,
+  lolaPriceModel,
+} from "./lola-catalogue.ts";
+import { turnaroundColumns } from "./parseTurnaround.ts";
 
 export const LOLA_ORIGIN = "https://lolahealth.com";
 export const LOLA_SITEMAP_URL = `${LOLA_ORIGIN}/sitemap.xml`;
@@ -26,6 +38,17 @@ const LOLA_HOSTS = new Set([
   "shop.lolahealth.com",
 ]);
 const MAX_LISTED_HANDLES = 50;
+/** New product pages read per run, after every stored row has been checked. */
+export const LOLA_MAX_NEW_PAGES = 30;
+/** Lola product types that may be added. Biological-age kits and anything new stay out. */
+export const LOLA_NEW_PRODUCT_TYPES: ReadonlySet<string> = new Set([
+  "test",
+  "add_on",
+]);
+/** The breadcrumb section a new product must sit under. */
+export const LOLA_BLOOD_TEST_SECTION = "/blood-tests";
+const MAX_MARKERS = 300;
+const MAX_MARKER_JSON = 900_000;
 
 /** The product handle of a Lola product URL, or null for any other URL. */
 export function lolaHandle(url: string | null | undefined): string | null {
@@ -218,6 +241,322 @@ export function parseLolaProductPage(html: string): LolaPagePrice | null {
   };
 }
 
+// ---------------------------------------------------------------------------
+// New products
+// ---------------------------------------------------------------------------
+
+/** "gift card" or "MRI scan" when a handle or title names one, else null. */
+export function lolaExcludedKind(
+  text: string | null | undefined,
+): "gift card" | "MRI scan" | null {
+  const value = String(text ?? "");
+  if (/gift[\s_-]*cards?/i.test(value)) return "gift card";
+  if (/\bmri\b|\bmrcp\b|(?:^|[\s_-])scans?$/i.test(value)) return "MRI scan";
+  return null;
+}
+
+/** The page's embedded data: every script chunk, unescaped and joined. */
+function embeddedPageData(html: string): string {
+  let text = "";
+  for (const match of html.matchAll(
+    /self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)/g,
+  )) {
+    try {
+      const part: unknown = JSON.parse(match[1] ?? '""');
+      if (typeof part === "string") text += part;
+    } catch {
+      // A chunk that does not parse carries nothing we read.
+    }
+  }
+  return text;
+}
+
+const jsonString = (raw: string | undefined): string | null => {
+  if (raw === undefined) return null;
+  try {
+    const value: unknown = JSON.parse(`"${raw}"`);
+    return typeof value === "string" && value.trim() ? value.trim() : null;
+  } catch {
+    return null;
+  }
+};
+
+/** The JSON array starting at `start` (a "["), or null when it never closes. */
+function jsonArrayAt(text: string, start: number): unknown[] | null {
+  let depth = 0;
+  let inString = false;
+  const end = Math.min(text.length, start + MAX_MARKER_JSON);
+  for (let i = start; i < end; i++) {
+    const char = text[i];
+    if (inString) {
+      if (char === "\\") i++;
+      else if (char === '"') inString = false;
+      continue;
+    }
+    if (char === '"') inString = true;
+    else if (char === "[" || char === "{") depth++;
+    else if (char === "]" || char === "}") {
+      depth--;
+      if (depth === 0) {
+        try {
+          const parsed: unknown = JSON.parse(text.slice(start, i + 1));
+          return Array.isArray(parsed) ? parsed : null;
+        } catch {
+          return null;
+        }
+      }
+    }
+  }
+  return null;
+}
+
+/** What a Lola product page states about the product itself. */
+export interface LolaProductFacts {
+  title: string;
+  /** The provider's own product description, verbatim. */
+  description: string | null;
+  isGiftCard: boolean;
+  /** Lola's product type, such as "test", "add_on", "gift_card". */
+  type: string | null;
+  /** Breadcrumb parent, such as { name: "Blood tests", path: "/blood-tests" }. */
+  section: { name: string; path: string } | null;
+  imageUrl: string | null;
+  /** Lola's advertised marker count, when the page shows a biomarker list. */
+  markerTotal: number | null;
+  markers: string[];
+  /** Verbatim, such as "Results in 2 working days". */
+  turnaround: string | null;
+}
+
+/**
+ * Reads Lola's own product record for `handle` from the page. Returns null
+ * when the page carries no record for that handle, as on MRI scan pages.
+ */
+export function parseLolaProductFacts(
+  html: string,
+  handle: string,
+): LolaProductFacts | null {
+  const data = embeddedPageData(html);
+  if (!data) return null;
+  const text = String.raw`((?:[^"\\]|\\.)*)`;
+  const safeHandle = handle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const record = new RegExp(
+    String.raw`\{"id":"prod_[A-Za-z0-9]+","title":"${text}","subtitle":(?:null|"(?:[^"\\]|\\.)*"),"description":(?:null|"${text}"),"handle":"${safeHandle}","is_giftcard":(true|false)`,
+  ).exec(data);
+  const title = jsonString(record?.[1]);
+  if (!record || !title) return null;
+  const tail = data.slice(record.index, record.index + record[0].length + 3000);
+  const typeId = /"type_id":"(ptyp_[A-Za-z0-9]+)"/.exec(tail)?.[1];
+  const type = typeId
+    ? (new RegExp(
+        String.raw`"type":\{"id":"${typeId}","value":"([a-z0-9_-]{1,40})"`,
+      ).exec(data)?.[1] ?? null)
+    : null;
+  const image = /"thumbnail":"(https:\/\/[^"\\\s]{1,400})"/.exec(tail)?.[1];
+  let imageUrl: string | null = null;
+  try {
+    if (image && LOLA_HOSTS.has(new URL(image).hostname.toLowerCase()))
+      imageUrl = image;
+  } catch {
+    imageUrl = null;
+  }
+
+  let section: LolaProductFacts["section"] = null;
+  for (const script of html.matchAll(
+    /<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi,
+  )) {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(script[1] ?? "");
+    } catch {
+      continue;
+    }
+    for (const node of asArray(parsed)) {
+      if (!isObject(node) || !typesOf(node).includes("BreadcrumbList"))
+        continue;
+      const parent = asArray(node["itemListElement"]).find(
+        (item) => isObject(item) && Number(item["position"]) === 2,
+      );
+      if (!isObject(parent)) continue;
+      const item = parent["item"];
+      const href =
+        typeof item === "string"
+          ? item
+          : isObject(item) && typeof item["@id"] === "string"
+            ? item["@id"]
+            : null;
+      const name = typeof parent["name"] === "string" ? parent["name"] : "";
+      try {
+        const url = href ? new URL(href) : null;
+        if (url && LOLA_HOSTS.has(url.hostname.toLowerCase()))
+          section = {
+            name: name.slice(0, 80),
+            path: url.pathname.replace(/\/+$/, "") || "/",
+          };
+      } catch {
+        section = null;
+      }
+    }
+  }
+
+  // The marker list is trusted only when the page has exactly one.
+  const markerBlocks = [
+    ...data.matchAll(/"unit":"biomarker","total":(\d{1,4}),"categories":\[/g),
+  ];
+  let markerTotal: number | null = null;
+  const markers: string[] = [];
+  const block = markerBlocks.length === 1 ? markerBlocks[0] : undefined;
+  if (block?.index !== undefined) {
+    markerTotal = Number(block[1]);
+    const categories = jsonArrayAt(
+      data,
+      block.index + block[0].length - 1,
+    );
+    const seen = new Set<string>();
+    for (const category of categories ?? []) {
+      if (!isObject(category)) continue;
+      for (const marker of asArray(category["markers"])) {
+        const name =
+          isObject(marker) && typeof marker["name"] === "string"
+            ? marker["name"].trim()
+            : "";
+        const key = name.toLowerCase();
+        if (!name || name.length > 120 || seen.has(key)) continue;
+        seen.add(key);
+        if (markers.length < MAX_MARKERS) markers.push(name);
+      }
+    }
+  }
+
+  const timings = new Set<string>();
+  for (const match of data.matchAll(
+    /"icon":"results","label":"(Results in [^"\\]{1,60})"/g,
+  ))
+    if (match[1]) timings.add(match[1].trim());
+  const turnaround = timings.size === 1 ? ([...timings][0] ?? null) : null;
+
+  return {
+    title: title.slice(0, 200),
+    description: jsonString(record[2])?.slice(0, 4000) ?? null,
+    isGiftCard: record[3] === "true",
+    type,
+    section,
+    imageUrl,
+    markerTotal: markerTotal && markerTotal > 0 ? markerTotal : null,
+    markers,
+    turnaround,
+  };
+}
+
+/** Why a product must not be added, or null when it is an eligible blood test. */
+export function lolaNewProductBlock(
+  handle: string,
+  facts: LolaProductFacts | null,
+): string | null {
+  const byHandle = lolaExcludedKind(handle);
+  if (byHandle) return byHandle;
+  if (!facts) return "no product record on the page";
+  if (facts.isGiftCard || facts.type === "gift_card") return "gift card";
+  const byTitle = lolaExcludedKind(facts.title);
+  if (byTitle) return byTitle;
+  if (!facts.type || !LOLA_NEW_PRODUCT_TYPES.has(facts.type))
+    return `product type "${facts.type ?? "not stated"}" is not a blood test type`;
+  if (facts.section?.path !== LOLA_BLOOD_TEST_SECTION)
+    return `listed under "${facts.section?.name || "no section"}", not Blood tests`;
+  return null;
+}
+
+/** The row written for a newly discovered Lola blood test. */
+export type LolaNewRow = Record<string, unknown> & {
+  provider_id: "lola-health";
+  provider_test_id: string;
+  test_name: string;
+  url: string;
+  price: number;
+  total_expected_cost: number;
+  is_addon: boolean;
+};
+
+/**
+ * Builds the catalogue row for a new product from what its page states.
+ * Fees come from the page's collection variants, as on the old feed path.
+ * Anything the page does not state is flagged as not stated, never guessed.
+ */
+export function buildLolaNewRow(
+  handle: string,
+  facts: LolaProductFacts,
+  page: LolaPagePrice,
+  stamp: string,
+): LolaNewRow {
+  const url = `${LOLA_ORIGIN}/products/${handle}`;
+  const model =
+    page.variants.length > 1 ? lolaPriceModel(page.variants) : null;
+  const price = model ? model.price : page.price;
+  const collection = lolaCollectionFields(facts.title, handle, model);
+  const row: LolaNewRow = {
+    provider_id: "lola-health",
+    provider_test_id: handle,
+    test_name: facts.title,
+    url,
+    scrape_source_url: url,
+    policy_source_url: url,
+    price,
+    base_price: price,
+    total_expected_cost: model ? model.total_expected_cost : price,
+    collection_fee: 0,
+    clinic_phlebotomy_cost: model ? model.clinic_phlebotomy_cost : 0,
+    home_phlebotomy_cost: model ? model.home_phlebotomy_cost : 0,
+    ...collection,
+    is_addon: facts.type === "add_on",
+    is_active: true,
+    last_validated_at: stamp,
+    scraped_at: stamp,
+    updated_at: stamp,
+  };
+  if (page.inStock !== null) row["in_stock"] = page.inStock;
+  if (facts.imageUrl) row["image_url"] = facts.imageUrl;
+  if (facts.description) {
+    row["description_scraped"] = facts.description;
+    row["description"] = facts.description;
+    row["description_source"] = "scraped_verbatim";
+    row["description_generated_at"] = stamp;
+  }
+  // The advertised count is stored as stated. The list is stored only when
+  // it names exactly that many markers.
+  const panel = lolaPanelBiomarkers(facts.title);
+  const listed =
+    facts.markerTotal !== null && facts.markers.length === facts.markerTotal
+      ? facts.markers
+      : panel;
+  if (facts.markerTotal !== null) row["biomarker_count"] = facts.markerTotal;
+  else if (panel) row["biomarker_count"] = panel.length;
+  if (listed) row["biomarkers_list"] = listed;
+  row["biomarkers_not_stated"] = !listed;
+  const timing = facts.turnaround ? turnaroundColumns(facts.turnaround) : null;
+  if (facts.turnaround && timing) {
+    Object.assign(row, timing);
+    row["turnaround_days_text"] = facts.turnaround
+      .replace(/^Results in (?:about )?/i, "")
+      .trim();
+    row["turnaround_not_stated"] = false;
+  } else {
+    row["turnaround_unit"] = "not_stated";
+    row["turnaround_not_stated"] = true;
+  }
+  row["data_status"] =
+    listed && timing && facts.description ? "complete" : "partial";
+  return row;
+}
+
+export interface LolaNewProductEntry {
+  handle: string;
+  test_name: string;
+  price: number;
+  total_expected_cost: number;
+  is_addon: boolean;
+  biomarkers: number | null;
+}
+
 export interface LolaStoredRow {
   id: string;
   url: string | null;
@@ -265,9 +604,25 @@ export interface LolaPageSyncReport {
   unchanged: number;
   pages_failed: number;
   not_reached: number;
-  /** Sitemap products with no stored row. They are listed, never inserted. */
+  /** Sitemap products with no active stored row, before any eligibility check. */
   not_in_catalogue: number;
   not_in_catalogue_handles: string[];
+  new_products: {
+    rule: string;
+    /** Inserted this run (writes on). */
+    added: LolaNewProductEntry[];
+    /** Eligible but not written because writes are off. */
+    eligible: LolaNewProductEntry[];
+    /** Excluded by address without a request. */
+    gift_cards: number;
+    mri_scans: number;
+    /** Pages read and not added, with the reason. */
+    skipped: Array<{ handle: string; reason: string }>;
+    /** Stored but inactive: left for review, never re-added automatically. */
+    inactive_in_catalogue: string[];
+    pages_read: number;
+    not_reached: number;
+  };
   price_changes: LolaPriceChange[];
   /** Price moves over 40 per cent, written but listed for review. */
   review_items: string[];
@@ -281,6 +636,9 @@ export interface LolaPageSyncReport {
   };
   error?: string;
 }
+
+export const LOLA_NEW_PRODUCT_RULE =
+  "added only when Lola's product record says it is not a gift card, its type is a test or an add-on, and its breadcrumb is Blood tests; gift cards and MRI scans are never added";
 
 export const LOLA_DELIST_RULE =
   "absent from the sitemap and the page answers 404 or 410 or lands on a listing page, on two consecutive runs";
@@ -296,6 +654,10 @@ export interface LolaPageSyncDeps {
   deadline: number;
   /** Active stored rows, oldest check first. */
   rows: LolaStoredRow[];
+  /** Addresses of stored rows that are inactive. Their products are never re-added. */
+  inactiveUrls?: string[];
+  /** Called only when writes is true, for an eligible new blood test. */
+  insert?: (row: LolaNewRow) => Promise<boolean>;
   writes: boolean;
   /** Row ids the previous run found gone. */
   previousPendingIds: string[];
@@ -338,6 +700,17 @@ export async function runLolaPageSync(
     not_reached: 0,
     not_in_catalogue: 0,
     not_in_catalogue_handles: [],
+    new_products: {
+      rule: LOLA_NEW_PRODUCT_RULE,
+      added: [],
+      eligible: [],
+      gift_cards: 0,
+      mri_scans: 0,
+      skipped: [],
+      inactive_in_catalogue: [],
+      pages_read: 0,
+      not_reached: 0,
+    },
     price_changes: [],
     review_items: [],
     failed_pages: [],
@@ -368,11 +741,22 @@ export async function runLolaPageSync(
         target.handle !== null,
     );
   const storedHandles = new Set(targets.map((target) => target.handle));
+  const inactiveHandles = new Set(
+    (deps.inactiveUrls ?? []).map((url) => lolaHandle(url)),
+  );
+  const candidates: string[] = [];
   for (const handle of listed) {
     if (!handle || storedHandles.has(handle)) continue;
     report.not_in_catalogue++;
     if (report.not_in_catalogue_handles.length < MAX_LISTED_HANDLES)
       report.not_in_catalogue_handles.push(handle);
+    const kind = lolaExcludedKind(handle);
+    if (kind === "gift card") report.new_products.gift_cards++;
+    else if (kind === "MRI scan") report.new_products.mri_scans++;
+    else if (inactiveHandles.has(handle)) {
+      if (report.new_products.inactive_in_catalogue.length < MAX_LISTED_HANDLES)
+        report.new_products.inactive_in_catalogue.push(handle);
+    } else candidates.push(handle);
   }
   // Rows the sitemap dropped go first so a short budget always re-checks them.
   const ordered = [
@@ -474,6 +858,63 @@ export async function runLolaPageSync(
     if (parsed.inStock !== null) patch.in_stock = parsed.inStock;
     if (!(await deps.update(row, patch, changed)))
       fail(handle, "catalogue update failed");
+  }
+  // New products are read last, so stored prices always refresh first.
+  const fresh = report.new_products;
+  const skip = (handle: string, reason: string) => {
+    if (fresh.skipped.length < MAX_LISTED_HANDLES)
+      fresh.skipped.push({ handle, reason });
+  };
+  for (const [index, handle] of candidates.entries()) {
+    if (report.not_reached > 0 || index >= LOLA_MAX_NEW_PAGES) {
+      fresh.not_reached = candidates.length - index;
+      break;
+    }
+    const wait = LOLA_PAGE_MIN_GAP_MS - (deps.now() - lastStart);
+    if (wait > 0) await deps.sleep(wait);
+    if (deps.now() >= deps.deadline) {
+      fresh.not_reached = candidates.length - index;
+      break;
+    }
+    lastStart = deps.now();
+    fresh.pages_read++;
+    const page = await deps.fetchText(`${LOLA_ORIGIN}/products/${handle}`);
+    const gone = lolaGoneReason(page);
+    if (gone || page.status !== 200) {
+      skip(handle, gone ?? `HTTP ${page.status || "fetch failed"}`);
+      continue;
+    }
+    const facts = parseLolaProductFacts(page.text, handle);
+    const blocked = lolaNewProductBlock(handle, facts);
+    if (blocked || !facts) {
+      skip(handle, blocked ?? "no product record on the page");
+      continue;
+    }
+    const parsed = parseLolaProductPage(page.text);
+    if (!parsed) {
+      skip(handle, "no one-off price found");
+      continue;
+    }
+    const row = buildLolaNewRow(
+      handle,
+      facts,
+      parsed,
+      new Date(deps.now()).toISOString(),
+    );
+    const entry: LolaNewProductEntry = {
+      handle,
+      test_name: row.test_name,
+      price: row.price,
+      total_expected_cost: row.total_expected_cost,
+      is_addon: row.is_addon,
+      biomarkers:
+        typeof row["biomarker_count"] === "number"
+          ? row["biomarker_count"]
+          : null,
+    };
+    if (!deps.writes || !deps.insert) fresh.eligible.push(entry);
+    else if (await deps.insert(row)) fresh.added.push(entry);
+    else fail(handle, "catalogue insert failed");
   }
   return report;
 }

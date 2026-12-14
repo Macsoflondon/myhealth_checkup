@@ -296,7 +296,8 @@ Part 5 (12/12/2026), after the owner switched off public sign-up and the GitHub 
 - [x] A1 to A5 Lola: sitemap and product-page sync is the normal path, writes on (`LOLA_PAGE_SYNC_WRITES`), two-run delisting rule. Deployed. One authorised run: 95 seen, 8 updated, 87 unchanged, 9 pending deactivation.
 - [ ] A1 follow-up: remove Lola from `mhc_prefetch_shopify_feeds()` (database function). SQL for review in docs/lola-prefetch-removal-review.sql.
 - [ ] A4 follow-up: the 9 pending Lola rows are deactivated on the next run (06:08 UTC cron) if still gone. Confirm.
-- [ ] A follow-up: Lola products new to the sitemap are listed in run metadata, never inserted. 42 unlisted today are gift cards and MRI scans.
+- [x] Lola page sync adds new blood tests (not a gift card, type test or add-on, under Blood tests); gift cards and MRI scans never. Deployed 14/12/2026; no-write trial: 7 gift cards and 35 scans excluded, nothing eligible today.
+- [ ] New Lola rows keep the provider image address (not copied to storage) and have no category set. Review when the first one is added.
 - [x] A6 Ten Lola images copied to storage; all 104 active Lola images are now in our storage.
 - [x] B7/B8 Performance, Automations and Operations status read admin_cron_overview() and mcp_web_vitals_summary().
 - [x] B9 Invocation log helper on 24 functions. Deployed; rows confirmed in edge_function_logs.

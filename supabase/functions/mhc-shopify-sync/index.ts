@@ -33,6 +33,7 @@ import {
 } from "../_shared/scrape/shopify-feed.ts";
 import {
   runLolaPageSync,
+  type LolaNewRow,
   type LolaPageSyncReport,
   type LolaStoredRow,
 } from "../_shared/scrape/lola-page-sync.ts";
@@ -45,7 +46,9 @@ declare const EdgeRuntime:
 /**
  * Lola page sync writes are ON. Matched rows get price, base_price,
  * total_expected_cost, in_stock and fresh last_validated_at / scraped_at.
- * Phlebotomy and collection fee fields are never written. With this false
+ * Phlebotomy and collection fee fields are never written on a stored row.
+ * Eligible new blood tests are inserted; gift cards and MRI scans never
+ * are (rule in ../_shared/scrape/lola-page-sync.ts). With this false
  * the sync writes nothing to provider_tests and only records what it found.
  */
 export const LOLA_PAGE_SYNC_WRITES = true;
@@ -96,13 +99,28 @@ async function lolaPageSync(
     const { data, error } = await supabase
       .from("provider_tests")
       .select(
-        "id, url, test_name, price, total_expected_cost, in_stock, clinic_phlebotomy_cost",
+        "id, url, test_name, price, total_expected_cost, in_stock, clinic_phlebotomy_cost, is_active, lab_ukas_accredited, lab_cqc_regulated, lab_iso15189",
       )
       .eq("provider_id", LOLA)
-      .eq("is_active", true)
       .order("last_validated_at", { ascending: true, nullsFirst: true })
-      .limit(1000);
+      .limit(2000);
     if (error) throw new Error("catalogue read failed");
+    type Stored = LolaStoredRow & Record<string, unknown>;
+    const stored = (data ?? []) as Stored[];
+    const active = stored.filter((row) => row["is_active"] !== false);
+    // Accreditation is a provider fact the owner signed off. A new row takes
+    // it only when every active Lola row states the same value.
+    const providerFacts: Record<string, boolean> = {};
+    for (const key of [
+      "lab_ukas_accredited",
+      "lab_cqc_regulated",
+      "lab_iso15189",
+    ]) {
+      const values = new Set(active.map((row) => row[key]));
+      const [only] = [...values];
+      if (values.size === 1 && typeof only === "boolean")
+        providerFacts[key] = only;
+    }
     report = await runLolaPageSync({
       fetchText: async (pageUrl) => {
         try {
@@ -126,8 +144,60 @@ async function lolaPageSync(
       sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
       now: Date.now,
       deadline: Date.now() + LOLA_PAGE_SYNC_BUDGET_MS,
-      rows: (data ?? []) as LolaStoredRow[],
+      rows: active,
+      inactiveUrls: stored
+        .filter((row) => row["is_active"] === false && row.url)
+        .map((row) => String(row.url)),
       writes,
+      insert: async (row: LolaNewRow) => {
+        if (!writes) return false;
+        const { data: created, error: insertError } = await supabase
+          .from("provider_tests")
+          .insert({ ...row, ...providerFacts })
+          .select("id")
+          .maybeSingle();
+        if (insertError || !created?.id) {
+          writeErrors.push(
+            insertError?.code === "23505"
+              ? `${row.test_name}: a row with this name or address already exists`
+              : !insertError
+                ? `${row.test_name}: on the exclusion list, not added`
+                : `${row.test_name}: insert failed`,
+          );
+          return false;
+        }
+        try {
+          await supabase.from("provider_test_history").insert({
+            provider_test_id: created.id,
+            provider_id: LOLA,
+            test_name: row.test_name,
+            price: row.price,
+            total_expected_cost: row.total_expected_cost,
+            scrape_source_url: row.url,
+          });
+          await supabase.from("product_change_log").insert({
+            provider_test_id: created.id,
+            provider_id: LOLA,
+            change_type: "listed_auto",
+            old_value: null,
+            new_value: {
+              is_active: true,
+              test_name: row.test_name,
+              price: row.price,
+              url: row.url,
+              is_addon: row.is_addon,
+            },
+            changed_by: "mhc-shopify-sync",
+            scrape_run_id: runId,
+          });
+        } catch (e) {
+          console.error(
+            "[mhc-shopify-sync] new product log write failed:",
+            getErrorMessage(e),
+          );
+        }
+        return true;
+      },
       previousPendingIds: writes
         ? await lolaPreviousPending(supabase, runId)
         : [],
@@ -221,7 +291,9 @@ async function lolaPageSync(
         .update({
           status,
           finished_at: new Date().toISOString(),
-          tests_seen: report?.matched ?? 0,
+          tests_seen:
+            (report?.matched ?? 0) + (report?.new_products.added.length ?? 0),
+          tests_new: report?.new_products.added.length ?? 0,
           tests_updated: writes ? (report?.updated ?? 0) : 0,
           tests_unchanged: writes
             ? (report?.unchanged ?? 0)

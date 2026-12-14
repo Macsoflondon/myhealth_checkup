@@ -229,6 +229,8 @@ const lolaSites = (url: URL): Response | null => {
     return new Response(
       `<urlset><url><loc>https://lolahealth.com/</loc></url>
        <url><loc>https://lolahealth.com/products/peak-insights</loc></url>
+       <url><loc>https://lolahealth.com/products/lola-health-gift-card</loc></url>
+       <url><loc>https://lolahealth.com/products/brain-mri-scan</loc></url>
        <url><loc>https://lolahealth.com/products/new-panel</loc></url></urlset>`,
       { status: 200 },
     );
@@ -245,6 +247,50 @@ const lolaSites = (url: URL): Response | null => {
       })}</script>`,
       { status: 200 },
     );
+  // A new add-on blood test: Lola's own record, type add_on, under Blood tests.
+  if (url.pathname === "/products/new-panel") {
+    const record = JSON.stringify({
+      product: {
+        id: "prod_NEW1",
+        title: "New Panel",
+        subtitle: null,
+        description: "Measures one marker.",
+        handle: "new-panel",
+        is_giftcard: false,
+        thumbnail: "https://shop.lolahealth.com/api/media/file/new.png",
+        type_id: "ptyp_ADDON",
+      },
+      type: { id: "ptyp_ADDON", value: "add_on" },
+    });
+    const ld = [
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { position: 1, name: "Home", item: "https://lolahealth.com/" },
+          { position: 2, name: "Blood tests", item: "https://lolahealth.com/blood-tests" },
+        ],
+      },
+      {
+        "@type": "Product",
+        name: "New Panel",
+        offers: {
+          "@type": "Offer",
+          price: "29.00",
+          priceCurrency: "GBP",
+          availability: "https://schema.org/InStock",
+          url: "https://lolahealth.com/products/new-panel?purchase=once",
+        },
+      },
+    ]
+      .map((n) => `<script type="application/ld+json">${JSON.stringify(n)}</script>`)
+      .join("");
+    return new Response(
+      `${ld}<script>self.__next_f.push([1,${JSON.stringify(record)}])</script>`,
+      { status: 200 },
+    );
+  }
+  if (url.pathname === "/products/lola-health-gift-card" || url.pathname === "/products/brain-mri-scan")
+    throw new Error("gift cards and scans must never be requested");
   // The retired product now answers with the general listing page.
   if (url.pathname === "/products/ferritin") {
     const listing = new Response("<html>All blood tests</html>", {
@@ -276,7 +322,7 @@ Deno.test(
         "no Shopify feed request",
       );
       assert(Date.now() - started >= 1500, "page requests are spaced");
-      const writes = catalogueWrites(env.db);
+      const writes = catalogueWrites(env.db).filter((r) => r.method === "PATCH");
       assertEquals(writes.length, 1, "one row updated, none deactivated");
       const patch = writes[0]?.body as Record<string, unknown>;
       assertEquals(
@@ -299,14 +345,37 @@ Deno.test(
           final["tests_unchanged"],
           final["tests_deactivated"],
         ],
-        ["success", 1, 1, 0, 0],
+        ["success", 2, 1, 0, 0],
       );
+      assertEquals(final["tests_new"], 1);
       const sync = (final["metadata"] as Record<string, unknown>)[
         "lola_page_sync"
       ] as Record<string, unknown>;
       const delisting = sync["delisting"] as Record<string, unknown>;
       assertEquals(delisting["pending_ids"], ["row-ferritin"]);
-      assertEquals(sync["not_in_catalogue_handles"], ["new-panel"]);
+      assertEquals(sync["not_in_catalogue_handles"], [
+        "lola-health-gift-card",
+        "brain-mri-scan",
+        "new-panel",
+      ]);
+      // The new blood test is inserted once, as an add-on, with the provider's
+      // accreditation only where every stored row agrees (none stated here).
+      const inserts = catalogueWrites(env.db).filter((r) => r.method === "POST");
+      assertEquals(inserts.length, 1);
+      const created = inserts[0]?.body as Record<string, unknown>;
+      assertEquals(
+        [created["provider_id"], created["provider_test_id"], created["test_name"], created["price"], created["is_addon"], created["is_active"], created["description_source"]],
+        ["lola-health", "new-panel", "New Panel", 29, true, true, "scraped_verbatim"],
+      );
+      assert(!("lab_ukas_accredited" in created));
+      const fresh = sync["new_products"] as Record<string, unknown>;
+      assertEquals([fresh["gift_cards"], fresh["mri_scans"]], [1, 1]);
+      const listed = env.db.find(
+        (r) =>
+          r.table === "product_change_log" &&
+          (r.body as Record<string, unknown>)["change_type"] === "listed_auto",
+      );
+      assert(listed, "the listing is logged");
     } finally {
       env.restore();
     }
