@@ -25,6 +25,8 @@ export interface ShopifyCatalogue {
   handles: Set<string>;
   complete: boolean;
   rateLimited: boolean;
+  /** The feed answered but listed no products: it cannot prove a link is gone. */
+  empty?: boolean;
 }
 
 export function catalogueOutcome(
@@ -94,8 +96,12 @@ export async function readShopifyCatalogue(
         if (!handle) return incomplete();
         handles.add(handle);
       }
-      if (value.products.length < 250)
+      if (value.products.length < 250) {
+        // A store that left Shopify keeps answering with an empty feed.
+        // That is not a complete catalogue: treat it as inconclusive.
+        if (handles.size === 0) return { ...incomplete(), empty: true };
         return { handles, complete: true, rateLimited: false };
+      }
     } catch {
       return incomplete();
     }

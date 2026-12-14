@@ -82,6 +82,7 @@ export class CompareService {
       // provider_tests is kept current by the six-hourly mhc-* price sync, so
       // comparisons always read it rather than scraping on page load.
       const query = TestQueryBuilder.buildCategoryQuery(category, providers);
+      if (!query) return [];
       const { data, error } = await query;
 
       if (error) {

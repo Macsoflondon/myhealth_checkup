@@ -340,8 +340,8 @@ export default function AdminSecurityDiffPage() {
               <Card>
                 <CardContent className="py-12 text-center text-muted-foreground">
                   No scans yet. Click <strong>Run scan now</strong> to take the
-                  first snapshot. The hourly cron will then maintain history
-                  automatically.
+                  first snapshot. The scheduled job then adds one every 15
+                  minutes automatically.
                 </CardContent>
               </Card>
             )}

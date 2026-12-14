@@ -3,6 +3,7 @@ import { clientIp as trustedClientIp } from "../_shared/client-ip.ts";
 // Accepts application/csp-report and application/reports+json.
 // Rate-limited per IP, payload capped, never reflects input back.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { summariseCspReports } from "../_shared/csp-sanitise.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -14,50 +15,6 @@ const MAX_BODY_BYTES = 16_384;
 const MAX_REPORTS_PER_HOUR = 200;
 
 const MAX_ROWS_PER_REQUEST = 20;
-
-type NormalisedReport = {
-  raw: unknown;
-  documentUri: string | null;
-  directive: string | null;
-  blockedUri: string | null;
-};
-
-const str = (value: unknown, max: number): string | null =>
-  typeof value === "string" && value !== "" ? value.slice(0, max) : null;
-
-/** Turns either CSP report format into one entry per violation. */
-function normaliseReports(parsed: unknown): NormalisedReport[] {
-  const entries = Array.isArray(parsed) ? parsed : [parsed];
-  const out: NormalisedReport[] = [];
-  for (const entry of entries.slice(0, MAX_ROWS_PER_REQUEST)) {
-    if (entry === null || typeof entry !== "object") continue;
-    const record = entry as Record<string, unknown>;
-    // Reporting API entries of another type (deprecation, intervention) are
-    // not CSP violations.
-    if (typeof record.type === "string" && record.type !== "csp-violation")
-      continue;
-    const body = (record["csp-report"] ?? record.body ?? record) as Record<
-      string,
-      unknown
-    >;
-    if (body === null || typeof body !== "object") continue;
-    out.push({
-      raw: entry,
-      documentUri: str(
-        body["document-uri"] ?? body.documentURL ?? record.url,
-        2048,
-      ),
-      directive: str(
-        body["violated-directive"] ??
-          body["effective-directive"] ??
-          body.effectiveDirective,
-        256,
-      ),
-      blockedUri: str(body["blocked-uri"] ?? body.blockedURL, 2048),
-    });
-  }
-  return out;
-}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS")
@@ -118,10 +75,18 @@ Deno.serve(async (req) => {
     // Chromium) posts an array of {type, body: {...}} with camelCase keys.
     // Both are normalised so SOC Watch and soc-cluster, which read
     // violated_directive / blocked_uri / document_uri, see every browser.
-    const rows = normaliseReports(parsed).map((r) => ({
+    // Report bodies are caller-supplied, so only the reduced fields are
+    // stored: URLs as scheme + host + path, emails redacted, 300 characters
+    // each. The raw report is never written.
+    const rows = summariseCspReports(parsed, MAX_ROWS_PER_REQUEST).map((r) => ({
       ip_address: ip,
       user_agent: req.headers.get("user-agent")?.slice(0, 512) ?? null,
-      report: r.raw,
+      report: {
+        "violated-directive": r.directive,
+        "blocked-uri": r.blockedUri,
+        "document-uri": r.documentUri,
+        disposition: r.disposition,
+      },
       document_uri: r.documentUri,
       violated_directive: r.directive,
       blocked_uri: r.blockedUri,

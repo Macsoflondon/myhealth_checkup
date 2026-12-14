@@ -15,8 +15,9 @@ import {
 } from "@/lib/assistant/assistant-prompt";
 import {
   secondsLeftInWindow,
-  sharedRateLimit,
+  sharedRateLimitSeries,
 } from "@/lib/server/shared-rate-limit";
+import { ASSISTANT_RATE_RULES } from "@/lib/assistant/assistant-rate";
 import {
   createLovableAiGatewayRunIdFetch,
   withLovableAiGatewayRunIdHeader,
@@ -27,11 +28,6 @@ import {
   sanitiseSignedHistory,
   signAssistantStream,
 } from "@/lib/assistant/signed-history.server";
-
-// Public, sign-in free: bounded by a per-address limit and input caps. The
-// limit is the shared database counter, and fails closed because every
-// request that passes spends paid AI credits.
-const ASSISTANT_RATE = { endpoint: "site-assistant", limit: 10 };
 
 interface AssistantTestRow {
   id: string | null;
@@ -83,15 +79,23 @@ function catalogueClient() {
 const MAX_BODY_BYTES = 64 * 1024;
 
 async function handle(request: Request): Promise<Response> {
-  const rate = await sharedRateLimit(request, ASSISTANT_RATE);
-  if (rate === "unavailable")
+  // Public by design: 10 a minute and 30 an hour per address, 300 an hour
+  // in total. Fails closed, because every request that passes spends credits.
+  const rate = await sharedRateLimitSeries(request, ASSISTANT_RATE_RULES);
+  if (rate.outcome === "unavailable")
     return json(503, "The assistant is busy. Please try again shortly.");
-  if (rate === "limited") {
+  if (rate.outcome === "limited") {
+    const windowSeconds = rate.rule.windowSeconds ?? 60;
     const limited = json(
       429,
-      "You're sending messages quickly. Please wait a minute.",
+      windowSeconds > 60
+        ? "The assistant has reached its hourly limit. Please try again later."
+        : "You're sending messages quickly. Please wait a minute.",
     );
-    limited.headers.set("Retry-After", String(secondsLeftInWindow()));
+    limited.headers.set(
+      "Retry-After",
+      String(secondsLeftInWindow(Date.now(), windowSeconds)),
+    );
     return limited;
   }
 

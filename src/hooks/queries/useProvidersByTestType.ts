@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { isSafeCategorySlug } from "@/lib/category-slug";
 
 export interface ProviderTestRow {
   id: string;
@@ -34,6 +35,8 @@ export const useProvidersByTestType = ({
   return useQuery({
     queryKey: ["providers-by-test-type", testType, category],
     queryFn: async (): Promise<ProviderTestRow[]> => {
+      // A category that is not a plain slug matches nothing, like an unknown one.
+      if (category && !isSafeCategorySlug(category)) return [];
       // Search for similar tests across all providers
       let query = supabase
         .from("provider_tests")
@@ -99,6 +102,9 @@ export const providersByCategoryQueryOptions = (
 ) => ({
   queryKey: ["providers-by-category", category],
   queryFn: async (): Promise<ProviderTestRow[]> => {
+    // The category comes from the URL path. Only a plain slug reaches the
+    // filter string; anything else matches nothing, like an unknown category.
+    if (!isSafeCategorySlug(category)) return [];
     const { data, error } = await supabase
       .from("provider_tests")
       .select(

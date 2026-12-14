@@ -83,8 +83,8 @@ export const AdminRecoveryTokenPanel = () => {
           Issue admin recovery token
         </CardTitle>
         <CardDescription>
-          Emails a single-use token to the administrator's registered address
-          so they can regain access. Tokens expire quickly and never grant new
+          Emails a single-use token to the administrator's registered address so
+          they can regain access. Tokens expire quickly and never grant new
           privileges.
         </CardDescription>
       </CardHeader>
@@ -97,7 +97,6 @@ export const AdminRecoveryTokenPanel = () => {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="admin@myhealthcheckup.co.uk"
               disabled={loading}
               autoComplete="off"
             />

@@ -1,3 +1,4 @@
+import { isSafeCategorySlug } from "@/lib/category-slug";
 import { supabase } from "@/integrations/supabase/client";
 import { getSupportedProviderIds } from "@/constants/providers";
 import {
@@ -56,7 +57,14 @@ export class TestQueryBuilder {
     return query.returns<LiveTestRow[]>();
   }
 
+  /**
+   * Returns null when the category is not a plain slug (lower-case letters,
+   * digits and single hyphens, at most 50 characters). The category comes
+   * from the /compare URL, so nothing else may reach a filter string; callers
+   * treat null as an unknown category with no results.
+   */
   static buildCategoryQuery(category: string, providers: string[] = ["all"]) {
+    if (category && !isSafeCategorySlug(category)) return null;
     let query = supabase
       .from("provider_tests")
       .select(COMPARE_SELECT)

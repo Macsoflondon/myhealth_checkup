@@ -1,0 +1,111 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const calls = vi.hoisted(() => ({ or: [] as string[], from: 0 }));
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    from: () => {
+      calls.from++;
+      const query = {
+        select: () => query,
+        eq: () => query,
+        gt: () => query,
+        not: () => query,
+        order: () => query,
+        limit: () => query,
+        in: () => query,
+        ilike: () => query,
+        or: (filter: string) => {
+          calls.or.push(filter);
+          return query;
+        },
+        returns: () => query,
+        then: (resolve: (value: { data: never[]; error: null }) => unknown) =>
+          resolve({ data: [], error: null }),
+      };
+      return query;
+    },
+  },
+}));
+
+import { isSafeCategorySlug } from "./category-slug";
+import { TestQueryBuilder } from "@/services/queryBuilders/testQueryBuilder";
+import { providersByCategoryQueryOptions } from "@/hooks/queries/useProvidersByTestType";
+
+const INJECTION_PAYLOADS = [
+  "heart,price.gt.0",
+  "x%,is_active.eq.false",
+  "heart)",
+  "(heart",
+  "and(price.gt.0)",
+  "heart.health",
+  "or=(price.gt.0)",
+  "heart%",
+  "%",
+  "heart health",
+  "Heart",
+  "heart--health",
+  "-heart",
+  "heart-",
+  "heart*",
+  'heart"',
+  "a".repeat(51),
+  "",
+];
+
+describe("category slug guard", () => {
+  beforeEach(() => {
+    calls.or.length = 0;
+    calls.from = 0;
+  });
+
+  it("accepts plain slugs of up to 50 characters", () => {
+    for (const slug of [
+      "heart",
+      "womens-health",
+      "vitamin-b12",
+      "all",
+      "a".repeat(50),
+    ])
+      expect(isSafeCategorySlug(slug)).toBe(true);
+  });
+
+  it("rejects every injection payload and non-string value", () => {
+    for (const payload of INJECTION_PAYLOADS)
+      expect(isSafeCategorySlug(payload), payload).toBe(false);
+    expect(isSafeCategorySlug(null)).toBe(false);
+    expect(isSafeCategorySlug(undefined)).toBe(false);
+    expect(isSafeCategorySlug(["heart"])).toBe(false);
+  });
+
+  it("compare category query builds nothing for an unsafe category", () => {
+    for (const payload of INJECTION_PAYLOADS.filter((p) => p !== ""))
+      expect(TestQueryBuilder.buildCategoryQuery(payload), payload).toBeNull();
+    expect(calls.from).toBe(0);
+    expect(calls.or).toEqual([]);
+  });
+
+  it("compare category query only ever interpolates a safe slug", () => {
+    expect(
+      TestQueryBuilder.buildCategoryQuery("zz-unknown-topic"),
+    ).not.toBeNull();
+    expect(calls.or).toHaveLength(1);
+    expect(calls.or[0]).toContain("category.ilike.%zz-unknown-topic%");
+    expect(calls.or[0]).not.toMatch(/[()]/);
+  });
+
+  it("category page query returns no rows without querying for an unsafe category", async () => {
+    for (const payload of INJECTION_PAYLOADS) {
+      const rows = await providersByCategoryQueryOptions(payload).queryFn();
+      expect(rows, payload).toEqual([]);
+    }
+    expect(calls.from).toBe(0);
+    expect(calls.or).toEqual([]);
+  });
+
+  it("category page query filters on a safe slug", async () => {
+    await providersByCategoryQueryOptions("womens-health").queryFn();
+    expect(calls.or).toEqual([
+      "canonical_category.ilike.%womens-health%,category.ilike.%womens health%",
+    ]);
+  });
+});

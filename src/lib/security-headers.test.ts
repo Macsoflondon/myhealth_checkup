@@ -285,3 +285,15 @@ describe("account surfaces carry no tracking", () => {
     expect(buildContentSecurityPolicy(host, "/compare")).toContain("cookiebot");
   });
 });
+
+describe("Lola Health image hosts", () => {
+  it("allows Lola's own image hosts, including the host its old image URLs redirect to", async () => {
+    const { IMAGE_SOURCES } = await import("./security-headers");
+    for (const host of [
+      "https://lolahealth.com",
+      "https://shop.lolahealth.com",
+      "https://subscriptions.lolahealth.com",
+    ])
+      expect(IMAGE_SOURCES).toContain(host);
+  });
+});

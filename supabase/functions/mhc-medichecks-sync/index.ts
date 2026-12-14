@@ -21,6 +21,10 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { internalErrorResponse } from "../_shared/errors.ts";
 import { htmlToText } from "../_shared/scrape/html.ts";
 import { reconcileBiomarkerCount } from "../_shared/scrape/biomarkerParsers.ts";
+import {
+  ReviewItems,
+  statusFromErrors,
+} from "../_shared/scrape/review-items.ts";
 import { checkMhcSyncSecret } from "../_shared/mhc-auth.ts";
 import { turnaroundColumns } from "../_shared/scrape/parseTurnaround.ts";
 import {
@@ -118,6 +122,8 @@ Deno.serve(async (req: Request) => {
     noPrice = 0,
     tagMissTotal = 0;
   const errors: string[] = [];
+  // Biomarker count differences are for review, not failures (review-items.ts).
+  const review = new ReviewItems();
   const sample: unknown[] = [];
 
   try {
@@ -231,7 +237,7 @@ Deno.serve(async (req: Request) => {
 
       // The info_biomarkers_N tag is a separate figure from the itemised list
       // (written by the product-page pass). The stored count follows the
-      // list; a different tag figure is kept in the run errors, not stored.
+      // list; a different tag figure is kept in the run's review items, not stored.
       const storedList: string[] = Array.isArray(existing?.biomarkers_list)
         ? existing.biomarkers_list.filter(
             (x: unknown): x is string => typeof x === "string",
@@ -244,7 +250,7 @@ Deno.serve(async (req: Request) => {
           p.title,
         );
         row.biomarker_count = decision.count;
-        if (decision.mismatch) errors.push(decision.mismatch);
+        if (decision.mismatch) review.add(decision.mismatch);
       }
 
       let rowId: string | null = null;
@@ -323,7 +329,7 @@ Deno.serve(async (req: Request) => {
         await supabase
           .from("scrape_runs")
           .update({
-            status: errors.length ? "partial" : "success",
+            status: statusFromErrors(errors.length),
             finished_at: new Date().toISOString(),
             tests_seen: seen,
             tests_updated: updated + inserted,
@@ -334,6 +340,7 @@ Deno.serve(async (req: Request) => {
               tag_miss_total: tagMissTotal,
               page,
               dry: dryRun,
+              ...review.metadata(),
             },
           })
           .eq("id", runId);
@@ -355,6 +362,7 @@ Deno.serve(async (req: Request) => {
         skipped_no_price: noPrice,
         tag_miss_total: tagMissTotal,
         errors: errors.slice(0, 10),
+        review_count: review.count,
         has_more: hasMore,
         next_page: hasMore ? page + 1 : null,
         sample,

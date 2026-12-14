@@ -17,6 +17,11 @@
 // Auth: ../_shared/mhc-auth.ts accepts only the x-mhc-sync-secret header, compared
 // in constant time against Vault mhc_sync_secret; a ?secret= URL is refused (401).
 // No secret is committed here.
+// 2026-12-14: a feed with no products is a failed run ("Shopify product feed
+// empty"), never a success, and nothing is deactivated. Lola Health left
+// Shopify around 10/12/2026 (its /products.json is now an empty array), so an
+// empty Lola feed also starts the page-by-page fallback in
+// ../_shared/scrape/lola-fallback.ts. Clinilabs keeps the feed path only.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { getErrorMessage, internalErrorResponse } from "../_shared/errors.ts";
 import { htmlToText } from "../_shared/scrape/html.ts";
@@ -29,6 +34,11 @@ import {
   type ShopifyVariant,
 } from "../_shared/scrape/shopify-feed.ts";
 import {
+  runLolaFallback,
+  type LolaFallbackReport,
+  type LolaStoredRow,
+} from "../_shared/scrape/lola-fallback.ts";
+import {
   hasLolaVariantFlags,
   isLolaTestProduct,
   lolaPanelBiomarkers,
@@ -36,6 +46,90 @@ import {
   lolaSampleType,
   lolaTurnaround,
 } from "../_shared/scrape/lola-catalogue.ts";
+
+declare const EdgeRuntime:
+  { waitUntil: (task: Promise<unknown>) => void } | undefined;
+
+/**
+ * Lola fallback writes are OFF. While false the fallback changes nothing in
+ * provider_tests: it only records what it found in scrape_runs.metadata
+ * (products found, matched, unmatched and up to 20 sample prices). Turning
+ * this on lets it update price and availability on matched rows, and nothing
+ * else. It never deactivates a row either way.
+ */
+export const LOLA_FALLBACK_WRITES = false;
+export const EMPTY_FEED_MESSAGE = "Shopify product feed empty";
+const SYNC_USER_AGENT =
+  "myhealthcheckup-comparison-bot/1.0 (+https://myhealthcheckup.co.uk)";
+const LOLA_FALLBACK_BUDGET_MS = 300_000;
+const LOLA_PAGE_TIMEOUT_MS = 10_000;
+
+// deno-lint-ignore no-explicit-any
+type Db = any;
+
+async function lolaFallback(supabase: Db, runId: string | null) {
+  let report: LolaFallbackReport | { error: string };
+  try {
+    const { data, error } = await supabase
+      .from("provider_tests")
+      .select("id, url, price, in_stock")
+      .eq("provider_id", "lola-health")
+      .eq("is_active", true)
+      .limit(1000);
+    if (error) throw new Error("catalogue read failed");
+    report = await runLolaFallback({
+      fetchText: async (pageUrl) => {
+        try {
+          const res = await fetch(pageUrl, {
+            headers: {
+              "User-Agent": SYNC_USER_AGENT,
+              Accept: "text/html,application/xml,*/*",
+            },
+            redirect: "follow",
+            signal: AbortSignal.timeout(LOLA_PAGE_TIMEOUT_MS),
+          });
+          return { status: res.status, text: await res.text() };
+        } catch {
+          return { status: 0, text: "" };
+        }
+      },
+      sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+      now: Date.now,
+      deadline: Date.now() + LOLA_FALLBACK_BUDGET_MS,
+      rows: (data ?? []) as LolaStoredRow[],
+      writes: LOLA_FALLBACK_WRITES,
+      // Price and availability only. Never is_active.
+      update: async (id, patch) => {
+        if (!LOLA_FALLBACK_WRITES) return false;
+        const { error: updateError } = await supabase
+          .from("provider_tests")
+          .update(patch)
+          .eq("id", id);
+        return !updateError;
+      },
+    });
+  } catch (e) {
+    report = { error: getErrorMessage(e).slice(0, 200) };
+  }
+  if (!runId) return report;
+  try {
+    await supabase
+      .from("scrape_runs")
+      .update({
+        metadata: {
+          feed_empty: true,
+          lola_fallback: { ...report, finished_at: new Date().toISOString() },
+        },
+      })
+      .eq("id", runId);
+  } catch (e) {
+    console.error(
+      "[mhc-shopify-sync] fallback metadata write failed:",
+      getErrorMessage(e),
+    );
+  }
+  return report;
+}
 
 function stripHtml(html: string | null | undefined): string | null {
   if (!html) return null;
@@ -137,13 +231,62 @@ Deno.serve(async (req: Request) => {
       shopifyFeedUrl(cfg.domain, page, limit),
       supabase,
       {
-        headers: {
-          "User-Agent":
-            "myhealthcheckup-comparison-bot/1.0 (+https://myhealthcheckup.co.uk)",
-        },
+        headers: { "User-Agent": SYNC_USER_AGENT },
       },
     );
     const products: ShopifyProduct[] = feed.products;
+
+    // A first page with no products is a failed run, not an empty success.
+    // Nothing is written to provider_tests and nothing is deactivated.
+    if (page === 1 && products.length === 0) {
+      if (runId) {
+        try {
+          await supabase
+            .from("scrape_runs")
+            .update({
+              status: "error",
+              finished_at: new Date().toISOString(),
+              tests_seen: 0,
+              tests_updated: 0,
+              errors: [{ message: EMPTY_FEED_MESSAGE }],
+              metadata: { feed_empty: true, feed_source: feed.source },
+            })
+            .eq("id", runId);
+        } catch (e) {
+          console.error(
+            "[mhc-shopify-sync] scrape_runs write failed:",
+            getErrorMessage(e),
+          );
+        }
+      }
+      let fallback: "not_applicable" | "started" | "finished" =
+        "not_applicable";
+      if (provider === "lola-health" && !dryRun) {
+        const task = lolaFallback(supabase, runId);
+        if (typeof EdgeRuntime !== "undefined") {
+          EdgeRuntime.waitUntil(task);
+          fallback = "started";
+        } else {
+          await task;
+          fallback = "finished";
+        }
+      }
+      return new Response(
+        JSON.stringify({
+          ok: false,
+          provider,
+          dry: dryRun,
+          page,
+          feed_source: feed.source,
+          seen: 0,
+          error: EMPTY_FEED_MESSAGE,
+          lola_fallback: fallback,
+          lola_fallback_writes:
+            provider === "lola-health" ? LOLA_FALLBACK_WRITES : undefined,
+        }),
+        { headers: { "Content-Type": "application/json" } },
+      );
+    }
 
     for (const p of products) {
       seen++;

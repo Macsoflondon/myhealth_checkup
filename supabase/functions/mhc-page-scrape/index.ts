@@ -7,6 +7,7 @@
 // Auth: ../_shared/mhc-auth.ts accepts only the x-mhc-sync-secret header, compared
 // in constant time against Vault mhc_sync_secret; a ?secret= URL is refused (401).
 // No secret is committed here.
+import { ReviewItems } from "../_shared/scrape/review-items.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { normalisedProductPath } from "../_shared/scrape/product-url.ts";
 import { sitemapBatch } from "../_shared/scrape/sitemap-batch.ts";
@@ -358,6 +359,8 @@ Deno.serve(async (req) => {
     .eq("provider_id", providerId)
     .eq("is_active", true);
   const runErrors: { url?: string; message: string }[] = [];
+  // Biomarker list differences are for review, not failures (review-items.ts).
+  const review = new ReviewItems();
   if (rowsError)
     runErrors.push({ message: `catalogue read failed: ${rowsError.message}` });
   const { data: autoChanges, error: autoError } = await supabase
@@ -565,7 +568,7 @@ Deno.serve(async (req) => {
         JSON.stringify(p.bios) !== JSON.stringify(row.biomarkers_list)
       ) {
         // Never overwrite a stored list; report the difference instead.
-        runErrors.push({
+        review.add({
           url,
           message: `biomarker list differs from stored list (${p.bios.length} vs ${row.biomarkers_list?.length ?? 0}); not written`,
         });
@@ -666,6 +669,7 @@ Deno.serve(async (req) => {
         name_extraction_failures: nameSkips,
         sitemap_fetch_failures: fetchFailures,
         sitemaps_tried: sitemapsTried,
+        ...review.metadata(),
       },
     });
   } catch (_e) {
@@ -686,6 +690,8 @@ Deno.serve(async (req) => {
         written,
         relisted,
         errors: runErrors,
+        review_items: review.metadata().review_items,
+        review_count: review.count,
         sitemap_fetch_failures: fetchFailures,
         sample: results,
       },

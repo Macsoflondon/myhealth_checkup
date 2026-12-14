@@ -41,16 +41,24 @@ function BucketTable({
             No data for this range.
           </p>
         ) : (
-          <table className="w-full text-sm">
+          <table className="w-full min-w-[30rem] border-collapse text-sm">
             <thead className="text-left text-muted-foreground">
               <tr>
-                <th className="py-2">
+                <th className="py-2 pr-2 font-medium">
                   {keyName === "provider_id" ? "Provider" : "Placement"}
                 </th>
-                <th className="py-2 text-right">Clicks</th>
-                <th className="py-2 text-right">Conversions</th>
-                <th className="py-2 text-right">Rate</th>
-                <th className="py-2 text-right">Commission</th>
+                <th className="whitespace-nowrap py-2 pl-6 text-right font-medium">
+                  Clicks
+                </th>
+                <th className="whitespace-nowrap py-2 pl-6 text-right font-medium">
+                  Conversions
+                </th>
+                <th className="whitespace-nowrap py-2 pl-6 text-right font-medium">
+                  Rate
+                </th>
+                <th className="whitespace-nowrap py-2 pl-6 text-right font-medium">
+                  Commission
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -59,15 +67,19 @@ function BucketTable({
                   key={r[keyName] ?? "none"}
                   className="border-t border-border"
                 >
-                  <td className="py-2">{r[keyName] ?? "–"}</td>
-                  <td className="py-2 text-right">
+                  <td className="py-2 pr-2">{r[keyName] ?? "–"}</td>
+                  <td className="whitespace-nowrap py-2 pl-6 text-right tabular-nums">
                     {r.clicks.toLocaleString("en-GB")}
                   </td>
-                  <td className="py-2 text-right">
+                  <td className="whitespace-nowrap py-2 pl-6 text-right tabular-nums">
                     {r.conversions.toLocaleString("en-GB")}
                   </td>
-                  <td className="py-2 text-right">{pct(r.conversion_rate)}</td>
-                  <td className="py-2 text-right">{gbp(r.commission_gbp)}</td>
+                  <td className="whitespace-nowrap py-2 pl-6 text-right tabular-nums">
+                    {pct(r.conversion_rate)}
+                  </td>
+                  <td className="whitespace-nowrap py-2 pl-6 text-right tabular-nums">
+                    {gbp(r.commission_gbp)}
+                  </td>
                 </tr>
               ))}
             </tbody>

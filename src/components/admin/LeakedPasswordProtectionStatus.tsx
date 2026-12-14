@@ -148,9 +148,9 @@ export const LeakedPasswordProtectionStatus = () => {
         </div>
 
         <p className="text-xs text-muted-foreground">
-          The probe attempts a sign-up with a well-known pwned password against
-          a throwaway address. If Supabase blocks it, protection is on. The
-          ephemeral user is deleted automatically.
+          The probe creates a throwaway user through the admin API with a known
+          leaked password. Supabase blocks it when protection is on. If the user
+          is created, protection is off and the user is deleted straight away.
         </p>
       </CardContent>
     </Card>

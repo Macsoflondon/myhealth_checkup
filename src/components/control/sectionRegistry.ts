@@ -402,7 +402,7 @@ export const CONTROL_SECTIONS: ControlSection[] = [
     title: "Security scan diff",
     short: "Security diff",
     description:
-      "Hourly snapshots of database security posture, with changes between runs flagged. Also issues admin recovery tokens.",
+      "Snapshots of database security posture every 15 minutes, with changes between runs flagged. Also issues admin recovery tokens.",
     icon: ShieldCheck,
     status: "live",
     group: "security",

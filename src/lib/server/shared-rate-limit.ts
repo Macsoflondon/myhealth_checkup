@@ -7,12 +7,16 @@ export type SharedRateOptions = {
   endpoint: string;
   limit: number;
   windowSeconds?: number;
+  /** Fixed counter key shared by every caller (a global cap), instead of the caller's address hash. */
+  clientKey?: string;
 };
+
+type ResolvedRateOptions = Required<Omit<SharedRateOptions, "clientKey">>;
 
 /** One hit on the shared counter. Resolves true while within the limit; throws on failure. */
 export type SharedRateHit = (
   clientKey: string,
-  options: Required<SharedRateOptions>,
+  options: ResolvedRateOptions,
 ) => Promise<boolean>;
 
 export type SharedRateDeps = {
@@ -32,16 +36,52 @@ export async function sharedRateLimit(
   options: SharedRateOptions,
   deps?: SharedRateDeps,
 ): Promise<SharedRateOutcome> {
-  const resolved = { windowSeconds: 60, ...options };
+  const resolved: ResolvedRateOptions = {
+    endpoint: options.endpoint,
+    limit: options.limit,
+    windowSeconds: options.windowSeconds ?? 60,
+  };
   try {
     const { secret, hit } = deps ?? (await defaultDeps());
     if (!secret || !hit) return "unavailable";
-    const ip = clientIp(request.headers);
-    const key = ip ? await hmacHex(secret, ip) : "unknown";
+    let key = options.clientKey;
+    if (key === undefined) {
+      const ip = clientIp(request.headers);
+      key = ip ? await hmacHex(secret, ip) : "unknown";
+    }
     return (await hit(key, resolved)) ? "allowed" : "limited";
   } catch {
     return "unavailable";
   }
+}
+
+export type SharedRateSeriesResult =
+  | { outcome: "allowed" }
+  | { outcome: "limited"; rule: SharedRateOptions }
+  | { outcome: "unavailable" };
+
+/**
+ * Applies several limits in order and stops at the first that does not
+ * allow the request, so a caller over its own limit never spends a later,
+ * wider cap. Any failure answers "unavailable" (fail closed).
+ */
+export async function sharedRateLimitSeries(
+  request: Request,
+  rules: readonly SharedRateOptions[],
+  deps?: SharedRateDeps,
+): Promise<SharedRateSeriesResult> {
+  let resolvedDeps: SharedRateDeps;
+  try {
+    resolvedDeps = deps ?? (await defaultDeps());
+  } catch {
+    return { outcome: "unavailable" };
+  }
+  for (const rule of rules) {
+    const outcome = await sharedRateLimit(request, rule, resolvedDeps);
+    if (outcome === "unavailable") return { outcome };
+    if (outcome === "limited") return { outcome, rule };
+  }
+  return { outcome: "allowed" };
 }
 
 async function defaultDeps(): Promise<SharedRateDeps> {

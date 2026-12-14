@@ -250,6 +250,7 @@ Deno.test(
         return Response.json([]);
       }
       if (url.pathname.endsWith("scraper_alerts")) {
+        if (req.method === "GET") return Response.json([]);
         alerts.push((await req.json()) as Record<string, unknown>);
         return Response.json([]);
       }

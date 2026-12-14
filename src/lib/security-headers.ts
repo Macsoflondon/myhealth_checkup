@@ -106,6 +106,11 @@ export const IMAGE_SOURCES = [
   "https://goodbodyclinic.com",
   "https://www.goodbodyclinic.com",
   "https://lolahealth.com",
+  // Lola left Shopify in December 2026: its old /cdn/shop image URLs now
+  // redirect to subscriptions.lolahealth.com, and its product pages serve
+  // images from shop.lolahealth.com. A redirect target must be allowed too.
+  "https://shop.lolahealth.com",
+  "https://subscriptions.lolahealth.com",
   "https://londonhealthcompany.co.uk",
   "https://www.clinilabs.co.uk",
   "https://www.londonmedicallaboratory.co.uk",

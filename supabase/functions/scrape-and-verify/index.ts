@@ -15,6 +15,13 @@
 // provider rate limits. On HTTP 429 a row is retried once after the
 // Retry-After delay (capped); a repeated 429 stays inconclusive.
 //
+// Only HTTP 404, 410 and a redirect away from the product count as broken.
+// HTTP 5xx, bot blocks, timeouts and network errors are inconclusive: no
+// alert, url_verified unchanged. A Shopify catalogue that lists no products
+// proves nothing, so its rows get the direct HTTP check instead. A broken
+// link raises one alert: an unacknowledged alert with the same provider and
+// message suppresses a repeat.
+//
 // Invocation: manual / ad-hoc POST with the service-role bearer.
 // Optional `?provider=<provider_id>` scopes the run to one provider.
 // pg_cron url-verification-daily calls this function at 05:15 UTC daily.
@@ -22,7 +29,14 @@ import {
   createClient,
   type SupabaseClient,
 } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { productRedirectIssue } from "../_shared/scrape/product-url.ts";
+import {
+  checkUrl,
+  REQUEST_HEADERS,
+  retryAfterMs,
+  sleep,
+  TIMEOUT_MS,
+  type CheckResult,
+} from "./check-url.ts";
 import {
   shopifyStore,
   readShopifyCatalogue,
@@ -45,12 +59,9 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type",
 };
 
-const TIMEOUT_MS = 8000;
 const PROVIDER_CONCURRENCY = 3;
 const STAGGER_START_MS = 150;
 const STAGGER_MAX_MS = 4000;
-const RETRY_AFTER_CAP_MS = 5000;
-const RATE_LIMIT_FALLBACK_WAIT_MS = 2000;
 
 interface ProviderPoolConfig {
   concurrency?: number;
@@ -71,100 +82,6 @@ interface TestRow {
   test_name: string | null;
   url: string | null;
   url_verified_at: string | null;
-}
-
-interface CheckResult {
-  ok: boolean;
-  httpStatus?: number;
-  issue?: string;
-  /** True if this request saw a 429 (even if the single retry recovered). */
-  hit429?: boolean;
-  /** True if the provider was still rate limiting after the 429 retry —
-   *  the URL state is unknown, NOT broken. */
-  rateLimited?: boolean;
-  inconclusive?: boolean;
-}
-
-// Providers (medichecks, clinilabs) reject bare/Deno requests as bot traffic.
-// Reuse the same UA the provider scrapers already send.
-const REQUEST_HEADERS: Record<string, string> = {
-  "User-Agent":
-    "myhealthcheckup-comparison-bot/1.0 (+https://myhealthcheckup.co.uk)",
-  Accept: "text/html,*/*",
-};
-
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-function retryAfterMs(headers: Headers): number {
-  const raw = headers.get("Retry-After");
-  if (!raw) return RATE_LIMIT_FALLBACK_WAIT_MS;
-  const seconds = Number(raw);
-  if (!Number.isFinite(seconds) || seconds < 0)
-    return RATE_LIMIT_FALLBACK_WAIT_MS;
-  return Math.min(seconds * 1000, RETRY_AFTER_CAP_MS);
-}
-
-async function checkUrl(url: string): Promise<CheckResult> {
-  try {
-    let res = await fetch(url, {
-      method: "HEAD",
-      headers: REQUEST_HEADERS,
-      redirect: "follow",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-    // Many hosts reject or mishandle HEAD behind bot filtering — retry with a
-    // ranged GET on any non-2xx except genuine 404/410, which are real signal.
-    if (!res.ok && res.status !== 404 && res.status !== 410) {
-      res = await fetch(url, {
-        method: "GET",
-        headers: { ...REQUEST_HEADERS, Range: "bytes=0-0" },
-        redirect: "follow",
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      });
-    }
-    // Provider rate limiting: retry exactly once after the Retry-After delay.
-    let hit429 = false;
-    if (res.status === 429) {
-      hit429 = true;
-      const waitMs = retryAfterMs(res.headers);
-      await sleep(waitMs);
-      res = await fetch(url, {
-        method: "GET",
-        headers: { ...REQUEST_HEADERS, Range: "bytes=0-0" },
-        redirect: "follow",
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      });
-    }
-    if (res.status === 429) {
-      // Still rate limited after the retry: the URL state is unknown, not
-      // broken. Flag it so callers skip alerts and leave url_verified as-is.
-      return {
-        ok: false,
-        httpStatus: 429,
-        issue: "HTTP 429",
-        hit429,
-        rateLimited: true,
-      };
-    }
-    if (!res.ok)
-      return {
-        ok: false,
-        httpStatus: res.status,
-        issue: `HTTP ${res.status}`,
-        hit429,
-      };
-    const redirectIssue = productRedirectIssue(url, res.url);
-    if (redirectIssue)
-      return {
-        ok: false,
-        httpStatus: res.status,
-        issue: redirectIssue,
-        hit429,
-      };
-    return { ok: true, httpStatus: res.status, hit429 };
-  } catch (e) {
-    return { ok: false, issue: getErrorMessage(e) };
-  }
 }
 
 async function fetchCataloguePage(url: string) {
@@ -246,8 +163,11 @@ export async function runVerification(
     ): Promise<{ hit429: boolean }> {
       if (!row.url) return { hit429: false };
       const store = shopifyStore(row.provider_id, row.url);
+      // An empty catalogue is not evidence: fall through to the HTTP check.
       const outcome =
-        store && catalogue ? catalogueOutcome(row.url, store, catalogue) : null;
+        store && catalogue && !catalogue.empty
+          ? catalogueOutcome(row.url, store, catalogue)
+          : null;
       const result: CheckResult = outcome
         ? {
             ok: outcome === "ok",
@@ -274,7 +194,7 @@ export async function runVerification(
       if (result.inconclusive) {
         provider.inconclusive++;
         counts.inconclusive++;
-        return { hit429: false };
+        return { hit429: result.hit429 ?? false };
       }
       if (result.ok) {
         provider.ok++;
@@ -282,18 +202,35 @@ export async function runVerification(
       } else {
         provider.broken++;
         counts.broken++;
-        const { error } = await supabase
+        const message = `URL check failed (${result.issue ?? "unknown error"}) for ${row.test_name ?? row.id}`;
+        // One open alert per broken link: skip when an unacknowledged
+        // broken_url alert already carries this provider and message.
+        const { data: open, error: openError } = await supabase
           .from("scraper_alerts")
-          .insert({
-            provider_id: row.provider_id,
-            alert_type: "broken_url",
-            severity: "warning",
-            message: `URL check failed (${result.issue ?? "unknown error"}) for ${row.test_name ?? row.id}`,
-          })
+          .select("id")
+          .eq("provider_id", row.provider_id)
+          .eq("alert_type", "broken_url")
+          .eq("acknowledged", false)
+          .eq("message", message)
+          .limit(1)
           .abortSignal(AbortSignal.timeout(TIMEOUT_MS));
-        if (error) {
+        if (openError) {
           failed = true;
-          errors.push("Broken-link alert write failed");
+          errors.push("Broken-link alert lookup failed");
+        } else if (!open || open.length === 0) {
+          const { error } = await supabase
+            .from("scraper_alerts")
+            .insert({
+              provider_id: row.provider_id,
+              alert_type: "broken_url",
+              severity: "warning",
+              message,
+            })
+            .abortSignal(AbortSignal.timeout(TIMEOUT_MS));
+          if (error) {
+            failed = true;
+            errors.push("Broken-link alert write failed");
+          }
         }
       }
       const { error } = await supabase
@@ -356,6 +293,7 @@ export async function runVerification(
           }
           catalogue = await pending;
           summary[providerId].catalogueComplete = catalogue.complete;
+          if (catalogue.empty) summary[providerId].method = "http";
         }
         return runBudgetedPool(providerRows, {
           concurrency: config.concurrency ?? PROVIDER_CONCURRENCY,

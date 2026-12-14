@@ -61,3 +61,80 @@ describe("shared rate limit for paid public endpoints", () => {
     ).toBe("unavailable");
   });
 });
+
+describe("assistant limits: per address then global", () => {
+  it("declares 10 a minute and 30 an hour per address, and 300 an hour in total", async () => {
+    const { ASSISTANT_RATE_RULES } =
+      await import("@/lib/assistant/assistant-rate");
+    expect(ASSISTANT_RATE_RULES).toEqual([
+      { endpoint: "site-assistant", limit: 10 },
+      { endpoint: "site-assistant-hour", limit: 30, windowSeconds: 3600 },
+      {
+        endpoint: "site-assistant-global",
+        limit: 300,
+        windowSeconds: 3600,
+        clientKey: "all-visitors",
+      },
+    ]);
+  });
+
+  it("counts the global cap under the fixed all-visitors key", async () => {
+    const { sharedRateLimitSeries } = await import("../shared-rate-limit");
+    const { ASSISTANT_RATE_RULES } =
+      await import("@/lib/assistant/assistant-rate");
+    const hit = vi.fn(async (_key: string, _options: unknown) => true);
+    const result = await sharedRateLimitSeries(
+      post({ "cf-connecting-ip": "8.8.8.8" }),
+      ASSISTANT_RATE_RULES,
+      { secret: "secret", hit },
+    );
+    const address = await hmacHex("secret", "8.8.8.8");
+    expect(result).toEqual({ outcome: "allowed" });
+    expect(hit.mock.calls).toEqual([
+      [address, { endpoint: "site-assistant", limit: 10, windowSeconds: 60 }],
+      [
+        address,
+        { endpoint: "site-assistant-hour", limit: 30, windowSeconds: 3600 },
+      ],
+      [
+        "all-visitors",
+        { endpoint: "site-assistant-global", limit: 300, windowSeconds: 3600 },
+      ],
+    ]);
+  });
+
+  it("stops at the first limit reached, so a blocked caller never spends the global cap", async () => {
+    const { sharedRateLimitSeries } = await import("../shared-rate-limit");
+    const { ASSISTANT_RATE_RULES } =
+      await import("@/lib/assistant/assistant-rate");
+    const hit = vi.fn(
+      async (_key: string, options: { endpoint: string }) =>
+        options.endpoint !== "site-assistant-hour",
+    );
+    const result = await sharedRateLimitSeries(post(), ASSISTANT_RATE_RULES, {
+      secret: "secret",
+      hit,
+    });
+    expect(result.outcome).toBe("limited");
+    expect(result.outcome === "limited" && result.rule.endpoint).toBe(
+      "site-assistant-hour",
+    );
+    expect(hit).toHaveBeenCalledTimes(2);
+  });
+
+  it("fails closed when any counter is unavailable", async () => {
+    const { sharedRateLimitSeries } = await import("../shared-rate-limit");
+    const { ASSISTANT_RATE_RULES } =
+      await import("@/lib/assistant/assistant-rate");
+    const hit = vi.fn(async (_key: string, options: { endpoint: string }) => {
+      if (options.endpoint === "site-assistant-global") throw new Error("down");
+      return true;
+    });
+    expect(
+      await sharedRateLimitSeries(post(), ASSISTANT_RATE_RULES, {
+        secret: "secret",
+        hit,
+      }),
+    ).toEqual({ outcome: "unavailable" });
+  });
+});

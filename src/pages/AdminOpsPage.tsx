@@ -155,10 +155,7 @@ export default function AdminOpsPage() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground">
-          Cron jobs and edge functions over the last {HOURS} hours.
-        </p>
+      <header className="flex flex-wrap items-center justify-end gap-2">
         <Button
           variant="outline"
           onClick={() => {

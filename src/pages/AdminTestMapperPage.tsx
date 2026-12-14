@@ -1,4 +1,7 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { getUnmappedTestCount } from "@/lib/admin/test-mapper.functions";
 import { csvSafeRow } from "@/lib/csv-safe";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -51,6 +54,12 @@ export default function AdminTestMapperPage() {
   const [error, setError] = useState<string | null>(null);
   const [confidenceThreshold, setConfidenceThreshold] = useState(75);
   const [batchSize, setBatchSize] = useState(10);
+  const fetchUnmapped = useServerFn(getUnmappedTestCount);
+  const unmappedQuery = useQuery({
+    queryKey: ["admin-unmapped-test-count"],
+    queryFn: () => fetchUnmapped(),
+    staleTime: 60_000,
+  });
 
   const runMapper = async (dryRun: boolean) => {
     setIsRunning(true);
@@ -159,8 +168,7 @@ export default function AdminTestMapperPage() {
           <CardHeader>
             <CardTitle>Configuration</CardTitle>
             <CardDescription>
-              Adjust mapping parameters for Day 1 launch blitz (75% confidence
-              threshold for maximum coverage)
+              Adjust the confidence threshold and batch size for a mapping run.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -179,7 +187,7 @@ export default function AdminTestMapperPage() {
                   disabled={isRunning}
                 />
                 <p className="text-xs text-muted-foreground">
-                  Minimum confidence for auto-mapping (Day 1: 75%)
+                  Minimum confidence for auto-mapping
                 </p>
               </div>
               <div className="space-y-2">
@@ -248,7 +256,7 @@ export default function AdminTestMapperPage() {
             <div className="bg-primary/10 border border-primary/20 rounded-lg p-4">
               <h4 className="font-semibold text-sm mb-2 flex items-center gap-2">
                 <Zap className="h-4 w-4 text-primary" />
-                Day 1: Test Mapping Blitz Strategy
+                How a mapping run works
               </h4>
               <div className="text-sm space-y-1 text-muted-foreground">
                 <p>
@@ -265,8 +273,12 @@ export default function AdminTestMapperPage() {
                   (export CSV)
                 </p>
                 <p>
-                  • <strong>Target:</strong> Map 85%+ of 192 unmapped tests
-                  (163+ successful mappings)
+                  • <strong>Unmapped now:</strong>{" "}
+                  {unmappedQuery.isPending
+                    ? "Counting active tests without a mapping"
+                    : unmappedQuery.data
+                      ? `${unmappedQuery.data.unmapped.toLocaleString("en-GB")} of ${unmappedQuery.data.activeTests.toLocaleString("en-GB")} active provider tests have no mapping`
+                      : "Live count unavailable"}
                 </p>
                 <p>
                   • Batch processing: {batchSize} tests per batch with 2s delays

@@ -276,3 +276,18 @@ Part 5 (12/12/2026), after the owner switched off public sign-up and the GitHub 
 - [x] Deployed three changed functions; live invalid credentials return 401. Seven selected statuses updated, none ignored; 1,380 unit and 12 focused Deno tests plus changed-code lint passed.
 - [x] Corrected the incident-event detail type to exclude null; automatic preview build is OK and all 1,380 unit tests passed.
 - [ ] Authenticated production success flows remain unverified without an approved real account/catalogue replay.
+
+## Crux Control fixes, part 1 (14/12/2026)
+- [x] A1 CSP reports: URLs cut to scheme + host + path, emails redacted, 300-character cap, in the site route and the csp-report function source.
+- [ ] A1 follow-up: csp-report edge function not redeployed (no deploy instruction), so csp_reports still stores full URLs until it is.
+- [x] A2/A3 Category values must be a plain slug of at most 50 characters before any filter string is built; injection tests added.
+- [x] A4 hidden-gap-detector: age 18 to 100, fixed gender and lifestyle lists, constant system message, 503 without OPENAI_API_KEY. Deployed.
+- [x] A5 Assistant: 10/min and 30/hour per address, 300/hour in total, fail closed. Finding accepted.
+- [ ] "Saved tests without MFA" finding left open for the owner's database fix.
+- [x] B6 scraper-health-check: one check per real provider, dedupe against any open alert, no-products-in-24-hours rule. Deployed.
+- [x] B7 scrape-and-verify: empty Shopify feed goes to the HTTP check, only 404/410/redirects are broken, repeat alerts skipped. Deployed.
+- [x] B8 Biomarker differences moved to metadata.review_items in mhc-medichecks-sync and mhc-page-scrape. Deployed.
+- [x] C9/C10 mhc-shopify-sync: empty feed is an error run; Lola page fallback with LOLA_FALLBACK_WRITES = false. Deployed.
+- [ ] C10 owner decision: turn Lola fallback writes on (8 stored prices are £10 below the site).
+- [x] D11 to D16 admin fixes: image hosts, probe wording, recovery email field, 15-minute wording, single ops subtitle, affiliate table spacing, live unmapped count.
+- [ ] D12 to D16 not checked in a signed-in admin browser session; site not published.
