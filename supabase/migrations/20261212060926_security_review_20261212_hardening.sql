@@ -109,4 +109,31 @@ begin
 end;
 $$;
 
-revoke select on table public.admin_recovery_tokens, public.mfa_backup_codes, public.encryption_keys, public.user_sessions, public.admin_activity_log, public.siem_export_cursor, public.soc_incidents, public.soc_incident_events, public.edge_function_logs, public.engine_audit_log, public.data_sharing_grants, public.revenue_events, public.apify_provider_configs, public.audit_retention_policy, public.storage_cleanup_log_20261128, public.provider_test_image_backup_20261025, public.provider_tests_needing_rescrape, public.unresolved_biomarker_labels, public.biomarker_data_quality from anon;
+-- Replay adaptation (2026-12-16): production ran this step as a single REVOKE on the 19
+-- relations listed below. storage_cleanup_log_20261128 and
+-- provider_test_image_backup_20261025 were created in production outside any migration
+-- and dropped on 14 Dec 2026 (20261214040624), so a database built from this repository
+-- never has them and the single REVOKE stopped every build here. The same REVOKE now
+-- names only the relations that exist. Production's result is identical.
+do $replay$
+declare
+  v_targets text;
+begin
+  select string_agg(t, ', ' order by o)
+    into v_targets
+  from unnest(array[
+    'public.admin_recovery_tokens', 'public.mfa_backup_codes', 'public.encryption_keys',
+    'public.user_sessions', 'public.admin_activity_log', 'public.siem_export_cursor',
+    'public.soc_incidents', 'public.soc_incident_events', 'public.edge_function_logs',
+    'public.engine_audit_log', 'public.data_sharing_grants', 'public.revenue_events',
+    'public.apify_provider_configs', 'public.audit_retention_policy',
+    'public.storage_cleanup_log_20261128', 'public.provider_test_image_backup_20261025',
+    'public.provider_tests_needing_rescrape', 'public.unresolved_biomarker_labels',
+    'public.biomarker_data_quality'
+  ]) with ordinality as x(t, o)
+  where to_regclass(t) is not null;
+
+  if v_targets is not null then
+    execute 'revoke select on table ' || v_targets || ' from anon';
+  end if;
+end $replay$;

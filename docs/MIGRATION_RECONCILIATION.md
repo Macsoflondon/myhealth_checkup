@@ -210,6 +210,82 @@ remote parity check caught all six.
   the merge list and the active rows, so missing pairs match nothing. Production ran the
   original guard.
 
+## Update, 16 December 2026: mid-December drift closed
+
+Between 14 and 16 December, 17 migrations were applied to production through the
+Supabase tool (`created_by` support@myhealthcheckup.co.uk) before any file reached this
+repository. Two hand-written parity files reached the repository instead, under versions
+production never recorded:
+
+- `20261214040000_crux_control_fixes.sql` described `20261214032325` and `20261214032636`
+  from the live definitions, not from the recorded statements.
+- `20261214050000_crux_control_fixes_2.sql` described `20261214034310` and
+  `20261214043659` the same way.
+
+Both files are removed. Their versions also sorted after `20261214034442`, so a fresh
+build created the MFA policies after the migration that rewrites them and ended in a
+different state from production.
+
+- **Seventeen production-only versions restored** (fifteen verbatim, two with the replay
+  adaptations below). Each file carries the standard header and the md5 of the recorded
+  statement. Each recorded statement was checked against that md5 before the file was
+  written, and each verbatim body matches it byte for byte.
+
+  | Version          | Name                                                   |
+  | ---------------- | ------------------------------------------------------ |
+  | `20261214032325` | crux_control_fixes_20261214                            |
+  | `20261214032636` | edge_function_logs_retention_20261214                  |
+  | `20261214034310` | alert_failed_cron_runs_20261214                        |
+  | `20261214034442` | rls_aal_check_initplan_form                            |
+  | `20261214034458` | drop_duplicate_edge_function_logs_index                |
+  | `20261214034635` | system_health_check_single_pass_cron_lookup            |
+  | `20261214034648` | index_security_scan_snapshots_and_scraper_alerts       |
+  | `20261214040624` | drop_stale_backup_tables (adapted)                     |
+  | `20261214043659` | remove_lola_from_shopify_prefetch_20261214             |
+  | `20261216023436` | system_health_check_cron_window_by_runid               |
+  | `20261216030325` | admin_policies_scope_to_authenticated                  |
+  | `20261216030327` | move_mfa_policy_helper_to_private                      |
+  | `20261216033056` | tests_master_normalise_sample_type                     |
+  | `20261216033103` | drop_soc_incident_insert_trigger_20261216              |
+  | `20261216033119` | clinical_mapping_admin_policies_scope_to_authenticated |
+  | `20261216113753` | dedupe_catalogue_masters_20261216 (adapted)            |
+  | `20261216113933` | unified_provider_tests_precomputed_listing             |
+
+- **Three replay adaptations.**
+  - `20261214040624`: `provider_test_image_backup_20261025` and
+    `storage_cleanup_log_20261128` were created in production outside any migration, so
+    their drops use `IF EXISTS`.
+  - `20261216113753`: the two checks that required production's exact duplicate counts
+    now report a notice instead of raising an exception.
+  - `20261212060926` (committed on 12 December): its final REVOKE named the same two
+    tables, so every build from this repository stopped there. It now revokes only the
+    relations that exist. The adapted block was run against production inside a
+    rolled-back transaction and revoked the other 17 relations without error.
+    Production's result is identical.
+- **Listing cache.** `20261216113933` serves `public.unified_provider_tests` from the
+  materialised view `cache.unified_provider_tests_mv`. Statement triggers on
+  `provider_tests`, `provider_test_mapping` and `provider_collection_fee_rules` record
+  each change, and the pg_cron job `refresh-catalogue-cache` refreshes the copy within
+  about a minute. The view keeps its 38 columns. Every role now reads exactly what anon
+  read before: only `provider_test_mapping` rows with `availability_status = 'available'`
+  feed the collection and review fields.
+- **Recorded here, not in any migration.**
+  - On 14 December at 04:19 UTC a SQL editor script dropped the six
+    `*_backup_20261127` tables created by `20261127031539` and replaced the
+    `biomarker_category_map` admin policy with separate insert, update and delete
+    policies for authenticated users. No version records it. A database built from this
+    repository still has those six tables and the earlier combined policy.
+  - `public.encryption_keys` (data): `mhc-pii-2026-01` is retired and `mhc-pii-2026-12`
+    is active. The active key is the Vault secret `encryption_key`. This note was in the
+    removed `20261214050000` file.
+  - The catalogue repair after the 03:31 UTC promote run (20 mappings re-pointed, 9 deleted, 5 masters cleaned up) was a data change made directly in production at 03:53 UTC. Its record is in `admin_activity_log` (action `catalogue_repair_20261216`).
+  - The pg_cron job `promote-provider-tests-6h` (job 46) was paused in production on 16 December with `cron.alter_job(46, active := false)` until the owner approves one full run. A database built from this repository keeps it active.
+
+Cause: changes applied straight to production again, then described by hand under new
+versions. The rule in the 28 September update stands: commit the migration file first,
+then apply it. When that order is missed, restore the recorded statement verbatim under
+the version production recorded. Never invent a version for a parity file.
+
 ## The numbers
 
 Measured 14 September 2026 against `supabase_migrations.schema_migrations`

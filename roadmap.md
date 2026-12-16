@@ -314,7 +314,7 @@ Part 5 (12/12/2026), after the owner switched off public sign-up and the GitHub 
 - [x] B12 Platform health uses head-only counts in parallel.
 - [x] B13 Affiliate imports: qualified, recorded and automated clicks with the clicks rule.
 - [x] B14 Biomarker audit: Apply blocked for junk labels, errored runs and runs over 14 days; older runs behind a toggle.
-- [x] B15 Parity file supabase/migrations/20261214040000_crux_control_fixes.sql written, not executed.
+- [x] B15 Parity file supabase/migrations/20261214040000_crux_control_fixes.sql written, not executed. Replaced on 16/12/2026 by verbatim files for the versions production recorded (docs/MIGRATION_RECONCILIATION.md, 16 December 2026 update).
 - [x] C16 Biomarker lists: Goodbody 30 to 46 listings with a list, 12 marked not stated; Clinilabs 134 to 139.
 - [x] C17 Lupus Anticoagulant: page is live but out of stock with no price, so each run leaves it untouched. Not a delisting case by the page rule.
 - [x] D18 Search and Export built behind admin and two-step server checks.
@@ -329,7 +329,7 @@ Part 5 (12/12/2026), after the owner switched off public sign-up and the GitHub 
 - [x] 3 Send test per recipient through an admin server function; logged in admin_activity_log. Needs a site publish.
 - [x] 4 A resolved or suppressed incident holds until a new signal arrives. Deployed.
 - [x] 5 Delisting closes broken_url alerts: Lola page sync in the same run; soc-cluster sweep within five minutes for the database reconcile job and its 72-hour rule. Deployed.
-- [x] 6 Parity file supabase/migrations/20261214050000_crux_control_fixes_2.sql written, not executed.
+- [x] 6 Parity file supabase/migrations/20261214050000_crux_control_fixes_2.sql written, not executed. Replaced on 16/12/2026 by verbatim files for the versions production recorded (docs/MIGRATION_RECONCILIATION.md, 16 December 2026 update).
 - [x] 7 Test mapper page shows every error and stays usable; key message and disabled run buttons while the key is missing.
 - [ ] 7 follow-up: ai-test-mapper source now reports a missing key, but was not deployed (not named for deploy). Until it is, a missing key shows the function's generic error.
 - [x] 8 New Lola rows: image copied to storage in the same run; category from the section mapping, otherwise flagged in the run's review items. Deployed.

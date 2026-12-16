@@ -1,6 +1,9 @@
--- PARITY FILE: applied directly to production on the date in the version number.
--- This file records it so the repository matches the live database. It was not executed from here.
--- Count checks inside it reflect production at the time it ran.
+-- Restored verbatim from supabase_migrations.schema_migrations (version 20261216030327, name move_mfa_policy_helper_to_private).
+-- md5 of the recorded statements: 19c1855d375715a7a8536ae98b4011be
+-- Production already records this version as applied, so the migration runner never
+-- re-runs it there. It runs only when a database is built from scratch (preview
+-- branches, local development). See docs/MIGRATION_RECONCILIATION.md.
+
 -- current_user_has_verified_mfa() exists only for row level security policies (52, all
 -- scoped to authenticated). Supabase's guidance is to keep SECURITY DEFINER policy helpers
 -- out of the API schema. Policies reference the function by OID, so they follow the move;

@@ -1,6 +1,9 @@
--- PARITY FILE: applied directly to production on the date in the version number.
--- This file records it so the repository matches the live database. It was not executed from here.
--- Count checks inside it reflect production at the time it ran.
+-- Restored verbatim from supabase_migrations.schema_migrations (version 20261216033056, name tests_master_normalise_sample_type).
+-- md5 of the recorded statements: 1c1f5b2d9cd99a74072c2d339fdd4848
+-- Production already records this version as applied, so the migration runner never
+-- re-runs it there. It runs only when a database is built from scratch (preview
+-- branches, local development). See docs/MIGRATION_RECONCILIATION.md.
+
 -- tests_master holds one canonical sample type per test, but provider feeds send free
 -- text such as "Blood", "Venous blood" and "Finger-prick or venous". promote-provider-tests
 -- passes that text straight through, so every new canonical test failed the check

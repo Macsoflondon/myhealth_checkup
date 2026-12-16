@@ -1,6 +1,9 @@
--- PARITY FILE: applied directly to production on the date in the version number.
--- This file records it so the repository matches the live database. It was not executed from here.
--- Count checks inside it reflect production at the time it ran.
+-- Restored verbatim from supabase_migrations.schema_migrations (version 20261216113933, name unified_provider_tests_precomputed_listing).
+-- md5 of the recorded statements: 10a110a1cfd2cb1dbae273b8ee23dd1f
+-- Production already records this version as applied, so the migration runner never
+-- re-runs it there. It runs only when a database is built from scratch (preview
+-- branches, local development). See docs/MIGRATION_RECONCILIATION.md.
+
 -- Precomputed public test listing.
 --
 -- public.unified_provider_tests used to compute two per-row lookups (mapping and

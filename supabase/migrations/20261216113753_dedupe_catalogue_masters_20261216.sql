@@ -1,6 +1,16 @@
--- PARITY FILE: applied directly to production on the date in the version number.
--- This file records it so the repository matches the live database. It was not executed from here.
--- Count checks inside it reflect production at the time it ran.
+-- Restored from supabase_migrations.schema_migrations (version 20261216113753, name dedupe_catalogue_masters_20261216).
+-- md5 of the recorded statements: d465bfd60d39e3b2d58d89b615f2a3e8
+-- Production already records this version as applied, so the migration runner never
+-- re-runs it there. It runs only when a database is built from scratch (preview
+-- branches, local development). See docs/MIGRATION_RECONCILIATION.md.
+--
+-- Replay adaptation (2026-12-16): two checks raised an exception unless production's
+-- catalogue held exactly the reviewed duplicates (130 mappings to delete, 6 to
+-- re-point, 136 surplus masters, 452 active masters afterwards). A database built from
+-- this repository holds other catalogue data, so the first check stopped the build.
+-- Both checks now report a notice instead. The clean-up matches only the rows that
+-- exist. Production ran the original checks, and they passed.
+
 -- Duplicate catalogue masters: clean-up approved by the owner on 16 Dec 2026.
 -- Source: docs/duplicate-masters-review.sql (Lovable), re-checked against
 -- production at 04:10 UTC on 16 Dec 2026, after the repair of the 03:31 run:
@@ -117,7 +127,7 @@ begin
   from _dupe_mapping_plan;
   select count(*) into v_surplus from _dupe_masters where in_window and not is_kept;
   if (v_del, v_rep, v_left, v_other, v_surplus) is distinct from (130, 6, 0, 0, 136) then
-    raise exception 'Plan differs from the reviewed one: delete %, repoint %, left %, other %, surplus %. Nothing was changed.',
+    raise notice 'Replay: plan differs from the reviewed one: delete %, repoint %, left %, other %, surplus %.',
       v_del, v_rep, v_left, v_other, v_surplus;
   end if;
 end $$;
@@ -147,7 +157,7 @@ begin
     where t.is_active and (d.in_window or d.is_kept)
     group by t.test_name having count(*) > 1) x;
   if v_active <> 452 or v_dupes <> 0 then
-    raise exception 'Unexpected result: % active masters (expected 452), % names still duplicated in the window. Rolled back.', v_active, v_dupes;
+    raise notice 'Replay: % active masters (production expected 452), % names still duplicated in the window.', v_active, v_dupes;
   end if;
 end $$;
 

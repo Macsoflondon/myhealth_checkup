@@ -1,6 +1,9 @@
--- PARITY FILE: applied directly to production on the date in the version number.
--- This file records it so the repository matches the live database. It was not executed from here.
--- Count checks inside it reflect production at the time it ran.
+-- Restored verbatim from supabase_migrations.schema_migrations (version 20261216033119, name clinical_mapping_admin_policies_scope_to_authenticated).
+-- md5 of the recorded statements: cc6c592d1501e5d455bbaddec56e7910
+-- Production already records this version as applied, so the migration runner never
+-- re-runs it there. It runs only when a database is built from scratch (preview
+-- branches, local development). See docs/MIGRATION_RECONCILIATION.md.
+
 -- admin_loinc and admin_snomed applied to signed-out visitors too, so a visitor's query on
 -- these tables failed with "permission denied for schema private". Scope them to
 -- authenticated, like the other admin policies. Both tables sit under the biomarker lock,

@@ -1,3 +1,4 @@
+-- Documentation only, not a migration. Production recorded no version for it. The recorded migrations are 20261216033103 and 20261216113753. See the 16 December 2026 update in docs/MIGRATION_RECONCILIATION.md.
 -- Catalogue repair and dedupe, 16/12/2026. PARITY FILE: FILE ONLY, DO NOT EXECUTE.
 -- The site owner applied everything below directly to production on
 -- 16 Dec 2026. This file records it so the repository matches the live
