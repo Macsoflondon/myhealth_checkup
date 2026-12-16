@@ -1443,13 +1443,6 @@ export type Database = {
             referencedRelation: "provider_tests_needing_rescrape"
             referencedColumns: ["provider_test_id"]
           },
-          {
-            foreignKeyName: "category_test_mapping_provider_test_id_fkey"
-            columns: ["provider_test_id"]
-            isOneToOne: false
-            referencedRelation: "unified_provider_tests"
-            referencedColumns: ["id"]
-          },
         ]
       }
       clinical_biomarker_history: {
@@ -3288,13 +3281,6 @@ export type Database = {
             isOneToOne: true
             referencedRelation: "provider_tests_needing_rescrape"
             referencedColumns: ["provider_test_id"]
-          },
-          {
-            foreignKeyName: "image_audit_results_provider_test_id_fkey"
-            columns: ["provider_test_id"]
-            isOneToOne: true
-            referencedRelation: "unified_provider_tests"
-            referencedColumns: ["id"]
           },
         ]
       }
@@ -5415,13 +5401,6 @@ export type Database = {
             referencedRelation: "provider_tests_needing_rescrape"
             referencedColumns: ["provider_test_id"]
           },
-          {
-            foreignKeyName: "provider_test_biomarkers_provider_test_id_fkey"
-            columns: ["provider_test_id"]
-            isOneToOne: false
-            referencedRelation: "unified_provider_tests"
-            referencedColumns: ["id"]
-          },
         ]
       }
       provider_test_exclusions: {
@@ -5586,13 +5565,6 @@ export type Database = {
             referencedColumns: ["provider_test_id"]
           },
           {
-            foreignKeyName: "provider_test_history_provider_test_id_fkey"
-            columns: ["provider_test_id"]
-            isOneToOne: false
-            referencedRelation: "unified_provider_tests"
-            referencedColumns: ["id"]
-          },
-          {
             foreignKeyName: "provider_test_history_scrape_run_id_fkey"
             columns: ["scrape_run_id"]
             isOneToOne: false
@@ -5739,13 +5711,6 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "provider_tests_needing_rescrape"
             referencedColumns: ["provider_test_id"]
-          },
-          {
-            foreignKeyName: "provider_test_mapping_provider_test_uuid_fkey"
-            columns: ["provider_test_uuid"]
-            isOneToOne: false
-            referencedRelation: "unified_provider_tests"
-            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "provider_test_mapping_test_master_id_fkey"
