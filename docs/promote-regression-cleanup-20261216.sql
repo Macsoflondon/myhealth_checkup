@@ -1,5 +1,5 @@
 -- APPLIED by the site owner on 16 Dec 2026 as part of the catalogue repair (6 mappings and 5 masters deleted). Do not run again.
--- Parity note: supabase/migrations/20261216050000_catalogue_repair_and_dedupe_parity.sql, section 3.
+-- Parity note: docs/catalogue-repair-and-dedupe-20261216.sql, section 3.
 -- Written as a review file; it was never run from the repository.
 --
 -- promote-provider-tests regression of 16/12/2026, 03:31 UTC.
