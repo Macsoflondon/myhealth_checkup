@@ -19,6 +19,23 @@ const MIN_FILL_MS = 1500; // faster than this is a bot
 // One shared budget for confirmation emails, whoever asks: the address is caller-supplied.
 const EMAIL_HOURLY_CAP = 60;
 
+// First names (17 Dec 2026). The confirmation email greets the visitor by name and goes
+// to a caller-supplied address, so the name must not be able to carry a message.
+// Allowed: words of letters in any language, each word may join parts with one hyphen
+// or apostrophe, at most three words and 30 characters. No digits, dots, @, slashes or
+// other symbols, so a name cannot hold a web address, email address or phone number.
+const NAME_MAX = 30;
+const NAME_WORD =
+  "\\p{L}\\p{M}*(?:\\p{L}\\p{M}*)*(?:['’-]\\p{L}\\p{M}*(?:\\p{L}\\p{M}*)*)*";
+const NAME_RE = new RegExp(`^${NAME_WORD}(?: ${NAME_WORD}){0,2}$`, "u");
+
+function firstNameOrNull(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const v = value.normalize("NFC").replace(/\s+/g, " ").trim();
+  if (!v || v.length > NAME_MAX) return null;
+  return NAME_RE.test(v) ? v : null;
+}
+
 const INTERESTS: Record<string, { label: string; href: string }> = {
   "blood-panels": { label: "Full blood panels", href: `${SITE}/wellness` },
   cancer: { label: "Cancer screening", href: `${SITE}/tests/cancer` },
@@ -118,7 +135,7 @@ serve(async (req: Request): Promise<Response> => {
       return json({ ok: true });
     }
 
-    const firstName = clean(body.firstName, 80);
+    const firstName = firstNameOrNull(body.firstName);
     const email = (typeof body.email === "string" ? body.email : "")
       .trim()
       .toLowerCase();
@@ -131,7 +148,10 @@ serve(async (req: Request): Promise<Response> => {
     );
 
     if (!firstName) {
-      return json({ error: "Please enter your first name." }, 400);
+      return json(
+        { error: "Please enter your first name using letters only." },
+        400,
+      );
     }
     if (!email || email.length > 254 || !EMAIL_RE.test(email)) {
       return json({ error: "Please enter a valid email address." }, 400);

@@ -10,7 +10,7 @@ Inventory reconciled with owner-supplied deployment evidence on 27/11/2026. Thes
 | --- | --- | --- | --- | --- | --- |
 | `blog-aggregate` | Reads provider blog feeds and upserts `provider_blog_posts` | Daily pg_cron job `aggregate-provider-blogs` | Service-role credential, checked in code | 12 | 27/11/2026 03:03 UTC |
 | `provider-test-image-sync` | Copies provider product images into the `provider-test-images` bucket and links them on `provider_tests` (modes `pair`, `rehost`, `og`) | Manual | `x-mhc-sync-secret` header against Vault `mhc_sync_secret`, through `_shared/mhc-auth.ts` | 8 | 27/11/2026 21:01 UTC |
-| `landing-signup` | Public signup form and confirmation email; writes `landing_signups` | Public form | Anonymous; `verify_jwt = false`; per-address rate limit | 4 | 27/11/2026 03:01 UTC |
+| `landing-signup` | Public signup form and confirmation email; writes `landing_signups` | Public form | Anonymous; `verify_jwt = false`; per-address rate limit | 7 | 17/12/2026 |
 | `mhc-edge-sync` | Refreshes exact EDGE product prices through shared provider upsert; confirms 404/410 before deactivation and logs `scrape_runs` | Six-hourly pg_cron `mhc-edge` (minute 32) and admin manual price-sync queue | `verify_jwt = false`; `x-mhc-sync-secret` checked against Vault by `_shared/mhc-auth.ts` | 1 | 27/11/2026 (owner deployed; success at 21:36 UTC) |
 | `mhc-biomarker-extract` | Biomarker extraction helper | Manual | Service-role bearer | 16 | 15/08/2026 |
 
@@ -18,7 +18,7 @@ Reference copies (MD5 of `index.ts`):
 
 - `blog-aggregate/index.ts` `5928d11a0ff8364567e517567d154231` (entry point only; the deployed bundle also carries its own `_shared/blog/sources.ts`)
 - `provider-test-image-sync/index.ts` `4713b40c9b2533b5e315891621e58278`
-- `landing-signup/index.ts` `0a19d6b3e6023ab6b8e19762e23a79e4` (**not yet deployed**: 16/12/2026 copy with the shared hourly email cap; the deployed version 4 is `244fb91eeee9c441163506c3338f34a9`, in git history)
+- `landing-signup/index.ts` `9b784ac06f58d1e8bd288d72894d252b` (deployed version 7 on 17/12/2026: the shared hourly email cap plus the first-name rule; the 16/12/2026 copy `0a19d6b3e6023ab6b8e19762e23a79e4` and version 4 `244fb91eeee9c441163506c3338f34a9` are in git history)
 
 - `mhc-edge-sync/index.ts` `470ad942d0d9c8a0172ae9a2a74c5da3`
 
@@ -69,4 +69,8 @@ The owner lists these for deletion from the Supabase dashboard's **Edge Function
 - `generate-test-descriptions`
 ### Changes on 16/12/2026 (penetration test)
 
-- `landing-signup`: the reference copy now caps confirmation emails at 60 an hour across all callers through `_shared/rate-limit.ts` (`outboundEmailAllowed`, counter `landing-signup-email-global` in `public.rate_limit_hit`). Above the cap the signup is still stored, the email is skipped and a warning is logged. This copy is **awaiting an owner deploy**: the function has no folder under `supabase/functions`, so it cannot be deployed from the repository. Deploy it together with `_shared/rate-limit.ts` and `_shared/client-ip.ts`.
+- `landing-signup`: the reference copy now caps confirmation emails at 60 an hour across all callers through `_shared/rate-limit.ts` (`outboundEmailAllowed`, counter `landing-signup-email-global` in `public.rate_limit_hit`). Above the cap the signup is still stored, the email is skipped and a warning is logged. The function has no folder under `supabase/functions`, so it cannot be deployed from the repository; it was deployed by the owner as version 7 on 17/12/2026 together with `_shared/rate-limit.ts` and `_shared/client-ip.ts`.
+
+### Changes on 17/12/2026 (first-name rule)
+
+- `landing-signup`: deployed version 7. The confirmation email greets the visitor by name and goes to a caller-supplied address, so the name can no longer carry a message. `firstNameOrNull` accepts only words of letters in any language, each word joining parts with one hyphen or apostrophe, at most three words and 30 characters; digits, dots, `@`, slashes and other symbols are rejected, so a name cannot hold a web address, email address or phone number. A rejected name returns 400 with "Please enter your first name using letters only." The reference copy `docs/edge-functions-outside-repo/landing-signup/index.ts` matches the deployed source (MD5 `9b784ac06f58d1e8bd288d72894d252b`).
