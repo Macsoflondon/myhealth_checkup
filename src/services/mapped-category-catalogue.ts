@@ -122,6 +122,7 @@ export function mappedCategoryTestsQueryOptions(
             ),
           ).flatMap((row) => mapProviderTestRowVariants(row, badgeColor));
         },
+        { shared: true },
       ),
     staleTime: 5 * 60 * 1000,
   });

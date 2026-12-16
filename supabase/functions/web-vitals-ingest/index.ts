@@ -4,6 +4,7 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { z } from "npm:zod";
+import { beaconAllowed, overLimitResponse } from "./limit.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -43,6 +44,14 @@ Deno.serve(async (req) => {
     });
   }
 
+  const supabase = createClient(url, serviceKey, {
+    auth: { persistSession: false },
+  });
+  // 30 beacons a minute per address; the key is a keyed hash, never the IP.
+  if (!(await beaconAllowed(supabase, req.headers, serviceKey))) {
+    return overLimitResponse(corsHeaders);
+  }
+
   let body: unknown;
   try {
     body = await req.json();
@@ -71,9 +80,6 @@ Deno.serve(async (req) => {
     );
   }
 
-  const supabase = createClient(url, serviceKey, {
-    auth: { persistSession: false },
-  });
   const { error } = await supabase
     .from("web_vitals")
     .insert(parsed.data.samples);

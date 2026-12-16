@@ -5,11 +5,6 @@ import {
 } from "@/components/common/catalogue-route-status";
 import { buildRouteHead } from "@/lib/seo/route-head";
 import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
-import {
-  libraryCategoriesQuery,
-  libraryEntryQuery,
-  libraryPagesQuery,
-} from "@/services/BiomarkerLibraryService";
 
 const BiomarkerDatabasePage = lazy(
   () => import("@/pages/BiomarkerDatabasePage"),
@@ -29,6 +24,9 @@ export const Route = createFileRoute("/biomarker-database")({
   loaderDeps: ({ search }) => search,
   loader: async ({ context, deps }) => {
     const { queryClient } = context;
+    // The library service loads with this route, not in every page's entry script.
+    const { libraryCategoriesQuery, libraryEntryQuery, libraryPagesQuery } =
+      await import("@/services/BiomarkerLibraryService");
     // Server-rendered first page keeps the library crawlable; failures fall
     // back to client fetching rather than breaking the page.
     await Promise.allSettled([

@@ -50,7 +50,11 @@ export const getRouter = () => {
       queryState: JSON.stringify(
         dehydrate(queryClient, {
           shouldDehydrateMutation: () => false,
-          shouldDehydrateQuery: (query) => query.state.status === "success",
+          // view-pricing is an input of the catalogue queries, never read by a
+          // component, so it is not embedded in the page.
+          shouldDehydrateQuery: (query) =>
+            query.state.status === "success" &&
+            query.queryKey[0] !== "view-pricing",
         }),
       ),
     }),

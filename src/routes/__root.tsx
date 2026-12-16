@@ -23,7 +23,6 @@ import { HelmetProvider } from "react-helmet-async";
 
 import appCss from "../styles.css?url";
 import montserrat400Url from "@fontsource-variable/montserrat/files/montserrat-latin-wght-normal.woff2?url";
-import { Toaster as Sonner } from "@/components/ui/sonner";
 import { AuthProvider } from "@/context/AuthContext";
 import { SessionSecurityProvider } from "@/components/security/SessionSecurityProvider";
 import { ScrollToTop } from "@/components/common/ScrollToTop";
@@ -31,7 +30,6 @@ import FloatingNavDock from "@/components/common/FloatingNavDock";
 import { GlobalHreflang } from "@/components/seo/GlobalHreflang";
 import TestPageViewTracker from "@/components/analytics/TestPageViewTracker";
 import GlobalPageBackground from "@/components/layout/GlobalPageBackground";
-import { AutoTranslatePage } from "@/components/i18n/AutoTranslatePage";
 import { GlobalComparisonBar } from "@/components/compare/GlobalComparisonBar";
 import {
   SiteAssistant,
@@ -44,34 +42,57 @@ import { COOKIEBOT_SCRIPT_ID, loadCookiebotWhenIdle } from "@/lib/consent";
 import { isTrackingFreePath } from "@/lib/security-headers";
 import { AutoReveal } from "@/components/common/AutoReveal";
 
-// The Radix toast renderer (and its dismissable-layer and collection code)
-// loads once the browser is idle instead of in the entry script. Nothing is
-// lost before it mounts: useToast() keeps toasts in a module-level store that
-// the renderer reads when it subscribes. Sonner stays eager because its
-// Toaster drops toasts fired before it mounts.
+// Code that is only needed after the page is interactive loads once the
+// browser is idle, or at the first tap or key press, instead of in the entry
+// script: both toast renderers and the page translator.
+// The Radix renderer loses nothing before it mounts (useToast() keeps toasts
+// in a module-level store). Sonner drops toasts fired before its Toaster
+// mounts, so it mounts no later than the first interaction, and nothing in
+// the entry script calls it at load.
 const LazyToaster = lazy(() =>
   import("@/components/ui/toaster").then((m) => ({ default: m.Toaster })),
 );
+const LazySonner = lazy(() =>
+  import("@/components/ui/sonner").then((m) => ({ default: m.Toaster })),
+);
+const LazyAutoTranslatePage = lazy(() =>
+  import("@/components/i18n/AutoTranslatePage").then((m) => ({
+    default: m.AutoTranslatePage,
+  })),
+);
 
-function DeferredToaster() {
+function useAfterInteractive(): boolean {
   const [ready, setReady] = useState(false);
   useEffect(() => {
+    const go = () => setReady(true);
     const idle =
       window.requestIdleCallback ??
       ((cb: () => void) => window.setTimeout(cb, 1500));
-    const id = idle(() => setReady(true), { timeout: 4000 });
+    const id = idle(go, { timeout: 4000 });
+    const events = ["pointerdown", "keydown"] as const;
+    for (const name of events)
+      window.addEventListener(name, go, { once: true, passive: true });
     return () => {
       if (window.cancelIdleCallback && typeof id === "number")
         window.cancelIdleCallback(id);
+      for (const name of events) window.removeEventListener(name, go);
     };
   }, []);
+  return ready;
+}
+
+function DeferredAfterInteractive() {
+  const ready = useAfterInteractive();
   if (!ready) return null;
   return (
     <Suspense fallback={null}>
       <LazyToaster />
+      <LazySonner />
+      <LazyAutoTranslatePage />
     </Suspense>
   );
 }
+
 
 const ORG_JSONLD = JSON.stringify({
   "@context": "https://schema.org",
@@ -182,7 +203,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           hrefLang: "x-default",
           href: "https://myhealthcheckup.co.uk/",
         },
-        { rel: "dns-prefetch", href: "https://storage.googleapis.com" },
       ],
       scripts: [
         // Cookiebot is not in the server-rendered head. RootShell loads
@@ -270,15 +290,13 @@ function RootComponent() {
         <AuthProvider>
           <SessionSecurityProvider>
             <HelmetProvider>
-              <DeferredToaster />
-              <Sonner />
+              <DeferredAfterInteractive />
               <ScrollToTop />
               {!isAdminArea && <GlobalPageBackground />}
               <GlobalHreflang />
               <TestPageViewTracker />
               {!isAdminArea && <FloatingNavDock />}
               <SiteAssistant />
-              <AutoTranslatePage />
               {!isAdminArea && <AutoReveal />}
               {!isAdminArea && <GlobalComparisonBar />}
               <div

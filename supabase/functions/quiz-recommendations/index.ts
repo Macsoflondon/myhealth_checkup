@@ -1,4 +1,8 @@
 import { clientIp as trustedClientIp } from "../_shared/client-ip.ts";
+import {
+  invalidJsonResponse,
+  readJsonBody,
+} from "../_shared/request-body.ts";
 /* eslint-disable @typescript-eslint/no-explicit-any -- TODO: type properly; inherited from upstream merge 2026-07-10 */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -54,8 +58,15 @@ Deno.serve(async (req) => {
   // Rate limit deferred until after supabase client is created (persistent store)
   const clientIp = trustedClientIp(req.headers) ?? "unknown";
 
+  const jsonBody = await readJsonBody(req);
+  if (!jsonBody.ok) return invalidJsonResponse(corsHeaders);
+
   try {
-    const body = await req.json();
+    // deno-lint-ignore no-explicit-any
+    const body: any =
+      jsonBody.value && typeof jsonBody.value === "object"
+        ? jsonBody.value
+        : {};
 
     // ── Input validation & sanitisation ──
     const MAX_STR = 100;

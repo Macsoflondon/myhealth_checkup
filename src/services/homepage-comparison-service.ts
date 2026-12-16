@@ -100,7 +100,7 @@ export async function getHomepageComparisonPanels(): Promise<
           : row;
       }),
     }));
-  });
+  }, { shared: true });
 }
 
 export function buildHomepageComparisonPanels(

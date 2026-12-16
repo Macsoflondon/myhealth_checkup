@@ -849,7 +849,7 @@ export const UniversalTestDetailModal: React.FC<{
 // ─── Card ────────────────────────────────────────────────────────────────────
 export interface UniversalTestCardProps {
   test: UniversalTestData;
-  priority?: boolean;
+  priority?: boolean | "eager";
   imageSizes?: string;
   /** Display-only title override. The underlying catalogue name remains unchanged. */
   headline?: string;

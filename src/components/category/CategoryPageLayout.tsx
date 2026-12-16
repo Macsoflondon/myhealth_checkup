@@ -17,6 +17,8 @@ const isFromPriceLabel = (value: string) => /^from\s+/i.test(value.trim());
 import type { CollectionVariant } from "@/lib/collectionVariants";
 import { baseTestId } from "@/lib/collectionVariants";
 import { useTestDetailsByIds } from "@/hooks/queries/useTestDetailsByIds";
+import { firstScreenDetailIds } from "@/lib/first-screen-details";
+import { useHydrated } from "@tanstack/react-router";
 import { normalizeBiomarkers } from "@/utils/normalize-biomarkers";
 
 /* ───────── Types ───────── */
@@ -121,14 +123,27 @@ export function CategoryPageLayout({
   const { getRating } = useProviderRatings();
   const [sort, setSort] = useState("popular");
   const [compared, setCompared] = useState<CategoryTestItem[]>([]);
-  const details = useTestDetailsByIds(
-    tests
+  // First-screen details arrive with the page (same key as the route's
+  // prefetch); the remaining cards fetch theirs once the page is interactive.
+  const hydrated = useHydrated();
+  const firstScreenIds = useMemo(() => firstScreenDetailIds(tests), [tests]);
+  const laterIds = useMemo(() => {
+    if (!hydrated) return [];
+    const first = new Set(firstScreenIds);
+    return tests
       .filter(
         (test) =>
           test.detailsDeferred &&
+          !first.has(String(test.id)) &&
           (activeFilter === "All" || test.tag === activeFilter),
       )
-      .map((test) => String(test.id)),
+      .map((test) => String(test.id));
+  }, [hydrated, tests, firstScreenIds, activeFilter]);
+  const firstScreenDetails = useTestDetailsByIds(firstScreenIds);
+  const laterDetails = useTestDetailsByIds(laterIds);
+  const details = useMemo(
+    () => ({ ...laterDetails, ...firstScreenDetails }),
+    [laterDetails, firstScreenDetails],
   );
   const hydratedTests = useMemo(
     () =>
@@ -305,7 +320,10 @@ export function CategoryPageLayout({
                 {filtered.map((test, index) => (
                   <UnifiedTestCard
                     key={test.id}
-                    priority={index < 2}
+                    // The largest first-screen picture is one of the first
+                    // two rows of cards (which one depends on the photos), so
+                    // none of them is lazy; only the first is high priority.
+                    priority={index === 0 ? true : index < 6 ? "eager" : false}
                     imageSizes="(min-width: 1280px) 313px, (min-width: 1024px) calc((100vw - 136px) / 3 - 58px), (min-width: 640px) calc((100vw - 68px) / 2 - 58px), calc(100vw - 90px)"
                     category={categoryAccent ?? test.tag}
                     categoryColor={

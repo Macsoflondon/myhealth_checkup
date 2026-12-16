@@ -8,7 +8,7 @@ import type { CollectionVariant } from "@/lib/collectionVariants";
 
 /* ───────── Backwards-compatible props ───────── */
 export interface UnifiedTestCardProps {
-  priority?: boolean;
+  priority?: boolean | "eager";
   imageSizes?: string;
   category: string;
   categoryColor?: string;

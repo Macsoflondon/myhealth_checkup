@@ -62,12 +62,14 @@ describe("lightweight catalogue pools", () => {
     expect(columns).not.toContain("description");
   });
   it("route variants share one real test-details identifier", () => {
+    const a = "11111111-1111-4111-8111-111111111111";
+    const b = "22222222-2222-4222-8222-222222222222";
     const options = testDetailsQueryOptions([
-      "a::clinic",
-      "a::home_kit",
-      "b",
-      "a",
+      `${a}::clinic`,
+      `${a}::home_kit`,
+      b,
+      a,
     ]);
-    expect(options.queryKey).toEqual(["test-details", ["a", "b"]]);
+    expect(options.queryKey).toEqual(["test-details", [a, b]]);
   });
 });

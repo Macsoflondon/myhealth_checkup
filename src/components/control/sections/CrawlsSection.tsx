@@ -4,7 +4,10 @@ import { SectionShell, StatCard, HealthDot } from "../SectionShell";
 import { Loader2, RefreshCw, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
 import { edgeInvoke } from "@/lib/edgeInvoke";
+import { runPromotion } from "@/lib/admin/promotion.functions";
+import type { PromotionRunResult } from "@/lib/admin/promotion-result";
 import { PriceSyncPanel } from "../PriceSyncPanel";
 
 interface ScrapeRow {
@@ -37,6 +40,8 @@ export default function CrawlsSection() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [runningJob, setRunningJob] = useState<string | null>(null);
+  const [promotion, setPromotion] = useState<PromotionRunResult | null>(null);
+  const promote = useServerFn(runPromotion);
 
   const load = useCallback(async () => {
     const [{ data: runs, error: runsError }, { data: live, error: liveError }] =
@@ -130,9 +135,26 @@ export default function CrawlsSection() {
           <Button
             onClick={() => {
               setRunningJob("promote");
-              void trigger("Promotion", () =>
-                edgeInvoke("promote-provider-tests"),
-              ).finally(() => setRunningJob(null));
+              setPromotion(null);
+              // Goes through the admin server path: the job itself accepts
+              // the service role only, so a browser call is always refused.
+              void promote()
+                .then((result) => setPromotion(result))
+                .catch(() =>
+                  setPromotion({
+                    ok: false,
+                    status: null,
+                    processed: 0,
+                    masterCreated: 0,
+                    mappingsUpserted: 0,
+                    skipped: 0,
+                    errorCount: 0,
+                    message:
+                      "Promotion was refused. Sign in again with your two-step code and retry.",
+                  }),
+                )
+                .then(() => load())
+                .finally(() => setRunningJob(null));
             }}
             disabled={runningJob === "promote"}
             variant="outline"
@@ -154,6 +176,21 @@ export default function CrawlsSection() {
           className="mb-6 rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive"
         >
           Crawl data could not be loaded: {loadError}
+        </div>
+      )}
+      {promotion && (
+        <div
+          role="status"
+          className={`mb-6 rounded-xl border px-4 py-3 text-sm ${
+            promotion.ok
+              ? "border-border bg-card text-foreground"
+              : "border-destructive/40 bg-destructive/10 text-destructive"
+          }`}
+        >
+          <p className="font-semibold">
+            {promotion.ok ? "Promotion finished" : "Promotion did not finish cleanly"}
+          </p>
+          <p className="mt-1">{promotion.message}</p>
         </div>
       )}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">

@@ -3,6 +3,7 @@ import { categoryTestsQueryOptions } from "./category-catalogue";
 import { mappedCategoryTestsQueryOptions } from "./mapped-category-catalogue";
 import { findMappedWellnessCategory } from "@/config/mappedCategories";
 import { testDetailsQueryOptions } from "@/hooks/queries/useTestDetailsByIds";
+import { firstScreenDetailIds } from "@/lib/first-screen-details";
 
 export const LISTING_CATEGORIES: Record<string, string> = {
   "/tests/heart": "heart",
@@ -58,12 +59,9 @@ export async function prefetchPublicListing(
           )
         : categoryTestsQueryOptions(queryClient, canonical, subcategory),
     );
+    // Heavy prose for the first screen only; the layout loads the rest after hydration.
     await queryClient.ensureQueryData(
-      testDetailsQueryOptions(
-        tests
-          .filter((test) => test.detailsDeferred)
-          .map((test) => String(test.id)),
-      ),
+      testDetailsQueryOptions(firstScreenDetailIds(tests)),
     );
     return;
   }

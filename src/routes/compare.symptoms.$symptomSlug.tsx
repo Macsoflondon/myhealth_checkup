@@ -1,13 +1,18 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { buildRouteHead, DEFAULT_SHARE_IMAGE_URL } from "@/lib/seo/route-head";
 import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
-import { symptomPages } from "@/data/symptomPages";
 
 const SymptomDetailPage = lazy(() => import("@/pages/SymptomDetailPage"));
 
 export const Route = createFileRoute("/compare/symptoms/$symptomSlug")({
-  head: ({ params }) => {
-    const symptom = symptomPages.find((s) => s.slug === params.symptomSlug);
+  // The page data loads with this route, not in every page's entry script.
+  loader: async ({ params }) => {
+    const { symptomPages } = await import("@/data/symptomPages");
+    const match = symptomPages.find((s) => s.slug === params.symptomSlug);
+    return { name: match?.name ?? null };
+  },
+  head: ({ params, loaderData }) => {
+    const symptom = loaderData?.name ? { name: loaderData.name } : undefined;
     const name = symptom?.name ?? "your symptom";
 
     return buildRouteHead({

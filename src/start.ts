@@ -16,6 +16,10 @@ import {
   applySecurityHeadersForRequest,
   createCspNonce,
 } from "./lib/security-headers";
+import {
+  isPageMethodAllowed,
+  methodNotAllowedResponse,
+} from "./lib/page-methods";
 
 const errorMiddleware = createMiddleware().server(async ({ next }) => {
   try {
@@ -55,6 +59,19 @@ const securityHeadersMiddleware = createMiddleware().server(
   },
 );
 
+// Page routes used to render for any method (PUT / returned the home page).
+// Only GET and HEAD reach the router now; /api routes and server functions
+// are untouched.
+const pageMethodMiddleware = createMiddleware().server(
+  async ({ next, request, handlerType }) => {
+    const { pathname } = new URL(request.url);
+    if (!isPageMethodAllowed(request.method, pathname, handlerType)) {
+      return methodNotAllowedResponse();
+    }
+    return next();
+  },
+);
+
 // Start installs this automatically when src/start.ts is absent; defining the
 // file opts out, so re-add it explicitly to keep server functions protected
 // from cross-site requests.
@@ -66,6 +83,7 @@ export const startInstance = createStart(() => ({
   functionMiddleware: [attachSupabaseAuth],
   requestMiddleware: [
     securityHeadersMiddleware,
+    pageMethodMiddleware,
     errorMiddleware,
     csrfMiddleware,
   ],

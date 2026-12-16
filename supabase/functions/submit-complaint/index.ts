@@ -1,9 +1,12 @@
 import { clientIp as trustedClientIp } from "../_shared/client-ip.ts";
+import { outboundEmailAllowed } from "../_shared/rate-limit.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 import { Resend } from "https://esm.sh/resend@2.0.0";
 
 const RATE_LIMIT_MAX = 5; // max submissions per IP
 const RATE_LIMIT_WINDOW_MIN = 60; // minutes
+// One shared budget for acknowledgements, whoever asks: the address is caller-supplied.
+const ACK_HOURLY_CAP = 30;
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -158,13 +161,28 @@ Deno.serve(async (req: Request) => {
       html,
     });
 
-    // Consumer acknowledgement
+    // Consumer acknowledgement, within the shared hourly budget. The complaint
+    // itself has already reached the compliance inbox above.
+    const ackAllowed =
+      supabaseUrl && serviceKey
+        ? await outboundEmailAllowed(
+            createClient(supabaseUrl, serviceKey),
+            "submit-complaint",
+            ACK_HOURLY_CAP,
+          )
+        : false;
+    if (!ackAllowed) {
+      console.warn(
+        `[submit-complaint] hourly acknowledgement cap reached, ${reference} delivered to compliance, acknowledgement skipped`,
+      );
+      return json({ ok: true, reference });
+    }
     await resend.emails.send({
       from: "myhealth checkup <support@myhealthcheckup.co.uk>",
       to: [email],
       subject: `We've received your submission (ref ${reference})`,
       html: `
-        <p>Hello ${esc(name)},</p>
+        <p>Hello,</p>
         <p>Thank you for contacting myhealth checkup. Your reference is
            <strong>${reference}</strong>.</p>
         <p>Under our published service level:</p>

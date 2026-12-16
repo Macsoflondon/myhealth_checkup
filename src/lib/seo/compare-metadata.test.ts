@@ -22,7 +22,11 @@ interface HeadResult {
   readonly links?: readonly { rel?: string; href?: string }[];
 }
 
-type HeadFn = (ctx: { params: Record<string, string> }) => HeadResult;
+type HeadFn = (ctx: {
+  params: Record<string, string>;
+  loaderData?: unknown;
+}) => HeadResult;
+type LoaderFn = (ctx: { params: Record<string, string> }) => Promise<unknown>;
 
 const readHead = (
   route: unknown,
@@ -31,6 +35,20 @@ const readHead = (
   const head = (route as { options: { head?: HeadFn } }).options.head;
   expect(head, "route is missing a head() definition").toBeTypeOf("function");
   return (head as HeadFn)({ params });
+};
+
+/** Detail routes name the page from loader data, as the router supplies it. */
+const readLoadedHead = async (
+  route: unknown,
+  params: Record<string, string>,
+): Promise<HeadResult> => {
+  const { head, loader } = (
+    route as { options: { head?: HeadFn; loader?: LoaderFn } }
+  ).options;
+  expect(head, "route is missing a head() definition").toBeTypeOf("function");
+  expect(loader, "route is missing a loader").toBeTypeOf("function");
+  const loaderData = await (loader as LoaderFn)({ params });
+  return (head as HeadFn)({ params, loaderData });
 };
 
 const metaValue = (
@@ -45,14 +63,22 @@ const comparePages: readonly { path: string; head: HeadResult }[] = [
   { path: "/compare", head: readHead(CompareIndexRoute) },
   { path: "/compare/goals", head: readHead(CompareGoalsIndexRoute) },
   { path: "/compare/symptoms", head: readHead(CompareSymptomsIndexRoute) },
-  ...goalPages.map((goal) => ({
-    path: `/compare/goals/${goal.slug}`,
-    head: readHead(CompareGoalDetailRoute, { goalSlug: goal.slug }),
-  })),
-  ...symptomPages.map((symptom) => ({
-    path: `/compare/symptoms/${symptom.slug}`,
-    head: readHead(CompareSymptomDetailRoute, { symptomSlug: symptom.slug }),
-  })),
+  ...(await Promise.all(
+    goalPages.map(async (goal) => ({
+      path: `/compare/goals/${goal.slug}`,
+      head: await readLoadedHead(CompareGoalDetailRoute, {
+        goalSlug: goal.slug,
+      }),
+    })),
+  )),
+  ...(await Promise.all(
+    symptomPages.map(async (symptom) => ({
+      path: `/compare/symptoms/${symptom.slug}`,
+      head: await readLoadedHead(CompareSymptomDetailRoute, {
+        symptomSlug: symptom.slug,
+      }),
+    })),
+  )),
 ];
 
 describe("compare page metadata", () => {

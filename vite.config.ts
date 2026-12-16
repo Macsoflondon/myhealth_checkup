@@ -9,6 +9,7 @@ import { mcpPlugin } from "@lovable.dev/mcp-js/stacks/supabase/vite";
 import type { IncomingMessage } from "node:http";
 import type { Plugin } from "vite";
 import { articleImageVariants } from "./plugins/article-image-variants";
+import { visualizer } from "rollup-plugin-visualizer";
 
 const isClientAbortError = (error: unknown): boolean =>
   error instanceof Error &&
@@ -51,6 +52,21 @@ export default defineConfig({
     plugins: [
       articleImageVariants(),
       clientAbortBoundary(),
+      // Bundle analysis on demand: ANALYZE=/tmp/stats bunx vite build
+      ...(process.env["ANALYZE"]
+        ? [
+            {
+              ...(visualizer({
+                template: "raw-data",
+                filename: `${process.env["ANALYZE"]}.json`,
+                gzipSize: true,
+              }) as Plugin),
+              // The browser bundle only; the server build would overwrite it.
+              applyToEnvironment: (environment) =>
+                environment.name === "client",
+            } satisfies Plugin,
+          ]
+        : []),
       mcpPlugin(),
       // Anonymous, read-only catalogue server: supabase/functions/mcp-public
       mcpPlugin({

@@ -1,4 +1,3 @@
-import { educationalCatalogueQuery } from "@/services/educational-test-catalogue";
 import { createFileRoute } from "@tanstack/react-router";
 import { buildRouteHead } from "@/lib/seo/route-head";
 import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
@@ -8,7 +7,12 @@ const FemaleHormonesTestPage = lazy(
 );
 
 export const Route = createFileRoute("/test/female-hormones")({
-  loader: ({ context }) => context.queryClient.ensureQueryData(educationalCatalogueQuery),
+  // The catalogue service loads with this route, not in every page's entry script.
+  loader: async ({ context }) => {
+    const { educationalCatalogueQuery } =
+      await import("@/services/educational-test-catalogue");
+    return context.queryClient.ensureQueryData(educationalCatalogueQuery);
+  },
   head: () =>
     buildRouteHead({
       title: "Female hormone blood tests compared | myhealth checkup",

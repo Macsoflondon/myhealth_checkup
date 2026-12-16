@@ -48,7 +48,7 @@ export async function getHomepageShowcaseTests() {
       category: test.category_primary,
       canonical_category: test.category_primary,
     }));
-  });
+  }, { shared: true });
 }
 
 export type HomepageShowcaseTest = Awaited<

@@ -1,4 +1,5 @@
 import { clientIp as trustedClientIp } from "../_shared/client-ip.ts";
+import { outboundEmailAllowed } from "../_shared/rate-limit.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 import { Resend } from "https://esm.sh/resend@2.0.0";
 
@@ -20,6 +21,8 @@ interface SubscribeBody {
 
 const RATE_LIMIT_MAX = 5; // max signups per IP
 const RATE_LIMIT_WINDOW_MIN = 60; // minutes
+// One shared budget for welcome emails, whoever asks: the address is caller-supplied.
+const EMAIL_HOURLY_CAP = 60;
 
 Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") {
@@ -105,7 +108,19 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
     // Best-effort welcome email (non-blocking failure)
     const resendKey = Deno.env.get("RESEND_API_KEY");
-    if (resendKey) {
+    const emailAllowed =
+      Boolean(resendKey) &&
+      (await outboundEmailAllowed(
+        supabase,
+        "newsletter-subscribe",
+        EMAIL_HOURLY_CAP,
+      ));
+    if (resendKey && !emailAllowed) {
+      console.warn(
+        "newsletter-subscribe: hourly email cap reached, signup stored, welcome email skipped",
+      );
+    }
+    if (resendKey && emailAllowed) {
       try {
         const resend = new Resend(resendKey);
         await resend.emails.send({

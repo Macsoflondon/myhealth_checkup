@@ -15,6 +15,10 @@ import {
   type MappingRef,
   type MasterRow,
 } from "./match.ts";
+import {
+  authAdminProbe,
+  isServiceRoleCaller,
+} from "../_shared/service-role-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -59,8 +63,10 @@ Deno.serve(
 
   // Auth: require service-role bearer (cron/internal calls). Admin JWTs go through
   // run-all-scrapers / scrape-and-verify, which call this with the service key.
+  // The site server's key string can differ from this function's own, so the
+  // shared check also accepts a bearer the Auth admin API confirms as service role.
   const authHeader = req.headers.get("Authorization") ?? "";
-  if (authHeader !== `Bearer ${serviceKey}`) {
+  if (!(await isServiceRoleCaller(authHeader, serviceKey, authAdminProbe(url)))) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), {
       status: 401,
       headers: { ...corsHeaders, "Content-Type": "application/json" },

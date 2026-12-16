@@ -1,6 +1,16 @@
 import { useEffect, useCallback, useRef } from "react";
 import { useAuth } from "@/context/AuthContext";
-import { toast } from "sonner";
+
+// Sonner loads when a session notice is actually shown (after minutes of
+// inactivity), not with the entry script of every page.
+async function notify(
+  kind: "warning" | "info",
+  message: string,
+  options: { description: string; duration: number },
+): Promise<void> {
+  const { toast } = await import("sonner");
+  toast[kind](message, options);
+}
 
 /**
  * UK Cyber Essentials Compliance: Idle Session Timeout
@@ -57,7 +67,7 @@ export function useIdleSessionTimeout(
       onTimeout();
     }
 
-    toast.warning("Session expired due to inactivity", {
+    void notify("warning", "Session expired due to inactivity", {
       description: "You have been logged out for security.",
       duration: 5000,
     });
@@ -70,7 +80,7 @@ export function useIdleSessionTimeout(
       onWarning();
     }
 
-    toast.info("Session expiring soon", {
+    void notify("info", "Session expiring soon", {
       description:
         "Your session will expire in 2 minutes due to inactivity. Move your mouse or press a key to stay logged in.",
       duration: 10000,
@@ -132,7 +142,7 @@ export function useIdleSessionTimeout(
       } catch {
         /* ignore */
       }
-      toast.warning("Session reached its maximum length", {
+      void notify("warning", "Session reached its maximum length", {
         description: "Please sign in again to continue.",
         duration: 5000,
       });

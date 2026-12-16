@@ -1,4 +1,8 @@
 import { clientIp as trustedClientIp } from "../_shared/client-ip.ts";
+import {
+  invalidJsonResponse,
+  readJsonBody,
+} from "../_shared/request-body.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 
 const corsHeaders = {
@@ -201,6 +205,9 @@ Deno.serve(async (req) => {
     return new Response("ok", { headers: corsHeaders });
   }
 
+  const jsonBody = await readJsonBody(req);
+  if (!jsonBody.ok) return invalidJsonResponse(corsHeaders);
+
   try {
     // Per-IP rate limit (sliding window via api_rate_limits)
     const ip = trustedClientIp(req.headers) ?? "unknown";
@@ -236,7 +243,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    const parsed = BodySchema.safeParse(await req.json());
+    const parsed = BodySchema.safeParse(jsonBody.value);
     if (!parsed.success) {
       return new Response(
         JSON.stringify({ error: parsed.error.flatten().fieldErrors }),
@@ -370,7 +377,7 @@ Deno.serve(async (req) => {
     console.error("popular-test-website-data fatal", error);
     return new Response(
       JSON.stringify({
-        error: error instanceof Error ? error.message : "Unknown error",
+        error: "Unable to load test information. Please try again later.",
       }),
       {
         status: 500,

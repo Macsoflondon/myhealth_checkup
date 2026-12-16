@@ -4,7 +4,7 @@ import Index from "@/pages/Index";
 import {
   FIRST_SLIDE_PRELOAD_HREF,
   FIRST_SLIDE_AVIF_SRCSET,
-} from "@/components/sections/hero-slides";
+} from "@/components/sections/hero-first-slide";
 import { buildRouteHead } from "@/lib/seo/route-head";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 import { homepageComparisonQuery } from "@/lib/homepage-comparison-query";
@@ -13,6 +13,7 @@ import {
   type HomepageShowcaseTest,
 } from "@/services/homepage-test-showcase";
 import { testDetailsQueryOptions } from "@/hooks/queries/useTestDetailsByIds";
+import { selectHomepageTestSections } from "@/lib/homepage-provider-selection";
 
 export const Route = createFileRoute("/")({
   // Seed the same cache read by all three comparison slots before rendering.
@@ -25,10 +26,13 @@ export const Route = createFileRoute("/")({
     const showcase = context.queryClient.getQueryData<HomepageShowcaseTest[]>(
       homepageShowcaseQueryOptions.queryKey,
     );
-    if (showcase?.length)
-      await context.queryClient.prefetchQuery(
-        testDetailsQueryOptions(showcase.map((test) => test.id)),
-      );
+    // Details for the hero strip only, under the key the hero reads. The
+    // lower showcase loads its own after hydration.
+    const hero = showcase?.length
+      ? selectHomepageTestSections(showcase).weekly.map((test) => test.id)
+      : [];
+    if (hero.length)
+      await context.queryClient.prefetchQuery(testDetailsQueryOptions(hero));
   },
   head: () => {
     const base = buildRouteHead({

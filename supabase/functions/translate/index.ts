@@ -1,6 +1,10 @@
 // Edge function: AI-powered batch translation with Supabase caching.
 // Uses Lovable AI Gateway (Gemini) — no user-supplied keys.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import {
+  invalidJsonResponse,
+  readJsonBody,
+} from "../_shared/request-body.ts";
 import { internalErrorResponse } from "../_shared/errors.ts";
 
 const corsHeaders = {
@@ -39,8 +43,14 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS")
     return new Response("ok", { headers: corsHeaders });
 
+  const jsonBody = await readJsonBody(req);
+  if (!jsonBody.ok) return invalidJsonResponse(corsHeaders);
+
   try {
-    const { texts, language } = await req.json();
+    const { texts, language } = (jsonBody.value ?? {}) as {
+      texts?: unknown;
+      language?: string;
+    };
     if (
       !Array.isArray(texts) ||
       !language ||

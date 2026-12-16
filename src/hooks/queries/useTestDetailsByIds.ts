@@ -12,6 +12,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { logger } from "@/lib/logger";
 import { baseTestId } from "@/lib/collectionVariants";
 import { isUuid } from "@/lib/is-uuid";
+import { publicCatalogueRead } from "@/services/public-catalogue-memo";
+
+/** Hand-picked comparisons hold at most five tests; only listing-sized sets are memoised. */
+const MEMO_MIN_IDS = 6;
+const NO_DETAILS: TestDetailsMap = {};
 
 export interface TestDetails {
   description: string | null;
@@ -34,30 +39,43 @@ export function testDetailsQueryOptions(ids: readonly string[]) {
     queryFn: async (): Promise<TestDetailsMap> => {
       if (sortedIds.length === 0) return {};
 
-      const { data: rows, error } = await supabase
-        .from("provider_tests")
-        .select("id, description, biomarkers_list, collection_options")
-        .in("id", sortedIds);
+      const load = async (): Promise<TestDetailsMap> => {
+        const { data: rows, error } = await supabase
+          .from("provider_tests")
+          .select("id, description, biomarkers_list, collection_options")
+          .in("id", sortedIds);
+        if (error) throw error;
 
-      if (error) {
+        const map: TestDetailsMap = {};
+        for (const row of rows ?? []) {
+          map[row.id] = {
+            description:
+              typeof row.description === "string" ? row.description : null,
+            biomarkersList: row.biomarkers_list ?? null,
+            collectionOptions: row.collection_options ?? null,
+          };
+        }
+        return map;
+      };
+
+      try {
+        // Public catalogue prose: on the server a listing's details are read
+        // once per five minutes, not once per request. A failure is not cached.
+        return sortedIds.length >= MEMO_MIN_IDS
+          ? await publicCatalogueRead(
+              `test-details:${sortedIds.join(",")}`,
+              load,
+              { shared: true },
+            )
+          : await load();
+      } catch (error) {
         logger.error("Error fetching test details:", error);
         return {};
       }
-
-      const map: TestDetailsMap = {};
-      for (const row of rows ?? []) {
-        map[row.id] = {
-          description:
-            typeof row.description === "string" ? row.description : null,
-          biomarkersList: row.biomarkers_list ?? null,
-          collectionOptions: row.collection_options ?? null,
-        };
-      }
-      return map;
     },
   };
 }
 
 export function useTestDetailsByIds(ids: readonly string[]): TestDetailsMap {
-  return useQuery(testDetailsQueryOptions(ids)).data ?? {};
+  return useQuery(testDetailsQueryOptions(ids)).data ?? NO_DETAILS;
 }

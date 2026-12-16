@@ -208,7 +208,6 @@ export const buildContentSecurityPolicy = (
       SUPABASE,
       SUPABASE_WS,
       ...thirdParty,
-      "https://storage.googleapis.com",
       ...(preview ? ["ws:", "wss:"] : []),
     ],
     "frame-src": ["'self'", ...thirdParty],

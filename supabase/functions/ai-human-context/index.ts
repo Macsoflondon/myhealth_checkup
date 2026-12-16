@@ -1,6 +1,10 @@
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { createClient } from "npm:@supabase/supabase-js@2.51.0";
 import { generateText } from "npm:ai";
+import {
+  invalidJsonResponse,
+  readJsonBody,
+} from "../_shared/request-body.ts";
 import { z } from "npm:zod";
 import { createOpenAI } from "npm:@ai-sdk/openai";
 import { resolveOpenAiApiKey } from "./configuration.ts";
@@ -643,6 +647,10 @@ Deno.serve(async (req) => {
     return jsonResponse({ error: "Method not allowed" }, 405);
   }
 
+  // A malformed body is refused before any client, rate-limit or log write.
+  const jsonBody = await readJsonBody(req);
+  if (!jsonBody.ok) return invalidJsonResponse(corsHeaders);
+
   const startedAt = Date.now();
   const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
   const supabaseAnonKey =
@@ -666,8 +674,7 @@ Deno.serve(async (req) => {
   const clientKey = await rateLimitClientKey(req.headers, supabaseServiceKey);
 
   try {
-    const rawBody = await req.json();
-    const parsed = requestSchema.safeParse(rawBody);
+    const parsed = requestSchema.safeParse(jsonBody.value);
     if (!parsed.success) {
       return jsonResponse(
         {

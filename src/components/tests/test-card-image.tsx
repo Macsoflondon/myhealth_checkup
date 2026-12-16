@@ -10,7 +10,12 @@ interface TestCardImageProps {
   className?: string;
   displayWidth?: number;
   sizes?: string;
-  priority?: boolean;
+  /**
+   * true: the page's largest first-screen picture (loaded at once, high
+   * priority, one per page). "eager": the rest of the first row (loaded at
+   * once, normal priority). Everything else loads as the visitor nears it.
+   */
+  priority?: boolean | "eager";
 }
 
 /** Intrinsic size hint for the frame (1:1) so the browser reserves space before load. */
@@ -72,7 +77,7 @@ export function TestCardImage({
           width={FRAME_WIDTH}
           height={FRAME_HEIGHT}
           loading={priority ? "eager" : "lazy"}
-          fetchPriority={priority ? "high" : "auto"}
+          fetchPriority={priority === true ? "high" : "auto"}
           decoding="async"
           className="h-full w-full object-contain object-center"
           onError={() => setFailedSource(source)}

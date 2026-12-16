@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 import { Resend } from "https://esm.sh/resend@2.0.0";
 import { clientIp } from "../_shared/client-ip.ts";
+import { outboundEmailAllowed } from "../_shared/rate-limit.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -15,6 +16,8 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const RATE_LIMIT_MAX = 5; // signups per IP
 const RATE_LIMIT_WINDOW_MIN = 60; // minutes
 const MIN_FILL_MS = 1500; // faster than this is a bot
+// One shared budget for confirmation emails, whoever asks: the address is caller-supplied.
+const EMAIL_HOURLY_CAP = 60;
 
 const INTERESTS: Record<string, { label: string; href: string }> = {
   "blood-panels": { label: "Full blood panels", href: `${SITE}/wellness` },
@@ -211,7 +214,15 @@ serve(async (req: Request): Promise<Response> => {
 
     // Best-effort confirmation email. A failure never blocks the signup.
     const resendKey = Deno.env.get("RESEND_API_KEY");
-    if (resendKey) {
+    const emailAllowed =
+      Boolean(resendKey) &&
+      (await outboundEmailAllowed(supabase, "landing-signup", EMAIL_HOURLY_CAP));
+    if (resendKey && !emailAllowed) {
+      console.warn(
+        "landing-signup: hourly email cap reached, signup stored, confirmation email skipped",
+      );
+    }
+    if (resendKey && emailAllowed) {
       try {
         const resend = new Resend(resendKey);
         await resend.emails.send({
