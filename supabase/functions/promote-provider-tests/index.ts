@@ -1,13 +1,20 @@
 // promote-provider-tests
 // Promotes rows from provider_tests into tests_master + provider_test_mapping.
-// Matching order is in ./match.ts: the listing's existing mapping, then an
-// exact name, then a fuzzy match within the same canonical_category, read
-// against every active master. A new tests_master entry is created only when
-// none matches, then the mapping is upserted.
+// Matching order and its guards are in ./match.ts, read against every active
+// master, every mapping and every active listing. A new tests_master entry is
+// created only when none matches; it is named from and mapped to that listing.
 import "https://deno.land/std@0.224.0/dotenv/load.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
-import { normaliseName, pickMaster, type MasterRow } from "./match.ts";
+import {
+  mappedMasterIds,
+  normaliseName,
+  pickMaster,
+  takenMasterIds,
+  type ListingRef,
+  type MappingRef,
+  type MasterRow,
+} from "./match.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -87,25 +94,61 @@ Deno.serve(
     });
   }
 
+  const fail = (msg: string) =>
+    new Response(JSON.stringify({ error: msg }), {
+      status: 500,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  const count = (v: unknown): number | null =>
+    Array.isArray(v) && v.length > 0 ? v.length : null;
+
   // Every active master, oldest first. Matching against a sample of them is
-  // what created duplicate masters in August 2026.
+  // what created duplicate masters in August 2026. Without the full lists a
+  // match could be missed or another listing's mapping overwritten, so a
+  // failed read ends the run.
   const masters: MasterRow[] = [];
   for (let from = 0; ; from += 1000) {
-    const { data: page, error: masterErr } = await supabase
+    const { data: page, error } = await supabase
       .from("tests_master")
-      .select("id,test_name,category,created_at")
+      .select("id,test_name,category,created_at,biomarkers")
       .eq("is_active", true)
       .order("created_at", { ascending: true })
       .order("id", { ascending: true })
       .range(from, from + 999);
-    if (masterErr) {
-      // Without the full list a match could be missed and a copy created.
-      return new Response(JSON.stringify({ error: "master list read failed" }), {
-        status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+    if (error) return fail("master list read failed");
+    for (const m of page ?? [])
+      masters.push({
+        id: String(m.id),
+        test_name: String(m.test_name),
+        category: String(m.category),
+        created_at: String(m.created_at),
+        biomarker_count: count(m.biomarkers),
       });
-    }
-    masters.push(...((page ?? []) as MasterRow[]));
+    if (!page || page.length < 1000) break;
+  }
+
+  const mappings: MappingRef[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data: page, error } = await supabase
+      .from("provider_test_mapping")
+      .select("provider_id,test_master_id,provider_test_uuid,provider_test_id")
+      .order("id", { ascending: true })
+      .range(from, from + 999);
+    if (error) return fail("mapping list read failed");
+    mappings.push(...((page ?? []) as MappingRef[]));
+    if (!page || page.length < 1000) break;
+  }
+
+  const activeListings: ListingRef[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data: page, error } = await supabase
+      .from("provider_tests")
+      .select("id,provider_id,provider_test_id")
+      .eq("is_active", true)
+      .order("id", { ascending: true })
+      .range(from, from + 999);
+    if (error) return fail("listing list read failed");
+    activeListings.push(...((page ?? []) as ListingRef[]));
     if (!page || page.length < 1000) break;
   }
 
@@ -126,23 +169,16 @@ Deno.serve(
         continue;
       }
 
-      // The masters this listing is already mapped to.
-      const { data: mapped, error: mappedErr } = await supabase
-        .from("provider_test_mapping")
-        .select("test_master_id")
-        .eq("provider_id", row.provider_id)
-        .or(
-          `provider_test_uuid.eq.${row.id},provider_test_id.eq."${row.provider_test_id.replace(/["\\]/g, "")}"`,
-        )
-        .limit(50);
-      if (mappedErr) {
-        errors.push({ id: row.id, msg: "mapping read failed" });
-        continue;
-      }
+      const listingCount = row.biomarker_count ?? count(row.biomarkers_list);
       let masterId: string | null = pickMaster(
-        { test_name: row.test_name, canonical_category: row.canonical_category },
+        {
+          test_name: row.test_name,
+          canonical_category: row.canonical_category,
+          biomarker_count: listingCount,
+        },
         masters,
-        (mapped ?? []).map((m) => String(m.test_master_id)),
+        mappedMasterIds(row, mappings),
+        takenMasterIds(row, mappings, activeListings),
       );
 
       if (!masterId) {
@@ -180,6 +216,7 @@ Deno.serve(
           test_name: row.test_name,
           category: row.canonical_category,
           created_at: new Date().toISOString(),
+          biomarker_count: listingCount,
         });
       }
 
@@ -211,6 +248,21 @@ Deno.serve(
         continue;
       }
       mappingsUpserted++;
+      // Later rows of this provider must see this master as held.
+      const held = mappings.find(
+        (m) => m.provider_id === row.provider_id && m.test_master_id === masterId,
+      );
+      if (held) {
+        held.provider_test_uuid = row.id;
+        held.provider_test_id = row.provider_test_id;
+      } else {
+        mappings.push({
+          provider_id: row.provider_id,
+          test_master_id: masterId,
+          provider_test_uuid: row.id,
+          provider_test_id: row.provider_test_id,
+        });
+      }
     } catch (e) {
       errors.push({ id: row.id, msg: String(e) });
     }
