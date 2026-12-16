@@ -1,4 +1,14 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
+import {
+  CONTACT_ACK_ENDPOINT,
+  CONTACT_ACK_HOURLY_CAP,
+  CONTACT_ACK_KEY,
+  CONTACT_VISITOR_ENDPOINT,
+  CONTACT_VISITOR_HOURLY_LIMIT,
+  CONTACT_WINDOW_SECONDS,
+  contactDelivery,
+} from "./contact-limits";
 import {
   contactInputSchema,
   buildContactReference,
@@ -27,9 +37,36 @@ export const submitContactMessage = createServerFn({ method: "POST" })
       );
     }
 
+    const { sharedRateLimit } = await import("@/lib/server/shared-rate-limit");
+    const request = getRequest();
+    const visitor = await sharedRateLimit(request, {
+      endpoint: CONTACT_VISITOR_ENDPOINT,
+      limit: CONTACT_VISITOR_HOURLY_LIMIT,
+      windowSeconds: CONTACT_WINDOW_SECONDS,
+    });
+    // The wider cap is only spent by a visitor within their own limit.
+    const acknowledgements =
+      visitor === "allowed"
+        ? await sharedRateLimit(request, {
+            endpoint: CONTACT_ACK_ENDPOINT,
+            limit: CONTACT_ACK_HOURLY_CAP,
+            windowSeconds: CONTACT_WINDOW_SECONDS,
+            clientKey: CONTACT_ACK_KEY,
+          })
+        : null;
+    const plan = contactDelivery(visitor, acknowledgements);
+    if (!plan.deliver) {
+      throw new Error(
+        `You have sent several messages in the last hour. Please try again later or email ${SUPPORT_INBOX}.`,
+      );
+    }
+    if (!plan.acknowledge) {
+      console.warn("[contact] acknowledgement skipped: limit or counter");
+    }
+
     try {
       const { deliverContactMessage } = await import("./contact.server");
-      await deliverContactMessage(apiKey, data, reference);
+      await deliverContactMessage(apiKey, data, reference, plan.acknowledge);
     } catch (error) {
       console.error("[contact] delivery failed", error);
       throw new Error(

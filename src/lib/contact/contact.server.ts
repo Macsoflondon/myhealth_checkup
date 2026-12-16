@@ -25,11 +25,16 @@ async function sendEmail(
   }
 }
 
-/** Delivers the support notification and the sender acknowledgement. */
+/**
+ * Delivers the support notification and, when allowed, the acknowledgement.
+ * The acknowledgement carries no text the visitor typed, because it is sent
+ * from our address to whatever address the form was given.
+ */
 export async function deliverContactMessage(
   apiKey: string,
   data: ContactInput,
   reference: string,
+  acknowledge: boolean,
 ): Promise<void> {
   const fullName = `${data.firstName} ${data.lastName}`;
 
@@ -52,12 +57,14 @@ export async function deliverContactMessage(
     `,
   });
 
+  if (!acknowledge) return;
+
   await sendEmail(apiKey, {
     from: CONTACT_FROM,
     to: [data.email],
     subject: `We've received your message (ref ${reference})`,
     html: `
-      <p>Hello ${escapeHtml(data.firstName)},</p>
+      <p>Hello,</p>
       <p>Thank you for contacting myhealth checkup. Your reference is
          <strong>${reference}</strong>.</p>
       <p>We aim to respond within two business days. myhealth checkup is an

@@ -350,4 +350,8 @@ Part 5 (12/12/2026), after the owner switched off public sign-up and the GitHub 
 - [ ] 10 follow-up: the 12.5 s desktop LCP in the field was not reproduced in the lab (the hero video does not play in the test browser).
 - [x] 11 Dependency audit: one high (cross-spawn) and three lower fixed within ranges.
 - [ ] Needs a site publish; not checked in a signed-in admin session.
+- [x] 4 sweep: the contact form (site server) now has 5 messages an hour per visitor, 30 acknowledgements an hour in total, and no visitor name in the acknowledgement.
+- [ ] 7 sweep (owner decision): "Verify URLs" on Crawls has the same 401; fixing it needs scrape-and-verify changed and deployed.
+- [ ] 10 sweep (owner decision): provider catalogue and /compare listings still lazy-load every card picture; not measured.
+- [ ] 3 sweep (owner decision): blood-test-analysis, sports-test-recommendations, test-recommendations, encrypt-sensitive-data, provider-scraper and ai-test-mapper answer 500 to malformed JSON, to signed-in callers only.
 
