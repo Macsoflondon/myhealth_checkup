@@ -6,6 +6,10 @@ import { runInNewContext } from "node:vm";
 import { transpileModule, ModuleKind } from "typescript";
 import { describe, expect, it, vi } from "vitest";
 import { clientIp } from "@/lib/mcp/rate-limit";
+import {
+  invalidJsonResponse,
+  readJsonBody,
+} from "../../../../supabase/functions/_shared/request-body";
 
 type Result = { data?: unknown; error?: unknown; count?: number };
 type Handler = (request: Request) => Promise<Response>;
@@ -28,6 +32,8 @@ function loadHandler(name: string, createClient: () => unknown) {
       },
       createClient,
       trustedClientIp: clientIp,
+      readJsonBody,
+      invalidJsonResponse,
       Request,
       Response,
       URL,

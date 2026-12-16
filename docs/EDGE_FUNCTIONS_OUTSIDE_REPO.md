@@ -18,7 +18,7 @@ Reference copies (MD5 of `index.ts`):
 
 - `blog-aggregate/index.ts` `5928d11a0ff8364567e517567d154231` (entry point only; the deployed bundle also carries its own `_shared/blog/sources.ts`)
 - `provider-test-image-sync/index.ts` `4713b40c9b2533b5e315891621e58278`
-- `landing-signup/index.ts` `244fb91eeee9c441163506c3338f34a9`
+- `landing-signup/index.ts` `0a19d6b3e6023ab6b8e19762e23a79e4` (**not yet deployed**: 16/12/2026 copy with the shared hourly email cap; the deployed version 4 is `244fb91eeee9c441163506c3338f34a9`, in git history)
 
 - `mhc-edge-sync/index.ts` `470ad942d0d9c8a0172ae9a2a74c5da3`
 
@@ -67,3 +67,6 @@ The owner lists these for deletion from the Supabase dashboard's **Edge Function
 - `thriva-scraper`
 - `mhc-thriva-scrape`
 - `generate-test-descriptions`
+### Changes on 16/12/2026 (penetration test)
+
+- `landing-signup`: the reference copy now caps confirmation emails at 60 an hour across all callers through `_shared/rate-limit.ts` (`outboundEmailAllowed`, counter `landing-signup-email-global` in `public.rate_limit_hit`). Above the cap the signup is still stored, the email is skipped and a warning is logged. This copy is **awaiting an owner deploy**: the function has no folder under `supabase/functions`, so it cannot be deployed from the repository. Deploy it together with `_shared/rate-limit.ts` and `_shared/client-ip.ts`.

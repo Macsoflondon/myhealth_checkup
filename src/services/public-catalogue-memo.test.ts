@@ -48,19 +48,29 @@ describe("public catalogue memo", () => {
   it("serves a second isolate from the shared cache without reading again", async () => {
     const { cache, store } = fakeCache();
     const load = vi.fn(async () => [{ id: "a", price: 75 }]);
-    expect(await readThroughSharedCache(cache, "heart", load)).toEqual([{ id: "a", price: 75 }]);
-    expect(await readThroughSharedCache(cache, "heart", load)).toEqual([{ id: "a", price: 75 }]);
+    expect(await readThroughSharedCache(cache, "heart", load)).toEqual([
+      { id: "a", price: 75 },
+    ]);
+    expect(await readThroughSharedCache(cache, "heart", load)).toEqual([
+      { id: "a", price: 75 },
+    ]);
     expect(load).toHaveBeenCalledTimes(1);
     expect(store.size).toBe(1);
     // The key is a digest: a long id list never becomes a URL.
-    expect([...store.keys()][0]).toMatch(/^https:\/\/public-catalogue\.invalid\/[0-9a-f]{64}$/);
+    expect([...store.keys()][0]).toMatch(
+      /^https:\/\/public-catalogue\.invalid\/[0-9a-f]{64}$/,
+    );
     await readThroughSharedCache(cache, "thyroid", load);
     expect(load).toHaveBeenCalledTimes(2);
   });
   it("never stores an empty result or a failure in the shared cache", async () => {
     const { cache, store } = fakeCache();
-    expect(await readThroughSharedCache(cache, "a", async () => [])).toEqual([]);
-    expect(await readThroughSharedCache(cache, "b", async () => ({}))).toEqual({});
+    expect(await readThroughSharedCache(cache, "a", async () => [])).toEqual(
+      [],
+    );
+    expect(await readThroughSharedCache(cache, "b", async () => ({}))).toEqual(
+      {},
+    );
     await expect(
       readThroughSharedCache(cache, "c", async () => {
         throw new Error("unavailable");
@@ -69,7 +79,9 @@ describe("public catalogue memo", () => {
     expect(store.size).toBe(0);
   });
   it("falls back to the loader when the shared cache is missing or broken", async () => {
-    expect(await readThroughSharedCache(null, "a", async () => [1])).toEqual([1]);
+    expect(await readThroughSharedCache(null, "a", async () => [1])).toEqual([
+      1,
+    ]);
     const broken: SharedCatalogueCache = {
       match: async () => {
         throw new Error("cache down");
@@ -78,6 +90,8 @@ describe("public catalogue memo", () => {
         throw new Error("cache down");
       },
     };
-    expect(await readThroughSharedCache(broken, "a", async () => [2])).toEqual([2]);
+    expect(await readThroughSharedCache(broken, "a", async () => [2])).toEqual([
+      2,
+    ]);
   });
 });

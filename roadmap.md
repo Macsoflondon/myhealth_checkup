@@ -334,3 +334,20 @@ Part 5 (12/12/2026), after the owner switched off public sign-up and the GitHub 
 - [x] 8 New Lola rows: image copied to storage in the same run; category from the section mapping, otherwise flagged in the run's review items. Deployed.
 - [ ] 8 follow-up (owner): no mapping exists for Lola's "blood-tests" section, so every new Lola row is flagged until one is added.
 - [ ] Not checked in a signed-in admin browser session; site not published.
+
+## Penetration test fixes (16/12/2026)
+- [x] Parity file supabase/migrations/20261216050000_catalogue_repair_and_dedupe_parity.sql written, not executed; cleanup review file marked applied.
+- [x] 1 to 4 Edge functions: web-vitals limit, malformed JSON is 400, hourly email caps, complaint acknowledgement without the name. Deployed and checked.
+- [ ] 4 follow-up (owner): landing-signup is deployed outside the repository; its capped copy is in docs/edge-functions-outside-repo and needs an owner deploy.
+- [x] 5 storage.googleapis.com removed from the CSP and the root route.
+- [x] 6 Page routes answer 405 to non-GET/HEAD.
+- [x] 7 Promotion button goes through an admin server path and shows the result. promote-provider-tests deployed with the shared service-role check; not run.
+- [x] 8 Card details cached on the server, shared edge cache tier, first-screen details only in the HTML.
+- [ ] 8 follow-up (owner decision): /wellness still renders 211 cards on the server (about 2.8 MB of HTML); showing the first cards and loading the rest on request would cut it.
+- [x] 9 Entry script split (sonner, translator, page data out of the entry).
+- [ ] 9 follow-up: the Supabase client (208 KB) and i18next still load on every page.
+- [x] 10 Listing pictures in the first two rows are no longer lazy; hero picture carries its real size.
+- [ ] 10 follow-up: the 12.5 s desktop LCP in the field was not reproduced in the lab (the hero video does not play in the test browser).
+- [x] 11 Dependency audit: one high (cross-spawn) and three lower fixed within ranges.
+- [ ] Needs a site publish; not checked in a signed-in admin session.
+

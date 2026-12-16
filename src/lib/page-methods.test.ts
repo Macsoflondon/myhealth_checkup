@@ -17,9 +17,15 @@ describe("page route methods", () => {
   );
 
   it("leaves /api routes and server functions as they are", () => {
-    expect(isPageMethodAllowed("POST", "/api/public/quiz-event", "router")).toBe(true);
-    expect(isPageMethodAllowed("DELETE", "/api/public/quiz-event", "router")).toBe(true);
-    expect(isPageMethodAllowed("POST", "/_serverFn/abc", "serverFn")).toBe(true);
+    expect(
+      isPageMethodAllowed("POST", "/api/public/quiz-event", "router"),
+    ).toBe(true);
+    expect(
+      isPageMethodAllowed("DELETE", "/api/public/quiz-event", "router"),
+    ).toBe(true);
+    expect(isPageMethodAllowed("POST", "/_serverFn/abc", "serverFn")).toBe(
+      true,
+    );
     expect(isPageMethodAllowed("POST", "/anything", "serverFn")).toBe(true);
   });
 

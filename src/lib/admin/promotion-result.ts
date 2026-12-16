@@ -35,13 +35,29 @@ export function toPromotionResult(
     errorCount: Array.isArray(errors) ? errors.length : 0,
   };
   if (status === null)
-    return { ...result, ok: false, message: "The promotion job could not be reached." };
+    return {
+      ...result,
+      ok: false,
+      message: "The promotion job could not be reached.",
+    };
   if (status === 401 || status === 403)
-    return { ...result, ok: false, message: "The promotion job refused the server's credentials." };
+    return {
+      ...result,
+      ok: false,
+      message: "The promotion job refused the server's credentials.",
+    };
   if (status < 200 || status >= 300 || record["success"] !== true)
-    return { ...result, ok: false, message: `The promotion job answered ${status}. Nothing is reported as promoted.` };
+    return {
+      ...result,
+      ok: false,
+      message: `The promotion job answered ${status}. Nothing is reported as promoted.`,
+    };
   const base = `${result.processed} listings read, ${result.mappingsUpserted} mappings written, ${result.masterCreated} new master tests, ${result.skipped} skipped.`;
   return result.errorCount > 0
-    ? { ...result, ok: false, message: `${base} ${result.errorCount} rows failed (first 20 kept in the job's answer).` }
+    ? {
+        ...result,
+        ok: false,
+        message: `${base} ${result.errorCount} rows failed (first 20 kept in the job's answer).`,
+      }
     : { ...result, ok: true, message: base };
 }

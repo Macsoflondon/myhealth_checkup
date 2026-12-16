@@ -93,7 +93,6 @@ function DeferredAfterInteractive() {
   );
 }
 
-
 const ORG_JSONLD = JSON.stringify({
   "@context": "https://schema.org",
   "@graph": [

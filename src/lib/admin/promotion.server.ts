@@ -5,18 +5,27 @@ import { toPromotionResult, type PromotionRunResult } from "./promotion-result";
  * admin_activity_log. The caller has already been checked for the admin role
  * and a two-step sign-in; the browser cannot call the job itself.
  */
-export async function runPromotionJob(adminUserId: string): Promise<PromotionRunResult> {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+export async function runPromotionJob(
+  adminUserId: string,
+): Promise<PromotionRunResult> {
+  const { supabaseAdmin } =
+    await import("@/integrations/supabase/client.server");
   const url = process.env["SUPABASE_URL"];
   const serviceKey = process.env["SUPABASE_SERVICE_ROLE_KEY"];
   if (!url || !serviceKey)
-    return { ...toPromotionResult(null, null), message: "Promotion is not configured on the server." };
+    return {
+      ...toPromotionResult(null, null),
+      message: "Promotion is not configured on the server.",
+    };
 
   let result: PromotionRunResult;
   try {
     const response = await fetch(`${url}/functions/v1/promote-provider-tests`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${serviceKey}` },
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${serviceKey}`,
+      },
       body: "{}",
       signal: AbortSignal.timeout(120_000),
     });
