@@ -1,6 +1,9 @@
--- PARITY FILE: applied directly to production on the date in the version number.
--- This file records it so the repository matches the live database. It was not executed from here.
--- Count checks inside it reflect production at the time it ran.
+-- Restored verbatim from supabase_migrations.schema_migrations (version 20261214032636, name edge_function_logs_retention_20261214).
+-- md5 of the recorded statements: 446862e1b9335a460b4908a1cf47fac1
+-- Production already records this version as applied, so the migration runner never
+-- re-runs it there. It runs only when a database is built from scratch (preview
+-- branches, local development). See docs/MIGRATION_RECONCILIATION.md.
+
 -- Keep edge function invocation logs for 30 days once the logging wrapper is live.
 select cron.schedule(
   'cleanup-edge-function-logs-weekly',

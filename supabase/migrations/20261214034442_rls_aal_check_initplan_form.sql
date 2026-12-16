@@ -1,6 +1,9 @@
--- PARITY FILE: applied directly to production on the date in the version number.
--- This file records it so the repository matches the live database. It was not executed from here.
--- Count checks inside it reflect production at the time it ran.
+-- Restored verbatim from supabase_migrations.schema_migrations (version 20261214034442, name rls_aal_check_initplan_form).
+-- md5 of the recorded statements: 37965214e95056511484f868e322fc0b
+-- Production already records this version as applied, so the migration runner never
+-- re-runs it there. It runs only when a database is built from scratch (preview
+-- branches, local development). See docs/MIGRATION_RECONCILIATION.md.
+
 -- Rewrite ( SELECT (auth.jwt() ->> 'aal')) as (( SELECT auth.jwt()) ->> 'aal').
 -- Same result, evaluated once per statement, and in the form the Supabase linter recognises.
 do $$

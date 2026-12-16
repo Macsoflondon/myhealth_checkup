@@ -1,6 +1,9 @@
--- PARITY FILE: applied directly to production on the date in the version number.
--- This file records it so the repository matches the live database. It was not executed from here.
--- Count checks inside it reflect production at the time it ran.
+-- Restored verbatim from supabase_migrations.schema_migrations (version 20261216023436, name system_health_check_cron_window_by_runid).
+-- md5 of the recorded statements: f06b2a192df5393783b31ea4d4c7ab8f
+-- Production already records this version as applied, so the migration runner never
+-- re-runs it there. It runs only when a database is built from scratch (preview
+-- branches, local development). See docs/MIGRATION_RECONCILIATION.md.
+
 -- The cron check read every row of cron.job_run_details on each run. pg_cron opens a
 -- new connection for every run, and a new connection pays 3 to 4 seconds for that
 -- first full read. runid rises with start time, so find where the 26-hour window
