@@ -10,3 +10,4 @@
 - A sync that deactivates a test closes its open broken_url alerts (`_shared/scrape/broken-url-alerts.ts`), and `soc-cluster` sweeps the rest every run. Why: `reconcile_delisted_provider_tests()` runs in the database and cannot close them itself.
 - `promote-provider-tests` picks a master through `match.ts` against every active master (existing mapping, exact name, then fuzzy in category). Why: matching a 50-row sample created 136 duplicate masters in August 2026.
 - A stored total comes from `_shared/scrape/expected-total.ts`, parity-tested against `computeTotalExpectedCost`. Why: a second total rule made stored and displayed totals disagree.
+- An out-of-stock provider page is a review item, never a run error: `mhc-page-scrape` writes only `in_stock = false` for it. Why: an expected provider state must not mark runs partial or count against Platform health.

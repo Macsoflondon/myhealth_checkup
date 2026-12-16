@@ -350,3 +350,123 @@ Deno.test(
     }
   },
 );
+
+Deno.test(
+  "an out-of-stock page is a review item, sets in_stock false only, and never makes the run partial",
+  async () => {
+    const { OUT_OF_STOCK_REASON, medicalDiagnosisOutOfStock } = await import(
+      "./index.ts"
+    );
+    assertEquals(
+      medicalDiagnosisOutOfStock('<body class="single-product outofstock">'),
+      true,
+    );
+    assertEquals(
+      medicalDiagnosisOutOfStock('<body class="single-product instock">'),
+      false,
+    );
+    const originalFetch = globalThis.fetch;
+    const originalUrl = Deno.env.get("SUPABASE_URL");
+    const originalKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    Deno.env.set("SUPABASE_URL", "https://database.test");
+    Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "test-only-key");
+    const base = "https://www.medical-diagnosis.co.uk/exam/profiles";
+    const urls = [`${base}/lupus-anticoagulant/`];
+    const rows = [
+      {
+        id: "lupus",
+        test_name: "Lupus Anticoagulant",
+        price: 99,
+        in_stock: true,
+        url: urls[0],
+        biomarkers_list: [],
+        clinic_phlebotomy_cost: 0,
+        image_url: null,
+        biomarker_count: 1,
+        is_active: true,
+      },
+    ];
+    const patches: Array<{ query: string; body: unknown }> = [];
+    const runs: Array<Record<string, unknown>> = [];
+    let stockMarked = false;
+    globalThis.fetch = async (input, init) => {
+      const req = new Request(input, init);
+      const url = new URL(req.url);
+      if (url.pathname.endsWith("mhc_sync_secret"))
+        return Response.json("test-sync-secret");
+      if (url.pathname.endsWith("provider_tests")) {
+        if (req.method === "PATCH") {
+          patches.push({ query: url.search, body: await req.json() });
+          return Response.json([]);
+        }
+        return Response.json(rows);
+      }
+      if (url.pathname.endsWith("scrape_runs")) {
+        runs.push((await req.json()) as Record<string, unknown>);
+        return Response.json([]);
+      }
+      if (url.pathname.includes("sitemap"))
+        return new Response(
+          `<urlset>${urls.map((u) => `<url><loc>${u}</loc></url>`).join("")}</urlset>`,
+        );
+      if (url.pathname.includes("/exam/"))
+        return new Response(
+          stockMarked
+            ? '<body class="single-product"><div class="product type-product outofstock"><h1>Lupus Anticoagulant</h1><p class="stock out-of-stock">Out of stock</p></div></body>'
+            : '<body class="single-product"><h1>Lupus Anticoagulant</h1></body>',
+        );
+      return Response.json([]);
+    };
+    const call = async () =>
+      (await (
+        await handler(
+          new Request(
+            "https://test.local?provider=medical-diagnosis&offset=0&limit=25",
+            { headers: { "x-mhc-sync-secret": "test-sync-secret" } },
+          ),
+        )
+      ).json()) as {
+        status: string;
+        out_of_stock: number;
+        errors: Array<{ url?: string; message: string }>;
+        review_items: Array<{ url?: string; message: string }>;
+      };
+    try {
+      // A priceless page with no out-of-stock mark is still a real failure.
+      const failed = await call();
+      assertEquals(failed.status, "partial");
+      assertEquals(failed.errors, [{ url: urls[0], message: "price not readable" }]);
+      assertEquals([failed.review_items, patches], [[], []]);
+
+      // Marked out of stock: success, no errors, one review item.
+      stockMarked = true;
+      const body = await call();
+      assertEquals(body.errors, []);
+      assertEquals(body.status, "success");
+      assertEquals(body.out_of_stock, 1);
+      assertEquals(body.review_items, [{ url: urls[0], message: OUT_OF_STOCK_REASON }]);
+      const run = runs.at(-1) ?? {};
+      assertEquals([run["status"], run["errors"], run["tests_deactivated"]], ["success", [], 0]);
+      assertEquals(
+        (run["metadata"] as { review_items: unknown }).review_items,
+        [{ url: urls[0], message: OUT_OF_STOCK_REASON }],
+      );
+      // The only write is in_stock = false on the matching row.
+      assertEquals(patches.map((p) => p.body), [{ in_stock: false }]);
+      assertEquals(patches[0]?.query.includes("id=eq.lupus"), true);
+
+      // A row already marked out of stock is not written again.
+      if (rows[0]) rows[0].in_stock = false;
+      patches.length = 0;
+      assertEquals((await call()).status, "success");
+      assertEquals(patches, []);
+    } finally {
+      globalThis.fetch = originalFetch;
+      if (originalUrl === undefined) Deno.env.delete("SUPABASE_URL");
+      else Deno.env.set("SUPABASE_URL", originalUrl);
+      if (originalKey === undefined)
+        Deno.env.delete("SUPABASE_SERVICE_ROLE_KEY");
+      else Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", originalKey);
+    }
+  },
+);

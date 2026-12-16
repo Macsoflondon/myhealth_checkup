@@ -176,6 +176,16 @@ export function medicalDiagnosisProductPage(
   }
 }
 
+export const OUT_OF_STOCK_REASON =
+  "out of stock on the provider site: no price shown";
+
+/** True when the provider's page marks the product as out of stock. */
+export function medicalDiagnosisOutOfStock(html: string): boolean {
+  return /<body\b[^>]*class=["'][^"']*\boutofstock\b|\bclass=["'][^"']*\bproduct\b[^"']*\boutofstock\b/i.test(
+    html,
+  );
+}
+
 export function medicalDiagnosisCandidates(
   sitemapMatches: string[],
   storedUrls: Array<string | null>,
@@ -356,7 +366,7 @@ Deno.serve(
   const { data: rows, error: rowsError } = await supabase
     .from("provider_tests")
     .select(
-      "id, test_name, biomarker_count, biomarkers_list, clinic_phlebotomy_cost, image_url, url, price, is_active",
+      "id, test_name, biomarker_count, biomarkers_list, clinic_phlebotomy_cost, image_url, url, price, is_active, in_stock",
     )
     .eq("provider_id", providerId)
     .eq("is_active", true);
@@ -391,7 +401,7 @@ Deno.serve(
       ? await supabase
           .from("provider_tests")
           .select(
-            "id, test_name, biomarker_count, biomarkers_list, clinic_phlebotomy_cost, image_url, url, price, is_active",
+            "id, test_name, biomarker_count, biomarkers_list, clinic_phlebotomy_cost, image_url, url, price, is_active, in_stock",
           )
           .eq("provider_id", providerId)
           .eq("is_active", false)
@@ -411,6 +421,7 @@ Deno.serve(
     url: string | null;
     price: number | null;
     is_active: boolean;
+    in_stock?: boolean | null;
   };
   const byNorm = new Map<string, CatalogueRow>();
   const byPath = new Map<string, CatalogueRow>();
@@ -479,6 +490,7 @@ Deno.serve(
   let written = 0,
     relisted = 0,
     matched = 0,
+    outOfStock = 0,
     nameSkips = 0;
   for (const url of slice) {
     let html = "";
@@ -502,16 +514,29 @@ Deno.serve(
     }
     const p = parsePage(html);
     if (!medicalDiagnosisProductPage(html, finalUrl) || p.price === null) {
-      // The row is left untouched either way, so the 72-hour stale rule
-      // (reconcile_delisted_provider_tests) delists it if this persists.
-      runErrors.push({
-        url,
-        message: /<body\b[^>]*class=["'][^"']*\boutofstock\b|\bclass=["'][^"']*\bproduct\b[^"']*\boutofstock\b/i.test(
-          html,
-        )
-          ? "out of stock on the provider site: no price shown"
-          : "price not readable",
-      });
+      // Out of stock is an expected provider state, not a sync failure: it
+      // goes to review_items and never makes the run partial. Only in_stock
+      // is written; price, validation dates and is_active are left alone, so
+      // the 72-hour stale rule (reconcile_delisted_provider_tests) still
+      // delists the row if this persists.
+      if (medicalDiagnosisOutOfStock(html)) {
+        review.add({ url, message: OUT_OF_STOCK_REASON });
+        outOfStock++;
+        const stocked =
+          byPath.get(normalisedProductPath(url) ?? "") ||
+          byNorm.get(slugNorm(url));
+        if (stocked && stocked.in_stock !== false && !dry) {
+          const { error: stockError } = await supabase
+            .from("provider_tests")
+            .update({ in_stock: false })
+            .eq("id", stocked.id)
+            .eq("provider_id", providerId);
+          if (stockError)
+            runErrors.push({ url, message: "stock status write failed" });
+        }
+        continue;
+      }
+      runErrors.push({ url, message: "price not readable" });
       continue;
     }
     if (!p.name || p.name.includes("[PARAM]")) {
@@ -676,6 +701,7 @@ Deno.serve(
         limit,
         matched,
         relisted,
+        out_of_stock: outOfStock,
         dry,
         name_extraction_failures: nameSkips,
         sitemap_fetch_failures: fetchFailures,
@@ -700,6 +726,8 @@ Deno.serve(
         matched,
         written,
         relisted,
+        out_of_stock: outOfStock,
+        status: runStatus,
         errors: runErrors,
         review_items: review.metadata().review_items,
         review_count: review.count,
