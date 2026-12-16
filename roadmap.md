@@ -1,6 +1,7 @@
 # Roadmap
 
 ## 16 December Crux Control fixes, part 4
+- [x] Parity files written for 14 changes from 14 and 16 Dec 2026 (versions 20261214032636 to 20261216113933, excluding those already in 20261214040000 and 20261214050000).
 - [x] `ai-test-mapper` deployed (type errors fixed first; no admin session here, so the key message is unchecked in the page).
 - [x] Lola collection fees: the page sync sets fee type, amount and draw costs from collection variants; the total follows the comparison's rule. `mhc-shopify-sync` deployed and one authorised sync run.
 - [x] `docs/duplicate-masters-review.sql` written, not executed. `promote-provider-tests` fixed in code, NOT deployed: deploy it before the owner applies the SQL.
