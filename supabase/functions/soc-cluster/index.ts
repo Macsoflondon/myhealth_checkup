@@ -12,9 +12,13 @@ const corsHeaders = {
 };
 
 import {
+  type ClosedIncident,
   type Cluster,
   clusterSignals,
+  dropResolvedSignals,
   findOpenIncident,
+  incidentAlert,
+  shouldNotifyNewIncident,
   higherSeverity,
   hourBucket,
   mergeIntoIncident,
@@ -25,6 +29,7 @@ import {
   type Severity,
 } from "./cluster.ts";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
+import { closeAlertsForDelistedTests } from "../_shared/scrape/broken-url-alerts.ts";
 
 function normSev(v: unknown): Severity {
   if (typeof v !== "string") return "info";
@@ -173,24 +178,25 @@ async function collectSignals(
 // and create one only when none is open.
 async function upsertIncident(
   supabase: SupabaseClient,
-  c: Cluster,
+  open: Cluster,
+  notify: (cluster: Cluster) => Promise<void>,
 ): Promise<"created" | "updated" | "skipped"> {
   const { data: candidates, error: lookupError } = await supabase
     .from("soc_incidents")
     .select(
       "id, cluster_key, signal_count, sample_signal_ids, severity, last_seen_at",
     )
-    .eq("source", c.source)
-    .eq("entity", c.entity)
+    .eq("source", open.source)
+    .eq("entity", open.entity)
     .in("status", ["open", "acknowledged"])
     .order("last_seen_at", { ascending: false })
     .limit(50);
   // A failed lookup must not open a duplicate.
   if (lookupError) return "skipped";
-  const existing = findOpenIncident((candidates ?? []) as OpenIncident[], c);
+  const existing = findOpenIncident((candidates ?? []) as OpenIncident[], open);
 
   if (existing) {
-    const merge = mergeIntoIncident(existing, c);
+    const merge = mergeIntoIncident(existing, open);
     if (!merge) return "skipped";
     const { error } = await supabase
       .from("soc_incidents")
@@ -209,6 +215,35 @@ async function upsertIncident(
     });
     return "updated";
   }
+
+  // No open incident. A resolved or suppressed one for the same source and
+  // entity holds until a signal arrives that it did not already cover.
+  const { data: closedRows, error: closedError } = await supabase
+    .from("soc_incidents")
+    .select("cluster_key, sample_signal_ids, resolved_at, updated_at")
+    .eq("source", open.source)
+    .eq("entity", open.entity)
+    .in("status", ["resolved", "suppressed"])
+    .order("updated_at", { ascending: false })
+    .limit(200);
+  // A failed lookup must not re-open a resolved incident.
+  if (closedError) return "skipped";
+  const c = dropResolvedSignals(
+    open,
+    ((closedRows ?? []) as Array<{
+      cluster_key: string;
+      sample_signal_ids: string[] | null;
+      resolved_at: string | null;
+      updated_at: string | null;
+    }>).map(
+      (row): ClosedIncident => ({
+        cluster_key: row.cluster_key,
+        sample_signal_ids: row.sample_signal_ids,
+        closed_at: row.resolved_at ?? row.updated_at,
+      }),
+    ),
+  );
+  if (!c) return "skipped";
 
   const { data: ins, error } = await supabase
     .from("soc_incidents")
@@ -239,6 +274,8 @@ async function upsertIncident(
       entity: c.entity,
     },
   });
+  // Email on creation only, and only for critical or high.
+  if (shouldNotifyNewIncident(c.severity)) await notify(c);
   return "created";
 }
 
@@ -528,6 +565,29 @@ Deno.serve(
   });
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
 
+  // Calls security-alert-notify with the service role. A failed email never
+  // fails the clustering run.
+  const notify = async (cluster: Cluster): Promise<void> => {
+    try {
+      const res = await fetch(`${url}/functions/v1/security-alert-notify`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${serviceKey}`,
+        },
+        body: JSON.stringify(incidentAlert(cluster)),
+        signal: AbortSignal.timeout(15_000),
+      });
+      await res.body?.cancel();
+      if (!res.ok)
+        console.error("[soc-cluster] incident email failed:", res.status);
+    } catch {
+      console.error("[soc-cluster] incident email could not be sent");
+    }
+  };
+
+  // Delisted tests close their broken_url alerts before incidents are checked.
+  const alertsClosed = await closeAlertsForDelistedTests(supabase);
   const autoResolved = await resolveClearedScraperIncidents(supabase);
   const signals = await collectSignals(supabase, since);
   const baseClusters = clusterSignals(signals);
@@ -537,7 +597,7 @@ Deno.serve(
   let created = 0,
     updated = 0;
   for (const c of [...baseClusters, ...anomalies, ...patterns]) {
-    const result = await upsertIncident(supabase, c);
+    const result = await upsertIncident(supabase, c, notify);
     if (result === "created") created++;
     else if (result === "updated") updated++;
   }
@@ -552,6 +612,7 @@ Deno.serve(
       incidents_created: created,
       incidents_updated: updated,
       incidents_auto_resolved: autoResolved,
+      broken_url_alerts_closed: alertsClosed,
       window_since: since,
     }),
     { headers: { ...corsHeaders, "Content-Type": "application/json" } },

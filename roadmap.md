@@ -294,10 +294,10 @@ Part 5 (12/12/2026), after the owner switched off public sign-up and the GitHub 
 
 ## Crux Control fixes, part 2 (14/12/2026)
 - [x] A1 to A5 Lola: sitemap and product-page sync is the normal path, writes on (`LOLA_PAGE_SYNC_WRITES`), two-run delisting rule. Deployed. One authorised run: 95 seen, 8 updated, 87 unchanged, 9 pending deactivation.
-- [ ] A1 follow-up: remove Lola from `mhc_prefetch_shopify_feeds()` (database function). SQL for review in docs/lola-prefetch-removal-review.sql.
+- [x] A1 follow-up: owner removed Lola from `mhc_prefetch_shopify_feeds()`; recorded in the part 3 parity file.
 - [ ] A4 follow-up: the 9 pending Lola rows are deactivated on the next run (06:08 UTC cron) if still gone. Confirm.
 - [x] Lola page sync adds new blood tests (not a gift card, type test or add-on, under Blood tests); gift cards and MRI scans never. Deployed 14/12/2026; no-write trial: 7 gift cards and 35 scans excluded, nothing eligible today.
-- [ ] New Lola rows keep the provider image address (not copied to storage) and have no category set. Review when the first one is added.
+- [x] New Lola rows: image copied to storage and category from the section mapping (part 3, 16/12/2026).
 - [x] A6 Ten Lola images copied to storage; all 104 active Lola images are now in our storage.
 - [x] B7/B8 Performance, Automations and Operations status read admin_cron_overview() and mcp_web_vitals_summary().
 - [x] B9 Invocation log helper on 24 functions. Deployed; rows confirmed in edge_function_logs.
@@ -313,3 +313,17 @@ Part 5 (12/12/2026), after the owner switched off public sign-up and the GitHub 
 - [x] D19 csp-report deployed; stored report confirmed sanitised.
 - [x] D20 Scan re-run; saved-tests finding marked fixed.
 - [ ] Not checked in a signed-in admin browser session (no admin session available here); site not published.
+
+## Crux Control fixes, part 3 (16/12/2026)
+- [x] 1 Alert routing offers the six types that are sent; new recipients get all six; stored types no longer offered are labelled and kept.
+- [x] 2 soc-cluster emails a new critical or high incident (soc_incident_opened); never on signal_added. Deployed with security-alert-notify.
+- [ ] 2 follow-up (owner, database): the soc_incidents_notify trigger still posts its own incident payload. The sender now ignores it, so the trigger can be dropped.
+- [x] 3 Send test per recipient through an admin server function; logged in admin_activity_log. Needs a site publish.
+- [x] 4 A resolved or suppressed incident holds until a new signal arrives. Deployed.
+- [x] 5 Delisting closes broken_url alerts: Lola page sync in the same run; soc-cluster sweep within five minutes for the database reconcile job and its 72-hour rule. Deployed.
+- [x] 6 Parity file supabase/migrations/20261214050000_crux_control_fixes_2.sql written, not executed.
+- [x] 7 Test mapper page shows every error and stays usable; key message and disabled run buttons while the key is missing.
+- [ ] 7 follow-up: ai-test-mapper source now reports a missing key, but was not deployed (not named for deploy). Until it is, a missing key shows the function's generic error.
+- [x] 8 New Lola rows: image copied to storage in the same run; category from the section mapping, otherwise flagged in the run's review items. Deployed.
+- [ ] 8 follow-up (owner): no mapping exists for Lola's "blood-tests" section, so every new Lola row is flagged until one is added.
+- [ ] Not checked in a signed-in admin browser session; site not published.

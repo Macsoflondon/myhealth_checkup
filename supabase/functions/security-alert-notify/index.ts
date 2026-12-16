@@ -1,43 +1,33 @@
-// Sends Cyber Essentials operational alerts (cron failures, RLS failures,
-// backup-restore failures) and system health alerts (a system stopped
-// responding, or recovered) to every enabled recipient in
-// security_alert_recipients whose alert_types include the alert's type.
+// Sends operational alerts to the enabled recipients in
+// security_alert_recipients whose alert_types include the alert's type:
+// cron_failure, rls_failure, backup_restore_failure, system_down,
+// system_recovered and soc_incident_opened (rules in ./alerts.ts). A
+// test_alert goes only to the one enabled recipient named by recipient_id.
 //
-// Triggered server-side (by Postgres trigger on cron_run_log, and by
-// system_health_check() every ten minutes) and from the backup-restore
-// script. Public endpoint (verify_jwt=false) but rate-limited and only
-// accepts a fixed payload shape — no data leakage risk.
+// Auth: service role bearer only (verify_jwt = false, checked in ./auth.ts:
+// this function's own key, or another key the Auth admin API accepts). Called
+// by Postgres (the cron_run_log trigger, private.alert_failed_cron_runs and
+// system_health_check), by soc-cluster, by the backup-restore script and by
+// the site's admin server function for test alerts. Never by a browser.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
+import { authAdminProbe, isServiceRoleCaller } from "./auth.ts";
+import {
+  type AlertPayload,
+  isSupersededIncidentPayload,
+  payloadProblem,
+  type RecipientRow,
+  recipientsFor,
+  renderHtml,
+  TEST_ALERT_TYPE,
+} from "./alerts.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
     "authorization, x-client-info, apikey, content-type",
 };
-
-interface AlertPayload {
-  alert_type:
-    | "cron_failure"
-    | "rls_failure"
-    | "backup_restore_failure"
-    | "system_down"
-    | "system_recovered";
-  subject: string;
-  /** One line per affected system (system health alerts). */
-  lines?: string[];
-  job_name?: string;
-  started_at?: string;
-  finished_at?: string;
-  duration_ms?: number;
-  error_message?: string;
-  evidence_path?: string;
-  log_row_id?: string;
-  details?: Record<string, unknown>;
-  /** When true, render only and return the to/subject/html — no Resend call, no DB write. */
-  dry_run?: boolean;
-}
 
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -48,71 +38,6 @@ const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const FROM_ADDRESS =
   Deno.env.get("ALERT_FROM_ADDRESS") ?? "support@myhealthcheckup.co.uk";
 const RESEND_TEST_SENDER = "onboarding@resend.dev";
-
-const INTRO: Record<AlertPayload["alert_type"], string> = {
-  cron_failure:
-    "Automated Cyber Essentials operational alert. Attach this email to the quarterly evidence pack.",
-  rls_failure:
-    "Automated Cyber Essentials operational alert. Attach this email to the quarterly evidence pack.",
-  backup_restore_failure:
-    "Automated Cyber Essentials operational alert. Attach this email to the quarterly evidence pack.",
-  system_down:
-    "These myhealth checkup systems stopped responding as they should. The health check runs every ten minutes and emails again when each one recovers.",
-  system_recovered: "These myhealth checkup systems are working again.",
-};
-
-function renderHtml(p: AlertPayload): string {
-  const rows: [string, string | undefined][] = [
-    ["Alert type", p.alert_type],
-    ["Job / context", p.job_name],
-    ["Started", p.started_at],
-    ["Finished", p.finished_at],
-    ["Duration (ms)", p.duration_ms?.toString()],
-    ["Error", p.error_message],
-    ["Evidence pack", p.evidence_path],
-    ["Log row id", p.log_row_id],
-  ];
-  const tbody = rows
-    .filter(([, v]) => v)
-    .map(
-      ([k, v]) =>
-        `<tr><td style="padding:6px 12px;border:1px solid #eee;font-weight:600">${k}</td><td style="padding:6px 12px;border:1px solid #eee"><code>${escapeHtml(String(v))}</code></td></tr>`,
-    )
-    .join("");
-  const lines = Array.isArray(p.lines)
-    ? p.lines
-        .filter((l) => typeof l === "string" && l.trim() !== "")
-        .slice(0, 50)
-    : [];
-  const linesBlock = lines.length
-    ? `<ul style="padding-left:20px;line-height:1.5">${lines
-        .map((l) => `<li>${escapeHtml(l.slice(0, 600))}</li>`)
-        .join("")}</ul>`
-    : "";
-  const intro =
-    INTRO[p.alert_type] ?? "Automated myhealth checkup operational alert.";
-  const detailsBlock = p.details
-    ? `<h3 style="margin-top:24px">Details</h3><pre style="background:#f6f8fa;padding:12px;border-radius:6px;font-size:12px;overflow:auto">${escapeHtml(JSON.stringify(p.details, null, 2))}</pre>`
-    : "";
-  return `<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;color:#111">
-    <h2 style="color:#e70d69;margin:0 0 12px">${escapeHtml(p.subject)}</h2>
-    <p style="color:#444">${escapeHtml(intro)}</p>
-    ${linesBlock}
-    ${tbody ? `<table style="border-collapse:collapse;border:1px solid #eee">${tbody}</table>` : ""}
-    ${detailsBlock}
-    <p style="color:#888;font-size:12px;margin-top:24px">myhealth checkup — operational monitoring</p>
-  </div>`;
-}
-
-function escapeHtml(s: string): string {
-  return s.replace(
-    /[&<>"']/g,
-    (c) =>
-      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
-        c
-      ]!,
-  );
-}
 
 Deno.serve(
   withInvocationLog("security-alert-notify", async (req) => {
@@ -125,7 +50,13 @@ Deno.serve(
     // spamming admin inboxes or social-engineering staff via attacker-
     // controlled subject/error_message fields.
     const authHeader = req.headers.get("Authorization") ?? "";
-    if (!SERVICE_ROLE_KEY || authHeader !== `Bearer ${SERVICE_ROLE_KEY}`) {
+    if (
+      !(await isServiceRoleCaller(
+        authHeader,
+        SERVICE_ROLE_KEY,
+        authAdminProbe(SUPABASE_URL),
+      ))
+    ) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
         status: 401,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -142,12 +73,25 @@ Deno.serve(
       );
     }
 
-    const payload = (await req.json()) as AlertPayload;
-    if (!payload?.alert_type || !payload?.subject) {
+    let payload: AlertPayload;
+    try {
+      payload = (await req.json()) as AlertPayload;
+    } catch {
+      payload = null as unknown as AlertPayload;
+    }
+    const problem = payloadProblem(payload);
+    if (problem) {
+      return new Response(JSON.stringify({ error: problem }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    if (isSupersededIncidentPayload(payload)) {
       return new Response(
-        JSON.stringify({ error: "alert_type and subject required" }),
+        JSON.stringify({ sent: 0, reason: "incident emails come from soc-cluster" }),
         {
-          status: 400,
+          status: 200,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         },
       );
@@ -171,11 +115,16 @@ Deno.serve(
     }
 
     const supa = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
-    const { data: recipients, error } = await supa
+    // A test alert reads the one chosen recipient; every other alert reads
+    // the enabled recipients routed to its type.
+    const lookup = supa
       .from("security_alert_recipients")
-      .select("email")
-      .eq("enabled", true)
-      .contains("alert_types", [payload.alert_type]);
+      .select("id, email, enabled, alert_types")
+      .eq("enabled", true);
+    const { data: recipients, error } =
+      payload.alert_type === TEST_ALERT_TYPE
+        ? await lookup.eq("id", payload.recipient_id ?? "")
+        : await lookup.contains("alert_types", [payload.alert_type]);
 
     if (error) {
       console.error("recipient lookup failed", error);
@@ -188,7 +137,7 @@ Deno.serve(
       );
     }
 
-    const to = (recipients ?? []).map((r) => r.email);
+    const to = recipientsFor(payload, (recipients ?? []) as RecipientRow[]);
     if (to.length === 0) {
       console.warn("no recipients configured for", payload.alert_type);
       return new Response(

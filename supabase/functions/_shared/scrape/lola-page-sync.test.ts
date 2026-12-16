@@ -8,6 +8,9 @@ import {
   lolaExcludedKind,
   lolaNewProductBlock,
   parseLolaProductFacts,
+  lolaCategoryFor,
+  lolaImageObject,
+  lolaSectionKey,
   type LolaNewRow,
 } from "./lola-page-sync.ts";
 
@@ -686,4 +689,70 @@ Deno.test("no more than the per-run cap of new pages is read", async () => {
   d.value.deadline = 10_000_000;
   const report = await runLolaPageSync(d.value);
   assertEquals([report.new_products.pages_read, report.new_products.not_reached], [30, 4]);
+});
+
+Deno.test("a new row takes its category from a confirmed section mapping only", async () => {
+  const section = { name: "Blood tests", path: "/blood-tests" };
+  assertEquals(lolaSectionKey("Men's Health & Vitamins"), "men-s-health-vitamins");
+  assertEquals(
+    [
+      lolaCategoryFor(section, { "blood-tests": { canonical_category: "general-health", needs_review: false } }),
+      // A mapping still marked for review does not decide a category.
+      lolaCategoryFor(section, { "blood-tests": { canonical_category: "general-health", needs_review: true } }),
+      lolaCategoryFor(section, { thyroid: { canonical_category: "thyroid", needs_review: false } }),
+      lolaCategoryFor(section, undefined),
+      lolaCategoryFor(null, {}),
+    ],
+    ["general-health", null, null, null, null],
+  );
+
+  const mapped = newDeps(true);
+  const withMap = await runLolaPageSync({
+    ...mapped.value,
+    categoryMap: {
+      "blood-tests": { canonical_category: "general-health", needs_review: false },
+    },
+  });
+  assertEquals(
+    mapped.inserted.map((r) => [r["source_section"], r["canonical_category"], r["category"]]),
+    [
+      ["blood-tests", "general-health", "Blood tests"],
+      ["blood-tests", "general-health", "Blood tests"],
+    ],
+  );
+  assertEquals(withMap.new_products.category_review, []);
+  assertEquals(withMap.new_products.added.map((e) => e.category), ["general-health", "general-health"]);
+
+  // No mapping: the row is added without a category and flagged for review.
+  const unmapped = newDeps(true);
+  const flagged = await runLolaPageSync({
+    ...unmapped.value,
+    categoryMap: { thyroid: { canonical_category: "thyroid", needs_review: false } },
+  });
+  assertEquals(
+    unmapped.inserted.map((r) => [r["source_section"], "canonical_category" in r, "category" in r]),
+    [
+      ["blood-tests", false, false],
+      ["blood-tests", false, false],
+    ],
+  );
+  assertEquals(flagged.new_products.category_review, ["apo-b", "new-panel"]);
+  assertEquals(
+    flagged.review_items.filter((item) => item.includes("added with no category")).length,
+    2,
+  );
+});
+
+Deno.test("a new image is stored under the row id, accepted image types only", () => {
+  const id = "5c0bf26a-9147-43f7-907d-bc034bd07abd";
+  assertEquals(lolaImageObject(id, "image/png"), {
+    path: `lola-health/${id}.png`,
+    contentType: "image/png",
+  });
+  assertEquals(lolaImageObject(id, "IMAGE/WEBP; charset=binary")?.path, `lola-health/${id}.webp`);
+  assertEquals(lolaImageObject(id, "image/jpeg")?.path, `lola-health/${id}.jpg`);
+  for (const type of ["text/html", "image/svg+xml", "application/octet-stream", "", null])
+    assertEquals(lolaImageObject(id, type), null);
+  // The object path is built from a row id, never from a page value.
+  assertEquals(lolaImageObject("../other/file", "image/png"), null);
 });

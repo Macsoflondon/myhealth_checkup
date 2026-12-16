@@ -66,6 +66,20 @@ function install(
           biomarker_count: null,
         });
       }
+      if (table === "provider_tests" && req.method === "POST")
+        return Response.json({ id: NEW_ROW_ID });
+      // No section mapping matches "Blood tests", as in production today.
+      if (table === "provider_section_category_map")
+        return Response.json([
+          { source_section: "thyroid", canonical_category: "thyroid", needs_review: false },
+        ]);
+      if (table === "scraper_alerts" && req.method === "GET")
+        return Response.json([
+          { id: "alert-ferritin", provider_id: "lola-health", message: "URL check failed (redirected away from product) for Ferritin" },
+          { id: "alert-peak", provider_id: "lola-health", message: "URL check failed (HTTP 404) for Peak Insights 70" },
+        ]);
+      if (table === "scraper_alerts")
+        return Response.json([{ id: "alert-ferritin" }]);
       return Response.json({ id: "written" });
     }
     external.push(url.href);
@@ -75,6 +89,8 @@ function install(
   };
   return { db, external, restore: () => (globalThis.fetch = original) };
 }
+
+const NEW_ROW_ID = "0f0f0f0f-0000-4000-8000-000000000001";
 
 const call = (provider: string) =>
   handler(
@@ -289,6 +305,11 @@ const lolaSites = (url: URL): Response | null => {
       { status: 200 },
     );
   }
+  if (url.hostname === "shop.lolahealth.com" && url.pathname === "/api/media/file/new.png")
+    return new Response(new Uint8Array([137, 80, 78, 71]), {
+      status: 200,
+      headers: { "content-type": "image/png" },
+    });
   if (url.pathname === "/products/lola-health-gift-card" || url.pathname === "/products/brain-mri-scan")
     throw new Error("gift cards and scans must never be requested");
   // The retired product now answers with the general listing page.
@@ -322,7 +343,9 @@ Deno.test(
         "no Shopify feed request",
       );
       assert(Date.now() - started >= 1500, "page requests are spaced");
-      const writes = catalogueWrites(env.db).filter((r) => r.method === "PATCH");
+      const writes = catalogueWrites(env.db).filter(
+        (r) => r.method === "PATCH" && !("image_url" in ((r.body ?? {}) as Record<string, unknown>)),
+      );
       assertEquals(writes.length, 1, "one row updated, none deactivated");
       const patch = writes[0]?.body as Record<string, unknown>;
       assertEquals(
@@ -376,6 +399,30 @@ Deno.test(
           (r.body as Record<string, unknown>)["change_type"] === "listed_auto",
       );
       assert(listed, "the listing is logged");
+      // No section mapping matches, so the row has no category and is flagged.
+      assertEquals(
+        [created["source_section"], "canonical_category" in created, "category" in created],
+        ["blood-tests", false, false],
+      );
+      assertEquals(
+        (listed.body as Record<string, Record<string, unknown>>)["new_value"]?.["category_review"],
+        true,
+      );
+      assertEquals(fresh["category_review"], ["new-panel"]);
+      const metadata = final["metadata"] as Record<string, unknown>;
+      assertEquals(metadata["review_count"], 1);
+      // The image is copied into our storage in the same run, under the row id.
+      const upload = env.db.find(
+        (r) => r.method === "POST" && r.table === `${NEW_ROW_ID}.png`,
+      );
+      assert(upload, "the image is uploaded to provider-test-images/lola-health");
+      const repoint = catalogueWrites(env.db).find(
+        (r) => "image_url" in ((r.body ?? {}) as Record<string, unknown>) && r.method === "PATCH",
+      );
+      assertEquals(
+        (repoint?.body as Record<string, unknown>)["image_url"],
+        `https://database.test/storage/v1/object/public/provider-test-images/lola-health/${NEW_ROW_ID}.png`,
+      );
     } finally {
       env.restore();
     }
@@ -415,6 +462,19 @@ Deno.test(
         "lola_page_sync"
       ] as Record<string, Record<string, unknown[]>>;
       assertEquals(sync["delisting"]?.["deactivated"]?.length, 1);
+      // The delisted test's open broken_url alert is closed in the same run;
+      // the alert for a test that is still listed is not.
+      const closes = env.db.filter(
+        (r) => r.table === "scraper_alerts" && r.method === "PATCH",
+      );
+      assertEquals(closes.length, 1);
+      assert(closes[0]?.query.includes("alert-ferritin"));
+      assert(!closes[0]?.query.includes("alert-peak"));
+      assertEquals((closes[0]?.body as Record<string, unknown>)["acknowledged"], true);
+      assertEquals(
+        (final["metadata"] as Record<string, unknown>)["broken_url_alerts_closed"],
+        1,
+      );
     } finally {
       env.restore();
     }

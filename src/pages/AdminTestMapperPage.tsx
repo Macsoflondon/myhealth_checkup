@@ -3,7 +3,15 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getUnmappedTestCount } from "@/lib/admin/test-mapper.functions";
 import { csvSafeRow } from "@/lib/csv-safe";
-import { supabase } from "@/integrations/supabase/client";
+import {
+  checkMapperKey,
+  runTestMapper,
+} from "@/api/supabase/testMapper.api";
+import {
+  completionRate as mappedShare,
+  OPENAI_KEY_MISSING_MESSAGE,
+  type MappingResult,
+} from "@/lib/admin/test-mapper-result";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -26,28 +34,6 @@ import { Progress } from "@/components/ui/progress";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-interface MappingResult {
-  total_processed: number;
-  high_confidence_mapped: number;
-  medium_confidence_review: number;
-  low_confidence_skipped: number;
-  mappings_created: Array<{
-    provider: string;
-    test: string;
-    master: string;
-    confidence: number;
-  }>;
-  review_needed: Array<{
-    provider: string;
-    test: string;
-    suggestions: Array<{
-      master_test_name: string;
-      confidence_score: number;
-      reasoning?: string;
-    }>;
-  }>;
-}
-
 export default function AdminTestMapperPage() {
   const [isRunning, setIsRunning] = useState(false);
   const [result, setResult] = useState<MappingResult | null>(null);
@@ -61,41 +47,43 @@ export default function AdminTestMapperPage() {
     staleTime: 60_000,
   });
 
+  const keyQuery = useQuery({
+    queryKey: ["admin-test-mapper-key"],
+    queryFn: checkMapperKey,
+    staleTime: 60_000,
+    retry: false,
+  });
+  // The key is missing when the function says so, on the check or on a run.
+  const [keyMissingOnRun, setKeyMissingOnRun] = useState(false);
+  const keyMissing =
+    keyQuery.data === "missing" ||
+    (keyMissingOnRun && keyQuery.data !== "configured");
+  const runDisabled = isRunning || keyMissing;
+
   const runMapper = async (dryRun: boolean) => {
     setIsRunning(true);
     setError(null);
     setResult(null);
 
-    try {
-      toast.info(
-        `Starting AI Test Mapper in ${dryRun ? "DRY RUN" : "LIVE"} mode...`,
-      );
-
-      const { data, error: functionError } = await supabase.functions.invoke(
-        "ai-test-mapper",
-        {
-          body: {
-            dryRun,
-            batchSize,
-            confidenceThreshold,
-          },
-        },
-      );
-
-      if (functionError) {
-        throw functionError;
-      }
-
-      setResult(data);
-      toast.success(`AI Test Mapper completed successfully!`);
-    } catch (err) {
-      const errorMessage =
-        err instanceof Error ? err.message : "Unknown error occurred";
-      setError(errorMessage);
-      toast.error(`Mapper failed: ${errorMessage}`);
-    } finally {
-      setIsRunning(false);
+    toast.info(
+      `Starting AI test mapper in ${dryRun ? "dry run" : "live"} mode.`,
+    );
+    // runTestMapper never throws: a failure comes back with its message.
+    const outcome = await runTestMapper({
+      dryRun,
+      batchSize,
+      confidenceThreshold,
+    });
+    if (outcome.ok) {
+      setKeyMissingOnRun(false);
+      setResult(outcome.result);
+      toast.success("AI test mapper completed.");
+    } else {
+      setKeyMissingOnRun(outcome.keyMissing);
+      setError(outcome.message);
+      toast.error(`Mapper failed: ${outcome.message}`);
     }
+    setIsRunning(false);
   };
 
   const exportReviewQueue = () => {
@@ -132,9 +120,7 @@ export default function AdminTestMapperPage() {
     toast.success("Review queue exported to CSV");
   };
 
-  const completionRate = result
-    ? Math.round((result.high_confidence_mapped / result.total_processed) * 100)
-    : 0;
+  const completionRate = mappedShare(result);
 
   return (
     <div className="space-y-6">
@@ -160,6 +146,33 @@ export default function AdminTestMapperPage() {
             Target: 85%+ mapping rate (currently {result.high_confidence_mapped}
             /{result.total_processed})
           </p>
+        </div>
+      )}
+
+      {keyMissing && (
+        <div
+          role="alert"
+          className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 rounded-lg border border-destructive/40 bg-destructive/10 p-4 sm:grid-cols-[auto_minmax(0,1fr)_auto]"
+        >
+          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-destructive" />
+          <p className="min-w-0 text-sm font-medium text-foreground">
+            {OPENAI_KEY_MISSING_MESSAGE}
+          </p>
+          <Button
+            variant="outline"
+            size="sm"
+            className="col-span-2 sm:col-span-1"
+            disabled={keyQuery.isFetching}
+            onClick={async () => {
+              const { data } = await keyQuery.refetch();
+              if (data === "configured") {
+                setKeyMissingOnRun(false);
+                setError(null);
+              }
+            }}
+          >
+            {keyQuery.isFetching ? "Checking" : "Check again"}
+          </Button>
         </div>
       )}
 
@@ -222,7 +235,7 @@ export default function AdminTestMapperPage() {
             <div className="flex flex-wrap gap-4">
               <Button
                 onClick={() => runMapper(true)}
-                disabled={isRunning}
+                disabled={runDisabled}
                 variant="outline"
                 size="lg"
               >
@@ -238,7 +251,7 @@ export default function AdminTestMapperPage() {
 
               <Button
                 onClick={() => runMapper(false)}
-                disabled={isRunning}
+                disabled={runDisabled}
                 size="lg"
                 variant="default"
               >
@@ -289,7 +302,7 @@ export default function AdminTestMapperPage() {
           </CardContent>
         </Card>
 
-        {error && (
+        {error && !keyMissing && (
           <Card className="border-destructive">
             <CardHeader>
               <CardTitle className="flex items-center text-destructive">

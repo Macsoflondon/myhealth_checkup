@@ -477,6 +477,58 @@ export type LolaNewRow = Record<string, unknown> & {
   is_addon: boolean;
 };
 
+/** provider_section_category_map rows for Lola, keyed by source_section. */
+export type LolaCategoryMap = Record<
+  string,
+  { canonical_category: string; needs_review: boolean }
+>;
+
+/** The section key resolve_canonical_category() derives from a label. */
+export function lolaSectionKey(label: string): string {
+  return label
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+/**
+ * The category the existing section mapping gives a new product, or null
+ * when no confirmed mapping matches its section. A mapping row still marked
+ * for review does not count: the product is flagged for review instead.
+ */
+export function lolaCategoryFor(
+  section: LolaProductFacts["section"],
+  map: LolaCategoryMap | undefined,
+): string | null {
+  if (!section?.name || !map) return null;
+  const hit = map[lolaSectionKey(section.name)];
+  return hit && !hit.needs_review && hit.canonical_category
+    ? hit.canonical_category
+    : null;
+}
+
+const LOLA_IMAGE_TYPES: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/avif": "avif",
+};
+export const LOLA_IMAGE_MAX_BYTES = 5_000_000;
+
+/**
+ * Where a new row's image is stored in the provider-test-images bucket, or
+ * null when the response is not an image type the bucket accepts.
+ */
+export function lolaImageObject(
+  rowId: string,
+  contentType: string | null,
+): { path: string; contentType: string } | null {
+  const type = (contentType ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
+  const ext = LOLA_IMAGE_TYPES[type];
+  if (!ext || !/^[0-9a-f-]{36}$/i.test(rowId)) return null;
+  return { path: `lola-health/${rowId}.${ext}`, contentType: type };
+}
+
 /**
  * Builds the catalogue row for a new product from what its page states.
  * Fees come from the page's collection variants, as on the old feed path.
@@ -487,6 +539,7 @@ export function buildLolaNewRow(
   facts: LolaProductFacts,
   page: LolaPagePrice,
   stamp: string,
+  category: string | null = null,
 ): LolaNewRow {
   const url = `${LOLA_ORIGIN}/products/${handle}`;
   const model =
@@ -515,6 +568,16 @@ export function buildLolaNewRow(
   };
   if (page.inStock !== null) row["in_stock"] = page.inStock;
   if (facts.imageUrl) row["image_url"] = facts.imageUrl;
+  // The section is stored as Lola states it. The category is set only from a
+  // confirmed section mapping, never guessed from the name.
+  if (facts.section?.name) {
+    const section = lolaSectionKey(facts.section.name);
+    if (section) row["source_section"] = section;
+  }
+  if (category) {
+    row["canonical_category"] = category;
+    row["category"] = facts.section?.name ?? category;
+  }
   if (facts.description) {
     row["description_scraped"] = facts.description;
     row["description"] = facts.description;
@@ -555,6 +618,8 @@ export interface LolaNewProductEntry {
   total_expected_cost: number;
   is_addon: boolean;
   biomarkers: number | null;
+  /** Category slug from the section mapping, or null when flagged for review. */
+  category: string | null;
 }
 
 export interface LolaStoredRow {
@@ -618,6 +683,8 @@ export interface LolaPageSyncReport {
     mri_scans: number;
     /** Pages read and not added, with the reason. */
     skipped: Array<{ handle: string; reason: string }>;
+    /** Added with no category because no section mapping matched. Needs review. */
+    category_review: string[];
     /** Stored but inactive: left for review, never re-added automatically. */
     inactive_in_catalogue: string[];
     pages_read: number;
@@ -656,6 +723,8 @@ export interface LolaPageSyncDeps {
   rows: LolaStoredRow[];
   /** Addresses of stored rows that are inactive. Their products are never re-added. */
   inactiveUrls?: string[];
+  /** Lola's rows of provider_section_category_map. */
+  categoryMap?: LolaCategoryMap;
   /** Called only when writes is true, for an eligible new blood test. */
   insert?: (row: LolaNewRow) => Promise<boolean>;
   writes: boolean;
@@ -707,6 +776,7 @@ export async function runLolaPageSync(
       gift_cards: 0,
       mri_scans: 0,
       skipped: [],
+      category_review: [],
       inactive_in_catalogue: [],
       pages_read: 0,
       not_reached: 0,
@@ -895,11 +965,13 @@ export async function runLolaPageSync(
       skip(handle, "no one-off price found");
       continue;
     }
+    const category = lolaCategoryFor(facts.section, deps.categoryMap);
     const row = buildLolaNewRow(
       handle,
       facts,
       parsed,
       new Date(deps.now()).toISOString(),
+      category,
     );
     const entry: LolaNewProductEntry = {
       handle,
@@ -911,10 +983,18 @@ export async function runLolaPageSync(
         typeof row["biomarker_count"] === "number"
           ? row["biomarker_count"]
           : null,
+      category,
     };
     if (!deps.writes || !deps.insert) fresh.eligible.push(entry);
-    else if (await deps.insert(row)) fresh.added.push(entry);
-    else fail(handle, "catalogue insert failed");
+    else if (await deps.insert(row)) {
+      fresh.added.push(entry);
+      if (!category) {
+        fresh.category_review.push(handle);
+        report.review_items.push(
+          `${row.test_name}: added with no category, because no section mapping matches "${facts.section?.name ?? "no section"}"`,
+        );
+      }
+    } else fail(handle, "catalogue insert failed");
   }
   return report;
 }

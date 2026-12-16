@@ -32,6 +32,9 @@ import {
   type ShopifyProduct,
 } from "../_shared/scrape/shopify-feed.ts";
 import {
+  LOLA_IMAGE_MAX_BYTES,
+  type LolaCategoryMap,
+  lolaImageObject,
   runLolaPageSync,
   type LolaNewRow,
   type LolaPageSyncReport,
@@ -39,6 +42,7 @@ import {
 } from "../_shared/scrape/lola-page-sync.ts";
 import { clinilabsSingleMarker } from "../_shared/scrape/provider-markers.ts";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
+import { acknowledgeBrokenUrlAlertsFor } from "../_shared/scrape/broken-url-alerts.ts";
 
 declare const EdgeRuntime:
   { waitUntil: (task: Promise<unknown>) => void } | undefined;
@@ -87,6 +91,57 @@ async function lolaPreviousPending(
     : [];
 }
 
+const IMAGE_BUCKET = "provider-test-images";
+
+/**
+ * Copies a new row's image from Lola into our storage and points the row at
+ * the copy, as the other 104 Lola images are stored. Returns why it failed,
+ * or null. On failure the row keeps Lola's own image address.
+ */
+async function copyLolaImage(
+  supabase: Db,
+  rowId: string,
+  sourceUrl: string,
+): Promise<string | null> {
+  try {
+    const res = await fetch(sourceUrl, {
+      headers: { "User-Agent": SYNC_USER_AGENT, Accept: "image/*" },
+      signal: AbortSignal.timeout(LOLA_PAGE_TIMEOUT_MS),
+    });
+    if (!res.ok) {
+      await res.body?.cancel();
+      return `image answered HTTP ${res.status}`;
+    }
+    const target = lolaImageObject(rowId, res.headers.get("content-type"));
+    if (!target) {
+      await res.body?.cancel();
+      return "image type not accepted";
+    }
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    if (bytes.length === 0 || bytes.length > LOLA_IMAGE_MAX_BYTES)
+      return "image empty or over 5 MB";
+    const upload = await supabase.storage
+      .from(IMAGE_BUCKET)
+      .upload(target.path, bytes, {
+        contentType: target.contentType,
+        upsert: true,
+        cacheControl: "31536000",
+      });
+    if (upload.error) return "image upload failed";
+    const publicUrl = supabase.storage
+      .from(IMAGE_BUCKET)
+      .getPublicUrl(target.path).data.publicUrl;
+    const { error } = await supabase
+      .from("provider_tests")
+      .update({ image_url: publicUrl, image_is_stock: false })
+      .eq("id", rowId)
+      .eq("provider_id", LOLA);
+    return error ? "image address update failed" : null;
+  } catch {
+    return "image could not be fetched";
+  }
+}
+
 async function lolaPageSync(
   supabase: Db,
   runId: string | null,
@@ -95,6 +150,7 @@ async function lolaPageSync(
   let report: LolaPageSyncReport | null = null;
   let failure: string | null = null;
   const writeErrors: string[] = [];
+  let alertsClosed = 0;
   try {
     const { data, error } = await supabase
       .from("provider_tests")
@@ -121,7 +177,25 @@ async function lolaPageSync(
       if (values.size === 1 && typeof only === "boolean")
         providerFacts[key] = only;
     }
+    // The existing section mapping decides a new row's category.
+    const categoryMap: LolaCategoryMap = {};
+    const { data: sections, error: sectionError } = await supabase
+      .from("provider_section_category_map")
+      .select("source_section, canonical_category, needs_review")
+      .eq("provider_id", LOLA)
+      .limit(500);
+    if (sectionError) throw new Error("category mapping read failed");
+    for (const section of (sections ?? []) as Array<{
+      source_section: string;
+      canonical_category: string;
+      needs_review: boolean;
+    }>)
+      categoryMap[section.source_section] = {
+        canonical_category: section.canonical_category,
+        needs_review: section.needs_review === true,
+      };
     report = await runLolaPageSync({
+      categoryMap,
       fetchText: async (pageUrl) => {
         try {
           const res = await fetch(pageUrl, {
@@ -166,6 +240,17 @@ async function lolaPageSync(
           );
           return false;
         }
+        // The image is copied into our storage in the same run.
+        const imageUrl = row["image_url"];
+        if (typeof imageUrl === "string" && imageUrl) {
+          const imageProblem = await copyLolaImage(
+            supabase,
+            created.id,
+            imageUrl,
+          );
+          if (imageProblem)
+            writeErrors.push(`${row.test_name}: ${imageProblem}`);
+        }
         try {
           await supabase.from("provider_test_history").insert({
             provider_test_id: created.id,
@@ -186,6 +271,8 @@ async function lolaPageSync(
               price: row.price,
               url: row.url,
               is_addon: row.is_addon,
+              category: row["canonical_category"] ?? null,
+              category_review: !row["canonical_category"],
             },
             changed_by: "mhc-shopify-sync",
             scrape_run_id: runId,
@@ -246,6 +333,19 @@ async function lolaPageSync(
           writeErrors.push(`${row.test_name ?? row.id}: deactivation failed`);
           return false;
         }
+        // A delisted test closes its open broken_url alerts in the same run.
+        try {
+          alertsClosed += await acknowledgeBrokenUrlAlertsFor(
+            supabase,
+            LOLA,
+            row.test_name,
+          );
+        } catch (e) {
+          console.error(
+            "[mhc-shopify-sync] broken_url alert close failed:",
+            getErrorMessage(e),
+          );
+        }
         try {
           await supabase.from("product_change_log").insert({
             provider_test_id: row.id,
@@ -303,6 +403,9 @@ async function lolaPageSync(
           metadata: {
             source: "lola-page-sync",
             dry_run: !writes,
+            broken_url_alerts_closed: alertsClosed,
+            review_items: (report?.review_items ?? []).slice(0, 50),
+            review_count: report?.review_items.length ?? 0,
             lola_page_sync: report ?? { error: fatal },
           },
         })

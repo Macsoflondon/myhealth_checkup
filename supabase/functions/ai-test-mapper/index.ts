@@ -32,8 +32,16 @@ const MasterTestSchema = z.object({
 type ProviderTestZ = z.infer<typeof ProviderTestSchema>;
 type MasterTestZ = z.infer<typeof MasterTestSchema>;
 
+export const OPENAI_KEY_MISSING_CODE = "openai_key_missing";
+export const OPENAI_KEY_MISSING_MESSAGE =
+  "AI mapping needs an OpenAI key. Add OPENAI_API_KEY in Supabase, Edge Functions, Secrets.";
+
 const RequestBodySchema = z
   .object({
+    // Status check for the admin page: answers whether the key is set and
+    // reads or maps nothing. Sent with batchSize 0, which an older deployment
+    // of this function refuses, so a check can never start a mapping run.
+    check: z.literal(true).optional(),
     dryRun: z.boolean().optional().default(true),
     confidenceThreshold: z.number().min(0).max(100).optional().default(75),
     batchSize: z.number().int().min(1).max(50).optional().default(10),
@@ -461,6 +469,19 @@ serve(async (req) => {
     } catch {
       rawBody = {};
     }
+    if (
+      rawBody !== null &&
+      typeof rawBody === "object" &&
+      (rawBody as Record<string, unknown>)["check"] === true
+    ) {
+      return new Response(
+        JSON.stringify({ openai_configured: Boolean(OPENAI_API_KEY) }),
+        {
+          status: 200,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        },
+      );
+    }
     const bodyParse = RequestBodySchema.safeParse(rawBody);
     if (!bodyParse.success) {
       return new Response(
@@ -481,8 +502,18 @@ serve(async (req) => {
     console.log(`Confidence threshold: ${confidenceThreshold}`);
     console.log(`Batch size: ${batchSize}`);
 
+    // A missing key is a setup state the admin can fix, so it is named.
     if (!OPENAI_API_KEY) {
-      throw new Error("OPENAI_API_KEY not configured");
+      return new Response(
+        JSON.stringify({
+          error: OPENAI_KEY_MISSING_MESSAGE,
+          code: OPENAI_KEY_MISSING_CODE,
+        }),
+        {
+          status: 503,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        },
+      );
     }
 
     // Fetch all master tests

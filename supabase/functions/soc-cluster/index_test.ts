@@ -7,8 +7,12 @@ import {
 } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { type CallerClientFactory, isAdminCaller } from "./admin-auth.ts";
 import {
+  type ClosedIncident,
   clusterSignals,
+  dropResolvedSignals,
   findOpenIncident,
+  incidentAlert,
+  shouldNotifyNewIncident,
   higherSeverity,
   hourBucket,
   incidentKind,
@@ -260,3 +264,91 @@ Deno.test(
     assertEquals(calls.length, 0);
   },
 );
+
+const closed = (extra: Partial<ClosedIncident> = {}): ClosedIncident => ({
+  cluster_key: "scraper-alert::randox:broken_url::2026-12-13T9",
+  sample_signal_ids: ["a", "b"],
+  closed_at: "2026-12-14T12:00:00Z",
+  ...extra,
+});
+
+Deno.test("a resolved incident is not re-opened by the signals it covered", () => {
+  const [cluster] = clusterSignals([
+    signal("a", "2026-12-14T05:00:00Z"),
+    signal("b", "2026-12-14T05:10:00Z"),
+  ]);
+  assert(cluster);
+  assertEquals(dropResolvedSignals(cluster, [closed()]), null);
+  // Suppressed incidents hold in the same way.
+  assertEquals(dropResolvedSignals(cluster, [closed({ sample_signal_ids: null })]), null);
+});
+
+Deno.test("signals older than the resolution are dropped even when not sampled", () => {
+  const [cluster] = clusterSignals([
+    signal("z", "2026-12-14T11:59:00Z"),
+    signal("y", "2026-12-14T12:00:00Z"),
+  ]);
+  assert(cluster);
+  assertEquals(dropResolvedSignals(cluster, [closed()]), null);
+});
+
+Deno.test("a new signal after the resolution opens an incident with only that signal", () => {
+  const [cluster] = clusterSignals([
+    signal("a", "2026-12-14T05:00:00Z"),
+    signal("old", "2026-12-14T09:00:00Z"),
+    signal("new", "2026-12-14T13:30:00Z", { severity: "high" }),
+    // Sampled by the resolved incident, so it stays covered whatever its time.
+    signal("b", "2026-12-14T14:00:00Z"),
+  ]);
+  assert(cluster);
+  const left = dropResolvedSignals(cluster, [
+    closed({ closed_at: "2026-12-13T00:00:00Z" }),
+    closed({ sample_signal_ids: [] }),
+  ]);
+  assertEquals(left?.signals, [{ id: "new", at: "2026-12-14T13:30:00Z" }]);
+  assertEquals(
+    [left?.first_seen_at, left?.last_seen_at],
+    ["2026-12-14T13:30:00Z", "2026-12-14T13:30:00Z"],
+  );
+});
+
+Deno.test("resolved incidents of another kind, or none, leave a cluster untouched", () => {
+  const [cluster] = clusterSignals([signal("a", "2026-12-14T05:00:00Z")]);
+  assert(cluster);
+  assertEquals(dropResolvedSignals(cluster, []), cluster);
+  assertEquals(
+    dropResolvedSignals(cluster, [
+      closed({ cluster_key: "anomaly::scraper-alert::randox:broken_url::2026-12-14T5" }),
+    ]),
+    cluster,
+  );
+  // An anomaly cluster is held by a resolved anomaly incident.
+  assertEquals(
+    dropResolvedSignals({ ...cluster, kind: "anomaly" }, [
+      closed({ cluster_key: "anomaly::scraper-alert::randox:broken_url::2026-12-14T5" }),
+    ]),
+    null,
+  );
+});
+
+Deno.test("only a new critical or high incident emails, with the SOC watch link", () => {
+  assertEquals(
+    (["critical", "high", "medium", "low", "info"] as const).map(shouldNotifyNewIncident),
+    [true, true, false, false, false],
+  );
+  const [cluster] = clusterSignals([
+    signal("a", "2026-12-14T05:00:00Z", { severity: "high", title: "Cron failure · mhc-edge" }),
+    signal("b", "2026-12-14T05:10:00Z"),
+  ]);
+  assert(cluster);
+  assertEquals(incidentAlert(cluster), {
+    alert_type: "soc_incident_opened",
+    subject: "[MHC] Cron failure · mhc-edge",
+    lines: [
+      "Source: scraper-alert",
+      "Entity: randox:broken_url",
+      "Signal count: 2",
+      "SOC watch: https://myhealthcheckup.co.uk/control/soc-watch",
+    ],
+  });
+});

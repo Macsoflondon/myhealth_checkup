@@ -1,17 +1,22 @@
 /**
  * Admin: Alert routing (IR-3 follow-up).
- * CRUD over security_alert_recipients + optional test-alert trigger.
+ * CRUD over security_alert_recipients, plus a test alert per recipient sent
+ * through an admin server function.
  */
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { supabase } from "@/integrations/supabase/client";
+import { useServerFn } from "@tanstack/react-start";
 import {
   alertRecipientsApi,
   ALERT_TYPE_OPTIONS,
+  DEFAULT_ALERT_TYPES,
+  RETIRED_ALERT_LABEL,
+  retiredAlertTypes,
   type AlertRecipient,
 } from "@/api/supabase/alertRecipients.api";
+import { sendRecipientTestAlert } from "@/lib/admin/alert-test.functions";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -64,14 +69,15 @@ const AdminAlertRoutingPage = () => {
   const [pendingDelete, setPendingDelete] = useState<AlertRecipient | null>(
     null,
   );
-  const [testing, setTesting] = useState(false);
+  const [testingId, setTestingId] = useState<string | null>(null);
+  const sendTest = useServerFn(sendRecipientTestAlert);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       email: "",
       label: "",
-      alert_types: ["critical", "high"],
+      alert_types: [...DEFAULT_ALERT_TYPES],
       enabled: true,
     },
   });
@@ -93,7 +99,7 @@ const AdminAlertRoutingPage = () => {
     form.reset({
       email: "",
       label: "",
-      alert_types: ["critical", "high"],
+      alert_types: [...DEFAULT_ALERT_TYPES],
       enabled: true,
     });
     setDialogOpen(true);
@@ -155,43 +161,37 @@ const AdminAlertRoutingPage = () => {
     load();
   };
 
-  const sendTestAlert = async () => {
-    setTesting(true);
+  const sendTestAlert = async (row: AlertRecipient) => {
+    setTestingId(row.id);
     try {
-      const { error } = await supabase.functions.invoke(
-        "security-alert-notify",
-        {
-          body: {
-            alert_type: "test_alert",
-            subject: "[MHC] Test alert from admin console",
-            severity: "info",
-            source: "admin",
-            summary: `Test alert triggered by admin at ${new Date().toISOString()}. If you received this, routing works.`,
-            dry_run: false,
-          },
-        },
+      const result = await sendTest({ data: { recipientId: row.id } });
+      if (result.ok) toast.success(result.message);
+      else toast.error(result.message);
+    } catch {
+      toast.error(
+        "The test alert was not sent. Sign in again with two-step sign-in and retry.",
       );
-      if (error) throw error;
-      toast.success("Test alert dispatched");
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Failed to send test alert");
     } finally {
-      setTesting(false);
+      setTestingId(null);
     }
+  };
+
+  // Stored types that are no longer offered stay ticked until removed.
+  const retiredInForm = retiredAlertTypes([
+    ...(editing?.alert_types ?? []),
+  ]);
+  const toggleType = (value: string, checked: boolean) => {
+    const cur = form.getValues("alert_types");
+    form.setValue(
+      "alert_types",
+      checked ? [...new Set([...cur, value])] : cur.filter((x) => x !== value),
+      { shouldValidate: true },
+    );
   };
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-end gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={sendTestAlert}
-          disabled={testing}
-        >
-          <Send className="h-4 w-4 mr-1" />{" "}
-          {testing ? "Sending…" : "Send test alert"}
-        </Button>
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
           <DialogTrigger asChild>
             <Button size="sm" onClick={openCreate}>
@@ -229,39 +229,49 @@ const AdminAlertRoutingPage = () => {
               </div>
               <div className="space-y-2">
                 <Label>Alert types</Label>
-                <div className="grid grid-cols-2 gap-2 max-h-56 overflow-y-auto border rounded p-3">
-                  {ALERT_TYPE_OPTIONS.map((opt) => {
-                    const checked = form
-                      .watch("alert_types")
-                      .includes(opt.value);
-                    return (
-                      <label
-                        key={opt.value}
-                        className="flex items-center gap-2 text-sm cursor-pointer"
-                      >
-                        <Checkbox
-                          checked={checked}
-                          onCheckedChange={(v) => {
-                            const cur = form.getValues("alert_types");
-                            form.setValue(
-                              "alert_types",
-                              v
-                                ? [...cur, opt.value]
-                                : cur.filter((x) => x !== opt.value),
-                              { shouldValidate: true },
-                            );
-                          }}
-                        />
-                        <span className="font-mono text-xs">{opt.value}</span>
-                        <Badge
-                          variant="outline"
-                          className="ml-auto text-[10px]"
-                        >
-                          {opt.group}
+                <div className="grid max-h-72 gap-2 overflow-y-auto rounded border p-3">
+                  {ALERT_TYPE_OPTIONS.map((opt) => (
+                    <label
+                      key={opt.value}
+                      className="grid cursor-pointer grid-cols-[auto_minmax(0,1fr)] gap-x-2 text-sm"
+                    >
+                      <Checkbox
+                        className="mt-0.5"
+                        checked={form.watch("alert_types").includes(opt.value)}
+                        onCheckedChange={(v) => toggleType(opt.value, v === true)}
+                      />
+                      <span className="min-w-0">
+                        <span className="font-medium">{opt.label}</span>{" "}
+                        <span className="font-mono text-xs text-muted-foreground">
+                          {opt.value}
+                        </span>
+                        <span className="block text-xs text-muted-foreground">
+                          {opt.description}
+                        </span>
+                      </span>
+                    </label>
+                  ))}
+                  {retiredInForm.map((type) => (
+                    <label
+                      key={type}
+                      className="grid cursor-pointer grid-cols-[auto_minmax(0,1fr)] gap-x-2 text-sm"
+                    >
+                      <Checkbox
+                        className="mt-0.5"
+                        checked={form.watch("alert_types").includes(type)}
+                        onCheckedChange={(v) => toggleType(type, v === true)}
+                      />
+                      <span className="min-w-0">
+                        <span className="font-mono text-xs">{type}</span>{" "}
+                        <Badge variant="outline" className="text-[10px]">
+                          {RETIRED_ALERT_LABEL}
                         </Badge>
-                      </label>
-                    );
-                  })}
+                        <span className="block text-xs text-muted-foreground">
+                          Kept on save. Untick to remove it.
+                        </span>
+                      </span>
+                    </label>
+                  ))}
                 </div>
                 {form.formState.errors.alert_types && (
                   <p className="text-xs text-destructive">
@@ -294,6 +304,15 @@ const AdminAlertRoutingPage = () => {
         </Dialog>
       </div>
 
+      <p className="text-sm text-muted-foreground">
+        Six alert types are emailed: scheduled job failures, access rule check
+        failures, backup restore failures, a system going down, a system
+        recovering and a new critical or high security incident. Scheduled job
+        failures now cover every scheduled job. A database job checks them
+        every 10 minutes and emails one alert per failing job at most every six
+        hours, in addition to the existing alert for logged job runs.
+      </p>
+
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -307,7 +326,7 @@ const AdminAlertRoutingPage = () => {
             </div>
           ) : rows.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground">
-              No recipients yet. Add one so critical incidents get delivered.
+              No recipients yet. Add one so alerts are delivered.
             </div>
           ) : (
             <Table>
@@ -318,7 +337,7 @@ const AdminAlertRoutingPage = () => {
                   <TableHead>Label</TableHead>
                   <TableHead>Alert types</TableHead>
                   <TableHead>Updated</TableHead>
-                  <TableHead className="w-24 text-right">Actions</TableHead>
+                  <TableHead className="w-56 text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -336,24 +355,48 @@ const AdminAlertRoutingPage = () => {
                     <TableCell className="text-sm">{r.label ?? "—"}</TableCell>
                     <TableCell>
                       <div className="flex flex-wrap gap-1 max-w-md">
-                        {(r.alert_types ?? []).map((t) => (
-                          <Badge
-                            key={t}
-                            variant="secondary"
-                            className="text-[10px] font-mono"
-                          >
-                            {t}
-                          </Badge>
-                        ))}
+                        {(r.alert_types ?? []).map((t) => {
+                          const retired = retiredAlertTypes([t]).length > 0;
+                          return (
+                            <Badge
+                              key={t}
+                              variant={retired ? "outline" : "secondary"}
+                              className="text-[10px] font-mono"
+                            >
+                              {t}
+                              {retired && (
+                                <span className="ml-1 font-sans text-muted-foreground">
+                                  ({RETIRED_ALERT_LABEL})
+                                </span>
+                              )}
+                            </Badge>
+                          );
+                        })}
                       </div>
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground">
                       {new Date(r.updated_at).toLocaleString("en-GB")}
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="whitespace-nowrap text-right">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="mr-1"
+                        onClick={() => sendTestAlert(r)}
+                        disabled={!r.enabled || testingId !== null}
+                        title={
+                          r.enabled
+                            ? `Send a test alert to ${r.email}`
+                            : "Enable this recipient to send a test"
+                        }
+                      >
+                        <Send className="mr-1 h-4 w-4" />
+                        {testingId === r.id ? "Sending" : "Send test"}
+                      </Button>
                       <Button
                         variant="ghost"
                         size="icon"
+                        aria-label={`Edit ${r.email}`}
                         onClick={() => openEdit(r)}
                       >
                         <Pencil className="h-4 w-4" />
@@ -361,6 +404,7 @@ const AdminAlertRoutingPage = () => {
                       <Button
                         variant="ghost"
                         size="icon"
+                        aria-label={`Remove ${r.email}`}
                         onClick={() => setPendingDelete(r)}
                       >
                         <Trash2 className="h-4 w-4 text-destructive" />

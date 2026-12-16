@@ -174,3 +174,84 @@ export function scraperAlertsCleared(
   const state = new Map(alerts.map((alert) => [alert.id, alert.acknowledged]));
   return sampleIds.every((id) => state.get(id) !== false);
 }
+
+// 2026-12-16: a resolution holds until a new signal arrives. The job re-reads
+// 24 hours of signals on every run, so without this a resolved incident was
+// re-opened by the same signals five minutes later.
+
+export interface ClosedIncident {
+  cluster_key: string;
+  sample_signal_ids: string[] | null;
+  /** When it was resolved or suppressed. */
+  closed_at: string | null;
+}
+
+/**
+ * What is left of a cluster once the signals a resolved or suppressed
+ * incident already covered are dropped, or null when nothing new is left.
+ * Only used when no open or acknowledged incident exists for the cluster's
+ * source and entity. A signal is covered when its id is among a closed
+ * incident's samples, or when it is no newer than the latest close.
+ */
+export function dropResolvedSignals(
+  cluster: Cluster,
+  closed: readonly ClosedIncident[],
+): Cluster | null {
+  const sameKind = closed.filter(
+    (incident) => incidentKind(incident.cluster_key) === cluster.kind,
+  );
+  if (sameKind.length === 0) return cluster;
+  const covered = new Set(
+    sameKind.flatMap((incident) => incident.sample_signal_ids ?? []),
+  );
+  const closedAt = Math.max(
+    ...sameKind.map((incident) =>
+      incident.closed_at ? Date.parse(incident.closed_at) : Number.NaN,
+    ).filter((time) => Number.isFinite(time)),
+    Number.NEGATIVE_INFINITY,
+  );
+  const fresh = cluster.signals.filter((signal) => {
+    if (covered.has(signal.id)) return false;
+    const at = Date.parse(signal.at);
+    return Number.isFinite(at) && at > closedAt;
+  });
+  if (fresh.length === 0) return null;
+  if (fresh.length === cluster.signals.length) return cluster;
+  const times = fresh.map((signal) => signal.at).sort();
+  return {
+    ...cluster,
+    signals: fresh,
+    first_seen_at: times[0] ?? cluster.first_seen_at,
+    last_seen_at: times[times.length - 1] ?? cluster.last_seen_at,
+  };
+}
+
+// 2026-12-16: an email goes out when a critical or high incident is CREATED,
+// never when a signal joins one.
+
+export const SOC_WATCH_URL = "https://myhealthcheckup.co.uk/control/soc-watch";
+export const INCIDENT_ALERT_TYPE = "soc_incident_opened";
+
+export function shouldNotifyNewIncident(severity: Severity): boolean {
+  return severity === "critical" || severity === "high";
+}
+
+export interface IncidentAlert {
+  alert_type: typeof INCIDENT_ALERT_TYPE;
+  subject: string;
+  lines: string[];
+}
+
+/** The security-alert-notify payload for a newly created incident. */
+export function incidentAlert(cluster: Cluster): IncidentAlert {
+  return {
+    alert_type: INCIDENT_ALERT_TYPE,
+    subject: `[MHC] ${cluster.title}`.slice(0, 200),
+    lines: [
+      `Source: ${cluster.source}`,
+      `Entity: ${cluster.entity}`,
+      `Signal count: ${cluster.signals.length}`,
+      `SOC watch: ${SOC_WATCH_URL}`,
+    ],
+  };
+}

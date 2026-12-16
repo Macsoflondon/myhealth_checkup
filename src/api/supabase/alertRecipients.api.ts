@@ -16,17 +16,12 @@ export type AlertRecipientInput = {
   enabled: boolean;
 };
 
-export const ALERT_TYPE_OPTIONS = [
-  { value: "critical", group: "Severity" },
-  { value: "high", group: "Severity" },
-  { value: "medium", group: "Severity" },
-  { value: "low", group: "Severity" },
-  { value: "soc_incident_opened", group: "Source" },
-  { value: "cron_failure", group: "Source" },
-  { value: "scraper_alert", group: "Source" },
-  { value: "csp_violation", group: "Source" },
-  { value: "all", group: "Source" },
-] as const;
+export {
+  ALERT_TYPE_OPTIONS,
+  DEFAULT_ALERT_TYPES,
+  RETIRED_ALERT_LABEL,
+  retiredAlertTypes,
+} from "@/lib/admin/alert-types";
 
 async function list(): Promise<ApiResponse<AlertRecipient[]>> {
   const { data, error } = await supabase
