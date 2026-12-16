@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
+import { isUuid } from "@/lib/is-uuid";
 
 export interface TestSeoSummary {
   readonly testName: string;
@@ -19,6 +20,8 @@ export const fetchTestSeoSummary = createServerFn({ method: "GET" })
     z.object({ testId: z.string().min(1) }).parse(data),
   )
   .handler(async ({ data }): Promise<TestSeoSummary | null> => {
+    if (!isUuid(data.testId)) return null;
+
     const { data: row, error } = await supabase
       .from("unified_provider_tests")
       .select("test_name, provider_name, price, biomarker_count")

@@ -15,7 +15,7 @@ export default function LiveMetricsSection() {
       supabase
         .from("csp_reports")
         .select("id", { count: "exact", head: true })
-        .gte("created_at", since),
+        .gte("received_at", since),
       supabase
         .from("audit_logs")
         .select("id", { count: "exact", head: true })

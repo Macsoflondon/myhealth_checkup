@@ -11,6 +11,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { logger } from "@/lib/logger";
 import { baseTestId } from "@/lib/collectionVariants";
+import { isUuid } from "@/lib/is-uuid";
 
 export interface TestDetails {
   description: string | null;
@@ -21,7 +22,9 @@ export interface TestDetails {
 export type TestDetailsMap = Record<string, TestDetails>;
 
 export function testDetailsQueryOptions(ids: readonly string[]) {
-  const sortedIds = [...new Set(ids.filter(Boolean).map(baseTestId))].sort();
+  const sortedIds = [
+    ...new Set(ids.filter(Boolean).map(baseTestId).filter(isUuid)),
+  ].sort();
 
   return {
     queryKey: ["test-details", sortedIds],
@@ -29,6 +32,8 @@ export function testDetailsQueryOptions(ids: readonly string[]) {
     staleTime: 30 * 60 * 1000,
     gcTime: 60 * 60 * 1000,
     queryFn: async (): Promise<TestDetailsMap> => {
+      if (sortedIds.length === 0) return {};
+
       const { data: rows, error } = await supabase
         .from("provider_tests")
         .select("id, description, biomarkers_list, collection_options")
