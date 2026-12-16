@@ -269,6 +269,7 @@ different state from production.
   about a minute. The view keeps its 38 columns. Every role now reads exactly what anon
   read before: only `provider_test_mapping` rows with `availability_status = 'available'`
   feed the collection and review fields.
+- **`20261216050000` catalogue_repair_and_dedupe_parity.** A hand-written parity file reached `main` on 16 December, and the Supabase GitHub integration applied it to production at 12:24:49 UTC (recorded with no `created_by`). Every statement was a no-op there: the trigger and its function were already gone, the dedupe found its backup tables and stopped, and job 46 was paused at that moment. Production recorded the version, so the file stays in `supabase/migrations` exactly as it ran. On a fresh build its last block pauses `promote-provider-tests-6h`, which is active in production.
 - **Recorded here, not in any migration.**
   - On 14 December at 04:19 UTC a SQL editor script dropped the six
     `*_backup_20261127` tables created by `20261127031539` and replaced the
@@ -279,12 +280,9 @@ different state from production.
     is active. The active key is the Vault secret `encryption_key`. This note was in the
     removed `20261214050000` file.
   - The catalogue repair after the 03:31 UTC promote run (20 mappings re-pointed, 9 deleted, 5 masters cleaned up) was a data change made directly in production at 03:53 UTC. Its record is in `admin_activity_log` (action `catalogue_repair_20261216`).
-  - The pg_cron job `promote-provider-tests-6h` (job 46) was paused in production on 16 December with `cron.alter_job(46, active := false)` until the owner approves one full run. A database built from this repository keeps it active.
+  - The pg_cron job `promote-provider-tests-6h` (job 46) was paused in production at 12:02 UTC on 16 December and resumed from Crux Control at 12:27 UTC (`admin_activity_log` action `resume_cron_job`). It is active in production.
 
-Cause: changes applied straight to production again, then described by hand under new
-versions. The rule in the 28 September update stands: commit the migration file first,
-then apply it. When that order is missed, restore the recorded statement verbatim under
-the version production recorded. Never invent a version for a parity file.
+Cause: changes applied straight to production again, then described by hand under new versions. The Supabase GitHub integration runs every migration file on `main` whose version production has not recorded, so a file marked "do not execute" still runs. A parity file must use the version production recorded, with the recorded statement restored verbatim. Never invent a version. The rule in the 28 September update stands: commit the migration file first, then apply it.
 
 ## The numbers
 

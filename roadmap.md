@@ -337,7 +337,7 @@ Part 5 (12/12/2026), after the owner switched off public sign-up and the GitHub 
 - [ ] Not checked in a signed-in admin browser session; site not published.
 
 ## Penetration test fixes (16/12/2026)
-- [x] Parity file docs/catalogue-repair-and-dedupe-20261216.sql (moved from supabase/migrations on 16/12/2026 because production recorded no version for it) written, not executed; cleanup review file marked applied.
+- [x] Parity file supabase/migrations/20261216050000_catalogue_repair_and_dedupe_parity.sql written, not executed; cleanup review file marked applied. Correction: the Supabase GitHub integration applied this file to production at 12:24 UTC on 16/12/2026 when it reached main. Each statement in it was a no-op there, and production recorded version 20261216050000, so the file stays in supabase/migrations.
 - [x] 1 to 4 Edge functions: web-vitals limit, malformed JSON is 400, hourly email caps, complaint acknowledgement without the name. Deployed and checked.
 - [ ] 4 follow-up (owner): landing-signup is deployed outside the repository; its capped copy is in docs/edge-functions-outside-repo and needs an owner deploy.
 - [x] 5 storage.googleapis.com removed from the CSP and the root route.
