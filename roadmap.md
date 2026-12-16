@@ -1,5 +1,12 @@
 # Roadmap
 
+## 16 December Crux Control fixes, part 4
+- [x] `ai-test-mapper` deployed (type errors fixed first; no admin session here, so the key message is unchecked in the page).
+- [x] Lola collection fees: the page sync sets fee type, amount and draw costs from collection variants; the total follows the comparison's rule. `mhc-shopify-sync` deployed and one authorised sync run.
+- [x] `docs/duplicate-masters-review.sql` written, not executed. `promote-provider-tests` fixed in code, NOT deployed: deploy it before the owner applies the SQL.
+- [x] SOC watch side panel moves under the signal queue when its area is narrower than 1280px. Needs a site publish.
+- [ ] Owner decision: Lola single-option pages (add-ons) state no collection options, so their fee type stays unset.
+
 ## 12 December selected price-sync security finding
 - [x] Confirm the live status function checks the admin role but not completed two-step sign-in; anonymous execution is already denied.
 - [x] Prepare docs/price-sync-status-mfa-review.sql with a fail-closed admin and AAL2 guard, unchanged aggregation and acceptance checks.

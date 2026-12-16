@@ -50,7 +50,8 @@ declare const EdgeRuntime:
 /**
  * Lola page sync writes are ON. Matched rows get price, base_price,
  * total_expected_cost, in_stock and fresh last_validated_at / scraped_at.
- * Phlebotomy and collection fee fields are never written on a stored row.
+ * A page with collection variants also sets the collection fee type, the fee
+ * amount and both draw costs; the total follows expectedTotal().
  * Eligible new blood tests are inserted; gift cards and MRI scans never
  * are (rule in ../_shared/scrape/lola-page-sync.ts). With this false
  * the sync writes nothing to provider_tests and only records what it found.
@@ -155,7 +156,7 @@ async function lolaPageSync(
     const { data, error } = await supabase
       .from("provider_tests")
       .select(
-        "id, url, test_name, price, total_expected_cost, in_stock, clinic_phlebotomy_cost, is_active, lab_ukas_accredited, lab_cqc_regulated, lab_iso15189",
+        "id, url, test_name, price, total_expected_cost, in_stock, clinic_phlebotomy_cost, home_phlebotomy_cost, collection_fee_type, collection_fee_amount, clinical_review_type, clinical_review_fee, home_kit_available, clinic_visit_available, home_phlebotomy_option, is_active, lab_ukas_accredited, lab_cqc_regulated, lab_iso15189",
       )
       .eq("provider_id", LOLA)
       .order("last_validated_at", { ascending: true, nullsFirst: true })

@@ -312,6 +312,61 @@ export function lolaPriceModel(
   };
 }
 
+const SELF_ARRANGED_VARIANT = /arrange your own/i;
+
+export type LolaFeeType = "self_arranged" | "fixed" | "none";
+
+/** The collection fee columns one product page's variants prove. */
+export interface LolaFeeFields {
+  collection_fee_type: LolaFeeType;
+  /** Cheapest paid blood draw, 0 when no draw is charged, null when none is priced. */
+  collection_fee_amount: number | null;
+  clinic_phlebotomy_cost: number;
+  home_phlebotomy_cost: number;
+}
+
+/**
+ * Collection fee fields from a page's collection variants. Null when the
+ * page offers a single option, which proves nothing about a draw fee.
+ *  - "Arrange your own" offered: self_arranged, amount = cheapest paid draw
+ *    (shown as "Free if self-arranged, or from £35").
+ *  - otherwise a self-collection kit offered: none, the kit needs no draw.
+ *  - otherwise: fixed with the cheapest paid draw, or none when no draw
+ *    costs more than the listed price.
+ */
+export function lolaFeeFields(
+  variants: readonly LolaVariant[],
+): LolaFeeFields | null {
+  const priced = variants
+    .map((v) => ({ title: v.title, price: Number(v.price) }))
+    .filter((v) => Number.isFinite(v.price) && v.price > 0);
+  if (priced.length < 2) return null;
+  const kit = Math.min(...priced.map((v) => v.price));
+  const clinic = priced.find((v) => CLINIC_VARIANT.test(v.title));
+  const home = priced.find((v) => HOME_VISIT_VARIANT.test(v.title));
+  const clinicFee = clinic ? round2(clinic.price - kit) : 0;
+  const homeFee = home ? round2(home.price - kit) : 0;
+  const paid = [clinicFee, homeFee].filter((fee) => fee > 0);
+  const cheapest = paid.length > 0 ? Math.min(...paid) : null;
+  const costs = {
+    clinic_phlebotomy_cost: clinicFee,
+    home_phlebotomy_cost: homeFee,
+  };
+  if (priced.some((v) => SELF_ARRANGED_VARIANT.test(v.title)))
+    return {
+      collection_fee_type: "self_arranged",
+      collection_fee_amount: cheapest,
+      ...costs,
+    };
+  if (priced.some((v) => SELF_KIT_VARIANT.test(v.title)) || cheapest === null)
+    return { collection_fee_type: "none", collection_fee_amount: 0, ...costs };
+  return {
+    collection_fee_type: "fixed",
+    collection_fee_amount: cheapest,
+    ...costs,
+  };
+}
+
 /** True when the model carries variant-derived collection flags. */
 export function hasLolaVariantFlags(model: LolaPriceModel): boolean {
   return (

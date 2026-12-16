@@ -5,6 +5,7 @@ import {
   parseLolaProductPage,
   lolaGoneReason,
   runLolaPageSync,
+  lolaStoredRowFee,
   lolaExcludedKind,
   lolaNewProductBlock,
   parseLolaProductFacts,
@@ -264,22 +265,33 @@ Deno.test("with writes off the run reports and changes nothing", async () => {
 });
 
 Deno.test(
-  "writes refresh price, base price, total, stock and timestamps, never fee fields",
+  "writes refresh price, base price, total, stock and timestamps; fee fields only from collection variants",
   async () => {
     const d = deps(true, PAGES);
     const report = await runLolaPageSync(d.value);
     const byId = Object.fromEntries(
       d.updates.map((u) => [u.id, u as { patch: Record<string, unknown>; changed: boolean }]),
     );
-    // Lowest one-off variant; the total is the clinic route, as on the feed path.
+    // Lowest one-off variant. Self-arranged is free, so the total is the price.
     assertEquals(
       [byId["p"]?.patch["price"], byId["p"]?.patch["base_price"], byId["p"]?.patch["total_expected_cost"], byId["p"]?.changed],
-      [200, 200, 235, true],
+      [200, 200, 200, true],
+    );
+    assertEquals(
+      [
+        byId["p"]?.patch["collection_fee_type"],
+        byId["p"]?.patch["collection_fee_amount"],
+        byId["p"]?.patch["clinic_phlebotomy_cost"],
+        byId["p"]?.patch["home_phlebotomy_cost"],
+        byId["p"]?.patch["policy_source_url"],
+      ],
+      ["self_arranged", 35, 35, 35, "https://lolahealth.com/products/panel"],
     );
     assertEquals([byId["a"]?.patch["price"], byId["a"]?.changed], [110, true]);
     // An unchanged row still gets fresh timestamps.
     assertEquals([byId["b"]?.patch["price"], byId["b"]?.changed], [50, false]);
-    for (const update of d.updates)
+    // A single-option page states no collection options: no fee field written.
+    for (const update of d.updates.filter((u) => u.id !== "p"))
       assertEquals(Object.keys(update.patch as object).sort(), [
         "base_price",
         "in_stock",
@@ -292,8 +304,9 @@ Deno.test(
     assertEquals([report.matched, report.updated, report.unchanged], [3, 2, 1]);
     assertEquals(report.price_changes.map((c) => [c.handle, c.price_from, c.price_to, c.total_to]), [
       ["alpha", 100, 110, 110],
-      ["panel", 190, 200, 235],
+      ["panel", 190, 200, 200],
     ]);
+    assertEquals(report.fee_types, { not_stated: 2, self_arranged: 1 });
   },
 );
 
@@ -557,7 +570,7 @@ Deno.test(
       fresh.added.map((e) => [e.handle, e.test_name, e.price, e.total_expected_cost, e.is_addon, e.biomarkers]),
       [
         ["apo-b", "Apolipoprotein B", 49, 49, true, 1],
-        ["new-panel", "New Panel 3", 100, 135, false, 3],
+        ["new-panel", "New Panel 3", 100, 100, false, 3],
       ],
     );
     // Two gift cards and two scans are excluded by address, with no request.
@@ -616,6 +629,7 @@ Deno.test("a new row carries only what the page states", async () => {
     {
       // Lowest one-off variant, never the subscription; fees from the variants.
       price: [panel?.price, panel?.total_expected_cost],
+      fee: [panel?.["collection_fee_type"], panel?.["collection_fee_amount"]],
       fees: [panel?.["clinic_phlebotomy_cost"], panel?.["home_phlebotomy_cost"]],
       flags: [panel?.["clinic_visit_available"], panel?.["home_phlebotomy_option"], panel?.["home_kit_available"]],
       turnaround: [panel?.["turnaround_raw"], panel?.["turnaround_days_text"], panel?.["turnaround_days"], panel?.["turnaround_unit"]],
@@ -623,7 +637,8 @@ Deno.test("a new row carries only what the page states", async () => {
       status: panel?.["data_status"],
     },
     {
-      price: [100, 135],
+      price: [100, 100],
+      fee: ["self_arranged", 35],
       fees: [35, 35],
       flags: [true, true, false],
       turnaround: ["Results in 2 working days", "2 working days", 2, "days"],
@@ -632,8 +647,10 @@ Deno.test("a new row carries only what the page states", async () => {
     },
   );
   for (const r of d.inserted)
-    for (const key of ["lab_ukas_accredited", "collection_fee_type", "category", "gp_review_included"])
+    for (const key of ["lab_ukas_accredited", "category", "gp_review_included"])
       assertEquals(key in r, false, key);
+  // A single-option add-on states no collection options: no fee type.
+  assertEquals("collection_fee_type" in (addOn ?? {}), false);
 });
 
 Deno.test("with writes off eligible tests are reported, not inserted", async () => {
@@ -755,4 +772,111 @@ Deno.test("a new image is stored under the row id, accepted image types only", (
     assertEquals(lolaImageObject(id, type), null);
   // The object path is built from a row id, never from a page value.
   assertEquals(lolaImageObject("../other/file", "image/png"), null);
+});
+
+const v = (title: string, price: number) => ({ title, price });
+const stored = (extra: Record<string, unknown> = {}) => ({
+  ...row("x", "x", 100),
+  ...extra,
+});
+
+Deno.test("collection fee rule: self-arranged, fixed, kit and single-option pages", () => {
+  // Self-arranged offered: free that way, or the cheapest paid draw.
+  assertEquals(
+    lolaStoredRowFee(stored(), [
+      v("Phlebotomist for a Home Visit", 250),
+      v("Book a venous draw at a clinic", 235),
+      v("Arrange your own Phlebotomist", 200),
+    ]),
+    {
+      collection_fee_type: "self_arranged",
+      collection_fee_amount: 35,
+      clinic_phlebotomy_cost: 35,
+      home_phlebotomy_cost: 50,
+    },
+  );
+  // No self-arranged option and no kit: the draw is a fixed extra.
+  assertEquals(
+    lolaStoredRowFee(stored(), [
+      v("Standard", 100),
+      v("Book a venous draw at a clinic", 135),
+    ]),
+    {
+      collection_fee_type: "fixed",
+      collection_fee_amount: 35,
+      clinic_phlebotomy_cost: 35,
+      home_phlebotomy_cost: 0,
+    },
+  );
+  // A self-collection kit needs no draw, even when a paid draw is offered.
+  assertEquals(
+    lolaStoredRowFee(stored(), [
+      v("Finger prick", 89),
+      v("AutoDraw", 89),
+      v("Phlebotomist for a Home Visit", 124),
+      v("Book a venous draw at a clinic", 124),
+    ]),
+    {
+      collection_fee_type: "none",
+      collection_fee_amount: 0,
+      clinic_phlebotomy_cost: 35,
+      home_phlebotomy_cost: 35,
+    },
+  );
+  // Draw routes only, none costing more than the listed price.
+  assertEquals(
+    lolaStoredRowFee(stored(), [
+      v("Phlebotomist for a Home Visit", 100),
+      v("Book a venous draw at a clinic", 100),
+    ])?.collection_fee_type,
+    "none",
+  );
+  // Single-option page: a stored kit with no draw route is "none"...
+  assertEquals(
+    lolaStoredRowFee(
+      stored({ home_kit_available: true, clinic_visit_available: false }),
+      [],
+    ),
+    { collection_fee_type: "none", collection_fee_amount: 0 },
+  );
+  // ...and a venous test is left as stored: the page states no options.
+  assertEquals(
+    lolaStoredRowFee(stored({ clinic_visit_available: true }), []),
+    null,
+  );
+});
+
+Deno.test("the stored total follows the comparison's rule, mandatory review included", async () => {
+  const run = async (extra: Record<string, unknown>) => {
+    const d = deps(true, PAGES);
+    d.value.rows = [row("p", "panel", 200, extra)];
+    await runLolaPageSync(d.value);
+    return (d.updates[0]?.patch ?? {}) as Record<string, unknown>;
+  };
+  // Self-arranged adds nothing; an optional review adds nothing.
+  assertEquals(
+    (await run({ clinical_review_type: "optional", clinical_review_fee: 49 }))[
+      "total_expected_cost"
+    ],
+    200,
+  );
+  // A mandatory paid review is part of the total.
+  assertEquals(
+    (await run({ clinical_review_type: "gp_included", clinical_review_fee: 20 }))[
+      "total_expected_cost"
+    ],
+    220,
+  );
+  // A row already holding the new values is unchanged.
+  const d = deps(true, PAGES);
+  d.value.rows = [
+    row("p", "panel", 200, {
+      collection_fee_type: "self_arranged",
+      collection_fee_amount: 35,
+      clinic_phlebotomy_cost: 35,
+      home_phlebotomy_cost: 35,
+    }),
+  ];
+  await runLolaPageSync(d.value);
+  assertEquals(d.updates[0]?.changed, false);
 });

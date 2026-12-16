@@ -350,13 +350,23 @@ Deno.test(
       const patch = writes[0]?.body as Record<string, unknown>;
       assertEquals(
         [patch["price"], patch["base_price"], patch["total_expected_cost"]],
-        [200, 200, 235],
+        [200, 200, 200],
+      );
+      // Self-arranged is free; Lola's own draw is 35 more.
+      assertEquals(
+        [
+          patch["collection_fee_type"],
+          patch["collection_fee_amount"],
+          patch["clinic_phlebotomy_cost"],
+          patch["home_phlebotomy_cost"],
+        ],
+        ["self_arranged", 35, 35, 35],
       );
       assertEquals(typeof patch["last_validated_at"], "string");
       assertEquals(typeof patch["scraped_at"], "string");
       for (const key of Object.keys(patch))
         assert(
-          !/phlebotomy|collection_fee|is_active/.test(key),
+          !/is_active|phlebotomy_included|_available|_option/.test(key),
           `${key} must not be written`,
         );
       const final = runUpdates(env.db).at(-1) ?? {};

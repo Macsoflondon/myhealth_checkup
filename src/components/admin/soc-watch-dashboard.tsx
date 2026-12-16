@@ -355,221 +355,231 @@ export function SocWatchDashboard({
                 <SocIncidentsPanel />
               </TabsContent>
               <TabsContent value="signals" className="mt-4">
-                <section className="grid gap-4 lg:grid-cols-[1fr_360px]">
-                  <Card variant="outlined" className="p-4 bg-card/95">
-                    <div className="mb-4 flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
-                      <div>
-                        <h2 className="text-lg font-semibold text-foreground">
-                          Signal queue
-                        </h2>
-                        <p className="text-sm text-muted-foreground">
-                          {filteredSignals.length} of {dashboard.signals.length}{" "}
-                          signals shown
-                        </p>
-                      </div>
-                      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[150px_170px_230px]">
+                {/* The side panel sits beside the queue only when this area is
+                    at least 1280px wide; below that it moves under the queue. */}
+                <div className="@container">
+                  <section className="grid gap-4 @7xl:grid-cols-[minmax(0,1fr)_360px]">
+                    <Card variant="outlined" className="min-w-0 p-4 bg-card/95">
+                      <div className="mb-4 flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
                         <div>
-                          <Label className="text-xs">Window</Label>
-                          <Select value={days} onValueChange={setDays}>
-                            <SelectTrigger>
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="1">24 hours</SelectItem>
-                              <SelectItem value="7">7 days</SelectItem>
-                              <SelectItem value="30">30 days</SelectItem>
-                            </SelectContent>
-                          </Select>
+                          <h2 className="text-lg font-semibold text-foreground">
+                            Signal queue
+                          </h2>
+                          <p className="text-sm text-muted-foreground">
+                            {filteredSignals.length} of{" "}
+                            {dashboard.signals.length} signals shown
+                          </p>
                         </div>
-                        <div>
-                          <Label className="text-xs">Severity</Label>
-                          <Select
-                            value={severity}
-                            onValueChange={(value) =>
-                              setSeverity(value as SocSeverity | "all")
-                            }
-                          >
-                            <SelectTrigger>
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {SEVERITIES.map((item) => (
-                                <SelectItem key={item} value={item}>
-                                  {humaniseToken(item)}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
-                        <div className="sm:col-span-2 xl:col-span-1">
-                          <Label htmlFor="soc-search" className="text-xs">
-                            Search
-                          </Label>
-                          <div className="relative">
-                            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                            <Input
-                              id="soc-search"
-                              value={query}
-                              onChange={(event) => setQuery(event.target.value)}
-                              placeholder="Function, provider, event…"
-                              className="pl-9"
-                            />
+                        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[150px_170px_230px]">
+                          <div>
+                            <Label className="text-xs">Window</Label>
+                            <Select value={days} onValueChange={setDays}>
+                              <SelectTrigger>
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="1">24 hours</SelectItem>
+                                <SelectItem value="7">7 days</SelectItem>
+                                <SelectItem value="30">30 days</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div>
+                            <Label className="text-xs">Severity</Label>
+                            <Select
+                              value={severity}
+                              onValueChange={(value) =>
+                                setSeverity(value as SocSeverity | "all")
+                              }
+                            >
+                              <SelectTrigger>
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {SEVERITIES.map((item) => (
+                                  <SelectItem key={item} value={item}>
+                                    {humaniseToken(item)}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className="sm:col-span-2 xl:col-span-1">
+                            <Label htmlFor="soc-search" className="text-xs">
+                              Search
+                            </Label>
+                            <div className="relative">
+                              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                              <Input
+                                id="soc-search"
+                                value={query}
+                                onChange={(event) =>
+                                  setQuery(event.target.value)
+                                }
+                                placeholder="Function, provider, event…"
+                                className="pl-9"
+                              />
+                            </div>
                           </div>
                         </div>
                       </div>
-                    </div>
 
-                    <div className="mb-3 flex flex-wrap gap-2">
-                      {SOURCES.map((item) => (
-                        <Button
-                          key={item}
-                          type="button"
-                          variant={source === item ? "default" : "outline"}
-                          size="sm"
-                          onClick={() => setSource(item)}
-                        >
-                          {item === "all" ? "All sources" : sourceLabels[item]}
-                        </Button>
-                      ))}
-                    </div>
-
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Signal</TableHead>
-                          <TableHead>Source</TableHead>
-                          <TableHead>Severity</TableHead>
-                          <TableHead>Status</TableHead>
-                          <TableHead>Last seen</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {filteredSignals.map((signal) => (
-                          <TableRow key={signal.id}>
-                            <TableCell className="min-w-[260px]">
-                              <div className="font-medium text-foreground">
-                                {signal.title}
-                              </div>
-                              <div className="mt-1 max-w-xl text-xs text-muted-foreground">
-                                {signal.description ||
-                                  "No additional detail returned"}
-                              </div>
-                              <div className="mt-1 text-xs text-muted-foreground">
-                                {signal.entity}
-                              </div>
-                            </TableCell>
-                            <TableCell>{sourceLabels[signal.source]}</TableCell>
-                            <TableCell>
-                              <SeverityBadge severity={signal.severity} />
-                            </TableCell>
-                            <TableCell>
-                              <StatusBadge status={signal.status} />
-                            </TableCell>
-                            <TableCell className="whitespace-nowrap text-muted-foreground">
-                              {formatSocDateTime(signal.occurredAt)}
-                            </TableCell>
-                          </TableRow>
+                      <div className="mb-3 flex flex-wrap gap-2">
+                        {SOURCES.map((item) => (
+                          <Button
+                            key={item}
+                            type="button"
+                            variant={source === item ? "default" : "outline"}
+                            size="sm"
+                            onClick={() => setSource(item)}
+                          >
+                            {item === "all"
+                              ? "All sources"
+                              : sourceLabels[item]}
+                          </Button>
                         ))}
-                        {filteredSignals.length === 0 && (
+                      </div>
+
+                      <Table>
+                        <TableHeader>
                           <TableRow>
-                            <TableCell
-                              colSpan={5}
-                              className="py-10 text-center text-muted-foreground"
-                            >
-                              No matching SOC signals in this window.
-                            </TableCell>
+                            <TableHead>Signal</TableHead>
+                            <TableHead>Source</TableHead>
+                            <TableHead>Severity</TableHead>
+                            <TableHead>Status</TableHead>
+                            <TableHead>Last seen</TableHead>
                           </TableRow>
-                        )}
-                      </TableBody>
-                    </Table>
-                  </Card>
-
-                  <aside className="space-y-4">
-                    <Card variant="outlined" className="p-4 bg-card/95">
-                      <div className="mb-3 flex items-center gap-2">
-                        <ShieldCheck className="h-5 w-5 text-primary" />
-                        <h2 className="font-semibold text-foreground">
-                          Operational health
-                        </h2>
-                      </div>
-                      <div className="space-y-3">
-                        {dashboard.health.map((item) => (
-                          <div
-                            key={item.id}
-                            className="rounded-md border border-border/70 p-3"
-                          >
-                            <div className="flex items-center justify-between gap-3">
-                              <span className="text-sm font-medium text-foreground">
-                                {item.label}
-                              </span>
-                              <SeverityBadge severity={item.severity} />
-                            </div>
-                            <div className="mt-2 text-2xl font-semibold text-foreground">
-                              {item.value}
-                            </div>
-                            <div className="text-xs text-muted-foreground">
-                              {item.detail}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
+                        </TableHeader>
+                        <TableBody>
+                          {filteredSignals.map((signal) => (
+                            <TableRow key={signal.id}>
+                              <TableCell className="min-w-[260px]">
+                                <div className="font-medium text-foreground">
+                                  {signal.title}
+                                </div>
+                                <div className="mt-1 max-w-xl text-xs text-muted-foreground">
+                                  {signal.description ||
+                                    "No additional detail returned"}
+                                </div>
+                                <div className="mt-1 text-xs text-muted-foreground">
+                                  {signal.entity}
+                                </div>
+                              </TableCell>
+                              <TableCell>
+                                {sourceLabels[signal.source]}
+                              </TableCell>
+                              <TableCell>
+                                <SeverityBadge severity={signal.severity} />
+                              </TableCell>
+                              <TableCell>
+                                <StatusBadge status={signal.status} />
+                              </TableCell>
+                              <TableCell className="whitespace-nowrap text-muted-foreground">
+                                {formatSocDateTime(signal.occurredAt)}
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                          {filteredSignals.length === 0 && (
+                            <TableRow>
+                              <TableCell
+                                colSpan={5}
+                                className="py-10 text-center text-muted-foreground"
+                              >
+                                No matching SOC signals in this window.
+                              </TableCell>
+                            </TableRow>
+                          )}
+                        </TableBody>
+                      </Table>
                     </Card>
 
-                    <Card variant="outlined" className="p-4 bg-card/95">
-                      <div className="mb-3 flex items-center gap-2">
-                        <TimerReset className="h-5 w-5 text-primary" />
-                        <h2 className="font-semibold text-foreground">
-                          Recent timeline
-                        </h2>
-                      </div>
-                      <div className="space-y-3">
-                        {dashboard.timeline.slice(0, 8).map((signal) => (
-                          <div
-                            key={`timeline-${signal.id}`}
-                            className="border-l-2 border-primary/30 pl-3"
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <p className="text-sm font-medium text-foreground">
-                                {signal.title}
-                              </p>
-                              <SeverityBadge severity={signal.severity} />
-                            </div>
-                            <p className="mt-1 text-xs text-muted-foreground">
-                              {sourceLabels[signal.source]} ·{" "}
-                              {formatSocDateTime(signal.occurredAt)}
-                            </p>
-                          </div>
-                        ))}
-                      </div>
-                    </Card>
-
-                    <Card variant="outlined" className="p-4 bg-card/95">
-                      <div className="mb-3 flex items-center gap-2">
-                        <Activity className="h-5 w-5 text-primary" />
-                        <h2 className="font-semibold text-foreground">
-                          Source coverage
-                        </h2>
-                      </div>
-                      <div className="grid grid-cols-2 gap-2 text-sm">
-                        {Object.entries(dashboard.sourceCounts).map(
-                          ([key, value]) => (
+                    <aside className="grid min-w-0 content-start gap-4 @3xl:grid-cols-3 @7xl:grid-cols-1">
+                      <Card variant="outlined" className="p-4 bg-card/95">
+                        <div className="mb-3 flex items-center gap-2">
+                          <ShieldCheck className="h-5 w-5 text-primary" />
+                          <h2 className="font-semibold text-foreground">
+                            Operational health
+                          </h2>
+                        </div>
+                        <div className="space-y-3">
+                          {dashboard.health.map((item) => (
                             <div
-                              key={key}
-                              className="rounded-md bg-muted/70 px-3 py-2"
+                              key={item.id}
+                              className="rounded-md border border-border/70 p-3"
                             >
-                              <div className="font-semibold text-foreground">
-                                {value}
+                              <div className="flex items-center justify-between gap-3">
+                                <span className="text-sm font-medium text-foreground">
+                                  {item.label}
+                                </span>
+                                <SeverityBadge severity={item.severity} />
+                              </div>
+                              <div className="mt-2 text-2xl font-semibold text-foreground">
+                                {item.value}
                               </div>
                               <div className="text-xs text-muted-foreground">
-                                {sourceLabels[key as SocSource]}
+                                {item.detail}
                               </div>
                             </div>
-                          ),
-                        )}
-                      </div>
-                    </Card>
-                  </aside>
-                </section>
+                          ))}
+                        </div>
+                      </Card>
+
+                      <Card variant="outlined" className="p-4 bg-card/95">
+                        <div className="mb-3 flex items-center gap-2">
+                          <TimerReset className="h-5 w-5 text-primary" />
+                          <h2 className="font-semibold text-foreground">
+                            Recent timeline
+                          </h2>
+                        </div>
+                        <div className="space-y-3">
+                          {dashboard.timeline.slice(0, 8).map((signal) => (
+                            <div
+                              key={`timeline-${signal.id}`}
+                              className="border-l-2 border-primary/30 pl-3"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <p className="text-sm font-medium text-foreground">
+                                  {signal.title}
+                                </p>
+                                <SeverityBadge severity={signal.severity} />
+                              </div>
+                              <p className="mt-1 text-xs text-muted-foreground">
+                                {sourceLabels[signal.source]} ·{" "}
+                                {formatSocDateTime(signal.occurredAt)}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      </Card>
+
+                      <Card variant="outlined" className="p-4 bg-card/95">
+                        <div className="mb-3 flex items-center gap-2">
+                          <Activity className="h-5 w-5 text-primary" />
+                          <h2 className="font-semibold text-foreground">
+                            Source coverage
+                          </h2>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2 text-sm">
+                          {Object.entries(dashboard.sourceCounts).map(
+                            ([key, value]) => (
+                              <div
+                                key={key}
+                                className="rounded-md bg-muted/70 px-3 py-2"
+                              >
+                                <div className="font-semibold text-foreground">
+                                  {value}
+                                </div>
+                                <div className="text-xs text-muted-foreground">
+                                  {sourceLabels[key as SocSource]}
+                                </div>
+                              </div>
+                            ),
+                          )}
+                        </div>
+                      </Card>
+                    </aside>
+                  </section>
+                </div>
               </TabsContent>
             </Tabs>
           </>

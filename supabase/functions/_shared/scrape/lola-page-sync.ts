@@ -6,8 +6,14 @@
 // then each stored product's page politely (single concurrency, spaced
 // starts), and refreshes the price fields the Shopify path used to write:
 // price, base_price, total_expected_cost, in_stock and the freshness
-// timestamps. Phlebotomy and collection fee fields are never written.
-// The price is the lowest one-off variant, never a subscription price.
+// timestamps. The price is the lowest one-off variant, never a subscription
+// price.
+//
+// Collection fees: a page with collection variants also sets the fee type,
+// fee amount and both draw costs (lolaFeeFields). A single-option page states
+// no collection options, so its fee type is left as stored, except a stored
+// self-collection kit with no draw route, which is "none". The stored total
+// always follows expectedTotal(), the same rule the comparison works out.
 //
 // Delisting: a stored row is deactivated only when the sitemap no longer
 // lists it AND its page answers 404 or 410 or lands on a listing page, on
@@ -23,9 +29,12 @@
 // Imports nothing from Deno, npm or esm.sh, so Vitest can load it too.
 import {
   lolaCollectionFields,
+  lolaFeeFields,
   lolaPanelBiomarkers,
   lolaPriceModel,
+  type LolaFeeFields,
 } from "./lola-catalogue.ts";
+import { expectedTotal } from "./expected-total.ts";
 import { turnaroundColumns } from "./parseTurnaround.ts";
 
 export const LOLA_ORIGIN = "https://lolahealth.com";
@@ -48,6 +57,7 @@ export const LOLA_NEW_PRODUCT_TYPES: ReadonlySet<string> = new Set([
 /** The breadcrumb section a new product must sit under. */
 export const LOLA_BLOOD_TEST_SECTION = "/blood-tests";
 const MAX_MARKERS = 300;
+const round2 = (n: number): number => Math.round(n * 100) / 100;
 const MAX_MARKER_JSON = 900_000;
 
 /** The product handle of a Lola product URL, or null for any other URL. */
@@ -546,6 +556,17 @@ export function buildLolaNewRow(
     page.variants.length > 1 ? lolaPriceModel(page.variants) : null;
   const price = model ? model.price : page.price;
   const collection = lolaCollectionFields(facts.title, handle, model);
+  // Fees and the total follow the same rules as for a stored row.
+  const fee: Pick<
+    LolaFeeFields,
+    "collection_fee_type" | "collection_fee_amount"
+  > | null =
+    lolaFeeFields(page.variants) ??
+    (collection.home_kit_available &&
+    !collection.clinic_visit_available &&
+    !collection.home_phlebotomy_option
+      ? { collection_fee_type: "none", collection_fee_amount: 0 }
+      : null);
   const row: LolaNewRow = {
     provider_id: "lola-health",
     provider_test_id: handle,
@@ -555,11 +576,23 @@ export function buildLolaNewRow(
     policy_source_url: url,
     price,
     base_price: price,
-    total_expected_cost: model ? model.total_expected_cost : price,
+    total_expected_cost: round2(
+      expectedTotal(
+        price,
+        fee?.collection_fee_type,
+        fee?.collection_fee_amount,
+      ) ?? price,
+    ),
     collection_fee: 0,
     clinic_phlebotomy_cost: model ? model.clinic_phlebotomy_cost : 0,
     home_phlebotomy_cost: model ? model.home_phlebotomy_cost : 0,
     ...collection,
+    ...(fee
+      ? {
+          collection_fee_type: fee.collection_fee_type,
+          collection_fee_amount: fee.collection_fee_amount,
+        }
+      : {}),
     is_addon: facts.type === "add_on",
     is_active: true,
     last_validated_at: stamp,
@@ -630,13 +663,30 @@ export interface LolaStoredRow {
   total_expected_cost: number | null;
   in_stock: boolean | null;
   clinic_phlebotomy_cost: number | null;
+  home_phlebotomy_cost?: number | null;
+  collection_fee_type?: string | null;
+  collection_fee_amount?: number | null;
+  clinical_review_type?: string | null;
+  clinical_review_fee?: number | null;
+  home_kit_available?: boolean | null;
+  clinic_visit_available?: boolean | null;
+  home_phlebotomy_option?: boolean | null;
 }
 
-/** Everything the page sync may write. Fee fields are deliberately absent. */
+/**
+ * Everything the page sync may write. The fee fields are present only when
+ * the page's collection variants prove them; the two draw costs only with
+ * variants.
+ */
 export interface LolaRowPatch {
   price: number;
   base_price: number;
   total_expected_cost: number;
+  collection_fee_type?: string;
+  collection_fee_amount?: number | null;
+  clinic_phlebotomy_cost?: number;
+  home_phlebotomy_cost?: number;
+  policy_source_url?: string;
   in_stock?: boolean;
   last_validated_at: string;
   scraped_at: string;
@@ -665,6 +715,8 @@ export interface LolaPageSyncReport {
   rows_checked: number;
   /** Stored rows whose page gave a one-off price: the run's tests_seen. */
   matched: number;
+  /** Matched rows by collection fee type after this run; "not_stated" when unset. */
+  fee_types: Record<string, number>;
   updated: number;
   unchanged: number;
   pages_failed: number;
@@ -740,9 +792,36 @@ export interface LolaPageSyncDeps {
   deactivate: (row: LolaStoredRow, reason: string) => Promise<boolean>;
 }
 
-const round2 = (n: number): number => Math.round(n * 100) / 100;
 const differs = (a: number | null, b: number): boolean =>
   a === null || Math.abs(a - b) >= 0.005;
+const numberOrNull = (value: unknown): number | null =>
+  value === null || value === undefined || !Number.isFinite(Number(value))
+    ? null
+    : Number(value);
+const sameAmount = (stored: unknown, next: number | null): boolean => {
+  const current = numberOrNull(stored);
+  return current === null || next === null
+    ? current === next
+    : Math.abs(current - next) < 0.005;
+};
+
+/**
+ * The fee fields this run writes for a stored row, or null when the page
+ * states no collection options and the row is not a kit with no draw.
+ */
+export function lolaStoredRowFee(
+  row: LolaStoredRow,
+  variants: LolaPagePrice["variants"],
+): Partial<LolaFeeFields> &
+  Pick<LolaFeeFields, "collection_fee_type" | "collection_fee_amount"> | null {
+  const fromVariants = lolaFeeFields(variants);
+  if (fromVariants) return fromVariants;
+  return row.home_kit_available === true &&
+    row.clinic_visit_available !== true &&
+    row.home_phlebotomy_option !== true
+    ? { collection_fee_type: "none", collection_fee_amount: 0 }
+    : null;
+}
 
 /** Why a fetched page counts as gone, or null when it does not. */
 export function lolaGoneReason(page: {
@@ -763,6 +842,7 @@ export async function runLolaPageSync(
     products_in_sitemap: 0,
     rows_checked: 0,
     matched: 0,
+    fee_types: {},
     updated: 0,
     unchanged: 0,
     pages_failed: 0,
@@ -888,14 +968,36 @@ export async function runLolaPageSync(
     const model =
       parsed.variants.length > 1 ? lolaPriceModel(parsed.variants) : null;
     const price = model ? model.price : parsed.price;
-    const total = model
-      ? model.total_expected_cost
-      : round2(price + (row.clinic_phlebotomy_cost ?? 0));
+    const fee = lolaStoredRowFee(row, parsed.variants);
+    const feeType = fee?.collection_fee_type ?? row.collection_fee_type ?? null;
+    const feeAmount = fee
+      ? fee.collection_fee_amount
+      : numberOrNull(row.collection_fee_amount);
+    // One rule for the total: the same one the comparison works out.
+    const total = round2(
+      expectedTotal(
+        price,
+        feeType,
+        feeAmount,
+        row.clinical_review_type,
+        numberOrNull(row.clinical_review_fee),
+      ) ?? price,
+    );
+    report.fee_types[feeType ?? "not_stated"] =
+      (report.fee_types[feeType ?? "not_stated"] ?? 0) + 1;
     const priceMoved = differs(row.price, price);
     const totalMoved = differs(row.total_expected_cost, total);
     const stockMoved =
       parsed.inStock !== null && parsed.inStock !== row.in_stock;
-    const changed = priceMoved || totalMoved || stockMoved;
+    const feeMoved =
+      fee !== null &&
+      (row.collection_fee_type !== fee.collection_fee_type ||
+        !sameAmount(row.collection_fee_amount, fee.collection_fee_amount) ||
+        (fee.clinic_phlebotomy_cost !== undefined &&
+          !sameAmount(row.clinic_phlebotomy_cost, fee.clinic_phlebotomy_cost)) ||
+        (fee.home_phlebotomy_cost !== undefined &&
+          !sameAmount(row.home_phlebotomy_cost, fee.home_phlebotomy_cost)));
+    const changed = priceMoved || totalMoved || stockMoved || feeMoved;
     if (changed) report.updated++;
     else report.unchanged++;
     if ((priceMoved || totalMoved) && report.price_changes.length < 50)
@@ -925,6 +1027,17 @@ export async function runLolaPageSync(
       scraped_at: stamp,
       updated_at: stamp,
     };
+    if (fee) {
+      patch.collection_fee_type = fee.collection_fee_type;
+      patch.collection_fee_amount = fee.collection_fee_amount;
+      if (fee.clinic_phlebotomy_cost !== undefined)
+        patch.clinic_phlebotomy_cost = fee.clinic_phlebotomy_cost;
+      if (fee.home_phlebotomy_cost !== undefined) {
+        patch.home_phlebotomy_cost = fee.home_phlebotomy_cost;
+        // The page the fee was read from.
+        patch.policy_source_url = `${LOLA_ORIGIN}/products/${handle}`;
+      }
+    }
     if (parsed.inStock !== null) patch.in_stock = parsed.inStock;
     if (!(await deps.update(row, patch, changed)))
       fail(handle, "catalogue update failed");

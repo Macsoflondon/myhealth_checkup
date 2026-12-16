@@ -1,10 +1,13 @@
 // promote-provider-tests
 // Promotes rows from provider_tests into tests_master + provider_test_mapping.
-// Fuzzy-matches test names within the same canonical_category using pg_trgm.
-// Creates new tests_master entries when no match is found, then upserts the mapping.
+// Matching order is in ./match.ts: the listing's existing mapping, then an
+// exact name, then a fuzzy match within the same canonical_category, read
+// against every active master. A new tests_master entry is created only when
+// none matches, then the mapping is upserted.
 import "https://deno.land/std@0.224.0/dotenv/load.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
+import { normaliseName, pickMaster, type MasterRow } from "./match.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -31,19 +34,6 @@ interface ProviderTestRow {
   turnaround_days_text: string | null;
   home_kit_available: boolean | null;
   clinic_visit_available: boolean | null;
-}
-
-function normaliseName(name: string): string {
-  return name
-    .toLowerCase()
-    .replace(
-      /\b(blood\s*test|home\s*test\s*kit|home\s*kit|test\s*kit|panel|profile|screen|screening)\b/gi,
-      "",
-    )
-    .replace(/\s*\|.*$/g, "")
-    .replace(/[^a-z0-9\s]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
 }
 
 function parseTurnaroundDays(text: string | null): number | null {
@@ -97,6 +87,28 @@ Deno.serve(
     });
   }
 
+  // Every active master, oldest first. Matching against a sample of them is
+  // what created duplicate masters in August 2026.
+  const masters: MasterRow[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data: page, error: masterErr } = await supabase
+      .from("tests_master")
+      .select("id,test_name,category,created_at")
+      .eq("is_active", true)
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, from + 999);
+    if (masterErr) {
+      // Without the full list a match could be missed and a copy created.
+      return new Response(JSON.stringify({ error: "master list read failed" }), {
+        status: 500,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    masters.push(...((page ?? []) as MasterRow[]));
+    if (!page || page.length < 1000) break;
+  }
+
   let masterCreated = 0;
   let mappingsUpserted = 0;
   let skipped = 0;
@@ -114,35 +126,24 @@ Deno.serve(
         continue;
       }
 
-      // Fuzzy-match within same category (trigram similarity)
-      const { data: match } = await supabase
-        .rpc("pg_trgm_test_match" as never, {} as never)
-        .maybeSingle()
-        .then(
-          () => ({ data: null }),
-          () => ({ data: null }),
-        );
-
-      // Use a direct query for similarity — no RPC needed
-      const { data: candidates } = await supabase
-        .from("tests_master")
-        .select("id,test_name")
-        .eq("category", row.canonical_category)
-        .eq("is_active", true)
+      // The masters this listing is already mapped to.
+      const { data: mapped, error: mappedErr } = await supabase
+        .from("provider_test_mapping")
+        .select("test_master_id")
+        .eq("provider_id", row.provider_id)
+        .or(
+          `provider_test_uuid.eq.${row.id},provider_test_id.eq."${row.provider_test_id.replace(/["\\]/g, "")}"`,
+        )
         .limit(50);
-
-      let masterId: string | null = null;
-      if (candidates && candidates.length > 0) {
-        const scored = candidates
-          .map((c) => ({
-            id: c.id as string,
-            score: similarity(normName, normaliseName(c.test_name as string)),
-          }))
-          .sort((a, b) => b.score - a.score);
-        if (scored[0] && scored[0].score >= 0.7) {
-          masterId = scored[0].id;
-        }
+      if (mappedErr) {
+        errors.push({ id: row.id, msg: "mapping read failed" });
+        continue;
       }
+      let masterId: string | null = pickMaster(
+        { test_name: row.test_name, canonical_category: row.canonical_category },
+        masters,
+        (mapped ?? []).map((m) => String(m.test_master_id)),
+      );
 
       if (!masterId) {
         // Create new tests_master entry
@@ -173,6 +174,13 @@ Deno.serve(
         }
         masterId = newMaster.id as string;
         masterCreated++;
+        // Later rows in this run can match it.
+        masters.push({
+          id: masterId,
+          test_name: row.test_name,
+          category: row.canonical_category,
+          created_at: new Date().toISOString(),
+        });
       }
 
       // Upsert mapping
@@ -183,6 +191,7 @@ Deno.serve(
             provider_id: row.provider_id,
             test_master_id: masterId,
             provider_test_id: row.provider_test_id,
+            provider_test_uuid: row.id,
             provider_test_name: row.test_name,
             current_price: row.price ?? row.base_price,
             provider_url: row.url,
@@ -220,27 +229,3 @@ Deno.serve(
   );
   }),
 );
-
-// Lightweight Dice coefficient (bigram) similarity — close enough to trigram for our needs
-function similarity(a: string, b: string): number {
-  if (!a || !b) return 0;
-  if (a === b) return 1;
-  const bigrams = (s: string) => {
-    const out = new Map<string, number>();
-    for (let i = 0; i < s.length - 1; i++) {
-      const g = s.slice(i, i + 2);
-      out.set(g, (out.get(g) || 0) + 1);
-    }
-    return out;
-  };
-  const A = bigrams(a),
-    B = bigrams(b);
-  let inter = 0,
-    total = 0;
-  for (const [k, v] of A) {
-    total += v;
-    if (B.has(k)) inter += Math.min(v, B.get(k)!);
-  }
-  for (const v of B.values()) total += v;
-  return total === 0 ? 0 : (2 * inter) / total;
-}
