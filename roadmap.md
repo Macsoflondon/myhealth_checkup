@@ -356,3 +356,8 @@ Part 5 (12/12/2026), after the owner switched off public sign-up and the GitHub 
 - [ ] 10 sweep (owner decision): provider catalogue and /compare listings still lazy-load every card picture; not measured.
 - [ ] 3 sweep (owner decision): blood-test-analysis, sports-test-recommendations, test-recommendations, encrypt-sensitive-data, provider-scraper and ai-test-mapper answer 500 to malformed JSON, to signed-in callers only.
 
+## Selected security fixes (17/12/2026)
+- [x] Newsletter signup uses insert-only duplicate handling, with no subscriber lookup or opt-out changes.
+- [x] Export downloads and completed manifests require a server proof bound to the job, owner, expiry and output; regression tests cover forged and altered exports.
+- [ ] Owner deployment: deploy newsletter-subscribe and fhir-export, then check live signup and signed export requests. No deployment or database change was made here.
+

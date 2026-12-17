@@ -4,12 +4,17 @@ import { Request, Response } from "undici";
 import { resolve } from "node:path";
 import { runInNewContext } from "node:vm";
 import { transpileModule, ModuleKind } from "typescript";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clientIp } from "@/lib/mcp/rate-limit";
 import {
   invalidJsonResponse,
   readJsonBody,
 } from "../../../../supabase/functions/_shared/request-body";
+import { outputAccessError } from "../../../../supabase/functions/fhir-export/output-access";
+import {
+  signExportOutput,
+  verifyExportOutput,
+} from "../../../../supabase/functions/fhir-export/output-proof";
 
 type Result = { data?: unknown; error?: unknown; count?: number };
 type Handler = (request: Request) => Promise<Response>;
@@ -34,6 +39,10 @@ function loadHandler(name: string, createClient: () => unknown) {
       trustedClientIp: clientIp,
       readJsonBody,
       invalidJsonResponse,
+      outputAccessError,
+      signExportOutput,
+      verifyExportOutput,
+      outboundEmailAllowed: async () => false,
       Request,
       Response,
       URL,
@@ -73,6 +82,7 @@ function mockClient(results: Record<string, Result>) {
         };
       }
       chain.maybeSingle = async () => results[table] ?? {};
+      chain.single = async () => results[table] ?? {};
       chain.then = (resolveResult: (result: Result) => unknown) =>
         Promise.resolve(results[table] ?? {}).then(resolveResult);
       return chain;
@@ -210,6 +220,206 @@ describe("FHIR shared export consent", () => {
         ?.args[0],
     ).toEqual({ p_type: "fhir_data_export" });
   });
+});
+
+describe("selected subscriber and export security fixes", () => {
+  beforeEach(() => vi.stubGlobal("crypto", webcrypto));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("signs the output produced by the async export handler", async () => {
+    const jobId = "00000000-0000-0000-0000-000000000001";
+    const { client, calls } = mockClient({
+      fhir_export_jobs: { data: { id: jobId, expires_at: "2099-01-01" } },
+      clinical_consent_records: { data: { expires_at: null } },
+      uploaded_test_results: { data: [] },
+      biomarker_readings: { data: [] },
+    });
+    const response = await loadHandler(
+      "fhir-export",
+      () => client,
+    )(
+      new Request("https://example.test/fhir-export/$export", {
+        method: "POST",
+        headers: { Authorization: "Bearer test" },
+        body: "{}",
+      }),
+    );
+    expect(response.status).toBe(202);
+    await vi.waitFor(() =>
+      expect(
+        calls.some((call) => {
+          const update = call.args[0] as { status?: string } | undefined;
+          return call.method === "update" && update?.status === "completed";
+        }),
+      ).toBe(true),
+    );
+    const completed = calls.find((call) => {
+      const update = call.args[0] as { status?: string } | undefined;
+      return call.method === "update" && update?.status === "completed";
+    });
+    const update = completed?.args[0] as { output: unknown };
+    expect(
+      await verifyExportOutput(
+        jobId,
+        "verified-user",
+        "2099-01-01",
+        update.output,
+        "test-config",
+      ),
+    ).toBe(true);
+  });
+  it.each([{}, { error: { code: "23505" } }])(
+    "newsletter signup never reads or updates private subscriber records",
+    async (result) => {
+      const { client, calls } = mockClient({ newsletter_subscribers: result });
+      const response = await loadHandler(
+        "newsletter-subscribe",
+        () => client,
+      )(
+        new Request("https://example.test/newsletter-subscribe", {
+          method: "POST",
+          body: JSON.stringify({
+            email: "visitor@example.test",
+            consent: true,
+          }),
+        }),
+      );
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        ok: true,
+        message: "Thanks — you're subscribed.",
+      });
+      expect(
+        calls
+          .filter((call) => call.table === "newsletter_subscribers")
+          .map((call) => call.method),
+      ).toEqual(["insert"]);
+    },
+  );
+
+  it.each(["output", "status"])(
+    "rejects fabricated completed export %s",
+    async (route) => {
+      const { client } = mockClient({
+        fhir_export_jobs: {
+          data: {
+            user_id: "verified-user",
+            status: "completed",
+            expires_at: "2099-01-01",
+            output: { bundle: { invented: true } },
+          },
+        },
+        clinical_consent_records: { data: { expires_at: null } },
+      });
+      const response = await loadHandler(
+        "fhir-export",
+        () => client,
+      )(
+        new Request(
+          `https://example.test/fhir-export/${route}/00000000-0000-0000-0000-000000000001`,
+          { headers: { Authorization: "Bearer test" } },
+        ),
+      );
+      expect(response.status).toBe(409);
+      expect(await response.json()).toEqual({ error: "export_unverified" });
+    },
+  );
+
+  it("verifies server output after jsonb reordering but rejects altered output or identity", async () => {
+    const output = {
+      bundle: { resourceType: "Bundle", entry: [] },
+      request: "export",
+    };
+    const proof = await signExportOutput(
+      "job",
+      "owner",
+      "2099-01-01",
+      output,
+      "test-config",
+    );
+    const reordered = {
+      request: "export",
+      bundle: { entry: [], resourceType: "Bundle" },
+      proof,
+    };
+    expect(
+      await verifyExportOutput(
+        "job",
+        "owner",
+        "2099-01-01T00:00:00+00:00",
+        reordered,
+        "test-config",
+      ),
+    ).toBe(true);
+    for (const [job, owner, expiry, data] of [
+      ["other-job", "owner", "2099-01-01", reordered],
+      ["job", "other-owner", "2099-01-01", reordered],
+      ["job", "owner", "2099-01-02", reordered],
+      [
+        "job",
+        "owner",
+        "2099-01-01",
+        { ...reordered, bundle: { invented: true } },
+      ],
+    ] as const) {
+      expect(
+        await verifyExportOutput(job, owner, expiry, data, "test-config"),
+      ).toBe(false);
+    }
+    expect(
+      await verifyExportOutput("job", "owner", "2099-01-01", reordered, ""),
+    ).toBe(false);
+  });
+
+  it.each(["output", "status"])(
+    "accepts an intact server-signed export %s and rejects tampering",
+    async (route) => {
+      const jobId = "00000000-0000-0000-0000-000000000001";
+      const output = {
+        bundle: { resourceType: "Bundle", entry: [] },
+        output: [{ type: "Bundle", url: "https://example.test/output" }],
+      };
+      const proof = await signExportOutput(
+        jobId,
+        "verified-user",
+        "2099-01-01",
+        output,
+        "test-config",
+      );
+      for (const tampered of [false, true]) {
+        const { client } = mockClient({
+          fhir_export_jobs: {
+            data: {
+              user_id: "verified-user",
+              status: "completed",
+              expires_at: "2099-01-01",
+              output: {
+                ...output,
+                ...(tampered ? { bundle: { invented: true } } : {}),
+                proof,
+              },
+            },
+          },
+          clinical_consent_records: { data: { expires_at: null } },
+        });
+        const response = await loadHandler(
+          "fhir-export",
+          () => client,
+        )(
+          new Request(`https://example.test/fhir-export/${route}/${jobId}`, {
+            headers: { Authorization: "Bearer test" },
+          }),
+        );
+        expect(response.status).toBe(tampered ? 409 : 200);
+        if (!tampered) {
+          const data = await response.json();
+          expect(data).toEqual(
+            route === "output" ? output.bundle : { output: output.output },
+          );
+        }
+      }
+    },
+  );
 });
 
 describe("translation quota identity", () => {

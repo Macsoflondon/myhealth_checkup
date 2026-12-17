@@ -20,6 +20,7 @@ import {
   validateBundle,
 } from "../_shared/fhir.ts";
 import { outputAccessError, type StoredExportJob } from "./output-access.ts";
+import { signExportOutput, verifyExportOutput } from "./output-proof.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -310,25 +311,39 @@ Deno.serve(async (req) => {
       try {
         const { uploads, readings } = await fetchUserData(svc, userId);
         const bundle = validateBundle(buildBundle(userId, uploads, readings));
+        const { data: pendingJob, error: pendingError } = await svc
+          .from("fhir_export_jobs")
+          .select("expires_at")
+          .eq("id", job.id)
+          .single();
+        if (pendingError || !pendingJob) throw new Error("export_failed");
+        const output = {
+          transactionTime: new Date().toISOString(),
+          request: `${url.origin}/functions/v1/fhir-export/$export`,
+          requiresAccessToken: true,
+          output: [
+            {
+              type: "Bundle",
+              url: `${url.origin}/functions/v1/fhir-export/output/${job.id}`,
+              count: bundle.entry.length,
+            },
+          ],
+          error: [],
+          bundle,
+        };
+        const proof = await signExportOutput(
+          job.id,
+          userId,
+          pendingJob.expires_at,
+          output,
+          Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
+        );
         await svc
           .from("fhir_export_jobs")
           .update({
             status: "completed",
             completed_at: new Date().toISOString(),
-            output: {
-              transactionTime: new Date().toISOString(),
-              request: `${url.origin}/functions/v1/fhir-export/$export`,
-              requiresAccessToken: true,
-              output: [
-                {
-                  type: "Bundle",
-                  url: `${url.origin}/functions/v1/fhir-export/output/${job.id}`,
-                  count: bundle.entry.length,
-                },
-              ],
-              error: [],
-              bundle,
-            },
+            output: { ...output, proof },
           })
           .eq("id", job.id);
         await auditRead(
@@ -376,9 +391,19 @@ Deno.serve(async (req) => {
     }
     if (job.status === "error")
       return json(500, { error: job.error_message ?? "export_failed" });
+    if (
+      !(await verifyExportOutput(
+        jobId,
+        job.user_id,
+        job.expires_at,
+        job.output,
+        Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
+      ))
+    )
+      return json(409, { error: "export_unverified" });
     // completed — return manifest (Bulk Data spec: exclude the inline bundle from manifest)
     const output = (job.output as any) ?? {};
-    const { bundle: _drop, ...manifest } = output;
+    const { bundle: _drop, proof: _proof, ...manifest } = output;
     return json(200, manifest);
   }
 
@@ -400,6 +425,18 @@ Deno.serve(async (req) => {
     if (accessError) {
       return json(accessError.status, { error: accessError.error });
     }
+    // Owners can currently write job rows. Status and output are not evidence:
+    // require the server's proof, bound to this job, owner, expiry and output.
+    if (
+      !(await verifyExportOutput(
+        jobId,
+        job.user_id,
+        job.expires_at,
+        job.output,
+        Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
+      ))
+    )
+      return json(409, { error: "export_unverified" });
     const bundle = (job.output as StoredExportJob["output"])?.bundle;
     const filename = `myhealthcheckup-fhir-${userId}-${new Date().toISOString().slice(0, 10)}.json`;
     return fhirJson(200, bundle, {

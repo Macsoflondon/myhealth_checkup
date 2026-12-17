@@ -82,29 +82,22 @@ Deno.serve(async (req: Request): Promise<Response> => {
       request_count: 1,
     });
 
-    // Never change an existing subscriber's status from an unauthenticated request:
-    // anyone could otherwise re-subscribe someone who opted out. Respond identically
-    // either way so the endpoint doesn't reveal whether an address is on the list.
-    const { data: existing } = await supabase
+    // Write only: the email's unique constraint handles duplicates without reading
+    // private subscriber records or changing an existing opt-out. Duplicate and
+    // new addresses receive the same response; duplicates get no welcome email.
+    const { error: insErr } = await supabase
       .from("newsletter_subscribers")
-      .select("id")
-      .eq("email", email)
-      .maybeSingle();
-
-    if (existing) {
+      .insert({
+        email,
+        source,
+        status: "active",
+        consent_ip: ip,
+        consent_user_agent: ua,
+      });
+    if (insErr?.code === "23505") {
       return json({ ok: true, message: "Thanks — you're subscribed." });
-    } else {
-      const { error: insErr } = await supabase
-        .from("newsletter_subscribers")
-        .insert({
-          email,
-          source,
-          status: "active",
-          consent_ip: ip,
-          consent_user_agent: ua,
-        });
-      if (insErr) throw insErr;
     }
+    if (insErr) throw insErr;
 
     // Best-effort welcome email (non-blocking failure)
     const resendKey = Deno.env.get("RESEND_API_KEY");
