@@ -22,6 +22,7 @@ import { checkMhcSyncSecret } from "../_shared/mhc-auth.ts";
 import { turnaroundColumns } from "../_shared/scrape/parseTurnaround.ts";
 import { deriveRandoxSample } from "../_shared/scrape/randoxSample.ts";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
+import { parseRandoxOwnDescription } from "../_shared/scrape/randox-product-state.ts";
 const PROVIDER = "randox";
 const SITEMAPS = ["https://randoxhealth.com/sitemap.xml"];
 const URLMATCH = /\/en-GB\/product\//i;
@@ -153,6 +154,11 @@ function extractDescriptionScraped(
   html: string,
   name: string | null,
 ): string | null {
+  // 2026-12-19: the product's own record first. The longest "description" on
+  // the page can belong to a cross-sell product (AMH Test stored Everywoman
+  // Complete's text), so that rule is only the fallback for pages with no record.
+  const own = parseRandoxOwnDescription(html);
+  if (own) return own;
   const jsonLd = extractJsonLdDescription(html);
   if (jsonLd) return jsonLd;
   // htmlToText drops script and style blocks itself.

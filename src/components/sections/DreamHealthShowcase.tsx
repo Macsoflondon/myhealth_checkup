@@ -59,6 +59,7 @@ const sampleLabel = (t: PopularTest): string | null => {
   const raw = (t.sample_type || "").trim();
   if (!raw) return null;
   const s = raw.toLowerCase();
+  if (s === "multiple") return "Multiple sample types";
   if (s.includes("finger")) return "Finger-prick sample";
   if (s.includes("venous")) return "Venous blood sample";
   if (s.includes("saliva")) return "Saliva sample";
@@ -74,6 +75,15 @@ const turnaroundLabel = (t: PopularTest): string | null => {
   if (!raw || !/\d/.test(raw)) return null; // ignore junk values like "results"
   if (/typically|estimated|up to|~/i.test(raw)) return raw;
   return `typically ${raw.charAt(0).toLowerCase()}${raw.slice(1)}`;
+};
+
+/** Provider-stated count, else the number of itemised markers, else 0. */
+const biomarkerTotal = (t: PopularTest): number => {
+  if (typeof t.biomarker_count === "number" && t.biomarker_count > 0)
+    return t.biomarker_count;
+  return (Array.isArray(t.markers) ? t.markers : [])
+    .map(markerName)
+    .filter(Boolean).length;
 };
 
 const markerName = (m: unknown): string =>
@@ -304,34 +314,30 @@ const DreamHealthShowcase = () => {
                         {descriptionFor(t)}
                       </p>
 
-                      {(typeof t.biomarker_count === "number" &&
-                        t.biomarker_count > 0) ||
-                      turnaroundLabel(t) ||
-                      sampleLabel(t) ? (
-                        <div className="mt-3 flex flex-wrap items-center gap-1.5 flex-1 content-start">
-                          {typeof t.biomarker_count === "number" &&
-                            t.biomarker_count > 0 && (
-                              <span className="inline-flex items-center rounded-full bg-[#22c0d4]/10 text-[#0b6b78] border border-[#22c0d4]/30 px-2.5 py-1 text-xs font-semibold">
-                                {t.biomarker_count}{" "}
-                                {t.biomarker_count === 1
-                                  ? "biomarker"
-                                  : "biomarkers"}
-                              </span>
-                            )}
-                          {turnaroundLabel(t) && (
-                            <span className="inline-flex items-center rounded-full border border-black/10 bg-[#f6f7f9] px-2.5 py-1 text-xs font-medium text-[#081129]/70">
-                              {turnaroundLabel(t)}
-                            </span>
-                          )}
-                          {sampleLabel(t) && (
-                            <span className="inline-flex items-center rounded-full border border-black/10 bg-[#f6f7f9] px-2.5 py-1 text-xs font-medium text-[#081129]/70">
-                              {sampleLabel(t)}
-                            </span>
-                          )}
-                        </div>
-                      ) : (
-                        <div className="flex-1" aria-hidden="true" />
-                      )}
+                      <div className="mt-3 flex flex-wrap items-center gap-1.5 flex-1 content-start">
+                        {biomarkerTotal(t) > 0 ? (
+                          <span className="inline-flex items-center rounded-full bg-[#22c0d4]/10 text-[#0b6b78] border border-[#22c0d4]/30 px-2.5 py-1 text-xs font-semibold">
+                            {biomarkerTotal(t)}{" "}
+                            {biomarkerTotal(t) === 1
+                              ? "biomarker"
+                              : "biomarkers"}
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center rounded-full border border-black/10 bg-[#f6f7f9] px-2.5 py-1 text-xs font-medium text-[#081129]/70">
+                            Biomarkers not stated by provider
+                          </span>
+                        )}
+                        {turnaroundLabel(t) && (
+                          <span className="inline-flex items-center rounded-full border border-black/10 bg-[#f6f7f9] px-2.5 py-1 text-xs font-medium text-[#081129]/70">
+                            {turnaroundLabel(t)}
+                          </span>
+                        )}
+                        {sampleLabel(t) && (
+                          <span className="inline-flex items-center rounded-full border border-black/10 bg-[#f6f7f9] px-2.5 py-1 text-xs font-medium text-[#081129]/70">
+                            {sampleLabel(t)}
+                          </span>
+                        )}
+                      </div>
 
                       <div className="mt-4 flex items-end justify-between">
                         <span className="text-xl font-bold text-[#081129] leading-none">
