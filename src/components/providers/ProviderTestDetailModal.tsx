@@ -27,7 +27,7 @@ import { canBookDirect } from "@/lib/booking-link-state";
 import { getProviderLogo } from "@/constants/providers";
 import { resolveAccreditationsFromRow } from "@/lib/resolve-test-fields";
 import { BiomarkerChipList } from "@/components/tests/BiomarkerChipList";
-import { resolveTestSummary } from "@/lib/test-summary";
+import { providerDescriptionExcerpt } from "@/lib/provider-description-excerpt";
 import { deriveCollectionVariants } from "@/lib/collectionVariants";
 import { describeSampleType, homeKitSampleLabel } from "@/lib/sampleType";
 
@@ -294,6 +294,8 @@ export default function ProviderTestDetailModal({
   const navigate = useNavigate();
   const compareItems = useCompareItems();
   if (!test) return null;
+  const providerDescription = test.description?.trim() ?? "";
+  const aboutExcerpt = providerDescriptionExcerpt(providerDescription);
   const isAddon = isTestAddon(test);
   const inCompare = compareStore.has(test.id);
 
@@ -384,7 +386,9 @@ export default function ProviderTestDetailModal({
         <div className="bg-[#081129] text-white p-6 pb-7 pr-14">
           <div className="flex items-start gap-4">
             <div className="w-14 h-14 rounded-xl bg-white flex items-center justify-center shrink-0 shadow-md">
-              <img width={160} height={64}
+              <img
+                width={160}
+                height={64}
                 src={providerLogo}
                 alt={providerName}
                 loading="lazy"
@@ -478,18 +482,18 @@ export default function ProviderTestDetailModal({
               About this test
             </h4>
             <p className="text-[15px] text-[#081129]/80 leading-relaxed whitespace-pre-line break-words">
-              {resolveTestSummary(
-                goodbodyStatic?.description || test.description,
-                {
-                  testName: test.test_name,
-                  providerName,
-                  measurementCount: test.biomarker_count ?? null,
-                  sampleType: test.sample_type ?? null,
-                  turnaroundText: test.turnaround_days_text ?? null,
-                  category: test.category ?? null,
-                },
-              )}
+              {aboutExcerpt || "Provider description unavailable."}
             </p>
+            {providerDescription !== aboutExcerpt && (
+              <details key={test.id} className="mt-3 text-brand-navy">
+                <summary className="cursor-pointer text-sm font-semibold underline underline-offset-4 rounded-sm focus-visible:outline-2 focus-visible:outline-ring">
+                  Read full description
+                </summary>
+                <p className="mt-2 text-[15px] text-brand-navy/80 leading-relaxed whitespace-pre-line break-words">
+                  {providerDescription}
+                </p>
+              </details>
+            )}
             {test.who_should_test && (
               <>
                 <h4 className="mt-5 text-xs font-bold text-[#081129] uppercase tracking-[0.15em] mb-2">

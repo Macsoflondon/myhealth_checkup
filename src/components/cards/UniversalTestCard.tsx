@@ -38,6 +38,7 @@ import { formatTestCardHeadline } from "@/utils/format-test-card-headline";
 import { TestCardImage } from "@/components/tests/test-card-image";
 import { resolveTestCardImage } from "@/lib/resolve-test-card-image";
 import { describeSampleType } from "@/lib/sampleType";
+import { providerDescriptionExcerpt } from "@/lib/provider-description-excerpt";
 
 /** Largest rendered width of the card's product image, in CSS pixels. */
 const CARD_IMAGE_DISPLAY_WIDTH = 325;
@@ -254,6 +255,8 @@ export const UniversalTestDetailModal: React.FC<{
   test: UniversalTestData;
   onClose: () => void;
 }> = ({ test, onClose }) => {
+  const providerDescription = test.description?.trim() ?? "";
+  const aboutExcerpt = providerDescriptionExcerpt(providerDescription);
   const meta = getProviderMeta(test.provider_id);
   const logo = getProviderLogo(test.provider_id) || meta.logo;
   const biomarkers = normalizeBiomarkers(test.biomarkers_list);
@@ -577,31 +580,24 @@ export const UniversalTestDetailModal: React.FC<{
             );
           })()}
 
-          <div>
-            <div
-              style={{
-                fontFamily: "'Montserrat',sans-serif",
-                fontWeight: 600,
-                fontSize: 13,
-                textTransform: "uppercase",
-                letterSpacing: "0.08em",
-                color: UTC_NAVY,
-                marginBottom: 8,
-              }}
-            >
-              About This Test
-            </div>
-            <p
-              style={{
-                fontFamily: "Montserrat,sans-serif",
-                fontSize: 14,
-                color: "#475569",
-                lineHeight: 1.6,
-              }}
-            >
-              {summaryFor(test, meta.displayName)}
+          <section>
+            <h4 className="text-xs font-semibold text-brand-navy uppercase tracking-wider mb-2">
+              About this test
+            </h4>
+            <p className="text-sm text-brand-navy/80 leading-relaxed whitespace-pre-line break-words">
+              {aboutExcerpt || "Provider description unavailable."}
             </p>
-          </div>
+            {providerDescription !== aboutExcerpt && (
+              <details key={test.id} className="mt-3 text-brand-navy">
+                <summary className="cursor-pointer text-sm font-semibold underline underline-offset-4 rounded-sm focus-visible:outline-2 focus-visible:outline-ring">
+                  Read full description
+                </summary>
+                <p className="mt-2 text-sm text-brand-navy/80 leading-relaxed whitespace-pre-line break-words">
+                  {providerDescription}
+                </p>
+              </details>
+            )}
+          </section>
 
           {test.who_should_test && (
             <div>
