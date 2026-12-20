@@ -245,6 +245,35 @@ describe("public page cache: script policy of a stored page", () => {
     expect(policy).toContain("https://consent.cookiebot.com");
   });
 
+  it("does not hash an injected script that lacked the response nonce", async () => {
+    const h = harness();
+    const authorised = "window.authorised=1;";
+    const injected = "window.injected=1;";
+    const html =
+      `<!DOCTYPE html><html><head>` +
+      `<script nonce="${NONCE}">${authorised}</script>` +
+      `<script>${injected}</script>` +
+      `</head><body>safe</body></html>`;
+    const make = () =>
+      new Response(html, {
+        headers: {
+          "content-type": "text/html; charset=utf-8",
+          ...buildSecurityHeaders(HOST, "/", NONCE),
+          "cache-control": "private, no-cache, max-age=0",
+        },
+      });
+
+    expect((await h.serve(get("/"), make)).status).toBe("MISS");
+    const hit = await h.serve(get("/"), make);
+    expect(hit.status).toBe("HIT");
+    const listed = scriptSrc(hit.response).match(/'sha256-[^']+'/g) ?? [];
+    expect(listed).toEqual([`'${sha256(authorised)}'`]);
+    expect(listed).not.toContain(`'${sha256(injected)}'`);
+    // The unauthorised text remains in the page, but its policy has no hash.
+    expect(hit.body).toContain(injected);
+    expect(hit.body).not.toContain(`nonce="${NONCE}"`);
+  });
+
   it("keeps every security header on a page served from the cache", async () => {
     const h = harness();
     await h.serve(get("/tests/cancer"), () => rendered("c", "/tests/cancer"));
@@ -310,7 +339,8 @@ describe("public page cache: freshness", () => {
     );
   });
 
-  it("keeps the old page when the refresh fails, and renders again after a day", async () => {
+  it("keeps the old page when the refresh fails, and renders again after six hours", async () => {
+    expect(HTML_STALE_SECONDS).toBe(6 * 60 * 60);
     const h = harness();
     await h.serve(get("/"));
     h.advance(HTML_FRESH_SECONDS + 10);

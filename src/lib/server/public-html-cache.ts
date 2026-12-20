@@ -9,7 +9,7 @@
  *
  * A stored page cannot carry a per-request nonce, because every visitor would
  * receive the same one. Its nonce attributes are removed and its policy lists
- * the SHA-256 hash of each inline script in that exact body instead.
+ * the SHA-256 hash of each inline script that carried that response's nonce.
  *
  * Never stored or served: a request with an Authorization header or a
  * session cookie, admin and account surfaces, /api and server functions.
@@ -23,8 +23,8 @@ import {
 
 /** A stored page is served as is for five minutes. */
 export const HTML_FRESH_SECONDS = 300;
-/** After that it is served while a fresh copy renders, for up to a day. */
-export const HTML_STALE_SECONDS = 24 * 60 * 60;
+/** After that it is served while a fresh copy renders, for up to six hours. */
+export const HTML_STALE_SECONDS = 6 * 60 * 60;
 /** Larger pages are rendered every time. */
 export const HTML_MAX_CHARS = 4_000_000;
 
@@ -96,14 +96,30 @@ export const htmlCacheKey = (
 const SCRIPT_RE = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;
 const DATA_TYPE_RE =
   /\btype\s*=\s*["']?application\/(?:ld\+)?json["']?(?:\s|$)/i;
+const NONCE_ATTRIBUTE_RE =
+  /(?:^|\s)nonce\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi;
 
-/** The inline scripts a browser would run, with the text it hashes. */
-export const executableInlineScripts = (html: string): string[] => {
+const carriesNonce = (attrs: string, nonce: string): boolean => {
+  for (const match of attrs.matchAll(NONCE_ATTRIBUTE_RE)) {
+    if ((match[1] ?? match[2] ?? match[3]) === nonce) return true;
+  }
+  return false;
+};
+
+/**
+ * The inline scripts a browser would run, with the text it hashes. When a
+ * nonce is supplied, only scripts carrying that exact response nonce count.
+ */
+export const executableInlineScripts = (
+  html: string,
+  nonce?: string,
+): string[] => {
   const out: string[] = [];
   for (const match of html.matchAll(SCRIPT_RE)) {
     const attrs = match[1] ?? "";
     const body = match[2] ?? "";
     if (/\bsrc\s*=/i.test(attrs) || DATA_TYPE_RE.test(attrs) || !body) continue;
+    if (nonce !== undefined && !carriesNonce(attrs, nonce)) continue;
     // A browser hashes the text its HTML parser produced, not the raw bytes:
     // CRLF and CR become LF, and a NUL character becomes U+FFFD.
     out.push(body.replace(/\r\n?/g, "\n").replace(/\0/g, "\uFFFD"));
@@ -121,10 +137,13 @@ const sha256Base64 = async (text: string): Promise<string> => {
   return btoa(bin);
 };
 
-/** CSP hash sources (without quotes) for every executable inline script. */
-export const inlineScriptHashes = async (html: string): Promise<string[]> => {
+/** CSP hash sources (without quotes), optionally limited to a response nonce. */
+export const inlineScriptHashes = async (
+  html: string,
+  nonce?: string,
+): Promise<string[]> => {
   const hashes = await Promise.all(
-    executableInlineScripts(html).map(
+    executableInlineScripts(html, nonce).map(
       async (body) => `sha256-${await sha256Base64(body)}`,
     ),
   );
@@ -170,6 +189,9 @@ export const buildCacheEntry = async (
   const nonce = nonceOf(rendered);
   if (!nonce || html.length > HTML_MAX_CHARS || !html.includes("</html>"))
     return null;
+  // Select authorised scripts before removing their nonce attributes. A
+  // script injected without this response's nonce must never receive a hash.
+  const scriptHashes = await inlineScriptHashes(html, nonce);
   const body = html.split(` nonce="${nonce}"`).join("");
   const url = new URL(request.url);
   const host = resolvePolicyHost(
@@ -182,7 +204,7 @@ export const buildCacheEntry = async (
     host,
     url.pathname,
     undefined,
-    await inlineScriptHashes(body),
+    scriptHashes,
   );
   for (const [name, value] of Object.entries(security))
     headers.set(name, value);

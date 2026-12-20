@@ -24,8 +24,8 @@ The 17.5 s reading came 31 seconds after another visit from the same region. The
 
 ## What changed
 
-1. `src/lib/server/public-html-cache.ts` (new) and `src/server.ts`: whole public pages are stored in the hosting edge cache and served to signed-out visitors without rendering. Fresh for 300 seconds; after that the stored page is still served at once, for up to 24 hours, while a new copy renders in the background. A publish starts a new set of stored pages (`vite.config.ts` build id).
-2. `src/lib/security-headers.ts`: a stored page's policy lists the SHA-256 hash of each inline script in that exact page instead of a nonce. No `unsafe-inline`, no `strict-dynamic`. The visitor whose request rendered the page still gets the nonce policy. `/admin`, `/control` and account pages now answer `private, no-store`; API routes and server functions get the same unless they set their own.
+1. `src/lib/server/public-html-cache.ts` (new) and `src/server.ts`: whole public pages are stored in the hosting edge cache and served to signed-out visitors without rendering. Fresh for 300 seconds; after that the stored page is still served at once, for up to six hours, while a new copy renders in the background. A publish starts a new set of stored pages (`vite.config.ts` build id).
+2. `src/lib/security-headers.ts`: a stored page's policy lists the SHA-256 hash of each inline script that carried the rendering response's nonce instead of a nonce. No `unsafe-inline`, no `strict-dynamic`. The visitor whose request rendered the page still gets the nonce policy. `/admin`, `/control` and account pages now answer `private, no-store`; API routes and server functions get the same unless they set their own.
 3. Never stored or served from the cache: a request with an `Authorization` header or a cookie whose name starts `sb-` or contains auth, session, token or jwt; `/admin`, `/control`, `/account`, `/portal`, `/dashboard`, `/health-dashboard`, `/profile`, `/auth`, `/reset-password`, `/notification-history`, `/api`, server functions; anything that is not a 200 HTML page; a page that sets a cookie; a page rendered while a catalogue read failed (`src/router.tsx`).
 4. `src/services/public-catalogue-memo.ts`: keeps finished values only.
 5. Every response carries `x-mhc-cache` (HIT, STALE, MISS, BYPASS) and `Server-Timing`.
@@ -48,8 +48,8 @@ The second request to `/` from the same place should say HIT. If it always says 
 
 ## Limits
 
-- The cache is per data centre. A first visitor in a region that has had no visit in 24 hours still gets a full render.
-- A stored page can be up to 24 hours old in the first response. Prices on it are re-read by the browser after it loads; search engines see the stored copy. Change `HTML_STALE_SECONDS` to shorten this.
+- The cache is per data centre. A first visitor in a region that has had no visit in six hours still gets a full render.
+- A stored page can be up to six hours old in the first response, matching the six-hourly catalogue sync. Prices on it are re-read by the browser after it loads; search engines see the stored copy. Change `HTML_STALE_SECONDS` to shorten this.
 - A cache hit still pays for starting an idle server, without the app load.
 
 ## Optional keep-warm (not applied)
