@@ -1,5 +1,12 @@
 # Roadmap
 
+## 20 December idle home page speed
+- [x] Measured the idle visit on production and from real-visitor data; details in `docs/idle-home-speed-2026-12-20.md`.
+- [x] Edge page cache for signed-out public pages in `src/server.ts`, with script hashes replacing the nonce on stored pages; Server-Timing and `x-mhc-cache` on every response.
+- [x] Tests: 13 unit tests, plus browser checks on `/`, `/tests/cancer` and `/wellness` against the production build in the hosting runtime.
+- [ ] Owner: publish, then confirm `x-mhc-cache: HIT` on the second request to `/`. If it stays MISS, the hosting cache is unavailable: use the fallback in the doc.
+- [ ] Owner decision: optional keep-warm job (SQL in the doc, not applied).
+
 ## 16 December Crux Control fixes, part 4
 - [x] Parity files written for 14 changes from 14 and 16 Dec 2026 (versions 20261214032636 to 20261216113933, excluding those already in 20261214040000 and 20261214050000).
 - [x] `ai-test-mapper` deployed (type errors fixed first; no admin session here, so the key message is unchecked in the page).

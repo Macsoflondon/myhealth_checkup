@@ -49,6 +49,11 @@ export default defineConfig({
     client: { entry: "client" },
   },
   vite: {
+    // Changes with every build: src/server.ts keys its stored pages on it, so
+    // a publish never answers with a page that points at the previous assets.
+    define: {
+      __MHC_BUILD_ID__: JSON.stringify(Date.now().toString(36)),
+    },
     plugins: [
       articleImageVariants(),
       clientAbortBoundary(),

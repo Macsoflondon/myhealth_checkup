@@ -164,11 +164,20 @@ export const createCspNonce = (): string => {
 };
 
 const NONCE_RE = /^[A-Za-z0-9+/]{22}==$/;
+/** A CSP hash source without its quotes: sha256- and 32 bytes of base64. */
+const SCRIPT_HASH_RE = /^sha256-[A-Za-z0-9+/]{43}=$/;
 
+/**
+ * `scriptHashes` is used for pages served from the edge cache
+ * (src/lib/server/public-html-cache.ts): a stored page cannot carry a
+ * per-request nonce, so its policy lists the hash of each inline script in
+ * that exact body. Admin and account surfaces are never cached and ignore it.
+ */
 export const buildContentSecurityPolicy = (
   host: string,
   pathname = "/",
   nonce?: string,
+  scriptHashes: readonly string[] = [],
 ): string => {
   const preview = isEditorPreviewHost(host);
   const admin = isAdminSurfacePath(pathname);
@@ -188,6 +197,11 @@ export const buildContentSecurityPolicy = (
     "script-src": [
       "'self'",
       ...(nonce && NONCE_RE.test(nonce) ? [`'nonce-${nonce}'`] : []),
+      ...(isTrackingFreePath(pathname)
+        ? []
+        : scriptHashes
+            .filter((hash) => SCRIPT_HASH_RE.test(hash))
+            .map((hash) => `'${hash}'`)),
       ...thirdParty,
       ...(preview ? ["https://cdn.gpteng.co"] : []),
     ],
@@ -252,12 +266,14 @@ export const buildSecurityHeaders = (
   host: string,
   pathname = "/",
   nonce?: string,
+  scriptHashes: readonly string[] = [],
 ): Record<string, string> => {
   const headers: Record<string, string> = {
     "Content-Security-Policy": buildContentSecurityPolicy(
       host,
       pathname,
       nonce,
+      scriptHashes,
     ),
     "Permissions-Policy": PERMISSIONS_POLICY,
     "X-Content-Type-Options": "nosniff",
@@ -283,9 +299,13 @@ export const applySecurityHeaders = (
   const set = (target: Response): Response => {
     // A policy already carrying this response's nonce (set by the request
     // middleware) is kept when the outer server entry re-applies headers.
+    // The same holds for a page from the edge cache, whose policy lists the
+    // hashes of its own inline scripts.
     const keepNonced =
       !nonce &&
-      /'nonce-/.test(target.headers.get("Content-Security-Policy") ?? "");
+      /'(nonce|sha256)-/.test(
+        target.headers.get("Content-Security-Policy") ?? "",
+      );
     for (const [k, v] of Object.entries(headers)) {
       if (keepNonced && k === "Content-Security-Policy") continue;
       target.headers.set(k, v);
@@ -293,6 +313,17 @@ export const applySecurityHeaders = (
     // A nonce is single-use per visitor: never let a shared cache reuse it.
     if (/'nonce-/.test(target.headers.get("Content-Security-Policy") ?? "")) {
       target.headers.set("Cache-Control", "private, no-cache, max-age=0");
+    }
+    // Admin and account surfaces are never kept by any cache, browser
+    // included. API routes and server functions get the same unless the
+    // handler chose its own caching.
+    if (isTrackingFreePath(pathname)) {
+      target.headers.set("Cache-Control", "private, no-store");
+    } else if (
+      /^\/(api|_serverFn)(\/|$)/i.test(pathname) &&
+      !target.headers.has("Cache-Control")
+    ) {
+      target.headers.set("Cache-Control", "private, no-store");
     }
     // The policy depends on the host, so shared caches must key on it.
     const vary = target.headers.get("Vary") ?? "";

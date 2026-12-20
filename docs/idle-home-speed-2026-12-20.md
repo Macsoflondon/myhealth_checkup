@@ -1,0 +1,70 @@
+# Idle home page speed, 20/12/2026
+
+Not published. No database change was made. The SQL at the end is optional and not applied.
+
+## Where the time goes
+
+Measured from a London-side client against `https://myhealthcheckup.co.uk` on 20/12/2026 (04:22 to 04:58 UTC). `PUT /` is answered by the server before any page is rendered, so it shows the cost of starting the server and loading the app without rendering or reading the catalogue.
+
+| State | `PUT /` (start and app load, no render) | First `GET /` | Next `GET /` |
+|---|---|---|---|
+| Warm | 0.04 s | 0.39 s | 0.67 to 0.77 s |
+| Idle 5 minutes | 0.45 s | 1.84 s | 1.00 to 1.05 s |
+| Idle 10 minutes | 0.89 s | 1.31 s | 0.67 to 1.43 s |
+| Idle 20 minutes | 0.29 s | 1.24 s | 0.70 to 1.15 s |
+
+- Database reads are not slow: each home page catalogue read answered in 0.05 to 0.08 s from here, including a new TLS connection (0.02 to 0.03 s). The home page makes about 12 reads in three rounds.
+- Starting an idle server and loading the app costs 0.3 to 0.9 s before any rendering.
+- Rendering the home page with empty in-memory caches costs a further 1.2 to 1.8 s near the database.
+- An idle visit near London is therefore about 1.5 to 2.7 s in total, against 0.2 to 0.8 s warm.
+
+Real visitors, 16 to 20 Dec (31 home page readings): median 3.0 s, 75th percentile 3.55 s, one 17.5 s outlier. Only 5 of 31 were from the UK (0.97 to 2.2 s). The rest were single visits from the US, France, Germany, Vietnam, Hong Kong, Singapore, Japan, Australia, Argentina, Canada, Poland and Ireland, each arriving at a data centre that had never served the site, where every catalogue round trip also crosses the distance to the UK database.
+
+The 17.5 s reading came 31 seconds after another visit from the same region. The catalogue cache kept a read that was still in progress and shared it between visitors, which the hosting runtime does not support: if the first visitor leaves, the second waits on a read that never finishes. Fixed (see below).
+
+## What changed
+
+1. `src/lib/server/public-html-cache.ts` (new) and `src/server.ts`: whole public pages are stored in the hosting edge cache and served to signed-out visitors without rendering. Fresh for 300 seconds; after that the stored page is still served at once, for up to 24 hours, while a new copy renders in the background. A publish starts a new set of stored pages (`vite.config.ts` build id).
+2. `src/lib/security-headers.ts`: a stored page's policy lists the SHA-256 hash of each inline script in that exact page instead of a nonce. No `unsafe-inline`, no `strict-dynamic`. The visitor whose request rendered the page still gets the nonce policy. `/admin`, `/control` and account pages now answer `private, no-store`; API routes and server functions get the same unless they set their own.
+3. Never stored or served from the cache: a request with an `Authorization` header or a cookie whose name starts `sb-` or contains auth, session, token or jwt; `/admin`, `/control`, `/account`, `/portal`, `/dashboard`, `/health-dashboard`, `/profile`, `/auth`, `/reset-password`, `/notification-history`, `/api`, server functions; anything that is not a 200 HTML page; a page that sets a cookie; a page rendered while a catalogue read failed (`src/router.tsx`).
+4. `src/services/public-catalogue-memo.ts`: keeps finished values only.
+5. Every response carries `x-mhc-cache` (HIT, STALE, MISS, BYPASS) and `Server-Timing`.
+
+Hosting itself does not cache HTML and serves prerendered files without the app's security headers (`/robots.txt` has none of them today), so build-time prerendering of the home page was rejected.
+
+## Measuring after publishing
+
+```
+curl -s -o /dev/null -D - https://myhealthcheckup.co.uk/ | grep -iE 'x-mhc-cache|server-timing'
+```
+
+- `cache;desc="HIT age=12s"`: served from the stored page.
+- `instance;desc="new request=1"`: the server instance had just started.
+- `app-load;dur=`: time to load the app on a new instance. Absent on a cache hit.
+- `server;dur=`: total time inside the server.
+- `catalogue;dur=..;desc="database=N edge=N memory=N"`: catalogue reads and where they were answered.
+
+The second request to `/` from the same place should say HIT. If it always says MISS, the hosting edge cache is not available to this project and the fallback below applies.
+
+## Limits
+
+- The cache is per data centre. A first visitor in a region that has had no visit in 24 hours still gets a full render.
+- A stored page can be up to 24 hours old in the first response. Prices on it are re-read by the browser after it loads; search engines see the stored copy. Change `HTML_STALE_SECONDS` to shorten this.
+- A cache hit still pays for starting an idle server, without the app load.
+
+## Optional keep-warm (not applied)
+
+`system-health-check` already requests the site every ten minutes. This job requests the home page every four minutes so the London copy never goes stale. It only warms the data centre nearest the database.
+
+```sql
+select cron.schedule(
+  'home-keep-warm',
+  '*/4 * * * *',
+  $$select net.http_get(
+      url := 'https://myhealthcheckup.co.uk/',
+      headers := '{"User-Agent":"mhc-keep-warm/1.0"}'::jsonb,
+      timeout_milliseconds := 20000
+  )$$
+);
+-- Undo: select cron.unschedule('home-keep-warm');
+```

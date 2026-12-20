@@ -21,19 +21,21 @@ function fakeCache() {
 }
 afterEach(() => vi.useRealTimers());
 describe("public catalogue memo", () => {
-  it("coalesces concurrent reads and expires after exactly five minutes", async () => {
+  it("keeps finished values only and expires after exactly five minutes", async () => {
     vi.useFakeTimers();
     const read = createPublicCatalogueMemo();
     const load = vi.fn(async () => [{ price: 75 }]);
+    // Two requests that arrive together each read: a pending read is never
+    // shared, because it dies with the request that started it.
     await Promise.all([read("heart", load), read("heart", load)]);
-    expect(load).toHaveBeenCalledTimes(1);
+    expect(load).toHaveBeenCalledTimes(2);
     expect(PUBLIC_CATALOGUE_TTL_MS).toBe(300000);
     vi.advanceTimersByTime(299999);
     await read("heart", load);
-    expect(load).toHaveBeenCalledTimes(1);
+    expect(load).toHaveBeenCalledTimes(2);
     vi.advanceTimersByTime(1);
     await read("heart", load);
-    expect(load).toHaveBeenCalledTimes(2);
+    expect(load).toHaveBeenCalledTimes(3);
   });
   it("never caches failures or shares different filters", async () => {
     const read = createPublicCatalogueMemo();

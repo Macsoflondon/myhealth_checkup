@@ -1,31 +1,39 @@
 /** Bounded isolate-local cache: public catalogue DTOs only, never sessions or health records. */
 export const PUBLIC_CATALOGUE_TTL_MS = 5 * 60 * 1000;
 
+/**
+ * Running totals for the Server-Timing header: numbers only, no request data.
+ * Concurrent requests share them, so a reading is exact only for a lone visit.
+ */
+const stats = { memoHits: 0, sharedHits: 0, sourceReads: 0, sourceMs: 0 };
+export const catalogueReadStats = (): Readonly<typeof stats> => ({ ...stats });
+
+/**
+ * Holds finished values only. A pending read belongs to the request that
+ * started it: when that visitor leaves, the hosting runtime never settles it
+ * for anyone else, so a second request waiting on it would hang. Two requests
+ * that arrive together therefore each read once.
+ */
 export function createPublicCatalogueMemo() {
-  const entries = new Map<
-    string,
-    { expires: number; value: Promise<unknown> }
-  >();
+  const entries = new Map<string, { expires: number; value: unknown }>();
   return async function read<T>(
     key: string,
     load: () => Promise<T>,
   ): Promise<T> {
     const now = Date.now();
     const hit = entries.get(key);
-    if (hit && hit.expires > now) return hit.value as Promise<T>;
+    if (hit && hit.expires > now) {
+      stats.memoHits += 1;
+      return hit.value as T;
+    }
     entries.delete(key);
-    if (entries.size >= 100) {
+    const value = await load();
+    if (entries.size >= 100 && !entries.has(key)) {
       const oldest = entries.keys().next().value;
       if (oldest !== undefined) entries.delete(oldest);
     }
-    const value = load();
     entries.set(key, { expires: now + PUBLIC_CATALOGUE_TTL_MS, value });
-    try {
-      return await value;
-    } catch (error) {
-      if (entries.get(key)?.value === value) entries.delete(key);
-      throw error;
-    }
+    return value;
   };
 }
 
@@ -66,16 +74,29 @@ export async function readThroughSharedCache<T>(
   key: string,
   load: () => Promise<T>,
 ): Promise<T> {
-  if (!cache) return load();
+  const timedLoad = async (): Promise<T> => {
+    const started = Date.now();
+    try {
+      return await load();
+    } finally {
+      stats.sourceReads += 1;
+      stats.sourceMs += Date.now() - started;
+    }
+  };
+  if (!cache) return timedLoad();
   let url: string;
   try {
     url = await sharedKeyUrl(key);
     const hit = await cache.match(url);
-    if (hit) return (await hit.json()) as T;
+    if (hit) {
+      const value = (await hit.json()) as T;
+      stats.sharedHits += 1;
+      return value;
+    }
   } catch {
-    return load();
+    return timedLoad();
   }
-  const value = await load();
+  const value = await timedLoad();
   if (!isEmptyValue(value)) {
     try {
       await cache.put(
@@ -94,18 +115,24 @@ export async function readThroughSharedCache<T>(
   return value;
 }
 
-let sharedCache: Promise<SharedCatalogueCache | null> | undefined;
-function openSharedCache(): Promise<SharedCatalogueCache | null> {
-  sharedCache ??= (async () => {
-    try {
-      const storage = (globalThis as { caches?: CacheStorage }).caches;
-      if (!storage || typeof storage.open !== "function") return null;
-      return (await storage.open(SHARED_CACHE_NAME)) as SharedCatalogueCache;
-    } catch {
+// The opened cache itself, never the pending open: see the memo above.
+let sharedCache: SharedCatalogueCache | null | undefined;
+async function openSharedCache(): Promise<SharedCatalogueCache | null> {
+  if (sharedCache !== undefined) return sharedCache;
+  try {
+    const storage = (globalThis as { caches?: CacheStorage }).caches;
+    if (!storage || typeof storage.open !== "function") {
+      sharedCache = null;
       return null;
     }
-  })();
-  return sharedCache;
+    const opened = (await storage.open(
+      SHARED_CACHE_NAME,
+    )) as SharedCatalogueCache;
+    sharedCache = opened;
+    return opened;
+  } catch {
+    return null;
+  }
 }
 
 const readMemo = createPublicCatalogueMemo();
@@ -116,7 +143,8 @@ export function publicCatalogueRead<T>(
 ): Promise<T> {
   // Browser QueryClient remains the cache owner; no cross-session browser memo.
   if (!import.meta.env.SSR) return load();
-  if (!options.shared) return readMemo(key, load);
+  if (!options.shared)
+    return readMemo(key, () => readThroughSharedCache(null, key, load));
   return readMemo(key, async () =>
     readThroughSharedCache(await openSharedCache(), key, load),
   );
