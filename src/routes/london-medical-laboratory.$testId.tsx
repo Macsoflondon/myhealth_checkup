@@ -10,6 +10,7 @@ export const Route = createFileRoute("/london-medical-laboratory/$testId")({
       },
       search: true,
       replace: true,
+      statusCode: 301,
     });
   },
 });

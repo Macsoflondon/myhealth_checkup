@@ -1,18 +1,11 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { buildRouteHead } from "@/lib/seo/route-head";
-import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
-
-const LondonMedicalLaboratoryPage = lazy(
-  () => import("@/pages/LondonMedicalLaboratoryPage"),
-);
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/london-medical-laboratory/")({
-  head: () =>
-    buildRouteHead({
-      title: "London Medical Laboratory tests | myhealth checkup",
-      description:
-        "Compare London Medical Laboratory blood tests, biomarkers, sample methods and prices in GBP.",
-      path: "/london-medical-laboratory",
-    }),
-  component: LondonMedicalLaboratoryPage,
+  beforeLoad: () => {
+    throw redirect({
+      to: "/provider/$providerId",
+      params: { providerId: "london-medical-laboratory" },
+      statusCode: 301,
+    });
+  },
 });

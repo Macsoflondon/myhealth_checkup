@@ -1,16 +1,11 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { buildRouteHead } from "@/lib/seo/route-head";
-import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
-
-const GoodbodyClinicPage = lazy(() => import("@/pages/GoodbodyClinicPage"));
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/goodbody-clinic/")({
-  head: () =>
-    buildRouteHead({
-      title: "Goodbody Clinic blood tests & prices | myhealth checkup",
-      description:
-        "Compare Goodbody Clinic blood tests, biomarkers, sample methods and prices in GBP across UK clinic and home options.",
-      path: "/goodbody-clinic",
-    }),
-  component: GoodbodyClinicPage,
+  beforeLoad: () => {
+    throw redirect({
+      to: "/provider/$providerId",
+      params: { providerId: "goodbody-clinic" },
+      statusCode: 301,
+    });
+  },
 });

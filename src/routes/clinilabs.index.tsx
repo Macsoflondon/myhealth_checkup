@@ -1,16 +1,11 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { buildRouteHead } from "@/lib/seo/route-head";
-import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
-
-const ClinilabsPage = lazy(() => import("@/pages/ClinilabsPage"));
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/clinilabs/")({
-  head: () =>
-    buildRouteHead({
-      title: "Clinilabs blood tests & prices | myhealth checkup",
-      description:
-        "Compare Clinilabs blood tests, biomarkers, turnaround times and prices in GBP from UKAS-accredited laboratories.",
-      path: "/clinilabs",
-    }),
-  component: ClinilabsPage,
+  beforeLoad: () => {
+    throw redirect({
+      to: "/provider/$providerId",
+      params: { providerId: "clinilabs" },
+      statusCode: 301,
+    });
+  },
 });
