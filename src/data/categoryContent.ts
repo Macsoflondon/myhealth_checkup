@@ -32,7 +32,7 @@ export const categoryContent: Record<string, CategoryContent> = {
     title:
       "Hormone blood tests UK | Compare prices from £39 | myhealth checkup",
     metaDescription:
-      "Compare hormone blood tests from UK's leading private providers. Check testosterone, oestrogen, cortisol and more from UKAS accredited labs.",
+      "Compare hormone blood tests from UK private providers. Check testosterone, oestrogen, cortisol and more, analysed in UKAS-accredited labs.",
     heroTitle: "Hormone tests",
     heroSubtitle:
       "Understand your hormonal balance with comprehensive hormone testing from trusted UK providers",
@@ -458,7 +458,7 @@ export const categoryContent: Record<string, CategoryContent> = {
     title:
       "Fertility blood tests UK | AMH & hormone tests from £49 | myhealth checkup",
     metaDescription:
-      "Compare fertility blood tests from UK's leading providers. Check AMH, FSH, LH & reproductive hormones. Discreet home testing. Results reviewed by fertility specialists.",
+      "Compare fertility blood tests from UK providers. Check AMH, FSH, LH and other reproductive hormones, with home kit and clinic options.",
     heroTitle: "Fertility tests",
     heroSubtitle:
       "Comprehensive fertility testing to support your family planning journey",

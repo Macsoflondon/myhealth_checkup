@@ -19,9 +19,9 @@ export const detailedProviders = [
     turnaroundTime: "4-6 working days",
     customerReviews: "4.7/5 (Feefo, 14,000+ reviews)",
     keyDifferentiators:
-      "UK's leading home blood test provider, doctor-reviewed results with personalised insights, extensive test catalogue covering 12+ health categories, flexible sample collection options",
+      "Doctor-reviewed results, tests across 12+ health categories, and a choice of home finger-prick kit, clinic blood draw or home nurse visit",
     description:
-      "Founded in 2001, Medichecks is the UK's leading provider of at-home blood testing services, offering over 300 comprehensive tests across general health, hormones, vitamins, thyroid function, sports performance, and specialised panels. All tests use UKAS-accredited laboratories and include doctor-reviewed results with personalised health insights delivered through an intuitive online platform.",
+      "Founded in 2001, Medichecks offers over 300 home and clinic blood tests, covering general health, hormones, vitamins, thyroid function, sports performance and specialist panels. UKAS-accredited laboratories analyse its tests, and a doctor reviews the results before they appear in your online account.",
   },
   {
     id: "randox",

@@ -232,8 +232,8 @@ const PartnersPage = () => {
                     </h3>
                   </div>
                   <p className="text-muted-foreground">
-                    Gain recognition as a preferred provider in the UK's leading
-                    health testing comparison platform.
+                    Appear beside other accredited UK providers on an
+                    independent comparison platform.
                   </p>
                 </Card>
               </div>

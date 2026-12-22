@@ -95,7 +95,7 @@ export const PROVIDER_DETAILS: Record<string, Provider> = {
     name: "Medichecks",
     logo: PROVIDER_LOGOS["medichecks"],
     website: PROVIDER_WEBSITES["medichecks"],
-    description: "UK's leading blood testing service",
+    description: "Home and clinic blood tests",
     accreditations: ["UKAS", "ISO 15189"],
   },
   "lola-health": {

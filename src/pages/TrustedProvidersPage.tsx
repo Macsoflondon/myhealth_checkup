@@ -28,12 +28,13 @@ const TrustedProvidersPage = () => {
             "@type": "WebPage",
             name: "Trusted UK Health Test Providers",
             description:
-              "Network of trusted & accredited UK health test providers with UKAS certification and CQC registration",
+              "Network of trusted & accredited UK health test providers with UKAS accreditation and CQC registration",
             url: "https://myhealthcheckup.co.uk/trusted-providers",
             mainEntity: {
               "@type": "Organization",
               name: "myhealth checkup",
-              description: "UK's leading health test comparison platform",
+              description:
+                "Independent comparison platform for private health tests in the UK",
             },
           })}
         </script>
