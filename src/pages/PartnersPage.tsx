@@ -170,7 +170,7 @@ const PartnersPage = () => {
                             size="sm"
                             className="w-full"
                           >
-                            <Link to="/providers">View tests</Link>
+                            <Link to="/trusted-providers">View tests</Link>
                           </Button>
                         </CardContent>
                       </Card>
