@@ -17,7 +17,7 @@ interface SortControlProps {
 
 const SortControl = ({ value, onChange, resultCount }: SortControlProps) => {
   return (
-    <div className="flex items-center justify-between gap-4 py-4">
+    <div className="flex flex-wrap items-center justify-between gap-4 py-4">
       {resultCount !== undefined && (
         <p className="text-sm text-muted-foreground">
           {resultCount} product{resultCount !== 1 ? "s" : ""}

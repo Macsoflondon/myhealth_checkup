@@ -635,7 +635,11 @@ const CancerBiomarkersReferencePage = () => {
               <p className="text-sm text-muted-foreground mb-4">
                 For official NHS guidance on cancer screening programmes:
               </p>
-              <Button variant="link" className="text-primary" asChild>
+              <Button
+                variant="link"
+                className="h-auto whitespace-normal text-primary"
+                asChild
+              >
                 <a
                   href="https://www.nhs.uk/conditions/cancer/screening/"
                   target="_blank"

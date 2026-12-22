@@ -246,7 +246,12 @@ const BookingButton = ({
         <p className="text-xs text-center text-muted-foreground">
           This test's direct booking link needs checking.
         </p>
-        <Button variant="outline" size="lg" className="w-full" asChild>
+        <Button
+          variant="outline"
+          size="lg"
+          className="h-auto min-h-12 w-full whitespace-normal py-2 text-center"
+          asChild
+        >
           <a
             href={fallbackUrl}
             target="_blank"
@@ -284,7 +289,12 @@ const BookingButton = ({
         <p className="text-xs text-center text-muted-foreground mb-2">
           Link not working?
         </p>
-        <Button variant="outline" size="sm" className="w-full" asChild>
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-auto min-h-8 w-full whitespace-normal py-1.5 text-center"
+          asChild
+        >
           <a
             href={fallbackUrl}
             target="_blank"
@@ -777,9 +787,11 @@ export default function ProviderTestDetailTemplate({
           {/* Add-on Warning */}
           {isAddon && <AddonWarning providerName={providerConfig.name} />}
 
-          <div className="grid md:grid-cols-3 gap-8 mb-12">
+          {/* grid-cols-1 gives the phone layout a 0 minimum, so one wide
+              child cannot stretch the column past the screen edge. */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-12">
             {/* Main Content */}
-            <div className="md:col-span-2 space-y-8">
+            <div className="md:col-span-2 space-y-8 min-w-0">
               <TestImageGallery
                 displayWidth={720}
                 sizes="(min-width: 768px) 62vw, calc(100vw - 32px)"
@@ -894,7 +906,7 @@ export default function ProviderTestDetailTemplate({
             </div>
 
             {/* Sidebar */}
-            <div className="space-y-6">
+            <div className="space-y-6 min-w-0">
               {/* Booking Card */}
               <Card className="sticky top-6">
                 <CardHeader>

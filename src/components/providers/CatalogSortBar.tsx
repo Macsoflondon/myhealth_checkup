@@ -63,7 +63,7 @@ export default function CatalogSortBar({
   categoryLabel,
 }: CatalogSortBarProps) {
   return (
-    <div className="flex items-center justify-between mb-6">
+    <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
       <p className="text-white/90 text-sm">
         {resultCount} test{resultCount !== 1 ? "s" : ""} found
         {categoryLabel && categoryLabel !== "all" ? ` in ${categoryLabel}` : ""}
@@ -74,7 +74,7 @@ export default function CatalogSortBar({
           onValueChange={(v) => onSortChange(v as CatalogSortOption)}
         >
           <SelectTrigger className="w-[200px] bg-white">
-            <ArrowUpDown className="h-4 w-4 mr-2 text-white/78" />
+            <ArrowUpDown className="h-4 w-4 mr-2 text-brand-navy/70" />
             <SelectValue placeholder="Sort by" />
           </SelectTrigger>
           <SelectContent>

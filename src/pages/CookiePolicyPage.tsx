@@ -225,7 +225,7 @@ const CookiePolicyPage = () => {
                   us:
                 </p>
                 <div className="bg-muted p-4 rounded-lg">
-                  <p>
+                  <p className="wrap-anywhere">
                     <strong>Email:</strong> support@myhealthcheckup.co.uk
                   </p>
                 </div>
