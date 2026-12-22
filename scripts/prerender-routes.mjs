@@ -19,8 +19,6 @@ export const STATIC_ROUTES = [
   "/compare",
   "/compare/symptoms",
   "/compare/goals",
-  "/search",
-  "/recommendations",
   "/find-test",
   "/assisted-test-finder",
   "/biomarker-database",
@@ -56,13 +54,7 @@ export const STATIC_ROUTES = [
   // Provider hubs
   "/trusted-providers",
   "/providers/compare",
-  "/providers/goodbody-clinic",
-  "/goodbody-clinic",
-  "/providers/medichecks",
   "/medichecks/mens-health",
-  "/providers/randox",
-  "/providers/lola-health",
-  "/providers/london-medical-laboratory",
 
   // Tools
   "/blood-test-analysis",
@@ -80,7 +72,6 @@ export const STATIC_ROUTES = [
   "/blog/total-vs-free-testosterone",
   "/blog/private-blood-test-cost-guide",
   "/blog/ferritin-vs-iron-comparison-guide",
-  "/health-blog",
 
   // Legal / compliance
   "/legal",
@@ -92,7 +83,6 @@ export const STATIC_ROUTES = [
   "/affiliate-disclosure",
   "/fair-trading",
   "/complaints",
-  "/reviews",
 
   // Symptom + goal hubs
   "/compare/symptoms/fatigue",
@@ -106,21 +96,11 @@ export const STATIC_ROUTES = [
   "/compare/goals/preventative-health",
 
   // Category hubs
-  "/tests/blood-tests",
   "/tests/hormones",
   "/tests/thyroid",
-  "/tests/liver",
-  "/tests/kidney-health",
-  "/tests/fertility",
   "/tests/general-health",
-  "/tests/allergy-testing",
-  "/tests/sports-fitness",
-  "/tests/weight-loss-tests",
-  "/tests/longevity-tests",
 
   // Dedicated landings
-  "/mens-health",
-  "/womens-health",
 
   // Biomarker guides
   "/guides",

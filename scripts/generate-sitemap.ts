@@ -88,12 +88,6 @@ const rawEntries: SitemapEntry[] = [
     priority: "0.9",
   },
   {
-    path: "/search",
-    lastmod: "2026-04-09",
-    changefreq: "weekly",
-    priority: "0.8",
-  },
-  {
     path: "/how-it-works",
     lastmod: "2026-03-15",
     changefreq: "monthly",
@@ -113,12 +107,6 @@ const rawEntries: SitemapEntry[] = [
   },
   {
     path: "/compare/goals",
-    lastmod: "2026-04-09",
-    changefreq: "weekly",
-    priority: "0.8",
-  },
-  {
-    path: "/tests/blood-tests",
     lastmod: "2026-04-09",
     changefreq: "weekly",
     priority: "0.8",
@@ -154,18 +142,6 @@ const rawEntries: SitemapEntry[] = [
     priority: "0.8",
   },
   {
-    path: "/tests/liver",
-    lastmod: "2026-04-09",
-    changefreq: "weekly",
-    priority: "0.8",
-  },
-  {
-    path: "/tests/kidney-health",
-    lastmod: "2026-04-09",
-    changefreq: "weekly",
-    priority: "0.8",
-  },
-  {
     path: "/tests/cancer",
     lastmod: "2026-04-09",
     changefreq: "weekly",
@@ -179,12 +155,6 @@ const rawEntries: SitemapEntry[] = [
     priority: "0.8",
   },
   {
-    path: "/tests/allergy-testing",
-    lastmod: "2026-04-09",
-    changefreq: "weekly",
-    priority: "0.8",
-  },
-  {
     path: "/tests/mens-health",
     lastmod: "2026-04-09",
     changefreq: "weekly",
@@ -192,24 +162,6 @@ const rawEntries: SitemapEntry[] = [
   },
   {
     path: "/tests/womens-health",
-    lastmod: "2026-04-09",
-    changefreq: "weekly",
-    priority: "0.8",
-  },
-  {
-    path: "/tests/sports-fitness",
-    lastmod: "2026-04-09",
-    changefreq: "weekly",
-    priority: "0.8",
-  },
-  {
-    path: "/tests/weight-loss-tests",
-    lastmod: "2026-04-09",
-    changefreq: "weekly",
-    priority: "0.8",
-  },
-  {
-    path: "/tests/longevity-tests",
     lastmod: "2026-04-09",
     changefreq: "weekly",
     priority: "0.8",
@@ -372,12 +324,6 @@ const rawEntries: SitemapEntry[] = [
     priority: "0.7",
   },
   {
-    path: "/goodbody-clinic",
-    lastmod: "2026-04-09",
-    changefreq: "monthly",
-    priority: "0.7",
-  },
-  {
     path: "/faqs",
     lastmod: "2026-03-15",
     changefreq: "monthly",
@@ -480,12 +426,6 @@ const rawEntries: SitemapEntry[] = [
     priority: "0.5",
   },
   {
-    path: "/reviews",
-    lastmod: "2026-05-28",
-    changefreq: "weekly",
-    priority: "0.6",
-  },
-  {
     path: "/find-test",
     lastmod: "2026-05-28",
     changefreq: "monthly",
@@ -514,12 +454,6 @@ const rawEntries: SitemapEntry[] = [
     lastmod: "2026-04-20",
     changefreq: "monthly",
     priority: "0.7",
-  },
-  {
-    path: "/recommendations",
-    lastmod: "2026-04-20",
-    changefreq: "monthly",
-    priority: "0.6",
   },
   {
     path: "/conditions",
@@ -612,10 +546,6 @@ const rawEntries: SitemapEntry[] = [
     priority: "0.8",
   },
   // Provider landing pages
-  { path: "/clinilabs", changefreq: "weekly", priority: "0.7" },
-  { path: "/london-health-company", changefreq: "weekly", priority: "0.7" },
-  { path: "/london-medical-laboratory", changefreq: "weekly", priority: "0.7" },
-  { path: "/medical-diagnosis", changefreq: "weekly", priority: "0.7" },
   // Public content / tools
   { path: "/trust", changefreq: "monthly", priority: "0.6" },
 ];
