@@ -10,8 +10,7 @@ import { BASE_URL } from "@/lib/seo";
 import QuizCTABanner from "@/components/sections/QuizCTABanner";
 
 const SLUG = "ferritin-vs-iron-comparison-guide";
-const TITLE =
-  "Ferritin vs Iron: What's the Difference and Which Test Do You Need?";
+const TITLE = "Ferritin vs iron: choosing a blood test";
 const DESCRIPTION =
   "Independent 2026 UK guide comparing ferritin and serum iron blood tests. Understand what each measures, when to test, healthy ranges, and how to interpret results for energy, fatigue and iron deficiency.";
 const CANONICAL = `${BASE_URL}/blog/${SLUG}`;

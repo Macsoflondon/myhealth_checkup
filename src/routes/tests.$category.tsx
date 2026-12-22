@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, notFound } from "@tanstack/react-router";
 import {
   prefetchPublicListing,
   listingSubcategory,
@@ -7,7 +7,7 @@ import {
   CatalogueRouteError,
   CatalogueRouteNotFound,
 } from "@/components/common/catalogue-route-status";
-import { buildRouteHead } from "@/lib/seo/route-head";
+import { buildRouteHead, notFoundHead } from "@/lib/seo/route-head";
 import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
 
 const CategoryLandingPage = lazy(() => import("@/pages/CategoryLandingPage"));
@@ -20,17 +20,24 @@ const toLabel = (slug: string): string => {
 
 export const Route = createFileRoute("/tests/$category")({
   loaderDeps: ({ search }) => ({ subcategory: listingSubcategory(search) }),
-  loader: ({ context, deps, location, params }) =>
-    prefetchPublicListing(
+  // An unknown slug is a 404, not an indexable "Category not found" page
+  // titled with whatever was typed into the address.
+  loader: async ({ context, deps, location, params }) => {
+    const { getCategoryContent } = await import("@/data/categoryContent");
+    if (!getCategoryContent(params.category)) throw notFound();
+    await prefetchPublicListing(
       context.queryClient,
       location.pathname,
       deps.subcategory,
       params.category,
-    ),
+    );
+    return { found: true as const };
+  },
   errorComponent: CatalogueRouteError,
   notFoundComponent: CatalogueRouteNotFound,
 
-  head: ({ params }) => {
+  head: ({ params, loaderData }) => {
+    if (!loaderData) return notFoundHead();
     const label = toLabel(params.category);
     return buildRouteHead({
       title: `${label} blood tests compared | myhealth checkup`,

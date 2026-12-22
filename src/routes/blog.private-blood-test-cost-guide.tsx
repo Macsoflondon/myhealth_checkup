@@ -9,7 +9,7 @@ const PrivateBloodTestCostGuidePage = lazy(
 export const Route = createFileRoute("/blog/private-blood-test-cost-guide")({
   head: () =>
     buildArticleHead({
-      title: "How Much Does a Private Blood Test Cost in the UK?",
+      title: "Private blood test cost in the UK",
       description:
         "Independent UK price guide to private blood tests, comparing entry-level, standard and comprehensive panel costs across major providers.",
       path: "/blog/private-blood-test-cost-guide",

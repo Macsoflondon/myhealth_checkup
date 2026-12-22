@@ -27,7 +27,7 @@ export const Route = createFileRoute("/thyroid")({
     buildCollectionHead({
       title: "Compare thyroid blood tests UK | myhealth checkup",
       description:
-        "Compare UK thyroid blood test prices and panels measuring TSH, FT4, FT3 and antibodies. Check biomarkers, sample collection options and typical result times.",
+        "Compare UK thyroid blood test prices and panels measuring TSH, FT4, FT3 and antibodies, with sample collection options and typical result times.",
       path: "/thyroid",
     }),
   component: ThyroidPage,

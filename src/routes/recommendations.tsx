@@ -11,6 +11,7 @@ export const Route = createFileRoute("/recommendations")({
       description:
         "Review private blood tests matched to your answers, with biomarkers, prices in GBP and turnaround times side by side.",
       path: "/recommendations",
+      indexable: false,
     }),
   component: RecommendationsPage,
 });

@@ -38,7 +38,7 @@ export const Route = createFileRoute("/")({
     const base = buildRouteHead({
       title: "Compare UK private blood test prices | myhealth checkup",
       description:
-        "Compare private blood tests from nine UK providers: price with collection fees, biomarkers covered and typical result times. Free to use, then book directly.",
+        "Compare private blood tests from nine UK providers: price with collection fees, biomarkers and typical result times. Free to use, then book directly.",
       path: "/",
     });
 

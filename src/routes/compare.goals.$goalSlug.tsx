@@ -1,5 +1,6 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { buildRouteHead } from "@/lib/seo/route-head";
+import { createFileRoute, notFound } from "@tanstack/react-router";
+import { CatalogueRouteNotFound } from "@/components/common/catalogue-route-status";
+import { buildRouteHead, notFoundHead } from "@/lib/seo/route-head";
 import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
 
 const GoalDetailPage = lazy(() => import("@/pages/GoalDetailPage"));
@@ -9,9 +10,11 @@ export const Route = createFileRoute("/compare/goals/$goalSlug")({
   loader: async ({ params }) => {
     const { goalPages } = await import("@/data/goalPages");
     const match = goalPages.find((g) => g.slug === params.goalSlug);
-    return { name: match?.name ?? null };
+    if (!match) throw notFound();
+    return { name: match.name };
   },
   head: ({ params, loaderData }) => {
+    if (!loaderData) return notFoundHead();
     const goal = loaderData?.name ? { name: loaderData.name } : undefined;
     const name = goal?.name ?? "your goal";
 
@@ -24,4 +27,5 @@ export const Route = createFileRoute("/compare/goals/$goalSlug")({
     });
   },
   component: GoalDetailPage,
+  notFoundComponent: CatalogueRouteNotFound,
 });

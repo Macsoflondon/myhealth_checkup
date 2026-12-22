@@ -176,7 +176,7 @@ export const buildProviderSchema = ({
   return [
     provider,
     buildBreadcrumbSchema([
-      { name: "Providers", url: `${SITE_URL}/providers` },
+      { name: "Providers", url: `${SITE_URL}/trusted-providers` },
       { name: providerName, url },
     ]),
   ];
@@ -245,7 +245,7 @@ export const buildTestSchema = ({
     test,
     product,
     buildBreadcrumbSchema([
-      { name: "Providers", url: `${SITE_URL}/providers` },
+      { name: "Providers", url: `${SITE_URL}/trusted-providers` },
       { name: providerName, url: `${SITE_URL}/provider/${providerId}` },
       { name: testName, url },
     ]),

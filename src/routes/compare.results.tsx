@@ -13,6 +13,7 @@ export const Route = createFileRoute("/compare/results")({
       description:
         "Your selected private blood tests side by side: price in GBP, biomarkers included, sample method and typical turnaround.",
       path: "/compare/results",
+      indexable: false,
     }),
   component: ComparisonResultsPage,
 });
