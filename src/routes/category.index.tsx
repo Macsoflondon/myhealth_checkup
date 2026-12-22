@@ -1,8 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { buildPrivateRouteHead } from "@/lib/seo/route-head";
-import CategoryRedirect from "@/components/routing/CategoryRedirect";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/category/")({
-  head: () => buildPrivateRouteHead("Redirecting | myhealth checkup"),
-  component: CategoryRedirect,
+  beforeLoad: () => {
+    throw redirect({ to: "/compare", statusCode: 301 });
+  },
 });
