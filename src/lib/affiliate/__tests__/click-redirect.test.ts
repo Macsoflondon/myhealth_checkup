@@ -25,6 +25,42 @@ describe("booking click redirect rules", () => {
     expect(verifiedProviderUrl("javascript:alert(1)", "medichecks")).toBeNull();
     expect(verifiedProviderUrl("https://www.medichecks.com/t", "medichecks")?.hostname).toBe("www.medichecks.com");
   });
+  it("rejects a catalogue URL on a host no provider owns", () => {
+    expect(
+      verifiedProviderUrl("https://evil.example/x", "medichecks"),
+    ).toBeNull();
+    expect(
+      verifiedProviderUrl(
+        "https://medichecks.com.evil.example/x",
+        "medichecks",
+      ),
+    ).toBeNull();
+    expect(
+      verifiedProviderUrl("https://evilmedichecks.com/x", "medichecks"),
+    ).toBeNull();
+  });
+  it("rejects plain http and URLs carrying credentials", () => {
+    expect(
+      verifiedProviderUrl("http://www.medichecks.com/t", "medichecks"),
+    ).toBeNull();
+    expect(
+      verifiedProviderUrl(
+        "https://user:pass@www.medichecks.com/t",
+        "medichecks",
+      ),
+    ).toBeNull();
+  });
+  it("accepts every provider's configured host", () => {
+    expect(
+      verifiedProviderUrl("https://randoxhealth.com/x", "randox")?.hostname,
+    ).toBe("randoxhealth.com");
+    expect(
+      verifiedProviderUrl(
+        "https://www.sportsbloodtests.co.uk/x",
+        "sports-blood-tests",
+      )?.hostname,
+    ).toBe("www.sportsbloodtests.co.uk");
+  });
   it("routes catalogue test links through the server redirect, not the raw URL", () => {
     const a = document.createElement("a");
     a.href = "https://www.medichecks.com/products/x";

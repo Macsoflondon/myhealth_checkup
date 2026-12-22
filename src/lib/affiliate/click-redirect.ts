@@ -15,8 +15,11 @@ export function isCatalogueTestId(v: unknown): v is string {
 }
 
 /**
- * Accepts a catalogue URL only when it is https/http and its host belongs to
- * the provider that owns the test. Request-supplied URLs never reach here.
+ * Accepts a catalogue URL only when it is https and its host is one of the
+ * hosts configured for the provider that owns the test. A host that belongs
+ * to no configured provider is refused too, so a tampered or mis-scraped
+ * catalogue row cannot send visitors to an unknown site. Request-supplied
+ * URLs never reach here.
  */
 export function verifiedProviderUrl(
   catalogueUrl: string | null | undefined,
@@ -25,9 +28,9 @@ export function verifiedProviderUrl(
   if (!catalogueUrl) return null;
   try {
     const url = new URL(catalogueUrl);
-    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
-    const owner = providerForHost(url.hostname);
-    if (owner !== null && owner !== providerId) return null;
+    if (url.protocol !== "https:") return null;
+    if (url.username || url.password) return null;
+    if (providerForHost(url.hostname) !== providerId) return null;
     return url;
   } catch {
     return null;

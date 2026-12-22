@@ -64,13 +64,29 @@ const stackHead = (error: unknown): string | undefined => {
   return error.stack.split("\n").slice(0, 4).join(" | ");
 };
 
+/**
+ * Origin and path only. Query strings and fragments can carry search terms,
+ * email addresses or one-time codes, and the diagnosis needs none of them.
+ */
+export const withoutQuery = (
+  value: string | null | undefined,
+): string | undefined => {
+  if (!value) return undefined;
+  try {
+    const url = new URL(value);
+    return `${url.origin}${url.pathname}`;
+  } catch {
+    return undefined;
+  }
+};
+
 export function beginRequest(request: Request): string {
   const id = `${Date.now().toString(36)}-${(counter++).toString(36)}`;
   inFlight.set(id, {
     id,
     method: request.method,
-    url: request.url,
-    referer: request.headers.get("referer") ?? undefined,
+    url: withoutQuery(request.url) ?? "",
+    referer: withoutQuery(request.headers.get("referer")),
     userAgent: request.headers.get("user-agent") ?? undefined,
     startedAt: Date.now(),
     responseStarted: false,
