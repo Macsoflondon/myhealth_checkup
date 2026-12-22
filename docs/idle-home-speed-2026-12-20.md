@@ -79,3 +79,19 @@ Real visitors, 15 to 22 Dec, home page: LCP p75 7.7 s (41 readings), FCP p75 7.5
 - Lab check against production, 1.6 Mbit/s, 300 ms latency, 4x CPU, three runs each: first byte to largest paint fell from 2.9 to 3.0 s to 2.3 to 2.4 s.
 - Not changed: 36 script preloads (about 335 KB compressed) still share the connection with the stylesheet and hero.
 - Traffic caveat: all 51 home visits were single-page desktop Chrome visits with no clicks, mostly from outside the UK, so much of the field figure is likely automated traffic on slow links.
+
+## Script preload filter (22/12/2026)
+
+`plugins/critical-script-preloads.ts`, registered in `vite.config.ts`, filters only TanStack Start's generated SSR manifest. The homepage's initial HTML now preloads the entry, React and the homepage route chunk: three script hints instead of 36. Other static imports still load through the browser's normal module graph, and lazy sections keep Vite's own preload maps. The entry, React and homepage route files were byte-identical to the baseline build; mutating Rollup's chunk metadata was rejected because it rewrote those executable maps.
+
+Three fresh local production visits per build, 1280 x 1800, 1.6 Mbit/s download, 150 ms latency and 4x CPU throttling:
+
+| Median | Baseline | Filtered | Change |
+|---|---:|---:|---:|
+| LCP | 4,128 ms | 2,220 ms | 1,908 ms faster (46%) |
+| DOM Content Loaded | 2,365 ms | 2,480 ms | 115 ms slower |
+| Load | 4,506 ms | 4,163 ms | 344 ms faster |
+| Scripts finished by LCP | 36 | 2 | 34 fewer |
+| Encoded resource bytes finished by LCP | 520,319 | 153,463 | 70% fewer |
+
+LCP ranges were 4,008 to 4,244 ms before and 2,136 to 2,228 ms after. The largest paint remained the 40 KB hero AVIF. Every run passed a keyboard pause/play hydration check with no page errors or CSP errors. `/tests/cancer` rendered and its sort control worked after the same manifest filter. `/wellness` returned the existing catalogue-unavailable 500 response on both baseline and filtered local builds, so its full catalogue rendering was not verified here. `/control` retained `private, no-store` and its security headers. Nothing was published; production LCP still needs the owner's after-publish measurement.

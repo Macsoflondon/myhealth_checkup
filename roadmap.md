@@ -368,3 +368,8 @@ Part 5 (12/12/2026), after the owner switched off public sign-up and the GitHub 
 - [x] Export downloads and completed manifests require a server proof bound to the job, owner, expiry and output; regression tests cover forged and altered exports.
 - [ ] Owner deployment: deploy newsletter-subscribe and fhir-export, then check live signup and signed export requests. No deployment or database change was made here.
 
+## Homepage LCP preload filter (22/12/2026)
+- [x] Initial homepage script preloads reduced from 36 to 3 through TanStack's generated manifest; browser JavaScript and dynamic-import maps are unchanged.
+- [x] Three-run lab comparison at 1.6 Mbit/s, 150 ms latency and 4x CPU: median LCP 4.128 s to 2.220 s; hydration and catalogue interaction checks passed; 1,540 tests passed and the production build passed.
+- [ ] Owner publish and production measurement. The local wellness catalogue returned the same pre-existing unavailable response before and after, so its full rendering was not verified. Nothing was published.
+

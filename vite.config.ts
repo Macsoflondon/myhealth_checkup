@@ -9,6 +9,7 @@ import { mcpPlugin } from "@lovable.dev/mcp-js/stacks/supabase/vite";
 import type { IncomingMessage } from "node:http";
 import type { Plugin } from "vite";
 import { articleImageVariants } from "./plugins/article-image-variants";
+import { criticalScriptPreloads } from "./plugins/critical-script-preloads";
 import { visualizer } from "rollup-plugin-visualizer";
 
 const isClientAbortError = (error: unknown): boolean =>
@@ -57,6 +58,7 @@ export default defineConfig({
     plugins: [
       articleImageVariants(),
       clientAbortBoundary(),
+      criticalScriptPreloads(),
       // Bundle analysis on demand: ANALYZE=/tmp/stats bunx vite build
       ...(process.env["ANALYZE"]
         ? [
