@@ -1,6 +1,6 @@
 import { withBrand } from "@/lib/seo/route-head";
 import React, { useMemo } from "react";
-import { capitaliseFirst, labelMidSentence, withoutTestsSuffix } from "@/lib/display-label";
+import { labelMidSentence, withoutTestsSuffix } from "@/lib/display-label";
 import QuizCTABanner from "@/components/sections/QuizCTABanner";
 import { useParams, Link, useNavigate } from "@/lib/router-compat";
 import { Helmet } from "react-helmet-async";
@@ -10,7 +10,6 @@ import { GroupedTestsTable } from "@/components/compare/GroupedTestsTable";
 import { RecommendedTestsCarousel } from "@/components/compare/RecommendedTestsCarousel";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import {
   Accordion,
   AccordionContent,
@@ -340,29 +339,6 @@ const CategoryLandingPage: React.FC = () => {
                   </AccordionItem>
                 ))}
               </Accordion>
-            </section>
-
-            {/* Related Categories */}
-            <section className="mb-12">
-              <h2 className="text-xl font-bold text-foreground mb-4">
-                Related test categories
-              </h2>
-              <div className="flex flex-wrap gap-3">
-                {content.relatedCategories.map((relatedSlug) => (
-                  <Link
-                    key={relatedSlug}
-                    to={`/tests/${relatedSlug}`}
-                    className="inline-flex"
-                  >
-                    <Badge
-                      variant="secondary"
-                      className="cursor-pointer hover:bg-secondary/80 transition-colors"
-                    >
-                      {capitaliseFirst(relatedSlug.replace(/-/g, " "))}
-                    </Badge>
-                  </Link>
-                ))}
-              </div>
             </section>
 
             {/* CTA Section */}

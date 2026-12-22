@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   buildRelatedLinks,
+  categoryPath,
+  getCategoryLink,
   getCompareLinks,
   getProviderLinks,
   getRelatedCategoryLinks,
+  LINKABLE_CATEGORY_SLUGS,
   resolveCategorySlug,
 } from "./internal-links";
 
@@ -13,6 +16,21 @@ describe("internal-links", () => {
     expect(links.length).toBeGreaterThan(0);
     expect(links.every((l) => l.to !== "/tests/thyroid")).toBe(true);
     expect(links.every((l) => l.to.startsWith("/tests/"))).toBe(true);
+  });
+
+  it("links each category at the address the sitemap lists", () => {
+    expect(categoryPath("heart-health")).toBe("/tests/heart");
+    expect(categoryPath("cancer-screening")).toBe("/tests/cancer");
+    expect(categoryPath("fertility")).toBe("/fertility-tests");
+    expect(categoryPath("thyroid")).toBe("/tests/thyroid");
+    expect(getCategoryLink("heart-health")?.to).toBe("/tests/heart");
+    expect(getCategoryLink("liver-kidney")).toBeNull();
+    const targets = LINKABLE_CATEGORY_SLUGS.flatMap((slug) =>
+      getRelatedCategoryLinks(slug, 10).map((l) => l.to),
+    );
+    expect(targets).not.toContain("/tests/heart-health");
+    expect(targets).not.toContain("/tests/cancer-screening");
+    expect(targets).not.toContain("/tests/fertility");
   });
 
   it("excludes the current provider from provider links", () => {
