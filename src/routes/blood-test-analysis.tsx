@@ -13,6 +13,10 @@ export const Route = createFileRoute("/blood-test-analysis")({
       description:
         "Understand what your blood test biomarkers mean in plain English, with context on typical reference ranges.",
       path: "/blood-test-analysis",
+      // The tool needs a signed-in account, and public accounts have been
+      // off since 8 December 2026, so visitors cannot use it. Keep it out
+      // of search until accounts return.
+      indexable: false,
     }),
   component: BloodTestAnalysisPage,
 });

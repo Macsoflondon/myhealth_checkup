@@ -348,12 +348,6 @@ const rawEntries: SitemapEntry[] = [
     priority: "0.5",
   },
   {
-    path: "/blood-test-analysis",
-    lastmod: "2026-04-09",
-    changefreq: "monthly",
-    priority: "0.6",
-  },
-  {
     path: "/privacy-policy",
     lastmod: "2026-02-01",
     changefreq: "yearly",

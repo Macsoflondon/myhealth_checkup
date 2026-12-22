@@ -56,9 +56,6 @@ export const STATIC_ROUTES = [
   "/providers/compare",
   "/medichecks/mens-health",
 
-  // Tools
-  "/blood-test-analysis",
-
   // Content / E-E-A-T
   "/how-it-works",
   "/how-we-rank",
