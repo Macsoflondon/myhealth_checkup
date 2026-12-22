@@ -270,7 +270,7 @@ const DreamHealthShowcase = () => {
               ))}
 
             {!isLoading &&
-              enrichedTests.map((t, index) => {
+              enrichedTests.map((t) => {
                 const isMostChosen = t.is_popular === true;
                 const open = () => setSelectedTest(t);
                 return (
@@ -296,7 +296,6 @@ const DreamHealthShowcase = () => {
                         className="p-4"
                         displayWidth={400}
                         sizes="(min-width: 1024px) 30vw, (min-width: 640px) 45vw, calc(100vw - 64px)"
-                        priority={index < 2}
                       />
                     </button>
                     <div className="p-5 flex flex-col flex-1">

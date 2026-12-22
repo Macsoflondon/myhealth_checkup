@@ -68,3 +68,14 @@ select cron.schedule(
 );
 -- Undo: select cron.unschedule('home-keep-warm');
 ```
+
+## Largest paint follow-up (22/12/2026)
+
+Real visitors, 15 to 22 Dec, home page: LCP p75 7.7 s (41 readings), FCP p75 7.5 s, TTFB p75 3.7 s. The largest element is the hero still (40 KB AVIF, already preloaded at high priority).
+
+- About half of the delay is the server response. Production still answers `private, no-cache` with no `x-mhc-cache` header: the page cache (fabafca53, 29d24e747) is not published (last publish 17/12/2026 01:30 UTC).
+- The rest is download contention before the first paint. The page preloaded 11 extra pictures that sit below the first screen: nine provider logos inside test cards and two featured-kit photos marked high priority, two of them on other hosts.
+- Change: card logos load lazily (`UniversalTestCard.tsx`) and the featured kits no longer claim high priority (`DreamHealthShowcase.tsx`). Image preloads on `/` fall from 12 to 1.
+- Lab check against production, 1.6 Mbit/s, 300 ms latency, 4x CPU, three runs each: first byte to largest paint fell from 2.9 to 3.0 s to 2.3 to 2.4 s.
+- Not changed: 36 script preloads (about 335 KB compressed) still share the connection with the stylesheet and hero.
+- Traffic caveat: all 51 home visits were single-page desktop Chrome visits with no clicks, mostly from outside the UK, so much of the field figure is likely automated traffic on slow links.

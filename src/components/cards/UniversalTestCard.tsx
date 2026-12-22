@@ -326,6 +326,8 @@ export const UniversalTestDetailModal: React.FC<{
                     height={64}
                     src={logo}
                     alt={meta.displayName}
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-contain"
                     onError={(e) => {
                       (e.target as HTMLImageElement).style.display = "none";
@@ -1132,6 +1134,8 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
                       height={64}
                       src={logo}
                       alt={meta.displayName}
+                      loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-contain"
                       onError={(e) => {
                         (e.target as HTMLImageElement).style.visibility =
