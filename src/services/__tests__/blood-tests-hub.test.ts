@@ -75,6 +75,68 @@ describe("summariseHub", () => {
     );
   });
 
+  it("ranks only all-in prices and names providers whose prices leave out the draw", () => {
+    const hub = summariseHub(
+      [
+        // Cheaper on paper, but the buyer arranges the draw or the fee varies.
+        view({
+          provider_id: "medichecks",
+          collection_fee_type: "self_arranged",
+          price: 19,
+          total_expected_cost: 19,
+        }),
+        view({
+          provider_id: "clinilabs",
+          collection_fee_type: "varies",
+          price: 30,
+          total_expected_cost: 30,
+        }),
+        // Lola sells both kinds, so its all-in test is ranked.
+        view({
+          provider_id: "lola-health",
+          collection_fee_type: "self_arranged",
+          price: 20,
+          total_expected_cost: 20,
+        }),
+        view({
+          provider_id: "lola-health",
+          price: 50,
+          total_expected_cost: 50,
+        }),
+        view({ provider_id: "randox", price: 41, total_expected_cost: 41 }),
+      ],
+      [],
+    );
+    const group = hub.groups.find((g) => g.key === "vitamin-d");
+    expect(
+      group?.rows.map((r) => [r.provider, r.total, r.priceIsAllIn]),
+    ).toEqual([
+      ["Randox Health", 41, true],
+      ["Lola Health", 50, true],
+    ]);
+    expect(group?.leftOut).toEqual(["Clinilabs", "Medichecks"]);
+  });
+
+  it("needs two all-in prices before it shows a table", () => {
+    expect(
+      groupKeys([
+        view({
+          provider_id: "medichecks",
+          collection_fee_type: "self_arranged",
+        }),
+        view({ provider_id: "randox" }),
+      ]),
+    ).toEqual([]);
+  });
+
+  it("names no provider when every price is all-in", () => {
+    const hub = summariseHub(
+      [view({ provider_id: "medichecks" }), view({ provider_id: "randox" })],
+      [],
+    );
+    expect(hub.groups[0]?.leftOut).toEqual([]);
+  });
+
   it("leaves out non-blood samples, unknown providers and unpriced rows", () => {
     const hub = summariseHub(
       [
@@ -280,29 +342,6 @@ describe("priceNote", () => {
     expect(priceNote(view({ collection_fee_type: "self_arranged" }), 39)).toBe(
       "Blood draw not included",
     );
-  });
-
-  it("marks prices that leave out the draw as not all-in", () => {
-    const rows = [
-      view({ provider_id: "medichecks", collection_fee_type: "self_arranged" }),
-      view({
-        provider_id: "clinilabs",
-        collection_fee_type: "varies",
-        price: 40,
-        total_expected_cost: 40,
-      }),
-      view({ provider_id: "randox", price: 41, total_expected_cost: 41 }),
-    ];
-    const allIn = Object.fromEntries(
-      summariseHub(rows, [])
-        .groups.flatMap((group) => group.rows)
-        .map((row) => [row.providerId, row.priceIsAllIn]),
-    );
-    expect(allIn).toEqual({
-      medichecks: false,
-      clinilabs: false,
-      randox: true,
-    });
   });
 
   it("says nothing when the all-in price is the test price", () => {

@@ -18,6 +18,7 @@ import {
   HUB_SECTIONS,
   bloodTestFaqs,
   hubIntro,
+  leftOutNote,
   parseInlineLinks,
   type HubSection,
 } from "@/data/bloodTestsHubContent";
@@ -106,6 +107,7 @@ function PriceCell({ row }: { row: HubTestRow }) {
 
 function GroupTable({ group }: { group: HubGroup }) {
   const headingId = `table-${group.key}`;
+  const leftOut = leftOutNote(group.leftOut);
   return (
     <section aria-labelledby={headingId} className="mt-12">
       <h2 id={headingId} className="type-card-title text-brand-navy">
@@ -114,8 +116,8 @@ function GroupTable({ group }: { group: HubGroup }) {
       <p className="mt-2 max-w-3xl text-sm text-slate-600">{group.rule}</p>
       <table className="mt-4 block w-full text-left text-sm md:table md:table-fixed md:border-collapse">
         <caption className="sr-only">
-          {group.title}: the cheapest test from each provider, lowest all-in
-          price first
+          {group.title}: each provider&apos;s cheapest all-in price, lowest
+          first
         </caption>
         {/* Same column widths in every table, so the prices line up. */}
         <colgroup className="hidden md:table-column-group">
@@ -186,6 +188,7 @@ function GroupTable({ group }: { group: HubGroup }) {
           ))}
         </tbody>
       </table>
+      {leftOut && <p className="mt-3 text-sm text-slate-600">{leftOut}</p>}
       <p className="mt-3 text-sm text-slate-700">
         {group.links.map((link, index) => (
           <Fragment key={link.to}>
