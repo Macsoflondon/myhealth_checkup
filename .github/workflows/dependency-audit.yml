@@ -27,7 +27,7 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with: { bun-version: "1.4.4" }
 
-      # Audit bun.lock, the only lockfile, exactly as deploy.yml installs it.
+      # Audit bun.lock, the only lockfile, exactly as build-check.yml installs it.
       - name: Install dependencies from the committed lockfile
         run: bun install --frozen-lockfile --ignore-scripts
 

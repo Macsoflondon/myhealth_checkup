@@ -56,7 +56,7 @@ per domain, and keep one ledger per domain under `docs/qa/`.
 
 ## 6. Deployment reality
 
-Cloudflare Pages is the deploy target (`.github/workflows/deploy.yml`); `vercel.json` is
-vestigial and its headers are probably not served — verify before citing them as
+Lovable hosting serves production (publish in Lovable); the Cloudflare Pages workflow was
+removed on 23/12/2026. `vercel.json` and `functions/` are vestigial and not served — verify before citing them as
 protection. Production has been observed serving 404s while CI was green, so never
 report a fix as live without checking what the domain actually returns.
