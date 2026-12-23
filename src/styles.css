@@ -1679,16 +1679,16 @@ html {
   height: 20px;
   flex-shrink: 0;
 }
-/* A 24px floor for links and buttons. :where() gives it no specificity, so
-   any rule asking for more wins, such as the 48px phone rule for buttons
-   above. It also skips elements that set their own minimum with a utility,
-   because it sits outside Tailwind's layers and would otherwise beat them
-   (the shared Button's max-sm:min-h-11 max-sm:min-w-11, for example). */
-:where(.public-accessibility :where(main, footer) :is(a, button):not([data-testid="brand-bar"] *, [data-testid="sticky-menu-trigger"] *, [class*="min-h-"])) {
-  min-height: 24px;
-}
-:where(.public-accessibility :where(main, footer) :is(a, button):not([data-testid="brand-bar"] *, [data-testid="sticky-menu-trigger"] *, [class*="min-w-"])) {
-  min-width: 24px;
+/* A 24px floor for links and buttons, in the base layer so that any utility
+   setting its own minimum wins where it applies, and the floor holds at every
+   other width. The shared Button's max-sm:min-h-11 max-sm:min-w-11 give 44px
+   on phones and the floor gives 24px above 640px. The unlayered 48px phone
+   rule above wins over both. */
+@layer base {
+  :where(.public-accessibility :where(main, footer) :is(a, button):not([data-testid="brand-bar"] *, [data-testid="sticky-menu-trigger"] *)) {
+    min-height: 24px;
+    min-width: 24px;
+  }
 }
 
 @media (max-width: 639px) {
