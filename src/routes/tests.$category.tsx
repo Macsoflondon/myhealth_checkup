@@ -23,7 +23,7 @@ export const Route = createFileRoute("/tests/$category")({
   // An unknown slug is a 404, not an indexable "Category not found" page
   // titled with whatever was typed into the address.
   loader: async ({ context, deps, location, params }) => {
-    const [{ getCategoryContent }, { categoryPath, isLinkableCategory }] =
+    const [{ getCategoryContent }, { categoryCanonicalPath }] =
       await Promise.all([
         import("@/data/categoryContent"),
         import("@/lib/internal-links"),
@@ -41,9 +41,7 @@ export const Route = createFileRoute("/tests/$category")({
     // address. They name that address as canonical so one page is indexed.
     return {
       slug: content.slug,
-      canonicalPath: isLinkableCategory(content.slug)
-        ? categoryPath(content.slug)
-        : `/tests/${content.slug}`,
+      canonicalPath: categoryCanonicalPath(content.slug),
     };
   },
   errorComponent: CatalogueRouteError,

@@ -128,6 +128,16 @@ export const categoryPath = (slug: LinkableCategorySlug): string =>
   CATEGORY_PATHS[slug] ?? `/tests/${slug}`;
 
 /**
+ * The canonical address for a category's content, wherever it renders.
+ * /tests/heart-health renders the heart content but names /tests/heart, and
+ * a category outside the linkable set keeps its own /tests/<slug> address.
+ * The route head and the page's own metadata both use this, so a page never
+ * names two addresses.
+ */
+export const categoryCanonicalPath = (slug: string): string =>
+  isLinkableCategory(slug) ? categoryPath(slug) : `/tests/${slug}`;
+
+/**
  * Guides that explain a category's tests. The content plan pairs each guide
  * hub with its listing: the listing links here, and the guide's compare
  * button links back to the listing. Labels read mid-sentence.
