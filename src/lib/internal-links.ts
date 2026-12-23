@@ -183,6 +183,12 @@ export function getProviderLinks(
 }
 
 /** Comparison surfaces: category comparison, goal hubs and symptom hubs. */
+/** The blood tests hub, linked from every related-links block. */
+const BLOOD_TESTS_HUB_LINK: InternalLink = {
+  label: "Compare private blood tests",
+  to: "/tests/blood-tests",
+};
+
 export function getCompareLinks(
   categorySlug?: string | null,
   limit = 5,
@@ -191,10 +197,13 @@ export function getCompareLinks(
 
   if (isLinkableCategory(categorySlug ?? undefined)) {
     const slug = categorySlug as LinkableCategorySlug;
-    links.push({
-      label: `Compare ${labelMidSentence(withoutTestsSuffix(categoryLabel(slug)))} tests across providers`,
-      to: `/compare?category=${slug}`,
-    });
+    links.push(
+      {
+        label: `Compare ${labelMidSentence(withoutTestsSuffix(categoryLabel(slug)))} tests across providers`,
+        to: `/compare?category=${slug}`,
+      },
+      BLOOD_TESTS_HUB_LINK,
+    );
 
     for (const goalSlug of CATEGORY_HUBS[slug].goals) {
       const goal = goalPages.find((g) => g.slug === goalSlug);
@@ -219,6 +228,7 @@ export function getCompareLinks(
   }
 
   links.push(
+    BLOOD_TESTS_HUB_LINK,
     { label: "Compare all providers", to: "/providers/compare" },
     { label: "Compare by goal", to: "/compare/goals" },
     { label: "Compare by symptom", to: "/compare/symptoms" },

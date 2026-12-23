@@ -143,6 +143,12 @@ const rawEntries: SitemapEntry[] = [
   },
 
   {
+    path: "/tests/blood-tests",
+    lastmod: "2026-12-23",
+    changefreq: "daily",
+    priority: "0.9",
+  },
+  {
     path: "/tests/general-health",
     lastmod: "2026-04-09",
     changefreq: "weekly",

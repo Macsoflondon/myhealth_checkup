@@ -44,6 +44,13 @@ describe("internal-links", () => {
     const targets = links.map((l) => l.to);
     expect(new Set(targets).size).toBe(targets.length);
     expect(targets[0]).toBe("/compare?category=diabetes");
+    expect(targets[1]).toBe("/tests/blood-tests");
+  });
+
+  it("links to the blood tests hub without a category too", () => {
+    expect(getCompareLinks(null).map((l) => l.to)).toContain(
+      "/tests/blood-tests",
+    );
   });
 
   it("maps provider category wording onto canonical slugs", () => {

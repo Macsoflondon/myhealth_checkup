@@ -88,6 +88,7 @@ export const STATIC_ROUTES = [
   "/compare/goals/preventative-health",
 
   // Category hubs
+  "/tests/blood-tests",
   "/tests/hormones",
   "/tests/thyroid",
   "/tests/general-health",
