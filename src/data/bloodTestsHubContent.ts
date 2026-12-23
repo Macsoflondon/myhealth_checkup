@@ -31,7 +31,7 @@ export interface HubSection {
 export const hubIntro = (
   hub: Pick<BloodTestsHub, "totalTests" | "providerCount">,
 ) =>
-  `We list ${hub.totalTests} private blood tests from ${hub.providerCount} UK providers. The tables below compare the most-booked tests side by side: all-in price, biomarkers, sample type and result times. Each table shows the cheapest test from each provider, lowest price first.`;
+  `We list ${hub.totalTests} private blood tests from ${hub.providerCount} UK providers. The tables below compare the most-booked tests side by side: all-in price, biomarkers, sample type and result times. Each table ranks up to five providers by their cheapest all-in price, lowest first.`;
 
 export const HUB_NOTICE =
   "myhealth checkup compares tests. We do not diagnose, give medical advice or take samples. If you have symptoms, speak to your GP first.";
@@ -41,9 +41,21 @@ export const ALL_IN_PRICE_SECTION: HubSection = {
   id: "all-in-price",
   heading: "What the all-in price includes",
   paragraphs: [
-    "Providers advertise a test price, but you often pay more before a lab sees your blood. Our all-in price adds the fees every buyer pays: the phlebotomy fee (the charge for a trained person to take blood from your arm), kit postage, or a doctor's review the provider requires. We leave out optional extras such as a nurse home visit. Where you can arrange your own blood draw, we mark the draw as not included.",
+    "Providers advertise a test price, but you often pay more before a lab sees your blood. Our all-in price adds the fees every buyer pays: the phlebotomy fee (the charge for a trained person to take blood from your arm), kit postage, or a doctor's review the provider requires. We leave out optional extras such as a nurse home visit. If a provider leaves the blood draw to you, its price is not all-in, so we name it under the table instead of ranking it.",
   ],
 };
+
+/**
+ * Shown under a table that leaves providers out of its ranking because their
+ * matching prices do not include the blood draw. Null when none are left out.
+ */
+export function leftOutNote(names: readonly string[]): string | null {
+  if (names.length === 0) return null;
+  if (names.length === 1)
+    return `${names[0]} also sells tests like these. Its prices leave out the cost of the blood draw, so we do not rank it here.`;
+  const list = `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  return `${list} also sell tests like these. Their prices leave out the cost of the blood draw, so we do not rank them here.`;
+}
 
 export const FEE_NOTES_INTRO =
   "Each provider describes its collection fees in its own words:";

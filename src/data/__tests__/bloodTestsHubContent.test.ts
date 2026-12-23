@@ -8,6 +8,7 @@ import {
   HUB_SECTIONS,
   bloodTestFaqs,
   hubIntro,
+  leftOutNote,
   parseInlineLinks,
   plainText,
 } from "@/data/bloodTestsHubContent";
@@ -41,6 +42,7 @@ const hub: BloodTestsHub = {
       rule: "",
       links: [],
       rows: [row(69), row(72)],
+      leftOut: [],
     },
     {
       key: "testosterone",
@@ -48,6 +50,7 @@ const hub: BloodTestsHub = {
       rule: "",
       links: [],
       rows: [row(19), row(29)],
+      leftOut: [],
     },
   ],
   feeNotes: [],
@@ -123,6 +126,20 @@ describe("blood tests hub copy", () => {
     });
     expect(cost.answer).not.toContain("Full body");
     expect(cost.answer).toContain("costs £19 all-in");
+  });
+
+  it("names providers left out of a table's ranking, in plain words", () => {
+    expect(leftOutNote([])).toBeNull();
+    expect(leftOutNote(["Medichecks"])).toBe(
+      "Medichecks also sells tests like these. Its prices leave out the cost of the blood draw, so we do not rank it here.",
+    );
+    expect(leftOutNote(["Lola Health", "Medichecks"])).toBe(
+      "Lola Health and Medichecks also sell tests like these. Their prices leave out the cost of the blood draw, so we do not rank them here.",
+    );
+    expect(leftOutNote(["Clinilabs", "Lola Health", "Medichecks"])).toMatch(
+      /^Clinilabs, Lola Health and Medichecks also sell /,
+    );
+    expect(leftOutNote(["A", "B", "C"])).not.toMatch(/\u2014/);
   });
 
   it("links only to internal pages", () => {

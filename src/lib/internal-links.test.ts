@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildRelatedLinks,
+  categoryCanonicalPath,
   categoryPath,
   getCategoryLink,
   getCompareLinks,
@@ -31,6 +32,19 @@ describe("internal-links", () => {
     expect(targets).not.toContain("/tests/heart-health");
     expect(targets).not.toContain("/tests/cancer-screening");
     expect(targets).not.toContain("/tests/fertility");
+  });
+
+  it("gives a category's content one canonical address wherever it renders", () => {
+    // /tests/heart-health and /tests/cardiac render the heart content, and
+    // their page metadata must name /tests/heart, as the route head does.
+    expect(categoryCanonicalPath("heart-health")).toBe("/tests/heart");
+    expect(categoryCanonicalPath("cancer-screening")).toBe("/tests/cancer");
+    expect(categoryCanonicalPath("fertility")).toBe("/fertility-tests");
+    expect(categoryCanonicalPath("thyroid")).toBe("/tests/thyroid");
+    // A category outside the linkable set keeps its own address.
+    expect(categoryCanonicalPath("not-a-linkable-category")).toBe(
+      "/tests/not-a-linkable-category",
+    );
   });
 
   it("excludes the current provider from provider links", () => {

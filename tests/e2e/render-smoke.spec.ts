@@ -72,10 +72,18 @@ for (const path of ROUTES) {
     await settle(page);
 
     // A crashed tree leaves an empty root, so assert real content mounted.
-    const bodyText = (await page.locator("body").innerText()).trim();
-    expect(bodyText.length, `rendered text length for ${path}`).toBeGreaterThan(
-      50,
-    );
+    // Until the route's lazy page chunk has loaded, the body holds only the
+    // floating controls ("TOP HOME BACK AI assistant chat", 31 characters).
+    // On a cold dev server that chunk can still be compiling after settle(),
+    // which failed CI intermittently on different routes from 16 December.
+    // Wait for content, bounded, as the navigation test below does; a tree
+    // that never mounts still fails.
+    await expect
+      .poll(
+        async () => (await page.locator("body").innerText()).trim().length,
+        { message: `rendered text length for ${path}`, timeout: 20_000 },
+      )
+      .toBeGreaterThan(50);
     await expect(page.locator("header, main, h1").first()).toBeVisible();
 
     expect(fatal, `fatal render errors on ${path}`).toEqual([]);

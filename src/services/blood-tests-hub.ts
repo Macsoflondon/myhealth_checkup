@@ -10,7 +10,10 @@ import { formatFeeAmount } from "@/lib/comparisonFormat";
  * Prices come from the unified_provider_tests view, the site's single source
  * of all-in prices. Each table compares one kind of test like for like: the
  * lowest-priced matching test from each provider, cheapest first. Ordering is
- * by price only, so no provider can pay for a higher place.
+ * by price only, so no provider can pay for a higher place. Only prices that
+ * include the blood draw are ranked: a provider whose matching tests all leave
+ * the draw to the buyer, or charge a fee that varies, is named under the
+ * table instead (23/12/2026, from review of #98).
  *
  * Two reads run in parallel: a one-column read that counts every blood test
  * listed, and a read of the tests whose names can match a table. The page
@@ -49,6 +52,11 @@ export interface HubGroup {
   rule: string;
   links: HubGroupLink[];
   rows: HubTestRow[];
+  /**
+   * Providers with matching tests whose prices all leave out the blood draw.
+   * They are named under the table, not ranked against all-in prices.
+   */
+  leftOut: string[];
 }
 
 export interface ProviderFeeNote {
@@ -352,8 +360,14 @@ export function summariseHub(
   const shown: Candidate[] = [];
   const groups = HUB_GROUPS.flatMap((spec): HubGroup[] => {
     const cheapestPerProvider = new Map<string, Candidate>();
+    // Providers with a matching test whose price leaves out the blood draw.
+    const notAllIn = new Map<string, string>();
     for (const row of rows) {
       if (!matchesGroup(spec, row)) continue;
+      if (!row.priceIsAllIn) {
+        notAllIn.set(row.providerId, row.provider);
+        continue;
+      }
       const current = cheapestPerProvider.get(row.providerId);
       if (!current || byTotal(row, current) < 0)
         cheapestPerProvider.set(row.providerId, row);
@@ -364,6 +378,11 @@ export function summariseHub(
     // A comparison needs at least two providers.
     if (chosen.length < 2) return [];
     shown.push(...chosen);
+    // Named only when the provider has no all-in test in this table.
+    const leftOut = [...notAllIn]
+      .filter(([providerId]) => !cheapestPerProvider.has(providerId))
+      .map(([, name]) => name)
+      .sort((a, b) => a.localeCompare(b, "en-GB"));
     return [
       {
         key: spec.key,
@@ -373,6 +392,7 @@ export function summariseHub(
         rows: chosen.map(
           ({ checkedAt: _checked, feeNote: _note, ...row }) => row,
         ),
+        leftOut,
       },
     ];
   });

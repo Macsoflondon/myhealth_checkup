@@ -41,7 +41,10 @@ import {
   type CategoryContent,
 } from "@/data/categoryContent";
 import RelatedLinks from "@/components/seo/RelatedLinks";
-import { getCategoryGuideLinks } from "@/lib/internal-links";
+import {
+  categoryCanonicalPath,
+  getCategoryGuideLinks,
+} from "@/lib/internal-links";
 import {
   useProvidersByCategory,
   type ProviderTestRow,
@@ -117,6 +120,9 @@ const CategoryLandingPage: React.FC = () => {
     );
   }
 
+  // The same address the route head names, so the page never names two.
+  const canonicalUrl = `https://myhealthcheckup.co.uk${categoryCanonicalPath(content.slug)}`;
+
   return (
     <ErrorBoundary>
       <div className="min-h-screen flex flex-col bg-background">
@@ -124,10 +130,7 @@ const CategoryLandingPage: React.FC = () => {
           <title>{withBrand(content.title)}</title>
           <meta name="description" content={content.metaDescription} />
           <meta name="keywords" content={content.keywords.join(", ")} />
-          <link
-            rel="canonical"
-            href={`https://myhealthcheckup.co.uk/tests/${content.slug}`}
-          />
+          <link rel="canonical" href={canonicalUrl} />
           <meta name="robots" content="index, follow" />
 
           {/* Open Graph */}
@@ -135,10 +138,7 @@ const CategoryLandingPage: React.FC = () => {
           <meta property="og:site_name" content="myhealth checkup" />
           <meta property="og:title" content={content.title} />
           <meta property="og:description" content={content.metaDescription} />
-          <meta
-            property="og:url"
-            content={`https://myhealthcheckup.co.uk/tests/${content.slug}`}
-          />
+          <meta property="og:url" content={canonicalUrl} />
           <meta
             property="og:image"
             content="https://myhealthcheckup.co.uk/og-image.png"
@@ -162,7 +162,7 @@ const CategoryLandingPage: React.FC = () => {
               "@type": "MedicalWebPage",
               name: content.heroTitle,
               description: content.metaDescription,
-              url: `https://myhealthcheckup.co.uk/tests/${content.slug}`,
+              url: canonicalUrl,
               isPartOf: {
                 "@type": "WebSite",
                 name: "myhealth checkup",
@@ -192,7 +192,7 @@ const CategoryLandingPage: React.FC = () => {
                     "@type": "ListItem",
                     position: 3,
                     name: content.name,
-                    item: `https://myhealthcheckup.co.uk/tests/${content.slug}`,
+                    item: canonicalUrl,
                   },
                 ],
               },
