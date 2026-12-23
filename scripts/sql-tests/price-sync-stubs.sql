@@ -11,7 +11,16 @@ create function auth.uid() returns uuid language sql stable as $$
   select nullif(current_setting('test.uid', true), '')::uuid
 $$;
 
--- Admin when test.admin is on (production's has_role also requires AAL2).
+-- The session's JWT claims. test.aal stands in for the aal claim: aal2 after
+-- two-step sign-in, aal1 before it, unset for a caller with no aal claim
+-- (service_role).
+create function auth.jwt() returns jsonb language sql stable as $$
+  select jsonb_strip_nulls(jsonb_build_object('aal', nullif(current_setting('test.aal', true), '')))
+$$;
+
+-- Admin when test.admin is on. Production's has_role also requires AAL2; this
+-- stand-in deliberately does not, so the tests prove admin_request_price_sync
+-- checks two-step sign-in by itself.
 create type public.app_role as enum ('admin', 'moderator', 'user');
 create function public.has_role(_user_id uuid, _role public.app_role)
 returns boolean language sql stable as $$

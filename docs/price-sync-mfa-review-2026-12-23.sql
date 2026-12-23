@@ -1,3 +1,4 @@
+-- SUPERSEDED 23/12/2026 by supabase/migrations/20261223120000_price_sync_request_requires_two_step_sign_in.sql (same function body, without begin/commit). Kept for the review record.
 -- REVIEW DRAFT, NOT APPLIED. Not a migration: do not copy into supabase/migrations without the owner's say.
 -- Written 23/12/2026 for the security finding "Any admin can start a price sync without two-step sign-in".
 --

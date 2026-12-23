@@ -1,5 +1,5 @@
 \set ON_ERROR_STOP 1
--- Scenario checks for the manual price sync (20261018130000). Run by
+-- Scenario checks for the manual price sync (20261018130000, 20261223120000). Run by
 -- run-price-sync.sh on a throwaway database.
 
 create function pg_temp.check(cond boolean, what text) returns void language plpgsql as $$
@@ -23,11 +23,30 @@ $$;
 
 select set_config('test.uid', '00000000-0000-4000-8000-000000000001', false);
 
--- Access.
+-- Access. A non-admin is refused even with a two-step session.
+select set_config('test.aal', 'aal2', false);
 select set_config('test.admin', 'off', false);
 select pg_temp.check(pg_temp.raises($$select public.admin_request_price_sync('randox')$$, '42501'), 'non-admin cannot request a sync');
 select pg_temp.check(pg_temp.raises($$select public.admin_price_sync_status()$$, '42501'), 'non-admin cannot read sync status');
 select set_config('test.admin', 'on', false);
+
+-- Two-step sign-in (20261223120000): an admin whose session has not completed
+-- the second step is refused, and so is a caller with no aal claim at all.
+create function pg_temp.message(stmt text) returns text language plpgsql as $$
+begin
+  execute stmt;
+  return null;
+exception when others then
+  return sqlerrm;
+end $$;
+select set_config('test.aal', 'aal1', false);
+select pg_temp.check(pg_temp.raises($$select public.admin_request_price_sync('randox')$$, '42501'), 'admin without two-step sign-in cannot request a sync');
+select pg_temp.check(pg_temp.message($$select public.admin_request_price_sync(null)$$) = 'Two-step sign-in required', 'the refusal says two-step sign-in is required');
+select set_config('test.aal', '', false);
+select pg_temp.check(pg_temp.raises($$select public.admin_request_price_sync('randox')$$, '42501'), 'a caller with no aal claim cannot request a sync');
+select pg_temp.check(not exists (select 1 from public.mhc_manual_runs) and not exists (select 1 from net.requests), 'refused requests queue and send nothing');
+select set_config('test.aal', 'aal2', false);
+
 select pg_temp.check(pg_temp.raises($$select public.admin_request_price_sync('tuli-health')$$, '22023'), 'unknown provider is refused');
 select pg_temp.check(not has_function_privilege('anon', 'public.admin_request_price_sync(text)', 'execute'), 'anon cannot call the request RPC');
 select pg_temp.check(has_function_privilege('authenticated', 'public.admin_request_price_sync(text)', 'execute'), 'signed-in users reach the RPC (it checks admin itself)');
@@ -58,7 +77,10 @@ select pg_temp.check((select count(*) filter (where sent_at is not null) from pg
 select public.admin_request_price_sync('medical-diagnosis') as r4 \gset
 select pg_temp.check((:'r4'::jsonb -> 'skipped' -> 0 ->> 'reason') = 'A manual sync is already queued.', 'a provider with queued batches cannot be queued again');
 
--- The processor sends batches once they are due, and nothing early.
+-- The processor sends batches once they are due, and nothing early. It runs
+-- from pg_cron with no session, so no aal claim either.
+select set_config('test.aal', '', false);
+select set_config('test.uid', '', false);
 select pg_temp.check(public.mhc_process_manual_runs() = 0, 'processor sends nothing early');
 update public.mhc_manual_runs set run_after = now() - interval '1 second'
   where provider_id = 'medical-diagnosis' and sent_at is null;
@@ -66,6 +88,9 @@ select pg_temp.check(public.mhc_process_manual_runs() = 4, 'processor sends the 
 select pg_temp.check((select count(*) from net.requests where url like '%mhc-page-scrape?provider=medical-diagnosis&offset=%' and headers ->> 'x-mhc-sync-secret' = 'test-secret') = 5, 'all five medical diagnosis batch requests sent');
 
 select pg_temp.check(not exists (select 1 from net.requests where url like '%secret=%'), 'no request puts a secret in its URL');
+
+select set_config('test.uid', '00000000-0000-4000-8000-000000000001', false);
+select set_config('test.aal', 'aal2', false);
 
 -- Medichecks with no feed copy: feeds fetched first, pages two minutes apart after that.
 select public.admin_request_price_sync('medichecks') as r5 \gset

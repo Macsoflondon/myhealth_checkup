@@ -382,3 +382,5 @@ Part 5 (12/12/2026), after the owner switched off public sign-up and the GitHub 
 
 ## Price sync two-step sign-in (23/12/2026)
 - [ ] Owner/Claude: review and apply `docs/price-sync-mfa-review-2026-12-23.sql` (adds the aal2 check to `admin_request_price_sync`), add an aal1 refusal case to `scripts/sql-tests/price-sync.test.sql` with it, then mark the finding fixed. Not applied here; finding left active.
+- [x] Reviewed 23/12/2026: the draft only adds the aal2 check and a NULL-safe admin check. In the migrations, `has_role(…, 'admin')` already returns false without aal2 (`private.has_role`, 20260627051713), so the gap is defence in depth rather than an open hole. Turned into `supabase/migrations/20261223120000_price_sync_request_requires_two_step_sign_in.sql` with aal1 and no-claim refusal cases in `scripts/sql-tests/price-sync.test.sql`; the scheduled mhc-* jobs and `mhc-manual-runs` do not call this function and the run script checks the migration leaves them unchanged.
+- [ ] Owner: merge the draft PR (applies to production on merge), then mark the finding fixed.
