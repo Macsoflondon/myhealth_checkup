@@ -4,19 +4,19 @@ import { useNavigate } from "@/lib/router-compat";
 import { type PopularTest } from "@/hooks/usePopularTestsFromDatabase";
 import { useHomepagePopularShowcase } from "@/hooks/queries/use-homepage-test-showcase";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatTestPrice } from "@/lib/utils";
 import ProviderTestDetailModal from "@/components/providers/ProviderTestDetailModal";
 import type { ProviderTestCardData } from "@/components/providers/ProviderTestCard";
-import { isGenericDescription, resolveTestSummary } from "@/lib/test-summary";
 import { resolveTestCardImage } from "@/lib/resolve-test-card-image";
 import { TestCardImage } from "@/components/tests/test-card-image";
+import {
+  UniversalTestCard,
+  type UniversalTestData,
+} from "@/components/cards/UniversalTestCard";
 import { useTestDetailsByIds } from "@/hooks/queries/useTestDetailsByIds";
 import {
   useVisibleActivity,
   useCompositorMarquee,
 } from "@/hooks/use-visible-activity";
-
-const withFrom = (s: string) => (s && !/^from\b/i.test(s) ? `from ${s}` : s);
 
 const toCardData = (t: PopularTest): ProviderTestCardData => ({
   id: t.id,
@@ -54,77 +54,31 @@ const cleanName = (name: string) =>
     .replace(/\s*\| Book Online today$/i, "")
     .trim();
 
-/** Short, factual sample-method label for the compact card chips. */
-const sampleLabel = (t: PopularTest): string | null => {
-  const raw = (t.sample_type || "").trim();
-  if (!raw) return null;
-  const s = raw.toLowerCase();
-  if (s === "multiple") return "Multiple sample types";
-  if (s.includes("finger")) return "Finger-prick sample";
-  if (s.includes("venous")) return "Venous blood sample";
-  if (s.includes("saliva")) return "Saliva sample";
-  if (s.includes("urine")) return "Urine sample";
-  if (s.includes("stool") || s.includes("faecal") || s.includes("fecal"))
-    return "Stool sample";
-  return raw;
-};
-
-/** Turnaround text with non-guaranteed wording (compliance standard). */
-const turnaroundLabel = (t: PopularTest): string | null => {
-  const raw = t.turnaround_days_text?.trim();
-  if (!raw || !/\d/.test(raw)) return null; // ignore junk values like "results"
-  if (/typically|estimated|up to|~/i.test(raw)) return raw;
-  return `typically ${raw.charAt(0).toLowerCase()}${raw.slice(1)}`;
-};
-
-/** Provider-stated count, else the number of itemised markers, else 0. */
-const biomarkerTotal = (t: PopularTest): number => {
-  if (typeof t.biomarker_count === "number" && t.biomarker_count > 0)
-    return t.biomarker_count;
-  return (Array.isArray(t.markers) ? t.markers : [])
-    .map(markerName)
-    .filter(Boolean).length;
-};
-
-const markerName = (m: unknown): string =>
-  typeof m === "string" ? m : ((m as { value?: string } | null)?.value ?? "");
-
-/** Provider description when published, otherwise the same factual summary
- *  the rest of the platform generates from the listing's own data. Small
- *  panels also name the biomarkers they actually measure. */
-const descriptionFor = (t: PopularTest): string => {
-  const provided = t.description?.trim();
-  if (provided && !isGenericDescription(provided)) return provided;
-
-  const markers = (Array.isArray(t.markers) ? t.markers : [])
-    .map(markerName)
-    .filter(Boolean);
-
-  if (markers.length > 0 && markers.length <= 6) {
-    const list =
-      markers.length === 1
-        ? markers[0]
-        : `${markers.slice(0, -1).join(", ")} and ${markers[markers.length - 1]}`;
-    return `Measures ${list}.`;
-  }
-
-  const summary = resolveTestSummary(null, {
-    testName: cleanName(t.test_name),
-    providerName: t.provider_name ?? null,
-    measurementCount: t.biomarker_count ?? null,
-    sampleType: t.sample_type ?? null,
-    turnaroundText: t.turnaround_days_text ?? null,
-    category: t.category ?? null,
-  });
-
-  if (summary) {
-    return markers.length > 0
-      ? `${summary} Includes ${markers.slice(0, 5).join(", ")} and more.`
-      : summary;
-  }
-
-  return `${cleanName(t.test_name)} from ${t.provider_name}.`;
-};
+/** Keep catalogue evidence unchanged while sharing the weekly card presentation. */
+const toUniversalTest = (t: PopularTest): UniversalTestData => ({
+  id: t.id,
+  provider_id: t.provider_id,
+  test_name: t.test_name,
+  description: t.description ?? null,
+  category: t.category ?? null,
+  price: t.price ?? null,
+  total_expected_cost: t.total_expected_cost ?? null,
+  collection_fee_type: t.collection_fee_type ?? null,
+  collection_fee_amount: t.collection_fee_amount ?? null,
+  home_phlebotomy_cost: t.home_phlebotomy_cost ?? null,
+  collection_options: t.collection_options ?? null,
+  collection_method: t.collection_method ?? null,
+  sample_type: t.sample_type ?? null,
+  measurement_type: t.measurement_type ?? null,
+  biomarker_count: t.biomarker_count ?? null,
+  biomarkers_list: t.markers ?? null,
+  turnaround_days_text: t.turnaround_days_text ?? null,
+  image_url: t.image_url ?? null,
+  url: t.url ?? null,
+  url_verified: t.url_verified ?? null,
+  is_addon: t.is_addon ?? false,
+  is_popular: t.is_popular ?? false,
+});
 
 const resolveImage = (t: PopularTest): string | null =>
   resolveTestCardImage({
@@ -270,90 +224,13 @@ const DreamHealthShowcase = () => {
               ))}
 
             {!isLoading &&
-              enrichedTests.map((t) => {
-                const isMostChosen = t.is_popular === true;
-                const open = () => setSelectedTest(t);
-                return (
-                  <article
-                    key={t.id}
-                    className="relative flex flex-col h-full bg-white border border-black/5 shadow-lg hover:shadow-2xl transition-shadow rounded-2xl overflow-hidden"
-                  >
-                    {isMostChosen && (
-                      <span className="absolute top-3 left-3 z-10 text-xs font-semibold uppercase tracking-wider text-white bg-[#e70d69] px-2.5 py-1 rounded-full shadow-sm">
-                        Provider-listed popular
-                      </span>
-                    )}
-                    <button
-                      type="button"
-                      onClick={open}
-                      className="relative aspect-[4/3] overflow-hidden bg-white block flex-shrink-0 w-full"
-                      aria-label={`View details for ${cleanName(t.test_name)}`}
-                    >
-                      <TestCardImage
-                        imageUrl={resolveImage(t)}
-                        testName={t.test_name}
-                        providerName={t.provider_name}
-                        className="p-4"
-                        displayWidth={400}
-                        sizes="(min-width: 1024px) 30vw, (min-width: 640px) 45vw, calc(100vw - 64px)"
-                      />
-                    </button>
-                    <div className="p-5 flex flex-col flex-1">
-                      <p className="text-xs font-semibold tracking-wide uppercase text-brand-turquoise-text">
-                        {t.provider_name}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={open}
-                        className="mt-1 text-left text-lg font-heading font-bold text-[#081129] leading-snug hover:text-brand-turquoise-text transition-colors line-clamp-2 min-h-[3.25rem]"
-                      >
-                        {cleanName(t.test_name)}
-                      </button>
-                      <p className="mt-2 text-sm text-[#081129]/70 leading-relaxed line-clamp-3">
-                        {descriptionFor(t)}
-                      </p>
-
-                      <div className="mt-3 flex flex-wrap items-center gap-1.5 flex-1 content-start">
-                        {biomarkerTotal(t) > 0 ? (
-                          <span className="inline-flex items-center rounded-full bg-[#22c0d4]/10 text-[#0b6b78] border border-[#22c0d4]/30 px-2.5 py-1 text-xs font-semibold">
-                            {biomarkerTotal(t)}{" "}
-                            {biomarkerTotal(t) === 1
-                              ? "biomarker"
-                              : "biomarkers"}
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center rounded-full border border-black/10 bg-[#f6f7f9] px-2.5 py-1 text-xs font-medium text-[#081129]/70">
-                            Biomarkers not stated by provider
-                          </span>
-                        )}
-                        {turnaroundLabel(t) && (
-                          <span className="inline-flex items-center rounded-full border border-black/10 bg-[#f6f7f9] px-2.5 py-1 text-xs font-medium text-[#081129]/70">
-                            {turnaroundLabel(t)}
-                          </span>
-                        )}
-                        {sampleLabel(t) && (
-                          <span className="inline-flex items-center rounded-full border border-black/10 bg-[#f6f7f9] px-2.5 py-1 text-xs font-medium text-[#081129]/70">
-                            {sampleLabel(t)}
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="mt-4 flex items-end justify-between">
-                        <span className="text-xl font-bold text-[#081129] leading-none">
-                          {withFrom(formatTestPrice(t))}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={open}
-                          className="text-sm font-semibold text-white bg-[#22c0d4] px-4 py-2 rounded-full hover:bg-[#1ba8ba] transition-colors"
-                        >
-                          See what's tested
-                        </button>
-                      </div>
-                    </div>
-                  </article>
-                );
-              })}
+              enrichedTests.map((t) => (
+                <UniversalTestCard
+                  key={t.id}
+                  test={toUniversalTest(t)}
+                  onOpenDetail={() => setSelectedTest(t)}
+                />
+              ))}
           </div>
         </div>
       </div>

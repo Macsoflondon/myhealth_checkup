@@ -373,3 +373,9 @@ Part 5 (12/12/2026), after the owner switched off public sign-up and the GitHub 
 - [x] Three-run lab comparison at 1.6 Mbit/s, 150 ms latency and 4x CPU: median LCP 4.128 s to 2.220 s; hydration and catalogue interaction checks passed; 1,540 tests passed and the production build passed.
 - [ ] Owner publish and production measurement. The local wellness catalogue returned the same pre-existing unavailable response before and after, so its full rendering was not verified. Nothing was published.
 
+
+
+## Homepage catalogue card consistency (23/12/2026)
+- [x] Reuse the weekly UniversalTestCard for the lower nine-provider grid; retain its distinct catalogue selection and existing detail modal.
+- [x] Desktop (1280px) and mobile (375px): all nine images are square and uncropped, borders and provider strips match the upper grid, and the existing detail modal opens and closes. All 1,540 unit tests passed; changed-file lint and platform build passed.
+- [x] Smoke suite attempted but could not launch its missing Node Playwright Chromium executable; Python Chromium checks above passed. No publishing or database changes.
