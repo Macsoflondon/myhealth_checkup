@@ -12,7 +12,7 @@ import { useAllTests } from "@/hooks/queries/useAllTests";
 const SEO = {
   title: "Test categories | myhealth checkup",
   description:
-    "Browse every clinically validated private health test from trusted UK providers. Filter by category and compare prices, biomarkers, and turnaround times.",
+    "Browse every private health test we list from UK providers. Filter by category and compare prices, biomarkers and turnaround times.",
   keywords:
     "test categories, private blood tests, health screening, compare tests UK, UKAS accredited",
   canonical: "https://myhealthcheckup.co.uk/test-categories",
@@ -23,19 +23,19 @@ const BENEFITS = [
     icon: Shield,
     title: "UKAS-accredited labs",
     description:
-      "Every listed test is processed by an accredited UK laboratory",
+      "Listed providers send samples to UKAS-accredited UK laboratories",
   },
   {
     icon: FlaskConical,
     title: "Transparent pricing",
     description:
-      "Full biomarker lists and total costs shown up front — no hidden fees",
+      "Full biomarker lists and prices up front, with collection fees shown separately where a provider charges them",
   },
   {
     icon: Scale,
     title: "Editorially independent",
     description:
-      "Comparison ranking is never influenced by provider commercials",
+      "Providers cannot pay for a higher position. Our affiliate disclosure explains how we earn money",
   },
 ] as const;
 
@@ -47,8 +47,8 @@ const BENEFITS_TUPLE: [
 
 const PILL_LABEL = "All test categories";
 const SUBTITLE =
-  "Every clinically validated test from our trusted UK providers, filterable by category.";
-const BENEFITS_TITLE = "Why Compare Through myhealth checkup?";
+  "Browse every test we list from UK providers and filter by category to compare prices, biomarkers and turnaround times.";
+const BENEFITS_TITLE = "How we compare tests";
 
 const TestCategoriesPage = () => {
   const { data: tests, isLoading, isFetching, error, refetch } = useAllTests();

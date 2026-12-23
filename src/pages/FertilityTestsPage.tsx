@@ -10,7 +10,7 @@ const FertilityTestsPage = () => (
     seoKeywords="NIPT, prenatal testing, gender reveal, fertility blood test, AMH test, pregnancy blood test"
     canonicalUrl="https://myhealthcheckup.co.uk/fertility-tests"
     headline="Fertility and prenatal tests"
-    subtitle="Non-invasive prenatal testing, fertility screening, and pregnancy blood tests from trusted UK labs. Safe, accurate, and confidential."
+    subtitle="Compare fertility, pregnancy and prenatal blood tests from UK providers, including AMH (anti-Müllerian hormone, a marker of egg reserve) and NIPT (non-invasive prenatal testing), which looks at fragments of the baby's DNA in the mother's blood."
     searchPlaceholder="Search by test type — e.g. 'NIPT', 'gender reveal', 'AMH'"
     trustStats={[
       { value: "15,000+", label: "Tests compared" },
@@ -18,22 +18,25 @@ const FertilityTestsPage = () => (
       { value: "4", label: "Trusted providers" },
     ]}
     filters={["All"]}
-    benefitsTitle="Why choose prenatal testing?"
+    benefitsTitle="What fertility and prenatal tests can show"
     benefits={[
       {
         icon: Shield,
-        title: "Safe & non-invasive",
-        description: "Simple blood tests with no risk to mother or baby",
+        title: "Blood sample only",
+        description:
+          "NIPT uses a blood sample from the mother, so the test itself carries no risk of miscarriage.",
       },
       {
         icon: Activity,
-        title: "Accurate results",
-        description: "Advanced DNA technology for highly accurate screening",
+        title: "Screening, not diagnosis",
+        description:
+          "NIPT estimates the chance of conditions such as Down's syndrome. A high-chance result needs a diagnostic test, such as amniocentesis, to confirm it.",
       },
       {
         icon: Heart,
-        title: "Peace of mind",
-        description: "Early insights to help you prepare with confidence",
+        title: "Fertility hormones",
+        description:
+          "AMH and FSH (follicle-stimulating hormone) give an estimate of egg reserve. They cannot predict whether you will conceive.",
       },
     ]}
     breadcrumbs={[{ label: "Home", href: "/" }, { label: "Fertility tests" }]}

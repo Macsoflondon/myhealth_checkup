@@ -10,7 +10,7 @@ const HeartHealthPage = () => (
     seoKeywords="heart health tests, cholesterol test, lipid profile, cardiac risk assessment, cardiovascular screening"
     canonicalUrl="https://myhealthcheckup.co.uk/heart-health"
     headline="Heart health tests"
-    subtitle="Comprehensive cardiovascular screening — monitor your risk and take proactive steps for a healthier heart."
+    subtitle="Compare cholesterol and heart health blood tests from UK providers. Most panels measure your lipids, the blood fats such as LDL and HDL cholesterol, and some add markers of inflammation or blood sugar."
     searchPlaceholder="Search by symptom or test — e.g. 'cholesterol', 'blood pressure'"
     trustStats={[
       { value: "35,000+", label: "Tests compared" },
@@ -18,22 +18,25 @@ const HeartHealthPage = () => (
       { value: "6", label: "Trusted providers" },
     ]}
     filters={["All"]}
-    benefitsTitle="Why test your heart health?"
+    benefitsTitle="What heart health tests measure"
     benefits={[
       {
         icon: Heart,
-        title: "Early detection",
-        description: "Identify risk factors before symptoms appear",
+        title: "Know your numbers",
+        description:
+          "A lipid panel reports total, LDL and HDL cholesterol and triglycerides, the figures your GP uses to estimate heart risk.",
       },
       {
         icon: Shield,
-        title: "Prevention",
-        description: "Take action to prevent heart disease",
+        title: "Risk, not diagnosis",
+        description:
+          "Results show risk factors. A blood test cannot tell you whether you have heart disease.",
       },
       {
         icon: TrendingUp,
-        title: "Monitor progress",
-        description: "Track improvements over time",
+        title: "Track change",
+        description:
+          "Repeat tests show whether changes to diet, exercise or medication have moved your cholesterol.",
       },
     ]}
     breadcrumbs={[{ label: "Home", href: "/" }, { label: "Heart health" }]}

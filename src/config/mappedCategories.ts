@@ -17,7 +17,7 @@ export const MAPPED_WELLNESS_CATEGORIES: Record<string, MappedCategoryDef> = {
     label: "Longevity tests",
     badgeColor: "#00d4c8",
     subtitle:
-      "Compare comprehensive longevity and healthy-ageing panels from accredited UK providers.",
+      "Compare longevity and healthy-ageing panels from accredited UK providers.",
   },
   "energy-tests": {
     slug: "energy-fatigue",

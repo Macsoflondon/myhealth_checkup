@@ -10,7 +10,7 @@ const GutHealthPage = () => (
     seoKeywords="gut health test, microbiome test, food intolerance, digestive health"
     canonicalUrl="https://myhealthcheckup.co.uk/tests/gut"
     headline="Gut health tests"
-    subtitle="Advanced testing for digestive health, food intolerances and the gut-body connection."
+    subtitle="Compare gut health tests from UK providers, including coeliac blood tests, stool tests and microbiome analysis, which profiles the bacteria living in your gut."
     searchPlaceholder="Search by symptom or test — e.g. 'bloating', 'microbiome'"
     trustStats={[
       { value: "12,000+", label: "Tests compared" },
@@ -18,22 +18,25 @@ const GutHealthPage = () => (
       { value: "5", label: "Trusted providers" },
     ]}
     filters={["All"]}
-    benefitsTitle="Why test your gut?"
+    benefitsTitle="What gut health tests can show"
     benefits={[
       {
         icon: Shield,
-        title: "Immunity",
-        description: "70% of immune system is in your gut",
+        title: "Coeliac screening",
+        description:
+          "A tTG (tissue transglutaminase) antibody test checks for coeliac disease. Keep eating gluten in the weeks before the test, or the result may read falsely normal.",
       },
       {
         icon: Activity,
-        title: "Mental Health",
-        description: "Gut produces 90% of serotonin",
+        title: "Stool tests",
+        description:
+          "Stool tests look for blood, inflammation or infection in the gut. Take a positive result to your GP.",
       },
       {
         icon: Heart,
-        title: "Whole-body health",
-        description: "Gut bacteria affect cholesterol and energy",
+        title: "Microbiome limits",
+        description:
+          "Microbiome tests describe which bacteria live in your gut. Researchers have not agreed what a healthy profile looks like, so treat the results as general information.",
       },
     ]}
     breadcrumbs={[{ label: "Home", href: "/" }, { label: "Gut Health" }]}
