@@ -1,18 +1,16 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { buildRouteHead } from "@/lib/seo/route-head";
-import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
-const AssistedTestFinderPage = lazy(
-  () => import("@/pages/AssistedTestFinderPage"),
-);
-
+/**
+ * /assisted-test-finder rendered the same page as /find-test. The finder keeps
+ * /find-test, which /quiz and the homepage already point to, and this address
+ * answers 301 (23/12/2026). The query string carries over.
+ */
 export const Route = createFileRoute("/assisted-test-finder")({
-  head: () =>
-    buildRouteHead({
-      title: "Assisted test finder | myhealth checkup",
-      description:
-        "Guided help choosing a private blood test, matching your symptoms and health goals to relevant biomarkers and panels.",
-      path: "/assisted-test-finder",
-    }),
-  component: AssistedTestFinderPage,
+  beforeLoad: ({ location }) => {
+    throw redirect({
+      href: `/find-test${location.searchStr}`,
+      replace: true,
+      statusCode: 301,
+    });
+  },
 });

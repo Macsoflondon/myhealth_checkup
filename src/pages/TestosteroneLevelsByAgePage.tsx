@@ -327,7 +327,7 @@ const TestosteroneLevelsByAgePage = () => {
           </p>
           <div className="flex flex-wrap gap-3">
             <Button asChild size="lg">
-              <Link to="/hormones">
+              <Link to="/tests/hormones">
                 Compare testosterone tests{" "}
                 <ArrowRight className="ml-2 w-4 h-4" />
               </Link>

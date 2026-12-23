@@ -85,6 +85,24 @@ export const biomarkerGuides: BiomarkerGuide[] = [
         q: "What is a normal testosterone level for a man?",
         a: "UK reference ranges for adult men typically sit around 8.6–29 nmol/L for total testosterone, but ranges vary by laboratory and age. Always interpret results against the range printed on your report and discuss with a clinician.",
       },
+      // The next four questions came from /blog/total-vs-free-testosterone,
+      // merged into this guide on 23/12/2026. That address now redirects here.
+      {
+        q: "What is the difference between total and free testosterone?",
+        a: "Total testosterone counts all the testosterone in your blood. Most of it is bound to two proteins, SHBG and albumin, and cannot act on your tissues while bound. Free testosterone is the small unbound share, usually 1 to 3% of the total, that your body can use. Two people with the same total can have different free levels because their SHBG differs.",
+      },
+      {
+        q: "Should I test total or free testosterone?",
+        a: "Start with a panel that measures total testosterone, SHBG and albumin. The laboratory can then calculate free testosterone from the same sample. UK clinical pathways use this calculated value, because direct free testosterone tests, known as immunoassays, are less reliable.",
+      },
+      {
+        q: "Can free testosterone be low when total testosterone is normal?",
+        a: "Yes. High SHBG binds more testosterone and lowers the free share. SHBG rises with age, an overactive thyroid, liver disease and oestrogen exposure. A clinician may check calculated free testosterone when your symptoms and your total reading don't match. For adult men, most UK laboratories report a calculated free testosterone range of about 200 to 620 pmol/L, but use the range printed on your own report.",
+      },
+      {
+        q: "Do I need a second test if my result is low?",
+        a: "UK guidance from the British Society for Sexual Medicine (2022) recommends repeating a low or borderline result on a second early-morning sample, taken before 11am, before any clinical decision. One low reading is not a diagnosis.",
+      },
       {
         q: "Do I need a doctor's referral?",
         a: "No. Private testosterone tests in the UK are available direct-to-consumer from CQC-regulated providers, with clinician-reviewed reports included.",
@@ -94,7 +112,7 @@ export const biomarkerGuides: BiomarkerGuide[] = [
         a: "Both are accepted by UKAS-accredited laboratories. Venous samples are generally preferred when accuracy is critical or when multiple hormones are tested together.",
       },
     ],
-    compareHref: "/hormones",
+    compareHref: "/tests/hormones",
     category: "Hormones",
   },
   {
@@ -200,7 +218,7 @@ export const biomarkerGuides: BiomarkerGuide[] = [
         a: "Sustained high cortisol is associated with central weight gain, but many other factors are involved. A test is a starting point, not a diagnosis.",
       },
     ],
-    compareHref: "/hormones",
+    compareHref: "/tests/hormones",
     category: "Hormones",
   },
   {

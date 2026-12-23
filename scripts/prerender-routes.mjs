@@ -20,7 +20,6 @@ export const STATIC_ROUTES = [
   "/compare/symptoms",
   "/compare/goals",
   "/find-test",
-  "/assisted-test-finder",
   "/biomarker-database",
   "/conditions",
 
@@ -39,13 +38,10 @@ export const STATIC_ROUTES = [
   "/popular-tests",
   "/wellness",
   "/sports-performance",
-  "/thyroid",
-  "/hormones",
 
   // Specific top-tier test pages
   "/test/general-health",
   "/test/male-hormones",
-  "/test/vitamin-d",
   "/test/iron-profile",
   "/test/lipid-profile",
   "/test/well-woman",
@@ -66,7 +62,6 @@ export const STATIC_ROUTES = [
   "/partners",
   "/blog",
   "/blog/testosterone-levels-by-age",
-  "/blog/total-vs-free-testosterone",
   "/blog/private-blood-test-cost-guide",
   "/blog/ferritin-vs-iron-comparison-guide",
 

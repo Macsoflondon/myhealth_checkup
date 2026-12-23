@@ -14,7 +14,7 @@ interface RouteHeadInput {
   readonly title: string;
   /** Meta description, under 160 characters. */
   readonly description: string;
-  /** Absolute path beginning with a slash, e.g. "/thyroid". */
+  /** Absolute path beginning with a slash, e.g. "/tests/thyroid". */
   readonly path: string;
   /** Open Graph type; defaults to "website". */
   readonly type?: "website" | "article";

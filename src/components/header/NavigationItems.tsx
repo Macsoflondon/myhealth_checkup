@@ -201,7 +201,7 @@ export const moreNavigationSections = [
     title: "Services",
     items: [
       { name: "Our providers", path: "/trusted-providers" },
-      { name: "Assisted test finder", path: "/assisted-test-finder" },
+      { name: "Assisted test finder", path: "/find-test" },
     ],
   },
   {

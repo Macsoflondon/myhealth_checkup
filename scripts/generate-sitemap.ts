@@ -64,12 +64,6 @@ const rawEntries: SitemapEntry[] = [
     priority: "0.8",
   },
   {
-    path: "/blog/total-vs-free-testosterone",
-    lastmod: "2026-07-25",
-    changefreq: "monthly",
-    priority: "0.8",
-  },
-  {
     path: "/",
     lastmod: "2026-04-09",
     changefreq: "weekly",
@@ -228,18 +222,6 @@ const rawEntries: SitemapEntry[] = [
     priority: "0.7",
   },
   {
-    path: "/thyroid",
-    lastmod: "2026-04-09",
-    changefreq: "monthly",
-    priority: "0.7",
-  },
-  {
-    path: "/hormones",
-    lastmod: "2026-04-09",
-    changefreq: "monthly",
-    priority: "0.7",
-  },
-  {
     path: "/fertility-tests",
     lastmod: "2026-04-09",
     changefreq: "monthly",
@@ -277,12 +259,6 @@ const rawEntries: SitemapEntry[] = [
   },
   {
     path: "/test/male-hormones",
-    lastmod: "2026-04-09",
-    changefreq: "monthly",
-    priority: "0.7",
-  },
-  {
-    path: "/test/vitamin-d",
     lastmod: "2026-04-09",
     changefreq: "monthly",
     priority: "0.7",
@@ -441,12 +417,6 @@ const rawEntries: SitemapEntry[] = [
     path: "/cancer-biomarkers-reference",
     lastmod: "2026-04-20",
     changefreq: "weekly",
-    priority: "0.7",
-  },
-  {
-    path: "/assisted-test-finder",
-    lastmod: "2026-04-20",
-    changefreq: "monthly",
     priority: "0.7",
   },
   {

@@ -41,6 +41,7 @@ import {
   type CategoryContent,
 } from "@/data/categoryContent";
 import RelatedLinks from "@/components/seo/RelatedLinks";
+import { getCategoryGuideLinks } from "@/lib/internal-links";
 import {
   useProvidersByCategory,
   type ProviderTestRow,
@@ -77,6 +78,11 @@ const CategoryLandingPage: React.FC = () => {
     if (!category) return null;
     return getCategoryContent(category);
   }, [category]);
+
+  const guideLinks = useMemo(
+    () => (content ? getCategoryGuideLinks(content.slug) : []),
+    [content],
+  );
 
   // Fetch tests for this category
   const { data: providerTests = [], isLoading: isLoadingTests } =
@@ -223,6 +229,24 @@ const CategoryLandingPage: React.FC = () => {
                 <p className="text-lg text-muted-foreground leading-relaxed">
                   {content.introduction}
                 </p>
+                {guideLinks.length > 0 && (
+                  <p className="mt-4 text-base text-foreground">
+                    Before you compare, read our{" "}
+                    {guideLinks.map((guide, idx) => (
+                      <React.Fragment key={guide.to}>
+                        {idx > 0 &&
+                          (idx === guideLinks.length - 1 ? " or " : ", ")}
+                        <Link
+                          to={guide.to}
+                          className="font-medium text-primary underline underline-offset-4"
+                        >
+                          {guide.label}
+                        </Link>
+                      </React.Fragment>
+                    ))}
+                    .
+                  </p>
+                )}
               </div>
             </section>
 

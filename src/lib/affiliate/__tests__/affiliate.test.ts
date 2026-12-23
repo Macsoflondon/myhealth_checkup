@@ -46,6 +46,7 @@ describe("source page and placement", () => {
   it("infers placement from the route", () => {
     expect(inferPlacement("/provider/randox/tests/abc")).toBe("detail");
     expect(inferPlacement("/compare")).toBe("comparison");
+    expect(inferPlacement("/find-test")).toBe("quiz");
   });
 });
 

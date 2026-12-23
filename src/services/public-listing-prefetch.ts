@@ -13,8 +13,6 @@ export const LISTING_CATEGORIES: Record<string, string> = {
   "/tests/mens-health": "mens-health",
   "/tests/cancer": "cancer-screening",
   "/tests/gut": "gut",
-  "/hormones": "hormones",
-  "/thyroid": "thyroid",
   "/fertility-tests": "fertility",
   "/wellness": "wellness",
   "/sports-performance": "sports-performance",

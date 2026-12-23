@@ -13,7 +13,7 @@ const COMPARE_HREF_BY_NAME: Record<string, string> = {
   "Lung Cancer Screening": "/tests/cancer",
   "Prostate PSA": "/tests/cancer",
   "Advanced Well Woman": "/tests/womens-health",
-  "Female Hormone & Fertility": "/hormones",
+  "Female Hormone & Fertility": "/tests/hormones",
   "Advanced Well Man": "/tests/mens-health",
   "Premium Complete": "/wellness",
   "Sports & Fitness": "/sports-performance",

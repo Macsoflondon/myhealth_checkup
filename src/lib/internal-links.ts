@@ -127,6 +127,24 @@ const CATEGORY_PATHS: Partial<Record<LinkableCategorySlug, string>> = {
 export const categoryPath = (slug: LinkableCategorySlug): string =>
   CATEGORY_PATHS[slug] ?? `/tests/${slug}`;
 
+/**
+ * Guides that explain a category's tests. The content plan pairs each guide
+ * hub with its listing: the listing links here, and the guide's compare
+ * button links back to the listing. Labels read mid-sentence.
+ */
+const CATEGORY_GUIDES: Partial<Record<LinkableCategorySlug, InternalLink[]>> = {
+  thyroid: [{ label: "thyroid test guide", to: "/guides/thyroid-test" }],
+  hormones: [
+    { label: "testosterone test guide", to: "/guides/testosterone-test" },
+    { label: "female hormone test guide", to: "/guides/female-hormone-test" },
+    { label: "cortisol test guide", to: "/guides/cortisol-test" },
+  ],
+};
+
+/** Guide links for a category's listing page, or none. */
+export const getCategoryGuideLinks = (slug: string): InternalLink[] =>
+  isLinkableCategory(slug) ? (CATEGORY_GUIDES[slug] ?? []) : [];
+
 const categoryLabel = (slug: LinkableCategorySlug): string =>
   getCategoryContent(slug)?.name ?? slug.replace(/-/g, " ");
 

@@ -19,12 +19,6 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://myhealthcheckup.co.uk/blog/total-vs-free-testosterone</loc>
-    <lastmod>2026-07-25</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
     <loc>https://myhealthcheckup.co.uk/</loc>
     <lastmod>2026-04-09</lastmod>
     <changefreq>weekly</changefreq>
@@ -181,18 +175,6 @@
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://myhealthcheckup.co.uk/thyroid</loc>
-    <lastmod>2026-04-09</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://myhealthcheckup.co.uk/hormones</loc>
-    <lastmod>2026-04-09</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
     <loc>https://myhealthcheckup.co.uk/fertility-tests</loc>
     <lastmod>2026-04-09</lastmod>
     <changefreq>monthly</changefreq>
@@ -230,12 +212,6 @@
   </url>
   <url>
     <loc>https://myhealthcheckup.co.uk/test/male-hormones</loc>
-    <lastmod>2026-04-09</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://myhealthcheckup.co.uk/test/vitamin-d</loc>
     <lastmod>2026-04-09</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
@@ -394,12 +370,6 @@
     <loc>https://myhealthcheckup.co.uk/cancer-biomarkers-reference</loc>
     <lastmod>2026-04-20</lastmod>
     <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://myhealthcheckup.co.uk/assisted-test-finder</loc>
-    <lastmod>2026-04-20</lastmod>
-    <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
