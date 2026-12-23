@@ -1,4 +1,5 @@
--- Scenario checks for system_health_check() (migration 20261016190000).
+-- Scenario checks for system_health_check() (migration 20261016190000 and the
+-- migrations that patch it, up to 20261223090000).
 -- Run with scripts/sql-tests/run-system-health.sh.
 \set ON_ERROR_STOP 1
 -- Fresh healthy state.
@@ -22,7 +23,10 @@ end $$;
 -- Run 1: nothing to evaluate from probes yet; everything else healthy.
 select public.system_health_check() as run1 \gset
 select pg_temp.check((select count(*) from public.sent_alerts) = 0, 'run 1 sends nothing');
-select pg_temp.check((select count(*) from public.system_health_probes) = 3, 'run 1 requests three probes');
+select pg_temp.check((select count(*) from public.system_health_probes) = 5, 'run 1 requests five probes');
+select pg_temp.check((select count(*) from public.system_health_probes where probe_id in (
+  'page:https://myhealthcheckup.co.uk/tests/thyroid',
+  'page:https://myhealthcheckup.co.uk/tests/vitamins')) = 2, 'run 1 probes both listing pages');
 select pg_temp.check((select count(*) from public.system_health_state where status = 'down') = 0, 'run 1 nothing down');
 select pg_temp.check(not exists (select 1 from public.system_health_state where check_id like 'plugin:site_status'), 'site_status plugin left to probes');
 select pg_temp.check((select (:'run1'::jsonb->>'checked')::int) = 11, 'run 1 checks 8 providers, 1 cron job, os sync, 1 plugin');
@@ -33,6 +37,7 @@ select public.system_health_check();
 select pg_temp.check((select count(*) from public.sent_alerts) = 0, 'run 2 one AI failure sends nothing');
 select pg_temp.check((select consecutive_failures from public.system_health_state where check_id = 'ai_engine') = 1, 'run 2 counts one AI failure');
 select pg_temp.check((select status from public.system_health_state where check_id = 'site:https://myhealthcheckup.co.uk/') = 'ok', 'run 2 apex ok');
+select pg_temp.check((select count(*) from public.system_health_state where check_id like 'page:%' and status = 'ok' and label like 'Public page https://myhealthcheckup.co.uk/tests/%') = 2, 'run 2 both listing pages ok');
 
 -- Run 3: www shows the Lovable placeholder, AI still 500: AI goes down.
 select public.fake_answer(200, '<html>real</html>', 500, 404, '<html><title>No published build</title></html>');
@@ -90,6 +95,53 @@ select pg_temp.check((select consecutive_failures from public.system_health_stat
 update public.system_health_probes set requested_at = now() - interval '6 minutes' where probe_id = 'site:https://myhealthcheckup.co.uk/';
 select public.system_health_check();
 select pg_temp.check((select detail from public.system_health_state where check_id = 'site:https://myhealthcheckup.co.uk/') = 'No response within five minutes.', 'run 9 unanswered probe fails');
+
+-- Runs 10 and 11: /tests/thyroid answers 500 and /tests/vitamins answers 200
+-- with the router's degraded header. Each goes down on its second failure.
+create function pg_temp.answer_page(p_path text, p_status int, p_headers jsonb) returns void language sql as $$
+  insert into net._http_response (id, status_code, headers, content)
+  select r.id, p_status, p_headers, '<!DOCTYPE html><html><body>page</body></html>'
+  from net.requests r
+  where r.url = 'https://myhealthcheckup.co.uk' || p_path
+    and not exists (select 1 from net._http_response x where x.id = r.id)
+$$;
+select pg_temp.answer_page('/tests/thyroid', 500, '{}');
+select pg_temp.answer_page('/tests/vitamins', 200, '{"x-mhc-degraded": "1"}');
+select public.fake_answer(200, '<html>real</html>', 500);
+select count(*) as before10 from public.sent_alerts \gset
+select public.system_health_check();
+select pg_temp.check((select count(*) from public.sent_alerts) = :before10, 'run 10 one page failure sends nothing');
+select pg_temp.check((select count(*) from public.system_health_state where check_id like 'page:%' and consecutive_failures = 1 and status = 'ok') = 2, 'run 10 counts one failure per page');
+
+select pg_temp.answer_page('/tests/thyroid', 500, '{}');
+select pg_temp.answer_page('/tests/vitamins', 200, '{"x-mhc-degraded": "1"}');
+select public.fake_answer(200, '<html>real</html>', 500);
+select public.system_health_check();
+select pg_temp.check((select count(*) from public.sent_alerts) = :before10 + 1, 'run 11 sends one email for both pages');
+-- array_agg follows row order, so check each label rather than the order.
+select body->>'subject' as subject11 from public.sent_alerts order by id desc limit 1 \gset
+select pg_temp.check(:'subject11' like '[MHC] Down: Public page https://myhealthcheckup.co.uk/tests/%'
+  and :'subject11' like '%/tests/thyroid%' and :'subject11' like '%/tests/vitamins%', 'run 11 subject names both pages');
+select pg_temp.check((select body->'lines' from public.sent_alerts order by id desc limit 1)::text like '%tests/thyroid: The page answered 500.%', 'run 11 line carries the 500');
+select pg_temp.check((select body->'lines' from public.sent_alerts order by id desc limit 1)::text like '%tests/vitamins: The page loaded, but its test catalogue failed to load%', 'run 11 line explains the degraded page');
+
+-- Run 12: both pages answer 200 without the header: one recovery email.
+select pg_temp.answer_page('/tests/thyroid', 200, '{}');
+select pg_temp.answer_page('/tests/vitamins', 200, '{}');
+select public.fake_answer(200, '<html>real</html>', 500);
+select public.system_health_check();
+select pg_temp.check((select body->>'alert_type' from public.sent_alerts order by id desc limit 1) = 'system_recovered', 'run 12 sends a recovery');
+select body->>'subject' as subject12 from public.sent_alerts order by id desc limit 1 \gset
+select pg_temp.check(:'subject12' like '[MHC] Recovered: Public page https://myhealthcheckup.co.uk/tests/%'
+  and :'subject12' like '%/tests/thyroid%' and :'subject12' like '%/tests/vitamins%', 'run 12 recovery names both pages');
+select pg_temp.check((select count(*) from public.system_health_state where check_id like 'page:%' and status = 'ok' and consecutive_failures = 0) = 2, 'run 12 both pages ok');
+
+-- Run 13: a page that shows Lovable's placeholder asks for a republish.
+select pg_temp.answer_page('/tests/thyroid', 404, '{"x-lovable-serve-error": "dwl_no_hash"}');
+select pg_temp.answer_page('/tests/vitamins', 200, '{}');
+select public.fake_answer(200, '<html>real</html>', 500);
+select public.system_health_check();
+select pg_temp.check((select detail from public.system_health_state where check_id = 'page:https://myhealthcheckup.co.uk/tests/thyroid') like 'The page answered 404: Lovable reports no published build.%', 'run 13 placeholder page says republish');
 
 select pg_temp.check((select count(*) from cron.job where jobname = 'system-health-check' and schedule = '*/10 * * * *') = 1, 'cron job scheduled every ten minutes');
 \echo ALL PASSED

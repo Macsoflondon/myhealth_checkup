@@ -22,7 +22,8 @@ begin insert into net.requests values (v, 'POST', url, body, headers); return v;
 
 create schema cron;
 create table cron.job (jobid bigserial primary key, jobname text unique, schedule text, command text, active boolean default true);
-create table cron.job_run_details (jobid bigint, status text, start_time timestamptz, return_message text);
+-- runid rises with start time, as in pg_cron (migration 20261216023436 reads it).
+create table cron.job_run_details (jobid bigint, status text, start_time timestamptz, return_message text, runid bigserial primary key);
 create function cron.schedule(job_name text, schedule text, command text) returns bigint language sql as $$
   insert into cron.job (jobname, schedule, command) values (job_name, schedule, command)
   on conflict (jobname) do update set schedule = excluded.schedule, command = excluded.command

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Replays the system health migration (twice, to prove it re-runs cleanly) on
-# a throwaway database with stubbed pg_net, pg_cron and alert delivery, then
-# runs the scenario checks in system-health.test.sql.
+# Replays the system health migration (twice, to prove it re-runs cleanly) and
+# the later migrations that patch it, on a throwaway database with stubbed
+# pg_net, pg_cron and alert delivery, then runs the scenario checks in
+# system-health.test.sql.
 #
 # Needs a disposable PostgreSQL 14+ server you can create databases on.
 # Point libpq at it with the usual variables, e.g.
@@ -26,6 +27,11 @@ run() {
 run "${HERE}/system-health-stubs.sql"
 run supabase/migrations/20261016190000_system_health_alerts.sql
 run supabase/migrations/20261016190000_system_health_alerts.sql
+# The later migrations patch the function in place, in this order. Each one
+# stops if the text it replaces is missing, so they run once.
+run supabase/migrations/20261214034635_system_health_check_single_pass_cron_lookup.sql
+run supabase/migrations/20261216023436_system_health_check_cron_window_by_runid.sql
+run supabase/migrations/20261223090000_system_health_listing_pages.sql
 PGOPTIONS="-c client_min_messages=notice" \
   psql -d "${DB}" -q -v ON_ERROR_STOP=1 -f "${HERE}/system-health.test.sql" 2>&1 \
   | grep -E "ok:|FAIL|ERROR|ALL PASSED"
