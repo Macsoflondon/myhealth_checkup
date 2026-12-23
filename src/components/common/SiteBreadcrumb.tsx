@@ -37,6 +37,7 @@ const SLUG_LABELS: Record<string, string> = {
   "blood-test-analysis": "Blood test analysis",
   "intelligent-search": "Search",
   "assisted-test-finder": "Test finder",
+  "find-test": "Test finder",
   "how-it-works": "How it works",
   "how-we-rank": "How we rank",
   "about-us": "About us",

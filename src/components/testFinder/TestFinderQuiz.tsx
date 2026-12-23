@@ -1917,7 +1917,7 @@ export const TestFinderQuiz = () => {
 
   // ─── Quiz question ───
   return (
-    <div className="bg-white border border-[#081129]/10 rounded-2xl p-5 sm:p-8 space-y-6">
+    <div className="bg-white border border-[#081129]/10 rounded-2xl p-5 sm:p-8 space-y-6 overflow-x-clip">
       {/* Progress bar */}
       <div>
         <div className="flex justify-between text-xs uppercase tracking-wide text-[#081129]/50 mb-2">

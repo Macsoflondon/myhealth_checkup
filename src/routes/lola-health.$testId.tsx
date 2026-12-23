@@ -7,6 +7,7 @@ export const Route = createFileRoute("/lola-health/$testId")({
       params: { providerId: "lola-health", testId: params.testId },
       search: true,
       replace: true,
+      statusCode: 301,
     });
   },
 });

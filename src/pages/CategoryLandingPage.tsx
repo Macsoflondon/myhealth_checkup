@@ -1,6 +1,6 @@
 import { withBrand } from "@/lib/seo/route-head";
 import React, { useMemo } from "react";
-import { capitaliseFirst, labelMidSentence, withoutTestsSuffix } from "@/lib/display-label";
+import { labelMidSentence, withoutTestsSuffix } from "@/lib/display-label";
 import QuizCTABanner from "@/components/sections/QuizCTABanner";
 import { useParams, Link, useNavigate } from "@/lib/router-compat";
 import { Helmet } from "react-helmet-async";
@@ -10,7 +10,6 @@ import { GroupedTestsTable } from "@/components/compare/GroupedTestsTable";
 import { RecommendedTestsCarousel } from "@/components/compare/RecommendedTestsCarousel";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import {
   Accordion,
   AccordionContent,
@@ -42,6 +41,7 @@ import {
   type CategoryContent,
 } from "@/data/categoryContent";
 import RelatedLinks from "@/components/seo/RelatedLinks";
+import { getCategoryGuideLinks } from "@/lib/internal-links";
 import {
   useProvidersByCategory,
   type ProviderTestRow,
@@ -78,6 +78,11 @@ const CategoryLandingPage: React.FC = () => {
     if (!category) return null;
     return getCategoryContent(category);
   }, [category]);
+
+  const guideLinks = useMemo(
+    () => (content ? getCategoryGuideLinks(content.slug) : []),
+    [content],
+  );
 
   // Fetch tests for this category
   const { data: providerTests = [], isLoading: isLoadingTests } =
@@ -224,6 +229,24 @@ const CategoryLandingPage: React.FC = () => {
                 <p className="text-lg text-muted-foreground leading-relaxed">
                   {content.introduction}
                 </p>
+                {guideLinks.length > 0 && (
+                  <p className="mt-4 text-base text-foreground">
+                    Before you compare, read our{" "}
+                    {guideLinks.map((guide, idx) => (
+                      <React.Fragment key={guide.to}>
+                        {idx > 0 &&
+                          (idx === guideLinks.length - 1 ? " or " : ", ")}
+                        <Link
+                          to={guide.to}
+                          className="font-medium text-primary underline underline-offset-4"
+                        >
+                          {guide.label}
+                        </Link>
+                      </React.Fragment>
+                    ))}
+                    .
+                  </p>
+                )}
               </div>
             </section>
 
@@ -340,29 +363,6 @@ const CategoryLandingPage: React.FC = () => {
                   </AccordionItem>
                 ))}
               </Accordion>
-            </section>
-
-            {/* Related Categories */}
-            <section className="mb-12">
-              <h2 className="text-xl font-bold text-foreground mb-4">
-                Related test categories
-              </h2>
-              <div className="flex flex-wrap gap-3">
-                {content.relatedCategories.map((relatedSlug) => (
-                  <Link
-                    key={relatedSlug}
-                    to={`/tests/${relatedSlug}`}
-                    className="inline-flex"
-                  >
-                    <Badge
-                      variant="secondary"
-                      className="cursor-pointer hover:bg-secondary/80 transition-colors"
-                    >
-                      {capitaliseFirst(relatedSlug.replace(/-/g, " "))}
-                    </Badge>
-                  </Link>
-                ))}
-              </div>
             </section>
 
             {/* CTA Section */}

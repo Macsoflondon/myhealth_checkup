@@ -1,22 +1,15 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { buildRouteHead } from "@/lib/seo/route-head";
-import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
-const VitaminDTestPage = lazy(() => import("@/pages/VitaminDTestPage"));
-
+/**
+ * The agreed content plan makes /guides/vitamin-d-test the vitamin D hub, with
+ * /tests/vitamins as the wider listing, so this page answers 301 (23/12/2026).
+ */
 export const Route = createFileRoute("/test/vitamin-d")({
-  // The catalogue service loads with this route, not in every page's entry script.
-  loader: async ({ context }) => {
-    const { educationalCatalogueQuery } =
-      await import("@/services/educational-test-catalogue");
-    return context.queryClient.ensureQueryData(educationalCatalogueQuery);
+  beforeLoad: ({ location }) => {
+    throw redirect({
+      href: `/guides/vitamin-d-test${location.searchStr}`,
+      replace: true,
+      statusCode: 301,
+    });
   },
-  head: () =>
-    buildRouteHead({
-      title: "Vitamin D blood tests compared | myhealth checkup",
-      description:
-        "Compare vitamin D blood tests from UK providers: sample methods, turnaround times and transparent prices in GBP.",
-      path: "/test/vitamin-d",
-    }),
-  component: VitaminDTestPage,
 });

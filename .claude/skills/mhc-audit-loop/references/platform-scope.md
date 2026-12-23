@@ -23,8 +23,11 @@ per domain, and keep one ledger per domain under `docs/qa/`.
 - Nothing presenting the platform as a medical provider.
 - Provider inclusion claims (UKAS, CQC, ISO 15189) backed by a real field, not hardcoded.
 - Affiliate relationships disclosed; no pay-to-rank behaviour in ranking or sort code.
-- Data collection limited to name, email, phone, saved tests. No raw medical results,
-  no identifiable diagnostic data. Check forms, local storage, and analytics payloads.
+- Data collection limited to name, email, phone, saved tests, and no identifiable
+  diagnostic data. Check forms, local storage, and analytics payloads. Raw medical
+  results are no longer prohibited (the founder withdrew that rule): stage 2 stores
+  them only inside the authenticated, consented personal health record, with recorded
+  consent for each use, and never sends them to analytics or advertising.
 - No silent tracking; consent mechanisms legible.
 - No NHS-integration language implying something that does not exist yet.
 

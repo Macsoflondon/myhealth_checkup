@@ -321,7 +321,9 @@ const PrivacyPolicy = () => {
         </h2>
         <div className="flex items-center gap-3">
           <Mail className="h-4 w-4 text-brand-navy" />
-          <span className="text-brand-navy">support@myhealthcheckup.co.uk</span>
+          <span className="min-w-0 wrap-anywhere text-brand-navy">
+            support@myhealthcheckup.co.uk
+          </span>
         </div>
       </Card>
 

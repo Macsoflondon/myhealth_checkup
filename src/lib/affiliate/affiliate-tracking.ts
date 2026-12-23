@@ -54,7 +54,7 @@ export function sanitiseSourcePage(pathname: string): string {
 export function inferPlacement(pathname: string): AffiliatePlacement {
   const p = pathname.toLowerCase();
   if (
-    /^\/(quiz|assisted-test-finder|test-finder\/recommendations|recommendations)/.test(
+    /^\/(quiz|find-test|assisted-test-finder|test-finder\/recommendations|recommendations)/.test(
       p,
     )
   )

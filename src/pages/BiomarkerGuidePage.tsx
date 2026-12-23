@@ -1,104 +1,28 @@
 import { useParams, Link, Navigate } from "@/lib/router-compat";
 import QuizCTABanner from "@/components/sections/QuizCTABanner";
-import { Helmet } from "react-helmet-async";
-import { serializeJsonLd } from "@/lib/seo/json-ld";
 import { ArrowRight, CheckCircle2, Beaker, ShieldCheck } from "lucide-react";
 import { MainLayout } from "@/layouts/MainLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { guidesBySlug, biomarkerGuides } from "@/data/biomarkerGuides";
-import { BASE_URL } from "@/lib/seo";
 
+/**
+ * Guide body only: the route head supplies the title, description and
+ * structured data, so they reach the server-rendered HTML.
+ */
 const BiomarkerGuidePage = () => {
   const { slug = "" } = useParams<{ slug: string }>();
   const guide = guidesBySlug(slug);
 
   if (!guide) return <Navigate to="/guides" replace />;
 
-  const canonicalUrl = `${BASE_URL}/guides/${guide.slug}`;
   const related = biomarkerGuides
     .filter((g) => g.slug !== guide.slug && g.category === guide.category)
     .slice(0, 3);
 
-  const articleJsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Article",
-    headline: guide.title,
-    description: guide.description,
-    url: canonicalUrl,
-    inLanguage: "en-GB",
-    isAccessibleForFree: true,
-    author: { "@type": "Organization", name: "myhealth checkup" },
-    publisher: {
-      "@type": "Organization",
-      name: "MYHEALTHCHECKUP LTD",
-      url: BASE_URL,
-    },
-  };
-
-  const faqJsonLd = {
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    mainEntity: guide.faqs.map((f) => ({
-      "@type": "Question",
-      name: f.q,
-      acceptedAnswer: { "@type": "Answer", text: f.a },
-    })),
-  };
-
-  const breadcrumbJsonLd = {
-    "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
-    itemListElement: [
-      { "@type": "ListItem", position: 1, name: "Home", item: BASE_URL },
-      {
-        "@type": "ListItem",
-        position: 2,
-        name: "Guides",
-        item: `${BASE_URL}/guides`,
-      },
-      {
-        "@type": "ListItem",
-        position: 3,
-        name: guide.keyword,
-        item: canonicalUrl,
-      },
-    ],
-  };
-
   return (
     <MainLayout>
-      <Helmet>
-        <title>{`${guide.title} | myhealth checkup`}</title>
-        <meta name="description" content={guide.description} />
-        <meta
-          name="robots"
-          content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1"
-        />
-        <link rel="canonical" href={canonicalUrl} />
-        <link rel="alternate" hrefLang="en-gb" href={canonicalUrl} />
-        <link rel="alternate" hrefLang="x-default" href={canonicalUrl} />
-        <meta property="og:type" content="article" />
-        <meta property="og:site_name" content="myhealth checkup" />
-        <meta property="og:locale" content="en_GB" />
-        <meta property="og:title" content={guide.title} />
-        <meta property="og:description" content={guide.description} />
-        <meta property="og:url" content={canonicalUrl} />
-        <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:site" content="@myhealthcheckup" />
-        <meta name="twitter:title" content={guide.title} />
-        <meta name="twitter:description" content={guide.description} />
-        <meta name="article:section" content={guide.category} />
-        <script type="application/ld+json">
-          {serializeJsonLd(articleJsonLd)}
-        </script>
-        <script type="application/ld+json">{serializeJsonLd(faqJsonLd)}</script>
-        <script type="application/ld+json">
-          {serializeJsonLd(breadcrumbJsonLd)}
-        </script>
-      </Helmet>
-
       <article className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10 lg:py-16 text-[#081129]">
         <nav className="text-sm text-slate-600 mb-6" aria-label="Breadcrumb">
           <Link

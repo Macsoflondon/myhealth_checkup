@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { BASE_URL } from "@/lib/seo";
 
 const SLUG = "testosterone-levels-by-age";
-const TITLE = "Normal testosterone levels by age (UK guide)";
+const TITLE = "Normal testosterone levels by age";
 const DESCRIPTION =
   "An independent UK guide to typical testosterone levels by age, what the numbers mean, and how to compare private testosterone tests on myhealth checkup.";
 const CANONICAL = `${BASE_URL}/blog/${SLUG}`;
@@ -327,7 +327,7 @@ const TestosteroneLevelsByAgePage = () => {
           </p>
           <div className="flex flex-wrap gap-3">
             <Button asChild size="lg">
-              <Link to="/hormones">
+              <Link to="/tests/hormones">
                 Compare testosterone tests{" "}
                 <ArrowRight className="ml-2 w-4 h-4" />
               </Link>

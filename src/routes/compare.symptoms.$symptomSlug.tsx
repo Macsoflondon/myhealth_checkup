@@ -1,5 +1,10 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { buildRouteHead, DEFAULT_SHARE_IMAGE_URL } from "@/lib/seo/route-head";
+import { createFileRoute, notFound } from "@tanstack/react-router";
+import { CatalogueRouteNotFound } from "@/components/common/catalogue-route-status";
+import {
+  buildRouteHead,
+  DEFAULT_SHARE_IMAGE_URL,
+  notFoundHead,
+} from "@/lib/seo/route-head";
 import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
 
 const SymptomDetailPage = lazy(() => import("@/pages/SymptomDetailPage"));
@@ -9,9 +14,11 @@ export const Route = createFileRoute("/compare/symptoms/$symptomSlug")({
   loader: async ({ params }) => {
     const { symptomPages } = await import("@/data/symptomPages");
     const match = symptomPages.find((s) => s.slug === params.symptomSlug);
-    return { name: match?.name ?? null };
+    if (!match) throw notFound();
+    return { name: match.name };
   },
   head: ({ params, loaderData }) => {
+    if (!loaderData) return notFoundHead();
     const symptom = loaderData?.name ? { name: loaderData.name } : undefined;
     const name = symptom?.name ?? "your symptom";
 
@@ -28,4 +35,5 @@ export const Route = createFileRoute("/compare/symptoms/$symptomSlug")({
     });
   },
   component: SymptomDetailPage,
+  notFoundComponent: CatalogueRouteNotFound,
 });

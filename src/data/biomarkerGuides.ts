@@ -45,9 +45,9 @@ export const biomarkerGuides: BiomarkerGuide[] = [
   {
     slug: "testosterone-test",
     keyword: "Testosterone Test",
-    title: "Testosterone Test UK — Compare Private Blood Tests",
+    title: "Testosterone blood test UK explained",
     description:
-      "Compare private testosterone blood tests in the UK. See total and free testosterone, SHBG, prices and turnaround times from CQC-regulated providers.",
+      "What total testosterone, free testosterone and SHBG show, why you take a morning sample, and finger-prick kits versus a clinic blood draw.",
     strapline:
       "Total and free testosterone, SHBG, and what the numbers typically mean.",
     intro:
@@ -77,13 +77,31 @@ export const biomarkerGuides: BiomarkerGuide[] = [
     ],
     howItWorks: [
       "Choose a finger-prick home kit or a clinic venous draw from an accredited provider.",
-      "Collect the sample in the morning, ideally fasted, and post or return to the lab.",
+      "Collect the sample in the morning and post it or return it to the lab. You don't usually need to fast for testosterone alone. If the panel also measures glucose or cholesterol, follow the provider's fasting instructions.",
       "Results are typically returned in 2–5 working days with a clinician-reviewed report.",
     ],
     faqs: [
       {
         q: "What is a normal testosterone level for a man?",
         a: "UK reference ranges for adult men typically sit around 8.6–29 nmol/L for total testosterone, but ranges vary by laboratory and age. Always interpret results against the range printed on your report and discuss with a clinician.",
+      },
+      // The next four questions came from /blog/total-vs-free-testosterone,
+      // merged into this guide on 23/12/2026. That address now redirects here.
+      {
+        q: "What is the difference between total and free testosterone?",
+        a: "Total testosterone counts all the testosterone in your blood. Most of it is bound to two proteins, SHBG and albumin, and cannot act on your tissues while bound. Free testosterone is the small unbound share, usually 1 to 3% of the total, that your body can use. Two people with the same total can have different free levels because their SHBG differs.",
+      },
+      {
+        q: "Should I test total or free testosterone?",
+        a: "Start with a panel that measures total testosterone, SHBG and albumin. The laboratory can then calculate free testosterone from the same sample. UK clinical pathways use this calculated value, because direct free testosterone tests, known as immunoassays, are less reliable.",
+      },
+      {
+        q: "Can free testosterone be low when total testosterone is normal?",
+        a: "Yes. High SHBG binds more testosterone and lowers the free share. SHBG rises with age, an overactive thyroid, liver disease and oestrogen exposure. A clinician may check calculated free testosterone when your symptoms and your total reading don't match. For adult men, most UK laboratories report a calculated free testosterone range of about 200 to 620 pmol/L, but use the range printed on your own report.",
+      },
+      {
+        q: "Do I need a second test if my result is low?",
+        a: "UK guidance from the British Society for Sexual Medicine (2022) recommends repeating a low or borderline result on a second early-morning sample, taken before 11am, before any clinical decision. One low reading is not a diagnosis.",
       },
       {
         q: "Do I need a doctor's referral?",
@@ -94,15 +112,15 @@ export const biomarkerGuides: BiomarkerGuide[] = [
         a: "Both are accepted by UKAS-accredited laboratories. Venous samples are generally preferred when accuracy is critical or when multiple hormones are tested together.",
       },
     ],
-    compareHref: "/hormones",
+    compareHref: "/tests/hormones",
     category: "Hormones",
   },
   {
     slug: "low-testosterone-symptoms",
     keyword: "Low Testosterone Symptoms",
-    title: "Low Testosterone Symptoms — Signs and Tests UK",
+    title: "Low testosterone symptoms and testing",
     description:
-      "Recognise the signs of low testosterone in men. Common symptoms, who should test, and how to compare private testosterone tests from UK providers.",
+      "Common signs of low testosterone in men, the hormones a male panel checks, and why clinicians advise a repeat test before any diagnosis.",
     strapline:
       "What low testosterone can feel like — and when a test is worth considering.",
     intro:
@@ -155,9 +173,9 @@ export const biomarkerGuides: BiomarkerGuide[] = [
   {
     slug: "cortisol-test",
     keyword: "Cortisol Test",
-    title: "Cortisol Test UK — Compare Private Blood Tests",
+    title: "Cortisol test UK: blood and saliva",
     description:
-      "Compare private cortisol tests from accredited UK labs. Understand stress hormone levels, sample timing and prices side-by-side.",
+      "How blood and saliva cortisol tests differ, why sample timing matters, what ACTH adds, and what a normal morning level looks like.",
     strapline:
       "Your body's primary stress hormone — and how it's typically measured.",
     intro:
@@ -200,15 +218,15 @@ export const biomarkerGuides: BiomarkerGuide[] = [
         a: "Sustained high cortisol is associated with central weight gain, but many other factors are involved. A test is a starting point, not a diagnosis.",
       },
     ],
-    compareHref: "/hormones",
+    compareHref: "/tests/hormones",
     category: "Hormones",
   },
   {
     slug: "ferritin-test",
     keyword: "Ferritin & Iron Test",
-    title: "Ferritin & Iron Test UK — Compare Private Tests",
+    title: "Ferritin and iron blood test explained",
     description:
-      "Compare private ferritin and iron profile tests in the UK. Check iron stores, transferrin saturation and TIBC from accredited UK labs.",
+      "What ferritin, serum iron, transferrin and TIBC tell you about iron stores, how to prepare for the test, and what counts as low ferritin.",
     strapline: "Ferritin is the best single marker of your body's iron stores.",
     intro:
       "Ferritin is a protein that stores iron in your body — measuring it is the most reliable single test for iron deficiency. A full iron profile also measures serum iron, transferrin and transferrin saturation to distinguish low stores from other causes of low iron.",
@@ -260,9 +278,9 @@ export const biomarkerGuides: BiomarkerGuide[] = [
   {
     slug: "vitamin-d-test",
     keyword: "Vitamin D Blood Test",
-    title: "Vitamin D Blood Test UK — Compare Private Tests",
+    title: "Vitamin D blood test UK explained",
     description:
-      "Compare private vitamin D blood tests in the UK. Check your 25-OH vitamin D level with home finger-prick or clinic tests from accredited labs.",
+      "What a 25-OH vitamin D test measures, what counts as a healthy level, how often to test, and how home finger-prick kits work.",
     strapline:
       "25-OH vitamin D is the standard measurement of your vitamin D status.",
     intro:
@@ -299,9 +317,9 @@ export const biomarkerGuides: BiomarkerGuide[] = [
   {
     slug: "thyroid-test",
     keyword: "Thyroid Test",
-    title: "Thyroid Test UK — TSH, FT4 and FT3 Compared",
+    title: "Thyroid blood test: TSH, FT4 and FT3",
     description:
-      "Compare private thyroid blood tests in the UK. Understand TSH, FT4, FT3 and thyroid antibodies from CQC-regulated providers.",
+      "What TSH, FT4, FT3 and TPO antibodies each tell you, what a high TSH means, and whether to choose TSH alone or a full thyroid panel.",
     strapline:
       "TSH, FT4, FT3 and thyroid antibodies — what each marker actually tells you.",
     intro:
@@ -350,9 +368,9 @@ export const biomarkerGuides: BiomarkerGuide[] = [
   {
     slug: "liver-function-test",
     keyword: "Liver Function Test",
-    title: "Liver Function Test UK — ALT, AST, GGT Explained",
+    title: "Liver function test: ALT, AST and GGT",
     description:
-      "Compare private liver function tests in the UK. Understand ALT, AST, ALP, GGT and bilirubin from accredited UK labs.",
+      "What ALT, AST, ALP, GGT, bilirubin and albumin measure, what a high ALT can mean, and whether you need to fast before a liver test.",
     strapline: "What ALT, AST, ALP, GGT and bilirubin actually measure.",
     intro:
       "A liver function test (LFT) is a blood test that checks how well your liver is working. It measures a panel of enzymes and proteins — ALT, AST, ALP, GGT, bilirubin and albumin — that can flag liver stress, damage or disease.",
@@ -405,9 +423,9 @@ export const biomarkerGuides: BiomarkerGuide[] = [
   {
     slug: "kidney-function-test",
     keyword: "Kidney Function Test",
-    title: "Kidney Function Test UK — Creatinine, eGFR & Urea",
+    title: "Kidney function test UK explained",
     description:
-      "Compare private kidney function tests in the UK. Check creatinine, eGFR, urea and electrolytes from CQC-regulated providers.",
+      "What creatinine, eGFR, urea and electrolytes measure, what a normal eGFR looks like, and how hydration affects kidney results.",
     strapline:
       "Creatinine, eGFR, urea and electrolytes — the standard kidney markers.",
     intro:
@@ -456,9 +474,9 @@ export const biomarkerGuides: BiomarkerGuide[] = [
   {
     slug: "crp-test",
     keyword: "CRP Test (Inflammation)",
-    title: "CRP Test UK — Inflammation Blood Test Compared",
+    title: "CRP blood test for inflammation",
     description:
-      "Compare private CRP and hs-CRP tests in the UK. Measure inflammation and cardiovascular risk from accredited UK labs.",
+      "What CRP and hs-CRP measure, what a normal level is, what raises CRP, and why you should wait after an illness before testing.",
     strapline:
       "C-reactive protein — the most common marker of inflammation in the blood.",
     intro:
@@ -499,9 +517,9 @@ export const biomarkerGuides: BiomarkerGuide[] = [
   {
     slug: "autoimmune-blood-test",
     keyword: "Autoimmune Blood Test",
-    title: "Autoimmune Blood Test UK — ANA, RF, TPO Compared",
+    title: "Autoimmune blood test UK explained",
     description:
-      "Compare private autoimmune blood tests in the UK. Screen for ANA, rheumatoid factor, TPO and coeliac antibodies from accredited labs.",
+      "The antibodies UK autoimmune panels check, including ANA, rheumatoid factor and TPO, and why one positive result cannot diagnose a condition.",
     strapline:
       "How autoimmune conditions are typically screened in private UK testing.",
     intro:
@@ -551,9 +569,9 @@ export const biomarkerGuides: BiomarkerGuide[] = [
   {
     slug: "finger-prick-blood-test",
     keyword: "Finger-Prick Blood Test",
-    title: "Finger-Prick Blood Test UK — How It Works & What to Test",
+    title: "Finger-prick blood test: how it works",
     description:
-      "Compare private finger-prick blood tests in the UK. Convenient home kits from accredited labs covering thyroid, hormones, vitamins and more.",
+      "Which markers work on a finger-prick sample, how to collect one at home, and how its accuracy compares with a venous blood draw.",
     strapline:
       "Convenient home testing — what works on a finger-prick sample and what doesn't.",
     intro:
@@ -602,9 +620,9 @@ export const biomarkerGuides: BiomarkerGuide[] = [
   {
     slug: "female-hormone-test",
     keyword: "Female Hormone Test",
-    title: "Female Hormone Test UK — Compare Private Tests",
+    title: "Female hormone blood test explained",
     description:
-      "Compare private female hormone tests in the UK. Oestradiol, progesterone, LH, FSH, AMH and prolactin from CQC-regulated providers.",
+      "What oestradiol, progesterone, LH, FSH, AMH and prolactin measure, which cycle day to test on, and what a blood test shows about perimenopause.",
     strapline:
       "Oestradiol, progesterone, LH, FSH, AMH and prolactin — what each measures.",
     intro:
@@ -657,9 +675,9 @@ export const biomarkerGuides: BiomarkerGuide[] = [
   {
     slug: "globulins",
     keyword: "Globulin Blood Test",
-    title: "Globulin Blood Test UK — What Globulins Are & How to Test",
+    title: "Globulin blood test: what it measures",
     description:
-      "Understand globulin levels on a UK blood test. What alpha, beta and gamma globulins measure, why they matter for liver, kidney and immune health, and where to test privately.",
+      "What alpha, beta and gamma globulins measure, what high or low levels can mean, and which private blood tests include globulin.",
     strapline:
       "Alpha, beta and gamma globulins — what they measure and what the numbers typically suggest.",
     intro:

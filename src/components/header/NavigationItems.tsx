@@ -195,14 +195,13 @@ export const moreNavigationSections = [
     items: [
       { name: "About us", path: "/about" },
       { name: "Frequently asked questions", path: "/faqs" },
-      { name: "Reviews", path: "/reviews" },
     ],
   },
   {
     title: "Services",
     items: [
       { name: "Our providers", path: "/trusted-providers" },
-      { name: "Assisted test finder", path: "/assisted-test-finder" },
+      { name: "Assisted test finder", path: "/find-test" },
     ],
   },
   {
@@ -217,7 +216,7 @@ export const moreNavigationSections = [
   {
     title: "Resources",
     items: [
-      { name: "Health Resources Hub", path: "/health-blog" },
+      { name: "Health Resources Hub", path: "/blog" },
       {
         name: "Complete biomarker reference library",
         path: "/biomarker-database",

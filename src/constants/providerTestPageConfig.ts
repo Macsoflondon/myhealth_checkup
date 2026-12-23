@@ -54,9 +54,9 @@ export const providerConfigs: Record<string, ProviderConfig> = {
     badgeText: "Medichecks Blood Test",
     features: [
       {
-        title: "Bespoke Doctor's Report",
+        title: "Doctor's report",
         description:
-          "Personalised insights and actionable advice from qualified doctors",
+          "Medichecks states a doctor reviews results and writes a report",
       },
       {
         title: "UKAS accredited labs",
@@ -64,13 +64,12 @@ export const providerConfigs: Record<string, ProviderConfig> = {
           "Established in 2001 with ISO 15189 accredited laboratories",
       },
       {
-        title: "Results in 3 days",
-        description:
-          "Fast turnaround with results in 3 working days (estimated)",
+        title: "Results in 3 working days",
+        description: "Medichecks' estimate; not guaranteed",
       },
       {
         title: "Free delivery",
-        description: "Convenient testing options with free delivery",
+        description: "Medichecks lists free delivery of home kits",
       },
     ],
     sampleOptions: [
@@ -94,23 +93,23 @@ export const providerConfigs: Record<string, ProviderConfig> = {
       },
     ],
     whyChoose: {
-      title: "Why choose Medichecks?",
+      title: "About Medichecks",
       items: [
         {
-          bold: "Established in 2001:",
-          text: "Over 14,000 5-star reviews on Feefo with decades of trusted health testing experience",
+          bold: "Established:",
+          text: "Medichecks has sold blood tests since 2001",
         },
         {
-          bold: "Expert Doctor Support:",
-          text: "Bespoke doctor's report with actionable advice, expert support, and tailored recommendations",
+          bold: "Doctor's report:",
+          text: "Medichecks states a doctor reviews results and writes a report",
         },
         {
-          bold: "Track Your Health:",
-          text: "The Medichecks portal lets you view results, monitor changes, and store your medical history over time",
+          bold: "Results portal:",
+          text: "View current and earlier results in the Medichecks online dashboard",
         },
         {
-          bold: "Flexible Collection:",
-          text: "Choose from clinic visits, home nurse appointments, or self-arranged professional collection",
+          bold: "Collection:",
+          text: "A clinic visit, a home nurse visit or a collection you arrange yourself",
         },
       ],
     },
@@ -121,10 +120,10 @@ export const providerConfigs: Record<string, ProviderConfig> = {
       supportPhone: "03450 600 600",
     },
     ctaText:
-      "Get ready to elevate your health understanding with a personalised doctor's report. Go beyond results and tap into expert insights tailored just for you.",
+      "Book your test on the Medichecks website. We check prices and availability against its own pages.",
     ctaButtonText: "Book",
     aboutText:
-      "routine health check that provides a comprehensive look at your overall well-being. It covers biomarkers to assess organ function, nutritional balance, and potential health risks.",
+      "blood test panel analysed in a UKAS-accredited laboratory, with results in the Medichecks online dashboard.",
     canonicalBase: "https://myhealthcheckup.co.uk/medichecks",
   },
 
@@ -141,9 +140,12 @@ export const providerConfigs: Record<string, ProviderConfig> = {
       },
       {
         title: "UKAS accredited",
-        description: "ISO 15189 & CQC regulated laboratories",
+        description: "ISO 15189 laboratories and CQC-regulated clinics",
       },
-      { title: "Fast results", description: "2-3 working days turnaround" },
+      {
+        title: "Results in 2 to 3 working days",
+        description: "Goodbody Clinic's typical turnaround; not guaranteed",
+      },
       {
         title: "Walk-in available",
         description: "Pre-booked or walk-in appointments",
@@ -164,23 +166,23 @@ export const providerConfigs: Record<string, ProviderConfig> = {
       },
     ],
     whyChoose: {
-      title: "Why choose Goodbody Clinic?",
+      title: "About Goodbody Clinic",
       items: [
         {
-          bold: "Convenient Locations:",
-          text: "Pharmacy clinics across the UK with flexible booking",
+          bold: "Locations:",
+          text: "Pharmacy clinics across the UK, pre-booked or walk-in",
         },
         {
-          bold: "Professional Service:",
-          text: "Trained phlebotomists for comfortable venous blood draw",
+          bold: "Collection:",
+          text: "Trained phlebotomists take a venous blood sample",
         },
         {
-          bold: "Quality Assured:",
-          text: "UKAS-accredited labs and CQC regulated facilities",
+          bold: "Laboratory:",
+          text: "UKAS-accredited laboratories and CQC-regulated clinics",
         },
         {
-          bold: "Expert Guidance:",
-          text: "Clear results with clinical interpretation and support",
+          bold: "Results:",
+          text: "An online portal, with clinical interpretation",
         },
       ],
     },
@@ -192,10 +194,10 @@ export const providerConfigs: Record<string, ProviderConfig> = {
       supportEmail: "info@goodbodyclinic.com",
     },
     ctaText:
-      "Book your test with Goodbody Clinic today for professional venous blood collection at a pharmacy near you. Expert service with fast, reliable results.",
+      "Book your test on the Goodbody Clinic website. We check prices and availability against its own pages.",
     ctaButtonText: "Book",
     aboutText:
-      "blood test with professional venous collection at a Goodbody Clinic pharmacy. All tests are processed in UKAS-accredited laboratories with clinical interpretation.",
+      "blood test panel with a venous blood draw at a Goodbody Clinic pharmacy, analysed in a UKAS-accredited laboratory.",
     canonicalBase: "https://myhealthcheckup.co.uk/goodbody",
   },
 
@@ -205,22 +207,24 @@ export const providerConfigs: Record<string, ProviderConfig> = {
     logo: PROVIDER_LOGO_ASSETS.randox.src,
     turnaround: "3-5 working days",
     badgeText: "Randox Health Test",
+    // Neutral, attributed copy (23/12/2026): the earlier "state-of-the-art",
+    // "cutting-edge" and "world-leading" lines had no named source.
     features: [
       {
-        title: "Modern clinics",
-        description: "State-of-the-art health clinic facilities",
+        title: "Clinic visits",
+        description: "Venous blood draws at Randox Health clinics",
       },
       {
-        title: "Advanced Diagnostics",
-        description: "Cutting-edge laboratory technology",
+        title: "Randox laboratories",
+        description: "Randox analyses samples in its own laboratories",
       },
       {
-        title: "Expert consultation",
-        description: "Healthcare professional review included",
+        title: "Results consultation",
+        description: "Randox states a healthcare professional reviews results",
       },
       {
-        title: "Comprehensive testing",
-        description: "Extensive biomarker analysis",
+        title: "Home kits",
+        description: "Home finger-prick kits for some tests",
       },
     ],
     sampleOptions: [
@@ -228,33 +232,33 @@ export const providerConfigs: Record<string, ProviderConfig> = {
         icon: "clinic",
         title: "Randox Health clinic",
         description:
-          "Visit a state-of-the-art Randox Health clinic for professional venous blood collection in a modern, comfortable setting.",
+          "Visit a Randox Health clinic, where staff take a venous blood sample.",
       },
       {
         icon: "home",
         title: "Home collection kit",
         description:
-          "For select tests, convenient at-home finger-prick collection kits are available with prepaid return postage.",
+          "Some tests offer a home finger-prick kit with prepaid return postage.",
       },
     ],
     whyChoose: {
-      title: "Why choose Randox Health?",
+      title: "About Randox Health",
       items: [
         {
-          bold: "Global Leader:",
-          text: "World-leading diagnostic company with advanced technology",
+          bold: "Clinics:",
+          text: "Venous blood draws at Randox Health clinics",
         },
         {
-          bold: "Modern Facilities:",
-          text: "State-of-the-art clinics across the UK",
+          bold: "Laboratory:",
+          text: "Randox laboratories, which Randox states are ISO certified",
         },
         {
-          bold: "Comprehensive Screening:",
-          text: "In-depth health checks with detailed biomarker analysis",
+          bold: "Turnaround:",
+          text: "Randox lists results in 3 to 5 working days for most tests; not guaranteed",
         },
         {
-          bold: "Expert Care:",
-          text: "Professional consultation and personalised recommendations",
+          bold: "Results:",
+          text: "An online portal, with a consultation",
         },
       ],
     },
@@ -265,10 +269,10 @@ export const providerConfigs: Record<string, ProviderConfig> = {
       supportPhone: "0800 2545 130",
     },
     ctaText:
-      "Book your comprehensive health check at a Randox Health clinic today. Advanced diagnostics with expert consultation and detailed insights.",
+      "Book your test on the Randox Health website. We check prices and availability against its own pages.",
     ctaButtonText: "Book",
     aboutText:
-      "comprehensive health test using advanced diagnostic technology. All tests include professional consultation and detailed health insights.",
+      "blood test panel analysed in Randox laboratories, with results in an online portal.",
     canonicalBase: "https://myhealthcheckup.co.uk/randox",
   },
 
@@ -281,11 +285,11 @@ export const providerConfigs: Record<string, ProviderConfig> = {
     features: [
       {
         title: "At-home phlebotomy",
-        description: "Professional venous blood collection at your home",
+        description: "A phlebotomist takes a venous blood sample at your home",
       },
       {
         title: "Doctor reviewed",
-        description: "All results reviewed by qualified doctors",
+        description: "Lola Health states doctors review all results",
       },
       {
         title: "UKAS-accredited labs",
@@ -293,7 +297,7 @@ export const providerConfigs: Record<string, ProviderConfig> = {
       },
       {
         title: "Mobile app results",
-        description: "Easy-to-use app with personalised insights",
+        description: "Results arrive in the Lola Health app",
       },
     ],
     sampleOptions: [
@@ -301,33 +305,33 @@ export const providerConfigs: Record<string, ProviderConfig> = {
         icon: "home",
         title: "At-home phlebotomy",
         description:
-          "A trained phlebotomist visits your home or workplace to collect a venous blood sample. More comfortable than finger-prick with larger sample volumes.",
+          "A trained phlebotomist visits your home or workplace to take a venous blood sample.",
       },
       {
         icon: "clinic",
         title: "Partner clinic visit",
         description:
-          "Visit a Lola Health partner clinic for professional venous blood collection if preferred.",
+          "Visit a Lola Health partner clinic for a venous blood draw if you prefer.",
       },
     ],
     whyChoose: {
-      title: "Why choose Lola Health?",
+      title: "About Lola Health",
       items: [
         {
-          bold: "Professional At-Home Service:",
-          text: "Trained phlebotomist visits for venous blood draw (not finger-prick)",
+          bold: "Collection:",
+          text: "A trained phlebotomist takes a venous sample at home, not a finger-prick",
         },
         {
-          bold: "UKAS-Accredited Testing:",
+          bold: "Laboratory:",
           text: "UKAS-accredited laboratories (ISO 15189)",
         },
         {
-          bold: "Doctor-Reviewed Results:",
-          text: "Qualified doctors review all results with personalised insights",
+          bold: "Doctor review:",
+          text: "Lola Health states doctors review all results",
         },
         {
-          bold: "Easy App Access:",
-          text: "View results and track health trends via the Lola Health app",
+          bold: "Results:",
+          text: "View current and earlier results in the Lola Health app",
         },
       ],
     },
@@ -338,10 +342,10 @@ export const providerConfigs: Record<string, ProviderConfig> = {
       supportEmail: "support@lolahealth.com",
     },
     ctaText:
-      "Book your at-home blood test with Lola Health today. Professional phlebotomy service with doctor-reviewed results delivered to your app.",
+      "Book your test on the Lola Health website. We check prices and availability against its own pages.",
     ctaButtonText: "Book",
     aboutText:
-      "blood test with professional at-home phlebotomy. All results are processed in UKAS-accredited laboratories (ISO 15189) and reviewed by qualified doctors.",
+      "blood test panel with a venous blood draw at home, analysed in a UKAS-accredited laboratory (ISO 15189).",
     canonicalBase: "https://myhealthcheckup.co.uk/lola-health",
   },
 
@@ -353,8 +357,9 @@ export const providerConfigs: Record<string, ProviderConfig> = {
     badgeText: "London Medical Laboratory Test",
     features: [
       {
-        title: "Same-day results",
-        description: "Express results available for select tests",
+        title: "Express results",
+        description:
+          "London Medical Laboratory lists same-day results for some tests",
       },
       {
         title: "UKAS accredited",
@@ -362,10 +367,10 @@ export const providerConfigs: Record<string, ProviderConfig> = {
       },
       {
         title: "Central London location",
-        description: "Convenient Harley Street clinic",
+        description: "A clinic on Harley Street",
       },
       {
-        title: "Expert analysis",
+        title: "Doctor review",
         description: "Specialist doctor review available",
       },
     ],
@@ -374,33 +379,33 @@ export const providerConfigs: Record<string, ProviderConfig> = {
         icon: "clinic",
         title: "Harley Street clinic",
         description:
-          "Visit the prestigious London Medical Laboratory clinic on Harley Street for professional venous blood collection.",
+          "Visit the London Medical Laboratory clinic on Harley Street for a venous blood draw.",
       },
       {
         icon: "home",
         title: "Home collection service",
         description:
-          "Professional phlebotomist visits your home in Greater London area for convenient blood collection.",
+          "A phlebotomist visits your home in Greater London to take your sample.",
       },
     ],
     whyChoose: {
-      title: "Why choose London Medical Laboratory?",
+      title: "About London Medical Laboratory",
       items: [
         {
-          bold: "Fast Turnaround:",
-          text: "Same-day and next-day results for most tests",
+          bold: "Turnaround:",
+          text: "London Medical Laboratory lists same-day and next-day results for most tests; not guaranteed",
         },
         {
-          bold: "UKAS Accredited:",
-          text: "ISO 15189 certified for quality and accuracy",
+          bold: "Laboratory:",
+          text: "UKAS-accredited to ISO 15189",
         },
         {
-          bold: "Harley Street Location:",
-          text: "Prestigious central London clinic with expert staff",
+          bold: "Clinic:",
+          text: "Harley Street, central London",
         },
         {
-          bold: "Specialist Review:",
-          text: "Option for specialist doctor consultation on results",
+          bold: "Doctor review:",
+          text: "An optional specialist doctor consultation on results",
         },
       ],
     },
@@ -412,10 +417,10 @@ export const providerConfigs: Record<string, ProviderConfig> = {
       supportEmail: "info@londonmedicallaboratory.com",
     },
     ctaText:
-      "Book your test with London Medical Laboratory for fast, accurate results from a UKAS-accredited Harley Street laboratory.",
+      "Book your test on the London Medical Laboratory website. We check prices and availability against its own pages.",
     ctaButtonText: "Book",
     aboutText:
-      "blood test from a prestigious Harley Street laboratory. Fast turnaround with UKAS-accredited analysis and specialist review available.",
+      "blood test panel analysed in London Medical Laboratory's UKAS-accredited laboratory, with optional specialist doctor review.",
     canonicalBase: "https://myhealthcheckup.co.uk/london-medical-laboratory",
   },
 
@@ -428,20 +433,20 @@ export const providerConfigs: Record<string, ProviderConfig> = {
     features: [
       {
         title: "UKAS accredited labs",
-        description:
-          "High-accuracy testing in ISO 15189 accredited laboratories",
+        description: "ISO 15189 accredited laboratories",
       },
       {
         title: "Nationwide coverage",
         description: "Clinic locations available across the UK",
       },
       {
-        title: "Fast turnaround",
-        description: "Results delivered within 2–5 working days",
+        title: "Results in 2 to 5 working days",
+        description: "Clinilabs' typical turnaround; not guaranteed",
       },
       {
-        title: "Wide test range",
-        description: "Comprehensive menu of blood and health tests",
+        title: "Test range",
+        description:
+          "Blood tests for general health, hormones, vitamins and more",
       },
     ],
     sampleOptions: [
@@ -449,27 +454,27 @@ export const providerConfigs: Record<string, ProviderConfig> = {
         icon: "clinic",
         title: "Clinic visit",
         description:
-          "Visit a Clinilabs partner clinic for professional venous blood collection by a trained phlebotomist.",
+          "Visit a Clinilabs partner clinic, where a trained phlebotomist takes a venous blood sample.",
       },
     ],
     whyChoose: {
-      title: "Why choose Clinilabs?",
+      title: "About Clinilabs",
       items: [
         {
-          bold: "Accredited Testing:",
-          text: "ISO 15189 certified laboratories for reliable, accurate results",
+          bold: "Laboratory:",
+          text: "ISO 15189 accredited laboratories",
         },
         {
-          bold: "Broad Test Menu:",
-          text: "Comprehensive range covering health, hormones, vitamins, and more",
+          bold: "Tests:",
+          text: "General health, hormones, vitamins and more",
         },
         {
-          bold: "Nationwide Access:",
-          text: "Clinic locations across the UK for convenient booking",
+          bold: "Clinics:",
+          text: "Partner clinics across the UK",
         },
         {
-          bold: "Fast Results:",
-          text: "Turnaround of 2–5 working days with online result delivery",
+          bold: "Results:",
+          text: "Online results, typically in 2 to 5 working days",
         },
       ],
     },
@@ -479,10 +484,10 @@ export const providerConfigs: Record<string, ProviderConfig> = {
       resultsDelivery: "Secure online portal",
     },
     ctaText:
-      "Book your blood test with Clinilabs today for reliable, accredited results at a clinic near you.",
+      "Book your test on the Clinilabs website. We check prices and availability against its own pages.",
     ctaButtonText: "Book",
     aboutText:
-      "blood test processed in ISO 15189 accredited laboratories. Professional phlebotomy and fast, secure online result delivery.",
+      "blood test panel analysed in ISO 15189 accredited laboratories, with results in a secure online portal.",
     canonicalBase: "https://myhealthcheckup.co.uk/clinilabs",
   },
 
@@ -495,19 +500,20 @@ export const providerConfigs: Record<string, ProviderConfig> = {
     features: [
       {
         title: "Professional phlebotomy",
-        description: "Trained phlebotomists for accurate sample collection",
+        description: "Trained phlebotomists take your sample",
       },
       {
         title: "London-Based",
-        description: "Convenient clinic locations across London",
+        description: "Clinic locations across London",
       },
       {
-        title: "Comprehensive panels",
-        description: "Wide range of blood tests and health checks",
+        title: "Test range",
+        description: "Blood tests and health checks",
       },
       {
-        title: "Fast results",
-        description: "Results delivered within 2–4 working days",
+        title: "Results in 2 to 4 working days",
+        description:
+          "London Health Company's typical turnaround; not guaranteed",
       },
     ],
     sampleOptions: [
@@ -515,27 +521,27 @@ export const providerConfigs: Record<string, ProviderConfig> = {
         icon: "clinic",
         title: "Clinic visit",
         description:
-          "Visit a London Health Company clinic for professional venous blood collection by a trained phlebotomist.",
+          "Visit a London Health Company clinic, where a trained phlebotomist takes a venous blood sample.",
       },
     ],
     whyChoose: {
-      title: "Why choose London Health Company?",
+      title: "About London Health Company",
       items: [
         {
-          bold: "London Convenience:",
-          text: "Multiple clinic locations across London for easy access",
+          bold: "Clinics:",
+          text: "Several clinic locations across London",
         },
         {
-          bold: "Professional Service:",
-          text: "Trained phlebotomists for accurate and comfortable blood collection",
+          bold: "Collection:",
+          text: "Trained phlebotomists take a venous blood sample",
         },
         {
-          bold: "Comprehensive Testing:",
-          text: "Wide range of blood tests and health screening panels",
+          bold: "Tests:",
+          text: "Blood tests and health screening panels",
         },
         {
-          bold: "Fast Turnaround:",
-          text: "Results within 2–4 working days via secure online portal",
+          bold: "Results:",
+          text: "Online results, typically in 2 to 4 working days",
         },
       ],
     },
@@ -545,10 +551,10 @@ export const providerConfigs: Record<string, ProviderConfig> = {
       resultsDelivery: "Online portal delivery",
     },
     ctaText:
-      "Book your blood test with London Health Company for professional phlebotomy and reliable results.",
+      "Book your test on the London Health Company website. We check prices and availability against its own pages.",
     ctaButtonText: "Book",
     aboutText:
-      "blood test with professional venous collection at a London Health Company clinic. Fast, accurate results via secure online portal.",
+      "blood test panel with a venous blood draw at a London Health Company clinic, with results in a secure online portal.",
     canonicalBase: "https://myhealthcheckup.co.uk/london-health-company",
   },
 
@@ -561,19 +567,19 @@ export const providerConfigs: Record<string, ProviderConfig> = {
     features: [
       {
         title: "Clinic-based testing",
-        description: "Professional venous blood collection at clinic locations",
+        description: "Venous blood draws at Medical Diagnosis clinics",
       },
       {
-        title: "Wide test range",
-        description: "Broad menu of diagnostic blood tests and health panels",
+        title: "Test range",
+        description: "Diagnostic blood tests and health panels",
       },
       {
-        title: "Competitive pricing",
-        description: "Affordable private blood testing options",
+        title: "Accredited laboratories",
+        description: "UKAS-accredited partner laboratories",
       },
       {
         title: "Results online",
-        description: "Secure online result delivery within 2–5 working days",
+        description: "Online results, typically in 2 to 5 working days",
       },
     ],
     sampleOptions: [
@@ -581,27 +587,27 @@ export const providerConfigs: Record<string, ProviderConfig> = {
         icon: "clinic",
         title: "Clinic visit",
         description:
-          "Visit a Medical Diagnosis clinic for professional venous blood collection by trained staff.",
+          "Visit a Medical Diagnosis clinic, where trained staff take a venous blood sample.",
       },
     ],
     whyChoose: {
-      title: "Why choose Medical Diagnosis?",
+      title: "About Medical Diagnosis",
       items: [
         {
-          bold: "Broad Test Menu:",
-          text: "Comprehensive range of diagnostic blood tests and health panels",
+          bold: "Tests:",
+          text: "Diagnostic blood tests and health panels",
         },
         {
-          bold: "Competitive Pricing:",
-          text: "Affordable private testing with transparent pricing",
+          bold: "Laboratory:",
+          text: "UKAS-accredited partner laboratories",
         },
         {
-          bold: "Clinic Access:",
-          text: "Professional venous blood collection at clinic locations",
+          bold: "Collection:",
+          text: "Venous blood draws at Medical Diagnosis clinics",
         },
         {
-          bold: "Online Results:",
-          text: "Secure digital delivery of results within 2–5 working days",
+          bold: "Results:",
+          text: "Online results, typically in 2 to 5 working days",
         },
       ],
     },
@@ -612,10 +618,10 @@ export const providerConfigs: Record<string, ProviderConfig> = {
       supportPhone: "020 3538 0930",
     },
     ctaText:
-      "Book your blood test with Medical Diagnosis for professional collection and reliable results at competitive prices.",
+      "Book your test on the Medical Diagnosis website. We check prices and availability against its own pages.",
     ctaButtonText: "Book",
     aboutText:
-      "blood test with professional venous collection at a Medical Diagnosis clinic. Competitive pricing with secure online result delivery.",
+      "blood test panel with a venous blood draw at a Medical Diagnosis clinic, with results in a secure online portal.",
     canonicalBase: "https://myhealthcheckup.co.uk/medical-diagnosis",
   },
 

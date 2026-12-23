@@ -42,9 +42,6 @@ const AccreditedProvidersBar = lazy(
   () => import("@/components/sections/AccreditedProvidersBar"),
 );
 
-const TestimonialCarousel = lazy(
-  () => import("@/components/sections/TestimonialCarousel"),
-);
 const DreamHealthShowcase = lazy(
   () => import("@/components/sections/DreamHealthShowcase"),
 );
@@ -73,9 +70,6 @@ const SectionFallback = () => (
 
 const PartnerShowcaseSkeleton = () => (
   <SectionSkeleton tone="navy" cards={3} minHeight={800} />
-);
-const TestimonialSkeleton = () => (
-  <SectionSkeleton tone="navy" cards={3} minHeight={500} />
 );
 const ClinicHelpSkeleton = () => (
   <SectionSkeleton tone="white" cards={2} minHeight={500} />
@@ -245,16 +239,10 @@ const Index = () => {
             <PartnerShowcaseGrid />
           </Suspense>
 
-          <LazyMount
-            minHeight={500}
-            className="bg-brand-navy"
-            fallback={<TestimonialSkeleton />}
-          >
-            <Suspense fallback={<TestimonialSkeleton />}>
-              <TestimonialCarousel />
-            </Suspense>
-          </LazyMount>
-
+          {/* The "Trusted by users" testimonials were removed on 23/12/2026
+              at the site owner's decision. The quotes had no verifiable
+              source, and the DMCC Act 2024 bans reviews that mislead about
+              who wrote them. Add reviews back only with their source shown. */}
           <LazyMount
             minHeight={500}
             className="bg-white"

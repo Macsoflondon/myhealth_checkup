@@ -13,6 +13,7 @@ export const Route = createFileRoute("/search")({
       description:
         "Search hundreds of private blood tests from UK providers by name, biomarker or category.",
       path: "/search",
+      indexable: false,
     }),
   component: IntelligentSearchPage,
 });

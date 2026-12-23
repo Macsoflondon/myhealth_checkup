@@ -6,7 +6,10 @@ import { join } from "node:path";
  * The homepage section sequence is a standing product decision (project memory
  * "Homepage Order"). On 2026-10-24 the site owner swapped "Trusted by users"
  * and "Why myhealth checkup" and asked for "Featured Partner of the Month" to
- * sit above the section that moved up. This guard fails if any of that drifts.
+ * sit above the section that moved up. On 2026-12-23 the owner removed
+ * "Trusted by users" (unsourced testimonials, DMCC Act 2024), so "Here to
+ * help" now follows the featured partner. This guard fails if any of that
+ * drifts, or if the testimonials come back without a source.
  *
  * Sections are declared as module-level elements (DEFERRED_SECTIONS,
  * DECISION_SECTION) and dropped into the page as placeholders, so the check
@@ -53,7 +56,6 @@ const BODY_ORDER: readonly string[] = [
   "<PartnersGrid />",
   "{DEFERRED_SECTIONS}",
   "<PartnerShowcaseGrid />",
-  "<TestimonialCarousel />",
   "<ClinicAndHelpSection />",
   "{DECISION_SECTION}",
 ];
@@ -83,8 +85,12 @@ describe("homepage section order", () => {
     assertAscending(deferredBlock, DEFERRED_ORDER, "DEFERRED_SECTIONS");
   });
 
-  it("puts the featured partner above the testimonials and the why section after here to help", () => {
+  it("puts the featured partner above here to help and the why section after it", () => {
     assertAscending(pageBody, BODY_ORDER, "the page body");
+  });
+
+  it("keeps the unsourced testimonials off the homepage", () => {
+    expect(homepage).not.toMatch(/<TestimonialCarousel\b/);
   });
 
   it("opens the showcase block with the featured partner wheel", () => {

@@ -19,10 +19,7 @@ export const STATIC_ROUTES = [
   "/compare",
   "/compare/symptoms",
   "/compare/goals",
-  "/search",
-  "/recommendations",
   "/find-test",
-  "/assisted-test-finder",
   "/biomarker-database",
   "/conditions",
 
@@ -41,13 +38,10 @@ export const STATIC_ROUTES = [
   "/popular-tests",
   "/wellness",
   "/sports-performance",
-  "/thyroid",
-  "/hormones",
 
   // Specific top-tier test pages
   "/test/general-health",
   "/test/male-hormones",
-  "/test/vitamin-d",
   "/test/iron-profile",
   "/test/lipid-profile",
   "/test/well-woman",
@@ -56,16 +50,7 @@ export const STATIC_ROUTES = [
   // Provider hubs
   "/trusted-providers",
   "/providers/compare",
-  "/providers/goodbody-clinic",
-  "/goodbody-clinic",
-  "/providers/medichecks",
   "/medichecks/mens-health",
-  "/providers/randox",
-  "/providers/lola-health",
-  "/providers/london-medical-laboratory",
-
-  // Tools
-  "/blood-test-analysis",
 
   // Content / E-E-A-T
   "/how-it-works",
@@ -77,10 +62,8 @@ export const STATIC_ROUTES = [
   "/partners",
   "/blog",
   "/blog/testosterone-levels-by-age",
-  "/blog/total-vs-free-testosterone",
   "/blog/private-blood-test-cost-guide",
   "/blog/ferritin-vs-iron-comparison-guide",
-  "/health-blog",
 
   // Legal / compliance
   "/legal",
@@ -92,7 +75,6 @@ export const STATIC_ROUTES = [
   "/affiliate-disclosure",
   "/fair-trading",
   "/complaints",
-  "/reviews",
 
   // Symptom + goal hubs
   "/compare/symptoms/fatigue",
@@ -109,18 +91,9 @@ export const STATIC_ROUTES = [
   "/tests/blood-tests",
   "/tests/hormones",
   "/tests/thyroid",
-  "/tests/liver",
-  "/tests/kidney-health",
-  "/tests/fertility",
   "/tests/general-health",
-  "/tests/allergy-testing",
-  "/tests/sports-fitness",
-  "/tests/weight-loss-tests",
-  "/tests/longevity-tests",
 
   // Dedicated landings
-  "/mens-health",
-  "/womens-health",
 
   // Biomarker guides
   "/guides",

@@ -43,7 +43,7 @@ const faqCategories = [
     faqs: [
       {
         q: "What is myhealth checkup?",
-        a: "myhealth checkup is the UK's leading comparison platform for private health tests. We help you compare prices, providers, and test options to make informed healthcare decisions.",
+        a: "myhealth checkup is an independent UK platform for comparing private health tests. You can compare prices, biomarkers and providers side by side, then book directly with the provider you choose.",
         popular: true,
       },
       {

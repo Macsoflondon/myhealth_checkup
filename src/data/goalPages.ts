@@ -38,7 +38,7 @@ export const goalPages: GoalPageData[] = [
       },
       {
         name: "Heart Health",
-        why: "Cardiovascular disease remains the UK's leading cause of death — early detection saves lives",
+        why: "Cholesterol and other heart markers show risk factors you can discuss with your GP",
         keyBiomarkers: [
           "Total Cholesterol",
           "LDL",

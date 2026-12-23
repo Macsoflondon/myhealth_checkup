@@ -86,6 +86,7 @@ export const STATIC_ROUTES: ReadonlySet<string> = new Set([
   "/blood-test-analysis",
 
   // Categories
+  "/tests/blood-tests",
   "/tests/cancer",
   "/cancer-screening-compare",
   "/cancer-biomarkers-reference",

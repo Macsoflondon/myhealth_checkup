@@ -207,8 +207,10 @@ export default function CancerComparisonPage() {
                           >
                             {test.provider}
                             <button
+                              type="button"
                               onClick={() => removeFromComparison(test.id)}
                               className="ml-1 hover:text-destructive"
+                              aria-label={`Remove ${test.testName} from comparison`}
                             >
                               ×
                             </button>
@@ -316,7 +318,7 @@ export default function CancerComparisonPage() {
                               </Badge>
                             )}
                           </div>
-                          <div className="flex gap-2">
+                          <div className="flex flex-wrap gap-2">
                             <Button
                               variant={selected ? "destructive" : "outline"}
                               size="sm"

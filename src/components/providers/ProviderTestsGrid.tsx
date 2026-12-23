@@ -1,7 +1,9 @@
+import { useId, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { loadViewPricing, mergeActiveRows } from "@/lib/viewPricing";
 import { getProviderGridTests } from "@/services/provider-grid-tests";
 import { UnifiedTestCard } from "@/components/cards/UnifiedTestCard";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getBranding } from "@/data/providerBranding";
 import { hasStartingPrice } from "@/hooks/usePopularTestsFromDatabase";
@@ -21,6 +23,13 @@ const PROVIDER_ID_DB_MAP: Record<string, string> = {
   "medical-diagnosis": "medical-diagnosis",
 };
 
+// The query returns the most popular tests first. Rendering every card at
+// once (about 230 for Medichecks) built over 22,000 DOM nodes and blocked a
+// mid-range phone's main thread for about 4 seconds, so the grid starts with
+// the first tests and adds more on request.
+const FIRST_TESTS = 24;
+const MORE_TESTS = 24;
+
 interface Props {
   providerSlug: string;
   providerDisplayName: string;
@@ -36,6 +45,13 @@ export const ProviderTestsGrid = ({
   const branding = getBranding(providerDisplayName);
 
   const queryClient = useQueryClient();
+  const gridId = useId();
+  // Kept per provider so moving to another provider's page starts again.
+  const [shownFor, setShownFor] = useState({
+    provider: dbId,
+    count: FIRST_TESTS,
+  });
+  const shown = shownFor.provider === dbId ? shownFor.count : FIRST_TESTS;
   const { data, isLoading } = useQuery({
     queryKey: ["provider-tests-grid", dbId, limit],
     queryFn: async () => {
@@ -77,8 +93,11 @@ export const ProviderTestsGrid = ({
           </p>
         </div>
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 justify-items-center">
-        {data.flatMap((t) => {
+      <div
+        id={gridId}
+        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 justify-items-center"
+      >
+        {data.slice(0, shown).flatMap((t) => {
           const card: ProviderTestCardData = {
             id: t.id,
             provider_id: dbId,
@@ -145,8 +164,28 @@ export const ProviderTestsGrid = ({
           ));
         })}
       </div>
+      {data.length > shown && (
+        <div className="mt-8 flex flex-col items-center gap-3">
+          <p className="text-sm text-slate-600" aria-live="polite">
+            Showing {shown} of {data.length} tests
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            aria-controls={gridId}
+            onClick={() =>
+              setShownFor({ provider: dbId, count: shown + MORE_TESTS })
+            }
+          >
+            {moreLabel(Math.min(MORE_TESTS, data.length - shown))}
+          </Button>
+        </div>
+      )}
     </section>
   );
 };
+
+const moreLabel = (count: number) =>
+  `Show ${count} more ${count === 1 ? "test" : "tests"}`;
 
 export default ProviderTestsGrid;

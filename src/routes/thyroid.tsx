@@ -1,34 +1,16 @@
-import { createFileRoute } from "@tanstack/react-router";
-import {
-  prefetchPublicListing,
-  listingSubcategory,
-} from "@/services/public-listing-prefetch";
-import {
-  CatalogueRouteError,
-  CatalogueRouteNotFound,
-} from "@/components/common/catalogue-route-status";
-import { buildCollectionHead } from "@/lib/seo/route-head";
-import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
-const ThyroidPage = lazy(() => import("@/pages/ThyroidPage"));
-
+/**
+ * /thyroid listed the same tests as /tests/thyroid. The agreed content plan
+ * keeps /tests/thyroid as the listing and /guides/thyroid-test as the hub, so
+ * this address answers 301 (23/12/2026). The query string carries over.
+ */
 export const Route = createFileRoute("/thyroid")({
-  loaderDeps: ({ search }) => ({ subcategory: listingSubcategory(search) }),
-  loader: ({ context, deps, location }) =>
-    prefetchPublicListing(
-      context.queryClient,
-      location.pathname,
-      deps.subcategory,
-    ),
-  errorComponent: CatalogueRouteError,
-  notFoundComponent: CatalogueRouteNotFound,
-
-  head: () =>
-    buildCollectionHead({
-      title: "Compare thyroid blood tests UK | myhealth checkup",
-      description:
-        "Compare UK thyroid blood test prices and panels measuring TSH, FT4, FT3 and antibodies. Check biomarkers, sample collection options and typical result times.",
-      path: "/thyroid",
-    }),
-  component: ThyroidPage,
+  beforeLoad: ({ location }) => {
+    throw redirect({
+      href: `/tests/thyroid${location.searchStr}`,
+      replace: true,
+      statusCode: 301,
+    });
+  },
 });

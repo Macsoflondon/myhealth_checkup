@@ -41,7 +41,7 @@ const healthConditions = [
     description:
       "Comprehensive thyroid function testing for hypo/hyperthyroidism",
     icon: Activity,
-    path: "/thyroid",
+    path: "/tests/thyroid",
     colorHex: "#22c0d4",
   },
   {
@@ -92,7 +92,7 @@ const ConditionsPage = () => {
             subtitle="Specialised testing for specific health conditions and symptoms. Get answers and take control of your health."
           >
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <Link to="/assisted-test-finder" className="w-full sm:w-auto">
+              <Link to="/find-test" className="w-full sm:w-auto">
                 <Button
                   size="lg"
                   className="w-full sm:w-auto bg-[#e70d69] hover:bg-[#e70d69]/90 text-white whitespace-nowrap"

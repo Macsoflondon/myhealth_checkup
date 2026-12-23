@@ -106,17 +106,51 @@ const LINKABLE_PROVIDER_IDS = [
   "clinilabs",
 ] as const;
 
-const isLinkableCategory = (
+export const isLinkableCategory = (
   slug: string | null | undefined,
 ): slug is LinkableCategorySlug =>
   !!slug && (LINKABLE_CATEGORY_SLUGS as readonly string[]).includes(slug);
+
+/**
+ * Categories whose page is not at /tests/<slug>. Heart health and cancer
+ * screening have their own route files at /tests/heart and /tests/cancer,
+ * which the sitemap lists, and fertility moved to /fertility-tests. Linking
+ * to /tests/heart-health instead split one topic across two indexable pages.
+ */
+const CATEGORY_PATHS: Partial<Record<LinkableCategorySlug, string>> = {
+  "heart-health": "/tests/heart",
+  "cancer-screening": "/tests/cancer",
+  fertility: "/fertility-tests",
+};
+
+/** The one address each category's page should be linked and indexed at. */
+export const categoryPath = (slug: LinkableCategorySlug): string =>
+  CATEGORY_PATHS[slug] ?? `/tests/${slug}`;
+
+/**
+ * Guides that explain a category's tests. The content plan pairs each guide
+ * hub with its listing: the listing links here, and the guide's compare
+ * button links back to the listing. Labels read mid-sentence.
+ */
+const CATEGORY_GUIDES: Partial<Record<LinkableCategorySlug, InternalLink[]>> = {
+  thyroid: [{ label: "thyroid test guide", to: "/guides/thyroid-test" }],
+  hormones: [
+    { label: "testosterone test guide", to: "/guides/testosterone-test" },
+    { label: "female hormone test guide", to: "/guides/female-hormone-test" },
+    { label: "cortisol test guide", to: "/guides/cortisol-test" },
+  ],
+};
+
+/** Guide links for a category's listing page, or none. */
+export const getCategoryGuideLinks = (slug: string): InternalLink[] =>
+  isLinkableCategory(slug) ? (CATEGORY_GUIDES[slug] ?? []) : [];
 
 const categoryLabel = (slug: LinkableCategorySlug): string =>
   getCategoryContent(slug)?.name ?? slug.replace(/-/g, " ");
 
 export const getCategoryLink = (slug: string): InternalLink | null =>
   isLinkableCategory(slug)
-    ? { label: categoryLabel(slug), to: `/tests/${slug}` }
+    ? { label: categoryLabel(slug), to: categoryPath(slug) }
     : null;
 
 /** Sibling category pages for a given category slug. */
@@ -127,7 +161,7 @@ export function getRelatedCategoryLinks(
   if (!isLinkableCategory(slug)) return [];
   return RELATED_CATEGORIES[slug].slice(0, limit).map((related) => ({
     label: categoryLabel(related),
-    to: `/tests/${related}`,
+    to: categoryPath(related),
     description: getCategoryContent(related)?.heroSubtitle,
   }));
 }
@@ -149,6 +183,12 @@ export function getProviderLinks(
 }
 
 /** Comparison surfaces: category comparison, goal hubs and symptom hubs. */
+/** The blood tests hub, linked from every related-links block. */
+const BLOOD_TESTS_HUB_LINK: InternalLink = {
+  label: "Compare private blood tests",
+  to: "/tests/blood-tests",
+};
+
 export function getCompareLinks(
   categorySlug?: string | null,
   limit = 5,
@@ -157,10 +197,13 @@ export function getCompareLinks(
 
   if (isLinkableCategory(categorySlug ?? undefined)) {
     const slug = categorySlug as LinkableCategorySlug;
-    links.push({
-      label: `Compare ${labelMidSentence(withoutTestsSuffix(categoryLabel(slug)))} tests across providers`,
-      to: `/compare?category=${slug}`,
-    });
+    links.push(
+      {
+        label: `Compare ${labelMidSentence(withoutTestsSuffix(categoryLabel(slug)))} tests across providers`,
+        to: `/compare?category=${slug}`,
+      },
+      BLOOD_TESTS_HUB_LINK,
+    );
 
     for (const goalSlug of CATEGORY_HUBS[slug].goals) {
       const goal = goalPages.find((g) => g.slug === goalSlug);
@@ -185,6 +228,7 @@ export function getCompareLinks(
   }
 
   links.push(
+    BLOOD_TESTS_HUB_LINK,
     { label: "Compare all providers", to: "/providers/compare" },
     { label: "Compare by goal", to: "/compare/goals" },
     { label: "Compare by symptom", to: "/compare/symptoms" },

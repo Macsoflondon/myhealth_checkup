@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, notFound } from "@tanstack/react-router";
 import {
   prefetchPublicListing,
   listingSubcategory,
@@ -7,7 +7,7 @@ import {
   CatalogueRouteError,
   CatalogueRouteNotFound,
 } from "@/components/common/catalogue-route-status";
-import { buildRouteHead } from "@/lib/seo/route-head";
+import { buildRouteHead, notFoundHead } from "@/lib/seo/route-head";
 import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
 
 const CategoryLandingPage = lazy(() => import("@/pages/CategoryLandingPage"));
@@ -20,22 +20,42 @@ const toLabel = (slug: string): string => {
 
 export const Route = createFileRoute("/tests/$category")({
   loaderDeps: ({ search }) => ({ subcategory: listingSubcategory(search) }),
-  loader: ({ context, deps, location, params }) =>
-    prefetchPublicListing(
+  // An unknown slug is a 404, not an indexable "Category not found" page
+  // titled with whatever was typed into the address.
+  loader: async ({ context, deps, location, params }) => {
+    const [{ getCategoryContent }, { categoryPath, isLinkableCategory }] =
+      await Promise.all([
+        import("@/data/categoryContent"),
+        import("@/lib/internal-links"),
+      ]);
+    const content = getCategoryContent(params.category);
+    if (!content) throw notFound();
+    await prefetchPublicListing(
       context.queryClient,
       location.pathname,
       deps.subcategory,
       params.category,
-    ),
+    );
+    // Aliases such as /tests/men or /tests/cardiac, and /tests/heart-health
+    // beside the /tests/heart page, render a category that lives at another
+    // address. They name that address as canonical so one page is indexed.
+    return {
+      slug: content.slug,
+      canonicalPath: isLinkableCategory(content.slug)
+        ? categoryPath(content.slug)
+        : `/tests/${content.slug}`,
+    };
+  },
   errorComponent: CatalogueRouteError,
   notFoundComponent: CatalogueRouteNotFound,
 
-  head: ({ params }) => {
-    const label = toLabel(params.category);
+  head: ({ loaderData }) => {
+    if (!loaderData) return notFoundHead();
+    const label = toLabel(loaderData.slug);
     return buildRouteHead({
       title: `${label} blood tests compared | myhealth checkup`,
       description: `Compare ${label.toLowerCase()} blood tests from UK providers: biomarkers included, sample methods, turnaround times and prices in GBP.`,
-      path: `/tests/${params.category}`,
+      path: loaderData.canonicalPath,
     });
   },
   component: CategoryLandingPage,

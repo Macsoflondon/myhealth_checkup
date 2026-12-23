@@ -1,8 +1,14 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
+import { CatalogueRouteNotFound } from "@/components/common/catalogue-route-status";
 import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
-import { getProviderName, normalizeProviderId } from "@/constants/providers";
-import { buildTestHead } from "@/lib/seo/route-head";
+import {
+  getProviderName,
+  normalizeProviderId,
+  PROVIDER_NAMES,
+} from "@/constants/providers";
+import { buildTestHead, notFoundHead } from "@/lib/seo/route-head";
 import { fetchTestSeoSummary } from "@/lib/seo/test-seo.functions";
+import type { TestData } from "@/utils/testSlugLookup";
 
 const ProviderTestDetailPage = lazy(
   () => import("@/pages/ProviderTestDetailPage"),
@@ -23,42 +29,83 @@ const humanise = (slug: string) =>
  * HTML carries the full page (name, price, biomarkers, booking details)
  * instead of a loading skeleton that only fills in after the scripts run.
  * The lookup module is imported on demand to keep it out of the startup
- * route bundle; the page component's chunk already shares it. A failed
- * lookup returns null and the page fetches the test in the browser, as it
- * did before.
+ * route bundle; the page component's chunk already shares it.
+ *
+ * "missing" means every query ran and none matched, so the route answers
+ * 404. A lookup that failed is not a miss: it returns no test and the page
+ * fetches it in the browser, as it did before, so an outage never turns
+ * real test pages into 404s.
  */
-const loadTest = async (providerId: string, testId: string) => {
+const loadTest = async (
+  providerId: string,
+  testId: string,
+): Promise<
+  | { status: "found"; test: TestData }
+  | { status: "missing" }
+  | { status: "failed" }
+> => {
   try {
     const { findTestByIdOrSlug } = await import("@/utils/testSlugLookup");
-    return await findTestByIdOrSlug(providerId, testId);
+    const test = await findTestByIdOrSlug(providerId, testId);
+    return test ? { status: "found", test } : { status: "missing" };
   } catch (error) {
     console.error("[provider-test] loader lookup failed", error);
-    return null;
+    return { status: "failed" };
   }
 };
 
 export const Route = createFileRoute("/provider/$providerId/tests/$testId")({
+  // Same rules as the provider page: an alias or upper-case provider id
+  // moves permanently to the canonical one, and an unknown provider is a
+  // 404 without a database round trip.
+  beforeLoad: ({ params }) => {
+    const providerId = normalizeProviderId(params.providerId);
+    if (providerId !== params.providerId) {
+      throw redirect({
+        to: "/provider/$providerId/tests/$testId",
+        params: { providerId, testId: params.testId },
+        statusCode: 301,
+        replace: true,
+      });
+    }
+    if (!Object.prototype.hasOwnProperty.call(PROVIDER_NAMES, providerId)) {
+      throw notFound();
+    }
+  },
   loader: async ({ params }) => {
     const providerId = normalizeProviderId(params.providerId);
-    const [seo, test] = await Promise.all([
+    const [seo, lookup] = await Promise.all([
       fetchTestSeoSummary({ data: { testId: params.testId } }).catch(
         () => null,
       ),
       loadTest(providerId, params.testId),
     ]);
-    return { seo, test };
+    if (lookup.status === "missing") throw notFound();
+    return { seo, test: lookup.status === "found" ? lookup.test : null };
   },
   head: ({ params, loaderData }) =>
-    buildTestHead({
-      providerId: params.providerId,
-      providerName:
-        loaderData?.seo?.providerName || getProviderName(params.providerId),
-      testId: params.testId,
-      testName: loaderData?.seo?.testName ?? humanise(params.testId),
-      priceGbp: loaderData?.seo?.price ?? null,
-      biomarkerCount: loaderData?.seo?.biomarkerCount ?? null,
-    }),
+    !loaderData
+      ? notFoundHead()
+      : buildTestHead({
+          providerId: params.providerId,
+          providerName:
+            loaderData.seo?.providerName || getProviderName(params.providerId),
+          // A test reached by its slug names the id address (the one in the
+          // sitemap and in internal links) as canonical, so the two
+          // addresses never compete as duplicates.
+          testId: loaderData.test?.id ?? params.testId,
+          testName:
+            loaderData.seo?.testName ??
+            loaderData.test?.test_name ??
+            humanise(params.testId),
+          priceGbp: loaderData.seo?.price ?? loaderData.test?.price ?? null,
+          biomarkerCount:
+            loaderData.seo?.biomarkerCount ??
+            loaderData.test?.biomarker_count ??
+            null,
+        }),
   component: ProviderTestRoute,
+  notFoundComponent: CatalogueRouteNotFound,
 });
 
 function ProviderTestRoute() {

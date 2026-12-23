@@ -6,6 +6,6 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
  */
 export const Route = createFileRoute("/find-test/compare")({
   beforeLoad: () => {
-    throw redirect({ to: "/compare", replace: true });
+    throw redirect({ to: "/compare", replace: true, statusCode: 301 });
   },
 });

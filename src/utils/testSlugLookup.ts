@@ -130,6 +130,33 @@ export function matchTestBySlug<T extends SlugMatchRow>(
 /**
  * Finds a test by provider_test_id, UUID id, or slug generated from test_name
  */
+/**
+ * A lookup that could not run (network, timeout, database error), as opposed
+ * to one that ran and found nothing. Callers must not treat it as a miss:
+ * the route would answer 404 for a real test during an outage.
+ */
+export class TestLookupError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "TestLookupError";
+  }
+}
+
+/** PostgREST's "no rows" (or "more than one row") answer to single(). */
+const NO_SINGLE_ROW = "PGRST116";
+
+const throwIfFailed = (
+  error: { code?: string; message?: string } | null,
+): void => {
+  if (error && error.code !== NO_SINGLE_ROW) {
+    throw new TestLookupError(error.message || "Test lookup failed");
+  }
+};
+
+/**
+ * Returns the test, or null only when every query ran and none matched.
+ * Throws TestLookupError when any query failed.
+ */
 async function findRawTestByIdOrSlug(
   providerId: string,
   testId: string,
@@ -139,13 +166,14 @@ async function findRawTestByIdOrSlug(
   const uuidRegex =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   if (uuidRegex.test(testId)) {
-    const { data: uuidMatch } = await supabase
+    const { data: uuidMatch, error: uuidError } = await supabase
       .from("provider_tests")
       .select(SELECT_FIELDS)
       .eq("provider_id", providerId)
       .eq("id", testId)
       .eq("is_active", true)
       .maybeSingle();
+    throwIfFailed(uuidError);
 
     if (uuidMatch) {
       return parseTestData(uuidMatch);
@@ -153,13 +181,14 @@ async function findRawTestByIdOrSlug(
   }
 
   // Exact match on provider_test_id
-  const { data: exactMatch } = await supabase
+  const { data: exactMatch, error: exactError } = await supabase
     .from("provider_tests")
     .select(SELECT_FIELDS)
     .eq("provider_id", providerId)
     .eq("provider_test_id", testId)
     .eq("is_active", true)
     .maybeSingle();
+  throwIfFailed(exactError);
 
   if (exactMatch) {
     return parseTestData(exactMatch);
@@ -170,13 +199,14 @@ async function findRawTestByIdOrSlug(
 
   // Try each variation against provider_test_id
   for (const variation of variations) {
-    const { data: variationMatch } = await supabase
+    const { data: variationMatch, error: variationError } = await supabase
       .from("provider_tests")
       .select(SELECT_FIELDS)
       .eq("provider_id", providerId)
       .eq("provider_test_id", variation)
       .eq("is_active", true)
       .single();
+    throwIfFailed(variationError);
 
     if (variationMatch) {
       return parseTestData(variationMatch);
@@ -184,11 +214,12 @@ async function findRawTestByIdOrSlug(
   }
 
   // Fallback: match by slug generated from test_name
-  const { data: allTests } = await supabase
+  const { data: allTests, error: allError } = await supabase
     .from("provider_tests")
     .select(SELECT_FIELDS)
     .eq("provider_id", providerId)
     .eq("is_active", true);
+  throwIfFailed(allError);
 
   if (allTests) {
     const match = matchTestBySlug(testId, allTests);

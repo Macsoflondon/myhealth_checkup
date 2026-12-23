@@ -14,12 +14,18 @@ interface RouteHeadInput {
   readonly title: string;
   /** Meta description, under 160 characters. */
   readonly description: string;
-  /** Absolute path beginning with a slash, e.g. "/thyroid". */
+  /** Absolute path beginning with a slash, e.g. "/tests/thyroid". */
   readonly path: string;
   /** Open Graph type; defaults to "website". */
   readonly type?: "website" | "article";
   /** Absolute https share image (1200x630) for og:image and twitter:image. */
   readonly image?: { readonly url: string; readonly alt: string };
+  /**
+   * False for pages that only show results built from the visitor's own
+   * input (search, quiz answers, picked tests): crawlers follow their links
+   * but never index them. Keep such pages out of the sitemap too.
+   */
+  readonly indexable?: boolean;
 }
 
 type HeadMetaEntry = {
@@ -65,6 +71,7 @@ export const buildRouteHead = ({
   path,
   type = "website",
   image,
+  indexable = true,
 }: RouteHeadInput) => {
   const title = withBrand(rawTitle);
   const url = canonicalUrl(path);
@@ -91,13 +98,47 @@ export const buildRouteHead = ({
       { name: "twitter:card", content: "summary_large_image" },
       { property: "og:locale", content: "en_GB" },
       ...imageMeta,
+      ...(indexable ? [] : [{ name: "robots", content: "noindex, follow" }]),
     ];
 
   return {
     meta,
     links: [{ rel: "canonical", href: url }],
+    scripts: breadcrumbScripts(title, url),
   };
 };
+
+/**
+ * Home > page BreadcrumbList for the server-rendered head, so every route
+ * built here carries one (the content plan asks for it on every page).
+ * Only real URLs are listed: the homepage and the page itself.
+ */
+function breadcrumbScripts(title: string, url: string) {
+  if (url === SITE_URL) return [];
+  const name = title.split(" | ")[0]?.trim() || title;
+  return [
+    {
+      type: "application/ld+json",
+      children: serializeJsonLd(
+        buildBreadcrumbSchema([
+          { name: "Home", url: SITE_URL },
+          { name, url },
+        ]),
+      ),
+    },
+  ];
+}
+
+/**
+ * Head for a route whose loader found nothing to show. The response is a
+ * 404, and the page must never be indexed under the requested address.
+ */
+export const notFoundHead = () => ({
+  meta: [
+    { title: withBrand("Page not found (404)") },
+    { name: "robots", content: "noindex, follow" },
+  ],
+});
 
 /**
  * Head metadata for private, non-indexable routes (auth, account dashboards).
@@ -136,6 +177,7 @@ export const buildArticleHead = ({
   return {
     ...base,
     scripts: [
+      ...base.scripts,
       {
         type: "application/ld+json",
         children: serializeJsonLd({
@@ -288,10 +330,11 @@ export const buildTestHead = ({
         ? shortTitle
         : `${displayName.slice(0, 38).trimEnd()}… | myhealth checkup`;
   const fullDescription = `Compare ${displayName} from ${providerName} with UK providers. Check prices, biomarkers, sample collection options and typical result times.`;
+  // The content plan caps meta descriptions below 155 characters.
   const description =
-    fullDescription.length <= 160
+    fullDescription.length < 155
       ? fullDescription
-      : `${fullDescription.slice(0, 159).replace(/\s+\S*$/, "")}…`;
+      : `${fullDescription.slice(0, 153).replace(/\s+\S*$/, "")}…`;
   const base = buildRouteHead({ title, description, path });
 
   return {

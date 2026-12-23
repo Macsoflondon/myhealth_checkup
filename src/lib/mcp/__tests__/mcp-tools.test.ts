@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ToolContext } from "@lovable.dev/mcp-js";
 
 type Result = {
@@ -122,10 +122,17 @@ const run = (tool: { handler: unknown }, args: unknown, c = ctx()) =>
   (tool.handler as Handler)(args, c);
 
 beforeEach(() => {
+  // publishableKey() throws when no key is set, and CI sets none. The client
+  // is mocked above, so any non-empty value will do.
+  vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "test-publishable-key");
   state.calls = [];
   state.tables = {};
   state.rpc = {};
   state.rpcCalls = [];
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 describe("shared helpers", () => {

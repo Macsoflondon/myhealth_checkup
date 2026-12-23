@@ -6,6 +6,6 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
  */
 export const Route = createFileRoute("/find-test/recommendations")({
   beforeLoad: () => {
-    throw redirect({ to: "/find-test", replace: true });
+    throw redirect({ to: "/find-test", replace: true, statusCode: 301 });
   },
 });

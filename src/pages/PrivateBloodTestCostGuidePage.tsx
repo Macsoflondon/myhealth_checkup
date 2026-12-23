@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { BASE_URL } from "@/lib/seo";
 
 const SLUG = "private-blood-test-cost-guide";
-const TITLE = "How Much Does a Private Blood Test Cost in the UK?";
+const TITLE = "Private blood test cost in the UK";
 const DESCRIPTION =
   "Independent 2026 UK price guide to private blood tests. Compare entry-level, standard and comprehensive panel costs across Medichecks, Randox, Goodbody and more.";
 const CANONICAL = `${BASE_URL}/blog/${SLUG}`;

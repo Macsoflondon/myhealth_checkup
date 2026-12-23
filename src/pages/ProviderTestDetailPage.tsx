@@ -44,7 +44,12 @@ export default function ProviderTestDetailPage({
     let cancelled = false;
     const fetchTest = async () => {
       setLoading(true);
-      const data = await findTestByIdOrSlug(providerId, testId);
+      let data: Awaited<ReturnType<typeof findTestByIdOrSlug>> = null;
+      try {
+        data = await findTestByIdOrSlug(providerId, testId);
+      } catch (error) {
+        console.error("[provider-test] lookup failed", error);
+      }
       if (cancelled) return;
       setTest(data);
       setLoading(false);

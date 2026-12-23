@@ -13,6 +13,10 @@ export const Route = createFileRoute("/hidden-gap-detector")({
       description:
         "Find the biomarkers your current blood test panel leaves out, and see which UK tests cover them.",
       path: "/hidden-gap-detector",
+      // The tool needs a signed-in account, and public accounts have been
+      // off since 8 December 2026, so visitors cannot use it. Keep it out
+      // of search until accounts return.
+      indexable: false,
     }),
   component: HiddenGapDetectorPage,
 });

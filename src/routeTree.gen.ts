@@ -122,6 +122,7 @@ import { Route as TestMaleHormonesRouteImport } from './routes/test.male-hormone
 import { Route as TestVitaminDRouteImport } from './routes/test.vitamin-d'
 import { Route as TestWellWomanRouteImport } from './routes/test.well-woman'
 import { Route as TestsCategoryRouteImport } from './routes/tests.$category'
+import { Route as TestsBloodTestsRouteImport } from './routes/tests.blood-tests'
 import { Route as TestsCancerRouteImport } from './routes/tests.cancer'
 import { Route as TestsDiabetesRouteImport } from './routes/tests.diabetes'
 import { Route as TestsFertilityRouteImport } from './routes/tests.fertility'
@@ -721,6 +722,11 @@ const TestsCategoryRoute = TestsCategoryRouteImport.update({
   path: '/tests/$category',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TestsBloodTestsRoute = TestsBloodTestsRouteImport.update({
+  id: '/tests/blood-tests',
+  path: '/tests/blood-tests',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TestsCancerRoute = TestsCancerRouteImport.update({
   id: '/tests/cancer',
   path: '/tests/cancer',
@@ -928,6 +934,7 @@ export interface FileRoutesByFullPath {
   '/test/vitamin-d': typeof TestVitaminDRoute
   '/test/well-woman': typeof TestWellWomanRoute
   '/tests/$category': typeof TestsCategoryRoute
+  '/tests/blood-tests': typeof TestsBloodTestsRoute
   '/tests/cancer': typeof TestsCancerRoute
   '/tests/diabetes': typeof TestsDiabetesRoute
   '/tests/fertility': typeof TestsFertilityRoute
@@ -1063,6 +1070,7 @@ export interface FileRoutesByTo {
   '/test/vitamin-d': typeof TestVitaminDRoute
   '/test/well-woman': typeof TestWellWomanRoute
   '/tests/$category': typeof TestsCategoryRoute
+  '/tests/blood-tests': typeof TestsBloodTestsRoute
   '/tests/cancer': typeof TestsCancerRoute
   '/tests/diabetes': typeof TestsDiabetesRoute
   '/tests/fertility': typeof TestsFertilityRoute
@@ -1200,6 +1208,7 @@ export interface FileRoutesById {
   '/test/vitamin-d': typeof TestVitaminDRoute
   '/test/well-woman': typeof TestWellWomanRoute
   '/tests/$category': typeof TestsCategoryRoute
+  '/tests/blood-tests': typeof TestsBloodTestsRoute
   '/tests/cancer': typeof TestsCancerRoute
   '/tests/diabetes': typeof TestsDiabetesRoute
   '/tests/fertility': typeof TestsFertilityRoute
@@ -1338,6 +1347,7 @@ export interface FileRouteTypes {
     | '/test/vitamin-d'
     | '/test/well-woman'
     | '/tests/$category'
+    | '/tests/blood-tests'
     | '/tests/cancer'
     | '/tests/diabetes'
     | '/tests/fertility'
@@ -1473,6 +1483,7 @@ export interface FileRouteTypes {
     | '/test/vitamin-d'
     | '/test/well-woman'
     | '/tests/$category'
+    | '/tests/blood-tests'
     | '/tests/cancer'
     | '/tests/diabetes'
     | '/tests/fertility'
@@ -1609,6 +1620,7 @@ export interface FileRouteTypes {
     | '/test/vitamin-d'
     | '/test/well-woman'
     | '/tests/$category'
+    | '/tests/blood-tests'
     | '/tests/cancer'
     | '/tests/diabetes'
     | '/tests/fertility'
@@ -1745,6 +1757,7 @@ export interface RootRouteChildren {
   TestVitaminDRoute: typeof TestVitaminDRoute
   TestWellWomanRoute: typeof TestWellWomanRoute
   TestsCategoryRoute: typeof TestsCategoryRoute
+  TestsBloodTestsRoute: typeof TestsBloodTestsRoute
   TestsCancerRoute: typeof TestsCancerRoute
   TestsDiabetesRoute: typeof TestsDiabetesRoute
   TestsFertilityRoute: typeof TestsFertilityRoute
@@ -2573,6 +2586,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TestsCategoryRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tests/blood-tests': {
+      id: '/tests/blood-tests'
+      path: '/tests/blood-tests'
+      fullPath: '/tests/blood-tests'
+      preLoaderRoute: typeof TestsBloodTestsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tests/cancer': {
       id: '/tests/cancer'
       path: '/tests/cancer'
@@ -2841,6 +2861,7 @@ const rootRouteChildren: RootRouteChildren = {
   TestVitaminDRoute: TestVitaminDRoute,
   TestWellWomanRoute: TestWellWomanRoute,
   TestsCategoryRoute: TestsCategoryRoute,
+  TestsBloodTestsRoute: TestsBloodTestsRoute,
   TestsCancerRoute: TestsCancerRoute,
   TestsDiabetesRoute: TestsDiabetesRoute,
   TestsFertilityRoute: TestsFertilityRoute,
