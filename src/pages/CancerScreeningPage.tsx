@@ -1,5 +1,5 @@
 import { DbCategoryPage } from "@/components/category/DbCategoryPage";
-import { Shield, Heart, Users } from "lucide-react";
+import { Search, Info, FileText } from "lucide-react";
 
 const CancerScreeningPage = () => (
   <DbCategoryPage
@@ -10,7 +10,7 @@ const CancerScreeningPage = () => (
     seoKeywords="cancer screening, prostate cancer test, bowel cancer screening, breast cancer markers, multi-cancer detection"
     canonicalUrl="https://myhealthcheckup.co.uk/tests/cancer"
     headline="Cancer screening tests"
-    subtitle="Comprehensive cancer screening for early detection and peace of mind. Regular screening saves lives."
+    subtitle="Compare private cancer screening tests from UK providers, from PSA (prostate-specific antigen) blood tests to bowel screening kits. A result can prompt a conversation with your GP, but no single test confirms or rules out cancer."
     searchPlaceholder="Search by cancer type or marker — e.g. 'PSA', 'ovarian'"
     trustStats={[
       { value: "28,000+", label: "Tests compared" },
@@ -18,22 +18,25 @@ const CancerScreeningPage = () => (
       { value: "6+", label: "Trusted providers" },
     ]}
     filters={["All"]}
-    benefitsTitle="Why choose cancer screening?"
+    benefitsTitle="What cancer screening tests can show"
     benefits={[
       {
-        icon: Shield,
-        title: "Early detection",
-        description: "Catch cancer early when treatment is most effective",
+        icon: Search,
+        title: "Early signs",
+        description:
+          "Some tests look for markers that can rise before symptoms appear, so you can take a raised result to your GP sooner.",
       },
       {
-        icon: Heart,
-        title: "Peace of mind",
-        description: "Regular screening provides reassurance about your health",
+        icon: Info,
+        title: "Known limits",
+        description:
+          "Tumour markers, proteins that some cancers release into the blood, can also rise for harmless reasons. A normal result does not exclude cancer.",
       },
       {
-        icon: Users,
-        title: "Expert care",
-        description: "Results reviewed by qualified healthcare professionals",
+        icon: FileText,
+        title: "Who reads your results",
+        description:
+          "Each provider sets out who reviews your results and whether a doctor's comment is included. Check the test page before you book.",
       },
     ]}
     breadcrumbs={[

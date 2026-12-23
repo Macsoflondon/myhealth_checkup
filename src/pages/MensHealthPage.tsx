@@ -10,7 +10,7 @@ const MensHealthPage = () => (
     seoKeywords="men's health tests, testosterone test, prostate PSA test, male hormones, erectile dysfunction test, well man test"
     canonicalUrl="https://myhealthcheckup.co.uk/tests/mens-health"
     headline="Men's health tests"
-    subtitle="Comprehensive male health screening including testosterone, prostate health, erectile dysfunction, and complete wellness testing tailored for men's unique health needs."
+    subtitle="Compare men's health blood tests from UK providers, covering testosterone, PSA (prostate-specific antigen) and general health markers. Testosterone peaks in the morning, so check each provider's collection advice before you book."
     searchPlaceholder="Search by symptom or test — e.g. 'testosterone', 'prostate'"
     trustStats={[
       { value: "50,000+", label: "Tests compared" },
@@ -18,22 +18,25 @@ const MensHealthPage = () => (
       { value: "6", label: "Trusted providers" },
     ]}
     filters={["All"]}
-    benefitsTitle="Why choose men's health testing?"
+    benefitsTitle="What men's health tests measure"
     benefits={[
       {
         icon: Shield,
-        title: "Early detection",
-        description: "Identify health issues before symptoms develop",
+        title: "Testosterone",
+        description:
+          "Tests report total testosterone and often free testosterone, the share your body can use. Low levels can cause tiredness and low libido.",
       },
       {
         icon: Activity,
-        title: "Optimise performance",
-        description: "Maximise energy, strength, and overall male vitality",
+        title: "Prostate checks",
+        description:
+          "PSA can rise with prostate cancer, but also with an enlarged prostate, an infection or recent cycling. Discuss a raised result with your GP.",
       },
       {
         icon: Users,
-        title: "Preventive care",
-        description: "Take control of your health with proactive screening",
+        title: "Wider health markers",
+        description:
+          "Many men's panels add cholesterol, HbA1c (average blood sugar) and liver function, so one sample covers several checks.",
       },
     ]}
     breadcrumbs={[{ label: "Home", href: "/" }, { label: "Men's Health" }]}

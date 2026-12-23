@@ -52,7 +52,11 @@ export const CategoryStatusShell: React.FC<ShellProps> = ({
         <section className="py-12 sm:py-16 px-4 sm:px-6 lg:px-12 xl:px-16 bg-[#08122b] min-h-[60vh]">
           <div className="max-w-6xl mx-auto">{children}</div>
         </section>
-        <CategoryPageBottom benefitsTitle={benefitsTitle} benefits={benefits} />
+        <CategoryPageBottom
+          benefitsTitle={benefitsTitle}
+          topic={pillLabel}
+          benefits={benefits}
+        />
       </main>
       <Footer />
     </div>

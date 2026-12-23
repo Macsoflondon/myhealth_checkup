@@ -10,7 +10,7 @@ const WomensHealthPage = () => (
     seoKeywords="women's health tests, hormone test, fertility test, menopause test, PCOS test, well woman test"
     canonicalUrl="https://myhealthcheckup.co.uk/tests/womens-health"
     headline="Women's health tests"
-    subtitle="Comprehensive female health screening — hormones, fertility, menopause, and PCOS — designed for women's unique needs."
+    subtitle="Compare women's health blood tests from UK providers, covering hormones, fertility, menopause and PCOS (polycystic ovary syndrome). Each listing shows the biomarkers included, the price and how you give your sample."
     searchPlaceholder="Search by symptom or test — e.g. 'irregular periods', 'menopause'"
     trustStats={[
       { value: "50,000+", label: "Tests compared" },
@@ -18,22 +18,25 @@ const WomensHealthPage = () => (
       { value: "6", label: "Trusted providers" },
     ]}
     filters={["All"]}
-    benefitsTitle="Why choose women's health testing?"
+    benefitsTitle="What women's health tests measure"
     benefits={[
       {
         icon: Heart,
-        title: "Hormone balance",
-        description: "Early detection of women's health conditions",
+        title: "Hormone levels",
+        description:
+          "Tests measure oestradiol and the hormones that control ovulation, FSH (follicle-stimulating hormone) and LH (luteinising hormone). Levels change across your cycle and around menopause.",
       },
       {
         icon: Baby,
         title: "Fertility planning",
-        description: "Comprehensive fertility and reproductive health insights",
+        description:
+          "AMH (anti-Müllerian hormone) gives an estimate of your egg reserve. It cannot predict whether you will conceive.",
       },
       {
         icon: Users,
-        title: "Lifelong wellness",
-        description: "Monitor and optimise health throughout every life stage",
+        title: "Timing matters",
+        description:
+          "Some hormone tests need a sample on a set day of your cycle. Check the provider's instructions before you book.",
       },
     ]}
     breadcrumbs={[{ label: "Home", href: "/" }, { label: "Women's Health" }]}

@@ -37,18 +37,21 @@ const SEO = {
 const HERO_BENEFITS = [
   {
     icon: Star,
-    title: "Trusted by thousands",
-    description: "Our highest-rated tests chosen by customers across the UK",
+    title: "Providers' own picks",
+    description:
+      "Each provider decides which tests it features as popular. We show those picks side by side.",
   },
   {
     icon: TrendingUp,
-    title: "Comprehensive insights",
-    description: "Thorough biomarker panels for a complete health picture",
+    title: "Full biomarker lists",
+    description:
+      "Each card shows how many biomarkers a test covers, so you can compare panels of different sizes.",
   },
   {
     icon: Shield,
     title: "Accredited labs",
-    description: "All tests processed by UKAS-accredited laboratories",
+    description:
+      "Listed providers use laboratories accredited by UKAS, the United Kingdom Accreditation Service.",
   },
 ] as const;
 
@@ -76,7 +79,8 @@ const StatusShell: React.FC<{ children: React.ReactNode }> = ({ children }) => (
           <div className="max-w-6xl mx-auto">{children}</div>
         </section>
         <CategoryPageBottom
-          benefitsTitle="Why choose our most popular tests?"
+          topic="Most popular tests"
+          benefitsTitle="How we choose these tests"
           benefits={[HERO_BENEFITS[0], HERO_BENEFITS[1], HERO_BENEFITS[2]]}
         />
       </main>
@@ -222,7 +226,7 @@ const MostPopularTestsPage = () => {
       canonicalUrl={SEO.canonical}
       pillLabel="Most popular"
       headline="Most popular tests"
-      subtitle="Compare the best-selling health tests from trusted UK providers, chosen by thousands of customers."
+      subtitle="Compare the tests UK providers feature as popular on their own websites, with full biomarker lists, prices and typical turnaround times."
       searchPlaceholder="Search popular tests..."
       trustStats={[
         { value: "50,000+", label: "Customers served" },
@@ -232,24 +236,25 @@ const MostPopularTestsPage = () => {
       filters={filters}
       tests={tests}
       categoryAccent="Most popular tests"
-      benefitsTitle="Why choose our most popular tests?"
+      benefitsTitle="How we choose these tests"
       benefits={[
         {
           icon: Star,
-          title: "Trusted by thousands",
+          title: "Providers' own picks",
           description:
-            "Our highest-rated tests chosen by customers across the UK",
+            "Each provider decides which tests it features as popular. We show those picks side by side.",
         },
         {
           icon: TrendingUp,
-          title: "Comprehensive insights",
+          title: "Full biomarker lists",
           description:
-            "Thorough biomarker panels for a complete health picture",
+            "Each card shows how many biomarkers a test covers, so you can compare panels of different sizes.",
         },
         {
           icon: Shield,
           title: "Accredited labs",
-          description: "All tests processed by UKAS-accredited laboratories",
+          description:
+            "Listed providers use laboratories accredited by UKAS, the United Kingdom Accreditation Service.",
         },
       ]}
       breadcrumbs={[{ label: "Home", href: "/" }, { label: "Popular tests" }]}

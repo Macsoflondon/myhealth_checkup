@@ -10,7 +10,7 @@ const SportsPerformancePage = () => (
     seoKeywords="fitness health tests, bodybuilding blood tests, athletic blood tests, sports nutrition testing, recovery markers"
     canonicalUrl="https://myhealthcheckup.co.uk/sports-performance"
     headline="Sports and fitness tests"
-    subtitle="Optimise athletic performance with comprehensive biomarker analysis — nutrition, recovery and fitness markers."
+    subtitle="Compare blood tests for active people from UK providers, covering iron, vitamin D, hormones and muscle markers such as CK (creatine kinase), an enzyme that rises after hard training."
     searchPlaceholder="Search by sport or goal — e.g. 'marathon', 'muscle recovery'"
     trustStats={[
       { value: "62,000+", label: "Tests compared" },
@@ -18,22 +18,25 @@ const SportsPerformancePage = () => (
       { value: "6", label: "Trusted providers" },
     ]}
     filters={["All"]}
-    benefitsTitle="Why choose sports-fitness health testing?"
+    benefitsTitle="What sports blood tests measure"
     benefits={[
       {
         icon: Zap,
-        title: "Peak performance",
-        description: "Monitor biomarkers crucial for competitive advantage",
+        title: "Nutrition markers",
+        description:
+          "Ferritin (your iron stores), vitamin D and B12 show whether low stores could explain tiredness in training.",
       },
       {
         icon: Activity,
-        title: "Recovery optimisation",
-        description: "Track markers that impact recovery and adaptation",
+        title: "Recovery markers",
+        description:
+          "Hard exercise in the days before a test can raise CK and cortisol, so check the provider's preparation advice.",
       },
       {
         icon: TrendingUp,
-        title: "Competitive edge",
-        description: "Data-driven insights to optimise training",
+        title: "Compare like with like",
+        description:
+          "Testing at the same point in your training cycle makes one result easier to compare with the next.",
       },
     ]}
     breadcrumbs={[

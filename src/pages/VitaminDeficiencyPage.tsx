@@ -10,7 +10,7 @@ const VitaminDeficiencyPage = () => (
     seoKeywords="vitamin deficiency test, vitamin D test, B12 test, iron studies, folate test"
     canonicalUrl="https://myhealthcheckup.co.uk/tests/vitamins"
     headline="Vitamin and mineral tests"
-    subtitle="Identify hidden vitamin deficiencies affecting your energy, immunity and wellbeing."
+    subtitle="Compare vitamin and mineral blood tests from UK providers, covering vitamin D, B12, folate, iron and ferritin, the protein that stores iron in your body."
     searchPlaceholder="Search by nutrient — e.g. 'vitamin D', 'B12'"
     trustStats={[
       { value: "33,000+", label: "Tests compared" },
@@ -18,22 +18,25 @@ const VitaminDeficiencyPage = () => (
       { value: "6", label: "Trusted providers" },
     ]}
     filters={["All"]}
-    benefitsTitle="Why test for vitamin deficiencies?"
+    benefitsTitle="What vitamin tests can show"
     benefits={[
       {
         icon: Zap,
-        title: "Boost energy",
-        description: "Address fatigue from B12, iron and vitamin D deficiency",
+        title: "Possible causes of tiredness",
+        description:
+          "Low iron, B12 or vitamin D can cause fatigue. A test shows whether your levels sit within the reference range.",
       },
       {
         icon: Shield,
-        title: "Strengthen immunity",
-        description: "Vitamins C, D and zinc support a strong immune system",
+        title: "Before you supplement",
+        description:
+          "A baseline result helps you and your GP decide whether a supplement makes sense, and at what dose.",
       },
       {
         icon: Sun,
-        title: "Improve mood",
-        description: "Vitamin D, B12 and folate support mental wellbeing",
+        title: "Track change",
+        description:
+          "A repeat test after a few months shows whether diet changes or supplements have raised your levels.",
       },
     ]}
     breadcrumbs={[{ label: "Home", href: "/" }, { label: "Vitamins" }]}

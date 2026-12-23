@@ -27,23 +27,25 @@ const WellnessPage = () => {
           { value: "6", label: "Trusted providers" },
         ]}
         filters={["All"]}
-        benefitsTitle="Why choose wellness testing?"
+        benefitsTitle="What general health tests cover"
         benefits={[
           {
             icon: ShieldCheck,
-            title: "Early insight",
-            description: "Spot changes in key markers before symptoms appear",
+            title: "Broad health check",
+            description:
+              "A general panel checks your liver, kidneys, cholesterol and blood count from one sample.",
           },
           {
             icon: Activity,
             title: "Track progress",
             description:
-              "Monitor how lifestyle changes affect your results over time",
+              "Repeat the same panel to see how changes to diet, sleep or exercise show up in your results.",
           },
           {
             icon: HeartPulse,
-            title: "Preventative care",
-            description: "Build a clearer picture of your long-term health",
+            title: "Reference ranges",
+            description:
+              "Each result sits beside a reference range, the span of values found in most healthy adults.",
           },
         ]}
         breadcrumbs={[
@@ -65,7 +67,7 @@ const WellnessPage = () => {
       seoKeywords="wellness blood tests, health screening, liver test, kidney test, cholesterol test, vitamin test"
       canonicalUrl="https://myhealthcheckup.co.uk/wellness"
       headline="General health tests"
-      subtitle="Compare wellness and preventative blood tests from accredited UK providers — full biomarker lists, transparent pricing and typical turnaround times."
+      subtitle="Compare general health and preventative blood tests from accredited UK providers. Each listing shows the full biomarker list, the price and the typical turnaround time."
       searchPlaceholder="Search by symptom or test — e.g. 'cholesterol', 'vitamin D'"
       trustStats={[
         { value: "50,000+", label: "Tests compared" },
@@ -73,23 +75,25 @@ const WellnessPage = () => {
         { value: "6", label: "Trusted providers" },
       ]}
       filters={["All"]}
-      benefitsTitle="Why choose wellness testing?"
+      benefitsTitle="What general health tests cover"
       benefits={[
         {
           icon: ShieldCheck,
-          title: "Early insight",
-          description: "Spot changes in key markers before symptoms appear",
+          title: "Broad health check",
+          description:
+            "A general panel checks your liver, kidneys, cholesterol and blood count from one sample.",
         },
         {
           icon: Activity,
           title: "Track progress",
           description:
-            "Monitor how lifestyle changes affect your results over time",
+            "Repeat the same panel to see how changes to diet, sleep or exercise show up in your results.",
         },
         {
           icon: HeartPulse,
-          title: "Preventative care",
-          description: "Build a clearer picture of your long-term health",
+          title: "Reference ranges",
+          description:
+            "Each result sits beside a reference range, the span of values found in most healthy adults.",
         },
       ]}
       breadcrumbs={[
