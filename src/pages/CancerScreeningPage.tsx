@@ -6,7 +6,7 @@ const CancerScreeningPage = () => (
     canonicalCategory="cancer-screening"
     seoTitle="Cancer screening | myhealth checkup"
     pillLabel="Cancer screening"
-    seoDescription="Compare cancer screening tests from leading UK providers. Prostate, bowel, breast, cervical cancer testing and early detection."
+    seoDescription="Compare cancer screening tests from accredited UK providers: prostate, bowel, breast and cervical cancer tests."
     seoKeywords="cancer screening, prostate cancer test, bowel cancer screening, breast cancer markers, multi-cancer detection"
     canonicalUrl="https://myhealthcheckup.co.uk/tests/cancer"
     headline="Cancer screening tests"

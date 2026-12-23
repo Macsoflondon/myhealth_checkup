@@ -12,36 +12,27 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Shield, Award, Users, TrendingUp } from "lucide-react";
 const PartnersPage = () => {
+  // One alphabetical list with no tiers (23/12/2026). Tier names such as
+  // "Premium Partners" implied a ranking or paid status, and the platform has
+  // no pay-to-rank.
   const partnerTiers = [
     {
-      name: "Premium Partners",
-      description:
-        "Leading healthcare providers with comprehensive test portfolios",
+      name: "Providers we list",
+      description: "In alphabetical order. The order is not a ranking.",
       partners: [
         {
-          name: "Medichecks",
-          specialty: "Comprehensive health testing",
+          name: "Clinilabs",
+          specialty: "Clinic blood tests and specialist pathology",
+          accreditation: "ISO 15189",
+        },
+        {
+          name: "EDGE",
+          specialty: "Sport-specific home blood tests",
           accreditation: "UKAS",
         },
         {
           name: "Goodbody Clinic",
-          specialty: "Clinic-based health screening",
-          accreditation: "CQC",
-        },
-        {
-          name: "Randox Health",
-          specialty: "Advanced diagnostics",
-          accreditation: "UKAS",
-        },
-      ],
-    },
-    {
-      name: "Specialist Partners",
-      description: "Expert providers focusing on specific health areas",
-      partners: [
-        {
-          name: "London Medical Laboratory",
-          specialty: "Executive health screening",
+          specialty: "Blood tests at pharmacy clinics",
           accreditation: "CQC",
         },
         {
@@ -50,14 +41,29 @@ const PartnersPage = () => {
           accreditation: "UKAS",
         },
         {
-          name: "Clinilabs",
-          specialty: "Clinical diagnostics",
-          accreditation: "ISO 15189",
+          name: "London Health Company",
+          specialty: "Blood tests at London clinics",
+          accreditation: "CQC",
         },
         {
-          name: "London Health Company",
-          specialty: "Premium health checks",
+          name: "London Medical Laboratory",
+          specialty: "Home kits and in-store blood tests",
           accreditation: "CQC",
+        },
+        {
+          name: "Medical Diagnosis",
+          specialty: "Diagnostic blood tests at clinics",
+          accreditation: "UKAS",
+        },
+        {
+          name: "Medichecks",
+          specialty: "Home and clinic blood tests",
+          accreditation: "UKAS",
+        },
+        {
+          name: "Randox Health",
+          specialty: "Clinic health checks and home kits",
+          accreditation: "UKAS",
         },
       ],
     },
@@ -92,7 +98,7 @@ const PartnersPage = () => {
         <PageBanner
           title="Our Healthcare"
           accent="Partners"
-          subtitle="We partner with the UK's most trusted & accredited healthcare providers to bring you reliable, high-quality health testing services."
+          subtitle="We list accredited UK test providers side by side. This page shows who we list and how a provider can join."
         />
 
         {/* Partner Standards */}
@@ -103,7 +109,7 @@ const PartnersPage = () => {
                 Our partnership standards
               </h2>
               <p className="text-[#081129] font-medium text-base">
-                Every partner meets our strict quality criteria
+                Each provider meets the standards that apply to its service
               </p>
             </div>
             <div className="grid md:grid-cols-4 gap-4">
@@ -133,7 +139,7 @@ const PartnersPage = () => {
                 Partner network
               </h2>
               <p className="text-xl text-[#081129]">
-                Curated providers across all health testing categories
+                Blood tests and screening from accredited UK providers
               </p>
             </div>
             <div className="space-y-12">
@@ -147,7 +153,7 @@ const PartnersPage = () => {
                       {tier.description}
                     </p>
                   </div>
-                  <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+                  <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
                     {tier.partners.map((partner, partnerIndex) => (
                       <Card key={partnerIndex} className="relative rounded-3xl">
                         <CardHeader>
@@ -198,8 +204,8 @@ const PartnersPage = () => {
                     </h3>
                   </div>
                   <p className="text-muted-foreground">
-                    Connect with health-conscious UK adults aged 30-60 actively
-                    seeking quality health testing services.
+                    Reach UK adults aged 30 to 60 who compare health tests
+                    before they book.
                   </p>
                 </Card>
                 <Card className="p-6">
@@ -210,8 +216,8 @@ const PartnersPage = () => {
                     </h3>
                   </div>
                   <p className="text-muted-foreground">
-                    Showcase your services alongside industry leaders and
-                    benefit from our marketing reach.
+                    Appear beside other accredited providers, with your prices
+                    and biomarkers shown in full.
                   </p>
                 </Card>
                 <Card className="p-6">
@@ -220,8 +226,8 @@ const PartnersPage = () => {
                     <h3 className="text-xl font-semibold">Quality assurance</h3>
                   </div>
                   <p className="text-muted-foreground">
-                    Join a network of trusted providers committed to the highest
-                    standards of healthcare delivery.
+                    Join providers that use UKAS-accredited laboratories or
+                    CQC-regulated clinics.
                   </p>
                 </Card>
                 <Card className="p-6">
@@ -258,8 +264,8 @@ const PartnersPage = () => {
                     Partnership requirements
                   </h3>
                   <ul className="text-sm text-muted-foreground space-y-1">
-                    <li>• UKAS or equivalent accreditation</li>
-                    <li>• UK regulatory compliance</li>
+                    <li>• Analysis in a UKAS-accredited laboratory</li>
+                    <li>• CQC registration for clinic services</li>
                     <li>• Proven quality standards</li>
                     <li>• Customer service excellence</li>
                   </ul>

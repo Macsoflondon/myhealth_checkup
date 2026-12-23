@@ -49,8 +49,7 @@ const StartJourneySection = () => {
                 Take control of your health today
               </h2>
               <p className="text-base sm:text-lg text-brand-navy leading-relaxed max-w-2xl mx-auto lg:mx-0">
-                Compare trusted, accredited tests from leading UK providers in
-                minutes.
+                Compare accredited tests from UK providers in minutes.
               </p>
             </div>
             <div className="flex flex-col sm:flex-row lg:flex-row gap-3 lg:flex-shrink-0 lg:max-w-[640px] w-full lg:w-auto">

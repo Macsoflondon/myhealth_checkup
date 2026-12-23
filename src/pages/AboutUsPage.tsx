@@ -41,9 +41,9 @@ const AboutUsPage = () => {
                 built myhealth checkup to change that.
               </p>
               <p>
-                We are the UK's first fully independent comparison platform for
-                private health testing. No paid rankings. No in-house lab
-                promotions. No financial incentive to push you towards any
+                myhealth checkup is an independent comparison platform for
+                private health testing in the UK. No paid rankings. No in-house
+                lab promotions. No financial incentive to push you towards any
                 particular provider. Just transparent, biomarker-level
                 comparison across blood tests, cancer screening, wellness
                 panels, hormone testing, and longevity diagnostics, all from
@@ -51,11 +51,11 @@ const AboutUsPage = () => {
                 15189-certified facilities.
               </p>
               <p>
-                Our platform connects health-conscious consumers with the UK's
-                most trusted private diagnostic providers. You can compare tests
-                not just by price, but by the specific biomarkers included,
-                turnaround time, sample method, and location options. Everything
-                you need to make an informed decision, in one place, for free.
+                Our platform lists accredited private diagnostic providers from
+                across the UK. You can compare tests not just by price, but by
+                the specific biomarkers included, turnaround time, sample
+                method, and location options. Everything you need to make an
+                informed decision, in one place, for free.
               </p>
               <p className="text-xl font-semibold text-[#081129]">
                 We are not a marketplace. We are decision infrastructure.

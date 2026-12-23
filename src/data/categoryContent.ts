@@ -121,7 +121,7 @@ export const categoryContent: Record<string, CategoryContent> = {
     heroSubtitle:
       "Comprehensive thyroid testing to check your metabolism, energy levels, and overall thyroid health",
     introduction:
-      "Your thyroid gland controls your metabolism, affecting everything from your weight and energy levels to your heart rate and body temperature. Thyroid disorders are common, affecting around 1 in 20 people in the UK, yet often go undiagnosed. Our platform helps you compare thyroid tests from leading UK providers, ensuring you get accurate results from UKAS-accredited laboratories.",
+      "Your thyroid gland controls your metabolism, affecting everything from your weight and energy levels to your heart rate and body temperature. Thyroid disorders are common, affecting around 1 in 20 people in the UK, yet often go undiagnosed. Compare thyroid tests from UK providers by biomarkers, sample method, result times and price.",
     benefits: [
       {
         title: "Complete thyroid picture",
@@ -290,7 +290,7 @@ export const categoryContent: Record<string, CategoryContent> = {
     heroSubtitle:
       "Comprehensive testing designed for women's unique health needs at every life stage",
     introduction:
-      "Women's health testing addresses the unique hormonal and physiological needs at every life stage, from reproductive health and fertility to perimenopause and beyond. Our platform compares women's health tests from leading UK providers, helping you understand your hormonal balance, fertility potential, and overall wellbeing with tests designed specifically for female biology.",
+      "Women's health testing addresses the unique hormonal and physiological needs at every life stage, from reproductive health and fertility to perimenopause and beyond. Compare women's health tests from UK providers, including hormone, fertility and menopause panels, by biomarkers, sample method and price.",
     benefits: [
       {
         title: "Life stage support",
@@ -369,7 +369,7 @@ export const categoryContent: Record<string, CategoryContent> = {
     title:
       "Men's health blood tests UK | testosterone and prostate tests from £49 | myhealth checkup",
     metaDescription:
-      "Compare men's health blood tests from leading UK providers. Check testosterone, PSA and heart health from UKAS accredited labs.",
+      "Compare men's health blood tests from UK providers: testosterone, PSA and heart health markers, analysed by UKAS-accredited labs.",
     heroTitle: "Men's health tests",
     heroSubtitle:
       "Comprehensive testing for men's unique health needs, from hormones to heart health",

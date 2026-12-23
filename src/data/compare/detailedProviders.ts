@@ -13,9 +13,9 @@ export const detailedProviders = [
     labAccreditation: "UKAS ISO 15189",
     coreServices:
       "300+ blood tests: general health, hormones, vitamins, thyroid, longevity, sports performance, fertility, allergy testing",
-    tests: "300+ comprehensive blood tests available",
+    tests: "300+ blood tests available",
     sampleCollection:
-      "Home finger-prick kits, clinic venous blood draw, home nurse visits (premium service)",
+      "Home finger-prick kits, clinic venous blood draw, home nurse visits (extra fee)",
     turnaroundTime: "4-6 working days",
     customerReviews: "4.7/5 (Feefo, 14,000+ reviews)",
     keyDifferentiators:
@@ -28,19 +28,19 @@ export const detailedProviders = [
     name: "Randox Health",
     website: getProviderWebsite("randox"),
     phone: "0800 254 5130",
-    locations: "50+ clinics across the UK & Ireland",
-    accreditation: "UKAS accredited and FDA approved",
-    clinics: "50+ CQC-registered clinics nationwide",
+    locations: "50+ clinics across the UK and Ireland (provider-stated)",
+    accreditation: "UKAS accredited",
+    clinics: "50+ clinics across the UK and Ireland (provider-stated)",
     coreServices:
       "Full-body health checks, cancer risk, genetic testing, cardiovascular assessment",
     tests: "Full-body health checks and genetic testing",
     sampleCollection: "Home finger-prick kits, clinic venous blood draw",
-    turnaroundTime: "Results in as little as 2-3 days from sample",
+    turnaroundTime: "2 to 3 days from sample for many tests (provider-stated)",
     customerReviews: "4.7/5 (Trustpilot, 28,400+ reviews)",
     keyDifferentiators:
-      "Comprehensive health packages, 50+ clinic locations, global laboratory network, results in as little as 2 hours",
+      "Health check packages, clinics across the UK and Ireland, Randox's own laboratories",
     description:
-      "Global diagnostics company with 40+ years of innovation, offering comprehensive health checks at 50+ clinics across the UK & Ireland. Over 22 million tests processed to date.",
+      "Randox Health is part of Randox, a diagnostics company. It offers health checks at clinics across the UK and Ireland, and Randox laboratories analyse the samples. Randox states it has worked in diagnostics for more than 40 years.",
   },
   {
     id: "blue-horizon",
@@ -160,7 +160,7 @@ export const detailedProviders = [
     email: "hello@lolahealth.com",
     accreditation: "UKAS-accredited laboratories (ISO 15189)",
     coreServices:
-      "70+ biomarkers across comprehensive health panels, at-home phlebotomy service, clinic appointments, individual biomarker testing",
+      "70+ biomarkers across health panels, at-home phlebotomy service, clinic appointments, individual biomarker testing",
     tests:
       "100+ tests including health panels, individual biomarkers and add-ons",
     sampleCollection:
@@ -169,9 +169,9 @@ export const detailedProviders = [
       "2 working days (3-4 weeks for epigenetic and gut microbiome tests)",
     customerReviews: "4.6/5 (Trustpilot, 160+ reviews)",
     keyDifferentiators:
-      "At-home phlebotomy service (not finger-prick), doctor-reviewed results, app-powered insights, comprehensive and individual testing options, from £120",
+      "At-home phlebotomy service (not finger-prick), doctor-reviewed results (provider-stated), results in an app, panels and single-biomarker tests",
     description:
-      "Modern health testing platform with at-home professional phlebotomy service or clinic appointments. 70+ biomarkers analysed in UKAS-accredited laboratories (ISO 15189), doctor-reviewed results delivered via app. Tests from £120.",
+      "Lola Health offers blood tests with a venous blood draw at home or at a clinic. UKAS-accredited laboratories (ISO 15189) analyse more than 70 biomarkers, and Lola Health states doctors review the results, which arrive in its app.",
   },
   {
     id: "goodbody-clinic",
@@ -180,20 +180,20 @@ export const detailedProviders = [
     phone: "01225 444 144",
     email: "clinic@goodbodywellness.co.uk",
     accreditation: "CQC regulated",
-    clinics: "More than 200+ Clinic's nationwide",
+    clinics: "200+ clinics across the UK (provider-stated)",
     coreServices:
-      "Comprehensive venous blood testing: general health, hormones, fertility, vitamins, thyroid, sexual health, autoimmune, diabetes screening",
+      "Venous blood testing: general health, hormones, fertility, vitamins, thyroid, sexual health, autoimmune, diabetes screening",
     tests:
       "35+ venous blood tests including wellness panels, hormone profiles, fertility testing, vitamin analysis",
     sampleCollection:
-      "Home finger-prick kits, clinic venous blood draw, home nurse visits (premium service)",
+      "Home finger-prick kits, clinic venous blood draw, home nurse visits (extra fee)",
     turnaroundTime: "4-6 working days",
     customerReviews: "4.8/5 (Trustpilot, 3,600+ reviews)",
     keyDifferentiators:
-      "Professional venous blood collection, 200+ clinics nationwide, UKAS-accredited lab processing, competitive pricing, convenient nationwide locations",
+      "Venous blood draws by trained phlebotomists, 200+ clinics across the UK (provider-stated), UKAS-accredited laboratories",
     partnerRegulation: "GPhC-regulated pharmacy partners",
     description:
-      "Premium health clinic offering comprehensive venous blood testing at more than 200+ Clinic's nationwide. Goodbody Clinic provides professional phlebotomy services with UKAS-accredited laboratory analysis, combining clinical accuracy with convenient high-street accessibility for over 35 different blood tests.",
+      "Goodbody Clinic offers venous blood tests at pharmacy clinics across the UK and states it has more than 200 locations. Trained phlebotomists take the samples, and UKAS-accredited laboratories analyse them.",
   },
   {
     id: "onedaytests",
@@ -206,16 +206,16 @@ export const detailedProviders = [
     parentCompany: "Sussex Pathology Ltd (CQC Reg. 1-14470761199)",
     accreditation: "UKAS Medical 15189:2022 accredited (No. 29041)",
     coreServices:
-      "Health check panels, cholesterol, liver, kidney, hormone, and rapid testing with own state-of-the-art laboratory",
+      "Health check panels, cholesterol, liver, kidney, hormone, and rapid testing with its own laboratory",
     tests: "Health check panels and rapid testing with own laboratory",
     sampleCollection:
       "Own nationwide clinics with full-time phlebotomy staff, home finger-prick kits",
     turnaroundTime: "2-3 days on most markers",
     customerReviews: "4.8/5 (Trustpilot, 4,000+ reviews)",
     keyDifferentiators:
-      "Ultra-fast turnaround (99.2% of markers start testing within 4 hours), own laboratory, 36 clinic locations, same-day appointments, NHS GPs, 100,000+ tests per month",
+      "Own laboratory, 36 clinic locations, same-day appointments, 100,000+ tests a month (provider-stated)",
     description:
-      "State-of-the-art own laboratory with nationwide clinics offering same-day appointments and same or next day results. Trusted for 100,000+ tests and consultations per month.",
+      "OneDayTests runs its own laboratory and clinics across the UK, with same-day appointments. It states it handles more than 100,000 tests and consultations a month.",
   },
   {
     id: "london-medical-laboratory",
@@ -225,16 +225,16 @@ export const detailedProviders = [
     email: "info@londonmedicallaboratory.co.uk",
     accreditation: "UKAS accredited laboratory (ISO 15189)",
     coreServices:
-      "Comprehensive blood testing, health screening, hormones, vitamins, allergy testing, fertility, longevity analysis",
+      "Blood testing, health screening, hormones, vitamins, allergy testing, fertility, longevity analysis",
     tests:
       "100+ blood tests including health MOTs, hormone profiles, vitamin panels, longevity analysis",
     sampleCollection: "At-home test kits and in-store tests at partner clinics",
     turnaroundTime: "3-4 days on most tests",
     customerReviews: "4.1/5 (Trustpilot, 3,266 reviews)",
     keyDifferentiators:
-      "UKAS ISO 15189 accredited, next day results, Humanity Age longevity analysis, comprehensive test menu, at-home and in-store options",
+      "UKAS ISO 15189 accredited, next-day results for many tests (provider-stated), Humanity Age longevity analysis, at-home and in-store options",
     description:
-      "Professional medical laboratory services with comprehensive testing capabilities and UKAS accreditation. Offers Humanity Age longevity analysis alongside standard blood testing. At-home and in-store sample collection with next day results.",
+      "London Medical Laboratory runs a UKAS-accredited laboratory (ISO 15189) and offers standard blood tests alongside a Humanity Age longevity analysis. You can take a sample at home or have it taken in store, and it states many results arrive the next day.",
   },
   {
     id: "london-laboratory",
@@ -264,18 +264,17 @@ export const detailedProviders = [
       "Wimpole Street Clinic (London W1) and nationwide collection network",
     coreServices:
       "3,000+ pathology tests: clinical biochemistry, haematology, immunology, microbiology, genetics, toxicology, specialist endocrinology",
-    tests:
-      "3,000+ diagnostic tests available - one of the UK's most comprehensive test menus",
+    tests: "3,000+ diagnostic tests (provider-stated)",
     sampleCollection:
       "Venous blood draw at TDL clinics, GP surgeries, hospitals, home visits available",
     turnaroundTime:
       "2-4 working days (routine), specialist tests may take longer",
     customerReviews: "1.9/5 (Trustpilot, 22 reviews)",
     keyDifferentiators:
-      "UK's largest independent pathology provider, 40+ years experience, same-day results for many tests, used by NHS and private hospitals, comprehensive test menu including rare and specialist tests",
+      "Independent pathology laboratory, same-day results for many tests and work for NHS and private hospitals (provider-stated), rare and specialist tests",
     parentCompany: "Sonic Healthcare (Global)",
     description:
-      "The Doctors Laboratory (TDL) is the UK's largest independent pathology provider, processing over 15 million tests annually. With UKAS accreditation and CQC registration, TDL provides gold-standard diagnostics used by NHS trusts, private hospitals, and leading healthcare providers. Their Wimpole Street clinic offers direct patient access to over 3,000 tests with many results available same day.",
+      "The Doctors Laboratory (TDL) is an independent pathology laboratory with UKAS accreditation and CQC registration. Its Wimpole Street clinic offers direct patient access, and TDL states it runs more than 3,000 tests, with many results the same day.",
   },
   {
     id: "sports-blood-tests",
@@ -311,9 +310,9 @@ export const detailedProviders = [
     turnaroundTime: "3-6 working days (typical)",
     customerReviews: "No verified independent rating available",
     keyDifferentiators:
-      "UKAS-accredited clinical laboratory, validated assays on hospital-grade analysers, clinician-reviewed reports included as standard",
+      "UKAS-accredited clinical laboratory, clinician-reviewed reports included (provider-stated)",
     description:
-      "Clinilabs is a private diagnostics provider operating from UKAS-accredited facilities, covering a wide spectrum of pathology from routine blood profiles to specialist diagnostics. Samples are processed by qualified biomedical scientists using validated assays on hospital-grade analysers, with results typically available within 3-6 working days and reviewed before release.",
+      "Clinilabs is a private diagnostics provider with UKAS-accredited facilities, covering routine blood profiles through to specialist tests. Clinilabs states qualified biomedical scientists process the samples and check results before release, typically within 3 to 6 working days.",
   },
   {
     id: "london-health-company",
@@ -321,7 +320,7 @@ export const detailedProviders = [
     website: getProviderWebsite("london-health-company"),
     accreditation: "UKAS-accredited partner laboratories (ISO 15189)",
     coreServices:
-      "Private blood tests, hormone profiles, comprehensive wellness screens, sexual health diagnostics, corporate wellness packages",
+      "Private blood tests, hormone profiles, wellness screens, sexual health diagnostics, corporate wellness packages",
     tests:
       "Broad menu of wellness, hormone, sexual health and travel medical tests",
     sampleCollection:
@@ -329,25 +328,24 @@ export const detailedProviders = [
     turnaroundTime: "4-8 working days (typical)",
     customerReviews: "No verified independent rating available",
     keyDifferentiators:
-      "Accessible London clinic network, at-home phlebotomy for selected tests, clinician-reviewed digital reports",
+      "Clinics across London, at-home phlebotomy for selected tests, clinician-reviewed digital reports (provider-stated)",
     description:
-      "London-based private healthcare provider partnering with UKAS-accredited laboratories. Offers high-street accessibility combined with hospital-grade diagnostics, supporting individuals, families and corporate clients with preventative screening and targeted blood work across London and the wider UK.",
+      "London Health Company is a London-based private healthcare provider that uses UKAS-accredited laboratories. It offers preventative screening and blood tests to individuals, families and companies, with clinics across London.",
   },
   {
     id: "medical-diagnosis",
     name: "Medical Diagnosis",
     website: getProviderWebsite("medical-diagnosis"),
     accreditation: "UKAS-accredited partner laboratories",
-    coreServices:
-      "Specialist diagnostic blood testing, advanced health screening and rapid turnaround pathology",
+    coreServices: "Diagnostic blood testing, health screening and pathology",
     tests:
       "Specialist diagnostic and health screening blood tests across the UK",
     sampleCollection: "Clinic-based venous draw across UK partner sites",
     turnaroundTime: "3-6 working days (typical)",
     customerReviews: "No verified independent rating available",
     keyDifferentiators:
-      "Specialist diagnostics focus, typically fast turnaround, UKAS-accredited partner laboratories",
+      "Diagnostic blood tests, clinic-based venous draws, UKAS-accredited partner laboratories",
     description:
-      "Specialist diagnostic services offering advanced blood testing and health screening with typically fast turnaround times. UKAS-accredited partner laboratories deliver clinician-reviewed reports across a curated specialist test menu.",
+      "Medical Diagnosis offers diagnostic blood tests and health screening, with venous blood draws at partner sites across the UK. UKAS-accredited partner laboratories analyse the samples, and a clinician reviews each report.",
   },
 ];

@@ -1,5 +1,5 @@
 import React from "react";
-import { labelMidSentence, withoutTestsSuffix } from "@/lib/display-label";
+import { toSentenceCase, withoutTestsSuffix } from "@/lib/display-label";
 import { Sparkles } from "lucide-react";
 import {
   Carousel,
@@ -36,6 +36,9 @@ function resolveCategoryColor(category: string): string {
   const brand = getBranding(category);
   return brand?.primary || "#e70d69";
 }
+
+const CAROUSEL_SELECTION_NOTE =
+  "Providers' own best sellers first, then lower prices. No provider pays for a place.";
 
 export const RecommendedTestsCarousel: React.FC<
   RecommendedTestsCarouselProps
@@ -78,17 +81,21 @@ export const RecommendedTestsCarousel: React.FC<
   return (
     <div className="mb-10">
       {/* Section Header */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="mb-6 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-2">
           <Sparkles className="h-5 w-5 text-primary" />
           <h2 className="text-xl font-bold text-foreground">
             {category
-              ? `Recommended ${labelMidSentence(withoutTestsSuffix(displayName))} tests`
-              : "Recommended tests"}
+              ? toSentenceCase(
+                  `${withoutTestsSuffix(displayName)} tests to compare`,
+                )
+              : "Tests to compare"}
           </h2>
         </div>
-        <p className="text-sm text-muted-foreground hidden sm:block">
-          Top-rated tests in this category
+        {/* The tests come from providers' own best-seller pages, then the
+            lowest prices (useRecommendedTests). Nobody rates them. */}
+        <p className="text-sm text-muted-foreground">
+          {CAROUSEL_SELECTION_NOTE}
         </p>
       </div>
 
@@ -114,10 +121,8 @@ export const RecommendedTestsCarousel: React.FC<
                   category={test.category || category || "Health"}
                   categoryColor={accentColor}
                   name={test.name}
-                  description={
-                    test.description ||
-                    "Comprehensive health screening for better insights into your wellbeing."
-                  }
+                  // Empty lets the card write a factual summary from the data.
+                  description={test.description || ""}
                   biomarkers={test.biomarkerCount || 0}
                   results={test.features?.turnaround || "2-5 working days"}
                   collection={test.features?.collection || "Home kit"}
