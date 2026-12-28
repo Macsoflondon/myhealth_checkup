@@ -68,6 +68,42 @@ Deno.test(
   },
 );
 
+Deno.test("copies that a looping carousel adds do not change the order", () => {
+  // Classes as rendered on 28/12/2026: the last slides are copied to the front.
+  const swiper = [
+    ["signature-well-man", "swiper-slide swiper-slide-duplicate"],
+    ["enhanced", "swiper-slide swiper-slide-duplicate swiper-slide-prev"],
+    ["premium-complete", "swiper-slide swiper-slide-active"],
+    ["signature-well-man", "swiper-slide"],
+    ["enhanced", "swiper-slide swiper-slide-duplicate-prev"],
+    ["premium-complete", "swiper-slide swiper-slide-duplicate"],
+  ];
+  const slick = [
+    ["enhanced", "slick-slide slick-cloned"],
+    ["premium-complete", "slick-slide slick-current slick-active"],
+    ["signature-well-man", "slick-slide"],
+    ["enhanced", "slick-slide"],
+    ["premium-complete", "slick-slide slick-cloned"],
+  ];
+  for (const slides of [swiper, slick]) {
+    const list = slides
+      .map(
+        ([handle, classes]) =>
+          `<div class="${classes}"><a href="/products/${handle}">x</a></div>`,
+      )
+      .join("");
+    assertEquals(
+      source("goodbody-clinic").read(
+        `<section id="shopify-section-1"><h2>Our Best Selling Tests</h2><div class="slick-slider swiper-wrapper">${list}</div></section>`,
+      ),
+      {
+        state: "listed",
+        handles: ["premium-complete", "signature-well-man", "enhanced"],
+      },
+    );
+  }
+});
+
 Deno.test("Lola: only products carrying its best-seller badge", () => {
   const page = `<ul>${lolaLink("peak-insights", "Most ordered")}${lolaLink("vital-check")}${lolaLink("core-health", "New")}</ul>`;
   assertEquals(lolaBadgedProducts(page), {
