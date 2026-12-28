@@ -388,3 +388,8 @@ Part 5 (12/12/2026), after the owner switched off public sign-up and the GitHub 
 
 ## Price sync two-step sign-in (23/12/2026)
 - [x] Owner approved a one-off apply on 28/12/2026. Applied as migration `20261228064245`; live function body matches the reviewed draft exactly, grants unchanged. aal1 and missing-aal refusal cases added to `scripts/sql-tests/price-sync.test.sql`.
+
+## Preview copies calling live sync functions (28/12/2026)
+- [x] Cause confirmed; draft SQL, replay patch and throwaway-database test written. Nothing applied.
+- [ ] Owner approval, then the apply order in `docs/preview-sync-secret-review-2026-12-28.md`.
+- [ ] Owner decision: fresh copies stop at `20261216030325` (biomarker lock), and copies run the health check against the live site.

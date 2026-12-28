@@ -100,4 +100,28 @@ describe("mhc-auth (loads without a Deno global)", () => {
       reason: "not_configured",
     });
   });
+
+  it("refuses when mhc_sync_secret() raises, never caches it, and recovers", async () => {
+    // PostgREST returns a raised exception as an error; a client may also throw.
+    const raised = {
+      data: null,
+      error: { message: "Missing Vault secret: mhc_sync_secret" },
+    };
+    for (const reply of [raised, new Error(raised.error.message)]) {
+      const check = createMhcSyncSecretCheck({ log: quiet });
+      const failing = db(reply);
+      for (const req of [hdr(SECRET), hdr(""), url()]) {
+        expect(await check(req, failing.client, "t")).toEqual({
+          ok: false,
+          reason: "not_configured",
+        });
+      }
+      expect(failing.calls).toHaveLength(3);
+      const working = db({ data: SECRET, error: null });
+      expect(await check(hdr(SECRET), working.client, "t")).toEqual({
+        ok: true,
+        source: "vault",
+      });
+    }
+  });
 });
