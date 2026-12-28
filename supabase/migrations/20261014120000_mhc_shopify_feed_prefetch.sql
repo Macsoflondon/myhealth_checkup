@@ -1,5 +1,11 @@
 -- mhc-* Shopify feeds: fetch them from the database as well as the edge.
 --
+-- Replay adaptation (2026-12-28): mhc_prefetch_shopify_feeds() now checks for the Vault
+-- secret mhc_sync_secret first and raises without it, so a preview copy no longer fetches
+-- the providers' feeds four times a day. Both files that define the function carry the
+-- check, so a replay that stops between or after them is covered. Production ran the
+-- original and gets the check from a separate migration. The rest runs unchanged.
+--
 -- On 14 October 2026 Shopify answered 429 Too Many Requests to every
 -- products.json request made from the Supabase edge functions (Lola Health,
 -- Clinilabs, Medichecks, Goodbody Clinic, London Health Company), with any
@@ -47,6 +53,9 @@ declare
   v_id bigint;
   v_count integer := 0;
 begin
+  -- Live only: raises when Vault has no mhc_sync_secret, as on a preview copy.
+  perform public.mhc_sync_secret();
+
   foreach v_url in array array[
     'https://lolahealth.com/products.json?limit=250&page=1',
     'https://www.clinilabs.co.uk/products.json?limit=250&page=1',

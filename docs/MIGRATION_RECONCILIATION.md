@@ -275,7 +275,8 @@ different state from production.
     `*_backup_20261127` tables created by `20261127031539` and replaced the
     `biomarker_category_map` admin policy with separate insert, update and delete
     policies for authenticated users. No version records it. A database built from this
-    repository still has those six tables and the earlier combined policy.
+    repository still has those six tables. Since 28 December `20261216030325` makes the
+    same policy change on a fresh build.
   - `public.encryption_keys` (data): `mhc-pii-2026-01` is retired and `mhc-pii-2026-12`
     is active. The active key is the Vault secret `encryption_key`. This note was in the
     removed `20261214050000` file.
@@ -301,11 +302,36 @@ Cause: changes applied straight to production again, then described by hand unde
   change. On 28 December the owner ran the function by hand on the pull request 100 copy,
   so that copy records no version for it. Other pull requests need `main` merged and their
   copy recreated.
-- **Still open:** a fresh build stops at `20261216030325`, because the biomarker lock refuses
-  its change to a policy on `biomarker_category_map`.
+- A fresh build still stopped at `20261216030325` after this change. The next section fixes it.
 
 Before this commit the repository and production held the same 534 versions (md5
 `fe62571fca969ac5daa14e450dca978a`). Test: `scripts/sql-tests/run-sync-secret.sh`.
+
+## Update, 28 December 2026: fresh copies replay to the end and fetch no provider feeds
+
+- **New migration `20261228101344` mhc_prefetch_shopify_feeds_requires_sync_secret.** The function
+  calls `public.mhc_sync_secret()` first, so on a preview copy the job `mhc-shopify-prefetch`
+  fails before it requests anything. Production sends the same eight requests as before, and
+  the job fails loudly if the secret ever goes missing. Do not add `mhc_sync_secret` to a
+  copy's Vault: that turns its jobs back on.
+- **Three replay adaptations.** Production has recorded all three versions and never re-runs them.
+  - `20261216030325`: the biomarker lock refused its change to
+    `biomarker_category_map_admin_write`, so fresh builds stopped there. A block before the
+    unchanged loop replaces that policy with the three admin policies production has had since
+    14 December, unlocking with the database's own Vault key and locking again. It does nothing
+    where the old policy is absent.
+  - `20261014120000` and `20261214043659`: both define the feed function, so both carry the
+    same check. A copy that stops at any version from `20261014120000` on is covered.
+  - The originals are the committed files with `docs/preview-replay-policy-2026-12-28.patch`
+    and `docs/preview-feed-fetch-replay-2026-12-28.patch` reversed.
+- **Existing copies.** On 28 December the owner ran the feed function by hand on the pull
+  request 100 and 93 copies, and the newer `mhc_sync_secret()` on 93 first. Neither copy
+  records a version for it. Merge `main` into those pull requests so the copies continue.
+- **Not covered:** a copy stopped at `20261005004752` or earlier still holds older jobs that
+  call out without a secret.
+
+Before this commit the repository and production held the same 535 versions (md5
+`d46a2d0256025622db69e9341fd53e27`). Test: `scripts/sql-tests/run-preview-replay.sh`.
 
 ## The numbers
 

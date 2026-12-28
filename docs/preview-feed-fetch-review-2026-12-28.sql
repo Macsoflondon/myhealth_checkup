@@ -1,5 +1,5 @@
--- REVIEW DRAFT, 28/12/2026. NOT APPLIED. Do not copy to supabase/migrations before approval:
--- the Supabase GitHub integration runs every new file there on the live database.
+-- APPROVED 28/12/2026 and committed as supabase/migrations/20261228101344_mhc_prefetch_shopify_feeds_requires_sync_secret.sql.
+-- Kept as the reviewed text. Do not run it from here.
 -- Evidence and apply order: docs/preview-replay-review-2026-12-28.md
 -- Test: scripts/sql-tests/run-preview-replay.sh
 --

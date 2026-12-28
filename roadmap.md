@@ -394,4 +394,5 @@ Part 5 (12/12/2026), after the owner switched off public sign-up and the GitHub 
 - [x] Owner approved. Migration `20261228095038` and the replay adaptation committed; the pull request 100 copy was fixed by hand by the owner.
 - [x] Owner confirmed live has `20261228095038` (535 versions), with the function, grants and returned secret correct.
 - [x] Drafts and a full-replay test written for the stop at `20261216030325` and for `mhc-shopify-prefetch` on copies. Nothing applied.
-- [ ] Owner approval, then the apply order in `docs/preview-replay-review-2026-12-28.md`.
+- [x] Owner approved. Migration `20261228101344` and three replay adaptations committed; the owner ran the feed function by hand on both copies.
+- [ ] Separate live check once the GitHub integration has applied `20261228101344` (expect 536 versions), then merge `main` into pull requests 100 and 93.

@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # Rebuilds the database from every file in supabase/migrations, as a Supabase preview
-# copy does, on its own throwaway PostgreSQL 17, and checks the two drafts in
-# docs/preview-replay-review-2026-12-28.md. It starts and removes its own server, which
-# has no network listener, never runs pg_cron jobs and has a stand-in for pg_net that
-# queues requests without sending them. Needs nix and `patch`.
+# copy does, on its own throwaway PostgreSQL 17, and checks migration 20261228101344 and
+# the replay adaptations in 20261216030325, 20261014120000 and 20261214043659. It starts
+# and removes its own server, which has no network listener, never runs pg_cron jobs and
+# has a stand-in for pg_net that queues requests without sending them. Needs nix and `patch`.
 #   bash scripts/sql-tests/run-preview-replay.sh
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 HERE=scripts/sql-tests
 MIG=supabase/migrations
-DRAFT=docs/preview-feed-fetch-review-2026-12-28.sql
+FIX="20261228101344_mhc_prefetch_shopify_feeds_requires_sync_secret.sql"
 STOP=20261216030325
 FEEDS=20261014120000
 
@@ -25,8 +25,11 @@ trap 'stop; rm -rf "${TMP}"' EXIT
 cp -r "${MIG}" "${TMP}/recorded"
 cp -r "${MIG}" "${TMP}/fixed"
 for p in docs/preview-replay-policy-2026-12-28.patch docs/preview-feed-fetch-replay-2026-12-28.patch; do
-  patch -s -d "${TMP}/fixed" -p3 < "${p}"
+  patch -s -R -d "${TMP}/recorded" -p3 < "${p}"
 done
+# The migrations as production recorded them before the fix, and the adapted files alone.
+rm "${TMP}/recorded/${FIX}"
+cp -r "${TMP}/fixed" "${TMP}/adapted"; rm "${TMP}/adapted/${FIX}"
 
 sql() { PGOPTIONS="-c client_min_messages=error" psql -qAtX -v ON_ERROR_STOP=1 "$@"; }
 jobs() { sql -v allowed="$1" -f "${HERE}/preview-replay-jobs.sql"; }
@@ -82,15 +85,14 @@ echo "2. That same copy continues from where it stopped, with the adapted files 
 replay "${TMP}/fixed" "$(basename "$(ls "${TMP}"/fixed/*.sql | awk -v s="${STOP}" -F/ 'substr($NF,1,14) < s' | tail -1)" | cut -c1-14)" "${LAST}"; finished
 sql -f "${HERE}/preview-replay-policies.sql"
 echo "ok: every later migration runs, and the four policies match live"
-sql --single-transaction -f "${DRAFT}"
 jobs ""
 echo "ok: no scheduled job calls out"
 
 echo "3. A fresh copy built from the adapted files alone, without the new migration"
 fresh
-replay "${TMP}/fixed" 0 "${LAST}" "${FEEDS}"; finished
+replay "${TMP}/adapted" 0 "${LAST}" "${FEEDS}"; finished
 sql -f "${HERE}/preview-replay-policies.sql"
-echo "ok: all $(ls "${TMP}"/fixed/*.sql | wc -l) migrations run, and the four policies match live"
+echo "ok: all $(ls "${TMP}"/adapted/*.sql | wc -l) migrations run, and the four policies match live"
 echo "ok: no scheduled job calls out after any migration from ${FEEDS} on"
 
 echo "4. Live: the adapted policy block changes nothing, and the feeds still run"
@@ -105,7 +107,7 @@ sql --single-transaction -f "${TMP}/recorded/20261214043659_remove_lola_from_sho
 access="$(sql -c "${acl}")"
 sql -c "select public.mhc_prefetch_shopify_feeds()" >/dev/null; before="$(sql -c "${state}")"
 sql -c "delete from net.http_request_queue"
-sql --single-transaction -f "${DRAFT}"
+sql --single-transaction -f "${MIG}/${FIX}"
 [ "$(sql -c "select public.mhc_prefetch_shopify_feeds()")" = 8 ] && [ "$(sql -c "${state}")" = "${before}" ] \
   && [ "$(sql -c "${acl}")" = "${access}" ] || { echo "FAIL: the live fetch changed"; exit 1; }
 echo "ok: with the secret, the same eight requests go out, with the same owner and grants"

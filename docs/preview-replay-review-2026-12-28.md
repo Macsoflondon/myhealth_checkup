@@ -1,6 +1,8 @@
 # Preview copies: replay stop and feed fetches, review 28/12/2026
 
-**Status: drafts, nothing applied.** No file in `supabase/migrations` was added or edited.
+**Status: approved 28/12/2026.** Step 1 committed: both patches, and draft 2 as `20261228101344`. The GitHub
+integration applies it, then the live check (step 3) follows. The owner ran the feed function by hand on
+the pull request 100 and 93 copies. The text below is the review as approved.
 Follows `docs/preview-sync-secret-review-2026-12-28.md`. Migration `20261228095038` is live.
 
 | File | Purpose |
