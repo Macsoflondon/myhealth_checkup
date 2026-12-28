@@ -60,14 +60,23 @@ All 535 files run in order, including the 11 after `20261216030325`,
 with no failure. Files from `20261216030325` on run as a `postgres` role that is not a
 superuser, as on Supabase.
 
-The manual price sync suite also passes with the adapted files, and with the draft SQL once
-its feed count is set to eight (it loads the October function, which had nine).
+The manual price sync suite also passes with the adapted files. It loads the October feed
+list, which had nine pages. With the draft SQL, which has live's eight, it passes only after
+changing nine to eight in both the test and `admin_request_price_sync`, because of the live
+fault below.
 
 No later migration was left unrun. What this cannot show:
 
 - **Real data.** `20261216033056`, `20261216050000` and `20261216113753` clean up catalogue rows. They ran, but only on the rows migrations create.
 - **Platform versions.** Vault, pg_net and `index_advisor` are stand-ins. The `auth`, `storage` and `realtime` schemas are minimal. pgroonga and pg_cron are close versions, not the hosted ones.
 - **Supabase's own runner.** The first copy built after the change is the final check.
+
+## Separate live fault, not in these drafts
+
+`admin_request_price_sync` treats the stored feeds as incomplete below nine pages. Since
+`20261214043659` removed Lola there are only eight, so every manual sync of a Shopify provider
+fetches all eight again and waits two minutes, even when the copy is fresh. Prices are not
+affected. The fix is `< 9` to `< 8` in that function.
 
 ## Apply order, after approval
 
