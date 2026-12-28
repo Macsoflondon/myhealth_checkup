@@ -23,6 +23,8 @@ permissions:
 jobs:
   parity:
     runs-on: ubuntu-latest
+    # On main the remote check waits up to 15 minutes for Supabase to apply.
+    timeout-minutes: 25
     env:
       # Job-level env: `secrets` is not available to step-level `if` expressions,
       # so the previous `if: ${{ secrets.SUPABASE_DB_URL != '' }}` guard could

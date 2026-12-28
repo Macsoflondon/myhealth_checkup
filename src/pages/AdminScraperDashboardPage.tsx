@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any -- TODO: type properly; inherited from upstream merge 2026-07-10 */
 import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -10,7 +9,11 @@ import {
 } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Loader2, Clock, Sparkles } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { edgeInvoke } from "@/lib/edgeInvoke";
+import {
+  describePopularRefresh,
+  type PopularRefreshResponse,
+} from "@/lib/admin/popular-refresh";
 import { useToast } from "@/hooks/use-toast";
 import { LeakedPasswordProtectionStatus } from "@/components/admin/LeakedPasswordProtectionStatus";
 import { ScraperAlertsPanel } from "@/components/admin/ScraperAlertsPanel";
@@ -29,18 +32,11 @@ const AdminScraperDashboardPage: React.FC = () => {
     setIsRefreshingPopular(true);
     setPopularResult(null);
     try {
-      const { data, error } = await supabase.functions.invoke(
+      const data = await edgeInvoke<PopularRefreshResponse>(
         "scrape-popular-tests",
-        {
-          body: {},
-        },
+        {},
       );
-      if (error) throw error;
-      const summary = Array.isArray(data?.providers)
-        ? data.providers
-            .map((p: any) => `${p.provider}: ${p.matched ?? 0} matched`)
-            .join(" • ")
-        : data?.message || "Done.";
+      const summary = describePopularRefresh(data);
       setPopularResult(summary);
       toast({ title: "Popular tests refreshed", description: summary });
     } catch (error) {
@@ -84,9 +80,10 @@ const AdminScraperDashboardPage: React.FC = () => {
                 Refresh popular tests
               </CardTitle>
               <CardDescription>
-                Scrape each provider's curated best-sellers page and update{" "}
-                <code>is_popular</code>, <code>popularity_rank</code> and{" "}
-                <code>image_url</code>. Runs as your admin user.
+                Reads the best-seller list on the Medichecks, Goodbody and Lola
+                sites and updates the Most popular labels. It changes no prices,
+                links, pictures or descriptions. The other providers publish no
+                list, so their tests carry no label.
               </CardDescription>
             </div>
             <Button
