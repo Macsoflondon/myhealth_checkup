@@ -389,6 +389,10 @@ Part 5 (12/12/2026), after the owner switched off public sign-up and the GitHub 
 ## Price sync two-step sign-in (23/12/2026)
 - [x] Owner approved a one-off apply on 28/12/2026. Applied as migration `20261228064245`; live function body matches the reviewed draft exactly, grants unchanged. aal1 and missing-aal refusal cases added to `scripts/sql-tests/price-sync.test.sql`.
 
+## Manual price sync page count (28/12/2026)
+- [x] Draft `docs/price-sync-feed-list-review-2026-12-28.sql` and `scripts/sql-tests/run-feed-list.sh` written. Nothing applied.
+- [ ] Owner approval, then the apply order in `docs/price-sync-feed-list-review-2026-12-28.md`.
+
 ## Preview copies calling live sync functions (28/12/2026)
 - [x] Cause confirmed; draft SQL, replay patch and throwaway-database test written. Nothing applied.
 - [x] Owner approved. Migration `20261228095038` and the replay adaptation committed; the pull request 100 copy was fixed by hand by the owner.

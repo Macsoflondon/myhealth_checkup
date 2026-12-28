@@ -78,7 +78,7 @@ No later migration was left unrun. What this cannot show:
 `admin_request_price_sync` treats the stored feeds as incomplete below nine pages. Since
 `20261214043659` removed Lola there are only eight, so every manual sync of a Shopify provider
 fetches all eight again and waits two minutes, even when the copy is fresh. Prices are not
-affected. The fix is `< 9` to `< 8` in that function.
+affected. Draft fix: `docs/price-sync-feed-list-review-2026-12-28.md`.
 
 ## Apply order, after approval
 
