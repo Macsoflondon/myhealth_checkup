@@ -1,5 +1,10 @@
 # Roadmap
 
+## 28 December security scan: access rules
+- [x] Health-record sharing links carry a server-signed expiry (`fhir-export/share-token.ts`), so editing the grant row cannot extend one past 90 days.
+- [ ] Owner: review and apply `docs/access-rules-review-2026-12-28.sql` (suspended admins, retired catalogue rows), then mark those findings fixed. Tests: `scripts/sql-tests/run-access-rules.sh`.
+- [ ] Owner decision: product photos of retired tests stay public in the image bucket; accept, or remove the files.
+
 ## 20 December idle home page speed
 - [x] Measured the idle visit on production and from real-visitor data; details in `docs/idle-home-speed-2026-12-20.md`.
 - [x] Edge page cache for signed-out public pages in `src/server.ts`, with script hashes replacing the nonce on stored pages; Server-Timing and `x-mhc-cache` on every response.

@@ -21,6 +21,11 @@ import {
 } from "../_shared/fhir.ts";
 import { outputAccessError, type StoredExportJob } from "./output-access.ts";
 import { signExportOutput, verifyExportOutput } from "./output-proof.ts";
+import {
+  checkShareToken,
+  createShareToken,
+  MAX_SHARE_DAYS,
+} from "./share-token.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -63,14 +68,6 @@ async function sha256Hex(input: string): Promise<string> {
     new TextEncoder().encode(input),
   );
   return Array.from(new Uint8Array(buf))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-}
-
-function randomToken(bytes = 32): string {
-  const buf = new Uint8Array(bytes);
-  crypto.getRandomValues(buf);
-  return Array.from(buf)
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
 }
@@ -178,6 +175,14 @@ Deno.serve(async (req) => {
       .eq("access_token_hash", tokenHash)
       .maybeSingle();
     if (!grant) return json(404, { error: "not_found" });
+    // The row is owner-writable; the signed expiry inside the link is not.
+    const linkState = await checkShareToken(
+      token,
+      grant.user_id as string,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
+    );
+    if (linkState !== "valid")
+      return json(410, { error: `grant_${linkState}` });
     if (grant.status !== "active")
       return json(410, { error: "grant_" + grant.status });
     if (new Date(grant.expires_at as string).getTime() < Date.now()) {
@@ -470,11 +475,17 @@ Deno.serve(async (req) => {
         return json(400, { error: "invalid_email" });
       if (purpose.length < 10 || purpose.length > 500)
         return json(400, { error: "purpose_length_10_500" });
+      const requestedDays = Number(body?.expires_in_days ?? 30);
       const expires_in_days = Math.min(
-        90,
-        Math.max(1, Number(body?.expires_in_days ?? 30)),
+        MAX_SHARE_DAYS,
+        Math.max(1, Number.isFinite(requestedDays) ? requestedDays : 30),
       );
-      const rawToken = randomToken(32);
+      const expiresAtMs = Date.now() + expires_in_days * 86400_000;
+      const rawToken = await createShareToken(
+        userId,
+        expiresAtMs,
+        Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
+      );
       const access_token_hash = await sha256Hex(rawToken);
       const { data, error } = await supabase
         .from("data_sharing_grants")
@@ -486,9 +497,7 @@ Deno.serve(async (req) => {
             : null,
           purpose,
           access_token_hash,
-          expires_at: new Date(
-            Date.now() + expires_in_days * 86400_000,
-          ).toISOString(),
+          expires_at: new Date(expiresAtMs).toISOString(),
           scope: body?.scope ?? {
             resources: ["Patient", "DiagnosticReport", "Observation"],
           },

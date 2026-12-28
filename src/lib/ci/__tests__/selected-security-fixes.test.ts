@@ -15,6 +15,11 @@ import {
   signExportOutput,
   verifyExportOutput,
 } from "../../../../supabase/functions/fhir-export/output-proof";
+import {
+  checkShareToken,
+  createShareToken,
+  MAX_SHARE_DAYS,
+} from "../../../../supabase/functions/fhir-export/share-token";
 
 type Result = { data?: unknown; error?: unknown; count?: number };
 type Handler = (request: Request) => Promise<Response>;
@@ -42,6 +47,9 @@ function loadHandler(name: string, createClient: () => unknown) {
       outputAccessError,
       signExportOutput,
       verifyExportOutput,
+      checkShareToken,
+      createShareToken,
+      MAX_SHARE_DAYS,
       outboundEmailAllowed: async () => false,
       Request,
       Response,
@@ -102,8 +110,73 @@ describe("FHIR shared export consent", () => {
     status: "active",
     expires_at: "2099-01-01",
   };
-  const request = () =>
-    new Request(`https://example.test/fhir-export/shared/${"a".repeat(64)}`);
+  const DAY = 86_400_000;
+  const sharedRequest = (token: string) =>
+    new Request(`https://example.test/fhir-export/shared/${token}`);
+  const request = async (expiresAt = Date.now() + DAY, owner = "owner") =>
+    sharedRequest(await createShareToken(owner, expiresAt, "test-config"));
+
+  beforeEach(() => vi.stubGlobal("crypto", webcrypto));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("keeps the signed expiry when the owner extends the grant row", async () => {
+    const attempts: [Request, string][] = [
+      // The row says 2099; the link itself ran out a second ago.
+      [await request(Date.now() - 1000), "grant_expired"],
+      [sharedRequest("a".repeat(136)), "grant_unverified"],
+      // A link hash the owner wrote into the row themselves.
+      [sharedRequest("a".repeat(64)), "grant_unverified"],
+      [await request(undefined, "someone-else"), "grant_unverified"],
+    ];
+    for (const [attempt, error] of attempts) {
+      const { client, calls } = mockClient({
+        data_sharing_grants: { data: grant },
+        clinical_consent_records: { data: { id: "c1", expires_at: null } },
+      });
+      const response = await loadHandler("fhir-export", () => client)(attempt);
+      expect(response.status).toBe(410);
+      expect(await response.json()).toEqual({ error });
+      expect(calls.some((c) => c.table === "biomarker_readings")).toBe(false);
+    }
+  });
+
+  it.each([
+    [36_500, MAX_SHARE_DAYS],
+    ["never", 30],
+    [7, 7],
+  ])("issues a link for %s days that ends after %s", async (asked, given) => {
+    const { client } = mockClient({
+      data_sharing_grants: { data: { id: "grant", expires_at: "x" } },
+      clinical_consent_records: { data: { id: "c1", expires_at: null } },
+    });
+    const response = await loadHandler(
+      "fhir-export",
+      () => client,
+    )(
+      new Request("https://example.test/fhir-export/grants", {
+        method: "POST",
+        headers: { Authorization: "Bearer test" },
+        body: JSON.stringify({
+          recipient_email: "gp@example.test",
+          purpose: "Follow-up appointment",
+          expires_in_days: asked,
+        }),
+      }),
+    );
+    expect(response.status).toBe(201);
+    const { access_token } = (await response.json()) as {
+      access_token: string;
+    };
+    const at = (days: number) =>
+      checkShareToken(
+        access_token,
+        "verified-user",
+        "test-config",
+        Date.now() + days * DAY,
+      );
+    expect(await at(given - 0.01)).toBe("valid");
+    expect(await at(given + 0.01)).toBe("expired");
+  });
 
   it.each([
     { data: null },
@@ -119,7 +192,7 @@ describe("FHIR shared export consent", () => {
       const response = await loadHandler(
         "fhir-export",
         () => client,
-      )(request());
+      )(await request());
       expect(response.status).toBe(403);
       expect(
         calls.some((call) =>
@@ -135,7 +208,10 @@ describe("FHIR shared export consent", () => {
       data_sharing_grants: { data: grant },
       clinical_consent_records: { data: { id: "c1", expires_at: null } },
     });
-    const response = await loadHandler("fhir-export", () => client)(request());
+    const response = await loadHandler(
+      "fhir-export",
+      () => client,
+    )(await request());
     expect(response.status).toBe(200);
     expect(response.headers.get("Cache-Control")).toBe("no-store");
     const consentCalls = calls.filter(
