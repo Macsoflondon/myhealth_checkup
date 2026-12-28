@@ -1,12 +1,12 @@
--- REVIEW DRAFT, NOT APPLIED. Written 28/12/2026 for the security scan's access findings.
+-- APPLIED 28/12/2026 as migration 20261228092720, with the owner's one-off approval, for the security
+-- scan's access findings. Kept as the review record; do not run again.
 -- Tested on a throwaway local database: scripts/sql-tests/run-access-rules.sh.
 --
 -- Part 1. Suspended admins (6 findings)
 --   private.has_role() returns false when user_profiles.account_status is anything but 'active'.
 --   Every admin policy, and every database function in the findings, calls it, so one change covers them.
---   It does not cover two edge functions that check user_roles directly with the server key:
---   admin-recovery (issue) and scraper-health-check. verify-admin-mfa also does, but only
---   reports status. They need their own account_status check in code.
+--   Edge functions that check roles with the server key (admin-recovery, scraper-health-check,
+--   scrape-popular-tests) make their own account_status check in _shared/admin-access.ts.
 --   Today a user can edit their own account_status, or delete their profile row, which would undo a
 --   suspension. A trigger stops signed-in users doing either; the server key and SQL editor still can.
 --   A user with no profile row, or a NULL status, keeps their role. Live check 28/12/2026: both admins are 'active'.
@@ -118,6 +118,23 @@ create policy "Admins read all provider tests" on public.provider_tests
   for select to authenticated
   using ((select public.has_role((select auth.uid()), 'admin'::public.app_role)));
 
+-- biomarker_hub and provider_test_biomarkers sit under the biomarker lock. Unlock with the key
+-- held in Vault (it never leaves the database), then lock again before commit, as migration
+-- 20261216033119 does. The owner approved using the key for this change only on 28 Dec 2026.
+do $$
+declare
+  k text;
+begin
+  select decrypted_secret into k
+  from vault.decrypted_secrets
+  where name = 'biomarker_lock_key'
+  limit 1;
+  if k is null or k = '' then
+    raise exception 'Biomarker unlock key not found in Vault. Nothing was changed.';
+  end if;
+  perform set_config('app.biomarker_unlock', k, true);
+end $$;
+
 drop policy if exists "Public Read Access Hub" on public.biomarker_hub;
 create policy "Active biomarkers are publicly readable" on public.biomarker_hub
   for select using (status = 'active');
@@ -132,6 +149,8 @@ create policy "Biomarker links of active tests are publicly readable" on public.
 create policy "Admins read all biomarker links" on public.provider_test_biomarkers
   for select to authenticated
   using ((select public.has_role((select auth.uid()), 'admin'::public.app_role)));
+
+select set_config('app.biomarker_unlock', '', true);
 
 drop policy if exists "Mappings are publicly readable" on public.category_test_mapping;
 create policy "Category links of active tests are publicly readable" on public.category_test_mapping
@@ -153,6 +172,8 @@ create policy "Admins read all offers" on public.provider_test_mapping
 commit;
 
 -- Rollback -------------------------------------------------------------------
+-- Needs the same unlock step around the biomarker_hub and provider_test_biomarkers lines, and the
+-- owner's approval to use the key again.
 -- begin;
 -- drop trigger if exists protect_account_status on public.user_profiles;
 -- drop function if exists public.protect_account_status();

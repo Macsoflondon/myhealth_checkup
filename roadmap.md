@@ -2,9 +2,9 @@
 
 ## 28 December security scan: access rules
 - [x] Health-record sharing links carry a server-signed expiry (`fhir-export/share-token.ts`), so editing the grant row cannot extend one past 90 days.
-- [ ] Owner: review and apply `docs/access-rules-review-2026-12-28.sql` (suspended admins, retired catalogue rows), then mark those findings fixed. Tests: `scripts/sql-tests/run-access-rules.sh`.
+- [x] Applied `docs/access-rules-review-2026-12-28.sql` (suspended admins, retired catalogue rows) as migration 20261228092720 with the owner's one-off approval; checked live. Tests: `scripts/sql-tests/run-access-rules.sh`.
 - [x] `admin-recovery`, `scraper-health-check` and `scrape-popular-tests` refuse suspended admins (`_shared/admin-access.ts`); the two scraper functions also require two-step sign-in.
-- [ ] Owner decision: product photos of retired tests stay public in the image bucket; accept, or remove the files.
+- [x] Owner accepted that product photos of retired tests stay public in the image bucket.
 
 ## 20 December idle home page speed
 - [x] Measured the idle visit on production and from real-visitor data; details in `docs/idle-home-speed-2026-12-20.md`.

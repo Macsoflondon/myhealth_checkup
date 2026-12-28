@@ -47,6 +47,34 @@ create policy "Mappings are publicly readable" on public.category_test_mapping f
 create policy "Provider tests are viewable by everyone" on public.provider_test_mapping
   for select using (availability_status = 'available');
 
+-- The biomarker lock, as in production, with a test key.
+create schema vault;
+create table vault.decrypted_secrets (name text, decrypted_secret text);
+insert into vault.decrypted_secrets values ('biomarker_lock_key', 'test-key');
+create table public.biomarker_lock_state (id int primary key, key_hash text);
+insert into public.biomarker_lock_state
+  values (1, encode(sha256(convert_to('test-key', 'UTF8')), 'hex'));
+create function public.biomarker_ddl_guard() returns event_trigger
+  language plpgsql security definer set search_path to 'public' as $$
+declare h text; r record; pat constant text := '(biomarker_hub|provider_test_biomarkers)';
+begin
+  select key_hash into h from biomarker_lock_state where id = 1;
+  if encode(sha256(convert_to(coalesce(current_setting('app.biomarker_unlock', true), ''), 'UTF8')), 'hex') = h then
+    return;
+  end if;
+  if tg_event = 'sql_drop' then
+    for r in select object_identity from pg_event_trigger_dropped_objects() loop
+      if r.object_identity ~ pat then raise exception 'LOCKED: %', r.object_identity using errcode = '42501'; end if;
+    end loop;
+  else
+    for r in select object_identity from pg_event_trigger_ddl_commands() loop
+      if r.object_identity ~ pat then raise exception 'LOCKED: %', r.object_identity using errcode = '42501'; end if;
+    end loop;
+  end if;
+end $$;
+create event trigger biomarker_ddl_guard_end on ddl_command_end execute function public.biomarker_ddl_guard();
+create event trigger biomarker_ddl_guard_drop on sql_drop execute function public.biomarker_ddl_guard();
+
 \i docs/access-rules-review-2026-12-28.sql
 
 create function public.counts() returns text language sql as $$
@@ -63,6 +91,10 @@ begin
 end $$;
 create function public.refused(cmd text) returns boolean language plpgsql as $$
 begin execute cmd; return false; exception when insufficient_privilege then return true; end $$;
+
+select check_is(coalesce(current_setting('app.biomarker_unlock', true), '') = '', 'the biomarker key is cleared');
+select check_is(refused('drop policy "Active biomarkers are publicly readable" on public.biomarker_hub'),
+  'the biomarker lock is back on');
 
 set role anon;
 select check_is(counts() = '1,1,1,1,1', 'signed-out visitor sees only live catalogue rows');
