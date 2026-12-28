@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
+import { formatDate, formatDateTimeYear } from "@/lib/os/format";
 
 interface Row {
   id: string;
@@ -82,7 +83,7 @@ export default function AdminDataSharingPage() {
                 {rows.map((r) => (
                   <tr key={r.id} className="border-b last:border-0 align-top">
                     <td className="py-2 pr-4 whitespace-nowrap">
-                      {new Date(r.granted_at).toLocaleString("en-GB")}
+                      {formatDateTimeYear(r.granted_at)}
                     </td>
                     <td className="py-2 pr-4 font-mono text-xs">
                       {r.user_id.slice(0, 8)}…
@@ -116,14 +117,12 @@ export default function AdminDataSharingPage() {
                       {r.access_count}×
                       {r.last_accessed_at && (
                         <div className="text-xs text-muted-foreground">
-                          {new Date(r.last_accessed_at).toLocaleDateString(
-                            "en-GB",
-                          )}
+                          {formatDate(r.last_accessed_at)}
                         </div>
                       )}
                     </td>
                     <td className="py-2 pr-4 whitespace-nowrap">
-                      {new Date(r.expires_at).toLocaleDateString("en-GB")}
+                      {formatDate(r.expires_at)}
                     </td>
                   </tr>
                 ))}

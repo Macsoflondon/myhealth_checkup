@@ -21,6 +21,7 @@ import {
   Minus,
   ExternalLink,
 } from "lucide-react";
+import { formatDateTimeYear } from "@/lib/os/format";
 
 interface ScrapeRun {
   id: string;
@@ -139,7 +140,7 @@ export const ScrapeRunLogPanel = () => {
                       {statusIcon(r.status)}
                       <div>
                         <div className="font-medium">
-                          {new Date(r.started_at).toLocaleString("en-GB")}
+                          {formatDateTimeYear(r.started_at)}
                         </div>
                         <div className="text-xs text-muted-foreground flex flex-wrap gap-x-3 gap-y-0.5">
                           <span>{r.trigger_source ?? "manual"}</span>
@@ -189,14 +190,12 @@ export const ScrapeRunLogPanel = () => {
                           <div className="space-y-3 text-sm">
                             <div>
                               <strong>Started:</strong>{" "}
-                              {new Date(r.started_at).toLocaleString("en-GB")}
+                              {formatDateTimeYear(r.started_at)}
                               {r.completed_at && (
                                 <>
                                   {" "}
                                   · <strong>Completed:</strong>{" "}
-                                  {new Date(r.completed_at).toLocaleString(
-                                    "en-GB",
-                                  )}
+                                  {formatDateTimeYear(r.completed_at)}
                                 </>
                               )}
                             </div>

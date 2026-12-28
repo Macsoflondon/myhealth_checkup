@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   compareSeverityThenTime,
-  formatSocDateTime,
   maskSensitiveIdentifier,
   normaliseSocSeverity,
   severityFromHttpStatus,
@@ -30,10 +29,6 @@ describe("socWatchUtils", () => {
     expect(
       maskSensitiveIdentifier("7f0d79ec-0db6-4a31-b2fd-bbb9dbd902da"),
     ).toBe("7f0d79…02da");
-  });
-
-  it("formats timestamps using UK date ordering", () => {
-    expect(formatSocDateTime("2026-07-05T09:14:00Z")).toContain("05/07/2026");
   });
 
   it("orders higher severity before newer lower-severity records", () => {

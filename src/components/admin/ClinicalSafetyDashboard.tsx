@@ -19,6 +19,7 @@ import {
   Unlock,
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import { formatDateTimeYear } from "@/lib/os/format";
 
 type Severity = "critical" | "high" | "medium" | "low";
 const SEVERITIES: Severity[] = ["critical", "high", "medium", "low"];
@@ -377,7 +378,7 @@ export function ClinicalSafetyDashboard() {
                     </div>
                   )}
                   <div className="mt-1 text-[10px] uppercase text-muted-foreground">
-                    {new Date(e.at).toLocaleString("en-GB")}
+                    {formatDateTimeYear(e.at)}
                   </div>
                 </div>
               </div>

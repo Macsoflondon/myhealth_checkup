@@ -4,6 +4,7 @@ import { SectionShell, StatCard, HealthDot } from "../SectionShell";
 import { getProviderMeta } from "@/constants/providerMeta";
 import { normalizeProviderId } from "@/constants/providers";
 import { Loader2 } from "lucide-react";
+import { formatDateTime } from "@/lib/os/format";
 
 interface ProviderRow {
   providerId: string;
@@ -138,9 +139,7 @@ export default function ProvidersSection() {
                     </span>
                   </td>
                   <td className="px-3 py-2 text-xs text-muted-foreground tabular-nums">
-                    {r.lastScrapeAt
-                      ? new Date(r.lastScrapeAt).toLocaleString()
-                      : "—"}
+                    {formatDateTime(r.lastScrapeAt)}
                   </td>
                 </tr>
               ))}

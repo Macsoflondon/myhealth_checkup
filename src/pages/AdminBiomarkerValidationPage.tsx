@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
+import { formatDateTimeYear } from "@/lib/os/format";
 
 type Row = {
   id: string;
@@ -201,7 +202,7 @@ export default function AdminBiomarkerValidationPage() {
                   </a>
                 )}
                 <p className="text-xs text-muted-foreground mt-1">
-                  Updated {new Date(row.updated_at).toLocaleString()}
+                  Updated {formatDateTimeYear(row.updated_at)}
                 </p>
               </div>
               <Badge className={ISSUE_COLOURS[row.issue]}>

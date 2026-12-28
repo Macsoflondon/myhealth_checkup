@@ -2,7 +2,6 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCw, Search } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { formatSocDateTime } from "@/lib/socWatchUtils";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,6 +23,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { formatDateTimeYear } from "@/lib/os/format";
 
 const DAY_OPTIONS = ["1", "3", "7", "30"];
 
@@ -166,7 +166,7 @@ export default function AdminChangeLogPage() {
               {filtered.map((row) => (
                 <TableRow key={row.id}>
                   <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
-                    {formatSocDateTime(row.created_at)}
+                    {formatDateTimeYear(row.created_at)}
                   </TableCell>
                   <TableCell className="font-mono text-xs">
                     {row.admin_user_id

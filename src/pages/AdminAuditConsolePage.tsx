@@ -30,6 +30,7 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { ChevronRight, Download } from "lucide-react";
+import { formatDateTimeYear } from "@/lib/os/format";
 
 type Source =
   | "all"
@@ -419,7 +420,7 @@ const AdminAuditConsolePage = () => {
                           />
                         </TableCell>
                         <TableCell className="font-mono text-xs whitespace-nowrap">
-                          {new Date(r.at).toLocaleString("en-GB")}
+                          {formatDateTimeYear(r.at)}
                         </TableCell>
                         <TableCell>
                           <Badge variant={SOURCE_VARIANT[r.source]}>

@@ -1,5 +1,7 @@
 /** Number, money, percentage and time formatting for the AI OS dashboard (en-GB). */
 
+import { PROVIDER_NAMES } from "@/constants/providers";
+
 const intFmt = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
 const gbpFmt = new Intl.NumberFormat("en-GB", {
   style: "currency",
@@ -81,15 +83,37 @@ export function formatDelta(
   };
 }
 
+// Every time the dashboard shows is UK time (ControlPage says so under the
+// title), whatever time zone the browser is in.
+const UK = "Europe/London";
 const dateTimeFmt = new Intl.DateTimeFormat("en-GB", {
-  timeZone: "Europe/London",
+  timeZone: UK,
   day: "numeric",
   month: "short",
   hour: "2-digit",
   minute: "2-digit",
 });
+const dateTimeYearFmt = new Intl.DateTimeFormat("en-GB", {
+  timeZone: UK,
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+const timeFmt = new Intl.DateTimeFormat("en-GB", {
+  timeZone: UK,
+  hour: "2-digit",
+  minute: "2-digit",
+});
+const clockFmt = new Intl.DateTimeFormat("en-GB", {
+  timeZone: UK,
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+});
 const dateFmt = new Intl.DateTimeFormat("en-GB", {
-  timeZone: "Europe/London",
+  timeZone: UK,
   day: "numeric",
   month: "short",
   year: "numeric",
@@ -100,18 +124,36 @@ const dayFmt = new Intl.DateTimeFormat("en-GB", {
   month: "short",
 });
 
-/** "9 Oct, 14:05" in London time. */
-export function formatDateTime(iso: string | null | undefined): string {
+function formatWith(
+  fmt: Intl.DateTimeFormat,
+  iso: string | null | undefined,
+): string {
   if (!iso) return "–";
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "–" : dateTimeFmt.format(d);
+  return Number.isNaN(d.getTime()) ? "–" : fmt.format(d);
 }
 
-/** "9 Oct 2026" in London time. */
+/** "9 Oct, 14:05" in UK time, for something recent. */
+export function formatDateTime(iso: string | null | undefined): string {
+  return formatWith(dateTimeFmt, iso);
+}
+
+/** "9 Oct 2026, 14:05" in UK time, for logs that go back a year or more. */
+export function formatDateTimeYear(iso: string | null | undefined): string {
+  return formatWith(dateTimeYearFmt, iso);
+}
+
+/** "14:05" in UK time, or "14:05:09" with seconds. */
+export function formatTime(
+  iso: string | null | undefined,
+  opts: { seconds?: boolean } = {},
+): string {
+  return formatWith(opts.seconds ? clockFmt : timeFmt, iso);
+}
+
+/** "9 Oct 2026" in UK time. */
 export function formatDate(iso: string | null | undefined): string {
-  if (!iso) return "–";
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "–" : dateFmt.format(d);
+  return formatWith(dateFmt, iso);
 }
 
 /** Axis label for a YYYY-MM-DD calendar day: "9 Oct". */
@@ -149,18 +191,7 @@ export function daysSince(
   return Math.floor((now.getTime() - t) / 86_400_000);
 }
 
-/** Readable provider name from a provider id slug. */
-const PROVIDER_NAMES: Record<string, string> = {
-  medichecks: "Medichecks",
-  randox: "Randox Health",
-  "goodbody-clinic": "Goodbody Clinic",
-  "lola-health": "Lola Health",
-  "london-medical-laboratory": "London Medical Laboratory",
-  "london-health-company": "London Health Company",
-  clinilabs: "Clinilabs",
-  "medical-diagnosis": "Medical Diagnosis",
-};
-
+/** The site's provider name, or a readable one made from an unknown id. */
 export function providerName(id: string): string {
   if (PROVIDER_NAMES[id]) return PROVIDER_NAMES[id];
   return id

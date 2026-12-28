@@ -11,6 +11,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { formatDateTimeYear } from "@/lib/os/format";
 
 interface UnifiedRow {
   source: string;
@@ -123,9 +124,7 @@ export default function LogsSection() {
               {filtered.map((r) => (
                 <tr key={`${r.source}:${r.id}`} className="border-t align-top">
                   <td className="px-3 py-1.5 tabular-nums text-muted-foreground whitespace-nowrap">
-                    {r.event_time
-                      ? new Date(r.event_time).toLocaleString()
-                      : "—"}
+                    {formatDateTimeYear(r.event_time)}
                   </td>
                   <td className="px-3 py-1.5 font-mono text-[10px] text-muted-foreground">
                     {r.source}

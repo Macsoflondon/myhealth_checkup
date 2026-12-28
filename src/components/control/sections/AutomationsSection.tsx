@@ -6,6 +6,7 @@ import {
 } from "@/api/supabase/control.api";
 import { SectionShell, StatCard, HealthDot } from "../SectionShell";
 import { Loader2 } from "lucide-react";
+import { formatDateTime } from "@/lib/os/format";
 
 export default function AutomationsSection() {
   const [jobs, setJobs] = useState<CronJobOverview[]>([]);
@@ -88,7 +89,9 @@ export default function AutomationsSection() {
                                 : "idle"
                         }
                       />
-                      {!job.active ? "paused" : (job.last_status ?? "not run yet")}
+                      {!job.active
+                        ? "paused"
+                        : (job.last_status ?? "not run yet")}
                     </span>
                   </td>
                   <td className="px-3 py-2 text-right tabular-nums">
@@ -98,9 +101,7 @@ export default function AutomationsSection() {
                     {job.failures_24h}
                   </td>
                   <td className="px-3 py-2 text-xs text-muted-foreground tabular-nums">
-                    {job.last_run_at
-                      ? new Date(job.last_run_at).toLocaleString("en-GB")
-                      : "—"}
+                    {formatDateTime(job.last_run_at)}
                   </td>
                   <td className="px-3 py-2 text-right tabular-nums text-xs">
                     {job.last_duration_ms != null

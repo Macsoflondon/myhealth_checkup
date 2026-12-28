@@ -30,6 +30,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { AdminRecoveryTokenPanel } from "@/components/admin/AdminRecoveryTokenPanel";
 import { logger } from "@/lib/logger";
+import { formatDateTimeYear } from "@/lib/os/format";
 
 interface Finding {
   key: string;
@@ -58,17 +59,6 @@ interface Snapshot {
   has_diff: boolean;
   acknowledged_at: string | null;
 }
-
-const fmtTime = (iso: string) => {
-  try {
-    return new Date(iso).toLocaleString("en-GB", {
-      dateStyle: "medium",
-      timeStyle: "short",
-    });
-  } catch {
-    return iso;
-  }
-};
 
 const LevelBadge = ({ level }: { level: "error" | "warn" }) => (
   <Badge
@@ -203,8 +193,8 @@ export default function AdminSecurityDiffPage() {
                   : "No new changes since last acknowledgement"}
               </AlertTitle>
               <AlertDescription>
-                Last scan {fmtTime(latest.scanned_at)} — {latest.error_count}{" "}
-                error
+                Last scan {formatDateTimeYear(latest.scanned_at)} —{" "}
+                {latest.error_count} error
                 {latest.error_count === 1 ? "" : "s"}, {latest.warn_count}{" "}
                 warning{latest.warn_count === 1 ? "" : "s"}.
               </AlertDescription>
@@ -227,7 +217,7 @@ export default function AdminSecurityDiffPage() {
                     <div>
                       <CardTitle className="flex items-center gap-2 text-base">
                         <Clock className="h-4 w-4 text-muted-foreground" />
-                        {fmtTime(snap.scanned_at)}
+                        {formatDateTimeYear(snap.scanned_at)}
                         {idx === 0 && (
                           <Badge variant="outline" className="ml-2">
                             Latest
@@ -257,7 +247,7 @@ export default function AdminSecurityDiffPage() {
                       )}
                       {snap.acknowledged_at && (
                         <Badge variant="outline">
-                          Acked {fmtTime(snap.acknowledged_at)}
+                          Acked {formatDateTimeYear(snap.acknowledged_at)}
                         </Badge>
                       )}
                     </div>

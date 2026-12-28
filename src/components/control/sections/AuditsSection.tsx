@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Loader2, Play, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { edgeInvoke } from "@/lib/edgeInvoke";
+import { formatDate } from "@/lib/os/format";
 
 interface AuditTask {
   id: string;
@@ -145,11 +146,7 @@ export default function AuditsSection() {
         <StatCard
           label="Biomarker audits (recent)"
           value={biomarkerRuns.length}
-          hint={
-            latest
-              ? `Last: ${new Date(latest.created_at).toLocaleDateString()}`
-              : undefined
-          }
+          hint={latest ? `Last: ${formatDate(latest.created_at)}` : undefined}
         />
         <StatCard
           label="Biomarker match rate"
@@ -171,11 +168,7 @@ export default function AuditsSection() {
         />
         <StatCard
           label="Last security scan"
-          value={
-            security?.scanned_at
-              ? new Date(security.scanned_at).toLocaleDateString()
-              : "—"
-          }
+          value={formatDate(security?.scanned_at)}
         />
       </div>
 

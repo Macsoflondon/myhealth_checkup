@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { formatDateTimeYear } from "@/lib/os/format";
 
 type Status = "enabled" | "disabled" | "unknown";
 
@@ -119,8 +120,7 @@ export const LeakedPasswordProtectionStatus = () => {
             <AlertDescription className="text-sm">
               {result.detail}
               <div className="text-xs text-muted-foreground mt-1">
-                Last checked:{" "}
-                {new Date(result.checked_at).toLocaleString("en-GB")}
+                Last checked: {formatDateTimeYear(result.checked_at)}
               </div>
             </AlertDescription>
           </Alert>

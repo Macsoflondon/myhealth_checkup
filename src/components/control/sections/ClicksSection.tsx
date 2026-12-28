@@ -356,7 +356,7 @@ function LastClickTile({ summary }: { summary: ClicksSummary }) {
       value={formatAgo(lastQualified)}
       hint={
         <div className="space-y-1">
-          <div>{formatDateTime(lastQualified)} London time</div>
+          <div>{formatDateTime(lastQualified)}</div>
           {pill}
         </div>
       }
@@ -402,7 +402,7 @@ function ExcludedPanel({
           emptyText={emptyText}
           columns={[
             { key: "page", label: "Page" },
-            { key: "when", label: "When (London time)" },
+            { key: "when", label: "When" },
             { key: "clicks", label: "Clicks", align: "right" },
             { key: "providers", label: "Providers" },
           ]}

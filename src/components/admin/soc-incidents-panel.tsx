@@ -22,7 +22,6 @@ import {
 import { SocIncidentHeatmap } from "@/components/admin/soc-incident-heatmap";
 import { playbookForSource } from "@/components/admin/soc-playbooks";
 
-import { formatSocDateTime } from "@/lib/socWatchUtils";
 import { cn } from "@/lib/utils";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -55,6 +54,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import { formatDateTimeYear } from "@/lib/os/format";
 
 const STATUS_OPTIONS: Array<SocIncidentStatus | "active" | "all"> = [
   "active",
@@ -376,7 +376,7 @@ export function SocIncidentsPanel() {
                           {inc.signal_count}
                         </TableCell>
                         <TableCell className="whitespace-nowrap text-muted-foreground">
-                          {formatSocDateTime(inc.last_seen_at)}
+                          {formatDateTimeYear(inc.last_seen_at)}
                         </TableCell>
                         <TableCell>
                           <Badge
@@ -476,7 +476,7 @@ export function SocIncidentsPanel() {
                                         <span className="font-semibold">
                                           First seen:
                                         </span>{" "}
-                                        {formatSocDateTime(inc.first_seen_at)}
+                                        {formatDateTimeYear(inc.first_seen_at)}
                                       </div>
                                       <div>
                                         <span className="font-semibold">
@@ -491,7 +491,7 @@ export function SocIncidentsPanel() {
                                           <span className="font-semibold">
                                             Ack:
                                           </span>{" "}
-                                          {formatSocDateTime(
+                                          {formatDateTimeYear(
                                             inc.acknowledged_at,
                                           )}
                                         </div>
@@ -501,7 +501,7 @@ export function SocIncidentsPanel() {
                                           <span className="font-semibold">
                                             Resolved:
                                           </span>{" "}
-                                          {formatSocDateTime(inc.resolved_at)}
+                                          {formatDateTimeYear(inc.resolved_at)}
                                         </div>
                                       )}
                                       {inc.resolution_note && (
@@ -615,7 +615,7 @@ export function SocIncidentsPanel() {
                                                 )}
                                               </Badge>
                                               <span className="text-muted-foreground">
-                                                {formatSocDateTime(
+                                                {formatDateTimeYear(
                                                   ev.created_at,
                                                 )}
                                               </span>

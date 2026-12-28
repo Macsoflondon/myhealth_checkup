@@ -13,6 +13,7 @@ import {
   isOlderAuditRun,
   junkLabelSet,
 } from "@/lib/admin/biomarker-audit-rules";
+import { formatDateTimeYear } from "@/lib/os/format";
 
 type AuditRow = {
   id: string;
@@ -247,8 +248,7 @@ export default function AdminBiomarkerAuditPage() {
                   {decodeHtmlEntities(row.test_name)}
                 </h3>
                 <p className="text-xs text-muted-foreground">
-                  {row.provider_id} ·{" "}
-                  {new Date(row.created_at).toLocaleString()}
+                  {row.provider_id} · {formatDateTimeYear(row.created_at)}
                 </p>
                 {row.url && (
                   <a

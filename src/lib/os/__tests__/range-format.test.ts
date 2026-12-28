@@ -12,11 +12,15 @@ import {
 import {
   daysSince,
   formatAgo,
+  formatDate,
+  formatDateTime,
+  formatDateTimeYear,
   formatDay,
   formatDelta,
   formatGbp,
   formatInt,
   formatShare,
+  formatTime,
   providerName,
 } from "@/lib/os/format";
 
@@ -135,8 +139,36 @@ describe("OS formatting", () => {
     expect(formatDay("2026-10-04")).toBe("4 Oct");
   });
 
+  it("shows UK time in summer and winter, whatever the browser's zone", () => {
+    // 23:30 UTC in July is already the next day in London.
+    expect(formatDateTime("2026-07-05T23:30:00Z")).toBe("6 Jul, 00:30");
+    expect(formatDateTime("2026-12-28T09:05:00Z")).toBe("28 Dec, 09:05");
+    expect(formatDateTimeYear("2025-07-05T23:30:00Z")).toBe(
+      "6 Jul 2025, 00:30",
+    );
+    expect(formatDate("2026-07-05T23:30:00Z")).toBe("6 Jul 2026");
+    expect(formatTime("2026-07-05T23:30:09Z")).toBe("00:30");
+    expect(formatTime("2026-07-05T23:30:09Z", { seconds: true })).toBe(
+      "00:30:09",
+    );
+    for (const f of [
+      formatDateTime,
+      formatDateTimeYear,
+      formatDate,
+      formatTime,
+    ])
+      expect([f(null), f(undefined), f(""), f("not a date")]).toEqual([
+        "–",
+        "–",
+        "–",
+        "–",
+      ]);
+  });
+
   it("names providers", () => {
     expect(providerName("lola-health")).toBe("Lola Health");
+    // Shown under its brand name everywhere on the site.
+    expect(providerName("sports-blood-tests")).toBe("EDGE");
     expect(providerName("new_network-12345")).toBe("New Network 12345");
   });
 });

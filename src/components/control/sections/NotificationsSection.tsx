@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { SectionShell, StatCard, HealthDot } from "../SectionShell";
 import { Button } from "@/components/ui/button";
 import { Loader2 } from "lucide-react";
+import { formatDateTimeYear } from "@/lib/os/format";
 
 interface AlertRow {
   id: string;
@@ -95,7 +96,7 @@ export default function NotificationsSection() {
                   {a.message}
                 </div>
                 <div className="text-[10px] text-muted-foreground mt-1 tabular-nums">
-                  {a.created_at ? new Date(a.created_at).toLocaleString() : ""}
+                  {formatDateTimeYear(a.created_at)}
                 </div>
               </div>
               {!a.acknowledged && (

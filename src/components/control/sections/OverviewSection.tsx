@@ -5,6 +5,7 @@ import {
 } from "@/api/supabase/control.api";
 import { SectionShell, StatCard, HealthDot } from "../SectionShell";
 import { Loader2 } from "lucide-react";
+import { formatDateTime } from "@/lib/os/format";
 
 export default function OverviewSection() {
   const [data, setData] = useState<PlatformOverview | null>(null);
@@ -68,9 +69,7 @@ export default function OverviewSection() {
             <div className="text-right text-xs text-muted-foreground">
               <div>Last scrape</div>
               <div className="mt-1 text-foreground tabular-nums">
-                {data?.lastScrapeAt
-                  ? new Date(data.lastScrapeAt).toLocaleString()
-                  : "—"}
+                {formatDateTime(data?.lastScrapeAt)}
               </div>
             </div>
           </div>

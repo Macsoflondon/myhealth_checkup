@@ -9,7 +9,6 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchCronOverview } from "@/api/supabase/control.api";
-import { formatSocDateTime } from "@/lib/socWatchUtils";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -23,6 +22,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { formatDateTimeYear } from "@/lib/os/format";
 
 const HOURS = 24;
 
@@ -63,20 +63,18 @@ export default function AdminOpsPage() {
       // One row per pg_cron job from admin_cron_overview(), last 24 hours.
       const jobs = await fetchCronOverview();
       return jobs
-        .map(
-          (job): CronSummary => ({
-            job_name: job.jobname,
-            runs: job.runs_24h,
-            errors: job.failures_24h,
-            last_status: !job.active
-              ? "paused"
-              : job.last_status === "failed"
-                ? "error"
-                : (job.last_status ?? "not run yet"),
-            last_started: job.last_run_at,
-            avg_ms: job.avg_duration_ms_24h ?? 0,
-          }),
-        )
+        .map((job): CronSummary => ({
+          job_name: job.jobname,
+          runs: job.runs_24h,
+          errors: job.failures_24h,
+          last_status: !job.active
+            ? "paused"
+            : job.last_status === "failed"
+              ? "error"
+              : (job.last_status ?? "not run yet"),
+          last_started: job.last_run_at,
+          avg_ms: job.avg_duration_ms_24h ?? 0,
+        }))
         .sort((a, b) => b.errors - a.errors || b.runs - a.runs);
     },
     refetchInterval: 60_000,
@@ -245,7 +243,7 @@ export default function AdminOpsPage() {
                         <span className="ml-1 capitalize">{r.last_status}</span>
                       </TableCell>
                       <TableCell className="text-muted-foreground">
-                        {r.last_started ? formatSocDateTime(r.last_started) : "—"}
+                        {formatDateTimeYear(r.last_started)}
                       </TableCell>
                     </TableRow>
                   ))}
@@ -334,7 +332,7 @@ export default function AdminOpsPage() {
                         {r.last_error ?? "—"}
                       </TableCell>
                       <TableCell className="text-muted-foreground">
-                        {formatSocDateTime(r.last_called)}
+                        {formatDateTimeYear(r.last_called)}
                       </TableCell>
                     </TableRow>
                   ))}

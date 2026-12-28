@@ -18,18 +18,9 @@ import {
   type PriceSyncStatusRow,
 } from "@/api/supabase/priceSync.api";
 import { getProviderName } from "@/constants/providers";
+import { formatDateTime, formatTime } from "@/lib/os/format";
 
 const STATUS_KEY = ["price-sync-status"];
-
-const londonTime = (iso: string | null, withDate = false) =>
-  iso
-    ? new Date(iso).toLocaleString("en-GB", {
-        timeZone: "Europe/London",
-        hour: "2-digit",
-        minute: "2-digit",
-        ...(withDate ? { day: "numeric", month: "short" } : {}),
-      })
-    : "never";
 
 function CycleBadge({ status }: { status: string | undefined }) {
   switch (status) {
@@ -75,8 +66,8 @@ function describeResult(result: PriceSyncRequestResult): {
     const name = getProviderName(q.provider_id);
     const span =
       q.jobs > 1
-        ? `${q.jobs} requests from ${londonTime(q.first_run_at)} to ${londonTime(q.last_run_at)}`
-        : `request at ${londonTime(q.first_run_at)}`;
+        ? `${q.jobs} requests from ${formatTime(q.first_run_at)} to ${formatTime(q.last_run_at)}`
+        : `request at ${formatTime(q.first_run_at)}`;
     return `${name}: ${span}.`;
   });
   const skipped = result.skipped.map(
@@ -118,20 +109,20 @@ function ProviderRow({
           {queued && (
             <Badge variant="secondary">
               <Loader2 className="mr-1 h-3 w-3 animate-spin" />
-              {row.queued_jobs} queued, next at {londonTime(row.next_job_at)}
+              {row.queued_jobs} queued, next at {formatTime(row.next_job_at)}
             </Badge>
           )}
         </div>
         <p className="text-xs text-muted-foreground">
           {row.active_tests} active tests
           {cycle
-            ? ` · last sync ${londonTime(cycle.finished_at ?? cycle.started_at, true)}: ${cycle.tests_seen} checked, ${cycle.tests_updated} updated, ${cycle.tests_new} new`
+            ? ` · last sync ${formatDateTime(cycle.finished_at ?? cycle.started_at)}: ${cycle.tests_seen} checked, ${cycle.tests_updated} updated, ${cycle.tests_new} new`
             : ""}
           {cycle && cycle.errors > 0
             ? `, ${cycle.errors} ${cycle.errors === 1 ? "error" : "errors"}`
             : ""}
           {row.next_scheduled_at
-            ? ` · next scheduled ${londonTime(row.next_scheduled_at)}`
+            ? ` · next scheduled ${formatTime(row.next_scheduled_at)}`
             : ""}
         </p>
         {row.last_request_failure && (

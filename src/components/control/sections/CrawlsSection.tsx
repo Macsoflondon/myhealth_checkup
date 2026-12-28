@@ -9,6 +9,7 @@ import { edgeInvoke } from "@/lib/edgeInvoke";
 import { runPromotion } from "@/lib/admin/promotion.functions";
 import type { PromotionRunResult } from "@/lib/admin/promotion-result";
 import { PriceSyncPanel } from "../PriceSyncPanel";
+import { formatDateTime } from "@/lib/os/format";
 
 interface ScrapeRow {
   id: string;
@@ -188,7 +189,9 @@ export default function CrawlsSection() {
           }`}
         >
           <p className="font-semibold">
-            {promotion.ok ? "Promotion finished" : "Promotion did not finish cleanly"}
+            {promotion.ok
+              ? "Promotion finished"
+              : "Promotion did not finish cleanly"}
           </p>
           <p className="mt-1">{promotion.message}</p>
         </div>
@@ -240,7 +243,7 @@ export default function CrawlsSection() {
               {liveRuns.map((r) => (
                 <tr key={r.id} className="border-t">
                   <td className="px-3 py-2 text-xs text-muted-foreground tabular-nums">
-                    {new Date(r.started_at).toLocaleString()}
+                    {formatDateTime(r.started_at)}
                   </td>
                   <td className="px-3 py-2 font-medium">{r.provider_id}</td>
                   <td className="px-3 py-2 text-xs font-mono text-muted-foreground">
@@ -316,7 +319,7 @@ export default function CrawlsSection() {
               {rows.map((r) => (
                 <tr key={r.id} className="border-t">
                   <td className="px-3 py-2 text-xs text-muted-foreground tabular-nums">
-                    {new Date(r.started_at).toLocaleString()}
+                    {formatDateTime(r.started_at)}
                   </td>
                   <td className="px-3 py-2">
                     <span className="inline-flex items-center gap-2">

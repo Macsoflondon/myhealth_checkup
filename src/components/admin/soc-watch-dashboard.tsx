@@ -17,11 +17,7 @@ import {
   type SocSignal,
   type SocSource,
 } from "@/api/supabase/socWatch.api";
-import {
-  formatSocDateTime,
-  humaniseToken,
-  type SocSeverity,
-} from "@/lib/socWatchUtils";
+import { humaniseToken, type SocSeverity } from "@/lib/socWatchUtils";
 import { cn } from "@/lib/utils";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -47,6 +43,7 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SocIncidentsPanel } from "@/components/admin/soc-incidents-panel";
+import { formatDateTimeYear } from "@/lib/os/format";
 
 interface SocWatchDashboardProps {
   embedded?: boolean;
@@ -341,7 +338,7 @@ export function SocWatchDashboard({
               <MetricCard
                 label="Total signals"
                 value={dashboard.summary.totalSignals}
-                hint={`Updated ${formatSocDateTime(dashboard.summary.lastUpdatedAt)}`}
+                hint={`Updated ${formatDateTimeYear(dashboard.summary.lastUpdatedAt)}`}
                 icon={Gauge}
               />
             </section>
@@ -475,7 +472,7 @@ export function SocWatchDashboard({
                                 <StatusBadge status={signal.status} />
                               </TableCell>
                               <TableCell className="whitespace-nowrap text-muted-foreground">
-                                {formatSocDateTime(signal.occurredAt)}
+                                {formatDateTimeYear(signal.occurredAt)}
                               </TableCell>
                             </TableRow>
                           ))}
@@ -545,7 +542,7 @@ export function SocWatchDashboard({
                               </div>
                               <p className="mt-1 text-xs text-muted-foreground">
                                 {sourceLabels[signal.source]} ·{" "}
-                                {formatSocDateTime(signal.occurredAt)}
+                                {formatDateTimeYear(signal.occurredAt)}
                               </p>
                             </div>
                           ))}

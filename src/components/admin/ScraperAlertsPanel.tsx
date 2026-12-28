@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertTriangle, CheckCircle2, RefreshCw, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { formatDateTimeYear } from "@/lib/os/format";
 
 interface ScraperAlert {
   id: string;
@@ -187,7 +188,7 @@ export const ScraperAlertsPanel: React.FC = () => {
                       {a.alert_type.replace(/_/g, " ")}
                     </Badge>
                     <span className="text-xs text-muted-foreground">
-                      {new Date(a.created_at).toLocaleString("en-GB")}
+                      {formatDateTimeYear(a.created_at)}
                     </span>
                   </div>
                   <p className="text-sm">{a.message}</p>

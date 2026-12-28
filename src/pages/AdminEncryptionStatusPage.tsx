@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { logger } from "@/lib/logger";
+import { formatDateTimeYear } from "@/lib/os/format";
 
 interface PiiAuditRow {
   table: string;
@@ -203,8 +204,8 @@ const AdminEncryptionStatusPage: React.FC = () => {
                 The key the{" "}
                 <code className="text-xs">encrypt-sensitive-data</code> edge
                 function reads: the function secret first, then Vault. The
-                fingerprint is the first 8 hex characters of SHA-256 and is
-                safe to display.
+                fingerprint is the first 8 hex characters of SHA-256 and is safe
+                to display.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
@@ -234,7 +235,6 @@ const AdminEncryptionStatusPage: React.FC = () => {
                   )}
                 </div>
               </div>
-
             </CardContent>
           </Card>
 
@@ -373,7 +373,7 @@ const AdminEncryptionStatusPage: React.FC = () => {
           </Card>
 
           <p className="text-xs text-muted-foreground text-right">
-            Generated at {new Date(data.generated_at).toLocaleString("en-GB")}
+            Generated at {formatDateTimeYear(data.generated_at)}
           </p>
         </>
       )}
