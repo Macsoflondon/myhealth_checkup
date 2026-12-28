@@ -3,7 +3,10 @@
 --
 -- Part 1. Suspended admins (6 findings)
 --   private.has_role() returns false when user_profiles.account_status is anything but 'active'.
---   Every admin policy and admin function calls it, so one change covers them all.
+--   Every admin policy, and every database function in the findings, calls it, so one change covers them.
+--   It does not cover three edge functions that read user_roles directly with the server key:
+--   admin-recovery (issue), scraper-health-check and run-all-scrapers. verify-admin-mfa also does, but only
+--   reports status. They need their own account_status check in code.
 --   Today a user can edit their own account_status, or delete their profile row, which would undo a
 --   suspension. A trigger stops signed-in users doing either; the server key and SQL editor still can.
 --   A user with no profile row, or a NULL status, keeps their role. Live check 28/12/2026: both admins are 'active'.

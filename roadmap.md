@@ -3,6 +3,7 @@
 ## 28 December security scan: access rules
 - [x] Health-record sharing links carry a server-signed expiry (`fhir-export/share-token.ts`), so editing the grant row cannot extend one past 90 days.
 - [ ] Owner: review and apply `docs/access-rules-review-2026-12-28.sql` (suspended admins, retired catalogue rows), then mark those findings fixed. Tests: `scripts/sql-tests/run-access-rules.sh`.
+- [ ] Owner decision: add the suspended-account check to `admin-recovery`, `scraper-health-check` and `run-all-scrapers`, which read roles directly.
 - [ ] Owner decision: product photos of retired tests stay public in the image bucket; accept, or remove the files.
 
 ## 20 December idle home page speed
