@@ -391,7 +391,8 @@ Part 5 (12/12/2026), after the owner switched off public sign-up and the GitHub 
 
 ## Manual price sync page count (28/12/2026)
 - [x] Draft `docs/price-sync-feed-list-review-2026-12-28.sql` and `scripts/sql-tests/run-feed-list.sh` written. Nothing applied.
-- [ ] Owner approval, then the apply order in `docs/price-sync-feed-list-review-2026-12-28.md`.
+- [x] Owner approved with corrections (Lola's mark, unreadable pages, pages still arriving). Committed as migration `20261228103300`.
+- [ ] Live check after the GitHub integration applies it: `docs/price-sync-feed-list-review-2026-12-28.md`.
 
 ## Preview copies calling live sync functions (28/12/2026)
 - [x] Cause confirmed; draft SQL, replay patch and throwaway-database test written. Nothing applied.

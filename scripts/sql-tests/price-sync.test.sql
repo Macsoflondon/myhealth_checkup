@@ -76,11 +76,14 @@ select pg_temp.check(not exists (select 1 from net.requests where url like '%sec
 -- Medichecks with no feed copy: feeds fetched first, pages two minutes apart after that.
 select public.admin_request_price_sync('medichecks') as r5 \gset
 select pg_temp.check((:'r5'::jsonb ->> 'feeds_refreshing')::boolean, 'medichecks refreshes the Shopify feeds');
-select pg_temp.check((select count(*) from net.requests where url like 'https://%/products.json?limit=250&page=%') = 9, 'all nine feed pages requested');
+select pg_temp.check((select count(*) from net.requests where url like 'https://%/products.json?limit=250&page=%') = 8, 'all eight feed pages requested');
 select pg_temp.check((select array_agg(round(extract(epoch from run_after - requested_at) / 60)::int order by run_after) from pg_temp.jobs('medichecks')) = array[2, 4, 6], 'medichecks pages wait for the feeds, two minutes apart');
 select pg_temp.check((select count(*) filter (where sent_at is null) from pg_temp.jobs('medichecks')) = 3, 'no medichecks page goes out before the feeds');
 
 -- Clinilabs with a fresh feed copy: sent at once, no second feed fetch.
+insert into net._http_response (id, status_code, content)
+  select request_id, 200, '{"products":[]}' from public.mhc_feed_requests;
+update public.mhc_feed_requests set requested_at = now() - interval '10 minutes';
 select count(*) as feeds_before from net.requests where url like '%products.json%' \gset
 select public.admin_request_price_sync('clinilabs') as r6 \gset
 select pg_temp.check((:'r6'::jsonb ->> 'feeds_refreshing')::boolean = false, 'a fresh feed copy is reused');
@@ -107,7 +110,7 @@ select pg_temp.check((:'r9'::jsonb -> 'skipped' -> 0 ->> 'reason') = 'Its schedu
 
 -- Sync all: only providers not already queued, synced or cooling down.
 select public.admin_request_price_sync(null) as r10 \gset
-select pg_temp.check((select array_agg(x ->> 'provider_id' order by x ->> 'provider_id') from jsonb_array_elements(:'r10'::jsonb -> 'queued') x) = array['london-health-company'], 'sync all queues only the eligible provider');
+select pg_temp.check((select array_agg(x ->> 'provider_id' order by x ->> 'provider_id') from jsonb_array_elements(:'r10'::jsonb -> 'queued') x) = array['london-health-company', 'sports-blood-tests'], 'sync all queues only the eligible providers');
 select pg_temp.check(jsonb_array_length(:'r10'::jsonb -> 'skipped') = 7, 'sync all lists the seven skipped providers');
 
 -- Status.
@@ -118,7 +121,7 @@ insert into public.scrape_runs (provider_id, scraper_function, status, started_a
 insert into net._http_response (id, status_code)
   select request_id, 500 from pg_temp.jobs('clinilabs');
 select public.admin_price_sync_status() as s \gset
-select pg_temp.check(jsonb_array_length(:'s'::jsonb) = 8, 'status lists all eight providers');
+select pg_temp.check(jsonb_array_length(:'s'::jsonb) = 9, 'status lists all nine providers');
 select pg_temp.check((select x -> 'last_cycle' ->> 'status' from jsonb_array_elements(:'s'::jsonb) x where x ->> 'provider_id' = 'medichecks') = 'partial', 'latest cycle status is the worst of its runs');
 select pg_temp.check((select (x -> 'last_cycle' ->> 'tests_seen')::int from jsonb_array_elements(:'s'::jsonb) x where x ->> 'provider_id' = 'medichecks') = 500, 'latest cycle sums only its own runs');
 select pg_temp.check((select (x ->> 'queued_jobs')::int from jsonb_array_elements(:'s'::jsonb) x where x ->> 'provider_id' = 'medichecks') = 3, 'status shows queued medichecks pages');

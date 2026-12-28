@@ -1,49 +1,60 @@
 # Manual price sync: one list of feed pages, review 28/12/2026
 
-**Status: draft, nothing applied.** No file in `supabase/migrations` was added or edited for this.
+**Status: approved 28/12/2026 with the owner's corrections.** Committed as migration `20261228103300`. The
+Supabase GitHub integration applies it, and the live check follows separately.
 
 | File | Purpose |
 | --- | --- |
-| `docs/price-sync-feed-list-review-2026-12-28.sql` | The draft migration |
+| `supabase/migrations/20261228103300_price_sync_one_feed_page_list.sql` | The migration |
+| `docs/price-sync-feed-list-review-2026-12-28.sql` | The same SQL, kept as the reviewed text |
 | `scripts/sql-tests/run-feed-list.sh`, `feed-list.test.sql` | Throwaway-database test |
 
 ## Fault
 
-`admin_request_price_sync` refetches the feeds when fewer than nine pages are stored. Since
+`admin_request_price_sync` refetched the feeds when fewer than nine pages were stored. Since
 `20261214043659` removed Lola there are eight, so every manual sync of a Shopify provider
-fetches all eight again and waits two minutes. Reproduced in the test. Prices are not affected.
+fetched all eight again and waited two minutes. Prices were not affected.
 
-## Draft
+## Fix
 
 - New `mhc_shopify_feed_urls()` holds the eight pages. Only `service_role` and the owner can call it.
 - `mhc_prefetch_shopify_feeds()` loops over that list. Its secret check from `20261228101344` stays.
-- `admin_request_price_sync()` checks each listed page. It refetches if any is missing or over 100 minutes old, then waits two minutes as now.
+- `mhc_price_sync_jobs()` no longer marks Lola as reading a Shopify feed. Its sync reads its own site.
+- `admin_request_price_sync()` checks each listed page and fetches all of them again when one:
+  - was never requested
+  - was requested over 100 minutes ago
+  - was requested over two minutes ago and has no reply the syncs can read (status 200, JSON)
+- A sync that reads a feed starts two minutes after the newest fetch, whoever asked for it, or at
+  once if that time has passed.
 
-A row left behind by a provider that has gone is ignored. Under a plain count it could stand in
-for a missing page, or its age could force a refetch every time. To add or remove a page later,
-change the list function only.
+The first draft checked age only. It could reuse a page whose fetch had failed, start a sync
+before new pages arrived, and make Lola wait for feeds it does not read.
 
-Owners, grants, the cron job and the eight requests are unchanged.
+The `case` in the reply check matters. It opens a stored reply only when the id matches. Calling
+`mhc_feed_page()` there took one to three seconds a page on live, and admin requests stop at eight.
 
-## Tested
+A row left behind by a provider that has gone is ignored. To add or remove a page later, change
+the list function. If the provider's sync starts or stops reading a feed, change its mark in
+`mhc_price_sync_jobs()` too. The test fails when the two disagree.
 
-Fresh pages reused; exactly 100 minutes reused; one second over refetched; one old page; one
-missing page; none stored; leftover pages; a provider joining and leaving by changing the list
-alone; no page URL in any other function; the missing-secret error; and the full price sync
-suite with its page count changed to eight.
+Owners, grants, the cron job and the eight scheduled requests are unchanged.
 
-## One effect to know about
+## Expected definitions
 
-A manual sync started seconds after another one reuses pages that may still be arriving. The
-sync asks Shopify directly first and reads the stored page second, so it could fail if Shopify
-refuses and the page has not landed. This is how it worked before 14 December; the fault has
-hidden it since. "Sync all" is not affected.
+`md5(prosrc)` in `pg_proc`, checked on the throwaway database:
 
-## Apply order, after approval
+| Function | md5 |
+| --- | --- |
+| `admin_request_price_sync` | `79aabec8118a1f4018cbbf9943bb4cef` |
+| `mhc_price_sync_jobs` | `9784a35fa27c45df19c47926fcf26696` |
+| `mhc_prefetch_shopify_feeds` | `18e0515389c6f838e71aee2b7474d3de` |
+| `mhc_shopify_feed_urls` | `5e2a5730a28053f54920dd3be44ff022` |
 
-1. Confirm live has recorded `20261228101344`.
-2. One commit to `main`: the draft as one new migration, the test pointed at it, `run-price-sync.sh` and `price-sync.test.sql` moved to the current eight pages, and `docs/MIGRATION_RECONCILIATION.md` updated.
-3. The GitHub integration applies it. Expect 537 recorded versions, if nothing else is added first.
-4. Check live: the three definitions, owners and grants, then the next scheduled feed fetch. A manual Clinilabs sync within 100 minutes of a feed fetch should start at once.
+## Live check, after the integration has run
+
+1. Expect 537 recorded versions, with `20261228103300` the only new one.
+2. Compare the four definitions with the table above, and check owners and grants.
+3. Check the next scheduled feed fetch. After it, a manual Clinilabs sync should start at once if all
+   eight replies are good.
 
 No replay adaptation is needed: copies already refuse the fetch without the secret.

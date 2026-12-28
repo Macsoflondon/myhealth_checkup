@@ -37,8 +37,12 @@ run supabase/migrations/20261018130000_mhc_manual_price_sync.sql
 # 27/11/2026: the jobs send the secret in the x-mhc-sync-secret header, never the URL.
 grep -v "randox-kit-images" supabase/migrations/20261127031202_mhc_sync_secret_in_header.sql \
   | PGOPTIONS="-c client_min_messages=warning" psql -d "${DB}" -q -v ON_ERROR_STOP=1 >/dev/null
+# 27/11/2026: EDGE joins, so there are nine providers.
+run supabase/migrations/20261127213546_mhc_edge_price_sync_schedule.sql
 # 28/12/2026: a request also needs a two-step (aal2) session.
 run supabase/migrations/20261228064245_d2dc3990-1c99-4689-a4d5-5be818691c22.sql
+# 28/12/2026: one list of eight feed pages for the fetch and the manual sync.
+run supabase/migrations/20261228103300_price_sync_one_feed_page_list.sql
 PGOPTIONS="-c client_min_messages=notice" \
   psql -d "${DB}" -q -v ON_ERROR_STOP=1 -f "${HERE}/price-sync.test.sql" 2>&1 \
   | grep -E "ok:|FAIL|ERROR|ALL PASSED"

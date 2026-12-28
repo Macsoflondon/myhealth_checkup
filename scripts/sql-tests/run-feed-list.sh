@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks the draft docs/price-sync-feed-list-review-2026-12-28.sql on a throwaway
+# Checks migration 20261228103300 on a throwaway
 # database: the manual price sync and the feed fetch use one list of feed pages.
 #
 # Needs a disposable PostgreSQL 14+ server. Never point it at a real project.
@@ -8,7 +8,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 HERE=scripts/sql-tests
 MIG=supabase/migrations
-DRAFT=docs/price-sync-feed-list-review-2026-12-28.sql
+FIX="${MIG}/20261228103300_price_sync_one_feed_page_list.sql"
 DB="${FEED_LIST_TEST_DB:-feed_list_test}"
 TMP="$(mktemp -d)"
 trap 'rm -rf "${TMP}"; psql -qc "drop database if exists ${DB}" >/dev/null 2>&1 || true' EXIT
@@ -27,20 +27,21 @@ PGOPTIONS="-c client_min_messages=warning" \
   q -f "${MIG}/20261014120000_mhc_shopify_feed_prefetch.sql"
   q -f "${MIG}/20261018130000_mhc_manual_price_sync.sql"
   grep -v "randox-kit-images" "${MIG}/20261127031202_mhc_sync_secret_in_header.sql" | q
+  q -f "${MIG}/20261127213546_mhc_edge_price_sync_schedule.sql"
   q -f "${MIG}/20261214043659_remove_lola_from_shopify_prefetch_20261214.sql"
   q -f "${MIG}/20261228064245_d2dc3990-1c99-4689-a4d5-5be818691c22.sql"
   q -f "${MIG}/20261228095038_mhc_sync_secret_requires_vault_entry.sql"
   q -f "${MIG}/20261228101344_mhc_prefetch_shopify_feeds_requires_sync_secret.sql"
 } >/dev/null 2>"${TMP}/err" || { cat "${TMP}/err"; exit 1; }
 
-# What the scheduled fetch sends, and who may run the two existing functions.
+# What the scheduled fetch sends, and who may run the three existing functions.
 fetched() {
   q -c "truncate net.requests" -c "do \$\$ begin perform public.mhc_prefetch_shopify_feeds(); end \$\$" \
     -c "select url || headers::text from net.requests order by id"
 }
 access() {
   q -c "select proname, proowner::regrole, proacl::text, prosecdef, proconfig::text from pg_proc
-        where proname in ('mhc_prefetch_shopify_feeds', 'admin_request_price_sync') order by 1"
+        where proname in ('mhc_prefetch_shopify_feeds', 'admin_request_price_sync', 'mhc_price_sync_jobs') order by 1"
 }
 fetched > "${TMP}/fetched"; access > "${TMP}/access"
 q -c "create table public.expected_feeds as select url from net.requests order by id" -c "truncate public.mhc_feed_requests"
@@ -48,8 +49,8 @@ q -c "create table public.expected_feeds as select url from net.requests order b
 echo "1. The fault, with the functions as they are"
 cases 1
 
-echo "2. The draft"
-q -f "${DRAFT}"; q -f "${DRAFT}"
+echo "2. The new migration, run twice"
+q -f "${FIX}"; q -f "${FIX}"
 cases 0
 fetched | cmp - "${TMP}/fetched" && access | cmp - "${TMP}/access"
 echo "ok: the scheduled fetch sends the same eight requests, with the same owners and grants"
@@ -58,8 +59,7 @@ q -c "begin" -c "delete from vault.decrypted_secrets" -c "select public.mhc_pref
 grep -q "Missing Vault secret: mhc_sync_secret" "${TMP}/out" || { cat "${TMP}/out"; exit 1; }
 echo "ok: the fetch still raises without the secret"
 
-echo "3. The full manual price sync suite, which expected nine pages"
-sed "s/= 9, 'all nine feed pages requested'/= 8, 'all eight feed pages requested'/" "${HERE}/price-sync.test.sql" > "${TMP}/suite.sql"
+echo "3. The full manual price sync suite"
 q -c "truncate net.requests" -c "truncate public.mhc_feed_requests" -c "drop table public.expected_feeds"
-psql -d "${DB}" -qX -v ON_ERROR_STOP=1 -f "${TMP}/suite.sql" 2>&1 | grep -E "FAIL|ERROR|all eight|ALL PASSED"
+psql -d "${DB}" -qX -v ON_ERROR_STOP=1 -f "${HERE}/price-sync.test.sql" 2>&1 | grep -E "FAIL|ERROR|all eight|ALL PASSED"
 echo "FEED LIST: ALL PASSED"

@@ -333,6 +333,21 @@ Before this commit the repository and production held the same 534 versions (md5
 Before this commit the repository and production held the same 535 versions (md5
 `d46a2d0256025622db69e9341fd53e27`). Test: `scripts/sql-tests/run-preview-replay.sh`.
 
+## Update, 28 December 2026: the manual price sync and the feed fetch share one page list
+
+- **New migration `20261228103300` price_sync_one_feed_page_list.** The manual sync expected nine stored
+  feed pages, but there have been eight since `20261214043659`. The pages now live in
+  `public.mhc_shopify_feed_urls()`, which the fetch and the manual sync both read. The manual
+  sync also fetches again when a page's last fetch left no readable copy, and starts no feed
+  sync within two minutes of a fetch. `mhc_price_sync_jobs()` no longer marks Lola as reading a
+  Shopify feed. The scheduled requests, owners and grants are unchanged.
+- **No replay adaptation and no change to an existing migration.** The new fetch keeps the
+  `mhc_sync_secret()` check, so preview copies still request nothing.
+
+Before this commit the repository and production held the same 536 versions (md5
+`0680d600df2eee4e4fa499f5afe91b45`). Test: `scripts/sql-tests/run-feed-list.sh`. Review:
+`docs/price-sync-feed-list-review-2026-12-28.md`.
+
 ## The numbers
 
 Measured 14 September 2026 against `supabase_migrations.schema_migrations`

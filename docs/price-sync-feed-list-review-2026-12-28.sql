@@ -1,14 +1,16 @@
--- REVIEW DRAFT, 28/12/2026. NOT APPLIED. Do not copy to supabase/migrations before approval:
--- the Supabase GitHub integration runs every new file there on the live database.
+-- APPROVED 28/12/2026 with the owner's corrections, and committed as
+-- supabase/migrations/20261228103300_price_sync_one_feed_page_list.sql.
+-- Kept as the reviewed text. Do not run it from here.
 -- Evidence and apply order: docs/price-sync-feed-list-review-2026-12-28.md
 -- Test: scripts/sql-tests/run-feed-list.sh
--- Apply only after 20261228101344, whose check it keeps.
 --
 -- admin_request_price_sync() counted stored feed pages and expected nine. There have been
 -- eight since Lola left Shopify, so every manual Shopify sync fetched all feeds again and
 -- waited two minutes. The page list now lives in one function, which the fetch loops over
--- and the manual sync checks page by page. The 100-minute rule and two-minute wait stay.
--- create or replace keeps the owner and grants of the two existing functions.
+-- and the manual sync checks page by page. It also fetches again when a page's last fetch
+-- left nothing the syncs can read, and never starts a sync within two minutes of a fetch.
+-- Lola is no longer marked as reading a Shopify feed. The 100-minute rule stays.
+-- create or replace keeps the owner and grants of the three existing functions.
 
 -- The only place to add or remove a Shopify feed page.
 create or replace function public.mhc_shopify_feed_urls()
@@ -31,6 +33,31 @@ $$;
 
 revoke all on function public.mhc_shopify_feed_urls() from public, anon, authenticated;
 grant execute on function public.mhc_shopify_feed_urls() to service_role;
+
+-- Lola's sync reads its own site, not a Shopify feed. Only that line differs from 20261127213546.
+create or replace function public.mhc_price_sync_jobs()
+returns table (provider_id text, job_name text, reads_shopify_feed boolean)
+language sql
+immutable
+set search_path = public
+as $$
+  values
+    ('medichecks', 'mhc-medichecks-p1', true),
+    ('medichecks', 'mhc-medichecks-p2', true),
+    ('medichecks', 'mhc-medichecks-p3', true),
+    ('clinilabs', 'mhc-clinilabs', true),
+    ('lola-health', 'mhc-lola', false),
+    ('goodbody-clinic', 'mhc-goodbody', true),
+    ('london-health-company', 'mhc-london-health', true),
+    ('randox', 'mhc-randox', false),
+    ('medical-diagnosis', 'mhc-medical-diagnosis-b1', false),
+    ('medical-diagnosis', 'mhc-medical-diagnosis-b2', false),
+    ('medical-diagnosis', 'mhc-medical-diagnosis-b3', false),
+    ('medical-diagnosis', 'mhc-medical-diagnosis-b4', false),
+    ('medical-diagnosis', 'mhc-medical-diagnosis-b5', false),
+    ('london-medical-laboratory', 'mhc-lml', false),
+    ('sports-blood-tests', 'mhc-edge', false)
+$$;
 
 CREATE OR REPLACE FUNCTION public.mhc_prefetch_shopify_feeds()
  RETURNS integer
@@ -137,16 +164,27 @@ begin
     select 1 from public.mhc_price_sync_jobs() j
     where j.provider_id = any (v_eligible) and j.reads_shopify_feed
   ) then
-    -- Refresh when any page the fetch asks for is missing or over 100 minutes old.
+    -- Fetch again when a listed page was never requested, is over 100 minutes old, or had
+    -- its two minutes and left no copy the syncs can read.
     if exists (
       select 1 from unnest(public.mhc_shopify_feed_urls()) as u(url)
       left join public.mhc_feed_requests f on f.feed_url = u.url
-      where f.requested_at is null or f.requested_at < v_now - interval '100 minutes'
+      where f.requested_at is null
+         or f.requested_at < v_now - interval '100 minutes'
+         or (f.requested_at < v_now - interval '2 minutes' and not exists (
+               -- Same test as mhc_feed_page(). The case opens a reply only when its id
+               -- matches. Without it Postgres reads every stored reply, about a second a page.
+               select 1 from net._http_response r
+               where case when r.id = f.request_id and r.status_code = 200
+                          then left(ltrim(r.content), 1) = '{' end))
     ) then
       perform public.mhc_prefetch_shopify_feeds();
       v_feed_refresh := true;
-      v_feed_base := v_now + interval '2 minutes';
     end if;
+    -- Start two minutes after the newest fetch, whoever asked for it.
+    select greatest(v_now, max(f.requested_at) + interval '2 minutes') into v_feed_base
+      from public.mhc_feed_requests f
+      where f.feed_url = any (public.mhc_shopify_feed_urls());
   end if;
 
   select min(split_part(c.schedule, ' ', 1)::integer) into v_min_minute
@@ -187,6 +225,6 @@ begin
 end;
 $function$;
 
--- Rollback: run mhc_prefetch_shopify_feeds() from 20261228101344 and
--- admin_request_price_sync() from 20261228064245, then:
+-- Rollback: run mhc_prefetch_shopify_feeds() from 20261228101344, admin_request_price_sync()
+-- from 20261228064245 and mhc_price_sync_jobs() from 20261127213546, then:
 -- drop function public.mhc_shopify_feed_urls();

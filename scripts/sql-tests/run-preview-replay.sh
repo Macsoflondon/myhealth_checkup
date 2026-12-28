@@ -10,6 +10,7 @@ cd "$(dirname "$0")/../.."
 HERE=scripts/sql-tests
 MIG=supabase/migrations
 FIX="20261228101344_mhc_prefetch_shopify_feeds_requires_sync_secret.sql"
+LIST="20261228103300_price_sync_one_feed_page_list.sql"
 STOP=20261216030325
 FEEDS=20261014120000
 
@@ -28,8 +29,9 @@ for p in docs/preview-replay-policy-2026-12-28.patch docs/preview-feed-fetch-rep
   patch -s -R -d "${TMP}/recorded" -p3 < "${p}"
 done
 # The migrations as production recorded them before the fix, and the adapted files alone.
-rm "${TMP}/recorded/${FIX}"
-cp -r "${TMP}/fixed" "${TMP}/adapted"; rm "${TMP}/adapted/${FIX}"
+# The later page-list migration carries the same check, so it is left out of both.
+rm "${TMP}/recorded/${FIX}" "${TMP}/recorded/${LIST}"
+cp -r "${TMP}/fixed" "${TMP}/adapted"; rm "${TMP}/adapted/${FIX}" "${TMP}/adapted/${LIST}"
 
 sql() { PGOPTIONS="-c client_min_messages=error" psql -qAtX -v ON_ERROR_STOP=1 "$@"; }
 jobs() { sql -v allowed="$1" -f "${HERE}/preview-replay-jobs.sql"; }
@@ -108,6 +110,7 @@ access="$(sql -c "${acl}")"
 sql -c "select public.mhc_prefetch_shopify_feeds()" >/dev/null; before="$(sql -c "${state}")"
 sql -c "delete from net.http_request_queue"
 sql --single-transaction -f "${MIG}/${FIX}"
+sql --single-transaction -f "${MIG}/${LIST}"
 [ "$(sql -c "select public.mhc_prefetch_shopify_feeds()")" = 8 ] && [ "$(sql -c "${state}")" = "${before}" ] \
   && [ "$(sql -c "${acl}")" = "${access}" ] || { echo "FAIL: the live fetch changed"; exit 1; }
 echo "ok: with the secret, the same eight requests go out, with the same owner and grants"
