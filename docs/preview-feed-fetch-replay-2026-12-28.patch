@@ -1,0 +1,51 @@
+--- a/supabase/migrations/20261014120000_mhc_shopify_feed_prefetch.sql
++++ b/supabase/migrations/20261014120000_mhc_shopify_feed_prefetch.sql
+@@ -1,4 +1,10 @@
+ -- mhc-* Shopify feeds: fetch them from the database as well as the edge.
++--
++-- Replay adaptation (2026-12-28): mhc_prefetch_shopify_feeds() now checks for the Vault
++-- secret mhc_sync_secret first and raises without it, so a preview copy no longer fetches
++-- the providers' feeds four times a day. Both files that define the function carry the
++-- check, so a replay that stops between or after them is covered. Production ran the
++-- original and gets the check from a separate migration. The rest runs unchanged.
+ --
+ -- On 14 October 2026 Shopify answered 429 Too Many Requests to every
+ -- products.json request made from the Supabase edge functions (Lola Health,
+@@ -47,6 +53,9 @@
+   v_id bigint;
+   v_count integer := 0;
+ begin
++  -- Live only: raises when Vault has no mhc_sync_secret, as on a preview copy.
++  perform public.mhc_sync_secret();
++
+   foreach v_url in array array[
+     'https://lolahealth.com/products.json?limit=250&page=1',
+     'https://www.clinilabs.co.uk/products.json?limit=250&page=1',
+--- a/supabase/migrations/20261214043659_remove_lola_from_shopify_prefetch_20261214.sql
++++ b/supabase/migrations/20261214043659_remove_lola_from_shopify_prefetch_20261214.sql
+@@ -1,8 +1,14 @@
+--- Restored verbatim from supabase_migrations.schema_migrations (version 20261214043659, name remove_lola_from_shopify_prefetch_20261214).
++-- Restored from supabase_migrations.schema_migrations (version 20261214043659, name remove_lola_from_shopify_prefetch_20261214).
+ -- md5 of the recorded statements: 03f44e07f08eae87433e7d365d4a545b
+ -- Production already records this version as applied, so the migration runner never
+ -- re-runs it there. It runs only when a database is built from scratch (preview
+ -- branches, local development). See docs/MIGRATION_RECONCILIATION.md.
++--
++-- Replay adaptation (2026-12-28): mhc_prefetch_shopify_feeds() now checks for the Vault
++-- secret mhc_sync_secret first and raises without it, so a preview copy no longer fetches
++-- the providers' feeds four times a day. Both files that define the function carry the
++-- check, so a replay that stops between or after them is covered. Production ran the
++-- original and gets the check from a separate migration. The rest runs unchanged.
+ 
+ -- Lola Health left Shopify around 10 Dec 2026 and now syncs from its sitemap and product pages.
+ -- Remove its feed from the Shopify prefetch list. Everything else is unchanged.
+@@ -17,6 +23,9 @@
+   v_id bigint;
+   v_count integer := 0;
+ begin
++  -- Live only: raises when Vault has no mhc_sync_secret, as on a preview copy.
++  perform public.mhc_sync_secret();
++
+   foreach v_url in array array[
+     'https://www.clinilabs.co.uk/products.json?limit=250&page=1',
+     'https://www.medichecks.com/products.json?limit=250&page=1',

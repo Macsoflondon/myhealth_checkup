@@ -35,7 +35,7 @@ Today the jobs send an empty header and get 503. After the change each job fails
 ## Separate problems, not in this draft
 
 1. **Every fresh copy stops at `20261216030325`.** It changes a policy on `biomarker_category_map`, which the biomarker lock refuses. Reproduced with the real policy, lock and migration. Production passed because that policy had already been replaced by hand on 14/12. Adding the table to that file's exclusion list would be a second replay adaptation; later files have not been replayed.
-2. **Copies also run `system_health_check()`** every ten minutes. It needs no secret, so each copy requests the live home and listing pages and posts to `ai-human-context`. These do not add errors to Performance.
+2. **Corrected 28/12/2026.** This said each copy's health check reached the live site. It does not: every run on the pull request 100 and 93 copies fails with `Missing Vault secret: service_role_key`, so its requests roll back. The job that does call out is `mhc-shopify-prefetch`; see `docs/preview-replay-review-2026-12-28.md`.
 
 ## Apply order, after approval
 

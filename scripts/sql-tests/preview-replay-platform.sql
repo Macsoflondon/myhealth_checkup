@@ -1,0 +1,38 @@
+-- Stand-ins for the Supabase platform, for run-preview-replay.sh only.
+-- Never load into a real project.
+create role anon nologin noinherit; create role authenticated nologin noinherit; create role service_role nologin noinherit bypassrls;
+create role authenticator login noinherit; grant anon, authenticated, service_role to authenticator;
+create role supabase_auth_admin; create role supabase_storage_admin; create role supabase_realtime_admin; create role dashboard_user; create role supabase_read_only_user; create role supabase_functions_admin;
+grant all on schema public to postgres, anon, authenticated, service_role;
+create schema extensions; grant usage on schema extensions to public;
+create extension pgcrypto schema extensions; create extension "uuid-ossp" schema extensions; create extension pg_stat_statements schema extensions;
+create schema vault;
+create extension supabase_vault schema vault; create extension pg_cron; create extension pg_net;
+create schema auth; grant usage on schema auth to public;
+create type auth.factor_type as enum('totp','webauthn','phone'); create type auth.factor_status as enum('unverified','verified'); create type auth.aal_level as enum('aal1','aal2','aal3');
+create table auth.users(instance_id uuid,id uuid primary key,aud varchar,role varchar,email varchar,encrypted_password varchar,email_confirmed_at timestamptz,invited_at timestamptz,confirmation_token varchar,confirmation_sent_at timestamptz,recovery_token varchar,recovery_sent_at timestamptz,email_change_token_new varchar,email_change varchar,email_change_sent_at timestamptz,last_sign_in_at timestamptz,raw_app_meta_data jsonb,raw_user_meta_data jsonb,is_super_admin bool,created_at timestamptz,updated_at timestamptz,phone text,phone_confirmed_at timestamptz,confirmed_at timestamptz,banned_until timestamptz,is_sso_user bool,deleted_at timestamptz,is_anonymous bool);
+create table auth.mfa_factors(id uuid primary key,user_id uuid references auth.users on delete cascade,friendly_name text,factor_type auth.factor_type,status auth.factor_status,created_at timestamptz,updated_at timestamptz,secret text);
+create table auth.sessions(id uuid primary key,user_id uuid references auth.users on delete cascade,created_at timestamptz,updated_at timestamptz,factor_id uuid,aal auth.aal_level,not_after timestamptz,ip inet,user_agent text);
+create table auth.identities(id uuid,provider_id text,user_id uuid references auth.users on delete cascade,identity_data jsonb,provider text,email text,last_sign_in_at timestamptz,created_at timestamptz,updated_at timestamptz);
+create table auth.audit_log_entries(instance_id uuid,id uuid primary key,payload json,created_at timestamptz,ip_address varchar default '');
+create function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb $$;
+create function auth.uid() returns uuid language sql stable as $$ select nullif(auth.jwt()->>'sub','')::uuid $$;
+create function auth.role() returns text language sql stable as $$ select auth.jwt()->>'role' $$;
+create function auth.email() returns text language sql stable as $$ select auth.jwt()->>'email' $$;
+create schema storage; grant usage on schema storage to public;
+create type storage.buckettype as enum('STANDARD','ANALYTICS');
+create table storage.buckets(id text primary key,name text unique,owner uuid,created_at timestamptz default now(),updated_at timestamptz default now(),public bool default false,avif_autodetection bool default false,file_size_limit bigint,allowed_mime_types text[],owner_id text,type storage.buckettype default 'STANDARD');
+create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text references storage.buckets,name text,owner uuid,created_at timestamptz default now(),updated_at timestamptz default now(),last_accessed_at timestamptz default now(),metadata jsonb,path_tokens text[],version text,owner_id text,user_metadata jsonb);
+alter table storage.objects enable row level security; alter table storage.buckets enable row level security;
+grant all on all tables in schema storage to anon,authenticated,service_role;
+create function storage.foldername(name text) returns text[] language sql immutable as $$ select (string_to_array(name,'/'))[1:array_length(string_to_array(name,'/'),1)-1] $$;
+create function storage.filename(name text) returns text language sql immutable as $$ select (string_to_array(name,'/'))[array_length(string_to_array(name,'/'),1)] $$;
+create function storage.extension(name text) returns text language sql immutable as $$ select reverse(split_part(reverse(name),'.',1)) $$;
+create schema realtime; create table realtime.messages(id uuid default gen_random_uuid(),topic text,extension text,payload jsonb,event text,private bool,inserted_at timestamp,updated_at timestamp); alter table realtime.messages enable row level security;
+create function realtime.topic() returns text language sql stable as 'select null::text';
+create publication supabase_realtime;
+create schema supabase_migrations; create table supabase_migrations.schema_migrations(version text primary key, statements text[], name text);
+create schema graphql; create schema graphql_public;
+create function graphql_public.graphql("operationName" text default null, query text default null, variables jsonb default null, extensions jsonb default null) returns jsonb language sql as 'select null::jsonb';
+create function graphql.resolve() returns jsonb language sql as 'select null::jsonb';
+alter database postgres set search_path to "$user", public, extensions;
