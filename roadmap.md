@@ -372,7 +372,7 @@ Part 5 (12/12/2026), after the owner switched off public sign-up and the GitHub 
 - [x] 4 sweep: the contact form (site server) now has 5 messages an hour per visitor, 30 acknowledgements an hour in total, and no visitor name in the acknowledgement.
 - [ ] 7 sweep (owner decision): "Verify URLs" on Crawls has the same 401; fixing it needs scrape-and-verify changed and deployed.
 - [ ] 10 sweep (owner decision): provider catalogue and /compare listings still lazy-load every card picture; not measured.
-- [ ] 3 sweep (owner decision): blood-test-analysis, sports-test-recommendations, test-recommendations, encrypt-sensitive-data, provider-scraper and ai-test-mapper answer 500 to malformed JSON, to signed-in callers only.
+- [ ] 3 sweep (owner decision): blood-test-analysis, sports-test-recommendations, test-recommendations, encrypt-sensitive-data and ai-test-mapper answer 500 to malformed JSON, to signed-in callers only.
 
 ## Selected security fixes (17/12/2026)
 - [x] Newsletter signup uses insert-only duplicate handling, with no subscriber lookup or opt-out changes.

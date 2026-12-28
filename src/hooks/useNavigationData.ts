@@ -2,13 +2,8 @@ import { useMemo } from "react";
 import { compareCategories } from "@/constants/categories";
 
 /**
- * Hook to provide navigation data and filtering logic.
- *
- * NOTE: Previously this hook eagerly imported large static catalogues
- * (goodbodyTests, medichecksTests, londonLaboratoryTests) for a
- * `getTestsForNavigation` helper that no consumer actually called.
- * Those imports have been removed to slim every page's initial bundle —
- * the header used to drag ~1,400 lines of catalogue JSON into the main chunk.
+ * Navigation data and filtering logic. The header loads this on every page, so
+ * keep test catalogues out of it.
  */
 export const useNavigationData = () => {
   /**

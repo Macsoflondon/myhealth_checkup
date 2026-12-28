@@ -29,7 +29,7 @@ from CSV imports only.
 | Growth     | Traffic and search (`/control/traffic`)                                                 | GA4 and Search Console plugin snapshots                                                |
 | Growth     | Revenue (`/control/revenue`)                                                            | `affiliate_conversions` (CSV imports on `/control/affiliate`) via `os_revenue_summary` |
 | Growth     | Affiliate imports (`/control/affiliate`)                                                | CSV import of network reports into `affiliate_conversions`                             |
-| Catalogue  | Test catalogue, price sync, test mapper, test upload, biomarker audit and validation    | Former `/admin/*` pages; price sync runs the `mhc-*` jobs                              |
+| Catalogue  | Test catalogue, price sync, test mapper, biomarker audit and validation                 | Former `/admin/*` pages; price sync runs the `mhc-*` jobs                              |
 | Operations | Platform health, live metrics, crawls, automations, audits, providers, logs, alerts     | Unchanged Crux Control sections                                                        |
 | Operations | Ops status, performance, SEO status, clinical safety, change log                        | Former `/admin/*` pages, unchanged behaviour                                           |
 | Security   | SOC Watch, audit console, alert routing, encryption status, security diff, data sharing | SOC Watch section plus former `/admin/*` pages                                         |

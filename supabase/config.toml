@@ -48,16 +48,8 @@ verify_jwt = false
 [functions.scrape-london-lab]
 verify_jwt = false
 
-[functions.provider-scraper]
-verify_jwt = false
-
-
 [functions.price-alert-checker]
 verify_jwt = true
-
-[functions.update-provider-tests]
-verify_jwt = false
-
 
 # Run All Scrapers - Scheduled cron job to update all provider data
 # Security: Uses service role key internally, no public access
