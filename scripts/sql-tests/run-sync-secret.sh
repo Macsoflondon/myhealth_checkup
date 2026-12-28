@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks docs/preview-sync-secret-review-2026-12-28.sql and its replay patch on
+# Checks migration 20261228095038 and the replay adaptation in 20260930151340 on
 # throwaway databases: a copy without the Vault secret must send nothing to the
 # live project, and with the secret every scheduled and manual sync is unchanged.
 #
@@ -9,14 +9,14 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 HERE=scripts/sql-tests
 MIG=supabase/migrations
-DRAFT=docs/preview-sync-secret-review-2026-12-28.sql
+FIX="${MIG}/20261228095038_mhc_sync_secret_requires_vault_entry.sql"
 RPC="${MIG}/20260930151340_launch_blockers_funnel_insert_and_mhc_sync_secret_rpc.sql"
 DB="${SYNC_SECRET_TEST_DB:-sync_secret_test}"
 TMP="$(mktemp -d)"
 trap 'rm -rf "${TMP}"; psql -qc "drop database if exists ${DB}" >/dev/null 2>&1 || true' EXIT
 
-# The replay patch must apply cleanly to the committed migration.
-patch -s -o "${TMP}/rpc-adapted.sql" "${RPC}" docs/preview-sync-secret-replay-2026-12-28.patch
+# The recorded migration, as production ran it: the committed file without the adaptation.
+patch -s -R -o "${TMP}/rpc-recorded.sql" "${RPC}" docs/preview-sync-secret-replay-2026-12-28.patch
 
 q() { PGOPTIONS="-c client_min_messages=warning" psql -d "${DB}" -q -v ON_ERROR_STOP=1 "$@" >/dev/null; }
 
@@ -43,33 +43,33 @@ expect() {
 }
 secret() { q -c "insert into vault.decrypted_secrets (name, decrypted_secret) values ('mhc_sync_secret', '$1')"; }
 
-echo "1. The cause, with the migrations as they are today"
-build "${RPC}"
+echo "1. The cause, with the migrations as production recorded them"
+build "${TMP}/rpc-recorded.sql"
 expect "secret in the URL (before 20261127031202): a copy sends nothing" 0 14 NULL
 headers; edge
 expect "secret in the header (since 20261127031202): a copy calls live without it" 16 0 NULL
 
-echo "2. The draft on a database with today's function"
-q -f "${DRAFT}"
+echo "2. The new migration on a database with the recorded function"
+q -f "${FIX}"
 expect "secret missing: every job fails inside the copy, nothing is sent" 0 16 NULL
 secret "   "
 expect "secret blank: nothing is sent" 0 16 NULL
 q -c "delete from vault.decrypted_secrets"
 secret test-secret
 expect "secret present: all 16 jobs send it, as before" 16 0 test-secret
-q -f "${DRAFT}"
+q -f "${FIX}"
 q -f "${HERE}/sync-secret-access.test.sql"
-echo "ok: grants, owner rights and search path are unchanged, and the draft re-runs"
+echo "ok: grants, owner rights and search path are unchanged, and the migration re-runs"
 
 echo "3. A copy that replays the adapted file and stops before any newer migration"
-build "${TMP}/rpc-adapted.sql"
+build "${RPC}"
 headers; edge
 expect "the adapted file alone stops all 16 jobs" 0 16 NULL
 q -f "${HERE}/sync-secret-access.test.sql"
 
-echo "4. The manual price sync, full scenario suite, with the draft in place"
+echo "4. The manual price sync, full scenario suite, with both changes in place"
 build "${RPC}"
-q -f "${DRAFT}"
+q -f "${FIX}"
 secret test-secret
 headers
 q -f "${MIG}/20261228064245_d2dc3990-1c99-4689-a4d5-5be818691c22.sql"

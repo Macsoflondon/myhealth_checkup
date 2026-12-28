@@ -391,5 +391,6 @@ Part 5 (12/12/2026), after the owner switched off public sign-up and the GitHub 
 
 ## Preview copies calling live sync functions (28/12/2026)
 - [x] Cause confirmed; draft SQL, replay patch and throwaway-database test written. Nothing applied.
-- [ ] Owner approval, then the apply order in `docs/preview-sync-secret-review-2026-12-28.md`.
+- [x] Owner approved. Migration `20261228095038` and the replay adaptation committed; the pull request 100 copy was fixed by hand by the owner.
+- [ ] Check live once the GitHub integration has applied `20261228095038`: definition, grants, recorded version, next six-hourly cycle. Then merge `main` into open pull requests and recreate their copies.
 - [ ] Owner decision: fresh copies stop at `20261216030325` (biomarker lock), and copies run the health check against the live site.

@@ -284,6 +284,29 @@ different state from production.
 
 Cause: changes applied straight to production again, then described by hand under new versions. The Supabase GitHub integration runs every migration file on `main` whose version production has not recorded, so a file marked "do not execute" still runs. A parity file must use the version production recorded, with the recorded statement restored verbatim. Never invent a version. The rule in the 28 September update stands: commit the migration file first, then apply it.
 
+## Update, 28 December 2026: preview copies no longer call the live sync functions
+
+- **New migration `20261228095038` mhc_sync_secret_requires_vault_entry.** `public.mhc_sync_secret()`
+  raises an error when Vault has no `mhc_sync_secret`, or a blank one, instead of returning
+  null. Since `20261127031202` the sync jobs send that value in a header, so a preview copy
+  without the secret called production every six hours and got 401. With the secret present
+  the result is unchanged.
+- **One replay adaptation.** `20260930151340`, which first creates the function, now creates
+  it with that same definition. A new migration never reaches a copy whose replay stops
+  earlier; this file runs before the jobs start using the header. Production ran the
+  original, never re-runs that version, and gets the definition from `20261228095038`.
+  The original text is the committed file with
+  `docs/preview-sync-secret-replay-2026-12-28.patch` reversed.
+- **Existing copies** that already recorded `20260930151340` and stopped early get neither
+  change. On 28 December the owner ran the function by hand on the pull request 100 copy,
+  so that copy records no version for it. Other pull requests need `main` merged and their
+  copy recreated.
+- **Still open:** a fresh build stops at `20261216030325`, because the biomarker lock refuses
+  its change to a policy on `biomarker_category_map`.
+
+Before this commit the repository and production held the same 534 versions (md5
+`fe62571fca969ac5daa14e450dca978a`). Test: `scripts/sql-tests/run-sync-secret.sh`.
+
 ## The numbers
 
 Measured 14 September 2026 against `supabase_migrations.schema_migrations`

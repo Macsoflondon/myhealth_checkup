@@ -1,5 +1,5 @@
--- REVIEW DRAFT, 28/12/2026. NOT APPLIED. Do not copy to supabase/migrations before approval:
--- the Supabase GitHub integration runs every new file there on the live database.
+-- REVIEW RECORD, 28/12/2026. Approved and committed as supabase/migrations/20261228095038_mhc_sync_secret_requires_vault_entry.sql.
+-- Do not run this file.
 -- Reasons, evidence and apply order: docs/preview-sync-secret-review-2026-12-28.md
 -- Test: scripts/sql-tests/run-sync-secret.sh
 --

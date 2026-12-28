@@ -1,6 +1,6 @@
 # Preview copies calling the live sync functions: review, 28/12/2026
 
-**Status: draft, nothing applied.** No file in `supabase/migrations` was added or edited.
+**Status: approved 28/12/2026.** Step 1 done by the owner. Step 2 committed as `20261228095038` plus the adaptation of `20260930151340`. The GitHub integration applies the migration; the live check (step 3) follows. The text below is the review as approved.
 
 ## Cause: confirmed
 
