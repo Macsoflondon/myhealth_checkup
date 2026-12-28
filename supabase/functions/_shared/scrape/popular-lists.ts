@@ -40,12 +40,21 @@ export function productHandle(url: string | null | undefined): string | null {
   return match?.[1]?.toLowerCase() ?? null;
 }
 
+// A looping carousel puts copies of its last slides before the first one, so
+// a page read after its scripts have run would start in the middle.
+const CLONED_SLIDE = /(?:^|\s)(?:swiper-slide-duplicate|slick-cloned)(?:\s|$)/i;
+
 function uniqueHandles(html: string): string[] {
   const handles = new Set<string>();
+  let inClone = false;
   for (const match of html.matchAll(
-    new RegExp(`href="[^"]*/products/(${HANDLE})`, "gi"),
+    new RegExp(
+      `class="([^"]*\\b(?:swiper|slick)-slide\\b[^"]*)"|href="[^"]*/products/(${HANDLE})`,
+      "gi",
+    ),
   )) {
-    if (match[1]) handles.add(match[1].toLowerCase());
+    if (match[1] !== undefined) inClone = CLONED_SLIDE.test(match[1]);
+    else if (match[2] && !inClone) handles.add(match[2].toLowerCase());
   }
   return [...handles];
 }
