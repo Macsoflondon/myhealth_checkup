@@ -2,6 +2,11 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { internalErrorResponse } from "../_shared/errors.ts";
 import { decodeEntities, htmlToText } from "../_shared/scrape/html.ts";
+import { verifyAdminCaller } from "../_shared/admin-access.ts";
+import {
+  authAdminProbe,
+  isServiceRoleCaller,
+} from "../_shared/service-role-auth.ts";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
 
 const corsHeaders = {
@@ -171,7 +176,7 @@ async function scrapeLolaBestSellers(): Promise<ScrapedTest[]> {
           undefined,
       } satisfies ScrapedTest;
     })
-    .filter((item) => item.name.length > 3);
+    .filter((item: ScrapedTest) => item.name.length > 3);
 }
 
 // ---------- fuzzy match ----------
@@ -443,41 +448,25 @@ Deno.serve(
   if (req.method === "OPTIONS")
     return new Response(null, { headers: corsHeaders });
 
-  // Allow either service-role bearer OR an authenticated admin user.
-  const auth = req.headers.get("Authorization") ?? "";
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-  let authorized = auth === `Bearer ${serviceKey}`;
-  if (!authorized && auth.startsWith("Bearer ")) {
-    try {
-      const userClient = createClient(
-        supabaseUrl,
-        Deno.env.get("SUPABASE_ANON_KEY") ?? "",
-        {
-          global: { headers: { Authorization: auth } },
-        },
-      );
-      const {
-        data: { user },
-      } = await userClient.auth.getUser();
-      if (user) {
-        const admin = createClient(supabaseUrl, serviceKey);
-        const { data: roles } = await admin
-          .from("user_roles")
-          .select("role")
-          .eq("user_id", user.id)
-          .eq("role", "admin");
-        authorized = !!roles && roles.length > 0;
-      }
-    } catch (_) {
-      /* fallthrough */
-    }
-  }
-  if (!authorized) {
-    return new Response(JSON.stringify({ error: "Unauthorized" }), {
-      status: 401,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+
+  // Scheduled and server calls send the service key. Anyone else must be an
+  // active admin with two-step sign-in.
+  const authHeader = req.headers.get("Authorization") ?? "";
+  if (
+    !(await isServiceRoleCaller(
+      authHeader,
+      serviceKey,
+      authAdminProbe(supabaseUrl),
+    ))
+  ) {
+    const refusal = await verifyAdminCaller(authHeader);
+    if (refusal)
+      return new Response(JSON.stringify({ error: refusal.error }), {
+        status: refusal.status,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
   }
 
   try {

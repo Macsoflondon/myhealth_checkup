@@ -1,4 +1,5 @@
 import { clientIp as trustedClientIp } from "../_shared/client-ip.ts";
+import { isActiveAdmin, readAalClaim } from "../_shared/admin-access.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";
 
 const corsHeaders = {
@@ -10,26 +11,6 @@ const corsHeaders = {
 
 const TOKEN_TTL_MINUTES = 15;
 const MIN_PASSWORD_LENGTH = 12;
-
-/**
- * Read the `aal` claim from an already-verified JWT. Decodes only the payload
- * segment (base64url); signature verification is done by auth.getUser().
- * Returns null when the token is malformed or carries no string `aal` claim.
- */
-export function readAalClaim(jwt: string): string | null {
-  const parts = jwt.split(".");
-  if (parts.length !== 3 || !parts[1]) return null;
-  try {
-    const b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
-    const padded = b64 + "=".repeat((4 - (b64.length % 4)) % 4);
-    const payload: unknown = JSON.parse(atob(padded));
-    if (!payload || typeof payload !== "object") return null;
-    const aal = (payload as Record<string, unknown>).aal;
-    return typeof aal === "string" ? aal : null;
-  } catch {
-    return null;
-  }
-}
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -84,20 +65,6 @@ const findUserByEmail = async (
   return null;
 };
 
-const isAdmin = async (
-  admin: ReturnType<typeof serviceClient>,
-  userId: string,
-): Promise<boolean> => {
-  const { data, error } = await admin
-    .from("user_roles")
-    .select("role")
-    .eq("user_id", userId)
-    .eq("role", "admin")
-    .maybeSingle();
-  if (error) throw error;
-  return Boolean(data);
-};
-
 /**
  * ISSUE — an already-signed-in admin (AAL2) mints a short-lived, single-use
  * recovery token for another existing admin account. Returned exactly once so
@@ -118,8 +85,8 @@ const handleIssue = async (req: Request, body: Record<string, unknown>) => {
   // Require an admin caller who has completed a second factor.
   // The user object has no aal field; the claim lives in the verified JWT.
   const aal = readAalClaim(jwt);
-  if (!(await isAdmin(admin, caller.id))) {
-    return json({ error: "Admin role required" }, 403);
+  if (!(await isActiveAdmin(admin, caller.id))) {
+    return json({ error: "Admin access required" }, 403);
   }
   if (aal !== "aal2") {
     return json(
@@ -139,8 +106,8 @@ const handleIssue = async (req: Request, body: Record<string, unknown>) => {
   if (!target) return json({ error: "No account found for that email" }, 404);
 
   // Recovery restores access for existing admins; it never escalates privilege.
-  if (!(await isAdmin(admin, target.id))) {
-    return json({ error: "Target account does not hold the admin role" }, 403);
+  if (!(await isActiveAdmin(admin, target.id))) {
+    return json({ error: "Target account is not an active admin" }, 403);
   }
 
   const token = generateToken();
@@ -263,9 +230,9 @@ const handleRedeem = async (req: Request, body: Record<string, unknown>) => {
       401,
     );
 
-  // Defence in depth: the account must still be an admin at redemption time.
-  if (!(await isAdmin(admin, record.target_user_id))) {
-    return json({ error: "Target account does not hold the admin role" }, 403);
+  // Defence in depth: the account must still be an active admin at redemption time.
+  if (!(await isActiveAdmin(admin, record.target_user_id))) {
+    return json({ error: "Target account is not an active admin" }, 403);
   }
 
   const { error: updErr } = await admin.auth.admin.updateUserById(

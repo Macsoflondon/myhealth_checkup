@@ -6,6 +6,11 @@ import {
   withoutOpenDuplicates,
   type AlertRow,
 } from "./rules.ts";
+import { verifyAdminCaller } from "../_shared/admin-access.ts";
+import {
+  authAdminProbe,
+  isServiceRoleCaller,
+} from "../_shared/service-role-auth.ts";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
 
 const corsHeaders = {
@@ -26,35 +31,25 @@ Deno.serve(
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
   const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
-  // Allow either the cron/service-role caller, or a signed-in admin from the
-  // admin dashboard (the "Run health check" button sends a user JWT).
+  // Scheduled and server calls send the service key. Anyone else must be an
+  // active admin with two-step sign-in.
   const authHeader = req.headers.get("Authorization") ?? "";
-  const token = authHeader.toLowerCase().startsWith("bearer ")
-    ? authHeader.slice(7)
-    : "";
-
-  const supabase = createClient(supabaseUrl, supabaseKey);
-
-  if (token !== supabaseKey) {
-    const { data: userData } = await supabase.auth.getUser(token);
-    const userId = userData?.user?.id;
-    let isAdmin = false;
-    if (userId) {
-      const { data: roleRow } = await supabase
-        .from("user_roles")
-        .select("role")
-        .eq("user_id", userId)
-        .eq("role", "admin")
-        .maybeSingle();
-      isAdmin = !!roleRow;
-    }
-    if (!isAdmin) {
-      return new Response(JSON.stringify({ error: "Unauthorized" }), {
-        status: 401,
+  if (
+    !(await isServiceRoleCaller(
+      authHeader,
+      supabaseKey,
+      authAdminProbe(supabaseUrl),
+    ))
+  ) {
+    const refusal = await verifyAdminCaller(authHeader);
+    if (refusal)
+      return new Response(JSON.stringify({ error: refusal.error }), {
+        status: refusal.status,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
-    }
   }
+
+  const supabase = createClient(supabaseUrl, supabaseKey);
 
   try {
     const { data: jobs, error: jobsErr } = await supabase

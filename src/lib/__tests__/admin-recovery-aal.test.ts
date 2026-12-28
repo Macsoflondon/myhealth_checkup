@@ -6,7 +6,7 @@ vi.mock("https://esm.sh/@supabase/supabase-js@2.51.0", () => ({
 
 let readAalClaim: (jwt: string) => string | null;
 
-const EDGE_MODULE = "../../../supabase/functions/admin-recovery/index.ts";
+const EDGE_MODULE = "../../../supabase/functions/_shared/admin-access.ts";
 
 beforeAll(async () => {
   (globalThis as unknown as { Deno: unknown }).Deno = {

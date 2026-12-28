@@ -77,7 +77,7 @@ verify_jwt = false
 verify_jwt = false
 
 # Scrape Popular Tests - Crawls provider websites for their popular/bestseller tests
-# Security: No public access, uses Firecrawl API key from connector
+# Security: in-code check, service key or an active admin with two-step sign-in
 [functions.scrape-popular-tests]
 verify_jwt = false
 
@@ -121,7 +121,7 @@ verify_jwt = false
 verify_jwt = false
 
 # Scraper Health Check
-# Public endpoint with in-code service-role bearer check (cron-only)
+# Security: in-code check, service key or an active admin with two-step sign-in
 [functions.scraper-health-check]
 verify_jwt = false
 
