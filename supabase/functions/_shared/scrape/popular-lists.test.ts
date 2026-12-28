@@ -82,6 +82,14 @@ Deno.test("Lola: only products carrying its best-seller badge", () => {
 Deno.test("Lola: a badge inside page data does not count", () => {
   const page = `${lolaLink("vital-check")}<script>${lolaLink("core-health", "Most ordered")}</script>`;
   assertEquals(lolaBadgedProducts(page), { state: "none" });
+  // An end tag may carry a space or attributes, and a cut-off page has none.
+  for (const end of ["</script >", "</SCRIPT\n>", ""])
+    assertEquals(
+      lolaBadgedProducts(
+        `${lolaLink("vital-check")}<script>${lolaLink("core-health", "Most ordered")}${end}`,
+      ),
+      { state: "none" },
+    );
 });
 
 Deno.test("a page that is not the expected one concludes nothing", () => {

@@ -69,9 +69,21 @@ export function shopifySectionProducts(
 const BEST_SELLER_BADGE =
   /^(?:most ordered|most popular|best[ -]?sellers?|our best[ -]?sellers?)$/i;
 
+/** The page's markup. Page data inside script elements repeats the products. */
+function markupOnly(html: string): string {
+  const [first = "", ...rest] = html.split(/<script\b/i);
+  return [
+    first,
+    ...rest.map((part) => {
+      const end = /<\/script[^>]*>/i.exec(part);
+      return end ? part.slice(end.index + end[0].length) : "";
+    }),
+  ].join("");
+}
+
 /** Lola products whose own listing carries a best-seller badge. */
 export function lolaBadgedProducts(html: string): PopularReading {
-  const visible = html.replace(/<script\b[\s\S]*?<\/script>/gi, "");
+  const visible = markupOnly(html);
   if (uniqueHandles(visible).length === 0)
     return { state: "unreadable", reason: "no products on the page" };
   const handles = new Set<string>();
