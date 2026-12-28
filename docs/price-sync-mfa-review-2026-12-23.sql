@@ -1,4 +1,4 @@
--- REVIEW DRAFT, NOT APPLIED. Not a migration: do not copy into supabase/migrations without the owner's say.
+-- APPLIED 28/12/2026 with the owner's one-off approval, as migration 20261228064245. Kept as the review record.
 -- Written 23/12/2026 for the security finding "Any admin can start a price sync without two-step sign-in".
 --
 -- What it changes: public.admin_request_price_sync(text) now also requires the caller's session to have

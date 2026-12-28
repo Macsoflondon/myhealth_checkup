@@ -11,6 +11,10 @@ create function auth.uid() returns uuid language sql stable as $$
   select nullif(current_setting('test.uid', true), '')::uuid
 $$;
 
+create function auth.jwt() returns jsonb language sql stable as $$
+  select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb
+$$;
+
 -- Admin when test.admin is on (production's has_role also requires AAL2).
 create type public.app_role as enum ('admin', 'moderator', 'user');
 create function public.has_role(_user_id uuid, _role public.app_role)

@@ -381,4 +381,4 @@ Part 5 (12/12/2026), after the owner switched off public sign-up and the GitHub 
 - [x] Smoke suite attempted but could not launch its missing Node Playwright Chromium executable; Python Chromium checks above passed. No publishing or database changes.
 
 ## Price sync two-step sign-in (23/12/2026)
-- [ ] Owner/Claude: review and apply `docs/price-sync-mfa-review-2026-12-23.sql` (adds the aal2 check to `admin_request_price_sync`), add an aal1 refusal case to `scripts/sql-tests/price-sync.test.sql` with it, then mark the finding fixed. Not applied here; finding left active.
+- [x] Owner approved a one-off apply on 28/12/2026. Applied as migration `20261228064245`; live function body matches the reviewed draft exactly, grants unchanged. aal1 and missing-aal refusal cases added to `scripts/sql-tests/price-sync.test.sql`.
