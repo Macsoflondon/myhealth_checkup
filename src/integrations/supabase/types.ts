@@ -9285,6 +9285,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      mhc_shopify_feed_urls: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
       mhc_sync_secret: { Args: Record<PropertyKey, never>; Returns: string }
       os_clicks_summary: {
         Args: { p_from: string; p_to: string }
