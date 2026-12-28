@@ -64,6 +64,33 @@ describe("compareMigrationSets", () => {
   });
 });
 
+describe("migrations waiting for a merge", () => {
+  const added = [...base, "20260913090000"];
+
+  it("lists a pull request's own new migration without failing", () => {
+    const result = compareMigrationSets(base, added, { pendingNewer: true });
+    expect(result.ok).toBe(true);
+    expect(result.pending).toEqual(["20260913090000"]);
+    expect(formatParityReport(result)).toContain("applied when it merges");
+  });
+
+  it("still fails when the unapplied file is older than production's newest", () => {
+    const result = compareMigrationSets(base, [...base, "20260801000000"], {
+      pendingNewer: true,
+    });
+    expect(result.ok).toBe(false);
+    expect(result.missingRemote).toEqual(["20260801000000"]);
+  });
+
+  it("still fails when production holds a version with no file", () => {
+    const result = compareMigrationSets([...base, "20260912120000"], added, {
+      pendingNewer: true,
+    });
+    expect(result.ok).toBe(false);
+    expect(result.missingLocal).toEqual(["20260912120000"]);
+  });
+});
+
 describe("policy exclusions", () => {
   const excludedVersions = ["20260806004010"];
 

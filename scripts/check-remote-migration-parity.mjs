@@ -7,7 +7,11 @@
  *
  * Requires SUPABASE_DB_URL and psql on PATH. Exits non-zero — loudly — when the
  * variable is absent, so a missing secret can never be mistaken for a pass.
- * Read-only: it issues a single SELECT and writes nothing.
+ * Read-only: it only runs a SELECT and writes nothing.
+ *
+ * A pull request's own new migrations are listed as waiting for the merge. On
+ * main the Supabase GitHub integration applies them a few minutes after the
+ * push, so the check waits for that before it calls them unapplied.
  */
 import { readdirSync, readFileSync, existsSync } from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -36,22 +40,41 @@ const repoVersions = readdirSync("supabase/migrations")
   .filter((f) => f.endsWith(".sql"))
   .map((f) => f.slice(0, 14));
 
-const raw = execFileSync(
-  "psql",
-  [
-    dbUrl,
-    "-At",
-    "-c",
-    "SELECT version FROM supabase_migrations.schema_migrations ORDER BY version;",
-  ],
-  { encoding: "utf8" },
-);
+const event = process.env["GITHUB_EVENT_NAME"];
+const WAIT_MS = event === "push" ? 15 * 60_000 : 0;
+const POLL_MS = 20_000;
 
-const remoteVersions = raw.split("\n");
+const readRemoteVersions = () =>
+  execFileSync(
+    "psql",
+    [
+      dbUrl,
+      "-At",
+      "-c",
+      "SELECT version FROM supabase_migrations.schema_migrations ORDER BY version;",
+    ],
+    { encoding: "utf8" },
+  ).split("\n");
 
-const result = compareMigrationSets(remoteVersions, repoVersions, {
-  excludedVersions,
-});
+const compare = (remoteVersions) =>
+  compareMigrationSets(remoteVersions, repoVersions, {
+    excludedVersions,
+    pendingNewer: event === "pull_request",
+  });
+
+const deadline = Date.now() + WAIT_MS;
+let remoteVersions = readRemoteVersions();
+let result = compare(remoteVersions);
+while (!result.ok && result.missingRemote.length > 0 && Date.now() < deadline) {
+  console.log(
+    `Waiting for ${result.missingRemote.length} migration(s) to be applied: ` +
+      result.missingRemote.join(", "),
+  );
+  await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+  remoteVersions = readRemoteVersions();
+  result = compare(remoteVersions);
+}
+
 console.log(
   `Remote versions: ${new Set(remoteVersions.filter(Boolean)).size} · ` +
     `Repo files: ${repoVersions.length} · ` +

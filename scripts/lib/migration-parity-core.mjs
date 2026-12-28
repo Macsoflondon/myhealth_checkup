@@ -31,14 +31,21 @@ export const normaliseVersions = (versions) =>
  * SKEW_TOLERANCE_SECONDS ahead of the newest repo version, with no other
  * difference. That case is reported explicitly rather than silently ignored.
  *
+ * `pendingNewer` is for a pull request, whose own new migrations cannot have
+ * been applied yet. Files newer than the newest remote version are then listed
+ * as waiting for the merge. An older unapplied file still fails: production
+ * would run it out of order.
+ *
  * @param {readonly string[]} remoteVersions
  * @param {readonly string[]} repoVersions
+ * @param {{ excludedVersions?: readonly string[], pendingNewer?: boolean }} [options]
  * @returns {{
  *   ok: boolean,
  *   missingLocal: string[],
  *   missingRemote: string[],
  *   skewTolerated: null | { remote: string, repo: string },
  *   malformed: string[],
+ *   pending: string[],
  * }}
  */
 export const compareMigrationSets = (
@@ -66,7 +73,12 @@ export const compareMigrationSets = (
   const missingLocal = remote.filter(
     (v) => !repoSet.has(v) && !excluded.has(v),
   );
-  const missingRemote = repo.filter((v) => !remoteSet.has(v));
+  const newestRemote = remote[remote.length - 1] ?? "";
+  const unapplied = repo.filter((v) => !remoteSet.has(v));
+  const pending = options.pendingNewer
+    ? unapplied.filter((v) => v > newestRemote)
+    : [];
+  const missingRemote = unapplied.filter((v) => !pending.includes(v));
 
   let skewTolerated = null;
 
@@ -98,6 +110,7 @@ export const compareMigrationSets = (
     malformed,
     excludedApplied,
     excludedButCommitted,
+    pending,
   };
 };
 
@@ -143,6 +156,10 @@ export const formatParityReport = (result) => {
       `✓ Migration sets align, tolerating the documented +${SKEW_TOLERANCE_SECONDS}s CLI skew ` +
         `(repo=${result.skewTolerated.repo}, remote=${result.skewTolerated.remote}).`,
     );
+  }
+  if (result.pending?.length) {
+    lines.push("· New in this pull request, applied when it merges:");
+    lines.push(...result.pending.map((v) => `    ${v}`));
   }
   if (result.missingLocal.length && !result.skewTolerated) {
     lines.push("✗ Applied remotely with no committed migration file:");
