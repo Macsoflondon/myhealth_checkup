@@ -180,12 +180,17 @@ type Match = { product: StoreProduct; method: "url" | "exact" };
  * Pairs stored tests with products: by address, then by the same full name.
  * An address match holds whatever the product is called now, so a rule about
  * titles can keep a product out but can never drop a test that is listed.
+ *
+ * A job that reads one page of the feed matches by address only: a test it
+ * does not find may be on another page, and a new product with its name would
+ * take the listing over until that page is read again.
  */
 function matchTests(
   rows: readonly StoredTest[],
   products: readonly StoreProduct[],
   notTests: ReadonlyMap<string, string>,
   store: StoreRules,
+  wholeFeed: boolean,
 ): { matches: Map<string, Match>; taken: Set<string> } {
   const matches = new Map<string, Match>();
   const taken = new Set<string>();
@@ -199,6 +204,7 @@ function matchTests(
     taken.add(handle);
     matches.set(row.id, { product, method: "url" });
   }
+  if (!wholeFeed) return { matches, taken };
   // A provider that changes an address keeps the name. The name has to be the
   // same in full and belong to one product only.
   const byName = new Map<string, StoreProduct[]>();
@@ -294,7 +300,13 @@ export async function runStoreSync(
     ? await pageCutShort(run, feed.products.length)
     : null;
   if (cutShort) outcome.problem({ message: cutShort });
-  const { matches, taken } = matchTests(active, feed.products, notTests, store);
+  const { matches, taken } = matchTests(
+    active,
+    feed.products,
+    notTests,
+    store,
+    run.page === null,
+  );
   const handleOf = (row: StoredTest) =>
     shopifyProductHandle(row.url, store.domain);
 
@@ -508,6 +520,21 @@ export async function runStoreSync(
     const test = store.read(product, names, row?.biomarker_count ?? null);
     const skip = (reason: string) =>
       notAdded.push({ handle: product.handle, title: test.title, reason });
+    // Never the same product twice: if it moved, the old listing is hidden
+    // once its page has gone, and comes back here at the new address.
+    const twin = active.find((held) => sameNameKey(held.test_name) === name);
+    if (twin) {
+      skip("a listed test has this name at another address");
+      review.add({
+        kind: "listing",
+        message:
+          "The provider sells a product with the name of this test at another address.",
+        url: test.url,
+        test_id: twin.id,
+        test_name: twin.test_name,
+      });
+      continue;
+    }
     if (byHand) {
       skip("switched off here by a person");
       review.add({

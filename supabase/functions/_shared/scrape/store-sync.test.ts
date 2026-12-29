@@ -337,6 +337,56 @@ Deno.test(
 );
 
 Deno.test(
+  "a job that reads one feed page matches by address, and never lists a product twice",
+  async () => {
+    // "ferritin" is on another page. This page holds a new product with its name.
+    const sameName = medichecks("ferritin-2", [KIT, BLOOD], {
+      title: "Ferritin  Blood Test",
+      variants: [{ title: "Default Title", price: "99.00", available: true }],
+    });
+    const rows = () => [
+      stored("ferritin", "medichecks", { test_name: "Ferritin Blood Test" }),
+    ];
+    const paged = await run("medichecks", [sameName], rows(), { page: 2 });
+    assertEquals(
+      [paged.row("ferritin")["price"], paged.row("ferritin")["url"]],
+      [49, "https://www.medichecks.com/products/ferritin"],
+    );
+    assertEquals(paged.database.tables["provider_tests"]?.length, 1);
+    assertEquals(
+      (paged.metadata["review_items"] as FakeRow[]).map((item) => [
+        item["message"],
+        item["test_id"],
+      ]),
+      [
+        [
+          "The provider sells a product with the name of this test at another address.",
+          "ferritin",
+        ],
+      ],
+    );
+
+    // Once the old listing is hidden, the test comes back at its new address.
+    const hidden = [{ ...rows()[0], is_active: false }];
+    const back = await run("medichecks", [sameName], hidden, {
+      page: 2,
+      changes: [
+        {
+          provider_id: "medichecks",
+          provider_test_id: "ferritin",
+          change_type: "delisted_auto",
+          created_at: "2026-12-28T00:00:00Z",
+        },
+      ],
+    });
+    assertEquals(
+      [back.row("ferritin")["is_active"], back.row("ferritin")["url"]],
+      [true, "https://www.medichecks.com/products/ferritin-2"],
+    );
+  },
+);
+
+Deno.test(
   "a shop that does not answer in time is an error that says so",
   async () => {
     const result = await run("medichecks", [], [stored("a", "medichecks")], {
