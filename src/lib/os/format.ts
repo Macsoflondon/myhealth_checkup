@@ -1,6 +1,7 @@
 /** Number, money, percentage and time formatting for the AI OS dashboard (en-GB). */
 
-import { PROVIDER_NAMES } from "@/constants/providers";
+// Not @/constants/providers: that loads the logo images, which server bundles cannot.
+import { PROVIDER_NAMES } from "@/constants/provider-names";
 
 const intFmt = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
 const gbpFmt = new Intl.NumberFormat("en-GB", {
