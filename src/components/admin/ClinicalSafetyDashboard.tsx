@@ -26,6 +26,7 @@ import {
   Unlock,
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import { createAlertTone, type AlertTone } from "@/lib/admin/alert-tone";
 import {
   countBySeverity,
   SAFETY_SEVERITIES,
@@ -82,15 +83,36 @@ function Dashboard({
   const [confirmText, setConfirmText] = useState("");
   const [loading, setLoading] = useState(false);
   const lastCriticalId = useRef<string | null>(null);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const tone = useRef<AlertTone | null>(null);
 
   const topCritical = events.find((e) => e.severity === "critical")?.id;
   useEffect(() => {
     if (!soundOn || !topCritical || topCritical === lastCriticalId.current)
       return;
     lastCriticalId.current = topCritical;
-    audioRef.current?.play().catch(() => {});
+    tone.current?.play();
   }, [soundOn, topCritical]);
+  useEffect(() => () => tone.current?.close(), []);
+
+  const toggleSound = () => {
+    if (soundOn) {
+      setSoundOn(false);
+      return;
+    }
+    tone.current ??= createAlertTone();
+    if (!tone.current.arm()) {
+      toast({
+        title: "This browser cannot play the alert sound",
+        variant: "destructive",
+      });
+      return;
+    }
+    // It plays once now, so you hear what a critical alert sounds like. The
+    // alert already on screen is not announced a second time.
+    tone.current.play();
+    lastCriticalId.current = topCritical ?? lastCriticalId.current;
+    setSoundOn(true);
+  };
 
   const filtered = events.filter((e) => filter.has(e.severity));
   const counts = countBySeverity(events);
@@ -215,12 +237,6 @@ function Dashboard({
 
   return (
     <div className="space-y-6">
-      <audio
-        ref={audioRef}
-        src="data:audio/wav;base64,UklGRnwAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YVgAAAA="
-        preload="auto"
-      />
-
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="min-w-0 flex-1 basis-60 text-sm text-muted-foreground">
           Incidents open now, with AI calls and engine runs that failed in the
@@ -234,7 +250,7 @@ function Dashboard({
           variant="outline"
           size="sm"
           aria-pressed={soundOn}
-          onClick={() => setSoundOn((s) => !s)}
+          onClick={toggleSound}
         >
           {soundOn ? (
             <Volume2 className="mr-2 h-4 w-4" />

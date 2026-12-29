@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { queryStub } from "@/test/query-stub";
 import { renderControl } from "@/test/render-control";
@@ -8,6 +8,13 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: { from: db.from },
 }));
 vi.mock("@/hooks/use-auth", () => ({ useAuth: () => ({ user: null }) }));
+
+const tone = vi.hoisted(() => ({
+  arm: vi.fn(() => true),
+  play: vi.fn(),
+  close: vi.fn(),
+}));
+vi.mock("@/lib/admin/alert-tone", () => ({ createAlertTone: () => tone }));
 
 import { aiFailureEvent, incidentEvent } from "@/lib/admin/clinical-safety";
 import { ClinicalSafetyDashboard } from "../ClinicalSafetyDashboard";
@@ -55,6 +62,59 @@ describe("Clinical safety tab", () => {
         "gte",
         [column, expect.any(String)],
       ]);
+  });
+
+  it("holds no sound or video element, which the security policy would block", async () => {
+    stub({
+      soc_incidents: { data: [incident("high")], error: null, count: 1 },
+    });
+    const { container } = renderControl(<ClinicalSafetyDashboard />);
+    await screen.findByText("A high incident");
+    expect(container.querySelector("audio, video")).toBeNull();
+  });
+
+  it("plays the alert tone once when the sound is turned on, and not before", async () => {
+    tone.arm.mockClear();
+    tone.play.mockClear();
+    stub({
+      soc_incidents: { data: [incident("critical")], error: null, count: 1 },
+    });
+    renderControl(<ClinicalSafetyDashboard />);
+    await screen.findByText("A critical incident");
+    expect(tone.play).not.toHaveBeenCalled();
+
+    const button = screen.getByRole("button", {
+      name: /Critical alert sound: off/,
+    });
+    fireEvent.click(button);
+    expect(tone.arm).toHaveBeenCalledTimes(1);
+    // Once for the press. The alert already on screen is not announced again.
+    expect(tone.play).toHaveBeenCalledTimes(1);
+    expect(
+      screen.getByRole("button", { name: /Critical alert sound: on/ }),
+    ).toHaveAttribute("aria-pressed", "true");
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /Critical alert sound: on/ }),
+    );
+    expect(
+      screen.getByRole("button", { name: /Critical alert sound: off/ }),
+    ).toHaveAttribute("aria-pressed", "false");
+    expect(tone.play).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves the sound off when the browser cannot play it", async () => {
+    tone.arm.mockReturnValueOnce(false);
+    tone.play.mockClear();
+    stub();
+    renderControl(<ClinicalSafetyDashboard />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Critical alert sound: off/ }),
+    );
+    expect(tone.play).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("button", { name: /Critical alert sound: off/ }),
+    ).toBeInTheDocument();
   });
 
   it("shows no zeros when one read fails", async () => {
