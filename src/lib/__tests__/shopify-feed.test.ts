@@ -78,6 +78,20 @@ describe("fetchShopifyFeedPage", () => {
     expect(page.directStatus).toBe(0);
   });
 
+  it("gives the shop a time limit, and says when it was too slow", async () => {
+    const { client } = db({ data: null, error: null });
+    const slow = vi.fn(async (_url: string, init?: RequestInit) => {
+      expect(init?.signal).toBeInstanceOf(AbortSignal);
+      throw new DOMException("signal timed out", "TimeoutError");
+    });
+    await expect(
+      fetchShopifyFeedPage(URL1, client, {}, slow as unknown as typeof fetch),
+    ).rejects.toThrow(
+      "products.json gave no answer in 20 seconds; database copy: no successful fetch in the last two hours",
+    );
+    expect(slow).toHaveBeenCalledOnce();
+  });
+
   it("throws when there is no recent database copy", async () => {
     const { client } = db({ data: null, error: null });
     await expect(

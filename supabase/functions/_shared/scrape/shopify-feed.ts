@@ -47,15 +47,18 @@ export type ShopifyFeedPage = {
   directStatus: number;
 };
 
+/** How long the shop gets to answer, its body included. */
+export const FEED_TIMEOUT_MS = 20_000;
+
 export class ShopifyFeedUnavailable extends Error {
   constructor(
     readonly url: string,
     readonly directStatus: number,
+    /** Why the direct request gave nothing, in plain words. */
+    readonly directReason: string,
     readonly fallbackReason: string,
   ) {
-    super(
-      `products.json HTTP ${directStatus || "fetch failed"}; database copy: ${fallbackReason}`,
-    );
+    super(`products.json ${directReason}; database copy: ${fallbackReason}`);
     this.name = "ShopifyFeedUnavailable";
   }
 }
@@ -75,9 +78,16 @@ export async function fetchShopifyFeedPage(
   fetchFn: typeof fetch = fetch,
 ): Promise<ShopifyFeedPage> {
   let directStatus = 0;
+  let directReason = "request failed";
   try {
-    const res = await fetchFn(url, init);
+    // Without a limit, a shop that never answers holds the run until the
+    // platform ends it, and its log says "running" for good.
+    const res = await fetchFn(url, {
+      signal: AbortSignal.timeout(FEED_TIMEOUT_MS),
+      ...init,
+    });
     directStatus = res.status;
+    directReason = `HTTP ${res.status}`;
     if (res.ok) {
       const body = await res.json();
       return {
@@ -88,8 +98,10 @@ export async function fetchShopifyFeedPage(
     }
     // Free the connection; the body is not needed.
     await res.body?.cancel();
-  } catch (_e) {
-    // Network failure or a non-JSON body: try the database copy.
+  } catch (error) {
+    // Too slow, a network failure or a non-JSON body: try the database copy.
+    if ((error as { name?: unknown } | null)?.name === "TimeoutError")
+      directReason = `gave no answer in ${FEED_TIMEOUT_MS / 1000} seconds`;
   }
 
   let reason: string;
@@ -116,5 +128,5 @@ export async function fetchShopifyFeedPage(
       200,
     );
   }
-  throw new ShopifyFeedUnavailable(url, directStatus, reason);
+  throw new ShopifyFeedUnavailable(url, directStatus, directReason, reason);
 }

@@ -169,12 +169,21 @@ Deno.serve(
 
     const results: Array<Record<string, unknown>> = [];
     for (const [kit, ids] of byKit) {
-      const src = await fetch(BLOB + kit);
-      if (!src.ok) {
-        results.push({ kit, error: `source ${src.status}` });
+      let bytes: Uint8Array;
+      try {
+        const src = await fetch(BLOB + kit, {
+          signal: AbortSignal.timeout(15_000),
+        });
+        if (!src.ok) {
+          await src.body?.cancel();
+          results.push({ kit, error: `source ${src.status}` });
+          continue;
+        }
+        bytes = new Uint8Array(await src.arrayBuffer());
+      } catch {
+        results.push({ kit, error: "source gave no answer in 15 seconds" });
         continue;
       }
-      const bytes = new Uint8Array(await src.arrayBuffer());
       const objectPath = `randox/kit/${kit.split("/").pop()!.toLowerCase()}`;
       const up = await supabase.storage.from(BUCKET).upload(objectPath, bytes, {
         contentType: "image/webp",

@@ -18,18 +18,26 @@ async function run(
   providerId: "medichecks" | "clinilabs",
   products: FakeRow[],
   rows: FakeRow[],
-  options: { page?: number; changes?: FakeRow[] } = {},
+  options: {
+    page?: number;
+    changes?: FakeRow[];
+    /** Earlier runs in the log. */
+    runs?: FakeRow[];
+    /** Answers the feed request instead of the products. */
+    feed?: () => Response;
+  } = {},
 ) {
   const database = fakeDatabase({
     provider_tests: rows,
     biomarker_hub: HUB,
     product_change_log: options.changes ?? [],
+    scrape_runs: options.runs ?? [],
   });
   const result = await withFakeNetwork(
     database,
     (request) =>
       request.url.includes("/products.json")
-        ? Response.json({ products })
+        ? (options.feed?.() ?? Response.json({ products }))
         : null,
     () =>
       runStoreSync({
@@ -42,7 +50,7 @@ async function run(
         dry: false,
       }),
   );
-  const [log = {}] = database.tables["scrape_runs"] ?? [];
+  const log = database.tables["scrape_runs"]?.at(-1) ?? {};
   return {
     ...result,
     database,
@@ -275,6 +283,25 @@ Deno.test(
         .log["status"],
       "error",
     );
+  },
+);
+
+Deno.test(
+  "a shop that does not answer in time is an error that says so",
+  async () => {
+    const result = await run("medichecks", [], [stored("a", "medichecks")], {
+      page: 1,
+      feed: () => {
+        throw new DOMException("signal timed out", "TimeoutError");
+      },
+    });
+    assertEquals(result.log["status"], "error");
+    assertEquals(result.log["errors"], [
+      {
+        message:
+          "product feed: products.json gave no answer in 20 seconds; database copy: no successful fetch in the last two hours",
+      },
+    ]);
   },
 );
 
