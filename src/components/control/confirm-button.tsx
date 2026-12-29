@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import {
   AlertDialog,
@@ -47,13 +47,19 @@ export function ConfirmButton({
   ...button
 }: ConfirmButtonProps) {
   const [open, setOpen] = useState(false);
+  // The dialog stays on screen while it closes, so a double press would
+  // confirm twice before `pending` can switch the button off.
+  const confirmed = useRef(false);
   return (
     <>
       <Button
         type="button"
         {...button}
         disabled={disabled || pending}
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          confirmed.current = false;
+          setOpen(true);
+        }}
       >
         {pending ? <Loader2 className="animate-spin" aria-hidden /> : icon}
         {children}
@@ -74,7 +80,11 @@ export function ConfirmButton({
                   ? buttonVariants({ variant: "destructive" })
                   : undefined
               }
-              onClick={onConfirm}
+              onClick={() => {
+                if (confirmed.current) return;
+                confirmed.current = true;
+                onConfirm();
+              }}
             >
               {confirmLabel}
             </AlertDialogAction>

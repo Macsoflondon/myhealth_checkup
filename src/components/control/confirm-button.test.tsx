@@ -1,0 +1,89 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { describe, expect, it, vi } from "vitest";
+
+// A dialog that stays on screen after its action is pressed, as the real one
+// does for the length of its closing animation.
+vi.mock("@/components/ui/alert-dialog", () => {
+  const Pass = ({ children }: { children?: ReactNode }) => (
+    <div>{children}</div>
+  );
+  return {
+    AlertDialog: ({
+      open,
+      children,
+    }: {
+      open: boolean;
+      children: ReactNode;
+    }) => (open ? <div role="alertdialog">{children}</div> : null),
+    AlertDialogContent: Pass,
+    AlertDialogHeader: Pass,
+    AlertDialogFooter: Pass,
+    AlertDialogTitle: Pass,
+    AlertDialogDescription: Pass,
+    AlertDialogCancel: ({ children }: { children: ReactNode }) => (
+      <button type="button">{children}</button>
+    ),
+    AlertDialogAction: ({
+      children,
+      onClick,
+    }: {
+      children: ReactNode;
+      onClick: () => void;
+    }) => (
+      <button type="button" onClick={onClick}>
+        {children}
+      </button>
+    ),
+  };
+});
+
+import { ConfirmButton } from "./confirm-button";
+
+const setup = (pending = false) => {
+  const onConfirm = vi.fn();
+  render(
+    <ConfirmButton
+      title="Check every link?"
+      description="This reads each provider page once."
+      confirmLabel="Check links"
+      pending={pending}
+      onConfirm={onConfirm}
+    >
+      Check links now
+    </ConfirmButton>,
+  );
+  return onConfirm;
+};
+
+describe("ConfirmButton", () => {
+  it("does nothing until the question is answered", () => {
+    const onConfirm = setup();
+    fireEvent.click(screen.getByRole("button", { name: "Check links now" }));
+    expect(screen.getByRole("alertdialog")).toHaveTextContent(
+      "This reads each provider page once.",
+    );
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it("confirms once however often the answer is pressed", () => {
+    const onConfirm = setup();
+    fireEvent.click(screen.getByRole("button", { name: "Check links now" }));
+    const answer = screen.getByRole("button", { name: "Check links" });
+    fireEvent.click(answer);
+    fireEvent.click(answer);
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+
+    // Asking again is a new question.
+    fireEvent.click(screen.getByRole("button", { name: "Check links now" }));
+    fireEvent.click(screen.getByRole("button", { name: "Check links" }));
+    expect(onConfirm).toHaveBeenCalledTimes(2);
+  });
+
+  it("is switched off while the action runs", () => {
+    setup(true);
+    expect(
+      screen.getByRole("button", { name: "Check links now" }),
+    ).toBeDisabled();
+  });
+});
