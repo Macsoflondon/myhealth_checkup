@@ -66,7 +66,11 @@ describe("RecommendationResults", () => {
   it("shows suggestion count without a combined total", () => {
     render(<RecommendationResults result={mockResult} />, { wrapper });
     expect(screen.getByText("Suggested tests")).toBeInTheDocument();
-    expect(screen.getByText("Individual prices from £29")).toBeInTheDocument();
+    // No live price resolved, so the summary quotes none.
+    expect(
+      screen.getByText("Individual prices shown per test"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/£29/)).not.toBeInTheDocument();
     expect(screen.queryByText("£68")).not.toBeInTheDocument();
   });
 

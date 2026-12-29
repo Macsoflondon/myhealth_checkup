@@ -3,11 +3,10 @@ import {
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query";
-import type { CollectionFeeType } from "@/lib/comparisonFormat";
+import type { RouteOffer } from "@/lib/collection-routes";
 import { loadViewPricing, mergeActiveRows } from "@/lib/viewPricing";
 import { supabase } from "@/integrations/supabase/client";
 import { isJunkTestName } from "@/utils/is-junk-test-name";
-import { hasHomeKitRoute } from "@/lib/collectionVariants";
 import { publicCatalogueRead } from "@/services/public-catalogue-memo";
 
 export interface AtHomeTest {
@@ -31,12 +30,8 @@ export interface AtHomeTest {
   clinic_visit_available: boolean;
   is_popular: boolean;
   is_addon: boolean;
-  collection_options: Record<string, unknown> | null;
-  total_expected_cost: number | null;
-  collection_fee_type: CollectionFeeType | null;
-  collection_fee_amount: number | null;
-  collection_fee_note: string | null;
-  home_phlebotomy_cost: number | null;
+  /** Every route with its own whole price, cheapest first. */
+  collection_routes: RouteOffer[];
   url_verified: boolean | null;
 }
 
@@ -48,7 +43,7 @@ export const atHomeTestsQueryOptions = (
   queryKey: ["at-home-tests", category, search],
   queryFn: () =>
     publicCatalogueRead(
-      JSON.stringify(["at-home", category, search]),
+      JSON.stringify(["at-home-routes", category, search]),
       async () => {
         let query = supabase
           .from("provider_tests")
@@ -57,8 +52,7 @@ export const atHomeTestsQueryOptions = (
           id, provider_id, test_name, category, canonical_category, price, sample_type,
           turnaround_days_text, biomarker_count, biomarkers_list,
           description, who_should_test, symptoms, conditions, url, image_url,
-          home_kit_available, clinic_visit_available, is_popular, is_addon,
-           collection_options, home_phlebotomy_cost, url_verified
+          home_kit_available, clinic_visit_available, is_popular, is_addon, url_verified
         `,
           )
           .eq("is_active", true)
@@ -89,10 +83,11 @@ export const atHomeTestsQueryOptions = (
             raw.map((r) => r.id),
           ),
         );
-        // Only self-collected home kits belong on this page; a row whose only
-        // home option is a nurse/clinic venous draw is listed elsewhere.
+        // Only self-collected home kits belong on this page.
         return rows.filter(
-          (row) => !isJunkTestName(row.test_name) && hasHomeKitRoute(row),
+          (row) =>
+            !isJunkTestName(row.test_name) &&
+            row.collection_routes.some((offer) => offer.route === "home_kit"),
         );
       },
     ),
@@ -108,7 +103,7 @@ export const useAtHomeCategories = () => {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("provider_tests")
-        .select("category, sample_type, home_kit_available")
+        .select("category")
         .eq("is_active", true)
         .eq("home_kit_available", true)
         .eq("is_addon", false)
@@ -116,12 +111,7 @@ export const useAtHomeCategories = () => {
         .gt("price", 0);
       if (error) throw error;
       const cats = Array.from(
-        new Set(
-          (data || [])
-            .filter((r) => hasHomeKitRoute(r as never))
-            .map((r) => r.category)
-            .filter(Boolean),
-        ),
+        new Set((data || []).map((r) => r.category).filter(Boolean)),
       ).sort();
       return ["All", ...cats];
     },

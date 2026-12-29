@@ -1,8 +1,32 @@
 import { BiomarkerChipList } from "@/components/tests/BiomarkerChipList";
+import { routePriceText } from "@/lib/collection-routes";
 import {
   formatCatalogueMoney,
   type EducationalProvider,
 } from "@/services/educational-test-catalogue";
+
+/** The cheapest route with its whole price, then every other route. */
+export function EducationalProviderPrice({
+  provider,
+}: {
+  provider: EducationalProvider;
+}) {
+  const { headline } = provider;
+  return (
+    <div className="text-on-dark">
+      <p className="text-lg font-bold text-brand-turquoise">{headline.text}</p>
+      <p className="text-xs font-semibold">{headline.label}</p>
+      {headline.note && (
+        <p className="text-xs text-on-dark-muted">{headline.note}</p>
+      )}
+      {provider.otherRoutes.map((offer) => (
+        <p key={offer.route} className="mt-1 text-xs">
+          <strong>{routePriceText(offer)}</strong> {offer.label}
+        </p>
+      ))}
+    </div>
+  );
+}
 
 export function EducationalProviderDetails({
   provider,
@@ -20,10 +44,9 @@ export function EducationalProviderDetails({
         <span className="min-w-0 break-words">{provider.turnaround}</span>
         <span className="min-w-0 break-words">{provider.collection}</span>
       </div>
-      <p>Locations: {provider.locations}</p>
       <p>
-        Test price: {formatCatalogueMoney(provider.testPrice)} · Collection fee:{" "}
-        {provider.collectionFee} · Clinical review: {provider.reviewFee}
+        Test price: {formatCatalogueMoney(provider.testPrice)} · Clinical
+        review: {provider.reviewFee}
       </p>
       <details className="[&_h4]:text-on-dark [&_button]:text-brand-turquoise [&_span]:text-brand-navy">
         <summary className="inline-flex min-h-6 cursor-pointer items-center underline">

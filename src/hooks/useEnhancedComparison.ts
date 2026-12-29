@@ -8,7 +8,11 @@ import type {
   SavedComparison,
 } from "@/types/comparison";
 import { PROVIDER_NAMES, PROVIDER_LOGOS } from "@/constants/providers";
-import { computeTotalExpectedCost } from "@/lib/comparisonFormat";
+import {
+  priceHeadline,
+  wholePrice,
+  type RouteOffer,
+} from "@/lib/collection-routes";
 import { resolveAccreditationsFromRow } from "@/lib/resolve-test-fields";
 
 export interface RawTestRow {
@@ -17,6 +21,9 @@ export interface RawTestRow {
   category?: string | null;
   description?: string | null;
   price?: number | null;
+  /** Every route with its own whole price, cheapest first. */
+  collection_routes: readonly RouteOffer[] | null;
+  is_addon?: boolean | null;
   provider_id?: string;
   sample_type?: string | null;
   biomarker_count?: number | null;
@@ -33,8 +40,6 @@ export interface RawTestRow {
   url_verified?: boolean | null;
   image_url?: string | null;
   collection_method?: string | null;
-  collection_fee_type?: string | null;
-  collection_fee_amount?: number | null;
   clinical_review_type?: string | null;
   clinical_review_fee?: number | null;
   updated_at?: string | null;
@@ -82,24 +87,16 @@ export function transformRawTestToEnhanced(
   const sampleTypeCode = test.sample_type ?? null;
   const collectionMethod = (test.collection_method ??
     null) as EnhancedTestData["collectionMethod"];
-  const collectionFeeType = (test.collection_fee_type ??
-    null) as EnhancedTestData["collectionFeeType"];
-  const collectionFeeAmount =
-    test.collection_fee_amount != null
-      ? Number(test.collection_fee_amount)
-      : null;
   const clinicalReviewType = (test.clinical_review_type ??
     null) as EnhancedTestData["clinicalReviewType"];
   const clinicalReviewFee =
     test.clinical_review_fee != null ? Number(test.clinical_review_fee) : null;
 
-  const totalExpectedCost = computeTotalExpectedCost(
-    basePrice,
-    collectionFeeType,
-    collectionFeeAmount,
-    clinicalReviewType,
-    clinicalReviewFee,
-  );
+  const priced = {
+    price: basePrice,
+    is_addon: test.is_addon,
+    collection_routes: test.collection_routes,
+  };
 
   return {
     id: test.id ?? "",
@@ -123,11 +120,12 @@ export function transformRawTestToEnhanced(
     clinicVisitAvailable: test.clinic_visit_available ?? null,
     sampleTypeCode: sampleTypeCode as EnhancedTestData["sampleTypeCode"],
     collectionMethod,
-    collectionFeeType,
-    collectionFeeAmount,
     clinicalReviewType,
     clinicalReviewFee,
-    totalExpectedCost,
+    totalExpectedCost: priceHeadline(priced).amount,
+    wholePrice: wholePrice(priced),
+    is_addon: test.is_addon ?? null,
+    collection_routes: test.collection_routes,
     biomarkerCount: test.biomarker_count ?? null,
     biomarkersList: (test.biomarkers_list as string[] | null) ?? null,
     accreditations: resolveAccreditationsFromRow(test) ?? [],
@@ -178,16 +176,13 @@ export function useEnhancedComparison() {
   const comparisonResult = useMemo((): ComparisonResult | null => {
     if (selectedTests.length < 2) return null;
 
-    // Find best value (lowest total expected cost). A null cost means the
-    // real price isn't known — it must never win "Best Value" just because
-    // `null < someNumber` coerces null to 0.
-    const bestValue = selectedTests.reduce(
-      (best, test) =>
-        test.totalExpectedCost != null &&
-        test.totalExpectedCost < (best?.totalExpectedCost ?? Infinity)
-          ? test
-          : best,
-      selectedTests[0],
+    // Lowest price that covers taking the sample. A test with no such price
+    // never wins: a price without the blood draw is not comparable.
+    const lowestWhole = Math.min(
+      ...selectedTests.map((test) => test.wholePrice ?? Infinity),
+    );
+    const bestValue = selectedTests.find(
+      (test) => test.wholePrice === lowestWhole,
     );
 
     // Find fastest results — same null-coercion trap as above.

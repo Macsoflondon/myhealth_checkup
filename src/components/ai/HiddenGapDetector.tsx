@@ -164,8 +164,15 @@ function GapCard({ gap }: { gap: HealthGap }) {
                     </div>
                     <div className="text-right flex-shrink-0">
                       <p className="text-sm font-bold text-primary">
-                        {test.price ? `£${test.price}` : "Price TBC"}
+                        {test.price
+                          ? `£${test.price.toFixed(2)}`
+                          : "Price not stated"}
                       </p>
+                      {test.price ? (
+                        <p className="text-xs text-muted-foreground">
+                          Test only, before collection
+                        </p>
+                      ) : null}
                     </div>
                   </div>
                 ))}

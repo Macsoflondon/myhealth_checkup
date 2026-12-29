@@ -1,4 +1,4 @@
-import type { CollectionFeeType } from "@/lib/comparisonFormat";
+import type { RouteOffer } from "@/lib/collection-routes";
 /* eslint-disable @typescript-eslint/no-explicit-any -- TODO: type properly; inherited from upstream merge 2026-07-10 */
 import {
   useQuery,
@@ -219,33 +219,13 @@ export interface PopularTest {
   image_url?: string;
   turnaround_days_text?: string;
   base_price?: number;
-  collection_options?: Array<{
-    method: string;
-    price_modifier: number;
-    note?: string;
-  }>;
-  total_expected_cost?: number | null;
-  collection_fee_type?: CollectionFeeType | null;
-  collection_fee_amount?: number | null;
-  home_phlebotomy_cost?: number | null;
+  /** Every route with its own whole price, cheapest first. */
+  collection_routes: readonly RouteOffer[];
   is_popular?: boolean;
   is_addon?: boolean;
   collection_method?: string;
   measurement_type?: string;
 }
-
-export const hasStartingPrice = (test: {
-  price?: number | null;
-  base_price?: number | null;
-  collection_options?: unknown;
-}) =>
-  Boolean(
-    (typeof test.base_price === "number" &&
-      test.base_price > 0 &&
-      test.base_price !== test.price) ||
-    (Array.isArray(test.collection_options) &&
-      test.collection_options.length > 0),
-  );
 
 const providerDisplayNames: Record<string, string> = {
   randox: "Randox Health",
@@ -276,10 +256,10 @@ function parseMarkers(raw: unknown): string[] {
  */
 /** Columns needed to rank and render a card, minus the heavy prose fields. */
 const LEAN_POOL_COLUMNS =
-  "id, test_name, provider_id, price, category, sample_type, collection_method, measurement_type, url, url_verified, biomarker_count, popularity_rank, image_url, turnaround_days_text, base_price, home_phlebotomy_cost, is_popular, is_addon";
+  "id, test_name, provider_id, price, category, sample_type, collection_method, measurement_type, url, url_verified, biomarker_count, popularity_rank, image_url, turnaround_days_text, base_price, is_popular, is_addon";
 
 const FULL_POOL_COLUMNS =
-  "id, test_name, provider_id, price, category, sample_type, collection_method, measurement_type, url, url_verified, biomarker_count, popularity_rank, biomarkers_list, description, image_url, turnaround_days_text, base_price, collection_options, home_phlebotomy_cost, is_popular, is_addon";
+  "id, test_name, provider_id, price, category, sample_type, collection_method, measurement_type, url, url_verified, biomarker_count, popularity_rank, biomarkers_list, description, image_url, turnaround_days_text, base_price, is_popular, is_addon";
 
 interface PoolRow {
   id: string;
@@ -299,19 +279,13 @@ interface PoolRow {
   image_url: string | null;
   turnaround_days_text: string | null;
   base_price: number | null;
-  collection_options?: unknown;
-  total_expected_cost: number | null;
-  collection_fee_type: CollectionFeeType | null;
-  collection_fee_amount: number | null;
-  home_phlebotomy_cost: number | null;
   is_popular: boolean | null;
   is_addon: boolean | null;
 }
 
 interface PopularTestsOptions {
   /**
-   * Omit description, biomarker list and collection options from the pool
-   * query. Large pools (hundreds of rows) only need these for the handful of
+   * Omit the description and biomarker list from the pool query. Large pools (hundreds of rows) only need these for the handful of
    * rows actually rendered, and the prose fields dominate the payload.
    */
   lean?: boolean;
@@ -374,11 +348,7 @@ export const popularTestsQueryOptions = (
           image_url: (test as any).image_url || undefined,
           turnaround_days_text: (test as any).turnaround_days_text || undefined,
           base_price: (test as any).base_price ?? undefined,
-          collection_options: (test as any).collection_options || undefined,
-          total_expected_cost: test.total_expected_cost,
-          collection_fee_type: test.collection_fee_type,
-          collection_fee_amount: test.collection_fee_amount,
-          home_phlebotomy_cost: test.home_phlebotomy_cost,
+          collection_routes: test.collection_routes,
           is_popular: (test as any).is_popular ?? undefined,
           is_addon: test.is_addon ?? undefined,
         }));
@@ -429,6 +399,7 @@ export const popularTestsQueryOptions = (
             provider_id: test.provider_id,
             provider_name: providerDisplayNames[providerId] || providerId,
             price: test.price || 0,
+            collection_routes: test.collection_routes,
             biomarker_count: test.biomarker_count || 0,
             category: test.category || "General Health",
             turnaround_time: test.turnaround_days_text || "",
@@ -497,6 +468,7 @@ export const usePopularTestsForNavigation = () => {
           provider_name:
             providerDisplayNames[test.provider_id] || test.provider_id,
           price: test.price || 0,
+          collection_routes: test.collection_routes,
           biomarker_count: test.biomarker_count || 0,
           category: test.category || "General Health",
           turnaround_time: test.turnaround_days_text || "",
@@ -552,6 +524,7 @@ export const usePopularTestsForNavigation = () => {
             provider_name:
               providerDisplayNames[test.provider_id] || test.provider_id,
             price: test.price || 0,
+            collection_routes: test.collection_routes,
             biomarker_count: test.biomarker_count || 0,
             category: test.category || "General Health",
             turnaround_time: test.turnaround_days_text || "",

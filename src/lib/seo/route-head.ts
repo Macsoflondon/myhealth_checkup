@@ -87,19 +87,19 @@ export const buildRouteHead = ({
     : [];
 
   const meta: HeadMetaEntry[] = [
-      { title },
-      { name: "description", content: description },
-      { property: "og:title", content: title },
-      { property: "og:description", content: description },
-      { property: "og:url", content: url },
-      { property: "og:type", content: type },
-      { name: "twitter:title", content: title },
-      { name: "twitter:description", content: description },
-      { name: "twitter:card", content: "summary_large_image" },
-      { property: "og:locale", content: "en_GB" },
-      ...imageMeta,
-      ...(indexable ? [] : [{ name: "robots", content: "noindex, follow" }]),
-    ];
+    { title },
+    { name: "description", content: description },
+    { property: "og:title", content: title },
+    { property: "og:description", content: description },
+    { property: "og:url", content: url },
+    { property: "og:type", content: type },
+    { name: "twitter:title", content: title },
+    { name: "twitter:description", content: description },
+    { name: "twitter:card", content: "summary_large_image" },
+    { property: "og:locale", content: "en_GB" },
+    ...imageMeta,
+    ...(indexable ? [] : [{ name: "robots", content: "noindex, follow" }]),
+  ];
 
   return {
     meta,
@@ -303,6 +303,8 @@ interface TestHeadInput {
   readonly testId: string;
   readonly testName: string;
   readonly priceGbp?: number | null;
+  /** The collection route that price buys, e.g. "Clinic blood draw". */
+  readonly priceRoute?: string | null;
   readonly biomarkerCount?: number | null;
 }
 
@@ -316,6 +318,7 @@ export const buildTestHead = ({
   testId,
   testName,
   priceGbp,
+  priceRoute,
   biomarkerCount,
 }: TestHeadInput) => {
   const path = `/provider/${providerId}/tests/${testId}`;
@@ -347,6 +350,7 @@ export const buildTestHead = ({
         url,
         description,
         priceGbp,
+        priceRoute,
         biomarkerCount,
       }),
     ),

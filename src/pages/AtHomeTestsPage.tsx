@@ -28,6 +28,8 @@ import { SubcategoryChips } from "@/components/category/SubcategoryChips";
 import { normalizeBiomarkers } from "@/utils/normalize-biomarkers";
 import { categoryMenuIconFor } from "@/components/header/menuIcons";
 import { describeSampleType } from "@/lib/sampleType";
+import { priceHeadline } from "@/lib/collection-routes";
+import { homeKitFirst } from "@/lib/collectionVariants";
 
 const SEO = {
   title: "Compare UK at-home health test kits | myhealth checkup",
@@ -71,7 +73,9 @@ const parseTurnaroundDays = (turnaround: string): number => {
 
 const toCategoryTestItem = (test: AtHomeTest): CategoryTestItem => {
   const tag = test.category || "General Health";
-  const priceNum = test.price ?? 0;
+  // This page is about home kits, so the kit price leads.
+  const routes = homeKitFirst(test.collection_routes);
+  const headline = priceHeadline({ ...test, collection_routes: routes });
   const biomarkers = normalizeBiomarkers(test.biomarkers_list);
   return {
     id: test.id,
@@ -80,8 +84,10 @@ const toCategoryTestItem = (test: AtHomeTest): CategoryTestItem => {
     badge: tag,
     badgeColor: categoryMenuIconFor("At Home Test Kits").color,
     provider: test.provider_id,
-    priceNum,
-    price: `£${priceNum}`,
+    testPrice: test.price,
+    routes,
+    priceNum: headline.amount ?? 0,
+    price: `${headline.text} (${headline.shortLabel})`,
     turnaround: test.turnaround_days_text || "2–5 days",
     turnaroundDays: parseTurnaroundDays(test.turnaround_days_text || "5"),
     biomarkerCount: test.biomarker_count || biomarkers.length || 0,
@@ -92,9 +98,9 @@ const toCategoryTestItem = (test: AtHomeTest): CategoryTestItem => {
     biomarkers,
     tag,
     collection: test.sample_type || "At-home kit",
+    url_verified: test.url_verified,
     url: test.url || undefined,
     imageUrl: test.image_url || undefined,
-    collectionOptions: test.collection_options,
     homeKitAvailable: test.home_kit_available,
     clinicVisitAvailable: test.clinic_visit_available,
   } satisfies CategoryTestItem;

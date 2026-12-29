@@ -12,6 +12,7 @@ import {
   Scale,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { priceHeadline } from "@/lib/collection-routes";
 import { useDraggable } from "@/hooks";
 import { useLocation } from "@/lib/router-compat";
 
@@ -213,7 +214,10 @@ export const ComparisonBar = ({
                     •
                   </span>
                   <span className="text-brand-pink font-semibold hidden sm:inline">
-                    £{test.price.toFixed(0)}
+                    {priceHeadline(test).text}
+                  </span>
+                  <span className="text-muted-foreground hidden sm:inline">
+                    {priceHeadline(test).shortLabel}
                   </span>
                   <Button
                     variant="ghost"

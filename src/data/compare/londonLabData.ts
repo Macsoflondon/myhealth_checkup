@@ -1,6 +1,9 @@
 import { CompareTestData } from "@/types";
 
-export const londonLabCompareData: CompareTestData[] = [
+export const londonLabCompareData: Omit<
+  CompareTestData,
+  "collection_routes"
+>[] = [
   {
     id: "lml-general-health",
     category: "General Health",

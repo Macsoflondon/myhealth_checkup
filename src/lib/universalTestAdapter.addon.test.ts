@@ -16,6 +16,7 @@ const providerRow: ProviderTestCardData = {
   test_name: "Ferritin add-on",
   description: null,
   price: 12,
+  collection_routes: [],
   is_addon: true,
   purchase_notes: NOTE,
 };
@@ -36,6 +37,7 @@ describe("add-on flag survives card adapters", () => {
       results: "2 working days",
       collection: "Home Kit",
       price: 12,
+      routes: [],
       provider: "Lola Health",
       testDetails: providerRow,
     });
@@ -49,6 +51,8 @@ describe("add-on flag survives card adapters", () => {
       providerId: "lola-health",
       badgeColor: "#22c0d4",
       provider: "Lola Health",
+      testPrice: 12,
+      routes: [],
       priceNum: 12,
       price: "£12",
       turnaround: "2 working days",

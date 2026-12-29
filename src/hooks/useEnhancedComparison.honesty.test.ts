@@ -22,6 +22,7 @@ const baseRow: RawTestRow = {
   test_name: "Test",
   provider_id: "medichecks",
   price: 99,
+  collection_routes: null,
 };
 
 describe("transformRawTestToEnhanced honesty", () => {

@@ -4,12 +4,6 @@
  * biomarkers, preparation instructions, and booking URLs.
  */
 
-export interface GoodbodyCollectionOption {
-  method: string;
-  price: number;
-  note?: string;
-}
-
 export interface GoodbodyTestDetail {
   slug: string;
   name: string;
@@ -23,9 +17,6 @@ export interface GoodbodyTestDetail {
   turnaround: string;
   category: string;
   goodbodyUrl: string;
-  price: number;
-  /** Optional per-collection-method pricing tiers shown in the modal. */
-  collectionOptions?: GoodbodyCollectionOption[];
 }
 
 export const goodbodyTestDetails: Record<string, GoodbodyTestDetail> = {
@@ -62,7 +53,6 @@ export const goodbodyTestDetails: Record<string, GoodbodyTestDetail> = {
     category: "Vitamins & Nutrition",
     goodbodyUrl:
       "https://goodbodyclinic.com/products/advanced-vitamins-blood-test",
-    price: 649,
   },
   "advanced-well-man": {
     slug: "advanced-well-man",
@@ -100,7 +90,6 @@ export const goodbodyTestDetails: Record<string, GoodbodyTestDetail> = {
     category: "General Health",
     goodbodyUrl:
       "https://goodbodyclinic.com/products/advanced-well-man-blood-test",
-    price: 175,
   },
   "advanced-well-woman": {
     slug: "advanced-well-woman",
@@ -139,7 +128,6 @@ export const goodbodyTestDetails: Record<string, GoodbodyTestDetail> = {
     category: "Women's Health",
     goodbodyUrl:
       "https://goodbodyclinic.com/products/advanced-well-woman-blood-test",
-    price: 175,
   },
   anaemia: {
     slug: "anaemia",
@@ -172,7 +160,6 @@ export const goodbodyTestDetails: Record<string, GoodbodyTestDetail> = {
     turnaround: "4-6 working days",
     category: "Haematology",
     goodbodyUrl: "https://goodbodyclinic.com/products/anaemia-blood-test",
-    price: 119,
   },
   "anti-mullerian": {
     slug: "anti-mullerian",
@@ -197,7 +184,6 @@ export const goodbodyTestDetails: Record<string, GoodbodyTestDetail> = {
     category: "Fertility",
     goodbodyUrl:
       "https://goodbodyclinic.com/products/anti-mullerian-hormone-amh-blood-test",
-    price: 109,
   },
   "autoimmune-disease": {
     slug: "autoimmune-disease",
@@ -229,7 +215,6 @@ export const goodbodyTestDetails: Record<string, GoodbodyTestDetail> = {
     category: "Autoimmune",
     goodbodyUrl:
       "https://goodbodyclinic.com/products/autoimmune-disease-blood-test",
-    price: 229,
   },
   "blood-group": {
     slug: "blood-group",
@@ -252,7 +237,6 @@ export const goodbodyTestDetails: Record<string, GoodbodyTestDetail> = {
     turnaround: "3-4 working days",
     category: "Haematology",
     goodbodyUrl: "https://goodbodyclinic.com/products/blood-group-blood-test",
-    price: 109,
   },
   "cardiac-risk": {
     slug: "cardiac-risk",
@@ -285,7 +269,6 @@ export const goodbodyTestDetails: Record<string, GoodbodyTestDetail> = {
     turnaround: "4-6 working days",
     category: "Heart & Cardiovascular",
     goodbodyUrl: "https://goodbodyclinic.com/products/cardiac-risk-blood-test",
-    price: 99,
   },
   cholesterol: {
     slug: "cholesterol",
@@ -315,7 +298,6 @@ export const goodbodyTestDetails: Record<string, GoodbodyTestDetail> = {
     turnaround: "3-4 working days",
     category: "Cholesterol & Lipids",
     goodbodyUrl: "https://goodbodyclinic.com/products/cholesterol-blood-test",
-    price: 79,
   },
   "coeliac-disease": {
     slug: "coeliac-disease",
@@ -344,7 +326,6 @@ export const goodbodyTestDetails: Record<string, GoodbodyTestDetail> = {
     category: "Autoimmune",
     goodbodyUrl:
       "https://goodbodyclinic.com/products/coeliac-disease-blood-test",
-    price: 179,
   },
   "complete-allergy": {
     slug: "complete-allergy",
@@ -371,7 +352,6 @@ export const goodbodyTestDetails: Record<string, GoodbodyTestDetail> = {
     category: "Allergy",
     goodbodyUrl:
       "https://goodbodyclinic.com/products/complete-allergy-blood-test",
-    price: 399,
   },
   "complete-wellness": {
     slug: "complete-wellness",
@@ -412,7 +392,6 @@ export const goodbodyTestDetails: Record<string, GoodbodyTestDetail> = {
     category: "General Health",
     goodbodyUrl:
       "https://goodbodyclinic.com/products/complete-wellness-blood-test",
-    price: 249,
   },
   cortisol: {
     slug: "cortisol",
@@ -436,7 +415,6 @@ export const goodbodyTestDetails: Record<string, GoodbodyTestDetail> = {
     turnaround: "4-6 working days",
     category: "Hormones",
     goodbodyUrl: "https://goodbodyclinic.com/products/cortisol-blood-test",
-    price: 16,
   },
   diabetes: {
     slug: "diabetes",
@@ -465,7 +443,6 @@ export const goodbodyTestDetails: Record<string, GoodbodyTestDetail> = {
     turnaround: "3-4 working days",
     category: "Diabetes",
     goodbodyUrl: "https://goodbodyclinic.com/products/diabetes-blood-test",
-    price: 79,
   },
   "enhanced-well-woman": {
     slug: "enhanced-well-woman",
@@ -503,7 +480,6 @@ export const goodbodyTestDetails: Record<string, GoodbodyTestDetail> = {
     category: "General Health",
     goodbodyUrl:
       "https://goodbodyclinic.com/products/enhanced-well-woman-rachels-test",
-    price: 175,
   },
   "erectile-dysfunction": {
     slug: "erectile-dysfunction",
@@ -538,7 +514,6 @@ export const goodbodyTestDetails: Record<string, GoodbodyTestDetail> = {
     category: "Men's Health",
     goodbodyUrl:
       "https://goodbodyclinic.com/products/erectile-dysfunction-blood-test",
-    price: 11,
   },
   "female-hormone-fertility": {
     slug: "female-hormone-fertility",
@@ -571,7 +546,6 @@ export const goodbodyTestDetails: Record<string, GoodbodyTestDetail> = {
     category: "Women's Health",
     goodbodyUrl:
       "https://goodbodyclinic.com/products/female-hormone-fertility-blood-test",
-    price: 119,
   },
   "full-blood-count": {
     slug: "full-blood-count",
@@ -610,7 +584,6 @@ export const goodbodyTestDetails: Record<string, GoodbodyTestDetail> = {
     category: "Haematology",
     goodbodyUrl:
       "https://goodbodyclinic.com/products/full-blood-count-blood-test",
-    price: 69,
   },
   "hepatitis-screening": {
     slug: "hepatitis-screening",
@@ -639,7 +612,6 @@ export const goodbodyTestDetails: Record<string, GoodbodyTestDetail> = {
     category: "Infectious Disease",
     goodbodyUrl:
       "https://goodbodyclinic.com/products/hepatitis-screening-blood-test",
-    price: 129,
   },
   iron: {
     slug: "iron",
@@ -667,7 +639,6 @@ export const goodbodyTestDetails: Record<string, GoodbodyTestDetail> = {
     turnaround: "3-4 working days",
     category: "Iron Studies",
     goodbodyUrl: "https://goodbodyclinic.com/products/iron-blood-test",
-    price: 79,
   },
   kidney: {
     slug: "kidney",
@@ -699,7 +670,6 @@ export const goodbodyTestDetails: Record<string, GoodbodyTestDetail> = {
     category: "Renal",
     goodbodyUrl:
       "https://goodbodyclinic.com/products/kidney-function-blood-test",
-    price: 79,
   },
   liver: {
     slug: "liver",
@@ -733,7 +703,6 @@ export const goodbodyTestDetails: Record<string, GoodbodyTestDetail> = {
     category: "Liver",
     goodbodyUrl:
       "https://goodbodyclinic.com/products/liver-function-blood-test",
-    price: 79,
   },
   "male-hormone-fertility": {
     slug: "male-hormone-fertility",
@@ -765,12 +734,6 @@ export const goodbodyTestDetails: Record<string, GoodbodyTestDetail> = {
     category: "Men's Health",
     goodbodyUrl:
       "https://goodbodyclinic.com/products/male-hormone-and-fertility-blood-test",
-    price: 79,
-    collectionOptions: [
-      { method: "At-home finger-prick kit", price: 79 },
-      { method: "In-clinic venous draw", price: 109 },
-      { method: "Home nurse visit", price: 129 },
-    ],
   },
   menopause: {
     slug: "menopause",
@@ -794,7 +757,6 @@ export const goodbodyTestDetails: Record<string, GoodbodyTestDetail> = {
     turnaround: "4-6 working days",
     category: "Women's Health",
     goodbodyUrl: "https://goodbodyclinic.com/products/menopause-blood-test",
-    price: 119,
   },
   "polycystic-ovary-syndrome": {
     slug: "polycystic-ovary-syndrome",
@@ -832,7 +794,6 @@ export const goodbodyTestDetails: Record<string, GoodbodyTestDetail> = {
     category: "Women's Health",
     goodbodyUrl:
       "https://goodbodyclinic.com/products/polycystic-ovary-syndrome-pcos-blood-test",
-    price: 129,
   },
   pregnancy: {
     slug: "pregnancy",
@@ -861,7 +822,6 @@ export const goodbodyTestDetails: Record<string, GoodbodyTestDetail> = {
     turnaround: "3-4 working days",
     category: "Women's Health",
     goodbodyUrl: "https://goodbodyclinic.com/products/pregnancy-blood-test",
-    price: 79,
   },
   "prostate-psa": {
     slug: "prostate-psa",
@@ -885,7 +845,6 @@ export const goodbodyTestDetails: Record<string, GoodbodyTestDetail> = {
     turnaround: "4-6 working days",
     category: "Men's Health",
     goodbodyUrl: "https://goodbodyclinic.com/products/prostate-psa-blood-test",
-    price: 119,
   },
   pylori: {
     slug: "pylori",
@@ -909,7 +868,6 @@ export const goodbodyTestDetails: Record<string, GoodbodyTestDetail> = {
     category: "Digestive Health",
     goodbodyUrl:
       "https://goodbodyclinic.com/products/helicobacter-pylori-blood-test",
-    price: 79,
   },
   "sports-fitness": {
     slug: "sports-fitness",
@@ -947,7 +905,6 @@ export const goodbodyTestDetails: Record<string, GoodbodyTestDetail> = {
     category: "Sports Performance",
     goodbodyUrl:
       "https://goodbodyclinic.com/products/sports-fitness-blood-test",
-    price: 199,
   },
   testosterone: {
     slug: "testosterone",
@@ -975,7 +932,6 @@ export const goodbodyTestDetails: Record<string, GoodbodyTestDetail> = {
     turnaround: "4-6 working days",
     category: "Hormones",
     goodbodyUrl: "https://goodbodyclinic.com/products/testosterone-blood-test",
-    price: 79,
   },
   "thyroid-function": {
     slug: "thyroid-function",
@@ -1004,7 +960,6 @@ export const goodbodyTestDetails: Record<string, GoodbodyTestDetail> = {
     category: "Thyroid",
     goodbodyUrl:
       "https://goodbodyclinic.com/products/thyroid-function-blood-test",
-    price: 79,
   },
   "thyroid-with-antibodies": {
     slug: "thyroid-with-antibodies",
@@ -1035,7 +990,6 @@ export const goodbodyTestDetails: Record<string, GoodbodyTestDetail> = {
     category: "Thyroid",
     goodbodyUrl:
       "https://goodbodyclinic.com/products/thyroid-with-antibodies-blood-test",
-    price: 119,
   },
   "tiredness-fatigue": {
     slug: "tiredness-fatigue",
@@ -1071,7 +1025,6 @@ export const goodbodyTestDetails: Record<string, GoodbodyTestDetail> = {
     category: "General Health",
     goodbodyUrl:
       "https://goodbodyclinic.com/products/tiredness-fatigue-blood-test",
-    price: 149,
   },
   "trace-metal": {
     slug: "trace-metal",
@@ -1105,7 +1058,6 @@ export const goodbodyTestDetails: Record<string, GoodbodyTestDetail> = {
     turnaround: "7-9 working days",
     category: "Vitamins & Nutrition",
     goodbodyUrl: "https://goodbodyclinic.com/products/trace-metal-blood-test",
-    price: 199,
   },
   vitamins: {
     slug: "vitamins",
@@ -1128,7 +1080,6 @@ export const goodbodyTestDetails: Record<string, GoodbodyTestDetail> = {
     turnaround: "3-4 working days",
     category: "Vitamins & Nutrition",
     goodbodyUrl: "https://goodbodyclinic.com/products/vitamins-blood-test",
-    price: 99,
   },
 };
 

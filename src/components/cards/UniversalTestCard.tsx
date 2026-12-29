@@ -1,9 +1,14 @@
 import { normaliseMedicalAcronyms } from "@/lib/medical-acronyms";
 import { isExcludedListing } from "@/lib/excluded-listings";
 import { isTestAddon } from "@/lib/test-addon-status";
-import { viewFeeLabel } from "@/lib/viewPricing";
-import { formatFeeAmount } from "@/lib/comparisonFormat";
-import type { CollectionFeeType } from "@/lib/comparisonFormat";
+import {
+  otherRoutes,
+  priceHeadline,
+  routeDetail,
+  routePriceText,
+  routeSummary,
+  type RouteOffer,
+} from "@/lib/collection-routes";
 import { openAffiliateUrl } from "@/lib/affiliate/affiliate-tracking";
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import { canBookDirect } from "@/lib/booking-link-state";
@@ -33,7 +38,7 @@ import {
 import { BiomarkerChipList } from "@/components/tests/BiomarkerChipList";
 import { excerptTestDescription } from "@/lib/test-summary";
 import { displayTurnaround } from "@/lib/resolve-test-fields";
-import { baseTestId, type CollectionVariant } from "@/lib/collectionVariants";
+import { baseTestId } from "@/lib/collectionVariants";
 import { formatTestCardHeadline } from "@/utils/format-test-card-headline";
 import { TestCardImage } from "@/components/tests/test-card-image";
 import { resolveTestCardImage } from "@/lib/resolve-test-card-image";
@@ -65,9 +70,14 @@ export interface UniversalTestData {
   category?: string | null;
   category_color?: string | null;
   description?: string | null;
+  /** The provider's price for the test alone. Shown through priceHeadline(). */
   price?: number | null;
-  total_expected_cost?: number | null;
-  collection_fee_amount?: number | null;
+  /**
+   * The routes this card covers, cheapest first, each with its own whole
+   * price. Required, so no surface can show a price and drop its collection
+   * fee. Null means the routes are not known, and the card says so.
+   */
+  collection_routes: readonly RouteOffer[] | null;
   turnaround_days_text?: string | null;
   sample_type?: string | null;
   /** Human-readable collection detail, e.g. "Venous blood draw at a Goodbody clinic" */
@@ -90,26 +100,8 @@ export interface UniversalTestData {
   is_popular?: boolean;
   home_kit_available?: boolean;
   clinic_visit_available?: boolean;
-  /** Raw collection_options from provider_tests — parsed per provider */
-  collection_options?: unknown;
-  collection_fee_type?: CollectionFeeType | null;
-  collection_fee_note?: string | null;
-  home_phlebotomy_cost?: number | null;
   is_addon?: boolean;
   purchase_notes?: string | null;
-  /** Collection-route listing this card represents (kit vs professional draw). */
-  route_variant?: CollectionVariant | null;
-}
-
-function collectionFeeText(
-  test: UniversalTestData,
-  variant: CollectionVariant | null,
-): string | null {
-  if (variant) {
-    if (variant.fee <= 0) return null;
-    return variant.feeLabel ?? `+${formatFeeAmount(variant.fee)}`;
-  }
-  return viewFeeLabel(test);
 }
 
 /** Short verbatim excerpt of the provider description (or factual generated summary) for the card. */
@@ -127,56 +119,15 @@ const summaryFor = (test: UniversalTestData, providerName?: string): string =>
     clinicVisitAvailable: test.clinic_visit_available ?? null,
   });
 
-// ─── Collection add-on parsing ───────────────────────────────────────────────
-interface CollectionAddon {
-  label: string;
-  description?: string;
-  price: number;
-}
-
-function parseCollectionAddons(raw: unknown): CollectionAddon[] {
-  if (!Array.isArray(raw)) return [];
-  const out: CollectionAddon[] = [];
-  for (const item of raw) {
-    if (!item || typeof item !== "object") continue;
-    const r = item as Record<string, unknown>;
-    const label = (r.method ?? r.label ?? r.name) as string | undefined;
-    const priceRaw = (r.price_modifier ?? r.price ?? r.additional_cost) as
-      number | string | undefined;
-    if (!label || priceRaw == null) continue;
-    const price =
-      typeof priceRaw === "string" ? parseFloat(priceRaw) : priceRaw;
-    if (!Number.isFinite(price) || price <= 0) continue;
-    out.push({
-      label: String(label),
-      description:
-        (r.description ?? r.note) ? String(r.description ?? r.note) : undefined,
-      price,
-    });
-  }
-  return out;
-}
-
-function isFingerPrickOnly(sampleType?: string | null): boolean {
-  if (!sampleType) return false;
-  const s = sampleType.toLowerCase();
-  return s.includes("finger") && !s.includes("venous") && !s.includes("clinic");
-}
-
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 // normalizeBiomarkers now lives in @/utils/normalize-biomarkers (shared).
 
-/** Route labels produced by deriveCollectionVariants, e.g. "Clinic blood draw (+£40)". */
-const ROUTE_VARIANT_LABEL =
-  /^(At-home (finger-prick )?kit|Clinic blood draw|Nurse home visit|Standard collection)/i;
-
 /** Short, honest sample/collection descriptor for the compact card. */
 function collectionLabel(t: UniversalTestData): string {
-  // A route-split listing speaks only for its own route.
-  if (t.route_variant) return t.route_variant.label;
-  const raw = (t.sample_type || "").trim();
-  if (ROUTE_VARIANT_LABEL.test(raw)) return raw;
-  const info = describeSampleType(raw);
+  if (t.is_addon) return "Same sample as the main test";
+  const summary = routeSummary(t.collection_routes);
+  if (summary) return summary;
+  const info = describeSampleType(t.sample_type);
   if (info.token === "capillary") return "QuickDraw device (no finger-prick)";
   if (info.token === "venous") return "Venous draw";
   if (info.token && info.label) return info.label;
@@ -188,7 +139,11 @@ function collectionLabel(t: UniversalTestData): string {
 
 /** Full collection detail for the detail modal — never guesses. */
 function collectionDetail(t: UniversalTestData): string {
-  if (t.route_variant) return t.route_variant.detail;
+  if (t.is_addon) return "Same sample as the main test";
+  if (t.collection_routes?.length === 1)
+    return routeDetail(t.collection_routes[0]);
+  const summary = routeSummary(t.collection_routes);
+  if (summary) return summary;
   const method = stripCollectionFeeText(t.collection_method);
   if (method) return method;
 
@@ -235,7 +190,9 @@ function toCompareData(t: UniversalTestData): CompareTestData {
     id: baseTestId(t.id),
     name: t.test_name,
     provider: meta.displayName,
-    price: t.total_expected_cost ?? t.price ?? 0,
+    price: t.price ?? 0,
+    collection_routes: t.collection_routes,
+    is_addon: t.is_addon,
     category: t.category || "",
     description: t.description || "",
     available: true,
@@ -264,11 +221,8 @@ export const UniversalTestDetailModal: React.FC<{
   const inCompare = compareItems.some((c) => c.id === baseTestId(test.id));
   const handleCompareToggle = () => compareStore.toggle(toCompareData(test));
   const isAllergy = (test.category || "").toLowerCase().includes("allerg");
-  const variant = test.route_variant ?? null;
-  const displayPrice = variant?.total ?? test.total_expected_cost ?? test.price;
-  const secondaryRoute = variant?.secondary ?? null;
-  // Fee label from unified_provider_tests, worded as in the comparison table.
-  const collectionFee = collectionFeeText(test, variant);
+  const headline = priceHeadline(test);
+  const others = otherRoutes(test);
 
   // Close on Escape and lock background scroll while the modal is open.
   React.useEffect(() => {
@@ -377,55 +331,46 @@ export const UniversalTestDetailModal: React.FC<{
                   fontSize: 28,
                 }}
               >
-                {displayPrice != null
-                  ? `\u00a3${Number(displayPrice).toFixed(2)}`
-                  : "POA"}
+                {headline.text}
               </div>
               <div
                 style={{
-                  color: "rgba(255,255,255,0.6)",
-                  fontSize: 12,
+                  color: "#fff",
+                  fontSize: 13,
+                  fontWeight: 600,
                   fontFamily: "Montserrat,sans-serif",
                 }}
               >
-                {variant?.route === "venous"
-                  ? "Total expected cost (in-clinic draw)"
-                  : "Total expected cost"}
+                {headline.label}
               </div>
-              {collectionFee != null && (
+              {headline.note && (
                 <div
                   style={{
-                    color: "#f59e0b",
+                    color: "#fbbf24",
                     fontSize: 12,
                     fontFamily: "Montserrat,sans-serif",
                     marginTop: 2,
                   }}
                 >
-                  Collection fee: {collectionFee}
+                  {headline.note}
                 </div>
               )}
-              {secondaryRoute && (
-                <div style={{ marginTop: 8 }}>
-                  <div
-                    style={{
-                      color: UTC_PINK,
-                      fontFamily: "'Montserrat',sans-serif",
-                      fontWeight: 700,
-                      fontSize: 18,
-                    }}
-                  >
-                    £{secondaryRoute.total.toFixed(2)}
-                  </div>
-                  <div
-                    style={{
-                      color: "rgba(255,255,255,0.6)",
-                      fontSize: 12,
-                      fontFamily: "Montserrat,sans-serif",
-                    }}
-                  >
-                    Total expected cost (nurse home visit)
-                  </div>
-                </div>
+              {others.length > 0 && (
+                <ul
+                  aria-label="Other ways to give your sample"
+                  style={{
+                    marginTop: 8,
+                    color: "#fff",
+                    fontSize: 13,
+                    fontFamily: "Montserrat,sans-serif",
+                  }}
+                >
+                  {others.map((offer) => (
+                    <li key={offer.route} style={{ marginTop: 2 }}>
+                      <strong>{routePriceText(offer)}</strong> {offer.label}
+                    </li>
+                  ))}
+                </ul>
               )}
             </div>
 
@@ -500,88 +445,6 @@ export const UniversalTestDetailModal: React.FC<{
             gap: 20,
           }}
         >
-          {(() => {
-            const addons = parseCollectionAddons(test.collection_options);
-            if (addons.length === 0 || isFingerPrickOnly(test.sample_type))
-              return null;
-            return (
-              <div>
-                <div
-                  style={{
-                    fontFamily: "'Montserrat',sans-serif",
-                    fontWeight: 600,
-                    fontSize: 13,
-                    textTransform: "uppercase",
-                    letterSpacing: "0.08em",
-                    color: UTC_NAVY,
-                    marginBottom: 8,
-                  }}
-                >
-                  Additional collection options
-                </div>
-                <p
-                  style={{
-                    fontFamily: "Montserrat,sans-serif",
-                    fontSize: 12,
-                    color: "#64748b",
-                    marginBottom: 10,
-                  }}
-                >
-                  Base price covers the standard collection method. Optional
-                  collection methods are available at additional cost:
-                </p>
-                <div
-                  style={{ display: "flex", flexDirection: "column", gap: 6 }}
-                >
-                  {addons.map((a) => (
-                    <div
-                      key={a.label}
-                      style={{
-                        background: UTC_TINT,
-                        borderRadius: 8,
-                        padding: "8px 12px",
-                      }}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span
-                          style={{
-                            fontFamily: "Montserrat,sans-serif",
-                            fontSize: 13,
-                            color: UTC_NAVY,
-                          }}
-                        >
-                          {a.label}
-                        </span>
-                        <span
-                          style={{
-                            fontFamily: "'Montserrat',sans-serif",
-                            fontWeight: 700,
-                            fontSize: 13,
-                            color: UTC_PINK,
-                          }}
-                        >
-                          +£{a.price.toFixed(2)}
-                        </span>
-                      </div>
-                      {a.description && (
-                        <div
-                          style={{
-                            fontFamily: "Montserrat,sans-serif",
-                            fontSize: 12,
-                            color: "#94a3b8",
-                            marginTop: 2,
-                          }}
-                        >
-                          {a.description}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            );
-          })()}
-
           <section>
             <h4 className="text-xs font-semibold text-brand-navy uppercase tracking-wider mb-2">
               About this test
@@ -887,11 +750,8 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
   const categoryColor = test.category_color || categoryMeta.color;
   const categoryLabelColor = textSafeAccent(categoryColor);
   const CategoryIcon = categoryMeta.Icon;
-  const variant = test.route_variant ?? null;
-  const displayPrice = variant?.total ?? test.total_expected_cost ?? test.price;
-  const secondaryRoute = variant?.secondary ?? null;
-  // Fee label from unified_provider_tests, worded as in the comparison table.
-  const collectionFee = collectionFeeText(test, variant);
+  const shownPrice = priceHeadline(test);
+  const others = otherRoutes(test);
 
   useEffect(
     () => () => {
@@ -1063,18 +923,30 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
                   {meta.displayName}
                 </div>
               </div>
-              <div
-                className="flex-shrink-0"
-                style={{
-                  fontFamily: "'Montserrat',sans-serif",
-                  fontWeight: 800,
-                  fontSize: 18,
-                  color: UTC_PINK,
-                }}
-              >
-                {displayPrice != null
-                  ? `\u00a3${Number(displayPrice).toFixed(2)}`
-                  : "POA"}
+              <div className="max-w-[46%] flex-shrink-0 text-right">
+                <div
+                  style={{
+                    fontFamily: "'Montserrat',sans-serif",
+                    fontWeight: 800,
+                    fontSize: shownPrice.amount == null ? 13 : 18,
+                    lineHeight: 1.2,
+                    color: UTC_PINK,
+                  }}
+                >
+                  {shownPrice.text}
+                </div>
+                <div
+                  data-testid="price-route"
+                  style={{
+                    fontFamily: "Montserrat,sans-serif",
+                    fontSize: 12,
+                    lineHeight: 1.25,
+                    color: UTC_NAVY,
+                    marginTop: 2,
+                  }}
+                >
+                  {shownPrice.shortLabel}
+                </div>
               </div>
             </div>
           </div>
@@ -1392,76 +1264,63 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
             {/* Spacer */}
             <div className="flex-1" />
 
-            {/* Price */}
+            {/* Price of the cheapest route, then every other route */}
             <div
-              className="flex items-center justify-between pt-3 mb-1"
-              style={{ borderTop: `1px solid ${UTC_NAVY}` }}
+              data-testid="card-prices"
+              className="mb-3 pt-3"
+              style={{
+                borderTop: `1px solid ${UTC_NAVY}`,
+                fontFamily: "Montserrat,sans-serif",
+                fontSize: 12,
+                color: UTC_NAVY,
+              }}
             >
-              <div
-                style={{
-                  fontFamily: "'Montserrat',sans-serif",
-                  fontWeight: 800,
-                  fontSize: 22,
-                  color: UTC_PINK,
-                }}
-              >
-                {displayPrice != null
-                  ? `\u00a3${Number(displayPrice).toFixed(2)}`
-                  : "POA"}
-              </div>
-              <span
-                className="truncate ml-2"
-                style={{
-                  fontFamily: "Montserrat,sans-serif",
-                  fontSize: 12,
-                  color: UTC_NAVY,
-                }}
-              >
-                {variant?.route === "venous" ? "In-clinic draw" : "Total cost"}
-              </span>
-            </div>
-
-            {secondaryRoute && (
-              <div
-                className="flex items-center justify-between"
-                style={{
-                  fontFamily: "Montserrat,sans-serif",
-                  fontSize: 12,
-                  color: UTC_NAVY,
-                  opacity: 0.85,
-                  marginTop: 2,
-                }}
-              >
-                <span style={{ fontWeight: 700 }}>
-                  £{secondaryRoute.total.toFixed(2)}
-                </span>
-                <span className="truncate ml-2">Nurse home visit</span>
-              </div>
-            )}
-
-            {/* Collection fee callout */}
-            {collectionFee != null && (
-              <div
-                className="mb-3 flex items-center gap-1"
-                style={{
-                  fontFamily: "Montserrat,sans-serif",
-                  fontSize: 12,
-                  color: "var(--color-addon-foreground)",
-                }}
-              >
+              <div className="flex items-baseline justify-between gap-3">
                 <span
+                  className="flex-shrink-0"
+                  style={{
+                    fontFamily: "'Montserrat',sans-serif",
+                    fontWeight: 800,
+                    fontSize: shownPrice.amount == null ? 14 : 22,
+                    lineHeight: 1.2,
+                    color: UTC_PINK,
+                  }}
+                >
+                  {shownPrice.text}
+                </span>
+                <span
+                  className="min-w-0 text-right"
+                  style={{ fontWeight: 600 }}
+                >
+                  {shownPrice.label}
+                </span>
+              </div>
+              {others.map((offer) => (
+                <div
+                  key={offer.route}
+                  className="mt-1 flex items-baseline justify-between gap-3"
+                >
+                  <span className="flex-shrink-0" style={{ fontWeight: 700 }}>
+                    {routePriceText(offer)}
+                  </span>
+                  <span className="min-w-0 text-right">{offer.label}</span>
+                </div>
+              ))}
+              {shownPrice.note && (
+                <span
+                  className="mt-1.5 inline-block"
                   style={{
                     background: "#fef3c7",
+                    color: "var(--color-addon-foreground)",
                     padding: "1px 6px",
                     borderRadius: 8,
                     fontWeight: 600,
                   }}
                 >
-                  Collection fee: {collectionFee}
+                  {shownPrice.note}
                 </span>
-              </div>
-            )}
-            {!collectionFee && <div className="mb-3" />}
+              )}
+            </div>
 
             {/* Purchase notes warning for add-ons */}
             {test.is_addon && test.purchase_notes && (

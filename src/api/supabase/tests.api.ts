@@ -1,3 +1,5 @@
+import type { SearchTestRow } from "@/lib/universalTestAdapter";
+import { priceRows } from "@/lib/viewPricing";
 import { ApiResponse } from "./base";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -87,16 +89,16 @@ class TestsApi {
 
   /**
    * Search active provider_tests across name / description / category /
-   * canonical_category / biomarkers. Returns rows shaped to the legacy
-   * Test interface so existing consumers keep working.
+   * canonical_category / biomarkers. Prices and collection routes come from
+   * unified_provider_tests.
    */
-  async searchTests(searchTerm: string): Promise<ApiResponse<Test[]>> {
+  async searchTests(searchTerm: string): Promise<ApiResponse<SearchTestRow[]>> {
     try {
       const safe = searchTerm.replace(/[(),]/g, " ").trim();
       const { data, error } = await supabase
         .from("provider_tests")
         .select(
-          "id, test_name, provider_id, category, canonical_category, description, biomarkers_list, biomarker_count, price, url, url_verified, image_url, sample_type, turnaround_days_text, home_kit_available, clinic_visit_available, is_addon, purchase_notes, source_section_label, collection_options, home_phlebotomy_cost, is_active, created_at, updated_at",
+          "id, test_name, provider_id, category, canonical_category, description, biomarkers_list, biomarker_count, price, url, url_verified, image_url, sample_type, turnaround_days_text, home_kit_available, clinic_visit_available, is_addon, purchase_notes, source_section_label",
         )
         .eq("is_active", true)
         .or(
@@ -110,7 +112,12 @@ class TestsApi {
         .order("price", { ascending: true })
         .limit(600);
 
-      return { data: data as unknown as Test[], error };
+      if (error) return { data: null, error };
+      const rows = (data ?? []) as unknown as Omit<
+        SearchTestRow,
+        "collection_routes"
+      >[];
+      return { data: await priceRows(rows), error: null };
     } catch (error) {
       return { data: null, error: error as Error };
     }

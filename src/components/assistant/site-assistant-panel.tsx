@@ -70,23 +70,41 @@ function loadMessages(): UIMessage[] {
 type CatalogueTest = {
   name: string;
   provider: string;
-  totalExpectedCostGbp: number;
+  /** The cheapest collection route, or the test alone when none is stated. */
+  price: string;
+  route: string;
 };
 
+const asRecord = (value: unknown): Record<string, unknown> =>
+  typeof value === "object" && value !== null
+    ? (value as Record<string, unknown>)
+    : {};
+
 function parseCatalogueOutput(output: unknown): CatalogueTest[] | null {
-  if (typeof output !== "object" || output === null) return null;
-  const tests = (output as { tests?: unknown }).tests;
+  const { tests } = asRecord(output);
   if (!Array.isArray(tests)) return null;
-  return tests.flatMap((t) => {
-    if (typeof t !== "object" || t === null) return [];
-    const { name, provider, totalExpectedCostGbp } = t as Record<
-      string,
-      unknown
-    >;
-    return typeof name === "string" &&
-      typeof provider === "string" &&
-      typeof totalExpectedCostGbp === "number"
-      ? [{ name, provider, totalExpectedCostGbp }]
+  return tests.flatMap((entry): CatalogueTest[] => {
+    const { name, provider, priceGbp, collectionPrices } = asRecord(entry);
+    if (typeof name !== "string" || typeof provider !== "string") return [];
+    const best = asRecord(
+      Array.isArray(collectionPrices) ? collectionPrices[0] : null,
+    );
+    if (
+      typeof best.wholePriceGbp === "number" &&
+      typeof best.route === "string"
+    ) {
+      const price = `${best.isLowestPrice ? "From " : ""}£${best.wholePriceGbp.toFixed(2)}`;
+      return [{ name, provider, price, route: best.route }];
+    }
+    return typeof priceGbp === "number"
+      ? [
+          {
+            name,
+            provider,
+            price: `£${priceGbp.toFixed(2)}`,
+            route: "Test only, before collection",
+          },
+        ]
       : [];
   });
 }
@@ -108,8 +126,11 @@ const CatalogueSearchResult = ({ output }: { output: unknown }) => {
             <span className="font-medium">{t.name}</span>
             <span className="text-brand-navy/60"> · {t.provider}</span>
           </span>
-          <span className="shrink-0 font-semibold">
-            £{t.totalExpectedCostGbp.toFixed(2)}
+          <span className="shrink-0 text-right">
+            <span className="font-semibold">{t.price}</span>
+            <span className="block max-w-32 text-xs text-brand-navy/70">
+              {t.route}
+            </span>
           </span>
         </li>
       ))}

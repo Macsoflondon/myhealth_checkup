@@ -3,6 +3,8 @@ import QuizCTABanner from "@/components/sections/QuizCTABanner";
 import { useQuery } from "@tanstack/react-query";
 import { Helmet } from "react-helmet-async";
 import { supabase } from "@/integrations/supabase/client";
+import { priceHeadline } from "@/lib/collection-routes";
+import { priceRows } from "@/lib/viewPricing";
 import MainLayout from "@/layouts/MainLayout";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -14,6 +16,10 @@ import {
 } from "@/components/providers/medichecks";
 
 const ITEMS_PER_PAGE = 8;
+
+/** The price each card shows, so the order agrees with what you see. */
+const shownPrice = (test: Parameters<typeof priceHeadline>[0]): number =>
+  priceHeadline(test).amount ?? Infinity;
 
 const MedichecksMensHealthPage = () => {
   const [sortBy, setSortBy] = useState<MedichecksSortOption>("best-selling");
@@ -32,7 +38,7 @@ const MedichecksMensHealthPage = () => {
         );
 
       if (error) throw error;
-      return data;
+      return priceRows(data ?? []);
     },
   });
 
@@ -46,9 +52,9 @@ const MedichecksMensHealthPage = () => {
         case "name-desc":
           return b.test_name.localeCompare(a.test_name);
         case "price-asc":
-          return (a.price || 0) - (b.price || 0);
+          return shownPrice(a) - shownPrice(b);
         case "price-desc":
-          return (b.price || 0) - (a.price || 0);
+          return shownPrice(b) - shownPrice(a);
         case "best-selling":
         default:
           // Default sort by biomarker count as proxy for popularity
@@ -131,20 +137,12 @@ const MedichecksMensHealthPage = () => {
                       id={test.id}
                       testName={test.test_name}
                       description={test.description}
-                      turnaroundDays={3} // Default turnaround
                       biomarkerCount={test.biomarker_count}
                       price={test.price}
-                      sampleType={
-                        test.home_kit_available && test.clinic_visit_available
-                          ? "Finger-prick or Venous collection"
-                          : test.clinic_visit_available
-                            ? "Venous collection"
-                            : "Finger-prick collection"
-                      }
+                      collectionRoutes={test.collection_routes}
+                      sampleType={test.sample_type}
                       imageUrl={test.image_url}
                       slug={generateTestSlug(test.test_name)}
-                      rating={4.0}
-                      reviewCount={950}
                     />
                   ))}
                 </div>

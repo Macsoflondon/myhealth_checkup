@@ -1,4 +1,5 @@
 import { UniversalTestCard } from "@/components/cards/UniversalTestCard";
+import type { RouteOffer } from "@/lib/collection-routes";
 import { fromMedichecksTest } from "@/lib/universalTestAdapter";
 
 export interface MedichecksTestCardProps {
@@ -9,9 +10,8 @@ export interface MedichecksTestCardProps {
   isNew?: boolean;
   turnaroundDays?: number | null;
   biomarkerCount: number | null;
-  rating?: number;
-  reviewCount?: number;
   price: number | null;
+  collectionRoutes: readonly RouteOffer[];
   sampleType: string | null;
   slug: string;
   imageUrl?: string | null;

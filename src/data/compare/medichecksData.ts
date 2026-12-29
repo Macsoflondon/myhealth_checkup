@@ -1,6 +1,9 @@
 import { CompareTestData } from "@/types";
 
-export const medichecksCompareData: CompareTestData[] = [
+export const medichecksCompareData: Omit<
+  CompareTestData,
+  "collection_routes"
+>[] = [
   {
     id: "medichecks-testosterone",
     category: "Hormone",

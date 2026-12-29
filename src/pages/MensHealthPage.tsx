@@ -37,7 +37,6 @@ const MensHealthPage = () => (
       },
     ]}
     breadcrumbs={[{ label: "Home", href: "/" }, { label: "Men's Health" }]}
-    compareUrl="/compare?category=mens-health"
   />
 );
 

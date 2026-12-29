@@ -13,6 +13,7 @@ vi.mock("@/lib/funnelTracking", () => ({ trackFunnelEvent: vi.fn() }));
 const test: UniversalTestData = {
   id: "t-1",
   provider_id: "medichecks",
+  collection_routes: null,
   test_name: "Thyroid Function Blood Test",
   price: 39,
   url: "https://www.medichecks.com/products/thyroid-function-blood-test",
