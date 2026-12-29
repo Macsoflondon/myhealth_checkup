@@ -201,10 +201,10 @@ export default function BloodTestAnalysisPage() {
                 </CardHeader>
                 <CardContent className="text-center space-y-4">
                   <p className="text-muted-foreground">
-                    Please sign in to use the AI blood test analysis feature.
-                    We send your readings to an AI service (Gemini, made by
-                    Google) through Lovable for this analysis and do not save
-                    them to your account.
+                    Please sign in to use the AI blood test analysis feature. We
+                    send your readings to an AI service (Gemini, made by Google)
+                    through Lovable for this analysis and do not save them to
+                    your account.
                   </p>
                   <p className="text-muted-foreground">
                     Public account access is temporarily unavailable.
