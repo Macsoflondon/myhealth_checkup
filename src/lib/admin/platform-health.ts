@@ -65,6 +65,13 @@ function groupOf(checkId: string): Group {
   return "other";
 }
 
+/** The page that shows more about one check. */
+function pageFor(checkId: string, group: Group): string {
+  if (checkId.startsWith("alert_")) return "/control/alert-routing";
+  if (checkId === "catalogue_copy") return "/control/automations";
+  return COST[group].to;
+}
+
 /** Why a provider's prices may be out of date, or null when they are not. */
 export function staleSyncReason(
   row: PriceSyncStatusRow,
@@ -129,7 +136,7 @@ export function platformHealth(
         .join(" ")
         .trim(),
       points: takeOff(group, COST[group]),
-      to: COST[group].to,
+      to: pageFor(check.check_id, group),
     });
   }
 

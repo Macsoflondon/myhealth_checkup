@@ -298,7 +298,7 @@ const AdminEncryptionStatusPage: React.FC = () => {
                         {row.null_rows}
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground">
-                        {row.note ?? "—"}
+                        {row.note ?? "–"}
                       </TableCell>
                     </TableRow>
                   ))}
@@ -312,7 +312,7 @@ const AdminEncryptionStatusPage: React.FC = () => {
                   </AlertTitle>
                   <AlertDescription className="text-xs">
                     These fields are listed as sensitive in the encryption
-                    function but no matching column exists. Informational only —
+                    function but no matching column exists. Informational only:
                     no action needed unless you add them later:{" "}
                     <code>
                       {data.declared_but_missing_in_schema.join(", ")}
@@ -360,7 +360,7 @@ const AdminEncryptionStatusPage: React.FC = () => {
                       {data.decryption_probe.sample_column}
                     </code>{" "}
                     could not be decrypted. The active key does not match the
-                    data on disk —<strong> do not rotate</strong> until the
+                    data on disk: <strong>do not rotate</strong> until the
                     original key is restored.
                   </AlertDescription>
                 </Alert>

@@ -163,6 +163,19 @@ describe("platformHealth", () => {
     expect(health).toMatchObject({ score: null, state: "unknown" });
   });
 
+  it("sends each check to the page that shows more", () => {
+    const to = (id: string) =>
+      platformHealth(
+        figures({ checks: [check(id, { status: "down" })] }),
+        [sync()],
+        NOW,
+      ).reasons[0].to;
+    expect(to("alert_delivery")).toBe("/control/alert-routing");
+    expect(to("plugin:search_console")).toBe("/control/plugins");
+    expect(to("catalogue_copy")).toBe("/control/automations");
+    expect(to("cron:mhc-lml")).toBe("/control/automations");
+  });
+
   it("names a check that failed but does not count yet", () => {
     const health = platformHealth(
       figures({ checks: [check("site:a", { consecutive_failures: 1 })] }),

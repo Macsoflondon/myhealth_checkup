@@ -155,7 +155,7 @@ export default function AdminChangeLogPage() {
                             {row.resource_type}
                           </div>
                           <div className="text-xs text-muted-foreground">
-                            {row.resource_name ?? row.resource_id ?? "—"}
+                            {row.resource_name ?? row.resource_id ?? "–"}
                           </div>
                         </TableCell>
                         <TableCell>
@@ -205,7 +205,7 @@ export default function AdminChangeLogPage() {
                             </details>
                           ) : (
                             <span className="text-xs text-muted-foreground">
-                              —
+                              –
                             </span>
                           )}
                         </TableCell>

@@ -196,7 +196,7 @@ function Scans({
                   </CardTitle>
                   <CardDescription className="mt-1">
                     {snap.total_findings} finding
-                    {snap.total_findings === 1 ? "" : "s"} — {snap.error_count}{" "}
+                    {snap.total_findings === 1 ? "" : "s"}: {snap.error_count}{" "}
                     error · {snap.warn_count} warn
                   </CardDescription>
                 </div>

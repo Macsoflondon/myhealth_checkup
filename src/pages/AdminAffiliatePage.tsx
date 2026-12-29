@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ConfirmButton } from "@/components/control/confirm-button";
+import { ReadState } from "@/components/control/read-state";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -203,13 +204,10 @@ export default function AdminAffiliatePage() {
         </CardContent>
       </Card>
 
-      {perf.isError && (
-        <p className="text-sm text-destructive">
-          {perf.error instanceof Error
-            ? perf.error.message
-            : "Could not load figures."}
-        </p>
-      )}
+      {/* The figures below show only once they have been read. */}
+      <ReadState query={perf} what="The affiliate figures" rows={3}>
+        {() => null}
+      </ReadState>
 
       {t && (
         <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-6">

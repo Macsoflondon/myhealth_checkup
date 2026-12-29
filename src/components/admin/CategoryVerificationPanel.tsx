@@ -267,12 +267,12 @@ export const CategoryVerificationPanel = () => {
   return (
     <Card>
       <CardHeader>
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <CardTitle className="flex items-center gap-2">
             <CheckCircle2 className="h-5 w-5" />
             Category Mapping Verification
           </CardTitle>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               size="sm"
               variant="outline"
@@ -380,7 +380,7 @@ export const CategoryVerificationPanel = () => {
               className="rounded-md border border-border p-3 text-sm"
             >
               <summary className="cursor-pointer font-medium">
-                {issueLabel(i.kind)} — first {i.sample.length} of {i.count}
+                {issueLabel(i.kind)}: first {i.sample.length} of {i.count}
               </summary>
               <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
                 {i.sample.map((s) => (

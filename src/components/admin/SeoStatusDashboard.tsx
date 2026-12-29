@@ -273,9 +273,9 @@ export function SeoStatusDashboard() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center justify-between">
+          <CardTitle className="flex flex-wrap items-center justify-between gap-3">
             <span>Live crawlability check</span>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {checks.length > 0 && (
                 <>
                   <Badge variant="secondary">{okCount} OK</Badge>
@@ -332,7 +332,7 @@ export function SeoStatusDashboard() {
                         <StatusIcon state={c.status} />
                       </td>
                       <td className="p-2 font-mono">{c.path}</td>
-                      <td className="p-2 font-mono">{c.httpStatus ?? "—"}</td>
+                      <td className="p-2 font-mono">{c.httpStatus ?? "–"}</td>
                       <td className="p-2 text-muted-foreground truncate max-w-[280px]">
                         {c.note ?? ""}
                       </td>

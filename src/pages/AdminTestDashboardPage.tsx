@@ -429,7 +429,7 @@ function AdminTestDashboardContent({ catalogue }: { catalogue: Catalogue }) {
                           </Badge>
                         </TableCell>
                         <TableCell className="py-2.5 text-muted-foreground text-sm capitalize">
-                          {row.sample_type || "—"}
+                          {row.sample_type || "–"}
                         </TableCell>
                         <TableCell className="py-2.5 text-muted-foreground text-sm tabular-nums">
                           {getBiomarkerCount(row.biomarkers)}

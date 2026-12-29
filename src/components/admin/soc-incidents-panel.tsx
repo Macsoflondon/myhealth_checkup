@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BookOpen,
@@ -358,9 +358,8 @@ export function SocIncidentsPanel() {
                   const isActive =
                     inc.status === "open" || inc.status === "acknowledged";
                   return (
-                    <>
+                    <Fragment key={inc.id}>
                       <TableRow
-                        key={inc.id}
                         onClick={() =>
                           setExpandedId(isExpanded ? null : inc.id)
                         }
@@ -383,7 +382,7 @@ export function SocIncidentsPanel() {
                             {inc.title}
                           </div>
                           <div className="mt-1 text-xs text-muted-foreground">
-                            {inc.entity ?? "—"}
+                            {inc.entity ?? "–"}
                           </div>
                         </TableCell>
                         <TableCell className="capitalize">
@@ -478,7 +477,7 @@ export function SocIncidentsPanel() {
                         </TableCell>
                       </TableRow>
                       {isExpanded && (
-                        <TableRow key={`${inc.id}-expand`}>
+                        <TableRow>
                           <TableCell colSpan={7} className="bg-muted/30 py-4">
                             {(() => {
                               const playbook = playbookForSource(inc.source);
@@ -489,7 +488,7 @@ export function SocIncidentsPanel() {
                                       Summary
                                     </h4>
                                     <p className="text-sm text-foreground">
-                                      {inc.summary ?? "—"}
+                                      {inc.summary ?? "–"}
                                     </p>
                                     <div className="mt-3 grid grid-cols-2 gap-2 text-xs text-muted-foreground">
                                       <div>
@@ -656,7 +655,7 @@ export function SocIncidentsPanel() {
                           </TableCell>
                         </TableRow>
                       )}
-                    </>
+                    </Fragment>
                   );
                 })}
               </TableBody>
