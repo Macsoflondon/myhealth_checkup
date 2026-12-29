@@ -5,7 +5,7 @@
 // It answers 500 when a panel could not be saved, and changes nothing when the
 // list of tests came back empty: every row would look delisted.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { corsHeaders } from "../_shared/cors.ts";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
 
 const PAGE_SIZE = 1000;
