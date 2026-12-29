@@ -14,8 +14,8 @@
 -- What a sync writes there (the provider's section or product type) is kept in source_section,
 -- which the rules read.
 --
--- Rows this changes on production (counted on 29/12/2026): 471 of the 739 listed tests. The page
--- of 202 changes and the label of 385. Each old value goes to product_change_log (change_type
+-- Rows this changes on production (counted on 29/12/2026): 472 of the 739 listed tests. The page
+-- of 208 changes and the label of 385. Each old value goes to product_change_log (change_type
 -- 'category_changed'). No price, link, picture, description or biomarker changes. 25 rules are
 -- corrected, 11 added and 5 removed.
 --

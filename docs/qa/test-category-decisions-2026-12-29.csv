@@ -59,7 +59,7 @@ clinilabs,/products/free-t4,Free T4 Blood Test,thyroid,thyroid,Checked: already 
 clinilabs,/products/full-blood-count,Full Blood Count / Complete Blood Count (FBC/CBC) Blood Test,general-health,general-health,Checked: general health is the closest page,listed
 clinilabs,/products/gamma-glutamyl-transpeptidase-ggt,Gamma-Glutamyl Transpeptidase (GGT) Blood Test,liver,liver,Checked: already on the right page,listed
 clinilabs,/products/gi-monitor-ca-199,GI Monitor (CA 19-9) Blood Test,cancer-screening,cancer-screening,Checked: already on the right page,listed
-clinilabs,/products/globulin,Globulin Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+clinilabs,/products/globulin,Globulin Blood Test,general-health,liver,Liver enzyme or protein,listed
 clinilabs,/products/glucose,Glucose Blood Test,diabetes,diabetes,Checked: already on the right page,listed
 clinilabs,/products/glucose-tolerance-test,Glucose Tolerance Test,diabetes,diabetes,Checked: already on the right page,listed
 clinilabs,/products/haemoglobin-a1c-hba1c,Haemoglobin A1c (HbA1c) Blood Test,diabetes,diabetes,Checked: already on the right page,listed
@@ -97,7 +97,7 @@ clinilabs,/products/ozempic-wegovy-and-mounjaro-blood-test,"Ozempic, Wegovy and 
 clinilabs,/products/pcos-blood-test,PCOS Blood Test,womens-health,womens-health,Checked: already on the right page,listed
 clinilabs,/products/phosphate,Phosphate Blood Test,sexual-health,vitamins,Mineral level,listed
 clinilabs,/products/potassium,Potassium Blood Test,heart,general-health,"Electrolyte, with sodium, chloride and bicarbonate",listed
-clinilabs,/products/progesterone-level,Progesterone Blood Test,fertility,fertility,Checked: already on the right page,listed
+clinilabs,/products/progesterone-level,Progesterone Blood Test,fertility,hormones,"Reproductive hormone, with the FSH, LH and oestradiol tests",listed
 clinilabs,/products/prolactin,Prolactin Blood Test,fertility,hormones,"Reproductive hormone, tested in men and women",listed
 clinilabs,/products/prostate-profile,Ultimate Prostate Check Blood Test,cancer-screening,cancer-screening,Checked: already on the right page,listed
 clinilabs,/products/prostate-specific-antigen-psa,Prostate Specific Antigen (PSA) Blood Test,cancer-screening,cancer-screening,Checked: already on the right page,listed
@@ -117,7 +117,7 @@ clinilabs,/products/thyroid-function-with-antibodies-blood-test,Thyroid Function
 clinilabs,/products/thyroid-peroxidase-tpo-antibodies,Thyroid Peroxidase (TPO) Antibodies Blood Test,thyroid,thyroid,Checked: already on the right page,listed
 clinilabs,/products/thyroid-profile-2-ft3-ft4-tsh,Thyroid Function Blood Test,thyroid,thyroid,Checked: already on the right page,listed
 clinilabs,/products/tired-all-the-time-blood-test,Tired All the Time Blood Test,thyroid,general-health,Tiredness panel across several body systems,listed
-clinilabs,/products/total-protein,Total Protein Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+clinilabs,/products/total-protein,Total Protein Blood Test,general-health,liver,Liver enzyme or protein,listed
 clinilabs,/products/toxoplasmosis-blood-test,Toxoplasmosis Blood Test,general-health,general-health,Checked: general health is the closest page,listed
 clinilabs,/products/tsh,TSH Blood Test,thyroid,thyroid,Checked: already on the right page,listed
 clinilabs,/products/tuberculosis-tb-quantiferon,Tuberculosis (TB) Quantiferon Test,general-health,general-health,Checked: general health is the closest page,listed
@@ -241,7 +241,7 @@ lola-health,/products/follicle-stimulating-hormone,Follicle Stimulating Hormone,
 lola-health,/products/free-androgen-index,Free Androgen Index,mens-health,hormones,"Carries sex hormones, tested in men and women",listed
 lola-health,/products/g6pd-enzyme-activity,G6PD,general-health,general-health,Checked: general health is the closest page,listed
 lola-health,/products/gamma-gt,Gamma GT,general-health,liver,Liver enzyme or protein,listed
-lola-health,/products/globulin,Globulin,general-health,general-health,Checked: general health is the closest page,listed
+lola-health,/products/globulin,Globulin,general-health,liver,Liver enzyme or protein,listed
 lola-health,/products/h-pylori-ab,H Pylori Ab,gut,gut,Checked: already on the right page,listed
 lola-health,/products/hba1c,HbA1c,diabetes,diabetes,Checked: already on the right page,listed
 lola-health,/products/hep-b,Hepatitis B Surface Antigen (Active Infection),sexual-health,sexual-health,Checked: already on the right page,listed
@@ -265,9 +265,9 @@ lola-health,/products/omega-6-3-ratio-ara-epa,Omega 6:3 Ratio (ARA:EPA),general-
 lola-health,/products/ovarian-reserve-assessment,Antimullerian Hormone,hormones,fertility,Fertility or ovulation test,listed
 lola-health,/products/peak-insights,Peak Insights 70,general-health,general-health,Checked: general health is the closest page,listed
 lola-health,/products/pregnancy-blood-test,Beta-HCG (Pregnancy),fertility,fertility,Checked: already on the right page,listed
-lola-health,/products/progesterone,Progesterone,womens-health,fertility,Fertility or ovulation test,listed
+lola-health,/products/progesterone,Progesterone,womens-health,hormones,"Reproductive hormone, with the FSH, LH and oestradiol tests",listed
 lola-health,/products/prolactin,Prolactin,hormones,hormones,Checked: already on the right page,listed
-lola-health,/products/protein-total,Protein (Total),general-health,general-health,Checked: general health is the closest page,listed
+lola-health,/products/protein-total,Protein (Total),general-health,liver,Liver enzyme or protein,listed
 lola-health,/products/psa-free,PSA Free,cancer-screening,cancer-screening,Checked: already on the right page,listed
 lola-health,/products/psa-total,PSA Total,cancer-screening,cancer-screening,Checked: already on the right page,listed
 lola-health,/products/rheumatoid-factor,Rheumatoid Factor,general-health,general-health,Checked: general health is the closest page,listed
@@ -350,7 +350,7 @@ london-medical-laboratory,/product/pregnancy-test,Pregnancy Test - Beta hCG (Qua
 london-medical-laboratory,/product/premier-health,Premier General Health Profile,gut,general-health,Full body panel,listed
 london-medical-laboratory,/product/premier-plus-sports-fitness-profile,Sports Fitness Profile,sports-performance,sports-performance,Checked: already on the right page,listed
 london-medical-laboratory,/product/premier-plus-sports-full-hormone-profile,Sports Hormone Profile,hormones,sports-performance,Hormone panel made for sport,listed
-london-medical-laboratory,/product/progesterone,Progesterone,womens-health,fertility,Fertility or ovulation test,listed
+london-medical-laboratory,/product/progesterone,Progesterone,womens-health,hormones,"Reproductive hormone, with the FSH, LH and oestradiol tests",listed
 london-medical-laboratory,/product/prostate-profile,Prostate Profile,mens-health,cancer-screening,"PSA test, with those from every other provider",listed
 london-medical-laboratory,/product/testosterone-check,Testosterone Check,mens-health,mens-health,Checked: already on the right page,listed
 london-medical-laboratory,/product/testosterone-plus,Testosterone Plus Profile,mens-health,mens-health,Checked: already on the right page,listed
@@ -757,7 +757,7 @@ sports-blood-tests,/blood-tests/crossfitters/crossfit-male,Blood Test for Male C
 sports-blood-tests,/blood-tests/cyclists/cyclist-female,Blood Test for Female Cyclists,sports-performance,sports-performance,Checked: already on the right page,listed
 sports-blood-tests,/blood-tests/cyclists/cyclist-male,Blood Test for Male Cyclists,sports-performance,sports-performance,Checked: already on the right page,listed
 sports-blood-tests,/blood-tests/hormones/advanced-testosterone,Blood Test For Advanced Testosterone,hormones,mens-health,"Testosterone test, with those from every other provider",listed
-sports-blood-tests,/blood-tests/hormones/myform-reds,Blood Test For RED-S (MyFORM®),hormones,hormones,Checked: already on the right page,listed
+sports-blood-tests,/blood-tests/hormones/myform-reds,Blood Test For RED-S (MyFORM®),hormones,sports-performance,Made for athletes,listed
 sports-blood-tests,/blood-tests/runners/runner-female,Blood Test for Female Runners,sports-performance,sports-performance,Checked: already on the right page,listed
 sports-blood-tests,/blood-tests/runners/runner-male,Blood Test for Male Runners,sports-performance,sports-performance,Checked: already on the right page,listed
 sports-blood-tests,/blood-tests/triathletes/triathlete-female,Blood Test for Female Triathletes,sports-performance,sports-performance,Checked: already on the right page,listed
