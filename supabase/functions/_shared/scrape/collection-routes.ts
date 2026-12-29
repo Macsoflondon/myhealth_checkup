@@ -1,12 +1,12 @@
 // The ways a provider sells a test, and the columns a listing stores for
-// them. Every price sync writes these columns through collectionColumns(), so
-// one meaning holds for every provider:
+// them. Every price sync writes these columns from here, so one meaning holds
+// for every provider. Migration 20261228130000 wrote the same meaning on the
+// columns themselves:
 //  - a flag is true only when the provider sells that route;
 //  - a cost is what the route adds to the listed price: 0 when the price
 //    already covers it, null when the route is not sold;
-//  - the fee type follows the owner's rule of 16/12/2026: "none" when a route
-//    costs nothing extra, "self_arranged" when the only free route is a blood
-//    draw you arrange yourself, "fixed" when every route costs extra.
+//  - collection_fee_type "self_arranged" says what the flags cannot: the
+//    listed price buys the test without a blood draw, and you arrange your own.
 //
 // Pure TypeScript, so Deno and Vitest both load it.
 import { expectedTotal } from "./expected-total.ts";
@@ -23,17 +23,19 @@ export interface CollectionRoutes {
   nurse?: number;
 }
 
-export type CollectionFeeType = "none" | "self_arranged" | "fixed";
-
-/** The provider_tests columns that say how a sample is taken. */
+/** The provider_tests columns that say which routes are sold, and their cost. */
 export interface CollectionColumns {
   home_kit_available: boolean;
   clinic_visit_available: boolean;
   home_phlebotomy_option: boolean;
   clinic_phlebotomy_cost: number | null;
   home_phlebotomy_cost: number | null;
-  collection_fee_type: CollectionFeeType;
-  /** Cheapest paid route, 0 when one is free, null when no price is stated. */
+}
+
+export type CollectionFeeType = "none" | "self_arranged" | "fixed";
+
+export interface FeeColumns {
+  collection_fee_type: CollectionFeeType | null;
   collection_fee_amount: number | null;
 }
 
@@ -47,33 +49,60 @@ export function collectionColumns(
   const { kit, own, clinic, nurse } = routes;
   if ([kit, own, clinic, nurse].every((extra) => extra === undefined))
     return null;
-  const included = [kit, clinic, nurse].some((extra) => extra === 0);
-  const paid = [kit, clinic, nurse].filter(
-    (extra): extra is number => extra !== undefined && extra > 0,
-  );
-  const cheapest = paid.length > 0 ? round2(Math.min(...paid)) : null;
   return {
     home_kit_available: kit !== undefined,
     clinic_visit_available: clinic !== undefined,
     home_phlebotomy_option: nurse !== undefined,
     clinic_phlebotomy_cost: clinic === undefined ? null : round2(clinic),
     home_phlebotomy_cost: nurse === undefined ? null : round2(nurse),
-    collection_fee_type: included
-      ? "none"
-      : own !== undefined
-        ? "self_arranged"
-        : "fixed",
-    collection_fee_amount: included ? 0 : cheapest,
   };
+}
+
+/** Cheapest of the routes that cost extra, or null when none does. */
+function cheapestExtra(routes: CollectionRoutes): number | null {
+  const extras = [routes.kit, routes.clinic, routes.nurse].filter(
+    (extra): extra is number => extra !== undefined && extra > 0,
+  );
+  return extras.length > 0 ? round2(Math.min(...extras)) : null;
+}
+
+const isIncluded = (routes: CollectionRoutes): boolean =>
+  [routes.kit, routes.clinic, routes.nurse].some((extra) => extra === 0);
+
+/**
+ * "self_arranged" with the cheapest blood draw the provider sells, when the
+ * listed price leaves the draw to you. Otherwise both are null: the fee rules
+ * and the costs beside them say the rest.
+ */
+export function ownDrawFee(routes: CollectionRoutes): FeeColumns {
+  return routes.own !== undefined && !isIncluded(routes)
+    ? {
+        collection_fee_type: "self_arranged",
+        collection_fee_amount: cheapestExtra(routes),
+      }
+    : { collection_fee_type: null, collection_fee_amount: null };
+}
+
+/**
+ * The owner's rule of 16/12/2026 for Lola Health, which stores a fee type on
+ * every test: "none" when a route costs nothing extra, "self_arranged" when
+ * the only free route is your own blood draw, "fixed" when none is free.
+ */
+export function collectionFee(routes: CollectionRoutes): FeeColumns {
+  if (isIncluded(routes))
+    return { collection_fee_type: "none", collection_fee_amount: 0 };
+  return routes.own === undefined
+    ? {
+        collection_fee_type: "fixed",
+        collection_fee_amount: cheapestExtra(routes),
+      }
+    : ownDrawFee(routes);
 }
 
 /** The stored total: the price plus only a fee nobody can avoid. */
 export function listingTotal(
   price: number,
-  fee: Pick<
-    CollectionColumns,
-    "collection_fee_type" | "collection_fee_amount"
-  > | null,
+  fee: FeeColumns | null,
   review: { type?: string | null; fee?: number | null } = {},
 ): number {
   return round2(
@@ -119,26 +148,25 @@ export function sampleTypeChange(
     : provided;
 }
 
-/** One line that names the routes, in the words the catalogue already uses. */
+/** "Home finger-prick kit, clinic visit or nurse home visit". */
 export function collectionMethod(
   routes: CollectionRoutes,
   sample: string | null,
 ): string | null {
-  const fingerPrick = sample !== null && takesFingerPrick(sample);
-  const kit =
+  const names = [
     routes.kit === undefined
       ? null
-      : fingerPrick
-        ? "Home finger-prick kit"
-        : sample
-          ? `Self-collected home ${sample.toLowerCase()} kit`
-          : "Home kit";
-  const parts = [
-    kit,
-    routes.own === undefined ? null : "Your own blood draw",
-    routes.clinic === undefined ? null : "clinic phlebotomy",
+      : sample === null
+        ? "home kit"
+        : takesFingerPrick(sample)
+          ? "home finger-prick kit"
+          : `home ${sample.toLowerCase()} kit`,
+    routes.clinic === undefined ? null : "clinic visit",
     routes.nurse === undefined ? null : "nurse home visit",
-  ].filter((part): part is string => part !== null);
-  const line = parts.join("; ");
-  return line ? line.charAt(0).toUpperCase() + line.slice(1) : null;
+    routes.own === undefined ? null : "your own blood draw",
+  ].filter((name): name is string => name !== null);
+  const last = names.pop();
+  if (!last) return null;
+  const line = names.length > 0 ? `${names.join(", ")} or ${last}` : last;
+  return line.charAt(0).toUpperCase() + line.slice(1);
 }

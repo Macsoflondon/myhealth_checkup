@@ -141,14 +141,14 @@ Deno.test(
       ],
       [
         45,
-        48.99,
+        45,
         true,
         true,
         true,
         35,
         80,
-        "fixed",
-        3.99,
+        null,
+        null,
         "Finger-prick or venous",
         true,
       ],
@@ -237,7 +237,7 @@ Deno.test(
       result.row("auto")["url"],
       `${ORIGIN}/product/hair-loss-profile`,
     );
-    assertEquals(result.row("auto")["total_expected_cost"], 220);
+    assertEquals(result.row("auto")["total_expected_cost"], 185);
     assertEquals(result.row("person")["is_active"], false);
     assertEquals(result.database.tables["provider_tests"]?.length, 3);
   },
@@ -271,7 +271,7 @@ Deno.test(
       [
         `${ORIGIN}/product/PGx`,
         199,
-        234,
+        199,
         ["Ferritin", "Iron"],
         "womens-health",
         "Women's Health",

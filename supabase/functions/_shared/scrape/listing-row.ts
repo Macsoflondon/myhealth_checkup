@@ -9,6 +9,7 @@ import {
   collectionColumns,
   collectionMethod,
   type CollectionRoutes,
+  type FeeColumns,
   listingTotal,
   sampleTypeChange,
 } from "./collection-routes.ts";
@@ -33,6 +34,8 @@ export interface ListingFacts {
   price: number;
   inStock: boolean | null;
   routes: CollectionRoutes;
+  /** Null when the provider's fee rules say it all: nothing is then stored. */
+  fee: FeeColumns | null;
   sample: string | null;
   turnaround: string | null;
   description: string | null;
@@ -60,7 +63,6 @@ export function refreshedColumns(
   stored: StoredListing,
   stamp: string,
 ): Columns {
-  const collection = collectionColumns(facts.routes);
   const columns: Columns = {
     url: facts.url,
     scrape_source_url: facts.url,
@@ -68,8 +70,9 @@ export function refreshedColumns(
     base_price: facts.price,
     price_not_stated: false,
     last_validated_at: stamp,
-    ...collection,
-    total_expected_cost: listingTotal(facts.price, collection, {
+    ...collectionColumns(facts.routes),
+    ...facts.fee,
+    total_expected_cost: listingTotal(facts.price, facts.fee, {
       type: stored.clinical_review_type ?? null,
       fee:
         stored.clinical_review_fee == null
@@ -118,7 +121,7 @@ export function newListing(
   const { list, count } = facts.markers;
   const refreshed = refreshedColumns(facts, {}, stamp);
   const timed = "turnaround_days_text" in refreshed;
-  const routed = "collection_fee_type" in refreshed;
+  const routed = "home_kit_available" in refreshed;
   const [section] = facts.sections;
   return {
     provider_id: providerId,

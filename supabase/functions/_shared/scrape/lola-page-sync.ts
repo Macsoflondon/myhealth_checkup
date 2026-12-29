@@ -28,7 +28,7 @@
 // else is listed with its reason and never inserted.
 //
 // Imports nothing from Deno, npm or esm.sh, so Vitest can load it too.
-import type { CollectionColumns } from "./collection-routes.ts";
+import type { CollectionColumns, FeeColumns } from "./collection-routes.ts";
 import {
   lolaCollectionColumns,
   lolaCollectionFields,
@@ -527,10 +527,7 @@ export function buildLolaNewRow(
   const collection = lolaCollectionFields(facts.title, handle, model);
   // Fees and the total follow the same rules as for a stored row.
   const stated = lolaCollectionColumns(page.variants);
-  const fee: Pick<
-    CollectionColumns,
-    "collection_fee_type" | "collection_fee_amount"
-  > | null =
+  const fee: FeeColumns | null =
     stated ??
     (collection.home_kit_available &&
     !collection.clinic_visit_available &&
@@ -652,7 +649,8 @@ export interface LolaStoredRow {
  * when the page's options prove them; the biomarker columns only when a stored
  * list was empty.
  */
-export interface LolaRowPatch extends Partial<CollectionColumns> {
+export interface LolaRowPatch
+  extends Partial<CollectionColumns>, Partial<FeeColumns> {
   price: number;
   base_price: number;
   total_expected_cost: number;
@@ -813,8 +811,7 @@ export function lolaPublishedMarkers(
       };
 }
 
-type StoredRowFee = Partial<CollectionColumns> &
-  Pick<CollectionColumns, "collection_fee_type" | "collection_fee_amount">;
+type StoredRowFee = Partial<CollectionColumns> & FeeColumns;
 
 /**
  * The collection columns this run writes for a stored row, or null when the

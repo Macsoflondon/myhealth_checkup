@@ -9,6 +9,8 @@ import type { BiomarkerNames } from "./biomarker-names.ts";
 import {
   bloodSampleType,
   type CollectionRoutes,
+  type FeeColumns,
+  ownDrawFee,
   round2,
 } from "./collection-routes.ts";
 import { htmlToText } from "./html.ts";
@@ -51,6 +53,8 @@ export interface StoreTest {
   /** True when any option can be bought, null when the feed does not say. */
   inStock: boolean | null;
   routes: CollectionRoutes;
+  /** Null when the provider's fee rules say it all. */
+  fee: FeeColumns | null;
   sample: string | null;
   turnaround: string | null;
   description: string | null;
@@ -193,6 +197,7 @@ const goodbody: StoreRules = {
     return {
       ...shared,
       routes,
+      fee: ownDrawFee(routes),
       sample:
         routes.kit === undefined || fingerPrick
           ? bloodSampleType(routes)
@@ -237,6 +242,8 @@ const londonHealth: StoreRules = {
     return {
       ...shared,
       routes: { kit: 0 },
+      // Its rule says the price includes the kit.
+      fee: null,
       sample: /\bfinger[- ]?prick\b|\blancets?\b/i.test(text)
         ? "Finger-prick"
         : null,
@@ -308,9 +315,15 @@ const medichecks: StoreRules = {
     const days = numberAfter("info_results_");
     const routes = medichecksRoutes(tags);
     const free = routes.kit !== undefined || routes.own !== undefined;
+    // What every buyer pays on top: only where a clinic is the one route.
+    const charge = free
+      ? 0
+      : Math.min(routes.clinic ?? Infinity, routes.nurse ?? Infinity);
     return {
       ...shared,
       routes,
+      // Its rules say an own draw is free wherever a nurse visit is sold.
+      fee: null,
       sample:
         MEDICHECKS_SAMPLES.find(([tag]) =>
           tags.some((candidate) => candidate.includes(tag)),
@@ -338,18 +351,15 @@ const medichecks: StoreRules = {
             ? {}
             : { biomarker_count: count }),
         // Tags that name no route prove nothing, so nothing is written.
-        ...(Object.keys(routes).length === 0
-          ? {}
-          : {
+        ...(Number.isFinite(charge)
+          ? {
               phlebotomy_included: free,
-              collection_fee: free
-                ? 0
-                : Math.min(
-                    ...[routes.clinic, routes.nurse].filter(
-                      (fee): fee is number => fee !== undefined,
-                    ),
-                  ),
-            }),
+              collection_fee: charge,
+              ...(shared.price === null
+                ? {}
+                : { total_expected_cost: round2(shared.price + charge) }),
+            }
+          : {}),
       }),
     };
   },
@@ -395,6 +405,7 @@ const clinilabs: StoreRules = {
     return {
       ...shared,
       routes: {},
+      fee: null,
       sample: null,
       turnaround: null,
       markers: single

@@ -16,7 +16,9 @@
 import {
   collectionColumns,
   type CollectionColumns,
+  collectionFee,
   type CollectionRoutes,
+  type FeeColumns,
 } from "./collection-routes.ts";
 
 const FBC_CORE = [
@@ -354,9 +356,10 @@ export function lolaRoutes(
 /** The collection columns one product page's options prove, or null. */
 export function lolaCollectionColumns(
   variants: readonly LolaVariant[],
-): CollectionColumns | null {
+): (CollectionColumns & FeeColumns) | null {
   const routes = lolaRoutes(variants);
-  return routes ? collectionColumns(routes) : null;
+  const columns = routes && collectionColumns(routes);
+  return columns ? { ...columns, ...collectionFee(routes) } : null;
 }
 
 /** True when the model carries variant-derived collection flags. */

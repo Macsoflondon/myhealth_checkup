@@ -1,6 +1,5 @@
 import { assertEquals } from "jsr:@std/assert@1.0.19";
 import { BiomarkerNames } from "./biomarker-names.ts";
-import { collectionColumns } from "./collection-routes.ts";
 import { type StoreProduct, STORES } from "./store-products.ts";
 
 const goodbody = STORES["goodbody-clinic"]!;
@@ -51,10 +50,10 @@ Deno.test("Goodbody: every option is a route with its own extra cost", () => {
   assertEquals(test.title, "A Blood Test");
   assertEquals(test.price, 1199);
   assertEquals(test.routes, { own: 0, clinic: 50, nurse: 80 });
-  assertEquals(
-    collectionColumns(test.routes)?.collection_fee_type,
-    "self_arranged",
-  );
+  assertEquals(test.fee, {
+    collection_fee_type: "self_arranged",
+    collection_fee_amount: 50,
+  });
   assertEquals(test.sample, "Venous");
   const kit = goodbody.read(
     product([

@@ -3,8 +3,12 @@
 // page's own product record (schema.org JSON-LD).
 //
 // Nothing is guessed. What a page does not state stays null.
-import type { CollectionRoutes } from "./collection-routes.ts";
-import { bloodSampleType } from "./collection-routes.ts";
+import {
+  bloodSampleType,
+  type CollectionRoutes,
+  type FeeColumns,
+  ownDrawFee,
+} from "./collection-routes.ts";
 import { decodeEntities, htmlToText } from "./html.ts";
 import { resultTimeFromPage } from "./result-time.ts";
 import type { PublishedMarkers } from "./review-items.ts";
@@ -67,6 +71,7 @@ export interface LmlProduct {
   price: number | null;
   inStock: boolean | null;
   routes: CollectionRoutes;
+  fee: FeeColumns;
   sample: string | null;
   turnaround: string | null;
   description: string | null;
@@ -207,6 +212,7 @@ export function readLmlProduct(html: string): LmlProduct | null {
         ? /(?:InStock|PreOrder|BackOrder)$/i.test(availability)
         : null,
     routes,
+    fee: ownDrawFee(routes),
     sample: lmlSample(routes, own, text),
     turnaround: lmlTurnaround(text),
     description: own.length > 20 ? own.slice(0, DESCRIPTION_LENGTH) : null,
