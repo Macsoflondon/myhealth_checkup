@@ -57,10 +57,6 @@ export class ReviewItems {
   }
 }
 
-/** Run status from real failures only. Review items never make a run partial. */
-export const statusFromErrors = (errorCount: number): "success" | "partial" =>
-  errorCount > 0 ? "partial" : "success";
-
 /** What a provider publishes about one test's biomarkers. */
 export interface PublishedMarkers {
   /** The itemised list, or null when the page names none we can read. */
@@ -188,18 +184,25 @@ export class BiomarkerComparison {
         this.match++;
         return { outcome: "match" };
       }
-      // The same number is left over on both sides and the library knows none
-      // of the names on one of them: it may only be the provider's wording.
-      const unknown = [difference.onlyProvider, difference.onlyStored].find(
-        (left) => left.every((name) => names.resolve(name) === null),
-      );
-      if (
-        unknown?.length &&
-        difference.onlyStored.length === difference.onlyProvider.length
-      ) {
+      // It may only be the provider's wording when the library knows none of
+      // the names left on one side and either the same number is left on both,
+      // or nothing matches at all: the page then names a panel, or itself.
+      const { onlyStored, onlyProvider } = difference;
+      const unknown = (left: readonly string[]) =>
+        left.length > 0 && left.every((name) => names.resolve(name) === null);
+      const nothingShared =
+        onlyStored.length ===
+        new Set(stored.map((label) => names.key(label))).size;
+      const wording =
+        onlyStored.length === onlyProvider.length
+          ? [onlyProvider, onlyStored].find(unknown)
+          : nothingShared && unknown(onlyProvider)
+            ? onlyProvider
+            : undefined;
+      if (wording) {
         this.notCompared(
           test,
-          `our biomarker library does not know the name ${quoted(unknown)}`,
+          `our biomarker library does not know the name ${quoted(wording)}`,
         );
         return { outcome: "unreadable" };
       }

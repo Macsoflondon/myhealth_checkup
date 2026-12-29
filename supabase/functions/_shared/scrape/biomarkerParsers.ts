@@ -84,9 +84,10 @@ export function parseMedicalDiagnosisTestsIncluded(html: string): string[] {
     listHtml = heading?.[1] ?? null;
   }
   if (listHtml === null) return [];
-  const raw = [...listHtml.matchAll(/<li[^>]*>([\s\S]*?)<\/li>/gi)].map((m) =>
-    textOf(m[1] ?? ""),
-  );
+  // "Premium Report" is a service some profiles add, not something measured.
+  const raw = [...listHtml.matchAll(/<li[^>]*>([\s\S]*?)<\/li>/gi)]
+    .map((m) => textOf(m[1] ?? ""))
+    .filter((name) => !/^premium report$/i.test(name));
   return normaliseBiomarkers(raw);
 }
 

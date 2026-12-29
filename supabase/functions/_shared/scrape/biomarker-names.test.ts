@@ -100,6 +100,15 @@ Deno.test("lists are compared by marker, not by wording or order", () => {
     compareBiomarkerLists(["Marker A"], ["Marker B"], names).same,
     false,
   );
+  // An allergen's laboratory code is not part of its name. B-12 is a name.
+  assertEquals(
+    compareBiomarkerLists(["Potato"], ["F-35 Potato"], names).same,
+    true,
+  );
+  assertEquals(
+    compareBiomarkerLists(["Potato"], ["B-12 Potato"], names).same,
+    false,
+  );
 });
 
 Deno.test(

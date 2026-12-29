@@ -35,6 +35,12 @@ const GENERAL_WORDS: ReadonlySet<string> = new Set([
   "index",
 ]);
 
+/**
+ * "F-35 Potato": the code is the laboratory's reference for the allergen.
+ * Only the letters of the allergen groups, so "B-12" is never one.
+ */
+const ALLERGEN_CODE = /^[defghikmtw]-\d{2,3}\s+(?=[a-z]{3})/i;
+
 interface Entry {
   id: string;
   /** 1 when the key came from a row merged into another. */
@@ -147,10 +153,12 @@ export class BiomarkerNames {
 
   /** A comparable key: the library id, or the plain words when unknown. */
   key(label: string): string {
+    const name = label.trim().replace(ALLERGEN_CODE, "");
     return (
       this.resolve(label) ??
       this.resolveRatio(label) ??
-      `text:${plainWords(label)}`
+      this.resolve(name) ??
+      `text:${plainWords(name)}`
     );
   }
 }

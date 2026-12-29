@@ -3,18 +3,15 @@ import {
   BiomarkerComparison,
   MAX_REVIEW_ITEMS,
   ReviewItems,
-  statusFromErrors,
 } from "./review-items.ts";
 import { reconcileBiomarkerCount } from "./biomarkerParsers.ts";
 import { BiomarkerNames } from "./biomarker-names.ts";
 import { HUB } from "./biomarker-names.test.ts";
 
-Deno.test("biomarker count differences are review items, not errors", () => {
-  const errors: string[] = [];
+Deno.test("biomarker count differences are review items", () => {
   const review = new ReviewItems();
   const decision = reconcileBiomarkerCount(["A", "B"], 5, "Advanced Well Man");
   if (decision.mismatch) review.add(decision.mismatch);
-  assertEquals(statusFromErrors(errors.length), "success");
   assertEquals(review.metadata(), {
     review_items: [
       {
@@ -36,11 +33,6 @@ Deno.test("review items are capped at 50 while the count stays exact", () => {
   const metadata = review.metadata();
   assertEquals(metadata.review_items.length, MAX_REVIEW_ITEMS);
   assertEquals(metadata.review_count, 120);
-});
-
-Deno.test("only real failures make a run partial", () => {
-  assertEquals(statusFromErrors(0), "success");
-  assertEquals(statusFromErrors(1), "partial");
 });
 
 const names = new BiomarkerNames(HUB);
@@ -216,6 +208,16 @@ Deno.test(
       ).outcome;
       return [result, review.metadata().review_items[0]?.message];
     };
+    // The page names a panel, or the test itself, where we hold its markers.
+    assertEquals(
+      outcome(["Iron", "Ferritin"], ["Iron Screen (PCR)"], null)[0],
+      "unreadable",
+    );
+    // A known name of theirs that we lack is a difference, whatever else.
+    assertEquals(
+      outcome(["Iron", "Ferritin"], ["Platelets"], null)[0],
+      "differ",
+    );
     // "Iron, ferritin and the 2 related indices": the other two go unnamed.
     assertEquals(
       outcome(
