@@ -10,7 +10,8 @@ import { logger } from "@/lib/logger";
 import { priceRows } from "@/lib/viewPricing";
 import { COMPARE_SELECT } from "@/services/queryBuilders/testQueryBuilder";
 import {
-  getCanonicalCategoriesForSlug,
+  categoryListingFilter,
+  excludedNamePattern,
   getNameFilterForSlug,
 } from "@/constants/categories";
 
@@ -41,16 +42,14 @@ function applyCategoryFilter(
     );
     if (nameFilter.excludeNames) {
       for (const ex of nameFilter.excludeNames) {
-        query = query.not("test_name", "ilike", `%${escapeIlike(ex)}%`);
+        query = query.not("test_name", "imatch", excludedNamePattern(ex));
       }
     }
     return query;
   }
 
-  const canonicals = getCanonicalCategoriesForSlug(category);
-  if (canonicals && canonicals.length > 0) {
-    return query.in("canonical_category", canonicals);
-  }
+  const listed = categoryListingFilter(category);
+  if (listed) return query.or(listed);
 
   const patterns = getCategoryPatterns(category);
   return query.or(patterns.map((p) => `category.ilike.%${p}%`).join(","));

@@ -34,7 +34,7 @@ export const Route = createFileRoute("/tests/$category")({
       context.queryClient,
       location.pathname,
       deps.subcategory,
-      params.category,
+      content.slug,
     );
     // Aliases such as /tests/men or /tests/cardiac, and /tests/heart-health
     // beside the /tests/heart page, render a category that lives at another

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "@/lib/router-compat";
 import { supabase } from "@/integrations/supabase/client";
+import { NormalizeCategoriesCard } from "@/components/admin/NormalizeCategoriesCard";
 import { SectionShell, StatCard } from "../SectionShell";
 import { Button } from "@/components/ui/button";
 import { Loader2, Play, ExternalLink } from "lucide-react";
@@ -24,13 +25,6 @@ const TASKS: AuditTask[] = [
     fn: "audit-biomarkers",
     body: { limit: 25 },
     detailsTo: "/control/biomarker-audit",
-  },
-  {
-    id: "normalize-categories",
-    label: "Category normaliser",
-    description:
-      "Re-classify provider tests into the canonical category taxonomy.",
-    fn: "normalize-test-categories",
   },
   {
     id: "verify-images",
@@ -217,6 +211,10 @@ export default function AuditsSection() {
             </div>
           );
         })}
+      </div>
+
+      <div className="mt-6">
+        <NormalizeCategoriesCard />
       </div>
     </SectionShell>
   );

@@ -1,10 +1,10 @@
-/* eslint-disable @typescript-eslint/no-explicit-any -- TODO: type properly; inherited from upstream merge 2026-07-10 */
 import { useEffect, useState } from "react";
 import { csvSafeCell } from "@/lib/csv-safe";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { getProviderName } from "@/constants/providers";
 import { supabase } from "@/integrations/supabase/client";
 import {
   CheckCircle2,
@@ -13,17 +13,6 @@ import {
   Loader2,
   Download,
 } from "lucide-react";
-
-const PROVIDER_NAMES: Record<string, string> = {
-  medichecks: "Medichecks",
-  "goodbody-clinic": "Goodbody Clinic",
-  "lola-health": "Lola Health",
-  randox: "Randox Health",
-  "london-medical-laboratory": "London Medical Laboratory",
-  "london-health-company": "London Health Company",
-  clinilabs: "Clinilabs",
-  "medical-diagnosis": "Medical Diagnosis",
-};
 
 interface MismatchRow {
   id: string;
@@ -48,8 +37,7 @@ interface CategoryStat {
 }
 
 interface Issue {
-  kind:
-    "missing_canonical" | "missing_url" | "missing_image" | "section_mismatch";
+  kind: "missing_canonical" | "missing_url" | "missing_image";
   count: number;
   sample: Array<{
     id: string;
@@ -103,29 +91,13 @@ export const CategoryVerificationPanel = () => {
       if (!r.canonical_category) rowIssues.push("missing_canonical");
       if (!r.url) rowIssues.push("missing_url");
       if (!r.image_url) rowIssues.push("missing_image");
-      // Section mismatch: source_section explicitly mentions women but landed elsewhere
-      if (
-        r.source_section &&
-        /women|female/i.test(r.source_section) &&
-        r.canonical_category !== "womens-health"
-      ) {
-        rowIssues.push("section_mismatch:womens-health");
-      }
-      if (
-        r.source_section &&
-        /(^|[^a-z])men([^a-z]|$)|male|prostate/i.test(r.source_section) &&
-        r.canonical_category &&
-        r.canonical_category !== "mens-health"
-      ) {
-        rowIssues.push("section_mismatch:mens-health");
-      }
 
       if (rowIssues.length > 0) {
         allMismatches.push({
           id: r.id,
           provider_id: r.provider_id,
-          provider_name: PROVIDER_NAMES[r.provider_id] || r.provider_id,
-          provider_test_id: (r as any).provider_test_id ?? null,
+          provider_name: getProviderName(r.provider_id),
+          provider_test_id: r.provider_test_id,
           test_name: r.test_name,
           canonical_category: r.canonical_category,
           source_section: r.source_section,
@@ -261,7 +233,6 @@ export const CategoryVerificationPanel = () => {
       missing_canonical: "No canonical_category",
       missing_url: "Missing product URL",
       missing_image: "Missing image",
-      section_mismatch: "Source section mismatch",
     })[k];
 
   return (
