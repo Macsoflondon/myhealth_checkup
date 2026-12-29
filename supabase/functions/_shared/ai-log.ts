@@ -229,6 +229,36 @@ export async function readAiPause(
   }
 }
 
+/**
+ * How many replies a feature paid for since a time, for its own daily limit.
+ * Null when the count could not be read.
+ */
+export async function countAiCalls(
+  store: AiLogStore,
+  jobType: string,
+  since: Date,
+): Promise<number | null> {
+  const query = new URLSearchParams({
+    select: "id",
+    job_type: `eq.${jobType}`,
+    success: "not.is.null",
+    created_at: `gte.${since.toISOString()}`,
+    limit: "1",
+  });
+  try {
+    const response = await rest(store, `ai_operation_logs?${query}`, {
+      method: "GET",
+      prefer: "count=exact",
+    });
+    await response.body?.cancel();
+    // "0-0/57", or "*/0" when there are none.
+    const total = response.headers.get("content-range")?.split("/")[1];
+    return response.ok && total && /^\d+$/.test(total) ? Number(total) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Writes one row. Logging never fails the caller. */
 export async function writeAiLog(
   store: AiLogStore,

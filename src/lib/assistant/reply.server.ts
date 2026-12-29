@@ -28,6 +28,8 @@ const REPLY_WITHIN_MS = 60_000;
 const MAX_TOKENS = 4_000;
 const SEARCH_ROUNDS = 3;
 const SEARCHES_AT_ONCE = 4;
+/** Prices are read from the providers about every 6 hours. */
+const PRICE_HOLDS_MS = 6 * 60 * 60 * 1000;
 
 export const FAILED_NOTE =
   "Sorry, I could not finish this answer. Please try again.";
@@ -43,6 +45,13 @@ export function latestQuestion(messages: readonly UIMessage[]): string | null {
   return last?.role === "user" ? textOf(last).join("\n") : null;
 }
 
+const isRecent = ({ metadata }: UIMessage): boolean =>
+  typeof metadata === "object" &&
+  metadata !== null &&
+  "issuedAt" in metadata &&
+  typeof metadata.issuedAt === "number" &&
+  Date.now() - metadata.issuedAt < PRICE_HOLDS_MS;
+
 export interface Conversation {
   messages: ClaudeMessage[];
   facts: ReplyFacts;
@@ -51,7 +60,8 @@ export interface Conversation {
 /**
  * The checked history as Claude takes it: it starts with the visitor, holds no
  * empty message, and a visitor's words have their personal details taken out.
- * Prices and pages in an earlier reply were checked when it was written.
+ * Prices and pages in an earlier reply were checked when it was written, so a
+ * recent one can be repeated. An older price has to be searched for again.
  */
 export function toConversation(messages: readonly UIMessage[]): Conversation {
   const facts = noFacts();
@@ -61,8 +71,8 @@ export function toConversation(messages: readonly UIMessage[]): Conversation {
     const mine = message.role === "assistant";
     const content = mine ? words.trim() : removeIdentifiers(words).text;
     if (!content || (mine && out.length === 0)) continue;
-    if (mine) addFacts(facts, content);
-    else addAmounts(facts, content);
+    if (!mine) addAmounts(facts, content);
+    else if (isRecent(message)) addFacts(facts, content);
     out.push({ role: mine ? "assistant" : "user", content });
   }
   return { messages: out, facts };

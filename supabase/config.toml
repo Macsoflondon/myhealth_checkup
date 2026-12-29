@@ -1,8 +1,8 @@
 project_id = "clvuioagsgfadynuvodj"
 
 # AI Test Mapper
-# Requires authentication - Uses OpenAI API to semantically match provider tests to master tests
-# Security: JWT verification, service role access for database writes
+# Admins with two-step sign-in only, checked in the function. Claude suggests
+# a master test; only the matches an admin confirms are written.
 [functions.ai-test-mapper]
 verify_jwt = false
 

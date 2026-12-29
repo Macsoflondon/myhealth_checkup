@@ -90,22 +90,22 @@ requirements · Op = operational control, outside the repo · Gap = open work.
 
 ### Cloud services in use (MFA required on each)
 
-| Service          | Status | Note                        |
-| ---------------- | ------ | --------------------------- |
-| Supabase         | Op     | Owner to confirm MFA is on. |
-| Lovable          | Op     | Owner to confirm MFA is on. |
-| GitHub           | Op     | Owner to confirm MFA is on. |
-| Cloudflare       | Op     | Owner to confirm MFA is on. |
-| Google Workspace | Op     | Owner to confirm MFA is on. |
-| Resend           | Op     | Owner to confirm MFA is on. |
-| OpenAI           | Op     | Owner to confirm MFA is on. |
-| Apify            | Op     | Owner to confirm MFA is on. |
-| Grafana Cloud    | Op     | Owner to confirm MFA is on. |
-| Notion           | Op     | Owner to confirm MFA is on. |
-| Canva            | Op     | Owner to confirm MFA is on. |
-| Semrush          | Op     | Owner to confirm MFA is on. |
-| Metricool        | Op     | Owner to confirm MFA is on. |
-| Domain registrar | Op     | Owner to confirm MFA is on. |
+| Service          | Status | Note                                                                       |
+| ---------------- | ------ | -------------------------------------------------------------------------- |
+| Supabase         | Op     | Owner to confirm MFA is on.                                                |
+| Lovable          | Op     | Owner to confirm MFA is on.                                                |
+| GitHub           | Op     | Owner to confirm MFA is on.                                                |
+| Cloudflare       | Op     | Owner to confirm MFA is on.                                                |
+| Google Workspace | Op     | Owner to confirm MFA is on.                                                |
+| Resend           | Op     | Owner to confirm MFA is on.                                                |
+| OpenAI           | Op     | Not used since 29/12/2026. Owner to close the account and delete its keys. |
+| Apify            | Op     | Owner to confirm MFA is on.                                                |
+| Grafana Cloud    | Op     | Owner to confirm MFA is on.                                                |
+| Notion           | Op     | Owner to confirm MFA is on.                                                |
+| Canva            | Op     | Owner to confirm MFA is on.                                                |
+| Semrush          | Op     | Owner to confirm MFA is on.                                                |
+| Metricool        | Op     | Owner to confirm MFA is on.                                                |
+| Domain registrar | Op     | Owner to confirm MFA is on.                                                |
 
 ---
 

@@ -42,7 +42,7 @@ Deployed automatically when the Part 14 commit reached `main` (27/11/2026 21:16 
 
 - The `mhc-*` functions and `randox-kit-images` accept the sync secret only in the `x-mhc-sync-secret` header. A request whose URL carries `secret` gets 401, even with a correct header. The sync-secret step 3 live checks confirmed: a wrong header and `?secret=` both return 401 on all seven, and the correct header returns 200.
 - `apify-ingest` checks only the `x-apify-ingest-secret` header against Vault `apify_ingest_secret` (503 when Vault is empty, 401 on a mismatch). `apify-scrape-provider` sends that secret to Apify in `headersTemplate` and never sends the service-role key.
-- `ai-human-context`, `blood-test-analysis` and `hidden-gap-detector` write nothing to `health_queries` and read no `biomarker_readings` history while `PERSONAL_HEALTH_RECORDS_ENABLED` is false. `ai-human-context` caps paid AI calls across all visitors at 1,000 in a rolling 24 hours and serves keyword scoring past the cap.
+- `ai-human-context`, `blood-test-analysis` and `hidden-gap-detector` write nothing to `health_queries` and read no `biomarker_readings` history while `PERSONAL_HEALTH_RECORDS_ENABLED` is false. `ai-human-context` and `hidden-gap-detector` share one cap of 1,000 paid AI calls across all visitors in a rolling 24 hours and answer from their own rules past it.
 
 ## Retired HTTP 410 stubs
 

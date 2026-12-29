@@ -109,11 +109,16 @@ results and one indexed snapshots query, which keeps them fast.
   figure uses the same click test but leaves out reversed sales.
 - **Snapshots.** Every payload records when it was fetched; every panel shows
   the source, the window and the age of the data.
-- **AI briefing.** The Command centre sends the dashboard's figures (facts) and
-  rule-based insights to Claude (`claude-opus-5-5`, server-side refusal
-  fallback on). Each returned point must cite fact ids, and every number in it
-  must match a number in the facts it cites. Points that fail are dropped and
-  counted. Without `ANTHROPIC_API_KEY` the page shows the rule-based insights.
+- **AI briefing.** An admin presses **Write a briefing** on the Command centre.
+  The `os-plugins` function then sends the dashboard's figures (facts) and
+  rule-based insights to Claude (`claude-sonnet-5-6`) through the shared client
+  in `_shared/claude.ts`. Each returned point must cite fact ids, and every
+  number in it must match a number in the facts it cites. Points that fail are
+  dropped and counted. The result is stored with its figures in
+  `os_plugin_snapshots` (`ai_briefing`, `brief_7d`, `brief_28d` or
+  `brief_90d`). Opening the page only reads that copy, so a visit spends no AI
+  credits. A briefing is shown for 6 hours; after that the rule-based insights
+  return. A second request within 10 minutes gets the same briefing.
   Page paths come from visitors, so a path that is not a plain site path
   reaches the briefing as "an unlisted page", and the prompt tells Claude to
   treat every value as data.
@@ -131,7 +136,7 @@ precedence over Vault.
 | Site status           | Nothing                                                                                                                                               | Checks `https://www.myhealthcheckup.co.uk/` and the apex hourly                                                                      |
 | Google Analytics 4    | `GOOGLE_SERVICE_ACCOUNT_JSON` (shared Google scope) and the GA4 property ID                                                                           | Add the service account as a Viewer in GA4. This codebase does not load a GA4 tag; GA4 only has data if the tag is added another way |
 | Google Search Console | The Lovable connector keys (`LOVABLE_API_KEY`, `GOOGLE_SEARCH_CONSOLE_API_KEY`) already used by `gsc-resubmit-sitemap`, or the Google service account | Property defaults to `https://myhealthcheckup.co.uk/`                                                                                |
-| AI briefing           | `ANTHROPIC_API_KEY`                                                                                                                                   | Optional                                                                                                                             |
+| AI briefing           | `LOVABLE_API_KEY`, which Lovable sets for the project. `ANTHROPIC_API_KEY` is optional and takes precedence                                           | Without a key of your own, briefings use the workspace's Lovable AI credits                                                          |
 
 Conversions only match clicks when the provider's affiliate link carries our
 click id. Set `subIdParam` per provider in
@@ -180,7 +185,8 @@ The Plugins page and the hourly sync pick it up from the catalogue.
    caller itself).
 3. Open `/control/plugins`, run **Test connection** on each plugin you set up,
    then **Sync all now**.
-4. Optional: add `ANTHROPIC_API_KEY` for the AI briefing.
+4. Optional: add `ANTHROPIC_API_KEY` to bill AI briefings to your own Anthropic
+   account in place of Lovable.
 
 Until step 2, the hourly cron call returns 404 harmlessly and the Plugins page
 says the edge function did not answer.

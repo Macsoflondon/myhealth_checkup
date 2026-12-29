@@ -26,9 +26,11 @@ import {
   sharedRateLimitSeries,
 } from "@/lib/server/shared-rate-limit";
 import {
+  AI_CEILING_REACHED,
   AI_PAUSED,
   aiCallRow,
   aiSkippedRow,
+  countAiCalls,
   readAiPause,
   registerPromptVersion,
   writeAiLog,
@@ -43,11 +45,16 @@ import { urgentAdvice } from "../../../../supabase/functions/_shared/health-text
 
 const ASSISTANT = "site-assistant";
 const MAX_BODY_BYTES = 64 * 1024;
+/** Replies in any 24 hours, across all visitors. */
+const DAILY_REPLIES = 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 const NO_STORE = { "Cache-Control": "private, no-store" };
 const BUSY = "The assistant is busy. Please try again shortly.";
 const UNAVAILABLE =
   "The assistant is not available just now. You can search every test on the compare page.";
+const DAY_FULL =
+  "The assistant has reached its limit for today. You can search every test on the compare page.";
 const SUPPORT_NOTE =
   "I have not looked for any tests, because talking to someone matters more right now. You can come back to this chat at any time.";
 
@@ -73,8 +80,8 @@ const json = (
 const readCatalogue = catalogueReader<ListedTest>(SEARCH_COLUMNS);
 
 async function handle(request: Request): Promise<Response> {
-  // Public by design: 10 a minute and 30 an hour per address, 300 an hour
-  // in total. Fails closed, because every request that passes spends credits.
+  // Public by design: 10 a minute and 30 an hour per address, 300 an hour in
+  // total. Fails closed, because every request that passes spends credits.
   const rate = await sharedRateLimitSeries(request, ASSISTANT_RATE_RULES);
   if (rate.outcome === "unavailable") return json(503, BUSY);
   if (rate.outcome === "limited") {
@@ -146,7 +153,15 @@ async function handle(request: Request): Promise<Response> {
     jobType: ASSISTANT,
     promptVersion: ASSISTANT_PROMPT_VERSION,
   };
-  const pause = access ? await readAiPause(store, access.route) : null;
+  const [pause, repliesToday] = await Promise.all([
+    access ? readAiPause(store, access.route) : null,
+    countAiCalls(store, ASSISTANT, new Date(Date.now() - DAY_MS)),
+  ]);
+  // The hourly cap above still holds when the count cannot be read.
+  if (repliesToday !== null && repliesToday >= DAILY_REPLIES) {
+    await writeAiLog(store, aiSkippedRow(context, AI_CEILING_REACHED, 0));
+    return json(503, DAY_FULL);
+  }
   if (pause) {
     await writeAiLog(store, aiSkippedRow(context, AI_PAUSED, 0, pause.failure));
     return json(

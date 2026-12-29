@@ -7,7 +7,8 @@ ROOT="${1:-.}"
 PATTERNS=(
   # Supabase / generic JWT (3 base64 segments, ≥80 chars total)
   'eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}'
-  # OpenAI / generic sk- keys
+  # AI service keys: Anthropic, then any other sk- key
+  'sk-ant-[A-Za-z0-9_-]{20,}'
   'sk-[A-Za-z0-9]{32,}'
   # Stripe live keys
   'sk_live_[0-9a-zA-Z]{24,}'

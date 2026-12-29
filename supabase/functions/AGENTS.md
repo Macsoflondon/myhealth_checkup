@@ -17,4 +17,8 @@
 - Public functions read the body through `_shared/request-body.ts` before any client, limit or log write: malformed JSON is a fixed 400. Why: a thrown parse answered 500 and, in `ai-human-context`, wrote an unlimited log row per call.
 - Per-address and global limits on public functions count through `_shared/rate-limit.ts` (`public.rate_limit_hit`, IP as HMAC under the service key). A function that emails a caller-supplied address checks `outboundEmailAllowed` first and, over the cap, stores the submission and skips the email; it fails closed. `web-vitals-ingest` answers 204 over its limit. Why: per-address limits alone let anyone send our mail to any address or flood a table.
 - Service-role-only functions check the caller with `_shared/service-role-auth.ts`. Why: the site server's key string differs from the functions' own, and both must pass while a forged token must not.
-
+- Claude is called only through `_shared/claude.ts`, `_shared/claude-stream.ts` and, for visitors, `_shared/public-ai.ts`. Visitor and catalogue text goes in the user message as JSON, never in the system prompt. Why: text in the system prompt is obeyed.
+- Generated text reaches a visitor only through `usableText` (`_shared/health-text.ts`), and a test only by an id from the shortlist it was given. Why: an answer once kept one test's reason beside another test.
+- `ai_operation_logs` holds one row for each AI request, written by `_shared/ai-log.ts`, with no words from a visitor or an answer. Why: the health check judges each feature by its newest row.
+- `ai-test-mapper` suggests and saves in two steps, and `os-plugins` writes a briefing only when asked with a range. Why: both spent credits or wrote rows without anyone confirming.
+- Compare tests on `costWithSample` (`_shared/test-match.ts`), not the listed total. Why: 203 of 739 totals leave out the blood draw.
