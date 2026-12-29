@@ -1,0 +1,167 @@
+// A fake project for the public AI tools: catalogue, counters, logs and the
+// AI gateway. Records what each handler sends and never uses the network.
+
+export interface FakeSite {
+  catalogue: Record<string, unknown>[];
+  /** Answers a call to Claude. Unset means a call is not expected. */
+  gateway?: (body: GatewayRequest) => Response | Promise<Response>;
+  /** Rows already in ai_operation_logs, newest first. */
+  recentLogs?: Record<string, unknown>[];
+  minuteLimitReached?: boolean;
+  paidCallsToday?: number;
+  gatewayKey?: string | null;
+  catalogueDown?: boolean;
+}
+
+export interface GatewayRequest {
+  model: string;
+  system: string;
+  max_tokens: number;
+  messages: { role: string; content: string }[];
+}
+
+export interface Recorded {
+  gateway: GatewayRequest[];
+  logs: Record<string, unknown>[];
+  prompts: Record<string, unknown>[];
+  /** Any other write, as "METHOD table". */
+  otherWrites: string[];
+}
+
+/** A Messages API reply whose text is this JSON. */
+export const claudeReply = (
+  value: unknown,
+  over: Record<string, unknown> = {},
+) =>
+  Response.json({
+    model: "anthropic/claude-haiku-5-5",
+    stop_reason: "end_turn",
+    content: [{ type: "text", text: JSON.stringify(value) }],
+    usage: { input_tokens: 1200, output_tokens: 180 },
+    ...over,
+  });
+
+export const catalogueRow = (
+  provider: string,
+  name: string,
+  cost: number,
+  markers: string[],
+  over: Record<string, unknown> = {},
+) => ({
+  id: `${provider}:${name}`,
+  test_name: name,
+  provider_id: provider,
+  provider_name: `${provider} Ltd`,
+  price: cost,
+  total_expected_cost: cost,
+  collection_fee_note: null,
+  category_primary: "general-health",
+  biomarker_count: markers.length,
+  sample_type: "finger_prick",
+  home_kit_available: true,
+  clinic_visit_available: true,
+  biomarkers_list: markers,
+  is_addon: false,
+  ...over,
+});
+
+export async function withFakeSite(
+  site: FakeSite,
+  run: (recorded: Recorded) => Promise<void>,
+): Promise<void> {
+  const recorded: Recorded = {
+    gateway: [],
+    logs: [],
+    prompts: [],
+    otherWrites: [],
+  };
+  const env: Record<string, string | null> = {
+    SUPABASE_URL: "https://database.test",
+    SUPABASE_ANON_KEY: "anon-key-for-tests",
+    SUPABASE_SERVICE_ROLE_KEY: "service-key-for-tests",
+    ANTHROPIC_API_KEY: null,
+    LOVABLE_API_KEY:
+      site.gatewayKey === undefined ? "gateway-key-for-tests" : site.gatewayKey,
+  };
+  const apply = (values: Record<string, string | null | undefined>) =>
+    Object.entries(values).forEach(([name, value]) =>
+      value == null ? Deno.env.delete(name) : Deno.env.set(name, value),
+    );
+  const previous = Object.fromEntries(
+    Object.keys(env).map((name) => [name, Deno.env.get(name)]),
+  );
+  apply(env);
+  const original = { fetch: globalThis.fetch, warn: console.warn };
+  const { error } = console;
+  console.warn = () => {};
+  console.error = () => {};
+  globalThis.fetch = async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    const method =
+      init?.method ?? (input instanceof Request ? input.method : "GET");
+    const table = url.pathname.split("/").pop() ?? "";
+    const body = init?.body ? JSON.parse(String(init.body)) : null;
+    if (url.pathname.endsWith("/messages")) {
+      if (!site.gateway) throw new Error("a call to Claude was not expected");
+      recorded.gateway.push(body as GatewayRequest);
+      return await site.gateway(body as GatewayRequest);
+    }
+    if (table === "unified_provider_tests")
+      return site.catalogueDown
+        ? new Response("down", { status: 500 })
+        : Response.json(site.catalogue);
+    if (table === "rate_limit_hit")
+      return Response.json(!site.minuteLimitReached);
+    if (table === "api_rate_limits") {
+      if (method === "GET")
+        return Response.json(
+          url.searchParams.get("client_key") === "eq.all-visitors"
+            ? [
+                {
+                  id: "all",
+                  request_count: site.paidCallsToday ?? 5,
+                  window_start: new Date().toISOString(),
+                },
+              ]
+            : [],
+        );
+      return method === "PATCH"
+        ? Response.json([{ id: "all" }])
+        : new Response(null, { status: 201 });
+    }
+    if (table === "ai_operation_logs") {
+      if (method === "GET") return Response.json(site.recentLogs ?? []);
+      recorded.logs.push(body as Record<string, unknown>);
+      return new Response(null, { status: 201 });
+    }
+    if (table === "ai_prompt_versions") {
+      recorded.prompts.push(body as Record<string, unknown>);
+      return new Response(null, { status: 201 });
+    }
+    recorded.otherWrites.push(`${method} ${table}`);
+    return Response.json([]);
+  };
+  try {
+    await run(recorded);
+    // Let the writes that follow a response finish on the fake.
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  } finally {
+    globalThis.fetch = original.fetch;
+    console.warn = original.warn;
+    console.error = error;
+    apply(previous);
+  }
+}
+
+export const post = (name: string, body: unknown, ip = "192.0.2.1") =>
+  new Request(`https://functions.test/${name}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: "Bearer anon-key-for-tests",
+      "cf-connecting-ip": ip,
+    },
+    body: typeof body === "string" ? body : JSON.stringify(body),
+  });
+
+export const settle = () => new Promise((resolve) => setTimeout(resolve, 5));

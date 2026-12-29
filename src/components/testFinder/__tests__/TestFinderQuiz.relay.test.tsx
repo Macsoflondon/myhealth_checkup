@@ -190,9 +190,7 @@ describe("TestFinderQuiz — Medichecks Decision Tree", () => {
 
     // Should show analysing state
     await waitFor(() => {
-      expect(
-        screen.getByText(/Clinically analysing your results/),
-      ).toBeInTheDocument();
+      expect(screen.getByText(/Finding your tests/)).toBeInTheDocument();
     });
 
     // Verify call to ai-human-context with combined path and user context
@@ -232,6 +230,10 @@ describe("TestFinderQuiz — Medichecks Decision Tree", () => {
     ).toBeInTheDocument();
 
     const textarea = screen.getByRole("textbox");
+    // The notice about the AI service belongs to the input for screen readers.
+    expect(textarea).toHaveAccessibleDescription(
+      /AI service \(Claude, made by Anthropic\).*Please do not type your name/,
+    );
     expect(textarea).toHaveAttribute("maxlength", "2000");
     fireEvent.change(textarea, { target: { value: "x".repeat(2_000) } });
     expect(
@@ -285,9 +287,7 @@ describe("TestFinderQuiz — Medichecks Decision Tree", () => {
     fireEvent.click(screen.getByRole("button", { name: /See Results/ }));
 
     await waitFor(() => {
-      expect(
-        screen.getByText(/Clinically analysing your results/),
-      ).toBeInTheDocument();
+      expect(screen.getByText(/Finding your tests/)).toBeInTheDocument();
     });
 
     expect(mockInvoke).toHaveBeenCalledWith("ai-human-context", {

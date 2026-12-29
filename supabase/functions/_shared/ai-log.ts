@@ -11,8 +11,8 @@
 // A row holds the feature, model, prompt version, tokens, timing and cause. It
 // never holds a prompt, a visitor's words, an answer or a key.
 //
-// Imports only the client's types and pause rule, so Deno, Node and Vitest
-// load it. Reads and writes go through the REST API like invocation-log.ts.
+// Uses only web APIs, so Deno, Node and Vitest load it. Reads and writes go
+// through the REST API like invocation-log.ts.
 import {
   claudePauseSeconds,
   type ClaudeFailure,
@@ -20,6 +20,7 @@ import {
   type ClaudeRoute,
   type ClaudeUsage,
 } from "./claude.ts";
+import { restHeaders } from "./rest-headers.ts";
 
 /** The visitor got the keyword result. The health check reads this value. */
 export const AI_FALLBACK_USED = "ai_fallback_used";
@@ -188,8 +189,7 @@ async function rest(
     return await (store.fetch ?? fetch)(`${store.url}/rest/v1/${path}`, {
       method: init.method,
       headers: {
-        apikey: store.serviceKey,
-        Authorization: `Bearer ${store.serviceKey}`,
+        ...restHeaders(store.serviceKey),
         "Content-Type": "application/json",
         ...(init.prefer ? { Prefer: init.prefer } : {}),
       },

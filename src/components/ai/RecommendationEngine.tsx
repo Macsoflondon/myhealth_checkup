@@ -14,7 +14,6 @@ import {
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { supabase } from "@/integrations/supabase/client";
@@ -27,6 +26,7 @@ import {
 } from "@/components/cards/UniversalTestCard";
 import { useResolvedRecommendations } from "@/hooks/queries/useResolvedRecommendations";
 import { PERSONAL_HEALTH_RECORDS_ENABLED } from "@/lib/personal-health-records";
+import { AiNotice } from "./ai-notice";
 
 interface QueryHistoryItem {
   id?: string;
@@ -44,12 +44,14 @@ interface RecommendationProps {
   price: number | null;
   reason: string;
   category: string;
-  urgency: "low" | "medium" | "high";
-  confidence: number;
   actualTestId?: string;
 }
 
 export interface AIAnalysisResult {
+  /** ai: Claude chose from a shortlist. rules: the matching rules chose. */
+  source?: "ai" | "rules";
+  /** Set when the visitor's words can describe an emergency. */
+  urgentAdvice?: string | null;
   medicalDisclaimer: string;
   analysis: string;
   recommendedTests: RecommendationProps[];
@@ -63,19 +65,6 @@ interface RecommendationEngineProps {
   resultsOnly?: boolean;
   initialResult?: AIAnalysisResult | null;
 }
-
-const getUrgencyColor = (urgency: string) => {
-  switch (urgency) {
-    case "high":
-      return "bg-red-100 text-red-800";
-    case "medium":
-      return "bg-yellow-100 text-yellow-800";
-    case "low":
-      return "bg-green-100 text-green-800";
-    default:
-      return "bg-gray-100 text-brand-navy";
-  }
-};
 
 /** Renders AI recommendations as standard platform test cards backed by real provider_tests data. */
 const ResolvedRecommendationList = ({
@@ -105,41 +94,20 @@ const ResolvedRecommendationList = ({
         if (!test) {
           return (
             <Card key={i} className="p-4 border-[#081129]/10">
-              <div className="flex items-center gap-2 mb-2">
-                <h3
-                  className="text-sm font-semibold text-[#081129]"
-                  style={{ fontFamily: "'Montserrat', sans-serif" }}
-                >
-                  {rec.testName}
-                </h3>
-                <Badge className={getUrgencyColor(rec.urgency)}>
-                  {rec.urgency}
-                </Badge>
-              </div>
-              <p className="text-xs text-[#081129]/70 mb-2">
-                {rec.provider} · {rec.confidence}% match
-              </p>
+              <h3 className="mb-2 font-heading text-sm font-semibold text-[#081129]">
+                {rec.testName}
+              </h3>
+              <p className="text-xs text-[#081129]/70 mb-2">{rec.provider}</p>
               <p className="text-xs text-[#081129]/80">{rec.reason}</p>
-              <p className="text-xs text-[#081129]/50 mt-2 italic">
-                Live details unavailable — this test may have been updated.
-                Please browse the catalogue for the latest information.
+              <p className="text-xs text-[#081129]/70 mt-2">
+                We could not load the live price and details for this test.
+                Please find it in the full list of tests before you decide.
               </p>
             </Card>
           );
         }
         return (
           <div key={test.id} className="flex flex-col gap-2">
-            <div className="flex items-center gap-2 flex-wrap px-1">
-              <Badge className={getUrgencyColor(rec.urgency)}>
-                {rec.urgency} priority
-              </Badge>
-              <span
-                className="text-xs font-semibold text-[#22c0d4]"
-                style={{ fontFamily: "'Montserrat', sans-serif" }}
-              >
-                {rec.confidence}% match
-              </span>
-            </div>
             <UniversalTestCard test={test as unknown as UniversalTestData} />
             {rec.reason && (
               <p className="text-xs text-[#081129]/70 px-1 leading-relaxed border-l-2 border-[#22c0d4]/50 pl-2">
@@ -167,6 +135,15 @@ export const RecommendationResults = ({
 
   return (
     <div data-testid="ai-recommendation-results" className="space-y-6">
+      {result.urgentAdvice && (
+        <Alert className="border-red-200 bg-red-50">
+          <AlertTriangle className="h-4 w-4 text-red-600" />
+          <AlertDescription className="text-red-800">
+            <strong>Please read this first.</strong> {result.urgentAdvice}
+          </AlertDescription>
+        </Alert>
+      )}
+
       {/* Suggestion summary — no combined total; final cost is confirmed at checkout options */}
       {result.recommendedTests.length > 0 && (
         <div className="text-center py-6 px-4 rounded-2xl border-2 border-[#22c0d4]/30 bg-gradient-to-br from-[#081129] to-[#0F2238]">
@@ -204,6 +181,13 @@ export const RecommendationResults = ({
           Wellness Analysis
         </h2>
         <p className="text-[#081129]/80 mb-4">{result.analysis}</p>
+        {result.source && result.recommendedTests.length > 0 && (
+          <p className="text-xs text-[#081129]/70 mb-4">
+            {result.source === "ai"
+              ? "AI (Claude, made by Anthropic) chose these tests from the closest matches in our list. It can make mistakes, so check each test before you book. Commission never affects the choice."
+              : "Our own matching rules chose these tests, without AI. Commission never affects the choice."}
+          </p>
+        )}
 
         {result.generalGuidance && (
           <div className="mt-4 p-4 bg-[#22c0d4]/10 border border-[#22c0d4]/20 rounded-lg">
@@ -239,9 +223,8 @@ export const RecommendationResults = ({
 
           <ResolvedRecommendationList recs={result.recommendedTests} />
           <p className="text-xs text-[#081129]/60 italic">
-            Tap any test card to view the full standardised details —
-            biomarkers, collection method, turnaround and pricing — pulled
-            directly from the provider.
+            Tap a test card to see what it measures, how the sample is taken,
+            how long results usually take and the price.
           </p>
         </div>
       )}
@@ -449,8 +432,7 @@ const RecommendationEngine = ({
           </h2>
         </div>
         <p className="text-muted-foreground">
-          Get personalised wellness test recommendations from our trusted
-          providers
+          Tell us what you would like to check and see listed tests that match
         </p>
       </div>
 
@@ -548,10 +530,12 @@ const RecommendationEngine = ({
             placeholder="Describe your wellness goals or general health interests (e.g., energy levels, preventive screening, fitness optimisation, general wellness check)..."
             value={symptoms}
             onChange={(e) => setSymptoms(e.target.value)}
+            maxLength={2400}
+            aria-describedby="wellness-goals-notice"
           />
+          <AiNotice id="wellness-goals-notice" className="mt-1" />
           <p className="text-xs text-muted-foreground mt-1">
-            Note: For specific symptoms or medical concerns, please consult your
-            healthcare professional directly.
+            If you have symptoms or a medical concern, please speak to your GP.
           </p>
         </div>
 
@@ -605,7 +589,7 @@ const RecommendationEngine = ({
           {isLoading ? (
             <>
               <Sparkles className="h-4 w-4 mr-2 animate-spin" />
-              Analyzing your wellness needs...
+              Finding tests that match...
             </>
           ) : (
             <>

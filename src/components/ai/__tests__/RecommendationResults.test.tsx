@@ -41,18 +41,14 @@ const mockResult: AIAnalysisResult = {
       price: 39,
       reason: "Covers T3, T4 and TSH",
       category: "Thyroid",
-      urgency: "high",
-      confidence: 95,
     },
     {
       testName: "Vitamin D Test",
       provider: "Goodbody Clinic",
       providerId: "goodbody",
       price: 29,
-      reason: "Common deficiency in UK",
+      reason: "Measures vitamin D",
       category: "Vitamins",
-      urgency: "medium",
-      confidence: 88,
     },
   ],
   generalGuidance: "Consider regular testing annually.",
@@ -80,10 +76,52 @@ describe("RecommendationResults", () => {
     render(<RecommendationResults result={mockResult} />, { wrapper });
     expect(screen.getByText("Thyroid Function Test")).toBeInTheDocument();
     expect(screen.getByText("Vitamin D Test")).toBeInTheDocument();
-    expect(screen.getByText(/95% match/)).toBeInTheDocument();
-    expect(screen.getByText(/88% match/)).toBeInTheDocument();
     expect(screen.getByText("Covers T3, T4 and TSH")).toBeInTheDocument();
-    expect(screen.getByText("Common deficiency in UK")).toBeInTheDocument();
+    expect(screen.getByText("Measures vitamin D")).toBeInTheDocument();
+  });
+
+  it("shows no made-up score or priority, even when an answer carries one", () => {
+    const scored = {
+      ...mockResult,
+      recommendedTests: mockResult.recommendedTests.map((test) => ({
+        ...test,
+        confidence: 95,
+        urgency: "high",
+      })),
+    };
+    render(<RecommendationResults result={scored} />, { wrapper });
+    expect(screen.queryByText(/% match|priority|^high$/)).toBeNull();
+  });
+
+  it("says whether AI or the site's own rules chose the tests", () => {
+    const { rerender } = render(
+      <RecommendationResults result={{ ...mockResult, source: "ai" }} />,
+      { wrapper },
+    );
+    expect(screen.getByText(/^AI \(Claude, made by Anthropic\)/)).toBeVisible();
+    rerender(
+      <RecommendationResults result={{ ...mockResult, source: "rules" }} />,
+    );
+    expect(screen.getByText(/without AI/)).toBeVisible();
+    expect(screen.queryByText(/^AI \(Claude/)).toBeNull();
+  });
+
+  it("puts urgent advice before everything else", () => {
+    const { container } = render(
+      <RecommendationResults
+        result={{
+          ...mockResult,
+          recommendedTests: [],
+          urgentAdvice: "Call 999 if it is happening now.",
+        }}
+      />,
+      { wrapper },
+    );
+    const text = container.textContent ?? "";
+    expect(text.indexOf("Call 999")).toBeGreaterThan(-1);
+    expect(text.indexOf("Call 999")).toBeLessThan(
+      text.indexOf("Wellness Analysis"),
+    );
   });
 
   it("renders general guidance and doctor warning", () => {
