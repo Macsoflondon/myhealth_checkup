@@ -206,7 +206,11 @@ select public.system_health_check();
 select public.check_that(pg_temp.ai_state() = 'ok 0', 'one answered request ends it');
 select pg_temp.ai(false, 'out_of_credits', 'claude-haiku-5-5', 'ai_fallback_used');
 select public.system_health_check();
-select public.check_that(pg_temp.ai_state() = 'down 1' and (pg_temp.state('ai:ai-human-context')).detail like '%no credit left%', 'an empty account is down at once (8 and 12 December)');
+select public.check_that(pg_temp.ai_state() = 'down 1' and (pg_temp.state('ai:ai-human-context')).detail like '%no AI credits left%', 'an empty account is down at once (8 and 12 December)');
+select public.check_that((pg_temp.state('ai:ai-human-context')).detail like '%the Lovable workspace has no AI credits left%', 'and the words name the account that pays');
+update public.ai_operation_logs set metadata = metadata || '{"route": "anthropic"}' where metadata ->> 'failure' = 'out_of_credits';
+select public.system_health_check();
+select public.check_that((pg_temp.state('ai:ai-human-context')).detail like '%the Anthropic account has no credit left%', 'or the owner''s own account when he set a key');
 delete from public.ai_operation_logs where true;
 select public.system_health_check();
 select public.check_that(pg_temp.ai_state() is null, 'a feature with no request left has no row');
@@ -253,6 +257,7 @@ update cache.catalogue_refresh_state set refreshed_at = now() - interval '2 hour
 select public.system_health_check();
 select public.system_health_check();
 select public.check_that((pg_temp.state('alert_delivery')).status = 'down' and (pg_temp.state('alert_delivery')).detail like '%did not go: 1 of 1 not accepted: HTTP 403', 'a refused email is a problem');
+select public.check_that((pg_temp.state('alert_delivery')).detail like 'The alert "[MHC] %", on %', 'and it names the alert that was lost');
 update public.stub_mail set mode = 'silent';
 select public.time_passes('26 hours');
 select public.system_health_check();
@@ -265,6 +270,16 @@ select public.system_health_check() as raised \gset
 select public.check_that((select outcome || ' ' || error from public.alert_deliveries order by created_at desc limit 1) = 'failed The email could not be handed over: Missing Vault secret: service_role_key', 'without the key the attempt is recorded as failed');
 select public.check_that((pg_temp.state('catalogue_copy')).status = 'down', 'and the run still stores what it found');
 update public.stub_mail set mode = 'sent';
+-- Two emails in one minute: the good one must not hide the lost one.
+insert into public.alert_deliveries (alert_type, subject, outcome, error, created_at) values
+  ('rls_failure', '[MHC] Access rule check failed', 'failed', 'no answer', clock_timestamp());
+insert into public.alert_deliveries (alert_type, subject, outcome, recipients, created_at) values
+  ('cron_failure', '[MHC] Scheduled job failed', 'sent', 1, clock_timestamp() + interval '1 second');
+select public.system_health_check();
+select public.check_that((pg_temp.state('alert_delivery')).status = 'down' and (pg_temp.state('alert_delivery')).detail like '%Access rule check failed%', 'a good email in the same minute does not hide a lost one');
+select public.time_passes('20 minutes');
+select public.system_health_check();
+select public.check_that((pg_temp.state('alert_delivery')).status = 'ok', 'and it clears once later emails go');
 
 -- A preview copy holds no service key: it calls nobody, and still stores its checks.
 delete from vault.secrets where true;

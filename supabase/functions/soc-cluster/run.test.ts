@@ -16,6 +16,8 @@ interface World {
   /** Function name to hours since it last worked. */
   worked?: Record<string, number>;
   edgeFailures?: Array<Record<string, unknown>>;
+  /** Ids of log rows whose call was refused. */
+  refused?: string[];
   unreadable?: string;
 }
 
@@ -64,6 +66,12 @@ async function run(world: World) {
       if (table === world.unreadable)
         return Response.json({ message: "timeout" }, { status: 500 });
       if (table === "edge_function_logs" && method === "GET") {
+        if (filter("http_status")?.startsWith("in."))
+          return Response.json(
+            (world.refused ?? [])
+              .filter((id) => filter("id")?.includes(id))
+              .map((id) => ({ id })),
+          );
         if (filter("status") !== "eq.success")
           return Response.json(world.edgeFailures ?? []);
         assertEquals(filter("http_status"), "lt.400");
@@ -110,7 +118,7 @@ const incident = (
 });
 
 Deno.test(
-  "the incidents left by refused preview calls close, with a note; a failing function stays",
+  "incidents whose cause stopped close with a note; a failing function, a burst of refused calls and an open alert stay",
   async () => {
     const result = await run({
       incidents: [
@@ -122,10 +130,16 @@ Deno.test(
           "medium",
           30,
         ),
+        {
+          ...incident("probed", "edge-function", "mhc-page-scrape", "high", 30),
+          sample_signal_ids: ["refused-1"],
+        },
+        incident("broken-link", "scraper-alert", "x:broken_url", "medium", 900),
         incident("denied", "protected-call", "203.0.113.9", "medium", 80),
         incident("denied-burst", "protected-call", "203.0.113.10", "high", 900),
       ],
       worked: { "mhc-page-scrape": 0.3, "mhc-lml-scrape": 40 },
+      refused: ["refused-1"],
     });
     assertEquals(
       [result.status, result.body["incidents_auto_resolved"]],

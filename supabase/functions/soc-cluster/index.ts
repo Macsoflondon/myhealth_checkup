@@ -367,7 +367,7 @@ async function closeQuietIncidents(
   const now = Date.now();
   const { data, error } = await supabase
     .from("soc_incidents")
-    .select("id, source, entity, severity, last_seen_at")
+    .select("id, source, entity, severity, last_seen_at, sample_signal_ids")
     .in("status", ["open", "acknowledged"])
     .neq("severity", "critical")
     .lte(
@@ -414,6 +414,19 @@ async function closeQuietIncidents(
     return at;
   };
 
+  /** Whether a call behind the incident was refused. Unknown counts as yes. */
+  const hadRefusedCalls = async (ids: string[]): Promise<boolean> => {
+    if (ids.length === 0) return true;
+    const { data: rows, error: readError } = await supabase
+      .from("edge_function_logs")
+      .select("id")
+      .in("id", ids)
+      .in("http_status", [401, 403])
+      .limit(1);
+    if (readError) unread.add("edge_function_logs");
+    return Boolean(readError) || (rows ?? []).length > 0;
+  };
+
   let closed = 0;
   for (const incident of data ?? []) {
     const note = automaticCloseNote(
@@ -422,6 +435,11 @@ async function closeQuietIncidents(
       isOwnWork(incident.source)
         ? await workedAt(incident.source, incident.entity ?? "")
         : null,
+      incident.severity === "high" && incident.source === "edge-function"
+        ? await hadRefusedCalls(
+            (incident.sample_signal_ids as string[] | null) ?? [],
+          )
+        : false,
     );
     if (!note) continue;
     const { data: updated, error: updateError } = await supabase

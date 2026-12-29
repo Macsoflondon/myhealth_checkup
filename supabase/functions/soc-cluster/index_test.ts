@@ -456,19 +456,26 @@ Deno.test("an incident closes only once its cause has stopped", () => {
     note("edge-function", "low", 14 * 24),
     "Closed automatically: nothing new for 14 days, and nothing has called it since.",
   );
-  // Everything else: medium and lower after 72 hours.
+  // Refused calls and CSP reports: medium and lower after 72 hours.
   const quiet = "Closed automatically: no new signal for 72 hours.";
-  for (const source of [
-    "protected-call",
-    "csp",
-    "scraper-alert",
-    "operational-alert",
-  ]) {
+  for (const source of ["protected-call", "csp"]) {
     assertEquals(note(source, "medium", 72), quiet, source);
     assertEquals(note(source, "low", 71), null, source);
     // A person closes these, however long they are quiet.
     assertEquals(note(source, "high", 5000, 1), null, source);
   }
+  // One open alert stands for a problem that lasts, so silence proves nothing.
+  for (const source of ["scraper-alert", "operational-alert"])
+    assertEquals(note(source, "low", 5000, 1), null, source);
+  // A burst of refused calls can be someone trying. A person closes it.
+  const refused = (severity: string) =>
+    automaticCloseNote(
+      { source: "edge-function", severity, last_seen_at: hoursAgo(30) },
+      now,
+      hoursAgo(1),
+      true,
+    );
+  assertEquals([refused("high"), refused("medium")], [null, worked]);
   for (const source of ["edge-function", "cron", "csp"])
     assertEquals(note(source, "critical", 5000, 1), null, source);
   assertEquals(

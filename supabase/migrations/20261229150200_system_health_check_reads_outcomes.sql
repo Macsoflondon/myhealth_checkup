@@ -259,6 +259,9 @@ begin
            'label', 'AI requests: ' || case q.job_type
              when 'ai-human-context' then 'test finder'
              when 'hidden-gap-detector' then 'gap detector'
+             when 'site-assistant' then 'site assistant'
+             when 'ai-test-mapper' then 'test mapper'
+             when 'os-ai-briefing' then 'Command centre briefing'
              else q.job_type end,
            'ok', q.success,
            'counts', coalesce(q.cause in ('not_configured', 'out_of_credits', 'access_denied'), false) or q.previous_failed,
@@ -266,19 +269,27 @@ begin
            'detail', case when not q.success then format('The last request, on %s, got no answer from Claude: %s.%s',
              to_char(q.created_at at time zone 'Europe/London', 'DD/MM/YYYY HH24:MI'),
              case q.cause
-               when 'not_configured' then 'no API key is set'
-               when 'out_of_credits' then 'the Anthropic account has no credit left'
-               when 'access_denied' then 'Anthropic refused the API key'
-               when 'rate_limited' then 'Anthropic limited the number of requests'
-               when 'overloaded' then 'Anthropic was overloaded'
+               when 'not_configured' then 'no AI key is set'
+               -- Calls go through Lovable unless the owner set his own key.
+               when 'out_of_credits' then case q.route when 'anthropic'
+                 then 'the Anthropic account has no credit left'
+                 else 'the Lovable workspace has no AI credits left' end
+               when 'access_denied' then case q.route when 'anthropic'
+                 then 'Anthropic refused the API key'
+                 else 'the Lovable AI service refused the key' end
+               when 'rate_limited' then 'the AI service limited the number of requests'
+               when 'overloaded' then 'the AI service was overloaded'
                when 'timeout' then 'the answer took too long'
-               when 'network' then 'Anthropic could not be reached'
+               when 'network' then 'the AI service could not be reached'
+               when 'service_error' then 'the AI service returned an error'
+               when 'bad_request' then 'the AI service rejected the request'
+               when 'invalid_output' then 'the answer was not in the expected format'
                else coalesce(q.cause, 'no cause was recorded') end,
              case when q.error_type = 'ai_fallback_used' then ' The visitor got the keyword result.' else '' end) end)), '[]')
     into v_more
   from (
     select a.job_type, a.success, a.error_type, a.created_at,
-           a.metadata ->> 'failure' as cause,
+           a.metadata ->> 'failure' as cause, a.metadata ->> 'route' as route,
            coalesce(not lead(a.success) over w, false) as previous_failed,
            row_number() over w as rn
     from public.ai_operation_logs a
@@ -353,11 +364,16 @@ begin
       and exists (select 1 from public.alert_deliveries)
       and not exists (select 1 from public.alert_deliveries d where d.created_at >= h.handed)
     union all
+    -- One that did not go since the last run, else the newest one: a good email
+    -- in the same minute must not hide a lost one. The subject says what was
+    -- lost, because the lost alert is not sent again before its reminder.
     select d.outcome = 'sent',
-           case when d.outcome <> 'sent' then format('The last alert email, on %s, did not go: %s',
+           case when d.outcome <> 'sent' then format('The alert "%s", on %s, did not go: %s', d.subject,
              to_char(d.created_at at time zone 'Europe/London', 'DD/MM/YYYY HH24:MI'),
              coalesce(d.error, 'no reason was recorded.')) end, 2
-    from (select * from public.alert_deliveries order by created_at desc limit 1) d
+    from (select * from public.alert_deliveries a
+           order by (a.outcome <> 'sent' and a.created_at > v_now - interval '11 minutes') desc,
+                    a.created_at desc limit 1) d
     order by place limit 1
   ) q;
   v_results := v_results || coalesce(v_more, '[]');

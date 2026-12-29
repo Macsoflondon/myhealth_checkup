@@ -239,16 +239,28 @@ export function dropResolvedSignals(
 
 // An incident closes by itself once its cause has stopped. Until 29/12/2026
 // nothing closed one, so eight incidents about calls refused before 28/12/2026
-// stayed open. Critical ones, and high ones that are not about our own
-// functions and jobs, always wait for a person.
+// stayed open. Critical ones, and high ones that are not about a fault in our
+// own functions and jobs, always wait for a person. A burst of refused calls is
+// one of those: it can be someone trying the door.
 
 const HOUR_MS = 3_600_000;
 /** Our own function or job: quiet this long, and it has worked since. */
 export const WORKED_QUIET_HOURS = 24;
-/** Any other source, medium or lower. */
+/** Refused protected calls and CSP reports, medium or lower. */
 export const QUIET_HOURS = 72;
 /** Our own function or job that nothing has called since. Twice a weekly job's gap. */
 export const UNCALLED_QUIET_HOURS = 14 * 24;
+
+/**
+ * Sources where each occurrence is a new signal, so silence means it stopped.
+ * A scraper or operational alert is one row that stays open while the problem
+ * lasts, with nothing new to see: its incident closes when that row does, or by
+ * hand.
+ */
+const QUIET_MEANS_STOPPED: ReadonlySet<string> = new Set([
+  "protected-call",
+  "csp",
+]);
 
 export interface QuietIncident {
   source: string;
@@ -262,18 +274,21 @@ export const isOwnWork = (source: string): boolean =>
 
 /**
  * The note an incident is closed with, or null when it stays open. workedAt is
- * the last time the function or job finished without an error.
+ * the last time the function or job finished without an error, refusedCalls
+ * whether a call behind the incident was refused (401 or 403).
  */
 export function automaticCloseNote(
   incident: QuietIncident,
   now: number,
   workedAt: string | null,
+  refusedCalls = false,
 ): string | null {
   const lastSeen = Date.parse(incident.last_seen_at);
   const quietHours = (now - lastSeen) / HOUR_MS;
   if (!Number.isFinite(quietHours) || incident.severity === "critical")
     return null;
   if (isOwnWork(incident.source)) {
+    if (incident.severity === "high" && refusedCalls) return null;
     const worked = workedAt === null ? Number.NaN : Date.parse(workedAt);
     if (worked > lastSeen)
       return quietHours >= WORKED_QUIET_HOURS
@@ -283,7 +298,9 @@ export function automaticCloseNote(
       ? "Closed automatically: nothing new for 14 days, and nothing has called it since."
       : null;
   }
-  return incident.severity !== "high" && quietHours >= QUIET_HOURS
+  return QUIET_MEANS_STOPPED.has(incident.source) &&
+    incident.severity !== "high" &&
+    quietHours >= QUIET_HOURS
     ? `Closed automatically: no new signal for ${QUIET_HOURS} hours.`
     : null;
 }
