@@ -1,5 +1,6 @@
--- DRAFT for the owner's review. Not applied. Do not copy into supabase/migrations before approval:
--- the GitHub integration applies new files there to the live database.
+-- Approved by the owner on 29/12/2026 as migration 20261229092700.
+-- Final file: supabase/migrations/20261229092700_protect_account_access_and_sharing_history.sql.
+-- GitHub integration applies it after the commit reaches GitHub; live verification is separate.
 -- Tested on a throwaway local database: scripts/sql-tests/run-account-access.sh.
 --
 -- 1. A suspended account can no longer edit its profile.

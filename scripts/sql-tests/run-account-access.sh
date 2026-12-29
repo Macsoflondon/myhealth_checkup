@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks docs/access-rules-review-2026-12-29.sql on a throwaway database.
+# Checks migration 20261229092700 on a throwaway database.
 # Needs a disposable PostgreSQL server; never point it at a real project.
 #   PGHOST=/tmp PGPORT=5432 PGUSER=postgres bash scripts/sql-tests/run-account-access.sh
 set -euo pipefail

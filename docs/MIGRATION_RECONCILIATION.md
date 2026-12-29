@@ -348,6 +348,22 @@ Before this commit the repository and production held the same 536 versions (md5
 `0680d600df2eee4e4fa499f5afe91b45`). Test: `scripts/sql-tests/run-feed-list.sh`. Review:
 `docs/price-sync-feed-list-review-2026-12-28.md`.
 
+## Update, 29 December 2026: approved account access and sharing-history rules
+
+- **New migration `20261229092700` protect_account_access_and_sharing_history.** Promotes
+  `docs/access-rules-review-2026-12-29.sql`, explicitly approved by the owner, with its
+  executable SQL and rollback unchanged. Active accounts retain profile edits and organisation
+  access; suspended accounts lose both. Sharing history is set by the database, owners may revoke
+  once but cannot erase history, and export-job updates remain server-only.
+- **Handoff only:** the agent has not applied this migration to live. The Supabase GitHub
+  integration applies it after the commit reaches GitHub; live verification follows separately.
+  No existing migration, existing row or biomarker key is changed.
+- **Test input:** `scripts/sql-tests/account-access.test.sql` now loads the final migration,
+  through `scripts/sql-tests/run-account-access.sh`, on a throwaway database.
+- **Verification:** all 17 SQL scenarios and 1,613 unit tests passed; secrets, RLS/grants,
+  local migration inventory and automatic compilation checks passed. The approved executable
+  SQL and commented rollback match the prior draft byte for byte.
+
 ## The numbers
 
 Measured 14 September 2026 against `supabase_migrations.schema_migrations`

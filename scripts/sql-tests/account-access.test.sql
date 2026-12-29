@@ -1,4 +1,4 @@
--- Stand-ins plus scenario checks for docs/access-rules-review-2026-12-29.sql.
+-- Stand-ins plus scenario checks for migration 20261229092700.
 -- Run through run-account-access.sh only. Never load into a real project.
 \set ON_ERROR_STOP 1
 do $$ begin create role anon nologin; exception when duplicate_object then null; end $$;
@@ -51,7 +51,7 @@ insert into user_profiles values (:'me', 'A', 'active');
 insert into organisations values (:'me', 'Clinic'), ('00000000-0000-0000-0000-00000000000f', 'Other');
 insert into organisation_members values (:'me', :'me');
 
-\i docs/access-rules-review-2026-12-29.sql
+\i supabase/migrations/20261229092700_protect_account_access_and_sharing_history.sql
 
 create function public.check_is(ok boolean, label text) returns void language plpgsql as $$
 begin
