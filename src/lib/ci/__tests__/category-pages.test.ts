@@ -8,8 +8,11 @@ import {
   SLUG_TO_DB_CATEGORIES,
   SLUG_TO_NAME_FILTER,
   categoryListingFilter,
+  excludedNamePattern,
+  viewCategory,
 } from "@/constants/categories";
 import { getCategoryContent } from "@/data/categoryContent";
+import { COMPARE_PANELS } from "@/lib/comparePanels";
 import { LISTING_CATEGORIES } from "@/services/public-listing-prefetch";
 
 /**
@@ -18,14 +21,13 @@ import { LISTING_CATEGORIES } from "@/services/public-listing-prefetch";
  * review's own list to it, so a page cannot be promised that lists nothing.
  */
 const MIGRATIONS = "supabase/migrations";
-const migration = readFileSync(
-  join(
-    MIGRATIONS,
-    readdirSync(MIGRATIONS).find((file) =>
-      file.endsWith("_category_pages_and_confirmed_tests.sql"),
-    ) ?? "",
-  ),
-  "utf8",
+const files = readdirSync(MIGRATIONS).sort();
+const readMigration = (file: string) =>
+  readFileSync(join(MIGRATIONS, file), "utf8");
+const migration = readMigration(
+  files.find((file) =>
+    file.endsWith("_category_pages_and_confirmed_tests.sql"),
+  ) ?? "",
 );
 
 const sqlStrings = (line: string): string[] =>
@@ -126,6 +128,72 @@ describe("category pages", () => {
   it("each label is one the site can turn back into its category", () => {
     const known = Object.values(SLUG_TO_DB_CATEGORIES).flat();
     for (const { label } of pages) expect(known).toContain(label);
+  });
+
+  it("the listing view's own spelling of each category is the one the site asks for", () => {
+    const view = files
+      .map(readMigration)
+      .filter((sql) => sql.includes("as category_primary"))
+      .at(-1)!;
+    const cases = view
+      .slice(0, view.indexOf("end as category_primary"))
+      .split("case lower(coalesce(canonical_category, ''))")
+      .at(-1)!;
+    const renamed = Object.fromEntries(
+      [...cases.matchAll(/when '([^']+)' then '([^']+)'/g)].map((m) => [
+        m[1],
+        m[2],
+      ]),
+    );
+    expect(renamed["gut"]).toBe("gut-health");
+    for (const slug of slugs)
+      expect(viewCategory(slug)).toBe(renamed[slug] ?? slug);
+    const spelled = slugs.map(viewCategory);
+    for (const [name, panel] of Object.entries(COMPARE_PANELS))
+      for (const canonical of panel.canonicals ?? [])
+        expect(spelled, name).toContain(canonical);
+  });
+
+  it("the women's and men's addresses list the tests named for them, and only those", () => {
+    const found = (name: string, words: readonly string[]) =>
+      words.some((word) => name.toLowerCase().includes(word));
+    // Postgres \m (start of a word) is \b before a letter in JavaScript.
+    const left = (name: string, words: readonly string[] = []) =>
+      words.some((word) =>
+        new RegExp(excludedNamePattern(word).replace("\\m", "\\b"), "i").test(
+          name,
+        ),
+      );
+    const listed = (address: string): string[] => {
+      const filter = SLUG_TO_NAME_FILTER[address]!;
+      return csv
+        .filter(
+          ([, , name, , after]) =>
+            filter.canonicals!.includes(after!) &&
+            found(name!, filter.includeNames) &&
+            !left(name!, filter.excludeNames),
+        )
+        .map(([, , name]) => name!);
+    };
+    const named = (pattern: RegExp) =>
+      csv.map(([, , name]) => name!).filter((name) => pattern.test(name));
+
+    for (const [address, own, other] of [
+      ["female-hormones", /\bfemale hormone/i, /\bmale\b/i],
+      ["female-hormone-tests", /\bfemale hormone/i, /\bmale\b/i],
+      ["female-fertility", /\bfemale fertility/i, /\bmale\b/i],
+      ["female-fertility-tests", /\bfemale fertility/i, /\bmale\b/i],
+      ["male-hormones", /\bmale hormone/i, /\bfemale\b/i],
+      ["male-fertility", /\bmale fertility/i, /\bfemale\b/i],
+    ] as const) {
+      const tests = listed(address);
+      expect(named(own).length, address).toBeGreaterThan(1);
+      expect(tests, address).toEqual(expect.arrayContaining(named(own)));
+      expect(
+        tests.filter((name) => other.test(name)),
+        address,
+      ).toEqual([]);
+    }
   });
 
   it("the confirmed tests are exactly the reviewed list", () => {

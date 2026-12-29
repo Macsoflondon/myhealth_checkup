@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { getSupportedProviderIds } from "@/constants/providers";
 import {
   categoryListingFilter,
+  excludedNamePattern,
   getCategorySearchTerms,
   getNameFilterForSlug,
 } from "@/constants/categories";
@@ -84,7 +85,7 @@ export class TestQueryBuilder {
         query = query.or(orConditions);
         if (nameFilter.excludeNames) {
           for (const ex of nameFilter.excludeNames) {
-            query = query.not("test_name", "ilike", `%${escapeIlike(ex)}%`);
+            query = query.not("test_name", "imatch", excludedNamePattern(ex));
           }
         }
       } else {

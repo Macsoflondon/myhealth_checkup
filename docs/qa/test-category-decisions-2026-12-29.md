@@ -4,27 +4,27 @@ Every listed test, and the 26 tests the price syncs are about to add, was read b
 
 202 of the 739 listed tests move: Medichecks 97, Clinilabs 40, Lola Health 28, Medical Diagnosis 16, Randox 10, London Medical Laboratory 6, Goodbody Clinic 4, EDGE 1.
 
-| Category | Public page | Before | After | About to be added |
-| --- | --- | ---: | ---: | ---: |
-| general-health | `/wellness` | 190 | 170 | 6 |
-| vitamins | `/tests/vitamins` | 78 | 87 | 4 |
-| sexual-health | `/compare?category=sexual-health` | 57 | 64 | 0 |
-| mens-health | `/tests/mens-health` | 45 | 46 | 3 |
-| heart | `/tests/heart` | 45 | 41 | 1 |
-| fertility | `/fertility-tests` | 31 | 41 | 3 |
-| womens-health | `/tests/womens-health` | 34 | 39 | 3 |
-| cancer-screening | `/tests/cancer` | 36 | 38 | 1 |
-| thyroid | `/tests/thyroid` | 49 | 37 | 0 |
-| hormones | `/tests/hormones` | 54 | 36 | 0 |
-| sports-performance | `/sports-performance` | 24 | 27 | 0 |
-| allergy-testing | `/wellness?subcategory=allergy` | 19 | 26 | 3 |
-| gut | `/tests/gut` | 30 | 22 | 1 |
-| liver | `/wellness?subcategory=liver` | 9 | 22 | 0 |
-| diabetes | `/tests/diabetes` | 16 | 22 | 0 |
-| kidney-health | `/wellness?subcategory=kidney` | 7 | 16 | 0 |
-| genetic-testing | `/compare?category=genetic-testing` | 3 | 5 | 1 |
-| antibody | `none` | 12 | 0 | 0 |
-| Total | | 739 | 739 | 26 |
+| Category           | Public page                         | Before | After | About to be added |
+| ------------------ | ----------------------------------- | -----: | ----: | ----------------: |
+| general-health     | `/wellness`                         |    190 |   170 |                 6 |
+| vitamins           | `/tests/vitamins`                   |     78 |    87 |                 4 |
+| sexual-health      | `/compare?category=sexual-health`   |     57 |    64 |                 0 |
+| mens-health        | `/tests/mens-health`                |     45 |    46 |                 3 |
+| heart              | `/tests/heart`                      |     45 |    41 |                 1 |
+| fertility          | `/fertility-tests`                  |     31 |    41 |                 3 |
+| womens-health      | `/tests/womens-health`              |     34 |    39 |                 3 |
+| cancer-screening   | `/tests/cancer`                     |     36 |    38 |                 1 |
+| thyroid            | `/tests/thyroid`                    |     49 |    37 |                 0 |
+| hormones           | `/tests/hormones`                   |     54 |    36 |                 0 |
+| sports-performance | `/sports-performance`               |     24 |    27 |                 0 |
+| allergy-testing    | `/wellness?subcategory=allergy`     |     19 |    26 |                 3 |
+| gut                | `/tests/gut`                        |     30 |    22 |                 1 |
+| liver              | `/wellness?subcategory=liver`       |      9 |    22 |                 0 |
+| diabetes           | `/tests/diabetes`                   |     16 |    22 |                 0 |
+| kidney-health      | `/wellness?subcategory=kidney`      |      7 |    16 |                 0 |
+| genetic-testing    | `/compare?category=genetic-testing` |      3 |     5 |                 1 |
+| antibody           | `none`                              |     12 |     0 |                 0 |
+| Total              |                                     |    739 |   739 |                26 |
 
 ## How a page was chosen
 

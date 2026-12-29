@@ -1,4 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
+import { viewCategory } from "@/constants/categories";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import {
@@ -225,7 +226,7 @@ export async function getSimilarCatalogueTests(
   const { data, error } = await supabase
     .from("unified_provider_tests")
     .select("*")
-    .eq("category_primary", category)
+    .eq("category_primary", viewCategory(category))
     .order("total_expected_cost", { ascending: true })
     .limit(100);
   if (error) throw error;

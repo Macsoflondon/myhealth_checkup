@@ -10,6 +10,7 @@ import { logger } from "@/lib/logger";
 import { COMPARE_SELECT } from "@/services/queryBuilders/testQueryBuilder";
 import {
   categoryListingFilter,
+  excludedNamePattern,
   getNameFilterForSlug,
 } from "@/constants/categories";
 
@@ -40,7 +41,7 @@ function applyCategoryFilter(
     );
     if (nameFilter.excludeNames) {
       for (const ex of nameFilter.excludeNames) {
-        query = query.not("test_name", "ilike", `%${escapeIlike(ex)}%`);
+        query = query.not("test_name", "imatch", excludedNamePattern(ex));
       }
     }
     return query;

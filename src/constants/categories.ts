@@ -244,9 +244,51 @@ const HORMONE_PANEL_NAMES = [
  */
 export interface SlugNameFilter {
   canonicals?: string[];
+  /** Found anywhere in the test's name. */
   includeNames: string[];
+  /** Found where a word starts, see excludedNamePattern. */
   excludeNames?: string[];
 }
+
+/**
+ * Postgres pattern for a name to leave out. It counts from the start of a word,
+ * because "Female" contains "male": the female addresses hid every test named
+ * "Female Hormone" or "Female Fertility" when any match counted.
+ */
+export const excludedNamePattern = (name: string): string =>
+  `\\m${name.replace(/[^a-z0-9 ]/gi, " ").trim()}`;
+
+const FEMALE_HORMONES: SlugNameFilter = {
+  canonicals: ["womens-health", "hormones", "fertility"],
+  includeNames: [
+    "female hormone",
+    "women",
+    "oestrogen",
+    "estrogen",
+    "estradiol",
+    "progesterone",
+    "fsh",
+    "lh",
+  ],
+  excludeNames: ["male"],
+};
+
+const FEMALE_FERTILITY: SlugNameFilter = {
+  canonicals: ["fertility", "womens-health"],
+  includeNames: [
+    "female fertility",
+    "amh",
+    "müllerian",
+    "mullerian",
+    "ovarian reserve",
+    "progesterone",
+    "day 3 fertility",
+    "female hormone and fertility",
+    "fertility hormones",
+    "fertility profile",
+  ],
+  excludeNames: ["male", "sperm"],
+};
 
 export const SLUG_TO_NAME_FILTER: Record<string, SlugNameFilter> = {
   menopause: {
@@ -257,56 +299,10 @@ export const SLUG_TO_NAME_FILTER: Record<string, SlugNameFilter> = {
     canonicals: ["womens-health", "hormones"],
     includeNames: ["menopause", "perimenopause", "hrt"],
   },
-  "female-hormones": {
-    canonicals: ["womens-health", "hormones"],
-    includeNames: [
-      "female hormone",
-      "women",
-      "oestrogen",
-      "estrogen",
-      "progesterone",
-      "fsh",
-      "lh",
-    ],
-    excludeNames: ["male hormone"],
-  },
-  "female-hormone-tests": {
-    canonicals: ["womens-health", "hormones"],
-    includeNames: [
-      "female hormone",
-      "women",
-      "oestrogen",
-      "estrogen",
-      "progesterone",
-      "fsh",
-      "lh",
-    ],
-    excludeNames: ["male hormone"],
-  },
-  "female-fertility": {
-    canonicals: ["fertility", "womens-health"],
-    includeNames: [
-      "female fertility",
-      "amh",
-      "ovarian reserve",
-      "female hormone and fertility",
-      "fertility hormones",
-      "fertility profile",
-    ],
-    excludeNames: ["male fertility", "sperm"],
-  },
-  "female-fertility-tests": {
-    canonicals: ["fertility", "womens-health"],
-    includeNames: [
-      "female fertility",
-      "amh",
-      "ovarian reserve",
-      "female hormone and fertility",
-      "fertility hormones",
-      "fertility profile",
-    ],
-    excludeNames: ["male fertility", "sperm"],
-  },
+  "female-hormones": FEMALE_HORMONES,
+  "female-hormone-tests": FEMALE_HORMONES,
+  "female-fertility": FEMALE_FERTILITY,
+  "female-fertility-tests": FEMALE_FERTILITY,
   pcos: {
     canonicals: ["womens-health", "hormones"],
     includeNames: ["pcos", "polycystic"],
@@ -318,7 +314,12 @@ export const SLUG_TO_NAME_FILTER: Record<string, SlugNameFilter> = {
   },
   "male-fertility": {
     canonicals: ["fertility", "mens-health"],
-    includeNames: ["male fertility", "sperm"],
+    includeNames: [
+      "male fertility",
+      "male hormone and fertility",
+      "fertility profile - male",
+      "sperm",
+    ],
     excludeNames: ["female"],
   },
   testosterone: {
@@ -331,14 +332,16 @@ export const SLUG_TO_NAME_FILTER: Record<string, SlugNameFilter> = {
   },
   amh: {
     canonicals: ["fertility", "womens-health"],
-    includeNames: [
-      "amh",
-      "anti-müllerian",
-      "anti-mullerian",
-      "ovarian reserve",
-    ],
+    includeNames: ["amh", "müllerian", "mullerian", "ovarian reserve"],
   },
 };
+
+/**
+ * A canonical_category as unified_provider_tests.category_primary spells it.
+ * The view renames one page: gut.
+ */
+export const viewCategory = (canonical: string): string =>
+  canonical === "gut" ? "gut-health" : canonical;
 
 export function getNameFilterForSlug(slug: string): SlugNameFilter | undefined {
   return SLUG_TO_NAME_FILTER[slug.toLowerCase()];
