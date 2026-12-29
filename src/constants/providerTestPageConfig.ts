@@ -26,7 +26,6 @@ export interface ProviderConfig {
   id: string;
   name: string;
   logo: string;
-  turnaround: string;
   badgeText: string;
   features: ProviderFeature[];
   whyChoose: ProviderWhyChoose;
@@ -42,7 +41,6 @@ export const providerConfigs: Record<string, ProviderConfig> = {
     id: "medichecks",
     name: "Medichecks",
     logo: "/lovable-uploads/provider-medichecks-new-v3.webp",
-    turnaround: "3 working days",
     badgeText: "Medichecks Blood Test",
     features: [
       {
@@ -102,7 +100,6 @@ export const providerConfigs: Record<string, ProviderConfig> = {
     id: "goodbody-clinic",
     name: "Goodbody Clinic",
     logo: PROVIDER_LOGO_ASSETS["goodbody-clinic"].src,
-    turnaround: "2-3 working days",
     badgeText: "Goodbody Clinic Blood Test",
     features: [
       {
@@ -161,7 +158,6 @@ export const providerConfigs: Record<string, ProviderConfig> = {
     id: "randox",
     name: "Randox Health",
     logo: PROVIDER_LOGO_ASSETS.randox.src,
-    turnaround: "3-5 working days",
     badgeText: "Randox Health Test",
     // Neutral, attributed copy (23/12/2026): the earlier "state-of-the-art",
     // "cutting-edge" and "world-leading" lines had no named source.
@@ -221,7 +217,6 @@ export const providerConfigs: Record<string, ProviderConfig> = {
     id: "lola-health",
     name: "Lola Health",
     logo: PROVIDER_LOGO_ASSETS["lola-health"].src,
-    turnaround: "2 working days",
     badgeText: "Lola Health Blood Test",
     features: [
       {
@@ -280,7 +275,6 @@ export const providerConfigs: Record<string, ProviderConfig> = {
     id: "london-medical-laboratory",
     name: "London Medical Laboratory",
     logo: PROVIDER_LOGO_ASSETS["london-medical-laboratory"].src,
-    turnaround: "1-2 working days",
     badgeText: "London Medical Laboratory Test",
     features: [
       {
@@ -340,7 +334,6 @@ export const providerConfigs: Record<string, ProviderConfig> = {
     id: "clinilabs",
     name: "Clinilabs",
     logo: PROVIDER_LOGO_ASSETS.clinilabs.src,
-    turnaround: "2-5 working days",
     badgeText: "Clinilabs Blood Test",
     features: [
       {
@@ -398,7 +391,6 @@ export const providerConfigs: Record<string, ProviderConfig> = {
     id: "london-health-company",
     name: "London Health Company",
     logo: PROVIDER_LOGO_ASSETS["london-health-company"].src,
-    turnaround: "2-4 working days",
     badgeText: "London Health Company Blood Test",
     features: [
       {
@@ -452,7 +444,6 @@ export const providerConfigs: Record<string, ProviderConfig> = {
     id: "medical-diagnosis",
     name: "Medical Diagnosis",
     logo: PROVIDER_LOGO_ASSETS["medical-diagnosis"].src,
-    turnaround: "2-5 working days",
     badgeText: "Medical Diagnosis Blood Test",
     features: [
       {
@@ -512,7 +503,6 @@ export const providerConfigs: Record<string, ProviderConfig> = {
     id: "sports-blood-tests",
     name: "EDGE",
     logo: PROVIDER_LOGO_ASSETS["sports-blood-tests"].src,
-    turnaround: "2-3 working days (typical)",
     badgeText: "EDGE blood test",
     features: [
       {

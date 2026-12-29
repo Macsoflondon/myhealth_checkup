@@ -1,7 +1,4 @@
-import {
-  PROVIDER_TURNAROUND_TIMES,
-  PROVIDER_COLLECTION_METHODS,
-} from "@/constants/providers";
+import { PROVIDER_COLLECTION_METHODS } from "@/constants/providers";
 import { describeSampleType } from "@/lib/sampleType";
 
 /**
@@ -32,27 +29,59 @@ export interface AccreditationRowFields {
  * Scraped turnaround text sometimes carries markdown link debris, e.g.
  * "Results in 2 Working Days](https://provider.example/test". Strip anything
  * from the first markdown link tail or bare URL onwards, plus trailing
- * punctuation, so the comparison tables never render scrape artefacts.
+ * punctuation, so the comparison tables never render scrape artefacts. A
+ * bracket goes only when it has no partner: "2 working days (estimated)" stays.
  */
 export const sanitiseTurnaroundText = (
   value: string | null | undefined,
 ): string | null => {
   if (!value) return null;
-  const cleaned = value
-    .split(/\]\(|https?:\/\//)[0]
-    .replace(/[\s\][(),;|-]+$/, "")
-    .trim();
+  const count = (text: string, mark: string) => text.split(mark).length - 1;
+  let cleaned = (value.split(/\]\(|https?:\/\//)[0] ?? "").replace(
+    /\([^()]*$/,
+    "",
+  );
+  for (;;) {
+    cleaned = cleaned.replace(/[\s\][(,;|-]+$/, "");
+    if (!cleaned.endsWith(")") || count(cleaned, "(") >= count(cleaned, ")"))
+      break;
+    cleaned = cleaned.slice(0, -1);
+  }
+  cleaned = cleaned.trim();
   return cleaned.length > 0 ? cleaned : null;
 };
 
-export const resolveTurnaround = (
-  row: TurnaroundRowFields,
-  providerId: string,
-): string =>
+/** Shown when a listing gives no time. A usual time for its provider is a guess. */
+export const TURNAROUND_NOT_STATED = "Not stated";
+
+/** What the listing itself says about its results, never an estimate. */
+export const resolveTurnaround = (row: TurnaroundRowFields): string =>
   sanitiseTurnaroundText(row.turnaround_days_text) ||
   sanitiseTurnaroundText(row.turnaround_raw) ||
-  PROVIDER_TURNAROUND_TIMES[providerId] ||
-  "2-5 days";
+  TURNAROUND_NOT_STATED;
+
+/**
+ * The longest time a text states, in days: "4 hours" is under a day and "1-2
+ * weeks" is 14. Null when it states none. For sorting: show the words.
+ */
+export const turnaroundInDays = (
+  value: string | null | undefined,
+): number | null => {
+  const text = sanitiseTurnaroundText(value);
+  if (!text) return null;
+  if (/\bsame[ -]day\b/i.test(text)) return 0.5;
+  if (/\bnext[ -]day\b/i.test(text)) return 1;
+  const longest = Number(text.match(/\d+(?:\.\d+)?/g)?.at(-1) ?? Number.NaN);
+  if (!(longest > 0)) return null;
+  if (/\bh(?:ou)?rs?\b/i.test(text)) return longest / 24;
+  if (/\bweeks?\b/i.test(text)) return longest * 7;
+  if (/\bmonths?\b/i.test(text)) return longest * 30;
+  return longest;
+};
+
+/** The same for a list sorted fastest first: a test with no stated time is last. */
+export const turnaroundSortDays = (value: string | null | undefined): number =>
+  turnaroundInDays(value) ?? Number.MAX_SAFE_INTEGER;
 
 /**
  * Remove fee wording such as "(phlebotomy fee £21)" from collection text.

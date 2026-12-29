@@ -1,3 +1,4 @@
+import { countLabel } from "@/lib/count-label";
 import { normaliseMedicalAcronyms } from "@/lib/medical-acronyms";
 import { isExcludedListing } from "@/lib/excluded-listings";
 import { isTestAddon } from "@/lib/test-addon-status";
@@ -170,16 +171,38 @@ function collectionDetail(t: UniversalTestData): string {
 function measurementNoun(
   t: UniversalTestData,
   isAllergy: boolean,
-): { plural: string; caption: string } {
+): { singular: string; plural: string; caption: string } {
   const type = (t.measurement_type || "").toLowerCase();
   if (type === "cancers")
-    return { plural: "cancer types", caption: "Screened for" };
+    return {
+      singular: "cancer type",
+      plural: "cancer types",
+      caption: "Screened for",
+    };
   if (type === "conditions")
-    return { plural: "conditions", caption: "Screened for" };
+    return {
+      singular: "condition",
+      plural: "conditions",
+      caption: "Screened for",
+    };
   if (type === "allergens" || isAllergy)
-    return { plural: "allergens", caption: "Allergens" };
-  return { plural: "biomarkers", caption: "Measured" };
+    return {
+      singular: "allergen",
+      plural: "allergens",
+      caption: "Allergens",
+    };
+  return {
+    singular: "biomarker",
+    plural: "biomarkers",
+    caption: "Measured",
+  };
 }
+
+/** "1 biomarker", "12 allergens". */
+const measuredCount = (
+  count: number,
+  { singular, plural }: { singular: string; plural: string },
+): string => countLabel(count, singular, plural);
 
 function toCompareData(t: UniversalTestData): CompareTestData {
   const meta = getProviderMeta(t.provider_id);
@@ -407,7 +430,10 @@ export const UniversalTestDetailModal: React.FC<{
                   normalizeBiomarkers(test.biomarkers_list).length > 0
                     ? describeBiomarkers(test).label
                     : test.biomarker_count != null && test.biomarker_count > 0
-                      ? `${test.biomarker_count} ${measurementNoun(test, isAllergy).plural}`
+                      ? measuredCount(
+                          test.biomarker_count,
+                          measurementNoun(test, isAllergy),
+                        )
                       : `${measurementNoun(test, isAllergy).plural.charAt(0).toUpperCase()}${measurementNoun(test, isAllergy).plural.slice(1)} not published`}
                 </div>
                 <div style={{ color: "rgba(255,255,255,0.5)", fontSize: 12 }}>
@@ -1248,7 +1274,10 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
                 normalizeBiomarkers(test.biomarkers_list).length > 0
                   ? describeBiomarkers(test).label
                   : test.biomarker_count && test.biomarker_count > 0
-                    ? `${test.biomarker_count} ${measurementNoun(test, isAllergy).plural}`
+                    ? measuredCount(
+                        test.biomarker_count,
+                        measurementNoun(test, isAllergy),
+                      )
                     : "Not stated"}
               </span>
               <span className="inline-flex min-w-0 max-w-full items-center gap-1 break-words [&_svg]:shrink-0">

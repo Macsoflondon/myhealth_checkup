@@ -1,3 +1,7 @@
+import {
+  TURNAROUND_NOT_STATED,
+  turnaroundSortDays,
+} from "@/lib/resolve-test-fields";
 import React, { useMemo } from "react";
 import { Helmet } from "react-helmet-async";
 import { Link, useSearchParams } from "@/lib/router-compat";
@@ -66,11 +70,6 @@ const cleanName = (name: string) =>
     .replace(/\s+for Enhanced Health$/i, "")
     .replace(/\s*\| Book Online today$/i, "");
 
-const parseTurnaroundDays = (turnaround: string): number => {
-  const match = turnaround.match(/(\d+)/);
-  return match ? parseInt(match[1], 10) : 5;
-};
-
 const toCategoryTestItem = (test: AtHomeTest): CategoryTestItem => {
   const tag = test.category || "General Health";
   // This page is about home kits, so the kit price leads.
@@ -88,8 +87,8 @@ const toCategoryTestItem = (test: AtHomeTest): CategoryTestItem => {
     routes,
     priceNum: headline.amount ?? 0,
     price: `${headline.text} (${headline.shortLabel})`,
-    turnaround: test.turnaround_days_text || "2–5 days",
-    turnaroundDays: parseTurnaroundDays(test.turnaround_days_text || "5"),
+    turnaround: test.turnaround_days_text || TURNAROUND_NOT_STATED,
+    turnaroundDays: turnaroundSortDays(test.turnaround_days_text),
     biomarkerCount: test.biomarker_count || biomarkers.length || 0,
     title: cleanName(test.test_name),
     desc:

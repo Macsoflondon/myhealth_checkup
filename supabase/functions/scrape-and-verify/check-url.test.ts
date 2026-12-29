@@ -53,7 +53,7 @@ Deno.test("timeouts and network errors are inconclusive", async () => {
 });
 
 Deno.test(
-  "a 503 on HEAD and GET stays inconclusive; a 404 is broken at once",
+  "a 503 on HEAD and GET stays inconclusive; a 404 is broken once GET agrees",
   async () => {
     const methods: string[] = [];
     const server = await checkUrl(PRODUCT, (_input, init) => {
@@ -69,26 +69,34 @@ Deno.test(
     });
     assertEquals(
       [calls, gone.ok, gone.inconclusive ?? false],
-      [1, false, false],
+      [2, false, false],
     );
+    // Some hosts answer 404 to HEAD for a page that exists.
+    const headOnly = await checkUrl(PRODUCT, (_input, init) =>
+      Promise.resolve(respond(init?.method === "HEAD" ? 404 : 206)),
+    );
+    assertEquals(headOnly.ok, true);
   },
 );
 
 Deno.test(
   "a Shopify feed with no products is not a complete catalogue",
   async () => {
-    const catalogue = await readShopifyCatalogue("https://lolahealth.com", {
-      deadline: Date.now() + 5000,
-      staggerStartMs: 0,
-      staggerMaxMs: 0,
-      now: Date.now,
-      sleep: () => Promise.resolve(),
-      fetchPage: () =>
-        Promise.resolve({
-          response: Response.json({ products: [] }),
-          hit429: false,
-        }),
-    });
+    const catalogue = await readShopifyCatalogue(
+      "https://londonhealthcompany.co.uk",
+      {
+        deadline: Date.now() + 5000,
+        staggerStartMs: 0,
+        staggerMaxMs: 0,
+        now: Date.now,
+        sleep: () => Promise.resolve(),
+        fetchPage: () =>
+          Promise.resolve({
+            response: Response.json({ products: [] }),
+            hit429: false,
+          }),
+      },
+    );
     assertEquals(
       [catalogue.complete, catalogue.empty, catalogue.handles.size],
       [false, true, 0],
@@ -109,8 +117,8 @@ Deno.test(
     const pages: string[] = [];
     const row = (id: string) => ({
       id,
-      provider_id: "lola-health",
-      url: `https://lolahealth.com/products/${id}`,
+      provider_id: "london-health-company",
+      url: `https://londonhealthcompany.co.uk/products/${id}`,
       test_name: id,
       url_verified_at: null,
     });
@@ -131,6 +139,8 @@ Deno.test(
         if (url.pathname.endsWith("scraper_alerts")) {
           if (req.method === "GET") {
             const message = url.searchParams.get("message") ?? "";
+            // The look for alerts to close at the end names no message.
+            if (!message) return Response.json([]);
             lookups.push(message);
             assertEquals(url.searchParams.get("acknowledged"), "eq.false");
             assertEquals(url.searchParams.get("alert_type"), "eq.broken_url");
@@ -177,14 +187,13 @@ Deno.test(
         ok: number;
         broken: number;
         inconclusive: number;
-        summary: Record<string, { method: string; catalogueComplete: boolean }>;
+        summary: Record<string, { method: string }>;
       };
       assertEquals(
         [details.ok, details.broken, details.inconclusive],
         [1, 2, 1],
       );
-      assertEquals(details.summary["lola-health"]?.method, "http");
-      assertEquals(details.summary["lola-health"]?.catalogueComplete, false);
+      assertEquals(details.summary["london-health-company"]?.method, "http");
     } finally {
       globalThis.fetch = originalFetch;
     }

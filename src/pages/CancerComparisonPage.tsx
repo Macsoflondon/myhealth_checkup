@@ -1,3 +1,4 @@
+import { countLabel } from "@/lib/count-label";
 import { priceHeadline } from "@/lib/collection-routes";
 import { openAffiliateUrl } from "@/lib/affiliate/affiliate-tracking";
 import { canBookDirect } from "@/lib/booking-link-state";
@@ -317,13 +318,11 @@ export default function CancerComparisonPage() {
                           <div className="flex flex-wrap gap-2 mb-4 text-xs">
                             <Badge variant="outline">
                               {test.biomarkerCount != null
-                                ? `${test.biomarkerCount} biomarkers`
+                                ? countLabel(test.biomarkerCount, "biomarker")
                                 : "Biomarkers not stated"}
                             </Badge>
                             <Badge variant="outline">
-                              {test.turnaroundDays != null
-                                ? `${test.turnaroundDays} day${test.turnaroundDays !== 1 ? "s" : ""}`
-                                : "Turnaround not stated"}
+                              {test.turnaround || "Turnaround not stated"}
                             </Badge>
                             {test.gpConsultationIncluded && (
                               <Badge className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300">

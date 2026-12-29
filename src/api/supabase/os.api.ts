@@ -1,12 +1,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { edgeInvoke } from "@/lib/edgeInvoke";
+import type { OsRange } from "@/lib/os/range";
 import type {
   ClicksSummary,
-  OsBriefResponse,
   OsFact,
   OsInsightInput,
   OsStatusResponse,
+  OsStoredBrief,
   OsSyncResponse,
   OsTestResponse,
   PluginSettingsRow,
@@ -123,9 +124,11 @@ export function testPlugin(plugin: string): Promise<OsTestResponse> {
   return invoke<OsTestResponse>({ action: "test", plugin });
 }
 
-export function fetchBriefing(
+/** Asks Claude for a briefing and stores it. Uses AI credits. */
+export function writeBriefing(
+  range: OsRange,
   facts: OsFact[],
   insights: OsInsightInput[],
-): Promise<OsBriefResponse> {
-  return invoke<OsBriefResponse>({ action: "brief", facts, insights });
+): Promise<OsStoredBrief> {
+  return invoke<OsStoredBrief>({ action: "brief", range, facts, insights });
 }

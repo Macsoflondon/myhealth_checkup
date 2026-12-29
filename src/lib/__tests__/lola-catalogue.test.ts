@@ -13,7 +13,6 @@ import {
 } from "../../../supabase/functions/_shared/scrape/lola-catalogue";
 import { collectionRoutes } from "@/lib/collection-routes";
 import { displayBiomarkerCount } from "@/lib/resolve-test-fields";
-import { PROVIDER_TURNAROUND_TIMES } from "@/constants/providers";
 import { detailedProviders } from "@/data/compare/detailedProviders";
 
 const EXPECTED_COUNTS: Record<string, number> = {
@@ -77,7 +76,6 @@ describe("Lola turnaround", () => {
   });
 
   it("provider-level values match the product pages", () => {
-    expect(PROVIDER_TURNAROUND_TIMES["lola-health"]).toBe("2 working days");
     const lola = detailedProviders.find((p) => p.id === "lola-health");
     expect(lola?.turnaroundTime).toBe(
       "2 working days (3-4 weeks for epigenetic and gut microbiome tests)",

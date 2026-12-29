@@ -2,9 +2,13 @@
 // Refreshes every live comparison panel from the canonical provider_tests rows.
 // Panel prices must be method-specific expected totals, not the first raw £ price
 // scraped from a provider page.
+// It answers 500 when a panel could not be saved, and changes nothing when the
+// list of tests came back empty: every row would look delisted.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { corsHeaders } from "../_shared/cors.ts";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
+
+const PAGE_SIZE = 1000;
 
 type Row = {
   name: string;
@@ -192,95 +196,131 @@ function findProviderTest(
 
 Deno.serve(
   withInvocationLog("refresh-live-comparison-panels", async (req) => {
-  if (req.method === "OPTIONS")
-    return new Response("ok", { headers: corsHeaders });
+    if (req.method === "OPTIONS")
+      return new Response("ok", { headers: corsHeaders });
 
-  const url = Deno.env.get("SUPABASE_URL")!;
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const url = Deno.env.get("SUPABASE_URL")!;
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
-  // Auth: service-role bearer only (called by pg_cron / internal jobs).
-  const authHeader = req.headers.get("Authorization") ?? "";
-  if (authHeader !== `Bearer ${serviceKey}`) {
-    return new Response(JSON.stringify({ error: "Unauthorized" }), {
-      status: 401,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    // Auth: service-role bearer only (called by pg_cron / internal jobs).
+    const authHeader = req.headers.get("Authorization") ?? "";
+    if (authHeader !== `Bearer ${serviceKey}`) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const supabase = createClient(url, serviceKey, {
+      auth: { persistSession: false },
     });
-  }
 
-  const supabase = createClient(url, serviceKey, {
-    auth: { persistSession: false },
-  });
+    const { data: panels, error } = await supabase
+      .from("live_comparison_panels")
+      .select("id, slug, rows");
 
-  const { data: panels, error } = await supabase
-    .from("live_comparison_panels")
-    .select("id, slug, rows");
+    if (error) {
+      return new Response(JSON.stringify({ error: error.message }), {
+        status: 500,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
-  if (error) {
-    return new Response(JSON.stringify({ error: error.message }), {
-      status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
-  }
+    // The database returns at most 1,000 rows at a time.
+    const providerTests: ProviderTest[] = [];
+    for (let from = 0; ; from += PAGE_SIZE) {
+      const { data: tests, error: testsError } = await supabase
+        .from("provider_tests")
+        .select(
+          "provider_id, test_name, price, url, collection_method, collection_fee_type, collection_fee_amount, clinical_review_type, clinical_review_fee, home_kit_available, clinic_visit_available",
+        )
+        .eq("is_active", true)
+        .not("price", "is", null)
+        .order("id")
+        .range(from, from + PAGE_SIZE - 1);
+      if (testsError) {
+        return new Response(JSON.stringify({ error: testsError.message }), {
+          status: 500,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      providerTests.push(...((tests ?? []) as ProviderTest[]));
+      if (!tests || tests.length < PAGE_SIZE) break;
+    }
+    if (providerTests.length === 0) {
+      return new Response(
+        JSON.stringify({
+          error: "No listed test was found, so no panel was changed.",
+        }),
+        {
+          status: 500,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        },
+      );
+    }
 
-  const { data: tests, error: testsError } = await supabase
-    .from("provider_tests")
-    .select(
-      "provider_id, test_name, price, url, collection_method, collection_fee_type, collection_fee_amount, clinical_review_type, clinical_review_fee, home_kit_available, clinic_visit_available",
-    )
-    .eq("is_active", true)
-    .not("price", "is", null)
-    .limit(5000);
+    const summary: Array<{
+      slug: string;
+      updated: number;
+      total: number;
+      removed: number;
+    }> = [];
+    const notSaved: string[] = [];
 
-  if (testsError) {
-    return new Response(JSON.stringify({ error: testsError.message }), {
-      status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
-  }
-
-  const providerTests = (tests ?? []) as ProviderTest[];
-  const summary: Array<{
-    slug: string;
-    updated: number;
-    total: number;
-    removed: number;
-  }> = [];
-
-  for (const panel of panels ?? []) {
-    const rows = sanitiseRows((panel.rows as Row[]) ?? []);
-    const panelMethod = rows
-      .map(normaliseMethod)
-      .find((method): method is "at_home" | "clinic" => method !== null);
-    let updated = 0;
-    const newRows: Row[] = [];
-    for (const row of rows) {
-      if (!panelMethod) continue;
-      const sourceTest = findProviderTest(row, providerTests);
-      const total = sourceTest ? expectedTotal(sourceTest, panelMethod) : null;
-      if (total !== null) {
-        const price = formatPrice(total);
-        if (price !== row.price) updated++;
-        newRows.push({ ...row, price });
+    for (const panel of panels ?? []) {
+      const rows = sanitiseRows((panel.rows as Row[]) ?? []);
+      const panelMethod = rows
+        .map(normaliseMethod)
+        .find((method): method is "at_home" | "clinic" => method !== null);
+      let updated = 0;
+      const newRows: Row[] = [];
+      for (const row of rows) {
+        if (!panelMethod) continue;
+        const sourceTest = findProviderTest(row, providerTests);
+        const total = sourceTest
+          ? expectedTotal(sourceTest, panelMethod)
+          : null;
+        if (total !== null) {
+          const price = formatPrice(total);
+          if (price !== row.price) updated++;
+          newRows.push({ ...row, price });
+          continue;
+        }
+        // Drop rows whose source test is no longer an active listing.
+        if (!sourceTest && normaliseText(row.sourceTestName) !== "") continue;
+        newRows.push(row);
+      }
+      const { error: saveError } = await supabase
+        .from("live_comparison_panels")
+        .update({ rows: newRows, last_scraped_at: new Date().toISOString() })
+        .eq("id", panel.id);
+      if (saveError) {
+        console.error("panel could not be saved", panel.slug, saveError.code);
+        notSaved.push(panel.slug);
         continue;
       }
-      // Drop rows whose source test is no longer an active listing.
-      if (!sourceTest && normaliseText(row.sourceTestName) !== "") continue;
-      newRows.push(row);
+      summary.push({
+        slug: panel.slug,
+        updated,
+        total: newRows.length,
+        removed: rows.length - newRows.length,
+      });
     }
-    await supabase
-      .from("live_comparison_panels")
-      .update({ rows: newRows, last_scraped_at: new Date().toISOString() })
-      .eq("id", panel.id);
-    summary.push({
-      slug: panel.slug,
-      updated,
-      total: newRows.length,
-      removed: rows.length - newRows.length,
-    });
-  }
 
-  return new Response(JSON.stringify({ success: true, summary }), {
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
+    return new Response(
+      JSON.stringify(
+        notSaved.length > 0
+          ? {
+              success: false,
+              error: `${notSaved.length} of ${panels?.length ?? 0} comparison panels could not be saved: ${notSaved.join(", ")}.`,
+              summary,
+            }
+          : { success: true, summary },
+      ),
+      {
+        status: notSaved.length > 0 ? 500 : 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      },
+    );
   }),
 );

@@ -7,6 +7,7 @@ import {
   RecommendationResults,
   type AIAnalysisResult,
 } from "@/components/ai/RecommendationEngine";
+import { AiNotice } from "@/components/ai/ai-notice";
 import { trackFunnelEvent } from "@/lib/funnelTracking";
 import { type QuizNodeId } from "@/lib/quiz/quiz-node-ids";
 
@@ -1519,11 +1520,11 @@ const AnalysingState = () => {
           className="text-xl font-bold text-[#081129] mb-2"
           style={{ fontFamily: "'Montserrat', sans-serif" }}
         >
-          Clinically analysing your results{".".repeat(dots)}
+          Finding your tests{".".repeat(dots)}
         </h3>
         <p className="text-[#081129]/60 text-sm max-w-sm mx-auto">
-          Cross-referencing your profile with our accredited provider database
-          to find your best-matched options.
+          We are matching your answers with tests from every provider we
+          compare. This takes a few seconds.
         </p>
       </div>
       <div className="w-64 h-1.5 bg-[#081129]/10 rounded-full overflow-hidden">
@@ -1625,9 +1626,8 @@ const AdditionalContextStep = ({
         Add as much information as you can to get a better result.
       </p>
       <p className="text-brand-navy/70 text-sm max-w-xl mx-auto">
-        Help our AI provide more personalised recommendations. The more you tell
-        us, the better it can search the tests from all our providers and
-        suggest the ones that fit you.
+        The more you tell us, the better we can match you with tests from all
+        the providers we compare.
       </p>
     </div>
 
@@ -1654,7 +1654,7 @@ const AdditionalContextStep = ({
         value={userContext}
         onChange={(e) => onContextChange(e.target.value)}
         maxLength={MAX_CONTEXT_LENGTH}
-        aria-describedby="specific-concerns-help"
+        aria-describedby="specific-concerns-help specific-concerns-notice"
         placeholder="E.g. I have felt very tired for three months. I do not eat meat. My dad has high cholesterol. I want to check my iron and vitamins."
         className="w-full min-h-[160px] p-4 rounded-xl border-2 border-[#081129]/12 bg-white text-[#081129] text-sm placeholder:text-[#081129]/40 focus:border-[#22c0d4] focus:ring-2 focus:ring-[#22c0d4]/20 outline-none transition-all resize-y"
         style={{ fontFamily: "'Montserrat', sans-serif" }}
@@ -1663,10 +1663,7 @@ const AdditionalContextStep = ({
         id="specific-concerns-help"
         className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-brand-navy/70"
       >
-        <span>
-          You can skip this. Please do not add your name, address or contact
-          details.
-        </span>
+        <span>You can skip this.</span>
         <span aria-live="polite" className="font-medium tabular-nums">
           {formatCount(userContext.length)} of {formatCount(MAX_CONTEXT_LENGTH)}{" "}
           characters used
@@ -1675,6 +1672,7 @@ const AdditionalContextStep = ({
             : ""}
         </span>
       </div>
+      <AiNotice id="specific-concerns-notice" />
     </div>
 
     <div className="flex flex-col sm:flex-row items-center gap-3 pt-2">

@@ -31,6 +31,7 @@ Owner-applied migration `20261127213546_mhc_edge_price_sync_schedule.sql` is cop
 ### Changes on 27/11/2026 (platform screening)
 
 - `blog-aggregate`: one entity decoder shared with the site, EDGE (`sports-blood-tests`) edge-index articles, a repair pass for stored titles and excerpts that still hold entities, and article pages fetched only for posts not yet stored with an image and summary. The backfill pass covers recent posts only, so a run no longer meets Shopify rate limits.
+  - Known gaps on 29/12/2026, reported by the health check `provider_blogs`. Lola Health left Shopify: `/blogs/longevity.atom` now returns a web page, so nothing has been read since 07/12/2026. Its articles are in `https://lolahealth.com/sitemap.xml` under `/blogs/longevity/`, each with a `datePublished` in its JSON-LD. A `sitemap-og` source would work once it reads that date (never today's date or `lastmod`) and asks one page at a time, 1.5 seconds apart. London Health Company's feed is valid but has held no article since 21/12/2026.
 - `provider-test-image-sync`: the sync secret moved from `?secret=` to the `x-mhc-sync-secret` header, checked by the shared `mhc-auth.ts`. A URL that carries `secret` is refused with 401.
 - `landing-signup`: the rate-limit address now comes from `_shared/client-ip.ts`, which trusts only the validated edge header, not a caller-supplied forwarding list.
 
@@ -42,11 +43,11 @@ Deployed automatically when the Part 14 commit reached `main` (27/11/2026 21:16 
 
 - The `mhc-*` functions and `randox-kit-images` accept the sync secret only in the `x-mhc-sync-secret` header. A request whose URL carries `secret` gets 401, even with a correct header. The sync-secret step 3 live checks confirmed: a wrong header and `?secret=` both return 401 on all seven, and the correct header returns 200.
 - `apify-ingest` checks only the `x-apify-ingest-secret` header against Vault `apify_ingest_secret` (503 when Vault is empty, 401 on a mismatch). `apify-scrape-provider` sends that secret to Apify in `headersTemplate` and never sends the service-role key.
-- `ai-human-context`, `blood-test-analysis` and `hidden-gap-detector` write nothing to `health_queries` and read no `biomarker_readings` history while `PERSONAL_HEALTH_RECORDS_ENABLED` is false. `ai-human-context` caps paid AI calls across all visitors at 1,000 in a rolling 24 hours and serves keyword scoring past the cap.
+- `ai-human-context`, `blood-test-analysis` and `hidden-gap-detector` write nothing to `health_queries` and read no `biomarker_readings` history while `PERSONAL_HEALTH_RECORDS_ENABLED` is false. `ai-human-context` and `hidden-gap-detector` share one cap of 1,000 paid AI calls across all visitors in a rolling 24 hours and answer from their own rules past it.
 
 ## Retired HTTP 410 stubs
 
-The owner lists these for deletion from the Supabase dashboard's **Edge Functions** area. This change does not delete them or alter cron jobs.
+The owner listed these for deletion from the Supabase dashboard's **Edge Functions** area. None of them was deployed any more on 29/12/2026.
 
 - `debug-env`
 - `debug-db`

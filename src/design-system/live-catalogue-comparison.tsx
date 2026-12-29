@@ -1,3 +1,4 @@
+import { countLabel } from "@/lib/count-label";
 import { forwardRef, type HTMLAttributes } from "react";
 
 export interface CatalogueComparisonRow {
@@ -110,7 +111,7 @@ const rowMeta = (row: CatalogueComparisonRow): string =>
     row.biomarkerLabel ??
     (row.biomarkers === null
       ? "Biomarkers not stated"
-      : `${row.biomarkers} biomarkers`)
+      : countLabel(row.biomarkers, "biomarker"))
   } · ${
     row.turnaround
       ? `Typical results: ${row.turnaround}`

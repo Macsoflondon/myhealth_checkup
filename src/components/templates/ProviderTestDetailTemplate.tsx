@@ -4,6 +4,7 @@ import type { CollectionFeeType } from "@/lib/comparisonFormat";
 import {
   describeBiomarkers,
   displayBiomarkerCount,
+  resolveTurnaround,
 } from "@/lib/resolve-test-fields";
 import { describeSampleType } from "@/lib/sampleType";
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
@@ -487,10 +488,6 @@ const AddonWarning = ({ providerName }: { providerName: string }) => (
   </div>
 );
 
-function getTestTurnaround(test: ProviderTestData): string {
-  return test.turnaround_days_text || test.turnaround_raw || "";
-}
-
 function formatCurrency(value: number | null | undefined): string {
   if (value == null || Number.isNaN(value)) return "—";
   return `£${value.toFixed(2)}`;
@@ -643,8 +640,7 @@ export default function ProviderTestDetailTemplate({
           price: t.price,
           is_addon: t.is_addon,
           collection_routes: t.collection_routes,
-          turnaroundTime:
-            t.turnaround_days_text || t.turnaround_raw || "Contact provider",
+          turnaroundTime: resolveTurnaround(t),
           biomarkerCount:
             describeBiomarkers(t).count === null
               ? undefined
@@ -836,8 +832,7 @@ export default function ProviderTestDetailTemplate({
                       price: test.price,
                       is_addon: isAddon,
                       collection_routes: test.collection_routes,
-                      turnaroundTime:
-                        getTestTurnaround(test) || providerConfig.turnaround,
+                      turnaroundTime: resolveTurnaround(test),
                       biomarkerCount: displayBiomarkerCount(test) || undefined,
                       url: test.url || undefined,
                     },
@@ -928,7 +923,7 @@ export default function ProviderTestDetailTemplate({
                     <div className="flex items-center">
                       <Clock className="h-4 w-4 mr-2 text-primary" />
                       <span className="font-semibold">
-                        {getTestTurnaround(test) || providerConfig.turnaround}
+                        {resolveTurnaround(test)}
                       </span>
                     </div>
                   </div>

@@ -4,6 +4,7 @@
 // provider and the test name at the end of its message, which
 // scrape-and-verify writes as "URL check failed (<issue>) for <test name>".
 // Keep BROKEN_URL_MESSAGE in step with that function.
+import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 export const BROKEN_URL_MESSAGE = /^URL check failed \(.*?\) for ([\s\S]+)$/;
 
@@ -27,7 +28,8 @@ export interface TestState {
   is_active: boolean | null;
 }
 
-const key = (provider: string, name: string): string => `${provider}\u0000${name}`;
+const key = (provider: string, name: string): string =>
+  `${provider}\u0000${name}`;
 
 /**
  * Ids of the open alerts whose test is delisted: at least one stored row has
@@ -52,13 +54,15 @@ export function alertsForDelistedTests(
     .map((alert) => alert.id);
 }
 
-// deno-lint-ignore no-explicit-any
-type Db = any;
+// The callers hold clients of different supabase-js versions, so a client is
+// taken by the one method used here.
+type Db = { from: (table: string) => unknown };
+const client = (db: Db): SupabaseClient => db as unknown as SupabaseClient;
 
 async function acknowledge(supabase: Db, ids: string[]): Promise<number> {
   let closed = 0;
   for (let at = 0; at < ids.length; at += 100) {
-    const { data, error } = await supabase
+    const { data, error } = await client(supabase)
       .from("scraper_alerts")
       .update({ acknowledged: true, acknowledged_at: new Date().toISOString() })
       .in("id", ids.slice(at, at + 100))
@@ -80,7 +84,7 @@ export async function acknowledgeBrokenUrlAlertsFor(
   testName: string | null | undefined,
 ): Promise<number> {
   if (!testName) return 0;
-  const { data, error } = await supabase
+  const { data, error } = await client(supabase)
     .from("scraper_alerts")
     .select("id, provider_id, message")
     .eq("provider_id", providerId)
@@ -95,13 +99,44 @@ export async function acknowledgeBrokenUrlAlertsFor(
 }
 
 /**
+ * Called by the link check: closes the open broken_url alerts of tests whose
+ * link works again. False when the alerts could not be read.
+ */
+export async function acknowledgeAlertsForWorkingLinks(
+  supabase: Db,
+  tests: ReadonlyArray<{ provider_id: string; test_name: string | null }>,
+): Promise<boolean> {
+  const { data, error } = await client(supabase)
+    .from("scraper_alerts")
+    .select("id, provider_id, message")
+    .eq("alert_type", "broken_url")
+    .eq("acknowledged", false)
+    .limit(1000);
+  if (error) return false;
+  const working = new Set(
+    tests.flatMap((test) =>
+      test.test_name ? [key(test.provider_id, test.test_name)] : [],
+    ),
+  );
+  const ids = ((data ?? []) as OpenBrokenUrlAlert[])
+    .filter((alert) => {
+      const name = brokenUrlAlertTestName(alert.message);
+      return name !== null && working.has(key(alert.provider_id, name));
+    })
+    .map((alert) => alert.id);
+  return ids.length === 0 || (await acknowledge(supabase, ids)) === ids.length;
+}
+
+/**
  * Closes every open broken_url alert whose test is now inactive, whichever
  * job delisted it. This covers reconcile_delisted_provider_tests() (the
  * mhc-reconcile-delisted cron job and its 72-hour stale rule), which runs in
  * the database and cannot call a function.
  */
-export async function closeAlertsForDelistedTests(supabase: Db): Promise<number> {
-  const { data, error } = await supabase
+export async function closeAlertsForDelistedTests(
+  supabase: Db,
+): Promise<number> {
+  const { data, error } = await client(supabase)
     .from("scraper_alerts")
     .select("id, provider_id, message")
     .eq("alert_type", "broken_url")
@@ -121,7 +156,7 @@ export async function closeAlertsForDelistedTests(supabase: Db): Promise<number>
   for (const [provider, names] of namesByProvider) {
     const list = [...names];
     for (let at = 0; at < list.length; at += 50) {
-      const { data: rows, error: readError } = await supabase
+      const { data: rows, error: readError } = await client(supabase)
         .from("provider_tests")
         .select("provider_id, test_name, is_active")
         .eq("provider_id", provider)

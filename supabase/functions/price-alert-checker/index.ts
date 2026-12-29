@@ -1,6 +1,9 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { Resend } from "https://esm.sh/resend@2.0.0";
-import { withInvocationLog } from "../_shared/invocation-log.ts";
+import {
+  safeErrorMessage,
+  withInvocationLog,
+} from "../_shared/invocation-log.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -30,127 +33,135 @@ interface PriceChange {
 
 Deno.serve(
   withInvocationLog("price-alert-checker", async (req) => {
-  if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
-  }
-
-  const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-  const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-
-  // Cron/service-role guard: only callers presenting the service-role key may run this.
-  const authHeader = req.headers.get("Authorization") ?? "";
-  if (authHeader !== `Bearer ${supabaseKey}`) {
-    return new Response(JSON.stringify({ error: "Unauthorized" }), {
-      status: 401,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
-  }
-
-  try {
-    console.log("Starting price alert checker");
-    const supabase = createClient(supabaseUrl, supabaseKey);
-
-    // Fetch all enabled price alerts
-    const { data: alerts, error: alertsError } = await supabase
-      .from("price_alert_preferences")
-      .select("*")
-      .eq("enabled", true);
-
-    if (alertsError) {
-      throw new Error(`Failed to fetch alerts: ${alertsError.message}`);
+    if (req.method === "OPTIONS") {
+      return new Response(null, { headers: corsHeaders });
     }
 
-    console.log(`Found ${alerts?.length || 0} active price alerts`);
+    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+    const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
-    // Get recent price changes (last 6 hours)
-    const sixHoursAgo = new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString();
-    const { data: priceChanges, error: changesError } = await supabase
-      .from("price_history")
-      .select("*")
-      .gte("changed_at", sixHoursAgo)
-      .lt("change_percentage", 0) // Only price drops
-      .order("changed_at", { ascending: false });
-
-    if (changesError) {
-      throw new Error(`Failed to fetch price changes: ${changesError.message}`);
+    // Cron/service-role guard: only callers presenting the service-role key may run this.
+    const authHeader = req.headers.get("Authorization") ?? "";
+    if (authHeader !== `Bearer ${supabaseKey}`) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
-    console.log(`Found ${priceChanges?.length || 0} recent price drops`);
+    try {
+      console.log("Starting price alert checker");
+      const supabase = createClient(supabaseUrl, supabaseKey);
 
-    const alertsSent = [];
+      // Fetch all enabled price alerts
+      const { data: alerts, error: alertsError } = await supabase
+        .from("price_alert_preferences")
+        .select("*")
+        .eq("enabled", true);
 
-    // Check each alert against price changes
-    for (const alert of alerts || []) {
-      // Skip if alerted in the last 24 hours
-      if (alert.last_alerted_at) {
-        const lastAlerted = new Date(alert.last_alerted_at);
-        const hoursSinceLastAlert =
-          (Date.now() - lastAlerted.getTime()) / (1000 * 60 * 60);
-        if (hoursSinceLastAlert < 24) {
-          console.log(
-            `Skipping alert ${alert.id} - alerted ${hoursSinceLastAlert.toFixed(1)} hours ago`,
-          );
-          continue;
-        }
+      if (alertsError) {
+        throw new Error(`Failed to fetch alerts: ${alertsError.message}`);
       }
 
-      // Find matching price drop
-      const matchingDrop = priceChanges?.find(
-        (change) =>
-          change.test_id === alert.test_id &&
-          change.provider === alert.provider &&
-          Math.abs(change.change_percentage) >= alert.threshold_percentage,
-      );
+      console.log(`Found ${alerts?.length || 0} active price alerts`);
 
-      if (matchingDrop) {
-        console.log(`Found matching price drop for alert ${alert.id}`);
+      // Get recent price changes (last 6 hours)
+      const sixHoursAgo = new Date(
+        Date.now() - 6 * 60 * 60 * 1000,
+      ).toISOString();
+      const { data: priceChanges, error: changesError } = await supabase
+        .from("price_history")
+        .select("*")
+        .gte("changed_at", sixHoursAgo)
+        .lt("change_percentage", 0) // Only price drops
+        .order("changed_at", { ascending: false });
 
-        // Get user email
-        const { data: userData, error: userError } =
-          await supabase.auth.admin.getUserById(alert.user_id);
+      if (changesError) {
+        throw new Error(
+          `Failed to fetch price changes: ${changesError.message}`,
+        );
+      }
 
-        if (userError || !userData.user?.email) {
-          console.error(
-            `Failed to get user email for ${alert.user_id}:`,
-            userError,
-          );
-          continue;
+      console.log(`Found ${priceChanges?.length || 0} recent price drops`);
+
+      const alertsSent = [];
+      // Resend answers with an error, it does not throw one. An alert that was not
+      // sent keeps its last_alerted_at, so the next run tries it again.
+      let notSent = 0;
+
+      // Check each alert against price changes
+      for (const alert of alerts || []) {
+        // Skip if alerted in the last 24 hours
+        if (alert.last_alerted_at) {
+          const lastAlerted = new Date(alert.last_alerted_at);
+          const hoursSinceLastAlert =
+            (Date.now() - lastAlerted.getTime()) / (1000 * 60 * 60);
+          if (hoursSinceLastAlert < 24) {
+            console.log(
+              `Skipping alert ${alert.id} - alerted ${hoursSinceLastAlert.toFixed(1)} hours ago`,
+            );
+            continue;
+          }
         }
 
-        // Get test details
-        const { data: testData } = await supabase
-          .from("provider_tests")
-          .select("test_name")
-          .eq("id", alert.test_id)
-          .single();
+        // Find matching price drop
+        const matchingDrop = priceChanges?.find(
+          (change) =>
+            change.test_id === alert.test_id &&
+            change.provider === alert.provider &&
+            Math.abs(change.change_percentage) >= alert.threshold_percentage,
+        );
 
-        const testName = testData?.test_name || "Health Test";
-        const escapeHtml = (v: unknown): string =>
-          String(v ?? "").replace(
-            /[&<>"']/g,
-            (c) =>
-              ({
-                "&": "&amp;",
-                "<": "&lt;",
-                ">": "&gt;",
-                '"': "&quot;",
-                "'": "&#39;",
-              })[c] as string,
-          );
-        const safeTestName = escapeHtml(testName);
-        const safeProvider = escapeHtml(alert.provider);
-        const subjectTestName = String(testName)
-          .replace(/[\r\n]+/g, " ")
-          .slice(0, 150);
+        if (matchingDrop) {
+          console.log(`Found matching price drop for alert ${alert.id}`);
 
-        // Send email notification
-        try {
-          await resend.emails.send({
-            from: "myhealth checkup <support@myhealthcheckup.co.uk>",
-            reply_to: "support@myhealthcheckup.co.uk",
-            to: [userData.user.email],
-            subject: `🎉 Price Drop Alert: ${subjectTestName}`,
-            html: `
+          // Get user email
+          const { data: userData, error: userError } =
+            await supabase.auth.admin.getUserById(alert.user_id);
+
+          if (userError || !userData.user?.email) {
+            console.error(
+              `Failed to get user email for ${alert.user_id}:`,
+              userError?.message ?? "no address",
+            );
+            notSent++;
+            continue;
+          }
+
+          // Get test details
+          const { data: testData } = await supabase
+            .from("provider_tests")
+            .select("test_name")
+            .eq("id", alert.test_id)
+            .single();
+
+          const testName = testData?.test_name || "Health Test";
+          const escapeHtml = (v: unknown): string =>
+            String(v ?? "").replace(
+              /[&<>"']/g,
+              (c) =>
+                ({
+                  "&": "&amp;",
+                  "<": "&lt;",
+                  ">": "&gt;",
+                  '"': "&quot;",
+                  "'": "&#39;",
+                })[c] as string,
+            );
+          const safeTestName = escapeHtml(testName);
+          const safeProvider = escapeHtml(alert.provider);
+          const subjectTestName = String(testName)
+            .replace(/[\r\n]+/g, " ")
+            .slice(0, 150);
+
+          // Send email notification
+          try {
+            const { error: sendError } = await resend.emails.send({
+              from: "myhealth checkup <support@myhealthcheckup.co.uk>",
+              reply_to: "support@myhealthcheckup.co.uk",
+              to: [userData.user.email],
+              subject: `🎉 Price Drop Alert: ${subjectTestName}`,
+              html: `
               <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
                 <h1 style="color: #FA6980;">Great News! Price Drop Detected</h1>
                 <p>The price for <strong>${safeTestName}</strong> from <strong>${safeProvider}</strong> has dropped!</p>
@@ -182,52 +193,68 @@ Deno.serve(
                 </p>
               </div>
             `,
-          });
+            });
 
-          // Update last_alerted_at
-          await supabase
-            .from("price_alert_preferences")
-            .update({ last_alerted_at: new Date().toISOString() })
-            .eq("id", alert.id);
+            if (sendError) throw new Error(sendError.message);
 
-          alertsSent.push({
-            alert_id: alert.id,
-            test_name: testName,
-            provider: alert.provider,
-            price_drop: matchingDrop.change_percentage,
-          });
+            // Update last_alerted_at
+            const { error: markError } = await supabase
+              .from("price_alert_preferences")
+              .update({ last_alerted_at: new Date().toISOString() })
+              .eq("id", alert.id);
+            if (markError) {
+              // Sent, but the next run would send it again: show the run as failed.
+              console.error(
+                "alert could not be marked as sent",
+                markError.code,
+              );
+              notSent++;
+            }
 
-          console.log(`Alert sent successfully for alert ${alert.id}`);
-        } catch (emailError) {
-          console.error(
-            `Failed to send email for alert ${alert.id}:`,
-            emailError,
-          );
+            alertsSent.push({
+              alert_id: alert.id,
+              test_name: testName,
+              provider: alert.provider,
+              price_drop: matchingDrop.change_percentage,
+            });
+
+            console.log(`Alert sent successfully for alert ${alert.id}`);
+          } catch (emailError) {
+            notSent++;
+            console.error(
+              `Failed to send email for alert ${alert.id}:`,
+              safeErrorMessage(emailError),
+            );
+          }
         }
       }
-    }
 
-    return new Response(
-      JSON.stringify({
-        success: true,
-        message: `Checked ${alerts?.length || 0} alerts, sent ${alertsSent.length} notifications`,
-        alerts_sent: alertsSent,
-        total_price_drops: priceChanges?.length || 0,
-      }),
-      {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-        status: 200,
-      },
-    );
-  } catch (error) {
-    console.error("Error in price alert checker:", error);
-    return new Response(
-      JSON.stringify({ success: false, error: "Internal server error" }),
-      {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-        status: 500,
-      },
-    );
-  }
+      return new Response(
+        JSON.stringify({
+          success: notSent === 0,
+          ...(notSent > 0
+            ? {
+                error: `${notSent} price alert${notSent === 1 ? "" : "s"} could not be sent or marked as sent.`,
+              }
+            : {}),
+          message: `Checked ${alerts?.length || 0} alerts, sent ${alertsSent.length} notifications`,
+          alerts_sent: alertsSent,
+          total_price_drops: priceChanges?.length || 0,
+        }),
+        {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+          status: notSent > 0 ? 502 : 200,
+        },
+      );
+    } catch (error) {
+      console.error("Error in price alert checker:", error);
+      return new Response(
+        JSON.stringify({ success: false, error: "Internal server error" }),
+        {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+          status: 500,
+        },
+      );
+    }
   }),
 );

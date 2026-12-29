@@ -27,6 +27,9 @@ export interface EnhancedTestData {
   totalEstimatedCost: number;
 
   // Features — legacy (kept for back-compat)
+  /** The listing's own words about its results. Null when it gives none. */
+  turnaround?: string | null;
+  /** For finding the fastest. Show turnaround, never this figure. */
   turnaroundDays: number | null;
   sampleType:
     SampleType | "finger-prick" | "venous" | "urine" | "saliva" | "multiple";

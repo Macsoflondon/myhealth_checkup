@@ -11,6 +11,7 @@ export type {
   OsPluginStatus,
   OsRangeKey,
   OsStatusResponse,
+  OsStoredBrief,
   OsSyncResponse,
   OsSyncResult,
   OsTestResponse,

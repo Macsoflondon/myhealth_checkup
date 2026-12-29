@@ -3,6 +3,7 @@ import { CompareTestData } from "@/types";
 import { PROVIDER_LOGOS, PROVIDER_NAMES } from "@/constants/providers";
 import {
   resolveTurnaround,
+  turnaroundInDays,
   resolveCollection,
   resolveAccreditationsFromRow,
 } from "@/lib/resolve-test-fields";
@@ -90,17 +91,6 @@ const toClinicalReviewType = (
     ? (v as ClinicalReviewType)
     : null;
 
-/** Pull a day count out of a real turnaround string, e.g. "2-3 days" -> 3. */
-const parseTurnaroundDays = (
-  text: string | null | undefined,
-): number | null => {
-  if (!text) return null;
-  const numbers = text.match(/\d+/g);
-  if (!numbers || numbers.length === 0) return null;
-  const days = Number(numbers[numbers.length - 1]);
-  return Number.isFinite(days) && days > 0 ? days : null;
-};
-
 /**
  * Normalise the stored biomarkers_list JSON into plain strings.
  */
@@ -145,7 +135,7 @@ export class TestDataTransformer {
       category,
       description: test.description || "",
       features: {
-        turnaround: resolveTurnaround(test, test.provider_id),
+        turnaround: resolveTurnaround(test),
         collection:
           routeSummary(test.collection_routes) ??
           resolveCollection(test, test.provider_id),
@@ -159,7 +149,10 @@ export class TestDataTransformer {
       popularityScore: this.estimatePopularity(test.test_name, category),
       biomarkerCount,
       biomarkersList,
-      turnaroundDays: this.resolveTurnaroundDays(test),
+      turnaroundDays:
+        turnaroundInDays(test.turnaround_days_text) ??
+        turnaroundInDays(test.turnaround_raw) ??
+        undefined,
       userRating: undefined,
       url: test.url || undefined,
       url_verified: test.url_verified ?? null,
@@ -282,27 +275,6 @@ export class TestDataTransformer {
     }
 
     return 50; // Default popularity
-  }
-
-  /**
-   * Turnaround in days: derived from the row's real turnaround text when it
-   * states one, otherwise the provider-level estimate.
-   */
-  private static resolveTurnaroundDays(test: LiveTestRow): number {
-    const fromRow =
-      parseTurnaroundDays(test.turnaround_days_text) ??
-      parseTurnaroundDays(test.turnaround_raw);
-    if (fromRow !== null) return fromRow;
-
-    const turnaroundMap: Record<string, number> = {
-      medichecks: 2,
-      "goodbody-clinic": 1,
-      randox: 2,
-      "london-medical-laboratory": 1,
-      "lola-health": 2,
-    };
-
-    return turnaroundMap[test.provider_id] || 3;
   }
 
   /**

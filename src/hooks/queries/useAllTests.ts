@@ -1,3 +1,7 @@
+import {
+  TURNAROUND_NOT_STATED,
+  turnaroundSortDays,
+} from "@/lib/resolve-test-fields";
 import { useQuery } from "@tanstack/react-query";
 import { priceHeadline } from "@/lib/collection-routes";
 import { priceRows } from "@/lib/viewPricing";
@@ -71,11 +75,8 @@ export function useAllTests() {
         const biomarkers = Array.isArray(row.biomarkers_list)
           ? (row.biomarkers_list as unknown[]).map(String).slice(0, 6)
           : [];
-        const turnaround = row.turnaround_days_text || "Typical 3–5 days";
-        const turnaroundDays = (() => {
-          const m = turnaround.match(/(\d+)/);
-          return m ? parseInt(m[1], 10) : 5;
-        })();
+        const turnaround = row.turnaround_days_text || TURNAROUND_NOT_STATED;
+        const turnaroundDays = turnaroundSortDays(row.turnaround_days_text);
         const tag = displayFor(row.canonical_category);
         const badgeColor = categoryMenuIconFor(
           resolveCategoryMenuName(row.canonical_category),

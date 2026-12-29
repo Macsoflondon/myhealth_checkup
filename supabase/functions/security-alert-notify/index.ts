@@ -4,24 +4,32 @@
 // system_recovered and soc_incident_opened (rules in ./alerts.ts). A
 // test_alert goes only to the one enabled recipient named by recipient_id.
 //
+// Every attempt leaves one row in public.alert_deliveries with its real
+// outcome. Until 29/12/2026 an alert with no recipient answered 200 and was
+// logged as a success, so a high-severity incident on 23/12/2026 reached no
+// one and nothing showed it. Now it answers 424 and is recorded as a failure.
+//
 // Auth: service role bearer only (verify_jwt = false, checked in ./auth.ts:
 // this function's own key, or another key the Auth admin API accepts). Called
-// by Postgres (the cron_run_log trigger, private.alert_failed_cron_runs and
-// system_health_check), by soc-cluster, by the backup-restore script and by
+// by Postgres (system_health_check, private.alert_failed_cron_runs), by
+// soc-cluster and security-scan-snapshot, by the backup-restore script and by
 // the site's admin server function for test alerts. Never by a browser.
 
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import {
+  createClient,
+  type SupabaseClient,
+} from "https://esm.sh/@supabase/supabase-js@2";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
 import { authAdminProbe, isServiceRoleCaller } from "./auth.ts";
 import {
   type AlertPayload,
-  isSupersededIncidentPayload,
   payloadProblem,
   type RecipientRow,
   recipientsFor,
   renderHtml,
   TEST_ALERT_TYPE,
 } from "./alerts.ts";
+import { RESEND_TEST_SENDER, sendAlertEmail } from "./send.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -29,179 +37,152 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type",
 };
 
-const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
-const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
-const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-// Resend only sends from verified domains. notify.www.myhealthcheckup.co.uk
-// was never verified (Resend answered 403 on 16 October 2026), so the default
-// is the address every other emailer here already sends from.
-const FROM_ADDRESS =
-  Deno.env.get("ALERT_FROM_ADDRESS") ?? "support@myhealthcheckup.co.uk";
-const RESEND_TEST_SENDER = "onboarding@resend.dev";
+// Resend only sends from verified domains. Until myhealthcheckup.co.uk is
+// verified there, send.ts falls back to Resend's own test sender.
+const DEFAULT_FROM_ADDRESS = "support@myhealthcheckup.co.uk";
+
+interface DeliveryRow {
+  alert_type: string;
+  subject: string;
+  outcome: "sent" | "no_recipient" | "refused" | "failed";
+  recipients: number;
+  sender: string | null;
+  provider_status: number | null;
+  error: string | null;
+}
+
+const json = (body: unknown, status = 200): Response =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+
+/** Best effort: a failed write is logged and never changes the answer. */
+async function recordDelivery(
+  supa: SupabaseClient,
+  row: DeliveryRow,
+): Promise<void> {
+  const { error } = await supa.from("alert_deliveries").insert({
+    ...row,
+    subject: row.subject.slice(0, 300),
+    error: row.error?.slice(0, 500) ?? null,
+  });
+  if (error) console.error("alert delivery could not be recorded", error.code);
+}
 
 Deno.serve(
   withInvocationLog("security-alert-notify", async (req) => {
-  if (req.method === "OPTIONS")
-    return new Response("ok", { headers: corsHeaders });
+    if (req.method === "OPTIONS")
+      return new Response("ok", { headers: corsHeaders });
 
-  try {
-    // Require service-role bearer auth — internal-only endpoint called by
-    // Postgres triggers and CI scripts. Blocks unauthenticated callers from
-    // spamming admin inboxes or social-engineering staff via attacker-
-    // controlled subject/error_message fields.
-    const authHeader = req.headers.get("Authorization") ?? "";
+    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+
+    // Internal callers only. Without this, anyone could email the recipients
+    // text of their own choosing.
     if (
       !(await isServiceRoleCaller(
-        authHeader,
-        SERVICE_ROLE_KEY,
-        authAdminProbe(SUPABASE_URL),
+        req.headers.get("Authorization") ?? "",
+        serviceKey,
+        authAdminProbe(supabaseUrl),
       ))
-    ) {
-      return new Response(JSON.stringify({ error: "Unauthorized" }), {
-        status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    if (!RESEND_API_KEY) {
-      return new Response(
-        JSON.stringify({ error: "RESEND_API_KEY not configured" }),
-        {
-          status: 500,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        },
-      );
-    }
+    )
+      return json({ error: "Unauthorized" }, 401);
 
     let payload: AlertPayload;
     try {
       payload = (await req.json()) as AlertPayload;
     } catch {
-      payload = null as unknown as AlertPayload;
+      return json({ error: "The body is not JSON" }, 400);
     }
     const problem = payloadProblem(payload);
-    if (problem) {
-      return new Response(JSON.stringify({ error: problem }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+    if (problem) return json({ error: problem }, 400);
+
+    // Dry run: render only. No database read, no email.
+    if (payload.dry_run)
+      return json({
+        dry_run: true,
+        to: ["dry-run@example.test"],
+        subject: payload.subject,
+        html: renderHtml(payload),
       });
-    }
 
-    if (isSupersededIncidentPayload(payload)) {
-      return new Response(
-        JSON.stringify({ sent: 0, reason: "incident emails come from soc-cluster" }),
-        {
-          status: 200,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        },
-      );
-    }
-
-    // Dry-run path: render only, do not query DB or call Resend.
-    if (payload.dry_run) {
-      const html = renderHtml(payload);
-      return new Response(
-        JSON.stringify({
-          dry_run: true,
-          to: ["dry-run@example.test"],
-          subject: payload.subject,
-          html,
-        }),
-        {
-          status: 200,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        },
-      );
-    }
-
-    const supa = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
+    const supa = createClient(supabaseUrl, serviceKey, {
+      auth: { persistSession: false },
+    });
     // A test alert reads the one chosen recipient; every other alert reads
     // the enabled recipients routed to its type.
     const lookup = supa
       .from("security_alert_recipients")
       .select("id, email, enabled, alert_types")
       .eq("enabled", true);
-    const { data: recipients, error } =
+    const { data: recipients, error: lookupError } =
       payload.alert_type === TEST_ALERT_TYPE
         ? await lookup.eq("id", payload.recipient_id ?? "")
         : await lookup.contains("alert_types", [payload.alert_type]);
 
-    if (error) {
-      console.error("recipient lookup failed", error);
-      return new Response(
-        JSON.stringify({ error: "recipient lookup failed" }),
-        {
-          status: 500,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        },
-      );
+    const attempt = {
+      alert_type: payload.alert_type,
+      subject: payload.subject,
+      recipients: 0,
+      sender: null,
+      provider_status: null,
+    };
+    if (lookupError) {
+      console.error("recipient lookup failed", lookupError.code);
+      await recordDelivery(supa, {
+        ...attempt,
+        outcome: "failed",
+        error: "The list of recipients could not be read.",
+      });
+      return json({ error: "The list of recipients could not be read." }, 500);
     }
 
     const to = recipientsFor(payload, (recipients ?? []) as RecipientRow[]);
     if (to.length === 0) {
-      console.warn("no recipients configured for", payload.alert_type);
-      return new Response(
-        JSON.stringify({ sent: 0, reason: "no recipients" }),
-        {
-          status: 200,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        },
-      );
-    }
-
-    const html = renderHtml(payload);
-
-    const send = (from: string) =>
-      fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${RESEND_API_KEY}`,
-        },
-        body: JSON.stringify({
-          from: `MHC Alerts <${from}>`,
-          to,
-          subject: payload.subject,
-          html,
-        }),
+      console.error("no recipient for", payload.alert_type);
+      const error = `No one is set to receive ${payload.alert_type} alerts.`;
+      await recordDelivery(supa, {
+        ...attempt,
+        outcome: "no_recipient",
+        error,
       });
-
-    let resp = await send(FROM_ADDRESS);
-    let body = await resp.text();
-    // Until a sending domain is verified in Resend, it rejects every other
-    // sender with 403. Its own test sender still reaches the Resend account
-    // owner's inbox, so an alert is not lost while the domain is set up.
-    if (resp.status === 403 && /domain is not verified/i.test(body)) {
-      console.warn(
-        "alert sender domain not verified; using Resend's test sender",
-      );
-      resp = await send(RESEND_TEST_SENDER);
-      body = await resp.text();
-    }
-    if (!resp.ok) {
-      console.error("resend failed", resp.status, body);
-      return new Response(
-        JSON.stringify({ error: "send failed", status: resp.status, body }),
-        {
-          status: 502,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        },
-      );
+      return json({ sent: 0, reason: "no_recipient", error }, 424);
     }
 
-    return new Response(
-      JSON.stringify({ sent: to.length, resend: JSON.parse(body) }),
+    const apiKey = Deno.env.get("RESEND_API_KEY");
+    if (!apiKey) {
+      const error = "RESEND_API_KEY is not set, so no alert can be emailed.";
+      await recordDelivery(supa, { ...attempt, outcome: "failed", error });
+      return json({ sent: 0, reason: "failed", error }, 500);
+    }
+
+    const result = await sendAlertEmail(
+      { to, subject: payload.subject, html: renderHtml(payload) },
       {
-        status: 200,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        apiKey,
+        from: Deno.env.get("ALERT_FROM_ADDRESS") ?? DEFAULT_FROM_ADDRESS,
       },
     );
-  } catch (e) {
-    console.error("security-alert-notify error", e);
-    return new Response(JSON.stringify({ error: (e as Error).message }), {
-      status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    await recordDelivery(supa, {
+      ...attempt,
+      outcome: result.outcome,
+      recipients: result.accepted,
+      sender: result.sender,
+      provider_status: result.status,
+      error: result.error,
     });
-  }
+    if (result.error) console.error("alert email:", result.error);
+    if (result.outcome !== "sent")
+      return json(
+        { sent: 0, reason: result.outcome, error: result.error },
+        502,
+      );
+    return json({
+      sent: result.accepted,
+      // True while Resend has no verified domain: the email then arrives only
+      // at the address that owns the Resend account.
+      from_test_address: result.sender === RESEND_TEST_SENDER,
+    });
   }),
 );

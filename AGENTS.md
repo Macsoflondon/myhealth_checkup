@@ -58,7 +58,8 @@
 
 - Public MCP server lives in `src/lib/mcp/public.ts` and is generated into `supabase/functions/mcp-public`. It needs no sign-in, has seven read-only catalogue tools and allows 60 requests per minute per IP through a `Deno.serve` wrapper. Why: the SDK can't set sign-in per tool and has no middleware hook.
 - The signed-in MCP server (`src/lib/mcp/index.ts` → `supabase/functions/mcp`) keeps OAuth, admin role checks and audit logging. Why: favourites and admin tools need a verified user.
-- The Human Context Engine resolves OpenAI credentials through its local configuration helper, preferring the canonical secret and accepting the existing legacy name so deployed naming differences do not disable recommendations.
+- Every AI call that is not Gemini goes to Claude through `supabase/functions/_shared/claude.ts` or `claude-stream.ts`; never add OpenAI or a second AI client. Why: the owner replaced OpenAI on 29/12/2026, and one client keeps limits, failures and logs the same.
+- Mark anything a visitor typed, and any text AI wrote for them, `data-no-translate="true"`. Why: the page translator sends page text to a second AI service and stores it.
 - Homepage comparison slots share one cached service-layer catalogue query and a single compact presentation component, so their appearance and panel allocation cannot drift.
 - The homepage loader prefetches that shared public comparison query before rendering; query failure keeps the existing unavailable state instead of failing the page. Why: crawlers need source-backed comparison rows in the initial HTML, not a loading-only catalogue.
 - The upper comparison reserves full blood count; deduplicate panel slugs before rotating the lower pair so no test panel appears in multiple slots.
@@ -77,7 +78,7 @@
 
 - Anonymous visitors have no database write privileges; public writes go only through `/api/public/*` handlers using the server-only key with strict zod schemas, a 4 KB cap and the shared salted IP-hash limit in `src/lib/server/visitor-rate-limit.ts` (booking clicks: catalogue-validated, server-derived host, redirect to the catalogue URL only; quiz funnel: `/api/public/quiz-event`, known events and quiz node IDs only). Admin-only table writes carry restrictive aal2 policies. Why: public writes must pass server validation and admin edits must need two-factor sign-in.
 
-- Provider star ratings come only from `provider_ratings` via `useProviderRatings()` and render through `ProviderRatingBadge`, which shows nothing without a verified row. Why: hand-typed review figures went stale and must never be estimated.
+- Provider star ratings come only from `provider_ratings`, read in `src/services/provider-ratings-service.ts`, and render through `ProviderRatingBadge` with their source and check date. A rating with no check date, or older than `MAX_RATING_AGE_DAYS` (60), is not shown anywhere. Never type a rating into the code and never publish a provider's score as structured data on a test. `refresh-trustpilot-ratings` uses Trustpilot's official API only (`TRUSTPILOT_API_KEY`), never its web pages. Why: hand-typed scores went stale, the pages are closed to bots, and each listed test was given its provider's score in search results (`src/lib/ci/__tests__/ratings-source.test.ts`).
 
 - Educational test comparisons share a deduplicated public catalogue service and route-prefetched query, with deterministic panel/biomarker matching and tracked product links. Why: guide pages must not invent prices, counts or provider destinations.
 - Similar-test queries resolve canonical category slugs or category IDs and stop when neither exists. Why: raw nullable display categories must never become catalogue filters.

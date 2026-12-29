@@ -1,8 +1,22 @@
-// Resubmits the sitemap to Google Search Console via the Lovable connector gateway.
-// Trigger: HTTP (manual / webhook / GitHub Action) or pg_cron schedule.
+// Hands the sitemap to Google Search Console again, through the Lovable
+// connector gateway, for the property the connected account can manage
+// (https://myhealthcheckup.co.uk/, not the www one).
+//
+// Called daily at 06:00 UTC by the cron job gsc-resubmit-sitemap-daily, and by
+// an admin with two-step sign-in from Crux Control. ok is true only when Google
+// took the sitemap. google holds what Search Console says about it, or null
+// when that could not be read.
+import { verifyAdminCaller } from "../_shared/admin-access.ts";
 import { logProtectedCall } from "../_shared/audit.ts";
-import { internalErrorResponse } from "../_shared/errors.ts";
-import { withInvocationLog } from "../_shared/invocation-log.ts";
+import {
+  safeErrorMessage,
+  withInvocationLog,
+} from "../_shared/invocation-log.ts";
+import {
+  authAdminProbe,
+  isServiceRoleCaller,
+} from "../_shared/service-role-auth.ts";
+import { googleMessage, sitemapStatus } from "./sitemap-status.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -11,74 +25,95 @@ const corsHeaders = {
 };
 
 const GATEWAY = "https://connector-gateway.lovable.dev/google_search_console";
-const SITE = "https://myhealthcheckup.co.uk/";
+const PROPERTY = "https://myhealthcheckup.co.uk/";
 const SITEMAP = "https://myhealthcheckup.co.uk/sitemap.xml";
+const SITEMAP_URL = `${GATEWAY}/webmasters/v3/sites/${encodeURIComponent(PROPERTY)}/sitemaps/${encodeURIComponent(SITEMAP)}`;
+const TIMEOUT_MS = 20_000;
+
+const json = (body: unknown, status = 200): Response =>
+  Response.json(body, { status, headers: corsHeaders });
 
 Deno.serve(
   withInvocationLog("gsc-resubmit-sitemap", async (req) => {
-  if (req.method === "OPTIONS")
-    return new Response("ok", { headers: corsHeaders });
+    if (req.method === "OPTIONS")
+      return new Response("ok", { headers: corsHeaders });
 
-  const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-  if ((req.headers.get("Authorization") ?? "") !== `Bearer ${SERVICE_KEY}`) {
+    const authHeader = req.headers.get("Authorization") ?? "";
+    const refusal = (await isServiceRoleCaller(
+      authHeader,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"),
+      authAdminProbe(Deno.env.get("SUPABASE_URL") ?? ""),
+    ))
+      ? null
+      : await verifyAdminCaller(authHeader);
     await logProtectedCall({
       functionName: "gsc-resubmit-sitemap",
-      status: "denied",
+      status: refusal ? "denied" : "allowed",
       req,
     });
-    return json({ error: "Unauthorized" }, 401);
-  }
-  await logProtectedCall({
-    functionName: "gsc-resubmit-sitemap",
-    status: "allowed",
-    req,
-  });
+    if (refusal) return json({ error: refusal.error }, refusal.status);
 
-  const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-  const GSC_KEY = Deno.env.get("GOOGLE_SEARCH_CONSOLE_API_KEY");
-  if (!LOVABLE_API_KEY) return json({ error: "LOVABLE_API_KEY missing" }, 500);
-  if (!GSC_KEY)
-    return json({ error: "GOOGLE_SEARCH_CONSOLE_API_KEY missing" }, 500);
+    const lovableKey = Deno.env.get("LOVABLE_API_KEY");
+    const connectorKey = Deno.env.get("GOOGLE_SEARCH_CONSOLE_API_KEY");
+    if (!lovableKey || !connectorKey)
+      return json(
+        {
+          ok: false,
+          error: `Search Console is not connected: ${lovableKey ? "GOOGLE_SEARCH_CONSOLE_API_KEY" : "LOVABLE_API_KEY"} is not set.`,
+          status: null,
+        },
+        500,
+      );
+    const call = (method: "PUT" | "GET") =>
+      fetch(SITEMAP_URL, {
+        method,
+        headers: {
+          Authorization: `Bearer ${lovableKey}`,
+          "X-Connection-Api-Key": connectorKey,
+        },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
 
-  const headers = {
-    Authorization: `Bearer ${LOVABLE_API_KEY}`,
-    "X-Connection-Api-Key": GSC_KEY,
-  };
-
-  const site = encodeURIComponent(SITE);
-  const sitemap = encodeURIComponent(SITEMAP);
-  const url = `${GATEWAY}/webmasters/v3/sites/${site}/sitemaps/${sitemap}`;
-
-  try {
-    const res = await fetch(url, { method: "PUT", headers });
-    const body = await res.text();
-    if (!res.ok) {
-      console.error("GSC submit failed", res.status, body);
-      return json({ ok: false, status: res.status, body }, 502);
+    try {
+      const submitted = await call("PUT");
+      const answer = await submitted.text();
+      if (!submitted.ok) {
+        const reason = googleMessage(answer);
+        return json(
+          {
+            ok: false,
+            error: safeErrorMessage(
+              `Google did not take the sitemap (HTTP ${submitted.status}${reason ? `: ${reason}` : ""}).`,
+            ),
+            status: submitted.status,
+          },
+          502,
+        );
+      }
+    } catch (error) {
+      console.error("sitemap submit failed", safeErrorMessage(error));
+      return json(
+        { ok: false, error: "Google could not be reached.", status: null },
+        502,
+      );
     }
-    // Verify
-    const list = await fetch(
-      `${GATEWAY}/webmasters/v3/sites/${site}/sitemaps`,
-      { headers },
-    );
-    const data = await list.json();
+
+    // The sitemap is with Google. Its status is extra: failing to read it does
+    // not undo that.
+    let google = null;
+    try {
+      const status = await call("GET");
+      if (status.ok) google = sitemapStatus(await status.json());
+      else await status.body?.cancel();
+    } catch {
+      console.error("sitemap status could not be read");
+    }
     return json({
       ok: true,
-      submittedAt: new Date().toISOString(),
+      submitted_at: new Date().toISOString(),
+      property: PROPERTY,
       sitemap: SITEMAP,
-      gsc: data,
+      google,
     });
-  } catch (e) {
-    return internalErrorResponse("gsc-resubmit-sitemap", e, corsHeaders, {
-      body: { ok: false },
-    });
-  }
   }),
 );
-
-function json(b: unknown, status = 200) {
-  return new Response(JSON.stringify(b), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
-}

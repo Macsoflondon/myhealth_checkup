@@ -1,4 +1,8 @@
-import { displayBiomarkerCount } from "@/lib/resolve-test-fields";
+import {
+  displayBiomarkerCount,
+  TURNAROUND_NOT_STATED,
+  turnaroundSortDays,
+} from "@/lib/resolve-test-fields";
 import { isTestAddon } from "@/lib/test-addon-status";
 import { CategoryTestItem } from "@/components/category/CategoryPageLayout";
 import { normalizeBiomarkers } from "@/utils/normalize-biomarkers";
@@ -85,9 +89,8 @@ export function mapProviderTestRow(
     collection_routes: listing.routes,
   });
   const biomarkers = normalizeBiomarkers(row.biomarkers_list);
-  const turnaround = row.turnaround_days_text || "Typical 3–5 days";
-  const match = turnaround.match(/(\d+)/);
-  const turnaroundDays = match ? parseInt(match[1], 10) : 5;
+  const turnaround = row.turnaround_days_text || TURNAROUND_NOT_STATED;
+  const turnaroundDays = turnaroundSortDays(row.turnaround_days_text);
   // Neither flag true falls through to "Home Kit" below only by omission —
   // that previously claimed home-kit availability for a row with no real
   // support for it (2 live Medichecks rows as of 2026-10-20). Must read as

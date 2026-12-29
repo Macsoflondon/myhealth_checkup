@@ -4,10 +4,12 @@
 // swallowed.
 //
 // A row holds the function name, outcome, HTTP status, duration and who
-// triggered it. It never holds a request or response body, a URL, a header
-// value or an address. error_message is "HTTP <status>" for an error status,
-// or the thrown error's message with email addresses removed, at most 500
-// characters.
+// triggered it. It never holds a request body, a URL, a header value or an
+// address. error_message is "HTTP <status>" for an error status, or the thrown
+// error's message, with email addresses removed, at most 500 characters. When
+// a scheduled or server call fails, the "error" sentence of its JSON answer is
+// added ("HTTP 502: <sentence>"), so the health check can say what went wrong.
+// Nothing is kept from an answer to a visitor or an admin.
 //
 // Imports nothing, so Deno tests and Vitest can both load it.
 
@@ -95,6 +97,8 @@ export function buildInvocationRow(input: {
   caller: TriggeredBy;
   durationMs: number;
   httpStatus?: number;
+  /** Why the call failed, in the function's own words. */
+  reason?: string | null;
   thrown?: unknown;
 }): InvocationLogRow {
   const threw = input.thrown !== undefined;
@@ -110,7 +114,11 @@ export function buildInvocationRow(input: {
     error_message: threw
       ? safeErrorMessage(input.thrown)
       : status === "error"
-        ? `HTTP ${httpStatus}`
+        ? safeErrorMessage(
+            input.reason
+              ? `HTTP ${httpStatus}: ${input.reason}`
+              : `HTTP ${httpStatus}`,
+          )
         : null,
     triggered_by: input.caller,
   };
@@ -138,9 +146,35 @@ async function writeRow(row: InvocationLogRow): Promise<void> {
   }
 }
 
-function record(row: InvocationLogRow): void {
+/** The "error" sentence of a JSON answer, or null. Never any other field. */
+async function statedReason(answer: Response): Promise<string | null> {
   try {
-    const task = writeRow(row);
+    const body: unknown = await answer.json();
+    const error =
+      body !== null && typeof body === "object"
+        ? (body as Record<string, unknown>)["error"]
+        : null;
+    return typeof error === "string" && error.trim() ? error : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A copy of a failed scheduled or server call's JSON answer, else null. */
+function failedAnswer(
+  response: Response,
+  caller: TriggeredBy,
+): Response | null {
+  if (caller !== "cron" && caller !== "service") return null;
+  if (outcome(response.status, caller) !== "error" || !response.body)
+    return null;
+  if (!response.headers.get("content-type")?.includes("json")) return null;
+  return response.clone();
+}
+
+function record(row: InvocationLogRow | Promise<InvocationLogRow>): void {
+  try {
+    const task = Promise.resolve(row).then(writeRow);
     if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(task);
   } catch {
     // Logging must never surface.
@@ -159,19 +193,29 @@ export function withInvocationLog(
     const started = Date.now();
     let caller: TriggeredBy = "public";
     try {
-      caller = triggeredBy(req, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "");
+      caller = triggeredBy(
+        req,
+        Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
+      );
     } catch {
       // Keep the default label.
     }
     try {
       const response = await handler(req);
+      const facts = {
+        functionName,
+        caller,
+        durationMs: Date.now() - started,
+        httpStatus: response.status,
+      };
+      // Copied before the response leaves; read afterwards, with the write.
+      const answer = failedAnswer(response, caller);
       record(
-        buildInvocationRow({
-          functionName,
-          caller,
-          durationMs: Date.now() - started,
-          httpStatus: response.status,
-        }),
+        answer
+          ? statedReason(answer).then((reason) =>
+              buildInvocationRow({ ...facts, reason }),
+            )
+          : buildInvocationRow(facts),
       );
       return response;
     } catch (error) {

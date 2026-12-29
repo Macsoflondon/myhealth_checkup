@@ -1,7 +1,9 @@
 import { clientIp, hmacHex, secondsLeftInWindow } from "@/lib/mcp/rate-limit";
 import { loadAdmin } from "@/lib/server/visitor-rate-limit";
 
-export type SharedRateOutcome = "allowed" | "limited" | "unavailable";
+/** limited_today: over the rule's perDay, so waiting for the next window does not help. */
+export type SharedRateOutcome =
+  "allowed" | "limited" | "limited_today" | "unavailable";
 
 export type SharedRateOptions = {
   endpoint: string;
@@ -9,9 +11,16 @@ export type SharedRateOptions = {
   windowSeconds?: number;
   /** Fixed counter key shared by every caller (a global cap), instead of the caller's address hash. */
   clientKey?: string;
+  /**
+   * At most this many hits in the last 24 hours as well. The endpoint must end
+   * in "-daily": the clean-up job keeps only those rows for longer than an hour.
+   */
+  perDay?: number;
 };
 
-type ResolvedRateOptions = Required<Omit<SharedRateOptions, "clientKey">>;
+type ResolvedRateOptions = Required<
+  Omit<SharedRateOptions, "clientKey" | "perDay">
+>;
 
 /** One hit on the shared counter. Resolves true while within the limit; throws on failure. */
 export type SharedRateHit = (
@@ -22,6 +31,8 @@ export type SharedRateHit = (
 export type SharedRateDeps = {
   secret: string | undefined;
   hit: SharedRateHit | null;
+  /** Hits of one caller in the last 24 hours. Throws when they cannot be read. */
+  today?: (clientKey: string, endpoint: string) => Promise<number>;
 };
 
 /**
@@ -42,22 +53,29 @@ export async function sharedRateLimit(
     windowSeconds: options.windowSeconds ?? 60,
   };
   try {
-    const { secret, hit } = deps ?? (await defaultDeps());
+    const { secret, hit, today } = deps ?? (await defaultDeps());
     if (!secret || !hit) return "unavailable";
     let key = options.clientKey;
     if (key === undefined) {
       const ip = clientIp(request.headers);
       key = ip ? await hmacHex(secret, ip) : "unknown";
     }
-    return (await hit(key, resolved)) ? "allowed" : "limited";
+    if (!(await hit(key, resolved))) return "limited";
+    if (options.perDay === undefined) return "allowed";
+    if (!today) return "unavailable";
+    return (await today(key, options.endpoint)) <= options.perDay
+      ? "allowed"
+      : "limited_today";
   } catch {
     return "unavailable";
   }
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 export type SharedRateSeriesResult =
   | { outcome: "allowed" }
-  | { outcome: "limited"; rule: SharedRateOptions }
+  | { outcome: "limited" | "limited_today"; rule: SharedRateOptions }
   | { outcome: "unavailable" };
 
 /**
@@ -79,7 +97,7 @@ export async function sharedRateLimitSeries(
   for (const rule of rules) {
     const outcome = await sharedRateLimit(request, rule, resolvedDeps);
     if (outcome === "unavailable") return { outcome };
-    if (outcome === "limited") return { outcome, rule };
+    if (outcome !== "allowed") return { outcome, rule };
   }
   return { outcome: "allowed" };
 }
@@ -100,6 +118,16 @@ async function defaultDeps(): Promise<SharedRateDeps> {
       if (error || typeof data !== "boolean")
         throw new Error("rate limit call failed");
       return data;
+    },
+    today: async (clientKey, endpoint) => {
+      const { data, error } = await admin
+        .from("api_rate_limits")
+        .select("request_count")
+        .eq("endpoint", endpoint)
+        .eq("client_key", clientKey)
+        .gte("window_start", new Date(Date.now() - DAY_MS).toISOString());
+      if (error) throw new Error("rate limit read failed");
+      return data.reduce((sum, row) => sum + (row.request_count ?? 0), 0);
     },
   };
 }

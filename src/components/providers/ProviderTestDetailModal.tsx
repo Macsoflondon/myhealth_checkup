@@ -1,7 +1,11 @@
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import { isTestAddon } from "@/lib/test-addon-status";
 import { sanitiseProviderProse } from "../../../supabase/functions/_shared/scrape/prose";
-import { stripCollectionFeeText } from "@/lib/resolve-test-fields";
+import {
+  sanitiseTurnaroundText,
+  stripCollectionFeeText,
+  TURNAROUND_NOT_STATED,
+} from "@/lib/resolve-test-fields";
 import { useNavigate } from "@/lib/router-compat";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -84,31 +88,6 @@ const getProviderTagline = (providerId: string): string => {
   return "Trusted UK health testing provider";
 };
 
-/**
- * Per-provider turnaround guess, used only when a test has no real
- * `turnaround_days_text` of its own. Returns null for a provider we've
- * decided not to guess for — currently Randox, where the fallback was a
- * blanket "24 hours" for every test regardless of what that specific test
- * actually measures, and real data backs only 28/65 (43%) of Randox's
- * active tests (2026-10-20 audit, finding #14 — the other providers below
- * still have real data on ≥79% of their rows, so weren't re-scoped here).
- */
-export const formatTurnaround = (providerId: string): string | null => {
-  const defaults: Record<string, string | null> = {
-    medichecks: "2-3 working days",
-    "goodbody-clinic": "3–5 working days",
-    goodbody: "3–5 working days",
-    "randox-health": null,
-    randox: null,
-    "lola-health": "3–5 working days",
-    "london-medical-laboratory": "Next day (in-store)",
-    "tuli-health": "Same day – 24 hrs",
-    tuli: "Same day – 24 hrs",
-  };
-  const id = providerId.toLowerCase();
-  return id in defaults ? defaults[id] : "2–5 working days";
-};
-
 const parseBiomarkersList = (biomarkersList: unknown): string[] => {
   if (!biomarkersList) return [];
   if (Array.isArray(biomarkersList)) {
@@ -186,10 +165,9 @@ export default function ProviderTestDetailModal({
       ? liveBiomarkers
       : (goodbodyStatic?.biomarkers ?? []);
   const turnaround =
-    test.turnaround_days_text ||
+    sanitiseTurnaroundText(test.turnaround_days_text) ||
     goodbodyStatic?.turnaround ||
-    formatTurnaround(test.provider_id) ||
-    "Not stated";
+    TURNAROUND_NOT_STATED;
   const displayedBiomarkerCount =
     test.biomarker_count && test.biomarker_count > 0
       ? test.biomarker_count

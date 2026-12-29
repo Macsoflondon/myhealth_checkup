@@ -1,3 +1,4 @@
+import { sanitiseTurnaroundText } from "@/lib/resolve-test-fields";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { isSafeCategorySlug } from "@/lib/category-slug";
@@ -10,7 +11,8 @@ export interface ProviderTestRow extends PricedTest {
   testName: string;
   provider: string;
   originalPrice?: number;
-  turnaroundDays?: number;
+  /** The listing's own words about its results. Undefined when it gives none. */
+  turnaround?: string;
   biomarkerCount?: number;
   sampleType?: string;
   homeKitAvailable: boolean;
@@ -39,7 +41,7 @@ export const providersByCategoryQueryOptions = (
     const { data, error } = await supabase
       .from("provider_tests")
       .select(
-        "id, test_name, provider_id, price, original_price, biomarker_count, sample_type, home_kit_available, clinic_visit_available, gp_consultation_included, url, url_verified, description, category, is_addon",
+        "id, test_name, provider_id, price, original_price, biomarker_count, sample_type, home_kit_available, clinic_visit_available, gp_consultation_included, url, url_verified, description, category, is_addon, turnaround_days_text, turnaround_raw",
       )
       .eq("is_active", true)
       .or(listed)
@@ -62,7 +64,10 @@ export const providersByCategoryQueryOptions = (
       collection_routes: row.collection_routes,
       is_addon: row.is_addon,
       originalPrice: row.original_price || undefined,
-      turnaroundDays: undefined,
+      turnaround:
+        sanitiseTurnaroundText(row.turnaround_days_text) ??
+        sanitiseTurnaroundText(row.turnaround_raw) ??
+        undefined,
       biomarkerCount: row.biomarker_count || undefined,
       sampleType: row.sample_type || undefined,
       homeKitAvailable: row.home_kit_available || false,

@@ -13,7 +13,11 @@ import {
   wholePrice,
   type RouteOffer,
 } from "@/lib/collection-routes";
-import { resolveAccreditationsFromRow } from "@/lib/resolve-test-fields";
+import {
+  resolveAccreditationsFromRow,
+  sanitiseTurnaroundText,
+  turnaroundInDays,
+} from "@/lib/resolve-test-fields";
 
 export interface RawTestRow {
   id?: string;
@@ -47,17 +51,6 @@ export interface RawTestRow {
   lab_cqc_regulated?: boolean | null;
   lab_iso15189?: boolean | null;
 }
-
-/** Pull a day count out of a real turnaround string, e.g. "2-3 days" -> 3. */
-const parseTurnaroundDays = (
-  text: string | null | undefined,
-): number | null => {
-  if (!text) return null;
-  const numbers = text.match(/\d+/g);
-  if (!numbers || numbers.length === 0) return null;
-  const days = Number(numbers[numbers.length - 1]);
-  return Number.isFinite(days) && days > 0 ? days : null;
-};
 
 /**
  * Transform a raw `provider_tests` row into the comparison system's display
@@ -113,7 +106,8 @@ export function transformRawTestToEnhanced(
     phlebotomyCost: test.phlebotomy_cost ?? null,
     // Dead/unrendered legacy field — kept null-safe, never shown to users
     totalEstimatedCost: (basePrice ?? 0) + gpCost + phlebCost,
-    turnaroundDays: parseTurnaroundDays(test.turnaround_days_text) ?? null,
+    turnaround: sanitiseTurnaroundText(test.turnaround_days_text),
+    turnaroundDays: turnaroundInDays(test.turnaround_days_text),
     sampleType: (test.sample_type ||
       "finger-prick") as EnhancedTestData["sampleType"],
     homeKitAvailable: test.home_kit_available ?? null,

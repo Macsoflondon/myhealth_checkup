@@ -1,3 +1,4 @@
+import { countLabel } from "@/lib/count-label";
 import React, { useState, useMemo } from "react";
 import { displayLabel } from "@/lib/display-label";
 import { Link } from "@/lib/router-compat";
@@ -226,7 +227,7 @@ export const MegaMenuDropdown: React.FC<MegaMenuDropdownProps> = ({
                         <div className="flex items-center gap-2 text-xs text-brand-navy dark:text-brand-navy">
                           <span className="inline-flex items-center gap-1">
                             <span className="w-1.5 h-1.5 rounded-full bg-teal-500"></span>
-                            {test.biomarkers} biomarkers
+                            {countLabel(test.biomarkers, "biomarker")}
                           </span>
                           <span>•</span>
                           <span>{test.turnaround}</span>

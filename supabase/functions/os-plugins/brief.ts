@@ -1,20 +1,40 @@
 // AI briefing for the Crux Control command centre. Claude writes a short
 // operating summary from the dashboard's own facts, then number-check.ts
 // drops every point that states a number its cited facts do not contain.
-// The dashboard falls back to its rule-based insights whenever this returns
-// mode "unavailable" or "failed".
-import Anthropic from "npm:@anthropic-ai/sdk@0.126.0";
-import type {
-  OsBriefResponse,
-  OsFact,
-  OsFactUnit,
-  OsInsightInput,
-  OsInsightSeverity,
+//
+// It runs only when an admin asks for one: the result is stored with its
+// figures, the page reads the stored copy, and a second request soon after
+// gets that copy too. The dashboard shows its rule-based insights whenever
+// there is no recent briefing.
+import {
+  askClaudeForJson,
+  CLAUDE_SONNET,
+  claudeNextStep,
+  describeClaudeFailure,
+  type ClaudeAccess,
+  type ClaudeDeps,
+  type ClaudeResult,
+} from "../_shared/claude.ts";
+import {
+  OS_BRIEF_RANGES,
+  type OsBriefRange,
+  type OsBriefResponse,
+  type OsStoredBrief,
+  type OsFact,
+  type OsFactUnit,
+  type OsInsightInput,
+  type OsInsightSeverity,
 } from "../_shared/os/contract.ts";
-import { getErrorMessage } from "../_shared/errors.ts";
 import { validateBrief } from "./lib/number-check.ts";
 
-export const BRIEF_MODEL = "claude-opus-5-5";
+export const BRIEF_JOB = "os-ai-briefing";
+export const BRIEF_PROMPT_VERSION = "2026-12-29";
+/** A short summary of figures already on the page. */
+const BRIEF_MODEL = CLAUDE_SONNET;
+/** Inside the function's own limit of 150 seconds. */
+const BRIEF_WITHIN_MS = 100_000;
+/** A request this soon after a briefing gets that one, not a new one. */
+export const BRIEF_COOLDOWN_MS = 10 * 60 * 1000;
 
 const MAX_FACTS = 80;
 const MAX_INSIGHTS = 30;
@@ -159,9 +179,9 @@ const BRIEF_SCHEMA = {
       },
     },
   },
-} as const;
+};
 
-const SYSTEM_PROMPT = `You write the operating briefing for the team that runs myhealth checkup, a UK website that compares private blood tests from several providers and earns money when visitors click through to a provider.
+export const BRIEF_SYSTEM = `You write the operating briefing for the team that runs myhealth checkup, a UK website that compares private blood tests from several providers and earns money when visitors click through to a provider.
 
 The user message is JSON with two lists:
 - facts: the figures the dashboard shows. Each has an id, label, value, unit, period and source.
@@ -190,184 +210,113 @@ Style:
 - Write in British English, plainly and calmly, in the active voice. No hype, no exclamation marks, no em dashes.
 - This is an internal note about running the website. Make no medical claims and give no health advice.`;
 
+export const isBriefRange = (value: unknown): value is OsBriefRange =>
+  (OS_BRIEF_RANGES as readonly unknown[]).includes(value);
+
 function emptyBrief(
   mode: "unavailable" | "failed",
   reason: string,
   model: string | null = null,
-  dropped = 0,
 ): OsBriefResponse {
   return {
     mode,
     headline: null,
     points: [],
-    dropped,
+    dropped: 0,
     model,
     generated_at: new Date().toISOString(),
     reason,
   };
 }
 
-export function unavailableBrief(reason: string): OsBriefResponse {
-  return emptyBrief("unavailable", reason);
+export const unavailableBrief = (reason: string): OsBriefResponse =>
+  emptyBrief("unavailable", reason);
+
+/** A stored briefing the page can still use, or null. */
+export function readStoredBrief(payload: unknown): OsStoredBrief | null {
+  if (!isRecord(payload) || !Array.isArray(payload["facts"])) return null;
+  const brief = payload["brief"];
+  return isRecord(brief) &&
+    brief["mode"] === "ai" &&
+    Array.isArray(brief["points"]) &&
+    typeof brief["generated_at"] === "string"
+    ? (payload as unknown as OsStoredBrief)
+    : null;
 }
 
-/** Plain description of an Anthropic API failure, safe for the dashboard. */
-function describeApiError(e: unknown): string {
-  if (e instanceof Anthropic.AuthenticationError) {
-    return "The Anthropic API key was rejected. Replace it in Plugins.";
-  }
-  if (e instanceof Anthropic.PermissionDeniedError) {
-    return "The Anthropic API key does not have access to this model.";
-  }
-  if (e instanceof Anthropic.RateLimitError) {
-    return "The AI service is at its rate limit. Try again in a few minutes.";
-  }
-  if (
-    e instanceof Anthropic.APIConnectionTimeoutError ||
-    e instanceof Anthropic.APIUserAbortError ||
-    (e instanceof Error && e.name === "TimeoutError")
-  ) {
-    return "The AI service took too long to answer.";
-  }
-  if (e instanceof Anthropic.APIConnectionError) {
-    return "Could not reach the AI service.";
-  }
-  if (e instanceof Anthropic.BadRequestError) {
-    return "The AI service rejected the request.";
-  }
-  if (e instanceof Anthropic.APIError) {
-    return e.status
-      ? `The AI service answered ${e.status}.`
-      : "The AI service returned an error.";
-  }
-  return "The briefing could not be written.";
-}
+/** True when a new briefing now would only repeat this one. */
+export const isTooSoon = (stored: OsStoredBrief, now = Date.now()): boolean =>
+  now - Date.parse(stored.brief.generated_at) < BRIEF_COOLDOWN_MS;
 
-/**
- * One attempt, streamed, capped at 120 s so it ends inside the edge
- * function's 150 s limit. Streaming means a long answer is not cut off by an
- * HTTP timeout while the model is still writing.
- */
-const BRIEF_TIMEOUT_MS = 120_000;
-
-function createClient(apiKey: string): Anthropic {
-  return new Anthropic({ apiKey, timeout: BRIEF_TIMEOUT_MS, maxRetries: 0 });
-}
-
-/** Text of the final answer: text blocks after the last fallback marker. */
-function answerText(content: readonly { type: string }[]): string {
-  let start = 0;
-  content.forEach((block, i) => {
-    if (block.type === "fallback") start = i + 1;
-  });
-  return content
-    .slice(start)
-    .filter(
-      (b): b is Anthropic.Beta.BetaTextBlock =>
-        b.type === "text" && typeof (b as { text?: unknown }).text === "string",
-    )
-    .map((b) => b.text)
-    .join("");
-}
-
+/** Writes one briefing. The result goes to the AI call log. */
 export async function writeBrief(
   input: BriefInput,
-  apiKey: string,
-): Promise<OsBriefResponse> {
-  if (input.facts.length === 0) {
-    return emptyBrief("failed", "No figures were sent to summarise.");
-  }
-
-  const client = createClient(apiKey);
-  const params = {
-    model: BRIEF_MODEL,
-    // Thinking is always on for this model and counts towards max_tokens.
-    max_tokens: 16_000,
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
-    output_config: {
-      // A short summary of figures already on the page: low effort is enough.
+  access: ClaudeAccess | null,
+  deps: ClaudeDeps = {},
+): Promise<{ brief: OsBriefResponse; result: ClaudeResult<unknown> }> {
+  const result = await askClaudeForJson(
+    {
+      model: BRIEF_MODEL,
+      system: BRIEF_SYSTEM,
+      user: JSON.stringify({ facts: input.facts, insights: input.insights }),
+      schema: BRIEF_SCHEMA,
       effort: "low",
-      format: { type: "json_schema", schema: BRIEF_SCHEMA },
-    },
-    system: SYSTEM_PROMPT,
-    messages: [
-      {
-        role: "user",
-        content: JSON.stringify({
-          facts: input.facts,
-          insights: input.insights,
-        }),
+      maxTokens: 8_000,
+      timeoutMs: BRIEF_WITHIN_MS,
+      parse: (value) => {
+        const checked = validateBrief(value, input.facts);
+        return checked.points.length > 0 ? checked : null;
       },
-    ],
-  };
-
-  let response: Anthropic.Beta.BetaMessage;
-  try {
-    // fallbacks and output_config may be newer than this SDK's types.
-    response = (await client.beta.messages
-      .stream(
-        params as unknown as Parameters<typeof client.beta.messages.stream>[0],
-        { signal: AbortSignal.timeout(BRIEF_TIMEOUT_MS) },
-      )
-      .finalMessage()) as Anthropic.Beta.BetaMessage;
-  } catch (e) {
-    console.error(`[os-plugins] brief call failed: ${getErrorMessage(e)}`);
-    return emptyBrief("failed", describeApiError(e));
-  }
-
-  const model = typeof response.model === "string" ? response.model : null;
-  const stopReason: string | null = response.stop_reason ?? null;
-  if (stopReason === "refusal") {
-    return emptyBrief("failed", "The model declined this request.", model);
-  }
-  if (stopReason === "max_tokens") {
-    return emptyBrief(
-      "failed",
-      "The reply was cut off before it finished.",
-      model,
-    );
-  }
-
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(answerText(response.content));
-  } catch {
-    console.error("[os-plugins] brief reply was not valid JSON");
-    return emptyBrief(
-      "failed",
-      "The reply was not in the expected format.",
-      model,
-    );
-  }
-
-  const checked = validateBrief(parsed, input.facts);
-  if (checked.points.length === 0) {
-    return emptyBrief(
-      "failed",
-      "No point passed the number check.",
-      model,
-      checked.dropped,
-    );
-  }
+    },
+    access,
+    deps,
+  );
   return {
-    mode: "ai",
-    headline: checked.headline,
-    points: checked.points,
-    dropped: checked.dropped,
-    model,
-    generated_at: new Date().toISOString(),
+    result,
+    brief: result.ok
+      ? {
+          mode: "ai",
+          ...result.value,
+          model: result.model,
+          generated_at: new Date().toISOString(),
+        }
+      : emptyBrief(
+          "failed",
+          `${describeClaudeFailure(result.failure)} ${claudeNextStep(result.failure, result.route)}`,
+          result.model,
+        ),
   };
 }
 
-/** Cheap authenticated call proving the key works: looks up the model. */
-export async function testAnthropicKey(apiKey: string): Promise<string> {
-  const client = createClient(apiKey);
-  try {
-    const info = await client.models.retrieve(BRIEF_MODEL);
-    return `The Anthropic API key works and ${info.id} is available.`;
-  } catch (e) {
-    console.error(`[os-plugins] key test failed: ${getErrorMessage(e)}`);
-    throw new Error(describeApiError(e));
-  }
+/** One small paid call that proves the key, the model and the answer format. */
+export async function testClaude(
+  access: ClaudeAccess | null,
+  deps: ClaudeDeps = {},
+): Promise<string> {
+  const result = await askClaudeForJson(
+    {
+      model: BRIEF_MODEL,
+      system: "This is a connection test. Answer with ok set to true.",
+      user: "{}",
+      schema: {
+        type: "object",
+        additionalProperties: false,
+        required: ["ok"],
+        properties: { ok: { type: "boolean" } },
+      },
+      effort: "low",
+      maxTokens: 1_000,
+      timeoutMs: 25_000,
+      parse: (value) => (isRecord(value) && value["ok"] === true ? true : null),
+    },
+    access,
+    deps,
+  );
+  if (!result.ok)
+    throw new Error(
+      `${result.message} ${claudeNextStep(result.failure, result.route)}`,
+    );
+  return result.route === "gateway"
+    ? `Claude answers through Lovable AI (${result.model}).`
+    : `Claude answers with your own Anthropic key (${result.model}).`;
 }

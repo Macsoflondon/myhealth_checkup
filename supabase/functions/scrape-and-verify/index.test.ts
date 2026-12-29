@@ -2,7 +2,6 @@ import { assertEquals } from "jsr:@std/assert@1.0.19";
 import { productRedirectIssue } from "../_shared/scrape/product-url.ts";
 import {
   CHECK_START_BUDGET_MS,
-  finalRunDetails,
   oldestFirst,
   runBudgetedPool,
 } from "./run-budget.ts";
@@ -69,14 +68,6 @@ Deno.test(
       },
     });
     assertEquals(reached, [1, 2]);
-    assertEquals(
-      finalRunDetails(
-        4,
-        { checked: 2, ok: 2, broken: 0, rateLimited: 0 },
-        false,
-      ).not_reached,
-      2,
-    );
   },
 );
 
@@ -101,55 +92,6 @@ Deno.test(
       },
     });
     assertEquals(reached, [1]);
-  },
-);
-
-Deno.test(
-  "completed and partial logs keep mutually exclusive checked outcomes and not-reached counts",
-  () => {
-    assertEquals(
-      finalRunDetails(
-        3,
-        { checked: 3, ok: 2, broken: 1, rateLimited: 0 },
-        false,
-      ),
-      {
-        status: "completed",
-        checked: 3,
-        ok: 2,
-        broken: 1,
-        rate_limited: 0,
-        not_reached: 0,
-      },
-    );
-    assertEquals(
-      finalRunDetails(
-        5,
-        { checked: 3, ok: 1, broken: 1, rateLimited: 1 },
-        false,
-      ),
-      {
-        status: "partial",
-        checked: 3,
-        ok: 1,
-        broken: 1,
-        rate_limited: 1,
-        not_reached: 2,
-      },
-    );
-    assertEquals(
-      finalRunDetails(
-        1,
-        { checked: 1, ok: 0, broken: 0, rateLimited: 1 },
-        false,
-      ).status,
-      "partial",
-    );
-    assertEquals(
-      finalRunDetails(0, { checked: 0, ok: 0, broken: 0, rateLimited: 0 }, true)
-        .status,
-      "partial",
-    );
   },
 );
 
@@ -180,11 +122,13 @@ Deno.test(
     globalThis.fetch = async (input, init) => {
       const req = input instanceof Request ? input : new Request(input, init);
       const url = new URL(req.url);
+      if (url.pathname.endsWith("scraper_alerts")) return Response.json([]);
       if (url.pathname.endsWith("edge_function_logs")) {
         invocationLogs.push((await req.json()) as Record<string, unknown>);
         return new Response(null, { status: 201 });
       }
       if (url.pathname.endsWith("scrape_run_log")) {
+        if (req.method === "GET") return Response.json([]);
         if (req.method === "POST") return Response.json({ id: "run-test" });
         logs.push((await req.json()) as Record<string, unknown>);
         return Response.json([]);
@@ -229,8 +173,9 @@ Deno.test(
       );
       assertEquals(response.status, 202);
       assertEquals(await response.json(), {
+        started: true,
+        already_running: false,
         run_id: "run-test",
-        status: "accepted",
       });
       // The link check and the invocation log row, both after the response.
       assertEquals(tasks.length, 2);
@@ -271,7 +216,7 @@ Deno.test(
 );
 
 Deno.test(
-  "discovery failure and exhausted budget still finalise partial run logs",
+  "a list that cannot be read still finalises the run log, as failed",
   async () => {
     const originalFetch = globalThis.fetch;
     const logs: Array<Record<string, unknown>> = [];
@@ -292,7 +237,7 @@ Deno.test(
       assertEquals(logs.length, 2);
       assertEquals(
         logs.map((log) => log["status"]),
-        ["partial", "partial"],
+        ["failed", "failed"],
       );
       assertEquals(
         logs.every((log) => typeof log["completed_at"] === "string"),

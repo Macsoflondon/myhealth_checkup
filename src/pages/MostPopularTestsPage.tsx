@@ -1,3 +1,7 @@
+import {
+  TURNAROUND_NOT_STATED,
+  turnaroundSortDays,
+} from "@/lib/resolve-test-fields";
 import React, { useMemo } from "react";
 import { Helmet } from "react-helmet-async";
 import { Link } from "@/lib/router-compat";
@@ -56,11 +60,6 @@ const cleanName = (name: string) =>
     .replace(/\s+Blood Test$/i, "")
     .replace(/\s+for Enhanced Health$/i, "")
     .replace(/\s*\| Book Online today$/i, "");
-
-const parseTurnaroundDays = (turnaround: string): number => {
-  const match = turnaround.match(/(\d+)/);
-  return match ? parseInt(match[1], 10) : 5;
-};
 
 /** Wrapper that renders the standard hero + a content slot (skeleton / error / empty). */
 const StatusShell: React.FC<{ children: React.ReactNode }> = ({ children }) => (
@@ -167,8 +166,8 @@ const MostPopularTestsPage = () => {
         routes: t.collection_routes,
         priceNum: headline.amount ?? 0,
         price: `${headline.text} (${headline.shortLabel})`,
-        turnaround: t.turnaround_time || "2–5 days",
-        turnaroundDays: parseTurnaroundDays(t.turnaround_time || "5"),
+        turnaround: t.turnaround_time || TURNAROUND_NOT_STATED,
+        turnaroundDays: turnaroundSortDays(t.turnaround_time),
         biomarkerCount: t.biomarker_count || 0,
         title: cleanName(t.test_name),
         desc:

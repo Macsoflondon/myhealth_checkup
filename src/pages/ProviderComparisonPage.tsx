@@ -1,3 +1,5 @@
+import { countLabel } from "@/lib/count-label";
+import { TURNAROUND_NOT_STATED } from "@/lib/resolve-test-fields";
 import { useState, useMemo, useEffect, useRef } from "react";
 import QuizCTABanner from "@/components/sections/QuizCTABanner";
 import { useQuery } from "@tanstack/react-query";
@@ -25,7 +27,6 @@ import { wholePrice } from "@/lib/collection-routes";
 import { priceRows, type ViewPricingFields } from "@/lib/viewPricing";
 import {
   PROVIDER_DETAILS,
-  PROVIDER_TURNAROUND_TIMES,
   PROVIDER_COLLECTION_METHODS,
   getAllProviders,
   getProviderLogo,
@@ -254,8 +255,7 @@ export default function ProviderComparisonPage() {
       const turnaround =
         modeValue(rows.map((t) => t.turnaround_days_text)) ??
         modeValue(rows.map((t) => t.turnaround_raw)) ??
-        PROVIDER_TURNAROUND_TIMES[provider.id] ??
-        "N/A";
+        TURNAROUND_NOT_STATED;
 
       const collection =
         modeValue(rows.map((t) => t.collection_method)) ??
@@ -629,7 +629,8 @@ export default function ProviderComparisonPage() {
                         {selectedProviders.map((providerId) => (
                           <td key={providerId} className="p-4 text-center">
                             <span className="text-sm">
-                              {providerFacts[providerId]?.turnaround || "N/A"}
+                              {providerFacts[providerId]?.turnaround ??
+                                TURNAROUND_NOT_STATED}
                             </span>
                           </td>
                         ))}
@@ -801,7 +802,10 @@ export default function ProviderComparisonPage() {
                                         priceClassName="text-primary"
                                       />
                                       <div className="text-xs text-muted-foreground">
-                                        {test.biomarker_count || 0} biomarkers
+                                        {countLabel(
+                                          test.biomarker_count || 0,
+                                          "biomarker",
+                                        )}
                                       </div>
                                     </div>
                                   ) : (

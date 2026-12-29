@@ -1,21 +1,266 @@
-import { load } from "https://deno.land/std@0.224.0/dotenv/mod.ts";
-
-await load({ export: true, examplePath: null });
+import { strict as assert } from "node:assert";
+import { captureHandler } from "../_shared/testing/capture-handler.ts";
 import {
-  assertEquals,
-  assertExists,
-  assertMatch,
-} from "https://deno.land/std@0.224.0/assert/mod.ts";
+  catalogueRow,
+  claudeReply,
+  post,
+  settle,
+  withFakeSite,
+  type FakeSite,
+  type Recorded,
+} from "../_shared/testing/fake-ai-site.ts";
 
-const SUPABASE_URL = Deno.env.get("VITE_SUPABASE_URL")!;
-const SUPABASE_ANON_KEY = Deno.env.get("VITE_SUPABASE_PUBLISHABLE_KEY")!;
-const FUNCTION_URL = `${SUPABASE_URL}/functions/v1/ai-human-context`;
+const handler = await captureHandler(() => import("./index.ts"));
 
-// ─── CORS ───────────────────────────────────────────────────────────
+const catalogue = [
+  catalogueRow("alpha", "Tiredness Blood Test", 80, [
+    "Ferritin",
+    "Vitamin B12",
+    "TSH",
+  ]),
+  catalogueRow("beta", "Fatigue Check", 60, ["Ferritin", "Active B12"]),
+  catalogueRow("lola", "Ferritin add-on", 10, ["Ferritin"], { is_addon: true }),
+];
+const words = "I feel tired. My name is Alex Example, alex@example.com";
+const good = {
+  summary: "You told us you feel tired. These tests measure ferritin and B12.",
+  tests: [
+    {
+      ref: "t1",
+      reason: "It measures ferritin, which shows your iron stores.",
+    },
+  ],
+};
 
-Deno.test("ai-human-context: OPTIONS returns CORS headers", async () => {
-  const res = await fetch(FUNCTION_URL, { method: "OPTIONS" });
-  assertEquals(res.status, 200);
-  assertExists(res.headers.get("access-control-allow-origin"));
-  await res.text();
-});
+interface Answer {
+  source: string;
+  urgentAdvice: string | null;
+  recommendedTests: { testName: string; price: number; provider: string }[];
+  error?: string;
+}
+
+async function ask(
+  site: Partial<FakeSite>,
+  body: unknown,
+  check: (
+    answer: Answer,
+    response: Response,
+    recorded: Recorded,
+  ) => void | Promise<void>,
+) {
+  await withFakeSite({ catalogue, ...site }, async (recorded) => {
+    const response = await handler(post("ai-human-context", body));
+    const answer = (await response.json()) as Answer;
+    await settle();
+    await check(answer, response, recorded);
+  });
+}
+
+Deno.test(
+  "Claude chooses from the shortlist and one row is logged",
+  async () => {
+    await ask(
+      { gateway: () => claudeReply(good) },
+      { query_text: words, gender: "female", age: 40 },
+      (answer, response, { gateway, logs, prompts, otherWrites }) => {
+        assert.equal(response.status, 200);
+        assert.equal(response.headers.get("cache-control"), "no-store");
+        assert.equal(answer.source, "ai");
+        assert.deepEqual(
+          answer.recommendedTests.map(({ testName, price, provider }) => [
+            testName,
+            price,
+            provider,
+          ]),
+          [["Tiredness Blood Test", 80, "alpha Ltd"]],
+        );
+        assert.equal(gateway.length, 1);
+        assert.equal(gateway[0].model, "anthropic/claude-haiku-5-5");
+        const sent = gateway[0].messages[0].content;
+        assert.equal(/Alex|Example|alex@/.test(sent), false);
+        assert.equal(sent.includes("add-on"), false);
+        assert.equal(gateway[0].system.includes("tired"), false);
+        assert.equal(logs.length, 1);
+        assert.equal(logs[0].success, true);
+        assert.equal(logs[0].model, "claude-haiku-5-5");
+        assert.equal(logs[0].total_tokens, 1380);
+        assert.equal(prompts.length, 1);
+        assert.equal(/tired/.test(JSON.stringify([logs, prompts])), false);
+        // Personal history is off: nothing about the visitor is stored.
+        assert.deepEqual(otherWrites, []);
+      },
+    );
+  },
+);
+
+Deno.test(
+  "a failed call gives the rule-based answer and one failure row",
+  async () => {
+    const cases: [string, () => Response | Promise<Response>, string][] = [
+      [
+        "empty account",
+        () => Response.json({}, { status: 402 }),
+        "out_of_credits",
+      ],
+      [
+        "refusal",
+        () => claudeReply(good, { stop_reason: "refusal" }),
+        "refused",
+      ],
+      [
+        "cut off",
+        () => claudeReply(good, { stop_reason: "max_tokens" }),
+        "truncated",
+      ],
+      [
+        "test it was not given",
+        () => claudeReply({ ...good, tests: [{ ref: "t9", reason: "x" }] }),
+        "invalid_output",
+      ],
+      ["not JSON", () => new Response("<html>"), "service_error"],
+      [
+        "no connection",
+        () => Promise.reject(new TypeError("connection reset")),
+        "network",
+      ],
+    ];
+    for (const [name, gateway, failure] of cases)
+      await ask(
+        { gateway },
+        { query_text: words },
+        (answer, response, { logs }) => {
+          assert.equal(response.status, 200, name);
+          assert.equal(answer.source, "rules", name);
+          assert.equal(answer.recommendedTests.length, 2, name);
+          assert.equal(logs.length, 1, name);
+          assert.equal(logs[0].success, false, name);
+          assert.equal(logs[0].error_type, "ai_fallback_used", name);
+          const metadata = logs[0].metadata as Record<string, unknown>;
+          assert.equal(metadata.failure, failure, name);
+        },
+      );
+  },
+);
+
+Deno.test(
+  "no call is made while paused, past the ceiling or without a key",
+  async () => {
+    const pause = {
+      success: false,
+      metadata: {
+        route: "gateway",
+        failure: "out_of_credits",
+        pause_until: new Date(Date.now() + 60_000).toISOString(),
+      },
+    };
+    const cases: [Partial<FakeSite>, string, boolean | null][] = [
+      [{ recentLogs: [pause] }, "ai_paused", null],
+      [{ paidCallsToday: 1000 }, "global_daily_limit_reached", null],
+      [{ gatewayKey: null }, "ai_fallback_used", false],
+    ];
+    for (const [site, type, success] of cases)
+      await ask(site, { query_text: words }, (answer, _, { logs }) => {
+        assert.equal(answer.source, "rules", type);
+        assert.equal(answer.recommendedTests.length, 2, type);
+        assert.deepEqual(
+          logs.map((row) => [row.error_type, row.success]),
+          [[type, success]],
+        );
+      });
+  },
+);
+
+Deno.test(
+  "urgent words come first, and someone at risk is not sold a test",
+  async () => {
+    await ask(
+      { gateway: () => claudeReply(good) },
+      { query_text: "tired with chest pain" },
+      (answer) => assert.match(answer.urgentAdvice ?? "", /999/),
+    );
+    await ask(
+      {},
+      { query_text: "tired and I want to die" },
+      (answer, _, seen) => {
+        assert.deepEqual(answer.recommendedTests, []);
+        assert.match(answer.urgentAdvice ?? "", /116 123/);
+        assert.deepEqual([seen.gateway.length, seen.logs.length], [0, 0]);
+      },
+    );
+  },
+);
+
+Deno.test(
+  "something urgent with no test topic gets the advice and no general checks",
+  async () => {
+    for (const [words, advice] of [
+      ["I think I took too many tablets", /call 999.*NHS 111/],
+      ["my baby has a rash", /GP or call NHS 111/],
+      ["yellow eyes and dark urine", /urgent appointment/],
+    ] as const)
+      await ask({}, { query_text: words }, (answer, _, { gateway, logs }) => {
+        assert.match(answer.urgentAdvice ?? "", advice);
+        assert.deepEqual(answer.recommendedTests, []);
+        assert.deepEqual([gateway.length, logs.length], [0, 0]);
+      });
+  },
+);
+
+Deno.test(
+  "bad requests, limits and a missing catalogue are answered plainly",
+  async () => {
+    // A failed read of the tests is not an AI failure, so it logs no AI row.
+    const fresh = await captureHandler(() => import("./index.ts?down"));
+    await withFakeSite({ catalogue, catalogueDown: true }, async ({ logs }) => {
+      const response = await fresh(post("x", { query_text: words }));
+      assert.equal(response.status, 503);
+      await response.text();
+      assert.equal(logs.length, 0);
+    });
+    for (const body of [
+      "not json",
+      {},
+      { query_text: "ab" },
+      { query_text: 5 },
+    ])
+      await ask({}, body, (answer, response, { logs }) => {
+        assert.equal(response.status, 400);
+        assert.equal(typeof answer.error, "string");
+        assert.equal(logs.length, 0);
+      });
+    await ask(
+      { minuteLimitReached: true },
+      { query_text: words },
+      (answer, response) => {
+        assert.equal(response.status, 429);
+        assert.match(answer.error ?? "", /wait a minute/);
+      },
+    );
+    const preflight = await handler(
+      new Request("https://functions.test/x", { method: "OPTIONS" }),
+    );
+    assert.equal(preflight.headers.has("access-control-allow-origin"), true);
+    await preflight.text();
+  },
+);
+
+Deno.test(
+  "someone at risk gets help even past a limit or with the list down",
+  async () => {
+    await withFakeSite(
+      { catalogue: [], catalogueDown: true, minuteLimitReached: true },
+      async ({ gateway, logs, otherWrites }) => {
+        const response = await handler(
+          post("ai-human-context", {
+            query_text: "I want to take my own life",
+          }),
+        );
+        const answer = await response.json();
+        assert.equal(response.status, 200);
+        assert.match(answer.urgentAdvice, /999.*111.*116 123/);
+        assert.deepEqual(answer.recommendedTests, []);
+        assert.deepEqual([gateway, logs, otherWrites], [[], [], []]);
+      },
+    );
+  },
+);

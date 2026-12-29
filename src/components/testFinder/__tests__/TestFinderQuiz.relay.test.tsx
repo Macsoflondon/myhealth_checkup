@@ -1,4 +1,5 @@
 import "@testing-library/jest-dom/vitest";
+import type { ReactNode } from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { TestFinderQuiz } from "../TestFinderQuiz";
@@ -7,14 +8,16 @@ import { TestProviders } from "@/test/test-providers";
 // Mock framer-motion to avoid animation issues in tests
 vi.mock("framer-motion", () => ({
   motion: {
-    div: ({ children, ...props }: any) => (
+    div: ({ children, ...props }: MotionProps) => (
       <div {...filterDomProps(props)}>{children}</div>
     ),
   },
-  AnimatePresence: ({ children }: any) => <>{children}</>,
+  AnimatePresence: ({ children }: MotionProps) => <>{children}</>,
 }));
 
-function filterDomProps(props: Record<string, any>) {
+type MotionProps = Record<string, unknown> & { children?: ReactNode };
+
+function filterDomProps(props: Record<string, unknown>) {
   const {
     initial,
     animate,
@@ -190,9 +193,7 @@ describe("TestFinderQuiz — Medichecks Decision Tree", () => {
 
     // Should show analysing state
     await waitFor(() => {
-      expect(
-        screen.getByText(/Clinically analysing your results/),
-      ).toBeInTheDocument();
+      expect(screen.getByText(/Finding your tests/)).toBeInTheDocument();
     });
 
     // Verify call to ai-human-context with combined path and user context
@@ -232,6 +233,10 @@ describe("TestFinderQuiz — Medichecks Decision Tree", () => {
     ).toBeInTheDocument();
 
     const textarea = screen.getByRole("textbox");
+    // The notice about the AI service belongs to the input for screen readers.
+    expect(textarea).toHaveAccessibleDescription(
+      /AI service \(Claude, made by Anthropic\).*Please do not type your name/,
+    );
     expect(textarea).toHaveAttribute("maxlength", "2000");
     fireEvent.change(textarea, { target: { value: "x".repeat(2_000) } });
     expect(
@@ -285,9 +290,7 @@ describe("TestFinderQuiz — Medichecks Decision Tree", () => {
     fireEvent.click(screen.getByRole("button", { name: /See Results/ }));
 
     await waitFor(() => {
-      expect(
-        screen.getByText(/Clinically analysing your results/),
-      ).toBeInTheDocument();
+      expect(screen.getByText(/Finding your tests/)).toBeInTheDocument();
     });
 
     expect(mockInvoke).toHaveBeenCalledWith("ai-human-context", {
