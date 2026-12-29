@@ -140,9 +140,7 @@ select public.check_that(pg_temp.job('url-verification-daily') like 'true%', 'an
 -- Provider blogs.
 select pg_temp.fresh(), pg_temp.ran('aggregate-provider-blogs', '30 hours'), pg_temp.ran('aggregate-provider-blogs', '6 hours');
 insert into public.provider_blog_posts values ('medichecks', now() - interval '5 hours 59 minutes'), ('lola-health', now() - interval '22 days');
-select public.check_that(pg_temp.job('aggregate-provider-blogs') like 'false true 1 |%Nothing read from: lola-health (last read %).', 'a provider blog that gives nothing for days is named');
-delete from public.provider_blog_posts where provider_id = 'lola-health';
-select public.check_that(pg_temp.job('aggregate-provider-blogs') like 'true%', 'all blogs read is ok');
+select public.check_that(pg_temp.job('aggregate-provider-blogs') like 'true%', 'a blog run that read posts is ok');
 delete from public.provider_blog_posts where true;
 select public.check_that(pg_temp.job('aggregate-provider-blogs') like 'false true%It read no provider blog.', 'no blog read at all is a failure');
 

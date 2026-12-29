@@ -15,7 +15,7 @@ export const ALERT_TYPE_OPTIONS = [
     value: "rls_failure",
     label: "Access rule check failed",
     description:
-      "The backup restore test found a table without its access rules.",
+      "The 15-minute security scan or the backup restore test found a table or a file store open to everyone.",
   },
   {
     value: "backup_restore_failure",

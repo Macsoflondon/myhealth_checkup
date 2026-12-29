@@ -11,7 +11,7 @@
 --
 -- What changes: cron:* comes from private.scheduled_job_outcomes(), the provider
 -- list from mhc_price_sync_jobs(), and there are new checks ai:<feature>,
--- alert_routing, alert_delivery and catalogue_copy. Emails follow the stored
+-- alert_routing, alert_delivery, catalogue_copy and provider_blogs. Emails follow the stored
 -- state: one when a problem starts, a reminder a day for three days, then one a
 -- week, and one when it works again. Failed jobs go out as cron_failure, at most
 -- one such email an hour. Everything else goes out as system_down at once.
@@ -87,9 +87,10 @@ declare
   v_ai_url constant text :=
     'https://clvuioagsgfadynuvodj.supabase.co/functions/v1/ai-human-context';
   v_agent constant jsonb := '{"User-Agent": "myhealthcheckup-health-check/1.0"}';
-  -- One email and no reminders: the first may be the owner's own choice, and
-  -- the second cannot be emailed while it lasts. Both stay visible.
-  v_no_reminder constant text[] := array['alert_routing', 'alert_delivery'];
+  -- One email and no reminders: routing may be the owner's own choice, a failed
+  -- email cannot be emailed about, and a provider may have closed its blog. All
+  -- three stay visible.
+  v_no_reminder constant text[] := array['alert_routing', 'alert_delivery', 'provider_blogs'];
   v_url text;
   v_id text;
   v_probe record;
@@ -295,6 +296,24 @@ begin
            'threshold', 1))
     into v_more
   from cache.catalogue_refresh_state c;
+  v_results := v_results || v_more;
+
+  -- A provider whose blog has given nothing for three days. Posts carry the last
+  -- time the daily job saw them.
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'check_id', 'provider_blogs',
+           'label', 'Provider blogs',
+           'ok', q.quiet is null,
+           'detail', case when q.quiet is not null then format('Nothing new or old read from: %s.', q.quiet) end,
+           'threshold', 1)), '[]')
+    into v_more
+  from (
+    select string_agg(format('%s (last read %s)', b.provider_id, to_char(b.seen at time zone 'Europe/London', 'DD/MM/YYYY')),
+             ', ' order by b.provider_id) filter (where b.seen < v_now - interval '3 days') as quiet
+    from (select g.provider_id, max(g.last_seen_at) as seen
+            from public.provider_blog_posts g group by g.provider_id) b
+    having count(*) > 0
+  ) q;
   v_results := v_results || v_more;
 
   -- 8. Alerts themselves: a type nobody receives, and an email that did not go.
