@@ -4,7 +4,7 @@
  * two-step sign-in where they say so), and table reads go through RLS.
  */
 import { supabase } from "@/integrations/supabase/client";
-import { HOMEPAGE_PROVIDER_IDS } from "@/lib/homepage-provider-selection";
+import { toReadError } from "@/lib/admin/read-error";
 
 export interface CronJobOverview {
   jobname: string;
@@ -28,7 +28,7 @@ const toNumber = (value: unknown): number | null => {
 /** One row per pg_cron job, from admin_cron_overview(). */
 export async function fetchCronOverview(): Promise<CronJobOverview[]> {
   const { data, error } = await supabase.rpc("admin_cron_overview");
-  if (error) throw new Error(error.message);
+  if (error) throw toReadError(error);
   return (data ?? []).map((row) => ({
     jobname: row.jobname,
     schedule: row.schedule,
@@ -42,10 +42,6 @@ export async function fetchCronOverview(): Promise<CronJobOverview[]> {
     last_error: row.last_error ?? null,
   }));
 }
-
-/** pg_cron reports "succeeded" or "failed". A job that has never run has neither. */
-export const cronJobFailed = (job: Pick<CronJobOverview, "last_status">) =>
-  job.last_status === "failed";
 
 export interface WebVitalRow {
   metric: string;
@@ -71,7 +67,8 @@ export function flattenWebVitals(summary: unknown): WebVitalsSummary {
   const routes = Array.isArray(summary["by_route"]) ? summary["by_route"] : [];
   for (const entry of routes) {
     if (!isObject(entry) || !isObject(entry["metrics"])) continue;
-    const route = typeof entry["route"] === "string" ? entry["route"] : "unknown";
+    const route =
+      typeof entry["route"] === "string" ? entry["route"] : "unknown";
     for (const [metric, stats] of Object.entries(entry["metrics"])) {
       if (!isObject(stats)) continue;
       const samples = toNumber(stats["samples"]) ?? 0;
@@ -100,62 +97,6 @@ export async function fetchWebVitalsSummary(
     p_days: days,
     p_limit: routeLimit,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw toReadError(error);
   return flattenWebVitals(data);
-}
-
-export interface PlatformOverview {
-  providers: number;
-  tests: number;
-  mappings: number;
-  recentScrapes: number;
-  failedScrapes: number;
-  openAlerts: number;
-  lastScrapeAt: string | null;
-}
-
-/**
- * Headline counts for Platform health. Every figure is a head-only count, run
- * in parallel. Providers are counted with one count per roster provider
- * instead of downloading every active test row.
- */
-export async function fetchPlatformOverview(): Promise<PlatformOverview> {
-  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-  const head = { count: "exact" as const, head: true };
-  const [providerCounts, tests, mappings, scrapes, failed, alerts, last] =
-    await Promise.all([
-      Promise.all(
-        HOMEPAGE_PROVIDER_IDS.map((providerId) =>
-          supabase
-            .from("provider_tests")
-            .select("id", head)
-            .eq("is_active", true)
-            .eq("provider_id", providerId),
-        ),
-      ),
-      supabase.from("tests_master").select("id", head),
-      supabase.from("provider_test_mapping").select("id", head),
-      supabase.from("scrape_runs").select("id", head).gte("started_at", since),
-      supabase
-        .from("scrape_runs")
-        .select("id", head)
-        .gte("started_at", since)
-        .eq("status", "error"),
-      supabase.from("scraper_alerts").select("id", head).eq("acknowledged", false),
-      supabase
-        .from("scrape_runs")
-        .select("started_at")
-        .order("started_at", { ascending: false })
-        .limit(1)
-        .maybeSingle(),
-    ]);
-  return {
-    providers: providerCounts.filter((result) => (result.count ?? 0) > 0).length,
-    tests: tests.count ?? 0,
-    mappings: mappings.count ?? 0,
-    recentScrapes: scrapes.count ?? 0,
-    failedScrapes: failed.count ?? 0,
-    openAlerts: alerts.count ?? 0,
-    lastScrapeAt: last.data?.started_at ?? null,
-  };
 }

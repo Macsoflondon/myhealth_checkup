@@ -1,222 +1,206 @@
-import { useEffect, useMemo, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { useId, useState } from "react";
+import { ExternalLink, RefreshCw } from "lucide-react";
+import {
+  BIOMARKER_GAP_KINDS,
+  type BiomarkerGap,
+  type BiomarkerGapKind,
+} from "@/api/supabase/biomarkerAudit.api";
+import { ReadState } from "@/components/control/read-state";
+import { StatCard } from "@/components/control/SectionShell";
+import { EmptyState, StatusPill } from "@/components/os/ui";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { useToast } from "@/hooks/use-toast";
-import { formatDateTimeYear } from "@/lib/os/format";
+import { useBiomarkerGaps } from "@/hooks/os/use-control-figures";
+import { formatDateTimeYear, providerName } from "@/lib/os/format";
 
-type Row = {
-  id: string;
-  provider_id: string;
-  test_name: string;
-  category: string | null;
-  biomarker_count: number | null;
-  biomarkers_list: unknown;
-  url: string | null;
-  scraped_at: string;
-  updated_at: string;
-  issue: "missing_list" | "empty_list" | "count_mismatch" | "unknown";
+const KINDS: Record<BiomarkerGapKind, { label: string; help: string }> = {
+  no_list: {
+    label: "No list",
+    help: "The test page names no biomarkers.",
+  },
+  count_mismatch: {
+    label: "Count and list differ",
+    help: "The number we show is not the length of the list.",
+  },
+  placeholder_label: {
+    label: "Placeholder only",
+    help: 'The only entry is text such as "1 Biomarker".',
+  },
+  unresolved_labels: {
+    label: "Names we do not know",
+    help: "A name is not in our biomarker library, so it has no page.",
+  },
 };
 
-const ISSUE_COLOURS: Record<string, string> = {
-  missing_list: "bg-rose-100 text-rose-800",
-  empty_list: "bg-orange-100 text-orange-800",
-  count_mismatch: "bg-amber-100 text-amber-800",
-  unknown: "bg-gray-100 text-brand-navy",
-};
+const names = (list: readonly string[]): string => list.join(", ");
 
-const ISSUE_LABELS: Record<string, string> = {
-  missing_list: "Missing list",
-  empty_list: "Empty list",
-  count_mismatch: "Count mismatch",
-  unknown: "Unknown",
-};
+/** What is wrong with one test, in a sentence. */
+function explain(gap: BiomarkerGap): string {
+  const count = gap.count ?? 0;
+  switch (gap.kind) {
+    case "no_list":
+      return count > 0
+        ? `We show ${count} biomarkers and name none of them.`
+        : "We hold no list and no count for this test.";
+    case "placeholder_label":
+      return `The list holds only: ${names(gap.list)}.`;
+    case "count_mismatch":
+      return `We show ${count} and name ${gap.list.length}.`;
+    case "unresolved_labels":
+      return gap.unknownNames.length > 0
+        ? `Not in the library: ${names(gap.unknownNames)}.`
+        : "A name on this test is not in the library.";
+  }
+}
 
 export default function AdminBiomarkerValidationPage() {
-  const { toast } = useToast();
-  const [rows, setRows] = useState<Row[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [provider, setProvider] = useState<string>("all");
-  const [issue, setIssue] = useState<string>("all");
-
-  const load = async () => {
-    setLoading(true);
-    const { data, error: rpcError } = await supabase.rpc(
-      "get_biomarker_validation_issues" as never,
-    );
-    if (rpcError) {
-      setError(rpcError.message);
-      setRows([]);
-      toast({
-        title: "Failed to load",
-        description: rpcError.message,
-        variant: "destructive",
-      });
-    } else {
-      setError(null);
-      setRows((data as unknown as Row[]) ?? []);
-    }
-    setLoading(false);
-  };
-
-  useEffect(() => {
-    void load();
-  }, []);
-
-  const providers = useMemo(
-    () => [
-      "all",
-      ...Array.from(new Set(rows.map((r) => r.provider_id))).sort(),
-    ],
-    [rows],
-  );
-
-  const filtered = useMemo(
-    () =>
-      rows.filter(
-        (r) =>
-          (provider === "all" || r.provider_id === provider) &&
-          (issue === "all" || r.issue === issue),
-      ),
-    [rows, provider, issue],
-  );
-
-  const counts = useMemo(() => {
-    const c: Record<string, number> = {
-      missing_list: 0,
-      empty_list: 0,
-      count_mismatch: 0,
-      unknown: 0,
-    };
-    rows.forEach((r) => {
-      c[r.issue] = (c[r.issue] ?? 0) + 1;
-    });
-    return c;
-  }, [rows]);
+  const gaps = useBiomarkerGaps();
+  const [provider, setProvider] = useState("all");
+  const [kind, setKind] = useState<BiomarkerGapKind | "all">("all");
+  const id = useId();
 
   return (
     <div className="space-y-6">
-      {error && (
-        <Card className="p-4 border-destructive bg-destructive/5">
-          <p className="font-semibold text-destructive">
-            Couldn't load validation data
-          </p>
-          <p className="text-sm text-muted-foreground mt-1 break-words">
-            {error}
-          </p>
-          <p className="text-xs text-muted-foreground mt-2">
-            Counts below are not reliable while this error persists. Sign in
-            with an admin account and retry.
-          </p>
-          <Button
-            variant="outline"
-            size="sm"
-            className="mt-3"
-            onClick={load}
-            disabled={loading}
-          >
-            Retry
-          </Button>
-        </Card>
-      )}
+      <p className="max-w-3xl text-sm text-muted-foreground">
+        Listed tests whose own biomarker list has a gap. Biomarker audit shows
+        where our list differs from the provider&apos;s page.
+      </p>
+      <ReadState query={gaps} what="The biomarker gaps" rows={6}>
+        {(rows) => {
+          const shown = rows.filter(
+            (row) =>
+              (provider === "all" || row.providerId === provider) &&
+              (kind === "all" || row.kind === kind),
+          );
+          const providers = [...new Set(rows.map((row) => row.providerId))]
+            .map((value) => ({ value, name: providerName(value) }))
+            .sort((a, b) => a.name.localeCompare(b.name));
+          return (
+            <div className="space-y-6">
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+                <StatCard
+                  label="Tests with a gap"
+                  value={rows.length}
+                  tone={rows.length > 0 ? "warn" : "good"}
+                />
+                {BIOMARKER_GAP_KINDS.map((k) => (
+                  <StatCard
+                    key={k}
+                    label={KINDS[k].label}
+                    value={rows.filter((row) => row.kind === k).length}
+                    hint={KINDS[k].help}
+                  />
+                ))}
+              </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        {(
-          ["missing_list", "empty_list", "count_mismatch", "unknown"] as const
-        ).map((k) => (
-          <Card key={k} className="p-4">
-            <p className="text-xs text-muted-foreground">{ISSUE_LABELS[k]}</p>
-            <p className="text-2xl font-bold">
-              {error ? "—" : (counts[k] ?? 0)}
-            </p>
-          </Card>
-        ))}
-      </div>
-
-      <Card className="p-4 flex flex-wrap gap-3 items-end">
-        <div>
-          <label className="block text-xs font-semibold mb-1">Provider</label>
-          <select
-            value={provider}
-            onChange={(e) => setProvider(e.target.value)}
-            className="border rounded px-3 py-2 text-sm"
-          >
-            {providers.map((p) => (
-              <option key={p} value={p}>
-                {p}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label className="block text-xs font-semibold mb-1">Issue</label>
-          <select
-            value={issue}
-            onChange={(e) => setIssue(e.target.value)}
-            className="border rounded px-3 py-2 text-sm"
-          >
-            {[
-              "all",
-              "missing_list",
-              "empty_list",
-              "count_mismatch",
-              "unknown",
-            ].map((d) => (
-              <option key={d} value={d}>
-                {d === "all" ? "all" : ISSUE_LABELS[d]}
-              </option>
-            ))}
-          </select>
-        </div>
-        <Button variant="outline" onClick={load} disabled={loading}>
-          {loading ? "Loading…" : "Refresh"}
-        </Button>
-        <span className="text-sm text-muted-foreground ml-auto">
-          {filtered.length} of {rows.length} rows
-        </span>
-      </Card>
-
-      <div className="space-y-3">
-        {filtered.map((row) => (
-          <Card key={row.id} className="p-4">
-            <div className="flex items-start justify-between gap-4 flex-wrap">
-              <div className="min-w-0">
-                <h3 className="font-semibold text-lg break-words">
-                  {row.test_name}
-                </h3>
-                <p className="text-xs text-muted-foreground">
-                  {row.provider_id}
-                  {row.category ? ` · ${row.category}` : ""} · count=
-                  {row.biomarker_count ?? 0}
-                </p>
-                {row.url && (
-                  <a
-                    href={row.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-xs text-blue-600 underline break-all"
+              <div className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-4">
+                <div className="min-w-0 flex-1 basis-40">
+                  <label
+                    htmlFor={`${id}-provider`}
+                    className="mb-1 block text-xs font-semibold"
                   >
-                    {row.url}
-                  </a>
-                )}
-                <p className="text-xs text-muted-foreground mt-1">
-                  Updated {formatDateTimeYear(row.updated_at)}
+                    Provider
+                  </label>
+                  <select
+                    id={`${id}-provider`}
+                    value={provider}
+                    onChange={(e) => setProvider(e.target.value)}
+                    className="h-10 w-full rounded border bg-background px-3 text-sm"
+                  >
+                    <option value="all">All providers</option>
+                    {providers.map((p) => (
+                      <option key={p.value} value={p.value}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="min-w-0 flex-1 basis-40">
+                  <label
+                    htmlFor={`${id}-kind`}
+                    className="mb-1 block text-xs font-semibold"
+                  >
+                    Gap
+                  </label>
+                  <select
+                    id={`${id}-kind`}
+                    value={kind}
+                    onChange={(e) =>
+                      setKind(e.target.value as BiomarkerGapKind | "all")
+                    }
+                    className="h-10 w-full rounded border bg-background px-3 text-sm"
+                  >
+                    <option value="all">All gaps</option>
+                    {BIOMARKER_GAP_KINDS.map((k) => (
+                      <option key={k} value={k}>
+                        {KINDS[k].label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <Button
+                  variant="outline"
+                  className="h-10"
+                  onClick={() => void gaps.refetch()}
+                  disabled={gaps.isFetching}
+                >
+                  <RefreshCw
+                    className={gaps.isFetching ? "animate-spin" : undefined}
+                    aria-hidden
+                  />
+                  Refresh
+                </Button>
+                <p className="text-sm text-muted-foreground" role="status">
+                  {shown.length} of {rows.length} shown
                 </p>
               </div>
-              <Badge className={ISSUE_COLOURS[row.issue]}>
-                {ISSUE_LABELS[row.issue]}
-              </Badge>
+
+              {rows.length === 0 ? (
+                <EmptyState title="No gaps">
+                  Every listed test names its biomarkers, and each count matches
+                  its list.
+                </EmptyState>
+              ) : shown.length === 0 ? (
+                <EmptyState title="No test matches these filters" />
+              ) : (
+                <ul className="divide-y rounded-xl border bg-card">
+                  {shown.map((row) => (
+                    <li key={row.id} className="space-y-1.5 p-4">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <h2 className="min-w-0 break-words font-semibold">
+                          {row.testName}
+                        </h2>
+                        <StatusPill tone="warn">
+                          {KINDS[row.kind].label}
+                        </StatusPill>
+                      </div>
+                      <p className="break-words text-sm">{explain(row)}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {providerName(row.providerId)}
+                        {row.category ? ` · ${row.category}` : ""} · row updated{" "}
+                        {formatDateTimeYear(row.updatedAt)}
+                      </p>
+                      {row.url && (
+                        <a
+                          href={row.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 break-all text-xs underline underline-offset-2"
+                        >
+                          <ExternalLink
+                            className="h-3 w-3 shrink-0"
+                            aria-hidden
+                          />
+                          Provider&apos;s page
+                        </a>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
-          </Card>
-        ))}
-        {filtered.length === 0 && !loading && !error && (
-          <p className="text-muted-foreground text-center py-8">
-            No validation issues — nice.
-          </p>
-        )}
-      </div>
+          );
+        }}
+      </ReadState>
     </div>
   );
 }

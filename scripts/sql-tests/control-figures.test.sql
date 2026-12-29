@@ -29,9 +29,12 @@ select pg_temp.as_user(true, 'aal2');
 do $$
 declare h jsonb := public.admin_platform_health(); s jsonb := public.admin_soc_summary(7); l jsonb := public.admin_live_metrics();
 begin
-  perform pg_temp.check_that(h #> '{checks,problems}' = '[]' and (h #>> '{checks,total}')::int = 0
-    and h -> 'incidents' = '{}' and (h ->> 'open_alerts')::int = 0, 'health on an empty copy');
-  perform pg_temp.check_that((s #>> '{functions,failures}')::int = 0 and (s #>> '{incidents,high}')::int = 0, 'SOC summary on an empty copy');
+  perform pg_temp.check_that(h -> 'checks' = '[]' and (h #>> '{incidents,high}')::int = 0
+    and (h ->> 'open_alerts')::int = 0 and (h #>> '{price_syncs,runs}')::int = 0
+    and h #> '{price_syncs,last_started_at}' = 'null'
+    and (h #>> '{catalogue,master_tests}')::int = 0, 'health on an empty copy');
+  perform pg_temp.check_that((s #>> '{functions,failures}')::int = 0 and (s #>> '{incidents,high}')::int = 0
+    and s -> 'latest_scan' = 'null' and s #> '{functions,kept_from}' = 'null', 'SOC summary on an empty copy');
   perform pg_temp.check_that((l ->> 'limited_requests')::int = 0, 'live metrics on an empty copy');
   perform pg_temp.check_that((select count(*) from public.admin_function_stats(24)) = 0, 'function stats on an empty copy');
 end $$;
@@ -91,11 +94,17 @@ insert into public.scraper_alerts (severity, acknowledged, created_at) values
   ('critical', false, now() - interval '40 days'), ('warning', true, now());
 insert into public.protected_call_log (status) values ('denied'), ('allowed');
 insert into cron.job_run_details (jobid, status, start_time) values (1, 'failed', now() - interval '1 day'), (1, 'succeeded', now()), (1, 'failed', now() - interval '20 days');
-insert into public.security_scan_snapshots (has_diff, acknowledged_at, scanned_at) values
-  (true, null, now() - interval '60 days'), (true, now(), now() - interval '50 days'), (false, null, now());
+insert into public.security_scan_snapshots (has_diff, acknowledged_at, scanned_at, total_findings, warn_count) values
+  (true, null, now() - interval '60 days', 9, 9), (true, now(), now() - interval '50 days', 8, 8), (false, null, now(), 6, 6);
 insert into public.system_health_state values
-  ('site:a', 'Public site', 'ok', null, null, now()),
-  ('cron:x', 'Scheduled job x', 'down', 'HTTP 401', now() - interval '2 hours', now());
+  ('site:a', 'Public site', 'ok', null, 1, null, now()),
+  ('cron:x', 'Scheduled job x', 'down', 'HTTP 401', 2, now() - interval '2 hours', now());
+insert into public.tests_master (is_active) values (true), (true), (false);
+insert into public.provider_test_mapping default values;
+insert into public.scrape_runs (provider_id, scraper_function, status, started_at) values
+  ('p', 'mhc-shopify-sync', 'success', now()), ('p', 'mhc-shopify-sync', 'partial', now()),
+  ('q', 'mhc-lml-scrape', 'error', now()), ('q', 'mhc-lml-scrape', 'error', now() - interval '2 days'),
+  ('all-providers', 'refresh-trustpilot-ratings', 'partial', now());
 do $$
 declare s jsonb := public.admin_soc_summary(7); h jsonb := public.admin_platform_health();
 begin
@@ -103,14 +112,21 @@ begin
     and (s #>> '{functions,calls}')::int = 4007, 'the week''s function failures are counted in full');
   perform pg_temp.check_that((s -> 'incidents') = '{"critical":0,"high":1,"medium":1,"low":1,"acknowledged":1}',
     'only open and acknowledged incidents count');
-  perform pg_temp.check_that((s #>> '{cron,failed}')::int = 1 and (s #>> '{cron,runs}')::int = 2, 'job runs in the window');
-  perform pg_temp.check_that((s #>> '{security_scans,unreviewed_changes}')::int = 1 and (s #>> '{security_scans,total}')::int = 1,
-    'an unreviewed change counts however old it is');
+  perform pg_temp.check_that((s #>> '{cron,not_started}')::int = 1 and (s #>> '{cron,runs}')::int = 2
+    and (s #>> '{cron,failing_now}')::int = 1, 'job runs in the window, and the jobs that do not do their work');
+  perform pg_temp.check_that((s #>> '{security_scans,unreviewed_changes}')::int = 1 and (s #>> '{security_scans,total}')::int = 1
+    and (s #>> '{latest_scan,total}')::int = 6, 'an unreviewed change counts however old it is, and the findings are the latest scan''s');
+  perform pg_temp.check_that((s #>> '{functions,kept_from}')::timestamptz < now() - interval '2 days', 'the summary says how far back the call log goes');
   perform pg_temp.check_that((s #>> '{scraper_alerts,open}')::int = 1 and (s #>> '{scraper_alerts,raised}')::int = 1, 'an old open alert still counts as open');
-  perform pg_temp.check_that((h -> 'incidents') = '{"low":1,"high":1,"medium":1}' and (h ->> 'open_critical_alerts')::int = 1,
+  perform pg_temp.check_that((h -> 'incidents') = '{"critical":0,"low":1,"high":1,"medium":1}' and (h ->> 'open_alerts')::int = 1,
     'Platform health sees open incidents and alerts');
-  perform pg_temp.check_that((h #>> '{checks,total}')::int = 2 and jsonb_array_length(h #> '{checks,problems}') = 1
-    and h #>> '{checks,problems,0,detail}' = 'HTTP 401', 'and the check that is down, with its reason');
+  perform pg_temp.check_that(jsonb_array_length(h -> 'checks') = 2 and h #>> '{checks,0,check_id}' = 'cron:x'
+    and h #>> '{checks,0,detail}' = 'HTTP 401' and (h #>> '{checks,1,consecutive_failures}')::int = 1,
+    'and every check, with its reason and its misses');
+  perform pg_temp.check_that((h #>> '{price_syncs,runs}')::int = 3 and (h #>> '{price_syncs,failed}')::int = 1
+    and (h #>> '{price_syncs,partial}')::int = 1, 'price syncs of the last day, ratings runs left out');
+  perform pg_temp.check_that((h #>> '{catalogue,master_tests}')::int = 2 and (h #>> '{catalogue,provider_links}')::int = 1
+    and (h #>> '{catalogue,listed_tests}')::int = (select count(*) from public.provider_tests where is_active), 'the size of the catalogue');
 end $$;
 
 insert into public.api_rate_limits (endpoint, client_key, request_count, window_start) values
@@ -120,7 +136,9 @@ do $$
 declare l jsonb := public.admin_live_metrics();
 begin
   perform pg_temp.check_that((l ->> 'limited_requests')::int = 5 and (l ->> 'limited_callers')::int = 1
-    and (l ->> 'provider_clicks')::int = 1 and (l ->> 'function_failures')::int = 2, 'the last hour');
+    and (l ->> 'provider_clicks')::int = 1 and (l ->> 'function_failures')::int = 2
+    and (l ->> 'function_refusals')::int = 1, 'the last hour');
+  perform pg_temp.check_that((public.admin_soc_summary(7) #>> '{rate_limits,requests}')::int = 5, 'rate limit counters cover the last hour only');
 end $$;
 
 -- Prices: changes are recorded once, in full, for any provider.

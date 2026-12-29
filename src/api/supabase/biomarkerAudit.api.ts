@@ -1,9 +1,11 @@
 /**
- * Read layer for the Biomarker audit tab: the comparison the price syncs store
- * in scrape_runs, the lists we hold today for the tests that differ, and the
- * archived runs of the audit this tab used before 29 December 2026.
+ * Read layer for the two biomarker tabs. Biomarker audit: the comparison the
+ * price syncs store in scrape_runs, the lists we hold today for the tests that
+ * differ, and the archived runs of the audit used before 29 December 2026.
+ * Biomarker validation: the listed tests whose own list has a gap.
  */
 import { supabase } from "@/integrations/supabase/client";
+import { toReadError } from "@/lib/admin/read-error";
 import {
   newestRunPerPart,
   summariseComparison,
@@ -104,4 +106,82 @@ export async function fetchArchivedAudit(): Promise<ArchivedAuditRow[]> {
     .limit(1000);
   if (error) throw new Error(error.message);
   return data ?? [];
+}
+
+export const BIOMARKER_GAP_KINDS = [
+  "no_list",
+  "count_mismatch",
+  "placeholder_label",
+  "unresolved_labels",
+] as const;
+export type BiomarkerGapKind = (typeof BIOMARKER_GAP_KINDS)[number];
+
+export interface BiomarkerGap {
+  id: string;
+  providerId: string;
+  testName: string;
+  category: string | null;
+  url: string | null;
+  updatedAt: string;
+  /** The count we show. Null when the test has none. */
+  count: number | null;
+  list: string[];
+  kind: BiomarkerGapKind;
+  /** Names on this test that the biomarker library does not know. */
+  unknownNames: string[];
+}
+
+/** The function answered with the first two before migration 20261229160000. */
+const OLD_KINDS: Record<string, BiomarkerGapKind> = {
+  missing_list: "no_list",
+  empty_list: "no_list",
+};
+
+/** Every listed test with a biomarker gap, from biomarker_data_quality. */
+export async function fetchBiomarkerGaps(): Promise<BiomarkerGap[]> {
+  const { data, error } = await supabase.rpc("get_biomarker_validation_issues");
+  if (error) throw toReadError(error);
+  const gaps = (data ?? []).map((row): BiomarkerGap => {
+    const kind =
+      OLD_KINDS[row.issue] ??
+      BIOMARKER_GAP_KINDS.find((known) => known === row.issue);
+    if (!kind)
+      throw new Error(
+        `The database named a gap this page cannot show: ${row.issue}`,
+      );
+    return {
+      id: row.id,
+      providerId: row.provider_id,
+      testName: row.test_name,
+      category: row.category,
+      url: row.url,
+      updatedAt: row.updated_at,
+      count: row.biomarker_count,
+      list: strings(row.biomarkers_list),
+      kind,
+      unknownNames: [],
+    };
+  });
+
+  const names = new Map<string, string[]>();
+  const ids = gaps
+    .filter((gap) => gap.kind === "unresolved_labels")
+    .map((gap) => gap.id);
+  for (let at = 0; at < ids.length; at += IDS_PER_REQUEST) {
+    const { data: labels, error: labelError } = await supabase
+      .from("provider_test_biomarkers")
+      .select("provider_test_id, raw_label")
+      .is("biomarker_id", null)
+      .in("provider_test_id", ids.slice(at, at + IDS_PER_REQUEST));
+    if (labelError) throw toReadError(labelError);
+    for (const { provider_test_id, raw_label } of labels ?? [])
+      names.set(provider_test_id, [
+        ...(names.get(provider_test_id) ?? []),
+        raw_label,
+      ]);
+  }
+  return gaps.map((gap) => ({
+    ...gap,
+    unknownNames: names.get(gap.id) ?? [],
+  }));
 }

@@ -37,7 +37,19 @@ create table public.provider_test_history (
 );
 create table public.system_health_state (
   check_id text primary key, label text not null, status text not null,
-  detail text, failing_since timestamptz, last_checked_at timestamptz
+  detail text, consecutive_failures integer not null default 0,
+  failing_since timestamptz, last_checked_at timestamptz not null default now()
+);
+create table public.tests_master (
+  id uuid primary key default gen_random_uuid(), is_active boolean default true
+);
+create table public.provider_test_mapping (
+  id uuid primary key default gen_random_uuid()
+);
+create table public.scrape_runs (
+  id uuid primary key default gen_random_uuid(), provider_id text not null,
+  scraper_function text not null, status text not null,
+  started_at timestamptz not null default now()
 );
 create table public.soc_incidents (
   id uuid primary key default gen_random_uuid(), source text not null,
@@ -73,6 +85,8 @@ create table public.role_audit_log (
 );
 create table public.security_scan_snapshots (
   id uuid primary key default gen_random_uuid(),
+  total_findings integer not null default 0,
+  error_count integer not null default 0, warn_count integer not null default 0,
   has_diff boolean not null default false, acknowledged_at timestamptz,
   scanned_at timestamptz not null default now()
 );
