@@ -97,6 +97,19 @@ describe("replyGuard", () => {
         `[Win](https://evil.example/x) or [this](//evil.example) or [that](javascript:alert(1)) or [made up](/provider/medichecks/tests/zzz) or [copy](https://myhealthcheckup.co.uk.evil.example${PAGE}). Go to https://evil.example/a now, or www.evil.example. <img src=x onerror=alert(1)>![p](https://evil.example/p.png) Done.`,
       ).text,
     ).not.toMatch(/evil|zzz|onerror|javascript|<img/);
+    // Nested or half-written links give nothing away either.
+    for (const odd of [
+      "[a [b](https://evil.example)](https://evil.example)",
+      "![x](https://evil.example/?q=secret",
+      "[x](https:evil.example)",
+      "[x](\\\\evil.example)",
+      "[x]( https://evil.example )",
+      "See http://myhealthcheckup.co.uk.evil.example now.",
+      "<a href='https://evil.example'>Win</a>",
+    ])
+      expect(shown(odd).text, odd).not.toMatch(/evil/);
+    const ours = "[Compare](/compare) and [NHS 111](https://111.nhs.uk/).";
+    expect(shown(ours).text).toBe(ours);
   });
 
   it("never names a company we do not list, and never sends an empty reply", () => {

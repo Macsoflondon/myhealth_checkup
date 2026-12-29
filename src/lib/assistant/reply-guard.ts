@@ -18,7 +18,6 @@ export interface ReplyFacts {
 const AMOUNT = /£\s?(\d[\d,]*(?:\.\d{1,2})?)/g;
 const TEST_PAGE = /\/provider\/[\w-]+\/tests\/[\w%.-]+/g;
 const SITE = "https://myhealthcheckup.co.uk";
-const NHS = /^https:\/\/(?:[\w-]+\.)*nhs\.uk(?:[/?#]|$)/i;
 
 const amountsIn = (text: string): number[] =>
   [...text.matchAll(AMOUNT)].map(([, digits]) =>
@@ -42,24 +41,37 @@ export function addAmounts(facts: ReplyFacts, text: string): void {
 }
 
 function mayLinkTo(target: string, facts: ReplyFacts): boolean {
-  const path = target.startsWith(SITE) ? target.slice(SITE.length) : target;
-  if (path !== "" && !/^\/(?![/\\])/.test(path)) return NHS.test(target);
-  const [page] = path.match(TEST_PAGE) ?? [];
+  if (!/^(?:\/|https:\/\/)/.test(target)) return false;
+  let url: URL;
+  try {
+    url = new URL(target, SITE);
+  } catch {
+    return false;
+  }
+  if (url.hostname === "nhs.uk" || url.hostname.endsWith(".nhs.uk"))
+    return true;
+  if (url.origin !== SITE) return false;
+  const [page] = url.pathname.match(TEST_PAGE) ?? [];
   return page === undefined || facts.pages.has(page);
 }
 
 const checkLinks = (text: string, facts: ReplyFacts): string =>
   text
-    // Pictures and raw HTML have no place in a reply.
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
-    .replace(/<\/?[a-z][^>]*>/gi, "")
+    // A picture's address could carry a visitor's words to another site.
+    .replace(/!\[[^\][]*\]\([^()]*\)/g, "")
     .replace(
-      /\[([^\]]*)\]\(\s*([^)\s]*)[^)]*\)/g,
+      /\[([^\][]*)\]\(([^()\s]*)[^()]*\)/g,
       (link: string, words: string, target: string) =>
         mayLinkTo(target, facts) ? link : words,
     )
+    // What is left of a badly written link loses its address too.
+    .replace(/\]\(([^\s)]*)/g, (link: string, target: string) =>
+      mayLinkTo(target, facts) ? link : "] (",
+    )
     .replace(/(?<![(\w/.])(?:https?:\/\/|www\.)[^\s)<>\]]+/gi, (address) =>
-      mayLinkTo(address, facts) ? address : "",
+      mayLinkTo(/^www\./i.test(address) ? `https://${address}` : address, facts)
+        ? address
+        : "",
     );
 
 /** Where the first complete sentence or line ends. 0 when none is complete. */
@@ -88,7 +100,8 @@ export function replyGuard(facts: ReplyFacts) {
   let atLineStart = true;
 
   const isUnsafe = (piece: string): boolean => {
-    if (/\bthriva\b/i.test(piece)) return true;
+    // A company the site does not list, or raw HTML.
+    if (/\bthriva\b|<[a-z!/]/i.test(piece)) return true;
     if (claimsAboutReader(piece)) return (leftOut.advice = true);
     if (amountsIn(piece).some((amount) => !facts.amounts.has(amount)))
       return (leftOut.price = true);
