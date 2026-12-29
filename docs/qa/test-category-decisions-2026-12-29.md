@@ -1,6 +1,6 @@
 # Category page of every test, 29/12/2026
 
-Every listed test, and the 25 tests the price syncs are about to add, was read by hand: its name, its biomarkers and the section its provider keeps it in. The full list, with the page before and after and the reason, is `test-category-decisions-2026-12-29.csv` beside this file. The migration `*_category_pages_and_confirmed_tests.sql` holds the same 764 rows, and `src/lib/ci/__tests__/category-pages.test.ts` fails if the two ever differ.
+Every listed test, and the 26 tests the price syncs are about to add, was read by hand: its name, its biomarkers and the section its provider keeps it in. The full list, with the page before and after and the reason, is `test-category-decisions-2026-12-29.csv` beside this file. The migration `*_category_pages_and_confirmed_tests.sql` holds the same 765 rows, and `src/lib/ci/__tests__/category-pages.test.ts` fails if the two ever differ.
 
 202 of the 739 listed tests move: Medichecks 97, Clinilabs 40, Lola Health 28, Medical Diagnosis 16, Randox 10, London Medical Laboratory 6, Goodbody Clinic 4, EDGE 1.
 
@@ -22,9 +22,9 @@ Every listed test, and the 25 tests the price syncs are about to add, was read b
 | liver | `/wellness?subcategory=liver` | 9 | 22 | 0 |
 | diabetes | `/tests/diabetes` | 16 | 22 | 0 |
 | kidney-health | `/wellness?subcategory=kidney` | 7 | 16 | 0 |
-| genetic-testing | `/compare?category=genetic-testing` | 3 | 5 | 0 |
+| genetic-testing | `/compare?category=genetic-testing` | 3 | 5 | 1 |
 | antibody | `none` | 12 | 0 | 0 |
-| Total | | 739 | 739 | 25 |
+| Total | | 739 | 739 | 26 |
 
 ## How a page was chosen
 

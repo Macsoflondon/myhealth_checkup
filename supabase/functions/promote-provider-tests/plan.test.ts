@@ -249,6 +249,26 @@ Deno.test("a master shared by tests on two pages keeps its category", () => {
   assertEquals(w.run().recategorised, []);
 });
 
+Deno.test(
+  "a master filed under an old category is still found by its words",
+  () => {
+    const w = world([listing({ id: "a" })], [master("kept", "Albumin", "gut")]);
+    w.run();
+    w.masters[0].category = "gut";
+    w.listings = [
+      listing({ id: "a" }),
+      listing({
+        id: "b",
+        provider_id: "clinilabs",
+        test_name: "The Albumin Test",
+      }),
+    ];
+    const plan = w.run();
+    assertEquals(plan.newMasters, []);
+    assertEquals(plan.recategorised, [{ id: "kept", category: "liver" }]);
+  },
+);
+
 Deno.test("a run for one provider leaves the others alone", () => {
   const w = world([
     listing({ id: "a" }),

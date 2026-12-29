@@ -17,7 +17,7 @@
 -- Rows this changes on production (counted on 29/12/2026): 471 of the 739 listed tests. The page
 -- of 202 changes and the label of 385. Each old value goes to product_change_log (change_type
 -- 'category_changed'). No price, link, picture, description or biomarker changes. 25 rules are
--- corrected, 4 added and 5 removed.
+-- corrected, 11 added and 5 removed.
 --
 -- Safe to run twice and on an empty copy. Undo:
 --   1. recreate provider_tests_autoset_canonical(), provider_tests_autoclassify_upd() from the
@@ -89,13 +89,21 @@ set needs_review = false
 where provider_id = 'goodbody-clinic' and source_section = 'cholesterol-lipids'
   and canonical_category = 'heart' and needs_review;
 
--- Four sections the Randox sync writes had no rule.
+-- Eleven sections the syncs write had no rule. London Health Company writes one product type for
+-- every kit, which says nothing about the page, so it has none on purpose.
 insert into public.provider_section_category_map (provider_id, source_section, canonical_category)
 values
   ('randox', 'comprehensive-blood-panels', 'general-health'),
   ('randox', 'thyroid-function', 'thyroid'),
   ('randox', 'fitness-performance', 'sports-performance'),
-  ('randox', 'iron-anaemia', 'vitamins')
+  ('randox', 'iron-anaemia', 'vitamins'),
+  ('goodbody-clinic', 'allergies-and-intolerances', 'allergy-testing'),
+  ('goodbody-clinic', 'gut-health', 'gut'),
+  ('goodbody-clinic', 'energy', 'general-health'),
+  ('london-medical-laboratory', 'sexual-health', 'sexual-health'),
+  ('london-medical-laboratory', 'fertility', 'fertility'),
+  ('london-medical-laboratory', 'allergy-and-intolerance', 'allergy-testing'),
+  ('london-medical-laboratory', 'biological-age', 'general-health')
 on conflict (provider_id, source_section) do nothing;
 
 -- Five rules named a provider that does not exist. goodbody-clinic has the same five, unchanged:

@@ -10,7 +10,7 @@
 -- category_pages            the 17 values a public page lists, with the label shown on cards.
 -- test_category_decisions   the page of each test, read by hand from its name, biomarkers and
 --                           provider section. Keyed on provider and product address, so it also
---                           holds the 25 tests the syncs are about to add. The full before and
+--                           holds the 26 tests the syncs are about to add. The full before and
 --                           after list is docs/qa/test-category-decisions-2026-12-29.csv; a guard
 --                           test keeps that list and the rows below the same.
 --
@@ -464,6 +464,7 @@ from (values
   ('london-medical-laboratory', '/product/male-hair-loss-profile', 'mens-health', 'Hair loss panel for men', 'Male Hair Loss Profile'),
   ('london-medical-laboratory', '/product/male-hormone-profile', 'mens-health', 'Checked: already on the right page', 'Male Hormone Profile'),
   ('london-medical-laboratory', '/product/menopause-hormones-profile', 'womens-health', 'Checked: already on the right page', 'Menopause Hormones Profile'),
+  ('london-medical-laboratory', '/product/pgx', 'genetic-testing', 'Reads genes, not blood levels', 'Pharmacogenomic Test'),
   ('london-medical-laboratory', '/product/pregnancy-test', 'fertility', 'Checked: already on the right page', 'Pregnancy Test - Beta hCG (Quantitative)'),
   ('london-medical-laboratory', '/product/premier-health', 'general-health', 'Full body panel', 'Premier General Health Profile'),
   ('london-medical-laboratory', '/product/premier-plus-sports-fitness-profile', 'sports-performance', 'Checked: already on the right page', 'Sports Fitness Profile'),

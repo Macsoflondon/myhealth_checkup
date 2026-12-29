@@ -149,7 +149,30 @@ export function planPromotion(input: PromotionInput): PromotionPlan {
     recategorised: [],
     skipped: [],
   };
-  const masters: MasterRow[] = [...input.masters];
+  // A master follows the page of its tests before anything is matched, so a
+  // category corrected since the last run cannot hide it from its own words.
+  const pageOf = new Map(listings.map((t) => [t.id, t.canonical_category]));
+  const idOf = new Map(
+    listings.flatMap((t) =>
+      t.provider_test_id
+        ? [[`${t.provider_id}/${t.provider_test_id}`, t.id] as const]
+        : [],
+    ),
+  );
+  const current = singlePages(
+    input.mappings.map((m) => ({
+      master: m.test_master_id,
+      page: pageOf.get(
+        m.provider_test_uuid ??
+          idOf.get(`${m.provider_id}/${m.provider_test_id}`) ??
+          "",
+      ),
+    })),
+  );
+  const masters: MasterRow[] = input.masters.map((master) => ({
+    ...master,
+    category: current.get(master.id) ?? master.category,
+  }));
   const byProvider = <T extends { provider_id: string }>(
     rows: readonly T[],
   ) => {
@@ -252,31 +275,32 @@ export function planPromotion(input: PromotionInput): PromotionPlan {
         plan.retired.push(mapping.id);
   }
 
-  if (!provider) plan.recategorised = recategorise(input, plan);
+  if (!provider) {
+    const final = singlePages(
+      plan.mappings.map((m) => ({
+        master: m.test_master_id,
+        page: pageOf.get(m.provider_test_uuid),
+      })),
+    );
+    for (const { id, category } of input.masters) {
+      const page = final.get(id);
+      if (page && page !== category)
+        plan.recategorised.push({ id, category: page });
+    }
+  }
   return plan;
 }
 
-/** Masters whose listed tests all sit on one page that is not the master's category. */
-function recategorise(
-  input: PromotionInput,
-  plan: PromotionPlan,
-): PromotionPlan["recategorised"] {
-  const category = new Map(
-    input.listings.map((t) => [t.id, t.canonical_category]),
+/** Masters whose listed tests all sit on one page, and that page. */
+function singlePages(
+  rows: readonly { master: string; page: string | null | undefined }[],
+): Map<string, string> {
+  const pages = new Map<string, Set<string>>();
+  for (const { master, page } of rows)
+    if (page) pages.set(master, (pages.get(master) ?? new Set()).add(page));
+  return new Map(
+    [...pages].flatMap(([master, set]) =>
+      set.size === 1 ? [[master, [...set][0]!] as const] : [],
+    ),
   );
-  const found = new Map<string, Set<string>>();
-  for (const { test_master_id, provider_test_uuid } of plan.mappings) {
-    const page = category.get(provider_test_uuid);
-    if (page)
-      found.set(
-        test_master_id,
-        (found.get(test_master_id) ?? new Set()).add(page),
-      );
-  }
-  return input.masters.flatMap((master) => {
-    const pages = [...(found.get(master.id) ?? [])];
-    return pages.length === 1 && pages[0] !== master.category
-      ? [{ id: master.id, category: pages[0]! }]
-      : [];
-  });
 }

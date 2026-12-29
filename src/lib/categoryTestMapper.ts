@@ -107,7 +107,7 @@ export function mapProviderTestRow(
     id: row.id,
     providerId: row.provider_id,
     popular: !!row.is_popular,
-    badge: row.source_section_label || row.category || undefined,
+    badge: row.category || undefined,
     badgeColor,
     provider: providerName,
     priceNum,

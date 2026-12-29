@@ -130,7 +130,7 @@ describe("category pages", () => {
 
   it("the confirmed tests are exactly the reviewed list", () => {
     const decided = rowsBetween("from (values", ") as v (");
-    expect(csv).toHaveLength(764);
+    expect(csv).toHaveLength(765);
     expect(
       csv.map(([provider, key, name, , after, reason]) => [
         provider,
@@ -140,7 +140,7 @@ describe("category pages", () => {
         name,
       ]),
     ).toEqual(decided);
-    expect(new Set(decided.map(([p, key]) => `${p}${key}`)).size).toBe(764);
+    expect(new Set(decided.map(([p, key]) => `${p}${key}`)).size).toBe(765);
     expect(decided.filter((row) => !slugs.includes(row[2]!))).toEqual([]);
   });
 });
