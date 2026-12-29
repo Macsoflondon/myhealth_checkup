@@ -1,5 +1,5 @@
--- Scenarios for the figures behind Crux Control (migrations 20261228160000 to
--- 20261228160200). Raises on the first wrong answer.
+-- Scenarios for the figures behind Crux Control (migrations 20261229160000 to
+-- 20261229160200). Raises on the first wrong answer.
 create function pg_temp.as_user(p_admin boolean, p_aal text) returns void
 language plpgsql as $$
 begin

@@ -34,9 +34,9 @@ select '30000000-0000-0000-0000-000000000001', 'medichecks', 'On sale', p, times
 from (values (30, 1), (30, 2), (25, 3), (25, 4), (null, 5), (30, 6)) v(p, d);
 SQL
 for pass in 1 2; do
-  run supabase/migrations/20261228160000_biomarker_validation_lists_every_gap.sql
-  run supabase/migrations/20261228160100_admin_operations_figures.sql
-  run supabase/migrations/20261228160200_provider_price_changes.sql
+  run supabase/migrations/20261229160000_biomarker_validation_lists_every_gap.sql
+  run supabase/migrations/20261229160100_admin_operations_figures.sql
+  run supabase/migrations/20261229160200_provider_price_changes.sql
 done
 PGOPTIONS="-c client_min_messages=notice" \
   psql -d "${DB}" -q -v ON_ERROR_STOP=1 -f "${HERE}/control-figures.test.sql" 2>&1 \
