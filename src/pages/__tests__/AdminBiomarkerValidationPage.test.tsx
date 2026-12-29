@@ -36,6 +36,17 @@ beforeEach(() => {
 });
 
 describe("Biomarker validation tab", () => {
+  it("counts one biomarker as one biomarker", async () => {
+    api.rpc.mockResolvedValue({
+      data: [row("1", "no_list", { biomarker_count: 1 })],
+      error: null,
+    });
+    renderControl(<AdminBiomarkerValidationPage />);
+    expect(
+      await screen.findByText("We show 1 biomarker and name none of them."),
+    ).toBeInTheDocument();
+  });
+
   it("lists every kind of gap, a test with no list and no count included", async () => {
     api.rpc.mockResolvedValue({
       data: [

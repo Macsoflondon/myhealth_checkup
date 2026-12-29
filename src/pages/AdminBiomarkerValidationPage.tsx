@@ -11,6 +11,7 @@ import { EmptyState, StatusPill } from "@/components/os/ui";
 import { Button } from "@/components/ui/button";
 import { useBiomarkerGaps } from "@/hooks/os/use-control-figures";
 import { formatDateTimeYear, providerName } from "@/lib/os/format";
+import { countLabel } from "@/lib/count-label";
 
 const KINDS: Record<BiomarkerGapKind, { label: string; help: string }> = {
   no_list: {
@@ -39,7 +40,7 @@ function explain(gap: BiomarkerGap): string {
   switch (gap.kind) {
     case "no_list":
       return count > 0
-        ? `We show ${count} biomarkers and name none of them.`
+        ? `We show ${countLabel(count, "biomarker")} and name none of them.`
         : "We hold no list and no count for this test.";
     case "placeholder_label":
       return `The list holds only: ${names(gap.list)}.`;
