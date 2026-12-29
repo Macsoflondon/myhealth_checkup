@@ -245,6 +245,8 @@ describe("the test page", () => {
       <ProviderTestDetailTemplate
         test={{
           ...priceRows[1],
+          description: "",
+          category: "Full blood count",
           original_price: 60,
           url: "https://example.com/full-blood-count",
         }}
