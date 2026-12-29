@@ -160,6 +160,10 @@ Deno.serve(async (req) => {
               user: finderMessage(request, matches.topics, shortlist),
               schema: FINDER_SCHEMA,
               effort: "low",
+              // Measured live on 29/12/2026: with thinking the answer took 6 s of an
+              // 8 s limit and the first call ran out of time. Without it the same
+              // request takes 2 to 3 s. readFinderAnswer checks every pick and text.
+              thinking: "off",
               maxTokens: 2_000,
               parse: readFinderAnswer(shortlist),
             },

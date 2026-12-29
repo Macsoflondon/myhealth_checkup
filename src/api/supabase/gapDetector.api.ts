@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { DATABASE_REGION } from "@/lib/function-region";
 import type { GapResponse } from "../../../supabase/functions/hidden-gap-detector/analysis";
 
 export type GapDetectorResult = GapResponse;
@@ -45,7 +46,7 @@ export async function detectGaps(
 ): Promise<GapDetectorResult> {
   const { data, error } = await supabase.functions.invoke<unknown>(
     "hidden-gap-detector",
-    { body: input },
+    { body: input, region: DATABASE_REGION },
   );
   if (error) throw new Error(await refusalMessage(error));
   if (!isResult(data)) throw new Error(COULD_NOT_RUN);

@@ -66,6 +66,20 @@ describe("AI log rows", () => {
     expect(JSON.stringify(row)).not.toContain("answer text");
   });
 
+  it("says how many tokens were thinking, when the service says", () => {
+    const usage = {
+      inputTokens: 5021,
+      outputTokens: 1164,
+      thinkingTokens: 790,
+    };
+    expect(aiCallRow(context, { ...answered, usage }).metadata).toMatchObject({
+      thinking_tokens: 790,
+    });
+    expect("thinking_tokens" in aiCallRow(context, answered).metadata).toBe(
+      false,
+    );
+  });
+
   it("records a failed call once, as the fallback the health check reads", () => {
     expect(
       aiCallRow(context, failed, { fallbackUsed: true, now }),
