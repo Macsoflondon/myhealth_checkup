@@ -144,6 +144,8 @@ Deno.test(
       "home/c": 429,
     });
     assertEquals(none.log["status"], "error");
+    const moved = await run(rows(), paths, {});
+    assertEquals(moved.log["status"], "error");
     const beyond = await run(rows(), paths, {}, { query: "limit=2&offset=40" });
     assertEquals(beyond.log["status"], "error");
     for (const sitemap of [500, 200]) {

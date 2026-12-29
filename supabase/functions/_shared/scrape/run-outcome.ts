@@ -3,9 +3,12 @@
 // scrape_runs.status decides two things. The delisting job acts only after a
 // "success", and the health check takes "success" and "partial" as signs of
 // life. So the status has to be honest:
-//  - a page that answers 404 or 410 has answered: it is not a failure;
+//  - a page that answers 404 or 410 has answered: a few of them are removed
+//    tests, not failures, and the run is still a "success";
+//  - when more than three pages, and more than a quarter, are gone the provider
+//    has probably changed its addresses: the run is "partial";
 //  - any other page that gave nothing makes the run "partial" and is named;
-//  - a run that could not read its source, or read nothing, is an "error".
+//  - a run that could not read its source, or read no page, is an "error".
 //
 // Imports nothing, so Deno and Vitest both load it.
 
@@ -19,6 +22,14 @@ export interface RunProblem {
 
 const MAX_PROBLEMS = 50;
 const MESSAGE_LENGTH = 300;
+/** This many pages gone is always "a few", however short the run's window is. */
+const FEW_GONE = 3;
+/** Above this share the provider has moved its pages, not removed its tests. */
+const GONE_LIMIT = 0.25;
+
+/** What happens to a listed test whose page is gone, for the review items. */
+export const HIDDEN_LATER =
+  "The listing is hidden after 72 hours, as long as most of the provider's pages still answer.";
 
 export class RunOutcome {
   private readonly problems: RunProblem[] = [];
@@ -60,16 +71,29 @@ export class RunOutcome {
     this.problem({ message });
   }
 
+  /** Said once, when too many pages are gone to believe each was removed. */
+  private get goneProblem(): RunProblem | null {
+    const asked = this.readCount + this.goneCount + this.unreadCount;
+    return this.goneCount > Math.max(FEW_GONE, asked * GONE_LIMIT)
+      ? {
+          message: `${this.goneCount} of ${asked} pages no longer exist, so the provider may have changed its addresses`,
+        }
+      : null;
+  }
+
   get status(): RunStatus {
     if (this.sourceFailed) return "error";
-    if (this.unreadCount > 0 && this.readCount + this.goneCount === 0)
+    if (this.readCount === 0 && this.goneCount + this.unreadCount > 0)
       return "error";
-    return this.problemCount > 0 ? "partial" : "success";
+    return this.problemCount > 0 || this.goneProblem ? "partial" : "success";
   }
 
   /** For scrape_runs.errors: at most 50, the count is in the metadata. */
   get errors(): RunProblem[] {
-    return [...this.problems];
+    const { goneProblem } = this;
+    return (
+      goneProblem ? [goneProblem, ...this.problems] : [...this.problems]
+    ).slice(0, MAX_PROBLEMS);
   }
 
   /** Merge into scrape_runs.metadata. */
@@ -83,7 +107,7 @@ export class RunOutcome {
       pages_read: this.readCount,
       pages_gone: this.goneCount,
       pages_unread: this.unreadCount,
-      problem_count: this.problemCount,
+      problem_count: this.problemCount + (this.goneProblem ? 1 : 0),
     };
   }
 }

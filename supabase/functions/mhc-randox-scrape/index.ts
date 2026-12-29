@@ -44,7 +44,11 @@ import {
   ReviewItems,
   storedMarkers,
 } from "../_shared/scrape/review-items.ts";
-import { RunOutcome, unreadReason } from "../_shared/scrape/run-outcome.ts";
+import {
+  HIDDEN_LATER,
+  RunOutcome,
+  unreadReason,
+} from "../_shared/scrape/run-outcome.ts";
 
 const FUNCTION_NAME = "mhc-randox-scrape";
 const PROVIDER = "randox";
@@ -265,7 +269,7 @@ Deno.serve(
           check.notCompared(row, reason);
           review.add({
             kind: "listing",
-            message: `Randox: ${reason}. The listing is hidden after 72 hours.`,
+            message: `Randox: ${reason}. ${HIDDEN_LATER}`,
             url,
             test_id: row.id,
             test_name: row.test_name,

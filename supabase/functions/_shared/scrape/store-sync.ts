@@ -28,7 +28,7 @@ import {
   ReviewItems,
   storedMarkers,
 } from "./review-items.ts";
-import { RunOutcome, type RunStatus } from "./run-outcome.ts";
+import { HIDDEN_LATER, RunOutcome, type RunStatus } from "./run-outcome.ts";
 import { fetchShopifyFeedPage, shopifyFeedUrl } from "./shopify-feed.ts";
 import type { StoreProduct, StoreRules, StoreTest } from "./store-products.ts";
 
@@ -318,8 +318,7 @@ export async function runStoreSync(
       if (!feed.complete || run.page !== null) continue;
       review.add({
         kind: "listing",
-        message:
-          "Not in the provider's product feed. The listing is hidden after 72 hours.",
+        message: `Not in the provider's product feed. ${HIDDEN_LATER}`,
         ...(row.url ? { url: row.url } : {}),
         test_id: row.id,
         test_name: row.test_name,

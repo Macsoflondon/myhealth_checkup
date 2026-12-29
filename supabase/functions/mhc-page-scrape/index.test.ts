@@ -605,6 +605,8 @@ Deno.test(
 
     const none = await run(tests, { a: 429, b: 429, c: 429 });
     assertEquals(none.log["status"], "error");
+    // Every page gone is a shop that moved, not three removed tests.
+    assertEquals((await run(tests, {})).log["status"], "error");
     const noSitemap = await run(
       tests,
       { a: good, b: good, c: good },

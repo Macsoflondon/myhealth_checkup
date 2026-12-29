@@ -195,6 +195,21 @@ Deno.test(
   },
 );
 
+Deno.test("a shop whose every page is gone is not a success", async () => {
+  const slugs = ["a", "b", "c", "d", "e"];
+  const rows = () => slugs.map((slug) => storedTest(slug, slug, slug));
+  const none = await run(rows(), {
+    "/product-category/all": listing(...slugs),
+  });
+  assertEquals(none.log["status"], "error");
+  const some = await run(rows(), {
+    "/product-category/all": listing(...slugs),
+    "/product/a": productPage("a", "39.00"),
+  });
+  assertEquals(some.log["status"], "partial");
+  assertEquals("last_validated_at" in some.row("a"), true);
+});
+
 Deno.test(
   "a retired test comes back at its new address, one switched off by a person does not",
   async () => {

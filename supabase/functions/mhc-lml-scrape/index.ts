@@ -52,7 +52,11 @@ import {
   ReviewItems,
   storedMarkers,
 } from "../_shared/scrape/review-items.ts";
-import { RunOutcome, unreadReason } from "../_shared/scrape/run-outcome.ts";
+import {
+  HIDDEN_LATER,
+  RunOutcome,
+  unreadReason,
+} from "../_shared/scrape/run-outcome.ts";
 
 const FUNCTION_NAME = "mhc-lml-scrape";
 const PROVIDER = "london-medical-laboratory";
@@ -582,8 +586,7 @@ Deno.serve(
     for (const row of gone)
       review.add({
         kind: "listing",
-        message:
-          "The provider's page no longer exists. The listing is hidden after 72 hours.",
+        message: `The provider's page no longer exists. ${HIDDEN_LATER}`,
         ...(row.url ? { url: row.url } : {}),
         test_id: row.id,
         test_name: row.test_name,

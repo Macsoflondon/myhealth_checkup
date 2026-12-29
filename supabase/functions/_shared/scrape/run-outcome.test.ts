@@ -20,10 +20,6 @@ Deno.test(
       "success",
     );
     assertEquals(
-      status((o) => o.gone()),
-      "success",
-    );
-    assertEquals(
       status((o) => (o.read(), o.unread({ message: "HTTP 503" }))),
       "partial",
     );
@@ -39,6 +35,42 @@ Deno.test(
       status((o) => (o.read(), o.noSource("feed"))),
       "error",
     );
+  },
+);
+
+Deno.test(
+  "a few pages gone are removed tests; more than a quarter, or all, are not",
+  () => {
+    const run = (read: number, gone: number) => {
+      const outcome = new RunOutcome();
+      for (let i = 0; i < read; i++) outcome.read();
+      for (let i = 0; i < gone; i++) outcome.gone();
+      return outcome;
+    };
+    for (const [read, gone] of [
+      [1, 1],
+      [2, 3],
+      [12, 4],
+      [90, 9],
+    ] as const)
+      assertEquals(run(read, gone).status, "success", `${gone} gone`);
+    for (const [read, gone] of [
+      [11, 4],
+      [20, 14],
+    ] as const)
+      assertEquals(run(read, gone).status, "partial", `${gone} gone`);
+    // London Medical Laboratory with every address dead used to be a success.
+    for (const gone of [1, 34])
+      assertEquals(run(0, gone).status, "error", `all ${gone} gone`);
+    const moved = run(20, 14);
+    assertEquals(moved.errors, [
+      {
+        message:
+          "14 of 34 pages no longer exist, so the provider may have changed its addresses",
+      },
+    ]);
+    assertEquals(moved.metadata().problem_count, 1);
+    assertEquals(run(12, 4).errors, []);
   },
 );
 

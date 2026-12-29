@@ -18,7 +18,11 @@ import {
 } from "../_shared/scrape/review-items.ts";
 import { loadBiomarkerNames } from "../_shared/scrape/biomarker-names.ts";
 import { fetchPage, isGone } from "../_shared/scrape/page-fetch.ts";
-import { RunOutcome, unreadReason } from "../_shared/scrape/run-outcome.ts";
+import {
+  HIDDEN_LATER,
+  RunOutcome,
+  unreadReason,
+} from "../_shared/scrape/run-outcome.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { normalisedProductPath } from "../_shared/scrape/product-url.ts";
 import { sitemapBatch } from "../_shared/scrape/sitemap-batch.ts";
@@ -535,8 +539,7 @@ Deno.serve(
         if (stored?.is_active)
           review.add({
             kind: "listing",
-            message:
-              "The provider's page no longer exists. The listing is hidden after 72 hours.",
+            message: `The provider's page no longer exists. ${HIDDEN_LATER}`,
             ...about,
           });
         continue;
