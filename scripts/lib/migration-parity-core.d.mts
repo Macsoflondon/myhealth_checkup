@@ -6,6 +6,8 @@ export interface ParityResult {
   missingRemote: string[];
   skewTolerated: { remote: string; repo: string } | null;
   malformed: string[];
+  /** Repository migrations newer than production, waiting for the merge. */
+  pending: string[];
   /** Applied versions deliberately excluded from schema version control. */
   excludedApplied: string[];
   /** Excluded versions that wrongly acquired a committed file — a policy breach. */
@@ -14,6 +16,7 @@ export interface ParityResult {
 
 export interface CompareOptions {
   excludedVersions?: readonly string[];
+  pendingNewer?: boolean;
 }
 
 export declare const isWellFormedVersion: (version: string) => boolean;

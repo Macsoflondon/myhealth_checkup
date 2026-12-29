@@ -179,6 +179,45 @@ describe("FHIR shared export consent", () => {
   });
 
   it.each([
+    [{ data: { id: "grant" } }, 200],
+    [{ data: null }, 409],
+  ])("revokes a grant only while it is active", async (result, status) => {
+    const { client, calls } = mockClient({ data_sharing_grants: result });
+    const response = await loadHandler(
+      "fhir-export",
+      () => client,
+    )(
+      new Request(
+        "https://example.test/fhir-export/grants/00000000-0000-0000-0000-000000000001/revoke",
+        {
+          method: "POST",
+          headers: { Authorization: "Bearer test" },
+          body: JSON.stringify({ reason: "Changed my mind" }),
+        },
+      ),
+    );
+    expect(response.status).toBe(status);
+    // The database applies this filter, so a second revocation matches no row.
+    expect(
+      calls.some(
+        (c) =>
+          c.method === "eq" && c.args[0] === "status" && c.args[1] === "active",
+      ),
+    ).toBe(true);
+  });
+
+  it("adds to the recorded number of accesses", async () => {
+    const { client, calls } = mockClient({
+      data_sharing_grants: { data: { ...grant, access_count: 4 } },
+      clinical_consent_records: { data: { id: "c1", expires_at: null } },
+    });
+    await loadHandler("fhir-export", () => client)(await request());
+    expect(calls.find((c) => c.method === "update")?.args[0]).toMatchObject({
+      access_count: 5,
+    });
+  });
+
+  it.each([
     { data: null },
     { data: { id: "c1", expires_at: "2020-01-01" } },
     { error: { message: "unavailable" } },
@@ -333,12 +372,19 @@ describe("selected subscriber and export security fixes", () => {
       const update = call.args[0] as { status?: string } | undefined;
       return call.method === "update" && update?.status === "completed";
     });
-    const update = completed?.args[0] as { output: unknown };
+    const update = completed?.args[0] as {
+      output: unknown;
+      expires_at: string;
+    };
+    // The row says 2099; the server sets and signs its own seven days.
+    const days = (Date.parse(update.expires_at) - Date.now()) / 86_400_000;
+    expect(days).toBeGreaterThan(6.99);
+    expect(days).toBeLessThanOrEqual(7);
     expect(
       await verifyExportOutput(
         jobId,
         "verified-user",
-        "2099-01-01",
+        update.expires_at,
         update.output,
         "test-config",
       ),

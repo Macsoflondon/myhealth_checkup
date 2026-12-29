@@ -35,6 +35,7 @@ const corsHeaders = {
 };
 
 const CONSENT_TYPE = "fhir_data_export";
+const EXPORT_DAYS = 7;
 
 function json(
   status: number,
@@ -171,7 +172,7 @@ Deno.serve(async (req) => {
     );
     const { data: grant } = await svc
       .from("data_sharing_grants")
-      .select("id, user_id, status, expires_at, scope")
+      .select("id, user_id, status, expires_at, scope, access_count")
       .eq("access_token_hash", tokenHash)
       .maybeSingle();
     if (!grant) return json(404, { error: "not_found" });
@@ -207,9 +208,7 @@ Deno.serve(async (req) => {
         .from("data_sharing_grants")
         .update({
           last_accessed_at: new Date().toISOString(),
-          access_count: (grant as any).access_count
-            ? (grant as any).access_count + 1
-            : 1,
+          access_count: ((grant.access_count as number | null) ?? 0) + 1,
         })
         .eq("id", grant.id);
       await auditRead(
@@ -316,12 +315,10 @@ Deno.serve(async (req) => {
       try {
         const { uploads, readings } = await fetchUserData(svc, userId);
         const bundle = validateBundle(buildBundle(userId, uploads, readings));
-        const { data: pendingJob, error: pendingError } = await svc
-          .from("fhir_export_jobs")
-          .select("expires_at")
-          .eq("id", job.id)
-          .single();
-        if (pendingError || !pendingJob) throw new Error("export_failed");
+        // Set here, never read from the row: owners could have edited it.
+        const expiresAt = new Date(
+          Date.now() + EXPORT_DAYS * 86400_000,
+        ).toISOString();
         const output = {
           transactionTime: new Date().toISOString(),
           request: `${url.origin}/functions/v1/fhir-export/$export`,
@@ -339,7 +336,7 @@ Deno.serve(async (req) => {
         const proof = await signExportOutput(
           job.id,
           userId,
-          pendingJob.expires_at,
+          expiresAt,
           output,
           Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
         );
@@ -348,6 +345,7 @@ Deno.serve(async (req) => {
           .update({
             status: "completed",
             completed_at: new Date().toISOString(),
+            expires_at: expiresAt,
             output: { ...output, proof },
           })
           .eq("id", job.id);
@@ -522,7 +520,8 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const reason = String(body?.reason ?? "").trim();
     if (reason.length < 3) return json(400, { error: "reason_required" });
-    const { error } = await supabase
+    // Revoking happens once: a repeat must not replace the recorded reason.
+    const { data: revoked, error } = await supabase
       .from("data_sharing_grants")
       .update({
         status: "revoked",
@@ -530,8 +529,12 @@ Deno.serve(async (req) => {
         revoked_reason: reason,
       })
       .eq("id", id)
-      .eq("user_id", userId);
-    if (error) return json(500, { error: error.message });
+      .eq("user_id", userId)
+      .eq("status", "active")
+      .select("id")
+      .maybeSingle();
+    if (error) return json(500, { error: "revoke_failed" });
+    if (!revoked) return json(409, { error: "grant_not_active" });
     return json(200, { revoked: true });
   }
 

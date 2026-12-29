@@ -1,5 +1,9 @@
 # Roadmap
 
+## 29 December security scan: selected findings
+- [x] `fhir-export` deployed: the server sets and signs the 7-day export expiry, a grant is revoked once, and the access count adds up.
+- [ ] Owner approval: `docs/access-rules-review-2026-12-29.sql` (suspended profile edits, organisation reads, sharing history). Tested with `scripts/sql-tests/run-account-access.sh`, not applied. Then mark the four remaining findings fixed.
+
 ## 28 December security scan: access rules
 - [x] Health-record sharing links carry a server-signed expiry (`fhir-export/share-token.ts`), so editing the grant row cannot extend one past 90 days.
 - [x] Applied `docs/access-rules-review-2026-12-28.sql` (suspended admins, retired catalogue rows) as migration 20261228092720 with the owner's one-off approval; checked live. Tests: `scripts/sql-tests/run-access-rules.sh`.
