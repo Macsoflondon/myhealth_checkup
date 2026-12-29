@@ -1,256 +1,182 @@
-/**
- * refresh-trustpilot-ratings
- *
- * Scrapes provider Trustpilot pages for star rating and review count.
- * Writes one row per provider to public.provider_ratings (single source of
- * truth) and mirrors the values onto active provider_tests rows. Never
- * fabricates: a failed scrape keeps the last verified value and records why.
- *
- * Trustpilot rate-limits bursts, so each run handles the stalest providers
- * only (?limit=, default 2). pg_cron job refresh-provider-ratings runs it
- * every 3 hours through call_edge_with_service_role.
- *
- * Auth: service-role bearer only.
- */
+// Refreshes each provider's Trustpilot score and number of reviews in
+// public.provider_ratings, the one source of the ratings on the site.
+//
+// It uses Trustpilot's official API only, with the key in TRUSTPILOT_API_KEY.
+// Until 29/12/2026 it read Trustpilot's web pages, which their robots.txt
+// forbids, and got 403 on every run since 09/11/2026 while answering 200.
+//
+// Nothing is estimated: when a score cannot be read, the last one stays with
+// its own checked_at, and the site stops showing it once it is too old
+// (src/services/provider-ratings-service.ts).
+//
+// Without a key it asks nothing, marks the rows "no_key" and answers 200 with
+// configured: false. With a key, any provider it could not read is an error
+// answer that names it.
+//
+// Called daily by the cron job refresh-provider-ratings (Trustpilot asks for
+// shown scores to be refreshed every 24 hours), or by an admin with two-step
+// sign-in.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";
+import { verifyAdminCaller } from "../_shared/admin-access.ts";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
+import {
+  authAdminProbe,
+  isServiceRoleCaller,
+} from "../_shared/service-role-auth.ts";
+import {
+  businessUnitUrl,
+  PROVIDER_DOMAINS,
+  type Reading,
+  readBusinessUnit,
+} from "./trustpilot-api.ts";
 
-const JSON_HEADERS = { "Content-Type": "application/json" };
-
-// provider_id -> candidate Trustpilot business slugs, tried in order.
-export const PROVIDER_SLUGS: Record<string, string[]> = {
-  medichecks: ["www.medichecks.com"],
-  "medical-diagnosis": ["www.medical-diagnosis.co.uk", "medical-diagnosis.co.uk"],
-  "lola-health": ["lolahealth.com", "www.lolahealth.com"],
-  "london-medical-laboratory": ["londonmedicallaboratory.com", "www.londonmedicallaboratory.com"],
-  "london-health-company": ["londonhealthcompany.co.uk"],
-  "goodbody-clinic": ["goodbodyclinic.com"],
-  clinilabs: ["clinilabs.co.uk", "www.clinilabs.co.uk"],
-  randox: ["randoxhealth.com", "www.randoxhealth.com"],
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type",
 };
+const NO_KEY =
+  "No Trustpilot API key is set, so ratings are not refreshed. Add TRUSTPILOT_API_KEY to the edge function secrets.";
+const TIMEOUT_MS = 15_000;
+const PAUSE_MS = 500;
+const RETRY_WAIT_MS = 3_000;
 
-const UA =
-  "Mozilla/5.0 (compatible; myhealthcheckup-scraper/1.0; +https://myhealthcheckup.co.uk)";
+type Outcome =
+  | Reading
+  | { state: "not_listed" }
+  /** Asking about the next provider would fail the same way. */
+  | { state: "stop"; reason: string };
 
-export interface ParsedRating {
-  rating: number | null;
-  count: number | null;
-}
+const json = (body: unknown, status = 200): Response =>
+  Response.json(body, { status, headers: corsHeaders });
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function toNum(v: unknown): number | null {
-  if (v === null || v === undefined) return null;
-  const n = Number(String(v).replace(/,/g, ""));
-  return Number.isFinite(n) ? n : null;
-}
-
-// Walk any JSON-LD shape (arrays, @graph, nested objects) for aggregateRating.
-function findAggregate(node: unknown, depth = 0): ParsedRating | null {
-  if (!node || typeof node !== "object" || depth > 6) return null;
-  if (Array.isArray(node)) {
-    for (const n of node) {
-      const r = findAggregate(n, depth + 1);
-      if (r) return r;
-    }
-    return null;
-  }
-  const o = node as Record<string, unknown>;
-  const ar = o.aggregateRating as Record<string, unknown> | undefined;
-  if (ar && typeof ar === "object") {
-    const rating = toNum(ar.ratingValue);
-    const count = toNum(ar.reviewCount ?? ar.ratingCount);
-    if (rating !== null || count !== null) return { rating, count };
-  }
-  for (const v of Object.values(o)) {
-    if (v && typeof v === "object") {
-      const r = findAggregate(v, depth + 1);
-      if (r) return r;
-    }
-  }
-  return null;
-}
-
-export function parseTrustpilotHtml(html: string): ParsedRating {
-  let rating: number | null = null;
-  let count: number | null = null;
-  for (const m of html.matchAll(
-    /<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi,
-  )) {
+async function ask(domain: string, apiKey: string): Promise<Outcome> {
+  const once = async (): Promise<Outcome & { retry?: boolean }> => {
     try {
-      const r = findAggregate(JSON.parse(m[1].trim()));
-      if (r) {
-        rating = r.rating;
-        count = r.count;
-        break;
-      }
+      const response = await fetch(businessUnitUrl(domain), {
+        headers: { apikey: apiKey, Accept: "application/json" },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+      if (response.ok) return readBusinessUnit(await response.json(), domain);
+      await response.body?.cancel();
+      if (response.status === 404) return { state: "not_listed" };
+      if (response.status === 401 || response.status === 403)
+        return {
+          state: "stop",
+          reason: `Trustpilot refused the API key (HTTP ${response.status})`,
+        };
+      if (response.status === 429)
+        return {
+          state: "stop",
+          reason: "Trustpilot limited the number of requests (HTTP 429)",
+        };
+      return {
+        state: "unreadable",
+        reason: `Trustpilot answered HTTP ${response.status}`,
+        retry: response.status >= 500,
+      };
     } catch {
-      // malformed block
+      return {
+        state: "unreadable",
+        reason: "Trustpilot did not answer",
+        retry: true,
+      };
     }
-  }
-  // Fallback: Trustpilot's own meta tags.
-  if (rating === null) {
-    const t = html.match(/with\s+(\d(?:\.\d)?)\s*\/\s*5\s+on\s+Trustpilot/i);
-    if (t) rating = toNum(t[1]);
-  }
-  if (count === null) {
-    const c = html.match(/what\s+([\d,]+)\s+(?:people|customers)\s+have/i);
-    if (c) count = toNum(c[1]);
-  }
-  if (rating !== null && (rating < 0 || rating > 5)) rating = null;
-  if (count !== null && (count < 0 || !Number.isInteger(count))) count = null;
-  return { rating, count };
+  };
+  const first = await once();
+  if (!first.retry) return first;
+  await sleep(RETRY_WAIT_MS);
+  return await once();
 }
-
-async function fetchHtml(
-  url: string,
-): Promise<{ status: number; html: string }> {
-  try {
-    const res = await fetch(url, {
-      headers: {
-        "User-Agent": UA,
-        Accept: "text/html,application/xhtml+xml",
-        "Accept-Language": "en-GB,en;q=0.9",
-      },
-      redirect: "follow",
-      signal: AbortSignal.timeout(20000),
-    });
-    return { status: res.status, html: res.ok ? await res.text() : "" };
-  } catch {
-    return { status: 0, html: "" };
-  }
-}
-
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 Deno.serve(
   withInvocationLog("refresh-trustpilot-ratings", async (req) => {
-  const svc = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-  if (!svc || (req.headers.get("Authorization") ?? "") !== `Bearer ${svc}`) {
-    return new Response(JSON.stringify({ error: "Unauthorized" }), {
-      status: 401,
-      headers: JSON_HEADERS,
+    if (req.method === "OPTIONS")
+      return new Response("ok", { headers: corsHeaders });
+
+    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const authHeader = req.headers.get("Authorization") ?? "";
+    if (
+      !(await isServiceRoleCaller(
+        authHeader,
+        serviceKey,
+        authAdminProbe(supabaseUrl),
+      ))
+    ) {
+      const refusal = await verifyAdminCaller(authHeader);
+      if (refusal) return json({ error: refusal.error }, refusal.status);
+    }
+
+    const db = createClient(supabaseUrl, serviceKey, {
+      auth: { persistSession: false },
     });
-  }
-  const supabase = createClient(Deno.env.get("SUPABASE_URL")!, svc, {
-    auth: { persistSession: false },
-  });
+    const apiKey = Deno.env.get("TRUSTPILOT_API_KEY")?.trim();
+    if (!apiKey) {
+      const { error } = await db
+        .from("provider_ratings")
+        .update({
+          last_status: "no_key",
+          last_error: NO_KEY,
+          updated_at: new Date().toISOString(),
+        })
+        .in("provider_id", Object.keys(PROVIDER_DOMAINS));
+      if (error)
+        return json({ error: "The ratings table could not be written." }, 500);
+      return json({ ok: true, configured: false, checked: 0, message: NO_KEY });
+    }
 
-  const limitParam = Number(new URL(req.url).searchParams.get("limit"));
-  const limit =
-    Number.isInteger(limitParam) && limitParam > 0 && limitParam <= 8
-      ? limitParam
-      : 2;
-
-  // Stalest first: providers never attempted, then oldest attempt.
-  const { data: rows } = await supabase
-    .from("provider_ratings")
-    .select("provider_id, last_attempt_at");
-  const lastAttempt = new Map<string, string | null>(
-    (rows ?? []).map((r: { provider_id: string; last_attempt_at: string | null }) => [
-      r.provider_id,
-      r.last_attempt_at,
-    ]),
-  );
-  const queue = Object.keys(PROVIDER_SLUGS)
-    .sort((a, b) =>
-      (lastAttempt.get(a) ?? "").localeCompare(lastAttempt.get(b) ?? ""),
-    )
-    .slice(0, limit);
-
-  const results: Array<Record<string, unknown>> = [];
-
-  for (const providerId of queue) {
-    const nowIso = new Date().toISOString();
-    let found: (ParsedRating & { url: string }) | null = null;
-    const attempts: string[] = [];
-    for (const slug of PROVIDER_SLUGS[providerId]) {
-      const url = `https://uk.trustpilot.com/review/${slug}`;
-      const { status, html } = await fetchHtml(url);
-      const parsed = html
-        ? parseTrustpilotHtml(html)
-        : { rating: null, count: null };
-      attempts.push(
-        `${slug}: http ${status}${html && parsed.rating === null ? ", no rating on page" : ""}`,
-      );
-      // A published TrustScore needs a rating and at least one review.
-      if (parsed.rating !== null && parsed.count !== null && parsed.count > 0) {
-        found = { ...parsed, url };
+    const rated: string[] = [];
+    const unrated: string[] = [];
+    const problems: string[] = [];
+    for (const [providerId, domain] of Object.entries(PROVIDER_DOMAINS)) {
+      const result = await ask(domain, apiKey);
+      if (result.state === "stop") {
+        problems.push(result.reason);
         break;
       }
-      // 403/429 means we are being rate-limited: stop, try again next run.
-      if (status === 403 || status === 429) break;
-      await sleep(4000);
+      const now = new Date().toISOString();
+      const attempt = {
+        provider_id: providerId,
+        source: "trustpilot",
+        last_attempt_at: now,
+        last_status: result.state === "rated" ? "ok" : result.state,
+        last_error: result.state === "unreadable" ? result.reason : null,
+        updated_at: now,
+      };
+      const { error } = await db.from("provider_ratings").upsert(
+        result.state === "rated"
+          ? {
+              ...attempt,
+              source_url: result.sourceUrl,
+              rating: result.rating,
+              review_count: result.count,
+              checked_at: now,
+            }
+          : attempt,
+      );
+      if (error) problems.push(`${providerId}: the result could not be saved`);
+      else if (result.state === "rated") rated.push(providerId);
+      else if (result.state === "unreadable")
+        problems.push(`${providerId}: ${result.reason}`);
+      else unrated.push(providerId);
+      await sleep(PAUSE_MS);
     }
-
-    try {
-      if (found) {
-        const { error } = await supabase.from("provider_ratings").upsert({
-          provider_id: providerId,
-          source: "trustpilot",
-          source_url: found.url,
-          rating: found.rating,
-          review_count: found.count,
-          checked_at: nowIso,
-          last_attempt_at: nowIso,
-          last_status: "ok",
-          last_error: null,
-          updated_at: nowIso,
-        });
-        if (error) throw error;
-        const { error: mirrorErr } = await supabase
-          .from("provider_tests")
-          .update({
-            trustpilot_rating: found.rating,
-            trustpilot_review_count: found.count,
-            trustpilot_last_checked: nowIso,
-          })
-          .eq("provider_id", providerId)
-          .eq("is_active", true);
-        if (mirrorErr) throw mirrorErr;
-        results.push({
-          providerId,
-          ok: true,
-          rating: found.rating,
-          reviewCount: found.count,
-          source: found.url,
-        });
-      } else {
-        // Keep the last verified rating; record the failed attempt only.
-        const patch = {
-          last_attempt_at: nowIso,
-          last_status: "no_data",
-          last_error: attempts.join(" | ").slice(0, 1000),
-          updated_at: nowIso,
-        };
-        const { error } = lastAttempt.has(providerId)
-          ? await supabase
-              .from("provider_ratings")
-              .update(patch)
-              .eq("provider_id", providerId)
-          : await supabase
-              .from("provider_ratings")
-              .insert({ provider_id: providerId, source: "trustpilot", ...patch });
-        if (error) throw error;
-        results.push({ providerId, ok: false, reason: "no_data", attempts });
-      }
-    } catch (err) {
-      const e = err as { message?: string };
-      results.push({
-        providerId,
-        ok: false,
-        error: e?.message ?? String(err),
-        attempts,
-      });
-    }
-    await sleep(5000);
-  }
-
-  return new Response(
-    JSON.stringify({
-      success: results.some((r) => r.ok),
-      checked_at: new Date().toISOString(),
-      results,
-    }),
-    { headers: JSON_HEADERS },
-  );
+    if (problems.length > 0)
+      return json(
+        {
+          error: `Ratings were not fully refreshed. ${problems.join(". ")}.`,
+          rated,
+        },
+        502,
+      );
+    return json({
+      ok: true,
+      configured: true,
+      checked: rated.length,
+      rated,
+      unrated,
+    });
   }),
 );

@@ -28,6 +28,7 @@ import { getBranding } from "@/data/providerBranding";
 import QuizCTABanner from "@/components/sections/QuizCTABanner";
 import { ProviderRatingBadge } from "@/components/providers/ProviderRatingBadge";
 import { useProviderRatings } from "@/hooks/queries/useProviderRatings";
+import { providerPageDescription } from "@/lib/seo/provider-page-description";
 import { ProviderTestsGrid } from "@/components/providers/ProviderTestsGrid";
 import { normalizeProviderId } from "@/constants/providers";
 
@@ -58,8 +59,7 @@ const ProviderProfilePage = () => {
 
   const brand = getBranding(provider.name);
 
-  const providerRatingData =
-    getRating(provider.id) ?? getRating(provider.name);
+  const providerRatingData = getRating(provider.id) ?? getRating(provider.name);
   const websiteUrl = provider.website
     ? buildProviderWebsiteUrl(provider.website, provider.id)
     : null;
@@ -70,14 +70,7 @@ const ProviderProfilePage = () => {
         <title>{`${provider.name} reviews and tests | myhealth checkup`}</title>
         <meta
           name="description"
-          content={`${provider.name} private health tests reviewed and compared.${
-            providerRatingData
-              ? ` Rated ${providerRatingData.rating.toFixed(1)}/5 from ${providerRatingData.reviewCount.toLocaleString("en-GB")} Trustpilot reviews.`
-              : ""
-          } Browse the full test range, prices, accreditations and turnaround times.`.slice(
-            0,
-            158,
-          )}
+          content={providerPageDescription(provider.name, providerRatingData)}
         />
         <link
           rel="canonical"
