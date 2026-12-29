@@ -218,6 +218,19 @@ select public.check_that((pg_temp.state('catalogue_copy')).status = 'down', 'a c
 update cache.catalogue_refresh_state set refreshed_at = now();
 select public.system_health_check();
 
+-- Provider blogs: named once, without reminders.
+select public.check_that((select count(*) from public.system_health_state where check_id = 'provider_blogs') = 0, 'no blog posts, no verdict');
+insert into public.provider_blog_posts values ('medichecks', now()), ('lola-health', now() - interval '22 days');
+select public.system_health_check();
+select public.check_that((pg_temp.state('provider_blogs')).status = 'down' and (pg_temp.state('provider_blogs')).detail like 'Nothing new or old read from: lola-health (last read %).', 'a provider blog that gives nothing is named');
+select pg_temp.mails() as before_blogs \gset
+update public.system_health_state set last_alerted_at = now() - interval '9 days' where check_id = 'provider_blogs';
+select public.system_health_check();
+select public.check_that(pg_temp.mails() = :before_blogs, 'and emailed once only');
+update public.provider_blog_posts set last_seen_at = now();
+select public.system_health_check();
+select public.check_that((pg_temp.state('provider_blogs')).status = 'ok', 'and ok once it gives posts again');
+
 -- Routing: a type nobody receives is a problem, emailed once and never again.
 update public.security_alert_recipients set alert_types = '{system_down,system_recovered}' where email = 'owner@example.test';
 select public.system_health_check();
@@ -252,6 +265,15 @@ select public.system_health_check() as raised \gset
 select public.check_that((select outcome || ' ' || error from public.alert_deliveries order by created_at desc limit 1) = 'failed The email could not be handed over: Missing Vault secret: service_role_key', 'without the key the attempt is recorded as failed');
 select public.check_that((pg_temp.state('catalogue_copy')).status = 'down', 'and the run still stores what it found');
 update public.stub_mail set mode = 'sent';
+
+-- A preview copy holds no service key: it calls nobody, and still stores its checks.
+delete from vault.secrets where true;
+select count(*) as requests_before from net.requests \gset
+select public.system_health_check();
+select public.check_that((select count(*) from net.requests) = :requests_before and (select count(*) from public.system_health_probes) = 0, 'without the service key no request is made');
+insert into vault.secrets values ('service_role_key');
+select public.system_health_check();
+select public.check_that((select count(*) from net.requests) = :requests_before + 5, 'with it the five probes are back');
 
 -- Checks whose subject is gone.
 insert into public.system_health_state (check_id, label, status) values

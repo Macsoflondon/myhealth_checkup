@@ -140,9 +140,7 @@ select public.check_that(pg_temp.job('url-verification-daily') like 'true%', 'an
 -- Provider blogs.
 select pg_temp.fresh(), pg_temp.ran('aggregate-provider-blogs', '30 hours'), pg_temp.ran('aggregate-provider-blogs', '6 hours');
 insert into public.provider_blog_posts values ('medichecks', now() - interval '5 hours 59 minutes'), ('lola-health', now() - interval '22 days');
-select public.check_that(pg_temp.job('aggregate-provider-blogs') like 'false true 1 |%Nothing read from: lola-health (last read %).', 'a provider blog that gives nothing for days is named');
-delete from public.provider_blog_posts where provider_id = 'lola-health';
-select public.check_that(pg_temp.job('aggregate-provider-blogs') like 'true%', 'all blogs read is ok');
+select public.check_that(pg_temp.job('aggregate-provider-blogs') like 'true%', 'a blog run that read posts is ok');
 delete from public.provider_blog_posts where true;
 select public.check_that(pg_temp.job('aggregate-provider-blogs') like 'false true%It read no provider blog.', 'no blog read at all is a failure');
 
@@ -206,6 +204,15 @@ select pg_temp.ran('mhc-lola', '2 minutes', 'failed', 'ERROR: again');
 select public.system_health_check();
 select public.check_that(pg_temp.mails('cron_failure') = 2 and (select status from public.system_health_state where check_id = 'cron:mhc-lola') = 'down', 'a job that fails again before that sends no second alarm');
 select public.check_that((select last_run_at from public.system_health_state where check_id = 'cron:mhc-lola') > now() - interval '3 minutes', 'the state keeps when the job last started');
+
+-- During a deploy the older email function may take an alert and keep no record.
+delete from public.alert_deliveries where true;
+delete from public.system_health_state where check_id = 'alert_delivery';
+select public.system_health_check();
+select public.time_passes('20 minutes');
+update cache.catalogue_refresh_state set refreshed_at = now();
+select public.system_health_check();
+select public.check_that((select count(*) from public.system_health_state where check_id = 'alert_delivery') = 0, 'no verdict on alert emails before the first record');
 
 -- The health check cannot report that it has stopped. The other job does.
 delete from public.sent_alerts where true;

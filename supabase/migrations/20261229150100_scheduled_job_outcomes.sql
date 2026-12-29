@@ -255,20 +255,13 @@ begin
             when r.started < v_now - v_grace then array['failed', 'The link check never finished.']
           end
         -- A post keeps only the last time it was seen, so only the newest run can
-        -- be judged. A provider whose blog gave nothing for three days counts.
+        -- be judged. A provider that gives nothing is the check provider_blogs.
         when j.fn = 'blog-aggregate'
           then case
             when r.n > 1 then null
             when exists (select 1 from public.provider_blog_posts b
                           where b.last_seen_at >= r.started - interval '5 seconds')
-              then coalesce((
-                select array['failed', format('Nothing read from: %s.', string_agg(
-                         format('%s (last read %s)', q.provider_id, to_char(q.seen at time zone 'Europe/London', 'DD/MM/YYYY')),
-                         ', ' order by q.provider_id))]
-                from (select b.provider_id, max(b.last_seen_at) as seen
-                        from public.provider_blog_posts b group by b.provider_id
-                      having max(b.last_seen_at) < r.started - interval '3 days') q
-                having count(*) > 0), array['ok', null])
+              then array['ok', null]
             when r.started < v_now - v_grace then array['failed', 'It read no provider blog.']
           end
         -- The feed copies are fetched by the database. pg_net keeps an answer

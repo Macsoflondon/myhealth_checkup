@@ -11,7 +11,7 @@
 --
 -- What changes: cron:* comes from private.scheduled_job_outcomes(), the provider
 -- list from mhc_price_sync_jobs(), and there are new checks ai:<feature>,
--- alert_routing, alert_delivery and catalogue_copy. Emails follow the stored
+-- alert_routing, alert_delivery, catalogue_copy and provider_blogs. Emails follow the stored
 -- state: one when a problem starts, a reminder a day for three days, then one a
 -- week, and one when it works again. Failed jobs go out as cron_failure, at most
 -- one such email an hour. Everything else goes out as system_down at once.
@@ -87,9 +87,10 @@ declare
   v_ai_url constant text :=
     'https://clvuioagsgfadynuvodj.supabase.co/functions/v1/ai-human-context';
   v_agent constant jsonb := '{"User-Agent": "myhealthcheckup-health-check/1.0"}';
-  -- One email and no reminders: the first may be the owner's own choice, and
-  -- the second cannot be emailed while it lasts. Both stay visible.
-  v_no_reminder constant text[] := array['alert_routing', 'alert_delivery'];
+  -- One email and no reminders: routing may be the owner's own choice, a failed
+  -- email cannot be emailed about, and a provider may have closed its blog. All
+  -- three stay visible.
+  v_no_reminder constant text[] := array['alert_routing', 'alert_delivery', 'provider_blogs'];
   v_url text;
   v_id text;
   v_probe record;
@@ -165,20 +166,26 @@ begin
    where p.probe_id <> 'ai_engine'
      and p.probe_id <> all (select 'site:' || u from unnest(v_sites) u
                             union all select 'page:' || u from unnest(v_pages) u);
-  for v_id, v_url in
-    select 'site:' || u, u from unnest(v_sites) u
-    union all select 'page:' || u, u from unnest(v_pages) u
-  loop
+  -- A preview copy holds no service key. It must not call the live site, so it
+  -- requests nothing. Only the name of the key is read here.
+  if exists (select 1 from vault.secrets k where k.name = 'service_role_key') then
+    for v_id, v_url in
+      select 'site:' || u, u from unnest(v_sites) u
+      union all select 'page:' || u, u from unnest(v_pages) u
+    loop
+      insert into public.system_health_probes (probe_id, request_id, requested_at)
+      values (v_id, net.http_get(url := v_url, headers := v_agent, timeout_milliseconds := 30000), v_now)
+      on conflict (probe_id) do update
+        set request_id = excluded.request_id, requested_at = excluded.requested_at;
+    end loop;
     insert into public.system_health_probes (probe_id, request_id, requested_at)
-    values (v_id, net.http_get(url := v_url, headers := v_agent, timeout_milliseconds := 30000), v_now)
+    values ('ai_engine', net.http_post(url := v_ai_url, body := '{}'::jsonb,
+        headers := v_agent || '{"Content-Type": "application/json"}', timeout_milliseconds := 30000), v_now)
     on conflict (probe_id) do update
       set request_id = excluded.request_id, requested_at = excluded.requested_at;
-  end loop;
-  insert into public.system_health_probes (probe_id, request_id, requested_at)
-  values ('ai_engine', net.http_post(url := v_ai_url, body := '{}'::jsonb,
-      headers := v_agent || '{"Content-Type": "application/json"}', timeout_milliseconds := 30000), v_now)
-  on conflict (probe_id) do update
-    set request_id = excluded.request_id, requested_at = excluded.requested_at;
+  else
+    delete from public.system_health_probes p where p.probe_id is not null;
+  end if;
 
   -- 3. Price sync: every provider that has a sync job needs a run that read
   -- something in the last 13 hours. How each single run went is cron:<job>.
@@ -297,6 +304,24 @@ begin
   from cache.catalogue_refresh_state c;
   v_results := v_results || v_more;
 
+  -- A provider whose blog has given nothing for three days. Posts carry the last
+  -- time the daily job saw them.
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'check_id', 'provider_blogs',
+           'label', 'Provider blogs',
+           'ok', q.quiet is null,
+           'detail', case when q.quiet is not null then format('Nothing new or old read from: %s.', q.quiet) end,
+           'threshold', 1)), '[]')
+    into v_more
+  from (
+    select string_agg(format('%s (last read %s)', b.provider_id, to_char(b.seen at time zone 'Europe/London', 'DD/MM/YYYY')),
+             ', ' order by b.provider_id) filter (where b.seen < v_now - interval '3 days') as quiet
+    from (select g.provider_id, max(g.last_seen_at) as seen
+            from public.provider_blog_posts g group by g.provider_id) b
+    having count(*) > 0
+  ) q;
+  v_results := v_results || v_more;
+
   -- 8. Alerts themselves: a type nobody receives, and an email that did not go.
   select jsonb_build_array(jsonb_build_object(
            'check_id', 'alert_routing',
@@ -317,12 +342,15 @@ begin
            'ok', q.ok, 'detail', q.detail, 'threshold', 1))
     into v_more
   from (
-    -- An email handed over ten minutes ago must have left a record by now.
+    -- An email handed over ten minutes ago must have left a record by now. Not
+    -- judged before the first record: the email function may be the older one,
+    -- which kept none.
     select false as ok, format('The alert handed over at %s left no record: the email function did not answer.',
              to_char(h.handed at time zone 'Europe/London', 'DD/MM/YYYY HH24:MI')) as detail, 1 as place
     from (select max(e.last_sent_at) as handed from private.alert_email_log e
           where e.last_sent_at < v_now - interval '9 minutes') h
     where h.handed > v_now - interval '7 days'
+      and exists (select 1 from public.alert_deliveries)
       and not exists (select 1 from public.alert_deliveries d where d.created_at >= h.handed)
     union all
     select d.outcome = 'sent',
