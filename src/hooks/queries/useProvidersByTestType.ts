@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { isSafeCategorySlug } from "@/lib/category-slug";
+import { categoryListingFilter } from "@/constants/categories";
 
 export interface ProviderTestRow {
   id: string;
@@ -102,18 +103,19 @@ export const providersByCategoryQueryOptions = (
 ) => ({
   queryKey: ["providers-by-category", category],
   queryFn: async (): Promise<ProviderTestRow[]> => {
-    // The category comes from the URL path. Only a plain slug reaches the
-    // filter string; anything else matches nothing, like an unknown category.
-    if (!isSafeCategorySlug(category)) return [];
+    // The category comes from the URL path. Only a slug with a page of its own
+    // reaches the filter; anything else matches nothing.
+    const listed = isSafeCategorySlug(category)
+      ? categoryListingFilter(category)
+      : null;
+    if (!listed) return [];
     const { data, error } = await supabase
       .from("provider_tests")
       .select(
         "id, test_name, provider_id, price, original_price, biomarker_count, sample_type, home_kit_available, clinic_visit_available, gp_consultation_included, url, url_verified, description, category",
       )
       .eq("is_active", true)
-      .or(
-        `canonical_category.ilike.%${category}%,category.ilike.%${category.replace(/-/g, " ")}%`,
-      )
+      .or(listed)
       .order("price", { ascending: true });
 
     if (error) {

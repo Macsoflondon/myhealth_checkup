@@ -89,15 +89,15 @@ const CategoryLandingPage: React.FC = () => {
 
   // Fetch tests for this category
   const { data: providerTests = [], isLoading: isLoadingTests } =
-    useProvidersByCategory(category || "", !!category);
+    useProvidersByCategory(content?.slug ?? "", !!content);
 
   // Fetch recommended tests
   const { data: recommendedTests = [], isLoading: isLoadingRecommended } =
-    useRecommendedTests(category || "", 8);
+    useRecommendedTests(content?.slug ?? "", 8);
 
   // Handle test selection for carousel
   const handleSelectTest = (test: unknown) => {
-    navigate(`/compare?category=${category}`);
+    navigate(`/compare?category=${content?.slug ?? ""}`);
   };
 
   // If no content found, show 404-like state

@@ -102,10 +102,26 @@ describe("category slug guard", () => {
     expect(calls.or).toEqual([]);
   });
 
-  it("category page query filters on a safe slug", async () => {
-    await providersByCategoryQueryOptions("womens-health").queryFn();
+  it("category page query reads the page's own category, not words that contain it", async () => {
+    await providersByCategoryQueryOptions("mens-health").queryFn();
+    await providersByCategoryQueryOptions("thyroid").queryFn();
     expect(calls.or).toEqual([
-      "canonical_category.ilike.%womens-health%,category.ilike.%womens health%",
+      "canonical_category.in.(mens-health)",
+      "canonical_category.in.(thyroid)",
     ]);
+  });
+
+  it("category page query matches nothing for a category with no page", async () => {
+    expect(
+      await providersByCategoryQueryOptions("zz-unknown-topic").queryFn(),
+    ).toEqual([]);
+    expect(calls.from).toBe(0);
+  });
+
+  it("the hormone page also lists hormone panels held on the men's, women's and sports pages", () => {
+    expect(TestQueryBuilder.buildCategoryQuery("hormones")).not.toBeNull();
+    expect(calls.or[0]).toMatch(
+      /^canonical_category\.in\.\(hormones\),and\(canonical_category\.in\.\(mens-health,womens-health,sports-performance\),or\(test_name\.ilike\.%hormone%,.*\)\)$/,
+    );
   });
 });

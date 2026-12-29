@@ -9,7 +9,7 @@ import type { CompareTestData } from "@/services/CompareService";
 import { logger } from "@/lib/logger";
 import { COMPARE_SELECT } from "@/services/queryBuilders/testQueryBuilder";
 import {
-  getCanonicalCategoriesForSlug,
+  categoryListingFilter,
   getNameFilterForSlug,
 } from "@/constants/categories";
 
@@ -46,10 +46,8 @@ function applyCategoryFilter(
     return query;
   }
 
-  const canonicals = getCanonicalCategoriesForSlug(category);
-  if (canonicals && canonicals.length > 0) {
-    return query.in("canonical_category", canonicals);
-  }
+  const listed = categoryListingFilter(category);
+  if (listed) return query.or(listed);
 
   const patterns = getCategoryPatterns(category);
   return query.or(patterns.map((p) => `category.ilike.%${p}%`).join(","));

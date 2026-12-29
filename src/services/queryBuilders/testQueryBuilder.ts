@@ -2,8 +2,8 @@ import { isSafeCategorySlug } from "@/lib/category-slug";
 import { supabase } from "@/integrations/supabase/client";
 import { getSupportedProviderIds } from "@/constants/providers";
 import {
+  categoryListingFilter,
   getCategorySearchTerms,
-  getCanonicalCategoriesForSlug,
   getNameFilterForSlug,
 } from "@/constants/categories";
 import type { ComparePanelConfig } from "@/lib/comparePanels";
@@ -30,7 +30,7 @@ export class TestQueryBuilder {
   /**
    * Build query for tests by category. Honours, in order:
    *   1. SLUG_TO_NAME_FILTER (sub-categories like menopause, female-fertility)
-   *   2. SLUG_TO_CANONICAL_CATEGORIES (1:1 canonical_category match)
+   *   2. categoryListingFilter (the tests on that category's page)
    *   3. ilike fallback across category / name / description
    */
   /** Panel matching: optional canonical narrowing + test-name fragments. */
@@ -88,9 +88,9 @@ export class TestQueryBuilder {
           }
         }
       } else {
-        const canonicals = getCanonicalCategoriesForSlug(category);
-        if (canonicals && canonicals.length > 0) {
-          query = query.in("canonical_category", canonicals);
+        const listed = categoryListingFilter(category);
+        if (listed) {
+          query = query.or(listed);
         } else {
           const categorySearchTerms = getCategorySearchTerms(category);
           const orConditions = [
@@ -146,10 +146,8 @@ export class TestQueryBuilder {
       .limit(DEFAULT_LIMIT);
 
     if (category && category !== "all") {
-      const canonicals = getCanonicalCategoriesForSlug(category);
-      if (canonicals && canonicals.length > 0) {
-        query = query.in("canonical_category", canonicals);
-      }
+      const listed = categoryListingFilter(category);
+      if (listed) query = query.or(listed);
     }
 
     if (!providers.includes("all")) {
