@@ -132,9 +132,26 @@ export class BiomarkerNames {
     return null;
   }
 
+  /** "Total cholesterol to HDL ratio" is "Total Cholesterol : HDL Ratio". */
+  private resolveRatio(label: string): string | null {
+    const parts = /^(.+?)\s*(?:\bto\b|:|\/)\s*(.+?)\s+ratio$/i.exec(
+      label.trim(),
+    );
+    if (!parts) return null;
+    for (const joint of [" : ", ":", "/", " to "]) {
+      const id = this.resolve(`${parts[1]}${joint}${parts[2]} ratio`);
+      if (id) return id;
+    }
+    return null;
+  }
+
   /** A comparable key: the library id, or the plain words when unknown. */
   key(label: string): string {
-    return this.resolve(label) ?? `text:${plainWords(label)}`;
+    return (
+      this.resolve(label) ??
+      this.resolveRatio(label) ??
+      `text:${plainWords(label)}`
+    );
   }
 }
 

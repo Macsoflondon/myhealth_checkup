@@ -170,10 +170,32 @@ export class BiomarkerComparison {
         this.notCompared(test, "our biomarker library could not be read");
         return { outcome: "unreadable" };
       }
-      const difference = compareBiomarkerLists(stored, list, this.names);
-      if (difference.same) {
+      const { names } = this;
+      const difference = compareBiomarkerLists(stored, list, names);
+      // A page can state more markers than it names ("and the 11 related
+      // indices"). That many of ours may go unnamed.
+      const unnamed = Math.max(0, (published.count ?? 0) - list.length);
+      if (
+        difference.onlyProvider.length === 0 &&
+        difference.onlyStored.length <= unnamed
+      ) {
         this.match++;
         return { outcome: "match" };
+      }
+      // The same number is left over on both sides and the library knows none
+      // of the names on one of them: it may only be the provider's wording.
+      const unknown = [difference.onlyProvider, difference.onlyStored].find(
+        (left) => left.every((name) => names.resolve(name) === null),
+      );
+      if (
+        unknown?.length &&
+        difference.onlyStored.length === difference.onlyProvider.length
+      ) {
+        this.notCompared(
+          test,
+          `our biomarker library does not know the name ${quoted(unknown)}`,
+        );
+        return { outcome: "unreadable" };
       }
       return this.record(test, stored, list, published.count, [
         difference.onlyStored.length
@@ -203,11 +225,18 @@ export class BiomarkerComparison {
     details: string[],
   ): CompareOutcome {
     this.differ++;
-    const theirs = provider?.length ?? stated;
+    const named = provider?.length ?? 0;
+    const theirs = Math.max(named, stated ?? 0);
+    const says =
+      named === 0
+        ? `states ${theirs}`
+        : theirs > named
+          ? `states ${theirs} and names ${named}`
+          : `lists ${named}`;
     this.review.add({
       kind: "biomarkers",
       message: [
-        `Our list has ${stored.length} biomarkers, the provider ${provider ? "lists" : "states"} ${theirs}.`,
+        `Our list has ${stored.length} biomarkers, the provider ${says}.`,
         ...details,
       ]
         .filter(Boolean)

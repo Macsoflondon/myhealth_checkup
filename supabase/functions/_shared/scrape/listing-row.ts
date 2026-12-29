@@ -1,0 +1,162 @@
+// Turns what a provider's page states into provider_tests columns. The same
+// columns are written when a sync refreshes a listing, brings one back or
+// adds a new one, so a listing never depends on which path stored it.
+//
+// What the page does not state is stored as not stated, never guessed. No
+// category is ever written here: the database rules choose it from the
+// provider's own section (source_section).
+import {
+  collectionColumns,
+  collectionMethod,
+  type CollectionRoutes,
+  listingTotal,
+  sampleTypeChange,
+} from "./collection-routes.ts";
+import { turnaroundColumns } from "./parseTurnaround.ts";
+import type { MeasurementType } from "./provider-markers.ts";
+import type { PublishedMarkers } from "./review-items.ts";
+
+/** A section of the provider's shop. */
+export interface ShopSection {
+  /** As provider_section_category_map stores it. */
+  key: string;
+  /** As the provider writes it. */
+  label: string;
+}
+
+/** What a provider's page states about one test. Null means not stated. */
+export interface ListingFacts {
+  name: string;
+  /** The product part of the page's address. */
+  handle: string;
+  url: string;
+  price: number;
+  inStock: boolean | null;
+  routes: CollectionRoutes;
+  sample: string | null;
+  turnaround: string | null;
+  description: string | null;
+  markers: PublishedMarkers;
+  measures: MeasurementType;
+  /** True when the page says a clinician reviews the results. */
+  reviewed: boolean;
+  /** The provider's own shop sections, first the one it files the test under. */
+  sections: readonly ShopSection[];
+  imageUrl: string | null;
+}
+
+/** The stored values a refresh has to respect. */
+export interface StoredListing {
+  sample_type?: string | null;
+  clinical_review_type?: string | null;
+  clinical_review_fee?: number | string | null;
+}
+
+type Columns = Record<string, unknown>;
+
+/** The columns every run refreshes from the provider's page. */
+export function refreshedColumns(
+  facts: ListingFacts,
+  stored: StoredListing,
+  stamp: string,
+): Columns {
+  const collection = collectionColumns(facts.routes);
+  const columns: Columns = {
+    url: facts.url,
+    scrape_source_url: facts.url,
+    price: facts.price,
+    base_price: facts.price,
+    price_not_stated: false,
+    last_validated_at: stamp,
+    ...collection,
+    total_expected_cost: listingTotal(facts.price, collection, {
+      type: stored.clinical_review_type ?? null,
+      fee:
+        stored.clinical_review_fee == null
+          ? null
+          : Number(stored.clinical_review_fee),
+    }),
+  };
+  if (facts.inStock !== null) columns["in_stock"] = facts.inStock;
+  const sample = sampleTypeChange(stored.sample_type, facts.sample);
+  if (sample) columns["sample_type"] = sample;
+  const time = facts.turnaround ? turnaroundColumns(facts.turnaround) : null;
+  if (time) {
+    columns["turnaround_days_text"] = facts.turnaround;
+    columns["turnaround_not_stated"] = false;
+    Object.assign(columns, time);
+  }
+  if (facts.description) {
+    columns["description_scraped"] = facts.description;
+    columns["description"] = facts.description;
+    columns["description_source"] = "scraped_verbatim";
+    columns["description_generated_at"] = stamp;
+  }
+  return columns;
+}
+
+/** Whether a sample is blood: a page that states none is a blood test here. */
+const isBlood = (sample: string | null): boolean =>
+  sample === null || /blood|venous|finger|capillary/i.test(sample);
+
+/** A complete row for a test the catalogue does not hold yet. */
+export function newListing(
+  providerId: string,
+  facts: ListingFacts,
+  labFacts: Record<string, boolean>,
+  stamp: string,
+): Columns & { provider_id: string; test_name: string } {
+  const { list, count } = facts.markers;
+  const refreshed = refreshedColumns(facts, {}, stamp);
+  const timed = "turnaround_days_text" in refreshed;
+  const [section] = facts.sections;
+  return {
+    provider_id: providerId,
+    provider_test_id: facts.handle,
+    test_name: facts.name,
+    ...refreshed,
+    policy_source_url: facts.url,
+    url_verified: true,
+    url_verified_at: stamp,
+    sample_type: facts.sample,
+    collection_method: collectionMethod(facts.routes, facts.sample),
+    test_type: isBlood(facts.sample) ? "Blood" : "Home test kit",
+    measurement_type: facts.measures,
+    biomarkers_list: list ? [...list] : null,
+    biomarker_count: count ?? list?.length ?? null,
+    biomarkers_not_stated: !list,
+    ...(timed
+      ? {}
+      : { turnaround_unit: "not_stated", turnaround_not_stated: true }),
+    // The column defaults to true, so a page that says nothing needs a null.
+    gp_review_included: facts.reviewed ? true : null,
+    ...(section
+      ? {
+          source_section: section.key,
+          source_section_label: facts.sections
+            .map(({ label }) => label)
+            .join(", "),
+        }
+      : {}),
+    ...(facts.imageUrl ? { image_url: facts.imageUrl } : {}),
+    ...labFacts,
+    is_addon: false,
+    is_active: true,
+    data_status:
+      list && timed && facts.sample && facts.description
+        ? "complete"
+        : "partial",
+    scraped_at: stamp,
+    updated_at: stamp,
+  };
+}
+
+/** What a new listing shows as not stated, for the run's review items. */
+export function notStated(facts: ListingFacts): string[] {
+  return [
+    facts.sample ? "" : "sample type",
+    facts.turnaround ? "" : "result time",
+    facts.markers.list ? "" : "biomarker list",
+    facts.imageUrl ? "" : "picture",
+  ].filter(Boolean);
+}

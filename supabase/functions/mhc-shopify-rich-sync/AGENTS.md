@@ -1,0 +1,9 @@
+# Goodbody Clinic and London Health Company sync
+
+- A stored test is matched by its product address, then by the same full name. Never by similar words. Why: a word match treated PrenatalSAFE 3 and PrenatalSAFE 5 as one test and could give a test another product's price.
+- A product is added only when its title and options are a sample you give, it has a price and it has no stored row. A gift card, scan, service, add-on, spare part or subscription is never added. Why: the site compares tests that can be bought on their own.
+- A switched-off test comes back only when the change log shows that a job switched it off and no person ever did (`automaticallyRetired`). A switched-off test with no log entry counts as a person's decision. Why: a sync must never undo the owner.
+- Nothing is added when the feed, the stored catalogue or the change log could not be read whole. Why: a half read would add tests twice.
+- The sync never writes a category. It stores the provider's own section in `source_section` and the database rules choose. A test with no rule becomes a review item. Why: categories are never guessed from a name.
+- A stored biomarker list is never overwritten. An empty one is filled, a different one becomes a review item with both lists. Why: hand corrections are the source of truth.
+- The run is "error" when the feed cannot be read or is empty, and "partial" when a feed page, a price or a write is missing. Why: the delisting job acts only after a "success".
