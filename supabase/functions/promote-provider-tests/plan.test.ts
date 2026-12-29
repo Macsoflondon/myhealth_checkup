@@ -58,9 +58,21 @@ function apply(
     if (held) Object.assign(held, write);
     else mappings.push({ id: `map-${mappings.length}`, ...write });
   }
+  const gone = new Set(plan.retired);
+  for (const { id, by, details } of plan.replaced) {
+    gone.add(id);
+    if (details)
+      Object.assign(
+        mappings.find(
+          (m) =>
+            m.provider_id === by.provider_id &&
+            m.test_master_id === by.test_master_id,
+        )!,
+        details,
+      );
+  }
   for (const mapping of mappings)
-    if (plan.retired.includes(mapping.id))
-      mapping.availability_status = "discontinued";
+    if (gone.has(mapping.id)) mapping.availability_status = "discontinued";
   for (const { id, category } of plan.recategorised)
     masters.find((m) => m.id === id)!.category = category;
 }
@@ -211,6 +223,140 @@ Deno.test(
     );
   },
 );
+
+const stored = (
+  over: Partial<StoredMapping> & { id: string; test_master_id: string },
+): StoredMapping => ({
+  provider_id: "lola-health",
+  provider_test_uuid: null,
+  provider_test_id: "albumin",
+  provider_test_name: "Albumin",
+  current_price: 12,
+  provider_url: null,
+  sample_collection_method: null,
+  turnaround_time_days: null,
+  availability_status: "available",
+  ...over,
+});
+const available = (mappings: StoredMapping[]) =>
+  mappings
+    .filter((m) => m.availability_status === "available")
+    .map((m) => m.id);
+/** One listed test whose three masters are all mapped to it. The oldest stays. */
+const threeMappings = (over: Partial<Listing> = {}) => {
+  const w = world(
+    [listing({ id: "row-1", provider_test_id: "albumin", ...over })],
+    [
+      master("a-stays", "Albumin"),
+      master("b-reference", "Albumin Check"),
+      master("c-same-row", "Albumin Panel"),
+    ],
+  );
+  w.mappings.push(
+    stored({ id: "by-reference", test_master_id: "b-reference" }),
+    stored({
+      id: "same-row",
+      test_master_id: "c-same-row",
+      provider_test_uuid: "row-1",
+    }),
+    stored({
+      id: "current",
+      test_master_id: "a-stays",
+      provider_test_uuid: "row-1",
+    }),
+  );
+  return w;
+};
+
+Deno.test(
+  "a listed test keeps one available mapping: the one this run writes",
+  () => {
+    const w = threeMappings();
+    const plan = w.run();
+    assertEquals(plan.mappings[0].test_master_id, "a-stays");
+    assertEquals(plan.retired, []);
+    assertEquals(
+      plan.replaced.map((r) => [r.id, r.by.test_master_id, r.details]),
+      [
+        ["by-reference", "a-stays", null],
+        ["same-row", "a-stays", null],
+      ],
+    );
+    assertEquals(available(w.mappings), ["current"]);
+
+    const second = w.run();
+    assertEquals(
+      [second.replaced, second.retired, second.changed, second.added],
+      [[], [], 0, 0],
+    );
+    assertEquals(available(w.mappings), ["current"]);
+  },
+);
+
+Deno.test(
+  "details the listing reads from a replaced mapping move to the one that stays",
+  () => {
+    const w = threeMappings();
+    // The listing ranks mappings with the test's row id first, then those with
+    // details. Only "same-row" is read.
+    Object.assign(w.mappings[0], { clinical_review_type: "optional" });
+    Object.assign(w.mappings[1], {
+      collection_method: "home_visit",
+      clinical_review_type: "included",
+      clinical_review_fee: 0,
+    });
+    const plan = w.run();
+    assertEquals(
+      plan.replaced.map((r) => [r.id, r.details]),
+      [
+        ["by-reference", null],
+        [
+          "same-row",
+          {
+            sample_type: null,
+            collection_method: "home_visit",
+            collection_fee_type: null,
+            collection_fee_amount: null,
+            clinical_review_type: "included",
+            clinical_review_fee: 0,
+            clinical_review_professional: null,
+            policy_source_url: null,
+            collection_fee_verification: null,
+            clinical_review_verification: null,
+          },
+        ],
+      ],
+    );
+    const stays = w.mappings.find((m) => m.id === "current")!;
+    assertEquals(
+      [stays.clinical_review_type, stays.clinical_review_fee],
+      ["included", 0],
+    );
+    assertEquals(w.run().replaced, []);
+  },
+);
+
+Deno.test("a mapping that stays keeps details of its own", () => {
+  const w = threeMappings();
+  Object.assign(w.mappings[1], { clinical_review_type: "included" });
+  Object.assign(w.mappings[2], { clinical_review_type: "optional" });
+  assertEquals(
+    w.run().replaced.map((r) => r.details),
+    [null, null],
+  );
+  assertEquals(
+    w.mappings.find((m) => m.id === "current")!.clinical_review_type,
+    "optional",
+  );
+});
+
+Deno.test("a test the run leaves out keeps the mappings it has", () => {
+  const w = threeMappings({ canonical_category: null });
+  const plan = w.run();
+  assertEquals([plan.skipped.length, plan.mappings], [1, []]);
+  assertEquals([plan.replaced, plan.retired], [[], []]);
+  assertEquals(available(w.mappings), ["by-reference", "same-row", "current"]);
+});
 
 Deno.test(
   "an older mapping with only a reference stays live while its test is listed",

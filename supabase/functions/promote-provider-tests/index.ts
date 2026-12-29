@@ -14,7 +14,7 @@ import {
   isServiceRoleCaller,
 } from "../_shared/service-role-auth.ts";
 import type { MasterRow } from "./match.ts";
-import type { Listing, StoredMapping } from "./plan.ts";
+import { DETAIL_COLUMNS, type Listing, type StoredMapping } from "./plan.ts";
 import { runPromotion, type PromotionStore } from "./run.ts";
 
 const corsHeaders = {
@@ -80,7 +80,7 @@ function databaseStore(db: SupabaseClient): PromotionStore {
     mappings: () =>
       readAll<StoredMapping>(
         "provider_test_mapping",
-        "id,provider_id,test_master_id,provider_test_uuid,provider_test_id,provider_test_name,current_price,provider_url,sample_collection_method,turnaround_time_days,availability_status",
+        `id,provider_id,test_master_id,provider_test_uuid,provider_test_id,provider_test_name,current_price,provider_url,sample_collection_method,turnaround_time_days,availability_status,${DETAIL_COLUMNS.join(",")}`,
         false,
       ),
     insertMasters: async (rows) =>
@@ -94,6 +94,14 @@ function databaseStore(db: SupabaseClient): PromotionStore {
           })),
           { onConflict: "provider_id,test_master_id" },
         )
+      ).error?.message ?? null,
+    moveDetails: async (to, details) =>
+      (
+        await db
+          .from("provider_test_mapping")
+          .update(details)
+          .eq("provider_id", to.provider_id)
+          .eq("test_master_id", to.test_master_id)
       ).error?.message ?? null,
     retireMappings: async (ids) =>
       (

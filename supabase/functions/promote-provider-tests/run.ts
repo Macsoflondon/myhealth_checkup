@@ -3,8 +3,10 @@
 import {
   planPromotion,
   type Listing,
+  type MappingDetails,
   type MappingWrite,
   type NewMaster,
+  type ReplacedMapping,
   type SkippedTest,
   type StoredMapping,
 } from "./plan.ts";
@@ -17,6 +19,11 @@ export interface PromotionStore {
   mappings: () => Promise<StoredMapping[]>;
   insertMasters: (rows: NewMaster[]) => Promise<string | null>;
   upsertMappings: (rows: MappingWrite[]) => Promise<string | null>;
+  /** Copies collection and review details onto the mapping of one master. */
+  moveDetails: (
+    to: ReplacedMapping["by"],
+    details: MappingDetails,
+  ) => Promise<string | null>;
   retireMappings: (ids: string[]) => Promise<string | null>;
   setMasterCategory: (
     ids: string[],
@@ -119,8 +126,23 @@ export async function runPromotion(
       }),
   );
 
+  // A replaced mapping is retired only after the one that takes its place is
+  // written and holds its details. Until then it is the test's mapping.
+  const key = (m: ReplacedMapping["by"]) =>
+    `${m.provider_id}/${m.test_master_id}`;
+  const inPlace = new Set(written.map(key));
+  const retiring = [...plan.retired];
+  for (const old of plan.replaced) {
+    if (!inPlace.has(key(old.by))) continue;
+    const msg = old.details
+      ? await store.moveDetails(old.by, old.details)
+      : null;
+    if (msg) errors.push({ id: old.id, msg: `moving mapping details: ${msg}` });
+    else retiring.push(old.id);
+  }
+
   let retired = 0;
-  for (const ids of batches(plan.retired)) {
+  for (const ids of batches(retiring)) {
     const msg = await store.retireMappings(ids);
     if (msg) errors.push({ id: ids[0]!, msg: `retiring mappings: ${msg}` });
     else retired += ids.length;
