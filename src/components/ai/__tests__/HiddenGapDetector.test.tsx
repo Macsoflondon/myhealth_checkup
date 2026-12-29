@@ -99,6 +99,8 @@ describe("HiddenGapDetector", () => {
         lastCheckupYears: null,
         existingConditions: "always cold",
       },
+      // Beside the database, wherever the visitor is.
+      region: "eu-west-2",
     });
     expect(screen.getByText("Cervical screening")).toBeInTheDocument();
     for (const written of ["You told us you feel cold.", "Thyroid explained."])
