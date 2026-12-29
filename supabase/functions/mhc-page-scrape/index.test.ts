@@ -494,8 +494,13 @@ Deno.test(
 );
 
 const PROFILES = "https://www.medical-diagnosis.co.uk/exam/profiles";
-const productPage = (name: string, markers: string[], stock = "instock") =>
-  `<body class="single-product"><div id="product-1" class="product ${stock}"><h1>${name}</h1>${womensPriceFixture}<p>Turnaround Time: 2 days</p><div class="qntm_product_exams_txt"><ul>${markers.map((marker) => `<li>${marker}</li>`).join("")}</ul></div></div></body>`;
+const productPage = (
+  name: string,
+  markers: string[],
+  stock = "instock",
+  price = "156.00",
+) =>
+  `<body class="single-product"><div id="product-1" class="product ${stock}"><h1>${name}</h1>${womensPriceFixture.replace("156.00", price)}<p>Turnaround Time: 2 days</p><div class="qntm_product_exams_txt"><ul>${markers.map((marker) => `<li>${marker}</li>`).join("")}</ul></div></div></body>`;
 
 interface ListedTest {
   slug: string;
@@ -510,7 +515,14 @@ interface ListedTest {
 async function run(
   part: ListedTest[],
   pages: Record<string, string | number>,
-  options: { query?: string; sitemaps?: number[] } = {},
+  options: {
+    query?: string;
+    sitemaps?: number[];
+    /** Addresses in the sitemap that no stored test has. */
+    alsoOnSale?: string[];
+    /** Stored tests whose address has left the sitemap. */
+    left?: string[];
+  } = {},
 ) {
   const tests: ListedTest[] = [
     ...part,
@@ -541,6 +553,13 @@ async function run(
     ],
   });
   const sitemaps = options.sitemaps ?? [200, 200];
+  const onSale = [
+    ...(options.alsoOnSale ?? []),
+    ...rows
+      .filter((row) => !options.left?.includes(String(row["id"])))
+      .map((row) => String(row["url"])),
+  ];
+  const read: string[] = [];
   let asked = 0;
   const response = await withFakeNetwork(
     database,
@@ -549,12 +568,15 @@ async function run(
         const status = sitemaps[asked++] ?? 200;
         return new Response(
           status === 200
-            ? `<urlset>${tests.map(({ slug }) => `<url><loc>${PROFILES}/${slug}/</loc></url>`).join("")}</urlset>`
+            ? `<urlset>${onSale.map((url) => `<url><loc>${url}</loc></url>`).join("")}</urlset>`
             : "",
           { status },
         );
       }
-      const page = pages[new URL(request.url).pathname.split("/")[3] ?? ""];
+      read.push(request.url);
+      const page =
+        pages[request.url] ??
+        pages[request.url.replace(/\/$/, "").split("/").pop() ?? ""];
       return typeof page === "string"
         ? new Response(page)
         : new Response("", { status: page ?? 404 });
@@ -575,6 +597,11 @@ async function run(
     check: (metadata["biomarker_check"] ?? {}) as FakeRow,
     review: (metadata["review_items"] ?? []) as FakeRow[],
     row: (id: string) => rows.find((row) => row["id"] === id) ?? {},
+    read,
+    /** Every price written, by the row it went to. */
+    prices: database.writes
+      .filter((write) => write.method === "PATCH" && "price" in write.body)
+      .map((write) => [write.ids[0], write.body["price"]]),
   };
 }
 
@@ -687,5 +714,99 @@ Deno.test(
       ["edge_function_logs"],
     );
     assertEquals(dry.body["matched"], 1);
+  },
+);
+
+// Two products Medical Diagnosis sells. Until 29/12/2026 the page of the first
+// wrote £43 over the second in every run, for up to twelve minutes.
+const SINGLE =
+  "https://www.medical-diagnosis.co.uk/exam/all-tests/hormones/testosterone/";
+const PAIR_PAGES = {
+  testosterone: productPage("Testosterone", [], "instock", "43.00"),
+  "testosterone-profile": productPage(
+    "Testosterone Profile",
+    ["Ferritin"],
+    "instock",
+    "142.00",
+  ),
+};
+const profileTest = {
+  slug: "testosterone-profile",
+  markers: ["Ferritin"],
+  extra: { test_name: "Testosterone Profile", price: 142 },
+};
+
+Deno.test(
+  "Testosterone (£43) and Testosterone Profile (£142) never write to each other's row",
+  async () => {
+    // As on the site: only the profile is listed, both are in the sitemap.
+    const one = await run([profileTest], PAIR_PAGES, { alsoOnSale: [SINGLE] });
+    assertEquals(one.prices, [["testosterone-profile", 142]]);
+    assertEquals(one.read.includes(SINGLE), false);
+    assertEquals(
+      one.row("testosterone-profile")["url"],
+      `${PROFILES}/testosterone-profile/`,
+    );
+
+    const both = await run(
+      [
+        {
+          slug: "testosterone",
+          markers: null,
+          extra: { test_name: "Testosterone", url: SINGLE, price: 43 },
+        },
+        profileTest,
+      ],
+      PAIR_PAGES,
+    );
+    assertEquals(both.prices, [
+      ["testosterone", 43],
+      ["testosterone-profile", 142],
+    ]);
+
+    // Even when the profile is withdrawn, the single test does not replace it.
+    const withdrawn = await run(
+      [profileTest],
+      { testosterone: PAIR_PAGES.testosterone },
+      { alsoOnSale: [SINGLE], left: ["testosterone-profile"] },
+    );
+    assertEquals(withdrawn.prices, []);
+    assertEquals(withdrawn.row("testosterone-profile")["price"], 142);
+  },
+);
+
+Deno.test(
+  "a test whose address left the sitemap is followed by its full name only",
+  async () => {
+    const moved = `${PROFILES}/a-new-section/mens-iron-profile/`;
+    const tests = [
+      {
+        slug: "iron-old",
+        markers: ["Ferritin"],
+        extra: { test_name: "Men\u2019s Iron Profile" },
+      },
+    ];
+    const pages = {
+      [moved]: productPage("Men&#8217;s Iron Profile", ["Ferritin"]),
+      "mens-iron": productPage("Men's Iron", ["Ferritin"], "instock", "20.00"),
+    };
+    const alsoOnSale = [`${PROFILES}/a-new-section/mens-iron/`, moved];
+    const all = (options: Parameters<typeof run>[2]) =>
+      run(tests, pages, { alsoOnSale, ...options });
+    // Its own address is still on sale: nothing else is even read.
+    assertEquals((await all({})).read, [`${PROFILES}/iron-old/`]);
+
+    const followed = await all({ left: ["iron-old"] });
+    assertEquals(followed.prices, [["iron-old", 156]]);
+    assertEquals(followed.row("iron-old")["url"], moved);
+    assertEquals(
+      followed.review
+        .filter((item) => item["url"] === moved)
+        .map((item) => item["message"]),
+      ["The provider moved this test to a new address. We followed it."],
+    );
+    // A sitemap that was not read cannot say an address has left it.
+    const unsure = await all({ left: ["iron-old"], sitemaps: [200, 500] });
+    assertEquals(unsure.prices, []);
   },
 );

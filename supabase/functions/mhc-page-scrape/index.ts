@@ -24,9 +24,10 @@ import {
   unreadReason,
 } from "../_shared/scrape/run-outcome.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { sameNameKey } from "../_shared/scrape/listing-rules.ts";
 import { normalisedProductPath } from "../_shared/scrape/product-url.ts";
 import { sitemapBatch } from "../_shared/scrape/sitemap-batch.ts";
-import { htmlToText } from "../_shared/scrape/html.ts";
+import { decodeEntities, htmlToText } from "../_shared/scrape/html.ts";
 import { parseMedicalDiagnosisTestsIncluded } from "../_shared/scrape/biomarkerParsers.ts";
 import { checkMhcSyncSecret } from "../_shared/mhc-auth.ts";
 import { turnaroundColumns } from "../_shared/scrape/parseTurnaround.ts";
@@ -59,19 +60,21 @@ const PROVIDERS: Record<
 function stripTags(s: string): string {
   return htmlToText(s || "");
 }
-function norm(s: string): string {
-  return (s || "")
+/**
+ * A loose key that chooses which pages are worth reading for a test that may
+ * have moved. It never decides which test a page is.
+ */
+function looseKey(text: string): string {
+  return text
     .toLowerCase()
-    .replace(/&amp;/g, "&")
+    .replace(/['’]/g, "")
     .replace(/[^a-z0-9]+/g, " ")
-    .replace(/\bblood\b|\btest\b|\bprofile\b|\bkit\b|\bmix\b|\bmatch\b/g, " ")
+    .replace(/\b(?:blood|test|profile|kit|mix|match)\b/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
-function slugNorm(url: string): string {
-  const seg = url.replace(/\/+$/, "").split("/").pop() || "";
-  return norm(seg.replace(/-/g, " "));
-}
+const slugKey = (url: string): string =>
+  looseKey(url.replace(/\/+$/, "").split("/").pop() ?? "");
 
 // 2026-09-01, v4: v3's JSON-LD match was picking up this site's generic
 // sitewide Organization/company description ("Medical Diagnosis is a
@@ -217,6 +220,43 @@ export function medicalDiagnosisCandidates(
     if (url && path && path !== "/" && !byPath.has(path)) byPath.set(path, url);
   }
   return [...byPath.values()];
+}
+
+/**
+ * Tests whose own address has left the sitemap, by their full name. Only these
+ * may be found by name, and only by the same name in full: "Testosterone"
+ * (£43) used to write its price over "Testosterone Profile" (£142) in every
+ * run, because the words "test" and "profile" did not count.
+ */
+export function medicalDiagnosisMoved<
+  T extends { test_name: string; url: string | null },
+>(
+  active: readonly T[],
+  hidden: readonly T[],
+  sitemapUrls: readonly string[],
+): Map<string, T> {
+  const listed = new Set(sitemapUrls.map(normalisedProductPath));
+  const hasLeft = ({ url }: T) => {
+    const path = normalisedProductPath(url);
+    return !path || path === "/" || !listed.has(path);
+  };
+  const activeNames = active.map((test) => sameNameKey(test.test_name));
+  const moved = new Map<string, T>();
+  active.forEach((test, index) => {
+    const name = activeNames[index] ?? "";
+    // A name two tests share says nothing about which one moved.
+    if (
+      hasLeft(test) &&
+      activeNames.indexOf(name) === activeNames.lastIndexOf(name)
+    )
+      moved.set(name, test);
+  });
+  for (const test of hidden) {
+    const name = sameNameKey(test.test_name);
+    if (hasLeft(test) && !activeNames.includes(name) && !moved.has(name))
+      moved.set(name, test);
+  }
+  return moved;
 }
 
 export function automaticRelistIds(
@@ -437,22 +477,21 @@ Deno.serve(
       is_active: boolean;
       in_stock?: boolean | null;
     };
-    const byNorm = new Map<string, CatalogueRow>();
+    const active = (rows ?? []) as CatalogueRow[];
+    const hidden = ((hiddenRows ?? []) as CatalogueRow[]).filter((r) =>
+      relistIds.has(r.id),
+    );
+    // The address decides which test a page is. Active identities win over
+    // older hidden duplicate rows sharing their URL.
     const byPath = new Map<string, CatalogueRow>();
-    for (const r of (rows || []) as CatalogueRow[]) {
-      byNorm.set(norm(r.test_name), r);
+    for (const r of active) {
       const path = normalisedProductPath(r.url);
-      if (path) byPath.set(path, r);
+      if (path && path !== "/") byPath.set(path, r);
     }
-    // Active identities win over older hidden duplicate rows sharing their URL.
-    for (const r of (hiddenRows ?? []) as CatalogueRow[]) {
-      if (!relistIds.has(r.id)) continue;
+    for (const r of hidden) {
       const path = normalisedProductPath(r.url);
-      if (!path || byPath.has(path)) continue;
-      byPath.set(path, r);
-      if (!byNorm.has(norm(r.test_name))) byNorm.set(norm(r.test_name), r);
+      if (path && path !== "/" && !byPath.has(path)) byPath.set(path, r);
     }
-    const keySet = new Set([...byNorm.keys()].filter((k) => k.length > 2));
     const {
       urls: sitemapUrls,
       fetchFailures,
@@ -464,10 +503,20 @@ Deno.serve(
       outcome.problem({
         message: `${fetchFailures} of ${sitemapsTried} sitemaps could not be read`,
       });
+    // An address missing from a sitemap that was not read has not left it.
+    const moved =
+      fetchFailures === 0
+        ? medicalDiagnosisMoved(active, hidden, sitemapUrls)
+        : new Map<string, CatalogueRow>();
+    const movedKeys = new Set(
+      [...moved.values()]
+        .map((r) => looseKey(r.test_name))
+        .filter((key) => key.length > 2),
+    );
     const matchedUrls = sitemapUrls.filter(
       (url) =>
         byPath.has(normalisedProductPath(url) ?? "") ||
-        keySet.has(slugNorm(url)),
+        movedKeys.has(slugKey(url)),
     );
     const {
       orderedUrls: allUrls,
@@ -521,9 +570,7 @@ Deno.serve(
     for (const url of slice) {
       if (Date.now() >= deadline) break;
       reached++;
-      const stored =
-        byPath.get(normalisedProductPath(url) ?? "") ||
-        byNorm.get(slugNorm(url));
+      const stored = byPath.get(normalisedProductPath(url) ?? "");
       const about = {
         url,
         ...(stored ? { test_id: stored.id, test_name: stored.test_name } : {}),
@@ -590,8 +637,21 @@ Deno.serve(
         continue;
       }
       outcome.read();
-      const row = stored || byNorm.get(norm(p.name));
+      const name = sameNameKey(decodeEntities(p.name));
+      const row = stored ?? moved.get(name);
       if (!row) continue;
+      if (!stored) {
+        // Found, so no other page of this run can claim the same test.
+        moved.delete(name);
+        review.add({
+          kind: "listing",
+          message:
+            "The provider moved this test to a new address. We followed it.",
+          url,
+          test_id: row.id,
+          test_name: row.test_name,
+        });
+      }
       matched++;
       if (results.length < 8)
         results.push({
