@@ -50,7 +50,7 @@ export const INTRO: Record<AlertType, string> = {
   system_down: `These parts of myhealth checkup stopped working as they should. ${REMINDER_NOTE}`,
   system_recovered: "These parts of myhealth checkup work again.",
   soc_incident_opened:
-    "SOC watch opened a new critical or high incident. Later signals for the same problem join it and do not email again.",
+    "SOC watch opened a critical or high incident, or an open one became critical or high. Later signals for the same problem join it and do not email again.",
   test_alert:
     "This is a test from the Alert routing page in Crux Control. If you received it, alerts reach this address.",
 };
