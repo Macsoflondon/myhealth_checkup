@@ -83,7 +83,7 @@ describe("price source guard", () => {
     "components/compare/ProviderComparisonTable.tsx":
       "the test price column, beside the price by route",
     "components/templates/ProviderTestDetailTemplate.tsx":
-      "the old price struck through, and the review fee",
+      "the test price before and after a discount, and the review fee",
     "components/providers/ProviderRatingBadge.tsx": "a rating, not a price",
     "components/ai/RecommendationEngine.tsx": "lowest headline price",
     "components/ai/HiddenGapDetector.tsx":

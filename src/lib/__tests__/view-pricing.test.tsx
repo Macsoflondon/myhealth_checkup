@@ -19,6 +19,8 @@ import {
 import { TestProviderPriceTable } from "@/components/compare/TestProviderPriceTable";
 import { GroupedTestsTable } from "@/components/compare/GroupedTestsTable";
 import ProviderTestDetailModal from "@/components/providers/ProviderTestDetailModal";
+import ProviderTestDetailTemplate from "@/components/templates/ProviderTestDetailTemplate";
+import { getProviderConfig } from "@/constants/providerTestPageConfig";
 import fixture from "./fixtures/collection-routes.json";
 
 vi.mock("@/lib/router-compat", () => ({
@@ -234,6 +236,34 @@ describe("pop-ups", () => {
 });
 
 const priceRows = mergeActiveRows(rawRows, pricing);
+
+describe("the test page", () => {
+  it("shows the route's price, and an old price as the test's alone", async () => {
+    const providerConfig = getProviderConfig("clinilabs");
+    if (!providerConfig) throw new Error("Clinilabs has no page settings");
+    render(
+      <ProviderTestDetailTemplate
+        test={{
+          ...priceRows[1],
+          original_price: 60,
+          url: "https://example.com/full-blood-count",
+        }}
+        providerConfig={providerConfig}
+        isLoading={false}
+        testId="cl"
+      />,
+      { wrapper: TestProviders },
+    );
+    const booking = screen.getByText("From £80.00", { selector: ".text-3xl" })
+      .parentElement as HTMLElement;
+    expect(booking.textContent).toBe(
+      "From £80.00Clinic blood draw£50 test + clinic visit from £30Test price £50.00, was £60.00",
+    );
+    expect(
+      screen.getByText("Ways to give your sample").parentElement?.parentElement,
+    ).toHaveTextContent("Clinic blood drawFrom £80.00");
+  });
+});
 
 describe("price tables", () => {
   it("the test page table never calls a price without the blood draw the lowest", () => {

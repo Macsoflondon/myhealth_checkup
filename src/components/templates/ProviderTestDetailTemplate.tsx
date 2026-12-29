@@ -641,6 +641,7 @@ export default function ProviderTestDetailTemplate({
             detailedProviders.find((p) => p.id === t.provider_id)?.name ||
             t.provider_id,
           price: t.price,
+          is_addon: t.is_addon,
           collection_routes: t.collection_routes,
           turnaroundTime:
             t.turnaround_days_text || t.turnaround_raw || "Contact provider",
@@ -833,6 +834,7 @@ export default function ProviderTestDetailTemplate({
                       providerId: providerConfig.id,
                       providerName: providerConfig.name,
                       price: test.price,
+                      is_addon: isAddon,
                       collection_routes: test.collection_routes,
                       turnaroundTime:
                         getTestTurnaround(test) || providerConfig.turnaround,
@@ -904,16 +906,15 @@ export default function ProviderTestDetailTemplate({
                           </ul>
                         )}
                         {hasDiscount && (
-                          <>
-                            <span className="text-lg text-muted-foreground line-through ml-2">
-                              £{test.original_price?.toFixed(2)}
-                            </span>
+                          <p className="mt-2 text-sm text-muted-foreground">
+                            Test price £{test.price.toFixed(2)}, was{" "}
+                            <s>£{test.original_price?.toFixed(2)}</s>
                             {test.discount_percentage && (
                               <Badge className="ml-2 bg-green-600 text-white hover:bg-green-700">
                                 {test.discount_percentage}% OFF
                               </Badge>
                             )}
-                          </>
+                          </p>
                         )}
                       </div>
                       <Separator />
