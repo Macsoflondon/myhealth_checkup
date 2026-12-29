@@ -1,214 +1,267 @@
-import { useCallback, useEffect, useState } from "react";
-import { Link } from "@/lib/router-compat";
-import { supabase } from "@/integrations/supabase/client";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ExternalLink, Play } from "lucide-react";
+import { fetchBiomarkerAudit } from "@/api/supabase/biomarkerAudit.api";
 import { NormalizeCategoriesCard } from "@/components/admin/NormalizeCategoriesCard";
-import { SectionShell, StatCard } from "../SectionShell";
+import { StatusPill } from "@/components/os/ui";
 import { Button } from "@/components/ui/button";
-import { Loader2, Play, ExternalLink } from "lucide-react";
-import { toast } from "sonner";
-import { edgeInvoke } from "@/lib/edgeInvoke";
-import { formatDate } from "@/lib/os/format";
+import { useSocSummary } from "@/hooks/os/use-control-figures";
+import { usePriceSyncStatus } from "@/hooks/os/use-price-sync";
+import { useImageCheck } from "@/hooks/os/use-run-log";
+import {
+  describeImageRun,
+  describeIndexNow,
+  describeLeakedPasswords,
+  describeSecurityScan,
+  describeSitemap,
+  type TaskResult,
+} from "@/lib/admin/audit-results";
+import { errorText } from "@/lib/admin/read-error";
+import { edgeInvoke, EdgeFunctionError } from "@/lib/edgeInvoke";
+import {
+  formatDate,
+  formatDateTime,
+  formatInt,
+  formatTime,
+} from "@/lib/os/format";
+import { Link } from "@/lib/router-compat";
+import { ConfirmButton } from "../confirm-button";
+import { ImageCheckPanel } from "../image-check-panel";
+import { SectionShell, StatCard } from "../SectionShell";
 
 interface AuditTask {
   id: string;
   label: string;
   description: string;
-  fn: string;
-  body?: Record<string, unknown>;
+  button: string;
+  /** What pressing it does, for the confirm. */
+  effect: string;
+  run: () => Promise<TaskResult>;
   detailsTo?: string;
 }
 
 const TASKS: AuditTask[] = [
   {
-    id: "biomarkers",
-    label: "Biomarker reconciliation",
-    description: "Re-scrape live provider pages and flag biomarker mismatches.",
-    fn: "audit-biomarkers",
-    body: { limit: 25 },
-    detailsTo: "/control/biomarker-audit",
-  },
-  {
     id: "verify-images",
-    label: "Provider image verification",
-    description: "Check that every provider hero/logo asset still resolves.",
-    fn: "verify-provider-images",
+    label: "Test pictures",
+    description:
+      "Opens the stored picture of every listed test. Runs every Monday.",
+    button: "Check pictures",
+    effect:
+      "This opens about 740 pictures on the providers' sites and stores the result below. It takes about five seconds and changes no test.",
+    run: async () =>
+      describeImageRun(await edgeInvoke("verify-provider-images")),
   },
   {
     id: "security-snapshot",
-    label: "Security scan snapshot",
+    label: "Security findings",
     description:
-      "Capture current Supabase advisor findings and diff against baseline.",
-    fn: "security-scan-snapshot",
+      "Reads the database's security findings and compares them with the last scan. Runs every 15 minutes.",
+    button: "Scan now",
+    effect: "This stores one more scan. It changes no setting.",
+    run: async () =>
+      describeSecurityScan(await edgeInvoke("security-scan-snapshot")),
     detailsTo: "/control/security-diff",
   },
   {
     id: "leaked-passwords",
     label: "Leaked password protection",
     description:
-      "Confirm HIBP-backed protection is enabled on the auth provider.",
-    fn: "check-leaked-password-protection",
+      "Tests whether a new account can use a password from a known leak.",
+    button: "Test it",
+    effect:
+      "This tries to create a test account with a leaked password, then deletes the account. No email is sent.",
+    run: async () =>
+      describeLeakedPasswords(
+        await edgeInvoke("check-leaked-password-protection"),
+      ),
   },
   {
     id: "indexnow",
-    label: "IndexNow resubmit",
-    description: "Push current sitemap URLs to IndexNow-participating engines.",
-    fn: "indexnow-submit",
-    // No urls: the function reads the live sitemap and submits every URL.
-    body: {},
+    label: "Tell search engines about every page (IndexNow)",
+    description: "Sends the address of every page in the sitemap to IndexNow.",
+    button: "Send addresses",
+    effect:
+      "This sends every address in the live sitemap to Bing and the other IndexNow search engines, and asks them to read the pages again. Sending often can get us refused for a day.",
+    // No urls: the function reads the live sitemap. A refusal answers with an
+    // error status and the count it did take.
+    run: () =>
+      edgeInvoke("indexnow-submit", {}).then(describeIndexNow, (error) => {
+        if (error instanceof EdgeFunctionError && error.body !== undefined) {
+          const result = describeIndexNow(error.body);
+          if (result.tone === "error") return result;
+        }
+        throw error;
+      }),
   },
   {
     id: "gsc-sitemap",
-    label: "Google Search Console — resubmit sitemap",
-    description: "Re-submit sitemap.xml to GSC and capture coverage stats.",
-    fn: "gsc-resubmit-sitemap",
+    label: "Send the sitemap to Google Search Console",
+    description:
+      "Asks Google to read the sitemap again and shows what Google says about it. Runs every day.",
+    button: "Send sitemap",
+    effect:
+      "This asks Google to read https://myhealthcheckup.co.uk/sitemap.xml again.",
+    run: async () => describeSitemap(await edgeInvoke("gsc-resubmit-sitemap")),
+    detailsTo: "/control/traffic",
   },
 ];
 
 export default function AuditsSection() {
-  const [biomarkerRuns, setBiomarkerRuns] = useState<
-    {
-      created_at: string;
-      stored_count: number | null;
-      scraped_count: number | null;
-    }[]
-  >([]);
-  const [security, setSecurity] = useState<{
-    total_findings: number | null;
-    scanned_at: string | null;
-  } | null>(null);
-  const [running, setRunning] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    const [bio, sec] = await Promise.all([
-      supabase
-        .from("biomarker_audit_runs")
-        .select("created_at, stored_count, scraped_count")
-        .order("created_at", { ascending: false })
-        .limit(50),
-      supabase
-        .from("security_scan_snapshots")
-        .select("total_findings, scanned_at")
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle(),
-    ]);
-    setBiomarkerRuns((bio.data ?? []) as never);
-    setSecurity((sec.data ?? null) as never);
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  const latest = biomarkerRuns[0];
-  const totalStored = biomarkerRuns.reduce(
-    (s, r) => s + (r.stored_count ?? 0),
-    0,
-  );
-  const totalScraped = biomarkerRuns.reduce(
-    (s, r) => s + (r.scraped_count ?? 0),
-    0,
-  );
-  const matchRate =
-    totalStored > 0
-      ? Math.round((Math.min(totalStored, totalScraped) / totalStored) * 100)
-      : null;
-
-  const runTask = async (task: AuditTask) => {
-    setRunning(task.id);
-    try {
-      const result = (await edgeInvoke(task.fn, task.body)) as Record<
-        string,
-        unknown
-      >;
-      toast.success(`${task.label} complete`, {
-        description: JSON.stringify(result).slice(0, 220),
-      });
-      await load();
-    } catch (err) {
-      toast.error(`${task.label} failed`, {
-        description: err instanceof Error ? err.message : String(err),
-      });
-    } finally {
-      setRunning(null);
-    }
-  };
-
   return (
     <SectionShell title="Audit centre">
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
-        <StatCard
-          label="Biomarker audits (recent)"
-          value={biomarkerRuns.length}
-          hint={latest ? `Last: ${formatDate(latest.created_at)}` : undefined}
-        />
-        <StatCard
-          label="Biomarker match rate"
-          value={matchRate != null ? `${matchRate}%` : "—"}
-          tone={
-            matchRate == null
-              ? "default"
-              : matchRate >= 90
-                ? "good"
-                : matchRate >= 70
-                  ? "warn"
-                  : "bad"
-          }
-        />
-        <StatCard
-          label="Security findings"
-          value={security?.total_findings ?? "—"}
-          tone={(security?.total_findings ?? 0) > 0 ? "warn" : "good"}
-        />
-        <StatCard
-          label="Last security scan"
-          value={formatDate(security?.scanned_at)}
-        />
-      </div>
-
-      <div className="rounded-xl border bg-card divide-y">
-        {TASKS.map((task) => {
-          const isRunning = running === task.id;
-          return (
-            <div
-              key={task.id}
-              className="flex items-center justify-between px-4 py-3 gap-3"
-            >
-              <div className="min-w-0">
-                <div className="text-sm font-medium">{task.label}</div>
-                <div className="text-xs text-muted-foreground truncate">
-                  {task.description}
-                </div>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                {task.detailsTo && (
-                  <Button asChild variant="ghost" size="sm">
-                    <Link to={task.detailsTo}>
-                      <ExternalLink className="w-3.5 h-3.5 mr-1" /> Details
-                    </Link>
-                  </Button>
-                )}
-                <Button
-                  size="sm"
-                  disabled={isRunning}
-                  onClick={() => void runTask(task)}
-                >
-                  {isRunning ? (
-                    <Loader2 className="w-3 h-3 mr-1 animate-spin" />
-                  ) : (
-                    <Play className="w-3 h-3 mr-1" />
-                  )}
-                  Run
-                </Button>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="mt-6">
+      <div className="space-y-6">
+        <Totals />
+        <ul className="divide-y rounded-xl border bg-card">
+          {TASKS.map((task) => (
+            <TaskRow key={task.id} task={task} />
+          ))}
+        </ul>
+        <ImageCheckPanel />
         <NormalizeCategoriesCard />
       </div>
     </SectionShell>
+  );
+}
+
+function TaskRow({ task }: { task: AuditTask }) {
+  const queryClient = useQueryClient();
+  const run = useMutation({
+    mutationFn: task.run,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["control"] }),
+  });
+  const at =
+    run.submittedAt > 0
+      ? formatTime(new Date(run.submittedAt).toISOString())
+      : "";
+  return (
+    <li className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="min-w-0 space-y-1">
+        <h2 className="text-sm font-medium">{task.label}</h2>
+        <p className="text-xs text-muted-foreground">{task.description}</p>
+        {run.isPending ? (
+          <p role="status" className="text-sm">
+            Running since {at}.
+          </p>
+        ) : run.isError ? (
+          <p role="alert" className="break-words text-sm">
+            <StatusPill tone="error">Failed at {at}</StatusPill>{" "}
+            {errorText(run.error)}
+          </p>
+        ) : run.data ? (
+          <p role="status" className="break-words text-sm">
+            <StatusPill tone={run.data.tone}>Run at {at}</StatusPill>{" "}
+            {run.data.message}
+          </p>
+        ) : null}
+      </div>
+      <div className="flex shrink-0 flex-wrap items-center gap-2">
+        {task.detailsTo && (
+          <Button asChild variant="ghost" size="sm" className="h-10">
+            <Link to={task.detailsTo}>
+              <ExternalLink aria-hidden /> Details
+            </Link>
+          </Button>
+        )}
+        <ConfirmButton
+          size="sm"
+          variant="outline"
+          className="h-10"
+          icon={<Play aria-hidden />}
+          pending={run.isPending}
+          title={`${task.button}?`}
+          description={task.effect}
+          confirmLabel={task.button}
+          onConfirm={() => run.mutate()}
+        >
+          {task.button}
+        </ConfirmButton>
+      </div>
+    </li>
+  );
+}
+
+/** Each card reads its own source, so one failed read shows on its own card. */
+function Totals() {
+  const sync = usePriceSyncStatus();
+  const providerIds = sync.data?.map((row) => row.provider_id) ?? [];
+  const biomarkers = useQuery({
+    queryKey: ["biomarker-audit", providerIds],
+    queryFn: () => fetchBiomarkerAudit(providerIds),
+    enabled: providerIds.length > 0,
+  });
+  const pictures = useImageCheck();
+  const soc = useSocSummary(7);
+
+  const compared =
+    biomarkers.data?.providers.reduce((sum, p) => sum + p.compared, 0) ?? null;
+  const match =
+    biomarkers.data?.providers.reduce((sum, p) => sum + p.match, 0) ?? 0;
+  const pictureTotal =
+    pictures.data?.providers.reduce((sum, p) => sum + p.total, 0) ?? 0;
+  const pictureFine =
+    pictures.data?.providers.reduce((sum, p) => sum + p.ok, 0) ?? 0;
+  const scan = soc.data?.latest_scan;
+  const changes = soc.data?.security_scans.unreviewed_changes;
+  const note = (query: { isError: boolean }, text: string) =>
+    query.isError ? "Could not be read" : text;
+
+  return (
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <StatCard
+        label="Biomarker lists that match"
+        value={compared ? `${formatInt(match)} of ${formatInt(compared)}` : "–"}
+        hint={note(
+          sync.isError ? sync : biomarkers,
+          compared === null
+            ? "Loading"
+            : compared === 0
+              ? "Not compared yet: the next price sync does it"
+              : "Compared by the latest price syncs",
+        )}
+      />
+      <StatCard
+        label="Stored pictures that are fine"
+        value={
+          pictureTotal > 0
+            ? `${formatInt(pictureFine)} of ${formatInt(pictureTotal)}`
+            : "–"
+        }
+        hint={note(
+          pictures,
+          pictures.data
+            ? pictures.data.checkedAt
+              ? `Checked ${formatDate(pictures.data.checkedAt)}`
+              : "Never checked"
+            : "Loading",
+        )}
+      />
+      <StatCard
+        label="Security findings"
+        value={scan ? formatInt(scan.total) : "–"}
+        tone={
+          !scan
+            ? "default"
+            : scan.errors > 0
+              ? "bad"
+              : scan.total > 0
+                ? "warn"
+                : "good"
+        }
+        hint={note(
+          soc,
+          scan
+            ? `${scan.errors} errors, ${scan.warnings} warnings. Scanned ${formatDateTime(scan.scanned_at)}`
+            : soc.data
+              ? "Never scanned"
+              : "Loading",
+        )}
+      />
+      <StatCard
+        label="Changes not reviewed"
+        value={changes === undefined ? "–" : formatInt(changes)}
+        tone={changes === undefined ? "default" : changes > 0 ? "warn" : "good"}
+        hint={note(soc, "Security findings, of any age")}
+      />
+    </div>
   );
 }

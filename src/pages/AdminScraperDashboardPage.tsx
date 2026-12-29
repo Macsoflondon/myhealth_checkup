@@ -18,10 +18,11 @@ import { useToast } from "@/hooks/use-toast";
 import { LeakedPasswordProtectionStatus } from "@/components/admin/LeakedPasswordProtectionStatus";
 import { ScraperAlertsPanel } from "@/components/admin/ScraperAlertsPanel";
 import { NormalizeCategoriesCard } from "@/components/admin/NormalizeCategoriesCard";
-import { ScrapeRunLogPanel } from "@/components/admin/ScrapeRunLogPanel";
 import { CategoryVerificationPanel } from "@/components/admin/CategoryVerificationPanel";
 import { SectionMappingAuditPanel } from "@/components/admin/SectionMappingAuditPanel";
+import { LinkChecks } from "@/components/control/link-checks";
 import { PriceSyncPanel } from "@/components/control/PriceSyncPanel";
+import { PromotionRuns } from "@/components/control/promotion-runs";
 
 const AdminScraperDashboardPage: React.FC = () => {
   const { toast } = useToast();
@@ -115,7 +116,9 @@ const AdminScraperDashboardPage: React.FC = () => {
         )}
       </Card>
 
-      <ScrapeRunLogPanel />
+      <LinkChecks />
+
+      <PromotionRuns />
 
       <SectionMappingAuditPanel />
 

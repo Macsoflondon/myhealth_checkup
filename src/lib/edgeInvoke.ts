@@ -5,6 +5,19 @@ import {
   FunctionsFetchError,
 } from "@supabase/supabase-js";
 
+/** A function's refusal, with what it answered. */
+export class EdgeFunctionError extends Error {
+  constructor(
+    message: string,
+    readonly status: number | undefined,
+    /** The parsed answer, or undefined when it was not JSON. */
+    readonly body: unknown,
+  ) {
+    super(message);
+    this.name = "EdgeFunctionError";
+  }
+}
+
 /**
  * Wrapper around supabase.functions.invoke that surfaces real error messages
  * instead of the opaque "Edge Function returned a non-2xx status code".
@@ -21,6 +34,7 @@ export async function edgeInvoke<T = unknown>(
 
   let message = error.message || `Edge function ${name} failed`;
   let status: number | undefined;
+  let answer: unknown;
 
   if (error instanceof FunctionsHttpError) {
     status = error.context?.status;
@@ -30,6 +44,7 @@ export async function edgeInvoke<T = unknown>(
       if (raw) {
         try {
           const parsed = JSON.parse(raw);
+          answer = parsed;
           message = parsed.error || parsed.message || raw;
         } catch {
           message = raw;
@@ -44,7 +59,11 @@ export async function edgeInvoke<T = unknown>(
     message = `Network error reaching ${name}: ${error.message}`;
   }
 
-  const err = new Error(`${name}${status ? ` [${status}]` : ""}: ${message}`);
+  const err = new EdgeFunctionError(
+    `${name}${status ? ` [${status}]` : ""}: ${message}`,
+    status,
+    answer,
+  );
 
   console.error("[edgeInvoke]", name, status, message);
   throw err;

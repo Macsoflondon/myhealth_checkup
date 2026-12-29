@@ -103,8 +103,10 @@ function partOf(run: SyncRunRow): number {
  * The run to read for each provider and part: the newest that recorded a
  * comparison, or the newest of any kind when none did. `runs` is newest first.
  */
-export function newestRunPerPart(runs: readonly SyncRunRow[]): SyncRunRow[] {
-  const chosen = new Map<string, SyncRunRow>();
+export function newestRunPerPart<Run extends SyncRunRow>(
+  runs: readonly Run[],
+): Run[] {
+  const chosen = new Map<string, Run>();
   for (const run of runs) {
     if (!run.finished_at) continue;
     const key = `${run.provider_id}:${partOf(run)}`;
