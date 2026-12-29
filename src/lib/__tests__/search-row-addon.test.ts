@@ -19,8 +19,7 @@ const row = (over: Partial<SearchTestRow>): SearchTestRow => ({
   home_kit_available: null,
   clinic_visit_available: null,
   is_addon: null,
-  collection_options: null,
-  home_phlebotomy_cost: null,
+  collection_routes: [],
   ...over,
 });
 

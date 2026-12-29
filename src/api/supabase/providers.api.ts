@@ -1,4 +1,3 @@
-import type { CollectionFeeType } from "@/lib/comparisonFormat";
 import { supabase } from "@/integrations/supabase/client";
 import { ApiResponse } from "./base";
 
@@ -28,12 +27,6 @@ export interface ProviderTestData {
   turnaround_days_text?: string | null;
   collection_method?: string | null;
   measurement_type?: string | null;
-  base_price?: number | null;
-  collection_options?: unknown;
-  total_expected_cost?: number | null;
-  collection_fee_type?: CollectionFeeType | null;
-  collection_fee_amount?: number | null;
-  home_phlebotomy_cost?: number | null;
   lab_ukas_accredited?: boolean | null;
   lab_cqc_regulated?: boolean | null;
   lab_iso15189?: boolean | null;

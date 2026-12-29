@@ -41,7 +41,7 @@ export const ALL_IN_PRICE_SECTION: HubSection = {
   id: "all-in-price",
   heading: "What the all-in price includes",
   paragraphs: [
-    "Providers advertise a test price, but you often pay more before a lab sees your blood. Our all-in price adds the cheapest way the provider takes your sample: a home kit, a clinic visit or a nurse at your home. It also adds a doctor's review if the provider requires one. Some providers let you arrange the blood draw yourself. That price is not all-in, so we rank the price that covers it. If a provider states no such price, we name it under the table instead.",
+    "Providers advertise a test price, but you often pay more before a lab sees your blood. Our all-in price adds the cheapest way the provider takes your sample: a home kit, a clinic visit or a nurse at home. It also adds a doctor's review if the provider requires one. Some providers let you arrange the blood draw yourself. That price is not all-in, so we rank the price that covers it. If a provider states no such price, we name it under the table.",
   ],
 };
 

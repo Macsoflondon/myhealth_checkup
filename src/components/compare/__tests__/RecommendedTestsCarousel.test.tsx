@@ -16,6 +16,7 @@ const make = (over: Partial<CompareTestData>): CompareTestData => ({
   id: "x",
   name: "Thyroid Function Blood Test",
   provider: "medichecks",
+  collection_routes: null,
   price: 45,
   category: "thyroid",
   description: "",

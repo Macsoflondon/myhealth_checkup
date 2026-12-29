@@ -20,6 +20,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
+import { RoutePrices } from "@/components/compare/route-prices";
+import { wholePrice } from "@/lib/collection-routes";
+import { priceRows, type ViewPricingFields } from "@/lib/viewPricing";
 import {
   PROVIDER_DETAILS,
   PROVIDER_TURNAROUND_TIMES,
@@ -41,7 +44,7 @@ import {
   Search,
 } from "lucide-react";
 
-interface ProviderTestData {
+interface ProviderTestRow {
   id: string;
   provider_id: string;
   test_name: string;
@@ -59,6 +62,8 @@ interface ProviderTestData {
   lab_iso15189: boolean | null;
 }
 
+type ProviderTestData = ProviderTestRow & ViewPricingFields;
+
 interface ComparisonGroupRow {
   provider_test_id: string;
   provider_id: string;
@@ -72,6 +77,7 @@ interface ProviderStats {
   provider_id: string;
   test_count: number;
   categories: string[];
+  /** Whole prices: each test with the cheapest route that takes the sample. */
   min_price: number | null;
   max_price: number | null;
   avg_price: number | null;
@@ -156,7 +162,7 @@ export default function ProviderComparisonPage() {
         .order("test_name");
 
       if (error) throw error;
-      return (data ?? []) as ProviderTestData[];
+      return priceRows((data ?? []) as ProviderTestRow[]);
     },
   });
 
@@ -212,22 +218,21 @@ export default function ProviderComparisonPage() {
         s.categories.push(test.category);
       }
 
-      if (test.price !== null) {
-        if (s.min_price === null || test.price < s.min_price)
-          s.min_price = test.price;
-        if (s.max_price === null || test.price > s.max_price)
-          s.max_price = test.price;
+      const price = wholePrice(test);
+      if (price !== null) {
+        s.min_price = Math.min(s.min_price ?? price, price);
+        s.max_price = Math.max(s.max_price ?? price, price);
       }
     });
 
     // Calculate averages
     Object.keys(stats).forEach((providerId) => {
-      const providerTests = allTests.filter(
-        (t) => t.provider_id === providerId && t.price !== null,
-      );
-      if (providerTests.length > 0) {
-        const total = providerTests.reduce((sum, t) => sum + (t.price || 0), 0);
-        stats[providerId].avg_price = total / providerTests.length;
+      const prices = allTests
+        .filter((t) => t.provider_id === providerId)
+        .flatMap((t) => wholePrice(t) ?? []);
+      if (prices.length > 0) {
+        const total = prices.reduce((sum, price) => sum + price, 0);
+        stats[providerId].avg_price = total / prices.length;
       }
     });
 
@@ -569,10 +574,10 @@ export default function ProviderComparisonPage() {
                       {/* Price Range */}
                       <tr className="border-b bg-muted/30">
                         <td className="p-4 font-medium">
-                          Test price range
+                          Price range
                           <span className="block text-xs font-normal text-muted-foreground">
-                            Test only. Open a test to see its price with a home
-                            kit, clinic visit or nurse visit.
+                            Each test with the cheapest home kit, clinic visit
+                            or nurse visit its provider sells
                           </span>
                         </td>
                         {selectedProviders.map((providerId) => {
@@ -596,7 +601,12 @@ export default function ProviderComparisonPage() {
 
                       {/* Average Price */}
                       <tr className="border-b">
-                        <td className="p-4 font-medium">Average Price</td>
+                        <td className="p-4 font-medium">
+                          Average price
+                          <span className="block text-xs font-normal text-muted-foreground">
+                            Worked out from the same prices
+                          </span>
+                        </td>
                         {selectedProviders.map((providerId) => (
                           <td key={providerId} className="p-4 text-center">
                             <span className="font-semibold text-primary">
@@ -786,29 +796,12 @@ export default function ProviderComparisonPage() {
                                 >
                                   {test ? (
                                     <div className="space-y-1">
-                                      <div className="font-bold text-primary">
-                                        {formatPrice(test.price)}
-                                      </div>
+                                      <RoutePrices
+                                        test={test}
+                                        priceClassName="text-primary"
+                                      />
                                       <div className="text-xs text-muted-foreground">
                                         {test.biomarker_count || 0} biomarkers
-                                      </div>
-                                      <div className="flex justify-center gap-2">
-                                        {test.home_kit_available && (
-                                          <Badge
-                                            variant="outline"
-                                            className="text-xs"
-                                          >
-                                            Home
-                                          </Badge>
-                                        )}
-                                        {test.clinic_visit_available && (
-                                          <Badge
-                                            variant="outline"
-                                            className="text-xs"
-                                          >
-                                            Clinic
-                                          </Badge>
-                                        )}
                                       </div>
                                     </div>
                                   ) : (

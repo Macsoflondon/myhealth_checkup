@@ -14,12 +14,11 @@ import {
 import { getProviderLogo } from "@/constants/providers";
 import { canBookDirect } from "@/lib/booking-link-state";
 import {
-  otherRoutes,
   priceHeadline,
-  routePriceText,
   wholePrice,
   type PricedTest,
 } from "@/lib/collection-routes";
+import { RoutePrices } from "./route-prices";
 
 export interface ProviderTestOption extends PricedTest {
   id: string;
@@ -36,27 +35,6 @@ interface TestProviderPriceTableProps {
   providers: ProviderTestOption[];
   className?: string;
 }
-
-/** The cheapest route with its whole price, then every other route. */
-const RoutePrices = ({ provider }: { provider: ProviderTestOption }) => {
-  const headline = priceHeadline(provider);
-  return (
-    <>
-      <span className="text-lg font-bold text-primary">{headline.text}</span>
-      <span className="block text-xs font-medium">{headline.label}</span>
-      {headline.note && (
-        <span className="block text-xs text-muted-foreground">
-          {headline.note}
-        </span>
-      )}
-      {otherRoutes(provider).map((offer) => (
-        <span key={offer.route} className="mt-1 block text-xs">
-          <strong>{routePriceText(offer)}</strong> {offer.label}
-        </span>
-      ))}
-    </>
-  );
-};
 
 const HeadlineRoute = ({ provider }: { provider: ProviderTestOption }) => {
   const Icon =
@@ -157,7 +135,10 @@ export const TestProviderPriceTable: React.FC<TestProviderPriceTableProps> = ({
                     </div>
                   </td>
                   <td className="py-4 text-center">
-                    <RoutePrices provider={provider} />
+                    <RoutePrices
+                      test={provider}
+                      priceClassName="text-lg text-primary"
+                    />
                     {isLowest(provider) && (
                       <Badge className="mt-1 bg-green-100 text-green-800 text-xs">
                         Lowest price with collection
@@ -254,7 +235,10 @@ export const TestProviderPriceTable: React.FC<TestProviderPriceTableProps> = ({
                     />
                   </div>
                   <div className="ml-auto min-w-0 text-right">
-                    <RoutePrices provider={provider} />
+                    <RoutePrices
+                      test={provider}
+                      priceClassName="text-lg text-primary"
+                    />
                   </div>
                 </div>
 

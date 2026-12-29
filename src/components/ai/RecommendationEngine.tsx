@@ -162,10 +162,12 @@ export const RecommendationResults = ({
   const { data: resolved } = useResolvedRecommendations(
     result.recommendedTests,
   );
-  const prices = (resolved ?? [])
-    .map((test) => (test ? priceHeadline(test).amount : null))
-    .filter((p): p is number => p != null);
-  const lowest = prices.length > 0 ? Math.min(...prices) : null;
+  const [lowest] = (resolved ?? [])
+    .flatMap((test) => {
+      const { amount, label } = test ? priceHeadline(test) : { amount: null };
+      return amount == null ? [] : [{ amount, label }];
+    })
+    .sort((a, b) => a.amount - b.amount);
 
   return (
     <div data-testid="ai-recommendation-results" className="space-y-6">
@@ -185,8 +187,8 @@ export const RecommendationResults = ({
             {result.recommendedTests.length}
           </p>
           <p className="text-white/78 text-sm mt-1">
-            {lowest !== null
-              ? `Individual prices from £${lowest.toFixed(2)}`
+            {lowest
+              ? `Individual prices from £${lowest.amount.toFixed(2)} (${lowest.label})`
               : "Individual prices shown per test"}
           </p>
           <p className="text-white/60 text-xs mt-2 max-w-md mx-auto">

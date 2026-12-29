@@ -17,17 +17,19 @@ const row = (
   provider_id: provider,
   test_name: name,
   price,
-  total_expected_cost: price,
+  collection_routes: [
+    {
+      route: "clinic",
+      label: "Clinic blood draw",
+      cost: "included",
+      fee: 0,
+      total: price,
+    },
+  ],
   biomarker_count: 12,
   biomarkers_listed: 12,
   turnaround_days_text: "2 days",
-  updated_at: null,
   price_checked_at: null,
-  clinic_visit_available: true,
-  home_kit_available: false,
-  collection_method: "clinic",
-  collection_fee_type: "none",
-  collection_fee_amount: 0,
 });
 describe("bounded homepage comparison query", () => {
   it("filters panel names upstream without fetching full biomarker arrays", () => {
@@ -59,5 +61,53 @@ describe("bounded homepage comparison query", () => {
         .find((panel) => panel.slug === "full-blood-count")
         ?.rows.map((item) => item.price),
     ).toEqual([50, 59]);
+  });
+  it("prices every row by the route the panel names", () => {
+    const kitAndClinic = (
+      id: string,
+      provider: string,
+      kit: number,
+      clinic: number | null,
+    ): HomepageComparisonRow => ({
+      ...row(id, provider, "Full Blood Count", kit),
+      collection_routes: [
+        {
+          route: "home_kit",
+          label: "At-home kit",
+          cost: "included",
+          fee: 0,
+          total: kit,
+        },
+        {
+          route: "clinic",
+          label: "Clinic blood draw",
+          cost: clinic == null ? "not_stated" : "added",
+          fee: clinic == null ? null : clinic - kit,
+          total: clinic,
+        },
+      ],
+    });
+    const panel = (rows: HomepageComparisonRow[]) =>
+      buildHomepageComparisonPanels(rows).find(
+        ({ slug }) => slug === "full-blood-count",
+      );
+    const clinicPanel = panel([
+      kitAndClinic("a", "medichecks", 29, 64),
+      kitAndClinic("b", "goodbody-clinic", 49, 69),
+    ]);
+    expect(clinicPanel?.methodLabel).toBe("Clinic blood draw");
+    expect(
+      clinicPanel?.rows.map((item) => [item.price, item.feeLabel]),
+    ).toEqual([
+      [64, "£29 test + £35 clinic visit"],
+      [69, "£49 test + £20 clinic visit"],
+    ]);
+    // One clinic price is unknown, so the panel compares the kits instead.
+    const kitPanel = panel([
+      kitAndClinic("a", "medichecks", 29, 64),
+      kitAndClinic("b", "goodbody-clinic", 49, null),
+    ]);
+    expect(kitPanel?.methodLabel).toBe("At-home test kit");
+    expect(kitPanel?.rows.map((item) => item.price)).toEqual([29, 49]);
   });
 });

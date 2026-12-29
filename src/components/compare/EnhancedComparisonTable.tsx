@@ -22,12 +22,8 @@ import {
   formatPrice,
   formatClinicalReview,
 } from "@/lib/comparisonFormat";
-import {
-  otherRoutes,
-  priceHeadline,
-  routePriceText,
-  type PricedTest,
-} from "@/lib/collection-routes";
+import { priceHeadline, type PricedTest } from "@/lib/collection-routes";
+import { RoutePrices } from "./route-prices";
 import { getTestDetailUrl } from "@/utils/providerRoutes";
 import { TestCardImage } from "@/components/tests/test-card-image";
 
@@ -223,29 +219,16 @@ export function EnhancedComparisonTable({
               <Calculator className="w-4 h-4" />
               Price by collection route
             </div>
-            {tests.map((test) => {
-              const headline = priceHeadline(priced(test));
-              return (
-                <div key={test.id} className="p-4 text-center text-sm">
-                  <span
-                    className={`block text-xl font-bold ${test.id === bestValue ? "text-green-700" : "text-foreground"}`}
-                  >
-                    {headline.text}
-                  </span>
-                  <span className="block font-medium">{headline.label}</span>
-                  {headline.note && (
-                    <span className="block text-xs text-muted-foreground">
-                      {headline.note}
-                    </span>
-                  )}
-                  {otherRoutes(priced(test)).map((offer) => (
-                    <span key={offer.route} className="mt-1 block">
-                      <strong>{routePriceText(offer)}</strong> {offer.label}
-                    </span>
-                  ))}
-                </div>
-              );
-            })}
+            {tests.map((test) => (
+              <div key={test.id} className="p-4 text-center">
+                <RoutePrices
+                  test={priced(test)}
+                  priceClassName={
+                    test.id === bestValue ? "text-xl text-green-700" : "text-xl"
+                  }
+                />
+              </div>
+            ))}
           </div>
 
           {/* 6. Clinical review */}

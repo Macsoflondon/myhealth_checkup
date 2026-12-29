@@ -1,7 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { CompareTestData } from "@/types";
+import type { RouteOffer } from "@/lib/collection-routes";
 import { ProviderComparisonTable } from "../ProviderComparisonTable";
+
+const route = (
+  key: RouteOffer["route"],
+  label: string,
+  fee: number,
+  total: number,
+): RouteOffer => ({
+  route: key,
+  label,
+  cost: fee > 0 ? "added" : "included",
+  fee,
+  total,
+});
 
 const make = (over: Partial<CompareTestData>): CompareTestData => ({
   id: "x",
@@ -13,6 +27,9 @@ const make = (over: Partial<CompareTestData>): CompareTestData => ({
   available: true,
   features: { turnaround: "2 days", collection: "Finger-prick" },
   providerLogo: "",
+  collection_routes: [
+    route("home_kit", "At-home finger-prick kit", 0, over.price ?? 100),
+  ],
   ...over,
 });
 
@@ -31,8 +48,10 @@ const tests: CompareTestData[] = [
     name: "Bravo panel",
     // £60 + £35 collection = £95 all-in: cheapest list price, not cheapest total.
     price: 60,
-    collectionFeeType: "fixed",
-    collectionFeeAmount: 35,
+    collection_routes: [
+      route("clinic", "Clinic blood draw", 35, 95),
+      route("home_visit", "Nurse home visit", 59, 119),
+    ],
     biomarkerCount: 40,
     features: { turnaround: "3 days", collection: "Venous" },
   }),
@@ -62,12 +81,12 @@ const providerOrder = (): string[] =>
     .filter((name): name is string => Boolean(name));
 
 describe("ProviderComparisonTable", () => {
-  it("orders rows by ascending all-in cost by default, not-offered last", () => {
+  it("orders rows by the lowest price shown by default, not-offered last", () => {
     render(<ProviderComparisonTable tests={tests} />);
     expect(providerOrder()).toEqual(["Charlie", "Bravo", "Alpha", "Delta"]);
-    const pressed = screen.getByRole("button", { name: "All-in cost" });
+    const pressed = screen.getByRole("button", { name: "Lowest price" });
     expect(pressed.getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByText(/Sorted by all-in cost\./)).toBeTruthy();
+    expect(screen.getByText(/Sorted by lowest price\./)).toBeTruthy();
   });
 
   it("reorders by biomarker count, highest first, when Biomarkers is clicked", () => {

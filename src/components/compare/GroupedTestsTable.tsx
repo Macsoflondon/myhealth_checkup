@@ -30,12 +30,8 @@ import { cn } from "@/lib/utils";
 import { canBookDirect } from "@/lib/booking-link-state";
 import { ProviderTestRow } from "@/hooks/queries/useProvidersByTestType";
 import { getProviderLogo, getProviderDisplayName } from "@/utils/providerUtils";
-import {
-  otherRoutes,
-  priceHeadline,
-  routePriceText,
-  wholePrice,
-} from "@/lib/collection-routes";
+import { priceHeadline, wholePrice } from "@/lib/collection-routes";
+import { RoutePrices } from "./route-prices";
 
 interface GroupedTestsTableProps {
   tests: ProviderTestRow[];
@@ -342,6 +338,12 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
                               </>
                             )}
                         </div>
+                        {group.lowestPrice != null && (
+                          <span className="block text-xs text-muted-foreground">
+                            Lowest is for:{" "}
+                            {priceHeadline(group.providers[0]).label}
+                          </span>
+                        )}
                       </TableCell>
 
                       <TableCell>
@@ -381,8 +383,6 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
                         const whole = wholePrice(test);
                         const isCheapest =
                           whole != null && whole === group.bestWholePrice;
-                        const headline = priceHeadline(test);
-
                         const isFavorite = favoriteIds.includes(test.id);
 
                         return (
@@ -445,26 +445,7 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
                             </TableCell>
 
                             <TableCell>
-                              <span className="font-bold text-foreground">
-                                {headline.text}
-                              </span>
-                              <span className="block text-xs">
-                                {headline.label}
-                              </span>
-                              {headline.note && (
-                                <span className="block text-xs text-muted-foreground">
-                                  {headline.note}
-                                </span>
-                              )}
-                              {otherRoutes(test).map((offer) => (
-                                <span
-                                  key={offer.route}
-                                  className="mt-1 block text-xs"
-                                >
-                                  <strong>{routePriceText(offer)}</strong>{" "}
-                                  {offer.label}
-                                </span>
-                              ))}
+                              <RoutePrices test={test} />
                             </TableCell>
 
                             <TableCell>
