@@ -40,7 +40,8 @@ export function parseClinilabsProductPage(html: string): ParsedBiomarkers {
   }
 
   let stated: number | null = null;
-  const groupCount = /class="[^"]*\bbio-cat__count\b[^"]*"[^>]*>\s*(\d+)\s*markers?\s*</gi;
+  const groupCount =
+    /class="[^"]*\bbio-cat__count\b[^"]*"[^>]*>\s*(\d+)\s*markers?\s*</gi;
   for (const m of html.matchAll(groupCount)) {
     stated = (stated ?? 0) + Number.parseInt(m[1] ?? "0", 10);
   }
