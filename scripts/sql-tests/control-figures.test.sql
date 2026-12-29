@@ -1,0 +1,173 @@
+-- Scenarios for the figures behind Crux Control (migrations 20261228160000 to
+-- 20261228160200). Raises on the first wrong answer.
+create function pg_temp.as_user(p_admin boolean, p_aal text) returns void
+language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', json_build_object(
+    'sub', case when p_admin then '00000000-0000-0000-0000-000000000001'
+                else '00000000-0000-0000-0000-000000000002' end,
+    'aal', p_aal)::text, false);
+end $$;
+create function pg_temp.check_that(p_ok boolean, p_label text) returns void
+language plpgsql as $$
+begin
+  if p_ok is distinct from true then raise exception 'FAIL %', p_label; end if;
+  raise notice 'ok: %', p_label;
+end $$;
+create function pg_temp.refused(p_sql text) returns boolean
+language plpgsql as $$
+begin
+  execute p_sql;
+  return false;
+exception when insufficient_privilege then
+  return true;
+end $$;
+insert into public.user_roles values ('00000000-0000-0000-0000-000000000001', 'admin');
+
+-- An empty copy answers with zeros and empty lists, never an error or null.
+select pg_temp.as_user(true, 'aal2');
+do $$
+declare h jsonb := public.admin_platform_health(); s jsonb := public.admin_soc_summary(7); l jsonb := public.admin_live_metrics();
+begin
+  perform pg_temp.check_that(h #> '{checks,problems}' = '[]' and (h #>> '{checks,total}')::int = 0
+    and h -> 'incidents' = '{}' and (h ->> 'open_alerts')::int = 0, 'health on an empty copy');
+  perform pg_temp.check_that((s #>> '{functions,failures}')::int = 0 and (s #>> '{incidents,high}')::int = 0, 'SOC summary on an empty copy');
+  perform pg_temp.check_that((l ->> 'limited_requests')::int = 0, 'live metrics on an empty copy');
+  perform pg_temp.check_that((select count(*) from public.admin_function_stats(24)) = 0, 'function stats on an empty copy');
+end $$;
+
+-- Biomarker gaps: each kind once, a good test and a retired test left out.
+insert into public.provider_tests (id, provider_id, test_name, biomarker_count, biomarkers_list, is_active) values
+  ('10000000-0000-0000-0000-000000000001', 'p', 'No list, no count', null, null, true),
+  ('10000000-0000-0000-0000-000000000002', 'p', 'Empty list', 0, '[]', true),
+  ('10000000-0000-0000-0000-000000000003', 'p', 'Not a list', 3, '{"a":1}', true),
+  ('10000000-0000-0000-0000-000000000004', 'p', 'Placeholder', 1, '["1 Biomarker"]', true),
+  ('10000000-0000-0000-0000-000000000005', 'p', 'Count differs', 5, '["Iron","Ferritin"]', true),
+  ('10000000-0000-0000-0000-000000000006', 'p', 'Unknown name', 1, '["Zorbium"]', true),
+  ('10000000-0000-0000-0000-000000000007', 'p', 'Good', 1, '["Iron"]', true),
+  ('10000000-0000-0000-0000-000000000008', 'p', 'Retired', null, null, false);
+insert into public.provider_test_biomarkers values
+  ('10000000-0000-0000-0000-000000000006', null, 'Zorbium'),
+  ('10000000-0000-0000-0000-000000000007', gen_random_uuid(), 'Iron');
+select pg_temp.check_that(
+  (select array_agg(test_name || '=' || issue order by test_name) from public.get_biomarker_validation_issues())
+    = array['Count differs=count_mismatch', 'Empty list=no_list', 'No list, no count=no_list',
+            'Not a list=no_list', 'Placeholder=placeholder_label', 'Unknown name=unresolved_labels'],
+  'every biomarker gap is listed, with its kind');
+select pg_temp.check_that(
+  (select count(*) from public.get_biomarker_validation_issues())
+    = (select count(*) from public.biomarker_data_quality where issue <> 'ok'),
+  'the tab and the view agree');
+
+-- Function calls: a refused scheduled call failed; a refused visitor did not.
+insert into public.edge_function_logs (function_name, status, http_status, duration_ms, error_message, triggered_by, created_at) values
+  ('sync', 'success', 200, 100, null, 'cron', now() - interval '3 hours'),
+  ('sync', 'success', 200, 300, null, 'cron', now() - interval '2 hours'),
+  ('sync', 'error', 401, 5, 'HTTP 401', 'cron', now() - interval '1 hour'),
+  ('sync', 'error', null, 9, 'Error: boom', 'cron', now() - interval '30 minutes'),
+  ('mail', 'success', 401, 1, null, 'public', now() - interval '20 minutes'),
+  ('mail', 'success', 503, 1, null, 'public', now() - interval '10 minutes'),
+  ('old', 'error', 500, 1, 'HTTP 500', 'cron', now() - interval '3 days');
+insert into public.edge_function_logs (function_name, status, http_status, duration_ms, triggered_by, created_at)
+select 'busy', case when n <= 1200 then 'error' else 'success' end, case when n <= 1200 then 401 else 200 end, n, 'cron', now() - interval '2 days'
+from generate_series(1, 4000) n;
+select pg_temp.check_that(
+  (select (calls, failures, refused, p50_ms, last_failure, last_failure_caller)::text from public.admin_function_stats(24) where function_name = 'sync')
+    = '(4,2,0,9,"Error: boom",cron)', 'calls, failures and the newest failure of one function');
+select pg_temp.check_that(
+  (select (calls, failures, refused)::text from public.admin_function_stats(24) where function_name = 'mail') = '(2,1,1)',
+  'a refused visitor is not a failure and a 503 is');
+select pg_temp.check_that(
+  (select count(*) from public.admin_function_stats(24)) = 2 and (select count(*) from public.admin_function_stats(168)) = 4,
+  'the window is respected');
+select pg_temp.check_that(
+  (select failures from public.admin_function_stats(168) where function_name = 'busy') = 1200,
+  'counts are not cut at 1,000 rows');
+
+insert into public.soc_incidents (source, severity, status) values
+  ('edge-function', 'high', 'open'), ('csp', 'low', 'open'), ('csp', 'medium', 'acknowledged'),
+  ('csp', 'critical', 'resolved'), ('csp', 'high', 'suppressed');
+insert into public.scraper_alerts (severity, acknowledged, created_at) values
+  ('critical', false, now() - interval '40 days'), ('warning', true, now());
+insert into public.protected_call_log (status) values ('denied'), ('allowed');
+insert into cron.job_run_details (jobid, status, start_time) values (1, 'failed', now() - interval '1 day'), (1, 'succeeded', now()), (1, 'failed', now() - interval '20 days');
+insert into public.security_scan_snapshots (has_diff, acknowledged_at, scanned_at) values
+  (true, null, now() - interval '60 days'), (true, now(), now() - interval '50 days'), (false, null, now());
+insert into public.system_health_state values
+  ('site:a', 'Public site', 'ok', null, null, now()),
+  ('cron:x', 'Scheduled job x', 'down', 'HTTP 401', now() - interval '2 hours', now());
+do $$
+declare s jsonb := public.admin_soc_summary(7); h jsonb := public.admin_platform_health();
+begin
+  perform pg_temp.check_that((s #>> '{functions,failures}')::int = 1204 and (s #>> '{functions,refused}')::int = 1
+    and (s #>> '{functions,calls}')::int = 4007, 'the week''s function failures are counted in full');
+  perform pg_temp.check_that((s -> 'incidents') = '{"critical":0,"high":1,"medium":1,"low":1,"acknowledged":1}',
+    'only open and acknowledged incidents count');
+  perform pg_temp.check_that((s #>> '{cron,failed}')::int = 1 and (s #>> '{cron,runs}')::int = 2, 'job runs in the window');
+  perform pg_temp.check_that((s #>> '{security_scans,unreviewed_changes}')::int = 1 and (s #>> '{security_scans,total}')::int = 1,
+    'an unreviewed change counts however old it is');
+  perform pg_temp.check_that((s #>> '{scraper_alerts,open}')::int = 1 and (s #>> '{scraper_alerts,raised}')::int = 1, 'an old open alert still counts as open');
+  perform pg_temp.check_that((h -> 'incidents') = '{"low":1,"high":1,"medium":1}' and (h ->> 'open_critical_alerts')::int = 1,
+    'Platform health sees open incidents and alerts');
+  perform pg_temp.check_that((h #>> '{checks,total}')::int = 2 and jsonb_array_length(h #> '{checks,problems}') = 1
+    and h #>> '{checks,problems,0,detail}' = 'HTTP 401', 'and the check that is down, with its reason');
+end $$;
+
+insert into public.api_rate_limits (endpoint, client_key, request_count, window_start) values
+  ('a', 'x', 3, now() - interval '5 minutes'), ('b', 'x', 2, now()), ('a', 'y', 9, now() - interval '2 hours');
+insert into public.affiliate_clicks (traffic_flag) values (null), ('bot');
+do $$
+declare l jsonb := public.admin_live_metrics();
+begin
+  perform pg_temp.check_that((l ->> 'limited_requests')::int = 5 and (l ->> 'limited_callers')::int = 1
+    and (l ->> 'provider_clicks')::int = 1 and (l ->> 'function_failures')::int = 2, 'the last hour');
+end $$;
+
+-- Prices: changes are recorded once, in full, for any provider.
+select pg_temp.check_that(
+  (select array_agg(old_price || '>' || new_price order by changed_at) from public.provider_price_changes) = array['30>25', '25>30'],
+  'the backfill takes each change from the history once');
+insert into public.provider_tests (id, provider_id, test_name, price) values ('20000000-0000-0000-0000-000000000001', 'randox', 'New test', null);
+update public.provider_tests set price = 50 where id = '20000000-0000-0000-0000-000000000001';
+update public.provider_tests set price = 50 where id = '20000000-0000-0000-0000-000000000001';
+update public.provider_tests set price = 45, test_name = 'Renamed' where id = '20000000-0000-0000-0000-000000000001';
+update public.provider_tests set price = null where id = '20000000-0000-0000-0000-000000000001';
+select pg_temp.check_that(
+  (select array_agg((provider_id, test_name, old_price, new_price)::text) from public.provider_price_changes where provider_test_id = '20000000-0000-0000-0000-000000000001')
+    = array['(randox,Renamed,50,45)'], 'one row for a real change, none for a repeat, a first price or a cleared one');
+alter table public.provider_price_changes rename to moved_away;
+update public.provider_tests set price = 60 where id = '20000000-0000-0000-0000-000000000001';
+update public.provider_tests set price = 61 where id = '20000000-0000-0000-0000-000000000001';
+select pg_temp.check_that((select price from public.provider_tests where id = '20000000-0000-0000-0000-000000000001') = 61,
+  'a price is still saved when the change cannot be recorded');
+alter table public.moved_away rename to provider_price_changes;
+
+-- Who may read what, as the browser role.
+set role authenticated;
+select pg_temp.as_user(true, 'aal2');
+select pg_temp.check_that((select count(*) from public.provider_price_changes) = 3, 'a two-step admin reads price changes');
+select pg_temp.check_that(not has_table_privilege('authenticated', 'public.provider_price_changes', 'INSERT, UPDATE, DELETE, TRUNCATE'), 'nobody signed in can write them');
+do $$
+declare
+  f text;
+  who record;
+begin
+  for who in select * from (values (true, 'aal1', 'an admin without two-step sign-in'), (false, 'aal2', 'a user who is not an admin')) v(admin, aal, label) loop
+    perform pg_temp.as_user(who.admin, who.aal);
+    foreach f in array array['admin_platform_health()', 'admin_function_stats(24)', 'admin_soc_summary(7)', 'admin_live_metrics()', 'get_biomarker_validation_issues()'] loop
+      perform pg_temp.check_that(pg_temp.refused('select * from public.' || f), f || ' refuses ' || who.label);
+    end loop;
+    perform pg_temp.check_that((select count(*) from public.provider_price_changes) = 0, 'price changes are hidden from ' || who.label);
+  end loop;
+end $$;
+reset role;
+set role anon;
+select pg_temp.check_that(
+  not has_function_privilege('anon', 'public.admin_platform_health()', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.admin_function_stats(integer)', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.admin_soc_summary(integer)', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.admin_live_metrics()', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.get_biomarker_validation_issues()', 'EXECUTE')
+  and not has_table_privilege('anon', 'public.provider_price_changes', 'SELECT'), 'visitors can call and read none of it');
+reset role;
+do $$ begin raise notice 'ALL PASSED'; end $$;
