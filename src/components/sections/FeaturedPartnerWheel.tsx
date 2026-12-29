@@ -688,6 +688,7 @@ export default function FeaturedPartnerWheel({
 }`}</style>
 
       <section
+        className="isolate"
         style={{
           position: "relative",
           width: "100%",
