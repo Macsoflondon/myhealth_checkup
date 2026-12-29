@@ -19,7 +19,8 @@ export type SampleToken =
   | "buccal_swab"
   | "swab"
   | "semen"
-  | "multiple";
+  | "multiple"
+  | "other";
 
 export interface SampleTypeInfo {
   token: SampleToken | null;
@@ -59,6 +60,7 @@ const TOKENS: ReadonlySet<string> = new Set([
   "swab",
   "semen",
   "multiple",
+  "other",
 ]);
 
 function tokenFor(raw: string): SampleToken | null {
@@ -95,6 +97,7 @@ const LABELS: Record<SampleToken, string> = {
   swab: "Swab",
   semen: "Semen sample",
   multiple: "Multiple sample types",
+  other: "Another type of sample",
 };
 
 /** Short form for the home-kit route label, e.g. "At-home kit (saliva)". */

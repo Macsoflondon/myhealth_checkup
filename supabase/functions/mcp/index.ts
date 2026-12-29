@@ -117,7 +117,8 @@ var HOME = /* @__PURE__ */ new Set([
   "stool",
   "urine",
   "urine_or_swab",
-  "buccal_swab"
+  "buccal_swab",
+  "swab"
 ]);
 var TOKENS = /* @__PURE__ */ new Set([
   "venous",
@@ -129,7 +130,10 @@ var TOKENS = /* @__PURE__ */ new Set([
   "urine",
   "urine_or_swab",
   "buccal_swab",
-  "multiple"
+  "swab",
+  "semen",
+  "multiple",
+  "other"
 ]);
 function tokenFor(raw) {
   const s = raw.trim().toLowerCase();
@@ -142,12 +146,13 @@ function tokenFor(raw) {
   if (/finger/.test(s)) return hasVenous ? "multiple" : "finger_prick";
   if (hasVenous) return "venous";
   if (/nail/.test(s)) return "nail";
+  if (/semen|sperm/.test(s)) return "semen";
   if (/stool|faec|fec/.test(s)) return "stool";
   if (/cheek|buccal/.test(s)) return "buccal_swab";
   if (/saliva/.test(s)) return "saliva";
   if (/urine/.test(s) && /swab/.test(s)) return "urine_or_swab";
   if (/urine/.test(s)) return "urine";
-  if (/swab/.test(s)) return "urine_or_swab";
+  if (/swab/.test(s)) return "swab";
   return null;
 }
 var LABELS = {
@@ -160,7 +165,10 @@ var LABELS = {
   urine: "Urine",
   urine_or_swab: "Urine or swab",
   buccal_swab: "Cheek swab",
-  multiple: "Multiple sample types"
+  swab: "Swab",
+  semen: "Semen sample",
+  multiple: "Multiple sample types",
+  other: "Another type of sample"
 };
 function describeSampleType(raw) {
   const text = (raw ?? "").trim();
