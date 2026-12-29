@@ -92,7 +92,7 @@ create table public.category_test_mapping (
   primary key (category_id, provider_test_id)
 );
 
--- Function bodies as production had them before 20261228143100.
+-- Function bodies as production had them before *_category_rules_applied.
 CREATE FUNCTION public.resolve_categories_for_text(_text text) RETURNS uuid[] LANGUAGE plpgsql STABLE SET search_path TO 'public' AS $function$
 DECLARE
   result uuid[] := '{}'::uuid[];
@@ -152,7 +152,7 @@ BEGIN
 END;
 $function$;
 CREATE FUNCTION public.provider_tests_autoclassify_upd() RETURNS trigger LANGUAGE plpgsql AS
-  $$ BEGIN RETURN NEW; END $$; -- replaced by 20261228143100
+  $$ BEGIN RETURN NEW; END $$; -- replaced by *_category_rules_applied
 CREATE FUNCTION public.sync_provider_test_categories() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
 DECLARE
   target_id uuid;

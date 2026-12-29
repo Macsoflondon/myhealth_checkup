@@ -20,8 +20,8 @@
 -- corrected, 11 added and 5 removed.
 --
 -- Safe to run twice and on an empty copy. Undo:
---   1. recreate provider_tests_autoset_canonical(), provider_tests_autoclassify_upd() from the
---      versions before this file (20260927190000 and 20260627023637);
+--   1. recreate provider_tests_autoset_canonical() and provider_tests_autoclassify_upd() as
+--      20260927190000 has them;
 --   2. drop the triggers provider_tests_log_category_change, apply_category_rule_change and
 --      apply_category_decision_change, and the constraints this file adds;
 --   3. put the old values back:

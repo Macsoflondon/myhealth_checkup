@@ -2,8 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { edgeInvoke } from "@/lib/edgeInvoke";
 import { supabase } from "@/integrations/supabase/client";
 
-// Category pages, rules and confirmed decisions (migrations 20261228143000 and
-// 20261228143100). The database decides; this only reads and asks.
+// Category pages, rules and confirmed decisions (migrations *_category_pages_and_confirmed_tests
+// and *_category_rules_applied). The database decides; this only reads and asks.
 
 // category_pages is not in the generated types until the migration is applied.
 const db = supabase as unknown as SupabaseClient;

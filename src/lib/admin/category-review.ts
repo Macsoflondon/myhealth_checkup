@@ -24,15 +24,15 @@ export function changeFor(
 /** What the check found, in one sentence. */
 export function describeReview(review: CategoryReview, search: string): string {
   const { checked, open, matching } = review;
-  if (search) {
-    if (matching === 0) return `No listed test matches "${search}".`;
-    const found = `${testCount(matching)} ${matching === 1 ? "matches" : "match"} "${search}".`;
-    return matching > review.tests.length
-      ? `${found} The newest ${review.tests.length} are shown.`
-      : found;
-  }
-  if (open === 0) return `All ${testCount(checked)} are on a confirmed page.`;
-  return `${open} of ${testCount(checked)} ${open === 1 ? "needs" : "need"} a look.`;
+  if (search && matching === 0) return `No listed test matches "${search}".`;
+  if (!search && open === 0)
+    return `All ${testCount(checked)} are on a confirmed page.`;
+  const found = search
+    ? `${testCount(matching)} ${matching === 1 ? "matches" : "match"} "${search}".`
+    : `${open} of ${testCount(checked)} ${open === 1 ? "needs" : "need"} a look.`;
+  return matching > review.tests.length
+    ? `${found} The newest ${review.tests.length} are shown.`
+    : found;
 }
 
 export interface SectionWithoutRule {

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Replays the category page migrations (20261228143000, 20261228143100) on a throwaway database:
+# Replays the category page migrations on a throwaway database:
 # once on an empty copy, then twice over a few rows in the state production had, and runs the
 # scenario checks in categories.test.sql.
 #
@@ -21,8 +21,8 @@ fresh() {
   run -f "${HERE}/categories-stubs.sql"
 }
 migrate() {
-  run --single-transaction -f "${MIG}/20261228143000_category_pages_and_confirmed_tests.sql"
-  run --single-transaction -f "${MIG}/20261228143100_category_rules_applied.sql"
+  run --single-transaction -f "${MIG}"/*_category_pages_and_confirmed_tests.sql
+  run --single-transaction -f "${MIG}"/*_category_rules_applied.sql
 }
 trap 'psql -qc "drop database if exists ${DB}" >/dev/null 2>&1 || true' EXIT
 

@@ -1,6 +1,6 @@
 // Counts each provider's listed tests by category page, and names those with none. Called by
 // run-all-scrapers after a batch, and by an admin. Reads only: the database keeps every listed
-// test on a page itself (migration 20261228143100), and Crux Control's Category normaliser lists
+// test on a page itself (migration *_category_rules_applied), and Crux Control's Category normaliser lists
 // the ones an admin has not confirmed.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";

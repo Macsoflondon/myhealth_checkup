@@ -1,6 +1,6 @@
 \set ON_ERROR_STOP 1
--- Scenario checks for the category pages, rules and confirmed decisions (20261228143000 and
--- 20261228143100). Run by run-categories.sh on a throwaway database, after both migrations have
+-- Scenario checks for the category pages, rules and confirmed decisions (the two migrations
+-- run-categories.sh replays). Run by run-categories.sh on a throwaway database, after both migrations have
 -- run twice over the rows it seeds.
 
 create function pg_temp.check(cond boolean, what text) returns void language plpgsql as $$

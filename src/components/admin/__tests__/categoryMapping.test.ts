@@ -6,7 +6,7 @@ import { beforeAll, describe, expect, it } from "vitest";
  * the anon key and change nothing. Without the two variables (local runs,
  * forks) the suite is skipped.
  *
- * The database keeps these rules itself since migration 20261228143100. This
+ * The database keeps these rules itself since the migration *_category_rules_applied. This
  * suite is the outside check that production still does.
  */
 const url = process.env["VITE_SUPABASE_URL"];
