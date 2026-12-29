@@ -37,6 +37,10 @@ Owner-applied migration `20261127213546_mhc_edge_price_sync_schedule.sql` is cop
 
 - `mhc-edge-sync`: replaces the retired GitHub EDGE workflow/script, which received HTTP 403 from provider pages. The owner reports HTTP 200 and a successful `scrape_runs` row at 21:36 UTC on 27/11/2026 (12 tests updated, zero errors). This task does not redeploy the function, apply SQL or change cron.
 
+### Open point for the next `mhc-edge-sync` deployment (found 29/12/2026)
+
+`mhc-edge-sync` reads a product's name, price, description and markers. It does not read the result time, so nothing refreshes it. The 12 listed tests carry the time the retired GitHub script last wrote (`turnaround_raw`, for example "Results within 2 working days"); migration `20261229160300` copies that phrase into `turnaround_days_text` so cards and the public listing show it. To keep it current, `parseEdgeProduct` (`_shared/scrape/edge-source.ts`) has to read the time from the page and the sync has to write `turnaround_raw` and `turnaround_days_text`, and the function has to be deployed again.
+
 ### Repository functions changed the same day
 
 Deployed automatically when the Part 14 commit reached `main` (27/11/2026 21:16 UTC). Versions at that deploy: `mhc-medichecks-sync` 165, `mhc-shopify-sync` 175, `mhc-shopify-rich-sync` 172, `mhc-randox-scrape` 172, `mhc-page-scrape` 177, `mhc-lml-scrape` 166, `randox-kit-images` 90, `apify-ingest` 123, `apify-scrape-provider` 122, `ai-human-context` 254, `blood-test-analysis` 284, `hidden-gap-detector` 132.
