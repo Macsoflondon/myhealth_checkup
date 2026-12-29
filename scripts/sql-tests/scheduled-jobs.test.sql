@@ -205,6 +205,15 @@ select public.system_health_check();
 select public.check_that(pg_temp.mails('cron_failure') = 2 and (select status from public.system_health_state where check_id = 'cron:mhc-lola') = 'down', 'a job that fails again before that sends no second alarm');
 select public.check_that((select last_run_at from public.system_health_state where check_id = 'cron:mhc-lola') > now() - interval '3 minutes', 'the state keeps when the job last started');
 
+-- During a deploy the older email function may take an alert and keep no record.
+delete from public.alert_deliveries where true;
+delete from public.system_health_state where check_id = 'alert_delivery';
+select public.system_health_check();
+select public.time_passes('20 minutes');
+update cache.catalogue_refresh_state set refreshed_at = now();
+select public.system_health_check();
+select public.check_that((select count(*) from public.system_health_state where check_id = 'alert_delivery') = 0, 'no verdict on alert emails before the first record');
+
 -- The health check cannot report that it has stopped. The other job does.
 delete from public.sent_alerts where true;
 delete from cron.job_run_details where true;

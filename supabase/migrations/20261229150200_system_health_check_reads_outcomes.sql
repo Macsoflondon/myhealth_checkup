@@ -336,12 +336,15 @@ begin
            'ok', q.ok, 'detail', q.detail, 'threshold', 1))
     into v_more
   from (
-    -- An email handed over ten minutes ago must have left a record by now.
+    -- An email handed over ten minutes ago must have left a record by now. Not
+    -- judged before the first record: the email function may be the older one,
+    -- which kept none.
     select false as ok, format('The alert handed over at %s left no record: the email function did not answer.',
              to_char(h.handed at time zone 'Europe/London', 'DD/MM/YYYY HH24:MI')) as detail, 1 as place
     from (select max(e.last_sent_at) as handed from private.alert_email_log e
           where e.last_sent_at < v_now - interval '9 minutes') h
     where h.handed > v_now - interval '7 days'
+      and exists (select 1 from public.alert_deliveries)
       and not exists (select 1 from public.alert_deliveries d where d.created_at >= h.handed)
     union all
     select d.outcome = 'sent',
