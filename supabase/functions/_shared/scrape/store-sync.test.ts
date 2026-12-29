@@ -303,34 +303,40 @@ Deno.test(
       metadata: { page, feed_products },
       ...extra,
     });
+    // One test we list and, as in the shop, clinic visits for the rest.
     const page = (size: number, runs: FakeRow[]) =>
       run(
         "medichecks",
-        Array.from({ length: size }, (_, i) =>
-          medichecks(`t${i}`, [KIT, BLOOD, "info_biomarkers_2"]),
-        ),
-        Array.from({ length: 8 }, (_, i) => stored(`t${i}`, "medichecks")),
+        [
+          medichecks("on-it", [KIT, BLOOD, "info_biomarkers_2"]),
+          ...Array.from({ length: size - 1 }, (_, i) => ({
+            ...medichecks(`clinic-visit-${i}`, []),
+            product_type: "Clinic",
+          })),
+        ],
+        ["on-it", "cut-off"].map((id) => stored(id, "medichecks")),
         { page: 2, runs },
       );
-    const short = await page(4, [earlier(2, 8, 6)]);
+    const short = await page(120, [earlier(2, 250, 6)]);
     assertEquals(short.log["status"], "partial");
     assertEquals(short.log["errors"], [
       {
         message:
-          "page 2 of the product feed has 4 products, its last good run had 8",
+          "page 2 of the product feed has 120 products, its last good run had 250",
       },
     ]);
     // What was read is still refreshed, and what was not is left alone.
-    assertEquals("last_validated_at" in short.row("t0"), true);
-    assertEquals("last_validated_at" in short.row("t7"), false);
+    assertEquals("last_validated_at" in short.row("on-it"), true);
+    assertEquals("last_validated_at" in short.row("cut-off"), false);
 
     for (const [size, runs, why] of [
-      [6, [earlier(2, 8, 6)], "a quarter fewer is a shop that sells less"],
-      [4, [earlier(1, 8, 6)], "another page's size says nothing"],
-      [4, [earlier(2, 8, 6, { status: "partial" })], "that run was not good"],
-      [4, [earlier(2, 8, 24 * 8)], "after a week it is the shop's new size"],
-      [4, [earlier(2, 8, 6, { metadata: { page: 2 } })], "an older log"],
-      [4, [], "nothing to compare with"],
+      [188, [earlier(2, 250, 6)], "a quarter fewer is a shop that sells less"],
+      [40, [earlier(2, 85, 6)], "the last page is short, and shrinks first"],
+      [120, [earlier(1, 250, 6)], "another page's size says nothing"],
+      [120, [earlier(2, 250, 6, { status: "partial" })], "not a good run"],
+      [120, [earlier(2, 250, 24 * 8)], "after a week it is the new size"],
+      [120, [earlier(2, 250, 6, { metadata: { page: 2 } })], "an older log"],
+      [120, [], "nothing to compare with"],
     ] as const)
       assertEquals((await page(size, [...runs])).log["status"], "success", why);
   },
