@@ -1,7 +1,7 @@
 -- Category pages and the confirmed page of every test (29/12/2026). Part 1 of 2: the data.
 --
 -- What was wrong: provider_tests.canonical_category decides which public page lists a test, but
--- it was filled once from a guess and never corrected. 202 of 739 listed tests sat on a page a
+-- it was filled once from a guess and never corrected. 208 of 739 listed tests sat on a page a
 -- visitor would not look on (blood grouping under sexual health, kidney tests under gut health,
 -- every Medichecks diabetes and PSA test missing from its page).
 --
@@ -178,7 +178,7 @@ from (values
   ('clinilabs', '/products/full-blood-count', 'general-health', 'Checked: general health is the closest page', 'Full Blood Count / Complete Blood Count (FBC/CBC) Blood Test'),
   ('clinilabs', '/products/gamma-glutamyl-transpeptidase-ggt', 'liver', 'Checked: already on the right page', 'Gamma-Glutamyl Transpeptidase (GGT) Blood Test'),
   ('clinilabs', '/products/gi-monitor-ca-199', 'cancer-screening', 'Checked: already on the right page', 'GI Monitor (CA 19-9) Blood Test'),
-  ('clinilabs', '/products/globulin', 'general-health', 'Checked: general health is the closest page', 'Globulin Blood Test'),
+  ('clinilabs', '/products/globulin', 'liver', 'Liver enzyme or protein', 'Globulin Blood Test'),
   ('clinilabs', '/products/glucose', 'diabetes', 'Checked: already on the right page', 'Glucose Blood Test'),
   ('clinilabs', '/products/glucose-tolerance-test', 'diabetes', 'Checked: already on the right page', 'Glucose Tolerance Test'),
   ('clinilabs', '/products/haemoglobin-a1c-hba1c', 'diabetes', 'Checked: already on the right page', 'Haemoglobin A1c (HbA1c) Blood Test'),
@@ -216,7 +216,7 @@ from (values
   ('clinilabs', '/products/pcos-blood-test', 'womens-health', 'Checked: already on the right page', 'PCOS Blood Test'),
   ('clinilabs', '/products/phosphate', 'vitamins', 'Mineral level', 'Phosphate Blood Test'),
   ('clinilabs', '/products/potassium', 'general-health', 'Electrolyte, with sodium, chloride and bicarbonate', 'Potassium Blood Test'),
-  ('clinilabs', '/products/progesterone-level', 'fertility', 'Checked: already on the right page', 'Progesterone Blood Test'),
+  ('clinilabs', '/products/progesterone-level', 'hormones', 'Reproductive hormone, with the FSH, LH and oestradiol tests', 'Progesterone Blood Test'),
   ('clinilabs', '/products/prolactin', 'hormones', 'Reproductive hormone, tested in men and women', 'Prolactin Blood Test'),
   ('clinilabs', '/products/prostate-profile', 'cancer-screening', 'Checked: already on the right page', 'Ultimate Prostate Check Blood Test'),
   ('clinilabs', '/products/prostate-specific-antigen-psa', 'cancer-screening', 'Checked: already on the right page', 'Prostate Specific Antigen (PSA) Blood Test'),
@@ -236,7 +236,7 @@ from (values
   ('clinilabs', '/products/thyroid-peroxidase-tpo-antibodies', 'thyroid', 'Checked: already on the right page', 'Thyroid Peroxidase (TPO) Antibodies Blood Test'),
   ('clinilabs', '/products/thyroid-profile-2-ft3-ft4-tsh', 'thyroid', 'Checked: already on the right page', 'Thyroid Function Blood Test'),
   ('clinilabs', '/products/tired-all-the-time-blood-test', 'general-health', 'Tiredness panel across several body systems', 'Tired All the Time Blood Test'),
-  ('clinilabs', '/products/total-protein', 'general-health', 'Checked: general health is the closest page', 'Total Protein Blood Test'),
+  ('clinilabs', '/products/total-protein', 'liver', 'Liver enzyme or protein', 'Total Protein Blood Test'),
   ('clinilabs', '/products/toxoplasmosis-blood-test', 'general-health', 'Checked: general health is the closest page', 'Toxoplasmosis Blood Test'),
   ('clinilabs', '/products/tsh', 'thyroid', 'Checked: already on the right page', 'TSH Blood Test'),
   ('clinilabs', '/products/tuberculosis-tb-quantiferon', 'general-health', 'Checked: general health is the closest page', 'Tuberculosis (TB) Quantiferon Test'),
@@ -360,7 +360,7 @@ from (values
   ('lola-health', '/products/free-androgen-index', 'hormones', 'Carries sex hormones, tested in men and women', 'Free Androgen Index'),
   ('lola-health', '/products/g6pd-enzyme-activity', 'general-health', 'Checked: general health is the closest page', 'G6PD'),
   ('lola-health', '/products/gamma-gt', 'liver', 'Liver enzyme or protein', 'Gamma GT'),
-  ('lola-health', '/products/globulin', 'general-health', 'Checked: general health is the closest page', 'Globulin'),
+  ('lola-health', '/products/globulin', 'liver', 'Liver enzyme or protein', 'Globulin'),
   ('lola-health', '/products/h-pylori-ab', 'gut', 'Checked: already on the right page', 'H Pylori Ab'),
   ('lola-health', '/products/hba1c', 'diabetes', 'Checked: already on the right page', 'HbA1c'),
   ('lola-health', '/products/hep-b', 'sexual-health', 'Checked: already on the right page', 'Hepatitis B Surface Antigen (Active Infection)'),
@@ -384,9 +384,9 @@ from (values
   ('lola-health', '/products/ovarian-reserve-assessment', 'fertility', 'Fertility or ovulation test', 'Antimullerian Hormone'),
   ('lola-health', '/products/peak-insights', 'general-health', 'Checked: general health is the closest page', 'Peak Insights 70'),
   ('lola-health', '/products/pregnancy-blood-test', 'fertility', 'Checked: already on the right page', 'Beta-HCG (Pregnancy)'),
-  ('lola-health', '/products/progesterone', 'fertility', 'Fertility or ovulation test', 'Progesterone'),
+  ('lola-health', '/products/progesterone', 'hormones', 'Reproductive hormone, with the FSH, LH and oestradiol tests', 'Progesterone'),
   ('lola-health', '/products/prolactin', 'hormones', 'Checked: already on the right page', 'Prolactin'),
-  ('lola-health', '/products/protein-total', 'general-health', 'Checked: general health is the closest page', 'Protein (Total)'),
+  ('lola-health', '/products/protein-total', 'liver', 'Liver enzyme or protein', 'Protein (Total)'),
   ('lola-health', '/products/psa-free', 'cancer-screening', 'Checked: already on the right page', 'PSA Free'),
   ('lola-health', '/products/psa-total', 'cancer-screening', 'Checked: already on the right page', 'PSA Total'),
   ('lola-health', '/products/rheumatoid-factor', 'general-health', 'Checked: general health is the closest page', 'Rheumatoid Factor'),
@@ -469,7 +469,7 @@ from (values
   ('london-medical-laboratory', '/product/premier-health', 'general-health', 'Full body panel', 'Premier General Health Profile'),
   ('london-medical-laboratory', '/product/premier-plus-sports-fitness-profile', 'sports-performance', 'Checked: already on the right page', 'Sports Fitness Profile'),
   ('london-medical-laboratory', '/product/premier-plus-sports-full-hormone-profile', 'sports-performance', 'Hormone panel made for sport', 'Sports Hormone Profile'),
-  ('london-medical-laboratory', '/product/progesterone', 'fertility', 'Fertility or ovulation test', 'Progesterone'),
+  ('london-medical-laboratory', '/product/progesterone', 'hormones', 'Reproductive hormone, with the FSH, LH and oestradiol tests', 'Progesterone'),
   ('london-medical-laboratory', '/product/prostate-profile', 'cancer-screening', 'PSA test, with those from every other provider', 'Prostate Profile'),
   ('london-medical-laboratory', '/product/testosterone-check', 'mens-health', 'Checked: already on the right page', 'Testosterone Check'),
   ('london-medical-laboratory', '/product/testosterone-plus', 'mens-health', 'Checked: already on the right page', 'Testosterone Plus Profile'),
@@ -876,7 +876,7 @@ from (values
   ('sports-blood-tests', '/blood-tests/cyclists/cyclist-female', 'sports-performance', 'Checked: already on the right page', 'Blood Test for Female Cyclists'),
   ('sports-blood-tests', '/blood-tests/cyclists/cyclist-male', 'sports-performance', 'Checked: already on the right page', 'Blood Test for Male Cyclists'),
   ('sports-blood-tests', '/blood-tests/hormones/advanced-testosterone', 'mens-health', 'Testosterone test, with those from every other provider', 'Blood Test For Advanced Testosterone'),
-  ('sports-blood-tests', '/blood-tests/hormones/myform-reds', 'hormones', 'Checked: already on the right page', 'Blood Test For RED-S (MyFORM®)'),
+  ('sports-blood-tests', '/blood-tests/hormones/myform-reds', 'sports-performance', 'Made for athletes', 'Blood Test For RED-S (MyFORM®)'),
   ('sports-blood-tests', '/blood-tests/runners/runner-female', 'sports-performance', 'Checked: already on the right page', 'Blood Test for Female Runners'),
   ('sports-blood-tests', '/blood-tests/runners/runner-male', 'sports-performance', 'Checked: already on the right page', 'Blood Test for Male Runners'),
   ('sports-blood-tests', '/blood-tests/triathletes/triathlete-female', 'sports-performance', 'Checked: already on the right page', 'Blood Test for Female Triathletes'),
