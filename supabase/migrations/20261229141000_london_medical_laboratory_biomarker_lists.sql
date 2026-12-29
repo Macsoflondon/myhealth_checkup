@@ -1,7 +1,7 @@
 -- London Medical Laboratory biomarker lists that held panel headings.
 --
 -- The new comparison found 14 more tests with the fault corrected in
--- 20261228140000: our lists held headings such as "Liver Function" or
+-- 20261229140000: our lists held headings such as "Liver Function" or
 -- "Cholesterol profile" where the provider's page itemises every marker, so
 -- the site showed 10 biomarkers for a test that measures 19, or 31 for 67.
 --
@@ -89,6 +89,6 @@ select b.id::text, b.provider_id, 'biomarkers_corrected',
        jsonb_build_object('biomarkers_list', b.held, 'biomarker_count', b.biomarker_count),
        jsonb_build_object('biomarkers_list', b.correct,
                           'biomarker_count', jsonb_array_length(b.correct)),
-       'migration_20261228141000'
+       'migration_20261229141000'
 from before b
 join changed using (id);

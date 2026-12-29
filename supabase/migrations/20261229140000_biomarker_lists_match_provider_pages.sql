@@ -61,6 +61,6 @@ select b.id::text, b.provider_id, 'biomarkers_corrected',
        jsonb_build_object('biomarkers_list', b.held, 'biomarker_count', b.biomarker_count),
        jsonb_build_object('biomarkers_list', b.correct,
                           'biomarker_count', jsonb_array_length(b.correct)),
-       'migration_20261228140000'
+       'migration_20261229140000'
 from before b
 join changed using (id);

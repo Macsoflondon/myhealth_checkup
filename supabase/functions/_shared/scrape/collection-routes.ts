@@ -1,6 +1,6 @@
 // The ways a provider sells a test, and the columns a listing stores for
 // them. Every price sync writes these columns from here, so one meaning holds
-// for every provider. Migration 20261228130000 wrote the same meaning on the
+// for every provider. Migration 20261229130000 wrote the same meaning on the
 // columns themselves:
 //  - a flag is true only when the provider sells that route;
 //  - a cost is what the route adds to the listed price: 0 when the price
