@@ -805,6 +805,15 @@ Deno.test(
         .map((item) => item["message"]),
       ["The provider moved this test to a new address. We followed it."],
     );
+    // The old address still redirects to the new page, and is read after it.
+    const redirected = await run(
+      [...tests, { slug: "y-in-the-next-part", markers: ["Ferritin"] }],
+      { ...pages, "iron-old": pages[moved] ?? 404 },
+      { alsoOnSale, left: ["iron-old"] },
+    );
+    assertEquals(redirected.read, [...alsoOnSale, `${PROFILES}/iron-old/`]);
+    assertEquals(redirected.prices, [["iron-old", 156]]);
+    assertEquals(redirected.row("iron-old")["url"], moved);
     // A sitemap that was not read cannot say an address has left it.
     const unsure = await all({ left: ["iron-old"], sitemaps: [200, 500] });
     assertEquals(unsure.prices, []);

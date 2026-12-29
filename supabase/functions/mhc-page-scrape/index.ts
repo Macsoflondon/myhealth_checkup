@@ -641,8 +641,11 @@ Deno.serve(
       const row = stored ?? moved.get(name);
       if (!row) continue;
       if (!stored) {
-        // Found, so no other page of this run can claim the same test.
+        // Found, so no other page of this run can claim the same test. That
+        // includes its old address, which often redirects to the new one.
         moved.delete(name);
+        const old = normalisedProductPath(row.url) ?? "";
+        if (byPath.get(old) === row) byPath.delete(old);
         review.add({
           kind: "listing",
           message:
