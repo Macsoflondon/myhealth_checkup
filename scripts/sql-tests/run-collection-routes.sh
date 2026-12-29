@@ -42,7 +42,21 @@ sql -f supabase/migrations/20261216113933_unified_provider_tests_precomputed_lis
 sql -c "grant select on public.unified_provider_tests to anon, authenticated, service_role"
 sed -n '/^CREATE VIEW public.api_v1_tests/,/^FROM base b/p;/^LEFT JOIN public.provider_metadata pm/{p;q}' \
   supabase/migrations/20260927200639_public_api_v1_correctness_pass.sql | sql
-sql -f supabase/migrations/20261229130000_collection_routes_and_fees.sql
+# As production runs it: one transaction, here while a refresh of the listing is
+# half way. The refresh takes its lock and then reads provider_tests. When the
+# migration took that lock late, Postgres had to end one of the two.
+sql <<'SQL' &
+begin;
+select pg_advisory_xact_lock(hashtextextended('cache.refresh_unified_provider_tests', 0));
+select pg_sleep(2);
+select count(*) from public.provider_tests;
+commit;
+SQL
+REFRESH=$!
+sleep 0.5
+sql --single-transaction -f supabase/migrations/20261229130000_collection_routes_and_fees.sql
+wait "${REFRESH}"
+echo "ok: the migration waits for a refresh that is half way, and both finish"
 sql -f supabase/migrations/20261229130000_collection_routes_and_fees.sql
 PGOPTIONS="-c client_min_messages=notice" \
   psql -d "${DB}" -q -v ON_ERROR_STOP=1 -v fixture="$(cat "${FIXTURE}")" \

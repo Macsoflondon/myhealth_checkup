@@ -20,6 +20,9 @@
 -- value of every changed test is kept in
 -- private.collection_data_before_20261229; section 7 says how to restore it.
 
+-- First, or a refresh that starts half way waits for provider_tests while this file waits for its lock.
+select pg_advisory_xact_lock(hashtextextended('cache.refresh_unified_provider_tests', 0));
+
 -- 1. Fee rules ---------------------------------------------------------------
 -- Two routes join: a nurse visiting you at home, and a blood draw you arrange
 -- yourself. 'varies' means the provider sets it test by test, so the test's own
@@ -633,11 +636,10 @@ analyze cache.unified_provider_tests_mv_next;
 revoke all on cache.unified_provider_tests_mv_next from public, anon, authenticated, service_role;
 grant select on cache.unified_provider_tests_mv_next to anon, authenticated, service_role;
 
--- Swap in one step, holding the lock the minute-by-minute refresh takes. The
--- public view is replaced, not dropped, so everything that reads it stays.
+-- Swap in one step, under the lock taken at the top. The public view is
+-- replaced, not dropped, so everything that reads it stays.
 do $$
 begin
-  perform pg_advisory_xact_lock(hashtextextended('cache.refresh_unified_provider_tests', 0));
   create or replace view public.unified_provider_tests
   with (security_invoker = true) as
   select id, provider_id, provider_name, test_name, description, price, original_price, discount_percentage,
