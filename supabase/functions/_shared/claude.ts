@@ -107,6 +107,20 @@ export function describeClaudeFailure(failure: ClaudeFailure): string {
   return FAILURE_TEXT[failure];
 }
 
+/** What an admin can do about it. */
+export function claudeNextStep(failure: ClaudeFailure): string {
+  switch (failure) {
+    case "not_configured":
+      return "Add LOVABLE_API_KEY or ANTHROPIC_API_KEY in Supabase, Edge Functions, Secrets.";
+    case "out_of_credits":
+      return "Add credits in Lovable, under Workspace settings, Plans & credit usage.";
+    case "access_denied":
+      return "Check the AI key in Supabase, Edge Functions, Secrets.";
+    default:
+      return "Try again in a minute.";
+  }
+}
+
 /**
  * How long other callers should skip the AI after this failure, in seconds.
  * 0 means the failure was about this request only.

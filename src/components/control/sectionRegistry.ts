@@ -161,7 +161,7 @@ export const CONTROL_SECTIONS: ControlSection[] = [
     title: "Test mapper",
     short: "Test mapper",
     description:
-      "Map unmatched provider tests to master tests and review uncertain matches.",
+      "Suggest a master test for listed tests that have none, then save the ones you tick.",
     icon: MapIcon,
     status: "live",
     group: "catalogue",
