@@ -11,7 +11,10 @@ import {
   type RouteOffer,
   type RouteSource,
 } from "@/lib/collection-routes";
+import { describeSampleType } from "@/lib/sampleType";
 import { toFeeRule, toViewPricing } from "@/lib/viewPricing";
+import { newListing } from "../../../supabase/functions/_shared/scrape/listing-row";
+import { STORES } from "../../../supabase/functions/_shared/scrape/store-products";
 import fixture from "./fixtures/collection-routes.json";
 
 /**
@@ -342,5 +345,68 @@ describe("rows that say little", () => {
     expect(
       wholePrice({ price: 40, is_addon: true, collection_routes: [] }),
     ).toBeNull();
+  });
+});
+
+/** From the provider's feed, through the row the sync adds, to the card. */
+describe("a new Clinilabs test", () => {
+  const store = STORES["clinilabs"]!;
+  const card = (title: string) => {
+    const test = store.read(
+      {
+        title,
+        handle: "new",
+        product_type: "Single Marker",
+        variants: [{ price: "60.00" }],
+      },
+      null,
+    );
+    const added: Record<string, unknown> = {
+      ...newListing(
+        "clinilabs",
+        { ...test, name: test.title, price: test.price ?? 0 },
+        {},
+        "2026-12-29T00:00:00Z",
+      ),
+      ...store.newListingDefaults,
+    };
+    const sample = added["sample_type"] as string | null;
+    return priceHeadline({
+      price: 60,
+      is_addon: false,
+      collection_routes: collectionRoutes(
+        {
+          provider_id: "clinilabs",
+          price: 60,
+          sample_type: describeSampleType(sample).token,
+          sample_type_raw: sample,
+          home_kit_available: added["home_kit_available"] as boolean,
+          clinic_visit_available: added["clinic_visit_available"] as boolean,
+          clinic_phlebotomy_cost: added["clinic_phlebotomy_cost"] as null,
+        },
+        rules,
+      ),
+    });
+  };
+
+  it.each([
+    "Urine Analysis and Culture Test",
+    "Quantitative Faecal Immunochemical Test (qFIT)",
+    "Salivary Cortisol Test",
+    "Throat Swab Culture",
+  ])("%s shows no blood-draw fee", (title) => {
+    expect(card(title)).toMatchObject({
+      amount: 60,
+      text: "£60.00",
+      label: "Clinic visit",
+      note: "Collection fee not stated",
+    });
+  });
+
+  it("a blood test still shows it", () => {
+    expect(card("Amylase Blood Test")).toMatchObject({
+      amount: 90,
+      text: "From £90.00",
+    });
   });
 });

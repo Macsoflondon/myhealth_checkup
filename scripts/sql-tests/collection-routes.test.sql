@@ -56,7 +56,10 @@ values
   ('00000000-0000-4000-8000-000000000003', 'clinilabs', 'x3', 'Hair test', 80, 'Hair', true, false, null, null, false),
   ('00000000-0000-4000-8000-000000000004', 'goodbody-clinic', 'x4', 'Clinic price not known', 60, 'Venous blood', true, false, null, null, false),
   ('00000000-0000-4000-8000-000000000005', 'new-provider', 'x5', 'No rule at all', 50, 'Venous', true, true, null, null, false),
-  ('00000000-0000-4000-8000-000000000006', 'medichecks', 'x6', 'No price', null, 'Blood', true, false, null, null, false);
+  ('00000000-0000-4000-8000-000000000006', 'medichecks', 'x6', 'No price', null, 'Blood', true, false, null, null, false),
+  -- As the Clinilabs sync adds them: the sample from the title, no fee stated.
+  ('00000000-0000-4000-8000-000000000007', 'clinilabs', 'x7', 'New urine test', 45, 'Urine', true, false, null, null, false),
+  ('00000000-0000-4000-8000-000000000008', 'clinilabs', 'x8', 'New stool test', 55, 'Stool', true, false, null, null, false);
 select cache.refresh_unified_provider_tests();
 do $$
 declare
@@ -75,8 +78,10 @@ begin
     and (collection_fee_type, total_expected_cost, sample_type) is distinct from (
       case test_name when 'No price' then 'fixed' end,
       case test_name when 'Unknown collection' then 40 when 'Semen analysis' then 120 when 'Hair test' then 80
-        when 'Clinic price not known' then 60 when 'No rule at all' then 50 end,
-      case test_name when 'Semen analysis' then 'semen' when 'Hair test' then 'other' else 'venous' end);
+        when 'Clinic price not known' then 60 when 'No rule at all' then 50
+        when 'New urine test' then 45 when 'New stool test' then 55 end,
+      case test_name when 'Semen analysis' then 'semen' when 'Hair test' then 'other'
+        when 'New urine test' then 'urine' when 'New stool test' then 'stool' else 'venous' end);
   if v_bad is not null then raise exception 'FAIL: unknown fees: %', v_bad; end if;
   raise notice 'ok: an unknown fee or price stays unknown, and no blood-draw fee reaches another sample';
 end $$;

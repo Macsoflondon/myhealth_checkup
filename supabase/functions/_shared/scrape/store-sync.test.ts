@@ -503,6 +503,38 @@ Deno.test(
 );
 
 Deno.test(
+  "Clinilabs: a new test takes the sample its title names, and only then",
+  async () => {
+    const titles: Array<[string, string | null]> = [
+      ["Urine Analysis and Culture Test", "Urine"],
+      ["Quantitative Faecal Immunochemical Test (qFIT)", "Stool"],
+      ["Stool Culture", "Stool"],
+      ["Salivary Cortisol Test", "Saliva"],
+      ["Throat Swab Culture", "Swab"],
+      ["Urea Blood Test", null],
+      ["Blood and Urine Kidney Check", null],
+      ["Urine or Swab STI Test", null],
+    ];
+    const result = await run(
+      "clinilabs",
+      [
+        clinilabs("listed", "Panel"),
+        ...titles.map(([title], index) =>
+          clinilabs(`new-${index}`, "Panel", { title }),
+        ),
+      ],
+      [stored("listed", "clinilabs", { sample_type: "Venous blood" })],
+    );
+    assertEquals(
+      titles.map(([title]) => [title, result.named(title)?.["sample_type"]]),
+      titles,
+    );
+    // The listed test's own wording stands.
+    assertEquals(result.row("listed")["sample_type"], "Venous blood");
+  },
+);
+
+Deno.test(
   "Clinilabs: an empty feed is an error run and writes nothing",
   async () => {
     const result = await run("clinilabs", [], [stored("listed", "clinilabs")]);

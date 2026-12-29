@@ -371,6 +371,23 @@ const medichecks: StoreRules = {
 // ---------------------------------------------------------------------------
 
 const CLINILABS = "https://www.clinilabs.co.uk";
+const CLINILABS_SAMPLES: ReadonlyArray<[RegExp, string]> = [
+  [/\burin(?:e|ary)\b/i, "Urine"],
+  [/\bstool\b|\bfa?ec(?:es|al)\b/i, "Stool"],
+  [/\bsaliva(?:ry)?\b/i, "Saliva"],
+  [/\bswabs?\b/i, "Swab"],
+];
+
+/**
+ * The sample a title names when it is not blood. Its blood-draw fee never
+ * applies to one, and the feed says it nowhere else. A title that names blood
+ * beside it ("Blood and urine") still needs the draw, so it says nothing here.
+ */
+function clinilabsSample(title: string): string | null {
+  if (/\bblood\s*(?:and|&|\+)|(?:and|&|\+)\s*blood\b/i.test(title)) return null;
+  const named = CLINILABS_SAMPLES.filter(([pattern]) => pattern.test(title));
+  return named.length === 1 ? (named[0]?.[1] ?? null) : null;
+}
 
 const clinilabs: StoreRules = {
   domain: CLINILABS,
@@ -406,7 +423,7 @@ const clinilabs: StoreRules = {
       ...shared,
       routes: {},
       fee: null,
-      sample: null,
+      sample: clinilabsSample(shared.title),
       turnaround: null,
       markers: single
         ? { list: [single], count: 1, reason: "" }
