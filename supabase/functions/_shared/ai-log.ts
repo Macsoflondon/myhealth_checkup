@@ -1,0 +1,301 @@
+// One row in public.ai_operation_logs for each request that wanted Claude, the
+// shared pause those rows carry, and the register of prompt versions.
+//
+// success is true when Claude answered and the answer was used, false when a
+// call failed, and null when no call was made (paused, or over the site's own
+// daily ceiling). A failed call names its cause in metadata.failure and, when
+// the fault would hit the next caller too, holds metadata.pause_until: every
+// instance reads that before it calls the AI, so one visitor waits for an
+// empty account and the next does not.
+//
+// A row holds the feature, model, prompt version, tokens, timing and cause. It
+// never holds a prompt, a visitor's words, an answer or a key.
+//
+// Imports only the client's types and pause rule, so Deno, Node and Vitest
+// load it. Reads and writes go through the REST API like invocation-log.ts.
+import {
+  claudePauseSeconds,
+  type ClaudeFailure,
+  type ClaudeResult,
+  type ClaudeRoute,
+  type ClaudeUsage,
+} from "./claude.ts";
+
+/** The visitor got the keyword result. The health check reads this value. */
+export const AI_FALLBACK_USED = "ai_fallback_used";
+/** No call was made: an earlier failure paused the AI for a short while. */
+export const AI_PAUSED = "ai_paused";
+/** No call was made: the site's own ceiling on paid calls was reached. */
+export const AI_CEILING_REACHED = "global_daily_limit_reached";
+
+type Metadata = Record<string, string | number | boolean | null>;
+
+export interface AiLogRow {
+  job_type: string;
+  prompt_version: string;
+  model: string | null;
+  success: boolean | null;
+  error_type: string | null;
+  error_message: string | null;
+  latency_ms: number;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  total_tokens: number | null;
+  user_id: string | null;
+  metadata: Metadata;
+}
+
+export interface AiLogContext {
+  jobType: string;
+  promptVersion: string;
+  userId?: string | null;
+  /** Extra facts such as a count. Never text from a visitor or an answer. */
+  metadata?: Metadata;
+}
+
+const tokens = (usage: ClaudeUsage | null) => ({
+  input_tokens: usage?.inputTokens ?? null,
+  output_tokens: usage?.outputTokens ?? null,
+  total_tokens: usage ? usage.inputTokens + usage.outputTokens : null,
+});
+
+/** The row for one call to Claude, answered or failed. */
+export function aiCallRow(
+  context: AiLogContext,
+  result: ClaudeResult<unknown>,
+  options: { fallbackUsed?: boolean; now?: number } = {},
+): AiLogRow {
+  const base = {
+    job_type: context.jobType,
+    prompt_version: context.promptVersion,
+    model: result.model,
+    latency_ms: result.latencyMs,
+    user_id: context.userId ?? null,
+    ...tokens(result.usage),
+  };
+  const facts: Metadata = {
+    ...context.metadata,
+    route: result.route,
+    attempts: result.attempts,
+    request_id: result.requestId,
+  };
+  if (result.ok)
+    return {
+      ...base,
+      success: true,
+      error_type: null,
+      error_message: null,
+      metadata: facts,
+    };
+  const pause = claudePauseSeconds(result.failure, result.retryAfterSeconds);
+  return {
+    ...base,
+    success: false,
+    error_type: options.fallbackUsed
+      ? AI_FALLBACK_USED
+      : `ai_${result.failure}`,
+    error_message: result.message,
+    metadata: {
+      ...facts,
+      failure: result.failure,
+      http_status: result.httpStatus,
+      ...(pause > 0
+        ? {
+            pause_until: new Date(
+              (options.now ?? Date.now()) + pause * 1000,
+            ).toISOString(),
+          }
+        : {}),
+    },
+  };
+}
+
+/** The row for a request that was answered without calling Claude. */
+export function aiSkippedRow(
+  context: AiLogContext,
+  reason: typeof AI_PAUSED | typeof AI_CEILING_REACHED,
+  latencyMs: number,
+  cause: ClaudeFailure | null = null,
+): AiLogRow {
+  return {
+    job_type: context.jobType,
+    prompt_version: context.promptVersion,
+    model: null,
+    success: null,
+    error_type: reason,
+    error_message:
+      reason === AI_PAUSED
+        ? "No AI call was made: an earlier call failed and the pause had not ended."
+        : "No AI call was made: the daily ceiling on paid calls was reached.",
+    latency_ms: Math.max(0, Math.round(latencyMs)),
+    ...tokens(null),
+    user_id: context.userId ?? null,
+    metadata: { ...context.metadata, ...(cause ? { failure: cause } : {}) },
+  };
+}
+
+export interface AiPause {
+  until: Date;
+  failure: string;
+}
+
+/** A pause can last ten minutes, so older rows cannot hold a live one. */
+const PAUSE_LOOKBACK_MS = 10 * 60 * 1000;
+
+/**
+ * The pause in force on a route, from its recent rows, newest first. A later
+ * answer ends the pause early, whichever feature got it.
+ */
+export function pauseFromRows(
+  rows: unknown,
+  route: ClaudeRoute,
+  now: number,
+): AiPause | null {
+  if (!Array.isArray(rows)) return null;
+  for (const row of rows as unknown[]) {
+    if (typeof row !== "object" || row === null) continue;
+    const { success, metadata } = row as Record<string, unknown>;
+    if (typeof metadata !== "object" || metadata === null) continue;
+    const facts = metadata as Record<string, unknown>;
+    if (facts["route"] !== route) continue;
+    if (success === true) return null;
+    const until = Date.parse(String(facts["pause_until"] ?? ""));
+    if (Number.isFinite(until) && until > now)
+      return {
+        until: new Date(until),
+        failure: String(facts["failure"] ?? "unknown"),
+      };
+  }
+  return null;
+}
+
+export interface AiLogStore {
+  url: string;
+  serviceKey: string;
+  fetch?: typeof fetch;
+}
+
+const REST_TIMEOUT_MS = 3_000;
+
+async function rest(
+  store: AiLogStore,
+  path: string,
+  init: { method: string; body?: string; prefer?: string },
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REST_TIMEOUT_MS);
+  try {
+    return await (store.fetch ?? fetch)(`${store.url}/rest/v1/${path}`, {
+      method: init.method,
+      headers: {
+        apikey: store.serviceKey,
+        Authorization: `Bearer ${store.serviceKey}`,
+        "Content-Type": "application/json",
+        ...(init.prefer ? { Prefer: init.prefer } : {}),
+      },
+      body: init.body,
+      signal: controller.signal,
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** The pause in force on a route. A failed read means no pause. */
+export async function readAiPause(
+  store: AiLogStore,
+  route: ClaudeRoute,
+  now = Date.now(),
+): Promise<AiPause | null> {
+  const query = new URLSearchParams({
+    select: "success,metadata",
+    success: "not.is.null",
+    created_at: `gte.${new Date(now - PAUSE_LOOKBACK_MS).toISOString()}`,
+    order: "created_at.desc",
+    limit: "20",
+  });
+  try {
+    const response = await rest(store, `ai_operation_logs?${query}`, {
+      method: "GET",
+    });
+    if (!response.ok) {
+      await response.body?.cancel();
+      return null;
+    }
+    return pauseFromRows((await response.json()) as unknown, route, now);
+  } catch {
+    return null;
+  }
+}
+
+/** Writes one row. Logging never fails the caller. */
+export async function writeAiLog(
+  store: AiLogStore,
+  row: AiLogRow,
+): Promise<void> {
+  try {
+    const response = await rest(store, "ai_operation_logs", {
+      method: "POST",
+      body: JSON.stringify(row),
+      prefer: "return=minimal",
+    });
+    await response.body?.cancel();
+    if (!response.ok)
+      console.error(
+        `[${row.job_type}] AI log write failed: ${response.status}`,
+      );
+  } catch {
+    console.error(`[${row.job_type}] AI log write failed`);
+  }
+}
+
+export interface PromptVersion {
+  promptKey: string;
+  version: string;
+  jobType: string;
+  content: string;
+}
+
+const registered = new Set<string>();
+
+/**
+ * Keeps the text behind each prompt version in public.ai_prompt_versions, so a
+ * logged version can be read back. Written once for each running instance; a
+ * version already stored is left as it is.
+ */
+export async function registerPromptVersion(
+  store: AiLogStore,
+  prompt: PromptVersion,
+): Promise<void> {
+  const id = `${prompt.promptKey}@${prompt.version}`;
+  if (registered.has(id)) return;
+  registered.add(id);
+  try {
+    const response = await rest(
+      store,
+      "ai_prompt_versions?on_conflict=prompt_key,version",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          prompt_key: prompt.promptKey,
+          version: prompt.version,
+          job_type: prompt.jobType,
+          content: prompt.content,
+        }),
+        prefer: "resolution=ignore-duplicates,return=minimal",
+      },
+    );
+    await response.body?.cancel();
+    if (!response.ok) registered.delete(id);
+  } catch {
+    registered.delete(id);
+  }
+}
+
+declare const EdgeRuntime:
+  { waitUntil: (task: Promise<unknown>) => void } | undefined;
+
+/** Lets a write finish after the response has gone. */
+export function afterResponse(task: Promise<unknown>): void {
+  if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(task);
+}
