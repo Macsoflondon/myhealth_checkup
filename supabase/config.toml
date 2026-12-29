@@ -1,8 +1,8 @@
 project_id = "clvuioagsgfadynuvodj"
 
 # AI Test Mapper
-# Requires authentication - Uses OpenAI API to semantically match provider tests to master tests
-# Security: JWT verification, service role access for database writes
+# Admins with two-step sign-in only, checked in the function. Claude suggests
+# a master test; only the matches an admin confirms are written.
 [functions.ai-test-mapper]
 verify_jwt = false
 
@@ -12,6 +12,11 @@ verify_jwt = false
 # Public AI recommendations engine (single source of truth)
 # Security: optional in-code auth for saved history, input sanitisation, service-role server boundary
 [functions.ai-human-context]
+verify_jwt = false
+
+# Hidden gap detector: public, like the test finder. It limits each address and
+# the shared daily total itself, so it does not depend on the kind of site key.
+[functions.hidden-gap-detector]
 verify_jwt = false
 
 

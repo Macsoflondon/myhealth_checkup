@@ -10,7 +10,7 @@ const HiddenGapDetectorPage = () => {
         <title>Hidden gap detector | myhealth checkup</title>
         <meta
           name="description"
-          content="Discover which preventive health screenings you may be missing. Our AI-powered Hidden gap detector analyses your profile against NHS and NICE guidelines to identify health testing gaps."
+          content="See which free checks the NHS offers at your age, which areas a usual health check often leaves out, and which UK private tests cover them."
         />
         <meta
           name="keywords"
@@ -27,7 +27,7 @@ const HiddenGapDetectorPage = () => {
         />
         <meta
           property="og:description"
-          content="Discover which preventive health screenings you may be missing based on your age, gender, and lifestyle."
+          content="See which free checks the NHS offers at your age, and which areas a usual health check often leaves out."
         />
         <meta property="og:type" content="website" />
         <meta
@@ -42,7 +42,7 @@ const HiddenGapDetectorPage = () => {
         />
         <meta
           name="twitter:description"
-          content="AI-powered tool that identifies gaps in your preventive health coverage based on NHS guidelines."
+          content="See which free checks the NHS offers at your age, and which areas a usual health check often leaves out."
         />
 
         <script type="application/ld+json">
@@ -51,7 +51,7 @@ const HiddenGapDetectorPage = () => {
             "@type": "WebApplication",
             name: "Hidden gap detector",
             description:
-              "AI-powered preventive health gap analysis tool based on NHS and NICE screening guidelines",
+              "A free tool that shows NHS checks by age and the areas a usual health check often leaves out",
             url: "https://myhealthcheckup.co.uk/hidden-gap-detector",
             applicationCategory: "HealthApplication",
             operatingSystem: "Web Browser",

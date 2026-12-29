@@ -1,103 +1,108 @@
-import { routeNote } from "@/lib/collection-routes";
-import { fetchViewPricing } from "@/lib/viewPricing";
 import { createFileRoute } from "@tanstack/react-router";
-import { createOpenAI } from "@ai-sdk/openai";
-import { createClient } from "@supabase/supabase-js";
-import {
-  convertToModelMessages,
-  createUIMessageStreamResponse,
-  isStepCount,
-  streamText,
-  tool,
-} from "ai";
-import { z } from "zod";
+import { createUIMessageStreamResponse, type UIMessageChunk } from "ai";
 import {
   ASSISTANT_INSTRUCTIONS,
-  ASSISTANT_MODEL,
+  ASSISTANT_PROMPT_VERSION,
 } from "@/lib/assistant/assistant-prompt";
-import {
-  secondsLeftInWindow,
-  sharedRateLimitSeries,
-} from "@/lib/server/shared-rate-limit";
 import { ASSISTANT_RATE_RULES } from "@/lib/assistant/assistant-rate";
 import {
-  createLovableAiGatewayRunIdFetch,
-  withLovableAiGatewayRunIdHeader,
-} from "@/lib/assistant/run-id";
-import type { Database } from "@/integrations/supabase/types";
-import { sampleTypeLabel } from "@/lib/sampleType";
+  fixedReply,
+  latestQuestion,
+  startReply,
+  toConversation,
+  toStream,
+} from "@/lib/assistant/reply.server";
 import {
   sanitiseSignedHistory,
   signAssistantStream,
 } from "@/lib/assistant/signed-history.server";
+import {
+  SEARCH_COLUMNS,
+  searchTests,
+  type ListedTest,
+} from "@/lib/assistant/test-search.server";
+import {
+  secondsLeftInWindow,
+  sharedRateLimitSeries,
+} from "@/lib/server/shared-rate-limit";
+import {
+  AI_CEILING_REACHED,
+  AI_PAUSED,
+  aiCallRow,
+  aiSkippedRow,
+  countAiCalls,
+  readAiPause,
+  registerPromptVersion,
+  writeAiLog,
+} from "../../../../supabase/functions/_shared/ai-log";
+import { catalogueReader } from "../../../../supabase/functions/_shared/catalogue";
+import {
+  claudePauseSeconds,
+  resolveClaudeAccess,
+  type ClaudeFailure,
+} from "../../../../supabase/functions/_shared/claude";
+import { urgentAdvice } from "../../../../supabase/functions/_shared/health-text";
 
-interface AssistantTestRow {
-  id: string | null;
-  provider_id: string | null;
-  provider_name: string | null;
-  test_name: string | null;
-  price: number | null;
-  biomarkers_list: unknown;
-  biomarker_count: number | null;
-  turnaround_days_text: string | null;
-  sample_type: string | null;
-  updated_at: string | null;
-}
-
-const json = (status: number, message: string) =>
-  new Response(JSON.stringify({ error: message }), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
-
-function catalogueClient() {
-  const url = process.env["SUPABASE_URL"];
-  const key =
-    process.env["SUPABASE_PUBLISHABLE_KEY"] ?? process.env["SUPABASE_ANON_KEY"];
-  if (!url || !key) return null;
-  return createClient<Database>(url, key, {
-    auth: { persistSession: false, autoRefreshToken: false },
-    global: {
-      fetch: (input, init) => {
-        const headers = new Headers(init?.headers);
-        if (
-          key.startsWith("sb_") &&
-          headers.get("Authorization") === `Bearer ${key}`
-        )
-          headers.delete("Authorization");
-        headers.set("apikey", key);
-        return fetch(input, { ...init, headers });
-      },
-    },
-  });
-}
-
+const ASSISTANT = "site-assistant";
 const MAX_BODY_BYTES = 64 * 1024;
+/** Replies in any 24 hours, across all visitors. */
+const DAILY_REPLIES = 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const NO_STORE = { "Cache-Control": "private, no-store" };
+const BUSY = "The assistant is busy. Please try again shortly.";
+const UNAVAILABLE =
+  "The assistant is not available just now. You can search every test on the compare page.";
+const DAY_FULL =
+  "The assistant has reached its limit for today. You can search every test on the compare page.";
+const SUPPORT_NOTE =
+  "I have not looked for any tests, because talking to someone matters more right now. You can come back to this chat at any time.";
+
+/** Faults that a visitor's next try can get past. */
+const PASSING: ReadonlySet<ClaudeFailure> = new Set([
+  "rate_limited",
+  "overloaded",
+  "timeout",
+  "network",
+  "service_error",
+]);
+
+const json = (
+  status: number,
+  message: string,
+  headers: Record<string, string> = {},
+) =>
+  Response.json(
+    { error: message },
+    { status, headers: { ...NO_STORE, ...headers } },
+  );
+
+const readCatalogue = catalogueReader<ListedTest>(SEARCH_COLUMNS);
 
 async function handle(request: Request): Promise<Response> {
-  // Public by design: 10 a minute and 30 an hour per address, 300 an hour
-  // in total. Fails closed, because every request that passes spends credits.
+  // Public by design: 10 a minute and 30 an hour per address, 300 an hour in
+  // total. Fails closed, because every request that passes spends credits.
   const rate = await sharedRateLimitSeries(request, ASSISTANT_RATE_RULES);
-  if (rate.outcome === "unavailable")
-    return json(503, "The assistant is busy. Please try again shortly.");
+  if (rate.outcome === "unavailable") return json(503, BUSY);
   if (rate.outcome === "limited") {
     const windowSeconds = rate.rule.windowSeconds ?? 60;
-    const limited = json(
+    return json(
       429,
       windowSeconds > 60
         ? "The assistant has reached its hourly limit. Please try again later."
         : "You're sending messages quickly. Please wait a minute.",
+      {
+        "Retry-After": String(secondsLeftInWindow(Date.now(), windowSeconds)),
+      },
     );
-    limited.headers.set(
-      "Retry-After",
-      String(secondsLeftInWindow(Date.now(), windowSeconds)),
-    );
-    return limited;
   }
 
-  const apiKey = process.env["LOVABLE_API_KEY"];
-  const chatSigningSecret = process.env["CHAT_SIGNING_SECRET"];
-  if (!apiKey || !chatSigningSecret)
+  const url = process.env["SUPABASE_URL"];
+  const serviceKey = process.env["SUPABASE_SERVICE_ROLE_KEY"];
+  const catalogueKey =
+    process.env["SUPABASE_PUBLISHABLE_KEY"] ?? process.env["SUPABASE_ANON_KEY"];
+  const signingSecret = process.env["CHAT_SIGNING_SECRET"];
+  if (!url || !serviceKey || !catalogueKey || !signingSecret)
     return json(500, "The assistant is not configured.");
 
   const declared = Number(request.headers.get("content-length") ?? "0");
@@ -113,9 +118,9 @@ async function handle(request: Request): Promise<Response> {
   }
   const sanitised = await sanitiseSignedHistory(
     typeof body === "object" && body !== null && "messages" in body
-      ? (body as { messages: unknown }).messages
+      ? body.messages
       : null,
-    chatSigningSecret,
+    signingSecret,
   );
   if ("error" in sanitised) {
     console.warn(
@@ -125,121 +130,69 @@ async function handle(request: Request): Promise<Response> {
         reason: sanitised.reason,
       }),
     );
-    const response = json(400, "Invalid request.");
-    response.headers.set("X-Chat-Restart", "true");
-    return response;
+    return json(400, "Invalid request.", { "X-Chat-Restart": "true" });
   }
-  const messages = sanitised.messages;
+  const question = latestQuestion(sanitised.messages);
+  if (!question?.trim()) return json(400, "Invalid request.");
 
-  const db = catalogueClient();
-  const runIdFetch = createLovableAiGatewayRunIdFetch();
-  const provider = createOpenAI({
-    baseURL: "https://ai.gateway.lovable.dev/v1",
-    apiKey,
-    headers: {
-      "Lovable-API-Key": apiKey,
-      "X-Lovable-AIG-SDK": "vercel-ai-sdk",
-    },
-    fetch: runIdFetch.fetch,
-  });
-
-  const result = streamText({
-    model: provider.responses(ASSISTANT_MODEL),
-    instructions: ASSISTANT_INSTRUCTIONS,
-    messages: await convertToModelMessages(messages),
-    abortSignal: request.signal,
-    maxRetries: 0,
-    stopWhen: isStepCount(4),
-    tools: {
-      search_tests: tool({
-        description:
-          "Search the live myhealth checkup catalogue by test name or biomarker. Returns up to 8 active tests, cheapest first.",
-        inputSchema: z.object({
-          query: z
-            .string()
-            .describe("Test name or biomarker, e.g. 'thyroid' or 'ferritin'"),
-          provider_id: z
-            .string()
-            .nullable()
-            .describe("Optional provider id such as 'medichecks', or null"),
-        }),
-        execute: async ({ query, provider_id }) => {
-          if (!db) return { error: "Catalogue unavailable" };
-          const term = query
-            .replace(/[%,()]/g, " ")
-            .trim()
-            .slice(0, 80);
-          if (!term) return { tests: [] };
-          let q = db
-            .from("unified_provider_tests")
-            .select(
-              "id, provider_id, provider_name, test_name, price, biomarkers_list, biomarker_count, turnaround_days_text, sample_type, updated_at",
-            )
-            .ilike("test_name", `%${term}%`)
-            .eq("is_addon", false)
-            .gt("price", 0)
-            .neq("provider_id", "thriva")
-            .order("price")
-            .limit(24);
-          if (provider_id) q = q.eq("provider_id", provider_id);
-          const { data, error } = await q.returns<AssistantTestRow[]>();
-          if (error) return { error: "Search failed" };
-          const seen = new Set<string>();
-          const found = (data ?? [])
-            .filter((r) => r.id && !seen.has(r.id) && seen.add(r.id))
-            .slice(0, 8);
-          const pricing = await fetchViewPricing(
-            found.map((r) => String(r.id)),
-          );
-          const tests = found.map((r) => ({
-            id: r.id,
-            providerId: r.provider_id,
-            provider: r.provider_name,
-            name: r.test_name,
-            priceGbp: r.price,
-            // Every way to give the sample, cheapest first.
-            collectionPrices: (
-              pricing.get(String(r.id))?.collection_routes ?? []
-            ).map((offer) => ({
-              route: offer.label,
-              wholePriceGbp: offer.total,
-              isLowestPrice: offer.cost === "from",
-              note: r.price == null ? null : routeNote(offer, r.price),
-            })),
-            biomarkers: Array.isArray(r.biomarkers_list)
-              ? r.biomarkers_list.slice(0, 40)
-              : [],
-            biomarkerCount: r.biomarker_count,
-            turnaround: r.turnaround_days_text,
-            sampleType: sampleTypeLabel(r.sample_type),
-            updatedAt: r.updated_at,
-          }));
-          return { tests };
-        },
-      }),
-    },
-    providerOptions: {
-      openai: {
-        forceReasoning: true,
-        reasoningEffort: "low",
-        reasoningSummary: "auto",
-        store: false,
-        include: ["reasoning.encrypted_content"],
-      },
-    },
-  });
-
-  return withLovableAiGatewayRunIdHeader(
+  const leaving = new AbortController();
+  request.signal.addEventListener("abort", () => leaving.abort());
+  const respond = (chunks: AsyncGenerator<UIMessageChunk, void, void>) =>
     createUIMessageStreamResponse({
-      stream: result
-        .toUIMessageStream({
-          originalMessages: messages,
-          generateMessageId: () => crypto.randomUUID(),
-          sendReasoning: false,
-        })
-        .pipeThrough(signAssistantStream(chatSigningSecret)),
-    }),
-    runIdFetch,
+      headers: NO_STORE,
+      stream: toStream(chunks, () => leaving.abort()).pipeThrough(
+        signAssistantStream(signingSecret),
+      ),
+    });
+  if (urgentAdvice(question)?.level === "crisis")
+    return respond(fixedReply(SUPPORT_NOTE));
+
+  const access = resolveClaudeAccess((name) => process.env[name]);
+  const store = { url, serviceKey };
+  const context = {
+    jobType: ASSISTANT,
+    promptVersion: ASSISTANT_PROMPT_VERSION,
+  };
+  const [pause, repliesToday] = await Promise.all([
+    access ? readAiPause(store, access.route) : null,
+    countAiCalls(store, ASSISTANT, new Date(Date.now() - DAY_MS)),
+  ]);
+  // The hourly cap above still holds when the count cannot be read.
+  if (repliesToday !== null && repliesToday >= DAILY_REPLIES) {
+    await writeAiLog(store, aiSkippedRow(context, AI_CEILING_REACHED, 0));
+    return json(503, DAY_FULL);
+  }
+  if (pause) {
+    await writeAiLog(store, aiSkippedRow(context, AI_PAUSED, 0, pause.failure));
+    return json(
+      503,
+      pause.failure && PASSING.has(pause.failure) ? BUSY : UNAVAILABLE,
+    );
+  }
+
+  const reply = await startReply(toConversation(sanitised.messages), {
+    access,
+    search: (input) =>
+      searchTests(input, () => readCatalogue({ url, key: catalogueKey })),
+    log: async (result, metadata) => {
+      await Promise.all([
+        writeAiLog(store, aiCallRow({ ...context, metadata }, result)),
+        registerPromptVersion(store, {
+          promptKey: ASSISTANT,
+          version: ASSISTANT_PROMPT_VERSION,
+          jobType: ASSISTANT,
+          content: ASSISTANT_INSTRUCTIONS,
+        }),
+      ]);
+    },
+    signal: leaving.signal,
+  });
+  if (reply.ok) return respond(reply.chunks);
+  const wait = claudePauseSeconds(reply.failure, reply.retryAfterSeconds);
+  return json(
+    503,
+    PASSING.has(reply.failure) ? BUSY : UNAVAILABLE,
+    wait > 0 ? { "Retry-After": String(wait) } : {},
   );
 }
 

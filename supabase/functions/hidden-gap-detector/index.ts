@@ -1,289 +1,158 @@
-import "https://deno.land/x/xhr@0.1.0/mod.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+// The hidden gap detector (public): which areas of health a person's usual
+// checks may leave out, the free NHS checks for their age, and listed tests.
+//
+// rules.ts always has an answer ready. Claude Haiku 5.5 then chooses which
+// areas come first and words the reasons, inside about eight seconds: the
+// facts are fixed, so the fastest model fits. When it does not answer, the
+// visitor gets the rule-based answer.
+//
+// Open to visitors who are not signed in, on the test finder's limits. A
+// sign-in check was added on 30/09/2026 to cap spending, before those limits
+// existed. Public accounts closed on 08/12/2026, so it left the tool unusable.
+import { createClient } from "npm:@supabase/supabase-js@2.51.0";
+import { readAiPause } from "../_shared/ai-log.ts";
+import { catalogueReader } from "../_shared/catalogue.ts";
+import { CLAUDE_HAIKU, resolveClaudeAccess } from "../_shared/claude.ts";
+import { corsHeaders } from "../_shared/cors.ts";
+import { removeIdentifiers, urgentAdvice } from "../_shared/health-text.ts";
 import { canUsePersonalHealthRecordHistory } from "../_shared/personal-health-records.ts";
 import {
-  buildUserMessage,
-  MEDICAL_DISCLAIMER,
-  SYSTEM_MESSAGE,
-  validateGapRequest,
-} from "./validate.ts";
+  reservePaidCall,
+  visitorLimitReached,
+} from "../_shared/public-ai-limits.ts";
+import { askClaudeForVisitor } from "../_shared/public-ai.ts";
+import { ipRateKey } from "../_shared/rate-limit.ts";
+import { invalidJsonResponse, readJsonBody } from "../_shared/request-body.ts";
+import { signedInUserId } from "../_shared/signed-in-user.ts";
+import {
+  CATALOGUE_COLUMNS,
+  type CatalogueTest,
+} from "../_shared/test-match.ts";
+import {
+  GAP_DETECTOR,
+  GAP_PROMPT_VERSION,
+  GAP_SCHEMA,
+  GAP_SYSTEM,
+  gapMessage,
+  gapResponse,
+  gapSupportResponse,
+  readGapAnswer,
+} from "./analysis.ts";
+import { gapAreas } from "./rules.ts";
+import { validateGapRequest, type GapProfile } from "./validate.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
+const LIMIT_MESSAGES = {
+  minute: "You have sent a few requests quickly. Please wait a minute.",
+  day: "You have reached today's limit for this tool. Please try again tomorrow.",
 };
 
-const supabase = createClient(
-  Deno.env.get("SUPABASE_URL") ?? "",
-  Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ??
-    Deno.env.get("SUPABASE_ANON_KEY") ??
-    "",
-);
+const readCatalogue = catalogueReader<CatalogueTest>(CATALOGUE_COLUMNS);
 
-const RATE_LIMIT_MAX = 5; // per IP per window
-const RATE_LIMIT_WINDOW_MIN = 10;
-
-interface AvailableTest {
-  test_name: string;
-  provider_id: string;
-  price: number | null;
-  category: string | null;
-}
-
-interface GapRecommendation {
-  testName?: string;
-  price?: number | null;
-}
-
-interface Gap {
-  recommendedTests?: GapRecommendation[];
-}
-
-interface GapResult {
-  medicalDisclaimer?: string;
-  coverageScore: number;
-  gaps?: Gap[];
-}
-
-const json = (payload: unknown, status: number) =>
-  new Response(JSON.stringify(payload), {
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: {
+      ...corsHeaders,
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+    },
   });
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
-  }
+  if (req.method === "OPTIONS")
+    return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+
+  const body = await readJsonBody(req);
+  if (!body.ok) return invalidJsonResponse(corsHeaders);
+  const checked = validateGapRequest(body.value);
+  if (!checked.ok) return json({ error: checked.error }, 400);
+
+  const startedAt = Date.now();
+  const url = Deno.env.get("SUPABASE_URL") ?? "";
+  const anonKey =
+    Deno.env.get("SUPABASE_ANON_KEY") ??
+    Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ??
+    "";
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  if (!url || !anonKey || !serviceKey)
+    return json({ error: "The tool is not configured." }, 500);
+
+  const db = createClient(url, serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const store = { url, serviceKey };
 
   try {
-    let body: unknown;
-    try {
-      body = await req.json();
-    } catch {
-      return json({ error: "Invalid request" }, 400);
-    }
+    const limit = await visitorLimitReached(
+      db,
+      GAP_DETECTOR,
+      await ipRateKey(req.headers, serviceKey),
+    );
+    if (limit) return json({ error: LIMIT_MESSAGES[limit] }, 429);
 
-    // Derive user id ONLY from a verified JWT; never trust a client-supplied id.
-    let verifiedUserId: string | null = null;
-    const authHeader = req.headers.get("Authorization") ?? "";
-    if (authHeader.toLowerCase().startsWith("bearer ")) {
-      const token = authHeader.slice(7).trim();
-      if (token) {
-        try {
-          const { data: userData, error: userErr } =
-            await supabase.auth.getUser(token);
-          if (!userErr && userData?.user?.id) {
-            verifiedUserId = userData.user.id;
-          }
-        } catch (e) {
-          console.warn("hidden-gap-detector: failed to verify JWT", e);
-        }
-      }
-    }
+    const profile: GapProfile = {
+      ...checked.profile,
+      conditions: removeIdentifiers(checked.profile.conditions).text,
+    };
+    if (urgentAdvice(profile.conditions)?.level === "crisis")
+      return json(gapSupportResponse(profile));
 
-    // Paid AI calls are restricted to signed-in users so anonymous callers cannot spend credits.
-    if (!verifiedUserId) {
-      return new Response(
-        JSON.stringify({ error: "Please sign in to run the gap analysis." }),
-        {
-          status: 401,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        },
-      );
-    }
-
-    // No key, no analysis: say so plainly instead of failing with a 500.
-    const openAIApiKey = Deno.env.get("OPENAI_API_KEY");
-    if (!openAIApiKey)
-      return json({ error: "AI analysis is unavailable" }, 503);
-
-    // Age 18 to 100, gender and lifestyle from fixed lists (validate.ts).
-    const validation = validateGapRequest(body);
-    if (!validation.ok) return json({ error: validation.error }, 400);
-    const profile = validation.profile;
-
-    // Per-user rate limit on the paid OpenAI endpoint, keyed on the verified
-    // user ID. Forwarding headers are caller-controlled and cannot be trusted.
-    const ip = `user:${verifiedUserId}`;
-    const windowStart = new Date(
-      Date.now() - RATE_LIMIT_WINDOW_MIN * 60_000,
-    ).toISOString();
-    const { count: recentCount } = await supabase
-      .from("api_rate_limits")
-      .select("*", { count: "exact", head: true })
-      .eq("client_key", ip)
-      .eq("endpoint", "hidden-gap-detector")
-      .gte("window_start", windowStart);
-    if ((recentCount ?? 0) >= RATE_LIMIT_MAX) {
-      return new Response(
-        JSON.stringify({
-          error: "Too many requests. Please try again shortly.",
-        }),
-        {
-          status: 429,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        },
-      );
-    }
-    await supabase.from("api_rate_limits").insert({
-      client_key: ip,
-      endpoint: "hidden-gap-detector",
-      window_start: new Date().toISOString(),
-      request_count: 1,
+    const access = resolveClaudeAccess((name) => Deno.env.get(name));
+    const [tests, userId, pause] = await Promise.all([
+      readCatalogue({ url, key: serviceKey }),
+      signedInUserId(url, anonKey, req),
+      access ? readAiPause(store, access.route) : null,
+    ]);
+    const areas = gapAreas(profile, tests);
+    const answer = await askClaudeForVisitor({
+      store,
+      access,
+      pause,
+      reserve: () => reservePaidCall(db),
+      startedAt,
+      log: {
+        jobType: GAP_DETECTOR,
+        promptVersion: GAP_PROMPT_VERSION,
+        userId,
+        metadata: { areas_offered: areas.length },
+      },
+      ask: {
+        model: CLAUDE_HAIKU,
+        system: GAP_SYSTEM,
+        user: gapMessage(profile, areas),
+        schema: GAP_SCHEMA,
+        effort: "low",
+        maxTokens: 2_000,
+        parse: readGapAnswer(areas),
+      },
+      describe: ({ choices, dropped, replaced }) => ({
+        areas_chosen: choices.length,
+        picks_dropped: dropped,
+        texts_replaced: replaced,
+      }),
     });
+    const result = gapResponse(profile, areas, answer);
 
-    // Fetch available tests from trusted providers
-    const { data: availableTests, error: testsError } = await supabase
-      .from("provider_tests")
-      .select("test_name, provider_id, price, category, description, is_active")
-      .eq("is_active", true)
-      .in("provider_id", ["medichecks", "lola-health", "goodbody-clinic"]);
-
-    if (testsError) {
-      console.error("Error fetching tests:", testsError);
-      throw new Error("Unable to fetch available tests");
-    }
-
-    const testsByCategory = (availableTests ?? []).reduce<
-      Record<
-        string,
-        Array<{ name: string; provider: string; price: number | null }>
-      >
-    >((acc, test: AvailableTest) => {
-      const cat = test.category ?? "General";
-      if (!acc[cat]) acc[cat] = [];
-      const providerNames: Record<string, string> = {
-        medichecks: "Medichecks",
-        "lola-health": "Lola Health",
-        "goodbody-clinic": "GoodBody Clinic",
-      };
-      acc[cat].push({
-        name: test.test_name,
-        provider: providerNames[test.provider_id] ?? test.provider_id,
-        price: test.price,
+    if (canUsePersonalHealthRecordHistory(userId)) {
+      await db.from("health_queries").insert({
+        user_id: userId,
+        query_text: `Hidden gap detector: ${profile.conditions || "no conditions given"}`,
+        age: profile.age,
+        gender: profile.gender,
+        ai_response: result,
       });
-      return acc;
-    }, {});
-
-    const availableTestsForPrompt = (availableTests ?? [])
-      .slice(0, 80)
-      .map((t: AvailableTest) => {
-        const providerNames: Record<string, string> = {
-          medichecks: "Medichecks",
-          "lola-health": "Lola Health",
-          "goodbody-clinic": "GoodBody Clinic",
-        };
-        return `- ${t.test_name} (${providerNames[t.provider_id] ?? t.provider_id}, £${t.price ?? "TBC"}, category: ${t.category ?? "General"})`;
-      })
-      .join("\n");
-
-    const response = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${openAIApiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "gpt-4o-mini",
-        messages: [
-          // The system message is a constant; the profile is user-role data.
-          { role: "system", content: SYSTEM_MESSAGE },
-          {
-            role: "user",
-            content: buildUserMessage(profile, availableTestsForPrompt),
-          },
-        ],
-        max_tokens: 2000,
-        temperature: 0.2,
-        response_format: { type: "json_object" },
-      }),
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error("OpenAI API error:", errorText);
-      throw new Error(`OpenAI API error: ${response.status}`);
     }
 
-    const aiResponse = await response.json();
-    const content = aiResponse.choices[0].message.content;
-
-    let result: GapResult;
-    try {
-      result = JSON.parse(content) as GapResult;
-    } catch (parseError) {
-      // The reply is derived from the caller's health answers: never log it.
-      console.error("Failed to parse AI response: invalid JSON");
-      throw new Error("Failed to parse AI response");
-    }
-
-    // Validate and sanitise the disclaimer
-    if (
-      !result.medicalDisclaimer?.includes("not") &&
-      !result.medicalDisclaimer?.includes("advice")
-    ) {
-      result.medicalDisclaimer = MEDICAL_DISCLAIMER;
-    }
-
-    // Clamp coverage score
-    if (typeof result.coverageScore === "number") {
-      result.coverageScore = Math.max(0, Math.min(100, result.coverageScore));
-    } else {
-      result.coverageScore = 0;
-    }
-
-    // Enrich with actual prices from DB where possible
-    if (Array.isArray(result.gaps)) {
-      result.gaps = result.gaps.map((gap) => ({
-        ...gap,
-        recommendedTests: (gap.recommendedTests ?? []).map((rec) => {
-          const recommendationName = rec.testName
-            ?.toLowerCase()
-            .substring(0, 20);
-          const dbTest = recommendationName
-            ? (availableTests ?? []).find((t: AvailableTest) =>
-                t.test_name.toLowerCase().includes(recommendationName),
-              )
-            : undefined;
-          return {
-            ...rec,
-            price: dbTest?.price ?? rec.price ?? null,
-          };
-        }),
-      }));
-    }
-
-    // Stage 2 only: stage 1 answers are stateless and write no health query.
-    if (canUsePersonalHealthRecordHistory(verifiedUserId)) {
-      try {
-        await supabase.from("health_queries").insert({
-          user_id: verifiedUserId,
-          query_text: `Hidden Gap Detector: age:${profile.age} gender:${profile.gender} lifestyle:${profile.lifestyle ?? "unknown"}`,
-          age: profile.age,
-          gender: profile.gender,
-          ai_response: result,
-        });
-      } catch (storageError) {
-        console.error("Failed to store gap analysis:", storageError);
-      }
-    }
-
-    return new Response(JSON.stringify(result), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return json(result);
   } catch (error) {
-    console.error("Error in hidden-gap-detector:", error);
-    return new Response(
-      JSON.stringify({
-        error: "Unable to run gap analysis at this time. Please try again.",
-        medicalDisclaimer: MEDICAL_DISCLAIMER,
-      }),
-      {
-        status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      },
+    console.error(
+      `[${GAP_DETECTOR}] failed:`,
+      error instanceof Error ? error.message : "unknown error",
+    );
+    return json(
+      { error: "The tool could not run just now. Please try again." },
+      503,
     );
   }
 });

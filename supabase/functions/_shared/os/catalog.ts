@@ -224,15 +224,25 @@ export const OS_PLUGINS: readonly OsPluginDefinition[] = [
     category: "platform",
     kind: "service",
     summary:
-      "Writes a short summary of the dashboard's figures. Every number it states must match a figure on the dashboard, or the dashboard drops that line.",
+      "Writes a short summary of the dashboard's figures when you ask for one. Every number it states must match a figure on the dashboard, or the dashboard drops that line.",
     secretGroups: [
       {
-        label: "Anthropic API",
+        label: "Lovable AI",
+        secrets: [
+          {
+            key: "LOVABLE_API_KEY",
+            label: "Lovable API key",
+            help: "Lovable sets this for the project, so there is nothing to add. Briefings use the workspace's AI credits.",
+          },
+        ],
+      },
+      {
+        label: "Your own Anthropic account",
         secrets: [
           {
             key: "ANTHROPIC_API_KEY",
             label: "Anthropic API key",
-            help: "console.anthropic.com, API keys.",
+            help: "Optional. console.anthropic.com, API keys. When it is set, briefings are billed to that account in place of Lovable.",
           },
         ],
       },
@@ -242,7 +252,7 @@ export const OS_PLUGINS: readonly OsPluginDefinition[] = [
     datasets: [],
     docsUrl: "https://docs.claude.com/en/api/overview",
     limitations: [
-      "Without a key the dashboard shows rule-based insights only.",
+      "A briefing is written only when you ask for one, and is shown for 6 hours. Without one the Command centre shows rule-based insights.",
     ],
     privacy:
       "Sends aggregated dashboard figures only. No visitor or customer data.",

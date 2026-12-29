@@ -171,8 +171,9 @@ export default function BloodTestAnalysisPage() {
             </h1>
             <p className="text-lg text-muted-foreground max-w-2xl mx-auto mb-8">
               Enter your biomarker readings and receive instant, AI-powered
-              explanations of what they mean. Your readings are used for this
-              analysis and are not saved to your account.
+              explanations of what they mean. We send your readings to an AI
+              service (Gemini, made by Google) through Lovable for this analysis
+              and do not save them to your account.
             </p>
 
             {/* Medical Disclaimer Banner */}
@@ -201,8 +202,9 @@ export default function BloodTestAnalysisPage() {
                 <CardContent className="text-center space-y-4">
                   <p className="text-muted-foreground">
                     Please sign in to use the AI blood test analysis feature.
-                    Your readings are used for this analysis and are not saved
-                    to your account.
+                    We send your readings to an AI service (Gemini, made by
+                    Google) through Lovable for this analysis and do not save
+                    them to your account.
                   </p>
                   <p className="text-muted-foreground">
                     Public account access is temporarily unavailable.

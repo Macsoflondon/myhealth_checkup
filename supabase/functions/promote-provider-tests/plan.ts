@@ -112,7 +112,7 @@ function parseTurnaroundDays(text: string | null): number | null {
 export const referenceOf = (listing: ListingRef): string =>
   listing.provider_test_id || listing.id;
 
-function mappingFor(listing: Listing, masterId: string): MappingWrite {
+export function mappingFor(listing: Listing, masterId: string): MappingWrite {
   return {
     provider_id: listing.provider_id,
     test_master_id: masterId,

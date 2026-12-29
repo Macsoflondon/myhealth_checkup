@@ -1,9 +1,5 @@
 import { assertEquals } from "jsr:@std/assert@1.0.19";
-import {
-  buildUserMessage,
-  SYSTEM_MESSAGE,
-  validateGapRequest,
-} from "./validate.ts";
+import { validateGapRequest } from "./validate.ts";
 
 const base = { age: 42, gender: "female" };
 
@@ -101,27 +97,4 @@ Deno.test("last check-up and conditions are bounded", () => {
   assertEquals(long.ok && /[<>"{}`]/.test(long.profile.conditions), false);
   assertEquals(validateGapRequest(null).ok, false);
   assertEquals(validateGapRequest([base]).ok, false);
-});
-
-Deno.test("the system message holds no request data", () => {
-  const result = validateGapRequest({
-    age: 67,
-    gender: "other",
-    lifestyle: "lightly-active",
-    existingConditions: "UNIQUE-CONDITION-MARKER",
-  });
-  if (!result.ok) throw new Error("expected a valid profile");
-  const user = buildUserMessage(
-    result.profile,
-    "- UNIQUE-TEST-MARKER (Lab, £1)",
-  );
-  for (const marker of [
-    "67",
-    "lightly-active",
-    "UNIQUE-CONDITION-MARKER",
-    "UNIQUE-TEST-MARKER",
-  ]) {
-    assertEquals(SYSTEM_MESSAGE.includes(marker), false, marker);
-    assertEquals(user.includes(marker), true, marker);
-  }
 });

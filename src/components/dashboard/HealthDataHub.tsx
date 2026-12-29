@@ -224,16 +224,15 @@ export const HealthDataHub = () => {
                   Hidden gap detector
                 </h3>
                 <p className="text-muted-foreground mb-4">
-                  Discover which preventive health screenings you may be
-                  missing. Our AI analyses your profile against NHS guidelines
-                  to identify unchecked areas before problems become symptoms.
+                  See which free checks the NHS offers at your age, and which
+                  areas a usual health check often leaves out.
                 </p>
                 <Button
                   asChild
                   className="bg-brand-turquoise hover:bg-brand-turquoise/90"
                 >
                   <Link to="/hidden-gap-detector">
-                    Detect My Health Gaps
+                    Show my gaps
                     <ArrowRight className="ml-2 h-4 w-4" />
                   </Link>
                 </Button>

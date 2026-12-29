@@ -6,23 +6,39 @@
 // - sync (admin or the hourly cron): pulls each ready plugin's API into
 //   os_plugin_snapshots and logs the attempt in os_plugin_sync_log.
 // - test (admin): one cheap authenticated call for one plugin.
-// - brief (admin): the AI briefing, number-checked against the facts sent.
+// - brief (admin, on a button press): writes the AI briefing, checks its
+//   numbers against the facts sent and stores it for the page to read.
 //
 // verify_jwt is off in config.toml because lib/auth.ts does its own checks:
 // the service role key for the cron, or an admin with an MFA session.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";
 import { getOsPlugin, OS_PLUGINS } from "../_shared/os/catalog.ts";
-import type {
-  OsStatusResponse,
-  OsSyncResponse,
+import {
+  OS_BRIEF_PLUGIN,
+  osBriefDataset,
+  type OsStatusResponse,
+  type OsStoredBrief,
+  type OsSyncResponse,
 } from "../_shared/os/contract.ts";
+import {
+  aiCallRow,
+  registerPromptVersion,
+  writeAiLog,
+} from "../_shared/ai-log.ts";
+import { resolveClaudeAccess } from "../_shared/claude.ts";
 import { internalErrorResponse } from "../_shared/errors.ts";
 import { getAdapter } from "./adapters/index.ts";
 import {
+  BRIEF_JOB,
+  BRIEF_PROMPT_VERSION,
+  BRIEF_SYSTEM,
   type BriefInput,
   BriefInputError,
+  isBriefRange,
+  isTooSoon,
   parseBriefRequest,
-  testAnthropicKey,
+  readStoredBrief,
+  testClaude,
   unavailableBrief,
   writeBrief,
 } from "./brief.ts";
@@ -42,7 +58,6 @@ import { withInvocationLog } from "../_shared/invocation-log.ts";
 const ACTIONS = ["status", "sync", "test", "brief"] as const;
 type Action = (typeof ACTIONS)[number];
 
-const AI_PLUGIN_ID = "ai_briefing";
 const MAX_BODY_CHARS = 200_000;
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -62,142 +77,213 @@ function serviceDb() {
 
 Deno.serve(
   withInvocationLog("os-plugins", async (req) => {
-  if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
-  }
-  if (req.method !== "POST") {
-    return json({ error: "Use POST." }, 405);
-  }
-
-  try {
-    const auth = await authenticate(req);
-    if (!auth.ok) return auth.response;
-    const { caller } = auth;
-
-    const raw = await req.text();
-    if (raw.length > MAX_BODY_CHARS) {
-      return json({ error: "The request is too large." }, 413);
+    if (req.method === "OPTIONS") {
+      return new Response("ok", { headers: corsHeaders });
     }
-    let body: unknown;
+    if (req.method !== "POST") {
+      return json({ error: "Use POST." }, 405);
+    }
+
     try {
-      body = raw.trim() === "" ? {} : JSON.parse(raw);
-    } catch {
-      return json({ error: "The request body must be JSON." }, 400);
-    }
-    if (!isRecord(body) || typeof body.action !== "string") {
-      return json({ error: "Say which action to run." }, 400);
-    }
-    if (!(ACTIONS as readonly string[]).includes(body.action)) {
-      const name = body.action.slice(0, 40);
-      return json({ error: `Unknown action "${name}".` }, 400);
-    }
-    const action = body.action as Action;
-    if (caller.kind === "service" && action !== "sync") {
-      return json({ error: "The service key may only run sync." }, 403);
-    }
+      const auth = await authenticate(req);
+      if (!auth.ok) return auth.response;
+      const { caller } = auth;
 
-    const runtime = await createRuntime(serviceDb());
-
-    switch (action) {
-      case "status": {
-        const plugins = OS_PLUGINS.filter(
-          (p) => p.kind === "sync" || p.kind === "service",
-        );
-        const states = await Promise.all(
-          plugins.map((p) => pluginState(runtime, p)),
-        );
-        const ai = states.find((s) => s.plugin.id === AI_PLUGIN_ID);
-        const response: OsStatusResponse = {
-          plugins: states.map(toStatus),
-          ai_available: Boolean(ai && ai.enabled && ai.readiness.ready),
-          checked_at: new Date().toISOString(),
-        };
-        return json(response);
+      const raw = await req.text();
+      if (raw.length > MAX_BODY_CHARS) {
+        return json({ error: "The request is too large." }, 413);
+      }
+      let body: unknown;
+      try {
+        body = raw.trim() === "" ? {} : JSON.parse(raw);
+      } catch {
+        return json({ error: "The request body must be JSON." }, 400);
+      }
+      if (!isRecord(body) || typeof body.action !== "string") {
+        return json({ error: "Say which action to run." }, 400);
+      }
+      if (!(ACTIONS as readonly string[]).includes(body.action)) {
+        const name = body.action.slice(0, 40);
+        return json({ error: `Unknown action "${name}".` }, 400);
+      }
+      const action = body.action as Action;
+      if (caller.kind === "service" && action !== "sync") {
+        return json({ error: "The service key may only run sync." }, 403);
       }
 
-      case "sync": {
-        let pluginIds: string[] | undefined;
-        if (body.plugins !== undefined && body.plugins !== null) {
-          if (
-            !Array.isArray(body.plugins) ||
-            !body.plugins.every((p) => typeof p === "string")
-          ) {
+      const runtime = await createRuntime(serviceDb());
+
+      switch (action) {
+        case "status": {
+          const plugins = OS_PLUGINS.filter(
+            (p) => p.kind === "sync" || p.kind === "service",
+          );
+          const states = await Promise.all(
+            plugins.map((p) => pluginState(runtime, p)),
+          );
+          const ai = states.find((s) => s.plugin.id === OS_BRIEF_PLUGIN);
+          const response: OsStatusResponse = {
+            plugins: states.map(toStatus),
+            ai_available: Boolean(ai && ai.enabled && ai.readiness.ready),
+            checked_at: new Date().toISOString(),
+          };
+          return json(response);
+        }
+
+        case "sync": {
+          let pluginIds: string[] | undefined;
+          if (body.plugins !== undefined && body.plugins !== null) {
+            if (
+              !Array.isArray(body.plugins) ||
+              !body.plugins.every((p) => typeof p === "string")
+            ) {
+              return json(
+                { error: "plugins must be a list of plugin ids." },
+                400,
+              );
+            }
+            pluginIds = body.plugins as string[];
+          }
+          // The trigger follows the caller, whatever the body says.
+          const trigger = caller.kind === "service" ? "cron" : "manual";
+          const response: OsSyncResponse = {
+            results: await runSync(runtime, pluginIds, trigger),
+          };
+          return json(response);
+        }
+
+        case "test": {
+          const id = typeof body.plugin === "string" ? body.plugin : "";
+          if (id === OS_BRIEF_PLUGIN) {
+            const plugin = getOsPlugin(OS_BRIEF_PLUGIN);
+            if (!plugin) return json({ error: "Unknown plugin." }, 400);
             return json(
-              { error: "plugins must be a list of plugin ids." },
+              await runTest(runtime, plugin, (state) =>
+                testClaude(
+                  resolveClaudeAccess((name) => state.secrets.values[name]),
+                ),
+              ),
+            );
+          }
+          const plugin = syncPlugins().find((p) => p.id === id);
+          const adapter = plugin ? getAdapter(plugin.id) : undefined;
+          if (!plugin || !adapter) {
+            return json({ error: "Unknown plugin." }, 400);
+          }
+          return json(
+            await runTest(runtime, plugin, (_state, ctx) => adapter.test(ctx)),
+          );
+        }
+
+        case "brief": {
+          // The page before 29/12/2026 asked on every visit and sent no range.
+          const { range } = body;
+          if (!isBriefRange(range)) {
+            return json(
+              unavailableBrief(
+                "This page is out of date. Reload it to ask for a briefing.",
+              ),
+            );
+          }
+          let input: BriefInput;
+          try {
+            input = parseBriefRequest(body);
+          } catch (e) {
+            if (e instanceof BriefInputError) {
+              return json({ error: e.message }, 400);
+            }
+            throw e;
+          }
+          const { facts } = input;
+          if (facts.length === 0) {
+            return json(
+              { error: "There are no figures to summarise yet." },
               400,
             );
           }
-          pluginIds = body.plugins as string[];
-        }
-        // The trigger follows the caller, whatever the body says.
-        const trigger = caller.kind === "service" ? "cron" : "manual";
-        const response: OsSyncResponse = {
-          results: await runSync(runtime, pluginIds, trigger),
-        };
-        return json(response);
-      }
-
-      case "test": {
-        const id = typeof body.plugin === "string" ? body.plugin : "";
-        if (id === AI_PLUGIN_ID) {
-          const plugin = getOsPlugin(AI_PLUGIN_ID);
-          if (!plugin) return json({ error: "Unknown plugin." }, 400);
-          return json(
-            await runTest(runtime, plugin, (state) =>
-              testAnthropicKey(state.secrets.values.ANTHROPIC_API_KEY ?? ""),
-            ),
-          );
-        }
-        const plugin = syncPlugins().find((p) => p.id === id);
-        const adapter = plugin ? getAdapter(plugin.id) : undefined;
-        if (!plugin || !adapter) {
-          return json({ error: "Unknown plugin." }, 400);
-        }
-        return json(
-          await runTest(runtime, plugin, (_state, ctx) => adapter.test(ctx)),
-        );
-      }
-
-      case "brief": {
-        let input: BriefInput;
-        try {
-          input = parseBriefRequest(body);
-        } catch (e) {
-          if (e instanceof BriefInputError) {
-            return json({ error: e.message }, 400);
+          const plugin = getOsPlugin(OS_BRIEF_PLUGIN);
+          const state = plugin && (await pluginState(runtime, plugin));
+          if (!state?.enabled) {
+            return json({
+              brief: unavailableBrief(
+                "The AI briefing is turned off in Plugins.",
+              ),
+              facts,
+            } satisfies OsStoredBrief);
           }
-          throw e;
-        }
-        const plugin = getOsPlugin(AI_PLUGIN_ID);
-        if (!plugin) {
-          return json(unavailableBrief("The AI briefing is not set up."));
-        }
-        const state = await pluginState(runtime, plugin);
-        if (!state.enabled) {
-          return json(
-            unavailableBrief("The AI briefing is turned off in Plugins."),
-          );
-        }
-        const apiKey = state.secrets.values.ANTHROPIC_API_KEY;
-        if (!state.readiness.ready || !apiKey) {
-          return json(
-            unavailableBrief(
-              "No Anthropic API key is set. Add one in Plugins.",
-            ),
-          );
-        }
-        return json(await writeBrief(input, apiKey));
-      }
 
-      default:
-        return json({ error: "Unknown action." }, 400);
+          const key = {
+            plugin_id: OS_BRIEF_PLUGIN,
+            dataset: osBriefDataset(range),
+          };
+          const { data: row, error: readError } = await runtime.db
+            .from("os_plugin_snapshots")
+            .select("payload")
+            .match(key)
+            .maybeSingle();
+          // Without the last one there is no way to tell a repeat from a new
+          // request, and a repeat costs credits.
+          if (readError) {
+            throw new StoreReadError("Could not read the last briefing.");
+          }
+          const last = readStoredBrief(row?.payload);
+          if (last && isTooSoon(last)) return json(last);
+
+          const { brief, result } = await writeBrief(
+            input,
+            resolveClaudeAccess((name) => state.secrets.values[name]),
+          );
+          const store = {
+            url: Deno.env.get("SUPABASE_URL") ?? "",
+            serviceKey: Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
+          };
+          await Promise.all([
+            writeAiLog(
+              store,
+              aiCallRow(
+                {
+                  jobType: BRIEF_JOB,
+                  promptVersion: BRIEF_PROMPT_VERSION,
+                  userId: caller.kind === "admin" ? caller.userId : null,
+                  metadata: {
+                    range,
+                    facts: facts.length,
+                    points_dropped: brief.dropped,
+                  },
+                },
+                result,
+              ),
+            ),
+            registerPromptVersion(store, {
+              promptKey: BRIEF_JOB,
+              version: BRIEF_PROMPT_VERSION,
+              jobType: BRIEF_JOB,
+              content: BRIEF_SYSTEM,
+            }),
+          ]);
+          const written: OsStoredBrief = { brief, facts };
+          if (brief.mode === "ai") {
+            const { error } = await runtime.db
+              .from("os_plugin_snapshots")
+              .upsert(
+                { ...key, payload: written, fetched_at: brief.generated_at },
+                { onConflict: "plugin_id,dataset" },
+              );
+            if (error)
+              console.error("[os-plugins] the briefing was not stored");
+          }
+          return json(written);
+        }
+
+        default:
+          return json({ error: "Unknown action." }, 400);
+      }
+    } catch (e) {
+      if (e instanceof VaultReadError || e instanceof StoreReadError) {
+        console.error(`[${FUNCTION_NAME}] ${e.message}`);
+        return json({ error: e.message }, 502);
+      }
+      return internalErrorResponse(FUNCTION_NAME, e, corsHeaders);
     }
-  } catch (e) {
-    if (e instanceof VaultReadError || e instanceof StoreReadError) {
-      console.error(`[${FUNCTION_NAME}] ${e.message}`);
-      return json({ error: e.message }, 502);
-    }
-    return internalErrorResponse(FUNCTION_NAME, e, corsHeaders);
-  }
   }),
 );
