@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { TestDataTransformer } from "@/services/transformers/testDataTransformer";
 import type { CompareTestData } from "@/services/CompareService";
 import { logger } from "@/lib/logger";
+import { priceRows } from "@/lib/viewPricing";
 import { COMPARE_SELECT } from "@/services/queryBuilders/testQueryBuilder";
 import {
   getCanonicalCategoriesForSlug,
@@ -81,7 +82,9 @@ export function recommendedTestsQueryOptions(
         }
 
         if (popularData && popularData.length >= 4) {
-          return TestDataTransformer.transformMultiple(popularData);
+          return TestDataTransformer.transformMultiple(
+            await priceRows(popularData),
+          );
         }
 
         // Fallback: cheapest matching tests in the category
@@ -97,7 +100,9 @@ export function recommendedTestsQueryOptions(
           await fallbackQuery;
         if (fallbackError) {
           logger.error("Error fetching fallback tests:", fallbackError);
-          return TestDataTransformer.transformMultiple(popularData || []);
+          return TestDataTransformer.transformMultiple(
+            await priceRows(popularData ?? []),
+          );
         }
 
         const allTests = [...(popularData || []), ...(fallbackData || [])];
@@ -115,7 +120,7 @@ export function recommendedTestsQueryOptions(
         });
 
         return TestDataTransformer.transformMultiple(
-          diverseTests.slice(0, limit),
+          await priceRows(diverseTests.slice(0, limit)),
         );
       } catch (error) {
         logger.error("Error in useRecommendedTests:", error);

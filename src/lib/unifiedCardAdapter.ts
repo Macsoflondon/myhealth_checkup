@@ -57,10 +57,9 @@ export function toUnifiedCardProps(
     clinicVisitAvailable: test.clinic_visit_available ?? null,
 
     // A genuinely unpriced test must reach UniversalTestCard as null so it
-    // renders "POA" — defaulting to 0 here previously made it display the
-    // false claim "£0.00".
+    // says so. Defaulting to 0 here once made it display the false "£0.00".
     price: test.price ?? null,
-    priceFrom: !!test.price_from,
+    routes: test.collection_routes,
     markers: test.markers ?? [],
     url: test.url ?? undefined,
     testDetails: test,

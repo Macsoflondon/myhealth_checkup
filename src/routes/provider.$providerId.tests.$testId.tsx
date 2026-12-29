@@ -8,7 +8,7 @@ import {
 } from "@/constants/providers";
 import { buildTestHead, notFoundHead } from "@/lib/seo/route-head";
 import { fetchTestSeoSummary } from "@/lib/seo/test-seo.functions";
-import type { TestData } from "@/utils/testSlugLookup";
+import type { PricedTestData } from "@/utils/testSlugLookup";
 
 const ProviderTestDetailPage = lazy(
   () => import("@/pages/ProviderTestDetailPage"),
@@ -40,7 +40,7 @@ const loadTest = async (
   providerId: string,
   testId: string,
 ): Promise<
-  | { status: "found"; test: TestData }
+  | { status: "found"; test: PricedTestData }
   | { status: "missing" }
   | { status: "failed" }
 > => {

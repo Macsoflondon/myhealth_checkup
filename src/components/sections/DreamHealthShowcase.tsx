@@ -31,12 +31,7 @@ const toCardData = (t: PopularTest): ProviderTestCardData => ({
   url_verified: t.url_verified ?? null,
   biomarkers_list: (t.markers as any) ?? null,
   turnaround_days_text: t.turnaround_days_text ?? null,
-  base_price: t.base_price ?? null,
-  collection_options: (t.collection_options as any) ?? null,
-  total_expected_cost: t.total_expected_cost ?? null,
-  collection_fee_type: t.collection_fee_type ?? null,
-  collection_fee_amount: t.collection_fee_amount ?? null,
-  home_phlebotomy_cost: t.home_phlebotomy_cost ?? null,
+  collection_routes: t.collection_routes,
   image_url: resolveTestCardImage({
     providerId: t.provider_id,
     isAddon: t.is_addon,
@@ -62,11 +57,7 @@ const toUniversalTest = (t: PopularTest): UniversalTestData => ({
   description: t.description ?? null,
   category: t.category ?? null,
   price: t.price ?? null,
-  total_expected_cost: t.total_expected_cost ?? null,
-  collection_fee_type: t.collection_fee_type ?? null,
-  collection_fee_amount: t.collection_fee_amount ?? null,
-  home_phlebotomy_cost: t.home_phlebotomy_cost ?? null,
-  collection_options: t.collection_options ?? null,
+  collection_routes: t.collection_routes,
   collection_method: t.collection_method ?? null,
   sample_type: t.sample_type ?? null,
   measurement_type: t.measurement_type ?? null,
@@ -116,9 +107,6 @@ const DreamHealthShowcase = () => {
           ...t,
           description: detail.description ?? t.description,
           markers,
-          collection_options:
-            (detail.collectionOptions as PopularTest["collection_options"]) ??
-            t.collection_options,
         };
       }),
     [orderedTests, details],

@@ -30,6 +30,12 @@ import { cn } from "@/lib/utils";
 import { canBookDirect } from "@/lib/booking-link-state";
 import { ProviderTestRow } from "@/hooks/queries/useProvidersByTestType";
 import { getProviderLogo, getProviderDisplayName } from "@/utils/providerUtils";
+import {
+  otherRoutes,
+  priceHeadline,
+  routePriceText,
+  wholePrice,
+} from "@/lib/collection-routes";
 
 interface GroupedTestsTableProps {
   tests: ProviderTestRow[];
@@ -46,10 +52,20 @@ interface TestGroup {
   displayName: string;
   category: string | undefined;
   providers: ProviderTestRow[];
-  lowestPrice: number;
-  highestPrice: number;
+  /** Lowest and highest headline price. Null when none is stated. */
+  lowestPrice: number | null;
+  highestPrice: number | null;
+  /** Lowest price that covers taking the sample. */
+  bestWholePrice: number | null;
   avgBiomarkers: number;
 }
+
+/** The price each row shows: its cheapest collection route. */
+const shownPrice = (test: ProviderTestRow): number | null =>
+  priceHeadline(test).amount;
+
+const numbers = (values: readonly (number | null)[]): number[] =>
+  values.filter((value): value is number => value != null);
 
 export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
   tests,
@@ -82,7 +98,8 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
     // Convert to array with computed stats
     const groupArray: TestGroup[] = Array.from(groups.entries()).map(
       ([key, providers]) => {
-        const prices = providers.map((p) => p.price);
+        const prices = numbers(providers.map(shownPrice));
+        const wholePrices = numbers(providers.map(wholePrice));
         const biomarkers = providers
           .map((p) => p.biomarkerCount || 0)
           .filter((b) => b > 0);
@@ -91,9 +108,13 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
           normalisedName: key,
           displayName: providers[0].testName,
           category: providers[0].category,
-          providers: providers.sort((a, b) => a.price - b.price),
-          lowestPrice: Math.min(...prices),
-          highestPrice: Math.max(...prices),
+          providers: providers.sort(
+            (a, b) => (shownPrice(a) ?? Infinity) - (shownPrice(b) ?? Infinity),
+          ),
+          lowestPrice: prices.length > 0 ? Math.min(...prices) : null,
+          highestPrice: prices.length > 0 ? Math.max(...prices) : null,
+          bestWholePrice:
+            wholePrices.length > 0 ? Math.min(...wholePrices) : null,
           avgBiomarkers:
             biomarkers.length > 0
               ? Math.round(
@@ -112,7 +133,8 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
           comparison = a.displayName.localeCompare(b.displayName);
           break;
         case "lowestPrice":
-          comparison = a.lowestPrice - b.lowestPrice;
+          comparison =
+            (a.lowestPrice ?? Infinity) - (b.lowestPrice ?? Infinity) || 0;
           break;
         case "providers":
           comparison = a.providers.length - b.providers.length;
@@ -250,7 +272,6 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
             <TableBody>
               {groupedTests.map((group) => {
                 const isExpanded = expandedGroups.has(group.normalisedName);
-                const cheapestProvider = group.providers[0];
 
                 return (
                   <React.Fragment key={group.normalisedName}>
@@ -307,9 +328,11 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
                       <TableCell>
                         <div className="flex items-center gap-2">
                           <span className="font-bold text-green-600 dark:text-green-400">
-                            £{group.lowestPrice.toFixed(2)}
+                            {group.lowestPrice == null
+                              ? "Price not stated"
+                              : `£${group.lowestPrice.toFixed(2)}`}
                           </span>
-                          {group.providers.length > 1 &&
+                          {group.highestPrice != null &&
                             group.lowestPrice !== group.highestPrice && (
                               <>
                                 <span className="text-muted-foreground">-</span>
@@ -355,7 +378,10 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
                     {/* Expanded Provider Rows */}
                     {isExpanded &&
                       group.providers.map((test, idx) => {
-                        const isCheapest = test.price === group.lowestPrice;
+                        const whole = wholePrice(test);
+                        const isCheapest =
+                          whole != null && whole === group.bestWholePrice;
+                        const headline = priceHeadline(test);
 
                         const isFavorite = favoriteIds.includes(test.id);
 
@@ -368,7 +394,9 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
 
                             <TableCell className="pl-8">
                               <div className="flex items-center gap-3">
-                                <img width={160} height={64}
+                                <img
+                                  width={160}
+                                  height={64}
                                   src={getProviderLogo(test.provider)}
                                   alt={test.provider}
                                   className="h-6 w-auto object-contain"
@@ -381,7 +409,7 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
                                 </span>
                                 {isCheapest && group.providers.length > 1 && (
                                   <Badge className="bg-green-600 text-xs py-0 h-5">
-                                    Best Price
+                                    Lowest price with collection
                                   </Badge>
                                 )}
                               </div>
@@ -417,24 +445,26 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
                             </TableCell>
 
                             <TableCell>
-                              <div className="flex items-center gap-2">
-                                <span
-                                  className={cn(
-                                    "font-bold",
-                                    isCheapest
-                                      ? "text-green-600 dark:text-green-400"
-                                      : "text-foreground",
-                                  )}
-                                >
-                                  £{test.price.toFixed(2)}
+                              <span className="font-bold text-foreground">
+                                {headline.text}
+                              </span>
+                              <span className="block text-xs">
+                                {headline.label}
+                              </span>
+                              {headline.note && (
+                                <span className="block text-xs text-muted-foreground">
+                                  {headline.note}
                                 </span>
-                                {test.originalPrice &&
-                                  test.originalPrice > test.price && (
-                                    <span className="text-xs text-muted-foreground line-through">
-                                      £{test.originalPrice.toFixed(2)}
-                                    </span>
-                                  )}
-                              </div>
+                              )}
+                              {otherRoutes(test).map((offer) => (
+                                <span
+                                  key={offer.route}
+                                  className="mt-1 block text-xs"
+                                >
+                                  <strong>{routePriceText(offer)}</strong>{" "}
+                                  {offer.label}
+                                </span>
+                              ))}
                             </TableCell>
 
                             <TableCell>

@@ -5,16 +5,14 @@ import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import { CategoryStandardHero } from "./CategoryStandardHero";
 import { CategoryFilters } from "./CategoryFilters";
-import { CategoryCompareDrawer, CompareItem } from "./CategoryCompareDrawer";
 import CategoryPageBottom from "@/components/sections/CategoryPageBottom";
-import { UnifiedTestCard } from "@/components/cards/UnifiedTestCard";
+import { UniversalTestCard } from "@/components/cards/UniversalTestCard";
 import { LucideIcon } from "lucide-react";
 import { Search } from "lucide-react";
 import { categoryMenuIconFor } from "@/components/header/menuIcons";
 
-const isFromPriceLabel = (value: string) => /^from\s+/i.test(value.trim());
-
-import type { CollectionVariant } from "@/lib/collectionVariants";
+import type { RouteOffer } from "@/lib/collection-routes";
+import { fromCategoryTestItem } from "@/lib/universalTestAdapter";
 import { baseTestId } from "@/lib/collectionVariants";
 import { useTestDetailsByIds } from "@/hooks/queries/useTestDetailsByIds";
 import { firstScreenDetailIds } from "@/lib/first-screen-details";
@@ -29,7 +27,16 @@ export interface CategoryTestItem {
   badge?: string;
   badgeColor: string;
   provider: string;
+  /** The provider's price for the test alone. */
+  testPrice: number | null;
+  /**
+   * The routes this card covers, cheapest first, each with its own whole
+   * price. Required, so a page cannot list a price without its route.
+   */
+  routes: readonly RouteOffer[] | null;
+  /** The headline price: the cheapest route on this card. Used to sort. */
   priceNum: number;
+  /** The headline price and its route in words. */
   price: string;
   turnaround: string;
   turnaroundDays: number;
@@ -45,13 +52,10 @@ export interface CategoryTestItem {
   url_verified?: boolean | null;
   /** Provider product-packaging image */
   imageUrl?: string;
-  collectionOptions?: unknown;
   /** True when the entry is a provider add-on rather than a standalone test. */
   isAddon?: boolean;
   /** Provider's verbatim purchase requirement for an add-on. */
   purchaseNotes?: string | null;
-  /** Collection-route listing this card represents. */
-  routeVariant?: CollectionVariant | null;
   /** Real provider flags; text heuristics are only used when these are absent. */
   homeKitAvailable?: boolean | null;
   clinicVisitAvailable?: boolean | null;
@@ -93,7 +97,6 @@ export interface CategoryPageLayoutProps {
   breadcrumbs: BreadcrumbSegment[];
   breadcrumbBackLabel?: string;
   /* Optional compare URL */
-  compareUrl?: string;
   /** Optional subsection navigation rendered under the hero. */
   subsectionNav?: React.ReactNode;
 }
@@ -116,13 +119,11 @@ export function CategoryPageLayout({
   breadcrumbs,
   subsectionNav,
   breadcrumbBackLabel = "Back",
-  compareUrl = "/compare",
 }: CategoryPageLayoutProps) {
   const [activeFilter, setActiveFilter] = useState("All");
   const [search, setSearch] = useState("");
   const { getRating } = useProviderRatings();
   const [sort, setSort] = useState("popular");
-  const [compared, setCompared] = useState<CategoryTestItem[]>([]);
   // First-screen details arrive with the page (same key as the route's
   // prefetch); the remaining cards fetch theirs once the page is interactive.
   const hydrated = useHydrated();
@@ -154,21 +155,11 @@ export function CategoryPageLayout({
               ...test,
               desc: detail.description || test.desc,
               biomarkers: normalizeBiomarkers(detail.biomarkersList),
-              collectionOptions: detail.collectionOptions,
             }
           : test;
       }),
     [tests, details],
   );
-
-  const toggleCompare = (test: CategoryTestItem) => {
-    setCompared((prev) => {
-      if (prev.find((t) => t.id === test.id))
-        return prev.filter((t) => t.id !== test.id);
-      if (prev.length >= 3) return prev;
-      return [...prev, test];
-    });
-  };
 
   const filtered = useMemo(() => {
     let list = hydratedTests;
@@ -211,13 +202,6 @@ export function CategoryPageLayout({
     }
     return sorted;
   }, [hydratedTests, activeFilter, search, sort, getRating]);
-
-  const compareItems: CompareItem[] = compared.map((t) => ({
-    id: t.id,
-    title: t.title,
-    price: t.price,
-    badgeColor: t.badgeColor,
-  }));
 
   // Derive per-filter accent colors from each tag's first matching test badgeColor
   const filterColors = useMemo(() => {
@@ -275,14 +259,20 @@ export function CategoryPageLayout({
                         }
                       : undefined;
                   })(),
-                  offers: {
-                    "@type": "Offer",
-                    price: t.priceNum,
-                    priceCurrency: "GBP",
-                    availability: "https://schema.org/InStock",
-                    seller: { "@type": "Organization", name: t.provider },
-                    ...(t.url ? { url: t.url } : {}),
-                  },
+                  ...(t.priceNum > 0
+                    ? {
+                        offers: {
+                          "@type": "Offer",
+                          price: t.priceNum,
+                          priceCurrency: "GBP",
+                          // The collection route this price buys.
+                          description: t.price,
+                          availability: "https://schema.org/InStock",
+                          seller: { "@type": "Organization", name: t.provider },
+                          ...(t.url ? { url: t.url } : {}),
+                        },
+                      }
+                    : {}),
                 },
               })),
             },
@@ -293,10 +283,7 @@ export function CategoryPageLayout({
       <div className="min-h-screen flex flex-col">
         <Header />
 
-        <main
-          className="flex-1"
-          style={{ paddingBottom: compared.length > 0 ? 80 : 0 }}
-        >
+        <main className="flex-1">
           <CategoryStandardHero pillLabel={headline} subtitle={subtitle} />
           {subsectionNav}
 
@@ -311,64 +298,26 @@ export function CategoryPageLayout({
                 onSortChange={setSort}
                 resultCount={filtered.length}
                 searchTerm={search || undefined}
-                compareCount={compared.length}
                 filterColors={filterColors}
               />
 
               {/* Cards grid */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 items-stretch">
                 {filtered.map((test, index) => (
-                  <UnifiedTestCard
+                  <UniversalTestCard
                     key={test.id}
                     // The largest first-screen picture is one of the first
                     // two rows of cards (which one depends on the photos), so
                     // none of them is lazy; only the first is high priority.
                     priority={index === 0 ? true : index < 6 ? "eager" : false}
                     imageSizes="(min-width: 1280px) 313px, (min-width: 1024px) calc((100vw - 136px) / 3 - 58px), (min-width: 640px) calc((100vw - 68px) / 2 - 58px), calc(100vw - 90px)"
-                    category={categoryAccent ?? test.tag}
-                    categoryColor={
-                      categoryAccent
-                        ? categoryMenuIconFor(categoryAccent).color
-                        : test.badgeColor
-                    }
-                    badge={test.popular ? "Most popular" : test.badge}
-                    name={test.title}
-                    description={test.desc}
-                    biomarkers={test.biomarkerCount}
-                    results={test.turnaround}
-                    collection={test.collection || "Home Kit"}
-                    routeVariant={test.routeVariant}
-                    price={test.priceNum}
-                    priceFrom={isFromPriceLabel(test.price)}
-                    markers={test.biomarkers}
-                    provider={test.provider}
-                    url={test.url}
-                    ctaLabel="View details"
-                    compareSelected={!!compared.find((c) => c.id === test.id)}
-                    onCompareToggle={() => toggleCompare(test)}
                     className="w-full h-full"
-                    testDetails={{
-                      id: String(test.id),
-                      provider_id:
-                        test.providerId ||
-                        (test.provider || "")
-                          .toLowerCase()
-                          .replace(/\s+/g, "-"),
-                      test_name: test.title,
-                      description: test.desc ?? null,
-                      price: test.priceNum ?? null,
-                      category: test.tag ?? null,
-                      sample_type: test.collection ?? null,
-                      biomarker_count: test.biomarkerCount ?? null,
-                      url: test.url ?? null,
-                      image_url: test.imageUrl ?? null,
-                      is_addon: test.isAddon ?? false,
-                      purchase_notes: test.purchaseNotes ?? null,
-
-                      biomarkers_list: test.biomarkers ?? null,
-                      turnaround_days_text: test.turnaround ?? null,
-                      base_price: null,
-                      collection_options: test.collectionOptions ?? null,
+                    test={{
+                      ...fromCategoryTestItem(test),
+                      category: categoryAccent ?? test.tag,
+                      category_color: categoryAccent
+                        ? categoryMenuIconFor(categoryAccent).color
+                        : test.badgeColor,
                     }}
                   />
                 ))}
@@ -397,15 +346,6 @@ export function CategoryPageLayout({
 
         <Footer />
       </div>
-
-      <CategoryCompareDrawer
-        selected={compareItems}
-        onRemove={(id) =>
-          setCompared((prev) => prev.filter((t) => t.id !== id))
-        }
-        onClear={() => setCompared([])}
-        compareUrl={compareUrl}
-      />
     </>
   );
 }

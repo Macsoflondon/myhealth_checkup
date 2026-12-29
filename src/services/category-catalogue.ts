@@ -31,7 +31,7 @@ export function categoryTestsQueryOptions(
     queryFn: (): Promise<CategoryTestItem[]> =>
       publicCatalogueRead(
         JSON.stringify([
-          "category",
+          "category-routes",
           canonicalCategory,
           sub?.slug ?? null,
           ROOT_CATEGORY_ALIASES[canonicalCategory] ?? null,

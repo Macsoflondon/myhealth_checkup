@@ -4,7 +4,7 @@ import {
   type LegacyUnifiedProps,
 } from "@/lib/universalTestAdapter";
 import type { ProviderTestCardData } from "@/components/providers/ProviderTestCard";
-import type { CollectionVariant } from "@/lib/collectionVariants";
+import type { RouteOffer } from "@/lib/collection-routes";
 
 /* ───────── Backwards-compatible props ───────── */
 export interface UnifiedTestCardProps {
@@ -20,9 +20,10 @@ export interface UnifiedTestCardProps {
   collection: string;
   rating?: number;
   reviews?: number;
-  /** null/undefined means genuinely unpriced — UniversalTestCard renders "POA", never £0.00. */
+  /** The test alone. null means the provider gives no price, never £0.00. */
   price: number | null;
-  priceFrom?: boolean;
+  /** The routes this card covers, cheapest first. Null when not known. */
+  routes: readonly RouteOffer[] | null;
   markers?: string[];
   provider: string;
   url?: string;
@@ -32,8 +33,6 @@ export interface UnifiedTestCardProps {
   onCompareToggle?: () => void;
   className?: string;
   testDetails?: ProviderTestCardData;
-  /** Collection-route listing this card represents. */
-  routeVariant?: CollectionVariant | null;
   /** Real provider flags; preferred over collection-text heuristics. */
   homeKitAvailable?: boolean | null;
   clinicVisitAvailable?: boolean | null;

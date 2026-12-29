@@ -1,4 +1,3 @@
-
 interface CategoryFiltersProps {
   filters: string[];
   activeFilter: string;
@@ -7,7 +6,6 @@ interface CategoryFiltersProps {
   onSortChange: (sort: string) => void;
   resultCount: number;
   searchTerm?: string;
-  compareCount?: number;
   /** Optional per-filter accent colors (hex). Falls back to turquoise. */
   filterColors?: Record<string, string>;
 }
@@ -20,7 +18,6 @@ export function CategoryFilters({
   onSortChange,
   resultCount,
   searchTerm,
-  compareCount = 0,
   filterColors = {},
 }: CategoryFiltersProps) {
   return (
@@ -33,11 +30,6 @@ export function CategoryFilters({
             <span>
               {" "}
               for "<strong>{searchTerm}</strong>"
-            </span>
-          )}
-          {compareCount > 0 && (
-            <span className="ml-3">
-              · {compareCount} selected for comparison
             </span>
           )}
         </div>

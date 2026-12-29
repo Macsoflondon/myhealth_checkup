@@ -185,6 +185,7 @@ const CompareTests = () => {
           }
           collection={test.features?.collection || "Home kit"}
           price={test.price}
+          routes={test.collection_routes}
           provider={test.provider}
           url={test.url}
           ctaLabel={selected ? "Selected ✓" : "View details"}
@@ -195,6 +196,8 @@ const CompareTests = () => {
             test_name: test.name,
             description: description ?? null,
             price: test.price ?? null,
+            collection_routes: test.collection_routes,
+            is_addon: test.is_addon,
             category: test.category ?? null,
             sample_type: test.features?.collection ?? null,
             biomarker_count: test.biomarkerCount ?? null,
@@ -205,8 +208,6 @@ const CompareTests = () => {
               value,
             })),
             turnaround_days_text: test.features?.turnaround ?? null,
-            base_price: null,
-            collection_options: null,
           }}
         />
       </div>

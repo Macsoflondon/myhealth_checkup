@@ -2,6 +2,7 @@
  * Core entity type definitions
  * Single source of truth for all entity interfaces
  */
+import type { RouteOffer } from "@/lib/collection-routes";
 
 export interface Provider {
   id: string;
@@ -42,6 +43,12 @@ export interface CompareTestData extends Test {
   url?: string; // Provider booking URL
   /** provider_tests.url_verified: null = never checked, true = passed, false = last check failed. */
   url_verified?: boolean | null;
+  is_addon?: boolean | null;
+  /**
+   * Every way to give the sample with its own whole price, cheapest first.
+   * `price` is the test alone. Show it through priceHeadline(), never bare.
+   */
+  collection_routes: readonly RouteOffer[] | null;
 
   // Standardised comparison fields (optional — populated from DB when available)
   sampleTypeCode?:

@@ -2,16 +2,13 @@ import { displayBiomarkerCount } from "@/lib/resolve-test-fields";
 import { isTestAddon } from "@/lib/test-addon-status";
 import { CategoryTestItem } from "@/components/category/CategoryPageLayout";
 import { normalizeBiomarkers } from "@/utils/normalize-biomarkers";
-import {
-  deriveCollectionVariants,
-  type CollectionVariant,
-} from "@/lib/collectionVariants";
+import { testListings, type TestListing } from "@/lib/collectionVariants";
 import { categoryMenuIconFor } from "@/components/header/menuIcons";
 import {
-  formatFeeAmount,
-  type CollectionFeeType,
-} from "@/lib/comparisonFormat";
-import type { ViewPricing } from "@/lib/viewPricing";
+  priceHeadline,
+  routeSummary,
+  type RouteOffer,
+} from "@/lib/collection-routes";
 
 export const PROVIDER_NAMES: Record<string, string> = {
   medichecks: "Medichecks",
@@ -43,7 +40,7 @@ export const BADGE_COLOR_BY_CATEGORY: Record<string, string> = {
 
 /** Columns required to build a CategoryTestItem from provider_tests. */
 export const CATEGORY_TEST_COLUMNS =
-  "id,provider_id,test_name,price,base_price,url,url_verified,image_url,biomarker_count,turnaround_days_text,is_popular,popularity_rank,sample_type,home_kit_available,clinic_visit_available,home_phlebotomy_cost,category,source_section_label,canonical_category,is_addon,purchase_notes";
+  "id,provider_id,test_name,price,base_price,url,url_verified,image_url,biomarker_count,turnaround_days_text,is_popular,popularity_rank,sample_type,home_kit_available,clinic_visit_available,category,source_section_label,canonical_category,is_addon,purchase_notes";
 
 export interface ProviderTestRow {
   id: string;
@@ -64,12 +61,8 @@ export interface ProviderTestRow {
   sample_type: string | null;
   home_kit_available: boolean | null;
   clinic_visit_available: boolean | null;
-  /** Price fields merged from unified_provider_tests (see viewPricing). */
-  total_expected_cost?: number | null;
-  collection_fee_type?: CollectionFeeType | null;
-  collection_fee_amount?: number | null;
-  collection_route_pricing?: ViewPricing["collection_route_pricing"];
-  home_phlebotomy_cost: number | null;
+  /** Every route with its own whole price, merged by viewPricing. */
+  collection_routes: readonly RouteOffer[];
   category: string | null;
   source_section_label: string | null;
   canonical_category: string | null;
@@ -77,15 +70,20 @@ export interface ProviderTestRow {
   purchase_notes?: string | null;
 }
 
-/** Maps a raw provider_tests row into the shared category card shape. */
+/** Maps a priced provider_tests row into the shared category card shape. */
 export function mapProviderTestRow(
   row: ProviderTestRow,
   badgeColor: string,
+  listing: TestListing = { listingId: row.id, routes: row.collection_routes },
 ): CategoryTestItem {
   const providerName = PROVIDER_NAMES[row.provider_id] || row.provider_id;
-  const priceNum = Number(
-    row.total_expected_cost ?? row.price ?? row.base_price ?? 0,
-  );
+  const isAddon = isTestAddon(row);
+  const testPrice = row.price ?? row.base_price ?? null;
+  const headline = priceHeadline({
+    price: testPrice,
+    is_addon: isAddon,
+    collection_routes: listing.routes,
+  });
   const biomarkers = normalizeBiomarkers(row.biomarkers_list);
   const turnaround = row.turnaround_days_text || "Typical 3–5 days";
   const match = turnaround.match(/(\d+)/);
@@ -95,23 +93,26 @@ export function mapProviderTestRow(
   // support for it (2 live Medichecks rows as of 2026-10-20). Must read as
   // genuinely unknown, not default to either option.
   const collection =
-    row.home_kit_available && row.clinic_visit_available
+    routeSummary(listing.routes) ??
+    (row.home_kit_available && row.clinic_visit_available
       ? "Home Kit / Clinic"
       : row.home_kit_available
         ? "Home Kit"
         : row.clinic_visit_available
           ? "Clinic"
-          : "Not stated";
+          : "Not stated");
 
   return {
-    id: row.id,
+    id: listing.listingId,
     providerId: row.provider_id,
     popular: !!row.is_popular,
     badge: row.source_section_label || row.category || undefined,
     badgeColor,
     provider: providerName,
-    priceNum,
-    price: `£${priceNum.toFixed(priceNum % 1 === 0 ? 0 : 2)}`,
+    testPrice,
+    routes: listing.routes,
+    priceNum: headline.amount ?? 0,
+    price: `${headline.text} (${headline.shortLabel})`,
     turnaround,
     turnaroundDays,
     biomarkerCount: displayBiomarkerCount({
@@ -128,32 +129,20 @@ export function mapProviderTestRow(
     url: row.url || undefined,
     url_verified: row.url_verified ?? null,
     imageUrl: row.image_url || undefined,
-    isAddon: isTestAddon(row),
+    isAddon,
     purchaseNotes: row.purchase_notes ?? null,
   };
 }
 
 /**
- * Expands a row into one card per collection route, so an at-home finger-prick
- * kit and a clinic/nurse draw of the same test are listed (and priced) apart.
+ * One card for the home kit and one for the blood draw when a test is sold
+ * both ways, each with its own prices. Otherwise one card.
  */
 export function mapProviderTestRowVariants(
   row: ProviderTestRow,
   badgeColor: string,
 ): CategoryTestItem[] {
-  const base = mapProviderTestRow(row, badgeColor);
-  const variants = deriveCollectionVariants(row);
-  if (variants.length === 1 && variants[0].route === "standard") return [base];
-
-  return variants.map((variant: CollectionVariant) => ({
-    ...base,
-    id: variant.variantId,
-    routeVariant: variant,
-    priceNum: variant.total,
-    price: `£${variant.total.toFixed(variant.total % 1 === 0 ? 0 : 2)}`,
-    collection:
-      variant.fee > 0
-        ? `${variant.label} (${variant.feeLabel ?? `+${formatFeeAmount(variant.fee)}`})`
-        : variant.label,
-  }));
+  return testListings(row.id, row.collection_routes).map((listing) =>
+    mapProviderTestRow(row, badgeColor, listing),
+  );
 }

@@ -63,44 +63,48 @@ export const HOMEPAGE_PANEL_NAME_FILTER = [
 export async function getHomepageComparisonPanels(): Promise<
   CatalogueComparisonPanel[]
 > {
-  return publicCatalogueRead("homepage-compact-panels", async () => {
-    const { data, error } = await supabase
-      .from("unified_provider_tests")
-      .select(HOMEPAGE_PANEL_COLUMNS)
-      .eq("is_addon", false)
-      .in("provider_id", getSupportedProviderIds())
-      .gt("price", 0)
-      .or(HOMEPAGE_PANEL_NAME_FILTER)
-      .returns<HomepageComparisonRow[]>();
-    if (error) throw error;
-    const panels = buildHomepageComparisonPanels(data ?? []);
-    const ids = [
-      ...new Set(panels.flatMap((panel) => panel.rows.map((row) => row.id))),
-    ];
-    if (!ids.length) return panels;
-    // Preserve source-backed count/panel labels: heavy arrays only for the rows actually shown.
-    const { data: markerRows, error: markerError } = await supabase
-      .from("unified_provider_tests")
-      .select("id, biomarkers_list, biomarker_count")
-      .in("id", ids);
-    if (markerError) throw markerError;
-    const markers = new Map(
-      (markerRows ?? []).map((row) => [row.id, describeBiomarkers(row)]),
-    );
-    return panels.map((panel) => ({
-      ...panel,
-      rows: panel.rows.map((row) => {
-        const resolved = markers.get(row.id);
-        return resolved
-          ? {
-              ...row,
-              biomarkers: resolved.count,
-              biomarkerLabel: resolved.label,
-            }
-          : row;
-      }),
-    }));
-  }, { shared: true });
+  return publicCatalogueRead(
+    "homepage-compact-panels-routes",
+    async () => {
+      const { data, error } = await supabase
+        .from("unified_provider_tests")
+        .select(HOMEPAGE_PANEL_COLUMNS)
+        .eq("is_addon", false)
+        .in("provider_id", getSupportedProviderIds())
+        .gt("price", 0)
+        .or(HOMEPAGE_PANEL_NAME_FILTER)
+        .returns<HomepageComparisonRow[]>();
+      if (error) throw error;
+      const panels = buildHomepageComparisonPanels(data ?? []);
+      const ids = [
+        ...new Set(panels.flatMap((panel) => panel.rows.map((row) => row.id))),
+      ];
+      if (!ids.length) return panels;
+      // Preserve source-backed count/panel labels: heavy arrays only for the rows actually shown.
+      const { data: markerRows, error: markerError } = await supabase
+        .from("unified_provider_tests")
+        .select("id, biomarkers_list, biomarker_count")
+        .in("id", ids);
+      if (markerError) throw markerError;
+      const markers = new Map(
+        (markerRows ?? []).map((row) => [row.id, describeBiomarkers(row)]),
+      );
+      return panels.map((panel) => ({
+        ...panel,
+        rows: panel.rows.map((row) => {
+          const resolved = markers.get(row.id);
+          return resolved
+            ? {
+                ...row,
+                biomarkers: resolved.count,
+                biomarkerLabel: resolved.label,
+              }
+            : row;
+        }),
+      }));
+    },
+    { shared: true },
+  );
 }
 
 export function buildHomepageComparisonPanels(

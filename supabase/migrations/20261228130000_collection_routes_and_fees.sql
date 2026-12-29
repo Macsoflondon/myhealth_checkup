@@ -590,8 +590,8 @@ select
   end::numeric(6,2) as collection_fee_amount,
   review_type as clinical_review_type,
   review_fee::numeric(6,2) as clinical_review_fee,
-  -- Null price, null total: a test with no price never shows its fee as one.
-  price
+  -- No price, no total: a test without a price never shows its fee as one.
+  nullif(price, 0)
     + coalesce(best_fee, 0::numeric)
     + case
         when review_type is not null
