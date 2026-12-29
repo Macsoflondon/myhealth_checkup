@@ -17,7 +17,8 @@ import {
   GSC_GATEWAY_BASE,
   GSC_GOOGLE_BASE,
   GSC_SCOPE,
-  GSC_TOP_ROWS,
+  GSC_RANK_ROWS,
+  gscAnswerIsFull,
   gscDailyWindow,
   gscQueryBody,
   gscQueryPath,
@@ -222,10 +223,12 @@ async function sync(ctx: AdapterContext): Promise<AdapterResult> {
 
   const [queryAnswers, pageAnswers] = await Promise.all([
     Promise.all(
-      ranged.map((w) => client.query(gscQueryBody(w, ["query"], GSC_TOP_ROWS))),
+      ranged.map((w) =>
+        client.query(gscQueryBody(w, ["query"], GSC_RANK_ROWS)),
+      ),
     ),
     Promise.all(
-      ranged.map((w) => client.query(gscQueryBody(w, ["page"], GSC_TOP_ROWS))),
+      ranged.map((w) => client.query(gscQueryBody(w, ["page"], GSC_RANK_ROWS))),
     ),
   ]);
 
@@ -240,6 +243,16 @@ async function sync(ctx: AdapterContext): Promise<AdapterResult> {
   if (daily.days.length === 0) {
     warnings.push(
       `Search Console returned no search data for ${dailyWindow.startDate} to ${dailyWindow.endDate}. Check that the property is written exactly as Search Console lists it.`,
+    );
+  }
+
+  if (
+    [...queryAnswers, ...pageAnswers].some((answer) =>
+      gscAnswerIsFull(answer, GSC_RANK_ROWS),
+    )
+  ) {
+    warnings.push(
+      `Search Console sent ${GSC_RANK_ROWS.toLocaleString("en-GB")} rows for a top list, the most one request returns. Rows with few clicks may be missing from its ranking.`,
     );
   }
 

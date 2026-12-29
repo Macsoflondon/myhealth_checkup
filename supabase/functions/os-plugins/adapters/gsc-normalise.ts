@@ -19,6 +19,14 @@ export const GSC_GOOGLE_BASE = "https://searchconsole.googleapis.com";
 export const GSC_DAILY_DAYS = 90;
 /** Rows kept for each top queries and top pages range. */
 export const GSC_TOP_ROWS = 25;
+/**
+ * Rows asked of Google for each top list: the most one request returns.
+ * Google sorts by clicks and breaks a tie "in an arbitrary way", so a short
+ * request cannot be ranked. Asked for 25 rows on 29/12/2026, when no query in
+ * the 28-day window had a click, Google sent 25 queries beginning with a digit
+ * ("0gtt", "1 80 ana titer"), 85 impressions between them out of 28,955.
+ */
+export const GSC_RANK_ROWS = 25000;
 /** Enough rows for one per day across the daily window. */
 export const GSC_DAILY_ROW_LIMIT = 1000;
 
@@ -256,20 +264,36 @@ function byClicksDesc(a: GscRow, b: GscRow): number {
   return b.clicks - a.clicks || b.impressions - a.impressions;
 }
 
-/** Top queries for one window, most clicks first. */
-export function parseGscTopQueries(res: unknown): GscTopQueries["ranges"]["7"] {
+/** The rows of an answer with a key, most clicks first, then most impressions, then by key. */
+function ranked(res: unknown): { key: string; row: GscRow }[] {
   return gscRows(res)
     .filter(({ keys }) => (keys[0] ?? "") !== "")
-    .map(({ keys, row }) => ({ query: keys[0], ...row }))
-    .sort(byClicksDesc);
+    .map(({ keys, row }) => ({ key: keys[0], row }))
+    .sort(
+      (a, b) =>
+        byClicksDesc(a.row, b.row) ||
+        (a.key < b.key ? -1 : a.key > b.key ? 1 : 0),
+    )
+    .slice(0, GSC_TOP_ROWS);
 }
 
-/** Top pages for one window, most clicks first. Pages are full URLs as Google lists them. */
+/**
+ * Top queries for one window: most clicks first, then most impressions. Pass
+ * the answer to a request for GSC_RANK_ROWS rows, so that the ranking is made
+ * here and not by the order Google happens to send ties in.
+ */
+export function parseGscTopQueries(res: unknown): GscTopQueries["ranges"]["7"] {
+  return ranked(res).map(({ key, row }) => ({ query: key, ...row }));
+}
+
+/** Top pages for one window, ranked as the queries are. Pages are full URLs as Google lists them. */
 export function parseGscTopPages(res: unknown): GscTopPages["ranges"]["7"] {
-  return gscRows(res)
-    .filter(({ keys }) => (keys[0] ?? "") !== "")
-    .map(({ keys, row }) => ({ page: keys[0], ...row }))
-    .sort(byClicksDesc);
+  return ranked(res).map(({ key, row }) => ({ page: key, ...row }));
+}
+
+/** True when an answer is as long as the request allowed, so rows may be missing. */
+export function gscAnswerIsFull(res: unknown, rowLimit: number): boolean {
+  return gscRows(res).length >= rowLimit;
 }
 
 /** Clicks summed across a daily answer, for the connection test. */

@@ -37,6 +37,40 @@ describe("jobStatus", () => {
     });
   });
 
+  it("judges the health check job by how fresh its checks are", () => {
+    const health = { ...job, jobname: "system-health-check" };
+    const at = Date.parse("2026-12-29T12:50:00Z");
+    expect(jobStatus(health, [check()], at + 9 * 60_000)).toEqual({
+      tone: "ok",
+      label: "Working",
+      detail: null,
+    });
+    expect(jobStatus(health, [check()], at + 26 * 60_000)).toMatchObject({
+      tone: "error",
+      label: "Failing",
+    });
+    // The newest check decides, whichever it is.
+    expect(
+      jobStatus(
+        health,
+        [check({ last_checked_at: "2026-12-29T09:00:00Z" }), check()],
+        at + 9 * 60_000,
+      ).label,
+    ).toBe("Working");
+    expect(
+      jobStatus(
+        { ...health, last_status: "failed", last_error: "timeout" },
+        [check()],
+        at,
+      ),
+    ).toEqual({ tone: "error", label: "Did not start", detail: "timeout" });
+    // Without the checks its result stays unknown, and a pause stays a pause.
+    expect(jobStatus(health, undefined, at).label).toBe("Started");
+    expect(jobStatus({ ...health, active: false }, [check()], at).label).toBe(
+      "Paused",
+    );
+  });
+
   it("covers paused, never run, did not start and one miss", () => {
     expect(jobStatus({ ...job, active: false }, [check()]).label).toBe(
       "Paused",

@@ -102,3 +102,25 @@ a figure is a total: the database counts. The second is held by a guard test,
   "last hour only".
 - Page speed is summarised by whole days: the one-hour view shows 24 hours and
   says so.
+
+## Corrections after all 33 tabs were opened on the live build
+
+Opened signed in on 29 December 2026 from 15:30 UTC, after the promotion job had
+marked 13 older links discontinued. Each tab loaded, stated "All times are UK
+time" and showed no failed read. Three figures were wrong and one status said
+less than it knew.
+
+| Tab             | Figure                        | Live value                                                                                         | Verdict | What changed                                                                                                  |
+| --------------- | ----------------------------- | -------------------------------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------- |
+| Platform health | links to provider tests       | 853 shown. 765 links are in use and 88 are discontinued                                            | wrong   | migration `20261229170000` counts links in use, and the card says 672 of 750 master tests have a listed test  |
+| Test catalogue  | master tests with no listing  | 73 shown, 78 in the database: 16 discontinued links still matched a listed test                    | wrong   | `fetchCatalogue` reads links in use only                                                                      |
+| Traffic         | top queries, 7 and 28 days    | 25 queries beginning with a digit, 85 impressions of 28,955: Google breaks ties in an arbitrary way | wrong   | the adapter asks for 25,000 rows and ranks them by clicks, then impressions                                   |
+| Automations     | `system-health-check` status  | "Started. Its result is not known"                                                                 | hidden  | judged by how fresh its checks are                                                                            |
+
+Checked and right on the same visit: Platform health score 71 (one high
+incident, provider blogs, one low incident), 765 listed tests from 9 providers,
+65 price syncs in 24 hours with none failed, 71 of 72 health checks passing,
+49 scheduled jobs with none failing, 303 function failures of 4,051 calls in
+7 days (all on 28 December), 11 price changes in 90 days, 44 biomarker gaps,
+18 security changes to review, and a search for "vitamin d" that returned the
+7 master tests and 8 listed tests the database holds.

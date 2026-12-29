@@ -49,6 +49,7 @@ for pass in 1 2; do
   run supabase/migrations/20261229160000_biomarker_validation_lists_every_gap.sql
   run supabase/migrations/20261229160100_admin_operations_figures.sql
   run supabase/migrations/20261229160200_provider_price_changes.sql
+  run supabase/migrations/20261229170000_platform_health_counts_links_in_use.sql
 done
 PGOPTIONS="-c client_min_messages=notice" \
   psql -d "${DB}" -q -v ON_ERROR_STOP=1 -f "${HERE}/control-figures.test.sql" 2>&1 \

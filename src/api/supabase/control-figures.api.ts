@@ -51,7 +51,13 @@ export interface PlatformHealthFigures {
     listed_tests: number;
     providers: number;
     master_tests: number;
+    /** Links in use: one for each listed test. Discontinued links are left out. */
     provider_links: number;
+    /**
+     * Active master tests with a link in use. Absent until migration
+     * 20261229170000 has run.
+     */
+    master_tests_linked?: number;
   };
   /** The last 24 hours. */
   price_syncs: {

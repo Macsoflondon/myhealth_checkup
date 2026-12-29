@@ -99,8 +99,17 @@ insert into public.security_scan_snapshots (has_diff, acknowledged_at, scanned_a
 insert into public.system_health_state values
   ('site:a', 'Public site', 'ok', null, 1, null, now()),
   ('cron:x', 'Scheduled job x', 'down', 'HTTP 401', 2, now() - interval '2 hours', now());
-insert into public.tests_master (is_active) values (true), (true), (false);
-insert into public.provider_test_mapping default values;
+insert into public.tests_master (id, is_active) values
+  ('40000000-0000-0000-0000-000000000001', true), ('40000000-0000-0000-0000-000000000002', true),
+  ('40000000-0000-0000-0000-000000000003', false);
+-- One link in use, on the first master. Three that link nothing: a discontinued
+-- one on the second master, one out of stock, and one on a master no longer active.
+insert into public.provider_test_mapping (test_master_id, availability_status) values
+  ('40000000-0000-0000-0000-000000000001', 'available'),
+  ('40000000-0000-0000-0000-000000000001', 'available'),
+  ('40000000-0000-0000-0000-000000000002', 'discontinued'),
+  ('40000000-0000-0000-0000-000000000002', 'out_of_stock'),
+  ('40000000-0000-0000-0000-000000000003', 'available');
 insert into public.scrape_runs (provider_id, scraper_function, status, started_at) values
   ('p', 'mhc-shopify-sync', 'success', now()), ('p', 'mhc-shopify-sync', 'partial', now()),
   ('q', 'mhc-lml-scrape', 'error', now()), ('q', 'mhc-lml-scrape', 'error', now() - interval '2 days'),
@@ -125,8 +134,12 @@ begin
     'and every check, with its reason and its misses');
   perform pg_temp.check_that((h #>> '{price_syncs,runs}')::int = 3 and (h #>> '{price_syncs,failed}')::int = 1
     and (h #>> '{price_syncs,partial}')::int = 1, 'price syncs of the last day, ratings runs left out');
-  perform pg_temp.check_that((h #>> '{catalogue,master_tests}')::int = 2 and (h #>> '{catalogue,provider_links}')::int = 1
+  perform pg_temp.check_that((h #>> '{catalogue,master_tests}')::int = 2
     and (h #>> '{catalogue,listed_tests}')::int = (select count(*) from public.provider_tests where is_active), 'the size of the catalogue');
+  perform pg_temp.check_that((h #>> '{catalogue,provider_links}')::int = 3,
+    'links in use are counted, discontinued and out of stock ones are not');
+  perform pg_temp.check_that((h #>> '{catalogue,master_tests_linked}')::int = 1,
+    'a master test counts as linked once, and only an active one with a link in use');
 end $$;
 
 insert into public.api_rate_limits (endpoint, client_key, request_count, window_start) values

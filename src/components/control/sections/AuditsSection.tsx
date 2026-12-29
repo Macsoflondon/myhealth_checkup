@@ -47,7 +47,7 @@ const TASKS: AuditTask[] = [
       "Opens the stored picture of every listed test. Runs every Monday.",
     button: "Check pictures",
     effect:
-      "This opens about 740 pictures on the providers' sites and stores the result below. It takes about five seconds and changes no test.",
+      "This opens the stored picture of every listed test on the providers' sites and stores the result below. It takes about half a minute and changes no test.",
     run: async () =>
       describeImageRun(await edgeInvoke("verify-provider-images")),
   },
