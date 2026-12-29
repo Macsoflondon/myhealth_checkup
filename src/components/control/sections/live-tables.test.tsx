@@ -285,6 +285,11 @@ describe("Providers tab", () => {
     };
     renderControl(<ProvidersSection />);
     expect(await screen.findByText("−£6.00")).toBeInTheDocument();
+    // An older row's new price is not today's price, so it is not headed "Now".
+    expect(
+      screen.getByRole("columnheader", { name: "To" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "Now" })).toBeNull();
     expect(
       await screen.findByRole("link", { name: "Everyman" }),
     ).toHaveAttribute("href", "https://example.com/x");

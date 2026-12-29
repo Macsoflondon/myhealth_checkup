@@ -31,8 +31,9 @@ export function PriceChangesPanel() {
               columns={[
                 { key: "when", label: "When" },
                 { key: "test", label: "Test" },
-                { key: "old", label: "Was", align: "right" },
-                { key: "new", label: "Now", align: "right" },
+                // Not "Was" and "Now": an older row's new price is not today's.
+                { key: "old", label: "From", align: "right" },
+                { key: "new", label: "To", align: "right" },
                 { key: "change", label: "Change", align: "right" },
               ]}
               rows={rows.map((row) => {

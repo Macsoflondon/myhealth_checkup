@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderControl } from "@/test/render-control";
 
@@ -110,5 +110,21 @@ describe("Platform health on the Command centre", () => {
       "Not known. timeout",
     );
     expect(screen.queryByText(/of 100/)).toBeNull();
+  });
+
+  it("says so when a later refresh failed and the score is an older one", async () => {
+    answers(ok(figures(1)), ok([]));
+    const { client } = renderControl(<HealthLine />);
+    expect(await screen.findByText("80 of 100")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    answers({ data: null, error: { message: "timeout" } }, ok([]));
+    await act(async () => {
+      await client.refetchQueries();
+    });
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /The last refresh failed, so this is from \d\d:\d\d\. timeout/,
+    );
+    expect(screen.getByText("80 of 100")).toBeInTheDocument();
   });
 });

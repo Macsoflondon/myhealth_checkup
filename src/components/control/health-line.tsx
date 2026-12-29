@@ -3,6 +3,7 @@ import { usePlatformHealth } from "@/hooks/os/use-control-figures";
 import { usePriceSyncStatus } from "@/hooks/os/use-price-sync";
 import { platformHealth } from "@/lib/admin/platform-health";
 import { errorText } from "@/lib/admin/read-error";
+import { formatTime } from "@/lib/os/format";
 import { Link } from "@/lib/router-compat";
 
 const TONE = {
@@ -20,6 +21,9 @@ export function HealthLine() {
     (health.data ? null : health.error) ?? (syncs.data ? null : syncs.error);
   const result =
     health.data && syncs.data ? platformHealth(health.data, syncs.data) : null;
+  // A refresh that failed after a good read leaves the older figures in place.
+  const refresh = result ? (health.error ?? syncs.error) : null;
+  const readAt = Math.min(health.dataUpdatedAt, syncs.dataUpdatedAt);
 
   return (
     <p className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border bg-card px-4 py-3 text-sm">
@@ -47,6 +51,11 @@ export function HealthLine() {
                       ", ",
                     )}${result.reasons.length > 2 ? ` and ${result.reasons.length - 2} more` : ""}.`}
           </span>
+          {refresh ? (
+            <span role="alert" className="min-w-0 break-words">
+              {`The last refresh failed, so this is from ${formatTime(new Date(readAt).toISOString())}. ${errorText(refresh)}`}
+            </span>
+          ) : null}
           <Link
             to="/control/overview"
             className="font-medium underline underline-offset-2"
