@@ -24,11 +24,26 @@
 --   call that was refused, or any crash) or any 5xx. A visitor or admin who is
 --   refused with a 4xx got the right answer: that is counted as refused.
 --
+--   An index on the security scans still to review (18 of 12,000), for the
+--   SOC summary and the Security diff tab, which both read them every few
+--   minutes.
+--
+-- SPEED (main reads timed on live, 29 December 2026)
+--   Platform health 0.2 s, function stats under 0.1 s, live metrics under
+--   0.01 s. SOC summary about 1.2 s: 1.1 s of it counts pg_cron's own run
+--   table (82,000 rows, 39 MB), which has no index on the start time and is
+--   not ours to index. A weekly job keeps that table to about 30 days.
+--
 -- ROLLBACK
 --   drop function public.admin_platform_health();
 --   drop function public.admin_function_stats(integer);
 --   drop function public.admin_soc_summary(integer);
 --   drop function public.admin_live_metrics();
+--   drop index public.security_scan_snapshots_to_review_idx;
+
+create index if not exists security_scan_snapshots_to_review_idx
+  on public.security_scan_snapshots (scanned_at desc)
+  where has_diff and acknowledged_at is null;
 
 create or replace function public.admin_platform_health()
 returns jsonb
@@ -206,15 +221,19 @@ begin
     'operational_alerts', (
       select jsonb_build_object(
         'raised', count(*) filter (where o.last_seen_at >= v_since),
-        'open', count(*) filter (where not o.is_resolved))
+        'open', count(*) filter (where o.is_resolved is not true))
       from public.operational_alerts o),
-    'security_scans', (
-      select jsonb_build_object(
-        'total', count(*) filter (where s.scanned_at >= v_since),
-        'unreviewed_changes', count(*) filter (where s.has_diff and s.acknowledged_at is null),
-        'last_scanned_at', max(s.scanned_at))
-      from public.security_scan_snapshots s
-      where s.scanned_at >= v_since or s.has_diff),
+    -- Two counts, each through an index. One count with "in the window or
+    -- changed" read all 12,000 scans: 1.4 seconds on 29 December 2026, every
+    -- minute while SOC watch is open.
+    'security_scans', jsonb_build_object(
+      'total', (
+        select count(*) from public.security_scan_snapshots s
+        where s.scanned_at >= v_since),
+      -- However old: a change stays until someone reviews it.
+      'unreviewed_changes', (
+        select count(*) from public.security_scan_snapshots s
+        where s.has_diff and s.acknowledged_at is null)),
     -- The latest scan's findings, whenever it ran. Null before the first scan.
     'latest_scan', (
       select jsonb_build_object('total', s.total_findings, 'errors', s.error_count,

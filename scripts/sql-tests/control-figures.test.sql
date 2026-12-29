@@ -143,8 +143,20 @@ end $$;
 
 -- Prices: changes are recorded once, in full, for any provider.
 select pg_temp.check_that(
-  (select array_agg(old_price || '>' || new_price order by changed_at) from public.provider_price_changes) = array['30>25', '25>30'],
+  (select array_agg(old_price || '>' || new_price order by changed_at) from public.provider_price_changes
+   where provider_test_id = '30000000-0000-0000-0000-000000000001') = array['30>25', '25>30'],
   'the backfill takes each change from the history once');
+select pg_temp.check_that(
+  (select array_agg(old_price || '>' || new_price || ' at ' || to_char(changed_at at time zone 'UTC', 'DD HH24:MI')) from public.provider_price_changes
+   where provider_test_id = '30000000-0000-0000-0000-000000000002') = array['209>178 at 04 17:22'],
+  'a price that flips within a day counts once, and not at all when the day ends where it began');
+select pg_temp.check_that(
+  (select array_agg(old_price || '>' || new_price) from public.provider_price_changes
+   where provider_test_id = '30000000-0000-0000-0000-000000000003') = array['50>40'],
+  'a history that starts with a change keeps it');
+select pg_temp.check_that(
+  (select count(*) from pg_constraint where conrelid = 'public.provider_price_changes'::regclass and contype = 'f') = 1,
+  'a price change is tied to its test, once, after two runs of the migration');
 insert into public.provider_tests (id, provider_id, test_name, price) values ('20000000-0000-0000-0000-000000000001', 'randox', 'New test', null);
 update public.provider_tests set price = 50 where id = '20000000-0000-0000-0000-000000000001';
 update public.provider_tests set price = 50 where id = '20000000-0000-0000-0000-000000000001';
@@ -159,11 +171,25 @@ update public.provider_tests set price = 61 where id = '20000000-0000-0000-0000-
 select pg_temp.check_that((select price from public.provider_tests where id = '20000000-0000-0000-0000-000000000001') = 61,
   'a price is still saved when the change cannot be recorded');
 alter table public.moved_away rename to provider_price_changes;
+-- Syncs write as a role that may not call the trigger function itself.
+do $$ begin create role sync_writer nologin; exception when duplicate_object then null; end $$;
+grant usage on schema public to sync_writer;
+grant select, update on public.provider_tests to sync_writer;
+set role sync_writer;
+update public.provider_tests set price = 62 where id = '20000000-0000-0000-0000-000000000001';
+reset role;
+select pg_temp.check_that(
+  not has_function_privilege('sync_writer', 'public.record_provider_price_change()', 'EXECUTE')
+  and (select count(*) from public.provider_price_changes
+       where provider_test_id = '20000000-0000-0000-0000-000000000001' and old_price = 61 and new_price = 62) = 1,
+  'a writer that may not call the trigger function still has its change recorded');
+drop owned by sync_writer;
+drop role sync_writer;
 
 -- Who may read what, as the browser role.
 set role authenticated;
 select pg_temp.as_user(true, 'aal2');
-select pg_temp.check_that((select count(*) from public.provider_price_changes) = 3, 'a two-step admin reads price changes');
+select pg_temp.check_that((select count(*) from public.provider_price_changes) = 6, 'a two-step admin reads price changes');
 select pg_temp.check_that(not has_table_privilege('authenticated', 'public.provider_price_changes', 'INSERT, UPDATE, DELETE, TRUNCATE'), 'nobody signed in can write them');
 do $$
 declare

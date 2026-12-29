@@ -32,6 +32,18 @@ values ('30000000-0000-0000-0000-000000000001', 'medichecks', 'On sale', 30, 1, 
 insert into public.provider_test_history (provider_test_id, provider_id, test_name, price, snapshot_at)
 select '30000000-0000-0000-0000-000000000001', 'medichecks', 'On sale', p, timestamptz '2026-09-01' + d * interval '1 day'
 from (values (30, 1), (30, 2), (25, 3), (25, 4), (null, 5), (30, 6)) v(p, d);
+-- A price that flips within one day (4 September), and one that ends a day
+-- where it began (5 September). Then a history that starts with a change.
+insert into public.provider_tests (id, provider_id, test_name, price, biomarker_count, biomarkers_list) values
+  ('30000000-0000-0000-0000-000000000002', 'randox', 'Flipped', 178, 1, '["Iron"]'),
+  ('30000000-0000-0000-0000-000000000003', 'clinilabs', 'Changed on its first day', 40, 1, '["Iron"]');
+insert into public.provider_test_history (provider_test_id, provider_id, test_name, price, snapshot_at)
+select '30000000-0000-0000-0000-000000000002', 'randox', 'Flipped', p, timestamptz '2026-09-03 12:00+00' + m * interval '1 minute'
+from (values (209, 0), (209, 1740), (178, 1749), (209, 1751), (178, 1752), (209, 1761), (178, 1762),
+             (178, 3000), (150, 3010), (178, 3020)) v(p, m);
+insert into public.provider_test_history (provider_test_id, provider_id, test_name, price, snapshot_at)
+select '30000000-0000-0000-0000-000000000003', 'clinilabs', 'Changed on its first day', p, timestamptz '2026-09-21 09:00+00' + h * interval '1 hour'
+from (values (50, 0), (40, 3)) v(p, h);
 SQL
 for pass in 1 2; do
   run supabase/migrations/20261229160000_biomarker_validation_lists_every_gap.sql
