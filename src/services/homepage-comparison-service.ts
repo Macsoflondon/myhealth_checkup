@@ -7,6 +7,7 @@ import { matchesComparisonName } from "@/lib/homepage-comparisons";
 import { describeBiomarkers } from "@/lib/resolve-test-fields";
 import {
   routeNote,
+  routePriceText,
   type CollectionRouteKey,
   type RouteOffer,
 } from "@/lib/collection-routes";
@@ -143,6 +144,7 @@ export function buildHomepageComparisonPanels(
             provider: PROVIDER_NAMES[row.provider_id] ?? row.provider_id,
             testName: row.test_name,
             price,
+            priceText: routePriceText(offer),
             biomarkers: markers.count,
             biomarkerLabel: markers.label,
             turnaround: row.turnaround_days_text,

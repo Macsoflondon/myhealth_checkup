@@ -71,7 +71,7 @@ type CatalogueTest = {
   name: string;
   provider: string;
   /** The cheapest collection route, or the test alone when none is stated. */
-  priceGbp: number;
+  price: string;
   route: string;
 };
 
@@ -92,12 +92,19 @@ function parseCatalogueOutput(output: unknown): CatalogueTest[] | null {
     if (
       typeof best.wholePriceGbp === "number" &&
       typeof best.route === "string"
-    )
-      return [
-        { name, provider, priceGbp: best.wholePriceGbp, route: best.route },
-      ];
+    ) {
+      const price = `${best.isLowestPrice ? "From " : ""}£${best.wholePriceGbp.toFixed(2)}`;
+      return [{ name, provider, price, route: best.route }];
+    }
     return typeof priceGbp === "number"
-      ? [{ name, provider, priceGbp, route: "Test only, before collection" }]
+      ? [
+          {
+            name,
+            provider,
+            price: `£${priceGbp.toFixed(2)}`,
+            route: "Test only, before collection",
+          },
+        ]
       : [];
   });
 }
@@ -120,7 +127,7 @@ const CatalogueSearchResult = ({ output }: { output: unknown }) => {
             <span className="text-brand-navy/60"> · {t.provider}</span>
           </span>
           <span className="shrink-0 text-right">
-            <span className="font-semibold">£{t.priceGbp.toFixed(2)}</span>
+            <span className="font-semibold">{t.price}</span>
             <span className="block max-w-32 text-xs text-brand-navy/70">
               {t.route}
             </span>

@@ -4,7 +4,10 @@ export interface CatalogueComparisonRow {
   id: string;
   provider: string;
   testName: string;
+  /** Whole price with the panel's collection route, used to sort. */
   price: number;
+  /** How that price reads: "£94.00" or "From £80.00". */
+  priceText: string;
   biomarkers: number | null;
   /** Display text for the biomarker count; panel tests list their entries. */
   biomarkerLabel?: string | null;
@@ -64,11 +67,6 @@ const TONE = {
       "hover:border-brand-turquoise hover:ring-brand-turquoise/30 hover:shadow-[0_30px_80px_-20px_rgba(34,192,212,0.40),0_8px_24px_-8px_rgba(34,192,212,0.22)]",
   },
 } as const;
-
-const currency = new Intl.NumberFormat("en-GB", {
-  style: "currency",
-  currency: "GBP",
-});
 
 /**
  * Vertical rhythm per size. Prices, provider names, test names, biomarker and
@@ -289,7 +287,7 @@ export const LiveCatalogueComparison = forwardRef<
               </div>
               <div className="shrink-0 text-right">
                 <div className="whitespace-nowrap font-heading text-lg font-extrabold tabular-nums">
-                  {currency.format(row.price)}
+                  {row.priceText}
                 </div>
                 <div className="text-xs text-brand-navy/65">Total cost</div>
                 {row.feeLabel && size !== "compact" && (

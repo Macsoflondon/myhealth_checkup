@@ -203,6 +203,7 @@ async function handle(request: Request): Promise<Response> {
             ).map((offer) => ({
               route: offer.label,
               wholePriceGbp: offer.total,
+              isLowestPrice: offer.cost === "from",
               note: r.price == null ? null : routeNote(offer, r.price),
             })),
             biomarkers: Array.isArray(r.biomarkers_list)

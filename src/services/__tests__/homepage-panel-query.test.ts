@@ -81,7 +81,7 @@ describe("bounded homepage comparison query", () => {
         {
           route: "clinic",
           label: "Clinic blood draw",
-          cost: clinic == null ? "not_stated" : "added",
+          cost: clinic == null ? "not_stated" : "from",
           fee: clinic == null ? null : clinic - kit,
           total: clinic,
         },
@@ -97,10 +97,10 @@ describe("bounded homepage comparison query", () => {
     ]);
     expect(clinicPanel?.methodLabel).toBe("Clinic blood draw");
     expect(
-      clinicPanel?.rows.map((item) => [item.price, item.feeLabel]),
+      clinicPanel?.rows.map((item) => [item.priceText, item.feeLabel]),
     ).toEqual([
-      [64, "£29 test + £35 clinic visit"],
-      [69, "£49 test + £20 clinic visit"],
+      ["From £64.00", "£29 test + clinic visit from £35"],
+      ["From £69.00", "£49 test + clinic visit from £20"],
     ]);
     // One clinic price is unknown, so the panel compares the kits instead.
     const kitPanel = panel([
