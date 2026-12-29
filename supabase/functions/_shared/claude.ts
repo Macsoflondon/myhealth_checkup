@@ -11,6 +11,8 @@
 // 29/12/2026). Claude Haiku 5.5 and Sonnet 5.6 reject temperature, top_p,
 // top_k and prefilled answers, and thinking counts towards max_tokens.
 //
+// claude-stream.ts is the other half: replies that arrive as they are written.
+//
 // Imports nothing and uses only web APIs, so Deno, Node and Vitest load it.
 
 export const CLAUDE_HAIKU = "claude-haiku-5-5";
@@ -77,7 +79,9 @@ export type ClaudeFailure =
   | "invalid_output"
   | "timeout"
   | "network"
-  | "service_error";
+  | "service_error"
+  /** The visitor left before the reply was finished. Not a fault. */
+  | "cancelled";
 
 const FAILURE_TEXT: Record<ClaudeFailure, string> = {
   not_configured: "No AI key is set for this function.",
@@ -92,7 +96,11 @@ const FAILURE_TEXT: Record<ClaudeFailure, string> = {
   timeout: "The AI service took too long to answer.",
   network: "The AI service could not be reached.",
   service_error: "The AI service returned an error.",
+  cancelled: "The visitor closed the request before the reply was finished.",
 };
+
+export const isClaudeFailure = (value: unknown): value is ClaudeFailure =>
+  typeof value === "string" && Object.hasOwn(FAILURE_TEXT, value);
 
 /** A plain sentence for admins and logs. */
 export function describeClaudeFailure(failure: ClaudeFailure): string {
@@ -189,7 +197,7 @@ const MIN_RETRY_MS = 2_500;
 const RETRY_WAIT_MS = 400;
 const MAX_DETAIL = 200;
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 function count(value: unknown): number {
@@ -198,7 +206,7 @@ function count(value: unknown): number {
     : 0;
 }
 
-function readUsage(value: unknown): ClaudeUsage | null {
+export function readUsage(value: unknown): ClaudeUsage | null {
   if (!isRecord(value)) return null;
   return {
     inputTokens:
@@ -209,7 +217,7 @@ function readUsage(value: unknown): ClaudeUsage | null {
   };
 }
 
-function parseJson(text: string): unknown {
+export function parseJson(text: string): unknown {
   try {
     return JSON.parse(text) as unknown;
   } catch {
@@ -264,12 +272,12 @@ function safeDetail(message: string, user: string, apiKey: string): string {
   return text;
 }
 
-function retryAfter(headers: Headers): number | null {
+export function retryAfter(headers: Headers): number | null {
   const seconds = Number(headers.get("retry-after") ?? "");
   return Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : null;
 }
 
-function requestIdOf(headers: Headers): string | null {
+export function requestIdOf(headers: Headers): string | null {
   const id =
     headers.get("request-id") ?? headers.get("x-lovable-aig-run-id") ?? "";
   return /^[\w:.-]{1,100}$/.test(id) ? id : null;

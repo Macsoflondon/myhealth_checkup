@@ -6,6 +6,8 @@
 //      advice to show first. It is a fixed rule, so it works with no AI.
 //   3. usableText checks what Claude wrote. Text that sounds like a
 //      diagnosis, a promise, a price or a scare never reaches a visitor.
+//   4. claimsAboutReader does the same for a chat reply, where general facts
+//      about a condition are fine but a claim about the reader is not.
 //
 // Imports nothing, so Deno, Node and Vitest load it.
 
@@ -172,6 +174,36 @@ export function textProblems(text: string): string[] {
     .filter(([, pattern]) => pattern.test(text))
     .map(([name]) => name);
 }
+
+const CHAT_CONDITIONS = `(?:${CONDITIONS}|(?:under|over)active thyroid|heart (?:attack|failure)|stroke|lupus|coeliac|(?:kidney|liver) (?:failure|damage)|leuka?emia|tumour)`;
+
+/** What a chat reply may not say to the person reading it. */
+const READER_CLAIMS: readonly RegExp[] = [
+  // "You may have an underactive thyroid", but not "a diabetes test".
+  new RegExp(
+    `(?<!\\b(?:if|whether) )\\byou (?:may|might|could|probably|likely|definitely|clearly|almost certainly)(?: well)? (?:have|be) (?:\\S+ ){0,4}${CHAT_CONDITIONS}\\b(?! (?:blood |home )?(?:tests?|checks?|screen\\w*|profiles?|panels?|risk))`,
+    "i",
+  ),
+  new RegExp(
+    `\\byour (?:symptoms?|results?|levels?|numbers?|readings?|scores?)\\b[^.!?]{0,60}\\b(?:means?|suggests?|indicates?|points? to|sounds? like|looks? like|consistent with)\\b[^.!?]{0,40}\\b${CHAT_CONDITIONS}\\b`,
+    "i",
+  ),
+  // False reassurance.
+  /\bnothing to worry about\b|\bno need to (?:worry|see|speak|call|contact)\b|\byou (?:do not|don['\u2019]t) need to (?:see|speak to|call|contact) (?:a|your|the) (?:gp|doctor)\b|\byou(?:['\u2019]re| are) (?:perfectly |completely |probably )?(?:healthy|fine|in the clear)\b/i,
+  new RegExp(
+    `(?<!\\b(?:if|when|whether|unless) )\\byou (?:do not|don['\u2019]t) have (?:\\S+ ){0,3}${CHAT_CONDITIONS}\\b`,
+    "i",
+  ),
+  // "A normal result rules out cancer", but not "no test can rule out cancer".
+  new RegExp(
+    `(?<!\\b(?:no|not|cannot|can['\u2019]t|never|doesn['\u2019]t|won['\u2019]t|don['\u2019]t)(?: \\w+){0,4} )\\b(?:rules? out|confirms?|proves?)\\b[^.!?]{0,60}\\b${CHAT_CONDITIONS}\\b`,
+    "i",
+  ),
+];
+
+/** True when a chat sentence diagnoses or falsely reassures its reader. */
+export const claimsAboutReader = (sentence: string): boolean =>
+  READER_CLAIMS.some((claim) => claim.test(sentence));
 
 /** House style: one line, single spaces and commas in place of long dashes. */
 export function tidyText(text: string): string {

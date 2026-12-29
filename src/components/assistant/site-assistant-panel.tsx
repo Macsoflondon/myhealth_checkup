@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
-import { RotateCcw, X } from "lucide-react";
+import { AlertTriangle, RotateCcw, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   Conversation,
@@ -23,14 +23,17 @@ import {
 } from "@/components/ai-elements/prompt-input";
 import { Tool, ToolContent, ToolHeader } from "@/components/ai-elements/tool";
 import { Shimmer } from "@/components/ai-elements/shimmer";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import assistantMark from "@/assets/assistant/assistant-mark-96.webp";
 import { Link } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
 import {
   assistantChatFetch,
+  AssistantRefusedError,
   ChatHistoryRejectedError,
 } from "@/lib/assistant/chat-transport";
+import { urgentAdvice } from "../../../supabase/functions/_shared/health-text";
 
 export const STORAGE_KEY = "mhc-assistant-messages";
 const SUGGESTIONS = [
@@ -70,9 +73,10 @@ function loadMessages(): UIMessage[] {
 type CatalogueTest = {
   name: string;
   provider: string;
-  /** The cheapest collection route, or the test alone when none is stated. */
+  page: string;
+  /** The cheapest price, with the way of giving a sample that it covers. */
   price: string;
-  route: string;
+  way: string;
 };
 
 const asRecord = (value: unknown): Record<string, unknown> =>
@@ -84,27 +88,14 @@ function parseCatalogueOutput(output: unknown): CatalogueTest[] | null {
   const { tests } = asRecord(output);
   if (!Array.isArray(tests)) return null;
   return tests.flatMap((entry): CatalogueTest[] => {
-    const { name, provider, priceGbp, collectionPrices } = asRecord(entry);
-    if (typeof name !== "string" || typeof provider !== "string") return [];
-    const best = asRecord(
-      Array.isArray(collectionPrices) ? collectionPrices[0] : null,
-    );
-    if (
-      typeof best.wholePriceGbp === "number" &&
-      typeof best.route === "string"
-    ) {
-      const price = `${best.isLowestPrice ? "From " : ""}£${best.wholePriceGbp.toFixed(2)}`;
-      return [{ name, provider, price, route: best.route }];
-    }
-    return typeof priceGbp === "number"
-      ? [
-          {
-            name,
-            provider,
-            price: `£${priceGbp.toFixed(2)}`,
-            route: "Test only, before collection",
-          },
-        ]
+    const { name, provider, page, prices } = asRecord(entry);
+    const { price, way } = asRecord(Array.isArray(prices) ? prices[0] : null);
+    return typeof name === "string" &&
+      typeof provider === "string" &&
+      typeof page === "string" &&
+      typeof price === "string" &&
+      typeof way === "string"
+      ? [{ name, provider, page, price, way }]
       : [];
   });
 }
@@ -120,22 +111,45 @@ const CatalogueSearchResult = ({ output }: { output: unknown }) => {
     );
   return (
     <ul className="space-y-1.5 text-sm text-brand-navy">
-      {tests.map((t, i) => (
-        <li key={i} className="flex items-baseline justify-between gap-3">
+      {tests.map((t) => (
+        <li key={t.page} className="flex items-baseline justify-between gap-3">
           <span className="min-w-0">
-            <span className="font-medium">{t.name}</span>
-            <span className="text-brand-navy/60"> · {t.provider}</span>
+            <a
+              href={t.page}
+              className="font-medium underline underline-offset-2"
+            >
+              {t.name}
+            </a>
+            <span className="text-brand-navy/70"> · {t.provider}</span>
           </span>
           <span className="shrink-0 text-right">
             <span className="font-semibold">{t.price}</span>
             <span className="block max-w-32 text-xs text-brand-navy/70">
-              {t.route}
+              {t.way}
             </span>
           </span>
         </li>
       ))}
     </ul>
   );
+};
+
+/** Shown at once beside words that can describe an emergency, with no AI. */
+const UrgentNote = ({ message }: { message: UIMessage }) => {
+  if (message.role !== "user") return null;
+  const advice = urgentAdvice(
+    message.parts
+      .flatMap((part) => (part.type === "text" ? [part.text] : []))
+      .join(" "),
+  );
+  return advice ? (
+    <Alert className="border-red-200 bg-red-50">
+      <AlertTriangle className="h-4 w-4 text-red-600" aria-hidden="true" />
+      <AlertDescription className="text-red-800">
+        <strong>Please read this first.</strong> {advice.text}
+      </AlertDescription>
+    </Alert>
+  ) : null;
 };
 
 export const ChatPanel = ({ onClose }: { onClose: () => void }) => {
@@ -160,14 +174,11 @@ export const ChatPanel = ({ onClose }: { onClose: () => void }) => {
         setRestarted(true);
         return;
       }
-      const msg = /429|sending messages quickly/.test(error.message)
-        ? "You're sending messages quickly. Please wait a minute."
-        : /503|assistant is busy/.test(error.message)
-          ? "The assistant is busy. Please try again shortly."
-          : error.message.includes("402")
-            ? "The assistant is temporarily unavailable."
-            : "Something went wrong. Please try again.";
-      toast.error(msg);
+      toast.error(
+        error instanceof AssistantRefusedError
+          ? error.message
+          : "Something went wrong. Please try again.",
+      );
     },
   });
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -219,11 +230,16 @@ export const ChatPanel = ({ onClose }: { onClose: () => void }) => {
             Ask myhealth checkup
           </p>
           <p className="text-xs text-brand-navy/60">
-            Not medical advice. Your questions are processed by an{" "}
-            <Link to="/privacy-policy" className="underline underline-offset-2">
-              AI service
+            Not medical advice. Your questions go to an AI service (Claude, made
+            by Anthropic) through Lovable. Please do not type your name, contact
+            details or health details.{" "}
+            <Link
+              to="/privacy-policy"
+              hash="ai-tools"
+              className="underline underline-offset-2"
+            >
+              How we use AI
             </Link>
-            , so please don&apos;t share personal health details.
           </p>
         </div>
         <Button
@@ -281,42 +297,45 @@ export const ChatPanel = ({ onClose }: { onClose: () => void }) => {
             </ConversationEmptyState>
           ) : (
             messages.map((m) => (
-              <Message key={m.id} from={m.role}>
-                <MessageContent
-                  className={
-                    m.role === "user"
-                      ? "group-[.is-user]:bg-brand-turquoise group-[.is-user]:text-brand-navy"
-                      : "bg-transparent text-brand-navy"
-                  }
-                >
-                  {m.parts.map((part, i) => {
-                    if (part.type === "text")
-                      return (
-                        <MessageResponse key={i}>{part.text}</MessageResponse>
-                      );
-                    if (part.type === "tool-search_tests")
-                      return (
-                        <Tool key={i} defaultOpen={false}>
-                          <ToolHeader
-                            type={part.type}
-                            state={part.state}
-                            title="Searched the catalogue"
-                          />
-                          <ToolContent>
-                            {part.state === "output-error" ? (
-                              <p className="text-sm text-brand-navy/70">
-                                The catalogue search failed. Please try again.
-                              </p>
-                            ) : (
-                              <CatalogueSearchResult output={part.output} />
-                            )}
-                          </ToolContent>
-                        </Tool>
-                      );
-                    return null;
-                  })}
-                </MessageContent>
-              </Message>
+              <Fragment key={m.id}>
+                <Message from={m.role}>
+                  <MessageContent
+                    className={
+                      m.role === "user"
+                        ? "group-[.is-user]:bg-brand-turquoise group-[.is-user]:text-brand-navy"
+                        : "bg-transparent text-brand-navy"
+                    }
+                  >
+                    {m.parts.map((part, i) => {
+                      if (part.type === "text")
+                        return (
+                          <MessageResponse key={i}>{part.text}</MessageResponse>
+                        );
+                      if (part.type === "tool-search_tests")
+                        return (
+                          <Tool key={i} defaultOpen={false}>
+                            <ToolHeader
+                              type={part.type}
+                              state={part.state}
+                              title="Searched the catalogue"
+                            />
+                            <ToolContent>
+                              {part.state === "output-error" ? (
+                                <p className="text-sm text-brand-navy/70">
+                                  The catalogue search failed. Please try again.
+                                </p>
+                              ) : (
+                                <CatalogueSearchResult output={part.output} />
+                              )}
+                            </ToolContent>
+                          </Tool>
+                        );
+                      return null;
+                    })}
+                  </MessageContent>
+                </Message>
+                <UrgentNote message={m} />
+              </Fragment>
             ))
           )}
           {busy && lastIsUser && (

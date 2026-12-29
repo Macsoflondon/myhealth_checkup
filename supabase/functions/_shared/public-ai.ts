@@ -15,7 +15,6 @@ import {
 } from "./ai-log.ts";
 import {
   askClaudeForJson,
-  describeClaudeFailure,
   type ClaudeAccess,
   type ClaudeFailure,
   type ClaudeJsonRequest,
@@ -45,9 +44,6 @@ export interface VisitorAiRequest<T> {
   describe?: (value: T) => AiLogContext["metadata"];
 }
 
-const isFailure = (value: string): value is ClaudeFailure =>
-  describeClaudeFailure(value as ClaudeFailure) !== undefined;
-
 export async function askClaudeForVisitor<T>(
   request: VisitorAiRequest<T>,
 ): Promise<T | null> {
@@ -64,8 +60,7 @@ export async function askClaudeForVisitor<T>(
     );
     return null;
   };
-  if (access && pause)
-    return skipped(AI_PAUSED, isFailure(pause.failure) ? pause.failure : null);
+  if (access && pause) return skipped(AI_PAUSED, pause.failure);
   if (access && !(await request.reserve())) return skipped(AI_CEILING_REACHED);
 
   const result = await askClaudeForJson(

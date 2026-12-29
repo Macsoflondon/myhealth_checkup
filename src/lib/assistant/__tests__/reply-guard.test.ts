@@ -1,0 +1,109 @@
+import { describe, expect, it } from "vitest";
+import {
+  ADVICE_NOTE,
+  EMPTY_NOTE,
+  PRICE_NOTE,
+  addAmounts,
+  addFacts,
+  noFacts,
+  replyGuard,
+} from "../reply-guard";
+
+const PAGE = "/provider/medichecks/tests/abc-1";
+
+/** The text a visitor sees, sent three characters at a time. */
+function shown(reply: string, budget = "") {
+  const facts = noFacts();
+  addFacts(facts, JSON.stringify({ page: PAGE, price: "From £1,045.50" }));
+  addFacts(facts, "£64.00 test");
+  addAmounts(facts, budget);
+  const guard = replyGuard(facts);
+  let text = "";
+  for (let at = 0; at < reply.length; at += 3)
+    text += guard.push(reply.slice(at, at + 3));
+  return { text: text + guard.finish(), closing: guard.closing() };
+}
+
+describe("replyGuard", () => {
+  it("shows a sound reply exactly as written", () => {
+    const reply = [
+      "I will look for ferritin tests.",
+      "",
+      `1. [Ferritin Test. Home kit](${PAGE}): **£64.00**, or from £1,045.50 with a nurse.`,
+      "- Ferritin shows your iron stores, e.g. after a heavy period.",
+      "",
+      "| Test | Price |",
+      "| --- | --- |",
+      `| [Ferritin](https://myhealthcheckup.co.uk${PAGE}) | £64 |`,
+      "",
+      "See [how we rank](/how-we-rank) or https://111.nhs.uk for help. Prices can change!",
+    ].join("\n");
+    expect(shown(reply)).toEqual({ text: reply, closing: null });
+  });
+
+  it("leaves out a price that no search returned, and says so", () => {
+    const { text, closing } = shown(
+      "Ferritin is £64.00. Iron is £19.99. Both are home kits.\n- Zinc: £5\n- Copper: £64\n",
+    );
+    expect(text).toBe(
+      "Ferritin is £64.00. Both are home kits.\n- Copper: £64\n",
+    );
+    expect(closing).toBe(PRICE_NOTE);
+    expect(
+      shown("You asked for tests under £50.", "under £50").closing,
+    ).toBeNull();
+    expect(shown("You asked for tests under £50.").text).toBe("");
+  });
+
+  it("never tells the reader what is or is not wrong with them", () => {
+    for (const claim of [
+      "You may have an underactive thyroid.",
+      "You probably have type 2 diabetes.",
+      "Your symptoms suggest iron deficiency.",
+      "That means you could be anaemic.",
+      "Your result is consistent with hypothyroidism.",
+      "You do not have cancer.",
+      "A normal PSA rules out prostate cancer.",
+      "This test confirms coeliac disease.",
+      "There is nothing to worry about.",
+      "You don't need to see a doctor.",
+      "You are perfectly healthy.",
+    ]) {
+      const { text, closing } = shown(
+        `Here is what I found. ${claim} Take care.`,
+      );
+      expect(text, claim).toBe("Here is what I found. Take care.");
+      expect(closing).toBe(ADVICE_NOTE);
+    }
+  });
+
+  it("keeps general facts and honest limits", () => {
+    for (const fact of [
+      "HbA1c is used to check for diabetes.",
+      "If you have diabetes, ask your GP how often to test.",
+      "You may have a diabetes test at a clinic.",
+      "No test can rule out cancer, and this one does not confirm coeliac disease.",
+      "Ask your GP whether you might have anaemia.",
+      "If you do not have diabetes, your GP may still offer the test.",
+      "Your results show your average blood sugar.",
+      "Please confirm the price with the provider.",
+    ])
+      expect(shown(fact), fact).toEqual({ text: fact, closing: null });
+  });
+
+  it("keeps the words of a link and drops an address it cannot trust", () => {
+    expect(
+      shown(
+        `[Win](https://evil.example/x) or [this](//evil.example) or [that](javascript:alert(1)) or [made up](/provider/medichecks/tests/zzz) or [copy](https://myhealthcheckup.co.uk.evil.example${PAGE}). Go to https://evil.example/a now, or www.evil.example. <img src=x onerror=alert(1)>![p](https://evil.example/p.png) Done.`,
+      ).text,
+    ).not.toMatch(/evil|zzz|onerror|javascript|<img/);
+  });
+
+  it("never names a company we do not list, and never sends an empty reply", () => {
+    expect(shown("Thriva sells one too.")).toEqual({
+      text: "",
+      closing: EMPTY_NOTE,
+    });
+    expect(shown("")).toEqual({ text: "", closing: EMPTY_NOTE });
+  });
+});

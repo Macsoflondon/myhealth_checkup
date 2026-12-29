@@ -86,8 +86,6 @@ describe("price source guard", () => {
       "the test price before and after a discount, and the review fee",
     "components/providers/ProviderRatingBadge.tsx": "a rating, not a price",
     "components/ai/RecommendationEngine.tsx": "lowest headline price",
-    "components/assistant/site-assistant-panel.tsx":
-      "whole price with its route from the assistant tool",
     "components/dashboard/TestResultUploader.tsx": "a file size",
     "pages/ProviderComparisonPage.tsx":
       "range and average, labelled as each test with its cheapest collection",

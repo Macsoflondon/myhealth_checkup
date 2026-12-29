@@ -178,6 +178,23 @@ describe("matching a request to tests", () => {
     ).toEqual([65, 80]);
   });
 
+  it("does not take haemoglobin in urine for a blood count", () => {
+    const urine = row(
+      "lola-health",
+      "Urinalysis",
+      65,
+      ["Haemoglobin", "Glucose"],
+      {
+        sample_type: "urine",
+      },
+    );
+    expect([...testMarkers(urine)]).toEqual([]);
+    expect([...testMarkers({ ...urine, sample_type: "venous" })]).toEqual([
+      "blood_count",
+      "glucose",
+    ]);
+  });
+
   it("counts the blood draw when a price leaves it out", () => {
     const own = (provider: string, cost: number, draw: number | null) =>
       row(provider, "Ferritin Blood Test", cost, ["Ferritin"], {
@@ -213,7 +230,7 @@ describe("matching a request to tests", () => {
         }),
       ],
     );
-    expect(ranked.every(({ cost }) => cost > 0)).toBe(true);
+    expect(ranked.every(({ cost }) => (cost ?? 0) > 0)).toBe(true);
     expect(ranked.some(({ test }) => test.is_addon)).toBe(false);
   });
 

@@ -2,8 +2,8 @@
 // shared pause those rows carry, and the register of prompt versions.
 //
 // success is true when Claude answered and the answer was used, false when a
-// call failed, and null when no call was made (paused, or over the site's own
-// daily ceiling). A failed call names its cause in metadata.failure and, when
+// call failed, and null when there is nothing to judge: no call was made
+// (paused, or over the site's own daily ceiling) or the visitor left first. A failed call names its cause in metadata.failure and, when
 // the fault would hit the next caller too, holds metadata.pause_until: every
 // instance reads that before it calls the AI, so one visitor waits for an
 // empty account and the next does not.
@@ -15,6 +15,7 @@
 // through the REST API like invocation-log.ts.
 import {
   claudePauseSeconds,
+  isClaudeFailure,
   type ClaudeFailure,
   type ClaudeResult,
   type ClaudeRoute,
@@ -91,7 +92,7 @@ export function aiCallRow(
   const pause = claudePauseSeconds(result.failure, result.retryAfterSeconds);
   return {
     ...base,
-    success: false,
+    success: result.failure === "cancelled" ? null : false,
     error_type: options.fallbackUsed
       ? AI_FALLBACK_USED
       : `ai_${result.failure}`,
@@ -137,7 +138,7 @@ export function aiSkippedRow(
 
 export interface AiPause {
   until: Date;
-  failure: string;
+  failure: ClaudeFailure | null;
 }
 
 /** A pause can last ten minutes, so older rows cannot hold a live one. */
@@ -164,7 +165,7 @@ export function pauseFromRows(
     if (Number.isFinite(until) && until > now)
       return {
         until: new Date(until),
-        failure: String(facts["failure"] ?? "unknown"),
+        failure: isClaudeFailure(facts["failure"]) ? facts["failure"] : null,
       };
   }
   return null;

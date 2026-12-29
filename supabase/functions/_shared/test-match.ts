@@ -670,9 +670,16 @@ export interface MatchResult {
 // matched many times, so each row's result is kept as long as the row is.
 const knownMarkers = new WeakMap<object, ReadonlySet<MarkerId>>();
 
+/** Haemoglobin or glucose found in urine is not a blood count or blood sugar. */
+const IN_BLOOD_ONLY: ReadonlySet<MarkerId> = new Set([
+  "blood_count",
+  "glucose",
+]);
+
 /** The known markers a test lists or is named after. */
 export function testMarkers(
-  test: Pick<CatalogueTest, "test_name" | "biomarkers_list">,
+  test: Pick<CatalogueTest, "test_name" | "biomarkers_list"> &
+    Partial<Pick<CatalogueTest, "sample_type">>,
 ): ReadonlySet<MarkerId> {
   const known = knownMarkers.get(test);
   if (known) return known;
@@ -686,7 +693,11 @@ export function testMarkers(
     .map(normaliseText)
     .join("\n");
   const markers = new Set(
-    MARKER_IDS.filter((id) => MARKERS[id].match.test(text)),
+    MARKER_IDS.filter(
+      (id) =>
+        MARKERS[id].match.test(text) &&
+        !(test.sample_type === "urine" && IN_BLOOD_ONLY.has(id)),
+    ),
   );
   knownMarkers.set(test, markers);
   return markers;
@@ -715,12 +726,21 @@ const RARE_WORD = 5;
 /** Below this a test has too little to do with the request to suggest. */
 const MIN_SCORE = 0.3;
 
+const listedPrice = (test: CatalogueTest): number | null =>
+  test.total_expected_cost ?? test.price;
+
+/** False for an add-on that needs another test, and for a test with no price. */
+export const canBeBoughtAlone = (test: CatalogueTest): boolean =>
+  test.is_addon !== true && (listedPrice(test) ?? 0) > 0;
+
 /**
  * What a test costs with the sample taken, so that two tests compare fairly.
  * Null when the total leaves out a blood draw with no stated price.
  */
-function costWithSample(test: CatalogueTest, total: number): number | null {
-  if (test.collection_fee_type !== "self_arranged") return total;
+export function costWithSample(test: CatalogueTest): number | null {
+  const total = listedPrice(test);
+  if (total === null || test.collection_fee_type !== "self_arranged")
+    return total;
   const draw = test.collection_fee_amount;
   return draw === null || draw <= 0
     ? null
@@ -814,8 +834,7 @@ export function matchTests(
   );
 
   const score = (test: CatalogueTest): MatchedTest | null => {
-    const listed = test.total_expected_cost ?? test.price;
-    if (test.is_addon === true || listed === null || listed <= 0) return null;
+    if (!canBeBoughtAlone(test)) return null;
     const soldTo = testSex(test.test_name);
     if (sex && soldTo && soldTo !== sex) return null;
 
@@ -865,7 +884,7 @@ export function matchTests(
     return {
       test,
       score: Math.round(total * 100) / 100,
-      cost: costWithSample(test, listed),
+      cost: costWithSample(test),
       covered: markers.filter((id) => has.has(id)),
       named,
     };
