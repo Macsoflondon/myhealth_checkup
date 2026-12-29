@@ -30,6 +30,7 @@ export type OsSyncRequest = {
 export type OsTestRequest = { action: "test"; plugin: string };
 export type OsBriefRequest = {
   action: "brief";
+  range: OsBriefRange;
   facts: OsFact[];
   insights: OsInsightInput[];
 };
@@ -101,12 +102,15 @@ export type OsInsightInput = {
   fact_ids: string[];
 };
 
+export const OS_BRIEF_RANGES = ["7d", "28d", "90d"] as const;
+export type OsBriefRange = (typeof OS_BRIEF_RANGES)[number];
+
 export type OsBriefPoint = { text: string; fact_ids: string[] };
 
 export type OsBriefResponse = {
   /**
    * ai: Claude wrote it and every surviving point passed the number check.
-   * unavailable: no ANTHROPIC_API_KEY. failed: the call or the check failed.
+   * unavailable: turned off, or no AI key. failed: the call or the check failed.
    * The dashboard falls back to the rule-based insights for both.
    */
   mode: "ai" | "unavailable" | "failed";
@@ -118,6 +122,15 @@ export type OsBriefResponse = {
   generated_at: string;
   reason?: string;
 };
+
+/**
+ * A briefing with the figures it was written from. os_plugin_snapshots keeps
+ * the latest one for each range, under OS_BRIEF_PLUGIN and osBriefDataset().
+ */
+export type OsStoredBrief = { brief: OsBriefResponse; facts: OsFact[] };
+
+export const OS_BRIEF_PLUGIN = "ai_briefing";
+export const osBriefDataset = (range: OsBriefRange): string => `brief_${range}`;
 
 // ---------------------------------------------------------------------------
 // Snapshot payloads (os_plugin_snapshots.payload), one per plugin dataset
