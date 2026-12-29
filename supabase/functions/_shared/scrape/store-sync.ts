@@ -146,9 +146,10 @@ async function readFeed(run: StoreRun, outcome: RunOutcome): Promise<Feed> {
 /**
  * A job that reads one page of the feed cannot count the listed tests that are
  * missing, because they may be on another page. So a page is measured by its
- * own last good run: with over a quarter of those products gone it was cut
- * short, and the run is "partial". After a week without a good run the shorter
- * page counts as the shop's new size.
+ * own last good run: when it lost over a quarter of a full page it was cut
+ * short, and the run is "partial". Not a quarter of its own size, because the
+ * last page is short and a few removed products are a large part of it. After
+ * a week without a good run the shorter page counts as the shop's new size.
  */
 async function pageCutShort(
   run: StoreRun,
@@ -169,7 +170,7 @@ async function pageCutShort(
     .maybeSingle();
   const { metadata } = (data ?? {}) as { metadata?: Record<string, unknown> };
   const before = Number(metadata?.["feed_products"]);
-  return before > 0 && products < before * (1 - MISSING_LIMIT)
+  return before - products > FEED_PAGE_SIZE * MISSING_LIMIT
     ? `page ${run.page} of the product feed has ${products} products, its last good run had ${before}`
     : null;
 }

@@ -4,7 +4,7 @@ These rules hold for Goodbody Clinic and London Health Company (this function), 
 
 - A stored test is matched by its product address, then by the same full name. Never by similar words. Why: a word match treated PrenatalSAFE 3 and PrenatalSAFE 5 as one test and could give a test another product's price.
 - A job that reads one feed page (Medichecks) matches by address only, and a product with the name of a listed test is never added beside it. Why: the listed test may be on another page, and the two would take turns writing one row.
-- Such a job is "partial" when its page has under three quarters of the products its last good run had, for a week at most. Why: it cannot count missing tests, and half a page used to be a success.
+- Such a job is "partial" when its page lost more than a quarter of a full page (62 products) since its last good run, for a week at most. Why: it cannot count missing tests, and half a page used to be a success.
 - A new Clinilabs test takes its sample from its title when the title names urine, stool, saliva or a swab. Why: its feed says it nowhere else, and without it the test shows a blood-draw fee.
 - A product is added only when its title and options are a sample you give, it has a price and it has no stored row. A gift card, scan, service, add-on, spare part or subscription is never added. Why: the site compares tests that can be bought on their own.
 - A rule about titles can keep a product out, but it never drops a test that is listed: that becomes a review item. Why: "TRT (Testosterone Replacement Therapy) Blood Test" reads like a spare part to a careless rule.
