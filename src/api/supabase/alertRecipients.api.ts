@@ -50,6 +50,7 @@ async function create(
     "create",
     null,
     payload as unknown as Record<string, unknown>,
+    error,
   );
   return { data, error };
 }
@@ -71,7 +72,12 @@ async function update(
     .eq("id", id)
     .select()
     .single();
-  await logChange("update", id, payload as unknown as Record<string, unknown>);
+  await logChange(
+    "update",
+    id,
+    payload as unknown as Record<string, unknown>,
+    error,
+  );
   return { data, error };
 }
 
@@ -80,7 +86,7 @@ async function remove(id: string, email: string): Promise<ApiResponse<null>> {
     .from("security_alert_recipients")
     .delete()
     .eq("id", id);
-  await logChange("delete", id, { email });
+  await logChange("delete", id, { email }, error);
   return { data: null, error };
 }
 
@@ -94,7 +100,7 @@ async function toggle(
     .eq("id", id)
     .select()
     .single();
-  await logChange("toggle", id, { enabled });
+  await logChange("toggle", id, { enabled }, error);
   return { data, error };
 }
 
@@ -102,9 +108,10 @@ async function logChange(
   action: string,
   resourceId: string | null,
   value: Record<string, unknown>,
+  failure: { message: string } | null,
 ): Promise<void> {
   const { data: user } = await supabase.auth.getUser();
-  await supabase.from("admin_activity_log").insert([
+  const { error } = await supabase.from("admin_activity_log").insert([
     {
       admin_user_id: user.user?.id ?? null,
       action: `alert_recipient_${action}`,
@@ -112,9 +119,12 @@ async function logChange(
       resource_id: resourceId,
       resource_name: (value.email as string) ?? null,
       new_value: value as never,
-      success: true,
+      // The change log said OK for a change the database had refused.
+      success: failure === null,
+      error_message: failure?.message ?? null,
     },
   ]);
+  if (error) console.error("change log not written:", error.message);
 }
 
 export const alertRecipientsApi = { list, create, update, remove, toggle };

@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { Database, Json } from "@/integrations/supabase/types";
+import { edgeInvoke } from "@/lib/edgeInvoke";
 import type { ApiResponse } from "./base";
 
 type IncidentRow = Database["public"]["Tables"]["soc_incidents"]["Row"];
@@ -30,12 +31,15 @@ async function logEvent(
 ): Promise<void> {
   const actor = await currentUserId();
   if (!actor) return;
-  await supabase.from("soc_incident_events").insert({
+  const { error } = await supabase.from("soc_incident_events").insert({
     incident_id: incidentId,
     actor_id: actor,
     event_type: eventType,
     detail,
   });
+  // The incident itself is saved, with who and when: only this line of its
+  // history is missing.
+  if (error) console.error("incident history not written:", error.message);
 }
 
 async function list(
@@ -204,30 +208,16 @@ async function addNote(
   return { data: data ?? null, error };
 }
 
-async function triggerCluster(): Promise<
-  ApiResponse<{
-    incidents_created: number;
-    incidents_updated: number;
-    signals_scanned: number;
-    anomalies?: number;
-    patterns?: number;
-  }>
-> {
-  const { data, error } = await supabase.functions.invoke("soc-cluster", {
-    body: {},
-  });
-  if (error) return { data: null, error };
-  return {
-    data: data as {
-      incidents_created: number;
-      incidents_updated: number;
-      signals_scanned: number;
-      anomalies?: number;
-      patterns?: number;
-    },
-    error: null,
-  };
+export interface ClusterResult {
+  incidents_created: number;
+  incidents_updated: number;
+  incidents_auto_resolved?: number;
+  signals_scanned: number;
 }
+
+/** Runs the grouping job that also runs every five minutes. */
+const triggerCluster = (): Promise<ClusterResult> =>
+  edgeInvoke<ClusterResult>("soc-cluster", {});
 
 export type SocReversibleAction =
   | "acknowledge_scraper_alerts_for_entity"
@@ -235,38 +225,14 @@ export type SocReversibleAction =
   | "reverse_acknowledge_scraper_alerts_for_entity"
   | "reverse_resolve_operational_alerts_for_entity";
 
-async function executeAction(
+const executeAction = (
   incidentId: string,
   action: SocReversibleAction,
-): Promise<ApiResponse<{ ok: boolean; affected: number; action: string }>> {
-  const { data, error } = await supabase.functions.invoke("soc-action", {
-    body: { incident_id: incidentId, action },
+): Promise<{ affected: number }> =>
+  edgeInvoke<{ affected: number }>("soc-action", {
+    incident_id: incidentId,
+    action,
   });
-  if (error) return { data: null, error };
-  return {
-    data: data as { ok: boolean; affected: number; action: string },
-    error: null,
-  };
-}
-
-function subscribeToChanges(onChange: () => void): () => void {
-  const channel = supabase
-    .channel("soc-incidents-changes")
-    .on(
-      "postgres_changes",
-      { event: "*", schema: "public", table: "soc_incidents" },
-      () => onChange(),
-    )
-    .on(
-      "postgres_changes",
-      { event: "*", schema: "public", table: "soc_incident_events" },
-      () => onChange(),
-    )
-    .subscribe();
-  return () => {
-    void supabase.removeChannel(channel);
-  };
-}
 
 export type {
   IncidentRow as SocIncident,
@@ -285,5 +251,4 @@ export const socIncidentsApi = {
   addNote,
   triggerCluster,
   executeAction,
-  subscribeToChanges,
 };

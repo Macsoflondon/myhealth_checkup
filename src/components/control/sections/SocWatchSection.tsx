@@ -4,7 +4,7 @@ import { SectionShell } from "../SectionShell";
 export default function SocWatchSection() {
   return (
     <SectionShell title="SOC watch">
-      <SocWatchDashboard embedded />
+      <SocWatchDashboard />
     </SectionShell>
   );
 }

@@ -1,183 +1,200 @@
-import React, { useState } from "react";
-import { Button } from "@/components/ui/button";
+import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Plus } from "lucide-react";
+import { Link } from "@/lib/router-compat";
+import { Checkbox } from "@/components/ui/checkbox";
+import { ConfirmButton } from "@/components/control/confirm-button";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Loader2, Upload, CheckCircle2, XCircle } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
-import { medichecksTests } from "@/data/medichecksTests";
-import { londonLaboratoryTests } from "@/data/londonLaboratoryTests";
+  DataTable,
+  ErrorNote,
+  LoadingRows,
+  Panel,
+  StatusPill,
+  type StatusTone,
+} from "@/components/os/ui";
+import {
+  addBundledTests,
+  getTestUploadPlan,
+} from "@/lib/admin/test-upload.functions";
+import type { UploadPlanRow } from "@/lib/admin/test-upload-plan";
+import { formatGbp, providerName } from "@/lib/os/format";
 
-const AdminTestUploadPage: React.FC = () => {
-  const [isUploading, setIsUploading] = useState(false);
-  const [uploadResult, setUploadResult] = useState<{
-    success: boolean;
-    message: string;
-    inserted: number;
-    errors: number;
-  } | null>(null);
+const PLAN_KEY = ["test-upload-plan"];
 
-  const handleUploadTests = async () => {
-    setIsUploading(true);
-    setUploadResult(null);
+const STATE: Record<
+  UploadPlanRow["state"],
+  { tone: StatusTone; label: string }
+> = {
+  listed: { tone: "ok", label: "Already listed" },
+  new: { tone: "warn", label: "Can be added" },
+  refused: { tone: "idle", label: "Refused" },
+};
 
-    try {
-      let insertedCount = 0;
-      let errorCount = 0;
+const tests = (n: number): string => `${n} ${n === 1 ? "test" : "tests"}`;
 
-      // Prepare all tests
-      const allTests = [
-        ...medichecksTests.map((test) => ({
-          provider_id: "medichecks",
-          test_name: test.name,
-          price: test.price,
-          url: test.url,
-          category: test.category,
-          description: test.description,
-          is_active: true,
-        })),
-        ...londonLaboratoryTests.map((test) => ({
-          provider_id: "london-medical-laboratory",
-          test_name: test.name,
-          price: test.price,
-          url: test.url,
-          category: test.category,
-          description: test.description,
-          is_active: true,
-        })),
-      ];
+export default function AdminTestUploadPage() {
+  const queryClient = useQueryClient();
+  const readPlan = useServerFn(getTestUploadPlan);
+  const addTests = useServerFn(addBundledTests);
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
 
-      // Insert tests one by one
-      for (const test of allTests) {
-        // Check if test already exists
-        const { data: existing } = await supabase
-          .from("provider_tests")
-          .select("id")
-          .eq("provider_id", test.provider_id)
-          .eq("test_name", test.test_name)
-          .maybeSingle();
+  const plan = useQuery({
+    queryKey: PLAN_KEY,
+    queryFn: () => readPlan(),
+    staleTime: 0,
+  });
+  const add = useMutation({
+    mutationFn: (ids: string[]) => addTests({ data: { ids } }),
+    onSettled: () => {
+      setTicked(new Set());
+      return queryClient.invalidateQueries({ queryKey: PLAN_KEY });
+    },
+  });
 
-        if (existing) {
-          // Update existing test
-          const { error } = await supabase
-            .from("provider_tests")
-            .update({
-              price: test.price,
-              url: test.url,
-              category: test.category,
-              description: test.description,
-              is_active: test.is_active,
-            })
-            .eq("id", existing.id);
-
-          if (error) {
-            console.error("Error updating test:", error);
-            errorCount++;
-          } else {
-            insertedCount++;
-          }
-        } else {
-          // Insert new test
-          const { error } = await supabase.from("provider_tests").insert(test);
-
-          if (error) {
-            console.error("Error inserting test:", error);
-            errorCount++;
-          } else {
-            insertedCount++;
-          }
-        }
-      }
-
-      setUploadResult({
-        success: errorCount === 0,
-        message: `Successfully processed ${insertedCount} tests${errorCount > 0 ? ` with ${errorCount} errors` : ""}`,
-        inserted: insertedCount,
-        errors: errorCount,
-      });
-    } catch (error) {
-      console.error("Upload error:", error);
-      setUploadResult({
-        success: false,
-        message: "Failed to upload tests",
-        inserted: 0,
-        errors: 1,
-      });
-    } finally {
-      setIsUploading(false);
-    }
-  };
+  const rows = plan.data ?? [];
+  const count = (state: UploadPlanRow["state"]) =>
+    rows.filter((row) => row.state === state).length;
+  const chosen = rows.filter(
+    (row) => row.state === "new" && ticked.has(row.id),
+  );
+  const toggle = (id: string, on: boolean) =>
+    setTicked((previous) => {
+      const next = new Set(previous);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
 
   return (
     <div className="space-y-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Upload provider tests</CardTitle>
-          <CardDescription>
-            Upload Medichecks and London Laboratory tests to the database
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          <div className="space-y-4">
-            <div className="flex items-start gap-3 p-4 border rounded-lg">
-              <Upload className="h-5 w-5 text-muted-foreground mt-0.5" />
-              <div>
-                <p className="font-medium">Tests to Upload:</p>
-                <ul className="text-sm text-muted-foreground mt-2 space-y-1">
-                  <li>• 18 Medichecks tests</li>
-                  <li>• 8 London Medical Laboratory tests</li>
-                  <li>• Total: 26 tests</li>
-                </ul>
-              </div>
-            </div>
+      <p className="text-sm text-muted-foreground">
+        Prices come from{" "}
+        <Link to="/control/scrapers" className="underline underline-offset-2">
+          Price sync
+        </Link>
+        , which reads each provider's own site every six hours. This tab holds a
+        short list written into the code. It can add a test that is missing from
+        the catalogue and cannot change one that is listed.
+      </p>
 
-            {uploadResult && (
-              <Alert variant={uploadResult.success ? "default" : "destructive"}>
-                {uploadResult.success ? (
-                  <CheckCircle2 className="h-4 w-4" />
-                ) : (
-                  <XCircle className="h-4 w-4" />
-                )}
-                <AlertDescription>
-                  <p className="font-medium">{uploadResult.message}</p>
-                  <ul className="mt-2 text-sm space-y-1">
-                    <li>Processed: {uploadResult.inserted}</li>
-                    {uploadResult.errors > 0 && (
-                      <li>Errors: {uploadResult.errors}</li>
-                    )}
+      {add.error && <ErrorNote error={add.error} />}
+      {add.data && <AddedSummary results={add.data} />}
+
+      <Panel
+        title="Built-in list"
+        subtitle={
+          plan.data
+            ? count("new") === 0
+              ? `Nothing to add. ${tests(count("listed"))} already listed, ${count("refused")} refused.`
+              : `${tests(count("new"))} can be added, ${count("listed")} already listed, ${count("refused")} refused.`
+            : "Comparing the list with the live catalogue."
+        }
+        actions={
+          count("new") > 0 && (
+            <ConfirmButton
+              size="sm"
+              icon={<Plus aria-hidden />}
+              disabled={chosen.length === 0}
+              pending={add.isPending}
+              title={`Add ${tests(chosen.length)} to the live catalogue?`}
+              description={
+                <>
+                  <p>
+                    Visitors see {chosen.length === 1 ? "it" : "them"} straight
+                    away at the price below. The next price sync replaces that
+                    price with the provider's own and fills in the rest.
+                  </p>
+                  <ul className="list-disc pl-5">
+                    {chosen.map((row) => (
+                      <li key={row.id}>
+                        {row.name}, {providerName(row.providerId)},{" "}
+                        {formatGbp(row.price)}
+                      </li>
+                    ))}
                   </ul>
-                </AlertDescription>
-              </Alert>
-            )}
-
-            <Button
-              onClick={handleUploadTests}
-              disabled={isUploading}
-              className="w-full"
-              size="lg"
+                </>
+              }
+              confirmLabel={`Add ${tests(chosen.length)}`}
+              onConfirm={() => add.mutate(chosen.map((row) => row.id))}
             >
-              {isUploading ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Uploading Tests...
-                </>
-              ) : (
-                <>
-                  <Upload className="mr-2 h-4 w-4" />
-                  Upload Tests to Database
-                </>
-              )}
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+              {chosen.length > 0
+                ? `Add ${tests(chosen.length)}`
+                : "Tick tests to add"}
+            </ConfirmButton>
+          )
+        }
+      >
+        {plan.isLoading ? (
+          <LoadingRows rows={8} />
+        ) : plan.error ? (
+          <ErrorNote error={plan.error} />
+        ) : (
+          <DataTable
+            columns={[
+              { key: "test", label: "Test" },
+              { key: "provider", label: "Provider" },
+              { key: "list", label: "List price", align: "right" },
+              { key: "live", label: "Live price", align: "right" },
+              { key: "state", label: "What happens" },
+            ]}
+            rows={rows.map((row) => ({
+              key: row.id,
+              cells: {
+                test:
+                  row.state === "new" ? (
+                    <label className="flex min-h-10 items-center gap-2">
+                      <Checkbox
+                        checked={ticked.has(row.id)}
+                        disabled={add.isPending}
+                        onCheckedChange={(on) => toggle(row.id, on === true)}
+                      />
+                      {row.name}
+                    </label>
+                  ) : (
+                    row.name
+                  ),
+                provider: providerName(row.providerId),
+                list: formatGbp(row.price),
+                live: formatGbp(row.livePrice),
+                state: (
+                  <div className="space-y-1">
+                    <StatusPill tone={STATE[row.state].tone}>
+                      {STATE[row.state].label}
+                    </StatusPill>
+                    <p className="text-xs text-muted-foreground">
+                      {row.reason}
+                    </p>
+                  </div>
+                ),
+              },
+            }))}
+          />
+        )}
+      </Panel>
     </div>
   );
-};
+}
 
-export default AdminTestUploadPage;
+function AddedSummary({
+  results,
+}: {
+  results: { id: string; name: string; ok: boolean; message: string }[];
+}) {
+  const added = results.filter((result) => result.ok);
+  const failed = results.filter((result) => !result.ok);
+  return (
+    <div role="status" className="rounded-xl border bg-card p-4 text-sm">
+      <p className="font-medium">
+        {tests(added.length)} added, {failed.length} not added.
+      </p>
+      <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">
+        {results.map((result) => (
+          <li key={result.id}>
+            {result.name}: {result.message}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

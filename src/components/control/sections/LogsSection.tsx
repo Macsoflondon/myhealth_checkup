@@ -1,174 +1,168 @@
-import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
-import { SectionShell } from "../SectionShell";
-import { Input } from "@/components/ui/input";
-import { Loader2 } from "lucide-react";
+import { useId, useState } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+  fetchLog,
+  LOG_SOURCES,
+  type LogSource,
+} from "@/api/supabase/auditTrail.api";
+import { DataTable } from "@/components/os/ui";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { formatDateTimeYear, formatInt } from "@/lib/os/format";
+import { ReadState } from "../read-state";
+import { SectionShell } from "../SectionShell";
 
-interface UnifiedRow {
-  source: string;
-  id: string;
-  event_time: string | null;
-  actor_id: string | null;
-  action: string | null;
-  target_table: string | null;
-  target_id: string | null;
-  ip_address: string | null;
-  user_agent: string | null;
-  severity: string | null;
-  payload: unknown;
-}
+const NEWEST = 300;
 
-const SOURCES = [
-  "all",
-  "audit_logs",
-  "role_audit_log",
-  "admin_activity_log",
-  "edge_function_logs",
-  "protected_call_log",
-  "csp_reports",
-  "cron_run_log",
-  "ai_operation_logs",
-] as const;
+const SOURCE_LABELS: Record<LogSource, string> = {
+  audit_logs: "Data changes",
+  role_audit_log: "Role changes",
+  admin_activity_log: "Admin actions",
+  edge_function_logs: "Server functions",
+  protected_call_log: "Protected calls",
+  csp_reports: "Blocked by the browser",
+  cron_run_log: "Clean-up jobs",
+  ai_operation_logs: "AI calls",
+};
 
-const SEVERITY_TONE: Record<string, string> = {
+/** C0 to C4: how sensitive a row is, not how bad. */
+const CLASS_TONE: Record<string, string> = {
   C0: "bg-muted text-muted-foreground",
-  C1: "bg-emerald-500/10 text-emerald-600",
-  C2: "bg-amber-500/10 text-amber-600",
-  C3: "bg-orange-500/10 text-orange-600",
-  C4: "bg-red-500/10 text-red-600",
+  C1: "bg-emerald-500/10 text-emerald-700",
+  C2: "bg-amber-500/10 text-amber-800",
+  C3: "bg-orange-500/10 text-orange-800",
+  C4: "bg-red-500/10 text-red-800",
 };
 
 export default function LogsSection() {
-  const [rows, setRows] = useState<UnifiedRow[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [source, setSource] = useState<LogSource | "all">("all");
   const [query, setQuery] = useState("");
-  const [source, setSource] = useState<(typeof SOURCES)[number]>("all");
-
-  useEffect(() => {
-    setLoading(true);
-    let q = supabase
-      .from("unified_audit_log")
-      .select("*")
-      .order("event_time", { ascending: false })
-      .limit(300);
-    if (source !== "all") q = q.eq("source", source);
-    void q.then(({ data }) => {
-      setRows((data ?? []) as UnifiedRow[]);
-      setLoading(false);
-    });
-  }, [source]);
-
-  const filtered = query
-    ? rows.filter((r) =>
-        JSON.stringify(r).toLowerCase().includes(query.toLowerCase()),
-      )
-    : rows;
+  const id = useId();
+  const log = useQuery({
+    queryKey: ["control", "log", source],
+    queryFn: () => fetchLog({ source, limit: NEWEST }),
+    placeholderData: keepPreviousData,
+    refetchInterval: 60_000,
+  });
+  const needle = query.trim().toLowerCase();
 
   return (
-    <SectionShell
-      title="System logs"
-      actions={
-        <div className="flex items-center gap-2">
-          <Select
-            value={source}
-            onValueChange={(v) => setSource(v as typeof source)}
-          >
-            <SelectTrigger className="h-8 w-44">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {SOURCES.map((s) => (
-                <SelectItem key={s} value={s}>
-                  {s === "all" ? "All sources" : s}
-                </SelectItem>
+    <SectionShell title="System logs">
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-end gap-3">
+          <div>
+            <label htmlFor={`${id}-source`} className="text-xs font-medium">
+              Source
+            </label>
+            <select
+              id={`${id}-source`}
+              value={source}
+              onChange={(e) => setSource(e.target.value as LogSource | "all")}
+              className="mt-1 block h-10 rounded border bg-background px-3 text-sm"
+            >
+              <option value="all">All sources</option>
+              {LOG_SOURCES.map((s) => (
+                <option key={s} value={s}>
+                  {SOURCE_LABELS[s]}
+                </option>
               ))}
-            </SelectContent>
-          </Select>
-          <Input
-            placeholder="Filter…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            className="h-8 w-56"
-          />
+            </select>
+          </div>
+          <div className="min-w-0 flex-1 basis-52">
+            <label htmlFor={`${id}-find`} className="text-xs font-medium">
+              Find in the rows listed here
+            </label>
+            <Input
+              id={`${id}-find`}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              className="mt-1 h-10"
+            />
+          </div>
         </div>
-      }
-    >
-      {loading ? (
-        <div className="flex items-center gap-2 text-muted-foreground text-sm py-12">
-          <Loader2 className="w-4 h-4 animate-spin" /> Loading logs…
-        </div>
-      ) : (
-        <div className="rounded-xl border bg-card overflow-hidden">
-          <table className="w-full text-xs">
-            <thead className="bg-muted/50 uppercase tracking-wider text-muted-foreground">
-              <tr>
-                <th className="text-left px-3 py-2">When</th>
-                <th className="text-left px-3 py-2">Source</th>
-                <th className="text-left px-3 py-2">Sev</th>
-                <th className="text-left px-3 py-2">Action</th>
-                <th className="text-left px-3 py-2">Target</th>
-                <th className="text-left px-3 py-2">Actor</th>
-                <th className="text-left px-3 py-2">IP</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((r) => (
-                <tr key={`${r.source}:${r.id}`} className="border-t align-top">
-                  <td className="px-3 py-1.5 tabular-nums text-muted-foreground whitespace-nowrap">
-                    {r.event_time
-                      ? new Date(r.event_time).toLocaleString()
-                      : "—"}
-                  </td>
-                  <td className="px-3 py-1.5 font-mono text-[10px] text-muted-foreground">
-                    {r.source}
-                  </td>
-                  <td className="px-3 py-1.5">
-                    {r.severity ? (
-                      <Badge
-                        variant="secondary"
-                        className={SEVERITY_TONE[r.severity] ?? ""}
-                      >
-                        {r.severity}
-                      </Badge>
-                    ) : (
-                      "—"
-                    )}
-                  </td>
-                  <td className="px-3 py-1.5 font-medium">{r.action ?? "—"}</td>
-                  <td className="px-3 py-1.5">
-                    {r.target_table}
-                    {r.target_id ? ` · ${r.target_id.slice(0, 8)}` : ""}
-                  </td>
-                  <td className="px-3 py-1.5 font-mono text-[10px]">
-                    {r.actor_id?.slice(0, 8) ?? "—"}
-                  </td>
-                  <td className="px-3 py-1.5 font-mono text-[10px]">
-                    {r.ip_address ?? "—"}
-                  </td>
-                </tr>
-              ))}
-              {filtered.length === 0 && (
-                <tr>
-                  <td
-                    colSpan={7}
-                    className="px-3 py-8 text-center text-muted-foreground"
-                  >
-                    No matching log events.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      )}
+        <ReadState query={log} what="The logs" rows={10}>
+          {({ total, rows }) => {
+            const listed = needle
+              ? rows.filter((row) =>
+                  JSON.stringify(row).toLowerCase().includes(needle),
+                )
+              : rows;
+            return (
+              <div className="space-y-3">
+                <p className="text-xs text-muted-foreground" role="status">
+                  {listed.length} shown.{" "}
+                  {total > rows.length
+                    ? `The newest ${formatInt(rows.length)} of ${formatInt(total)} rows are read.`
+                    : `All ${formatInt(total)} rows are read.`}
+                </p>
+                <div className="rounded-xl border bg-card p-3">
+                  <DataTable
+                    emptyText={
+                      rows.length === 0
+                        ? "This source has recorded nothing."
+                        : "No row listed here matches."
+                    }
+                    columns={[
+                      { key: "when", label: "When" },
+                      { key: "source", label: "Source" },
+                      { key: "class", label: "Class" },
+                      { key: "action", label: "Action" },
+                      { key: "target", label: "Target" },
+                      { key: "actor", label: "Actor" },
+                      { key: "ip", label: "IP" },
+                    ]}
+                    rows={listed.map((row) => ({
+                      key: `${row.source}:${row.id}`,
+                      cells: {
+                        when: (
+                          <span className="whitespace-nowrap text-xs">
+                            {formatDateTimeYear(row.event_time)}
+                          </span>
+                        ),
+                        source: (
+                          <span className="text-xs">
+                            {SOURCE_LABELS[row.source as LogSource] ??
+                              row.source}
+                          </span>
+                        ),
+                        class: row.severity ? (
+                          <Badge
+                            variant="secondary"
+                            className={CLASS_TONE[row.severity]}
+                          >
+                            {row.severity}
+                          </Badge>
+                        ) : (
+                          "–"
+                        ),
+                        action: row.action ?? "–",
+                        target: (
+                          <span className="break-all text-xs">
+                            {row.target_table}
+                            {row.target_id
+                              ? `: ${row.target_id.slice(0, 40)}`
+                              : ""}
+                          </span>
+                        ),
+                        actor: (
+                          <code className="text-xs">
+                            {row.actor_id?.slice(0, 8) ?? "–"}
+                          </code>
+                        ),
+                        ip: (
+                          <code className="text-xs">
+                            {row.ip_address ?? "–"}
+                          </code>
+                        ),
+                      },
+                    }))}
+                  />
+                </div>
+              </div>
+            );
+          }}
+        </ReadState>
+      </div>
     </SectionShell>
   );
 }

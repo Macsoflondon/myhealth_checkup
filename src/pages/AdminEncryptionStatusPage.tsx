@@ -26,8 +26,9 @@ import {
   KeyRound,
   Database,
 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { edgeInvoke } from "@/lib/edgeInvoke";
 import { logger } from "@/lib/logger";
+import { formatDateTimeYear } from "@/lib/os/format";
 
 interface PiiAuditRow {
   table: string;
@@ -113,14 +114,10 @@ const AdminEncryptionStatusPage: React.FC = () => {
       }, 45_000);
     });
     try {
-      const { data: result, error: fnError } = await Promise.race([
-        supabase.functions.invoke<EncryptionStatusResponse>(
-          "encryption-status",
-          { body: {} },
-        ),
+      const result = await Promise.race([
+        edgeInvoke<EncryptionStatusResponse>("encryption-status", {}),
         timeout,
       ]);
-      if (fnError) throw fnError;
       if (!result) throw new Error("Empty response");
       if (mountedRef.current) setData(result);
     } catch (e) {
@@ -203,8 +200,8 @@ const AdminEncryptionStatusPage: React.FC = () => {
                 The key the{" "}
                 <code className="text-xs">encrypt-sensitive-data</code> edge
                 function reads: the function secret first, then Vault. The
-                fingerprint is the first 8 hex characters of SHA-256 and is
-                safe to display.
+                fingerprint is the first 8 hex characters of SHA-256 and is safe
+                to display.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
@@ -234,7 +231,6 @@ const AdminEncryptionStatusPage: React.FC = () => {
                   )}
                 </div>
               </div>
-
             </CardContent>
           </Card>
 
@@ -302,7 +298,7 @@ const AdminEncryptionStatusPage: React.FC = () => {
                         {row.null_rows}
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground">
-                        {row.note ?? "—"}
+                        {row.note ?? "–"}
                       </TableCell>
                     </TableRow>
                   ))}
@@ -316,7 +312,7 @@ const AdminEncryptionStatusPage: React.FC = () => {
                   </AlertTitle>
                   <AlertDescription className="text-xs">
                     These fields are listed as sensitive in the encryption
-                    function but no matching column exists. Informational only —
+                    function but no matching column exists. Informational only:
                     no action needed unless you add them later:{" "}
                     <code>
                       {data.declared_but_missing_in_schema.join(", ")}
@@ -364,7 +360,7 @@ const AdminEncryptionStatusPage: React.FC = () => {
                       {data.decryption_probe.sample_column}
                     </code>{" "}
                     could not be decrypted. The active key does not match the
-                    data on disk —<strong> do not rotate</strong> until the
+                    data on disk: <strong>do not rotate</strong> until the
                     original key is restored.
                   </AlertDescription>
                 </Alert>
@@ -373,7 +369,7 @@ const AdminEncryptionStatusPage: React.FC = () => {
           </Card>
 
           <p className="text-xs text-muted-foreground text-right">
-            Generated at {new Date(data.generated_at).toLocaleString("en-GB")}
+            Generated at {formatDateTimeYear(data.generated_at)}
           </p>
         </>
       )}

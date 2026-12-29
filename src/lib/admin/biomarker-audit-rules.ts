@@ -1,48 +1,57 @@
-/**
- * When "Apply scraped values" is allowed on a biomarker audit row.
- * Apply overwrites a live listing's biomarker list, so a row is blocked when
- * its scraped list holds a known junk label, its run reported an error, or
- * the run is more than 14 days old.
- */
-export const AUDIT_APPLY_MAX_AGE_DAYS = 14;
-export const AUDIT_OLDER_RUNS_AFTER_DAYS = 30;
-const DAY_MS = 24 * 60 * 60 * 1000;
+import type { BiomarkerDifference } from "./biomarker-comparison";
 
-export interface AuditRuleRow {
-  delta: string;
-  notes: string | null;
-  created_at: string;
-  scraped_biomarkers: string[] | null;
-}
+/**
+ * When the provider's list may replace ours on a test. The change goes live,
+ * so it is refused when the provider's list holds a known page label, the
+ * comparison is old, or our list has changed since it was made.
+ */
+export const APPLY_MAX_AGE_DAYS = 14;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 const normalise = (label: string): string =>
   label.replace(/\s+/g, " ").trim().toLowerCase();
 
-export const auditRunAgeDays = (createdAt: string, now: number): number =>
-  (now - Date.parse(createdAt)) / DAY_MS;
+export const junkLabelSet = (labels: readonly string[]): Set<string> =>
+  new Set(labels.map(normalise));
 
-export const isOlderAuditRun = (createdAt: string, now: number): boolean =>
-  auditRunAgeDays(createdAt, now) > AUDIT_OLDER_RUNS_AFTER_DAYS;
+/** The same names, whatever their order, spacing or capitals. */
+export function sameNames(a: readonly string[], b: readonly string[]): boolean {
+  const left = a.map(normalise).sort();
+  const right = b.map(normalise).sort();
+  return (
+    left.length === right.length && left.every((name, i) => name === right[i])
+  );
+}
 
-const ERROR_NOTE = /\b(?:error|failed|failure|timeout|timed out|4\d\d|5\d\d)\b/i;
+export interface ApplyCheck {
+  difference: Pick<BiomarkerDifference, "stored" | "provider">;
+  /** When the sync that found the difference finished. */
+  checkedAt: string | null;
+  /** The list we hold now. */
+  currentList: readonly string[];
+  junkLabels: ReadonlySet<string>;
+  now: number;
+}
 
-/** The reason Apply is disabled for a row, or null when it may be applied. */
-export function auditApplyBlockReason(
-  row: AuditRuleRow,
-  junkLabels: ReadonlySet<string>,
-  now: number,
-): string | null {
-  const junk = (row.scraped_biomarkers ?? []).find((label) =>
+/** Why the provider's list cannot be used, or null when it can. */
+export function applyBlockReason({
+  difference,
+  checkedAt,
+  currentList,
+  junkLabels,
+  now,
+}: ApplyCheck): string | null {
+  if (!difference.provider?.length)
+    return "The provider states a number only, so there is no list to use.";
+  const junk = difference.provider.find((label) =>
     junkLabels.has(normalise(label)),
   );
   if (junk)
-    return `Apply is off: the scraped list contains "${junk.trim()}", a known junk label.`;
-  if (row.delta === "extraction-failed" || (row.notes && ERROR_NOTE.test(row.notes)))
-    return "Apply is off: this audit run reported an error.";
-  if (auditRunAgeDays(row.created_at, now) > AUDIT_APPLY_MAX_AGE_DAYS)
-    return `Apply is off: this run is more than ${AUDIT_APPLY_MAX_AGE_DAYS} days old. Run a new audit first.`;
+    return `The provider's list holds "${junk.trim()}", which is a page label and not a biomarker.`;
+  if (!sameNames(currentList, difference.stored ?? []))
+    return "Our list has changed since this check. Check the provider again first.";
+  const age = now - Date.parse(checkedAt ?? "");
+  if (!(age <= APPLY_MAX_AGE_DAYS * DAY_MS))
+    return `This check is more than ${APPLY_MAX_AGE_DAYS} days old. Check the provider again first.`;
   return null;
 }
-
-export const junkLabelSet = (labels: readonly string[]): Set<string> =>
-  new Set(labels.map(normalise));

@@ -56,6 +56,7 @@ import {
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { Bell, Pencil, Plus, Send, Trash2, TriangleAlert } from "lucide-react";
+import { formatDateTimeYear } from "@/lib/os/format";
 
 const formSchema = z.object({
   email: z.string().trim().email().max(255),
@@ -409,7 +410,7 @@ const AdminAlertRoutingPage = () => {
                       </div>
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground">
-                      {new Date(r.updated_at).toLocaleString("en-GB")}
+                      {formatDateTimeYear(r.updated_at)}
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-right">
                       <Button

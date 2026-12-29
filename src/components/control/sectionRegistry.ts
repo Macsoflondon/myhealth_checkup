@@ -173,7 +173,7 @@ export const CONTROL_SECTIONS: ControlSection[] = [
     title: "Test upload",
     short: "Test upload",
     description:
-      "Load the bundled Medichecks and London Medical Laboratory test lists into the database. This can overwrite scraped prices.",
+      "Compare the Medichecks and London Medical Laboratory tests written into the code with the live catalogue, and add any that are missing.",
     icon: Upload,
     status: "live",
     group: "catalogue",

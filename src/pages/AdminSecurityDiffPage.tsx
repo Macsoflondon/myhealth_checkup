@@ -1,4 +1,17 @@
-import React, { useEffect, useState, useCallback } from "react";
+import type { ReactNode } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import {
+  acknowledgeScan,
+  fetchSecurityScans,
+  type Finding,
+  type SecurityScan,
+} from "@/api/supabase/securityScans.api";
+import { ConfirmButton } from "@/components/control/confirm-button";
+import { ReadState } from "@/components/control/read-state";
+import { describeSecurityScan } from "@/lib/admin/audit-results";
+import { errorText } from "@/lib/admin/read-error";
+import { edgeInvoke } from "@/lib/edgeInvoke";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -18,7 +31,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
-  Loader2,
   RefreshCw,
   ShieldCheck,
   ShieldAlert,
@@ -27,48 +39,8 @@ import {
   Pencil,
   Clock,
 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
 import { AdminRecoveryTokenPanel } from "@/components/admin/AdminRecoveryTokenPanel";
-import { logger } from "@/lib/logger";
-
-interface Finding {
-  key: string;
-  level: "error" | "warn";
-  category: string;
-  title: string;
-  detail: string;
-}
-
-interface ModifiedFinding {
-  key: string;
-  before: Finding;
-  after: Finding;
-}
-
-interface Snapshot {
-  id: string;
-  scanned_at: string;
-  total_findings: number;
-  error_count: number;
-  warn_count: number;
-  findings: Finding[];
-  added_findings: Finding[];
-  removed_findings: Finding[];
-  modified_findings: ModifiedFinding[];
-  has_diff: boolean;
-  acknowledged_at: string | null;
-}
-
-const fmtTime = (iso: string) => {
-  try {
-    return new Date(iso).toLocaleString("en-GB", {
-      dateStyle: "medium",
-      timeStyle: "short",
-    });
-  } catch {
-    return iso;
-  }
-};
+import { formatDateTimeYear } from "@/lib/os/format";
 
 const LevelBadge = ({ level }: { level: "error" | "warn" }) => (
   <Badge
@@ -80,274 +52,260 @@ const LevelBadge = ({ level }: { level: "error" | "warn" }) => (
 );
 
 export default function AdminSecurityDiffPage() {
-  const [snapshots, setSnapshots] = useState<Snapshot[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [scanning, setScanning] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const loadSnapshots = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    const { data, error: dbErr } = await supabase
-      .from("security_scan_snapshots")
-      .select(
-        "id, scanned_at, total_findings, error_count, warn_count, findings, added_findings, removed_findings, modified_findings, has_diff, acknowledged_at",
-      )
-      .order("scanned_at", { ascending: false })
-      .limit(25);
-
-    if (dbErr) {
-      logger.error("Failed to load security snapshots", {
-        message: dbErr.message,
-      });
-      setError(dbErr.message);
-    } else {
-      setSnapshots((data ?? []) as unknown as Snapshot[]);
-    }
-    setLoading(false);
-  }, []);
-
-  const runScan = useCallback(async () => {
-    setScanning(true);
-    setError(null);
-    try {
-      const { error: fnErr } = await supabase.functions.invoke(
-        "security-scan-snapshot",
-        { body: { trigger: "manual" } },
-      );
-      if (fnErr) throw fnErr;
-      await loadSnapshots();
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      logger.error("Manual security scan failed", { message: msg });
-      setError(msg);
-    } finally {
-      setScanning(false);
-    }
-  }, [loadSnapshots]);
-
-  const acknowledge = useCallback(
-    async (id: string) => {
-      const { error: updErr } = await supabase
-        .from("security_scan_snapshots")
-        .update({
-          acknowledged_at: new Date().toISOString(),
-          acknowledged_by: (await supabase.auth.getUser()).data.user?.id,
-        })
-        .eq("id", id);
-      if (updErr) {
-        setError(updErr.message);
-        return;
-      }
-      await loadSnapshots();
-    },
-    [loadSnapshots],
-  );
-
-  useEffect(() => {
-    loadSnapshots();
-  }, [loadSnapshots]);
-
-  const latest = snapshots[0];
-  const unackDiffs = snapshots.filter((s) => s.has_diff && !s.acknowledged_at);
+  const queryClient = useQueryClient();
+  const scans = useQuery({
+    queryKey: ["control", "security-scans"],
+    queryFn: fetchSecurityScans,
+    refetchInterval: 5 * 60_000,
+  });
+  // Every figure in Crux Control that counts scans is read again.
+  const refresh = () =>
+    queryClient.invalidateQueries({ queryKey: ["control"] });
+  const scan = useMutation({
+    mutationFn: async () =>
+      describeSecurityScan(await edgeInvoke("security-scan-snapshot")),
+    onSettled: refresh,
+  });
+  const review = useMutation({
+    mutationFn: acknowledgeScan,
+    onError: (error) =>
+      toast.error("The change was not marked as reviewed", {
+        description: errorText(error),
+      }),
+    onSettled: refresh,
+  });
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <Button onClick={runScan} disabled={scanning}>
-          {scanning ? (
-            <Loader2 className="h-4 w-4 animate-spin mr-2" />
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        {scan.isError ? (
+          <p role="alert" className="min-w-0 flex-1 break-words text-sm">
+            The scan failed. {errorText(scan.error)}
+          </p>
+        ) : (
+          scan.data && (
+            <p role="status" className="min-w-0 flex-1 text-sm">
+              {scan.data.message}
+            </p>
+          )
+        )}
+        <ConfirmButton
+          variant="outline"
+          className="h-10"
+          icon={<RefreshCw aria-hidden />}
+          pending={scan.isPending}
+          title="Scan now?"
+          description="This reads the database's security findings and stores one more scan. The job does the same every 15 minutes. It changes no setting."
+          confirmLabel="Scan now"
+          onConfirm={() => scan.mutate()}
+        >
+          Scan now
+        </ConfirmButton>
+      </div>
+
+      <ReadState query={scans} what="The security scans" rows={8}>
+        {({ latest, toReview, toReviewTotal }) => (
+          <Scans
+            latest={latest}
+            toReview={toReview}
+            toReviewTotal={toReviewTotal}
+            reviewing={review.isPending ? review.variables : null}
+            onReview={(id) => review.mutate(id)}
+          />
+        )}
+      </ReadState>
+
+      <AdminRecoveryTokenPanel />
+    </div>
+  );
+}
+
+function Scans({
+  latest: scans,
+  toReview,
+  toReviewTotal,
+  reviewing,
+  onReview,
+}: {
+  latest: SecurityScan[];
+  toReview: SecurityScan[];
+  toReviewTotal: number;
+  reviewing: string | null;
+  onReview: (id: string) => void;
+}) {
+  const latest = scans.at(0);
+  // A change stays at the top until someone reviews it, however old it is.
+  const waiting = new Set(toReview.map((snap) => snap.id));
+  const snapshots = [
+    ...toReview,
+    ...scans.filter((snap) => !waiting.has(snap.id)),
+  ];
+  return (
+    <div className="space-y-6">
+      {/* Summary banner */}
+      {latest && (
+        <Alert
+          className={
+            toReviewTotal > 0
+              ? "border-amber-600/40 bg-amber-50 dark:bg-amber-950/30"
+              : "border-green-600/40 bg-green-50 dark:bg-green-950/30"
+          }
+        >
+          {toReviewTotal > 0 ? (
+            <ShieldAlert className="h-5 w-5" />
           ) : (
-            <RefreshCw className="h-4 w-4 mr-2" />
+            <ShieldCheck className="h-5 w-5" />
           )}
-          Run scan now
-        </Button>
-      </div>
-
-      <div>
-        <AdminRecoveryTokenPanel />
-      </div>
-
-      {error && (
-        <Alert variant="destructive">
-          <AlertTitle>Error</AlertTitle>
-          <AlertDescription>{error}</AlertDescription>
+          <AlertTitle>
+            {toReviewTotal > 0
+              ? `${toReviewTotal} ${toReviewTotal === 1 ? "change" : "changes"} to review, newest first`
+              : "Every change has been reviewed"}
+          </AlertTitle>
+          <AlertDescription>
+            Last scan {formatDateTimeYear(latest.scanned_at)}:{" "}
+            {latest.error_count} errors, {latest.warn_count} warnings.
+            {toReviewTotal > toReview.length
+              ? ` The newest ${toReview.length} changes are listed.`
+              : ""}
+          </AlertDescription>
         </Alert>
       )}
 
-      {loading ? (
-        <div className="flex items-center justify-center py-16 text-muted-foreground">
-          <Loader2 className="h-5 w-5 animate-spin mr-2" /> Loading…
-        </div>
-      ) : (
-        <>
-          {/* Summary banner */}
-          {latest && (
-            <Alert
-              className={
-                unackDiffs.length > 0
-                  ? "border-amber-600/40 bg-amber-50 dark:bg-amber-950/30"
-                  : "border-green-600/40 bg-green-50 dark:bg-green-950/30"
-              }
-            >
-              {unackDiffs.length > 0 ? (
-                <ShieldAlert className="h-5 w-5" />
-              ) : (
-                <ShieldCheck className="h-5 w-5" />
-              )}
-              <AlertTitle>
-                {unackDiffs.length > 0
-                  ? `${unackDiffs.length} unacknowledged diff${
-                      unackDiffs.length === 1 ? "" : "s"
-                    }`
-                  : "No new changes since last acknowledgement"}
-              </AlertTitle>
-              <AlertDescription>
-                Last scan {fmtTime(latest.scanned_at)} — {latest.error_count}{" "}
-                error
-                {latest.error_count === 1 ? "" : "s"}, {latest.warn_count}{" "}
-                warning{latest.warn_count === 1 ? "" : "s"}.
-              </AlertDescription>
-            </Alert>
-          )}
+      {/* Snapshot list */}
+      <div className="space-y-4">
+        {snapshots.map((snap) => (
+          <Card
+            key={snap.id}
+            className={
+              snap.has_diff && !snap.acknowledged_at
+                ? "border-amber-600/40"
+                : ""
+            }
+          >
+            <CardHeader>
+              <div className="flex items-center justify-between gap-4 flex-wrap">
+                <div>
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <Clock className="h-4 w-4 text-muted-foreground" />
+                    {formatDateTimeYear(snap.scanned_at)}
+                    {snap.id === latest?.id && (
+                      <Badge variant="outline" className="ml-2">
+                        Latest
+                      </Badge>
+                    )}
+                  </CardTitle>
+                  <CardDescription className="mt-1">
+                    {snap.total_findings} finding
+                    {snap.total_findings === 1 ? "" : "s"}: {snap.error_count}{" "}
+                    error · {snap.warn_count} warn
+                  </CardDescription>
+                </div>
+                <div className="flex items-center gap-2">
+                  {snap.has_diff ? (
+                    <Badge variant="destructive">Changed</Badge>
+                  ) : (
+                    <Badge variant="secondary">No change</Badge>
+                  )}
+                  {snap.has_diff && !snap.acknowledged_at && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={reviewing !== null}
+                      onClick={() => onReview(snap.id)}
+                    >
+                      Mark as reviewed
+                    </Button>
+                  )}
+                  {snap.acknowledged_at && (
+                    <Badge variant="outline">
+                      Reviewed {formatDateTimeYear(snap.acknowledged_at)}
+                    </Badge>
+                  )}
+                </div>
+              </div>
+            </CardHeader>
 
-          {/* Snapshot list */}
-          <div className="space-y-4">
-            {snapshots.map((snap, idx) => (
-              <Card
-                key={snap.id}
-                className={
-                  snap.has_diff && !snap.acknowledged_at
-                    ? "border-amber-600/40"
-                    : ""
-                }
-              >
-                <CardHeader>
-                  <div className="flex items-center justify-between gap-4 flex-wrap">
-                    <div>
-                      <CardTitle className="flex items-center gap-2 text-base">
-                        <Clock className="h-4 w-4 text-muted-foreground" />
-                        {fmtTime(snap.scanned_at)}
-                        {idx === 0 && (
-                          <Badge variant="outline" className="ml-2">
-                            Latest
-                          </Badge>
-                        )}
-                      </CardTitle>
-                      <CardDescription className="mt-1">
-                        {snap.total_findings} finding
-                        {snap.total_findings === 1 ? "" : "s"} —{" "}
-                        {snap.error_count} error · {snap.warn_count} warn
-                      </CardDescription>
+            {snap.has_diff && (
+              <CardContent className="space-y-4">
+                {snap.added_findings.length > 0 && (
+                  <DiffSection
+                    icon={<Plus className="h-4 w-4 text-destructive" />}
+                    label={`Added (${snap.added_findings.length})`}
+                    rows={snap.added_findings}
+                  />
+                )}
+                {snap.removed_findings.length > 0 && (
+                  <DiffSection
+                    icon={<Minus className="h-4 w-4 text-primary" />}
+                    label={`Resolved (${snap.removed_findings.length})`}
+                    rows={snap.removed_findings}
+                  />
+                )}
+                {snap.modified_findings.length > 0 && (
+                  <div>
+                    <div className="flex items-center gap-2 text-sm font-semibold mb-2">
+                      <Pencil className="h-4 w-4 text-muted-foreground" />
+                      Modified ({snap.modified_findings.length})
                     </div>
-                    <div className="flex items-center gap-2">
-                      {snap.has_diff ? (
-                        <Badge variant="destructive">Diff vs previous</Badge>
-                      ) : (
-                        <Badge variant="secondary">No change</Badge>
-                      )}
-                      {snap.has_diff && !snap.acknowledged_at && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => acknowledge(snap.id)}
-                        >
-                          Acknowledge
-                        </Button>
-                      )}
-                      {snap.acknowledged_at && (
-                        <Badge variant="outline">
-                          Acked {fmtTime(snap.acknowledged_at)}
-                        </Badge>
-                      )}
-                    </div>
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Finding</TableHead>
+                          <TableHead>Before</TableHead>
+                          <TableHead>After</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {snap.modified_findings.map((m) => (
+                          <TableRow key={m.key}>
+                            <TableCell className="font-mono text-xs">
+                              {m.key}
+                            </TableCell>
+                            <TableCell>
+                              <LevelBadge level={m.before.level} />{" "}
+                              <span className="text-xs text-muted-foreground">
+                                {m.before.title}
+                              </span>
+                            </TableCell>
+                            <TableCell>
+                              <LevelBadge level={m.after.level} />{" "}
+                              <span className="text-xs">{m.after.title}</span>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
                   </div>
-                </CardHeader>
-
-                {snap.has_diff && (
-                  <CardContent className="space-y-4">
-                    {snap.added_findings.length > 0 && (
-                      <DiffSection
-                        icon={<Plus className="h-4 w-4 text-destructive" />}
-                        label={`Added (${snap.added_findings.length})`}
-                        rows={snap.added_findings}
-                      />
-                    )}
-                    {snap.removed_findings.length > 0 && (
-                      <DiffSection
-                        icon={<Minus className="h-4 w-4 text-primary" />}
-                        label={`Resolved (${snap.removed_findings.length})`}
-                        rows={snap.removed_findings}
-                      />
-                    )}
-                    {snap.modified_findings.length > 0 && (
-                      <div>
-                        <div className="flex items-center gap-2 text-sm font-semibold mb-2">
-                          <Pencil className="h-4 w-4 text-muted-foreground" />
-                          Modified ({snap.modified_findings.length})
-                        </div>
-                        <Table>
-                          <TableHeader>
-                            <TableRow>
-                              <TableHead>Finding</TableHead>
-                              <TableHead>Before</TableHead>
-                              <TableHead>After</TableHead>
-                            </TableRow>
-                          </TableHeader>
-                          <TableBody>
-                            {snap.modified_findings.map((m) => (
-                              <TableRow key={m.key}>
-                                <TableCell className="font-mono text-xs">
-                                  {m.key}
-                                </TableCell>
-                                <TableCell>
-                                  <LevelBadge level={m.before.level} />{" "}
-                                  <span className="text-xs text-muted-foreground">
-                                    {m.before.title}
-                                  </span>
-                                </TableCell>
-                                <TableCell>
-                                  <LevelBadge level={m.after.level} />{" "}
-                                  <span className="text-xs">
-                                    {m.after.title}
-                                  </span>
-                                </TableCell>
-                              </TableRow>
-                            ))}
-                          </TableBody>
-                        </Table>
-                      </div>
-                    )}
-                  </CardContent>
                 )}
-
-                {!snap.has_diff && snap.findings.length > 0 && idx === 0 && (
-                  <CardContent>
-                    <details>
-                      <summary className="cursor-pointer text-sm text-muted-foreground hover:text-foreground">
-                        Show current findings ({snap.findings.length})
-                      </summary>
-                      <div className="mt-3">
-                        <DiffSection rows={snap.findings} />
-                      </div>
-                    </details>
-                  </CardContent>
-                )}
-              </Card>
-            ))}
-
-            {snapshots.length === 0 && (
-              <Card>
-                <CardContent className="py-12 text-center text-muted-foreground">
-                  No scans yet. Click <strong>Run scan now</strong> to take the
-                  first snapshot. The scheduled job then adds one every 15
-                  minutes automatically.
-                </CardContent>
-              </Card>
+              </CardContent>
             )}
-          </div>
-        </>
-      )}
+
+            {!snap.has_diff &&
+              snap.findings.length > 0 &&
+              snap.id === latest?.id && (
+                <CardContent>
+                  <details>
+                    <summary className="cursor-pointer text-sm text-muted-foreground hover:text-foreground">
+                      Show current findings ({snap.findings.length})
+                    </summary>
+                    <div className="mt-3">
+                      <DiffSection rows={snap.findings} />
+                    </div>
+                  </details>
+                </CardContent>
+              )}
+          </Card>
+        ))}
+
+        {snapshots.length === 0 && (
+          <Card>
+            <CardContent className="py-12 text-center text-muted-foreground">
+              No scan has run on this copy of the database. The scheduled job
+              adds one every 15 minutes.
+            </CardContent>
+          </Card>
+        )}
+      </div>
     </div>
   );
 }
@@ -357,7 +315,7 @@ function DiffSection({
   label,
   rows,
 }: {
-  icon?: React.ReactNode;
+  icon?: ReactNode;
   label?: string;
   rows: Finding[];
 }) {
