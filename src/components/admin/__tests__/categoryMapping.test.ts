@@ -52,7 +52,9 @@ describe.skipIf(!url || !key)("provider_tests category pages (live)", () => {
     if (error && error.code !== "PGRST205") throw error;
     pages = error ? null : (data as Page[]);
     if (!pages)
-      console.warn("category_pages is not on production yet: basic checks only");
+      console.warn(
+        "category_pages is not on production yet: basic checks only",
+      );
   });
 
   const listed = (columns: string) =>

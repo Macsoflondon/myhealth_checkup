@@ -71,7 +71,10 @@ export async function runAdminRpc(
     if (error.code === REFUSED_VALUE)
       return adminJson({ error: `${error.message}.` }, 400);
     if (error.code === MALFORMED_VALUE)
-      return adminJson({ error: "A test id in the request is not valid." }, 400);
+      return adminJson(
+        { error: "A test id in the request is not valid." },
+        400,
+      );
     if (error.code === NOT_ALLOWED)
       return adminJson({ error: `${error.message}.` }, 403);
     return internalErrorResponse(context, error, adminCorsHeaders);

@@ -15,8 +15,7 @@ export function createHandler(deps: AdminRpcDeps) {
   return async (req: Request): Promise<Response> => {
     if (req.method === "OPTIONS")
       return new Response(null, { headers: adminCorsHeaders });
-    if (req.method !== "POST")
-      return adminJson({ error: "Use POST." }, 405);
+    if (req.method !== "POST") return adminJson({ error: "Use POST." }, 405);
 
     const authHeader = req.headers.get("Authorization") ?? "";
     const refusal = await deps.verify(authHeader);

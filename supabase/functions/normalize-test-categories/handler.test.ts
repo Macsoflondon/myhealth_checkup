@@ -64,7 +64,11 @@ Deno.test("only ticked and confirmed tests are changed", async () => {
     error: null,
   });
   const res = await handler(
-    post({ action: "apply", confirm: true, changes: [{ ...change, extra: 1 }] }),
+    post({
+      action: "apply",
+      confirm: true,
+      changes: [{ ...change, extra: 1 }],
+    }),
   );
   assertEquals(res.status, 200);
   assertEquals(calls, [
@@ -76,60 +80,69 @@ Deno.test("only ticked and confirmed tests are changed", async () => {
   ]);
 });
 
-Deno.test("nothing reaches the database without a confirmation and a valid list", async () => {
-  for (const body of [
-    { action: "apply", changes: [change] },
-    { action: "apply", confirm: "true", changes: [change] },
-    { action: "apply", confirm: true },
-    { action: "apply", confirm: true, changes: [] },
-    { action: "apply", confirm: true, changes: [{ id: change.id }] },
-    { action: "apply", confirm: true, changes: Array(201).fill(change) },
-    { action: "run" },
-    [change],
-    "{not json",
-  ]) {
-    const { calls, handler } = setUp();
-    const res = await handler(post(body));
-    assertEquals(res.status, 400);
-    assertEquals(typeof (await res.json()).error, "string");
-    assertEquals(calls, []);
-  }
-});
+Deno.test(
+  "nothing reaches the database without a confirmation and a valid list",
+  async () => {
+    for (const body of [
+      { action: "apply", changes: [change] },
+      { action: "apply", confirm: "true", changes: [change] },
+      { action: "apply", confirm: true },
+      { action: "apply", confirm: true, changes: [] },
+      { action: "apply", confirm: true, changes: [{ id: change.id }] },
+      { action: "apply", confirm: true, changes: Array(201).fill(change) },
+      { action: "run" },
+      [change],
+      "{not json",
+    ]) {
+      const { calls, handler } = setUp();
+      const res = await handler(post(body));
+      assertEquals(res.status, 400);
+      assertEquals(typeof (await res.json()).error, "string");
+      assertEquals(calls, []);
+    }
+  },
+);
 
-Deno.test("a caller who is not a two-step admin is refused before anything is read", async () => {
-  const { calls, handler } = setUp(undefined, {
-    status: 403,
-    error: "Two-step sign-in required",
-  });
-  const res = await handler(post({}));
-  assertEquals(res.status, 403);
-  assertEquals(await res.json(), { error: "Two-step sign-in required" });
-  assertEquals(calls, []);
-});
-
-Deno.test("database answers become plain ones, and internals stay out", async () => {
-  const cases: [string, number, string][] = [
-    ["22023", 400, "Choose between 1 and 200 tests."],
-    ["22P02", 400, "A test id in the request is not valid."],
-    ["42501", 403, "Admin role required."],
-  ];
-  for (const [code, status, error] of cases) {
-    const { handler } = setUp({
-      data: null,
-      error: { code, message: error.replace(/\.$/, "") },
+Deno.test(
+  "a caller who is not a two-step admin is refused before anything is read",
+  async () => {
+    const { calls, handler } = setUp(undefined, {
+      status: 403,
+      error: "Two-step sign-in required",
     });
     const res = await handler(post({}));
-    assertEquals(res.status, status);
-    assertEquals(await res.json(), { error });
-  }
-  const { handler } = setUp({
-    data: null,
-    error: { code: "XX000", message: "relation secret_table is broken" },
-  });
-  const res = await handler(post({}));
-  assertEquals(res.status, 500);
-  assertEquals((await res.text()).includes("secret_table"), false);
-});
+    assertEquals(res.status, 403);
+    assertEquals(await res.json(), { error: "Two-step sign-in required" });
+    assertEquals(calls, []);
+  },
+);
+
+Deno.test(
+  "database answers become plain ones, and internals stay out",
+  async () => {
+    const cases: [string, number, string][] = [
+      ["22023", 400, "Choose between 1 and 200 tests."],
+      ["22P02", 400, "A test id in the request is not valid."],
+      ["42501", 403, "Admin role required."],
+    ];
+    for (const [code, status, error] of cases) {
+      const { handler } = setUp({
+        data: null,
+        error: { code, message: error.replace(/\.$/, "") },
+      });
+      const res = await handler(post({}));
+      assertEquals(res.status, status);
+      assertEquals(await res.json(), { error });
+    }
+    const { handler } = setUp({
+      data: null,
+      error: { code: "XX000", message: "relation secret_table is broken" },
+    });
+    const res = await handler(post({}));
+    assertEquals(res.status, 500);
+    assertEquals((await res.text()).includes("secret_table"), false);
+  },
+);
 
 Deno.test("a preflight needs no sign-in and a GET is refused", async () => {
   const { calls, handler } = setUp();

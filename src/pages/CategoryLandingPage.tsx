@@ -266,7 +266,8 @@ const CategoryLandingPage: React.FC = () => {
             {/* Benefits Section */}
             <section className="mb-12">
               <h2 className="text-2xl font-bold text-foreground mb-6">
-                Why consider {labelMidSentence(withoutTestsSuffix(content.name))} tests?
+                Why consider{" "}
+                {labelMidSentence(withoutTestsSuffix(content.name))} tests?
               </h2>
               <div className="grid md:grid-cols-3 gap-6">
                 {content.benefits.map((benefit, idx) => {
@@ -329,7 +330,8 @@ const CategoryLandingPage: React.FC = () => {
             {/* Who Should Test Section */}
             <section className="mb-12">
               <h2 className="text-2xl font-bold text-foreground mb-6">
-                Who should consider {labelMidSentence(withoutTestsSuffix(content.name))} tests?
+                Who should consider{" "}
+                {labelMidSentence(withoutTestsSuffix(content.name))} tests?
               </h2>
               <div className="grid sm:grid-cols-2 gap-4">
                 {content.whoShouldTest.map((who, idx) => (
@@ -383,7 +385,9 @@ const CategoryLandingPage: React.FC = () => {
                   asChild
                 >
                   <Link to={`/compare?category=${content.slug}`}>
-                    <span className="truncate">Compare {labelMidSentence(content.name)}</span>
+                    <span className="truncate">
+                      Compare {labelMidSentence(content.name)}
+                    </span>
                     <ArrowRight className="h-4 w-4 shrink-0" />
                   </Link>
                 </Button>

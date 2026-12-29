@@ -47,8 +47,7 @@ export function createHandler(deps: AdminRpcDeps) {
   return async (req: Request): Promise<Response> => {
     if (req.method === "OPTIONS")
       return new Response(null, { headers: adminCorsHeaders });
-    if (req.method !== "POST")
-      return adminJson({ error: "Use POST." }, 405);
+    if (req.method !== "POST") return adminJson({ error: "Use POST." }, 405);
 
     const authHeader = req.headers.get("Authorization") ?? "";
     const refusal = await deps.verify(authHeader);
@@ -73,8 +72,7 @@ export function createHandler(deps: AdminRpcDeps) {
           typeof search === "string" ? search.slice(0, MAX_SEARCH) : null,
       });
     }
-    if (action !== "apply")
-      return adminJson({ error: "Unknown action." }, 400);
+    if (action !== "apply") return adminJson({ error: "Unknown action." }, 400);
     if (body["confirm"] !== true)
       return adminJson({ error: "Confirm the changes first." }, 400);
     const changes = readChanges(body["changes"]);

@@ -1,5 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const edgeInvoke = vi.hoisted(() => vi.fn());
@@ -8,11 +14,11 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 
 import type { CategoryReviewTest } from "@/api/supabase/categoryRules.api";
 import {
-  NormalizeCategoriesCard,
   changeFor,
   describeReview,
-} from "../NormalizeCategoriesCard";
-import { sectionsWithoutRule } from "../SectionMappingAuditPanel";
+  sectionsWithoutRule,
+} from "@/lib/admin/category-review";
+import { NormalizeCategoriesCard } from "../NormalizeCategoriesCard";
 
 const pages = [
   { slug: "diabetes", label: "Diabetes", page_path: "/tests/diabetes" },
@@ -139,7 +145,8 @@ describe("category normaliser", () => {
             test_name: "New HbA1c Test",
             to: "general-health",
             ok: false,
-            problem: "Its page changed after you opened this list. Check again.",
+            problem:
+              "Its page changed after you opened this list. Check again.",
           },
         ],
       })
@@ -151,7 +158,9 @@ describe("category normaliser", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Confirm ticked tests (1)" }),
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Confirm 1 test" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Confirm 1 test" }),
+    );
     expect(
       await screen.findByText(/Its page changed after you opened this list/),
     ).toBeTruthy();
@@ -162,7 +171,11 @@ describe("category normaliser", () => {
     const first = show();
     expect(await screen.findByText("Two-step sign-in required")).toBeTruthy();
     first.unmount();
-    edgeInvoke.mockResolvedValueOnce({ dryRun: true, scanned: 739, shifts: {} });
+    edgeInvoke.mockResolvedValueOnce({
+      dryRun: true,
+      scanned: 739,
+      shifts: {},
+    });
     show();
     expect(
       await screen.findByText(/category check is still being updated/),

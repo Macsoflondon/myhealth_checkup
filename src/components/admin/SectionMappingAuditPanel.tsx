@@ -6,7 +6,6 @@ import {
   fetchCategoryRules,
   saveCategoryRule,
   type CategoryPage,
-  type CategoryReviewTest,
   type CategoryRule,
 } from "@/api/supabase/categoryRules.api";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -21,37 +20,14 @@ import {
 } from "@/components/ui/card";
 import { getProviderName } from "@/constants/providers";
 import { toast } from "@/hooks/use-toast";
-import { CATEGORY_REVIEW_KEY, CategorySelect } from "./CategorySelect";
+import {
+  CATEGORY_REVIEW_KEY,
+  sectionsWithoutRule,
+  testCount,
+} from "@/lib/admin/category-review";
+import { CategorySelect } from "./CategorySelect";
 
 const RULES_KEY = ["category-rules"];
-
-export interface SectionWithoutRule {
-  provider_id: string;
-  source_section: string;
-  tests: number;
-  example: string;
-}
-
-/** Provider sections that placed no test, because nobody wrote a rule for them. */
-export function sectionsWithoutRule(
-  tests: readonly CategoryReviewTest[],
-): SectionWithoutRule[] {
-  const found = new Map<string, SectionWithoutRule>();
-  for (const test of tests) {
-    if (test.decided_by !== "none" || !test.source_section) continue;
-    const key = `${test.provider_id}/${test.source_section}`;
-    const entry = found.get(key);
-    if (entry) entry.tests += 1;
-    else
-      found.set(key, {
-        provider_id: test.provider_id,
-        source_section: test.source_section,
-        tests: 1,
-        example: test.test_name,
-      });
-  }
-  return [...found.values()].sort((a, b) => b.tests - a.tests);
-}
 
 interface RuleRowProps {
   provider: string;
@@ -138,7 +114,7 @@ export function SectionMappingAuditPanel() {
     onSuccess: async (result, rule) => {
       toast({
         title: "Rule saved",
-        description: `${getProviderName(rule.provider_id)}, ${rule.source_section}: ${result.tests_moved} ${result.tests_moved === 1 ? "test" : "tests"} moved.`,
+        description: `${getProviderName(rule.provider_id)}, ${rule.source_section}: ${testCount(result.tests_moved)} moved.`,
       });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: RULES_KEY }),
@@ -245,7 +221,7 @@ export function SectionMappingAuditPanel() {
                   <ul className="divide-y rounded-md border">
                     {missing.map((section) =>
                       row(section, "", {
-                        note: `${section.tests} ${section.tests === 1 ? "test" : "tests"}, for example ${section.example}`,
+                        note: `${testCount(section.tests)}, for example ${section.example}`,
                       }),
                     )}
                   </ul>

@@ -40,10 +40,14 @@ export function summariseCategories(tests: readonly ListedTest[]) {
   );
   const issues = providers.flatMap((p) => [
     ...(p.orphan > 0
-      ? [`${p.provider}: ${p.orphan} of ${p.active} listed tests have no category.`]
+      ? [
+          `${p.provider}: ${p.orphan} of ${p.active} listed tests have no category.`,
+        ]
       : []),
     ...(p.onlyGeneral / p.active > GENERAL_THRESHOLD
-      ? [`${p.provider}: ${p.onlyGeneral} of ${p.active} listed tests are on general health.`]
+      ? [
+          `${p.provider}: ${p.onlyGeneral} of ${p.active} listed tests are on general health.`,
+        ]
       : []),
   ]);
   return {

@@ -1,8 +1,5 @@
 import type { CategoryPage } from "@/api/supabase/categoryRules.api";
 
-/** Shared by every query that reads tests waiting for a page. */
-export const CATEGORY_REVIEW_KEY = ["category-review"] as const;
-
 interface CategorySelectProps {
   pages: CategoryPage[];
   value: string;

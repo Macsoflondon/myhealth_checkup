@@ -22,7 +22,9 @@ Deno.serve(async (req) => {
   const url = Deno.env.get("SUPABASE_URL")!;
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const authHeader = req.headers.get("Authorization") ?? "";
-  if (!(await isServiceRoleCaller(authHeader, serviceKey, authAdminProbe(url)))) {
+  if (
+    !(await isServiceRoleCaller(authHeader, serviceKey, authAdminProbe(url)))
+  ) {
     const refusal = await verifyAdminCaller(authHeader);
     if (refusal) return adminJson({ error: refusal.error }, refusal.status);
   }

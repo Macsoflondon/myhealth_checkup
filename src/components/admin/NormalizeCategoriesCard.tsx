@@ -4,10 +4,7 @@ import { CheckCircle2, Loader2, Search } from "lucide-react";
 import {
   confirmTestCategories,
   fetchCategoryReview,
-  type CategoryChange,
   type CategoryConfirmResult,
-  type CategoryReview,
-  type CategoryReviewTest,
 } from "@/api/supabase/categoryRules.api";
 import {
   AlertDialog,
@@ -33,33 +30,13 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getProviderName } from "@/constants/providers";
-import { CATEGORY_REVIEW_KEY, CategorySelect } from "./CategorySelect";
-
-const tests = (count: number) => `${count} ${count === 1 ? "test" : "tests"}`;
-
-/** The change a row would make, or null when it is already confirmed there. */
-export function changeFor(
-  test: CategoryReviewTest,
-  chosen: string | undefined,
-): CategoryChange | null {
-  const to = chosen ?? test.proposed ?? test.current;
-  if (!to || (test.decided_by === "confirmed" && to === test.current))
-    return null;
-  return { id: test.id, from: test.current, to };
-}
-
-/** What the check found, in one sentence. */
-export function describeReview(review: CategoryReview, search: string): string {
-  if (search)
-    return review.matching === 0
-      ? `No listed test matches "${search}".`
-      : review.matching > review.tests.length
-        ? `${tests(review.matching)} match "${search}". The newest ${review.tests.length} are shown.`
-        : `${tests(review.matching)} ${review.matching === 1 ? "matches" : "match"} "${search}".`;
-  if (review.open === 0)
-    return `All ${tests(review.checked)} are on a confirmed page.`;
-  return `${review.open} of ${tests(review.checked)} ${review.open === 1 ? "needs" : "need"} a look.`;
-}
+import {
+  CATEGORY_REVIEW_KEY,
+  changeFor,
+  describeReview,
+  testCount,
+} from "@/lib/admin/category-review";
+import { CategorySelect } from "./CategorySelect";
 
 /**
  * Crux Control's category normaliser: shows the listed tests whose page nobody
@@ -88,7 +65,9 @@ export function NormalizeCategoriesCard() {
     pages.find((page) => page.slug === slug)?.label ?? "No page";
   const rows = review.data?.tests ?? [];
   const changes = rows.flatMap((test) => {
-    const change = ticked.has(test.id) ? changeFor(test, chosen[test.id]) : null;
+    const change = ticked.has(test.id)
+      ? changeFor(test, chosen[test.id])
+      : null;
     return change ? [{ test, change }] : [];
   });
 
@@ -174,8 +153,9 @@ export function NormalizeCategoriesCard() {
           <Alert variant={outcome.refused > 0 ? "destructive" : "default"}>
             <AlertDescription>
               <p>
-                {tests(outcome.confirmed)} confirmed.
-                {outcome.refused > 0 && ` ${tests(outcome.refused)} not changed:`}
+                {testCount(outcome.confirmed)} confirmed.
+                {outcome.refused > 0 &&
+                  ` ${testCount(outcome.refused)} not changed:`}
               </p>
               {outcome.refused > 0 && (
                 <ul className="mt-1 list-disc pl-5">
@@ -240,7 +220,9 @@ export function NormalizeCategoriesCard() {
                       </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant="outline">Now: {label(test.current)}</Badge>
+                      <Badge variant="outline">
+                        Now: {label(test.current)}
+                      </Badge>
                       <span aria-hidden="true">→</span>
                       <CategorySelect
                         pages={pages}
@@ -276,7 +258,7 @@ export function NormalizeCategoriesCard() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              Confirm the page of {tests(changes.length)}?
+              Confirm the page of {testCount(changes.length)}?
             </AlertDialogTitle>
             <AlertDialogDescription>
               Each test moves on the website within a minute and stays on that
@@ -296,9 +278,11 @@ export function NormalizeCategoriesCard() {
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              onClick={() => confirm.mutate(changes.map(({ change }) => change))}
+              onClick={() =>
+                confirm.mutate(changes.map(({ change }) => change))
+              }
             >
-              Confirm {tests(changes.length)}
+              Confirm {testCount(changes.length)}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

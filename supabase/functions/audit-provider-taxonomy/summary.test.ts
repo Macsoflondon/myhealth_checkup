@@ -20,16 +20,19 @@ Deno.test("a catalogue on its pages has nothing to report", () => {
   assertEquals(summariseCategories([]).status, "ok");
 });
 
-Deno.test("a test with no page and a catalogue left on general health are named", () => {
-  const out = summariseCategories([
-    ...tests("randox", ["heart", null]),
-    ...tests("clinilabs", ["general-health", "general-health", "heart"]),
-  ]);
-  assertEquals(out.issues, [
-    "clinilabs: 2 of 3 listed tests are on general health.",
-    "randox: 1 of 2 listed tests have no category.",
-  ]);
-  assertEquals(out.orphans, [
-    { id: "randox-1", provider_id: "randox", test_name: "Test 1" },
-  ]);
-});
+Deno.test(
+  "a test with no page and a catalogue left on general health are named",
+  () => {
+    const out = summariseCategories([
+      ...tests("randox", ["heart", null]),
+      ...tests("clinilabs", ["general-health", "general-health", "heart"]),
+    ]);
+    assertEquals(out.issues, [
+      "clinilabs: 2 of 3 listed tests are on general health.",
+      "randox: 1 of 2 listed tests have no category.",
+    ]);
+    assertEquals(out.orphans, [
+      { id: "randox-1", provider_id: "randox", test_name: "Test 1" },
+    ]);
+  },
+);

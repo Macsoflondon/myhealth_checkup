@@ -221,7 +221,11 @@ export const SLUG_TO_CANONICAL_CATEGORIES: Record<string, string[]> = {
  * Hormone panels held on the men's, women's and sports pages. Someone on the
  * hormone page expects them too, so it lists them beside its own tests.
  */
-const HORMONE_PANEL_PAGES = ["mens-health", "womens-health", "sports-performance"];
+const HORMONE_PANEL_PAGES = [
+  "mens-health",
+  "womens-health",
+  "sports-performance",
+];
 const HORMONE_PANEL_NAMES = [
   "hormone",
   "testosterone",
