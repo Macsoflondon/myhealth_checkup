@@ -660,10 +660,16 @@ export interface MatchResult {
   understood: boolean;
 }
 
+// Reading a listing's markers is the slow step, and one catalogue copy is
+// matched many times, so each row's result is kept as long as the row is.
+const knownMarkers = new WeakMap<object, ReadonlySet<MarkerId>>();
+
 /** The known markers a test lists or is named after. */
 export function testMarkers(
   test: Pick<CatalogueTest, "test_name" | "biomarkers_list">,
-): Set<MarkerId> {
+): ReadonlySet<MarkerId> {
+  const known = knownMarkers.get(test);
+  if (known) return known;
   const labels = Array.isArray(test.biomarkers_list)
     ? test.biomarkers_list.filter(
         (item): item is string => typeof item === "string",
@@ -673,7 +679,11 @@ export function testMarkers(
   const text = [`${test.test_name} test`, ...labels]
     .map(normaliseText)
     .join("\n");
-  return new Set(MARKER_IDS.filter((id) => MARKERS[id].match.test(text)));
+  const markers = new Set(
+    MARKER_IDS.filter((id) => MARKERS[id].match.test(text)),
+  );
+  knownMarkers.set(test, markers);
+  return markers;
 }
 
 /** "under £40" as 40. Null when no limit is stated. */
@@ -728,6 +738,10 @@ function findTopics(words: string, sex: Sex | null): Topic[] {
     .sort((a, b) => a.at - b.at)
     .map(({ topic }) => topic);
 }
+
+/** The ids of the health topics a text mentions, the first mentioned first. */
+export const topicsIn = (text: string, sex: Sex | null = null): string[] =>
+  findTopics(normaliseText(text), sex).map(({ id }) => id);
 
 /** How many test names hold each word. */
 function wordCounts(tests: readonly CatalogueTest[]): Map<string, number> {

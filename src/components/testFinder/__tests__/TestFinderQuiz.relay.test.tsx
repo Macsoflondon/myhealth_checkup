@@ -1,4 +1,5 @@
 import "@testing-library/jest-dom/vitest";
+import type { ReactNode } from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { TestFinderQuiz } from "../TestFinderQuiz";
@@ -7,14 +8,16 @@ import { TestProviders } from "@/test/test-providers";
 // Mock framer-motion to avoid animation issues in tests
 vi.mock("framer-motion", () => ({
   motion: {
-    div: ({ children, ...props }: any) => (
+    div: ({ children, ...props }: MotionProps) => (
       <div {...filterDomProps(props)}>{children}</div>
     ),
   },
-  AnimatePresence: ({ children }: any) => <>{children}</>,
+  AnimatePresence: ({ children }: MotionProps) => <>{children}</>,
 }));
 
-function filterDomProps(props: Record<string, any>) {
+type MotionProps = Record<string, unknown> & { children?: ReactNode };
+
+function filterDomProps(props: Record<string, unknown>) {
   const {
     initial,
     animate,

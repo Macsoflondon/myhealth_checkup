@@ -19,6 +19,7 @@ import {
 import { askClaudeForVisitor } from "../_shared/public-ai.ts";
 import { ipRateKey } from "../_shared/rate-limit.ts";
 import { invalidJsonResponse, readJsonBody } from "../_shared/request-body.ts";
+import { signedInUserId } from "../_shared/signed-in-user.ts";
 import {
   CATALOGUE_COLUMNS,
   matchTests,
@@ -62,25 +63,6 @@ const json = (body: unknown, status = 200) =>
       "Cache-Control": "no-store",
     },
   });
-
-async function signedInUserId(
-  url: string,
-  anonKey: string,
-  req: Request,
-): Promise<string | null> {
-  const authorization = req.headers.get("Authorization") ?? "";
-  const token = /^Bearer\s+(.+)$/i.exec(authorization)?.[1] ?? "";
-  // A visitor who is not signed in sends the site's public key here.
-  if (!token || token === anonKey) return null;
-  try {
-    const { data } = await createClient(url, anonKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    }).auth.getUser(token);
-    return data.user?.id ?? null;
-  } catch {
-    return null;
-  }
-}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS")

@@ -1,9 +1,9 @@
-import { Link } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
 
 /**
  * What happens to the words typed into an AI tool, shown beside the input.
- * Keep it in step with "AI tools" on the privacy page.
+ * Keep it in step with "AI tools" on the privacy page. The link opens a new
+ * tab, so nobody loses what they have typed.
  */
 export function AiNotice({
   id,
@@ -17,13 +17,14 @@ export function AiNotice({
       Your answers go to an AI service (Claude, made by Anthropic) through
       Lovable, which helps to choose the tests. Please do not type your name,
       address, contact details or anything else that identifies you.{" "}
-      <Link
-        to="/privacy-policy"
-        hash="ai-tools"
+      <a
+        href="/privacy-policy#ai-tools"
+        target="_blank"
+        rel="noopener"
         className="underline underline-offset-2"
       >
-        How we use AI
-      </Link>
+        How we use AI (opens in a new tab)
+      </a>
     </p>
   );
 }
