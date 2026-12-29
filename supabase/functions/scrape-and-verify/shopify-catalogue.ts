@@ -1,9 +1,10 @@
 import { shopifyProductHandle } from "../_shared/scrape/product-url.ts";
 
+// Lola Health left Shopify in December 2026, so its links are checked one by
+// one. While it was still listed here, its 95 links went unchecked for 12 days.
 const SHOPIFY_STORES: Record<string, string> = {
   medichecks: "https://www.medichecks.com",
   clinilabs: "https://www.clinilabs.co.uk",
-  "lola-health": "https://lolahealth.com",
   "goodbody-clinic": "https://goodbodyclinic.com",
   "london-health-company": "https://londonhealthcompany.co.uk",
 };
