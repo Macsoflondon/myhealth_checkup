@@ -166,7 +166,7 @@ Deno.serve(async (req) => {
           });
     const result = finderResponse(request, matches, answer);
 
-    if (canUsePersonalHealthRecordHistory(userId))
+    if (canUsePersonalHealthRecordHistory(userId)) {
       await db.from("health_queries").insert({
         user_id: userId,
         query_text: request.text,
@@ -174,6 +174,7 @@ Deno.serve(async (req) => {
         gender: gender ?? null,
         ai_response: result,
       });
+    }
 
     return json(result);
   } catch (error) {

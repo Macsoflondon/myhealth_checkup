@@ -134,7 +134,7 @@ Deno.serve(async (req) => {
     });
     const result = gapResponse(profile, areas, answer);
 
-    if (canUsePersonalHealthRecordHistory(userId))
+    if (canUsePersonalHealthRecordHistory(userId)) {
       await db.from("health_queries").insert({
         user_id: userId,
         query_text: `Hidden gap detector: ${profile.conditions || "no conditions given"}`,
@@ -142,6 +142,7 @@ Deno.serve(async (req) => {
         gender: profile.gender,
         ai_response: result,
       });
+    }
 
     return json(result);
   } catch (error) {
