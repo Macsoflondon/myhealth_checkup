@@ -191,6 +191,22 @@ Deno.test(
 );
 
 Deno.test(
+  "something urgent with no test topic gets the advice and no general checks",
+  async () => {
+    for (const [words, advice] of [
+      ["I think I took too many tablets", /call 999.*NHS 111/],
+      ["my baby has a rash", /GP or call NHS 111/],
+      ["yellow eyes and dark urine", /urgent appointment/],
+    ] as const)
+      await ask({}, { query_text: words }, (answer, _, { gateway, logs }) => {
+        assert.match(answer.urgentAdvice ?? "", advice);
+        assert.deepEqual(answer.recommendedTests, []);
+        assert.deepEqual([gateway.length, logs.length], [0, 0]);
+      });
+  },
+);
+
+Deno.test(
   "bad requests, limits and a missing catalogue are answered plainly",
   async () => {
     // A failed read of the tests is not an AI failure, so it logs no AI row.

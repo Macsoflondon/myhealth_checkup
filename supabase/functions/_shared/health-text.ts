@@ -2,8 +2,9 @@
 //
 //   1. removeIdentifiers takes names, contact details and reference numbers
 //      out of a visitor's words before they go to the AI service.
-//   2. urgentAdvice spots words that can describe an emergency and gives the
-//      advice to show first. It is a fixed rule, so it works with no AI.
+//   2. urgentAdvice spots words that can describe an emergency, or something
+//      a GP should see soon, and gives the advice to show first. It is a fixed
+//      rule, so it works with no AI.
 //   3. usableText checks what Claude wrote. Text that sounds like a
 //      diagnosis, a promise, a price or a scare never reaches a visitor.
 //   4. claimsAboutReader does the same for a chat reply, where general facts
@@ -87,7 +88,9 @@ export function removeIdentifiers(value: string): CleanedText {
 }
 
 // The situations London Ambulance Service lists for a 999 call
-// (londonambulance.nhs.uk/calling-us/calling-999, read 29/12/2026).
+// (londonambulance.nhs.uk/calling-us/calling-999), a sudden, very painful
+// headache (nhs.uk/symptoms/headaches) and too much medicine
+// (nhs.uk/medicines/paracetamol-for-adults). All read 29/12/2026.
 const EMERGENCY = new RegExp(
   [
     "chest (?:pains?|tightness|pressure|heaviness)",
@@ -110,21 +113,61 @@ const EMERGENCY = new RegExp(
     "(?:swollen|swelling)(?: of| in)?(?: my| the)? (?:tongue|throat|lips)",
     "anaphyla\\w+",
     "overdos\\w+",
+    "too many (?:\\w+ ){0,2}(?:tablets?|pills?|painkillers?|capsules?|paracetamol|ibuprofen)",
+    "too much (?:\\w+ )?(?:paracetamol|ibuprofen|insulin|medicine|medication)",
+    "(?:worst|worst ever|thunderclap) headache",
+    "sudden\\w* (?:\\w+ ){0,2}headache",
+    "headache (?:\\w+ ){0,3}(?:suddenly|of my life)",
+    "(?:cant|cannot|can not|unable to) (?:feel|move) (?:\\w+ )?(?:arms?|legs?|face|side)",
   ]
     .map((words) => `(?<!\\bno )\\b${words}\\b`)
     .join("|"),
 );
 
+// Symptoms NHS pages say a GP should see, some of them urgently: cancer
+// symptoms, jaundice, type 1 diabetes and bleeding from the bottom
+// (nhs.uk/conditions and nhs.uk/symptoms, read 29/12/2026). A blood test must
+// not take the place of that visit.
+const SEE_A_GP = new RegExp(
+  [
+    "lumps?",
+    "blood (?:in|with) (?:\\w+ )?(?:poo|poop|stools?|wee|pee|urine|semen|phlegm)",
+    "blood when i \\w+",
+    "(?:rectal|unusual|vaginal) bleeding",
+    "bleeding (?:from my (?:bottom|bum|back passage)|after sex|between periods|after (?:the |my )?menopause)",
+    "black (?:poo|poop|stools?)",
+    "jaundice\\w*",
+    "yellow(?:ing)? (?:of )?(?:the |my )?(?:eyes?|skin|whites)",
+    "(?:eyes?|skin) (?:\\w+ ){0,3}yellow",
+    "unexplained weight loss",
+    "(?:weight|lost weight|losing weight|weight loss) (?:\\w+ ){0,3}(?:without trying|for no reason)",
+    "(?:new|changing|changed|growing|bleeding|itchy) mole",
+    "mole (?:\\w+ ){0,4}(?:chang\\w+|grow\\w+|bleed\\w*|itch\\w*|bigger|darker)",
+    "(?:difficulty|trouble|problems?|hard|painful|cant|cannot)(?: to| with)? swallow(?:ing)?",
+    "thirsty (?:\\w+ ){0,8}(?:weight|pee\\w*|wee\\w*|urinat\\w+|toilet)",
+    "(?:weight|pee\\w*|wee\\w*|urinat\\w+|toilet) (?:\\w+ ){0,8}thirsty",
+  ]
+    .map((words) => `(?<!\\bno )\\b${words}\\b`)
+    .join("|"),
+);
+
+const CHILD =
+  /\bmy (?:new ?born|baby|babys|toddler|infant|child|childs|children|kid|kids)\b|\bfor (?:a|my|our) (?:\w+ )?(?:baby|toddler|infant|child|kid)\b|\b(?:[1-9]|1[0-5]) (?:year|yr|month|week)s? old\b/;
+
 const CRISIS =
   /\bsuicid|\bkill(?:ing)? my ?self\b|\bend(?:ing)? my (?:own )?life\b|\bself harm|\b(?:harm|hurt|cut)(?:ing|ting)? my ?self\b|\b(?:dont|do not|no longer) want to (?:live|be here|be alive|wake up)\b|\bbetter off dead\b|\bwant to die\b/;
 
 export interface UrgentAdvice {
-  /** crisis: the person may be at risk of harming themselves. */
-  level: "emergency" | "crisis";
+  /**
+   * crisis: the person may be at risk of harming themselves.
+   * emergency: 999 or NHS 111. gp: a GP should see it soon.
+   * child: the words are about a baby or a child.
+   */
+  level: "crisis" | "emergency" | "child" | "gp";
   text: string;
 }
 
-/** The advice to put first when a visitor's words can describe an emergency. */
+/** The advice to put first when a visitor's words call for more than a test. */
 export function urgentAdvice(value: string): UrgentAdvice | null {
   const words = value
     .toLowerCase()
@@ -140,6 +183,16 @@ export function urgentAdvice(value: string): UrgentAdvice | null {
     return {
       level: "emergency",
       text: "Something you wrote can need urgent care. If it is happening now, or it came on suddenly, call 999. If you are not sure, call NHS 111 or use 111.nhs.uk. Please do not wait for a private test.",
+    };
+  if (CHILD.test(words))
+    return {
+      level: "child",
+      text: "For a baby or a child, please speak to your GP or call NHS 111 before you order a test. Call 999 in an emergency. If you do order one, check the provider's age limit first.",
+    };
+  if (SEE_A_GP.test(words))
+    return {
+      level: "gp",
+      text: "Please ask your GP about something you wrote, and ask for an urgent appointment. If you cannot get one, call NHS 111 or use 111.nhs.uk. A private test should not take the place of that visit.",
     };
   return null;
 }
@@ -158,6 +211,10 @@ const BANNED: Record<string, RegExp> = {
     /\b(?:rul(?:e|es|ed|ing) out|confirm\w*|prov(?:e|es|ed|en|ing)|guarantee\w*|definitive\w*|(?:show|tell) you (?:if|whether) you have)\b/i,
   treatment:
     /\b(?:cure[sd]?|prescri\w+|dosage|(?:stop|start|keep) taking|you should take|recommend taking)\b/i,
+  reassurance:
+    /\b(?:nothing to worry about|no need to (?:worry|see|speak|call)|(?:do not|don['\u2019]t) worry|(?:safe|fine|ok|okay) to (?:wait|ignore|leave|delay))\b/i,
+  result:
+    /(?<!\b(?:if|when|whether) )\byou(?:['\u2019]ve| have| may have| might have| could have| probably have) (?:an? )?(?:very )?(?:high|low|raised|poor|abnormal|normal)\b/i,
   official: /\b(?:NHS|NICE)\b/,
   figures: /[£$€%]|\bper ?cent\b|\bGBP\b|\b\d+ pounds\b/i,
   fear: /\b(?:deadly|fatal|life[- ]threatening|dangerous\w*|alarming\w*|serious(?:ly)?|severe(?:ly)?|silent killer|urgent(?:ly)?|immediately|too late)\b/i,
@@ -188,6 +245,18 @@ const READER_CLAIMS: readonly RegExp[] = [
     `\\byour (?:symptoms?|results?|levels?|numbers?|readings?|scores?)\\b[^.!?]{0,60}\\b(?:means?|suggests?|indicates?|points? to|sounds? like|looks? like|consistent with)\\b[^.!?]{0,40}\\b${CHAT_CONDITIONS}\\b`,
     "i",
   ),
+  // "This shows you are diabetic", "I think you have anaemia".
+  new RegExp(
+    `\\b(?:(?:this|that|it|these|those|results?|symptoms?)\\b[^.!?]{0,40}\\b(?:means?|shows?|suggests?|indicates?|sounds?|looks?)|i (?:think|believe|suspect))\\b(?! (?:whether|if)\\b)[^.!?]{0,20}\\byou(?:['\u2019](?:ve|re)| have| are| may| might| could)\\b[^.!?]{0,40}\\b${CHAT_CONDITIONS}\\b`,
+    "i",
+  ),
+  // Reading a result: "you have high cholesterol", "your levels are normal".
+  /(?<!\b(?:if|when|whether|that) )\byou(?:['\u2019]ve| have) (?:an? )?(?:very )?(?:high|low|raised|elevated|abnormal|normal|healthy) (?:\w+ ){0,2}(?:cholesterol|sugar|glucose|iron|ferritin|thyroid|testosterone|vitamin|hba1c|levels?|results?|readings?|counts?)\b/i,
+  /(?<!\b(?:if|when|whether) )\byour (?:\w+ ){0,2}(?:levels?|results?|readings?|numbers?|cholesterol|ferritin|iron|hba1c|tsh|sugar|glucose) (?:is|are|looks?|seems?) (?:\w+ )?(?:normal|fine|healthy|good|high|low|raised|abnormal)\b/i,
+  /(?<!\b(?:if|whether) )\byou(?:['\u2019]re| are) (?:not )?at (?:\w+ )?risk\b/i,
+  // Advice on medicine, and on waiting.
+  /\b(?:you (?:can|could|should|may|need to)|(?:it is|it['\u2019]s) (?:safe|fine|ok|okay) to) (?:stop|start|skip|reduce|increase|change) (?:taking )?(?:your |the |an? )?(?:medic\w+|tablets?|pills?|dose|insulin|statins?|hrt|treatment)\b/i,
+  /\b(?:safe|fine|ok|okay) to (?:wait|ignore|delay|carry on)\b/i,
   // False reassurance.
   /\bnothing to worry about\b|\bno need to (?:worry|see|speak|call|contact)\b|\byou (?:do not|don['\u2019]t) need to (?:see|speak to|call|contact) (?:a|your|the) (?:gp|doctor)\b|\byou(?:['\u2019]re| are) (?:perfectly |completely |probably )?(?:healthy|fine|in the clear)\b/i,
   new RegExp(

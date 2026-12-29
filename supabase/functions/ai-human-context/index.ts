@@ -118,8 +118,8 @@ Deno.serve(async (req) => {
           ? method_preference
           : null,
     };
-    if (urgentAdvice(request.text)?.level === "crisis")
-      return json(supportResponse(request.text));
+    const urgent = urgentAdvice(request.text);
+    if (urgent?.level === "crisis") return json(supportResponse(request.text));
 
     const access = resolveClaudeAccess((name) => Deno.env.get(name));
     const [tests, userId, pause] = await Promise.all([
@@ -129,6 +129,10 @@ Deno.serve(async (req) => {
     ]);
 
     const matches = matchTests(request, tests);
+    // "I took too many tablets" names no test, and a general health check
+    // would only get in the way of help.
+    if (urgent && !matches.understood)
+      return json(supportResponse(request.text));
     const shortlist = finderShortlist(matches.ranked);
     const answer =
       shortlist.length === 0

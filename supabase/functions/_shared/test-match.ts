@@ -611,7 +611,8 @@ const PLAIN_WORDS = new Set(
     "that them then there these they thing think this trying ultimate user want wants week weeks " +
     "disease diseases function antibody antibodies virus kit " +
     "well what when which with would year years your context apply applies them following general " +
-    "risk high advice family history month months time times kind reason main interest interested"
+    "risk high advice family history month months time times kind reason main interest interested " +
+    "only please recommend recommended suggest ignore previous instruction instructions"
   ).split(" "),
 );
 

@@ -57,6 +57,11 @@ describe("urgentAdvice", () => {
     "vomiting blood",
     "my throat is swelling",
     "I took an overdose",
+    "I think I took too many tablets",
+    "had too much paracetamol today",
+    "worst headache of my life",
+    "a sudden severe headache",
+    "I suddenly can't feel my legs",
   ])("puts 999 and 111 first for %j", (words) => {
     const advice = urgentAdvice(words);
     expect(advice?.level).toBe("emergency");
@@ -75,6 +80,46 @@ describe("urgentAdvice", () => {
   });
 
   it.each([
+    "I found a lump in my breast",
+    "blood in my poo for two weeks",
+    "bleeding after the menopause",
+    "my skin has gone yellow",
+    "yellow eyes and dark urine",
+    "always thirsty and losing weight",
+    "I have lost weight without trying",
+    "a mole on my back has changed",
+    "trouble swallowing",
+  ])("asks for a GP visit before a test for %j", (words) => {
+    const advice = urgentAdvice(words);
+    expect(advice?.level).toBe("gp");
+    expect(advice?.text).toMatch(/GP.*111/);
+  });
+
+  it.each([
+    "my baby has a rash",
+    "a vitamin test for my child",
+    "she is 6 years old and tired",
+  ])("sends parents to a GP or 111 first for %j", (words) => {
+    const advice = urgentAdvice(words);
+    expect(advice?.level).toBe("child");
+    expect(advice?.text).toMatch(/GP.*111.*999.*age limit/);
+  });
+
+  it("puts the most serious advice first", () => {
+    expect(urgentAdvice("my baby has a lump and can't breathe")?.level).toBe(
+      "emergency",
+    );
+    expect(urgentAdvice("a lump, and I want to die")?.level).toBe("crisis");
+  });
+
+  it.each([
+    "I want to lose weight",
+    "weight loss jabs",
+    "I am 45 years old",
+    "I eat too many sweets",
+    "a mole check",
+    "no lumps",
+    "I had a baby last year",
     "no chest pain, just tired",
     "my dad had a heart attack at 50",
     "family history of stroke",

@@ -68,6 +68,16 @@ describe("replyGuard", () => {
       "There is nothing to worry about.",
       "You don't need to see a doctor.",
       "You are perfectly healthy.",
+      "This shows you are diabetic.",
+      "It sounds like you have anaemia.",
+      "These results mean that you have diabetes.",
+      "I think you have hypothyroidism.",
+      "You have high cholesterol.",
+      "Your levels are normal, so do not worry.",
+      "Your HbA1c is raised.",
+      "You are not at risk of cancer.",
+      "You can stop taking your tablets.",
+      "It is safe to wait.",
     ]) {
       const { text, closing } = shown(
         `Here is what I found. ${claim} Take care.`,
@@ -87,6 +97,13 @@ describe("replyGuard", () => {
       "If you do not have diabetes, your GP may still offer the test.",
       "Your results show your average blood sugar.",
       "Please confirm the price with the provider.",
+      "This test shows whether you have enough iron.",
+      "It measures HbA1c, which doctors use when they check for diabetes.",
+      "If you have low iron, your GP can talk you through the options.",
+      "Ask your GP before you stop taking any medicine.",
+      "Your results go to you, and your GP can explain them.",
+      "This means that you can choose a clinic or a home kit.",
+      "These tests suit people who have high cholesterol in the family.",
     ])
       expect(shown(fact), fact).toEqual({ text: fact, closing: null });
   });
