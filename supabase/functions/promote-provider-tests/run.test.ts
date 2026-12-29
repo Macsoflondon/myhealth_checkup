@@ -1,5 +1,10 @@
 import { assertEquals, assertRejects } from "jsr:@std/assert@1.0.19";
-import type { Listing, MappingWrite, NewMaster } from "./plan.ts";
+import type {
+  Listing,
+  MappingWrite,
+  NewMaster,
+  StoredMapping,
+} from "./plan.ts";
 import {
   runPromotion,
   type PromotionOutcome,
@@ -30,6 +35,8 @@ function fakeStore(listings: Listing[], over: Partial<PromotionStore> = {}) {
     masters: [] as NewMaster[],
     mappings: [] as MappingWrite[],
     logs: [] as PromotionOutcome[],
+    /** Each detail move and each retirement, in the order they were made. */
+    steps: [] as string[],
   };
   const store: PromotionStore = {
     listings: () => Promise.resolve(listings),
@@ -43,7 +50,16 @@ function fakeStore(listings: Listing[], over: Partial<PromotionStore> = {}) {
       saved.mappings.push(...rows);
       return Promise.resolve(null);
     },
-    retireMappings: () => Promise.resolve(null),
+    moveDetails: (to, details) => {
+      saved.steps.push(
+        `move ${details.clinical_review_type} to ${to.test_master_id}`,
+      );
+      return Promise.resolve(null);
+    },
+    retireMappings: (ids) => {
+      saved.steps.push(`retire ${ids.join(",")}`);
+      return Promise.resolve(null);
+    },
     setMasterCategory: () => Promise.resolve(null),
     log: (outcome) => {
       saved.logs.push(outcome);
@@ -144,5 +160,81 @@ Deno.test(
       log: () => Promise.reject(new Error("log down")),
     });
     assertEquals((await runPromotion(store)).success, true);
+  },
+);
+
+/** Listed test "a" with two available mappings. The older master, m1, stays. */
+function replacedMapping(over: Partial<PromotionStore> = {}) {
+  const mapping = (
+    id: string,
+    test_master_id: string,
+    details: Partial<StoredMapping> = {},
+  ): StoredMapping => ({
+    id,
+    provider_id: "lola-health",
+    test_master_id,
+    provider_test_uuid: "a",
+    provider_test_id: "a",
+    provider_test_name: "Marker a",
+    current_price: 12,
+    provider_url: "https://lolahealth.com/products/a",
+    sample_collection_method: "Home Kit",
+    turnaround_time_days: null,
+    availability_status: "available",
+    ...details,
+  });
+  const master = (id: string, created_at: string) => ({
+    id,
+    test_name: "Marker a",
+    category: "liver",
+    created_at,
+    biomarker_count: 1,
+  });
+  return fakeStore([listing("a")], {
+    masters: () =>
+      Promise.resolve([master("m1", "2025-01-01"), master("m2", "2025-02-01")]),
+    mappings: () =>
+      Promise.resolve([
+        mapping("stays", "m1"),
+        mapping("old", "m2", { clinical_review_type: "included" }),
+      ]),
+    ...over,
+  });
+}
+
+Deno.test(
+  "a replaced mapping hands over its details, then is retired",
+  async () => {
+    const { store, saved } = replacedMapping();
+    const out = await runPromotion(store);
+    assertEquals(saved.steps, ["move included to m1", "retire old"]);
+    assertEquals([out.success, out.mappings_retired], [true, 1]);
+  },
+);
+
+Deno.test(
+  "a replaced mapping stays while its replacement is not written",
+  async () => {
+    const { store, saved } = replacedMapping({
+      upsertMappings: () => Promise.resolve("refused"),
+    });
+    const out = await runPromotion(store);
+    assertEquals(saved.steps, []);
+    assertEquals([out.success, out.mappings_retired], [false, 0]);
+  },
+);
+
+Deno.test(
+  "a replaced mapping stays when its details could not be moved",
+  async () => {
+    const { store, saved } = replacedMapping({
+      moveDetails: () => Promise.resolve("refused"),
+    });
+    const out = await runPromotion(store);
+    assertEquals(saved.steps, []);
+    assertEquals(
+      [out.success, out.mappings_retired, out.errors],
+      [false, 0, [{ id: "old", msg: "moving mapping details: refused" }]],
+    );
   },
 );

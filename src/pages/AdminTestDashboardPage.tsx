@@ -1,7 +1,10 @@
 import { useState, useMemo } from "react";
 import { Link } from "@/lib/router-compat";
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { fetchCatalogue, type Catalogue } from "@/api/supabase/catalogue.api";
+import { ReadState } from "@/components/control/read-state";
+import { catalogueRows, priceRange } from "@/lib/admin/catalogue-rows";
+import { formatGbp, formatInt, providerName } from "@/lib/os/format";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -44,16 +47,6 @@ type SortField =
   | "sample_type";
 type SortDir = "asc" | "desc";
 
-interface MasterTestRow {
-  id: string;
-  test_name: string;
-  category: string;
-  sample_type: string | null;
-  biomarkers: unknown;
-  is_active: boolean | null;
-  providers: ProviderPricing[];
-}
-
 interface ProviderPricing {
   provider_id: string;
   test_name: string;
@@ -64,7 +57,7 @@ interface ProviderPricing {
 
 const PAGE_SIZE = 25;
 
-function AdminTestDashboardContent() {
+function AdminTestDashboardContent({ catalogue }: { catalogue: Catalogue }) {
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [providerFilter, setProviderFilter] = useState("all");
@@ -72,88 +65,10 @@ function AdminTestDashboardContent() {
   const [sortDir, setSortDir] = useState<SortDir>("asc");
   const [page, setPage] = useState(0);
 
-  // Fetch master tests
-  const { data: masterTests, isLoading: loadingMaster } = useQuery({
-    queryKey: ["admin-master-tests"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("tests_master")
-        .select("id, test_name, category, sample_type, biomarkers, is_active")
-        .order("category")
-        .order("test_name");
-      if (error) throw error;
-      return data || [];
-    },
-  });
-
-  // Fetch all provider tests
-  const { data: providerTests, isLoading: loadingProvider } = useQuery({
-    queryKey: ["admin-provider-tests"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("provider_tests")
-        .select("id, test_name, provider_id, price, category, is_active")
-        .order("provider_id")
-        .order("test_name");
-      if (error) throw error;
-      return data || [];
-    },
-  });
-
-  const isLoading = loadingMaster || loadingProvider;
-
-  // Build combined rows
-  const combinedRows = useMemo<MasterTestRow[]>(() => {
-    if (!masterTests || !providerTests) return [];
-
-    return masterTests.map((mt) => {
-      const nameLower = mt.test_name.toLowerCase();
-      // Candidate matches by name similarity (first pass)
-      const candidates = providerTests.filter((pt) => {
-        const ptName = pt.test_name.toLowerCase();
-        return (
-          ptName.includes(nameLower) ||
-          nameLower.includes(ptName) ||
-          (nameLower.length > 8 &&
-            ptName.includes(
-              nameLower.substring(0, Math.min(nameLower.length, 20)),
-            ))
-        );
-      });
-      // Keep at most one row per provider: the best match.
-      // Prefer an exact case-insensitive name match; otherwise the candidate
-      // whose name length is closest to the master test's name length.
-      const bestByProvider = new Map<string, (typeof candidates)[number]>();
-      for (const pt of candidates) {
-        const existing = bestByProvider.get(pt.provider_id);
-        if (!existing) {
-          bestByProvider.set(pt.provider_id, pt);
-          continue;
-        }
-        const ptExact = pt.test_name.toLowerCase() === nameLower;
-        const exExact = existing.test_name.toLowerCase() === nameLower;
-        if (ptExact !== exExact) {
-          if (ptExact) bestByProvider.set(pt.provider_id, pt);
-          continue;
-        }
-        const ptDiff = Math.abs(pt.test_name.length - mt.test_name.length);
-        const exDiff = Math.abs(
-          existing.test_name.length - mt.test_name.length,
-        );
-        if (ptDiff < exDiff) bestByProvider.set(pt.provider_id, pt);
-      }
-      return {
-        ...mt,
-        providers: Array.from(bestByProvider.values()).map((pt) => ({
-          provider_id: pt.provider_id,
-          test_name: pt.test_name,
-          price: pt.price,
-          category: pt.category,
-          is_active: pt.is_active,
-        })),
-      };
-    });
-  }, [masterTests, providerTests]);
+  const combinedRows = useMemo(
+    () => catalogueRows(catalogue.masters, catalogue.listings, catalogue.links),
+    [catalogue],
+  );
 
   // Extract unique categories and providers
   const categories = useMemo(() => {
@@ -161,11 +76,11 @@ function AdminTestDashboardContent() {
     return Array.from(cats).sort();
   }, [combinedRows]);
 
-  const providers = useMemo(() => {
-    if (!providerTests) return [];
-    const provs = new Set(providerTests.map((pt) => pt.provider_id));
-    return Array.from(provs).sort();
-  }, [providerTests]);
+  const providers = useMemo(
+    () => [...new Set(catalogue.listings.map((l) => l.provider_id))].sort(),
+    [catalogue.listings],
+  );
+  const unlinked = combinedRows.filter((r) => r.providers.length === 0).length;
 
   // Filter
   const filtered = useMemo(() => {
@@ -205,16 +120,15 @@ function AdminTestDashboardContent() {
         case "provider_count":
           cmp = a.providers.length - b.providers.length;
           break;
-        case "min_price": {
-          const aMin = Math.min(...a.providers.map((p) => p.price ?? Infinity));
-          const bMin = Math.min(...b.providers.map((p) => p.price ?? Infinity));
-          cmp = aMin - bMin;
-          break;
-        }
+        // A row with no price sorts last whichever way the column runs.
+        case "min_price":
         case "max_price": {
-          const aMax = Math.max(...a.providers.map((p) => p.price ?? 0));
-          const bMax = Math.max(...b.providers.map((p) => p.price ?? 0));
-          cmp = aMax - bMax;
+          const side = sortField === "min_price" ? "min" : "max";
+          const aPrice = priceRange(a)?.[side];
+          const bPrice = priceRange(b)?.[side];
+          if (aPrice === undefined || bPrice === undefined)
+            return aPrice === bPrice ? 0 : aPrice === undefined ? 1 : -1;
+          cmp = aPrice - bPrice;
           break;
         }
         case "sample_type":
@@ -257,11 +171,6 @@ function AdminTestDashboardContent() {
     return 0;
   };
 
-  const formatPrice = (price: number | null) => {
-    if (price === null || price === undefined || !isFinite(price)) return "—";
-    return `£${price.toFixed(2)}`;
-  };
-
   const exportCSV = () => {
     const headers = [
       "Test Name",
@@ -273,17 +182,15 @@ function AdminTestDashboardContent() {
       "Max Price",
     ];
     const rows = sorted.map((r) => {
-      const prices = r.providers
-        .map((p) => p.price)
-        .filter((p): p is number => p !== null);
+      const prices = priceRange(r);
       return csvSafeRow([
         r.test_name,
         r.category,
         r.sample_type || "",
         getBiomarkerCount(r.biomarkers),
         r.providers.map((p) => p.provider_id).join("; "),
-        prices.length ? Math.min(...prices) : "",
-        prices.length ? Math.max(...prices) : "",
+        prices?.min ?? "",
+        prices?.max ?? "",
       ]);
     });
     const csv = [csvSafeRow(headers), ...rows].join("\n");
@@ -296,12 +203,6 @@ function AdminTestDashboardContent() {
     URL.revokeObjectURL(url);
   };
 
-  const providerLabel = (id: string) =>
-    id
-      .split("-")
-      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-      .join(" ");
-
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-end gap-2">
@@ -313,8 +214,8 @@ function AdminTestDashboardContent() {
         </Link>
       </div>
       <p className="text-sm text-muted-foreground">
-        {combinedRows.length} master tests, {providerTests?.length ?? 0}{" "}
-        provider listings
+        A provider counts under a master test only when its test is linked to
+        it. {formatInt(unlinked)} master tests have no listed test linked.
       </p>
 
       <div>
@@ -322,7 +223,7 @@ function AdminTestDashboardContent() {
           {[
             {
               label: "Master tests",
-              value: masterTests?.length ?? 0,
+              value: catalogue.masters.length,
               icon: Database,
             },
             { label: "Categories", value: categories.length, icon: Filter },
@@ -332,8 +233,8 @@ function AdminTestDashboardContent() {
               icon: LayoutDashboard,
             },
             {
-              label: "Provider listings",
-              value: providerTests?.length ?? 0,
+              label: "Listed tests",
+              value: catalogue.listings.length,
               icon: Database,
             },
           ].map((stat) => (
@@ -403,7 +304,7 @@ function AdminTestDashboardContent() {
               <SelectItem value="all">All providers</SelectItem>
               {providers.map((p) => (
                 <SelectItem key={p} value={p}>
-                  {providerLabel(p)}
+                  {providerName(p)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -413,7 +314,7 @@ function AdminTestDashboardContent() {
             size="icon"
             onClick={exportCSV}
             className="shrink-0"
-            title="Export CSV"
+            aria-label="Download these rows as CSV"
           >
             <Download className="w-4 h-4" />
           </Button>
@@ -493,32 +394,20 @@ function AdminTestDashboardContent() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {isLoading ? (
+                {paginated.length === 0 ? (
                   <TableRow>
                     <TableCell
                       colSpan={8}
                       className="text-center py-16 text-muted-foreground"
                     >
-                      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-pink mx-auto mb-3" />
-                      Loading test data...
-                    </TableCell>
-                  </TableRow>
-                ) : paginated.length === 0 ? (
-                  <TableRow>
-                    <TableCell
-                      colSpan={8}
-                      className="text-center py-16 text-muted-foreground"
-                    >
-                      No tests found matching your filters.
+                      {combinedRows.length === 0
+                        ? "This copy of the database holds no master tests."
+                        : "No test matches these filters."}
                     </TableCell>
                   </TableRow>
                 ) : (
                   paginated.map((row) => {
-                    const prices = row.providers
-                      .map((p) => p.price)
-                      .filter((p): p is number => p !== null);
-                    const minPrice = prices.length ? Math.min(...prices) : null;
-                    const maxPrice = prices.length ? Math.max(...prices) : null;
+                    const prices = priceRange(row);
                     const visibleProviders = row.providers.slice(0, 3);
                     const hiddenCount =
                       row.providers.length - visibleProviders.length;
@@ -540,7 +429,7 @@ function AdminTestDashboardContent() {
                           </Badge>
                         </TableCell>
                         <TableCell className="py-2.5 text-muted-foreground text-sm capitalize">
-                          {row.sample_type || "—"}
+                          {row.sample_type || "–"}
                         </TableCell>
                         <TableCell className="py-2.5 text-muted-foreground text-sm tabular-nums">
                           {getBiomarkerCount(row.biomarkers)}
@@ -557,10 +446,10 @@ function AdminTestDashboardContent() {
                           </span>
                         </TableCell>
                         <TableCell className="py-2.5 text-right text-foreground text-sm font-mono tabular-nums">
-                          {formatPrice(minPrice)}
+                          {formatGbp(prices?.min)}
                         </TableCell>
                         <TableCell className="py-2.5 text-right text-foreground text-sm font-mono tabular-nums">
-                          {formatPrice(maxPrice)}
+                          {formatGbp(prices?.max)}
                         </TableCell>
                         <TableCell className="py-2.5 max-w-[280px]">
                           <div className="flex flex-wrap items-center gap-1">
@@ -576,8 +465,10 @@ function AdminTestDashboardContent() {
                                     variant="outline"
                                     className="text-[10px] font-medium text-muted-foreground whitespace-nowrap"
                                   >
-                                    {providerLabel(p.provider_id)}
-                                    {p.price !== null ? ` £${p.price}` : ""}
+                                    {providerName(p.provider_id)}
+                                    {p.price !== null
+                                      ? ` ${formatGbp(p.price)}`
+                                      : ""}
                                   </Badge>
                                 ))}
                                 {hiddenCount > 0 && (
@@ -646,5 +537,13 @@ function AdminTestDashboardContent() {
 }
 
 export default function AdminTestDashboardPage() {
-  return <AdminTestDashboardContent />;
+  const catalogue = useQuery({
+    queryKey: ["control", "catalogue"],
+    queryFn: fetchCatalogue,
+  });
+  return (
+    <ReadState query={catalogue} what="The catalogue" rows={10}>
+      {(data) => <AdminTestDashboardContent catalogue={data} />}
+    </ReadState>
+  );
 }

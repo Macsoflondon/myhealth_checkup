@@ -20,17 +20,19 @@ type Row = Record<string, unknown>;
 type Reply = PromiseLike<{ data: unknown; error: unknown }>;
 
 async function admin() {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { supabaseAdmin } =
+    await import("@/integrations/supabase/client.server");
   return supabaseAdmin;
 }
 
-async function readPaged(
+/** Reads every row, 1,000 at a time: Supabase returns no more in one answer. */
+export async function readPaged(
   page: (from: number, to: number) => Reply,
 ): Promise<{ rows: Row[]; capped: boolean }> {
   const rows: Row[] = [];
   for (let from = 0; from < EXPORT_ROW_CAP; from += PAGE) {
     const { data, error } = await page(from, from + PAGE - 1);
-    if (error) throw new Error("Export read failed");
+    if (error) throw new Error("Catalogue read failed");
     const batch = (data ?? []) as Row[];
     rows.push(...batch);
     if (batch.length < PAGE) return { rows, capped: false };
@@ -38,6 +40,7 @@ async function readPaged(
   return { rows, capped: true };
 }
 
+/** Page labels a sync has mistaken for biomarkers (service-role table). */
 export async function readJunkScrapeLabels(): Promise<string[]> {
   const db = await admin();
   const { data, error } = await db
@@ -64,11 +67,19 @@ export async function readExport(
       );
     case "provider_test_mapping":
       return readPaged((from, to) =>
-        db.from("provider_test_mapping").select(columns).order("id").range(from, to),
+        db
+          .from("provider_test_mapping")
+          .select(columns)
+          .order("id")
+          .range(from, to),
       );
     case "providers":
       return readPaged((from, to) =>
-        db.from("provider_metadata").select(columns).order("provider_name").range(from, to),
+        db
+          .from("provider_metadata")
+          .select(columns)
+          .order("provider_name")
+          .range(from, to),
       );
     case "scraper_alerts":
       return readPaged((from, to) =>
@@ -113,8 +124,10 @@ function dedupe(rows: Row[]): Row[] {
 
 async function collect(queries: Reply[]): Promise<Row[]> {
   const results = await Promise.all(queries);
+  // A search that could not look everywhere must not answer "no matches".
+  if (results.some((result) => result.error)) throw new Error("Search failed");
   return dedupe(
-    results.flatMap((result) => (result.error ? [] : ((result.data ?? []) as Row[]))),
+    results.flatMap((result) => (result.data ?? []) as Row[]),
   ).slice(0, HITS);
 }
 
@@ -126,7 +139,9 @@ const text = (value: unknown): string =>
  * Each column is its own query with a parameterised value: the search text
  * never goes into a filter string.
  */
-export async function runAdminSearch(query: string): Promise<AdminSearchGroup[]> {
+export async function runAdminSearch(
+  query: string,
+): Promise<AdminSearchGroup[]> {
   const db = await admin();
   const like = `%${likeLiteral(query)}%`;
   const isId = UUID_PATTERN.test(query);
@@ -138,9 +153,19 @@ export async function runAdminSearch(query: string): Promise<AdminSearchGroup[]>
 
   const [master, listings, providers, alerts, incidents] = await Promise.all([
     collect([
-      db.from("tests_master").select("id,test_name,category,is_active").ilike("test_name", like).limit(HITS),
+      db
+        .from("tests_master")
+        .select("id,test_name,category,is_active")
+        .ilike("test_name", like)
+        .limit(HITS),
       ...(isId
-        ? [db.from("tests_master").select("id,test_name,category,is_active").eq("id", query).limit(1)]
+        ? [
+            db
+              .from("tests_master")
+              .select("id,test_name,category,is_active")
+              .eq("id", query)
+              .limit(1),
+          ]
         : []),
     ]),
     collect([
@@ -168,22 +193,40 @@ export async function runAdminSearch(query: string): Promise<AdminSearchGroup[]>
         : []),
     ]),
     collect([
-      db.from("provider_metadata").select("id,provider_name,slug,is_active").ilike("provider_name", like).limit(HITS),
-      db.from("provider_metadata").select("id,provider_name,slug,is_active").ilike("slug", like).limit(HITS),
+      db
+        .from("provider_metadata")
+        .select("id,provider_name,slug,is_active")
+        .ilike("provider_name", like)
+        .limit(HITS),
+      db
+        .from("provider_metadata")
+        .select("id,provider_name,slug,is_active")
+        .ilike("slug", like)
+        .limit(HITS),
       ...(isId
-        ? [db.from("provider_metadata").select("id,provider_name,slug,is_active").eq("id", query).limit(1)]
+        ? [
+            db
+              .from("provider_metadata")
+              .select("id,provider_name,slug,is_active")
+              .eq("id", query)
+              .limit(1),
+          ]
         : []),
     ]),
     collect([
       db
         .from("scraper_alerts")
-        .select("id,provider_id,alert_type,severity,message,acknowledged,created_at")
+        .select(
+          "id,provider_id,alert_type,severity,message,acknowledged,created_at",
+        )
         .ilike("message", like)
         .order("created_at", { ascending: false })
         .limit(HITS),
       db
         .from("scraper_alerts")
-        .select("id,provider_id,alert_type,severity,message,acknowledged,created_at")
+        .select(
+          "id,provider_id,alert_type,severity,message,acknowledged,created_at",
+        )
         .ilike("provider_id", like)
         .order("created_at", { ascending: false })
         .limit(HITS),
@@ -191,7 +234,9 @@ export async function runAdminSearch(query: string): Promise<AdminSearchGroup[]>
         ? [
             db
               .from("scraper_alerts")
-              .select("id,provider_id,alert_type,severity,message,acknowledged,created_at")
+              .select(
+                "id,provider_id,alert_type,severity,message,acknowledged,created_at",
+              )
               .eq("id", query)
               .limit(1),
           ]
@@ -229,7 +274,11 @@ export async function runAdminSearch(query: string): Promise<AdminSearchGroup[]>
       section: "test-dashboard",
       sectionLabel: "Test catalogue",
       hits: master.map((r) =>
-        hit(r, text(r["test_name"]), `${text(r["category"])}${r["is_active"] === false ? ", inactive" : ""}`),
+        hit(
+          r,
+          text(r["test_name"]),
+          `${text(r["category"])}${r["is_active"] === false ? ", inactive" : ""}`,
+        ),
       ),
     },
     {
@@ -251,7 +300,11 @@ export async function runAdminSearch(query: string): Promise<AdminSearchGroup[]>
       section: "providers",
       sectionLabel: "Providers",
       hits: providers.map((r) =>
-        hit(r, text(r["provider_name"]), `${text(r["slug"])}${r["is_active"] === false ? ", inactive" : ""}`),
+        hit(
+          r,
+          text(r["provider_name"]),
+          `${text(r["slug"])}${r["is_active"] === false ? ", inactive" : ""}`,
+        ),
       ),
     },
     {
@@ -273,7 +326,11 @@ export async function runAdminSearch(query: string): Promise<AdminSearchGroup[]>
       section: "soc-watch",
       sectionLabel: "SOC Watch",
       hits: incidents.map((r) =>
-        hit(r, text(r["title"]), `${text(r["source"])}, ${text(r["severity"])}, ${text(r["status"])}`),
+        hit(
+          r,
+          text(r["title"]),
+          `${text(r["source"])}, ${text(r["severity"])}, ${text(r["status"])}`,
+        ),
       ),
     },
   ];

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Button } from "@/components/ui/button";
+import { ConfirmButton } from "@/components/control/confirm-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { toast } from "@/components/ui/sonner";
-import { KeyRound, Loader2 } from "lucide-react";
+import { KeyRound } from "lucide-react";
 
 type IssueResponse = {
   success?: boolean;
@@ -48,8 +48,7 @@ export const AdminRecoveryTokenPanel = () => {
   const [issuedToken, setIssuedToken] = useState<string | null>(null);
   const [expiresInMinutes, setExpiresInMinutes] = useState<number | null>(null);
 
-  const handleIssue = async (event: React.FormEvent) => {
-    event.preventDefault();
+  const handleIssue = async () => {
     setLoading(true);
     setIssuedToken(null);
     try {
@@ -89,7 +88,10 @@ export const AdminRecoveryTokenPanel = () => {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <form onSubmit={handleIssue} className="space-y-3">
+        <form
+          onSubmit={(event) => event.preventDefault()}
+          className="space-y-3"
+        >
           <div className="space-y-2">
             <Label htmlFor="recovery-target-email">Administrator email</Label>
             <Input
@@ -101,16 +103,16 @@ export const AdminRecoveryTokenPanel = () => {
               autoComplete="off"
             />
           </div>
-          <Button type="submit" disabled={loading || !email}>
-            {loading ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Issuing…
-              </>
-            ) : (
-              "Email token"
-            )}
-          </Button>
+          <ConfirmButton
+            pending={loading}
+            disabled={!email}
+            title="Email a recovery token?"
+            description={`This emails a single-use token to ${email}. Whoever opens it can get back into that admin account.`}
+            confirmLabel="Email token"
+            onConfirm={() => void handleIssue()}
+          >
+            Email token
+          </ConfirmButton>
         </form>
 
         {issuedToken && (

@@ -1,53 +1,62 @@
-import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import {
+  LIVE_METRICS_SECONDS,
+  useLiveMetrics,
+} from "@/hooks/os/use-control-figures";
+import { formatInt, formatTime } from "@/lib/os/format";
+import { ReadState } from "../read-state";
 import { SectionShell, StatCard } from "../SectionShell";
 
 export default function LiveMetricsSection() {
-  const [stats, setStats] = useState({ rateLimitHits: 0, csp: 0, audits: 0 });
-
-  useEffect(() => {
-    const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-    Promise.all([
-      supabase
-        .from("api_rate_limits")
-        .select("id", { count: "exact", head: true })
-        .gte("created_at", since),
-      supabase
-        .from("csp_reports")
-        .select("id", { count: "exact", head: true })
-        .gte("received_at", since),
-      supabase
-        .from("audit_logs")
-        .select("id", { count: "exact", head: true })
-        .gte("created_at", since),
-    ]).then(([r, c, a]) => {
-      setStats({
-        rateLimitHits: r.count ?? 0,
-        csp: c.count ?? 0,
-        audits: a.count ?? 0,
-      });
-    });
-  }, []);
-
+  const metrics = useLiveMetrics();
   return (
     <SectionShell title="Live operational metrics">
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-        <StatCard
-          label="Rate-limit events (1h)"
-          value={stats.rateLimitHits}
-          tone={stats.rateLimitHits > 50 ? "warn" : "default"}
-        />
-        <StatCard
-          label="CSP reports (1h)"
-          value={stats.csp}
-          tone={stats.csp > 0 ? "warn" : "good"}
-        />
-        <StatCard label="Audit log events (1h)" value={stats.audits} />
-      </div>
-      <p className="mt-6 text-xs text-muted-foreground">
-        Real-time traffic, conversions and error rates will plug in here once an
-        analytics provider is wired.
-      </p>
+      <ReadState query={metrics} what="The figures for the last hour">
+        {(m) => (
+          <div className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+              {formatTime(m.since)} to {formatTime(m.measured_at)}. Last updated
+              at{" "}
+              <time dateTime={m.measured_at} className="tabular-nums">
+                {formatTime(m.measured_at, { seconds: true })}
+              </time>
+              , and again every {LIVE_METRICS_SECONDS} seconds while this tab is
+              in view.
+            </p>
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+              <StatCard
+                label="Provider clicks"
+                value={formatInt(m.provider_clicks)}
+                hint="Automated traffic left out"
+              />
+              <StatCard
+                label="Server function calls"
+                value={formatInt(m.function_calls)}
+                hint={`${formatInt(m.function_refusals)} refused as designed`}
+              />
+              <StatCard
+                label="Function failures"
+                value={formatInt(m.function_failures)}
+                tone={m.function_failures > 0 ? "bad" : "good"}
+              />
+              <StatCard
+                label="Requests counted by rate limits"
+                value={formatInt(m.limited_requests)}
+                hint={`From ${formatInt(m.limited_callers)} ${m.limited_callers === 1 ? "caller" : "callers"}`}
+              />
+              <StatCard
+                label="Blocked by the browser"
+                value={formatInt(m.csp_reports)}
+                hint="Security policy (CSP) reports"
+                tone={m.csp_reports > 0 ? "warn" : "good"}
+              />
+              <StatCard
+                label="Audit log events"
+                value={formatInt(m.audit_events)}
+              />
+            </div>
+          </div>
+        )}
+      </ReadState>
     </SectionShell>
   );
 }

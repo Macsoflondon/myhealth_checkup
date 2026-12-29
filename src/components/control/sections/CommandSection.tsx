@@ -22,6 +22,7 @@ import {
   StatusPill,
   type StatusTone,
 } from "@/components/os/ui";
+import { HealthLine } from "../health-line";
 import { BriefingPanel } from "./briefing-panel";
 import {
   useClicksSummary,
@@ -212,6 +213,8 @@ export default function CommandSection() {
       >
         <TopInsights insights={insights} />
       </BriefingPanel>
+
+      <HealthLine />
 
       <Panel
         title="Needs attention"

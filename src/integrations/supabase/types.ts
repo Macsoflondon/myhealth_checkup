@@ -6460,6 +6460,7 @@ export type Database = {
       }
       saved_providers: {
         Row: {
+          created_at: string
           id: string
           notes: string | null
           provider_id: string
@@ -6469,6 +6470,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          created_at?: string
           id?: string
           notes?: string | null
           provider_id: string
@@ -6477,6 +6479,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          created_at?: string
           id?: string
           notes?: string | null
           provider_id?: string

@@ -5,6 +5,10 @@
 // reference of its own (313 of 739) and still answered "success". A mapping is
 // now keyed on the listing's row id, which never changes, and the plan names
 // each test it leaves out.
+//
+// A listed test keeps one available mapping: the one this run writes. Until
+// 29/12/2026 an older mapping of the same test stayed available for as long as
+// the test was listed, so 12 tests held two or three, on different masters.
 
 import {
   mappedMasterIds,
@@ -45,7 +49,29 @@ export interface MappingWrite {
   availability_status: "available";
 }
 
-export interface StoredMapping extends MappingRef {
+/**
+ * Collection and review details a person recorded on a mapping. This job never
+ * sets them. The public listing reads them when the test has none of its own.
+ */
+export const DETAIL_COLUMNS = [
+  "sample_type",
+  "collection_method",
+  "collection_fee_type",
+  "collection_fee_amount",
+  "clinical_review_type",
+  "clinical_review_fee",
+  "clinical_review_professional",
+  "policy_source_url",
+  "collection_fee_verification",
+  "clinical_review_verification",
+] as const;
+
+export type MappingDetails = Record<
+  (typeof DETAIL_COLUMNS)[number],
+  string | number | null
+>;
+
+export interface StoredMapping extends MappingRef, Partial<MappingDetails> {
   id: string;
   provider_test_name: string | null;
   current_price: number | null;
@@ -53,6 +79,18 @@ export interface StoredMapping extends MappingRef {
   sample_collection_method: string | null;
   turnaround_time_days: number | null;
   availability_status: string | null;
+}
+
+/** An available mapping of a listed test that this run mapped to another master. */
+export interface ReplacedMapping {
+  id: string;
+  /** The mapping this run wrote for the same listed test. */
+  by: Pick<MappingWrite, "provider_id" | "test_master_id">;
+  /**
+   * Set when the public listing reads its details from this mapping: they move
+   * to the mapping that stays, so the listing shows what it showed before.
+   */
+  details: MappingDetails | null;
 }
 
 export interface NewMaster {
@@ -84,6 +122,8 @@ export interface PromotionPlan {
   unchanged: number;
   /** Mappings still marked available whose test is no longer listed. */
   retired: string[];
+  /** Retired too, once the mapping that takes their place is written. */
+  replaced: ReplacedMapping[];
   /** Masters whose category no longer matches the page of their tests. */
   recategorised: { id: string; category: string }[];
   skipped: SkippedTest[];
@@ -146,6 +186,7 @@ export function planPromotion(input: PromotionInput): PromotionPlan {
     changed: 0,
     unchanged: 0,
     retired: [],
+    replaced: [],
     recategorised: [],
     skipped: [],
   };
@@ -191,6 +232,7 @@ export function planPromotion(input: PromotionInput): PromotionPlan {
     if (provider && providerId !== provider) continue;
     const mappings: (MappingRef & Partial<StoredMapping>)[] =
       stored.get(providerId) ?? [];
+    const written: MappingWrite[] = [];
     for (const test of tests) {
       plan.processed++;
       const skip = (reason: string) =>
@@ -248,6 +290,7 @@ export function planPromotion(input: PromotionInput): PromotionPlan {
 
       const write = mappingFor(test, masterId);
       plan.mappings.push(write);
+      written.push(write);
       const held = mappings.find((m) => m.test_master_id === masterId);
       if (!held) {
         plan.added++;
@@ -264,15 +307,41 @@ export function planPromotion(input: PromotionInput): PromotionPlan {
     }
 
     // A mapping is live while a listed test has its row id or its reference.
+    // The row id decides when both are there.
+    const ids = new Set(tests.map((t) => t.id));
     const live = new Set(tests.flatMap((t) => [t.id, referenceOf(t)]));
-    for (const mapping of mappings)
+    const kept = new Map(written.map((w) => [w.test_master_id, w]));
+    const byId = new Map(written.map((w) => [w.provider_test_uuid, w]));
+    const byReference = new Map(written.map((w) => [w.provider_test_id, w]));
+    for (const mapping of mappings) {
       if (
-        mapping.id &&
-        mapping.availability_status === "available" &&
-        !live.has(mapping.provider_test_uuid ?? "") &&
-        !live.has(mapping.provider_test_id ?? "")
+        !mapping.id ||
+        mapping.availability_status !== "available" ||
+        kept.has(mapping.test_master_id)
       )
+        continue;
+      const rowId = mapping.provider_test_uuid ?? "";
+      // The mapping this run wrote for the listed test this one points at. A
+      // test the run left out has none, and keeps the mappings it has.
+      const own = ids.has(rowId)
+        ? byId.get(rowId)
+        : byReference.get(mapping.provider_test_id ?? "");
+      if (own)
+        plan.replaced.push({
+          id: mapping.id,
+          by: {
+            provider_id: own.provider_id,
+            test_master_id: own.test_master_id,
+          },
+          details: detailsToMove(
+            mapping,
+            mappings.find((m) => m.test_master_id === own.test_master_id),
+            own.provider_test_uuid,
+          ),
+        });
+      else if (!live.has(rowId) && !live.has(mapping.provider_test_id ?? ""))
         plan.retired.push(mapping.id);
+    }
   }
 
   if (!provider) {
@@ -289,6 +358,39 @@ export function planPromotion(input: PromotionInput): PromotionPlan {
     }
   }
   return plan;
+}
+
+// The columns unified_provider_tests ranks a test's mappings by, after the row id.
+const RANKED = [
+  "sample_type",
+  "collection_method",
+  "collection_fee_type",
+  "clinical_review_type",
+] as const;
+
+const hasDetails = (mapping: Partial<MappingDetails> | undefined): boolean =>
+  RANKED.some((column) => mapping?.[column] != null);
+
+/**
+ * The details of a replaced mapping, when the public listing reads them from it:
+ * both mappings carry the test's row id, and only the replaced one has details.
+ * In every other case the listing already reads the mapping that stays.
+ */
+function detailsToMove(
+  replaced: MappingRef & Partial<MappingDetails>,
+  staying: Partial<MappingDetails> | undefined,
+  rowId: string,
+): MappingDetails | null {
+  if (
+    replaced.provider_test_uuid !== rowId ||
+    !hasDetails(replaced) ||
+    hasDetails(staying)
+  )
+    return null;
+  const details = {} as MappingDetails;
+  for (const column of DETAIL_COLUMNS)
+    details[column] = replaced[column] ?? null;
+  return details;
 }
 
 /** Masters whose listed tests all sit on one page, and that page. */

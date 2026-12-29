@@ -101,28 +101,29 @@ const AboutUsPage = () => {
                 diagnostics market.
               </p>
               <p>
-                Our AI diagnostic integration engine converts private test
-                results into NHS-compatible structured data format using HL7
-                FHIR R4 standards and, with your explicit consent, feeds them
-                directly into your NHS health record. Your private diagnostic
-                history becomes part of your NHS file. No silos. No duplication.
-                No results lost between appointments.
+                We have not launched this engine, and myhealth checkup has no
+                connection to NHS systems today. We are designing it to convert
+                your private test results into NHS-compatible structured data,
+                using HL7 FHIR R4, a standard the NHS uses to exchange health
+                data. With your explicit consent, it would send those results to
+                your NHS health record. Your private diagnostic history would
+                then form part of your NHS file, and no result would go missing
+                between appointments.
               </p>
               <p>
-                The AI layer then reviews your integrated results for clinical
-                inconsistencies or trends that may require follow-up, and alerts
-                your GP automatically. This is not a wellness chatbot. It is a
-                genuine clinical data bridge between the private and public
-                healthcare systems, designed to improve continuity of care and
+                We plan for the AI layer to review your combined results for
+                clinical inconsistencies or trends that may need follow-up, and
+                to alert your GP. We are building a clinical data bridge between
+                private and public healthcare, to improve continuity of care and
                 patient safety.
               </p>
               <p>
-                This capability is a UK first. Nothing equivalent exists in the
-                private diagnostics market today. It is built to align with the
-                NHS Long Term Plan, the 2024 Elective Reform Plan, and the UK
-                Government's Major Conditions Strategy, all of which prioritise
-                early detection, prevention, and private-public diagnostic
-                integration.
+                This capability would be a UK first. Nothing equivalent exists
+                in the private diagnostics market today. We are building it to
+                align with the NHS Long Term Plan, the 2024 Elective Reform
+                Plan, and the UK Government's Major Conditions Strategy, all of
+                which prioritise early detection, prevention, and private-public
+                diagnostic integration.
               </p>
             </div>
           </section>

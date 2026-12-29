@@ -573,6 +573,42 @@ describe("favourites", () => {
   });
 });
 
+const healthFigures = (over: Record<string, unknown> = {}) => ({
+  measured_at: new Date().toISOString(),
+  checks: [
+    {
+      check_id: "cron:promote-provider-tests",
+      label: "Scheduled job promote-provider-tests",
+      status: "down",
+      detail: "d".repeat(500),
+      consecutive_failures: 3,
+      failing_since: "2026-12-29T06:00:00+00:00",
+      last_checked_at: new Date().toISOString(),
+    },
+  ],
+  incidents: { critical: 0, high: 1, medium: 0, low: 0 },
+  open_alerts: 2,
+  catalogue: {
+    listed_tests: 765,
+    providers: 9,
+    master_tests: 750,
+    provider_links: 853,
+  },
+  price_syncs: { runs: 64, failed: 0, partial: 0, last_started_at: null },
+  ...over,
+});
+const syncRow = (provider_id: string, status: string) => ({
+  provider_id,
+  active_tests: 44,
+  last_cycle: {
+    status,
+    started_at: new Date().toISOString(),
+    finished_at: new Date().toISOString(),
+  },
+  next_scheduled_at: null,
+  queued_jobs: 0,
+});
+
 const adminTools: Array<
   [
     string,
@@ -605,9 +641,16 @@ describe("admin tools", () => {
   it("get_affiliate_performance aggregates in SQL with provider filter", async () => {
     state.rpc.has_role = { data: true };
     state.rpc.affiliate_performance = { data: { totals: { clicks: 4 } } };
-    const r = await run(getAffiliatePerformance, { days: 7, provider: "randox" });
+    const r = await run(getAffiliatePerformance, {
+      days: 7,
+      provider: "randox",
+    });
     const call = state.rpcCalls.find((c) => c.fn === "affiliate_performance");
-    const a = call?.args as { p_from: string; p_to: string; p_provider: string };
+    const a = call?.args as {
+      p_from: string;
+      p_to: string;
+      p_provider: string;
+    };
     expect(a.p_provider).toBe("randox");
     expect(Date.parse(a.p_to) - Date.parse(a.p_from)).toBe(7 * 86_400_000);
     expect(r.structuredContent?.totals).toEqual({ clicks: 4 });
@@ -635,6 +678,9 @@ describe("admin tools", () => {
     "%s logs before returning data for admins",
     async (name, tool, args) => {
       state.rpc.has_role = { data: true };
+      // The health tool gives nothing when its figures could not be read.
+      state.rpc.admin_platform_health = { data: healthFigures() };
+      state.rpc.admin_price_sync_status = { data: [] };
       const r = await run(tool, args);
       expect(r.isError).toBeUndefined();
       const insert = state.calls.find(
@@ -715,8 +761,63 @@ describe("admin tools", () => {
     ).toBe(200);
   });
 
+  it("get_platform_health gives the score Crux Control shows, with each reason", async () => {
+    state.rpc.has_role = { data: true };
+    state.rpc.admin_platform_health = { data: healthFigures() };
+    state.rpc.admin_price_sync_status = {
+      data: [syncRow("randox", "error"), syncRow("medichecks", "success")],
+    };
+    state.rpc.mcp_platform_health_counts = { data: { providers: [] } };
+    const r = await run(getPlatformHealth, { hours: 24 });
+    const out = r.structuredContent as {
+      health_score: number;
+      health_state: string;
+      health_reasons: { label: string; detail: string; points_lost: number }[];
+      checks_down: { check_id: string; detail: string }[];
+      price_syncs: { provider_id: string; problem: string | null }[];
+      open_incidents: { high: number };
+    };
+    // 100, less 20 for the high incident, 10 for Randox and 8 for the job.
+    expect([out.health_score, out.health_state]).toEqual([62, "warn"]);
+    expect(
+      out.health_reasons.map((reason) => [reason.label, reason.points_lost]),
+    ).toEqual([
+      ["1 high incident open", 20],
+      ["Randox Health prices may be out of date", 10],
+      ["Scheduled job promote-provider-tests", 8],
+    ]);
+    expect(out.health_reasons[2].detail.length).toBe(200);
+    expect(out.checks_down[0].detail.length).toBe(200);
+    expect(
+      out.price_syncs.map((row) => [row.provider_id, !!row.problem]),
+    ).toEqual([
+      ["randox", true],
+      ["medichecks", false],
+    ]);
+    expect(out.open_incidents.high).toBe(1);
+    // The abandoned table is gone from the tool.
+    expect(state.calls.some((call) => call.table === "scraping_jobs")).toBe(
+      false,
+    );
+  });
+
+  it("get_platform_health gives no score when a figure could not be read", async () => {
+    state.rpc.has_role = { data: true };
+    state.rpc.admin_platform_health = { data: healthFigures() };
+    state.rpc.admin_price_sync_status = {
+      data: null,
+      error: { message: "Two-step sign-in required" },
+    };
+    const r = await run(getPlatformHealth, { hours: 24 });
+    expect(r.isError).toBe(true);
+    expect(r.structuredContent?.health_score).toBeUndefined();
+    expect(JSON.stringify(r.content)).toContain("Two-step sign-in required");
+  });
+
   it("get_platform_health reports SQL counts including in-progress", async () => {
     state.rpc.has_role = { data: true };
+    state.rpc.admin_platform_health = { data: healthFigures() };
+    state.rpc.admin_price_sync_status = { data: [] };
     state.rpc.mcp_platform_health_counts = {
       data: {
         providers: [

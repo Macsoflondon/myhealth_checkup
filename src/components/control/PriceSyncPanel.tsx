@@ -1,5 +1,3 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -11,25 +9,17 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import {
-  fetchPriceSyncStatus,
-  requestPriceSync,
-  type PriceSyncRequestResult,
-  type PriceSyncStatusRow,
-} from "@/api/supabase/priceSync.api";
+import type { PriceSyncStatusRow } from "@/api/supabase/priceSync.api";
 import { getProviderName } from "@/constants/providers";
+import {
+  usePriceSyncStatus,
+  useRequestPriceSync,
+} from "@/hooks/os/use-price-sync";
+import { formatDateTime, formatTime } from "@/lib/os/format";
+import { ConfirmButton } from "./confirm-button";
 
-const STATUS_KEY = ["price-sync-status"];
-
-const londonTime = (iso: string | null, withDate = false) =>
-  iso
-    ? new Date(iso).toLocaleString("en-GB", {
-        timeZone: "Europe/London",
-        hour: "2-digit",
-        minute: "2-digit",
-        ...(withDate ? { day: "numeric", month: "short" } : {}),
-      })
-    : "never";
+const SYNC_EFFECT =
+  "This reads the provider's own site and updates the live prices, links and descriptions to match, as the six-hourly schedule does. A provider synced in the last 15 minutes is skipped.";
 
 function CycleBadge({ status }: { status: string | undefined }) {
   switch (status) {
@@ -67,33 +57,6 @@ function CycleBadge({ status }: { status: string | undefined }) {
   }
 }
 
-function describeResult(result: PriceSyncRequestResult): {
-  ok: boolean;
-  message: string;
-} {
-  const queued = result.queued.map((q) => {
-    const name = getProviderName(q.provider_id);
-    const span =
-      q.jobs > 1
-        ? `${q.jobs} requests from ${londonTime(q.first_run_at)} to ${londonTime(q.last_run_at)}`
-        : `request at ${londonTime(q.first_run_at)}`;
-    return `${name}: ${span}.`;
-  });
-  const skipped = result.skipped.map(
-    (s) => `${getProviderName(s.provider_id)}: ${s.reason}`,
-  );
-  const lines = [
-    ...queued,
-    ...(result.feeds_refreshing && queued.length
-      ? [
-          "Shopify feeds are being fetched first, so those providers start in two minutes.",
-        ]
-      : []),
-    ...skipped,
-  ];
-  return { ok: queued.length > 0, message: lines.join(" ") };
-}
-
 function ProviderRow({
   row,
   busy,
@@ -118,20 +81,20 @@ function ProviderRow({
           {queued && (
             <Badge variant="secondary">
               <Loader2 className="mr-1 h-3 w-3 animate-spin" />
-              {row.queued_jobs} queued, next at {londonTime(row.next_job_at)}
+              {row.queued_jobs} queued, next at {formatTime(row.next_job_at)}
             </Badge>
           )}
         </div>
         <p className="text-xs text-muted-foreground">
           {row.active_tests} active tests
           {cycle
-            ? ` · last sync ${londonTime(cycle.finished_at ?? cycle.started_at, true)}: ${cycle.tests_seen} checked, ${cycle.tests_updated} updated, ${cycle.tests_new} new`
+            ? ` · last sync ${formatDateTime(cycle.finished_at ?? cycle.started_at)}: ${cycle.tests_seen} checked, ${cycle.tests_updated} updated, ${cycle.tests_new} new`
             : ""}
           {cycle && cycle.errors > 0
             ? `, ${cycle.errors} ${cycle.errors === 1 ? "error" : "errors"}`
             : ""}
           {row.next_scheduled_at
-            ? ` · next scheduled ${londonTime(row.next_scheduled_at)}`
+            ? ` · next scheduled ${formatTime(row.next_scheduled_at)}`
             : ""}
         </p>
         {row.last_request_failure && (
@@ -141,20 +104,20 @@ function ProviderRow({
           </p>
         )}
       </div>
-      <Button
+      <ConfirmButton
         size="sm"
         variant="outline"
         className="h-10 shrink-0 self-start sm:self-center"
+        icon={<Play aria-hidden />}
         disabled={disabled || queued}
-        onClick={onSync}
+        pending={busy}
+        title={`Sync ${getProviderName(row.provider_id)} now?`}
+        description={SYNC_EFFECT}
+        confirmLabel="Sync now"
+        onConfirm={onSync}
       >
-        {busy ? (
-          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-        ) : (
-          <Play className="mr-2 h-4 w-4" />
-        )}
         Sync now
-      </Button>
+      </ConfirmButton>
     </li>
   );
 }
@@ -165,29 +128,8 @@ function ProviderRow({
  * scrape_runs like any scheduled run.
  */
 export function PriceSyncPanel() {
-  const queryClient = useQueryClient();
-  const status = useQuery({
-    queryKey: STATUS_KEY,
-    queryFn: fetchPriceSyncStatus,
-    staleTime: 0,
-    refetchInterval: (query) =>
-      (query.state.data ?? []).some((r) => r.queued_jobs > 0) ? 15_000 : 60_000,
-  });
-
-  const sync = useMutation({
-    mutationFn: (providerId: string | undefined) =>
-      requestPriceSync(providerId),
-    onSuccess: (result) => {
-      const { ok, message } = describeResult(result);
-      if (ok) toast.success("Price sync queued", { description: message });
-      else toast.info("Nothing queued", { description: message });
-    },
-    onError: (err) =>
-      toast.error("Price sync not queued", {
-        description: err instanceof Error ? err.message : String(err),
-      }),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: STATUS_KEY }),
-  });
+  const status = usePriceSyncStatus();
+  const sync = useRequestPriceSync();
 
   const rows = status.data ?? [];
   const busyProvider = sync.isPending ? (sync.variables ?? "all") : null;
@@ -220,19 +162,19 @@ export function PriceSyncPanel() {
               className={`h-4 w-4 ${status.isFetching ? "animate-spin" : ""}`}
             />
           </Button>
-          <Button
+          <ConfirmButton
             size="sm"
             className="h-10"
+            icon={<Play aria-hidden />}
             disabled={sync.isPending}
-            onClick={() => sync.mutate(undefined)}
+            pending={busyProvider === "all"}
+            title="Sync every provider now?"
+            description={SYNC_EFFECT}
+            confirmLabel="Sync all providers"
+            onConfirm={() => sync.mutate(undefined)}
           >
-            {busyProvider === "all" ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            ) : (
-              <Play className="mr-2 h-4 w-4" />
-            )}
             Sync all providers
-          </Button>
+          </ConfirmButton>
         </div>
       </div>
 

@@ -7,6 +7,7 @@ import {
   PROVIDER_LOGO_ASSETS,
   PROVIDER_RESPONSIVE_LOGO_ASSETS,
 } from "@/constants/providerLogoAssets";
+import { PROVIDER_NAMES } from "@/constants/provider-names";
 
 export interface Provider {
   id: string;
@@ -33,19 +34,7 @@ export const PROVIDER_LOGOS: Record<string, string> = {
   "sports-blood-tests": LOGOS["sports-blood-tests"].src,
 };
 
-export const PROVIDER_NAMES: Record<string, string> = {
-  medichecks: "Medichecks",
-  randox: "Randox Health",
-  "randox-health": "Randox Health",
-  "london-medical-laboratory": "London Medical Laboratory",
-  "lola-health": "Lola Health",
-  "goodbody-clinic": "Goodbody Clinic",
-  goodbody: "Goodbody Clinic",
-  "london-health-company": "London Health Company",
-  "medical-diagnosis": "Medical Diagnosis",
-  clinilabs: "Clinilabs",
-  "sports-blood-tests": "EDGE",
-};
+export { PROVIDER_NAMES };
 
 export const PROVIDER_WEBSITES: Record<string, string> = {
   medichecks: "https://medichecks.com",

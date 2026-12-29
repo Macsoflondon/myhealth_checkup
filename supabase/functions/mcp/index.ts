@@ -641,6 +641,217 @@ var remove_favourite_default = defineTool10({
 import { defineTool as defineTool11 } from "npm:@lovable.dev/mcp-js@0.26.3";
 import { z as z9 } from "npm:zod@^4.6.6";
 
+// src/constants/provider-names.ts
+var PROVIDER_NAMES = {
+  medichecks: "Medichecks",
+  randox: "Randox Health",
+  "randox-health": "Randox Health",
+  "london-medical-laboratory": "London Medical Laboratory",
+  "lola-health": "Lola Health",
+  "goodbody-clinic": "Goodbody Clinic",
+  goodbody: "Goodbody Clinic",
+  "london-health-company": "London Health Company",
+  "medical-diagnosis": "Medical Diagnosis",
+  clinilabs: "Clinilabs",
+  "sports-blood-tests": "EDGE"
+};
+
+// src/lib/os/format.ts
+var intFmt = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
+var gbpFmt = new Intl.NumberFormat("en-GB", {
+  style: "currency",
+  currency: "GBP"
+});
+var gbpWholeFmt = new Intl.NumberFormat("en-GB", {
+  style: "currency",
+  currency: "GBP",
+  maximumFractionDigits: 0
+});
+var UK = "Europe/London";
+var dateTimeFmt = new Intl.DateTimeFormat("en-GB", {
+  timeZone: UK,
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit"
+});
+var dateTimeYearFmt = new Intl.DateTimeFormat("en-GB", {
+  timeZone: UK,
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit"
+});
+var timeFmt = new Intl.DateTimeFormat("en-GB", {
+  timeZone: UK,
+  hour: "2-digit",
+  minute: "2-digit"
+});
+var clockFmt = new Intl.DateTimeFormat("en-GB", {
+  timeZone: UK,
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit"
+});
+var dateFmt = new Intl.DateTimeFormat("en-GB", {
+  timeZone: UK,
+  day: "numeric",
+  month: "short",
+  year: "numeric"
+});
+var dayFmt = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "UTC",
+  day: "numeric",
+  month: "short"
+});
+function formatWith(fmt, iso) {
+  if (!iso) return "\u2013";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "\u2013" : fmt.format(d);
+}
+function formatDateTime(iso) {
+  return formatWith(dateTimeFmt, iso);
+}
+function formatAgo(iso, now = /* @__PURE__ */ new Date()) {
+  if (!iso) return "never";
+  const t = new Date(iso).getTime();
+  if (Number.isNaN(t)) return "never";
+  const secs = Math.max(0, Math.round((now.getTime() - t) / 1e3));
+  if (secs < 60) return "just now";
+  const mins = Math.round(secs / 60);
+  if (mins < 60) return `${mins} min ago`;
+  const hours = Math.round(mins / 60);
+  if (hours < 48) return `${hours} h ago`;
+  const days = Math.round(hours / 24);
+  return `${days} days ago`;
+}
+function providerName(id) {
+  if (PROVIDER_NAMES[id]) return PROVIDER_NAMES[id];
+  return id.split(/[-_]/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
+}
+
+// src/lib/admin/platform-health.ts
+var COST = {
+  site: { each: 50, most: 50, to: "/control/seo-status" },
+  page: { each: 20, most: 40, to: "/control/seo-status" },
+  provider: { each: 10, most: 40, to: "/control/providers" },
+  job: { each: 8, most: 40, to: "/control/automations" },
+  ai: { each: 10, most: 20, to: "/control/clinical-safety" },
+  other: { each: 8, most: 24, to: "/control/plugins" }
+};
+var INCIDENT_COST = {
+  critical: { each: 40, most: 60 },
+  high: { each: 20, most: 40 },
+  medium: { each: 3, most: 15 },
+  low: { each: 1, most: 5 }
+};
+var INCIDENT_CLOSES = {
+  critical: "A critical incident stays open until a person resolves it.",
+  high: "A high incident stays open until a person resolves it. The one exception is a function or job that has worked again for a day, and never when its calls were refused.",
+  medium: "Most close by themselves once nothing new has come in for some days. One behind an open alert waits for the alert.",
+  low: "Most close by themselves once nothing new has come in for some days. One behind an open alert waits for the alert."
+};
+var STALE_SYNC_MS = 13 * 36e5;
+var SILENT_CHECKS_MS = 30 * 6e4;
+var SILENT_CHECKS_COST = 30;
+function groupOf(checkId) {
+  if (checkId.startsWith("site:")) return "site";
+  if (checkId.startsWith("page:")) return "page";
+  if (checkId.startsWith("price_sync:")) return "provider";
+  if (checkId.startsWith("cron:")) return "job";
+  if (checkId.startsWith("ai")) return "ai";
+  return "other";
+}
+function pageFor(checkId, group) {
+  if (checkId.startsWith("alert_")) return "/control/alert-routing";
+  if (checkId === "catalogue_copy") return "/control/automations";
+  return COST[group].to;
+}
+function staleSyncReason(row, now) {
+  if (row.active_tests === 0) return null;
+  const cycle = row.last_cycle;
+  if (!cycle) return "No price sync is on record.";
+  const at = cycle.finished_at ?? cycle.started_at;
+  if (cycle.status === "error" || cycle.status === "failed")
+    return `Its last price sync failed (${formatDateTime(at)}).`;
+  if (now - Date.parse(at) > STALE_SYNC_MS)
+    return `Its last price sync finished ${formatAgo(at, new Date(now))}. It should run every six hours.`;
+  return null;
+}
+var plural = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
+function platformHealth(figures, syncs, now = Date.now()) {
+  const reasons = [];
+  const spent = /* @__PURE__ */ new Map();
+  const takeOff = (group, cost, count = 1) => {
+    const used = spent.get(group) ?? 0;
+    const points = Math.min(cost.each * count, cost.most - used);
+    spent.set(group, used + points);
+    return points;
+  };
+  for (const severity of ["critical", "high", "medium", "low"]) {
+    const open = figures.incidents[severity];
+    if (open > 0)
+      reasons.push({
+        id: `incident:${severity}`,
+        label: `${plural(open, `${severity} incident`)} open`,
+        detail: INCIDENT_CLOSES[severity],
+        points: takeOff(`incident:${severity}`, INCIDENT_COST[severity], open),
+        to: "/control/soc-watch?tab=incidents"
+      });
+  }
+  const problems = figures.checks.filter((check) => check.status !== "ok");
+  for (const check of problems) {
+    const group = groupOf(check.check_id);
+    reasons.push({
+      id: check.check_id,
+      label: check.label,
+      detail: [
+        check.detail ?? "The check gave no reason.",
+        check.failing_since ? `Since ${formatDateTime(check.failing_since)}.` : ""
+      ].join(" ").trim(),
+      points: takeOff(group, COST[group]),
+      to: pageFor(check.check_id, group)
+    });
+  }
+  const named = new Set(problems.map((check) => check.check_id));
+  for (const row of syncs) {
+    if (named.has(`price_sync:${row.provider_id}`)) continue;
+    const stale = staleSyncReason(row, now);
+    if (stale)
+      reasons.push({
+        id: `price_sync:${row.provider_id}`,
+        label: `${providerName(row.provider_id)} prices may be out of date`,
+        detail: stale,
+        points: takeOff("provider", COST.provider),
+        to: COST.provider.to
+      });
+  }
+  const lastCheckedAt = figures.checks.reduce(
+    (latest, check) => !latest || check.last_checked_at > latest ? check.last_checked_at : latest,
+    null
+  );
+  if (lastCheckedAt && now - Date.parse(lastCheckedAt) > SILENT_CHECKS_MS)
+    reasons.push({
+      id: "checks-silent",
+      label: "The health checks have stopped",
+      detail: `They run every ten minutes and last ran ${formatAgo(lastCheckedAt, new Date(now))}, so a new fault would not show here.`,
+      points: SILENT_CHECKS_COST,
+      to: "/control/automations"
+    });
+  const score = lastCheckedAt ? Math.max(0, 100 - reasons.reduce((sum, r) => sum + r.points, 0)) : null;
+  return {
+    score,
+    state: score === null ? "unknown" : score >= 85 ? "good" : score >= 60 ? "warn" : "bad",
+    reasons: reasons.sort((a, b) => b.points - a.points),
+    watching: figures.checks.filter(
+      (check) => check.status === "ok" && check.consecutive_failures > 0
+    ),
+    checksRun: figures.checks.length,
+    lastCheckedAt
+  };
+}
+
 // src/lib/mcp/admin-guard.ts
 var DENIED = {
   content: [
@@ -712,7 +923,7 @@ var FAILURE = /* @__PURE__ */ new Set([
 var get_platform_health_default = defineTool11({
   name: "get_platform_health",
   title: "Get platform health",
-  description: "Operational scraper and scheduled-job health. Success, failure and in-progress counts are computed in the database; runs still in progress are reported separately and never counted as failures. Also lists overdue and failing jobs. No patient data; pseudonymous user IDs may be included. Free-text error fields are truncated to 200 characters.",
+  description: "Platform health as Crux Control shows it: the score out of 100 with each reason it fell, health checks that are down, open incidents, and each provider's last price sync. Also run counts for the chosen window, computed in the database; runs still in progress are reported separately and never counted as failures. No patient data; pseudonymous user IDs may be included. Free-text fields are truncated to 200 characters.",
   inputSchema: {
     hours: z9.number().int().min(1).max(720).default(72)
   },
@@ -723,34 +934,55 @@ var get_platform_health_default = defineTool11({
   },
   handler: async (args, ctx) => runAdminTool(ctx, "get_platform_health", args, async ({ client }) => {
     const since = new Date(Date.now() - args.hours * 36e5).toISOString();
-    const [counts, jobs, runLog, failingCron] = await Promise.all([
+    const [figures, syncs, counts, runLog, failingCron] = await Promise.all([
+      client.rpc("admin_platform_health"),
+      client.rpc("admin_price_sync_status"),
       client.rpc("mcp_platform_health_counts", { p_hours: args.hours }),
-      client.from("scraping_jobs").select(
-        "provider_id, status, last_scraped, next_scrape, error_message, expected_min_tests, last_test_count"
-      ),
       client.from("scrape_run_log").select(
-        "started_at, completed_at, status, providers_run, tests_scraped, tests_promoted, verification_failures, trigger_source"
+        "started_at, completed_at, status, tests_scraped, tests_promoted, verification_failures, trigger_source"
       ).gte("started_at", since).order("started_at", { ascending: false }).limit(50),
       client.from("cron_run_log").select("job_name, started_at, finished_at, status, error_message").gte("started_at", since).in("status", [...FAILURE]).order("started_at", { ascending: false }).limit(50)
     ]);
-    const firstError = counts.error ?? jobs.error ?? runLog.error ?? failingCron.error;
+    const firstError = figures.error ?? syncs.error ?? counts.error ?? runLog.error ?? failingCron.error;
     if (firstError) return { error: firstError.message };
-    const jobRows = (jobs.data ?? []).map((j) => ({
-      ...j,
-      error_message: truncate(j.error_message)
-    }));
+    if (!figures.data || !Array.isArray(syncs.data))
+      return { error: "The database gave an empty answer." };
+    const health = figures.data;
+    const providers = syncs.data;
     const now = Date.now();
+    const { score, state, reasons, checksRun, lastCheckedAt } = platformHealth(health, providers, now);
     return {
       payload: {
+        health_score: score,
+        health_state: state,
+        health_reasons: reasons.map(({ label, detail, points }) => ({
+          label,
+          detail: truncate(detail),
+          points_lost: points
+        })),
+        checks_run: checksRun,
+        checks_last_ran_at: lastCheckedAt,
+        checks_down: health.checks.filter((check) => check.status !== "ok").map(({ check_id, label, detail, failing_since }) => ({
+          check_id,
+          label,
+          detail: truncate(detail),
+          failing_since
+        })),
+        open_incidents: health.incidents,
+        open_scraper_alerts: health.open_alerts,
+        catalogue: health.catalogue,
+        price_syncs: providers.map((row) => ({
+          provider_id: row.provider_id,
+          listed_tests: row.active_tests,
+          last_status: row.last_cycle?.status ?? null,
+          last_finished_at: row.last_cycle?.finished_at ?? null,
+          next_scheduled_at: row.next_scheduled_at,
+          queued_jobs: row.queued_jobs,
+          problem: staleSyncReason(row, now)
+        })),
         window_hours: args.hours,
         ...counts.data ?? {},
-        overdue_jobs: jobRows.filter(
-          (j) => j.next_scrape != null && new Date(j.next_scrape).getTime() < now
-        ),
-        failing_jobs: jobRows.filter(
-          (j) => FAILURE.has((j.status ?? "").toLowerCase()) || !!j.error_message
-        ),
-        recent_orchestrator_runs: runLog.data ?? [],
+        recent_link_checks_and_promotions: runLog.data ?? [],
         recent_failing_cron_runs: (failingCron.data ?? []).map((c) => ({ ...c, error_message: truncate(c.error_message) }))
       }
     };

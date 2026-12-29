@@ -1,14 +1,13 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCw, Search } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
-import { formatSocDateTime } from "@/lib/socWatchUtils";
+import { fetchActivity, type ActivityRow } from "@/api/supabase/auditTrail.api";
+import { ReadState } from "@/components/control/read-state";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
   Select,
   SelectContent,
@@ -24,6 +23,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { formatDateTimeYear } from "@/lib/os/format";
 
 const DAY_OPTIONS = ["1", "3", "7", "30"];
 
@@ -32,46 +32,18 @@ export default function AdminChangeLogPage() {
   const [search, setSearch] = useState("");
   const [resourceType, setResourceType] = useState<string>("all");
 
-  const since = new Date(
-    Date.now() - Number(days) * 24 * 60 * 60 * 1000,
-  ).toISOString();
-
   const listQuery = useQuery({
-    queryKey: ["admin-change-log", days, resourceType],
-    queryFn: async () => {
-      let q = supabase
-        .from("admin_activity_log")
-        .select(
-          "id, action, admin_user_id, resource_type, resource_id, resource_name, old_value, new_value, success, error_message, created_at, ip_address",
-        )
-        .gte("created_at", since)
-        .order("created_at", { ascending: false })
-        .limit(500);
-      if (resourceType !== "all") q = q.eq("resource_type", resourceType);
-      const { data, error } = await q;
-      if (error) throw error;
-      return data ?? [];
-    },
+    queryKey: ["admin-change-log", days],
+    queryFn: () => fetchActivity(Number(days)),
     refetchInterval: 60_000,
   });
+  const types = [
+    ...new Set((listQuery.data?.rows ?? []).map((row) => row.resource_type)),
+  ].sort();
 
-  const typesQuery = useQuery({
-    queryKey: ["admin-change-types"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("admin_activity_log")
-        .select("resource_type")
-        .order("created_at", { ascending: false })
-        .limit(500);
-      if (error) throw error;
-      return Array.from(
-        new Set((data ?? []).map((r) => r.resource_type)),
-      ).sort();
-    },
-    staleTime: 5 * 60 * 1000,
-  });
-
-  const filtered = (listQuery.data ?? []).filter((row) => {
+  const matches = (row: ActivityRow): boolean => {
+    if (resourceType !== "all" && row.resource_type !== resourceType)
+      return false;
     if (!search) return true;
     const s = search.toLowerCase();
     return (
@@ -80,7 +52,7 @@ export default function AdminChangeLogPage() {
       (row.resource_id ?? "").toLowerCase().includes(s) ||
       (row.admin_user_id ?? "").toLowerCase().includes(s)
     );
-  });
+  };
 
   return (
     <div className="space-y-6">
@@ -108,7 +80,7 @@ export default function AdminChangeLogPage() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All types</SelectItem>
-              {(typesQuery.data ?? []).map((t) => (
+              {types.map((t) => (
                 <SelectItem key={t} value={t}>
                   {t}
                 </SelectItem>
@@ -116,7 +88,7 @@ export default function AdminChangeLogPage() {
             </SelectContent>
           </Select>
         </div>
-        <div className="w-72">
+        <div className="min-w-0 flex-1 basis-52">
           <Label className="text-xs" htmlFor="chg-search">
             Search
           </Label>
@@ -133,10 +105,8 @@ export default function AdminChangeLogPage() {
         </div>
         <Button
           variant="outline"
-          onClick={() => {
-            void listQuery.refetch();
-            void typesQuery.refetch();
-          }}
+          disabled={listQuery.isFetching}
+          onClick={() => void listQuery.refetch()}
         >
           <RefreshCw className="mr-2 h-4 w-4" />
           Refresh
@@ -144,108 +114,121 @@ export default function AdminChangeLogPage() {
       </div>
 
       <Card variant="outlined" className="p-4">
-        {listQuery.isLoading ? (
-          <div className="space-y-2">
-            {Array.from({ length: 8 }).map((_, i) => (
-              <Skeleton key={i} className="h-10" />
-            ))}
-          </div>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>When</TableHead>
-                <TableHead>Admin</TableHead>
-                <TableHead>Action</TableHead>
-                <TableHead>Resource</TableHead>
-                <TableHead>Result</TableHead>
-                <TableHead>Diff</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filtered.map((row) => (
-                <TableRow key={row.id}>
-                  <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
-                    {formatSocDateTime(row.created_at)}
-                  </TableCell>
-                  <TableCell className="font-mono text-xs">
-                    {row.admin_user_id
-                      ? row.admin_user_id.slice(0, 8) + "…"
-                      : "system"}
-                  </TableCell>
-                  <TableCell className="text-sm text-foreground">
-                    {row.action}
-                  </TableCell>
-                  <TableCell className="text-sm">
-                    <div className="text-foreground">{row.resource_type}</div>
-                    <div className="text-xs text-muted-foreground">
-                      {row.resource_name ?? row.resource_id ?? "—"}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    {row.success === false ? (
-                      <Badge className="bg-error text-error-foreground">
-                        Failed
-                      </Badge>
-                    ) : (
-                      <Badge className="bg-primary-container text-primary-on-container">
-                        OK
-                      </Badge>
-                    )}
-                    {row.error_message && (
-                      <div className="mt-1 max-w-xs text-xs text-error">
-                        {row.error_message}
-                      </div>
-                    )}
-                  </TableCell>
-                  <TableCell className="max-w-md">
-                    {row.old_value || row.new_value ? (
-                      <details className="text-xs">
-                        <summary className="cursor-pointer text-muted-foreground">
-                          show
-                        </summary>
-                        <div className="mt-1 grid gap-1 md:grid-cols-2">
-                          {row.old_value && (
-                            <div>
-                              <div className="text-[10px] uppercase text-muted-foreground">
-                                Old
-                              </div>
-                              <pre className="max-h-32 overflow-y-auto rounded bg-muted/30 p-1 text-[11px]">
-                                {JSON.stringify(row.old_value, null, 2)}
-                              </pre>
+        <ReadState query={listQuery} what="The change log" rows={8}>
+          {({ total, rows }) => {
+            const filtered = rows.filter(matches);
+            return (
+              <>
+                <p className="mb-3 text-xs text-muted-foreground">
+                  {filtered.length} shown.{" "}
+                  {total > rows.length
+                    ? `The newest ${rows.length} of ${total} actions in this period are read.`
+                    : `${total} actions in this period.`}
+                </p>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>When</TableHead>
+                      <TableHead>Admin</TableHead>
+                      <TableHead>Action</TableHead>
+                      <TableHead>Resource</TableHead>
+                      <TableHead>Result</TableHead>
+                      <TableHead>Diff</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filtered.map((row) => (
+                      <TableRow key={row.id}>
+                        <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
+                          {formatDateTimeYear(row.created_at)}
+                        </TableCell>
+                        <TableCell className="font-mono text-xs">
+                          {row.admin_user_id
+                            ? row.admin_user_id.slice(0, 8) + "…"
+                            : "system"}
+                        </TableCell>
+                        <TableCell className="text-sm text-foreground">
+                          {row.action}
+                        </TableCell>
+                        <TableCell className="text-sm">
+                          <div className="text-foreground">
+                            {row.resource_type}
+                          </div>
+                          <div className="text-xs text-muted-foreground">
+                            {row.resource_name ?? row.resource_id ?? "–"}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          {row.success === false ? (
+                            <Badge className="bg-error text-error-foreground">
+                              Failed
+                            </Badge>
+                          ) : (
+                            <Badge className="bg-primary-container text-primary-on-container">
+                              OK
+                            </Badge>
+                          )}
+                          {row.error_message && (
+                            <div className="mt-1 max-w-xs text-xs text-error">
+                              {row.error_message}
                             </div>
                           )}
-                          {row.new_value && (
-                            <div>
-                              <div className="text-[10px] uppercase text-muted-foreground">
-                                New
+                        </TableCell>
+                        <TableCell className="max-w-md">
+                          {row.old_value != null || row.new_value != null ? (
+                            <details className="text-xs">
+                              <summary className="cursor-pointer text-muted-foreground">
+                                show
+                              </summary>
+                              <div className="mt-1 grid gap-1 md:grid-cols-2">
+                                {row.old_value != null && (
+                                  <div>
+                                    <div className="text-[10px] uppercase text-muted-foreground">
+                                      Old
+                                    </div>
+                                    <pre className="max-h-32 overflow-y-auto rounded bg-muted/30 p-1 text-[11px]">
+                                      {JSON.stringify(row.old_value, null, 2)}
+                                    </pre>
+                                  </div>
+                                )}
+                                {row.new_value != null && (
+                                  <div>
+                                    <div className="text-[10px] uppercase text-muted-foreground">
+                                      New
+                                    </div>
+                                    <pre className="max-h-32 overflow-y-auto rounded bg-muted/30 p-1 text-[11px]">
+                                      {JSON.stringify(row.new_value, null, 2)}
+                                    </pre>
+                                  </div>
+                                )}
                               </div>
-                              <pre className="max-h-32 overflow-y-auto rounded bg-muted/30 p-1 text-[11px]">
-                                {JSON.stringify(row.new_value, null, 2)}
-                              </pre>
-                            </div>
+                            </details>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">
+                              –
+                            </span>
                           )}
-                        </div>
-                      </details>
-                    ) : (
-                      <span className="text-xs text-muted-foreground">—</span>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                    {filtered.length === 0 && (
+                      <TableRow>
+                        <TableCell
+                          colSpan={6}
+                          className="py-8 text-center text-muted-foreground"
+                        >
+                          {rows.length === 0
+                            ? "No admin action was logged in this period."
+                            : "No action matches these filters."}
+                        </TableCell>
+                      </TableRow>
                     )}
-                  </TableCell>
-                </TableRow>
-              ))}
-              {filtered.length === 0 && (
-                <TableRow>
-                  <TableCell
-                    colSpan={6}
-                    className="py-8 text-center text-muted-foreground"
-                  >
-                    No admin actions match these filters.
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        )}
+                  </TableBody>
+                </Table>
+              </>
+            );
+          }}
+        </ReadState>
       </Card>
     </div>
   );

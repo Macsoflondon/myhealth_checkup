@@ -1,476 +1,268 @@
-/**
- * Admin: Unified Audit Console (C2–C4)
- * Consolidated read-only viewer across audit_logs, admin_activity_log,
- * role_audit_log, protected_call_log, csp_reports.
- */
-import { useEffect, useMemo, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+/** Audit console: search and export the audit trail from every source. */
+import { useId, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Download } from "lucide-react";
+import { toast } from "sonner";
+import {
+  AUDIT_SOURCES,
+  fetchAuditTrail,
+  logAuditExport,
+  type AuditSource,
+  type LogRow,
+} from "@/api/supabase/auditTrail.api";
+import { ReadState } from "@/components/control/read-state";
+import { DataTable } from "@/components/os/ui";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible";
-import { ChevronRight, Download } from "lucide-react";
+import { toCsv } from "@/lib/admin/csv";
+import { errorText } from "@/lib/admin/read-error";
+import { formatDateTimeYear, formatInt } from "@/lib/os/format";
 
-type Source =
-  | "all"
-  | "audit_logs"
-  | "admin_activity_log"
-  | "role_audit_log"
-  | "protected_call_log"
-  | "csp_reports";
-
-interface UnifiedRow {
-  id: string;
-  source: Exclude<Source, "all">;
-  at: string;
-  actor: string | null;
-  action: string;
-  target: string;
-  status: string | null;
-  ip: string | null;
-  detail: unknown;
-}
-
-const SOURCE_LABEL: Record<Exclude<Source, "all">, string> = {
-  audit_logs: "Data",
-  admin_activity_log: "Admin",
-  role_audit_log: "Role",
-  protected_call_log: "Protected call",
-  csp_reports: "CSP",
+const SOURCE_LABEL: Record<AuditSource, string> = {
+  audit_logs: "Data changes",
+  admin_activity_log: "Admin actions",
+  role_audit_log: "Role changes",
+  protected_call_log: "Protected calls",
+  csp_reports: "Blocked by the browser",
 };
+const WINDOWS = [
+  { hours: 1, label: "Last hour" },
+  { hours: 24, label: "Last 24 hours" },
+  { hours: 168, label: "Last 7 days" },
+  { hours: 720, label: "Last 30 days" },
+] as const;
+const PAGE = 100;
 
-const SOURCE_VARIANT: Record<
-  Exclude<Source, "all">,
-  "default" | "secondary" | "destructive" | "outline"
-> = {
-  audit_logs: "outline",
-  admin_activity_log: "default",
-  role_audit_log: "secondary",
-  protected_call_log: "destructive",
-  csp_reports: "destructive",
-};
+const target = (row: LogRow): string =>
+  [row.target_table, row.target_id].filter(Boolean).join(": ");
 
-function csvEscape(v: unknown): string {
-  let s = v == null ? "" : typeof v === "string" ? v : JSON.stringify(v);
-  // Strip control chars (incl. newlines, tabs) that would break CSV rows or hint CSV injection.
-  // eslint-disable-next-line no-control-regex -- intentional: strips control chars for CSV safety
-  s = s.replace(/[\u0000-\u001f\u007f]/g, " ");
-  // Neutralise leading formula characters that Excel would evaluate.
-  if (/^[=+\-@]/.test(s)) s = "'" + s;
-  return `"${s.replace(/"/g, '""')}"`;
-}
-
-const AdminAuditConsolePage = () => {
-  const [source, setSource] = useState<Source>("all");
-  const [window, setWindow] = useState<"1h" | "24h" | "7d" | "30d">("24h");
-  const [search, setSearch] = useState("");
-  const [rows, setRows] = useState<UnifiedRow[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [expanded, setExpanded] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    const load = async () => {
-      setLoading(true);
-      const ms =
-        window === "1h"
-          ? 3600e3
-          : window === "24h"
-            ? 86400e3
-            : window === "7d"
-              ? 7 * 86400e3
-              : 30 * 86400e3;
-      const since = new Date(Date.now() - ms).toISOString();
-      const per = 500;
-
-      const queries: PromiseLike<UnifiedRow[]>[] = [];
-      const includeAudit = source === "all" || source === "audit_logs";
-      const includeAdmin = source === "all" || source === "admin_activity_log";
-      const includeRole = source === "all" || source === "role_audit_log";
-      const includeProt = source === "all" || source === "protected_call_log";
-      const includeCsp = source === "all" || source === "csp_reports";
-
-      if (includeAudit)
-        queries.push(
-          supabase
-            .from("audit_logs")
-            .select(
-              "id,user_id,action,table_name,record_id,ip_address,new_data,created_at,reason_code",
-            )
-            .gte("created_at", since)
-            .order("created_at", { ascending: false })
-            .limit(per)
-            .then(({ data }) =>
-              (data ?? []).map((r): UnifiedRow => ({
-                id: `au-${r.id}`,
-                source: "audit_logs",
-                at: r.created_at,
-                actor: r.user_id,
-                action: r.action,
-                target: `${r.table_name}${r.record_id ? `:${r.record_id.slice(0, 8)}` : ""}`,
-                status: r.reason_code,
-                ip: r.ip_address as string | null,
-                detail: r.new_data,
-              })),
-            ),
-        );
-      if (includeAdmin)
-        queries.push(
-          supabase
-            .from("admin_activity_log")
-            .select("*")
-            .gte("created_at", since)
-            .order("created_at", { ascending: false })
-            .limit(per)
-            .then(({ data }) =>
-              (data ?? []).map((r): UnifiedRow => ({
-                id: `ad-${r.id}`,
-                source: "admin_activity_log",
-                at: r.created_at,
-                actor: r.admin_user_id,
-                action: r.action,
-                target: `${r.resource_type ?? "-"}${r.resource_name ? `:${r.resource_name}` : ""}`,
-                status: r.success ? "ok" : "fail",
-                ip: r.ip_address,
-                detail: {
-                  old: r.old_value,
-                  new: r.new_value,
-                  error: r.error_message,
-                },
-              })),
-            ),
-        );
-      if (includeRole)
-        queries.push(
-          supabase
-            .from("role_audit_log")
-            .select("*")
-            .gte("created_at", since)
-            .order("created_at", { ascending: false })
-            .limit(per)
-            .then(({ data }) =>
-              (data ?? []).map((r): UnifiedRow => ({
-                id: `rl-${r.id}`,
-                source: "role_audit_log",
-                at: r.created_at,
-                actor: r.actor_id,
-                action: r.action,
-                target: `${r.role}→${r.target_user_id?.slice(0, 8)}`,
-                status: r.action,
-                ip: null,
-                detail: r.metadata,
-              })),
-            ),
-        );
-      if (includeProt)
-        queries.push(
-          supabase
-            .from("protected_call_log")
-            .select("*")
-            .gte("created_at", since)
-            .order("created_at", { ascending: false })
-            .limit(per)
-            .then(({ data }) =>
-              (data ?? []).map((r): UnifiedRow => ({
-                id: `pc-${r.id}`,
-                source: "protected_call_log",
-                at: r.created_at,
-                actor: r.caller_id,
-                action: r.status,
-                target: r.function_name,
-                status: r.status,
-                ip: r.ip_address,
-                detail: r.details,
-              })),
-            ),
-        );
-      if (includeCsp)
-        queries.push(
-          supabase
-            .from("csp_reports")
-            .select("*")
-            .gte("received_at", since)
-            .order("received_at", { ascending: false })
-            .limit(per)
-            .then(({ data }) =>
-              (data ?? []).map((r): UnifiedRow => ({
-                id: `cs-${r.id}`,
-                source: "csp_reports",
-                at: r.received_at,
-                actor: null,
-                action: "csp-violation",
-                target: r.violated_directive ?? "unknown",
-                status: r.blocked_uri,
-                ip: r.ip_address,
-                detail: r.report,
-              })),
-            ),
-        );
-
-      const results = await Promise.all(queries);
-      if (cancelled) return;
-      const merged = results.flat().sort((a, b) => (a.at < b.at ? 1 : -1));
-      setRows(merged);
-      setLoading(false);
-    };
-    load();
-    return () => {
-      cancelled = true;
-    };
-  }, [source, window]);
-
-  const filtered = useMemo(() => {
-    if (!search.trim()) return rows;
-    const q = search.toLowerCase();
-    return rows.filter(
-      (r) =>
-        r.action.toLowerCase().includes(q) ||
-        r.target.toLowerCase().includes(q) ||
-        (r.actor ?? "").toLowerCase().includes(q) ||
-        (r.ip ?? "").toLowerCase().includes(q) ||
-        JSON.stringify(r.detail ?? "")
-          .toLowerCase()
-          .includes(q),
-    );
-  }, [rows, search]);
-
-  const exportCsv = async () => {
-    const CAP = 10_000;
-    const capped = filtered.slice(0, CAP);
-    if (filtered.length > CAP) {
-      const ok = confirm(
-        `Export is capped at ${CAP.toLocaleString()} rows (you have ${filtered.length.toLocaleString()}). Continue with the first ${CAP.toLocaleString()}?`,
-      );
-      if (!ok) return;
-    }
-    const header = [
-      "timestamp",
+function save(rows: readonly LogRow[], name: string): void {
+  const csv = toCsv(
+    rows.map((row) => ({
+      time_utc: row.event_time,
+      source: row.source,
+      actor: row.actor_id,
+      action: row.action,
+      target: target(row),
+      class: row.severity,
+      ip: row.ip_address,
+      detail: row.payload,
+    })),
+    [
+      "time_utc",
       "source",
       "actor",
       "action",
       "target",
-      "status",
+      "class",
       "ip",
       "detail",
-    ];
-    const lines = [header.join(",")];
-    for (const r of capped) {
-      lines.push(
-        [
-          r.at,
-          r.source,
-          r.actor ?? "",
-          r.action,
-          r.target,
-          r.status ?? "",
-          r.ip ?? "",
-          r.detail,
-        ]
-          .map(csvEscape)
-          .join(","),
-      );
+    ],
+  );
+  const url = URL.createObjectURL(
+    new Blob([csv], { type: "text/csv;charset=utf-8" }),
+  );
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+export default function AdminAuditConsolePage() {
+  const [source, setSource] = useState<AuditSource | "all">("all");
+  const [hours, setHours] = useState<number>(24);
+  const [search, setSearch] = useState("");
+  const [limit, setLimit] = useState(PAGE);
+  const id = useId();
+  const trail = useQuery({
+    queryKey: ["control", "audit-trail", source, hours],
+    queryFn: () => fetchAuditTrail(source, hours),
+  });
+  const needle = search.trim().toLowerCase();
+
+  const download = async (rows: readonly LogRow[]) => {
+    const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
+    save(rows, `audit-${source}-${hours}h-${stamp}.csv`);
+    try {
+      await logAuditExport(`${source}/${hours}h`, {
+        rows_exported: rows.length,
+        filter_search: search.trim() || null,
+      });
+    } catch (error) {
+      toast.error("The file was saved, but the change log did not record it", {
+        description: errorText(error),
+      });
     }
-    const blob = new Blob([lines.join("\n")], { type: "text/csv" });
-    const url = URL.createObjectURL(blob);
-    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `audit-${source}-${window}-${stamp}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    // Audit the export itself so the console reflects its own use.
-    const { data: user } = await supabase.auth.getUser();
-    await supabase.from("admin_activity_log").insert({
-      admin_user_id: user.user?.id ?? null,
-      action: "audit_console_export",
-      resource_type: "audit_logs",
-      resource_name: `${source}/${window}`,
-      new_value: {
-        rows_exported: capped.length,
-        filter_search: search || null,
-      },
-      success: true,
-    });
   };
 
-  const counts = useMemo(() => {
-    const c: Record<string, number> = {};
-    for (const r of filtered) c[r.source] = (c[r.source] ?? 0) + 1;
-    return c;
-  }, [filtered]);
-
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <Select value={source} onValueChange={(v) => setSource(v as Source)}>
-          <SelectTrigger className="w-48">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All sources</SelectItem>
-            <SelectItem value="audit_logs">Data (audit_logs)</SelectItem>
-            <SelectItem value="admin_activity_log">Admin activity</SelectItem>
-            <SelectItem value="role_audit_log">Role changes</SelectItem>
-            <SelectItem value="protected_call_log">Protected calls</SelectItem>
-            <SelectItem value="csp_reports">CSP violations</SelectItem>
-          </SelectContent>
-        </Select>
-        <Select
-          value={window}
-          onValueChange={(v) => setWindow(v as typeof window)}
-        >
-          <SelectTrigger className="w-28">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="1h">1h</SelectItem>
-            <SelectItem value="24h">24h</SelectItem>
-            <SelectItem value="7d">7d</SelectItem>
-            <SelectItem value="30d">30d</SelectItem>
-          </SelectContent>
-        </Select>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={exportCsv}
-          disabled={filtered.length === 0}
-        >
-          <Download className="h-4 w-4 mr-1" /> CSV
-        </Button>
-      </div>
-
-      <Card>
-        <CardHeader className="pb-3">
-          <div className="flex items-center gap-2 flex-wrap">
-            {(
-              Object.keys(SOURCE_LABEL) as Array<keyof typeof SOURCE_LABEL>
-            ).map((k) => (
-              <Badge key={k} variant={SOURCE_VARIANT[k]}>
-                {SOURCE_LABEL[k]}: {counts[k] ?? 0}
-              </Badge>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-end gap-3">
+        <div>
+          <label htmlFor={`${id}-source`} className="text-xs font-medium">
+            Source
+          </label>
+          <select
+            id={`${id}-source`}
+            value={source}
+            onChange={(e) => setSource(e.target.value as AuditSource | "all")}
+            className="mt-1 block h-10 rounded border bg-background px-3 text-sm"
+          >
+            <option value="all">All sources</option>
+            {AUDIT_SOURCES.map((name) => (
+              <option key={name} value={name}>
+                {SOURCE_LABEL[name]}
+              </option>
             ))}
-            <span className="text-sm text-muted-foreground ml-auto">
-              {filtered.length} of {rows.length} entries
-            </span>
-          </div>
-        </CardHeader>
-        <CardContent>
+          </select>
+        </div>
+        <div>
+          <label htmlFor={`${id}-window`} className="text-xs font-medium">
+            Period
+          </label>
+          <select
+            id={`${id}-window`}
+            value={hours}
+            onChange={(e) => setHours(Number(e.target.value))}
+            className="mt-1 block h-10 rounded border bg-background px-3 text-sm"
+          >
+            {WINDOWS.map((option) => (
+              <option key={option.hours} value={option.hours}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="min-w-0 flex-1 basis-52">
+          <label htmlFor={`${id}-search`} className="text-xs font-medium">
+            Search action, target, actor, IP or detail
+          </label>
           <Input
-            placeholder="Search action, target, actor, IP, detail…"
+            id={`${id}-search`}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="mb-4"
+            className="mt-1 h-10"
           />
-          {loading ? (
-            <div className="text-center py-8 text-muted-foreground">
-              Loading…
-            </div>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-8"></TableHead>
-                  <TableHead>When</TableHead>
-                  <TableHead>Source</TableHead>
-                  <TableHead>Actor</TableHead>
-                  <TableHead>Action</TableHead>
-                  <TableHead>Target</TableHead>
-                  <TableHead>IP</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filtered.slice(0, 500).map((r) => (
-                  <Collapsible
-                    key={r.id}
-                    asChild
-                    open={expanded === r.id}
-                    onOpenChange={(o) => setExpanded(o ? r.id : null)}
-                  >
-                    <>
-                      <TableRow
-                        className="cursor-pointer hover:bg-muted/50"
-                        onClick={() =>
-                          setExpanded(expanded === r.id ? null : r.id)
-                        }
-                      >
-                        <TableCell>
-                          <ChevronRight
-                            className={`h-4 w-4 transition-transform ${expanded === r.id ? "rotate-90" : ""}`}
-                          />
-                        </TableCell>
-                        <TableCell className="font-mono text-xs whitespace-nowrap">
-                          {new Date(r.at).toLocaleString("en-GB")}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant={SOURCE_VARIANT[r.source]}>
-                            {SOURCE_LABEL[r.source]}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="font-mono text-xs">
-                          {r.actor?.slice(0, 8) ?? "—"}
-                        </TableCell>
-                        <TableCell>{r.action}</TableCell>
-                        <TableCell className="font-mono text-xs max-w-[280px] truncate">
-                          {r.target}
-                        </TableCell>
-                        <TableCell className="font-mono text-xs">
-                          {r.ip ?? "—"}
-                        </TableCell>
-                      </TableRow>
-                      <CollapsibleContent asChild>
-                        <TableRow>
-                          <TableCell colSpan={7} className="bg-muted/30">
-                            <pre className="text-xs overflow-auto max-h-64 whitespace-pre-wrap break-all">
-                              {JSON.stringify(r.detail ?? {}, null, 2)}
-                            </pre>
-                          </TableCell>
-                        </TableRow>
-                      </CollapsibleContent>
-                    </>
-                  </Collapsible>
-                ))}
-                {filtered.length === 0 && (
-                  <TableRow>
-                    <TableCell
-                      colSpan={7}
-                      className="text-center text-muted-foreground py-8"
-                    >
-                      No audit entries in window
-                    </TableCell>
-                  </TableRow>
+        </div>
+      </div>
+      <ReadState query={trail} what="The audit trail" rows={8}>
+        {({ totals, rows }) => {
+          const matching = needle
+            ? rows.filter((row) =>
+                JSON.stringify(row).toLowerCase().includes(needle),
+              )
+            : rows;
+          const cut = AUDIT_SOURCES.filter(
+            (name) =>
+              (totals[name] ?? 0) >
+              rows.filter((row) => row.source === name).length,
+          );
+          return (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center gap-2">
+                {AUDIT_SOURCES.filter((name) => totals[name] !== undefined).map(
+                  (name) => (
+                    <Badge key={name} variant="outline">
+                      {SOURCE_LABEL[name]}: {formatInt(totals[name])}
+                    </Badge>
+                  ),
                 )}
-              </TableBody>
-            </Table>
-          )}
-          {filtered.length > 500 && (
-            <p className="text-xs text-muted-foreground mt-2">
-              Showing first 500 rows. Narrow filter or export CSV for the rest.
-            </p>
-          )}
-        </CardContent>
-      </Card>
+                <span
+                  role="status"
+                  className="text-sm text-muted-foreground sm:ml-auto"
+                >
+                  {Math.min(limit, matching.length)} of {matching.length} shown
+                </span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-10"
+                  disabled={matching.length === 0}
+                  onClick={() => void download(matching)}
+                >
+                  <Download aria-hidden /> Download {matching.length} rows
+                </Button>
+              </div>
+              {cut.length > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  Only the newest 500 rows are read for{" "}
+                  {cut
+                    .map((name) => SOURCE_LABEL[name].toLowerCase())
+                    .join(", ")}
+                  . Pick a shorter period to read the rest.
+                </p>
+              )}
+              <div className="rounded-xl border bg-card p-3">
+                <DataTable
+                  emptyText={
+                    rows.length === 0
+                      ? "Nothing was recorded in this period."
+                      : "No row matches this search."
+                  }
+                  columns={[
+                    { key: "when", label: "When" },
+                    { key: "source", label: "Source" },
+                    { key: "actor", label: "Actor" },
+                    { key: "action", label: "Action and detail" },
+                    { key: "target", label: "Target" },
+                    { key: "ip", label: "IP" },
+                  ]}
+                  rows={matching.slice(0, limit).map((row) => ({
+                    key: `${row.source}:${row.id}`,
+                    cells: {
+                      when: (
+                        <span className="whitespace-nowrap text-xs">
+                          {formatDateTimeYear(row.event_time)}
+                        </span>
+                      ),
+                      source: (
+                        <span className="text-xs">
+                          {SOURCE_LABEL[row.source as AuditSource] ??
+                            row.source}
+                        </span>
+                      ),
+                      actor: (
+                        <code className="text-xs">
+                          {row.actor_id?.slice(0, 8) ?? "–"}
+                        </code>
+                      ),
+                      action: (
+                        <details className="min-w-40">
+                          <summary className="cursor-pointer">
+                            {row.action ?? "–"}
+                          </summary>
+                          <pre className="mt-1 max-h-64 max-w-md overflow-auto whitespace-pre-wrap break-all rounded bg-muted/40 p-2 text-xs">
+                            {JSON.stringify(row.payload ?? {}, null, 2)}
+                          </pre>
+                        </details>
+                      ),
+                      target: (
+                        <span className="break-all text-xs">
+                          {target(row) || "–"}
+                        </span>
+                      ),
+                      ip: (
+                        <code className="text-xs">{row.ip_address ?? "–"}</code>
+                      ),
+                    },
+                  }))}
+                />
+              </div>
+              {matching.length > limit && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setLimit((shown) => shown + PAGE)}
+                >
+                  Show {Math.min(PAGE, matching.length - limit)} more
+                </Button>
+              )}
+            </div>
+          );
+        }}
+      </ReadState>
     </div>
   );
-};
-
-export default AdminAuditConsolePage;
+}

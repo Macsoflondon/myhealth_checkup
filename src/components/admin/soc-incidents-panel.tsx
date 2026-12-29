@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BookOpen,
@@ -21,8 +21,10 @@ import {
 } from "@/api/supabase/socIncidents.api";
 import { SocIncidentHeatmap } from "@/components/admin/soc-incident-heatmap";
 import { playbookForSource } from "@/components/admin/soc-playbooks";
+import { ConfirmButton } from "@/components/control/confirm-button";
+import { controlKeys } from "@/hooks/os/use-control-figures";
+import { errorText } from "@/lib/admin/read-error";
 
-import { formatSocDateTime } from "@/lib/socWatchUtils";
 import { cn } from "@/lib/utils";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -55,6 +57,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import { formatDateTimeYear } from "@/lib/os/format";
 
 const STATUS_OPTIONS: Array<SocIncidentStatus | "active" | "all"> = [
   "active",
@@ -125,7 +128,8 @@ export function SocIncidentsPanel() {
         limit: 200,
       });
       if (response.error) throw response.error;
-      return response.data ?? [];
+      const rows = response.data ?? [];
+      return { rows, total: response.count ?? rows.length };
     },
     staleTime: 30_000,
     refetchInterval: 60_000,
@@ -142,93 +146,100 @@ export function SocIncidentsPanel() {
     enabled: !!expandedId,
   });
 
-  useEffect(() => {
-    return socIncidentsApi.subscribeToChanges(() => {
-      void queryClient.invalidateQueries({ queryKey: ["soc-incidents"] });
-      void queryClient.invalidateQueries({ queryKey: ["soc-incident-events"] });
-    });
-  }, [queryClient]);
+  // Neither table is in the realtime publication: every action reads the list,
+  // the history and the totals again.
+  const refresh = () => {
+    for (const queryKey of [
+      ["soc-incidents"],
+      ["soc-incident-events"],
+      controlKeys.soc,
+      controlKeys.health,
+    ])
+      void queryClient.invalidateQueries({ queryKey });
+  };
+  /** Shows the real reason a change was not saved. */
+  const failed = (what: string) => (error: unknown) =>
+    toast.error(what, { description: errorText(error) });
+  const saved = async <T,>(
+    change: Promise<{ data: T | null; error: Error | null }>,
+  ): Promise<T | null> => {
+    const { data, error } = await change;
+    if (error) throw error;
+    return data;
+  };
 
   const clusterMutation = useMutation({
     mutationFn: () => socIncidentsApi.triggerCluster(),
-    onSuccess: (result) => {
-      if (result.error) {
-        toast.error(`Clustering failed: ${result.error.message}`);
-        return;
-      }
-      const r = result.data;
-      toast.success(
-        `Clustered ${r?.signals_scanned ?? 0} signals · ${r?.incidents_created ?? 0} new · ${r?.incidents_updated ?? 0} updated`,
-      );
-      void queryClient.invalidateQueries({ queryKey: ["soc-incidents"] });
-    },
-    onError: (err) =>
-      toast.error(err instanceof Error ? err.message : "Clustering failed"),
-  });
-
-  const ackMutation = useMutation({
-    mutationFn: (id: string) => socIncidentsApi.acknowledge(id),
     onSuccess: (r) =>
-      r.error
-        ? toast.error(r.error.message)
-        : toast.success("Incident acknowledged"),
+      toast.success("Checked for new incidents", {
+        description: `${r.signals_scanned} signals read, ${r.incidents_created} new incidents, ${r.incidents_updated} updated, ${r.incidents_auto_resolved ?? 0} closed.`,
+      }),
+    onError: failed("The check did not finish"),
+    onSettled: refresh,
+  });
+  const ackMutation = useMutation({
+    mutationFn: (id: string) => saved(socIncidentsApi.acknowledge(id)),
+    onSuccess: () => toast.success("Incident acknowledged"),
+    onError: failed("The incident was not acknowledged"),
+    onSettled: refresh,
   });
   const assignMutation = useMutation({
-    mutationFn: (id: string) => socIncidentsApi.assignToSelf(id),
-    onSuccess: (r) =>
-      r.error ? toast.error(r.error.message) : toast.success("Assigned to you"),
+    mutationFn: (id: string) => saved(socIncidentsApi.assignToSelf(id)),
+    onSuccess: () => toast.success("Assigned to you"),
+    onError: failed("The incident was not assigned"),
+    onSettled: refresh,
   });
   const unassignMutation = useMutation({
-    mutationFn: (id: string) => socIncidentsApi.unassign(id),
-    onSuccess: (r) =>
-      r.error ? toast.error(r.error.message) : toast.success("Unassigned"),
+    mutationFn: (id: string) => saved(socIncidentsApi.unassign(id)),
+    onSuccess: () => toast.success("No longer assigned"),
+    onError: failed("The incident is still assigned"),
+    onSettled: refresh,
   });
   const resolveMutation = useMutation({
     mutationFn: ({ id, note }: { id: string; note: string }) =>
-      socIncidentsApi.resolve(id, note),
-    onSuccess: (r) => {
-      if (r.error) return toast.error(r.error.message);
+      saved(socIncidentsApi.resolve(id, note)),
+    onSuccess: () => {
       toast.success("Incident resolved");
       setResolveDialog(null);
     },
+    onError: failed("The incident was not resolved"),
+    onSettled: refresh,
   });
   const reopenMutation = useMutation({
     mutationFn: ({ id, reason }: { id: string; reason: string }) =>
-      socIncidentsApi.reopen(id, reason),
-    onSuccess: (r) => {
-      if (r.error) return toast.error(r.error.message);
+      saved(socIncidentsApi.reopen(id, reason)),
+    onSuccess: () => {
       toast.success("Incident reopened");
       setReopenDialog(null);
     },
+    onError: failed("The incident was not reopened"),
+    onSettled: refresh,
   });
   const noteMutation = useMutation({
     mutationFn: ({ id, note }: { id: string; note: string }) =>
-      socIncidentsApi.addNote(id, note),
-    onSuccess: (r) => {
-      if (r.error) return toast.error(r.error.message);
+      saved(socIncidentsApi.addNote(id, note)),
+    onSuccess: () => {
       toast.success("Note added");
       setNoteDialog(null);
     },
+    onError: failed("The note was not saved"),
+    onSettled: refresh,
   });
   const actionMutation = useMutation({
     mutationFn: ({ id, action }: { id: string; action: SocReversibleAction }) =>
       socIncidentsApi.executeAction(id, action),
-    onSuccess: (r) => {
-      if (r.error) return toast.error(r.error.message);
+    onSuccess: (r) =>
       toast.success(
-        `Action executed — ${r.data?.affected ?? 0} row${r.data?.affected === 1 ? "" : "s"} affected`,
-      );
-    },
+        r.affected === 0
+          ? "Nothing matched, so nothing changed"
+          : `${r.affected} ${r.affected === 1 ? "alert" : "alerts"} changed`,
+      ),
+    onError: failed("The action did not run"),
+    onSettled: refresh,
   });
 
-  const incidents = listQuery.data ?? [];
-  const activeCount = useMemo(
-    () =>
-      incidents.filter(
-        (i) => i.status === "open" || i.status === "acknowledged",
-      ).length,
-    [incidents],
-  );
+  const incidents = listQuery.data?.rows ?? [];
+  const total = listQuery.data?.total;
 
   return (
     <>
@@ -241,12 +252,17 @@ export function SocIncidentsPanel() {
                 Incidents
               </h2>
               <Badge className="bg-primary text-primary-foreground">
-                {activeCount} active
+                {total === undefined
+                  ? "Not known"
+                  : `${total} ${statusFilter === "all" ? "in all" : statusFilter}`}
               </Badge>
             </div>
             <p className="text-sm text-muted-foreground">
-              Signals clustered by source, entity and hour into acknowledgeable
-              incidents.
+              Signals grouped by source and cause. Active means open or
+              acknowledged.
+              {total !== undefined && total > incidents.length
+                ? ` The newest ${incidents.length} of ${total} are listed.`
+                : ""}
             </p>
           </div>
           <div className="flex flex-wrap items-end gap-2">
@@ -298,7 +314,7 @@ export function SocIncidentsPanel() {
                   clusterMutation.isPending && "animate-spin",
                 )}
               />
-              Refresh clustering
+              Check for new incidents
             </Button>
           </div>
         </div>
@@ -317,8 +333,9 @@ export function SocIncidentsPanel() {
           </Alert>
         ) : incidents.length === 0 ? (
           <div className="rounded-md border border-dashed border-border/60 p-10 text-center text-sm text-muted-foreground">
-            No incidents match these filters. Try widening the status, or
-            trigger clustering to scan the last 24h.
+            {statusFilter === "active" && severityFilter === "all"
+              ? "No incident is open."
+              : "No incident matches these filters."}
           </div>
         ) : (
           <div className="space-y-4">
@@ -341,9 +358,8 @@ export function SocIncidentsPanel() {
                   const isActive =
                     inc.status === "open" || inc.status === "acknowledged";
                   return (
-                    <>
+                    <Fragment key={inc.id}>
                       <TableRow
-                        key={inc.id}
                         onClick={() =>
                           setExpandedId(isExpanded ? null : inc.id)
                         }
@@ -366,7 +382,7 @@ export function SocIncidentsPanel() {
                             {inc.title}
                           </div>
                           <div className="mt-1 text-xs text-muted-foreground">
-                            {inc.entity ?? "—"}
+                            {inc.entity ?? "–"}
                           </div>
                         </TableCell>
                         <TableCell className="capitalize">
@@ -376,7 +392,7 @@ export function SocIncidentsPanel() {
                           {inc.signal_count}
                         </TableCell>
                         <TableCell className="whitespace-nowrap text-muted-foreground">
-                          {formatSocDateTime(inc.last_seen_at)}
+                          {formatDateTimeYear(inc.last_seen_at)}
                         </TableCell>
                         <TableCell>
                           <Badge
@@ -400,7 +416,7 @@ export function SocIncidentsPanel() {
                                 onClick={() => ackMutation.mutate(inc.id)}
                                 disabled={ackMutation.isPending}
                               >
-                                Ack
+                                Acknowledge
                               </Button>
                             )}
                             {isActive && !inc.assignee_id && (
@@ -408,9 +424,10 @@ export function SocIncidentsPanel() {
                                 size="sm"
                                 variant="outline"
                                 onClick={() => assignMutation.mutate(inc.id)}
+                                disabled={assignMutation.isPending}
                               >
                                 <UserPlus className="mr-1 h-3 w-3" />
-                                Take
+                                Assign to me
                               </Button>
                             )}
                             {isActive && inc.assignee_id && (
@@ -418,8 +435,9 @@ export function SocIncidentsPanel() {
                                 size="sm"
                                 variant="ghost"
                                 onClick={() => unassignMutation.mutate(inc.id)}
+                                disabled={unassignMutation.isPending}
                               >
-                                Drop
+                                Unassign
                               </Button>
                             )}
                             {isActive && (
@@ -448,6 +466,7 @@ export function SocIncidentsPanel() {
                             <Button
                               size="sm"
                               variant="ghost"
+                              aria-label="Add a note"
                               onClick={() =>
                                 setNoteDialog({ incidentId: inc.id, note: "" })
                               }
@@ -458,7 +477,7 @@ export function SocIncidentsPanel() {
                         </TableCell>
                       </TableRow>
                       {isExpanded && (
-                        <TableRow key={`${inc.id}-expand`}>
+                        <TableRow>
                           <TableCell colSpan={7} className="bg-muted/30 py-4">
                             {(() => {
                               const playbook = playbookForSource(inc.source);
@@ -469,14 +488,14 @@ export function SocIncidentsPanel() {
                                       Summary
                                     </h4>
                                     <p className="text-sm text-foreground">
-                                      {inc.summary ?? "—"}
+                                      {inc.summary ?? "–"}
                                     </p>
                                     <div className="mt-3 grid grid-cols-2 gap-2 text-xs text-muted-foreground">
                                       <div>
                                         <span className="font-semibold">
                                           First seen:
                                         </span>{" "}
-                                        {formatSocDateTime(inc.first_seen_at)}
+                                        {formatDateTimeYear(inc.first_seen_at)}
                                       </div>
                                       <div>
                                         <span className="font-semibold">
@@ -491,7 +510,7 @@ export function SocIncidentsPanel() {
                                           <span className="font-semibold">
                                             Ack:
                                           </span>{" "}
-                                          {formatSocDateTime(
+                                          {formatDateTimeYear(
                                             inc.acknowledged_at,
                                           )}
                                         </div>
@@ -501,7 +520,7 @@ export function SocIncidentsPanel() {
                                           <span className="font-semibold">
                                             Resolved:
                                           </span>{" "}
-                                          {formatSocDateTime(inc.resolved_at)}
+                                          {formatDateTimeYear(inc.resolved_at)}
                                         </div>
                                       )}
                                       {inc.resolution_note && (
@@ -542,45 +561,31 @@ export function SocIncidentsPanel() {
                                           Reversible actions
                                         </h5>
                                         {playbook.actions.map((act) => (
-                                          <div
+                                          <ConfirmButton
                                             key={act.key}
-                                            className="rounded border border-border/60 bg-background/40 p-2"
+                                            size="sm"
+                                            variant="outline"
+                                            className="h-auto w-full justify-start whitespace-normal py-2 text-left"
+                                            icon={<PlayCircle aria-hidden />}
+                                            pending={
+                                              actionMutation.isPending &&
+                                              actionMutation.variables
+                                                ?.action === act.key
+                                            }
+                                            disabled={actionMutation.isPending}
+                                            title={`${act.label}?`}
+                                            description={act.description}
+                                            confirmLabel={act.label}
+                                            destructive={act.destructive}
+                                            onConfirm={() =>
+                                              actionMutation.mutate({
+                                                id: inc.id,
+                                                action: act.key,
+                                              })
+                                            }
                                           >
-                                            <div className="mb-1 flex items-center justify-between gap-2">
-                                              <span
-                                                className={cn(
-                                                  "text-xs font-medium",
-                                                  act.destructive &&
-                                                    "text-error",
-                                                )}
-                                              >
-                                                {act.label}
-                                              </span>
-                                              <Button
-                                                size="sm"
-                                                variant={
-                                                  act.destructive
-                                                    ? "outline"
-                                                    : "default"
-                                                }
-                                                disabled={
-                                                  actionMutation.isPending
-                                                }
-                                                onClick={() =>
-                                                  actionMutation.mutate({
-                                                    id: inc.id,
-                                                    action: act.key,
-                                                  })
-                                                }
-                                              >
-                                                <PlayCircle className="mr-1 h-3 w-3" />
-                                                Run
-                                              </Button>
-                                            </div>
-                                            <p className="text-[11px] text-muted-foreground">
-                                              {act.description}
-                                            </p>
-                                          </div>
+                                            {act.label}
+                                          </ConfirmButton>
                                         ))}
                                       </div>
                                     )}
@@ -592,10 +597,18 @@ export function SocIncidentsPanel() {
                                     </h4>
                                     {eventsQuery.isLoading ? (
                                       <Loader2 className="h-4 w-4 animate-spin" />
+                                    ) : eventsQuery.isError ? (
+                                      <p
+                                        role="alert"
+                                        className="text-sm text-error"
+                                      >
+                                        The history could not be loaded.{" "}
+                                        {errorText(eventsQuery.error)}
+                                      </p>
                                     ) : (eventsQuery.data ?? []).length ===
                                       0 ? (
                                       <p className="text-sm text-muted-foreground">
-                                        No lifecycle events.
+                                        Nothing has been recorded yet.
                                       </p>
                                     ) : (
                                       <ul className="space-y-1 text-xs">
@@ -615,7 +628,7 @@ export function SocIncidentsPanel() {
                                                 )}
                                               </Badge>
                                               <span className="text-muted-foreground">
-                                                {formatSocDateTime(
+                                                {formatDateTimeYear(
                                                   ev.created_at,
                                                 )}
                                               </span>
@@ -642,7 +655,7 @@ export function SocIncidentsPanel() {
                           </TableCell>
                         </TableRow>
                       )}
-                    </>
+                    </Fragment>
                   );
                 })}
               </TableBody>

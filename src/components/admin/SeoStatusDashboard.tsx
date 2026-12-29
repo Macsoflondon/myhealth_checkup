@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ConfirmButton } from "@/components/control/confirm-button";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -20,13 +21,20 @@ interface RouteCheck {
 }
 
 /** Sitemap hosts that are this site; their URLs are fetched as same-origin paths. */
-const SITE_HOSTS = new Set(["myhealthcheckup.co.uk", "www.myhealthcheckup.co.uk"]);
+const SITE_HOSTS = new Set([
+  "myhealthcheckup.co.uk",
+  "www.myhealthcheckup.co.uk",
+]);
 
 async function fetchText(
   url: string,
 ): Promise<{ ok: boolean; status: number; text: string }> {
   if (/^https?:\/\//i.test(url)) {
-    return { ok: false, status: 0, text: "External URL in sitemap; not fetched" };
+    return {
+      ok: false,
+      status: 0,
+      text: "External URL in sitemap; not fetched",
+    };
   }
   try {
     const res = await fetch(url, { cache: "no-store" });
@@ -93,11 +101,13 @@ export function SeoStatusDashboard() {
     (async () => {
       const sm = await fetchText("/sitemap.xml");
       if (cancelled) return;
+      setSitemapErr(null);
       if (sm.ok) setSitemapUrls(parseSitemap(sm.text));
       else setSitemapErr(`HTTP ${sm.status}: ${sm.text.slice(0, 200)}`);
 
       const rb = await fetchText("/robots.txt");
       if (cancelled) return;
+      setRobotsErr(null);
       if (rb.ok) setRobotsText(rb.text);
       else setRobotsErr(`HTTP ${rb.status}: ${rb.text.slice(0, 200)}`);
     })();
@@ -113,7 +123,10 @@ export function SeoStatusDashboard() {
         const parsed = new URL(u);
         // Always fetch relative to the current origin so the checks work on
         // apex, www and preview hosts without widening connect-src.
-        if (SITE_HOSTS.has(parsed.hostname) || parsed.origin === window.location.origin)
+        if (
+          SITE_HOSTS.has(parsed.hostname) ||
+          parsed.origin === window.location.origin
+        )
           return `${parsed.pathname}${parsed.search}` || "/";
       } catch {
         // not an absolute URL, keep as-is
@@ -164,6 +177,7 @@ export function SeoStatusDashboard() {
 
   const failedCount = checks.filter((c) => c.status === "fail").length;
   const okCount = checks.filter((c) => c.status === "ok").length;
+  const noAnswerCount = checks.filter((c) => c.status === "warn").length;
 
   return (
     <div className="space-y-6">
@@ -259,42 +273,46 @@ export function SeoStatusDashboard() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center justify-between">
+          <CardTitle className="flex flex-wrap items-center justify-between gap-3">
             <span>Live crawlability check</span>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {checks.length > 0 && (
                 <>
                   <Badge variant="secondary">{okCount} OK</Badge>
                   <Badge variant={failedCount ? "destructive" : "secondary"}>
                     {failedCount} failed
                   </Badge>
+                  {noAnswerCount > 0 && (
+                    <Badge variant="destructive">
+                      {noAnswerCount} gave no answer
+                    </Badge>
+                  )}
                 </>
               )}
-              <Button
+              <ConfirmButton
                 size="sm"
-                onClick={runCrawlChecks}
-                disabled={running || !sitemapPaths}
+                pending={running}
+                disabled={!sitemapPaths}
+                title={`Open all ${sitemapPaths?.length ?? 0} pages?`}
+                description="Your browser opens every page in the sitemap, six at a time, and notes the answer. It takes a few minutes and stops if you leave this tab. It changes nothing."
+                confirmLabel="Check pages"
+                onConfirm={() => void runCrawlChecks()}
               >
-                {running ? (
-                  <>
-                    <Loader2 className="h-4 w-4 mr-2 animate-spin" /> Running…
-                  </>
-                ) : (
-                  "Run checks"
-                )}
-              </Button>
+                {running
+                  ? `${checks.filter((c) => c.status !== "pending").length} of ${checks.length} checked`
+                  : `Check all ${sitemapPaths?.length ?? ""} pages`}
+              </ConfirmButton>
             </div>
           </CardTitle>
         </CardHeader>
         <CardContent>
           <p className="text-sm text-muted-foreground mb-3">
-            Fetches every sitemap URL against the current origin and reports
-            HTTP status. Runs client-side; results reflect what a browser (not a
-            bot) would see.
+            Opens every page in the sitemap from your browser and reports its
+            HTTP status. A search engine may get a different page.
           </p>
           {checks.length === 0 ? (
             <p className="text-sm text-muted-foreground italic">
-              No results yet — click "Run checks".
+              No page has been checked in this visit.
             </p>
           ) : (
             <div className="max-h-[480px] overflow-auto border rounded">
@@ -314,7 +332,7 @@ export function SeoStatusDashboard() {
                         <StatusIcon state={c.status} />
                       </td>
                       <td className="p-2 font-mono">{c.path}</td>
-                      <td className="p-2 font-mono">{c.httpStatus ?? "—"}</td>
+                      <td className="p-2 font-mono">{c.httpStatus ?? "–"}</td>
                       <td className="p-2 text-muted-foreground truncate max-w-[280px]">
                         {c.note ?? ""}
                       </td>

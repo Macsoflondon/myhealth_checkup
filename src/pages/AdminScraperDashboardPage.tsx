@@ -1,5 +1,4 @@
 import React, { useState } from "react";
-import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -8,7 +7,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Loader2, Clock, Sparkles } from "lucide-react";
+import { Clock, Sparkles } from "lucide-react";
 import { edgeInvoke } from "@/lib/edgeInvoke";
 import {
   describePopularRefresh,
@@ -18,10 +17,12 @@ import { useToast } from "@/hooks/use-toast";
 import { LeakedPasswordProtectionStatus } from "@/components/admin/LeakedPasswordProtectionStatus";
 import { ScraperAlertsPanel } from "@/components/admin/ScraperAlertsPanel";
 import { NormalizeCategoriesCard } from "@/components/admin/NormalizeCategoriesCard";
-import { ScrapeRunLogPanel } from "@/components/admin/ScrapeRunLogPanel";
 import { CategoryVerificationPanel } from "@/components/admin/CategoryVerificationPanel";
 import { SectionMappingAuditPanel } from "@/components/admin/SectionMappingAuditPanel";
+import { ConfirmButton } from "@/components/control/confirm-button";
+import { LinkChecks } from "@/components/control/link-checks";
 import { PriceSyncPanel } from "@/components/control/PriceSyncPanel";
+import { PromotionRuns } from "@/components/control/promotion-runs";
 
 const AdminScraperDashboardPage: React.FC = () => {
   const { toast } = useToast();
@@ -86,22 +87,16 @@ const AdminScraperDashboardPage: React.FC = () => {
                 list, so their tests carry no label.
               </CardDescription>
             </div>
-            <Button
-              onClick={refreshPopularTests}
-              disabled={isRefreshingPopular}
+            <ConfirmButton
+              icon={<Sparkles aria-hidden />}
+              pending={isRefreshingPopular}
+              title="Refresh the Most popular labels?"
+              description="This reads three providers' best-seller lists and changes which tests carry the Most popular label on the live site. It changes no prices."
+              confirmLabel="Refresh labels"
+              onConfirm={() => void refreshPopularTests()}
             >
-              {isRefreshingPopular ? (
-                <>
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  Refreshing...
-                </>
-              ) : (
-                <>
-                  <Sparkles className="h-4 w-4 mr-2" />
-                  Refresh popular tests
-                </>
-              )}
-            </Button>
+              Refresh popular tests
+            </ConfirmButton>
           </div>
         </CardHeader>
         {popularResult && (
@@ -115,7 +110,9 @@ const AdminScraperDashboardPage: React.FC = () => {
         )}
       </Card>
 
-      <ScrapeRunLogPanel />
+      <LinkChecks />
+
+      <PromotionRuns />
 
       <SectionMappingAuditPanel />
 
