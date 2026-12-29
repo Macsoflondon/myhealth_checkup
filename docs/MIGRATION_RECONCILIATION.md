@@ -363,6 +363,9 @@ Before this commit the repository and production held the same 536 versions (md5
 - **Verification:** all 17 SQL scenarios and 1,613 unit tests passed; secrets, RLS/grants,
   local migration inventory and automatic compilation checks passed. The approved executable
   SQL and commented rollback match the prior draft byte for byte.
+- **Live check, 29 December 2026:** the integration applied it. Live and the repository hold the
+  same 539 versions (md5 `63f71f0ba85a86391ad707379ea86764`). Both function bodies, the trigger,
+  the policies and the table privileges on live match the migration (read-only check).
 
 ## The numbers
 

@@ -3,7 +3,7 @@
 ## 29 December security scan: selected findings
 - [x] `fhir-export` deployed: the server sets and signs the 7-day export expiry, a grant is revoked once, and the access count adds up.
 - [x] Owner approved `docs/access-rules-review-2026-12-29.sql` as one new migration; prepared `20261229092700` for the GitHub integration, with executable SQL unchanged and tests pointed at the final file. All 17 SQL scenarios and 1,613 unit tests passed, plus secrets, grants and local migration inventory checks.
-- [ ] After GitHub integration applies `20261229092700`: verify live account access and sharing-history rules, then mark the three selected grouped Security issues fixed. No direct live database change by the agent.
+- [x] `20261229092700` verified on live on 29/12/2026 (539 versions, matching the repo): rules, functions, trigger and privileges match the approved file. The three selected grouped Security issues are marked fixed.
 
 ## 28 December security scan: access rules
 - [x] Health-record sharing links carry a server-signed expiry (`fhir-export/share-token.ts`), so editing the grant row cannot extend one past 90 days.
