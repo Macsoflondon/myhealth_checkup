@@ -132,83 +132,92 @@ const json = (b: unknown, status = 200) =>
 
 Deno.serve(
   withInvocationLog("randox-kit-images", async (req) => {
-  const u = new URL(req.url);
-  const supabase = createClient(
-    Deno.env.get("SUPABASE_URL")!,
-    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-  );
-  const auth = await checkMhcSyncSecret(req, supabase, "randox-kit-images");
-  if (!auth.ok) return new Response("unauthorized", { status: 401 });
-
-  const { data: rows, error: readErr } = await supabase
-    .from("provider_tests")
-    .select("id,test_name,url,image_url")
-    .eq("provider_id", "randox")
-    .eq("is_active", true);
-  if (readErr || !rows)
-    return json({ ok: false, error: readErr?.message ?? "no rows" }, 500);
-
-  const kitFor = new Map<string, string>();
-  for (const [kit, paths] of Object.entries(KIT_MAP))
-    for (const p of paths) kitFor.set(p, kit);
-
-  const byKit = new Map<string, string[]>();
-  const unmapped: Array<{ id: string; test_name: string; path: string }> = [];
-  for (const r of rows) {
-    const kit = kitFor.get(productPath(r.url));
-    if (!kit) {
-      unmapped.push({
-        id: r.id,
-        test_name: r.test_name,
-        path: productPath(r.url),
-      });
-      continue;
-    }
-    byKit.set(kit, [...(byKit.get(kit) ?? []), r.id]);
-  }
-
-  const results: Array<Record<string, unknown>> = [];
-  for (const [kit, ids] of byKit) {
-    const src = await fetch(BLOB + kit);
-    if (!src.ok) {
-      results.push({ kit, error: `source ${src.status}` });
-      continue;
-    }
-    const bytes = new Uint8Array(await src.arrayBuffer());
-    const objectPath = `randox/kit/${kit.split("/").pop()!.toLowerCase()}`;
-    const up = await supabase.storage.from(BUCKET).upload(objectPath, bytes, {
-      contentType: "image/webp",
-      upsert: true,
-      cacheControl: "31536000",
-    });
-    if (up.error) {
-      results.push({ kit, error: up.error.message });
-      continue;
-    }
-    const publicUrl = supabase.storage.from(BUCKET).getPublicUrl(objectPath)
-      .data.publicUrl;
-    const { data, error } = await supabase
-      .from("provider_tests")
-      .update({ image_url: publicUrl, image_is_stock: false })
-      .in("id", ids)
-      .eq("provider_id", "randox")
-      .select("id");
-    results.push({
-      kit,
-      bytes: bytes.length,
-      url: publicUrl,
-      expected: ids.length,
-      updated: data?.length ?? 0,
-      error: error?.message,
-    });
-  }
-  const ok =
-    unmapped.length === 0 &&
-    results.every((x) => !x.error && x.updated === x.expected);
-  if (unmapped.length)
-    console.error(
-      `[randox-kit-images] ${unmapped.length} active Randox tests have no kit box mapped: ${unmapped.map((x) => x.path).join(", ")}`,
+    const u = new URL(req.url);
+    const supabase = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
-  return json({ ok, active: rows.length, unmapped, results });
+    const auth = await checkMhcSyncSecret(req, supabase, "randox-kit-images");
+    if (!auth.ok) return new Response("unauthorized", { status: 401 });
+
+    const { data: rows, error: readErr } = await supabase
+      .from("provider_tests")
+      .select("id,test_name,url,image_url")
+      .eq("provider_id", "randox")
+      .eq("is_active", true);
+    if (readErr || !rows)
+      return json({ ok: false, error: readErr?.message ?? "no rows" }, 500);
+
+    const kitFor = new Map<string, string>();
+    for (const [kit, paths] of Object.entries(KIT_MAP))
+      for (const p of paths) kitFor.set(p, kit);
+
+    const byKit = new Map<string, string[]>();
+    const unmapped: Array<{ id: string; test_name: string; path: string }> = [];
+    for (const r of rows) {
+      const kit = kitFor.get(productPath(r.url));
+      if (!kit) {
+        unmapped.push({
+          id: r.id,
+          test_name: r.test_name,
+          path: productPath(r.url),
+        });
+        continue;
+      }
+      byKit.set(kit, [...(byKit.get(kit) ?? []), r.id]);
+    }
+
+    const results: Array<Record<string, unknown>> = [];
+    for (const [kit, ids] of byKit) {
+      let bytes: Uint8Array;
+      try {
+        const src = await fetch(BLOB + kit, {
+          signal: AbortSignal.timeout(15_000),
+        });
+        if (!src.ok) {
+          await src.body?.cancel();
+          results.push({ kit, error: `source ${src.status}` });
+          continue;
+        }
+        bytes = new Uint8Array(await src.arrayBuffer());
+      } catch {
+        results.push({ kit, error: "source gave no answer in 15 seconds" });
+        continue;
+      }
+      const objectPath = `randox/kit/${kit.split("/").pop()!.toLowerCase()}`;
+      const up = await supabase.storage.from(BUCKET).upload(objectPath, bytes, {
+        contentType: "image/webp",
+        upsert: true,
+        cacheControl: "31536000",
+      });
+      if (up.error) {
+        results.push({ kit, error: up.error.message });
+        continue;
+      }
+      const publicUrl = supabase.storage.from(BUCKET).getPublicUrl(objectPath)
+        .data.publicUrl;
+      const { data, error } = await supabase
+        .from("provider_tests")
+        .update({ image_url: publicUrl, image_is_stock: false })
+        .in("id", ids)
+        .eq("provider_id", "randox")
+        .select("id");
+      results.push({
+        kit,
+        bytes: bytes.length,
+        url: publicUrl,
+        expected: ids.length,
+        updated: data?.length ?? 0,
+        error: error?.message,
+      });
+    }
+    const ok =
+      unmapped.length === 0 &&
+      results.every((x) => !x.error && x.updated === x.expected);
+    if (unmapped.length)
+      console.error(
+        `[randox-kit-images] ${unmapped.length} active Randox tests have no kit box mapped: ${unmapped.map((x) => x.path).join(", ")}`,
+      );
+    return json({ ok, active: rows.length, unmapped, results });
   }),
 );

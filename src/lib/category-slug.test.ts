@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const calls = vi.hoisted(() => ({ or: [] as string[], from: 0 }));
+const calls = vi.hoisted(() => ({
+  or: [] as string[],
+  not: [] as string[][],
+  from: 0,
+}));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from: () => {
@@ -9,7 +13,10 @@ vi.mock("@/integrations/supabase/client", () => ({
         select: () => query,
         eq: () => query,
         gt: () => query,
-        not: () => query,
+        not: (...filter: string[]) => {
+          calls.not.push(filter);
+          return query;
+        },
         order: () => query,
         limit: () => query,
         in: () => query,
@@ -30,6 +37,7 @@ vi.mock("@/integrations/supabase/client", () => ({
 import { isSafeCategorySlug } from "./category-slug";
 import { TestQueryBuilder } from "@/services/queryBuilders/testQueryBuilder";
 import { providersByCategoryQueryOptions } from "@/hooks/queries/useProvidersByTestType";
+import { recommendedTestsQueryOptions } from "@/hooks/queries/useRecommendedTests";
 
 const INJECTION_PAYLOADS = [
   "heart,price.gt.0",
@@ -55,6 +63,7 @@ const INJECTION_PAYLOADS = [
 describe("category slug guard", () => {
   beforeEach(() => {
     calls.or.length = 0;
+    calls.not.length = 0;
     calls.from = 0;
   });
 
@@ -102,10 +111,42 @@ describe("category slug guard", () => {
     expect(calls.or).toEqual([]);
   });
 
-  it("category page query filters on a safe slug", async () => {
-    await providersByCategoryQueryOptions("womens-health").queryFn();
+  it("category page query reads the page's own category, not words that contain it", async () => {
+    await providersByCategoryQueryOptions("mens-health").queryFn();
+    await providersByCategoryQueryOptions("thyroid").queryFn();
     expect(calls.or).toEqual([
-      "canonical_category.ilike.%womens-health%,category.ilike.%womens health%",
+      "canonical_category.in.(mens-health)",
+      "canonical_category.in.(thyroid)",
     ]);
+  });
+
+  it("category page query matches nothing for a category with no page", async () => {
+    expect(
+      await providersByCategoryQueryOptions("zz-unknown-topic").queryFn(),
+    ).toEqual([]);
+    expect(calls.from).toBe(0);
+  });
+
+  it("a name is left out only where a word starts with it, so Female is not Male", async () => {
+    expect(
+      TestQueryBuilder.buildCategoryQuery("female-hormones"),
+    ).not.toBeNull();
+    await recommendedTestsQueryOptions("female-fertility").queryFn();
+    expect(calls.not).toEqual(
+      expect.arrayContaining([
+        ["test_name", "imatch", "\\mmale"],
+        ["test_name", "imatch", "\\msperm"],
+      ]),
+    );
+    expect(calls.not.filter(([, operator]) => operator === "ilike")).toEqual(
+      [],
+    );
+  });
+
+  it("the hormone page also lists hormone panels held on the men's, women's and sports pages", () => {
+    expect(TestQueryBuilder.buildCategoryQuery("hormones")).not.toBeNull();
+    expect(calls.or[0]).toMatch(
+      /^canonical_category\.in\.\(hormones\),and\(canonical_category\.in\.\(mens-health,womens-health,sports-performance\),or\(test_name\.ilike\.%hormone%,.*\)\)$/,
+    );
   });
 });

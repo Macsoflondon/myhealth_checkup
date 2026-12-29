@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import type { CollectionFeeType } from "@/lib/comparisonFormat";
-import { mergeActiveRows, toViewPricing } from "@/lib/viewPricing";
+import type { RouteOffer } from "@/lib/collection-routes";
 import { homepageShowcaseQueryOptions } from "@/services/homepage-test-showcase";
 import { useTestDetailsByIds } from "./useTestDetailsByIds";
 import { selectHomepageTestSections } from "@/lib/homepage-provider-selection";
@@ -9,12 +8,9 @@ export interface HeroPopularTest {
   id: string;
   testName: string;
   providerId: string;
-  /** Price fields from unified_provider_tests (single source of truth). */
+  /** The test alone. collectionRoutes holds the whole price of each route. */
   price: number | null;
-  totalExpectedCost: number | null;
-  collectionFeeType: CollectionFeeType | null;
-  collectionFeeAmount: number | null;
-  collectionFeeNote: string | null;
+  collectionRoutes: readonly RouteOffer[];
   biomarkerCount: number | null;
   url: string | null;
   /** provider_tests.url_verified: null = never checked, true = passed, false = last check failed. */
@@ -26,7 +22,6 @@ export interface HeroPopularTest {
   description: string | null;
   sampleType: string | null;
   collectionMethod: string | null;
-  collectionOptions: unknown;
   measurementType: string | null;
   whoShouldTest: string | null;
   homeKitAvailable: boolean | null;
@@ -81,10 +76,7 @@ export function useHeroPopularTests() {
   const query = useQuery({
     ...homepageShowcaseQueryOptions,
     select: (tests): HeroPopularTest[] =>
-      mapHeroRows(
-        selectHomepageTestSections(tests).weekly,
-        new Map(tests.map((test) => [test.id, toViewPricing(test)])),
-      ),
+      mapHeroRows(selectHomepageTestSections(tests).weekly),
   });
   const details = useTestDetailsByIds(query.data?.map((test) => test.id) ?? []);
   return {
@@ -96,31 +88,27 @@ export function useHeroPopularTests() {
             ...test,
             description: detail.description ?? test.description,
             biomarkersList: parseBiomarkersList(detail.biomarkersList),
-            collectionOptions:
-              detail.collectionOptions ?? test.collectionOptions,
           }
         : test;
     }),
   };
 }
 
-/**
- * Map provider_tests metadata rows to hero cards, taking every price field
- * from the view. Rows the view doesn't list (inactive) are dropped.
- */
+/** Map priced showcase rows to hero cards. */
 export function mapHeroRows(
-  rows: ReadonlyArray<Record<string, unknown> & { id: unknown }>,
-  pricing: Map<string, import("@/lib/viewPricing").ViewPricing>,
+  rows: ReadonlyArray<
+    Record<string, unknown> & {
+      price: number | null;
+      collection_routes: readonly RouteOffer[];
+    }
+  >,
 ): HeroPopularTest[] {
-  return mergeActiveRows(rows, pricing).map((row) => ({
+  return rows.map((row) => ({
     id: String(row.id ?? ""),
     testName: String(row.test_name ?? "Unknown Test"),
     providerId: String(row.provider_id ?? ""),
     price: row.price,
-    totalExpectedCost: row.total_expected_cost,
-    collectionFeeType: row.collection_fee_type,
-    collectionFeeAmount: row.collection_fee_amount,
-    collectionFeeNote: row.collection_fee_note,
+    collectionRoutes: row.collection_routes,
     biomarkerCount:
       typeof row.biomarker_count === "number" ? row.biomarker_count : null,
     url: typeof row.url === "string" ? row.url : null,
@@ -146,7 +134,6 @@ export function mapHeroRows(
     sampleType: typeof row.sample_type === "string" ? row.sample_type : null,
     collectionMethod:
       typeof row.collection_method === "string" ? row.collection_method : null,
-    collectionOptions: row.collection_options ?? null,
     measurementType:
       typeof row.measurement_type === "string" ? row.measurement_type : null,
     whoShouldTest:

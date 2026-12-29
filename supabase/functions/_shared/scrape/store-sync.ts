@@ -1,0 +1,693 @@
+// One run of a provider's Shopify store feed: Goodbody Clinic, London Health
+// Company, Clinilabs and Medichecks. All four follow the same rules, so a test
+// is refreshed, compared, added and brought back in one way.
+//
+// The rules are in listing-rules.ts and store-products.ts, and explained in
+// ../../mhc-shopify-rich-sync/AGENTS.md.
+import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
+import { loadBiomarkerNames } from "./biomarker-names.ts";
+import {
+  type ListingFacts,
+  newListing,
+  notStated,
+  refreshedColumns,
+} from "./listing-row.ts";
+import { LAB_COLUMNS, sameNameKey, sharedFacts } from "./listing-rules.ts";
+import {
+  addListing,
+  bringBackListing,
+  keepListingImage,
+  type ListingWriter,
+  readRetired,
+} from "./listing-writes.ts";
+import { shopifyProductHandle } from "./product-url.ts";
+import {
+  BiomarkerComparison,
+  type ComparedTest,
+  type CompareOutcome,
+  ReviewItems,
+  storedMarkers,
+} from "./review-items.ts";
+import { HIDDEN_LATER, RunOutcome, type RunStatus } from "./run-outcome.ts";
+import { fetchShopifyFeedPage, shopifyFeedUrl } from "./shopify-feed.ts";
+import type { StoreProduct, StoreRules, StoreTest } from "./store-products.ts";
+
+export const EMPTY_FEED_MESSAGE = "Shopify product feed empty";
+const FEED_PAGES = 6;
+const FEED_PAGE_SIZE = 250;
+/** More than this in one run is a fault in the feed or the catalogue read. */
+const MAX_ADDED = 30;
+const MAX_PICTURES = 10;
+/** Products named in the run log as not added. */
+const MAX_NAMED = 50;
+/** Above this share of listed tests missing, the feed itself is in doubt. */
+const MISSING_LIMIT = 0.25;
+/** A larger price move is written, and listed for a person to look at. */
+const LARGE_PRICE_MOVE = 0.4;
+/** How long a page's last good run is what the next one is measured by. */
+const GOOD_RUN_DAYS = 7;
+
+export interface StoreRun {
+  db: SupabaseClient;
+  providerId: string;
+  store: StoreRules;
+  /** The edge function that runs, for the run log and the change log. */
+  functionName: string;
+  userAgent: string;
+  /** One page of a feed that is read in several jobs, or null for all of it. */
+  page: number | null;
+  /** Reads everything, writes nothing and returns what a run would do. */
+  dry: boolean;
+}
+
+interface StoredTest {
+  id: string;
+  test_name: string;
+  url: string | null;
+  price: number | string | null;
+  total_expected_cost?: number | string | null;
+  is_active?: boolean | null;
+  biomarker_count: number | null;
+  biomarkers_list?: unknown;
+  measurement_type?: string | null;
+  sample_type?: string | null;
+  image_url?: string | null;
+  source_section?: string | null;
+  clinical_review_type?: string | null;
+  clinical_review_fee?: number | string | null;
+  [column: string]: unknown;
+}
+
+const STORED_COLUMNS = [
+  "id",
+  "test_name",
+  "url",
+  "price",
+  "total_expected_cost",
+  "is_active",
+  "biomarker_count",
+  "biomarkers_list",
+  "measurement_type",
+  "sample_type",
+  "image_url",
+  "source_section",
+  "clinical_review_type",
+  "clinical_review_fee",
+  ...LAB_COLUMNS,
+].join(", ");
+
+interface Feed {
+  products: StoreProduct[];
+  sources: string[];
+  /** Every page this run asked for was read. */
+  complete: boolean;
+}
+
+async function readFeed(run: StoreRun, outcome: RunOutcome): Promise<Feed> {
+  const products: StoreProduct[] = [];
+  const sources: string[] = [];
+  const first = run.page ?? 1;
+  const last = run.page ?? FEED_PAGES;
+  for (let page = first; page <= last; page++) {
+    const url = shopifyFeedUrl(run.store.domain, page);
+    let batch: StoreProduct[];
+    try {
+      // Falls back to the database's copy when Shopify refuses the edge (429).
+      const feed = await fetchShopifyFeedPage(url, run.db, {
+        headers: { "User-Agent": run.userAgent },
+      });
+      sources.push(feed.source);
+      batch = feed.products.filter(
+        (product) =>
+          typeof product?.title === "string" &&
+          typeof product.handle === "string",
+      );
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      if (page === first) outcome.noSource(`product feed: ${reason}`);
+      else
+        outcome.unread({
+          url,
+          message: `product feed page ${page}: ${reason}`,
+        });
+      return { products, sources, complete: false };
+    }
+    products.push(...batch);
+    if (batch.length < FEED_PAGE_SIZE) break;
+  }
+  if (products.length > 0) return { products, sources, complete: true };
+  // An empty later page means the feed shrank below what the jobs expect.
+  if (first === 1) outcome.noSource(EMPTY_FEED_MESSAGE);
+  else
+    outcome.problem({ message: `page ${first} of the product feed is empty` });
+  return { products, sources, complete: false };
+}
+
+/**
+ * A job that reads one page of the feed cannot count the listed tests that are
+ * missing, because they may be on another page. So a page is measured by its
+ * own last good run: with over a quarter of those products gone it was cut
+ * short, and the run is "partial". After a week without a good run the shorter
+ * page counts as the shop's new size.
+ */
+async function pageCutShort(
+  run: StoreRun,
+  products: number,
+): Promise<string | null> {
+  if (run.page === null) return null;
+  const since = new Date(Date.now() - GOOD_RUN_DAYS * 86_400_000);
+  const { data } = await run.db
+    .from("scrape_runs")
+    .select("metadata")
+    .eq("provider_id", run.providerId)
+    .eq("scraper_function", run.functionName)
+    .eq("status", "success")
+    .eq("metadata->>page", String(run.page))
+    .gte("started_at", since.toISOString())
+    .order("started_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const { metadata } = (data ?? {}) as { metadata?: Record<string, unknown> };
+  const before = Number(metadata?.["feed_products"]);
+  return before > 0 && products < before * (1 - MISSING_LIMIT)
+    ? `page ${run.page} of the product feed has ${products} products, its last good run had ${before}`
+    : null;
+}
+
+type Match = { product: StoreProduct; method: "url" | "exact" };
+
+/**
+ * Pairs stored tests with products: by address, then by the same full name.
+ * An address match holds whatever the product is called now, so a rule about
+ * titles can keep a product out but can never drop a test that is listed.
+ *
+ * A job that reads one page of the feed matches by address only: a test it
+ * does not find may be on another page, and a new product with its name would
+ * take the listing over until that page is read again.
+ */
+function matchTests(
+  rows: readonly StoredTest[],
+  products: readonly StoreProduct[],
+  notTests: ReadonlyMap<string, string>,
+  store: StoreRules,
+  wholeFeed: boolean,
+): { matches: Map<string, Match>; taken: Set<string> } {
+  const matches = new Map<string, Match>();
+  const taken = new Set<string>();
+  const byHandle = new Map(
+    products.map((product) => [product.handle.toLowerCase(), product]),
+  );
+  for (const row of rows) {
+    const handle = shopifyProductHandle(row.url, store.domain);
+    const product = handle ? byHandle.get(handle) : undefined;
+    if (!handle || !product || taken.has(handle)) continue;
+    taken.add(handle);
+    matches.set(row.id, { product, method: "url" });
+  }
+  if (!wholeFeed) return { matches, taken };
+  // A provider that changes an address keeps the name. The name has to be the
+  // same in full and belong to one product only.
+  const byName = new Map<string, StoreProduct[]>();
+  for (const product of products) {
+    const handle = product.handle.toLowerCase();
+    if (taken.has(handle) || notTests.has(handle)) continue;
+    const key = sameNameKey(product.title);
+    byName.set(key, [...(byName.get(key) ?? []), product]);
+  }
+  for (const row of rows) {
+    if (matches.has(row.id)) continue;
+    const named = byName.get(sameNameKey(row.test_name)) ?? [];
+    const [product] = named;
+    if (!product || named.length > 1) continue;
+    const handle = product.handle.toLowerCase();
+    if (taken.has(handle)) continue;
+    taken.add(handle);
+    matches.set(row.id, { product, method: "exact" });
+  }
+  return { matches, taken };
+}
+
+const factsOf = (test: StoreTest, price: number): ListingFacts => ({
+  ...test,
+  name: test.title,
+  price,
+});
+
+const moved = (stored: unknown, next: unknown): boolean =>
+  Math.abs(Number(stored ?? 0) - Number(next ?? 0)) >= 0.005;
+
+/** Reads the feed and brings the catalogue up to date with it. */
+export async function runStoreSync(
+  run: StoreRun,
+): Promise<{ status: RunStatus; body: Record<string, unknown> }> {
+  const { db, providerId, store, functionName, dry } = run;
+  const stamp = new Date().toISOString();
+  const outcome = new RunOutcome();
+  const review = new ReviewItems();
+
+  // The row is written first, so a run that is cut short leaves a trace.
+  let runId: string | null = null;
+  if (!dry) {
+    const { data, error } = await db
+      .from("scrape_runs")
+      .insert({
+        provider_id: providerId,
+        scraper_function: functionName,
+        status: "running",
+        started_at: stamp,
+      })
+      .select("id")
+      .maybeSingle();
+    if (error) console.error(`[${functionName}] run log write failed`);
+    runId = (data as { id?: string } | null)?.id ?? null;
+  }
+  const writer: ListingWriter = {
+    db,
+    providerId,
+    changedBy: functionName,
+    userAgent: run.userAgent,
+    runId,
+  };
+
+  const { data, error: readError } = await db
+    .from("provider_tests")
+    .select(STORED_COLUMNS)
+    .eq("provider_id", providerId)
+    .order("created_at")
+    .limit(1000);
+  if (readError) outcome.noSource("the stored catalogue could not be read");
+  const stored = (data ?? []) as unknown as StoredTest[];
+  const active = stored.filter((row) => row.is_active !== false);
+  const hidden = stored.filter((row) => row.is_active === false);
+  const feed = await readFeed(run, outcome);
+  const names = await loadBiomarkerNames(db);
+  const check = new BiomarkerComparison(review, names, run.page ?? 1);
+
+  const notTests = new Map<string, string>();
+  for (const product of feed.products) {
+    const reason = store.notATest(product);
+    if (reason) notTests.set(product.handle.toLowerCase(), reason);
+  }
+  const tests = feed.products.filter(
+    (product) => !notTests.has(product.handle.toLowerCase()),
+  );
+  const lacking = tests.filter((product) => store.lacksDetails?.(product));
+  if (lacking.length > tests.length / 2)
+    outcome.problem({
+      message: `${lacking.length} of ${tests.length} tests in the feed do not say how the sample is taken: its format may have changed`,
+    });
+  const cutShort = feed.complete
+    ? await pageCutShort(run, feed.products.length)
+    : null;
+  if (cutShort) outcome.problem({ message: cutShort });
+  const { matches, taken } = matchTests(
+    active,
+    feed.products,
+    notTests,
+    store,
+    run.page === null,
+  );
+  const handleOf = (row: StoredTest) =>
+    shopifyProductHandle(row.url, store.domain);
+
+  const added: Array<{ test_name: string; url: string; price: number }> = [];
+  const broughtBack: Array<{ id: string; test_name: string; url: string }> = [];
+  // Named only for a small shop: Medichecks sells 390 clinic visits.
+  const notAdded: Array<{ handle: string; title: string; reason: string }> =
+    notTests.size > MAX_NAMED
+      ? []
+      : feed.products.flatMap(({ handle, title }) => {
+          const reason = notTests.get(handle.toLowerCase());
+          return reason ? [{ handle, title, reason }] : [];
+        });
+  const decisions: Array<Record<string, unknown>> = [];
+  let written = 0;
+  let filled = 0;
+  let markedNotStated = 0;
+  let pictures = 0;
+
+  /** The columns to write for a stored test, its list included when empty. */
+  const columnsFor = (
+    row: StoredTest,
+    test: StoreTest,
+    price: number,
+  ): { columns: Record<string, unknown>; compared: CompareOutcome } => {
+    const listed = storedMarkers(row.biomarkers_list);
+    const columns: Record<string, unknown> = {
+      ...refreshedColumns(factsOf(test, price), row, stamp),
+      ...test.extra?.(listed.length),
+    };
+    const asked: ComparedTest = {
+      id: row.id,
+      test_name: row.test_name,
+      url: test.url,
+      biomarkers_list: row.biomarkers_list,
+    };
+    const compared = check.compare(asked, test.markers);
+    if (compared.outcome === "fill") {
+      columns["biomarkers_list"] = compared.list;
+      columns["biomarkers_not_stated"] = false;
+      columns["measurement_type"] = test.measures;
+      // The advertised count is never changed, only filled.
+      if (row.biomarker_count === null)
+        columns["biomarker_count"] = test.markers.count ?? compared.list.length;
+      filled++;
+    } else if (listed.length === 0 && store.pageInFeed) {
+      columns["biomarkers_not_stated"] = true;
+      markedNotStated++;
+    }
+    return { columns, compared };
+  };
+
+  // 1. Tests we list. A row that is not in the feed is left as it is: its
+  //    check date ages and the 72-hour rule hides it.
+  for (const row of readError ? [] : active) {
+    const match = matches.get(row.id);
+    if (!match) {
+      if (!feed.complete || run.page !== null) continue;
+      review.add({
+        kind: "listing",
+        message: `Not in the provider's product feed. ${HIDDEN_LATER}`,
+        ...(row.url ? { url: row.url } : {}),
+        test_id: row.id,
+        test_name: row.test_name,
+      });
+      check.notCompared(row, "the provider's feed no longer has this test");
+      decisions.push({
+        db_id: row.id,
+        db_name: row.test_name,
+        method: "",
+        confident: false,
+      });
+      continue;
+    }
+    const test = store.read(match.product, names, row.biomarker_count);
+    decisions.push({
+      db_id: row.id,
+      db_name: row.test_name,
+      method: match.method,
+      confident: test.price !== null,
+      feed_title: test.title,
+      url: test.url,
+      base_price: test.price,
+      turnaround_text: test.turnaround,
+    });
+    if (test.price === null) {
+      outcome.unread({
+        url: test.url,
+        test: row.test_name,
+        message: "no price in the feed",
+      });
+      check.notCompared(row, "the feed has no price for this test");
+      continue;
+    }
+    outcome.read();
+    const { columns } = columnsFor(row, test, test.price);
+    const before = Number(row.price);
+    if (before > 0 && Math.abs(test.price - before) / before > LARGE_PRICE_MOVE)
+      review.add({
+        kind: "price",
+        message: `The price moved from £${before} to £${test.price}.`,
+        url: test.url,
+        test_id: row.id,
+        test_name: row.test_name,
+      });
+    const doubt = notTests.get(match.product.handle.toLowerCase());
+    if (doubt)
+      review.add({
+        kind: "listing",
+        message: `The provider now describes this as ${doubt}. Check that it is still a test.`,
+        url: test.url,
+        test_id: row.id,
+        test_name: row.test_name,
+      });
+    if (test.inStock === false)
+      review.add({
+        kind: "stock",
+        message: "The provider shows this test as sold out.",
+        url: test.url,
+        test_id: row.id,
+        test_name: row.test_name,
+      });
+    if (dry) continue;
+    const { error } = await db
+      .from("provider_tests")
+      .update(columns)
+      .eq("id", row.id);
+    if (error) {
+      outcome.problem({
+        test: row.test_name,
+        url: test.url,
+        message: `not written: ${error.message}`,
+      });
+      continue;
+    }
+    written++;
+    if (
+      store.snapshots ||
+      moved(row.price, columns["price"]) ||
+      moved(row.total_expected_cost, columns["total_expected_cost"])
+    ) {
+      const history = await db.from("provider_test_history").insert({
+        provider_test_id: row.id,
+        provider_id: providerId,
+        test_name: row.test_name,
+        price: columns["price"],
+        total_expected_cost: columns["total_expected_cost"],
+        scrape_source_url: test.url,
+      });
+      if (history.error)
+        console.error(`[${functionName}] price history write failed`);
+    }
+    // A picture is copied when none is stored, or when an earlier copy failed
+    // and the listing still points at the provider's own address.
+    if (
+      test.imageUrl &&
+      pictures < MAX_PICTURES &&
+      (!row.image_url || row.image_url === test.imageUrl)
+    ) {
+      pictures++;
+      const problem = await keepListingImage(writer, row.id, test.imageUrl);
+      if (problem) outcome.problem({ test: row.test_name, message: problem });
+    }
+  }
+  const missing = active.length - matches.size;
+  if (
+    feed.complete &&
+    run.page === null &&
+    missing > active.length * MISSING_LIMIT
+  )
+    outcome.problem({
+      message: `${missing} of ${active.length} listed tests are not in the provider's feed`,
+    });
+
+  // 2. Tests on sale that we do not list. Nothing is added when either side
+  //    was not read whole, or when a person's decision cannot be checked.
+  const canAdd = !readError && feed.complete && stored.length > 0;
+  if (!readError && stored.length === 0)
+    outcome.problem({
+      message: "the stored catalogue is empty, so nothing was added",
+    });
+  const retired = canAdd
+    ? await readRetired(
+        db,
+        providerId,
+        hidden.map((row) => row.id),
+      )
+    : new Set<string>();
+  if (retired === null)
+    outcome.problem({
+      message:
+        "the change log could not be read, so no test was added or brought back",
+    });
+  const labFacts = sharedFacts(active, LAB_COLUMNS);
+  const unlisted = tests.filter(
+    (product) => !taken.has(product.handle.toLowerCase()),
+  );
+  for (const product of canAdd && retired ? unlisted : []) {
+    const handle = product.handle.toLowerCase();
+    const name = sameNameKey(product.title);
+    // A stored test without an address was never a listing for this product.
+    const before = hidden.filter((row) => {
+      const address = handleOf(row);
+      return (
+        address === handle ||
+        (address !== null && sameNameKey(row.test_name) === name)
+      );
+    });
+    const [row] = before;
+    const byHand = before.find((held) => !retired?.has(held.id));
+    const test = store.read(product, names, row?.biomarker_count ?? null);
+    const skip = (reason: string) =>
+      notAdded.push({ handle: product.handle, title: test.title, reason });
+    // Never the same product twice: if it moved, the old listing is hidden
+    // once its page has gone, and comes back here at the new address.
+    const twin = active.find((held) => sameNameKey(held.test_name) === name);
+    if (twin) {
+      skip("a listed test has this name at another address");
+      review.add({
+        kind: "listing",
+        message:
+          "The provider sells a product with the name of this test at another address.",
+        url: test.url,
+        test_id: twin.id,
+        test_name: twin.test_name,
+      });
+      continue;
+    }
+    if (byHand) {
+      skip("switched off here by a person");
+      review.add({
+        kind: "listing",
+        message:
+          "On sale at the provider, but switched off here by a person. It stays off.",
+        url: test.url,
+        test_id: byHand.id,
+        test_name: byHand.test_name,
+      });
+      continue;
+    }
+    if (test.price === null) {
+      skip("no price in the feed");
+      continue;
+    }
+    if (added.length + broughtBack.length >= MAX_ADDED) {
+      skip("over the limit for one run, left for the next");
+      continue;
+    }
+    if (row) {
+      const { columns } = columnsFor(row, test, test.price);
+      const result = dry
+        ? null
+        : await bringBackListing(
+            writer,
+            {
+              id: row.id,
+              test_name: row.test_name,
+              price: row.price,
+              url: row.url,
+            },
+            { ...columns, data_status: "partial" },
+          );
+      if (result && !result.back) {
+        skip(`not brought back: ${result.reason}`);
+        if (result.reason === "failed")
+          outcome.problem({
+            test: row.test_name,
+            url: test.url,
+            message: "could not be brought back",
+          });
+        continue;
+      }
+      for (const problem of result?.problems ?? [])
+        outcome.problem({ test: row.test_name, message: problem });
+      broughtBack.push({ id: row.id, test_name: row.test_name, url: test.url });
+      continue;
+    }
+    const facts = factsOf(test, test.price);
+    const result = dry
+      ? null
+      : await addListing(writer, {
+          ...newListing(providerId, facts, labFacts, stamp),
+          ...test.extra?.(test.markers.list?.length ?? 0),
+          ...store.newListingDefaults,
+        });
+    if (result && !result.added) {
+      const reason =
+        result.reason === "exists"
+          ? "a listing with this name or address already exists"
+          : result.reason === "excluded"
+            ? "on the owner's exclusion list"
+            : "the database refused it";
+      skip(reason);
+      if (result.reason === "failed")
+        outcome.problem({
+          test: test.title,
+          url: test.url,
+          message: `not added: ${reason}`,
+        });
+      else
+        review.add({
+          kind: "listing",
+          message: `Not added: ${reason}.`,
+          url: test.url,
+          test_name: test.title,
+        });
+      continue;
+    }
+    added.push({ test_name: test.title, url: test.url, price: test.price });
+    if (!result) continue;
+    for (const problem of result.problems)
+      outcome.problem({ test: test.title, message: problem });
+    const about = { url: test.url, test_id: result.id, test_name: test.title };
+    const gaps = notStated(facts);
+    if (gaps.length > 0)
+      review.add({
+        kind: "listing",
+        message: `Added. The provider does not state: ${gaps.join(", ")}.`,
+        ...about,
+      });
+    if (!result.category)
+      review.add({
+        kind: "category",
+        message:
+          "Added without a category, because no rule matches the provider's section.",
+        ...about,
+      });
+  }
+
+  const { status } = outcome;
+  const metadata = {
+    ...(run.page === null ? {} : { page: run.page }),
+    feed_products: feed.products.length,
+    feed_sources: feed.sources,
+    not_tests: notTests.size,
+    matched: matches.size,
+    ...(run.page === null ? { missing } : {}),
+    added,
+    brought_back: broughtBack,
+    not_added: notAdded.slice(0, MAX_NAMED),
+    biomarker_lists_filled: filled,
+    biomarkers_not_stated_set: markedNotStated,
+    ...outcome.metadata(),
+    ...check.metadata(),
+    ...review.metadata(),
+  };
+  if (!dry) {
+    const finished = {
+      finished_at: new Date().toISOString(),
+      status,
+      tests_seen: matches.size + added.length + broughtBack.length,
+      tests_new: added.length,
+      tests_updated: written + broughtBack.length,
+      tests_deactivated: 0,
+      tests_unchanged: Math.max(0, matches.size - written),
+      errors: outcome.errors,
+      metadata,
+    };
+    // Logging must never block the answer.
+    const { error } = runId
+      ? await db.from("scrape_runs").update(finished).eq("id", runId)
+      : await db.from("scrape_runs").insert({
+          provider_id: providerId,
+          scraper_function: functionName,
+          started_at: stamp,
+          ...finished,
+        });
+    if (error) console.error(`[${functionName}] run log write failed`);
+  }
+  return {
+    status,
+    body: {
+      ok: status !== "error",
+      provider: providerId,
+      dry,
+      status,
+      errors: outcome.errors,
+      db_active: active.length,
+      written,
+      ...metadata,
+      decisions,
+    },
+  };
+}

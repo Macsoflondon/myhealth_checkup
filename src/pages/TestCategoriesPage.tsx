@@ -132,7 +132,6 @@ const TestCategoriesPage = () => {
       benefitsTitle={BENEFITS_TITLE}
       benefits={BENEFITS_TUPLE}
       breadcrumbs={[{ label: "Home", href: "/" }, { label: "Test categories" }]}
-      compareUrl="/compare"
     />
   );
 };

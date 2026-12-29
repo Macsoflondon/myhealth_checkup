@@ -15,15 +15,15 @@ import {
 import { HUB_GROUPS, type BloodTestsHub } from "@/services/blood-tests-hub";
 import { withBrand } from "@/lib/seo/route-head";
 
-const row = (total: number, priceIsAllIn = true) => ({
+const row = (total: number) => ({
   id: `id-${total}`,
   providerId: "medichecks",
   provider: "Medichecks",
   testName: "Test",
   biomarkerCount: 1,
   total,
+  isFrom: false,
   priceNote: null,
-  priceIsAllIn,
   sample: "Finger-prick",
   collection: "Home kit",
   turnaround: "2 working days",
@@ -107,18 +107,6 @@ describe("blood tests hub copy", () => {
     expect(cost.answer).toContain("start at £69 all-in");
   });
 
-  it("quotes no price that leaves out the blood draw", () => {
-    const [cost] = bloodTestFaqs({
-      ...hub,
-      groups: hub.groups.map((group) => ({
-        ...group,
-        rows: [row(group.key === "full-body" ? 59 : 15, false), ...group.rows],
-      })),
-    });
-    expect(cost.answer).toContain("costs £19 all-in");
-    expect(cost.answer).toContain("start at £69 all-in");
-  });
-
   it("drops the full body sentence when that table is missing", () => {
     const [cost] = bloodTestFaqs({
       ...hub,
@@ -131,10 +119,10 @@ describe("blood tests hub copy", () => {
   it("names providers left out of a table's ranking, in plain words", () => {
     expect(leftOutNote([])).toBeNull();
     expect(leftOutNote(["Medichecks"])).toBe(
-      "Medichecks also sells tests like these. Its prices leave out the cost of the blood draw, so we do not rank it here.",
+      "Medichecks also sells tests like these. It states no price that covers the blood draw, so we do not rank it here.",
     );
     expect(leftOutNote(["Lola Health", "Medichecks"])).toBe(
-      "Lola Health and Medichecks also sell tests like these. Their prices leave out the cost of the blood draw, so we do not rank them here.",
+      "Lola Health and Medichecks also sell tests like these. They state no price that covers the blood draw, so we do not rank them here.",
     );
     expect(leftOutNote(["Clinilabs", "Lola Health", "Medichecks"])).toMatch(
       /^Clinilabs, Lola Health and Medichecks also sell /,

@@ -11,7 +11,8 @@ import {
   normalizeProviderId,
 } from "@/constants/providers";
 import { UniversalTestCard } from "@/components/cards/UniversalTestCard";
-import { fromSearchRow, type SearchTestRow } from "@/lib/universalTestAdapter";
+import { fromSearchRow } from "@/lib/universalTestAdapter";
+import { priceHeadline } from "@/lib/collection-routes";
 
 const POPULAR_SEARCHES = [
   "Thyroid function",
@@ -59,13 +60,17 @@ const IntelligentSearch = () => {
   );
 
   const results = useMemo(() => {
-    const arr = [...(rawResults as unknown as SearchTestRow[])];
+    const arr = rawResults.map(fromSearchRow);
+    // By the price each card shows. A test with no price goes last.
+    const shown = (test: (typeof arr)[number]) => priceHeadline(test).amount;
     if (sortBy === "price-low") {
-      return arr.sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity));
+      return arr.sort(
+        (a, b) => (shown(a) ?? Infinity) - (shown(b) ?? Infinity),
+      );
     }
     if (sortBy === "price-high") {
       return arr.sort(
-        (a, b) => (b.price ?? -Infinity) - (a.price ?? -Infinity),
+        (a, b) => (shown(b) ?? -Infinity) - (shown(a) ?? -Infinity),
       );
     }
     return arr;
@@ -195,7 +200,7 @@ const IntelligentSearch = () => {
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
             {results.map((row) => (
-              <UniversalTestCard key={row.id} test={fromSearchRow(row)} />
+              <UniversalTestCard key={row.id} test={row} />
             ))}
           </div>
         </div>

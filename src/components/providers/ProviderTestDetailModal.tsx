@@ -15,11 +15,7 @@ import {
 import { getBranding } from "@/data/providerBranding";
 import { detailedProviders } from "@/data/compare/detailedProviders";
 import { getGoodbodyTestByName } from "@/data/goodbodyTestDetails";
-import type {
-  ProviderCollectionOption,
-  ProviderTestCardData,
-} from "./ProviderTestCard";
-import { formatTestPrice } from "@/lib/utils";
+import type { ProviderTestCardData } from "./ProviderTestCard";
 import { compareStore, useCompareItems } from "@/stores/compareStore";
 import { compareResultsPath } from "@/lib/compareUrl";
 import type { CompareTestData } from "@/types";
@@ -28,8 +24,13 @@ import { getProviderLogo } from "@/constants/providers";
 import { resolveAccreditationsFromRow } from "@/lib/resolve-test-fields";
 import { BiomarkerChipList } from "@/components/tests/BiomarkerChipList";
 import { providerDescriptionExcerpt } from "@/lib/provider-description-excerpt";
-import { deriveCollectionVariants } from "@/lib/collectionVariants";
-import { describeSampleType, homeKitSampleLabel } from "@/lib/sampleType";
+import { describeSampleType } from "@/lib/sampleType";
+import {
+  otherRoutes,
+  priceHeadline,
+  routePriceText,
+  routeSummary,
+} from "@/lib/collection-routes";
 
 interface ProviderTestDetailModalProps {
   test: ProviderTestCardData | null;
@@ -108,47 +109,6 @@ export const formatTurnaround = (providerId: string): string | null => {
   return id in defaults ? defaults[id] : "2–5 working days";
 };
 
-const PROVIDER_DEFAULT_COLLECTION_OPTIONS: Record<
-  string,
-  ProviderCollectionOption[]
-> = {
-  "lola-health": [
-    { method: "In-clinic phlebotomy", price_modifier: 35 },
-    { method: "At-home phlebotomy", price_modifier: 35 },
-    { method: "Self-arranged phlebotomist", price_modifier: 0, note: "Free" },
-  ],
-  medichecks: [
-    { method: "Finger-prick home kit", price_modifier: 0, note: "Included" },
-    { method: "Venous home phlebotomist", price_modifier: 35 },
-    { method: "Clinic phlebotomy", price_modifier: 25 },
-  ],
-  "london-medical-laboratory": [
-    { method: "Finger-prick home kit", price_modifier: 3.99 },
-    { method: "Venous clinic draw", price_modifier: 35 },
-    { method: "Home phlebotomy visit", price_modifier: 80 },
-  ],
-  "goodbody-clinic": [
-    { method: "In-clinic venous draw", price_modifier: 0, note: "Included" },
-  ],
-  goodbody: [
-    { method: "In-clinic venous draw", price_modifier: 0, note: "Included" },
-  ],
-  randox: [
-    { method: "In-clinic appointment", price_modifier: 0, note: "Included" },
-    { method: "Home visit (selected areas)", price_modifier: 0, note: "POA" },
-  ],
-  "randox-health": [
-    { method: "In-clinic appointment", price_modifier: 0, note: "Included" },
-    { method: "Home visit (selected areas)", price_modifier: 0, note: "POA" },
-  ],
-  "tuli-health": [
-    { method: "In-clinic appointment", price_modifier: 0, note: "Included" },
-  ],
-  tuli: [
-    { method: "In-clinic appointment", price_modifier: 0, note: "Included" },
-  ],
-};
-
 const parseBiomarkersList = (biomarkersList: unknown): string[] => {
   if (!biomarkersList) return [];
   if (Array.isArray(biomarkersList)) {
@@ -166,108 +126,18 @@ const parseBiomarkersList = (biomarkersList: unknown): string[] => {
   return [];
 };
 
-const getCollectionLabel = (
-  sampleType?: string | null,
-  collectionOptions?: ProviderCollectionOption[] | null,
-): string => {
-  const st = (sampleType || "").toLowerCase();
-  const info = describeSampleType(sampleType);
-  const kit = homeKitSampleLabel(sampleType);
-  if (collectionOptions && collectionOptions.length > 0) {
-    const m = collectionOptions[0].method.toLowerCase();
-    if (m.includes("finger") || m.includes("home kit") || m.includes("at-home"))
-      return kit && kit !== "finger-prick"
-        ? `At-home kit (${kit})`
-        : "At-home kit";
-    if (m.includes("clinic")) return "In-clinic";
-    if (m.includes("home")) return "Home visit";
-    return collectionOptions[0].method;
-  }
-  if (info.isHomeCollectable)
-    return kit && kit !== "finger-prick"
-      ? `At-home kit (${kit})`
-      : "At-home kit";
-  if (st.includes("home")) return "At-home kit";
-  if (st.includes("clinic") || info.token === "venous") return "In-clinic";
-  if (info.label) return info.label;
-  return "Not stated";
-};
-
-/** Full, honest collection detail — never guesses beyond what the provider states. */
+/** Every place the sample can be taken, or the provider's own wording. */
 const getCollectionDetail = (
-  collectionMethod?: string | null,
-  sampleType?: string | null,
-  collectionOptions?: ProviderCollectionOption[] | null,
-): string => {
-  const method = stripCollectionFeeText(collectionMethod);
-  if (method) return method;
-  const info = describeSampleType(sampleType);
-  const sample =
-    info.token === "finger_prick"
-      ? "Finger-prick blood sample"
-      : info.label || null;
-  const setting =
-    collectionOptions && collectionOptions.length > 0
-      ? collectionOptions.map((o) => o.method).join(" or ")
-      : null;
-  if (sample && setting) return `${sample} — ${setting}`;
-  if (sample) return sample;
-  if (setting) return setting;
-  return "Collection method not stated by this provider";
-};
-
-const getStoredCollectionOptions = (
   test: ProviderTestCardData,
-): ProviderCollectionOption[] | null => {
-  if (test.collection_route_pricing) {
-    return deriveCollectionVariants(test).flatMap((variant) => [
-      {
-        method: variant.label,
-        price: variant.total,
-        ...(variant.feeLabel ? { note: variant.feeLabel } : {}),
-      },
-      ...(variant.secondary
-        ? [{ method: variant.secondary.label, price: variant.secondary.total }]
-        : []),
-    ]);
-  }
-  if (Array.isArray(test.collection_options)) {
-    const stored = test.collection_options.flatMap((option: unknown) => {
-      if (!option || typeof option !== "object") return [];
-      const record = option as Record<string, unknown>;
-      if (typeof record.method !== "string") return [];
-      return [
-        {
-          method: record.method,
-          price_modifier:
-            typeof record.price_modifier === "number"
-              ? record.price_modifier
-              : undefined,
-          price: typeof record.price === "number" ? record.price : undefined,
-          note: typeof record.note === "string" ? record.note : undefined,
-        } satisfies ProviderCollectionOption,
-      ];
-    });
-    if (stored.length > 0) return stored;
-  }
-
-  const options = deriveCollectionVariants(test).flatMap((variant) => [
-    { method: variant.label, price: variant.total },
-    ...(variant.secondary
-      ? [{ method: variant.secondary.label, price: variant.secondary.total }]
-      : []),
-  ]);
-  return options.length > 0 ? options : null;
-};
-
-const formatCollectionCharge = (option: ProviderCollectionOption): string => {
-  if (option.note) return option.note;
-  if (typeof option.price === "number")
-    return `£${option.price.toFixed(option.price % 1 === 0 ? 0 : 2)}`;
-  const modifier = option.price_modifier ?? 0;
-  return modifier > 0
-    ? `+£${modifier.toFixed(modifier % 1 === 0 ? 0 : 2)}`
-    : "Free";
+  isAddon: boolean,
+): string => {
+  if (isAddon) return "Same sample as the main test";
+  return (
+    routeSummary(test.collection_routes) ||
+    stripCollectionFeeText(test.collection_method) ||
+    describeSampleType(test.sample_type).label ||
+    "Collection method not stated by this provider"
+  );
 };
 
 /** What the headline count actually measures, per provider data. */
@@ -309,46 +179,26 @@ export default function ProviderTestDetailModal({
     ? getGoodbodyTestByName(test.test_name)
     : undefined;
 
+  // The live row first. The hand-typed list only fills a gap.
+  const liveBiomarkers = parseBiomarkersList(test.biomarkers_list);
   const biomarkers =
-    goodbodyStatic?.biomarkers || parseBiomarkersList(test.biomarkers_list);
+    liveBiomarkers.length > 0
+      ? liveBiomarkers
+      : (goodbodyStatic?.biomarkers ?? []);
   const turnaround =
     test.turnaround_days_text ||
     goodbodyStatic?.turnaround ||
     formatTurnaround(test.provider_id) ||
     "Not stated";
-  const storedCollectionOptions = getStoredCollectionOptions(test);
-  const collectionOptions: ProviderCollectionOption[] | null =
-    goodbodyStatic?.collectionOptions &&
-    goodbodyStatic.collectionOptions.length > 0
-      ? goodbodyStatic.collectionOptions
-      : storedCollectionOptions
-        ? storedCollectionOptions
-        : (PROVIDER_DEFAULT_COLLECTION_OPTIONS[
-            test.provider_id.toLowerCase()
-          ] ?? null);
-
   const displayedBiomarkerCount =
     test.biomarker_count && test.biomarker_count > 0
       ? test.biomarker_count
       : biomarkers.length;
 
-  const headerPrice = test.base_price ?? goodbodyStatic?.price ?? test.price;
-  const priceIsFrom = test.base_price != null && test.base_price > 0;
-  const priceFormatted =
-    headerPrice != null && (headerPrice as number) > 0
-      ? formatTestPrice({ ...test, price: headerPrice as number }) ||
-        `£${(headerPrice as number).toFixed(2)}`
-      : null;
-
-  const collectionLabel = getCollectionLabel(
-    goodbodyStatic?.sampleType || test.sample_type,
-    collectionOptions,
-  );
-  const collectionDetail = getCollectionDetail(
-    test.collection_method,
-    goodbodyStatic?.sampleType || test.sample_type,
-    collectionOptions,
-  );
+  const priced = { ...test, is_addon: isAddon };
+  const headline = priceHeadline(priced);
+  const others = otherRoutes(priced);
+  const collectionDetail = getCollectionDetail(test, isAddon);
   const countNoun = measurementNoun(test.measurement_type, test.category);
   const providerLogo = getProviderLogo(test.provider_id);
 
@@ -357,13 +207,15 @@ export default function ProviderTestDetailModal({
       id: test.id,
       name: test.test_name,
       provider: providerName,
-      price: (test.base_price ?? test.price ?? 0) as number,
+      price: test.price ?? 0,
+      collection_routes: test.collection_routes,
+      is_addon: isAddon,
       category: test.category || "General Health",
       description: test.description || "",
       available: true,
       features: {
         turnaround,
-        collection: test.sample_type || "See provider",
+        collection: collectionDetail,
       },
       providerLogo: "",
       biomarkerCount: displayedBiomarkerCount,
@@ -414,26 +266,24 @@ export default function ProviderTestDetailModal({
                 {providerName}
               </p>
               <DialogTitle className="text-xl sm:text-2xl font-bold text-white leading-tight break-words">
-                {goodbodyStatic?.name || test.test_name}
+                {test.test_name}
               </DialogTitle>
             </div>
           </div>
 
           {/* Price + info chips row */}
           <div className="mt-5 flex flex-wrap items-end gap-x-8 gap-y-4">
-            {priceFormatted && (
-              <div>
-                <p className="text-3xl sm:text-4xl font-extrabold text-[#e70d69] leading-none">
-                  {priceIsFrom ? (
-                    <span className="text-2xl font-bold">from </span>
-                  ) : null}
-                  {priceFormatted}
-                </p>
-                <p className="text-xs text-white/90 mt-1.5">
-                  {collectionLabel}
-                </p>
-              </div>
-            )}
+            <div>
+              <p className="text-3xl sm:text-4xl font-extrabold text-[#e70d69] leading-none">
+                {headline.text}
+              </p>
+              <p className="mt-1.5 text-sm font-semibold text-white">
+                {headline.label}
+              </p>
+              {headline.note && (
+                <p className="mt-0.5 text-xs text-white/90">{headline.note}</p>
+              )}
+            </div>
 
             {displayedBiomarkerCount > 0 && (
               <div className="flex items-center gap-2.5">
@@ -558,21 +408,21 @@ export default function ProviderTestDetailModal({
             </section>
           )}
 
-          {/* Collection options (when multiple) */}
-          {collectionOptions && collectionOptions.length > 1 && (
+          {/* Every route the headline price does not buy */}
+          {others.length > 0 && (
             <section>
               <h4 className="text-xs font-bold text-[#081129] uppercase tracking-[0.15em] mb-2">
-                Collection options
+                Other ways to give your sample
               </h4>
               <ul className="space-y-1.5">
-                {collectionOptions.map((opt) => (
+                {others.map((offer) => (
                   <li
-                    key={opt.method}
+                    key={offer.route}
                     className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm text-[#081129]/85 border border-[#081129]/10 bg-white rounded-lg px-3 py-2"
                   >
-                    <span className="min-w-0 break-words">{opt.method}</span>
-                    <span className="font-semibold whitespace-nowrap text-[#22c0d4]">
-                      {formatCollectionCharge(opt)}
+                    <span className="min-w-0 break-words">{offer.label}</span>
+                    <span className="font-semibold whitespace-nowrap text-[#081129]">
+                      {routePriceText(offer)}
                     </span>
                   </li>
                 ))}

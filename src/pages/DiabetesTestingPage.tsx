@@ -37,7 +37,6 @@ const DiabetesTestingPage = () => (
       },
     ]}
     breadcrumbs={[{ label: "Home", href: "/" }, { label: "Diabetes" }]}
-    compareUrl="/compare?category=diabetes"
   />
 );
 

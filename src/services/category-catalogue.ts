@@ -31,7 +31,7 @@ export function categoryTestsQueryOptions(
     queryFn: (): Promise<CategoryTestItem[]> =>
       publicCatalogueRead(
         JSON.stringify([
-          "category",
+          "category-routes",
           canonicalCategory,
           sub?.slug ?? null,
           ROOT_CATEGORY_ALIASES[canonicalCategory] ?? null,
@@ -91,8 +91,14 @@ export function categoryTestsQueryOptions(
               subcategory: sub?.slug ?? null,
             },
           });
+          const whole = new Set(sub?.wholeCategories ?? []);
           const matched = rows
-            .filter((row) => !sub || evidence[row.id]?.matches)
+            .filter(
+              (row) =>
+                !sub ||
+                whole.has(row.canonical_category ?? "") ||
+                evidence[row.id]?.matches,
+            )
             .map((row) => ({
               ...row,
               is_addon: row.is_addon || evidence[row.id]?.isAddon || false,

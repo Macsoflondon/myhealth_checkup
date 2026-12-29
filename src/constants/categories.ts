@@ -183,34 +183,58 @@ export const SLUG_TO_DB_CATEGORIES: Record<string, string[]> = {
 };
 
 /**
- * Maps toolbar slugs to canonical_category values stored in provider_tests.
+ * Maps the category in an address (/compare?category=, /tests/$category) to the
+ * canonical_category values it lists. Every value is a slug in the
+ * category_pages table; a guard test holds the two together.
  */
 export const SLUG_TO_CANONICAL_CATEGORIES: Record<string, string[]> = {
   hormones: ["hormones"],
   thyroid: ["thyroid"],
   "thyroid-tests": ["thyroid"],
-  vitamins: ["vitamins", "vitamins-minerals"],
+  vitamins: ["vitamins"],
   diabetes: ["diabetes"],
-  "heart-health": ["heart-health", "heart"],
+  heart: ["heart"],
+  "heart-health": ["heart"],
   "cancer-screening": ["cancer-screening"],
   fertility: ["fertility"],
   "general-health": ["general-health"],
-  "allergy-testing": ["allergy-testing", "allergy"],
-  "sports-performance-tests": [
-    "sports-performance-tests",
-    "sports-performance",
-  ],
+  wellness: ["general-health"],
+  "allergy-testing": ["allergy-testing"],
+  "sports-performance": ["sports-performance"],
+  "sports-performance-tests": ["sports-performance"],
   "mens-health": ["mens-health"],
   "womens-health": ["womens-health"],
   "sexual-health": ["sexual-health"],
-  "gut-health": ["gut-health", "gut"],
-  gut: ["gut", "gut-health"],
+  "gut-health": ["gut"],
+  gut: ["gut"],
   "genetic-testing": ["genetic-testing"],
   "longevity-tests": ["general-health"],
   "weight-loss-tests": ["general-health"],
-  liver: ["general-health"],
+  liver: ["liver"],
+  "liver-health": ["liver"],
+  kidney: ["kidney-health"],
+  "kidney-health": ["kidney-health"],
   "blood-tests": ["general-health"],
 };
+
+/**
+ * Hormone panels held on the men's, women's and sports pages. Someone on the
+ * hormone page expects them too, so it lists them beside its own tests.
+ */
+const HORMONE_PANEL_PAGES = [
+  "mens-health",
+  "womens-health",
+  "sports-performance",
+];
+const HORMONE_PANEL_NAMES = [
+  "hormone",
+  "testosterone",
+  "menopaus",
+  "hrt",
+  "trt",
+  "pcos",
+  "polycystic",
+];
 
 /**
  * Sub-category slugs that aren't a clean 1:1 with canonical_category.
@@ -220,9 +244,51 @@ export const SLUG_TO_CANONICAL_CATEGORIES: Record<string, string[]> = {
  */
 export interface SlugNameFilter {
   canonicals?: string[];
+  /** Found anywhere in the test's name. */
   includeNames: string[];
+  /** Found where a word starts, see excludedNamePattern. */
   excludeNames?: string[];
 }
+
+/**
+ * Postgres pattern for a name to leave out. It counts from the start of a word,
+ * because "Female" contains "male": the female addresses hid every test named
+ * "Female Hormone" or "Female Fertility" when any match counted.
+ */
+export const excludedNamePattern = (name: string): string =>
+  `\\m${name.replace(/[^a-z0-9 ]/gi, " ").trim()}`;
+
+const FEMALE_HORMONES: SlugNameFilter = {
+  canonicals: ["womens-health", "hormones", "fertility"],
+  includeNames: [
+    "female hormone",
+    "women",
+    "oestrogen",
+    "estrogen",
+    "estradiol",
+    "progesterone",
+    "fsh",
+    "lh",
+  ],
+  excludeNames: ["male"],
+};
+
+const FEMALE_FERTILITY: SlugNameFilter = {
+  canonicals: ["fertility", "womens-health"],
+  includeNames: [
+    "female fertility",
+    "amh",
+    "müllerian",
+    "mullerian",
+    "ovarian reserve",
+    "progesterone",
+    "day 3 fertility",
+    "female hormone and fertility",
+    "fertility hormones",
+    "fertility profile",
+  ],
+  excludeNames: ["male", "sperm"],
+};
 
 export const SLUG_TO_NAME_FILTER: Record<string, SlugNameFilter> = {
   menopause: {
@@ -233,56 +299,10 @@ export const SLUG_TO_NAME_FILTER: Record<string, SlugNameFilter> = {
     canonicals: ["womens-health", "hormones"],
     includeNames: ["menopause", "perimenopause", "hrt"],
   },
-  "female-hormones": {
-    canonicals: ["womens-health", "hormones"],
-    includeNames: [
-      "female hormone",
-      "women",
-      "oestrogen",
-      "estrogen",
-      "progesterone",
-      "fsh",
-      "lh",
-    ],
-    excludeNames: ["male hormone"],
-  },
-  "female-hormone-tests": {
-    canonicals: ["womens-health", "hormones"],
-    includeNames: [
-      "female hormone",
-      "women",
-      "oestrogen",
-      "estrogen",
-      "progesterone",
-      "fsh",
-      "lh",
-    ],
-    excludeNames: ["male hormone"],
-  },
-  "female-fertility": {
-    canonicals: ["fertility", "womens-health"],
-    includeNames: [
-      "female fertility",
-      "amh",
-      "ovarian reserve",
-      "female hormone and fertility",
-      "fertility hormones",
-      "fertility profile",
-    ],
-    excludeNames: ["male fertility", "sperm"],
-  },
-  "female-fertility-tests": {
-    canonicals: ["fertility", "womens-health"],
-    includeNames: [
-      "female fertility",
-      "amh",
-      "ovarian reserve",
-      "female hormone and fertility",
-      "fertility hormones",
-      "fertility profile",
-    ],
-    excludeNames: ["male fertility", "sperm"],
-  },
+  "female-hormones": FEMALE_HORMONES,
+  "female-hormone-tests": FEMALE_HORMONES,
+  "female-fertility": FEMALE_FERTILITY,
+  "female-fertility-tests": FEMALE_FERTILITY,
   pcos: {
     canonicals: ["womens-health", "hormones"],
     includeNames: ["pcos", "polycystic"],
@@ -294,7 +314,12 @@ export const SLUG_TO_NAME_FILTER: Record<string, SlugNameFilter> = {
   },
   "male-fertility": {
     canonicals: ["fertility", "mens-health"],
-    includeNames: ["male fertility", "sperm"],
+    includeNames: [
+      "male fertility",
+      "male hormone and fertility",
+      "fertility profile - male",
+      "sperm",
+    ],
     excludeNames: ["female"],
   },
   testosterone: {
@@ -307,14 +332,16 @@ export const SLUG_TO_NAME_FILTER: Record<string, SlugNameFilter> = {
   },
   amh: {
     canonicals: ["fertility", "womens-health"],
-    includeNames: [
-      "amh",
-      "anti-müllerian",
-      "anti-mullerian",
-      "ovarian reserve",
-    ],
+    includeNames: ["amh", "müllerian", "mullerian", "ovarian reserve"],
   },
 };
+
+/**
+ * A canonical_category as unified_provider_tests.category_primary spells it.
+ * The view renames one page: gut.
+ */
+export const viewCategory = (canonical: string): string =>
+  canonical === "gut" ? "gut-health" : canonical;
 
 export function getNameFilterForSlug(slug: string): SlugNameFilter | undefined {
   return SLUG_TO_NAME_FILTER[slug.toLowerCase()];
@@ -324,6 +351,19 @@ export function getCanonicalCategoriesForSlug(
   slug: string,
 ): string[] | undefined {
   return SLUG_TO_CANONICAL_CATEGORIES[slug.toLowerCase()];
+}
+
+/**
+ * PostgREST filter for the listed tests a category address shows, or null when
+ * the slug has no category of its own.
+ */
+export function categoryListingFilter(slug: string): string | null {
+  const canonicals = getCanonicalCategoriesForSlug(slug);
+  if (!canonicals) return null;
+  const own = `canonical_category.in.(${canonicals.join(",")})`;
+  if (!canonicals.includes("hormones")) return own;
+  const names = HORMONE_PANEL_NAMES.map((n) => `test_name.ilike.%${n}%`);
+  return `${own},and(canonical_category.in.(${HORMONE_PANEL_PAGES.join(",")}),or(${names.join(",")}))`;
 }
 
 /**

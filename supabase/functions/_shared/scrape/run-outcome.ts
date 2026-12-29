@@ -1,0 +1,120 @@
+// What one sync run could really read, and the run status that follows.
+//
+// scrape_runs.status decides two things. The delisting job acts only after a
+// "success", and the health check takes "success" and "partial" as signs of
+// life. So the status has to be honest:
+//  - a page that answers 404 or 410 has answered: a few of them are removed
+//    tests, not failures, and the run is still a "success";
+//  - when more than three pages, and more than a quarter, are gone the provider
+//    has probably changed its addresses: the run is "partial";
+//  - any other page that gave nothing makes the run "partial" and is named;
+//  - a run that could not read its source, or read no page, is an "error".
+//
+// Imports nothing, so Deno and Vitest both load it.
+
+export type RunStatus = "success" | "partial" | "error";
+
+export interface RunProblem {
+  message: string;
+  url?: string;
+  test?: string;
+}
+
+const MAX_PROBLEMS = 50;
+const MESSAGE_LENGTH = 300;
+/** This many pages gone is always "a few", however short the run's window is. */
+const FEW_GONE = 3;
+/** Above this share the provider has moved its pages, not removed its tests. */
+const GONE_LIMIT = 0.25;
+
+/** What happens to a listed test whose page is gone, for the review items. */
+export const HIDDEN_LATER =
+  "The listing is hidden after 72 hours, as long as most of the provider's pages still answer.";
+
+export class RunOutcome {
+  private readonly problems: RunProblem[] = [];
+  private problemCount = 0;
+  private readCount = 0;
+  private goneCount = 0;
+  private unreadCount = 0;
+  private sourceFailed = false;
+
+  /** A page or product was read. */
+  read(): void {
+    this.readCount++;
+  }
+
+  /** The provider answered that the page does not exist. */
+  gone(): void {
+    this.goneCount++;
+  }
+
+  /** A page or product that should have been read was not. */
+  unread(problem: RunProblem): void {
+    this.unreadCount++;
+    this.problem(problem);
+  }
+
+  /** Something else went wrong, such as a refused write. */
+  problem(problem: RunProblem): void {
+    this.problemCount++;
+    if (this.problems.length < MAX_PROBLEMS)
+      this.problems.push({
+        ...problem,
+        message: problem.message.slice(0, MESSAGE_LENGTH),
+      });
+  }
+
+  /** The feed, sitemap or stored catalogue could not be read at all. */
+  noSource(message: string): void {
+    this.sourceFailed = true;
+    this.problem({ message });
+  }
+
+  /** Said once, when too many pages are gone to believe each was removed. */
+  private get goneProblem(): RunProblem | null {
+    const asked = this.readCount + this.goneCount + this.unreadCount;
+    return this.goneCount > Math.max(FEW_GONE, asked * GONE_LIMIT)
+      ? {
+          message: `${this.goneCount} of ${asked} pages no longer exist, so the provider may have changed its addresses`,
+        }
+      : null;
+  }
+
+  get status(): RunStatus {
+    if (this.sourceFailed) return "error";
+    if (this.readCount === 0 && this.goneCount + this.unreadCount > 0)
+      return "error";
+    return this.problemCount > 0 || this.goneProblem ? "partial" : "success";
+  }
+
+  /** For scrape_runs.errors: at most 50, the count is in the metadata. */
+  get errors(): RunProblem[] {
+    const { goneProblem } = this;
+    return (
+      goneProblem ? [goneProblem, ...this.problems] : [...this.problems]
+    ).slice(0, MAX_PROBLEMS);
+  }
+
+  /** Merge into scrape_runs.metadata. */
+  metadata(): {
+    pages_read: number;
+    pages_gone: number;
+    pages_unread: number;
+    problem_count: number;
+  } {
+    return {
+      pages_read: this.readCount,
+      pages_gone: this.goneCount,
+      pages_unread: this.unreadCount,
+      problem_count: this.problemCount + (this.goneProblem ? 1 : 0),
+    };
+  }
+}
+
+/** Why a page counts as unread, in plain words. */
+export function unreadReason(status: number): string {
+  return status === 0
+    ? "the page did not answer"
+    : `the page answered HTTP ${status}`;
+}

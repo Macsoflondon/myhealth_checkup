@@ -7,12 +7,6 @@ export interface ProviderFeature {
   description: string;
 }
 
-export interface ProviderSampleOption {
-  icon: "home" | "clinic";
-  title: string;
-  description: string;
-}
-
 export interface ProviderWhyChoose {
   title: string;
   items: Array<{
@@ -22,7 +16,6 @@ export interface ProviderWhyChoose {
 }
 
 export interface ProviderQuickInfo {
-  sampleType: string;
   labProcessing: string;
   resultsDelivery: string;
   supportPhone?: string;
@@ -36,7 +29,6 @@ export interface ProviderConfig {
   turnaround: string;
   badgeText: string;
   features: ProviderFeature[];
-  sampleOptions: ProviderSampleOption[];
   whyChoose: ProviderWhyChoose;
   quickInfo: ProviderQuickInfo;
   ctaText: string;
@@ -72,26 +64,6 @@ export const providerConfigs: Record<string, ProviderConfig> = {
         description: "Medichecks lists free delivery of home kits",
       },
     ],
-    sampleOptions: [
-      {
-        icon: "clinic",
-        title: "Venous draw at a clinic (+£35)",
-        description:
-          "Visit one of Medichecks' national clinic partners for a nurse to take your venous blood sample from a vein in your arm. Instructions on how to book are emailed after order processing.",
-      },
-      {
-        icon: "home",
-        title: "Venous draw at home with a nurse (+£59)",
-        description:
-          "Book a home nurse appointment for a nurse to take your venous blood sample from a vein in your arm at your convenience.",
-      },
-      {
-        icon: "clinic",
-        title: "Self-arrange professional collection (free)",
-        description:
-          "Make an appointment at a phlebotomy clinic to have your venous blood sample taken. You will be responsible for arranging your appointment and any additional fees.",
-      },
-    ],
     whyChoose: {
       title: "About Medichecks",
       items: [
@@ -109,12 +81,11 @@ export const providerConfigs: Record<string, ProviderConfig> = {
         },
         {
           bold: "Collection:",
-          text: "A clinic visit, a home nurse visit or a collection you arrange yourself",
+          text: "A home kit, a partner clinic, a nurse at your home or a blood draw you arrange, depending on the test",
         },
       ],
     },
     quickInfo: {
-      sampleType: "Venous blood sample",
       labProcessing: "UKAS accredited laboratories",
       resultsDelivery: "Medichecks online dashboard with doctor's report",
       supportPhone: "03450 600 600",
@@ -135,8 +106,9 @@ export const providerConfigs: Record<string, ProviderConfig> = {
     badgeText: "Goodbody Clinic Blood Test",
     features: [
       {
-        title: "Professional collection",
-        description: "Trained phlebotomists at all locations",
+        title: "Sample collection",
+        description:
+          "A home kit, a pharmacy clinic or a nurse at your home, depending on the test",
       },
       {
         title: "UKAS accredited",
@@ -151,20 +123,6 @@ export const providerConfigs: Record<string, ProviderConfig> = {
         description: "Pre-booked or walk-in appointments",
       },
     ],
-    sampleOptions: [
-      {
-        icon: "clinic",
-        title: "Pharmacy clinic visit",
-        description:
-          "Professional venous blood collection at Goodbody Clinic pharmacy locations across the UK. Walk-in or pre-booked appointments available.",
-      },
-      {
-        icon: "home",
-        title: "Home nurse visit",
-        description:
-          "A qualified nurse visits your home to collect your blood sample. Available in select areas for an additional fee.",
-      },
-    ],
     whyChoose: {
       title: "About Goodbody Clinic",
       items: [
@@ -174,7 +132,7 @@ export const providerConfigs: Record<string, ProviderConfig> = {
         },
         {
           bold: "Collection:",
-          text: "Trained phlebotomists take a venous blood sample",
+          text: "A home kit, a pharmacy clinic or a nurse at your home, depending on the test",
         },
         {
           bold: "Laboratory:",
@@ -187,7 +145,6 @@ export const providerConfigs: Record<string, ProviderConfig> = {
       ],
     },
     quickInfo: {
-      sampleType: "Venous blood draw",
       labProcessing: "UKAS ISO 15189 accredited",
       resultsDelivery: "Online portal with detailed report",
       supportPhone: "020 7099 6657",
@@ -196,8 +153,7 @@ export const providerConfigs: Record<string, ProviderConfig> = {
     ctaText:
       "Book your test on the Goodbody Clinic website. We check prices and availability against its own pages.",
     ctaButtonText: "Book",
-    aboutText:
-      "blood test panel with a venous blood draw at a Goodbody Clinic pharmacy, analysed in a UKAS-accredited laboratory.",
+    aboutText: "health test panel analysed in a UKAS-accredited laboratory.",
     canonicalBase: "https://myhealthcheckup.co.uk/goodbody",
   },
 
@@ -227,20 +183,6 @@ export const providerConfigs: Record<string, ProviderConfig> = {
         description: "Home finger-prick kits for some tests",
       },
     ],
-    sampleOptions: [
-      {
-        icon: "clinic",
-        title: "Randox Health clinic",
-        description:
-          "Visit a Randox Health clinic, where staff take a venous blood sample.",
-      },
-      {
-        icon: "home",
-        title: "Home collection kit",
-        description:
-          "Some tests offer a home finger-prick kit with prepaid return postage.",
-      },
-    ],
     whyChoose: {
       title: "About Randox Health",
       items: [
@@ -263,7 +205,6 @@ export const providerConfigs: Record<string, ProviderConfig> = {
       ],
     },
     quickInfo: {
-      sampleType: "Venous blood draw",
       labProcessing: "Randox laboratories (ISO certified)",
       resultsDelivery: "Online portal with consultation",
       supportPhone: "0800 2545 130",
@@ -284,8 +225,9 @@ export const providerConfigs: Record<string, ProviderConfig> = {
     badgeText: "Lola Health Blood Test",
     features: [
       {
-        title: "At-home phlebotomy",
-        description: "A phlebotomist takes a venous blood sample at your home",
+        title: "Sample collection",
+        description:
+          "A partner clinic, a phlebotomist at your home, a finger-prick kit or your own blood draw, depending on the test",
       },
       {
         title: "Doctor reviewed",
@@ -300,26 +242,12 @@ export const providerConfigs: Record<string, ProviderConfig> = {
         description: "Results arrive in the Lola Health app",
       },
     ],
-    sampleOptions: [
-      {
-        icon: "home",
-        title: "At-home phlebotomy",
-        description:
-          "A trained phlebotomist visits your home or workplace to take a venous blood sample.",
-      },
-      {
-        icon: "clinic",
-        title: "Partner clinic visit",
-        description:
-          "Visit a Lola Health partner clinic for a venous blood draw if you prefer.",
-      },
-    ],
     whyChoose: {
       title: "About Lola Health",
       items: [
         {
           bold: "Collection:",
-          text: "A trained phlebotomist takes a venous sample at home, not a finger-prick",
+          text: "A partner clinic, a phlebotomist at your home, a finger-prick kit or your own blood draw, depending on the test",
         },
         {
           bold: "Laboratory:",
@@ -336,7 +264,6 @@ export const providerConfigs: Record<string, ProviderConfig> = {
       ],
     },
     quickInfo: {
-      sampleType: "Venous blood (at-home phlebotomy)",
       labProcessing: "UKAS-accredited laboratories (ISO 15189)",
       resultsDelivery: "Lola Health app with doctor insights",
       supportEmail: "support@lolahealth.com",
@@ -345,7 +272,7 @@ export const providerConfigs: Record<string, ProviderConfig> = {
       "Book your test on the Lola Health website. We check prices and availability against its own pages.",
     ctaButtonText: "Book",
     aboutText:
-      "blood test panel with a venous blood draw at home, analysed in a UKAS-accredited laboratory (ISO 15189).",
+      "blood test panel analysed in a UKAS-accredited laboratory (ISO 15189).",
     canonicalBase: "https://myhealthcheckup.co.uk/lola-health",
   },
 
@@ -374,20 +301,6 @@ export const providerConfigs: Record<string, ProviderConfig> = {
         description: "Specialist doctor review available",
       },
     ],
-    sampleOptions: [
-      {
-        icon: "clinic",
-        title: "Harley Street clinic",
-        description:
-          "Visit the London Medical Laboratory clinic on Harley Street for a venous blood draw.",
-      },
-      {
-        icon: "home",
-        title: "Home collection service",
-        description:
-          "A phlebotomist visits your home in Greater London to take your sample.",
-      },
-    ],
     whyChoose: {
       title: "About London Medical Laboratory",
       items: [
@@ -410,7 +323,6 @@ export const providerConfigs: Record<string, ProviderConfig> = {
       ],
     },
     quickInfo: {
-      sampleType: "Venous blood draw",
       labProcessing: "London Medical Laboratory (UKAS)",
       resultsDelivery: "Online portal or email delivery",
       supportPhone: "020 7183 0244",
@@ -449,14 +361,6 @@ export const providerConfigs: Record<string, ProviderConfig> = {
           "Blood tests for general health, hormones, vitamins and more",
       },
     ],
-    sampleOptions: [
-      {
-        icon: "clinic",
-        title: "Clinic visit",
-        description:
-          "Visit a Clinilabs partner clinic, where a trained phlebotomist takes a venous blood sample.",
-      },
-    ],
     whyChoose: {
       title: "About Clinilabs",
       items: [
@@ -479,7 +383,6 @@ export const providerConfigs: Record<string, ProviderConfig> = {
       ],
     },
     quickInfo: {
-      sampleType: "Venous blood draw",
       labProcessing: "ISO 15189 accredited laboratories",
       resultsDelivery: "Secure online portal",
     },
@@ -499,12 +402,12 @@ export const providerConfigs: Record<string, ProviderConfig> = {
     badgeText: "London Health Company Blood Test",
     features: [
       {
-        title: "Professional phlebotomy",
-        description: "Trained phlebotomists take your sample",
+        title: "Home finger-prick kits",
+        description: "Collect your blood sample at home and post it to the lab",
       },
       {
-        title: "London-Based",
-        description: "Clinic locations across London",
+        title: "Kit included",
+        description: "The price of each test includes its home kit",
       },
       {
         title: "Test range",
@@ -516,24 +419,12 @@ export const providerConfigs: Record<string, ProviderConfig> = {
           "London Health Company's typical turnaround; not guaranteed",
       },
     ],
-    sampleOptions: [
-      {
-        icon: "clinic",
-        title: "Clinic visit",
-        description:
-          "Visit a London Health Company clinic, where a trained phlebotomist takes a venous blood sample.",
-      },
-    ],
     whyChoose: {
       title: "About London Health Company",
       items: [
         {
-          bold: "Clinics:",
-          text: "Several clinic locations across London",
-        },
-        {
           bold: "Collection:",
-          text: "Trained phlebotomists take a venous blood sample",
+          text: "A finger-prick kit you use at home and post to the lab",
         },
         {
           bold: "Tests:",
@@ -546,7 +437,6 @@ export const providerConfigs: Record<string, ProviderConfig> = {
       ],
     },
     quickInfo: {
-      sampleType: "Venous blood draw",
       labProcessing: "Accredited laboratory partners",
       resultsDelivery: "Online portal delivery",
     },
@@ -554,7 +444,7 @@ export const providerConfigs: Record<string, ProviderConfig> = {
       "Book your test on the London Health Company website. We check prices and availability against its own pages.",
     ctaButtonText: "Book",
     aboutText:
-      "blood test panel with a venous blood draw at a London Health Company clinic, with results in a secure online portal.",
+      "blood test panel you take at home with a finger-prick kit, with results in a secure online portal.",
     canonicalBase: "https://myhealthcheckup.co.uk/london-health-company",
   },
 
@@ -582,14 +472,6 @@ export const providerConfigs: Record<string, ProviderConfig> = {
         description: "Online results, typically in 2 to 5 working days",
       },
     ],
-    sampleOptions: [
-      {
-        icon: "clinic",
-        title: "Clinic visit",
-        description:
-          "Visit a Medical Diagnosis clinic, where trained staff take a venous blood sample.",
-      },
-    ],
     whyChoose: {
       title: "About Medical Diagnosis",
       items: [
@@ -612,7 +494,6 @@ export const providerConfigs: Record<string, ProviderConfig> = {
       ],
     },
     quickInfo: {
-      sampleType: "Venous blood draw",
       labProcessing: "Accredited laboratory partners",
       resultsDelivery: "Secure online portal",
       supportPhone: "020 3538 0930",
@@ -621,7 +502,7 @@ export const providerConfigs: Record<string, ProviderConfig> = {
       "Book your test on the Medical Diagnosis website. We check prices and availability against its own pages.",
     ctaButtonText: "Book",
     aboutText:
-      "blood test panel with a venous blood draw at a Medical Diagnosis clinic, with results in a secure online portal.",
+      "laboratory test panel from Medical Diagnosis, with results in a secure online portal.",
     canonicalBase: "https://myhealthcheckup.co.uk/medical-diagnosis",
   },
 
@@ -653,20 +534,6 @@ export const providerConfigs: Record<string, ProviderConfig> = {
           "Samples analysed in UKAS ISO 15189 accredited laboratories",
       },
     ],
-    sampleOptions: [
-      {
-        icon: "home",
-        title: "Home finger-prick kit",
-        description:
-          "Collect a small capillary sample at home and post it to the laboratory.",
-      },
-      {
-        icon: "clinic",
-        title: "Partner clinic",
-        description:
-          "EDGE works with CQC-regulated partner clinics. Check booking options on the EDGE website.",
-      },
-    ],
     whyChoose: {
       title: "About EDGE",
       items: [
@@ -689,7 +556,6 @@ export const providerConfigs: Record<string, ProviderConfig> = {
       ],
     },
     quickInfo: {
-      sampleType: "Capillary (finger-prick) home kit",
       labProcessing: "UKAS ISO 15189 accredited laboratory",
       resultsDelivery: "Online results with sports doctor review",
     },

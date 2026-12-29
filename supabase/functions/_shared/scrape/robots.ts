@@ -48,7 +48,10 @@ export async function isAllowedByRobots(url: string): Promise<boolean> {
     let entry = cached;
     if (!entry || Date.now() - entry.fetchedAt > ROBOTS_TTL_MS) {
       try {
-        const res = await fetch(`${origin}/robots.txt`, { redirect: "follow" });
+        const res = await fetch(`${origin}/robots.txt`, {
+          redirect: "follow",
+          signal: AbortSignal.timeout(10_000),
+        });
         if (res.ok) {
           const txt = await res.text();
           const parsed = parseRobots(txt);

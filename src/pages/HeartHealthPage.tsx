@@ -37,7 +37,6 @@ const HeartHealthPage = () => (
       },
     ]}
     breadcrumbs={[{ label: "Home", href: "/" }, { label: "Heart health" }]}
-    compareUrl="/compare?category=heart-health"
   />
 );
 

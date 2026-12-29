@@ -1,21 +1,16 @@
-import type { CollectionFeeType } from "@/lib/comparisonFormat";
-import type { ViewPricing } from "@/lib/viewPricing";
+import type { RouteOffer } from "@/lib/collection-routes";
 import { UniversalTestCard } from "@/components/cards/UniversalTestCard";
 import { fromProviderTest } from "@/lib/universalTestAdapter";
-
-export interface ProviderCollectionOption {
-  method: string;
-  price_modifier?: number;
-  price?: number;
-  note?: string;
-}
 
 export interface ProviderTestCardData {
   id: string;
   provider_id: string;
   test_name: string;
   description?: string | null;
+  /** The provider's price for the test alone. */
   price?: number | null;
+  /** The routes this card covers, cheapest first. Null when not known. */
+  collection_routes: readonly RouteOffer[] | null;
   category?: string | null;
   sample_type?: string | null;
   collection_method?: string | null;
@@ -31,18 +26,10 @@ export interface ProviderTestCardData {
   home_kit_available?: boolean | null;
   clinic_visit_available?: boolean | null;
   turnaround_days_text?: string | null;
-  base_price?: number | null;
-  collection_options?: unknown;
-  total_expected_cost?: number | null;
-  collection_fee_type?: CollectionFeeType | null;
-  collection_fee_amount?: number | null;
-  collection_route_pricing?: ViewPricing["collection_route_pricing"];
-  home_phlebotomy_cost?: number | null;
   reviews?: number | null;
   categoryColor?: string | null;
   badge?: string;
   rating?: number | null;
-  price_from?: boolean;
   markers?: string[] | null;
   compare_selected?: boolean;
   onCompareToggle?: () => void;

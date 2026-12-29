@@ -7,9 +7,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { TestDataTransformer } from "@/services/transformers/testDataTransformer";
 import type { CompareTestData } from "@/services/CompareService";
 import { logger } from "@/lib/logger";
+import { priceRows } from "@/lib/viewPricing";
 import { COMPARE_SELECT } from "@/services/queryBuilders/testQueryBuilder";
 import {
-  getCanonicalCategoriesForSlug,
+  categoryListingFilter,
+  excludedNamePattern,
   getNameFilterForSlug,
 } from "@/constants/categories";
 
@@ -40,16 +42,14 @@ function applyCategoryFilter(
     );
     if (nameFilter.excludeNames) {
       for (const ex of nameFilter.excludeNames) {
-        query = query.not("test_name", "ilike", `%${escapeIlike(ex)}%`);
+        query = query.not("test_name", "imatch", excludedNamePattern(ex));
       }
     }
     return query;
   }
 
-  const canonicals = getCanonicalCategoriesForSlug(category);
-  if (canonicals && canonicals.length > 0) {
-    return query.in("canonical_category", canonicals);
-  }
+  const listed = categoryListingFilter(category);
+  if (listed) return query.or(listed);
 
   const patterns = getCategoryPatterns(category);
   return query.or(patterns.map((p) => `category.ilike.%${p}%`).join(","));
@@ -81,7 +81,9 @@ export function recommendedTestsQueryOptions(
         }
 
         if (popularData && popularData.length >= 4) {
-          return TestDataTransformer.transformMultiple(popularData);
+          return TestDataTransformer.transformMultiple(
+            await priceRows(popularData),
+          );
         }
 
         // Fallback: cheapest matching tests in the category
@@ -97,7 +99,9 @@ export function recommendedTestsQueryOptions(
           await fallbackQuery;
         if (fallbackError) {
           logger.error("Error fetching fallback tests:", fallbackError);
-          return TestDataTransformer.transformMultiple(popularData || []);
+          return TestDataTransformer.transformMultiple(
+            await priceRows(popularData ?? []),
+          );
         }
 
         const allTests = [...(popularData || []), ...(fallbackData || [])];
@@ -115,7 +119,7 @@ export function recommendedTestsQueryOptions(
         });
 
         return TestDataTransformer.transformMultiple(
-          diverseTests.slice(0, limit),
+          await priceRows(diverseTests.slice(0, limit)),
         );
       } catch (error) {
         logger.error("Error in useRecommendedTests:", error);

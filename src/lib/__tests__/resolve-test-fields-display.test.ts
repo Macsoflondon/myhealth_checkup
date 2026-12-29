@@ -6,28 +6,6 @@ import {
   resolveCollection,
   stripCollectionFeeText,
 } from "@/lib/resolve-test-fields";
-import { headerPriceParts } from "@/lib/comparison-header-price";
-
-describe("headerPriceParts", () => {
-  it("Clinilabs FBC shows the total with a blood draw line", () => {
-    const r = headerPriceParts({
-      price: 50,
-      collectionFeeType: "from",
-      collectionFeeAmount: 30,
-    });
-    expect(`£${r.total.toFixed(2)}`).toBe("£80.00");
-    expect(r.breakdown).toBe("Test £50.00 + blood draw from £30");
-  });
-  it("Medichecks FBC self-arranged keeps the test price with no extra line", () => {
-    const r = headerPriceParts({
-      price: 59,
-      collectionFeeType: "self_arranged",
-      collectionFeeAmount: 35,
-    });
-    expect(`£${r.total.toFixed(2)}`).toBe("£59.00");
-    expect(r.breakdown).toBeNull();
-  });
-});
 
 describe("describeBiomarkers", () => {
   it("lists panel entries instead of counting them", () => {

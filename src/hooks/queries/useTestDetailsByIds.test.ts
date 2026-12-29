@@ -55,7 +55,6 @@ describe("test details UUID guard", () => {
       [id]: {
         description: "Provider text",
         biomarkersList: ["HIV"],
-        collectionOptions: null,
       },
     });
     expect(inIds).toHaveBeenCalledWith("id", [id]);

@@ -37,7 +37,6 @@ const GutHealthPage = () => (
       },
     ]}
     breadcrumbs={[{ label: "Home", href: "/" }, { label: "Gut Health" }]}
-    compareUrl="/compare?category=gut-health"
   />
 );
 

@@ -1,16 +1,24 @@
 import { queryOptions } from "@tanstack/react-query";
+import { viewCategory } from "@/constants/categories";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import {
   describeBiomarkers,
   displayTurnaround,
-  parseCollection,
 } from "@/lib/resolve-test-fields";
 import {
   trackedClickHref,
   verifiedProviderUrl,
 } from "@/lib/affiliate/click-redirect";
 import { getProviderDisplayName } from "@/utils/providerRoutes";
+import {
+  otherRoutes,
+  priceHeadline,
+  routeSummary,
+  type PriceHeadline,
+  type RouteOffer,
+} from "@/lib/collection-routes";
+import { priceRows } from "@/lib/viewPricing";
 
 export type EducationalPanel =
   | "general-health"
@@ -23,19 +31,35 @@ export type EducationalPanel =
 export type CatalogueRow =
   Database["public"]["Views"]["unified_provider_tests"]["Row"];
 
+/** A catalogue row with every collection route priced. */
+export type PricedCatalogueRow = CatalogueRow & {
+  collection_routes: readonly RouteOffer[];
+};
+
+const PANELS: readonly EducationalPanel[] = [
+  "general-health",
+  "male-hormones",
+  "female-hormones",
+  "well-woman",
+  "iron-profile",
+  "vitamin-d",
+  "lipid-profile",
+];
+
 export interface EducationalProvider {
   id: string;
   name: string;
   testName: string;
-  price: number | null;
+  /** The cheapest collection route with its whole price. */
+  headline: PriceHeadline;
+  /** Every other route the provider sells. */
+  otherRoutes: readonly RouteOffer[];
   testPrice: number | null;
   turnaround: string;
   biomarkers: number | null;
   biomarkerNames: string[];
   collection: string;
-  locations: string;
   checkedAt: string | null;
-  collectionFee: string;
   reviewFee: string;
   bookingUrl: string;
 }
@@ -115,7 +139,7 @@ export function formatCatalogueMoney(value: number | null): string {
 }
 
 export function selectEducationalProviders(
-  rows: CatalogueRow[],
+  rows: PricedCatalogueRow[],
   panel: EducationalPanel,
 ): EducationalProvider[] {
   const unique = [...new Map(rows.map((row) => [row.id, row])).values()];
@@ -138,42 +162,20 @@ export function selectEducationalProviders(
         )
       )
         return [];
-      const amount = row.collection_fee_amount;
-      const collectionFee =
-        row.collection_fee_type === "none"
-          ? "Included"
-          : amount !== null
-            ? `${row.collection_fee_type === "from" ? "From " : ""}${formatCatalogueMoney(amount)}`
-            : row.collection_fee_note || "Not stated";
       return [
         {
           id: row.id,
           name: getProviderDisplayName(row.provider_id),
           testName: row.test_name,
-          price: row.total_expected_cost,
+          headline: priceHeadline(row),
+          otherRoutes: otherRoutes(row),
           testPrice: row.price,
           turnaround:
             displayTurnaround(row.turnaround_days_text) ?? "Not stated",
           biomarkers: describeBiomarkers(row).count,
           biomarkerNames: catalogueMarkerNames(row.biomarkers_list),
-          collection:
-            row.collection_method || row.sample_type
-              ? parseCollection(row.collection_method || row.sample_type || "")
-                  .label
-              : "Not stated",
-          locations:
-            Array.isArray(row.location_options) && row.location_options.length
-              ? row.location_options
-                  .filter((v): v is string => typeof v === "string")
-                  .join(", ") || "Not stated"
-              : [
-                  row.home_kit_available ? "At home" : "",
-                  row.clinic_visit_available ? "Clinic" : "",
-                ]
-                  .filter(Boolean)
-                  .join(" / ") || "Not stated",
+          collection: routeSummary(row.collection_routes) ?? "Not stated",
           checkedAt: row.price_checked_at ?? row.updated_at,
-          collectionFee,
           reviewFee:
             row.clinical_review_fee === 0
               ? "Included"
@@ -184,23 +186,30 @@ export function selectEducationalProviders(
     })
     .sort(
       (a, b) =>
-        (a.price ?? Infinity) - (b.price ?? Infinity) ||
+        (a.headline.amount ?? Infinity) - (b.headline.amount ?? Infinity) ||
         a.testName.localeCompare(b.testName),
     );
 }
 
 export const educationalCatalogueQuery = queryOptions({
   queryKey: ["educational-test-catalogue"],
-  queryFn: async (): Promise<CatalogueRow[]> => {
+  queryFn: async (): Promise<PricedCatalogueRow[]> => {
     const { data, error } = await supabase
       .from("unified_provider_tests")
       .select(
-        "id,provider_id,test_name,category_primary,biomarkers_list,biomarker_count,total_expected_cost,price,turnaround_days_text,collection_method,sample_type,location_options,clinic_visit_available,home_kit_available,collection_fee_amount,collection_fee_type,collection_fee_note,clinical_review_fee,price_checked_at,updated_at,url,is_addon",
+        "id,provider_id,test_name,category_primary,biomarkers_list,biomarker_count,price,turnaround_days_text,clinical_review_fee,price_checked_at,updated_at,url,is_addon",
       )
       .limit(2000);
     if (error) throw error;
     // Projected public fields are sufficient; unused view fields are not required by selectors.
-    return (data ?? []) as CatalogueRow[];
+    const rows = (data ?? []) as CatalogueRow[];
+    return priceRows(
+      rows.filter(
+        (row) =>
+          !row.is_addon &&
+          PANELS.some((panel) => matchesEducationalPanel(row, panel)),
+      ),
+    );
   },
   staleTime: 5 * 60 * 1000,
 });
@@ -220,16 +229,18 @@ export async function getSimilarCatalogueTests(
   category: string | null,
   currentName?: string,
   currentProvider?: string,
-): Promise<CatalogueRow[]> {
+): Promise<PricedCatalogueRow[]> {
   if (!category) return [];
   const { data, error } = await supabase
     .from("unified_provider_tests")
     .select("*")
-    .eq("category_primary", category)
+    .eq("category_primary", viewCategory(category))
     .order("total_expected_cost", { ascending: true })
     .limit(100);
   if (error) throw error;
-  return [...new Map((data ?? []).map((row) => [row.id, row])).values()]
+  const similar = [
+    ...new Map((data ?? []).map((row) => [row.id, row])).values(),
+  ]
     .filter(
       (row) =>
         row.id &&
@@ -237,4 +248,5 @@ export async function getSimilarCatalogueTests(
         row.test_name?.toLowerCase() !== currentName?.toLowerCase(),
     )
     .slice(0, 3);
+  return priceRows(similar);
 }

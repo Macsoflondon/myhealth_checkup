@@ -7,15 +7,35 @@
 // Auth: ../_shared/mhc-auth.ts accepts only the x-mhc-sync-secret header, compared
 // in constant time against Vault mhc_sync_secret; a ?secret= URL is refused (401).
 // No secret is committed here.
-import { ReviewItems } from "../_shared/scrape/review-items.ts";
+//
+// Run status (../_shared/scrape/run-outcome.ts): a page that answers 404 has
+// answered. Any other page that gave no price makes the run "partial" and is
+// named. A run that read nothing is an "error". Dry runs are not logged.
+import {
+  BiomarkerComparison,
+  ReviewItems,
+  storedMarkers,
+} from "../_shared/scrape/review-items.ts";
+import { loadBiomarkerNames } from "../_shared/scrape/biomarker-names.ts";
+import { fetchPage, isGone } from "../_shared/scrape/page-fetch.ts";
+import {
+  HIDDEN_LATER,
+  RunOutcome,
+  unreadReason,
+} from "../_shared/scrape/run-outcome.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { sameNameKey } from "../_shared/scrape/listing-rules.ts";
 import { normalisedProductPath } from "../_shared/scrape/product-url.ts";
 import { sitemapBatch } from "../_shared/scrape/sitemap-batch.ts";
-import { htmlToText } from "../_shared/scrape/html.ts";
+import { decodeEntities, htmlToText } from "../_shared/scrape/html.ts";
 import { parseMedicalDiagnosisTestsIncluded } from "../_shared/scrape/biomarkerParsers.ts";
 import { checkMhcSyncSecret } from "../_shared/mhc-auth.ts";
 import { turnaroundColumns } from "../_shared/scrape/parseTurnaround.ts";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
+
+const USER_AGENT = "myhealthcheckup-sync/1.0";
+/** No page is requested after this, so the run always gets to its log. */
+const TIME_BUDGET_MS = 100_000;
 
 const PROVIDERS: Record<
   string,
@@ -40,19 +60,21 @@ const PROVIDERS: Record<
 function stripTags(s: string): string {
   return htmlToText(s || "");
 }
-function norm(s: string): string {
-  return (s || "")
+/**
+ * A loose key that chooses which pages are worth reading for a test that may
+ * have moved. It never decides which test a page is.
+ */
+function looseKey(text: string): string {
+  return text
     .toLowerCase()
-    .replace(/&amp;/g, "&")
+    .replace(/['’]/g, "")
     .replace(/[^a-z0-9]+/g, " ")
-    .replace(/\bblood\b|\btest\b|\bprofile\b|\bkit\b|\bmix\b|\bmatch\b/g, " ")
+    .replace(/\b(?:blood|test|profile|kit|mix|match)\b/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
-function slugNorm(url: string): string {
-  const seg = url.replace(/\/+$/, "").split("/").pop() || "";
-  return norm(seg.replace(/-/g, " "));
-}
+const slugKey = (url: string): string =>
+  looseKey(url.replace(/\/+$/, "").split("/").pop() ?? "");
 
 // 2026-09-01, v4: v3's JSON-LD match was picking up this site's generic
 // sitewide Organization/company description ("Medical Diagnosis is a
@@ -104,7 +126,9 @@ function extractOgImage(html: string): string | null {
   return m ? decodeAttr(m[1]) : null;
 }
 function looksLikePageFurniture(s: string): boolean {
-  return /No products in the cart|Recent Posts|Kid&#8217;s Health|-->/i.test(s);
+  return /No products in the cart|Recent Posts|Kid&#8217;s Health|--!?>/i.test(
+    s,
+  );
 }
 function extractDescriptionScraped(
   html: string,
@@ -196,6 +220,43 @@ export function medicalDiagnosisCandidates(
     if (url && path && path !== "/" && !byPath.has(path)) byPath.set(path, url);
   }
   return [...byPath.values()];
+}
+
+/**
+ * Tests whose own address has left the sitemap, by their full name. Only these
+ * may be found by name, and only by the same name in full: "Testosterone"
+ * (£43) used to write its price over "Testosterone Profile" (£142) in every
+ * run, because the words "test" and "profile" did not count.
+ */
+export function medicalDiagnosisMoved<
+  T extends { test_name: string; url: string | null },
+>(
+  active: readonly T[],
+  hidden: readonly T[],
+  sitemapUrls: readonly string[],
+): Map<string, T> {
+  const listed = new Set(sitemapUrls.map(normalisedProductPath));
+  const hasLeft = ({ url }: T) => {
+    const path = normalisedProductPath(url);
+    return !path || path === "/" || !listed.has(path);
+  };
+  const activeNames = active.map((test) => sameNameKey(test.test_name));
+  const moved = new Map<string, T>();
+  active.forEach((test, index) => {
+    const name = activeNames[index] ?? "";
+    // A name two tests share says nothing about which one moved.
+    if (
+      hasLeft(test) &&
+      activeNames.indexOf(name) === activeNames.lastIndexOf(name)
+    )
+      moved.set(name, test);
+  });
+  for (const test of hidden) {
+    const name = sameNameKey(test.test_name);
+    if (hasLeft(test) && !activeNames.includes(name) && !moved.has(name))
+      moved.set(name, test);
+  }
+  return moved;
 }
 
 export function automaticRelistIds(
@@ -303,21 +364,14 @@ async function getUrls(cfg: {
   const urls: string[] = [];
   let fetchFailures = 0;
   for (const sm of cfg.sitemaps) {
-    try {
-      const r = await fetch(sm, {
-        headers: { "User-Agent": "myhealthcheckup-sync/1.0" },
-      });
-      if (!r.ok) {
-        fetchFailures++;
-        continue;
-      }
-      const xml = await r.text();
-      for (const m of xml.matchAll(/<loc>([^<]+)<\/loc>/gi)) {
-        const url = m[1].trim();
-        if (cfg.urlMatch.test(url) && !cfg.urlExclude.test(url)) urls.push(url);
-      }
-    } catch (_e) {
+    const sitemap = await fetchPage(sm, USER_AGENT);
+    if (sitemap.status !== 200) {
       fetchFailures++;
+      continue;
+    }
+    for (const m of sitemap.text.matchAll(/<loc>([^<]+)<\/loc>/gi)) {
+      const url = m[1].trim();
+      if (cfg.urlMatch.test(url) && !cfg.urlExclude.test(url)) urls.push(url);
     }
   }
   return {
@@ -329,415 +383,456 @@ async function getUrls(cfg: {
 
 Deno.serve(
   withInvocationLog("mhc-page-scrape", async (req) => {
-  const u = new URL(req.url);
-  const databaseUrl = Deno.env.get("SUPABASE_URL");
-  const databaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!databaseUrl || !databaseKey)
-    return new Response("service unavailable", { status: 503 });
-  const supabase = createClient(databaseUrl, databaseKey);
-  const auth = await checkMhcSyncSecret(req, supabase, "mhc-page-scrape");
-  if (!auth.ok) return new Response("unauthorized", { status: 401 });
-  const startedAt = new Date().toISOString();
-  const providerId = u.searchParams.get("provider") || "";
-  const dry = u.searchParams.get("dry") === "1";
-  const urlsOnly = u.searchParams.get("urls_only") === "1";
-  const offset = parseInt(u.searchParams.get("offset") || "0", 10);
-  const limit = parseInt(u.searchParams.get("limit") || "25", 10);
-  const cfg = PROVIDERS[providerId];
-  if (!cfg)
-    return new Response(
-      JSON.stringify({ ok: false, error: "unknown provider" }),
-      { status: 400, headers: { "content-type": "application/json" } },
-    );
-  if (
-    !Number.isSafeInteger(offset) ||
-    offset < 0 ||
-    !Number.isSafeInteger(limit) ||
-    limit <= 0 ||
-    Math.floor(offset / limit) >= cfg.batchCount
-  )
-    return new Response(
-      JSON.stringify({ ok: false, error: "invalid batch position" }),
-      {
-        status: 400,
-        headers: { "content-type": "application/json" },
-      },
-    );
-  const { data: rows, error: rowsError } = await supabase
-    .from("provider_tests")
-    .select(
-      "id, test_name, biomarker_count, biomarkers_list, clinic_phlebotomy_cost, image_url, url, price, is_active, in_stock",
+    const u = new URL(req.url);
+    const databaseUrl = Deno.env.get("SUPABASE_URL");
+    const databaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!databaseUrl || !databaseKey)
+      return new Response("service unavailable", { status: 503 });
+    const supabase = createClient(databaseUrl, databaseKey);
+    const auth = await checkMhcSyncSecret(req, supabase, "mhc-page-scrape");
+    if (!auth.ok) return new Response("unauthorized", { status: 401 });
+    const startedAt = new Date().toISOString();
+    const providerId = u.searchParams.get("provider") || "";
+    const dry = u.searchParams.get("dry") === "1";
+    const urlsOnly = u.searchParams.get("urls_only") === "1";
+    const offset = parseInt(u.searchParams.get("offset") || "0", 10);
+    const limit = parseInt(u.searchParams.get("limit") || "25", 10);
+    const cfg = PROVIDERS[providerId];
+    if (!cfg)
+      return new Response(
+        JSON.stringify({ ok: false, error: "unknown provider" }),
+        { status: 400, headers: { "content-type": "application/json" } },
+      );
+    if (
+      !Number.isSafeInteger(offset) ||
+      offset < 0 ||
+      !Number.isSafeInteger(limit) ||
+      limit <= 0 ||
+      Math.floor(offset / limit) >= cfg.batchCount
     )
-    .eq("provider_id", providerId)
-    .eq("is_active", true);
-  const runErrors: { url?: string; message: string }[] = [];
-  // Biomarker list differences are for review, not failures (review-items.ts).
-  const review = new ReviewItems();
-  if (rowsError)
-    runErrors.push({ message: `catalogue read failed: ${rowsError.message}` });
-  const { data: autoChanges, error: autoError } = await supabase
-    .from("product_change_log")
-    .select("provider_test_id, change_type, created_at")
-    .eq("provider_id", providerId)
-    .eq("change_type", "delisted_auto")
-    .gte("created_at", new Date(Date.now() - 14 * 86400000).toISOString());
-  const autoIds = [
-    ...new Set((autoChanges ?? []).map((c) => String(c.provider_test_id))),
-  ];
-  const { data: manualChanges, error: manualError } = autoIds.length
-    ? await supabase
-        .from("product_change_log")
-        .select("provider_test_id, change_type, created_at")
-        .eq("provider_id", providerId)
-        .eq("change_type", "delisted_manual")
-        .in("provider_test_id", autoIds)
-    : { data: [], error: null };
-  const relistIds = automaticRelistIds(
-    [...(autoChanges ?? []), ...(manualChanges ?? [])],
-    Date.now(),
-  );
-  const { data: hiddenRows, error: hiddenError } =
-    relistIds.size && !autoError && !manualError
+      return new Response(
+        JSON.stringify({ ok: false, error: "invalid batch position" }),
+        {
+          status: 400,
+          headers: { "content-type": "application/json" },
+        },
+      );
+    const { data: rows, error: rowsError } = await supabase
+      .from("provider_tests")
+      .select(
+        "id, test_name, biomarker_count, biomarkers_list, clinic_phlebotomy_cost, image_url, url, price, is_active, in_stock",
+      )
+      .eq("provider_id", providerId)
+      .eq("is_active", true);
+    const outcome = new RunOutcome();
+    // Biomarker list differences are for review, not failures (review-items.ts).
+    const review = new ReviewItems();
+    if (rowsError)
+      outcome.noSource(`catalogue read failed: ${rowsError.message}`);
+    const { data: autoChanges, error: autoError } = await supabase
+      .from("product_change_log")
+      .select("provider_test_id, change_type, created_at")
+      .eq("provider_id", providerId)
+      .eq("change_type", "delisted_auto")
+      .gte("created_at", new Date(Date.now() - 14 * 86400000).toISOString());
+    const autoIds = [
+      ...new Set((autoChanges ?? []).map((c) => String(c.provider_test_id))),
+    ];
+    const { data: manualChanges, error: manualError } = autoIds.length
       ? await supabase
-          .from("provider_tests")
-          .select(
-            "id, test_name, biomarker_count, biomarkers_list, clinic_phlebotomy_cost, image_url, url, price, is_active, in_stock",
-          )
+          .from("product_change_log")
+          .select("provider_test_id, change_type, created_at")
           .eq("provider_id", providerId)
-          .eq("is_active", false)
-          .in("id", [...relistIds])
+          .eq("change_type", "delisted_manual")
+          .in("provider_test_id", autoIds)
       : { data: [], error: null };
-  for (const error of [autoError, manualError, hiddenError]) {
-    if (error)
-      runErrors.push({ message: "automatic re-list catalogue read failed" });
-  }
-  type CatalogueRow = {
-    id: string;
-    test_name: string;
-    biomarker_count: number | null;
-    biomarkers_list: string[] | null;
-    clinic_phlebotomy_cost: number | null;
-    image_url: string | null;
-    url: string | null;
-    price: number | null;
-    is_active: boolean;
-    in_stock?: boolean | null;
-  };
-  const byNorm = new Map<string, CatalogueRow>();
-  const byPath = new Map<string, CatalogueRow>();
-  for (const r of (rows || []) as CatalogueRow[]) {
-    byNorm.set(norm(r.test_name), r);
-    const path = normalisedProductPath(r.url);
-    if (path) byPath.set(path, r);
-  }
-  // Active identities win over older hidden duplicate rows sharing their URL.
-  for (const r of (hiddenRows ?? []) as CatalogueRow[]) {
-    if (!relistIds.has(r.id)) continue;
-    const path = normalisedProductPath(r.url);
-    if (!path || byPath.has(path)) continue;
-    byPath.set(path, r);
-    if (!byNorm.has(norm(r.test_name))) byNorm.set(norm(r.test_name), r);
-  }
-  const keySet = new Set([...byNorm.keys()].filter((k) => k.length > 2));
-  const {
-    urls: sitemapUrls,
-    fetchFailures,
-    sitemapsTried,
-  } = await getUrls(cfg);
-  const sitemapFullyFailed =
-    sitemapsTried > 0 && fetchFailures === sitemapsTried;
-  const matchedUrls = sitemapUrls.filter(
-    (url) =>
-      byPath.has(normalisedProductPath(url) ?? "") || keySet.has(slugNorm(url)),
-  );
-  const {
-    orderedUrls: allUrls,
-    slice,
-    batchIndex,
-    batchCount,
-    sliceSize,
-  } = sitemapBatch(
-    medicalDiagnosisCandidates(
-      matchedUrls,
-      [...byPath.values()].map((r) => r.url),
-    ),
-    offset,
-    limit,
-    cfg.batchCount,
-  );
-  const batchMetadata = {
-    batch_index: batchIndex,
-    batch_count: batchCount,
-    slice_size: sliceSize,
-  };
-  if (urlsOnly)
+    const relistIds = automaticRelistIds(
+      [...(autoChanges ?? []), ...(manualChanges ?? [])],
+      Date.now(),
+    );
+    const { data: hiddenRows, error: hiddenError } =
+      relistIds.size && !autoError && !manualError
+        ? await supabase
+            .from("provider_tests")
+            .select(
+              "id, test_name, biomarker_count, biomarkers_list, clinic_phlebotomy_cost, image_url, url, price, is_active, in_stock",
+            )
+            .eq("provider_id", providerId)
+            .eq("is_active", false)
+            .in("id", [...relistIds])
+        : { data: [], error: null };
+    for (const error of [autoError, manualError, hiddenError]) {
+      if (error)
+        outcome.problem({ message: "automatic re-list catalogue read failed" });
+    }
+    type CatalogueRow = {
+      id: string;
+      test_name: string;
+      biomarker_count: number | null;
+      biomarkers_list: string[] | null;
+      clinic_phlebotomy_cost: number | null;
+      image_url: string | null;
+      url: string | null;
+      price: number | null;
+      is_active: boolean;
+      in_stock?: boolean | null;
+    };
+    const active = (rows ?? []) as CatalogueRow[];
+    const hidden = ((hiddenRows ?? []) as CatalogueRow[]).filter((r) =>
+      relistIds.has(r.id),
+    );
+    // The address decides which test a page is. Active identities win over
+    // older hidden duplicate rows sharing their URL.
+    const byPath = new Map<string, CatalogueRow>();
+    for (const r of active) {
+      const path = normalisedProductPath(r.url);
+      if (path && path !== "/") byPath.set(path, r);
+    }
+    for (const r of hidden) {
+      const path = normalisedProductPath(r.url);
+      if (path && path !== "/" && !byPath.has(path)) byPath.set(path, r);
+    }
+    const {
+      urls: sitemapUrls,
+      fetchFailures,
+      sitemapsTried,
+    } = await getUrls(cfg);
+    if (fetchFailures === sitemapsTried)
+      outcome.noSource("sitemap fetch failed for all configured sitemaps");
+    else if (fetchFailures > 0)
+      outcome.problem({
+        message: `${fetchFailures} of ${sitemapsTried} sitemaps could not be read`,
+      });
+    // An address missing from a sitemap that was not read has not left it.
+    const moved =
+      fetchFailures === 0
+        ? medicalDiagnosisMoved(active, hidden, sitemapUrls)
+        : new Map<string, CatalogueRow>();
+    const movedKeys = new Set(
+      [...moved.values()]
+        .map((r) => looseKey(r.test_name))
+        .filter((key) => key.length > 2),
+    );
+    const matchedUrls = sitemapUrls.filter(
+      (url) =>
+        byPath.has(normalisedProductPath(url) ?? "") ||
+        movedKeys.has(slugKey(url)),
+    );
+    const {
+      orderedUrls: allUrls,
+      slice,
+      batchIndex,
+      batchCount,
+      sliceSize,
+    } = sitemapBatch(
+      medicalDiagnosisCandidates(
+        matchedUrls,
+        [...byPath.values()].map((r) => r.url),
+      ),
+      offset,
+      limit,
+      cfg.batchCount,
+    );
+    const batchMetadata = {
+      batch_index: batchIndex,
+      batch_count: batchCount,
+      slice_size: sliceSize,
+    };
+    if (urlsOnly)
+      return new Response(
+        JSON.stringify(
+          {
+            ok: true,
+            matched_urls: allUrls.length,
+            ...batchMetadata,
+            db_active: rows?.length || 0,
+            sitemap_fetch_failures: fetchFailures,
+            sample_urls: allUrls.slice(0, 15),
+          },
+          null,
+          2,
+        ),
+        { headers: { "content-type": "application/json" } },
+      );
+    const check = new BiomarkerComparison(
+      review,
+      await loadBiomarkerNames(supabase),
+      batchIndex + 1,
+    );
+    const results: Record<string, unknown>[] = [];
+    let written = 0,
+      relisted = 0,
+      matched = 0,
+      outOfStock = 0,
+      nameSkips = 0,
+      reached = 0;
+    const deadline = Date.now() + TIME_BUDGET_MS;
+    for (const url of slice) {
+      if (Date.now() >= deadline) break;
+      reached++;
+      const stored = byPath.get(normalisedProductPath(url) ?? "");
+      const about = {
+        url,
+        ...(stored ? { test_id: stored.id, test_name: stored.test_name } : {}),
+      };
+      /** A listed test whose list this run could not compare, and why. */
+      const notCompared = (reason: string) => {
+        if (stored?.is_active) check.notCompared(stored, reason);
+      };
+      const page = await fetchPage(url, USER_AGENT);
+      if (isGone(page.status)) {
+        outcome.gone();
+        notCompared("the page no longer exists");
+        if (stored?.is_active)
+          review.add({
+            kind: "listing",
+            message: `The provider's page no longer exists. ${HIDDEN_LATER}`,
+            ...about,
+          });
+        continue;
+      }
+      if (page.status !== 200) {
+        outcome.unread({ url, message: unreadReason(page.status) });
+        notCompared(unreadReason(page.status));
+        continue;
+      }
+      const html = page.text;
+      const p = parsePage(html);
+      const soldOut = medicalDiagnosisOutOfStock(html);
+      if (soldOut) {
+        review.add({ kind: "stock", message: OUT_OF_STOCK_REASON, ...about });
+        outOfStock++;
+      }
+      if (
+        !medicalDiagnosisProductPage(html, page.finalUrl) ||
+        p.price === null
+      ) {
+        // Out of stock is an expected provider state, not a sync failure: it
+        // goes to review_items and never makes the run partial. Only in_stock
+        // is written; price, validation dates and is_active are left alone, so
+        // the 72-hour stale rule (reconcile_delisted_provider_tests) still
+        // delists the row if this persists.
+        if (soldOut) {
+          outcome.read();
+          notCompared(OUT_OF_STOCK_REASON);
+          if (stored && stored.in_stock !== false && !dry) {
+            const { error: stockError } = await supabase
+              .from("provider_tests")
+              .update({ in_stock: false })
+              .eq("id", stored.id)
+              .eq("provider_id", providerId);
+            if (stockError)
+              outcome.problem({ url, message: "stock status write failed" });
+          }
+          continue;
+        }
+        outcome.unread({ url, message: "price not readable" });
+        notCompared("price not readable");
+        continue;
+      }
+      if (!p.name || p.name.includes("[PARAM]")) {
+        nameSkips++;
+        outcome.unread({ url, message: "no test name on the page" });
+        notCompared("no test name on the page");
+        continue;
+      }
+      outcome.read();
+      const name = sameNameKey(decodeEntities(p.name));
+      const row = stored ?? moved.get(name);
+      if (!row) continue;
+      if (!stored) {
+        // Found, so no other page of this run can claim the same test.
+        moved.delete(name);
+        review.add({
+          kind: "listing",
+          message:
+            "The provider moved this test to a new address. We followed it.",
+          url,
+          test_id: row.id,
+          test_name: row.test_name,
+        });
+      }
+      matched++;
+      if (results.length < 8)
+        results.push({
+          url,
+          db_name: row.test_name,
+          price: p.price,
+          biomarkers: p.bios.length,
+          turnaround: p.taText,
+          sample: p.sample,
+          sample_bios: p.bios.slice(0, 6),
+          has_description: !!p.descriptionScraped,
+        });
+      const compared = check.compare(row, {
+        list: p.bios.length > 0 ? p.bios : null,
+        count: null,
+        reason: "the page does not itemise what is measured",
+      });
+      if (!dry) {
+        const upd: Record<string, unknown> = {
+          url,
+          scrape_source_url: url,
+          url_verified: true,
+          last_validated_at: new Date().toISOString(),
+          scraped_at: new Date().toISOString(),
+        };
+        if (!row.is_active) {
+          // Re-check manual exclusions immediately before restoring an inactive row.
+          const { data: manual, error: manualCheckError } = await supabase
+            .from("product_change_log")
+            .select("id")
+            .eq("provider_id", providerId)
+            .eq("provider_test_id", row.id)
+            .eq("change_type", "delisted_manual")
+            .limit(1);
+          if (manualCheckError || manual?.length || !relistIds.has(row.id))
+            continue;
+          upd.is_active = true;
+          upd.data_status = "partial";
+        }
+        if (p.price && p.price > 0) {
+          // Keep the stored clinic fee in the comparable total.
+          const clinicFee =
+            Number(row.clinic_phlebotomy_cost) > 0
+              ? Number(row.clinic_phlebotomy_cost)
+              : 0;
+          upd.price = p.price;
+          upd.base_price = p.price;
+          upd.total_expected_cost = p.price + clinicFee;
+          upd.price_not_stated = false;
+        }
+        upd.in_stock = !soldOut;
+        if (compared.outcome === "fill") {
+          upd.biomarker_count = compared.list.length;
+          upd.biomarkers_list = compared.list;
+          upd.biomarkers_not_stated = false;
+        } else if (storedMarkers(row.biomarkers_list).length === 0) {
+          // Page publishes no itemised list (e.g. Sputum, Stool Culture /
+          // Bacteria PCR). Never invent names; flag it instead. An existing
+          // list is left untouched.
+          upd.biomarkers_not_stated = true;
+        }
+        if (p.taText) {
+          upd.turnaround_days_text = p.taText;
+          upd.turnaround_days = p.taDays;
+          upd.turnaround_hours = p.taHours;
+          upd.turnaround_not_stated = false;
+          Object.assign(upd, turnaroundColumns(p.taText) ?? {});
+        }
+        if (p.sample) upd.sample_type = p.sample;
+        // The provider's og:image is often a dead link; store it only if it loads.
+        if (p.imageUrl && !row.image_url) {
+          try {
+            const head = await fetch(p.imageUrl, {
+              method: "HEAD",
+              signal: AbortSignal.timeout(10_000),
+            });
+            if (head.ok) upd.image_url = p.imageUrl;
+          } catch {
+            // Unreachable image: leave image_url empty so the neutral fallback shows.
+          }
+        }
+        if (p.descriptionScraped) {
+          upd.description_scraped = p.descriptionScraped;
+          upd.description = p.descriptionScraped;
+          upd.description_source = "scraped_verbatim";
+          upd.description_generated_at = new Date().toISOString();
+        }
+        const { data: updatedRows, error } = await supabase
+          .from("provider_tests")
+          .update(upd)
+          .eq("id", row.id)
+          .eq("is_active", row.is_active)
+          .select("id");
+        if (!error && updatedRows?.length) {
+          written++;
+          if (!row.is_active) {
+            relisted++;
+            const { error: logError } = await supabase
+              .from("product_change_log")
+              .insert({
+                provider_test_id: row.id,
+                provider_id: providerId,
+                change_type: "relisted_auto",
+                old_value: { is_active: false, price: row.price },
+                new_value: { is_active: true, price: p.price, url },
+                changed_by: "mhc-page-scrape",
+              });
+            if (logError)
+              outcome.problem({
+                url,
+                message: "automatic re-list audit write failed",
+              });
+          }
+        } else if (error) outcome.problem({ url, message: error.message });
+      }
+    }
+    if (reached < slice.length)
+      outcome.unread({
+        message: `${slice.length - reached} of ${slice.length} pages were not read in time`,
+      });
+    if (allUrls.length === 0 && !rowsError)
+      outcome.noSource("no product page matches a listed test");
+    if (!dry) {
+      // Logging must never block the answer.
+      const { error: logError } = await supabase.from("scrape_runs").insert({
+        provider_id: providerId,
+        scraper_function: "mhc-page-scrape",
+        started_at: startedAt,
+        finished_at: new Date().toISOString(),
+        status: outcome.status,
+        tests_seen: matched,
+        tests_new: 0,
+        tests_updated: written,
+        tests_deactivated: 0,
+        tests_unchanged: Math.max(0, matched - written),
+        errors: outcome.errors,
+        metadata: {
+          ...batchMetadata,
+          matched_urls: allUrls.length,
+          offset,
+          limit,
+          matched,
+          relisted,
+          out_of_stock: outOfStock,
+          name_extraction_failures: nameSkips,
+          sitemap_fetch_failures: fetchFailures,
+          sitemaps_tried: sitemapsTried,
+          ...outcome.metadata(),
+          ...check.metadata(),
+          ...review.metadata(),
+        },
+      });
+      if (logError) console.error("[mhc-page-scrape] run log write failed");
+    }
     return new Response(
       JSON.stringify(
         {
-          ok: true,
+          ok: outcome.status !== "error",
+          provider: providerId,
+          dry,
           matched_urls: allUrls.length,
           ...batchMetadata,
-          db_active: rows?.length || 0,
+          offset,
+          limit,
+          processed: slice.length,
+          matched,
+          written,
+          relisted,
+          out_of_stock: outOfStock,
+          status: outcome.status,
+          errors: outcome.errors,
+          ...outcome.metadata(),
+          ...check.metadata(),
+          ...review.metadata(),
           sitemap_fetch_failures: fetchFailures,
-          sample_urls: allUrls.slice(0, 15),
+          sample: results,
         },
         null,
         2,
       ),
       { headers: { "content-type": "application/json" } },
     );
-  const results: Record<string, unknown>[] = [];
-  let written = 0,
-    relisted = 0,
-    matched = 0,
-    outOfStock = 0,
-    nameSkips = 0;
-  for (const url of slice) {
-    let html = "";
-    let finalUrl = url;
-    try {
-      const r = await fetch(url, {
-        headers: { "User-Agent": "myhealthcheckup-sync/1.0" },
-      });
-      if (!r.ok) {
-        runErrors.push({ url, message: `HTTP ${r.status}` });
-        continue;
-      }
-      html = await r.text();
-      finalUrl = r.url || url;
-    } catch (e) {
-      runErrors.push({
-        url,
-        message: e instanceof Error ? e.message : String(e),
-      });
-      continue;
-    }
-    const p = parsePage(html);
-    if (!medicalDiagnosisProductPage(html, finalUrl) || p.price === null) {
-      // Out of stock is an expected provider state, not a sync failure: it
-      // goes to review_items and never makes the run partial. Only in_stock
-      // is written; price, validation dates and is_active are left alone, so
-      // the 72-hour stale rule (reconcile_delisted_provider_tests) still
-      // delists the row if this persists.
-      if (medicalDiagnosisOutOfStock(html)) {
-        review.add({ url, message: OUT_OF_STOCK_REASON });
-        outOfStock++;
-        const stocked =
-          byPath.get(normalisedProductPath(url) ?? "") ||
-          byNorm.get(slugNorm(url));
-        if (stocked && stocked.in_stock !== false && !dry) {
-          const { error: stockError } = await supabase
-            .from("provider_tests")
-            .update({ in_stock: false })
-            .eq("id", stocked.id)
-            .eq("provider_id", providerId);
-          if (stockError)
-            runErrors.push({ url, message: "stock status write failed" });
-        }
-        continue;
-      }
-      runErrors.push({ url, message: "price not readable" });
-      continue;
-    }
-    if (!p.name || p.name.includes("[PARAM]")) {
-      nameSkips++;
-      continue;
-    }
-    const row =
-      byPath.get(normalisedProductPath(url) ?? "") ||
-      byNorm.get(slugNorm(url)) ||
-      byNorm.get(norm(p.name));
-    if (!row) continue;
-    matched++;
-    if (results.length < 8)
-      results.push({
-        url,
-        db_name: row.test_name,
-        price: p.price,
-        biomarkers: p.bios.length,
-        turnaround: p.taText,
-        sample: p.sample,
-        sample_bios: p.bios.slice(0, 6),
-        has_description: !!p.descriptionScraped,
-      });
-    if (!dry) {
-      const upd: Record<string, unknown> = {
-        url,
-        scrape_source_url: url,
-        url_verified: true,
-        last_validated_at: new Date().toISOString(),
-        scraped_at: new Date().toISOString(),
-      };
-      if (!row.is_active) {
-        // Re-check manual exclusions immediately before restoring an inactive row.
-        const { data: manual, error: manualCheckError } = await supabase
-          .from("product_change_log")
-          .select("id")
-          .eq("provider_id", providerId)
-          .eq("provider_test_id", row.id)
-          .eq("change_type", "delisted_manual")
-          .limit(1);
-        if (manualCheckError || manual?.length || !relistIds.has(row.id))
-          continue;
-        upd.is_active = true;
-        upd.data_status = "partial";
-      }
-      if (p.price && p.price > 0) {
-        // Keep the stored clinic fee in the comparable total.
-        const clinicFee =
-          Number(row.clinic_phlebotomy_cost) > 0
-            ? Number(row.clinic_phlebotomy_cost)
-            : 0;
-        upd.price = p.price;
-        upd.base_price = p.price;
-        upd.total_expected_cost = p.price + clinicFee;
-        upd.price_not_stated = false;
-      }
-      const hasStoredList =
-        Array.isArray(row.biomarkers_list) && row.biomarkers_list.length > 0;
-      if (p.bios.length > 0 && !hasStoredList) {
-        upd.biomarker_count = p.bios.length;
-        upd.biomarkers_list = p.bios;
-        upd.biomarkers_not_stated = false;
-      } else if (
-        p.bios.length > 0 &&
-        JSON.stringify(p.bios) !== JSON.stringify(row.biomarkers_list)
-      ) {
-        // Never overwrite a stored list; report the difference instead.
-        review.add({
-          url,
-          message: `biomarker list differs from stored list (${p.bios.length} vs ${row.biomarkers_list?.length ?? 0}); not written`,
-        });
-      } else if (
-        !Array.isArray(row.biomarkers_list) ||
-        row.biomarkers_list.length === 0
-      ) {
-        // Page publishes no itemised list (e.g. Sputum, Stool Culture /
-        // Bacteria PCR). Never invent names; flag it instead. An existing
-        // list is left untouched.
-        upd.biomarkers_not_stated = true;
-      }
-      if (p.taText) {
-        upd.turnaround_days_text = p.taText;
-        upd.turnaround_days = p.taDays;
-        upd.turnaround_hours = p.taHours;
-        upd.turnaround_not_stated = false;
-        Object.assign(upd, turnaroundColumns(p.taText) ?? {});
-      }
-      if (p.sample) upd.sample_type = p.sample;
-      // The provider's og:image is often a dead link; store it only if it loads.
-      if (p.imageUrl && !row.image_url) {
-        try {
-          const head = await fetch(p.imageUrl, { method: "HEAD" });
-          if (head.ok) upd.image_url = p.imageUrl;
-        } catch {
-          // Unreachable image: leave image_url empty so the neutral fallback shows.
-        }
-      }
-      if (p.descriptionScraped) {
-        upd.description_scraped = p.descriptionScraped;
-        upd.description = p.descriptionScraped;
-        upd.description_source = "scraped_verbatim";
-        upd.description_generated_at = new Date().toISOString();
-      }
-      const { data: updatedRows, error } = await supabase
-        .from("provider_tests")
-        .update(upd)
-        .eq("id", row.id)
-        .eq("is_active", row.is_active)
-        .select("id");
-      if (!error && updatedRows?.length) {
-        written++;
-        if (!row.is_active) {
-          relisted++;
-          const { error: logError } = await supabase
-            .from("product_change_log")
-            .insert({
-              provider_test_id: row.id,
-              provider_id: providerId,
-              change_type: "relisted_auto",
-              old_value: { is_active: false, price: row.price },
-              new_value: { is_active: true, price: p.price, url },
-              changed_by: "mhc-page-scrape",
-            });
-          if (logError)
-            runErrors.push({
-              url,
-              message: "automatic re-list audit write failed",
-            });
-        }
-      } else if (error) runErrors.push({ url, message: error.message });
-    }
-  }
-  const runStatus =
-    sitemapFullyFailed || rowsError
-      ? "error"
-      : runErrors.length > 0 ||
-          (slice.length > 0 && nameSkips > slice.length / 2)
-        ? "partial"
-        : "success";
-  try {
-    await supabase.from("scrape_runs").insert({
-      provider_id: providerId,
-      scraper_function: "mhc-page-scrape",
-      started_at: startedAt,
-      finished_at: new Date().toISOString(),
-      status: runStatus,
-      tests_seen: slice.length,
-      tests_new: 0,
-      tests_updated: written,
-      tests_deactivated: 0,
-      tests_unchanged: Math.max(0, matched - written),
-      errors: [
-        ...(sitemapFullyFailed
-          ? [{ message: "sitemap fetch failed for all configured sitemaps" }]
-          : []),
-        ...runErrors,
-      ],
-      metadata: {
-        ...batchMetadata,
-        matched_urls: allUrls.length,
-        offset,
-        limit,
-        matched,
-        relisted,
-        out_of_stock: outOfStock,
-        dry,
-        name_extraction_failures: nameSkips,
-        sitemap_fetch_failures: fetchFailures,
-        sitemaps_tried: sitemapsTried,
-        ...review.metadata(),
-      },
-    });
-  } catch (_e) {
-    /* logging must never block the scrape response */
-  }
-  return new Response(
-    JSON.stringify(
-      {
-        ok: true,
-        provider: providerId,
-        dry,
-        matched_urls: allUrls.length,
-        ...batchMetadata,
-        offset,
-        limit,
-        processed: slice.length,
-        matched,
-        written,
-        relisted,
-        out_of_stock: outOfStock,
-        status: runStatus,
-        errors: runErrors,
-        review_items: review.metadata().review_items,
-        review_count: review.count,
-        sitemap_fetch_failures: fetchFailures,
-        sample: results,
-      },
-      null,
-      2,
-    ),
-    { headers: { "content-type": "application/json" } },
-  );
   }),
 );

@@ -1,8 +1,7 @@
 import type { UniversalTestData } from "@/components/cards/UniversalTestCard";
-import type { AtHomeTest } from "@/hooks/queries/useAtHomeTests";
 import type { ProviderTestCardData } from "@/components/providers/ProviderTestCard";
 import type { CategoryTestItem } from "@/components/category/CategoryPageLayout";
-import type { CollectionVariant } from "@/lib/collectionVariants";
+import type { RouteOffer } from "@/lib/collection-routes";
 import { categoryMenuIconFor } from "@/components/header/menuIcons";
 import { mentionsHomeSample } from "@/lib/sampleType";
 import { isTestAddon } from "@/lib/test-addon-status";
@@ -17,37 +16,6 @@ const textSuggestsHome = (text?: string | null): boolean =>
   ) || mentionsHomeSample(text);
 const textSuggestsClinic = (text?: string | null): boolean =>
   /clinic|venous|in-person/i.test(text ?? "");
-
-/** Adapter: AtHomeTest (provider_tests row) → UniversalTestData */
-export function fromAtHomeTest(t: AtHomeTest): UniversalTestData {
-  return {
-    id: t.id,
-    provider_id: t.provider_id,
-    test_name: t.test_name,
-    category: "At Home Test Kits",
-    category_color: resolvedCategoryColor("At Home Test Kits"),
-    description: t.description,
-    price: t.price,
-    turnaround_days_text: t.turnaround_days_text,
-    sample_type: t.sample_type,
-    biomarker_count: t.biomarker_count,
-    biomarkers_list: t.biomarkers_list,
-    symptoms: t.symptoms,
-    who_should_test: t.who_should_test,
-    url: t.url,
-    image_url: t.image_url,
-    is_popular: t.is_popular,
-    home_kit_available: t.home_kit_available,
-    clinic_visit_available: t.clinic_visit_available,
-    collection_options: t.collection_options,
-    total_expected_cost: t.total_expected_cost,
-    collection_fee_type: t.collection_fee_type,
-    collection_fee_amount: t.collection_fee_amount,
-    home_phlebotomy_cost: t.home_phlebotomy_cost,
-    is_addon: isTestAddon(t),
-    url_verified: t.url_verified,
-  };
-}
 
 /** A provider_tests row as returned by the catalogue search. */
 export interface SearchTestRow {
@@ -70,8 +38,7 @@ export interface SearchTestRow {
   is_addon: boolean | null;
   purchase_notes?: string | null;
   source_section_label?: string | null;
-  collection_options: Record<string, unknown> | null;
-  home_phlebotomy_cost: number | null;
+  collection_routes: readonly RouteOffer[];
 }
 
 /** Adapter: search result row → UniversalTestData */
@@ -84,6 +51,7 @@ export function fromSearchRow(t: SearchTestRow): UniversalTestData {
     category_color: resolvedCategoryColor(t.category),
     description: t.description,
     price: t.price,
+    collection_routes: t.collection_routes,
     turnaround_days_text: t.turnaround_days_text,
     sample_type: t.sample_type,
     biomarker_count: t.biomarker_count,
@@ -92,8 +60,6 @@ export function fromSearchRow(t: SearchTestRow): UniversalTestData {
     image_url: t.image_url,
     home_kit_available: t.home_kit_available ?? false,
     clinic_visit_available: t.clinic_visit_available ?? false,
-    collection_options: t.collection_options,
-    home_phlebotomy_cost: t.home_phlebotomy_cost,
     is_addon: isTestAddon(t),
     purchase_notes: t.purchase_notes ?? null,
     url_verified: t.url_verified,
@@ -109,7 +75,8 @@ export function fromProviderTest(t: ProviderTestCardData): UniversalTestData {
     category: t.category,
     category_color: t.categoryColor ?? resolvedCategoryColor(t.category),
     description: t.description,
-    price: t.price ?? t.base_price ?? null,
+    price: t.price ?? null,
+    collection_routes: t.collection_routes,
     turnaround_days_text: t.turnaround_days_text,
     sample_type: t.sample_type,
     collection_method: t.collection_method,
@@ -123,11 +90,6 @@ export function fromProviderTest(t: ProviderTestCardData): UniversalTestData {
     is_popular: !!t.is_popular,
     home_kit_available: t.home_kit_available ?? undefined,
     clinic_visit_available: t.clinic_visit_available ?? undefined,
-    collection_options: t.collection_options,
-    total_expected_cost: t.total_expected_cost,
-    collection_fee_type: t.collection_fee_type,
-    collection_fee_amount: t.collection_fee_amount,
-    home_phlebotomy_cost: t.home_phlebotomy_cost,
     is_addon: isTestAddon(t),
     purchase_notes: t.purchase_notes ?? null,
     url_verified: t.url_verified,
@@ -144,6 +106,7 @@ export function fromMedichecksTest(t: {
   turnaroundDays?: number | null;
   biomarkerCount: number | null;
   price: number | null;
+  collectionRoutes: readonly RouteOffer[];
   sampleType: string | null;
   slug: string;
   imageUrl?: string | null;
@@ -156,6 +119,7 @@ export function fromMedichecksTest(t: {
     category_color: resolvedCategoryColor("General Wellness"),
     description: t.description,
     price: t.price,
+    collection_routes: t.collectionRoutes,
     turnaround_days_text: t.turnaroundDays
       ? `${t.turnaroundDays} working days`
       : null,
@@ -164,7 +128,6 @@ export function fromMedichecksTest(t: {
     url: `/medichecks/${t.slug}`,
     image_url: t.imageUrl ?? null,
     is_popular: !!t.isNew,
-    home_kit_available: true,
   };
 }
 
@@ -178,7 +141,8 @@ export function fromCategoryTestItem(t: CategoryTestItem): UniversalTestData {
     category: t.tag,
     category_color: t.badgeColor || resolvedCategoryColor(t.tag),
     description: t.desc,
-    price: t.priceNum,
+    price: t.testPrice,
+    collection_routes: t.routes,
     turnaround_days_text: t.turnaround,
     sample_type: t.collection ?? null,
     biomarker_count: t.biomarkerCount,
@@ -191,7 +155,6 @@ export function fromCategoryTestItem(t: CategoryTestItem): UniversalTestData {
       t.clinicVisitAvailable ?? textSuggestsClinic(t.collection),
     is_addon: !!t.isAddon,
     purchase_notes: t.purchaseNotes ?? null,
-    route_variant: t.routeVariant ?? null,
     url_verified: t.url_verified ?? null,
   };
 }
@@ -204,15 +167,16 @@ export interface LegacyUnifiedProps {
   biomarkers: number;
   results: string;
   collection: string;
-  /** null/undefined means genuinely unpriced — never defaulted to 0 here. */
+  /** The test alone. null means genuinely unpriced, never defaulted to 0 here. */
   price: number | null;
+  /** The routes this card covers, cheapest first. Null when not known. */
+  routes: readonly RouteOffer[] | null;
   markers?: string[];
   provider: string;
   url?: string;
   testDetails?: ProviderTestCardData;
   badge?: string;
   categoryColor?: string;
-  routeVariant?: CollectionVariant | null;
   homeKitAvailable?: boolean | null;
   clinicVisitAvailable?: boolean | null;
 }
@@ -232,6 +196,7 @@ export function fromLegacyUnified(p: LegacyUnifiedProps): UniversalTestData {
       resolvedCategoryColor(p.category),
     description: p.description || fromDetails?.description || null,
     price: p.price,
+    collection_routes: p.routes,
     turnaround_days_text: p.results,
     sample_type: fromDetails?.sample_type ?? p.collection,
     collection_method: fromDetails?.collection_method ?? null,
@@ -253,10 +218,8 @@ export function fromLegacyUnified(p: LegacyUnifiedProps): UniversalTestData {
       p.clinicVisitAvailable ??
       p.testDetails?.clinic_visit_available ??
       textSuggestsClinic(p.collection),
-    collection_options: fromDetails?.collection_options,
     is_addon: fromDetails?.is_addon ?? false,
     purchase_notes: fromDetails?.purchase_notes ?? null,
-    route_variant: p.routeVariant ?? null,
     url_verified: fromDetails?.url_verified ?? null,
   };
 }

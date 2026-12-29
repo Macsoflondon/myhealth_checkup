@@ -1,0 +1,766 @@
+provider_id,product_key,test_name,category_before,category_after,reason,status
+clinilabs,/products/abo-type-blood-grouping,ABO Type (Blood Grouping) Blood Test,sexual-health,general-health,Blood group,listed
+clinilabs,/products/accutane-isotretinoin-treatment-blood-test,Accutane (Isotretinoin) Treatment Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+clinilabs,/products/advanced-health-check,Advanced Health Check,general-health,general-health,Checked: general health is the closest page,listed
+clinilabs,/products/advanced-heart-cholesterol-blood-test,Advanced Heart & Cholesterol Blood Test,heart,heart,Checked: already on the right page,listed
+clinilabs,/products/advanced-liver-function-blood-test,Advanced Liver Function blood test,liver,liver,Checked: already on the right page,listed
+clinilabs,/products/advanced-thyroid-function-blood-test,Advanced Thyroid Function Blood Test,thyroid,thyroid,Checked: already on the right page,listed
+clinilabs,/products/alanine-aminotransferase-alt,Alanine Aminotransferase (ALT) Blood Test,sexual-health,liver,Liver enzyme or protein,listed
+clinilabs,/products/albumin,Albumin Blood Test,sports-performance,liver,Liver enzyme or protein,listed
+clinilabs,/products/alex3-allergy-test,ALEX³ Allergy Test (300 Allergens),sexual-health,allergy-testing,Allergy test,listed
+clinilabs,/products/alkaline-phosphatase-alp,Alkaline Phosphatase (ALP) Blood Test,sexual-health,liver,Liver enzyme or protein,listed
+clinilabs,/products/alphafetoprotein-level-afp,Alphafetoprotein (AFP) Blood Test,cancer-screening,cancer-screening,Checked: already on the right page,listed
+clinilabs,/products/amylase-blood-test,Amylase Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+clinilabs,/products/anti-mullerian-hormone,Anti-Mullerian Hormone (AMH) Blood Test,fertility,fertility,Checked: already on the right page,listed
+clinilabs,/products/apolipoprotein-a1-apo-a1,Apolipoprotein A1 (APO A1) Blood Test,heart,heart,Checked: already on the right page,listed
+clinilabs,/products/apolipoprotein-b-apo-b,Apolipoprotein B (APO B) Blood Test,heart,heart,Checked: already on the right page,listed
+clinilabs,/products/aspartate-aminotransferase-ast-sgot,Aspartate Aminotransferase (AST) Blood Test,liver,liver,Checked: already on the right page,listed
+clinilabs,/products/b12-active-and-rcf,B12 (Active) & RCF Blood Test,vitamins,vitamins,Checked: already on the right page,listed
+clinilabs,/products/bhcg-pregnancy,Pregnancy (hCG) Blood Test London,cancer-screening,fertility,Pregnancy test,listed
+clinilabs,/products/bhcg-quantitative,BhCG (Quantitative) Blood Test,cancer-screening,cancer-screening,Checked: already on the right page,listed
+clinilabs,/products/bicarbonate,Bicarbonate Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+clinilabs,/products/bilirubin-direct,Bilirubin (Direct) Blood Test,liver,liver,Checked: already on the right page,listed
+clinilabs,/products/bilirubin-total,Bilirubin (Total) Blood Test,liver,liver,Checked: already on the right page,listed
+clinilabs,/products/bone-markers,Bone Markers Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+clinilabs,/products/bone-screen-bloods-only,Bone Screen (Bloods only),vitamins,general-health,"Bone health panel, with the other bone tests",listed
+clinilabs,/products/bun-blood-urea-nitrogen,BUN (Blood Urea Nitrogen) Blood Test,sports-performance,kidney-health,Kidney function,listed
+clinilabs,/products/c-reactive-protein-crp,C Reactive Protein (CRP) Blood Test,heart,general-health,General sign of inflammation,listed
+clinilabs,/products/ca-15-3,CA 15-3 Blood Test,cancer-screening,cancer-screening,Checked: already on the right page,listed
+clinilabs,/products/calcium,Calcium Blood Test,thyroid,vitamins,Mineral level,listed
+clinilabs,/products/carcino-embryonic-antigen-cea,Carcino Embryonic Antigen (CEA) Blood Test,cancer-screening,cancer-screening,Checked: already on the right page,listed
+clinilabs,/products/chloride,Chloride Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+clinilabs,/products/cholesterol,Cholesterol Test,heart,heart,Checked: already on the right page,listed
+clinilabs,/products/complete-mens-health-check,Complete Men's Health Check,mens-health,mens-health,Checked: already on the right page,listed
+clinilabs,/products/complete-womens-health-check,Complete Women's Health Check,womens-health,womens-health,Checked: already on the right page,listed
+clinilabs,/products/cortisol,Cortisol Blood Test,general-health,hormones,Hormone,listed
+clinilabs,/products/creatine-kinase-blood-test,Creatine Kinase (CK) Blood Test,sports-performance,sports-performance,Checked: already on the right page,listed
+clinilabs,/products/creatinine,Creatinine Blood Test,kidney-health,kidney-health,Checked: already on the right page,listed
+clinilabs,/products/creatinine-with-egfr,Creatinine (eGFR) Blood Test,kidney-health,kidney-health,Checked: already on the right page,listed
+clinilabs,/products/cytomegalovirus-igg,Cytomegalovirus (IgG) Blood Test,womens-health,general-health,"Infection antibody, with the IgM version",listed
+clinilabs,/products/cytomegalovirus-igm,Cytomegalovirus (IgM) Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+clinilabs,/products/day-3-fertility-blood-test,Day 3 Fertility Blood Test,fertility,fertility,Checked: already on the right page,listed
+clinilabs,/products/dehydroepiandrosterone-sulphate-dhea-s,Dehydroepiandrosterone Sulphate (DHEA-S) Blood Test,general-health,hormones,Hormone,listed
+clinilabs,/products/diabetes-profile-1,Advanced Diabetes Test,diabetes,diabetes,Checked: already on the right page,listed
+clinilabs,/products/diabetes-profile-2,Ultimate Diabetes Test,diabetes,diabetes,Checked: already on the right page,listed
+clinilabs,/products/erectile-dysfunction-blood-test,Erectile Dysfunction Blood Test,mens-health,mens-health,Checked: already on the right page,listed
+clinilabs,/products/essential-female-fertility-blood-test,Essential Female Fertility Blood Test,fertility,fertility,Checked: already on the right page,listed
+clinilabs,/products/essential-health-check,Essential Health Check,general-health,general-health,Checked: general health is the closest page,listed
+clinilabs,/products/essentials-male-fertility-test,Essential Male Fertility Blood Test,fertility,fertility,Checked: already on the right page,listed
+clinilabs,/products/essentials-vitamins,Essential Vitamins Blood Test,vitamins,vitamins,Checked: already on the right page,listed
+clinilabs,/products/female-hair-loss,Female Hair Loss Blood Test,thyroid,womens-health,Hair loss panel for women,listed
+clinilabs,/products/female-hormone,Advanced Female Hormone Blood Test,womens-health,womens-health,Checked: already on the right page,listed
+clinilabs,/products/female-hormone-1,Essential Female Hormone Blood Test,womens-health,womens-health,Checked: already on the right page,listed
+clinilabs,/products/ferritin,Ferritin Blood Test,general-health,vitamins,Iron or mineral level,listed
+clinilabs,/products/folate,Folate Blood Test,vitamins,vitamins,Checked: already on the right page,listed
+clinilabs,/products/folate-rbc,Folate (RBC) Blood Test,vitamins,vitamins,Checked: already on the right page,listed
+clinilabs,/products/follicle-stimulating-hormone-level-fsh,Follicle Stimulating Hormone (FSH) Blood Test,fertility,hormones,"Reproductive hormone, tested in men and women",listed
+clinilabs,/products/free-t3,Free T3 Blood Test,thyroid,thyroid,Checked: already on the right page,listed
+clinilabs,/products/free-t4,Free T4 Blood Test,thyroid,thyroid,Checked: already on the right page,listed
+clinilabs,/products/full-blood-count,Full Blood Count / Complete Blood Count (FBC/CBC) Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+clinilabs,/products/gamma-glutamyl-transpeptidase-ggt,Gamma-Glutamyl Transpeptidase (GGT) Blood Test,liver,liver,Checked: already on the right page,listed
+clinilabs,/products/gi-monitor-ca-199,GI Monitor (CA 19-9) Blood Test,cancer-screening,cancer-screening,Checked: already on the right page,listed
+clinilabs,/products/globulin,Globulin Blood Test,general-health,liver,Liver enzyme or protein,listed
+clinilabs,/products/glucose,Glucose Blood Test,diabetes,diabetes,Checked: already on the right page,listed
+clinilabs,/products/glucose-tolerance-test,Glucose Tolerance Test,diabetes,diabetes,Checked: already on the right page,listed
+clinilabs,/products/haemoglobin-a1c-hba1c,Haemoglobin A1c (HbA1c) Blood Test,diabetes,diabetes,Checked: already on the right page,listed
+clinilabs,/products/hdl-cholesterol,HDL Cholesterol Blood Test,heart,heart,Checked: already on the right page,listed
+clinilabs,/products/hepatitis-b-core-antibody-igm,Hepatitis B Core Antibody (IgM) Blood Test,sexual-health,sexual-health,Checked: already on the right page,listed
+clinilabs,/products/hepatitis-b-immunity,Hepatitis B Immunity Blood Test,sexual-health,sexual-health,Checked: already on the right page,listed
+clinilabs,/products/hepatitis-b-surface-antigen,Hepatitis B Surface Antigen Blood Test,sexual-health,sexual-health,Checked: already on the right page,listed
+clinilabs,/products/herpes-simplex-igg,Herpes Simplex IgG Blood Test,sexual-health,sexual-health,Checked: already on the right page,listed
+clinilabs,/products/herpes-simplex-igm,Herpes Simplex 1 and 2 IgM Blood Test,sexual-health,sexual-health,Checked: already on the right page,listed
+clinilabs,/products/hiv-1-and-2-abs-p24-ags,HIV 1 & 2 (Abs + p24 Ags) Blood Test,sexual-health,sexual-health,Checked: already on the right page,listed
+clinilabs,/products/homocysteine-blood-test,Homocysteine Blood Test,vitamins,vitamins,Checked: already on the right page,listed
+clinilabs,/products/igf-1-blood-test,IGF-1 Blood Test,hormones,hormones,Checked: already on the right page,listed
+clinilabs,/products/insulin,Insulin Blood Test,sexual-health,diabetes,Blood sugar and insulin,listed
+clinilabs,/products/insulin-resistance,Insulin Resistance Test,general-health,diabetes,Blood sugar and insulin,listed
+clinilabs,/products/iron,Iron Blood Test,general-health,vitamins,Iron or mineral level,listed
+clinilabs,/products/iron-status,Iron Status Blood Test,general-health,vitamins,Iron or mineral level,listed
+clinilabs,/products/ivf-and-sti-pre-screening-blood-test,IVF and STI Pre-Screening Blood Test,sexual-health,fertility,Infection screen fertility clinics ask for before IVF,listed
+clinilabs,/products/lactate-dehydrogenase-ldh,Lactate Dehydrogenase (LDH) Blood Test,cancer-screening,general-health,"General sign of tissue damage, not a cancer screening test",listed
+clinilabs,/products/ldl-cholesterol,LDL Cholesterol Blood Test,heart,heart,Checked: already on the right page,listed
+clinilabs,/products/lipase,Lipase Blood Test,sexual-health,general-health,"Pancreas enzyme, with amylase",listed
+clinilabs,/products/lipid-test,Advanced Cholesterol Test,heart,heart,Checked: already on the right page,listed
+clinilabs,/products/lipoprotein-a-level,Lipoprotein (a) Level Blood Test,heart,heart,Checked: already on the right page,listed
+clinilabs,/products/liver-function-tests-lfts,Liver Function Tests (LFTs),liver,liver,Checked: already on the right page,listed
+clinilabs,/products/luteinising-hormone-lh,Luteinising Hormone (LH) Blood Test,fertility,hormones,"Reproductive hormone, tested in men and women",listed
+clinilabs,/products/magnesium,Magnesium Blood Test,heart,vitamins,Mineral level,listed
+clinilabs,/products/male-hormone,Male Hormone Blood Test,mens-health,mens-health,Checked: already on the right page,listed
+clinilabs,/products/measles-igg,Measles IgG Blood Test,antibody,general-health,Immunity to a childhood infection,listed
+clinilabs,/products/measles-mumps-rubella,"Measles, Mumps & Rubella (MMR) Blood Test",general-health,general-health,Checked: general health is the closest page,listed
+clinilabs,/products/menopause-blood-test,Menopause Blood Test,womens-health,womens-health,Checked: already on the right page,listed
+clinilabs,/products/menopause-profile,Menopause Profile,womens-health,womens-health,Checked: already on the right page,listed
+clinilabs,/products/mumps-igg,Mumps IgG Blood Test,antibody,general-health,Immunity to a childhood infection,listed
+clinilabs,/products/oestradiol,Oestradiol Blood Test,fertility,hormones,"Reproductive hormone, tested in men and women",listed
+clinilabs,/products/ov-monitor-ca-125,OV Monitor (CA 125) Blood Test,cancer-screening,cancer-screening,Checked: already on the right page,listed
+clinilabs,/products/ozempic-wegovy-and-mounjaro-blood-test,"Ozempic, Wegovy and Mounjaro Blood Test",general-health,general-health,Checked: general health is the closest page,listed
+clinilabs,/products/pcos-blood-test,PCOS Blood Test,womens-health,womens-health,Checked: already on the right page,listed
+clinilabs,/products/phosphate,Phosphate Blood Test,sexual-health,vitamins,Mineral level,listed
+clinilabs,/products/potassium,Potassium Blood Test,heart,general-health,"Electrolyte, with sodium, chloride and bicarbonate",listed
+clinilabs,/products/progesterone-level,Progesterone Blood Test,fertility,hormones,"Reproductive hormone, with the FSH, LH and oestradiol tests",listed
+clinilabs,/products/prolactin,Prolactin Blood Test,fertility,hormones,"Reproductive hormone, tested in men and women",listed
+clinilabs,/products/prostate-profile,Ultimate Prostate Check Blood Test,cancer-screening,cancer-screening,Checked: already on the right page,listed
+clinilabs,/products/prostate-specific-antigen-psa,Prostate Specific Antigen (PSA) Blood Test,cancer-screening,cancer-screening,Checked: already on the right page,listed
+clinilabs,/products/pth-parathyroid-hormone,PTH (Parathyroid Hormone) Blood Test,thyroid,hormones,"Hormone that controls calcium, not a thyroid function test",listed
+clinilabs,/products/quantitative-faecal-immunochemical-test-qfit,Quantitative Faecal Immunochemical Test (qFIT),cancer-screening,cancer-screening,Checked: already on the right page,listed
+clinilabs,/products/rubella-igg,Rubella IgG Blood Test,antibody,general-health,Immunity to a childhood infection,listed
+clinilabs,/products/sex-hormone-binding-globulin-level-shbg,Sex Hormone Binding Globulin (SHBG) Blood Test,mens-health,hormones,"Carries sex hormones, tested in men and women",listed
+clinilabs,/products/sodium,Sodium Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+clinilabs,/products/syphilis-tp-latex,Syphilis TP Latex Blood Test,sexual-health,sexual-health,Checked: already on the right page,listed
+clinilabs,/products/t3,T3 Blood Test,thyroid,thyroid,Checked: already on the right page,listed
+clinilabs,/products/t4,T4 Blood Test,thyroid,thyroid,Checked: already on the right page,listed
+clinilabs,/products/testosterone,Testosterone Blood Test,mens-health,mens-health,Checked: already on the right page,listed
+clinilabs,/products/testosterone-replacement-therapy-trt-blood-test,Testosterone Replacement Therapy (TRT) Blood Test,mens-health,mens-health,Checked: already on the right page,listed
+clinilabs,/products/thyroglobulin,Thyroglobulin Blood Test,cancer-screening,thyroid,Protein made by the thyroid gland,listed
+clinilabs,/products/thyroglobulin-antibody,Thyroglobulin Antibody Blood Test,cancer-screening,thyroid,Thyroid antibody,listed
+clinilabs,/products/thyroid-function-with-antibodies-blood-test,Thyroid Function with Antibodies Blood Test,thyroid,thyroid,Checked: already on the right page,listed
+clinilabs,/products/thyroid-peroxidase-tpo-antibodies,Thyroid Peroxidase (TPO) Antibodies Blood Test,thyroid,thyroid,Checked: already on the right page,listed
+clinilabs,/products/thyroid-profile-2-ft3-ft4-tsh,Thyroid Function Blood Test,thyroid,thyroid,Checked: already on the right page,listed
+clinilabs,/products/tired-all-the-time-blood-test,Tired All the Time Blood Test,thyroid,general-health,Tiredness panel across several body systems,listed
+clinilabs,/products/total-protein,Total Protein Blood Test,general-health,liver,Liver enzyme or protein,listed
+clinilabs,/products/toxoplasmosis-blood-test,Toxoplasmosis Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+clinilabs,/products/tsh,TSH Blood Test,thyroid,thyroid,Checked: already on the right page,listed
+clinilabs,/products/tuberculosis-tb-quantiferon,Tuberculosis (TB) Quantiferon Test,general-health,general-health,Checked: general health is the closest page,listed
+clinilabs,/products/tumour-markers-female,Tumour Markers (Female) Blood Test,cancer-screening,cancer-screening,Checked: already on the right page,listed
+clinilabs,/products/tumour-markers-male,Tumour Markers (Male) Blood Test,cancer-screening,cancer-screening,Checked: already on the right page,listed
+clinilabs,/products/ultimate-female-fertility-blood-test,Ultimate Female Fertility Blood Test,fertility,fertility,Checked: already on the right page,listed
+clinilabs,/products/ultimate-longevity-check-full-body-mot,Ultimate Longevity Check (Full Body MOT),heart,general-health,Full body panel,listed
+clinilabs,/products/ultimate-male-fertility-test,Ultimate Male Fertility Test,fertility,fertility,Checked: already on the right page,listed
+clinilabs,/products/ultimate-performance,Ultimate Performance Blood Test,sports-performance,sports-performance,Checked: already on the right page,listed
+clinilabs,/products/ultimate-testoserone-test,Ultimate Testosterone Blood Test,mens-health,mens-health,Checked: already on the right page,listed
+clinilabs,/products/urea,Urea Blood Test,kidney-health,kidney-health,Checked: already on the right page,listed
+clinilabs,/products/urea-and-electrolytes,Advanced Kidney Function Blood Test,kidney-health,kidney-health,Checked: already on the right page,listed
+clinilabs,/products/uric-acid,Uric Acid Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+clinilabs,/products/urine-analysis-and-culture,Urine Analysis and Culture Test,general-health,general-health,Checked: general health is the closest page,listed
+clinilabs,/products/varicella-zoster-antibodies-igg,Varicella Zoster Virus IgG Blood Test,antibody,general-health,Immunity to a childhood infection,listed
+clinilabs,/products/vitamin-b12,Vitamin B12 Blood Test,vitamins,vitamins,Checked: already on the right page,listed
+clinilabs,/products/vitamin-b12-active,Vitamin B12 (Active) Blood Test,vitamins,vitamins,Checked: already on the right page,listed
+clinilabs,/products/vitamin-d-25-oh,Vitamin D (25-OH) Blood Test,vitamins,vitamins,Checked: already on the right page,listed
+clinilabs,/products/vitamin-mineral-blood-test,Vitamin & Mineral Blood Test,vitamins,vitamins,Checked: already on the right page,listed
+clinilabs,/products/zinc,Zinc Blood Test,general-health,vitamins,Iron or mineral level,listed
+goodbody-clinic,/products/advanced-vitamins-blood-test,Advanced Vitamins Blood Test,vitamins,vitamins,Checked: already on the right page,listed
+goodbody-clinic,/products/advanced-well-man-blood-test,Advanced Well Man Blood Test,mens-health,mens-health,Checked: already on the right page,listed
+goodbody-clinic,/products/advanced-well-woman-blood-test,Advanced Well Woman Blood Test,cancer-screening,womens-health,Made for women,listed
+goodbody-clinic,/products/alzheimers-blood-test-ptau217,Alzheimer's Blood Test - LucentAD pTau217,general-health,general-health,Checked: general health is the closest page,listed
+goodbody-clinic,/products/anaemia-blood-test,Anaemia Blood Test,general-health,vitamins,"Iron, B12 and folate for anaemia",listed
+goodbody-clinic,/products/anti-mullerian-hormone-blood-test,Anti-Mullerian Hormone Blood Test,womens-health,fertility,Fertility or ovulation test,listed
+goodbody-clinic,/products/autoimmune-disease-blood-test,Autoimmune Disease Blood Test,antibody,general-health,Autoimmune antibodies,listed
+goodbody-clinic,/products/blood-group-blood-test,Blood Group Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+goodbody-clinic,/products/bowel-cancer-screening-test,Bowel Cancer Screening Test,cancer-screening,cancer-screening,Checked: already on the right page,listed
+goodbody-clinic,/products/cardiac-risk-blood-test,Cardiac Risk Blood Test,heart,heart,Checked: already on the right page,listed
+goodbody-clinic,/products/cholesterol-blood-test,Cholesterol Blood Test,heart,heart,Checked: already on the right page,listed
+goodbody-clinic,/products/coeliac-screen-blood-test,Coeliac Screen Blood Test,gut,gut,Checked: already on the right page,listed
+goodbody-clinic,/products/complete-allergy-blood-test,Complete Allergy Blood Test,allergy-testing,allergy-testing,Checked: already on the right page,listed
+goodbody-clinic,/products/cortisol-stress-blood-test,Cortisol Stress Blood Test,hormones,hormones,Checked: already on the right page,listed
+goodbody-clinic,/products/diabetes-hba1c-blood-test,Diabetes (HbA1C) Blood Test,diabetes,diabetes,Checked: already on the right page,listed
+goodbody-clinic,/products/early-baby-gender-blood-test,Early Baby Gender Blood Test,fertility,fertility,Checked: already on the right page,listed
+goodbody-clinic,/products/enhanced-cholesterol-blood-test,Enhanced Cholesterol Blood Test,heart,heart,Checked: already on the right page,listed
+goodbody-clinic,/products/enhanced-testosterone-blood-test,Enhanced Testosterone Blood Test,mens-health,mens-health,Checked: already on the right page,listed
+goodbody-clinic,/products/episwitch-pse-advanced-blood-test,EpiSwitch PSE Prostate Advanced Blood Test,cancer-screening,cancer-screening,Checked: already on the right page,listed
+goodbody-clinic,/products/erectile-dysfunction-blood-test,Erectile Dysfunction Blood Test,mens-health,mens-health,Checked: already on the right page,listed
+goodbody-clinic,/products/essential-allergy-test,Essential Allergy Test,,allergy-testing,Allergy test,about to be added
+goodbody-clinic,/products/essential-well-man-blood-test,Essential Well Man Blood Test,,mens-health,Made for men,about to be added
+goodbody-clinic,/products/essential-well-woman-blood-test,Essential Well Woman Blood Test,,womens-health,Made for women,about to be added
+goodbody-clinic,/products/female-hormone-and-fertility-blood-test,Female Hormone and Fertility Blood Test,womens-health,womens-health,Checked: already on the right page,listed
+goodbody-clinic,/products/full-blood-count-blood-test,Full Blood Count Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+goodbody-clinic,/products/galleri-multi-cancer-early-detection-blood-test,Galleri Multi-Cancer Early Detection Blood Test,,cancer-screening,Cancer screening,about to be added
+goodbody-clinic,/products/general-health-blood-test,General Health Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+goodbody-clinic,/products/guardant-reveal-cancer-test,Guardant Reveal™ Cancer Test,cancer-screening,cancer-screening,Checked: already on the right page,listed
+goodbody-clinic,/products/guardant360-cdx-cancer-test,Guardant360® CDx Cancer Test,cancer-screening,cancer-screening,Checked: already on the right page,listed
+goodbody-clinic,/products/guardant360®-liquid-by-infinity,Guardant360® Liquid - Extended Panel,cancer-screening,cancer-screening,Checked: already on the right page,listed
+goodbody-clinic,/products/gut-microbiome-test,Gut Microbiome Test,,gut,Gut bacteria test,about to be added
+goodbody-clinic,/products/helicobacter-pylori-blood-test,Helicobacter Pylori Blood Test,gut,gut,Checked: already on the right page,listed
+goodbody-clinic,/products/hepatitis-screening-blood-test,Hepatitis Screening Blood Test,sexual-health,sexual-health,Checked: already on the right page,listed
+goodbody-clinic,/products/hpv-cervical-cancer-screening-home-test,HPV Cervical Cancer Screening Home Test,cancer-screening,cancer-screening,Checked: already on the right page,listed
+goodbody-clinic,/products/iron-blood-test,Iron Blood Test,vitamins,vitamins,Checked: already on the right page,listed
+goodbody-clinic,/products/karyotype-test-chromosome-analysis-blood-test,Karyotype Test | Chromosome Analysis Blood Test,genetic-testing,genetic-testing,Checked: already on the right page,listed
+goodbody-clinic,/products/kidney-blood-test,Kidney Blood Test,kidney-health,kidney-health,Checked: already on the right page,listed
+goodbody-clinic,/products/liver-blood-test,Liver Blood Test,liver,liver,Checked: already on the right page,listed
+goodbody-clinic,/products/lung-cancer-screening-test,Lung Cancer Screen Test,cancer-screening,cancer-screening,Checked: already on the right page,listed
+goodbody-clinic,/products/male-fertility-test-home-sperm-test,Male Fertility Test | Home Sperm Test,,fertility,Fertility or ovulation test,about to be added
+goodbody-clinic,/products/male-hormone-and-fertility-blood-test,Male Hormone and Fertility Blood Test,mens-health,mens-health,Checked: already on the right page,listed
+goodbody-clinic,/products/menopause-blood-test,Menopause Blood Test,womens-health,womens-health,Checked: already on the right page,listed
+goodbody-clinic,/products/nad-blood-test,NAD Blood Test,,general-health,"Energy coenzyme, no single page covers it",about to be added
+goodbody-clinic,/products/pcos-polycystic-ovary-syndrome-blood-test,Polycystic Ovary Syndrome Blood Test,womens-health,womens-health,Checked: already on the right page,listed
+goodbody-clinic,/products/pregnancy-blood-test,Pregnancy HCG Blood Test,fertility,fertility,Checked: already on the right page,listed
+goodbody-clinic,/products/premium-allergy-blood-test,Premium Allergy Blood Test,allergy-testing,allergy-testing,Checked: already on the right page,listed
+goodbody-clinic,/products/premium-complete-blood-test,Premium Complete Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+goodbody-clinic,/products/premium-food-intolerance-test,Premium Food Intolerance Test,,allergy-testing,Food intolerance test,about to be added
+goodbody-clinic,/products/prenatal-paternity-test,Prenatal Paternity Test,fertility,fertility,Checked: already on the right page,listed
+goodbody-clinic,/products/prenatalsafe-3-nipt-blood-test,Non Invasive Prenatal Testing (NIPT) - PrenatalSAFE 3,,fertility,Test for pregnancy,about to be added
+goodbody-clinic,/products/prenatalsafe-5-nipt-blood-test,Non Invasive Prenatal Testing (NIPT) - PrenatalSAFE 5,fertility,fertility,Checked: already on the right page,listed
+goodbody-clinic,/products/prenatalsafe-complete-plus-nipt-blood-test,Non Invasive Prenatal Testing (NIPT) - PrenatalSAFE Complete Plus,fertility,fertility,Checked: already on the right page,listed
+goodbody-clinic,/products/prenatalsafe-karyo-nipt-blood-test,Non Invasive Prenatal Testing (NIPT) - PrenatalSAFE Karyo,fertility,fertility,Checked: already on the right page,listed
+goodbody-clinic,/products/prenatalsafe-karyo-plus-nipt-blood-test,Non Invasive Prenatal Testing (NIPT) - PrenatalSAFE Karyo Plus,fertility,fertility,Checked: already on the right page,listed
+goodbody-clinic,/products/prostate-psa-blood-test,Prostate PSA Blood Test,cancer-screening,cancer-screening,Checked: already on the right page,listed
+goodbody-clinic,/products/sports-and-fitness-blood-test,Sports and Fitness Blood Test,sports-performance,sports-performance,Checked: already on the right page,listed
+goodbody-clinic,/products/stockholm3-prostate-cancer-screening-blood-test,Stockholm3 Prostate Cancer Screening Blood Test,cancer-screening,cancer-screening,Checked: already on the right page,listed
+goodbody-clinic,/products/testosterone-blood-test,Testosterone Blood Test,mens-health,mens-health,Checked: already on the right page,listed
+goodbody-clinic,/products/the-signature-well-man,The Signature Well Man Blood Test,mens-health,mens-health,Checked: already on the right page,listed
+goodbody-clinic,/products/the-signature-well-woman,The Signature Well Woman Blood Test,womens-health,womens-health,Checked: already on the right page,listed
+goodbody-clinic,/products/thyroid-function-blood-test,Thyroid Function Blood Test,thyroid,thyroid,Checked: already on the right page,listed
+goodbody-clinic,/products/thyroid-function-with-antibodies-blood-test,Thyroid Function with Antibodies Blood Test,thyroid,thyroid,Checked: already on the right page,listed
+goodbody-clinic,/products/tiredness-and-fatigue-blood-test,Tiredness and Fatigue Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+goodbody-clinic,/products/trace-metal-blood-test,Trace Metal Blood Test,vitamins,vitamins,Checked: already on the right page,listed
+goodbody-clinic,/products/trucheck-early-cancer-screening-blood-test,TruCheck™ - Early Cancer Screening Blood Test,cancer-screening,cancer-screening,Checked: already on the right page,listed
+goodbody-clinic,/products/vitamins-blood-test,Vitamins Blood Test,vitamins,vitamins,Checked: already on the right page,listed
+goodbody-clinic,/products/weight-loss-blood-test,Weight Loss Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+lola-health,/products/albumin,Albumin,gut,liver,Liver enzyme or protein,listed
+lola-health,/products/alkaline-phosphatase-alp,ALP - Alkaline Phosphatase,general-health,liver,Liver enzyme or protein,listed
+lola-health,/products/alt-alanine-aminotransferase,ALT - Alanine Aminotransferase,gut,liver,Liver enzyme or protein,listed
+lola-health,/products/aluminium,Aluminium,general-health,general-health,Checked: general health is the closest page,listed
+lola-health,/products/amylase,Amylase,general-health,general-health,Checked: general health is the closest page,listed
+lola-health,/products/androgen-levels,Dihydrotestosterone,mens-health,hormones,"Hormone, tested in men and women",listed
+lola-health,/products/apolipoprotein-a1,Apolipoprotein A1,heart,heart,Checked: already on the right page,listed
+lola-health,/products/apolipoprotein-b,Apolipoprotein B,heart,heart,Checked: already on the right page,listed
+lola-health,/products/arthritis-screen,Arthritis Screen,general-health,general-health,Checked: general health is the closest page,listed
+lola-health,/products/bilirubin-total,Bilirubin (Total),gut,liver,Liver enzyme or protein,listed
+lola-health,/products/blood-group,Blood Group,general-health,general-health,Checked: general health is the closest page,listed
+lola-health,/products/blood-health,Blood Health 6,general-health,vitamins,"Iron, B12 and folate for anaemia",listed
+lola-health,/products/blood-type,Blood Group & RH Phenotype Profile,general-health,general-health,Checked: general health is the closest page,listed
+lola-health,/products/ca-125-ovary,CA 125 (Ovary),cancer-screening,cancer-screening,Checked: already on the right page,listed
+lola-health,/products/caeruloplasmin,Caeruloplasmin,general-health,general-health,Checked: general health is the closest page,listed
+lola-health,/products/calcium,Calcium,vitamins,vitamins,Checked: already on the right page,listed
+lola-health,/products/candida-albicans-iga-igg-igm,Candida Albicans IgA/IgG/IgM,antibody,general-health,Infection antibody,listed
+lola-health,/products/cardiovascular-health,Cardiovascular Health,general-health,heart,Cholesterol and heart panel,listed
+lola-health,/products/chol-hdl-calculation-using-cholesterol-hdl-chol,Chol:HDL (Calculation using Cholesterol & HDL Chol),heart,heart,Checked: already on the right page,listed
+lola-health,/products/copper-serum,Copper (Serum),general-health,vitamins,Iron or mineral level,listed
+lola-health,/products/core-health,Core Health 45,general-health,general-health,Checked: general health is the closest page,listed
+lola-health,/products/corrected-calcium,Corrected Calcium,vitamins,vitamins,Checked: already on the right page,listed
+lola-health,/products/cortisol,Cortisol,hormones,hormones,Checked: already on the right page,listed
+lola-health,/products/creatine-kinase,Creatine Kinase,sports-performance,sports-performance,Checked: already on the right page,listed
+lola-health,/products/creatinine,Creatinine,gut,kidney-health,Kidney function,listed
+lola-health,/products/crp,CRP,general-health,general-health,Checked: general health is the closest page,listed
+lola-health,/products/dhea-sulphate,DHEA Sulphate,mens-health,hormones,"Hormone, tested in men and women",listed
+lola-health,/products/egfr,eGFR,gut,kidney-health,Kidney function,listed
+lola-health,/products/female-active-boost,Female Active Boost 39,general-health,sports-performance,Made for training and fitness,listed
+lola-health,/products/female-hormones-7,Female Hormones 7,womens-health,womens-health,Checked: already on the right page,listed
+lola-health,/products/female-hormones-clarity,Female Hormones Clarity 31,womens-health,womens-health,Checked: already on the right page,listed
+lola-health,/products/folate-serum,Folate (Serum),vitamins,vitamins,Checked: already on the right page,listed
+lola-health,/products/follicle-stimulating-hormone,Follicle Stimulating Hormone,hormones,hormones,Checked: already on the right page,listed
+lola-health,/products/free-androgen-index,Free Androgen Index,mens-health,hormones,"Carries sex hormones, tested in men and women",listed
+lola-health,/products/g6pd-enzyme-activity,G6PD,general-health,general-health,Checked: general health is the closest page,listed
+lola-health,/products/gamma-gt,Gamma GT,general-health,liver,Liver enzyme or protein,listed
+lola-health,/products/globulin,Globulin,general-health,liver,Liver enzyme or protein,listed
+lola-health,/products/h-pylori-ab,H Pylori Ab,gut,gut,Checked: already on the right page,listed
+lola-health,/products/hba1c,HbA1c,diabetes,diabetes,Checked: already on the right page,listed
+lola-health,/products/hep-b,Hepatitis B Surface Antigen (Active Infection),sexual-health,sexual-health,Checked: already on the right page,listed
+lola-health,/products/hepatitis-b-core-ab-total-active-or-past-infection,Hepatitis B Core Ab Total (Active or Past infection),sexual-health,sexual-health,Checked: already on the right page,listed
+lola-health,/products/hepatitis-b-surface-antibody-igg,Hepatitis B Surface Antibody igG,sexual-health,sexual-health,Checked: already on the right page,listed
+lola-health,/products/hepatitis-c,Hepatitis C,sexual-health,sexual-health,Checked: already on the right page,listed
+lola-health,/products/hormone-profile,Hormone Profile,hormones,hormones,Checked: already on the right page,listed
+lola-health,/products/ige-total,IgE (Total),allergy-testing,allergy-testing,Checked: already on the right page,listed
+lola-health,/products/iron,Iron,vitamins,vitamins,Checked: already on the right page,listed
+lola-health,/products/lactose-intolerance,Lactose Intolerance,allergy-testing,allergy-testing,Checked: already on the right page,listed
+lola-health,/products/lead,Lead,general-health,general-health,Checked: general health is the closest page,listed
+lola-health,/products/lipase,Lipase,general-health,general-health,Checked: general health is the closest page,listed
+lola-health,/products/lipoprotein-a,Lipoprotein(a),heart,heart,Checked: already on the right page,listed
+lola-health,/products/liver-kidney-function,Liver & Kidney Function,liver,liver,Checked: already on the right page,listed
+lola-health,/products/luteinising-hormone,Luteinising Hormone,hormones,hormones,Checked: already on the right page,listed
+lola-health,/products/male-active-boost,Male Active Boost 36,general-health,sports-performance,Made for training and fitness,listed
+lola-health,/products/male-hormones-clarity,Male Hormones Clarity 14,mens-health,mens-health,Checked: already on the right page,listed
+lola-health,/products/mercury,Mercury,general-health,general-health,Checked: general health is the closest page,listed
+lola-health,/products/non-hdl-cholesterol,Non-HDL Cholesterol,heart,heart,Checked: already on the right page,listed
+lola-health,/products/omega-6-3-ratio-ara-epa,Omega 6:3 Ratio (ARA:EPA),general-health,heart,"Omega balance, with the other omega test",listed
+lola-health,/products/ovarian-reserve-assessment,Antimullerian Hormone,hormones,fertility,Fertility or ovulation test,listed
+lola-health,/products/peak-insights,Peak Insights 70,general-health,general-health,Checked: general health is the closest page,listed
+lola-health,/products/pregnancy-blood-test,Beta-HCG (Pregnancy),fertility,fertility,Checked: already on the right page,listed
+lola-health,/products/progesterone,Progesterone,womens-health,hormones,"Reproductive hormone, with the FSH, LH and oestradiol tests",listed
+lola-health,/products/prolactin,Prolactin,hormones,hormones,Checked: already on the right page,listed
+lola-health,/products/protein-total,Protein (Total),general-health,liver,Liver enzyme or protein,listed
+lola-health,/products/psa-free,PSA Free,cancer-screening,cancer-screening,Checked: already on the right page,listed
+lola-health,/products/psa-total,PSA Total,cancer-screening,cancer-screening,Checked: already on the right page,listed
+lola-health,/products/rheumatoid-factor,Rheumatoid Factor,general-health,general-health,Checked: general health is the closest page,listed
+lola-health,/products/rubella-igg,Rubella IgG,antibody,general-health,Immunity to a childhood infection,listed
+lola-health,/products/shbg,SHBG,general-health,hormones,"Carries sex hormones, tested in men and women",listed
+lola-health,/products/sickle-cell-anemia,Sickle Cell Anemia,general-health,general-health,Checked: general health is the closest page,listed
+lola-health,/products/sickle-cell-hemoglobin-electrophoresis,Sickle Cell Hemoglobin Electrophoresis,general-health,general-health,Checked: general health is the closest page,listed
+lola-health,/products/sodium,Sodium,general-health,general-health,Checked: general health is the closest page,listed
+lola-health,/products/syphilis-igg,Syphilis IgG,sexual-health,sexual-health,Checked: already on the right page,listed
+lola-health,/products/thyroglobulin-antibody,Thyroglobulin Antibody,general-health,thyroid,Thyroid antibody,listed
+lola-health,/products/thyroid-hormonal-function,Thyroid & Hormonal Function,thyroid,thyroid,Checked: already on the right page,listed
+lola-health,/products/thyroid-peroxidase-antibody,Thyroid Peroxidase Antibody,thyroid,thyroid,Checked: already on the right page,listed
+lola-health,/products/thyroid-stimulating-hormone,Thyroid Stimulating Hormone,thyroid,thyroid,Checked: already on the right page,listed
+lola-health,/products/thyroxine-free-t4,Thyroxine-Free (Free T4),thyroid,thyroid,Checked: already on the right page,listed
+lola-health,/products/tibc,TIBC,general-health,vitamins,Iron or mineral level,listed
+lola-health,/products/tissue-transglutaminase-iga,Tissue Transglutaminase IgA,general-health,gut,Coeliac test,listed
+lola-health,/products/transferrin,Transferrin,general-health,vitamins,Iron or mineral level,listed
+lola-health,/products/transferrin-saturation,Transferrin Saturation,general-health,vitamins,Iron or mineral level,listed
+lola-health,/products/triglycerides,Triglycerides,heart,heart,Checked: already on the right page,listed
+lola-health,/products/triiodothryronine-free,Triiodothryronine-Free (Free T3),general-health,thyroid,Thyroid hormone,listed
+lola-health,/products/truage-truhealth,TruAge + TruHealth Test,general-health,general-health,Checked: general health is the closest page,listed
+lola-health,/products/trudiagnostic-truage-test,TruAge Test,general-health,general-health,Checked: general health is the closest page,listed
+lola-health,/products/truhealth,TruHealth Test,general-health,general-health,Checked: general health is the closest page,listed
+lola-health,/products/urea,Urea,gut,kidney-health,Kidney function,listed
+lola-health,/products/uric-acid,Uric Acid,general-health,general-health,Checked: general health is the closest page,listed
+lola-health,/products/urinalysis,Urinalysis,general-health,general-health,Checked: general health is the closest page,listed
+lola-health,/products/vital-check,Vital Check 56,general-health,general-health,Checked: general health is the closest page,listed
+lola-health,/products/vitamin-b1,Vitamin B1,vitamins,vitamins,Checked: already on the right page,listed
+lola-health,/products/vitamin-b12-total,Vitamin B12 (Total),vitamins,vitamins,Checked: already on the right page,listed
+lola-health,/products/vitamin-b2,Vitamin B2,vitamins,vitamins,Checked: already on the right page,listed
+lola-health,/products/vitamin-b6,Vitamin B6,vitamins,vitamins,Checked: already on the right page,listed
+lola-health,/products/zinc-1,Zinc,vitamins,vitamins,Checked: already on the right page,listed
+london-health-company,/products/advanced-food-intolerance-test,Advanced Food Intolerance Test,,allergy-testing,Food intolerance test,about to be added
+london-health-company,/products/advanced-hair-loss-blood-test,Comprehensive Hair Loss Blood Test,,general-health,Hair loss panel for men and women,about to be added
+london-health-company,/products/advanced-lipid-apob-test,Advanced Heart Health Test,,heart,Cholesterol and heart panel,about to be added
+london-health-company,/products/blood-count-ferritin-iron-profile-blood-test-kit,Fatigue & Tiredness Blood Test Kit,,general-health,Tiredness panel across several body systems,about to be added
+london-health-company,/products/blood-count-test-uk-rbc-wbc-haemoglobin,Blood Count Test Kit,,general-health,Blood cell count,about to be added
+london-health-company,/products/comprehensive-male-hormone-profile,Ultimate Comprehensive Male Hormone Panel (8 Biomarkers),mens-health,mens-health,Checked: already on the right page,listed
+london-health-company,/products/cortisol-blood-test,Cortisol Test Kit with Lab-Verified Numerical Results,hormones,hormones,Checked: already on the right page,listed
+london-health-company,/products/diabetes-blood-test-for-checking-hba1c-levels-long-term-complete-home-sample-collection-kit-for-laboratory-analysis-report,A1c Diabetes Blood Test Kit (HbA1c). Long-Term Blood Sugar Test,diabetes,diabetes,Checked: already on the right page,listed
+london-health-company,/products/electrolyte-blood-testing-kit,"Magnesium & Calcium Blood Test Kit. Lab Analysis, Available Across the UK.",vitamins,vitamins,Checked: already on the right page,listed
+london-health-company,/products/female-hormone-blood-test,Female Hormone Panel Test Kit (6 Biomarkers),womens-health,womens-health,Checked: already on the right page,listed
+london-health-company,/products/ferritin-blood-test-kit,Ferritin Blood Test Kit. Home Kit with Laboratory Results. Available Across the UK,vitamins,vitamins,Checked: already on the right page,listed
+london-health-company,/products/ferritin-vitamin-d-b12-folate-nutrients-tracker-blood-test,Nutrients Blood Test,,vitamins,Vitamin or mineral level,about to be added
+london-health-company,/products/folate-blood-test-kit,Folate Blood Test Kit,,vitamins,Vitamin level,about to be added
+london-health-company,/products/general-health-blood-test-15,Essential Health MOT (16 Biomarkers),general-health,general-health,Checked: general health is the closest page,listed
+london-health-company,/products/iron-blood-test-5-parameters,Iron Blood Test Kit,,vitamins,Iron or mineral level,about to be added
+london-health-company,/products/kidney-function-blood-test-complete-home-sample-collection-kit-for-laboratory-analysis-report-tests-8-parameters-including-creatinine-urea-uric-acid-calcium-albumin,Kidney Function Blood Test Kit (5 Parameters),kidney-health,kidney-health,Checked: already on the right page,listed
+london-health-company,/products/liver-function-test-complete-home-sample-collection-kit-for-laboratory-analysis-report,"Liver Function Health Check Blood Test, Lab Analysis. Available Across the UK",liver,liver,Checked: already on the right page,listed
+london-health-company,/products/male-hormone-blood-test,Male Hormone Panel Blood Test (4 Biomarkers Total & Free Testosterone & SHBG),mens-health,mens-health,Checked: already on the right page,listed
+london-health-company,/products/menopause-blood-test-5-biomarkers,Menopause/Perimenopause Hormone Panel Blood Test,,womens-health,Menopause or HRT,about to be added
+london-health-company,/products/metabolic-health-blood-test,Metabolic Health Blood Test,,general-health,Panel across several body systems,about to be added
+london-health-company,/products/pregnancy-blood-test-with-lab-report,Weeks Indicator Ultra-Sensitive LAB Pregnancy Blood Test (HCG) with Lab Report,fertility,fertility,Checked: already on the right page,listed
+london-health-company,/products/progesterone-hormone-test,Progesterone Blood Test - Day 21 Ovulation Check,,fertility,Fertility or ovulation test,about to be added
+london-health-company,/products/prostate-specific-antigen-psa-blood-test,"PSA (Prostate-Specific Antigen) Blood Test. Lab Analysis, Available Across the UK",cancer-screening,cancer-screening,Checked: already on the right page,listed
+london-health-company,/products/testosterone-blood-test,Total Testosterone Blood Test Kit,,mens-health,"Testosterone test, with those from every other provider",about to be added
+london-health-company,/products/thyroid-profile-blood-test,"Thyroid Panel Blood Test (TSH, FT3, FT4)",thyroid,thyroid,Checked: already on the right page,listed
+london-health-company,/products/trt-blood-work-panel-including-cardiovascular-liver-health-markers,TRT Monitoring Blood Test Bundle,,mens-health,Testosterone treatment monitoring,about to be added
+london-health-company,/products/uk-home-cholesterol-lipid-profile-test,"Cholesterol blood test (Cholesterol, LDL, HDL, Triglycerides)",heart,heart,Checked: already on the right page,listed
+london-health-company,/products/vitamin-d-blood-test-kit,Vitamin D Blood Test Kit,,vitamins,Vitamin level,about to be added
+london-medical-laboratory,/product/allergy-complete,Allergy Complete,allergy-testing,allergy-testing,Checked: already on the right page,listed
+london-medical-laboratory,/product/biological-age,Biological Age,,general-health,Panel across several body systems,about to be added
+london-medical-laboratory,/product/cholesterol-profile,Cholesterol Lipid Profile,heart,heart,Checked: already on the right page,listed
+london-medical-laboratory,/product/coeliac-gluten-sens,Coeliac/Gluten Sensitivity Profile,gut,gut,Checked: already on the right page,listed
+london-medical-laboratory,/product/diabetes-check,Diabetes - Diagnosis and Monitoring (HbA1c),diabetes,diabetes,Checked: already on the right page,listed
+london-medical-laboratory,/product/erectile-dysfunction-profile,Erectile Dysfunction Impotence Profile,mens-health,mens-health,Checked: already on the right page,listed
+london-medical-laboratory,/product/female-hair-loss-profile-adv,Female Hair Loss Advanced,,womens-health,Hair loss panel for women,about to be added
+london-medical-laboratory,/product/female-sexual-health,Female Sexual Health - Advanced Screen,sexual-health,sexual-health,Checked: already on the right page,listed
+london-medical-laboratory,/product/fertility-hormones-profile,Fertility Hormones Profile,fertility,fertility,Checked: already on the right page,listed
+london-medical-laboratory,/product/full-thyroid-profile,Thyroid Full Profile,thyroid,thyroid,Checked: already on the right page,listed
+london-medical-laboratory,/product/general-health,General Health Profile,general-health,general-health,Checked: general health is the closest page,listed
+london-medical-laboratory,/product/heart-health-profile,Heart Health Profile,heart,heart,Checked: already on the right page,listed
+london-medical-laboratory,/product/iron-status-profile,Iron Status Profile,vitamins,vitamins,Checked: already on the right page,listed
+london-medical-laboratory,/product/male-advanced-screen,Male Sexual Health - Advanced Screen,sexual-health,sexual-health,Checked: already on the right page,listed
+london-medical-laboratory,/product/male-hair-loss-profile,Male Hair Loss Profile,general-health,mens-health,Hair loss panel for men,listed
+london-medical-laboratory,/product/male-hormone-profile,Male Hormone Profile,mens-health,mens-health,Checked: already on the right page,listed
+london-medical-laboratory,/product/menopause-hormones-profile,Menopause Hormones Profile,womens-health,womens-health,Checked: already on the right page,listed
+london-medical-laboratory,/product/pgx,Pharmacogenomic Test,,genetic-testing,"Reads genes, not blood levels",about to be added
+london-medical-laboratory,/product/pregnancy-test,Pregnancy Test - Beta hCG (Quantitative),fertility,fertility,Checked: already on the right page,listed
+london-medical-laboratory,/product/premier-health,Premier General Health Profile,gut,general-health,Full body panel,listed
+london-medical-laboratory,/product/premier-plus-sports-fitness-profile,Sports Fitness Profile,sports-performance,sports-performance,Checked: already on the right page,listed
+london-medical-laboratory,/product/premier-plus-sports-full-hormone-profile,Sports Hormone Profile,hormones,sports-performance,Hormone panel made for sport,listed
+london-medical-laboratory,/product/progesterone,Progesterone,womens-health,hormones,"Reproductive hormone, with the FSH, LH and oestradiol tests",listed
+london-medical-laboratory,/product/prostate-profile,Prostate Profile,mens-health,cancer-screening,"PSA test, with those from every other provider",listed
+london-medical-laboratory,/product/testosterone-check,Testosterone Check,mens-health,mens-health,Checked: already on the right page,listed
+london-medical-laboratory,/product/testosterone-plus,Testosterone Plus Profile,mens-health,mens-health,Checked: already on the right page,listed
+london-medical-laboratory,/product/thyroid-function,Thyroid Function - Diagnosis and Monitoring,thyroid,thyroid,Checked: already on the right page,listed
+london-medical-laboratory,/product/tiredness-fatigue-profile,Tiredness/Fatigue Profile,general-health,general-health,Checked: general health is the closest page,listed
+london-medical-laboratory,/product/ultimate-athlete-performance,Ultimate Athlete Performance,sports-performance,sports-performance,Checked: already on the right page,listed
+london-medical-laboratory,/product/ultimate-athlete-performance-with-psa,Ultimate Athlete Performance (with PSA),cancer-screening,sports-performance,Made for athletes,listed
+london-medical-laboratory,/product/vitamin-b12,Vitamin B12,vitamins,vitamins,Checked: already on the right page,listed
+london-medical-laboratory,/product/vitamin-d,Vitamin D,vitamins,vitamins,Checked: already on the right page,listed
+london-medical-laboratory,/product/vitamin-profiled-b12-folate,Vitamin Profile,vitamins,vitamins,Checked: already on the right page,listed
+london-medical-laboratory,/product/weight-loss-monitoring,Weight-loss management,general-health,general-health,Checked: general health is the closest page,listed
+london-medical-laboratory,/product/well-man-premier-plus-profile,Well Man Premier Plus Profile,mens-health,mens-health,Checked: already on the right page,listed
+london-medical-laboratory,/product/well-person-premier-plus-profile,Well Person Premier Plus Profile,general-health,general-health,Checked: general health is the closest page,listed
+london-medical-laboratory,/product/well-woman-premier-plus-profile,Well Woman Premier Plus Profile,womens-health,womens-health,Checked: already on the right page,listed
+medical-diagnosis,/exam/all-tests/cancer-related/quantitative-faecal-immunochemical-test-qfit,Quantitative Faecal Immunochemical Test (QFIT),cancer-screening,cancer-screening,Checked: already on the right page,listed
+medical-diagnosis,/exam/all-tests/fertility/chlamydia-trachomatis-neisseria-gonorrhoea-pcr,Chlamydia trachomatis / Neisseria gonorrhoea PCR,sexual-health,sexual-health,Checked: already on the right page,listed
+medical-diagnosis,/exam/all-tests/fertility/mycoplasma-ureaplasma-pcr,Mycoplasma / Ureaplasma PCR,sexual-health,sexual-health,Checked: already on the right page,listed
+medical-diagnosis,/exam/all-tests/genetic/gardnerella-vaginalis-pcr,Gardnerella vaginalis PCR,sexual-health,sexual-health,Checked: already on the right page,listed
+medical-diagnosis,/exam/all-tests/genetic/lymphocyte-subsets-cd57,Lymphocyte Subsets (CD57),general-health,general-health,Checked: general health is the closest page,listed
+medical-diagnosis,/exam/all-tests/genetic/nk-cells-cytotoxicity-assay,NK Cells Cytotoxicity Assay,general-health,general-health,Checked: general health is the closest page,listed
+medical-diagnosis,/exam/all-tests/health-checks/demodex-spp-microscopy,Demodex spp. microscopy,general-health,general-health,Checked: general health is the closest page,listed
+medical-diagnosis,/exam/all-tests/health-checks/glutathione,Glutathione,sports-performance,general-health,"Antioxidant, not a sports test",listed
+medical-diagnosis,/exam/all-tests/health-checks/serotonin,Serotonin,general-health,general-health,Checked: general health is the closest page,listed
+medical-diagnosis,/exam/all-tests/health-checks/stool-culture-bacteria-pcr,Stool Culture / Bacteria PCR,gut,gut,Checked: already on the right page,listed
+medical-diagnosis,/exam/all-tests/health-checks/zonulin,Zonulin,gut,gut,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/allergy-profiles/16-allergens,Allergy profile IV (16) UK Panel,allergy-testing,allergy-testing,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/allergy-profiles/20-allergens-mixmatch,Allergy profile II (20 Individual Allergens),allergy-testing,allergy-testing,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/allergy-profiles/alex3,ALEX3,allergy-testing,allergy-testing,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/allergy-profiles/allergy,Allergy,allergy-testing,allergy-testing,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/allergy-profiles/allergy-profile-i-11-ige,Allergy Profile I (11 Individual Allergens) + IgE,allergy-testing,allergy-testing,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/allergy-profiles/allergy-profile-iii-40,Allergy Profile III (40 Individual Allergens),allergy-testing,allergy-testing,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/allergy-profiles/allergy-profile-v-16-uk-panel-ige,Allergy Profile V (16) UK Panel + IgE,allergy-testing,allergy-testing,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/allergy-profiles/atopic-allergy,Allergy profile VI (30) Atopic,allergy-testing,allergy-testing,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/allergy-profiles/coeliac-igg-and-iga,Coeliac Profile II,gut,gut,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/allergy-profiles/food-allergy,Allergy profile IX (20) Food,allergy-testing,allergy-testing,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/allergy-profiles/inhalation-allergy,Allergy profile VIII (20) Inhalation,allergy-testing,allergy-testing,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/allergy-profiles/milk-plus-gluten-allergy,Allergy profile X - Milk plus Gluten,allergy-testing,allergy-testing,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/anaemia-profiles/anaemia-profile-ii,Anaemia Profile II,general-health,vitamins,"Iron, B12 and folate for anaemia",listed
+medical-diagnosis,/exam/profiles/anaemia-profiles/anaemia-profile-iii,Anaemia Profile III,general-health,vitamins,"Iron, B12 and folate for anaemia",listed
+medical-diagnosis,/exam/profiles/anaemia-profiles/iron-status-profile,Iron Status Profile,vitamins,vitamins,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/cancer-related-profiles/prostate-profile-plus-premium-report,Prostate Profile,mens-health,cancer-screening,"PSA test, with those from every other provider",listed
+medical-diagnosis,/exam/profiles/cancer-related-profiles/testicular-tumor-profile,Testicular Tumor Profile,cancer-screening,cancer-screening,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/diabetes-profiles/diabetes-profile-i-plus-premium-report,Diabetes Profile I,diabetes,diabetes,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/diabetes-profiles/diabetes-profile-ii,Diabetes Profile II,diabetes,diabetes,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/diabetes-profiles/ogtt-0-120,OGTT 0' 120',diabetes,diabetes,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/diabetes-profiles/ogtt-0-60-120,OGTT 0' 60' 120',diabetes,diabetes,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/fertility-profiles/antenatal-profile,Antenatal Profile,fertility,fertility,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/health-checks-profiles/abdominal-health,Abdominal Health,gut,gut,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/health-checks-profiles/anaemia-profile-i,Anaemia Profile I,general-health,vitamins,"Iron, B12 and folate for anaemia",listed
+medical-diagnosis,/exam/profiles/health-checks-profiles/basic-vitamin-screen,Basic Vitamin Screen,vitamins,vitamins,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/health-checks-profiles/bodybuilder-profile,Bodybuilder Profile,sports-performance,sports-performance,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/health-checks-profiles/bone-profile,Bone Profile,general-health,general-health,Checked: general health is the closest page,listed
+medical-diagnosis,/exam/profiles/health-checks-profiles/cardiovascular-screen,Cardiovascular Screen,heart,heart,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/health-checks-profiles/coagulation-profile,Coagulation Profile I,general-health,general-health,Checked: general health is the closest page,listed
+medical-diagnosis,/exam/profiles/health-checks-profiles/coagulation-profile-ii,Coagulation Profile II,general-health,general-health,Checked: general health is the closest page,listed
+medical-diagnosis,/exam/profiles/health-checks-profiles/coeliac-profile,Coeliac Profile,gut,gut,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/health-checks-profiles/comprehensive-profile-plus,Comprehensive Profile +,general-health,general-health,Checked: general health is the closest page,listed
+medical-diagnosis,/exam/profiles/health-checks-profiles/comprehensive-profile-premium-report,Comprehensive Profile plus Premium Report,general-health,general-health,Checked: general health is the closest page,listed
+medical-diagnosis,/exam/profiles/health-checks-profiles/depression-profile-females,Depression Profile - Females,womens-health,womens-health,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/health-checks-profiles/depression-profile-males,Depression Profile - Males,mens-health,mens-health,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/health-checks-profiles/detox-profile,Detox Profile,general-health,general-health,Checked: general health is the closest page,listed
+medical-diagnosis,/exam/profiles/health-checks-profiles/detox-profile-plus,Detox Profile Plus,general-health,general-health,Checked: general health is the closest page,listed
+medical-diagnosis,/exam/profiles/health-checks-profiles/fasting-insulin-resistance-index-firi,Fasting Insulin Resistance Index (FIRI),diabetes,diabetes,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/health-checks-profiles/full-biochemistry-haematology-profile,Full Biochemistry & Haematology Profile,general-health,general-health,Checked: general health is the closest page,listed
+medical-diagnosis,/exam/profiles/health-checks-profiles/full-biochemistry-haematology-profile-crp,Full Biochemistry & Haematology Profile & CRP,general-health,general-health,Checked: general health is the closest page,listed
+medical-diagnosis,/exam/profiles/health-checks-profiles/full-biochemistry-profile,Full Biochemistry Profile,general-health,general-health,Checked: general health is the closest page,listed
+medical-diagnosis,/exam/profiles/health-checks-profiles/full-health-assessment-men-plus-premium-report,Full Health Assessment – Men,mens-health,mens-health,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/health-checks-profiles/full-health-assessment-women-plus-premium-report,Full Health Assessment – Women,womens-health,womens-health,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/health-checks-profiles/hair-loss-profile,Hair loss profile,general-health,general-health,Checked: general health is the closest page,listed
+medical-diagnosis,/exam/profiles/health-checks-profiles/health-screening-profile-plus-premium-report,Health Screening Profile,general-health,general-health,Checked: general health is the closest page,listed
+medical-diagnosis,/exam/profiles/health-checks-profiles/hematology-profile,Hematology Profile,general-health,general-health,Checked: general health is the closest page,listed
+medical-diagnosis,/exam/profiles/health-checks-profiles/hepatic-profile-lft-liver-function-tests,"Hepatic Profile (LFT, Liver Function Tests)",gut,liver,Liver function,listed
+medical-diagnosis,/exam/profiles/health-checks-profiles/kidney-profile,Kidney profile,gut,kidney-health,Kidney function,listed
+medical-diagnosis,/exam/profiles/health-checks-profiles/lipid-profile,Lipid Profile,heart,heart,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/health-checks-profiles/liver-pancreas-stomach-profile,"Liver, Pancreas & Stomach Profile",gut,gut,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/health-checks-profiles/longevity-ultimate-tracker,Longevity Ultimate Tracker,general-health,general-health,Checked: general health is the closest page,listed
+medical-diagnosis,/exam/profiles/health-checks-profiles/mens-essentials,Men’s Essentials,mens-health,mens-health,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/health-checks-profiles/mens-essentials-plus,Men's Essentials Plus,mens-health,mens-health,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/health-checks-profiles/metabolic-panel,Metabolic Panel,general-health,general-health,Checked: general health is the closest page,listed
+medical-diagnosis,/exam/profiles/health-checks-profiles/ova-cysts-and-parasites,"Stool For Ova, Cysts and Parasites",gut,gut,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/health-checks-profiles/pre-operation-profile,Pre operation Profile,general-health,general-health,Checked: general health is the closest page,listed
+medical-diagnosis,/exam/profiles/health-checks-profiles/rheumatoid-profile-i,Rheumatoid Profile I,general-health,general-health,Checked: general health is the closest page,listed
+medical-diagnosis,/exam/profiles/health-checks-profiles/rheumatoid-profile-ii,Rheumatoid Profile II,general-health,general-health,Checked: general health is the closest page,listed
+medical-diagnosis,/exam/profiles/health-checks-profiles/risk-of-ovarian-malignancy-algorithm-roma,Risk of Ovarian Malignancy Algorithm (ROMA),cancer-screening,cancer-screening,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/health-checks-profiles/short-biochemistry-haematology-profile,Short Biochemistry & Haematology Profile,general-health,general-health,Checked: general health is the closest page,listed
+medical-diagnosis,/exam/profiles/health-checks-profiles/short-biochemistry-profile,Short Biochemistry Profile,general-health,general-health,Checked: general health is the closest page,listed
+medical-diagnosis,/exam/profiles/health-checks-profiles/sti-i-pcr-polymerase-chain-reaction,STI I PCR (Polymerase Chain Reaction),sexual-health,sexual-health,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/health-checks-profiles/sti-ii-pcr-polymerase-chain-reaction,STI II PCR (Polymerase Chain Reaction),sexual-health,sexual-health,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/health-checks-profiles/testosterone-profile,Testosterone Profile,mens-health,mens-health,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/health-checks-profiles/thyroid-antibodies,Thyroid Antibodies,thyroid,thyroid,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/health-checks-profiles/urea-electrolytes-profile,Urea & Electrolytes Profile,gut,kidney-health,Kidney function,listed
+medical-diagnosis,/exam/profiles/health-checks-profiles/urine-examination-culture,Urine Examination & Culture,general-health,general-health,Checked: general health is the closest page,listed
+medical-diagnosis,/exam/profiles/health-checks-profiles/weight-loss-glp-1-profile,Weight Loss / GLP-1 Profile,general-health,general-health,Checked: general health is the closest page,listed
+medical-diagnosis,/exam/profiles/health-checks-profiles/weight-loss-glp-1-profile-plus,Weight Loss / GLP-1 Profile Plus,general-health,general-health,Checked: general health is the closest page,listed
+medical-diagnosis,/exam/profiles/heart-checks-profiles/cardiac-panel-profile-i,Cardiac Panel Profile I,heart,heart,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/heart-checks-profiles/cardiac-panel-profile-ii,Cardiac Panel Profile II,heart,heart,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/heart-checks-profiles/cardiac-panel-profile-iii,Cardiac Panel Profile III,heart,heart,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/hormones-profiles/3-hormones-mixmatch,3 Hormones - Mix&Match,fertility,hormones,Any three hormones of your choice,listed
+medical-diagnosis,/exam/profiles/hormones-profiles/amenorrhea-profile,Amenorrhea Profile,womens-health,womens-health,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/hormones-profiles/andropause-profile,Andropause Profile,mens-health,mens-health,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/hormones-profiles/fertility-profile-female,INFERTILITY Profile - Female,fertility,fertility,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/hormones-profiles/fertility-profile-male,INFERTILITY Profile - Male,fertility,fertility,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/hormones-profiles/fsh-lh-profile,FSH-LH Profile,fertility,hormones,"Reproductive hormones, tested in men and women",listed
+medical-diagnosis,/exam/profiles/hormones-profiles/hirsutism-profile,Hirsutism Profile,womens-health,womens-health,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/hormones-profiles/menopausal-profile,Menopausal Profile,womens-health,womens-health,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/hormones-profiles/menstrual-cycle-and-ovulation-control,Menstrual Cycle and Ovulation Control,womens-health,womens-health,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/hormones-profiles/polycystic-ovary-syndrome-profile-i,Polycystic Ovary Syndrome Profile I,womens-health,womens-health,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/hormones-profiles/polycystic-ovary-syndrome-profile-ii,Polycystic Ovary Syndrome Profile II,womens-health,womens-health,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/hormones-profiles/testosterone-check,Testosterone Check (Testosterone & SHBG),mens-health,mens-health,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/hormones-profiles/thyroid,Thyroid,thyroid,thyroid,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/hormones-profiles/thyroid-profile-i-plus-premium-report,Thyroid Profile I,thyroid,thyroid,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/hormones-profiles/womens-hormones,Women's Hormones,womens-health,womens-health,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/hormones-profiles/womens-hormones-plus,Women's Hormones Plus,womens-health,womens-health,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/infections-profiles/bloodborne-pathogens,Bloodborne Pathogens,sexual-health,sexual-health,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/infections-profiles/gastrointestinal-screen-bacteria-2,Gastrointestinal Screen - Bacteria,gut,gut,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/infections-profiles/gastrointestinal-screen-bacteria-and-parasites,Gastrointestinal Screen – Bacteria and Parasites,gut,gut,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/infections-profiles/gastrointestinal-screen-helminths-profile,Gastrointestinal Screen - Helminths,gut,gut,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/infections-profiles/gastrointestinal-screen-parasites-2,Gastrointestinal Screen - Parasites,gut,gut,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/infections-profiles/gastrointestinal-screen-stool-culture-pcr,Gastrointestinal Screen – Stool Culture (PCR),gut,gut,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/infections-profiles/gastrointestinal-screen-viruses-2,Gastrointestinal Screen - Viruses,gut,gut,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/infections-profiles/gyne-profile-female,Gyne Profile - Female,womens-health,sexual-health,Swab and PCR screen for sexually transmitted infections,listed
+medical-diagnosis,/exam/profiles/infections-profiles/gyne-profile-male,Gyne Profile - Male,mens-health,sexual-health,Swab and PCR screen for sexually transmitted infections,listed
+medical-diagnosis,/exam/profiles/infections-profiles/gyne-profile-plus-female,Gyne Profile Plus - Female,womens-health,sexual-health,Swab and PCR screen for sexually transmitted infections,listed
+medical-diagnosis,/exam/profiles/infections-profiles/gyne-profile-plus-male,Gyne Profile Plus - Male,mens-health,sexual-health,Swab and PCR screen for sexually transmitted infections,listed
+medical-diagnosis,/exam/profiles/infections-profiles/hepatitis-a-b-c-profile,Hepatitis A B C Profile,sexual-health,sexual-health,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/infections-profiles/hepatitis-a-profile,Hepatitis A Profile,sexual-health,sexual-health,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/infections-profiles/hepatitis-b-profile,Hepatitis B Profile,sexual-health,sexual-health,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/infections-profiles/mmr-measles-igg-mumps-igg-rubella-igg,"MMR (Measles IgG, Mumps IgG, Rubella IgG)",general-health,general-health,Checked: general health is the closest page,listed
+medical-diagnosis,/exam/profiles/infections-profiles/sexual-health-profile-advanced,Sexual Health Profile Advanced,sexual-health,sexual-health,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/infections-profiles/sexual-health-profile-i-female,Sexual Health Profile I - Female,sexual-health,sexual-health,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/infections-profiles/sexual-health-profile-i-male,Sexual Health Profile I - Male,sexual-health,sexual-health,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/infections-profiles/sexual-health-profile-ii-female,Sexual Health Profile II - Female,sexual-health,sexual-health,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/infections-profiles/sexual-health-profile-ii-male,Sexual Health Profile II - Male,sexual-health,sexual-health,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/infections-profiles/sexual-health-profile-iii-female,Sexual Health Profile III - Female,sexual-health,sexual-health,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/infections-profiles/sexual-health-profile-iii-male,Sexual Health Profile III - Male,sexual-health,sexual-health,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/infections-profiles/sexual-health-profile-iv-female,Sexual Health Profile IV - Female,sexual-health,sexual-health,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/infections-profiles/sexual-health-profile-iv-male,Sexual Health Profile IV - Male,sexual-health,sexual-health,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/infections-profiles/sexual-health-profile-premium-female,Sexual Health Profile Premium - Female,sexual-health,sexual-health,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/infections-profiles/sexual-health-profile-premium-male,Sexual Health Profile Premium - Male,sexual-health,sexual-health,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/infections-profiles/sexual-health-profile-premium-plus-female,Sexual Health Profile Premium Plus - Female,sexual-health,sexual-health,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/infections-profiles/sexual-health-profile-premium-plus-male,Sexual Health Profile Premium Plus - Male,sexual-health,sexual-health,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/infections-profiles/sexual-health-profile-v-female,Sexual Health Profile V - Female,sexual-health,sexual-health,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/infections-profiles/sexual-health-profile-v-male,Sexual Health Profile V - Male,sexual-health,sexual-health,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/infections-profiles/sti-pcr-iii,STI PCR III,sexual-health,sexual-health,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/infections-profiles/torch,TORCH profile,general-health,fertility,Infection screen for pregnancy,listed
+medical-diagnosis,/exam/profiles/infections-profiles/viral-early-detection,Viral Early Detection,sexual-health,sexual-health,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/infections-profiles/viral-screen,Viral Screen,sexual-health,sexual-health,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/infections-profiles/viral-screen-ii,Viral Screen II,sexual-health,sexual-health,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/kids-health-profiles/paediatric-allergy,Allergy profile VII (30) Paediatric,allergy-testing,allergy-testing,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/kids-health-profiles/pediatric-profile-i,Pediatric Profile I,general-health,general-health,Checked: general health is the closest page,listed
+medical-diagnosis,/exam/profiles/kids-health-profiles/pediatric-profile-ii,Pediatric Profile II,general-health,general-health,Checked: general health is the closest page,listed
+medical-diagnosis,/exam/profiles/mens-essentials-profiles/impotence-profile,Impotence Profile,general-health,mens-health,Erectile dysfunction panel,listed
+medical-diagnosis,/exam/profiles/sports-n-fitness-profiles/basic-vitamin-screen-ii,Basic Vitamin Screen II,vitamins,vitamins,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/sports-n-fitness-profiles/nutritional-status,Nutritional Status,vitamins,vitamins,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/sports-n-fitness-profiles/testosterone-key-markers,Testosterone – Key Markers,mens-health,mens-health,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/sports-n-fitness-profiles/youth-vitamins,Youth Vitamins,vitamins,vitamins,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/thyroid-health-profiles/thyroid-check-basic,Thyroid Profile III,thyroid,thyroid,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/thyroid-health-profiles/thyroid-check-premium,Thyroid Profile IV,thyroid,thyroid,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/thyroid-health-profiles/thyroid-profile-ii-incl-tg-ab,Thyroid Profile II (incl. TG Ab),thyroid,thyroid,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/thyroid-health-profiles/thyroid-profile-ii-incl-tpo-ab,Thyroid Profile II (incl. TPO Ab),thyroid,thyroid,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/thyroid-health-profiles/thyroid-profile-v,Thyroid Profile V,thyroid,thyroid,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/vitamins-minerals-profiles/heavy-metals,Heavy Metals Screen,general-health,general-health,Checked: general health is the closest page,listed
+medical-diagnosis,/exam/profiles/vitamins-minerals-profiles/mineral-screen,Mineral Screen,vitamins,vitamins,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/vitamins-minerals-profiles/mineral-vitamin-screen,Mineral & Vitamin Screen,vitamins,vitamins,Checked: already on the right page,listed
+medical-diagnosis,/exam/profiles/vitamins-minerals-profiles/vitamin-screen,Vitamin Screen,vitamins,vitamins,Checked: already on the right page,listed
+medichecks,/products/advanced-fitness-blood-test,Advanced Fitness Blood Test,sports-performance,sports-performance,Checked: already on the right page,listed
+medichecks,/products/advanced-iron-status-blood-test,Advanced Iron Blood Test,vitamins,vitamins,Checked: already on the right page,listed
+medichecks,/products/advanced-thyroid-function-blood-test,Advanced Thyroid Function Blood Test,thyroid,thyroid,Checked: already on the right page,listed
+medichecks,/products/allergy-screen-cereals-blood-test,Allergy Screen (Cereals) Blood Test,general-health,allergy-testing,Allergy test,listed
+medichecks,/products/allergy-screen-inhalants-and-foods-blood-test,Allergy Screen (Inhalants and Foods) Blood Test,general-health,allergy-testing,Allergy test,listed
+medichecks,/products/allergy-screen-nuts-and-seeds-blood-test,Allergy Screen (Nuts and Seeds) Blood Test,general-health,allergy-testing,Allergy test,listed
+medichecks,/products/allergy-screen-shellfish-blood-test,Allergy Screen (Shellfish) Blood Test,general-health,allergy-testing,Allergy test,listed
+medichecks,/products/allergy-screen-uk-blood-test,Allergy Screen (UK) Blood Test,general-health,allergy-testing,Allergy test,listed
+medichecks,/products/anti-ccp-antibodies-blood-test,Anti CCP Antibodies Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+medichecks,/products/anti-mullerian-hormone-amh-blood-test,Anti-Müllerian Hormone (AMH) Blood Test,hormones,fertility,Fertility or ovulation test,listed
+medichecks,/products/antinuclear-antibodies-ana-blood-test,Antinuclear Antibodies (ANA) Blood Test,antibody,general-health,Autoimmune antibodies,listed
+medichecks,/products/apolipoprotein-profile-blood-test,Apolipoprotein Profile Blood Test,heart,heart,Checked: already on the right page,listed
+medichecks,/products/autoantibodies-profile-1-blood-test,Autoantibodies Profile 1 Blood Test,antibody,general-health,Autoimmune antibodies,listed
+medichecks,/products/autoantibodies-profile-2-blood-test,Autoantibodies Profile 2 Blood Test,thyroid,general-health,Autoimmune antibodies,listed
+medichecks,/products/baseline-fitness-blood-test,Fitness Blood Test,general-health,sports-performance,Made for training and fitness,listed
+medichecks,/products/bile-acids-total-blood-test,Bile Acids (Total) Blood Test,general-health,liver,Liver function,listed
+medichecks,/products/bilirubin-direct-blood-test,Bilirubin (Direct) Blood Test,general-health,liver,Liver function,listed
+medichecks,/products/biotin-blood-test,Biotin Blood Test,vitamins,vitamins,Checked: already on the right page,listed
+medichecks,/products/blood-group-blood-test,Blood Group Blood Test,mens-health,general-health,Blood group,listed
+medichecks,/products/blood-urea-nitrogen-blood-test,Blood Urea Nitrogen (BUN) Blood Test,general-health,kidney-health,Kidney function,listed
+medichecks,/products/bnp-b-type-natriuretic-peptide-blood-test,BNP (B-type Natriuretic Peptide) Blood Test,hormones,heart,Marker of heart strain,listed
+medichecks,/products/calcium-blood-test,Calcium Blood Test,heart,vitamins,Mineral level,listed
+medichecks,/products/candida-antibodies-blood-test,Candida Antibodies Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+medichecks,/products/carbohydrate-deficient-transferrin-cdt-dvla-blood-test,Carbohydrate Deficient Transferrin (CDT) DVLA Blood Test,sports-performance,general-health,"Alcohol marker, with the other alcohol test",listed
+medichecks,/products/chicken-pox-varicella-zoster-immunity-blood-test,Chicken Pox (Varicella Zoster) Immunity Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+medichecks,/products/chlamydia-and-gonorrhoea-urine-test,Chlamydia and Gonorrhoea Urine Test,general-health,sexual-health,Sexually transmitted or blood-borne infection,listed
+medichecks,/products/cholesterol-blood-test,Cholesterol Blood Test,heart,heart,Checked: already on the right page,listed
+medichecks,/products/clotting-check-blood-test,Clotting Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+medichecks,/products/clotting-check-plus-blood-test,Advanced Clotting Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+medichecks,/products/coeliac-blood-test,Coeliac Blood Test,general-health,gut,Coeliac test,listed
+medichecks,/products/complete-pernicious-anaemia-check-blood-test,Pernicious Anaemia Blood Test,vitamins,vitamins,Checked: already on the right page,listed
+medichecks,/products/core-health-blood-test,Core Health Blood Test,heart,heart,Checked: already on the right page,listed
+medichecks,/products/coronavirus-antibody-blood-test,Coronavirus Antibody Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+medichecks,/products/coronavirus-antibody-with-vitamin-d-25-oh-blood-test,Coronavirus Antibody with Vitamin D (25 OH) Blood Test,vitamins,general-health,"Coronavirus antibodies, with the other coronavirus test",listed
+medichecks,/products/cortisol-blood-test,Cortisol Blood Test,hormones,hormones,Checked: already on the right page,listed
+medichecks,/products/crp-high-sensitivity-blood-test,CRP (High Sensitivity) Blood Test,heart,heart,Checked: already on the right page,listed
+medichecks,/products/cystatin-c-blood-test,Cystatin C Blood Test,kidney-health,kidney-health,Checked: already on the right page,listed
+medichecks,/products/cytomegalovirus-igg-and-igm-antibodies-blood-test,Cytomegalovirus IgG and IgM Antibodies Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+medichecks,/products/day-21-ovulation-progesterone-blood-test,Ovulation Progesterone Blood Test,hormones,fertility,Fertility or ovulation test,listed
+medichecks,/products/day-3-fertility-check-blood-test,Day 3 Fertility Blood Test,hormones,fertility,Fertility or ovulation test,listed
+medichecks,/products/dhea-sulphate-dheas-blood-test,DHEA Sulphate (DHEAS) Blood Test,hormones,hormones,Checked: already on the right page,listed
+medichecks,/products/diabetes-check-plus-blood-test,Advanced Diabetes Blood Test,general-health,diabetes,Blood sugar or insulin,listed
+medichecks,/products/diabetes-hba1c-blood-test-2,Diabetes (HbA1c) Blood Test,general-health,diabetes,Blood sugar or insulin,listed
+medichecks,/products/diet-and-lifestyle-check-blood-test,Diet and Lifestyle Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+medichecks,/products/diet-and-lifestyle-check-plus-blood-test,Advanced Diet and Lifestyle Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+medichecks,/products/diet-and-lifestyle-plus-omega-3-and-6-blood-test,Advanced Diet and Lifestyle with Omega 3 and 6 Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+medichecks,/products/dihydrotestosterone-blood-test,Dihydrotestosterone Blood Test,hormones,hormones,Checked: already on the right page,listed
+medichecks,/products/driver-s-lifestyle-blood-test,Driver's Lifestyle Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+medichecks,/products/driver-s-mini-blood-test,Driver's Mini Blood Test,vitamins,general-health,"Health check for drivers, with the other two",listed
+medichecks,/products/driver-s-tiredness-blood-test,Driver's Tiredness Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+medichecks,/products/energy-essentials-blood-test,Energy Essentials Blood Test,thyroid,general-health,Tiredness panel across several body systems,listed
+medichecks,/products/epstein-barr-virus-antibodies-blood-test,Epstein-Barr Virus Antibodies Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+medichecks,/products/epstein-barr-virus-ebv-dna-blood-test,Epstein-Barr Virus (EBV DNA) Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+medichecks,/products/erectile-dysfunction-ed-blood-test,Erectile Dysfunction Blood Test,general-health,mens-health,Erectile dysfunction panel,listed
+medichecks,/products/esr-erythrocyte-sedimentation-rate-blood-test,ESR (Erythrocyte Sedimentation Rate) Blood Test,mens-health,general-health,General sign of inflammation,listed
+medichecks,/products/essential-blood-test,Essential Blood Test,vitamins,general-health,Full body panel,listed
+medichecks,/products/essential-blood-ultravit,Advanced Essential Blood Test,thyroid,general-health,Full body panel,listed
+medichecks,/products/extractable-nuclear-antibodies-blood-test,Extractable Nuclear Antibodies (ENA) Blood Test,antibody,general-health,Autoimmune antibodies,listed
+medichecks,/products/female-fertility-iq-blood-test,Female Fertility IQ Blood Test,thyroid,fertility,Fertility or ovulation test,listed
+medichecks,/products/female-hormone-check-advanced-blood-test,Advanced Female Hormone Blood Test,hormones,womens-health,Made for women,listed
+medichecks,/products/female-hormone-check-blood-test,Female Hormone Blood Test,hormones,womens-health,Made for women,listed
+medichecks,/products/ferritin-blood-test,Ferritin Blood Test,vitamins,vitamins,Checked: already on the right page,listed
+medichecks,/products/folate-serum-blood-test,Folate (Serum) Blood Test,vitamins,vitamins,Checked: already on the right page,listed
+medichecks,/products/free-testosterone-blood-test,Free and Total Testosterone Blood Test,hormones,mens-health,"Testosterone test, with those from every other provider",listed
+medichecks,/products/fructosamine-blood-test,Fructosamine Blood Test,general-health,diabetes,Blood sugar or insulin,listed
+medichecks,/products/fsh,Follicle-Stimulating Hormone (FSH) Blood Test,hormones,hormones,Checked: already on the right page,listed
+medichecks,/products/full-blood-count-fbc-blood-test,Full Blood Count (FBC) Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+medichecks,/products/g6pd-glucose-6-phosphate-dehydrogenase-blood-test,G6PD (Glucose 6 phosphate dehydrogenase) Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+medichecks,/products/growth-hormone-blood-test,Growth Hormone Blood Test,hormones,hormones,Checked: already on the right page,listed
+medichecks,/products/haemoglobin-electrophoresis-blood-test,Haemoglobin Electrophoresis Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+medichecks,/products/hair-loss-check-blood-test,Hair Loss Blood Test,thyroid,general-health,Hair loss panel for men and women,listed
+medichecks,/products/health-and-lifestyle-check-blood-test,Health and Lifestyle Blood Test,vitamins,general-health,Full body panel,listed
+medichecks,/products/heart-disease-risk-check-blood-test,Heart Disease Risk Blood Test,heart,heart,Checked: already on the right page,listed
+medichecks,/products/heart-disease-risk-check-plus-blood-test,Advanced Heart Disease Risk Blood Test,heart,heart,Checked: already on the right page,listed
+medichecks,/products/hepatitis-a-b-and-c-profile-blood-test,Hepatitis A B and C Profile Blood Test,general-health,sexual-health,Sexually transmitted or blood-borne infection,listed
+medichecks,/products/hepatitis-a-profile-blood-test,Hepatitis A Immunity Profile Blood Test,general-health,sexual-health,Sexually transmitted or blood-borne infection,listed
+medichecks,/products/hepatitis-b-immunity-blood-test,Hepatitis B Immunity Blood Test,general-health,sexual-health,Sexually transmitted or blood-borne infection,listed
+medichecks,/products/hepatitis-b-profile-blood-test,Hepatitis B Profile Blood Test,general-health,sexual-health,Sexually transmitted or blood-borne infection,listed
+medichecks,/products/hepatitis-b-surface-antigen-blood-test,Hepatitis B Surface Antigen Blood Test,general-health,sexual-health,Sexually transmitted or blood-borne infection,listed
+medichecks,/products/hepatitis-c-blood-test,Hepatitis C Blood Test,general-health,sexual-health,Sexually transmitted or blood-borne infection,listed
+medichecks,/products/hepatitis-c-quantification-blood-test,Hepatitis C Quantification Blood Test,mens-health,sexual-health,Sexually transmitted or blood-borne infection,listed
+medichecks,/products/herpes-i-and-2-igg-antibody-profile-blood-test,Herpes Simplex Virus -1 and -2 Past Infection Blood Test,general-health,sexual-health,Sexually transmitted or blood-borne infection,listed
+medichecks,/products/hiv-blood-test,HIV Blood Test,general-health,sexual-health,Sexually transmitted or blood-borne infection,listed
+medichecks,/products/hiv-hepatitis-b-hepatitis-c-blood-test,HIV - Hepatitis B - Hepatitis C Blood Test,general-health,sexual-health,Sexually transmitted or blood-borne infection,listed
+medichecks,/products/homocysteine-blood-test,Homocysteine Blood Test,vitamins,vitamins,Checked: already on the right page,listed
+medichecks,/products/hormone-mini-check-male-blood-test,"Testosterone, Free Testosterone and Oestradiol Blood Test",hormones,mens-health,"Testosterone test, with those from every other provider",listed
+medichecks,/products/hrt-check-blood-test,HRT Blood Test,hormones,womens-health,Menopause or HRT,listed
+medichecks,/products/ige-immunoglobulin-e-blood-test,IgE (Immunoglobulin E) Blood Test,mens-health,allergy-testing,Allergy test,listed
+medichecks,/products/immunity-check-plus-blood-test,Advanced Immunity Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+medichecks,/products/immunoglobulins-igg-igm-iga-blood-test,Immunoglobulins IgG IgM IgA Blood Test,antibody,general-health,Immune system proteins,listed
+medichecks,/products/insulin-like-growth-factor-1-igf-1-blood-test,Insulin Like Growth Factor 1 (IGF-1) Blood Test,hormones,hormones,Checked: already on the right page,listed
+medichecks,/products/insulin-resistance-blood-test,Insulin Resistance Blood Test,general-health,diabetes,Blood sugar or insulin,listed
+medichecks,/products/intrinsic-factor-antibodies-blood-test,Intrinsic Factor Antibodies Blood Test,vitamins,vitamins,Checked: already on the right page,listed
+medichecks,/products/iron-and-fbc-blood-test,Iron and FBC Blood Test,vitamins,vitamins,Checked: already on the right page,listed
+medichecks,/products/iron-deficiency-check-blood-test,Iron Blood Test,vitamins,vitamins,Checked: already on the right page,listed
+medichecks,/products/iron-overload-haemochromatosis-blood-test,Iron Overload (Haemochromatosis) Blood Test,vitamins,vitamins,Checked: already on the right page,listed
+medichecks,/products/ivf-fertility-viral-screen,IVF Viral Screen Blood Test,mens-health,fertility,Infection screen fertility clinics ask for before IVF,listed
+medichecks,/products/kidney-check-blood-test,Kidney Blood Test,general-health,kidney-health,Kidney function,listed
+medichecks,/products/lead-blood-test,Lead Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+medichecks,/products/leptin-blood-test,Leptin Blood Test,hormones,hormones,Checked: already on the right page,listed
+medichecks,/products/lipase-blood-test,Lipase Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+medichecks,/products/lipoprotein-a-blood-test,Lipoprotein (a) Blood Test,heart,heart,Checked: already on the right page,listed
+medichecks,/products/liver-check-blood-test,Liver Function Blood Test,general-health,liver,Liver function,listed
+medichecks,/products/liver-hyaluronic-acid-blood-test,Liver with Hyaluronic Acid Blood Test,general-health,liver,Liver function,listed
+medichecks,/products/lupus-anticoagulant-blood-test,Lupus Anticoagulant Blood Test,heart,general-health,Blood clotting,listed
+medichecks,/products/lyme-disease-elisa-blood-test,Lyme Disease (Borrelia burgdorferi) Antibodies (ELISA) Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+medichecks,/products/magnesium-serum-blood-test,Magnesium (serum) Blood Test,vitamins,vitamins,Checked: already on the right page,listed
+medichecks,/products/male-fertility-iq-blood-test,Male Fertility IQ Blood Test,thyroid,fertility,Fertility or ovulation test,listed
+medichecks,/products/male-hormone-check-blood-test,Male Hormone Blood Test,hormones,mens-health,Made for men,listed
+medichecks,/products/measles-mumps-rubella-immunity-mmr-blood-test,Measles Mumps Rubella Immunity (MMR) Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+medichecks,/products/menopause-check-blood-test,Menopause Blood Test,hormones,womens-health,Menopause or HRT,listed
+medichecks,/products/mens-ultimate-at-home-blood-test,Men’s Ultimate At Home Blood Test,hormones,mens-health,Made for men,listed
+medichecks,/products/mercury-blood-test,Mercury Blood Test,vitamins,general-health,"Toxic metal, not a nutrient",listed
+medichecks,/products/mercury-urine-test,Mercury Urine Test,vitamins,general-health,"Toxic metal, not a nutrient",listed
+medichecks,/products/methylmalonic-acid-mma-blood-test,Methylmalonic Acid (MMA) Blood Test,vitamins,vitamins,Checked: already on the right page,listed
+medichecks,/products/microalbumin-urine-test,Microalbumin Urine Test,general-health,kidney-health,Kidney function,listed
+medichecks,/products/microscopy-and-culture-uti-urine-test,Microscopy and Culture (UTI) Urine Test,general-health,general-health,Checked: general health is the closest page,listed
+medichecks,/products/nickel-urine-test,Nickel Urine Test,general-health,general-health,Checked: general health is the closest page,listed
+medichecks,/products/nutrition-check-blood-test,Nutrition Blood Test,vitamins,vitamins,Checked: already on the right page,listed
+medichecks,/products/occupational-immunity-blood-test,Occupational Immunity Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+medichecks,/products/oestradiol-blood-test,Oestradiol Blood Test,hormones,hormones,Checked: already on the right page,listed
+medichecks,/products/oestradiol-progesterone-prolactin,Oestradiol Progesterone and Prolactin Blood Test,hormones,hormones,Checked: already on the right page,listed
+medichecks,/products/oestrone-blood-test,Oestrone Blood Test,hormones,hormones,Checked: already on the right page,listed
+medichecks,/products/omega-3-and-6-check-essential-fatty-acids-blood-test,Omega-3 and -6 Blood Test,heart,heart,Checked: already on the right page,listed
+medichecks,/products/optimal-health-blood-test,Optimal Health Blood Test,heart,general-health,Full body panel,listed
+medichecks,/products/parathyroid-hormone-blood-test,Parathyroid Hormone Blood Test,thyroid,hormones,"Hormone that controls calcium, not a thyroid function test",listed
+medichecks,/products/parvovirus-b19-igg-and-igm-antibodies-blood-test,Parvovirus B19 IgG and IgM Antibodies Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+medichecks,/products/phosphatidylethanol-peth-blood-test,Phosphatidylethanol (PEth) Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+medichecks,/products/plac-lp-pla2-blood-test,PLAC (LP-PLA2) Blood Test,heart,heart,Checked: already on the right page,listed
+medichecks,/products/polycystic-ovary-syndrome-check-advanced-blood-test,Advanced Polycystic Ovary Syndrome (PCOS) Blood Test,hormones,womens-health,Polycystic ovary syndrome,listed
+medichecks,/products/polycystic-ovary-syndrome-check-blood-test,Polycystic Ovary Syndrome Blood Test,hormones,womens-health,Polycystic ovary syndrome,listed
+medichecks,/products/pregnancy-blood-test,Pregnancy Blood Test,hormones,fertility,Pregnancy test,listed
+medichecks,/products/pregnancy-progress-blood-test,Pregnancy Progress Blood Test,hormones,fertility,Pregnancy test,listed
+medichecks,/products/prolactin-blood-test,Prolactin Blood Test,general-health,hormones,"Reproductive hormone, tested in men and women",listed
+medichecks,/products/prothrombin-time-inr-blood-test,Prothrombin Time (INR) Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+medichecks,/products/psa-prostate-specific-antigen-blood-test,PSA (Prostate Specific Antigen) Blood Test,general-health,cancer-screening,Prostate cancer marker,listed
+medichecks,/products/qfit-bowel-cancer-test,qFIT Bowel Cancer Screening Test,general-health,cancer-screening,Bowel cancer screening,listed
+medichecks,/products/reticulocyte-count-blood-test,Reticulocyte Count Blood Test,vitamins,general-health,Blood cell count,listed
+medichecks,/products/rheumatoid-factor-blood-test,Rheumatoid Factor Blood Test,antibody,general-health,Autoimmune antibodies,listed
+medichecks,/products/root-cause-profile-blood-test,Root Cause Profile Blood Test,vitamins,vitamins,Checked: already on the right page,listed
+medichecks,/products/rubella-and-varicella-immunity-blood-test,Rubella and Varicella Immunity Blood Test,mens-health,general-health,Immunity to a childhood infection,listed
+medichecks,/products/selenium-blood-test,Selenium Blood Test,thyroid,vitamins,Mineral level,listed
+medichecks,/products/sickle-cell-disease-blood-test,Sickle Cell Disease Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+medichecks,/products/skin-iq-blood-test,Skin IQ Blood Test,hormones,general-health,Skin panel across several body systems,listed
+medichecks,/products/smooth-muscle-antibodies-blood-test,Smooth Muscle Antibodies Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+medichecks,/products/sports-hormone-check-blood-test,Sports Hormone Blood Test,hormones,sports-performance,Hormone panel made for sport,listed
+medichecks,/products/sports-hormone-check-plus-blood-test,Advanced Sports Hormone Blood Test,hormones,sports-performance,Hormone panel made for sport,listed
+medichecks,/products/std-sti-blood-urine-test,6-in-1 STI Blood and Urine Test,general-health,sexual-health,Sexually transmitted or blood-borne infection,listed
+medichecks,/products/stress-cortisol-saliva-tests-4,Cortisol Saliva Stress Test,hormones,hormones,Checked: already on the right page,listed
+medichecks,/products/syphilis-igg-igm-blood-test,Syphilis (IgG and IgM Antibodies) Blood Test,general-health,sexual-health,Sexually transmitted or blood-borne infection,listed
+medichecks,/products/testosterone-and-oestradiol-blood-test,Testosterone and Oestradiol Blood Test,hormones,mens-health,"Testosterone test, with those from every other provider",listed
+medichecks,/products/testosterone-blood-test,Testosterone Blood Test,hormones,mens-health,"Testosterone test, with those from every other provider",listed
+medichecks,/products/testosterone-cortisol,Testosterone and Cortisol Blood Test,hormones,mens-health,"Testosterone test, with those from every other provider",listed
+medichecks,/products/tetanus-screen-blood-test,Tetanus Screen Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+medichecks,/products/thalassaemia-screen-blood-test,Thalassaemia Screen Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+medichecks,/products/thyroid-function-antibodies-blood-test,Thyroid Function with Antibodies Blood Test,thyroid,thyroid,Checked: already on the right page,listed
+medichecks,/products/thyroid-function-blood-test,Thyroid Function Blood Test,thyroid,thyroid,Checked: already on the right page,listed
+medichecks,/products/tiredness-and-fatigue-check-blood-test,Tiredness and Fatigue Blood Test,thyroid,general-health,Tiredness panel across several body systems,listed
+medichecks,/products/tiredness-and-fatigue-check-plus-blood-test,Advanced Tiredness and Fatigue Blood Test,vitamins,general-health,Tiredness panel across several body systems,listed
+medichecks,/products/torch-screen-blood-test,Torch Screen Blood Test,mens-health,fertility,Infection screen for pregnancy,listed
+medichecks,/products/toxoplasma-antibodies-blood-test,Toxoplasma Antibodies Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+medichecks,/products/trt-check-plus-testosterone-replacement-therapy-blood-test,Advanced TRT (Testosterone Replacement Therapy) Blood Test,hormones,mens-health,Testosterone treatment monitoring,listed
+medichecks,/products/trt-check-testosterone-replacement-therapy-blood-test,TRT (Testosterone Replacement Therapy) Blood Test,hormones,mens-health,Testosterone treatment monitoring,listed
+medichecks,/products/trt-monitoring-with-free-testosterone-blood-test,TRT with Free Testosterone Blood Test,hormones,mens-health,Testosterone treatment monitoring,listed
+medichecks,/products/tryptase-blood-test,Tryptase Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+medichecks,/products/tsh-receptor-stimulating-antibodies-blood-test,TSH Receptor Antibodies Blood Test,thyroid,thyroid,Checked: already on the right page,listed
+medichecks,/products/ultimate-performance-blood-test,Ultimate Performance Blood Test,sports-performance,sports-performance,Checked: already on the right page,listed
+medichecks,/products/underactive-thyroid-levothyroxine-monitoring-blood-test,Underactive Thyroid Levothyroxine Monitoring Blood Test,thyroid,thyroid,Checked: already on the right page,listed
+medichecks,/products/uric-acid-blood-test,Uric Acid Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+medichecks,/products/vitamin-a-retinol-blood-test,Vitamin A (Retinol) Blood Test,vitamins,vitamins,Checked: already on the right page,listed
+medichecks,/products/vitamin-b1-thiamine-blood-test,Vitamin B1 (Thiamine) Blood Test,vitamins,vitamins,Checked: already on the right page,listed
+medichecks,/products/vitamin-b12-active-and-folate,Vitamin B12 (Active) and Folate Blood Test,vitamins,vitamins,Checked: already on the right page,listed
+medichecks,/products/vitamin-b12-active-blood-test,Vitamin B12 (Active) Blood Test,vitamins,vitamins,Checked: already on the right page,listed
+medichecks,/products/vitamin-b12-active-folate-and-ferritin,Vitamin B12 (Active) Folate and Ferritin Blood Test,vitamins,vitamins,Checked: already on the right page,listed
+medichecks,/products/vitamin-b12-check-plus-blood-test,Advanced Vitamin B12 Blood Test,vitamins,vitamins,Checked: already on the right page,listed
+medichecks,/products/vitamin-b2-riboflavin-blood-test,Vitamin B2 (Riboflavin) Blood Test,vitamins,vitamins,Checked: already on the right page,listed
+medichecks,/products/vitamin-b3-niacin-blood-test,Vitamin B3 (Niacin) Blood Test,vitamins,vitamins,Checked: already on the right page,listed
+medichecks,/products/vitamin-b5-blood-test,Vitamin B5 Blood Test,hormones,vitamins,Vitamin level,listed
+medichecks,/products/vitamin-b6-pyridoxine-blood-test,Vitamin B6 (Pyridoxine) Blood Test,vitamins,vitamins,Checked: already on the right page,listed
+medichecks,/products/vitamin-check-blood-test,Vitamins Blood Test,vitamins,vitamins,Checked: already on the right page,listed
+medichecks,/products/vitamin-check-plus-blood-test,Advanced Vitamins Blood Test,vitamins,vitamins,Checked: already on the right page,listed
+medichecks,/products/vitamin-d-25-oh-blood-test,Vitamin D (25 OH) Blood Test,vitamins,vitamins,Checked: already on the right page,listed
+medichecks,/products/vitamin-e-alpha-tocopherol-blood-test,Vitamin E (Alpha Tocopherol) Blood Test,vitamins,vitamins,Checked: already on the right page,listed
+medichecks,/products/vitamin-k-nutritional-blood-test,Vitamin K (Nutritional) Blood Test,vitamins,vitamins,Checked: already on the right page,listed
+medichecks,/products/vldl-cholesterol-blood-test,VLDL Cholesterol Blood Test,heart,heart,Checked: already on the right page,listed
+medichecks,/products/weight-loss-check-ultra,Weight Loss Blood Test,thyroid,general-health,Weight panel across several body systems,listed
+medichecks,/products/weight-loss-injection-glp-1-monitoring-blood-test,Weight Loss Injection (GLP-1) Monitoring Blood Test,general-health,general-health,Checked: general health is the closest page,listed
+medichecks,/products/well-man-advanced-blood-test,Advanced Well Man Blood Test,hormones,mens-health,Made for men,listed
+medichecks,/products/well-woman-advanced-blood-test,Advanced Well Woman Blood Test,thyroid,womens-health,Made for women,listed
+medichecks,/products/womens-ultimate-at-home-blood-test,Women’s Ultimate At Home Blood Test,thyroid,womens-health,Made for women,listed
+medichecks,/products/zika-virus-antibodies-blood-test-flavivirus,Zika Virus Antibodies Blood Test (Flavivirus),general-health,general-health,Checked: general health is the closest page,listed
+medichecks,/products/zinc-serum-blood-test,Zinc (serum) Blood Test,vitamins,vitamins,Checked: already on the right page,listed
+randox,/en-gb/product/clinic/advanced-psa-test,Advanced PSA,mens-health,cancer-screening,"PSA test, with those from every other provider",listed
+randox,/en-gb/product/clinic/amh-test,AMH Test,fertility,fertility,Checked: already on the right page,listed
+randox,/en-gb/product/clinic/blood-borne-sti-test,Blood Borne STI Screen,sexual-health,sexual-health,Checked: already on the right page,listed
+randox,/en-gb/product/clinic/bowel-cancer-risk-test,Bowel Cancer Risk Test,general-health,cancer-screening,Cancer risk test,listed
+randox,/en-gb/product/clinic/breast-ovarian-cancer-risk-test,Breast & Ovarian Cancer Risk,sexual-health,cancer-screening,Cancer risk test,listed
+randox,/en-gb/product/clinic/cancer-risk-test,Extended Cancer Risk,cancer-screening,cancer-screening,Checked: already on the right page,listed
+randox,/en-gb/product/clinic/cardiac-risk-test,Full Cardiac Risk,heart,heart,Checked: already on the right page,listed
+randox,/en-gb/product/clinic/coeliac-disease-test,Coeliac Disease Test,gut,gut,Checked: already on the right page,listed
+randox,/en-gb/product/clinic/cold-cough-flu-test,"Cold, Cough and Flu Test",general-health,general-health,Checked: general health is the closest page,listed
+randox,/en-gb/product/clinic/complete-sti-test,The Complete STI Screen,sexual-health,sexual-health,Checked: already on the right page,listed
+randox,/en-gb/product/clinic/everyman-test,Everyman,general-health,mens-health,Made for men,listed
+randox,/en-gb/product/clinic/everywoman-test,Everywoman Complete,womens-health,womens-health,Checked: already on the right page,listed
+randox,/en-gb/product/clinic/female-hormone-test,Female Hormone,hormones,womens-health,Made for women,listed
+randox,/en-gb/product/clinic/fertility-test,Fertility Health,fertility,fertility,Checked: already on the right page,listed
+randox,/en-gb/product/clinic/fh-test,Familial Hypercholesterolaemia Risk,heart,heart,Checked: already on the right page,listed
+randox,/en-gb/product/clinic/haemochromatosis-test,Haemochromatosis Risk,genetic-testing,genetic-testing,Checked: already on the right page,listed
+randox,/en-gb/product/clinic/lactose-intolerance-test,Lactose Intolerance Risk,allergy-testing,allergy-testing,Checked: already on the right page,listed
+randox,/en-gb/product/clinic/male-hormone-test,Male Hormone Test,hormones,mens-health,Made for men,listed
+randox,/en-gb/product/clinic/menopause-test,Menopause Test,womens-health,womens-health,Checked: already on the right page,listed
+randox,/en-gb/product/clinic/nutrition-lifestyle-dna-test,Nutrition and Lifestyle DNA Test,genetic-testing,genetic-testing,Checked: already on the right page,listed
+randox,/en-gb/product/clinic/ovulation-test,Progesterone Day 21 Ovulation Test,fertility,fertility,Checked: already on the right page,listed
+randox,/en-gb/product/clinic/prostate-cancer-risk-test,Prostate Cancer Risk Test,cancer-screening,cancer-screening,Checked: already on the right page,listed
+randox,/en-gb/product/clinic/sports-performance-test,Everyathlete,sports-performance,sports-performance,Checked: already on the right page,listed
+randox,/en-gb/product/clinic/sti-test,STI Urine Screen,sexual-health,sexual-health,Checked: already on the right page,listed
+randox,/en-gb/product/clinic/thyroid-function-test,Thyroid Function Test,thyroid,thyroid,Checked: already on the right page,listed
+randox,/en-gb/product/clinic/type-1-diabetes-test,Type 1 Diabetes Risk Test,diabetes,diabetes,Checked: already on the right page,listed
+randox,/en-gb/product/clinic/vitamins-minerals-test,Vitamins and Minerals,vitamins,vitamins,Checked: already on the right page,listed
+randox,/en-gb/product/home/amh-home-test,Anti-Mullerian Hormone (AMH) Home Test Kit,fertility,fertility,Checked: already on the right page,listed
+randox,/en-gb/product/home/coeliac-disease-home-test-kit,Genetic Coeliac Disease Home Test,gut,gut,Checked: already on the right page,listed
+randox,/en-gb/product/home/female-hormone-quickdraw,Female Hormone QuickDraw,womens-health,womens-health,Checked: already on the right page,listed
+randox,/en-gb/product/home/fracture-risk-assessment-test-kit,Osentia Fracture Risk Assessment Test,general-health,general-health,Checked: general health is the closest page,listed
+randox,/en-gb/product/home/general-health-test,General Health Quickdraw Test,hormones,general-health,Full body panel,listed
+randox,/en-gb/product/home/gut-microbiome-test,Gut Microbiome Test,gut,gut,Checked: already on the right page,listed
+randox,/en-gb/product/home/haemochromatosis-home-test-kit,Genetic Haemochromatosis Home Test,vitamins,genetic-testing,"Reads genes, not blood levels",listed
+randox,/en-gb/product/home/heart-health-test,Heart Health Home Test,heart,heart,Checked: already on the right page,listed
+randox,/en-gb/product/home/home-sti-test,Confidante Home STI Test,sexual-health,sexual-health,Checked: already on the right page,listed
+randox,/en-gb/product/home/lactose-intolerance-home-test-kit,Genetic Lactose Intolerance Home Test,allergy-testing,allergy-testing,Checked: already on the right page,listed
+randox,/en-gb/product/home/male-hormone-quickdraw,Male Hormone Quickdraw,mens-health,mens-health,Checked: already on the right page,listed
+randox,/en-gb/product/home/nutrition-lifestyle-dna-home-test-kit,Nutrition & Lifestyle DNA Home Test Kit,sexual-health,genetic-testing,"Reads genes, not blood levels",listed
+randox,/en-gb/product/home/psa-home-test,PSA (Prostate Specific Antigen) Quickdraw Test Kit,hormones,cancer-screening,Prostate cancer marker,listed
+randox,/en-gb/product/home/thyroid-function-home-test,Thyroid Function Quickdraw Test,thyroid,thyroid,Checked: already on the right page,listed
+randox,/en-gb/product/home/type-1-diabetes-home-test,Type 1 Diabetes Risk Quickdraw Test Kit,diabetes,diabetes,Checked: already on the right page,listed
+randox,/en-gb/product/home/vitamin-b12-test,Vitamin B12 Home Test,vitamins,vitamins,Checked: already on the right page,listed
+randox,/en-gb/product/home/vitamin-d-test,Vitamin D Quickdraw Test,vitamins,vitamins,Checked: already on the right page,listed
+sports-blood-tests,/blood-tests/crossfitters/crossfit-female,Blood Test for Female CrossFitters,sports-performance,sports-performance,Checked: already on the right page,listed
+sports-blood-tests,/blood-tests/crossfitters/crossfit-male,Blood Test for Male CrossFitters,sports-performance,sports-performance,Checked: already on the right page,listed
+sports-blood-tests,/blood-tests/cyclists/cyclist-female,Blood Test for Female Cyclists,sports-performance,sports-performance,Checked: already on the right page,listed
+sports-blood-tests,/blood-tests/cyclists/cyclist-male,Blood Test for Male Cyclists,sports-performance,sports-performance,Checked: already on the right page,listed
+sports-blood-tests,/blood-tests/hormones/advanced-testosterone,Blood Test For Advanced Testosterone,hormones,mens-health,"Testosterone test, with those from every other provider",listed
+sports-blood-tests,/blood-tests/hormones/myform-reds,Blood Test For RED-S (MyFORM®),hormones,sports-performance,Made for athletes,listed
+sports-blood-tests,/blood-tests/runners/runner-female,Blood Test for Female Runners,sports-performance,sports-performance,Checked: already on the right page,listed
+sports-blood-tests,/blood-tests/runners/runner-male,Blood Test for Male Runners,sports-performance,sports-performance,Checked: already on the right page,listed
+sports-blood-tests,/blood-tests/triathletes/triathlete-female,Blood Test for Female Triathletes,sports-performance,sports-performance,Checked: already on the right page,listed
+sports-blood-tests,/blood-tests/triathletes/triathlete-male,Blood Test for Male Triathletes,sports-performance,sports-performance,Checked: already on the right page,listed
+sports-blood-tests,/blood-tests/weightlifters/weightlifter-female,Blood Test for Female Weightlifters,sports-performance,sports-performance,Checked: already on the right page,listed
+sports-blood-tests,/blood-tests/weightlifters/weightlifter-male,Blood Test for Male Weightlifters,sports-performance,sports-performance,Checked: already on the right page,listed

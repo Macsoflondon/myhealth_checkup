@@ -6,9 +6,9 @@ import { useSyncExternalStore } from "react";
 import type { CompareTestData } from "@/types";
 import { baseTestId } from "@/lib/collectionVariants";
 
-// Version suffix: bumping it discards older cached snapshots whose shape
-// predates the clinical review / collection fee fields.
-const STORAGE_KEY = "mhc:compare:v2";
+// Version suffix: bumping it discards older cached snapshots, whose price was
+// sometimes the test alone and sometimes the total, with no collection route.
+const STORAGE_KEY = "mhc:compare:v3";
 
 /** Placeholder "not listed" columns are view-only and never selectable. */
 export const isPlaceholderTest = (t: CompareTestData): boolean =>
@@ -21,6 +21,7 @@ function load(): CompareTestData[] {
   if (typeof window === "undefined") return [];
   try {
     window.localStorage.removeItem("mhc:compare");
+    window.localStorage.removeItem("mhc:compare:v2");
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return [];
     // Older snapshots may hold synthetic `id::route` variant ids, which never
