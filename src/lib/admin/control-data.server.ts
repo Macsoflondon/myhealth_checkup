@@ -24,13 +24,14 @@ async function admin() {
   return supabaseAdmin;
 }
 
-async function readPaged(
+/** Reads every row, 1,000 at a time: Supabase returns no more in one answer. */
+export async function readPaged(
   page: (from: number, to: number) => Reply,
 ): Promise<{ rows: Row[]; capped: boolean }> {
   const rows: Row[] = [];
   for (let from = 0; from < EXPORT_ROW_CAP; from += PAGE) {
     const { data, error } = await page(from, from + PAGE - 1);
-    if (error) throw new Error("Export read failed");
+    if (error) throw new Error("Catalogue read failed");
     const batch = (data ?? []) as Row[];
     rows.push(...batch);
     if (batch.length < PAGE) return { rows, capped: false };

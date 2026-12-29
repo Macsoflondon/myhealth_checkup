@@ -7,38 +7,18 @@ import {
   SEARCH_MIN_LENGTH,
   type ExportDatasetId,
 } from "./control-data";
+import { requireAdminMfa } from "./require-admin-mfa";
 import {
   readExport,
   readJunkScrapeLabels,
   runAdminSearch,
 } from "./control-data.server";
 
-interface AdminContext {
-  claims: Record<string, unknown>;
-  userId: string;
-  supabase: {
-    rpc: (
-      name: "has_role",
-      args: { _user_id: string; _role: "admin" },
-    ) => PromiseLike<{ data: unknown; error: unknown }>;
-  };
-}
-
-/** Admin role and a two-step sign-in, checked on the server for every call. */
-async function requireAdminMfa(context: AdminContext): Promise<void> {
-  if (context.claims["aal"] !== "aal2") throw new Error("Unauthorized");
-  const { data: isAdmin, error } = await context.supabase.rpc("has_role", {
-    _user_id: context.userId,
-    _role: "admin",
-  });
-  if (error || isAdmin !== true) throw new Error("Unauthorized");
-}
-
 /** Labels the scrapers are known to pick up by mistake (service-role table). */
 export const getJunkScrapeLabels = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await requireAdminMfa(context as unknown as AdminContext);
+    await requireAdminMfa(context);
     return readJunkScrapeLabels();
   });
 
@@ -53,7 +33,7 @@ export const adminSearch = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ context, data }) => {
-    await requireAdminMfa(context as unknown as AdminContext);
+    await requireAdminMfa(context);
     return runAdminSearch(data.query);
   });
 
@@ -70,7 +50,7 @@ export const adminExport = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ context, data }) => {
-    await requireAdminMfa(context as unknown as AdminContext);
+    await requireAdminMfa(context);
     const { rows, capped } = await readExport(data.dataset);
     // Sent as JSON text: rows hold lists and nested values of mixed shape.
     return { json: JSON.stringify(rows), capped };

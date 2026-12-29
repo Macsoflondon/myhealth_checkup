@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { runPromotionJob } from "./promotion.server";
+import { requireAdminMfa } from "./require-admin-mfa";
 
 /**
  * Runs the promotion job from Crux Control. Admins with a two-step sign-in
@@ -9,11 +10,6 @@ import { runPromotionJob } from "./promotion.server";
 export const runPromotion = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    if (context.claims["aal"] !== "aal2") throw new Error("Unauthorized");
-    const { data: isAdmin, error } = await context.supabase.rpc("has_role", {
-      _user_id: context.userId,
-      _role: "admin",
-    });
-    if (error || isAdmin !== true) throw new Error("Unauthorized");
+    await requireAdminMfa(context);
     return runPromotionJob(context.userId);
   });
