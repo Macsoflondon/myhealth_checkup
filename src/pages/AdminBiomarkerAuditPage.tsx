@@ -1,340 +1,547 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { getJunkScrapeLabels } from "@/lib/admin/control-data.functions";
-import { supabase } from "@/integrations/supabase/client";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { useToast } from "@/hooks/use-toast";
-import { decodeHtmlEntities } from "@/utils/decode-html-entities";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ExternalLink, FlaskConical } from "lucide-react";
+import { toast } from "sonner";
 import {
-  AUDIT_OLDER_RUNS_AFTER_DAYS,
-  auditApplyBlockReason,
-  isOlderAuditRun,
-  junkLabelSet,
-} from "@/lib/admin/biomarker-audit-rules";
-import { formatDateTimeYear } from "@/lib/os/format";
+  fetchArchivedAudit,
+  fetchBiomarkerAudit,
+  type BiomarkerAudit,
+} from "@/api/supabase/biomarkerAudit.api";
+import type { PriceSyncStatusRow } from "@/api/supabase/priceSync.api";
+import { ConfirmButton } from "@/components/control/confirm-button";
+import {
+  DataTable,
+  EmptyState,
+  ErrorNote,
+  KpiGrid,
+  KpiTile,
+  LoadingRows,
+  Panel,
+  StatusPill,
+} from "@/components/os/ui";
+import {
+  usePriceSyncStatus,
+  useRequestPriceSync,
+} from "@/hooks/os/use-price-sync";
+import { applyProviderBiomarkerList } from "@/lib/admin/biomarker-apply.functions";
+import { sameNames } from "@/lib/admin/biomarker-audit-rules";
+import {
+  onlyIn,
+  type BiomarkerDifference,
+  type ProviderComparison,
+} from "@/lib/admin/biomarker-comparison";
+import {
+  formatDate,
+  formatDateTimeYear,
+  formatInt,
+  formatShare,
+  providerName,
+} from "@/lib/os/format";
 
-type AuditRow = {
-  id: string;
-  run_id: string;
-  provider_id: string;
-  provider_test_id: string | null;
-  test_name: string;
-  url: string | null;
-  stored_list: string[] | null;
-  stored_count: number | null;
-  scraped_biomarkers: string[] | null;
-  scraped_count: number | null;
-  delta: string;
-  notes: string | null;
-  approved: boolean;
-  created_at: string;
-};
+const AUDIT_KEY = ["biomarker-audit"] as const;
+const ALL = "all";
 
-const PROVIDERS = [
-  "all",
-  "goodbody-clinic",
-  "medichecks",
-  "randox",
-  "lola-health",
-  "london-medical-laboratory",
-  "london-health-company",
-  "clinilabs",
-  "tuli-health",
-];
-
-const DELTA_COLOURS: Record<string, string> = {
-  match: "bg-green-100 text-green-800",
-  "count-mismatch": "bg-amber-100 text-amber-800",
-  "list-mismatch": "bg-orange-100 text-orange-800",
-  "extraction-failed": "bg-rose-100 text-rose-800",
-  "missing-stored": "bg-blue-100 text-blue-800",
-};
+const plural = (n: number, one: string, many = `${one}s`): string =>
+  `${formatInt(n)} ${n === 1 ? one : many}`;
 
 export default function AdminBiomarkerAuditPage() {
-  const { toast } = useToast();
-  const fetchJunkLabels = useServerFn(getJunkScrapeLabels);
-  const [rows, setRows] = useState<AuditRow[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [running, setRunning] = useState(false);
-  const [provider, setProvider] = useState<string>("goodbody-clinic");
-  const [filterDelta, setFilterDelta] = useState<string>("all");
-  const [showOlder, setShowOlder] = useState(false);
-  const [junkLabels, setJunkLabels] = useState<Set<string>>(new Set());
-  // Null until the junk list has loaded: Apply stays off until it has.
-  const [junkLoaded, setJunkLoaded] = useState(false);
-
-  const load = async () => {
-    setLoading(true);
-    const { data, error } = await supabase
-      .from("biomarker_audit_runs" as never)
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(500);
-    if (error) {
-      toast({
-        title: "Failed to load audit",
-        description: error.message,
-        variant: "destructive",
-      });
-    } else {
-      setRows((data as unknown as AuditRow[]) ?? []);
-    }
-    // The junk list is a server-only table, read through an admin check.
-    try {
-      setJunkLabels(junkLabelSet(await fetchJunkLabels()));
-      setJunkLoaded(true);
-    } catch {
-      setJunkLoaded(false);
-    }
-    setLoading(false);
-  };
-
-  useEffect(() => {
-    void load();
-  }, []);
-
-  const runAudit = async () => {
-    setRunning(true);
-    try {
-      const { edgeInvoke } = await import("@/lib/edgeInvoke");
-      const data = await edgeInvoke<{ audited?: number; mismatches?: number }>(
-        "audit-biomarkers",
-        {
-          provider_id: provider === "all" ? undefined : provider,
-          limit: 25,
-        },
-      );
-      toast({
-        title: "Audit complete",
-        description: `Audited ${data?.audited ?? 0}, ${data?.mismatches ?? 0} mismatches`,
-      });
-      await load();
-    } catch (err) {
-      toast({
-        title: "Audit failed",
-        description: err instanceof Error ? err.message : String(err),
-        variant: "destructive",
-      });
-    } finally {
-      setRunning(false);
-    }
-  };
-
-  const applyCorrection = async (row: AuditRow) => {
-    if (!row.scraped_biomarkers || row.scraped_biomarkers.length === 0) return;
-    if (!junkLoaded || auditApplyBlockReason(row, junkLabels, Date.now()))
-      return;
-    const { error } = await supabase
-      .from("provider_tests" as never)
-      .update({
-        biomarkers_list: row.scraped_biomarkers as never,
-        biomarker_count: row.scraped_biomarkers.length,
-        updated_at: new Date().toISOString(),
-      } as never)
-      .eq("is_active", true)
-      .eq("provider_id", row.provider_id)
-      .eq("test_name", row.test_name);
-    if (error) {
-      toast({
-        title: "Update failed",
-        description: error.message,
-        variant: "destructive",
-      });
-      return;
-    }
-    await supabase
-      .from("biomarker_audit_runs" as never)
-      .update({
-        approved: true,
-        approved_at: new Date().toISOString(),
-      } as never)
-      .eq("id", row.id);
-    toast({
-      title: "Applied",
-      description: `${decodeHtmlEntities(row.test_name)} updated`,
-    });
-    await load();
-  };
-
-  const matching = useMemo(() => {
-    return rows.filter(
-      (r) =>
-        (provider === "all" || r.provider_id === provider) &&
-        (filterDelta === "all" || r.delta === filterDelta),
-    );
-  }, [rows, provider, filterDelta]);
-  const olderCount = useMemo(
-    () =>
-      matching.filter((r) => isOlderAuditRun(r.created_at, Date.now())).length,
-    [matching],
+  const sync = usePriceSyncStatus();
+  const providers = useMemo(
+    () => (sync.data ?? []).map((row) => row.provider_id),
+    [sync.data],
   );
-  const filtered = useMemo(
-    () =>
-      showOlder
-        ? matching
-        : matching.filter((r) => !isOlderAuditRun(r.created_at, Date.now())),
-    [matching, showOlder],
+  const queued = (sync.data ?? []).some((row) => row.queued_jobs > 0);
+  const audit = useQuery({
+    queryKey: [...AUDIT_KEY, providers],
+    queryFn: () => fetchBiomarkerAudit(providers),
+    enabled: providers.length > 0,
+    staleTime: 0,
+    refetchInterval: queued ? 30_000 : 5 * 60_000,
+  });
+
+  const error = sync.error ?? audit.error;
+  return (
+    <div className="space-y-6">
+      <p className="max-w-prose text-sm text-muted-foreground">
+        Every price sync reads the provider's own page and compares its
+        biomarkers with the list we show. It fills a list that is empty. It
+        never changes one we hold: you see the difference here and decide.
+      </p>
+      {error ? (
+        <ErrorNote error={error} />
+      ) : sync.data && audit.data ? (
+        <AuditBody sync={sync.data} audit={audit.data} />
+      ) : (
+        <LoadingRows rows={8} />
+      )}
+      <ArchivedAudits />
+    </div>
+  );
+}
+
+function AuditBody({
+  sync,
+  audit,
+}: {
+  sync: PriceSyncStatusRow[];
+  audit: BiomarkerAudit;
+}) {
+  const request = useRequestPriceSync();
+  const active = sync.reduce((sum, row) => sum + row.active_tests, 0);
+  const sum = (
+    key: "compared" | "match" | "differ" | "unreadable" | "filled",
+  ) => audit.providers.reduce((total, p) => total + p[key], 0);
+  const compared = sum("compared");
+  const byId = new Map(sync.map((row) => [row.provider_id, row]));
+
+  return (
+    <>
+      <KpiGrid>
+        <KpiTile
+          label="Tests compared"
+          value={
+            compared > 0
+              ? `${formatInt(compared)} of ${formatInt(active)}`
+              : "None yet"
+          }
+          hint={
+            compared > 0
+              ? "In the latest sync of each provider"
+              : "The next price sync makes the first comparison"
+          }
+        />
+        <KpiTile
+          label="Lists that match"
+          value={compared > 0 ? formatInt(sum("match")) : "–"}
+          hint={
+            compared > 0
+              ? `${formatShare(sum("match") / compared, 0)} of the tests compared`
+              : "Nothing compared yet"
+          }
+        />
+        <KpiTile
+          label="Lists that differ"
+          value={compared > 0 ? formatInt(sum("differ")) : "–"}
+          hint={
+            compared > 0
+              ? "Listed below with both versions"
+              : `${plural(audit.differences.length, "difference")} flagged by older syncs`
+          }
+        />
+        <KpiTile
+          label="Not compared"
+          value={formatInt(Math.max(0, active - compared))}
+          hint={
+            compared > 0
+              ? `${plural(sum("unreadable"), "page")} gave no list we could read, ${plural(sum("filled"), "empty list")} filled`
+              : "Not a match and not a fault: nothing has been compared"
+          }
+        />
+      </KpiGrid>
+
+      <Panel
+        title="By provider"
+        subtitle="Medichecks publishes only a number of biomarkers, so its check compares counts."
+        source={{
+          label: "Latest price sync of each provider",
+          window: "last 24 hours",
+        }}
+        actions={
+          <ConfirmButton
+            size="sm"
+            variant="outline"
+            className="h-10"
+            icon={<FlaskConical aria-hidden />}
+            pending={request.isPending && request.variables === undefined}
+            disabled={request.isPending}
+            title="Check every provider now?"
+            description={CHECK_EFFECT}
+            confirmLabel="Check all providers"
+            onConfirm={() => request.mutate(undefined)}
+          >
+            Check all providers
+          </ConfirmButton>
+        }
+      >
+        <DataTable
+          columns={[
+            { key: "provider", label: "Provider" },
+            { key: "checked", label: "Last checked" },
+            { key: "compared", label: "Compared", align: "right" },
+            { key: "match", label: "Match", align: "right" },
+            { key: "differ", label: "Differ", align: "right" },
+            { key: "not", label: "Not compared", align: "right" },
+            { key: "action", label: "", align: "right" },
+          ]}
+          rows={audit.providers.map((provider) => {
+            const row = byId.get(provider.providerId);
+            const done = provider.state === "compared";
+            return {
+              key: provider.providerId,
+              cells: {
+                provider: providerName(provider.providerId),
+                checked: <LastChecked provider={provider} row={row} />,
+                compared: done ? formatInt(provider.compared) : "–",
+                match: done ? formatInt(provider.match) : "–",
+                differ: done ? formatInt(provider.differ) : "–",
+                not: formatInt(
+                  Math.max(0, (row?.active_tests ?? 0) - provider.compared),
+                ),
+                action: (
+                  <ConfirmButton
+                    size="sm"
+                    variant="outline"
+                    className="h-10"
+                    pending={
+                      request.isPending &&
+                      request.variables === provider.providerId
+                    }
+                    disabled={request.isPending || (row?.queued_jobs ?? 0) > 0}
+                    title={`Check ${providerName(provider.providerId)} now?`}
+                    description={CHECK_EFFECT}
+                    confirmLabel="Check now"
+                    onConfirm={() => request.mutate(provider.providerId)}
+                  >
+                    {(row?.queued_jobs ?? 0) > 0 ? "Queued" : "Check now"}
+                  </ConfirmButton>
+                ),
+              },
+            };
+          })}
+        />
+      </Panel>
+
+      <Differences audit={audit} />
+      <Unreadable audit={audit} />
+    </>
+  );
+}
+
+const CHECK_EFFECT =
+  "This runs the provider's price sync, because the sync makes the comparison. It also updates live prices and links to match the provider, as the six-hourly schedule does. Results appear here within about 15 minutes.";
+
+function LastChecked({
+  provider,
+  row,
+}: {
+  provider: ProviderComparison;
+  row: PriceSyncStatusRow | undefined;
+}) {
+  const lastSync = formatDateTimeYear(
+    row?.last_cycle?.finished_at ?? row?.last_cycle?.started_at,
+  );
+  if (provider.state === "compared")
+    return (
+      <>
+        <span className="whitespace-nowrap">
+          {formatDateTimeYear(provider.checkedAt)}
+        </span>
+        {provider.partsMissing > 0 && (
+          <p className="text-xs text-muted-foreground">
+            {plural(provider.partsMissing, "part")} of its catalogue not
+            compared yet
+          </p>
+        )}
+      </>
+    );
+  return (
+    <>
+      <StatusPill tone="idle">
+        {provider.state === "no_comparison_in_sync"
+          ? "Not checked by its sync"
+          : "Not compared yet"}
+      </StatusPill>
+      <p className="mt-1 text-xs text-muted-foreground">Last sync {lastSync}</p>
+    </>
+  );
+}
+
+function Differences({ audit }: { audit: BiomarkerAudit }) {
+  const [provider, setProvider] = useState(ALL);
+  const counts = new Map<string, number>();
+  for (const item of audit.differences)
+    counts.set(item.providerId, (counts.get(item.providerId) ?? 0) + 1);
+  const shown = audit.differences.filter(
+    (item) => provider === ALL || item.providerId === provider,
   );
 
   return (
-    <div className="space-y-6">
-      <Card className="p-4 flex flex-wrap gap-3 items-end">
-        <div>
-          <label className="block text-xs font-semibold mb-1">Provider</label>
-          <select
-            value={provider}
-            onChange={(e) => setProvider(e.target.value)}
-            className="border rounded px-3 py-2 text-sm"
-          >
-            {PROVIDERS.map((p) => (
-              <option key={p} value={p}>
-                {p}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label className="block text-xs font-semibold mb-1">Delta</label>
-          <select
-            value={filterDelta}
-            onChange={(e) => setFilterDelta(e.target.value)}
-            className="border rounded px-3 py-2 text-sm"
-          >
-            {[
-              "all",
-              "match",
-              "count-mismatch",
-              "list-mismatch",
-              "extraction-failed",
-              "missing-stored",
-            ].map((d) => (
-              <option key={d} value={d}>
-                {d}
-              </option>
-            ))}
-          </select>
-        </div>
-        <Button onClick={runAudit} disabled={running}>
-          {running ? "Auditing…" : "Run audit (25 tests)"}
-        </Button>
-        <Button variant="outline" onClick={load} disabled={loading}>
-          Refresh
-        </Button>
-        {olderCount > 0 && (
-          <Button
-            variant="outline"
-            aria-pressed={showOlder}
-            onClick={() => setShowOlder((v) => !v)}
-          >
-            {showOlder ? "Hide older runs" : `Show older runs (${olderCount})`}
-          </Button>
-        )}
-        <span className="text-sm text-muted-foreground ml-auto">
-          {filtered.length} rows shown
-          {!showOlder && olderCount > 0
-            ? `, ${olderCount} older than ${AUDIT_OLDER_RUNS_AFTER_DAYS} days hidden`
-            : ""}
-        </span>
-      </Card>
+    <Panel
+      title={`Lists that differ (${formatInt(audit.differences.length)})`}
+      subtitle="Read the provider's page before you change anything. Names in bold are spelt differently from, or missing in, the other list."
+      actions={
+        counts.size > 1 && (
+          <label className="flex items-center gap-2 text-xs">
+            Provider
+            <select
+              value={provider}
+              onChange={(event) => setProvider(event.target.value)}
+              className="h-10 rounded-md border bg-background px-2 text-sm"
+            >
+              <option value={ALL}>All</option>
+              {[...counts].map(([id, n]) => (
+                <option key={id} value={id}>
+                  {providerName(id)} ({n})
+                </option>
+              ))}
+            </select>
+          </label>
+        )
+      }
+    >
+      {shown.length === 0 ? (
+        <EmptyState title="No differences on record">
+          Look at the number of tests compared before you read this as good
+          news.
+        </EmptyState>
+      ) : (
+        <ul className="divide-y">
+          {shown.map((item) => (
+            <Difference key={item.key} item={item} audit={audit} />
+          ))}
+        </ul>
+      )}
+      {audit.differencesNotListed > 0 && (
+        <p className="mt-3 text-xs text-muted-foreground">
+          {plural(audit.differencesNotListed, "more difference")} counted but
+          not listed. Each sync keeps its first 50.
+        </p>
+      )}
+    </Panel>
+  );
+}
 
-      <div className="space-y-3">
-        {filtered.map((row) => (
-          <Card key={row.id} className="p-4">
-            <div className="flex items-start justify-between gap-4 flex-wrap mb-3">
-              <div>
-                <h3 className="font-semibold text-lg">
-                  {decodeHtmlEntities(row.test_name)}
-                </h3>
-                <p className="text-xs text-muted-foreground">
-                  {row.provider_id} · {formatDateTimeYear(row.created_at)}
-                </p>
-                {row.url && (
-                  <a
-                    href={row.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-xs text-blue-600 underline break-all"
-                  >
-                    {row.url}
-                  </a>
-                )}
-              </div>
-              <div className="flex items-center gap-2">
-                <Badge className={DELTA_COLOURS[row.delta] ?? "bg-gray-100"}>
-                  {row.delta}
-                </Badge>
-                {row.approved && (
-                  <Badge className="bg-green-100 text-green-800">
-                    approved
-                  </Badge>
-                )}
-              </div>
-            </div>
+function Difference({
+  item,
+  audit,
+}: {
+  item: BiomarkerDifference;
+  audit: BiomarkerAudit;
+}) {
+  const queryClient = useQueryClient();
+  const applyList = useServerFn(applyProviderBiomarkerList);
+  const apply = useMutation({
+    mutationFn: (testId: string) =>
+      applyList({ data: { runId: item.runId, testId } }),
+    onSuccess: (result) =>
+      result.ok ? toast.success(result.message) : toast.error(result.message),
+    onError: () =>
+      toast.error("Nothing was changed.", {
+        description: "Sign in again with your two-step code and retry.",
+      }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: AUDIT_KEY }),
+  });
 
-            <div className="grid md:grid-cols-2 gap-4 text-sm">
-              <div>
-                <p className="font-semibold mb-1">
-                  Stored ({row.stored_count ?? 0})
-                </p>
-                <ul className="list-disc list-inside text-muted-foreground space-y-0.5">
-                  {(row.stored_list ?? []).map((b, i) => (
-                    <li key={i}>{decodeHtmlEntities(b)}</li>
-                  ))}
-                  {(!row.stored_list || row.stored_list.length === 0) && (
-                    <li>—</li>
-                  )}
-                </ul>
-              </div>
-              <div>
-                <p className="font-semibold mb-1">
-                  Scraped from provider ({row.scraped_count ?? 0})
-                </p>
-                <ul className="list-disc list-inside text-muted-foreground space-y-0.5">
-                  {(row.scraped_biomarkers ?? []).map((b, i) => (
-                    <li key={i}>{decodeHtmlEntities(b)}</li>
-                  ))}
-                  {(!row.scraped_biomarkers ||
-                    row.scraped_biomarkers.length === 0) && <li>—</li>}
-                </ul>
-                {row.notes && (
-                  <p className="text-xs text-rose-600 mt-1">{row.notes}</p>
-                )}
-              </div>
-            </div>
+  const current = item.testId ? audit.currentLists.get(item.testId) : undefined;
+  const changed =
+    current !== undefined &&
+    item.stored !== null &&
+    !sameNames(current, item.stored);
+  const { stored, provider, testId } = item;
 
-            {!row.approved &&
-              row.delta !== "match" &&
-              row.scraped_biomarkers &&
-              row.scraped_biomarkers.length > 0 &&
-              (() => {
-                const blocked = !junkLoaded
-                  ? "Apply is off: the junk label list could not be loaded."
-                  : auditApplyBlockReason(row, junkLabels, Date.now());
-                return (
-                  <div className="mt-3 flex flex-wrap items-center justify-end gap-3">
-                    {blocked && (
-                      <p className="text-xs text-muted-foreground">{blocked}</p>
-                    )}
-                    <Button
-                      size="sm"
-                      disabled={blocked !== null}
-                      onClick={() => applyCorrection(row)}
-                    >
-                      Apply scraped values to provider_tests
-                    </Button>
-                  </div>
-                );
-              })()}
-          </Card>
-        ))}
-        {filtered.length === 0 && !loading && (
-          <p className="text-muted-foreground text-center py-8">
-            No audit rows to show. Run an audit to populate.
+  return (
+    <li className="space-y-3 py-4 first:pt-0 last:pb-0">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h3 className="break-words text-sm font-medium">{item.testName}</h3>
+          <p className="text-xs text-muted-foreground">
+            {providerName(item.providerId)}
+            {item.url && (
+              <>
+                {" · "}
+                <a
+                  href={item.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 underline underline-offset-2"
+                >
+                  Open the provider's page
+                  <ExternalLink className="h-3 w-3" aria-hidden />
+                </a>
+              </>
+            )}
           </p>
+        </div>
+        {changed ? (
+          <StatusPill tone="ok">Our list changed since this check</StatusPill>
+        ) : (
+          testId &&
+          stored &&
+          provider &&
+          provider.length > 0 && (
+            <ConfirmButton
+              size="sm"
+              variant="outline"
+              className="h-10"
+              pending={apply.isPending}
+              title={`Use the provider's list for ${item.testName}?`}
+              description={
+                <>
+                  <p>
+                    This replaces our {plural(stored.length, "name")} with the
+                    provider's {plural(provider.length, "name")} on the live
+                    site. The change log keeps the old list.
+                  </p>
+                  <p>New list: {provider.join(", ")}.</p>
+                </>
+              }
+              confirmLabel="Replace our list"
+              onConfirm={() => apply.mutate(testId)}
+            >
+              Use the provider's list
+            </ConfirmButton>
+          )
         )}
       </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <NameList
+          title="We show"
+          names={stored}
+          count={item.storedCount}
+          other={provider}
+        />
+        <NameList
+          title="The provider's page says"
+          names={provider}
+          count={item.providerCount}
+          other={stored}
+        />
+      </div>
+    </li>
+  );
+}
+
+function NameList({
+  title,
+  names,
+  count,
+  other,
+}: {
+  title: string;
+  names: string[] | null;
+  count: number | null;
+  other: string[] | null;
+}) {
+  const marked = names && other ? onlyIn(names, other) : new Set<string>();
+  return (
+    <div className="min-w-0 rounded-lg border bg-muted/20 p-3 text-sm">
+      <p className="text-xs font-medium text-muted-foreground">
+        {title}: {count === null ? "no number" : plural(count, "biomarker")}
+      </p>
+      {names && names.length > 0 ? (
+        <p className="mt-1 break-words">
+          {names.map((name, index) => (
+            <span key={`${index}:${name}`}>
+              {index > 0 && ", "}
+              {marked.has(name) ? <strong>{name}</strong> : name}
+            </span>
+          ))}
+        </p>
+      ) : (
+        <p className="mt-1 text-xs text-muted-foreground">
+          {names ? "The list is empty." : "The sync recorded only the number."}
+        </p>
+      )}
     </div>
+  );
+}
+
+function Unreadable({ audit }: { audit: BiomarkerAudit }) {
+  const total = audit.providers.reduce((n, p) => n + p.unreadable, 0);
+  if (total === 0) return null;
+  return (
+    <Panel
+      title={`Pages with no list we could read (${formatInt(total)})`}
+      subtitle="We compared nothing for these tests, so any list we show has not been checked."
+    >
+      <DataTable
+        columns={[
+          { key: "test", label: "Test" },
+          { key: "provider", label: "Provider" },
+          { key: "reason", label: "Why" },
+        ]}
+        rows={audit.unreadable.map((test, index) => ({
+          key: `${test.providerId}:${test.testId}:${index}`,
+          cells: {
+            test: test.url ? (
+              <a
+                href={test.url}
+                target="_blank"
+                rel="noreferrer"
+                className="underline underline-offset-2"
+              >
+                {test.testName}
+              </a>
+            ) : (
+              test.testName
+            ),
+            provider: providerName(test.providerId),
+            reason: test.reason,
+          },
+        }))}
+      />
+      {total > audit.unreadable.length && (
+        <p className="mt-3 text-xs text-muted-foreground">
+          {plural(total - audit.unreadable.length, "more page")} counted but not
+          listed. Each sync keeps its first 50.
+        </p>
+      )}
+    </Panel>
+  );
+}
+
+/** The four runs of the old audit, kept for the record. */
+function ArchivedAudits() {
+  const [open, setOpen] = useState(false);
+  const archive = useQuery({
+    queryKey: ["biomarker-audit-archive"],
+    queryFn: fetchArchivedAudit,
+    enabled: open,
+    staleTime: Infinity,
+  });
+  return (
+    <details
+      className="rounded-xl border bg-card px-4 text-sm"
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
+      <summary className="cursor-pointer select-none py-3 font-medium">
+        Older audit runs, June to September 2026
+      </summary>
+      <div className="space-y-3 pb-4">
+        <p className="max-w-prose text-xs text-muted-foreground">
+          These came from a search for words such as "alt" inside a page's text,
+          which also matched "health". Do not rely on them. No result was ever
+          applied.
+        </p>
+        {archive.isLoading ? (
+          <LoadingRows rows={4} />
+        ) : archive.error ? (
+          <ErrorNote error={archive.error} />
+        ) : (
+          <DataTable
+            columns={[
+              { key: "date", label: "Date" },
+              { key: "test", label: "Test" },
+              { key: "provider", label: "Provider" },
+              { key: "result", label: "Result" },
+              { key: "ours", label: "Ours", align: "right" },
+              { key: "found", label: "Found", align: "right" },
+            ]}
+            rows={(archive.data ?? []).map((row) => ({
+              key: row.id,
+              cells: {
+                date: formatDate(row.created_at),
+                test: row.test_name,
+                provider: providerName(row.provider_id),
+                result: row.delta.replace(/-/g, " "),
+                ours: formatInt(row.stored_count),
+                found: formatInt(row.scraped_count),
+              },
+            }))}
+          />
+        )}
+      </div>
+    </details>
   );
 }

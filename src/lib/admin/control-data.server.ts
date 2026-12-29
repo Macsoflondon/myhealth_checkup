@@ -39,6 +39,7 @@ export async function readPaged(
   return { rows, capped: true };
 }
 
+/** Page labels a sync has mistaken for biomarkers (service-role table). */
 export async function readJunkScrapeLabels(): Promise<string[]> {
   const db = await admin();
   const { data, error } = await db

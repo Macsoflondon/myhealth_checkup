@@ -8,19 +8,7 @@ import {
   type ExportDatasetId,
 } from "./control-data";
 import { requireAdminMfa } from "./require-admin-mfa";
-import {
-  readExport,
-  readJunkScrapeLabels,
-  runAdminSearch,
-} from "./control-data.server";
-
-/** Labels the scrapers are known to pick up by mistake (service-role table). */
-export const getJunkScrapeLabels = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    await requireAdminMfa(context);
-    return readJunkScrapeLabels();
-  });
+import { readExport, runAdminSearch } from "./control-data.server";
 
 export const adminSearch = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

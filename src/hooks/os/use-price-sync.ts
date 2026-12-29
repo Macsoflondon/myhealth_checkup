@@ -1,0 +1,39 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import {
+  fetchPriceSyncStatus,
+  requestPriceSync,
+} from "@/api/supabase/priceSync.api";
+import { describeSyncRequest } from "@/lib/admin/price-sync-message";
+
+const STATUS_KEY = ["price-sync-status"] as const;
+
+/** Every provider's last and next sync. Polls faster while a sync is queued. */
+export function usePriceSyncStatus() {
+  return useQuery({
+    queryKey: STATUS_KEY,
+    queryFn: fetchPriceSyncStatus,
+    staleTime: 0,
+    refetchInterval: (query) =>
+      (query.state.data ?? []).some((r) => r.queued_jobs > 0) ? 15_000 : 60_000,
+  });
+}
+
+/** Queues one provider's sync, or every provider's with no argument. */
+export function useRequestPriceSync() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (providerId: string | undefined) =>
+      requestPriceSync(providerId),
+    onSuccess: (result) => {
+      const { ok, message } = describeSyncRequest(result);
+      if (ok) toast.success("Price sync queued", { description: message });
+      else toast.info("Nothing queued", { description: message });
+    },
+    onError: (err) =>
+      toast.error("Price sync not queued", {
+        description: err instanceof Error ? err.message : String(err),
+      }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: STATUS_KEY }),
+  });
+}
