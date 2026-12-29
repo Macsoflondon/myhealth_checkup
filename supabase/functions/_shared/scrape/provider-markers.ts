@@ -53,10 +53,10 @@ export function splitMarkerList(text: string): string[] {
   return items.map(tidyMarker).filter(Boolean);
 }
 
-/** Capitalises a leading all-lower-case word; leaves eGFR, hCG, p-Tau alone. */
-function tidyMarker(raw: string): string {
+/** Capitalises a leading all-lower-case word; leaves eGFR, hCG, hs-CRP, p-Tau alone. */
+export function tidyMarker(raw: string): string {
   const text = raw.replace(/\s+/g, " ").replace(/[.:]+$/, "").trim();
-  const first = /^[a-z]+(?=[\s\-(]|$)/.exec(text)?.[0];
+  const first = /^(?![a-z]{1,2}-[A-Z])[a-z]+(?=[\s\-(:]|$)/.exec(text)?.[0];
   if (!first || text.length < 2) return text;
   return first.charAt(0).toUpperCase() + text.slice(1);
 }
