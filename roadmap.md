@@ -1,5 +1,14 @@
 # Roadmap
 
+## 29 December AI features on Claude
+- [x] Every OpenAI call, package and prompt replaced with Claude through one shared client (`supabase/functions/_shared/claude.ts`, `claude-stream.ts`). A guard test fails if OpenAI returns.
+- [x] Test finder and hidden gap detector on Claude Haiku 5.5, with a rule-based answer ready inside about 8 seconds. The gap detector needs no account.
+- [x] Site assistant, test mapper and Command centre briefing on Claude Sonnet 5.6. The mapper writes only what an admin confirms. A briefing is written only on a button press.
+- [x] Tests are compared on the price with the sample taken. Privacy page and notices name each AI service.
+- [ ] Lead: after deploy, make one live request for each feature.
+- [ ] Owner: close the OpenAI account and delete `OPENAI_API_KEY` and `Open_AI_API_KEY` from the Supabase function secrets.
+- [ ] Owner decision: blood test analysis and page translation still use Google Gemini.
+
 ## 29 December security scan: selected findings
 - [x] `fhir-export` deployed: the server sets and signs the 7-day export expiry, a grant is revoked once, and the access count adds up.
 - [x] Owner approved `docs/access-rules-review-2026-12-29.sql` as one new migration; prepared `20261229092700` for the GitHub integration, with executable SQL unchanged and tests pointed at the final file. All 17 SQL scenarios and 1,613 unit tests passed, plus secrets, grants and local migration inventory checks.
@@ -229,7 +238,7 @@ Part 5 (12/12/2026), after the owner switched off public sign-up and the GitHub 
 
 - [x] Correct home-kit postage allocation and verify route-specific clinic pricing without database changes or publishing.
 
-- [x] Repair the Human Context Engine's case-sensitive OpenAI secret lookup with regression tests, preserving its provider, model and recommendations.
+- [x] Repair the Human Context Engine's case-sensitive secret lookup with regression tests. (Replaced on 29/12/2026 by the shared Claude client.)
 - [ ] Activate and verify the Human Context Engine secret-name repair — blocked until this draft is accepted and the edge function is deployed from the main thread.
 - [x] Unify the three homepage comparison tables with the approved compact layout and prevent duplicate test panels.
 
@@ -307,7 +316,7 @@ Part 5 (12/12/2026), after the owner switched off public sign-up and the GitHub 
 - [x] A1 CSP reports: URLs cut to scheme + host + path, emails redacted, 300-character cap, in the site route and the csp-report function source.
 - [ ] A1 follow-up: csp-report edge function not redeployed (no deploy instruction), so csp_reports still stores full URLs until it is.
 - [x] A2/A3 Category values must be a plain slug of at most 50 characters before any filter string is built; injection tests added.
-- [x] A4 hidden-gap-detector: age 18 to 100, fixed gender and lifestyle lists, constant system message, 503 without OPENAI_API_KEY. Deployed.
+- [x] A4 hidden-gap-detector: age 18 to 100, fixed gender and lifestyle lists, constant system message, 503 without its AI key. Deployed. (Rebuilt on Claude on 29/12/2026, open to visitors.)
 - [x] A5 Assistant: 10/min and 30/hour per address, 300/hour in total, fail closed. Finding accepted.
 - [ ] "Saved tests without MFA" finding left open for the owner's database fix.
 - [x] B6 scraper-health-check: one check per real provider, dedupe against any open alert, no-products-in-24-hours rule. Deployed.
@@ -349,7 +358,7 @@ Part 5 (12/12/2026), after the owner switched off public sign-up and the GitHub 
 - [x] 5 Delisting closes broken_url alerts: Lola page sync in the same run; soc-cluster sweep within five minutes for the database reconcile job and its 72-hour rule. Deployed.
 - [x] 6 Parity file supabase/migrations/20261214050000_crux_control_fixes_2.sql written, not executed. Replaced on 16/12/2026 by verbatim files for the versions production recorded (docs/MIGRATION_RECONCILIATION.md, 16 December 2026 update).
 - [x] 7 Test mapper page shows every error and stays usable; key message and disabled run buttons while the key is missing.
-- [ ] 7 follow-up: ai-test-mapper source now reports a missing key, but was not deployed (not named for deploy). Until it is, a missing key shows the function's generic error.
+- [x] 7 follow-up: ai-test-mapper reports a missing key in words. Rebuilt on Claude on 29/12/2026.
 - [x] 8 New Lola rows: image copied to storage in the same run; category from the section mapping, otherwise flagged in the run's review items. Deployed.
 - [ ] 8 follow-up (owner): no mapping exists for Lola's "blood-tests" section, so every new Lola row is flagged until one is added.
 - [ ] Not checked in a signed-in admin browser session; site not published.

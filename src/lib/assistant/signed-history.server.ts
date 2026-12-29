@@ -38,18 +38,19 @@ export const signAssistantReply = async (
   };
 };
 
+/** When a reply was signed, or null when the proof does not hold. */
 const verifyReply = async (
   secret: string,
   id: string,
   texts: string[],
   metadata: unknown,
-): Promise<boolean> => {
+): Promise<number | null> => {
   if (
     !metadata ||
     typeof metadata !== "object" ||
     !("historyProof" in metadata)
   )
-    return false;
+    return null;
   const proof = metadata.historyProof;
   if (
     !proof ||
@@ -57,7 +58,7 @@ const verifyReply = async (
     !("signature" in proof) ||
     !("issuedAt" in proof)
   )
-    return false;
+    return null;
   const { signature, issuedAt } = proof;
   if (
     typeof signature !== "string" ||
@@ -67,16 +68,17 @@ const verifyReply = async (
     issuedAt > Date.now() ||
     Date.now() - issuedAt > MAX_AGE_MS
   )
-    return false;
+    return null;
   const bytes = Uint8Array.from(signature.match(/.{2}/g) ?? [], (pair) =>
     Number.parseInt(pair, 16),
   );
-  return crypto.subtle.verify(
+  const holds = await crypto.subtle.verify(
     "HMAC",
     await signingKey(secret),
     bytes,
     payload(id, texts, issuedAt),
   );
+  return holds ? issuedAt : null;
 };
 
 /** Only authenticated server replies may become assistant-role model context. */
@@ -122,14 +124,16 @@ export const sanitiseSignedHistory = async (
       return [m.role === "user" ? sanitiseUserText(part.text) : part.text];
     });
     const id = typeof m.id === "string" ? m.id : crypto.randomUUID();
-    if (
-      m.role === "assistant" &&
-      !(await verifyReply(secret, id, texts, m.metadata))
-    )
+    const issuedAt =
+      m.role === "assistant"
+        ? await verifyReply(secret, id, texts, m.metadata)
+        : null;
+    if (m.role === "assistant" && issuedAt === null)
       return { error: 400, reason: "invalid_assistant_reply" };
     messages.push({
       id,
       role: m.role,
+      ...(issuedAt === null ? {} : { metadata: { issuedAt } }),
       parts: texts.map((text) => ({
         type: "text",
         text: m.role === "assistant" ? text.slice(0, MAX_REPLY_TEXT) : text,

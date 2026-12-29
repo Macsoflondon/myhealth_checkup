@@ -7,7 +7,6 @@ import {
 } from "@tanstack/react-query";
 import { useSearchParams } from "@/lib/router-compat";
 import {
-  fetchBriefing,
   fetchClicksSummary,
   fetchPluginSettings,
   fetchPluginSnapshots,
@@ -19,6 +18,7 @@ import {
   setPluginSecret,
   syncPlugins,
   testPlugin,
+  writeBriefing,
 } from "@/api/supabase/os.api";
 import {
   isOsRange,
@@ -39,7 +39,6 @@ export const osKeys = {
   syncLog: ["os", "sync-log"] as const,
   status: ["os", "status"] as const,
   secrets: ["os", "secrets"] as const,
-  brief: (key: string) => ["os", "brief", key] as const,
 };
 
 const RANGE_STORAGE_KEY = "mhc-os-range";
@@ -224,29 +223,18 @@ export function useSetPluginSecret() {
 }
 
 /**
- * The AI briefing for one range, written at most once an hour. The figures
- * refresh every few minutes, but a new briefing is only asked for when the
- * range or the hour changes, and the previous one stays on screen while it
- * is written. The result carries the facts that were sent, so its citations
- * show the figures Claude actually saw.
+ * Asks Claude for a briefing of the figures on the page. It uses AI credits,
+ * so only a button press may call it. The function stores the result with the
+ * snapshots, which are read again before this settles.
  */
-export function useBriefing(
-  facts: OsFact[],
-  insights: OsInsightInput[],
-  enabled: boolean,
-  range: OsRange,
-) {
-  const hour = Math.floor(Date.now() / (60 * MIN));
-  return useQuery({
-    queryKey: osKeys.brief(`${range}:${hour}`),
-    queryFn: async () => ({
-      facts,
-      brief: await fetchBriefing(facts, insights),
-    }),
-    enabled: enabled && facts.length > 0,
-    placeholderData: keepPreviousData,
-    staleTime: Infinity,
-    gcTime: 60 * MIN,
-    retry: 0,
+export function useWriteBriefing() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: {
+      range: OsRange;
+      facts: OsFact[];
+      insights: OsInsightInput[];
+    }) => writeBriefing(v.range, v.facts, v.insights),
+    onSuccess: () => qc.invalidateQueries({ queryKey: osKeys.snapshots }),
   });
 }

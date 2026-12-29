@@ -1,6 +1,6 @@
 /**
- * Command centre: the AI OS home. The AI briefing (or the rule-based
- * insights when Claude is not connected), everything that needs attention,
+ * Command centre: the AI OS home. The last AI briefing (or the rule-based
+ * insights when there is no recent one), everything that needs attention,
  * headline figures from every source, and the state of each data source.
  *
  * Facts and insights come from src/lib/os/insights.ts, so the briefing, the
@@ -22,8 +22,8 @@ import {
   StatusPill,
   type StatusTone,
 } from "@/components/os/ui";
+import { BriefingPanel } from "./briefing-panel";
 import {
-  useBriefing,
   useClicksSummary,
   useOsRange,
   useOsWindow,
@@ -31,6 +31,7 @@ import {
   usePluginStatus,
   useRevenueSummary,
   useSyncLog,
+  useWriteBriefing,
 } from "@/hooks/os/useOs";
 import {
   formatAgo,
@@ -57,6 +58,7 @@ import type {
   OsInsightSeverity,
   OsPluginStatus,
   OsStatusResponse,
+  OsStoredBrief,
   PluginSnapshotRow,
   PluginSyncLogRow,
   RevenueSummary,
@@ -67,14 +69,16 @@ import {
   OS_PLUGINS,
   type OsPluginDefinition,
 } from "../../../../supabase/functions/_shared/os/catalog";
-import type {
-  Ga4Daily,
-  GscDaily,
-  SiteStatusChecks,
+import {
+  OS_BRIEF_PLUGIN,
+  osBriefDataset,
+  type Ga4Daily,
+  type GscDaily,
+  type SiteStatusChecks,
 } from "../../../../supabase/functions/_shared/os/contract";
 
 const PLUGINS_HREF = "/control/plugins";
-/** Insights shown in place of the AI briefing when it is off or failed. */
+/** Insights shown when there is no recent AI briefing. */
 const FALLBACK_INSIGHTS = 5;
 /** How often relative times and day counts on this page move on. */
 const CLOCK_TICK_MS = 60_000;
@@ -95,21 +99,6 @@ const LINK_LABELS: Record<string, string> = {
   "/control/revenue": "Open Revenue",
   "/control/traffic": "Open Traffic and search",
 };
-
-const AI_OFF_NOTE =
-  "AI briefing is off: add an Anthropic API key in Plugins to turn it on.";
-const AI_DISABLED_NOTE =
-  "The AI briefing is turned off in Plugins, so the rule-based insights are shown.";
-const AI_NOT_READY_NOTE =
-  "The AI briefing is not ready: check its settings in Plugins.";
-
-/** Why the AI briefing is unavailable, from the plugin's own status. */
-function aiOffNote(status: OsStatusResponse | undefined): string {
-  const ai = status?.plugins.find((p) => p.plugin_id === "ai_briefing");
-  if (ai && !ai.enabled) return AI_DISABLED_NOTE;
-  if (ai && ai.missing_secrets.length === 0) return AI_NOT_READY_NOTE;
-  return AI_OFF_NOTE;
-}
 
 const LIMITATIONS = [
   "Insights come from fixed rules in src/lib/os/insights.ts. They flag problems and changes; they do not explain causes.",
@@ -152,22 +141,26 @@ export default function CommandSection() {
   );
   const facts = useMemo(() => buildFacts(input), [input]);
   const insights = useMemo(() => buildInsights(input, facts), [input, facts]);
-  const briefInsights = useMemo(() => toInsightInputs(insights), [insights]);
 
-  // Ask Claude only once every source has answered, so one page view makes
-  // one briefing request rather than one per arriving query.
   const settled =
     !clicks.isLoading &&
     !revenue.isLoading &&
     !snapshots.isLoading &&
     !status.isLoading;
-  const aiAvailable = status.data?.ai_available === true;
-  const briefing = useBriefing(
-    facts,
-    briefInsights,
-    aiAvailable && settled,
-    range,
+  // The page only reads the stored briefing. A press on the button writes one.
+  const storedBrief = snapshotPayload<OsStoredBrief>(
+    rows,
+    OS_BRIEF_PLUGIN,
+    osBriefDataset(range),
   );
+  const writeBriefing = useWriteBriefing();
+  const attempt = writeBriefing.data?.brief;
+  const failedBrief = attempt && attempt.mode !== "ai" ? attempt : undefined;
+  const briefProblem = writeBriefing.error
+    ? errorSentence(writeBriefing.error)
+    : failedBrief
+      ? (failedBrief.reason ?? "No reason was given.")
+      : null;
 
   const clicksState: QueryState<ClicksSummary> = {
     data: clicks.data,
@@ -200,16 +193,25 @@ export default function CommandSection() {
     <div className="space-y-6">
       <BriefingPanel
         loading={!settled}
-        status={statusState}
-        brief={briefing.data?.brief}
-        briefLoading={aiAvailable && briefing.isLoading}
-        briefError={briefing.error}
-        briefFacts={briefing.data?.facts}
-        facts={facts}
-        insights={insights}
+        status={status.data}
+        statusError={
+          status.error && !status.data ? errorSentence(status.error) : null
+        }
+        stored={storedBrief}
+        writing={writeBriefing.isPending}
+        problem={briefProblem}
+        onWrite={() =>
+          writeBriefing.mutate({
+            range,
+            facts,
+            insights: toInsightInputs(insights),
+          })
+        }
+        now={now}
         windowLabel={win.label}
-        nowIso={nowIso}
-      />
+      >
+        <TopInsights insights={insights} />
+      </BriefingPanel>
 
       <Panel
         title="Needs attention"
@@ -276,7 +278,7 @@ export default function CommandSection() {
           snapshots: rows,
           status: statusState,
           syncLog: syncLog.data,
-          brief: briefing.data?.brief,
+          brief: failedBrief ?? storedBrief?.brief,
           now,
         })}
         status={statusState}
@@ -351,171 +353,30 @@ function errorSentence(error: unknown): string {
 }
 
 // ---------------------------------------------------------------------------
-// AI briefing
-// ---------------------------------------------------------------------------
-
-function BriefingPanel({
-  loading,
-  status,
-  brief,
-  briefLoading,
-  briefError,
-  briefFacts,
-  facts,
-  insights,
-  windowLabel,
-  nowIso,
-}: {
-  loading: boolean;
-  status: QueryState<OsStatusResponse>;
-  brief: OsBriefResponse | undefined;
-  briefLoading: boolean;
-  briefError: unknown;
-  /** The facts the briefing was written from. */
-  briefFacts: OsFact[] | undefined;
-  facts: OsFact[];
-  insights: Insight[];
-  windowLabel: string;
-  nowIso: string;
-}) {
-  if (loading || briefLoading) {
-    return (
-      <Panel
-        title="AI briefing"
-        subtitle={
-          briefLoading
-            ? "Claude is writing a summary of the figures on this page."
-            : "Loading the figures."
-        }
-      >
-        <LoadingRows rows={4} />
-      </Panel>
-    );
-  }
-
-  if (brief && brief.mode === "ai" && brief.points.length > 0) {
-    return <AiBriefing brief={brief} facts={briefFacts ?? facts} />;
-  }
-
-  const aiAvailable = status.data?.ai_available === true;
-  let note: string;
-  let showPluginsLink = false;
-  if (!status.data && status.error) {
-    note = `The AI briefing could not be checked: ${errorSentence(status.error)} Showing the rule-based insights instead.`;
-  } else if (!aiAvailable) {
-    note = aiOffNote(status.data);
-    showPluginsLink = true;
-  } else if (briefError) {
-    note = `The AI briefing failed: ${errorSentence(briefError)} Showing the rule-based insights instead.`;
-  } else if (!brief) {
-    note =
-      "There are no figures for Claude to summarise yet, so the rule-based insights are shown.";
-  } else if (brief.mode === "unavailable") {
-    note = aiOffNote(status.data);
-    showPluginsLink = true;
-  } else {
-    const removed =
-      brief.dropped > 0 ? ` (${formatInt(brief.dropped)} removed)` : "";
-    note = `The AI briefing failed: ${sentence(brief.reason || "No reason was given")}${removed} Showing the rule-based insights instead.`;
-  }
-
-  const shown = insights.slice(0, FALLBACK_INSIGHTS);
-  return (
-    <Panel
-      title="AI briefing"
-      actions={<StatusPill tone="idle">Rule-based</StatusPill>}
-      source={{
-        label: "Rule-based insights from the figures on this page",
-        updatedAt: nowIso,
-        window: windowLabel,
-      }}
-    >
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/30 px-3 py-2">
-          <p className="min-w-0 flex-1 text-xs text-muted-foreground">{note}</p>
-          {showPluginsLink && (
-            <Button asChild variant="outline" size="sm" className="h-10">
-              <Link to={PLUGINS_HREF}>Open plugins</Link>
-            </Button>
-          )}
-        </div>
-        {shown.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            No rule found a problem or a notable change in the figures that
-            loaded.
-          </p>
-        ) : (
-          <InsightList items={shown} />
-        )}
-        {insights.length > shown.length && (
-          <p className="text-xs text-muted-foreground">
-            The top {formatInt(shown.length)} of {formatInt(insights.length)}.
-            Needs attention lists them all.
-          </p>
-        )}
-      </div>
-    </Panel>
-  );
-}
-
-function AiBriefing({
-  brief,
-  facts,
-}: {
-  brief: OsBriefResponse;
-  facts: OsFact[];
-}) {
-  const byId = new Map(facts.map((f) => [f.id, f]));
-  return (
-    <Panel
-      title="AI briefing"
-      actions={<StatusPill tone="ok">Written by Claude</StatusPill>}
-      source={{
-        label: `Claude, model ${brief.model ?? "not reported"}`,
-        updatedAt: brief.generated_at,
-      }}
-    >
-      <div className="space-y-4">
-        {brief.headline && (
-          <p className="text-base font-semibold leading-snug">
-            {brief.headline}
-          </p>
-        )}
-        <ul className="space-y-3">
-          {brief.points.map((point, i) => {
-            const cited = point.fact_ids
-              .map((id) => byId.get(id))
-              .filter((f): f is OsFact => f !== undefined);
-            return (
-              <li key={`${i}:${point.text}`} className="min-w-0">
-                <p className="text-sm leading-relaxed">{point.text}</p>
-                <p className="mt-1 break-words text-xs text-muted-foreground">
-                  {cited.length > 0
-                    ? `From: ${cited.map(citeFact).join(" · ")}`
-                    : "The figures this line cites are no longer on the page."}
-                </p>
-              </li>
-            );
-          })}
-        </ul>
-        <p className="text-[11px] leading-snug text-muted-foreground">
-          Written by Claude from the figures on this page. Lines whose numbers
-          did not match a figure were removed ({formatInt(brief.dropped)}{" "}
-          removed).
-        </p>
-      </div>
-    </Panel>
-  );
-}
-
-function citeFact(f: OsFact): string {
-  const period = f.period ? ` (${f.period})` : "";
-  return `${f.label}: ${formatFactValue(f)}${period}`;
-}
-
-// ---------------------------------------------------------------------------
 // Insight list
 // ---------------------------------------------------------------------------
+
+/** The first insights, shown in place of a briefing. */
+function TopInsights({ insights }: { insights: Insight[] }) {
+  const shown = insights.slice(0, FALLBACK_INSIGHTS);
+  if (shown.length === 0)
+    return (
+      <p className="text-sm text-muted-foreground">
+        No rule found a problem or a notable change in the figures that loaded.
+      </p>
+    );
+  return (
+    <>
+      <InsightList items={shown} />
+      {insights.length > shown.length && (
+        <p className="text-xs text-muted-foreground">
+          The top {formatInt(shown.length)} of {formatInt(insights.length)}.
+          Needs attention lists them all.
+        </p>
+      )}
+    </>
+  );
+}
 
 function InsightList({ items }: { items: Insight[] }) {
   return (
@@ -1003,7 +864,7 @@ function sourceRows({
           plugin,
           tone: "idle",
           label: status.loading ? "Checking" : "Unknown",
-          detail: "Used when this page opens",
+          detail: "Used when you ask for a briefing",
         };
       }
       if (!status.data.ai_available) {
@@ -1023,7 +884,7 @@ function sourceRows({
           detail:
             ai && ai.missing_secrets.length === 0
               ? "Check its settings in Plugins"
-              : "Needs an Anthropic API key",
+              : "Needs an AI key",
         };
       }
       if (brief?.mode === "failed") {
@@ -1040,7 +901,7 @@ function sourceRows({
         label: "Connected",
         detail: brief
           ? `Last briefing ${formatAgo(brief.generated_at, now)}`
-          : "Used when this page opens",
+          : "Used when you ask for a briefing",
       };
     }
     return syncRow(

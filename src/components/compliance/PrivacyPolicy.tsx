@@ -71,7 +71,8 @@ const PrivacyPolicy = () => {
             <h3 className="font-medium mb-2">Special category data:</h3>
             <p className="text-brand-navy text-sm">
               Limited health-related preferences (e.g., interest in fertility or
-              hormone tests).
+              hormone tests), and any health details you choose to type into our
+              AI tools. We explain below what those tools send and to whom.
             </p>
           </div>
           <div>
@@ -238,20 +239,69 @@ const PrivacyPolicy = () => {
         </p>
       </Card>
 
-      <Card className="p-6" id="site-assistant">
-        <h2 className="text-xl font-semibold mb-4">Site assistant</h2>
+      <Card className="p-6" id="ai-tools">
+        <h2 className="text-xl font-semibold mb-4">AI tools</h2>
+        <p className="text-brand-navy mb-4">
+          Some of our tools send what you type to an AI service run by another
+          company. This is what each tool sends, and who receives it.
+        </p>
+        <h3 className="font-medium mb-2">Sent to Anthropic (Claude)</h3>
+        <ul className="list-disc space-y-2 pl-5 text-brand-navy mb-4">
+          <li>
+            <strong>Test finder:</strong> your quiz answers, the words you type,
+            and your age, sex and sample preference if you give them.
+          </li>
+          <li>
+            <strong>Hidden gap detector:</strong> your age, gender, activity
+            level, the time since your last health check, and any conditions or
+            concerns you type.
+          </li>
+          <li id="site-assistant">
+            <strong>Site assistant:</strong> your question and the earlier
+            messages in the same chat.
+          </li>
+        </ul>
+        <h3 className="font-medium mb-2">Sent to Google (Gemini)</h3>
+        <ul className="list-disc space-y-2 pl-5 text-brand-navy mb-4">
+          <li>
+            <strong>Blood test analysis</strong>, for signed-in accounts: the
+            readings and details you enter.
+          </li>
+          <li>
+            <strong>Page translation</strong>, for signed-in accounts: the text
+            of the page you are reading. We leave out your chat and the answers
+            the AI wrote for you.
+          </li>
+        </ul>
+        <h3 className="font-medium mb-2">How we handle your words</h3>
         <ul className="list-disc space-y-2 pl-5 text-brand-navy">
           <li>
-            Questions you type into the site assistant are sent to an AI
-            provider through Lovable&apos;s AI gateway to generate a reply.
-          </li>
-          <li>Your questions are not stored on our servers.</li>
-          <li>
-            Chat history is kept only in your own browser. You can clear it at
-            any time with &quot;New conversation&quot;.
+            Lovable, which hosts this website, passes your words to Anthropic or
+            Google. These companies can process data outside the UK.
           </li>
           <li>
-            Please do not enter personal health information into the assistant.
+            Before we send your words to Anthropic, we take out email addresses,
+            phone numbers, postcodes, dates and similar details. We can miss
+            some, names above all. Please do not type your name, contact details
+            or anything else that identifies you.
+          </li>
+          <li>
+            Lovable tells us that Anthropic stores the requests it receives. We
+            do not control how long Anthropic keeps them.
+          </li>
+          <li>
+            We do not save your words or the answer on our servers. We keep a
+            technical record of each request: the tool, the time, how long the
+            answer took and whether it worked. To limit misuse, we count
+            requests against a scrambled code made from your IP address.
+          </li>
+          <li>
+            Your browser keeps your chat with the site assistant. Choose
+            &quot;New conversation&quot; to clear it.
+          </li>
+          <li>
+            The AI makes no decision about you, and its answers are not medical
+            advice.
           </li>
         </ul>
       </Card>

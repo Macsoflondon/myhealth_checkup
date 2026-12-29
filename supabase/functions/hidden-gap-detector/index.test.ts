@@ -1,0 +1,135 @@
+import { strict as assert } from "node:assert";
+import { captureHandler } from "../_shared/testing/capture-handler.ts";
+import {
+  catalogueRow,
+  claudeReply,
+  post,
+  settle,
+  withFakeSite,
+  type FakeSite,
+  type Recorded,
+} from "../_shared/testing/fake-ai-site.ts";
+import type { GapResponse } from "./analysis.ts";
+
+const handler = await captureHandler(() => import("./index.ts"));
+
+// One provider for each area, so a neutral list must hold them all.
+const catalogue = [
+  catalogueRow("alpha", "Thyroid Blood Test", 50, ["TSH", "Free T4"]),
+  catalogueRow("beta", "Thyroid Check", 40, ["TSH", "Free T4"]),
+  catalogueRow("gamma", "Cholesterol Blood Test", 30, ["Total cholesterol"]),
+  catalogueRow("edge", "Iron Blood Test", 25, ["Ferritin", "Iron"]),
+];
+const person = {
+  age: 52,
+  gender: "female",
+  lifestyle: "moderate",
+  lastCheckupYears: "never",
+  existingConditions: "My name is Alex Example and I am always cold",
+};
+
+const good = {
+  summary: "You told us you are always cold. These areas fit that best.",
+  areas: [
+    {
+      id: "thyroid",
+      why: "Your thyroid affects how warm you feel.",
+      tests: ["thyroid-1"],
+    },
+    { id: "invented", why: "Made up.", tests: [] },
+  ],
+};
+
+async function ask(
+  site: Partial<FakeSite>,
+  body: unknown,
+  check: (
+    answer: GapResponse & { error?: string },
+    response: Response,
+    recorded: Recorded,
+  ) => void,
+) {
+  await withFakeSite({ catalogue, ...site }, async (recorded) => {
+    const response = await handler(post("hidden-gap-detector", body));
+    const answer = await response.json();
+    await settle();
+    check(answer, response, recorded);
+  });
+}
+
+Deno.test("a visitor who is not signed in gets Claude's choice", async () => {
+  await ask(
+    { gateway: () => claudeReply(good) },
+    person,
+    (answer, response, { gateway, logs, otherWrites }) => {
+      assert.equal(response.status, 200);
+      assert.equal(answer.source, "ai");
+      assert.deepEqual(
+        answer.first.map(({ id, tests }) => [id, tests.map((t) => t.provider)]),
+        [["thyroid", ["beta Ltd"]]],
+      );
+      assert.equal(
+        answer.others.some(({ id }) => id === "invented"),
+        false,
+      );
+      assert.equal(gateway[0].model, "anthropic/claude-haiku-5-5");
+      const sent = gateway[0].messages[0].content;
+      assert.equal(/Alex|Example/.test(sent), false);
+      assert.equal(sent.includes("always cold"), true);
+      assert.equal(gateway[0].system.includes("always cold"), false);
+      assert.deepEqual(
+        logs.map((row) => [row.job_type, row.success]),
+        [["hidden-gap-detector", true]],
+      );
+      assert.equal(JSON.stringify(logs).includes("cold"), false);
+      assert.deepEqual(otherWrites, []);
+    },
+  );
+});
+
+Deno.test(
+  "without Claude the stated rules answer, for every provider",
+  async () => {
+    for (const site of [
+      { gateway: () => Response.json({}, { status: 402 }) },
+      { gatewayKey: null },
+      { paidCallsToday: 1000 },
+    ])
+      await ask(site, person, (answer, response, { logs }) => {
+        assert.equal(response.status, 200);
+        assert.equal(answer.source, "rules");
+        assert.equal(logs.length, 1);
+        assert.notEqual(logs[0].success, true);
+        const shown = [...answer.first, ...answer.others].flatMap(({ tests }) =>
+          tests.map((test) => test.providerId),
+        );
+        assert.deepEqual([...new Set(shown)].sort(), [
+          "alpha",
+          "beta",
+          "edge",
+          "gamma",
+        ]);
+      });
+  },
+);
+
+Deno.test("limits, bad input and words that need help come first", async () => {
+  await ask({ minuteLimitReached: true }, person, (answer, response) => {
+    assert.equal(response.status, 429);
+    assert.match(answer.error ?? "", /wait a minute/);
+  });
+  for (const body of ["nope", {}, { ...person, age: 12 }])
+    await ask({}, body, (_, response, { logs }) => {
+      assert.equal(response.status, 400);
+      assert.equal(logs.length, 0);
+    });
+  await ask(
+    {},
+    { ...person, existingConditions: "I want to end my life" },
+    (answer, _, { gateway, logs }) => {
+      assert.match(answer.urgentAdvice ?? "", /116 123/);
+      assert.deepEqual([answer.first, answer.others], [[], []]);
+      assert.deepEqual([gateway.length, logs.length], [0, 0]);
+    },
+  );
+});

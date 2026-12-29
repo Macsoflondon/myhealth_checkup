@@ -1,0 +1,154 @@
+import { claimsAboutReader } from "../../../supabase/functions/_shared/health-text";
+
+// Checks the assistant's words before a visitor sees them.
+//
+// Text is held until a sentence, or a whole line of a list or table, is
+// complete. It is then shown, or left out when it states a price that no
+// search returned, or tells the reader what is or is not wrong with them.
+// Links that leave the site, and links to a test page that no search
+// returned, keep their words and lose the address.
+
+export interface ReplyFacts {
+  /** Prices in pence that a search returned or the visitor wrote. */
+  amounts: Set<number>;
+  /** Test pages that a search returned. */
+  pages: Set<string>;
+}
+
+const AMOUNT = /£\s?(\d[\d,]*(?:\.\d{1,2})?)/g;
+const TEST_PAGE = /\/provider\/[\w-]+\/tests\/[\w%.-]+/g;
+const SITE = "https://myhealthcheckup.co.uk";
+
+const amountsIn = (text: string): number[] =>
+  [...text.matchAll(AMOUNT)].map(([, digits]) =>
+    Math.round(Number(digits?.replace(/,/g, "")) * 100),
+  );
+
+export const noFacts = (): ReplyFacts => ({
+  amounts: new Set(),
+  pages: new Set(),
+});
+
+/** Adds what a search answer or an earlier checked reply states. */
+export function addFacts(facts: ReplyFacts, text: string): void {
+  addAmounts(facts, text);
+  for (const [page] of text.matchAll(TEST_PAGE)) facts.pages.add(page);
+}
+
+/** A visitor may name a price, such as a budget, but not a page. */
+export function addAmounts(facts: ReplyFacts, text: string): void {
+  for (const amount of amountsIn(text)) facts.amounts.add(amount);
+}
+
+function mayLinkTo(target: string, facts: ReplyFacts): boolean {
+  if (!/^(?:\/|https:\/\/)/.test(target)) return false;
+  let url: URL;
+  try {
+    url = new URL(target, SITE);
+  } catch {
+    return false;
+  }
+  if (url.hostname === "nhs.uk" || url.hostname.endsWith(".nhs.uk"))
+    return true;
+  if (url.origin !== SITE) return false;
+  const [page] = url.pathname.match(TEST_PAGE) ?? [];
+  return page === undefined || facts.pages.has(page);
+}
+
+const checkLinks = (text: string, facts: ReplyFacts): string =>
+  text
+    // A picture's address could carry a visitor's words to another site.
+    .replace(/!\[[^\][]*\]\([^()]*\)/g, "")
+    .replace(
+      /\[([^\][]*)\]\(([^()\s]*)[^()]*\)/g,
+      (link: string, words: string, target: string) =>
+        mayLinkTo(target, facts) ? link : words,
+    )
+    // What is left of a badly written link loses its address too.
+    .replace(/\]\(([^\s)]*)/g, (link: string, target: string) =>
+      mayLinkTo(target, facts) ? link : "] (",
+    )
+    .replace(/(?<![(\w/.])(?:https?:\/\/|www\.)[^\s)<>\]]+/gi, (address) =>
+      mayLinkTo(/^www\./i.test(address) ? `https://${address}` : address, facts)
+        ? address
+        : "",
+    );
+
+/** Where the first complete sentence or line ends. 0 when none is complete. */
+function pieceEnd(text: string): number {
+  const line = text.indexOf("\n") + 1;
+  // A list item, heading or table row is judged whole.
+  if (/^\s*(?:[-*+|#>]|\d+[.)])/.test(text)) return line;
+  const sentence = /[.!?][)"'\u201d\u2019*_]*\s+/.exec(text);
+  const end = sentence ? sentence.index + sentence[0].length : 0;
+  if (end === 0 || (line > 0 && line < end)) return line;
+  // A full stop inside a link does not end the sentence around it.
+  return /\[[^\]]*$|\]\([^)]*$/.test(text.slice(0, end)) ? line : end;
+}
+
+export const ADVICE_NOTE =
+  "I cannot say whether you have a condition, or what a result means for you. Please speak to your GP. If you need help quickly, call NHS 111, or 999 in an emergency.";
+export const PRICE_NOTE =
+  "I left out a price that I could not match to our list. Please check the price on the test's own page.";
+export const EMPTY_NOTE =
+  "I can only help with myhealth checkup: the tests we compare, their prices, what they measure and how the site works.";
+
+export function replyGuard(facts: ReplyFacts) {
+  let held = "";
+  const leftOut = { price: false, advice: false };
+  let shown = false;
+  let atLineStart = true;
+
+  const isUnsafe = (piece: string): boolean => {
+    // A company the site does not list, or raw HTML.
+    if (/\bthriva\b|<[a-z!/]/i.test(piece)) return true;
+    if (claimsAboutReader(piece)) return (leftOut.advice = true);
+    if (amountsIn(piece).some((amount) => !facts.amounts.has(amount)))
+      return (leftOut.price = true);
+    return false;
+  };
+
+  const check = (piece: string): string => {
+    let text = piece;
+    if (piece.trim() !== "") {
+      if (isUnsafe(piece)) {
+        // The line break after a dropped sentence stays, unless its line is gone.
+        const [gap = ""] = /\s*$/.exec(piece) ?? [];
+        text = !atLineStart && gap.includes("\n") ? gap : "";
+      } else {
+        shown = true;
+        text = checkLinks(piece, facts);
+      }
+    }
+    if (text) atLineStart = text.endsWith("\n");
+    return text;
+  };
+
+  return {
+    leftOut,
+    /** Takes new text and gives back what may be shown so far. */
+    push(text: string): string {
+      held += text;
+      let ready = "";
+      for (let end = pieceEnd(held); end > 0; end = pieceEnd(held)) {
+        ready += check(held.slice(0, end));
+        held = held.slice(end);
+      }
+      return ready;
+    },
+    /** The last piece, once the text is complete. */
+    finish(): string {
+      const rest = check(held);
+      held = "";
+      return rest;
+    },
+    /** What to add at the end when something was left out. */
+    closing(): string | null {
+      const notes = [
+        leftOut.advice ? ADVICE_NOTE : "",
+        leftOut.price ? PRICE_NOTE : "",
+      ].filter(Boolean);
+      return notes.join(" ") || (shown ? null : EMPTY_NOTE);
+    },
+  };
+}
