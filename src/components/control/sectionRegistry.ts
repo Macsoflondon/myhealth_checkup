@@ -28,6 +28,7 @@ import {
   LayoutDashboard,
   RefreshCw,
   Map as MapIcon,
+  Upload,
   FlaskConical,
   ListChecks,
   Server,
@@ -166,6 +167,18 @@ export const CONTROL_SECTIONS: ControlSection[] = [
     group: "catalogue",
     usesRange: false,
     component: lazy(() => import("@/pages/AdminTestMapperPage")),
+  },
+  {
+    slug: "test-upload",
+    title: "Test upload",
+    short: "Test upload",
+    description:
+      "Load the bundled Medichecks and London Medical Laboratory test lists into the database. This can overwrite scraped prices.",
+    icon: Upload,
+    status: "live",
+    group: "catalogue",
+    usesRange: false,
+    component: lazy(() => import("@/pages/AdminTestUploadPage")),
   },
   {
     slug: "biomarker-audit",
@@ -451,13 +464,11 @@ export const CONTROL_SECTIONS: ControlSection[] = [
  * client-side (capped at 1,000 rows, automated clicks included); the Clicks
  * and Revenue sections replace it with server-side summaries. "data-refresh"
  * ran the older per-provider scrapers; the Price sync section runs the live
- * mhc-* jobs instead. "test-upload" wrote price lists kept in the code over
- * the live prices; prices come from the sync, so Price sync replaces it too.
+ * mhc-* jobs instead.
  */
 export const SECTION_ALIASES: Record<string, string> = {
   analytics: "clicks",
   "data-refresh": "scrapers",
-  "test-upload": "scrapers",
 };
 
 export const getSection = (slug: string) =>
