@@ -1,5 +1,5 @@
 {
-  "note": "Real tests, 29/12/2026. before: the stored row. corrected and view: the row and unified_provider_tests after migration 20261228130000. provider_prices: what the provider charges in all for each route it sells (null: it sells the route but states no fee), read from its own feed or page. scripts/sql-tests/run-collection-routes.sh checks the SQL against this file and collection-routes.test.ts the TypeScript.",
+  "note": "Real tests, 29/12/2026. before: the stored row. corrected and view: the row and unified_provider_tests after migration 20261229130000. provider_prices: what the provider charges in all for each route it sells (null: it sells the route but states no fee), read from its own feed or page. scripts/sql-tests/run-collection-routes.sh checks the SQL against this file and collection-routes.test.ts the TypeScript.",
   "rules": [
     {
       "route": "any",

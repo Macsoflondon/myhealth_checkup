@@ -1,4 +1,4 @@
--- Assertions for 20261228130000_collection_routes_and_fees.sql. Each check
+-- Assertions for 20261229130000_collection_routes_and_fees.sql. Each check
 -- raises on failure. :fixture is src/lib/__tests__/fixtures/collection-routes.json.
 create temporary table fixture as
 select t.value as test from jsonb_array_elements(:'fixture'::jsonb -> 'tests') t;

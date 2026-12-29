@@ -133,7 +133,7 @@ create table if not exists private.collection_data_before_20261229 (
 alter table private.collection_data_before_20261229 enable row level security;
 revoke all on private.collection_data_before_20261229 from public, anon, authenticated;
 comment on table private.collection_data_before_20261229 is
-  'Collection columns of provider_tests as they stood before migration 20261228130000 corrected them. Kept so the change can be undone.';
+  'Collection columns of provider_tests as they stood before migration 20261229130000 corrected them. Kept so the change can be undone.';
 
 insert into private.collection_data_before_20261229 (provider_test_id, old_values)
 select t.id, jsonb_build_object(

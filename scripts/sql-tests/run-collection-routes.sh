@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks 20261228130000_collection_routes_and_fees.sql on a throwaway database:
+# Checks 20261229130000_collection_routes_and_fees.sql on a throwaway database:
 # loads real tests as they were stored on 29/12/2026, runs the migration twice
 # and compares the public listing with what each provider charges. The same
 # file of real tests drives src/lib/__tests__/collection-routes.test.ts, so the
@@ -42,8 +42,8 @@ sql -f supabase/migrations/20261216113933_unified_provider_tests_precomputed_lis
 sql -c "grant select on public.unified_provider_tests to anon, authenticated, service_role"
 sed -n '/^CREATE VIEW public.api_v1_tests/,/^FROM base b/p;/^LEFT JOIN public.provider_metadata pm/{p;q}' \
   supabase/migrations/20260927200639_public_api_v1_correctness_pass.sql | sql
-sql -f supabase/migrations/20261228130000_collection_routes_and_fees.sql
-sql -f supabase/migrations/20261228130000_collection_routes_and_fees.sql
+sql -f supabase/migrations/20261229130000_collection_routes_and_fees.sql
+sql -f supabase/migrations/20261229130000_collection_routes_and_fees.sql
 PGOPTIONS="-c client_min_messages=notice" \
   psql -d "${DB}" -q -v ON_ERROR_STOP=1 -v fixture="$(cat "${FIXTURE}")" \
     -f "${HERE}/collection-routes.test.sql" 2>&1 \
