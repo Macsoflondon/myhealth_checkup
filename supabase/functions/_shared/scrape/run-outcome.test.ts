@@ -1,0 +1,90 @@
+import { assertEquals } from "jsr:@std/assert@1.0.19";
+import { RunOutcome } from "./run-outcome.ts";
+
+function status(act: (outcome: RunOutcome) => void): string {
+  const outcome = new RunOutcome();
+  act(outcome);
+  return outcome.status;
+}
+
+Deno.test(
+  "a run is a success only when everything it asked for was answered",
+  () => {
+    assertEquals(
+      status((o) => o.read()),
+      "success",
+    );
+    // 404 is an answer, or a removed test would block delisting for good.
+    assertEquals(
+      status((o) => (o.read(), o.gone())),
+      "success",
+    );
+    assertEquals(
+      status((o) => (o.read(), o.unread({ message: "HTTP 503" }))),
+      "partial",
+    );
+    assertEquals(
+      status((o) => (o.read(), o.problem({ message: "write" }))),
+      "partial",
+    );
+    assertEquals(
+      status((o) => o.unread({ message: "HTTP 503" })),
+      "error",
+    );
+    assertEquals(
+      status((o) => (o.read(), o.noSource("feed"))),
+      "error",
+    );
+  },
+);
+
+Deno.test(
+  "a few pages gone are removed tests; more than a quarter, or all, are not",
+  () => {
+    const run = (read: number, gone: number) => {
+      const outcome = new RunOutcome();
+      for (let i = 0; i < read; i++) outcome.read();
+      for (let i = 0; i < gone; i++) outcome.gone();
+      return outcome;
+    };
+    for (const [read, gone] of [
+      [1, 1],
+      [2, 3],
+      [12, 4],
+      [90, 9],
+    ] as const)
+      assertEquals(run(read, gone).status, "success", `${gone} gone`);
+    for (const [read, gone] of [
+      [11, 4],
+      [20, 14],
+    ] as const)
+      assertEquals(run(read, gone).status, "partial", `${gone} gone`);
+    // London Medical Laboratory with every address dead used to be a success.
+    for (const gone of [1, 34])
+      assertEquals(run(0, gone).status, "error", `all ${gone} gone`);
+    const moved = run(20, 14);
+    assertEquals(moved.errors, [
+      {
+        message:
+          "14 of 34 pages no longer exist, so the provider may have changed its addresses",
+      },
+    ]);
+    assertEquals(moved.metadata().problem_count, 1);
+    assertEquals(run(12, 4).errors, []);
+  },
+);
+
+Deno.test("at most 50 problems are stored and the count stays exact", () => {
+  const outcome = new RunOutcome();
+  outcome.read();
+  for (let i = 0; i < 70; i++)
+    outcome.unread({ message: "x".repeat(500), test: `${i}` });
+  assertEquals(outcome.errors.length, 50);
+  assertEquals(outcome.errors[0]?.message.length, 300);
+  assertEquals(outcome.metadata(), {
+    pages_read: 1,
+    pages_gone: 0,
+    pages_unread: 70,
+    problem_count: 70,
+  });
+});

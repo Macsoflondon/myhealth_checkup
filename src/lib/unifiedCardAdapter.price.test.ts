@@ -19,6 +19,7 @@ const rowWithNoPrice: ProviderTestCardData = {
   provider_id: "medichecks",
   test_name: "Example Unpriced Test",
   description: null,
+  collection_routes: null,
   price: null,
 };
 
@@ -27,6 +28,7 @@ const rowWithZeroPrice: ProviderTestCardData = {
   provider_id: "medichecks",
   test_name: "Example Zero-Price Test",
   description: null,
+  collection_routes: null,
   price: 0,
 };
 

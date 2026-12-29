@@ -6,7 +6,6 @@ import { isUuid } from "@/lib/is-uuid";
 export interface TestSeoSummary {
   readonly testName: string;
   readonly providerName: string;
-  readonly price: number | null;
   readonly biomarkerCount: number | null;
 }
 
@@ -24,7 +23,7 @@ export const fetchTestSeoSummary = createServerFn({ method: "GET" })
 
     const { data: row, error } = await supabase
       .from("unified_provider_tests")
-      .select("test_name, provider_name, price, biomarker_count")
+      .select("test_name, provider_name, biomarker_count")
       .eq("id", data.testId)
       .maybeSingle();
 
@@ -33,9 +32,6 @@ export const fetchTestSeoSummary = createServerFn({ method: "GET" })
     return {
       testName: row.test_name ?? "Test details",
       providerName: row.provider_name ?? "",
-      // Product offers describe the provider-listed test price, not an
-      // estimated total for a different collection route or extra services.
-      price: typeof row.price === "number" ? row.price : null,
       biomarkerCount:
         typeof row.biomarker_count === "number" ? row.biomarker_count : null,
     };

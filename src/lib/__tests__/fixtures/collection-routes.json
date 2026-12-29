@@ -1,0 +1,1995 @@
+{
+  "note": "Real tests, 29/12/2026. before: the stored row. corrected and view: the row and unified_provider_tests after migration 20261229130000. provider_prices: what the provider charges in all for each route it sells (null: it sells the route but states no fee), read from its own feed or page. scripts/sql-tests/run-collection-routes.sh checks the SQL against this file and collection-routes.test.ts the TypeScript.",
+  "rules": [
+    {
+      "route": "any",
+      "fee_type": "from",
+      "fee_amount": 30.0,
+      "provider_id": "clinilabs"
+    },
+    {
+      "route": "clinic_only",
+      "fee_type": "varies",
+      "fee_amount": null,
+      "provider_id": "goodbody-clinic"
+    },
+    {
+      "route": "home_kit",
+      "fee_type": "none",
+      "fee_amount": null,
+      "provider_id": "goodbody-clinic"
+    },
+    {
+      "route": "home_visit",
+      "fee_type": "varies",
+      "fee_amount": null,
+      "provider_id": "goodbody-clinic"
+    },
+    {
+      "route": "own_draw",
+      "fee_type": "varies",
+      "fee_amount": null,
+      "provider_id": "goodbody-clinic"
+    },
+    {
+      "route": "clinic_only",
+      "fee_type": "fixed",
+      "fee_amount": 35.0,
+      "provider_id": "lola-health"
+    },
+    {
+      "route": "home_kit",
+      "fee_type": "none",
+      "fee_amount": null,
+      "provider_id": "lola-health"
+    },
+    {
+      "route": "home_visit",
+      "fee_type": "fixed",
+      "fee_amount": 45.0,
+      "provider_id": "lola-health"
+    },
+    {
+      "route": "own_draw",
+      "fee_type": "varies",
+      "fee_amount": null,
+      "provider_id": "lola-health"
+    },
+    {
+      "route": "home_kit",
+      "fee_type": "none",
+      "fee_amount": null,
+      "provider_id": "london-health-company"
+    },
+    {
+      "route": "clinic_only",
+      "fee_type": "fixed",
+      "fee_amount": 35.0,
+      "provider_id": "london-medical-laboratory"
+    },
+    {
+      "route": "home_kit",
+      "fee_type": "fixed",
+      "fee_amount": 3.99,
+      "provider_id": "london-medical-laboratory"
+    },
+    {
+      "route": "home_visit",
+      "fee_type": "fixed",
+      "fee_amount": 80.0,
+      "provider_id": "london-medical-laboratory"
+    },
+    {
+      "route": "clinic_only",
+      "fee_type": "fixed",
+      "fee_amount": 24.0,
+      "provider_id": "medical-diagnosis"
+    },
+    {
+      "route": "clinic_only",
+      "fee_type": "fixed",
+      "fee_amount": 35.0,
+      "provider_id": "medichecks"
+    },
+    {
+      "route": "home_kit",
+      "fee_type": "none",
+      "fee_amount": null,
+      "provider_id": "medichecks"
+    },
+    {
+      "route": "home_visit",
+      "fee_type": "fixed",
+      "fee_amount": 59.0,
+      "provider_id": "medichecks"
+    },
+    {
+      "route": "own_draw",
+      "fee_type": "none",
+      "fee_amount": null,
+      "provider_id": "medichecks"
+    },
+    {
+      "route": "clinic_only",
+      "fee_type": "none",
+      "fee_amount": null,
+      "provider_id": "randox"
+    },
+    {
+      "route": "home_kit",
+      "fee_type": "none",
+      "fee_amount": null,
+      "provider_id": "randox"
+    },
+    {
+      "route": "clinic_only",
+      "fee_type": "fixed",
+      "fee_amount": 45.0,
+      "provider_id": "sports-blood-tests"
+    },
+    {
+      "route": "home_kit",
+      "fee_type": "none",
+      "fee_amount": null,
+      "provider_id": "sports-blood-tests"
+    },
+    {
+      "route": "home_visit",
+      "fee_type": "fixed",
+      "fee_amount": 59.0,
+      "provider_id": "sports-blood-tests"
+    },
+    {
+      "route": "own_draw",
+      "fee_type": "none",
+      "fee_amount": null,
+      "provider_id": "sports-blood-tests"
+    }
+  ],
+  "tests": [
+    {
+      "before": {
+        "id": "c3b49eed-8bfb-43b4-8477-f8861b7e996f",
+        "provider_id": "medichecks",
+        "provider_test_id": "c3b49eed-8bfb-43b4-8477-f8861b7e996f",
+        "test_name": "Advanced Vitamins Blood Test",
+        "price": 799.0,
+        "is_addon": false,
+        "sample_type": "Blood",
+        "collection_method": null,
+        "collection_fee_type": null,
+        "collection_fee_amount": null,
+        "collection_fee": 35.0,
+        "home_kit_available": false,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": null,
+        "clinic_phlebotomy_cost": 35.0,
+        "clinical_review_type": null,
+        "clinical_review_fee": null
+      },
+      "corrected": {
+        "is_addon": false,
+        "sample_type": "Blood",
+        "collection_fee_type": null,
+        "collection_fee": 35.0,
+        "home_kit_available": false,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": null,
+        "clinic_phlebotomy_cost": 35.0
+      },
+      "view": {
+        "sample_type": "venous",
+        "clinical_review_type": null,
+        "clinical_review_fee": null,
+        "collection_fee_type": "fixed",
+        "collection_fee_amount": 35.0,
+        "total_expected_cost": 834.0
+      },
+      "provider_prices": {
+        "clinic": 834.0
+      }
+    },
+    {
+      "before": {
+        "id": "a50c3793-2962-4e7f-bd80-bc1bf9c5a9cc",
+        "provider_id": "medichecks",
+        "provider_test_id": "a50c3793-2962-4e7f-bd80-bc1bf9c5a9cc",
+        "test_name": "Calcium Blood Test",
+        "price": 59.0,
+        "is_addon": false,
+        "sample_type": "Blood",
+        "collection_method": null,
+        "collection_fee_type": null,
+        "collection_fee_amount": null,
+        "collection_fee": 35.0,
+        "home_kit_available": false,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": null,
+        "clinic_phlebotomy_cost": 35.0,
+        "clinical_review_type": null,
+        "clinical_review_fee": null
+      },
+      "corrected": {
+        "is_addon": false,
+        "sample_type": "Blood",
+        "collection_fee_type": null,
+        "collection_fee": 35.0,
+        "home_kit_available": false,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": null,
+        "clinic_phlebotomy_cost": 35.0
+      },
+      "view": {
+        "sample_type": "venous",
+        "clinical_review_type": null,
+        "clinical_review_fee": null,
+        "collection_fee_type": "fixed",
+        "collection_fee_amount": 35.0,
+        "total_expected_cost": 94.0
+      },
+      "provider_prices": {
+        "clinic": 94.0
+      }
+    },
+    {
+      "before": {
+        "id": "be0c4bd9-89eb-4389-a3fb-6402268f2389",
+        "provider_id": "medichecks",
+        "provider_test_id": "be0c4bd9-89eb-4389-a3fb-6402268f2389",
+        "test_name": "Chlamydia and Gonorrhoea Urine Test",
+        "price": 59.0,
+        "is_addon": false,
+        "sample_type": "Urine",
+        "collection_method": null,
+        "collection_fee_type": null,
+        "collection_fee_amount": null,
+        "collection_fee": 35.0,
+        "home_kit_available": false,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": null,
+        "clinic_phlebotomy_cost": 35.0,
+        "clinical_review_type": null,
+        "clinical_review_fee": null
+      },
+      "corrected": {
+        "is_addon": false,
+        "sample_type": "Urine",
+        "collection_fee_type": null,
+        "collection_fee": 35.0,
+        "home_kit_available": false,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": null,
+        "clinic_phlebotomy_cost": 35.0
+      },
+      "view": {
+        "sample_type": "urine",
+        "clinical_review_type": null,
+        "clinical_review_fee": null,
+        "collection_fee_type": "fixed",
+        "collection_fee_amount": 35.0,
+        "total_expected_cost": 94.0
+      },
+      "provider_prices": {
+        "clinic": 94.0
+      }
+    },
+    {
+      "before": {
+        "id": "a89ac9d7-40e4-4e8b-b0f0-91f3a89238fc",
+        "provider_id": "medichecks",
+        "provider_test_id": "a89ac9d7-40e4-4e8b-b0f0-91f3a89238fc",
+        "test_name": "Core Health Blood Test",
+        "price": 55.0,
+        "is_addon": false,
+        "sample_type": "Blood",
+        "collection_method": null,
+        "collection_fee_type": null,
+        "collection_fee_amount": null,
+        "collection_fee": 0.0,
+        "home_kit_available": true,
+        "clinic_visit_available": false,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": null,
+        "clinic_phlebotomy_cost": null,
+        "clinical_review_type": null,
+        "clinical_review_fee": null
+      },
+      "corrected": {
+        "is_addon": false,
+        "sample_type": "Blood",
+        "collection_fee_type": null,
+        "collection_fee": 0.0,
+        "home_kit_available": true,
+        "clinic_visit_available": false,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": null,
+        "clinic_phlebotomy_cost": null
+      },
+      "view": {
+        "sample_type": "venous",
+        "clinical_review_type": null,
+        "clinical_review_fee": null,
+        "collection_fee_type": "none",
+        "collection_fee_amount": null,
+        "total_expected_cost": 55.0
+      },
+      "provider_prices": {
+        "home_kit": 55.0
+      }
+    },
+    {
+      "before": {
+        "id": "937186f8-00bb-4208-a90b-f532db6d523a",
+        "provider_id": "medichecks",
+        "provider_test_id": "937186f8-00bb-4208-a90b-f532db6d523a",
+        "test_name": "Cortisol Saliva Stress Test",
+        "price": 89.0,
+        "is_addon": false,
+        "sample_type": "Finger-prick or Venous",
+        "collection_method": null,
+        "collection_fee_type": null,
+        "collection_fee_amount": null,
+        "collection_fee": 0.0,
+        "home_kit_available": false,
+        "clinic_visit_available": false,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": null,
+        "clinic_phlebotomy_cost": null,
+        "clinical_review_type": null,
+        "clinical_review_fee": null
+      },
+      "corrected": {
+        "is_addon": false,
+        "sample_type": "Saliva",
+        "collection_fee_type": null,
+        "collection_fee": 0.0,
+        "home_kit_available": true,
+        "clinic_visit_available": false,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": null,
+        "clinic_phlebotomy_cost": null
+      },
+      "view": {
+        "sample_type": "saliva",
+        "clinical_review_type": null,
+        "clinical_review_fee": null,
+        "collection_fee_type": "none",
+        "collection_fee_amount": null,
+        "total_expected_cost": 89.0
+      },
+      "provider_prices": {
+        "home_kit": 89.0
+      }
+    },
+    {
+      "before": {
+        "id": "f650a1d7-a875-4b87-90d8-6efc4f186fca",
+        "provider_id": "medichecks",
+        "provider_test_id": "f650a1d7-a875-4b87-90d8-6efc4f186fca",
+        "test_name": "qFIT Bowel Cancer Screening Test",
+        "price": 55.0,
+        "is_addon": false,
+        "sample_type": "Stool",
+        "collection_method": null,
+        "collection_fee_type": null,
+        "collection_fee_amount": null,
+        "collection_fee": 0.0,
+        "home_kit_available": false,
+        "clinic_visit_available": false,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": null,
+        "clinic_phlebotomy_cost": null,
+        "clinical_review_type": null,
+        "clinical_review_fee": null
+      },
+      "corrected": {
+        "is_addon": false,
+        "sample_type": "Stool",
+        "collection_fee_type": null,
+        "collection_fee": 0.0,
+        "home_kit_available": true,
+        "clinic_visit_available": false,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": null,
+        "clinic_phlebotomy_cost": null
+      },
+      "view": {
+        "sample_type": "stool",
+        "clinical_review_type": null,
+        "clinical_review_fee": null,
+        "collection_fee_type": "none",
+        "collection_fee_amount": null,
+        "total_expected_cost": 55.0
+      },
+      "provider_prices": {
+        "home_kit": 55.0
+      }
+    },
+    {
+      "before": {
+        "id": "436f0464-d9cf-4eb5-a43d-f342b0a3880b",
+        "provider_id": "goodbody-clinic",
+        "provider_test_id": "436f0464-d9cf-4eb5-a43d-f342b0a3880b",
+        "test_name": "Cholesterol Blood Test",
+        "price": 49.0,
+        "is_addon": false,
+        "sample_type": "Venous blood",
+        "collection_method": "Home finger-prick kit; clinic phlebotomy; nurse home visit",
+        "collection_fee_type": null,
+        "collection_fee_amount": null,
+        "collection_fee": 0.0,
+        "home_kit_available": true,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": true,
+        "home_phlebotomy_cost": 40.0,
+        "clinic_phlebotomy_cost": 20.0,
+        "clinical_review_type": null,
+        "clinical_review_fee": null
+      },
+      "corrected": {
+        "is_addon": false,
+        "sample_type": "Finger-prick or venous",
+        "collection_fee_type": null,
+        "collection_fee": 0.0,
+        "home_kit_available": true,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": true,
+        "home_phlebotomy_cost": 40.0,
+        "clinic_phlebotomy_cost": 20.0
+      },
+      "view": {
+        "sample_type": "multiple",
+        "clinical_review_type": null,
+        "clinical_review_fee": null,
+        "collection_fee_type": "none",
+        "collection_fee_amount": null,
+        "total_expected_cost": 49.0
+      },
+      "provider_prices": {
+        "home_kit": 49.0,
+        "clinic": 69.0,
+        "home_visit": 89.0
+      }
+    },
+    {
+      "before": {
+        "id": "3bb60288-c3d3-4d9e-b0fa-c7166701130a",
+        "provider_id": "goodbody-clinic",
+        "provider_test_id": "3bb60288-c3d3-4d9e-b0fa-c7166701130a",
+        "test_name": "TruCheck™ - Early Cancer Screening Blood Test",
+        "price": 1199.0,
+        "is_addon": false,
+        "sample_type": "Venous",
+        "collection_method": "Venous blood draw at a Goodbody clinic",
+        "collection_fee_type": null,
+        "collection_fee_amount": 0.0,
+        "collection_fee": null,
+        "home_kit_available": false,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": 80.0,
+        "clinic_phlebotomy_cost": 50.0,
+        "clinical_review_type": null,
+        "clinical_review_fee": null
+      },
+      "corrected": {
+        "is_addon": false,
+        "sample_type": "Venous",
+        "collection_fee_type": "self_arranged",
+        "collection_fee": null,
+        "home_kit_available": false,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": true,
+        "home_phlebotomy_cost": 80.0,
+        "clinic_phlebotomy_cost": 50.0
+      },
+      "view": {
+        "sample_type": "venous",
+        "clinical_review_type": null,
+        "clinical_review_fee": null,
+        "collection_fee_type": "self_arranged",
+        "collection_fee_amount": 50.0,
+        "total_expected_cost": 1199.0
+      },
+      "provider_prices": {
+        "self_arranged": 1199.0,
+        "clinic": 1249.0,
+        "home_visit": 1279.0
+      }
+    },
+    {
+      "before": {
+        "id": "e4a0f3c5-23c9-4739-acb1-c70ea1855c98",
+        "provider_id": "goodbody-clinic",
+        "provider_test_id": "e4a0f3c5-23c9-4739-acb1-c70ea1855c98",
+        "test_name": "Advanced Well Woman Blood Test",
+        "price": 175.0,
+        "is_addon": false,
+        "sample_type": "Venous blood",
+        "collection_method": "Clinic phlebotomy; home visit on request",
+        "collection_fee_type": "fixed",
+        "collection_fee_amount": 20.0,
+        "collection_fee": 0.0,
+        "home_kit_available": true,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": true,
+        "home_phlebotomy_cost": 20.0,
+        "clinic_phlebotomy_cost": 0.0,
+        "clinical_review_type": "included",
+        "clinical_review_fee": null
+      },
+      "mapping": {
+        "sample_type": null,
+        "clinical_review_type": "optional",
+        "clinical_review_fee": 59.99
+      },
+      "corrected": {
+        "is_addon": false,
+        "sample_type": "Venous blood",
+        "collection_fee_type": null,
+        "collection_fee": 0.0,
+        "home_kit_available": false,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": true,
+        "home_phlebotomy_cost": 20.0,
+        "clinic_phlebotomy_cost": 0.0
+      },
+      "view": {
+        "sample_type": "venous",
+        "clinical_review_type": "included",
+        "clinical_review_fee": null,
+        "collection_fee_type": "none",
+        "collection_fee_amount": null,
+        "total_expected_cost": 175.0
+      },
+      "provider_prices": {
+        "clinic": 175.0,
+        "home_visit": 195.0
+      }
+    },
+    {
+      "before": {
+        "id": "ce56ffe5-cb13-446d-8cea-ccbc63159f35",
+        "provider_id": "goodbody-clinic",
+        "provider_test_id": "ce56ffe5-cb13-446d-8cea-ccbc63159f35",
+        "test_name": "Blood Group Blood Test",
+        "price": 109.0,
+        "is_addon": false,
+        "sample_type": "Venous blood",
+        "collection_method": "In-clinic appointment — venous blood draw",
+        "collection_fee_type": null,
+        "collection_fee_amount": null,
+        "collection_fee": 0.0,
+        "home_kit_available": false,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": 0.0,
+        "clinic_phlebotomy_cost": 0.0,
+        "clinical_review_type": null,
+        "clinical_review_fee": null
+      },
+      "corrected": {
+        "is_addon": false,
+        "sample_type": "Venous blood",
+        "collection_fee_type": null,
+        "collection_fee": 0.0,
+        "home_kit_available": false,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": null,
+        "clinic_phlebotomy_cost": 0.0
+      },
+      "view": {
+        "sample_type": "venous",
+        "clinical_review_type": null,
+        "clinical_review_fee": null,
+        "collection_fee_type": "none",
+        "collection_fee_amount": null,
+        "total_expected_cost": 109.0
+      },
+      "provider_prices": {
+        "clinic": 109.0
+      }
+    },
+    {
+      "before": {
+        "id": "db4169b3-21eb-4765-a88e-ee51abdc9793",
+        "provider_id": "goodbody-clinic",
+        "provider_test_id": "db4169b3-21eb-4765-a88e-ee51abdc9793",
+        "test_name": "Bowel Cancer Screening Test",
+        "price": 69.0,
+        "is_addon": false,
+        "sample_type": "Stool",
+        "collection_method": "Self-collected home stool kit (FIT)",
+        "collection_fee_type": null,
+        "collection_fee_amount": null,
+        "collection_fee": null,
+        "home_kit_available": true,
+        "clinic_visit_available": false,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": 0.0,
+        "clinic_phlebotomy_cost": null,
+        "clinical_review_type": null,
+        "clinical_review_fee": null
+      },
+      "corrected": {
+        "is_addon": false,
+        "sample_type": "Stool",
+        "collection_fee_type": null,
+        "collection_fee": null,
+        "home_kit_available": true,
+        "clinic_visit_available": false,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": null,
+        "clinic_phlebotomy_cost": null
+      },
+      "view": {
+        "sample_type": "stool",
+        "clinical_review_type": null,
+        "clinical_review_fee": null,
+        "collection_fee_type": "none",
+        "collection_fee_amount": null,
+        "total_expected_cost": 69.0
+      },
+      "provider_prices": {
+        "home_kit": 69.0
+      }
+    },
+    {
+      "before": {
+        "id": "5bdfefe0-3861-49ba-ab46-51d5e3d93627",
+        "provider_id": "goodbody-clinic",
+        "provider_test_id": "5bdfefe0-3861-49ba-ab46-51d5e3d93627",
+        "test_name": "HPV Cervical Cancer Screening Home Test",
+        "price": 165.0,
+        "is_addon": false,
+        "sample_type": "Vaginal swab",
+        "collection_method": "Self-collected home swab kit",
+        "collection_fee_type": null,
+        "collection_fee_amount": null,
+        "collection_fee": null,
+        "home_kit_available": true,
+        "clinic_visit_available": false,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": 0.0,
+        "clinic_phlebotomy_cost": null,
+        "clinical_review_type": null,
+        "clinical_review_fee": null
+      },
+      "corrected": {
+        "is_addon": false,
+        "sample_type": "Vaginal swab",
+        "collection_fee_type": null,
+        "collection_fee": null,
+        "home_kit_available": true,
+        "clinic_visit_available": false,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": null,
+        "clinic_phlebotomy_cost": null
+      },
+      "view": {
+        "sample_type": "swab",
+        "clinical_review_type": null,
+        "clinical_review_fee": null,
+        "collection_fee_type": "none",
+        "collection_fee_amount": null,
+        "total_expected_cost": 165.0
+      },
+      "provider_prices": {
+        "home_kit": 165.0
+      }
+    },
+    {
+      "before": {
+        "id": "36c8e57b-4769-48c6-ab94-7a9f9e0497ae",
+        "provider_id": "goodbody-clinic",
+        "provider_test_id": "36c8e57b-4769-48c6-ab94-7a9f9e0497ae",
+        "test_name": "Thyroid Function with Antibodies Blood Test",
+        "price": 109.0,
+        "is_addon": false,
+        "sample_type": "Finger-prick",
+        "collection_method": "Finger-prick home kit",
+        "collection_fee_type": null,
+        "collection_fee_amount": 0.0,
+        "collection_fee": null,
+        "home_kit_available": true,
+        "clinic_visit_available": false,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": 20.0,
+        "clinic_phlebotomy_cost": 0.0,
+        "clinical_review_type": null,
+        "clinical_review_fee": null
+      },
+      "corrected": {
+        "is_addon": false,
+        "sample_type": "Venous blood",
+        "collection_fee_type": null,
+        "collection_fee": null,
+        "home_kit_available": false,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": true,
+        "home_phlebotomy_cost": 20.0,
+        "clinic_phlebotomy_cost": 0.0
+      },
+      "view": {
+        "sample_type": "venous",
+        "clinical_review_type": null,
+        "clinical_review_fee": null,
+        "collection_fee_type": "none",
+        "collection_fee_amount": null,
+        "total_expected_cost": 109.0
+      },
+      "provider_prices": {
+        "clinic": 109.0,
+        "home_visit": 129.0
+      }
+    },
+    {
+      "before": {
+        "id": "4296aa78-217e-444d-bab1-cb9061ff537a",
+        "provider_id": "goodbody-clinic",
+        "provider_test_id": "4296aa78-217e-444d-bab1-cb9061ff537a",
+        "test_name": "Prenatal Paternity Test",
+        "price": 765.0,
+        "is_addon": false,
+        "sample_type": "Venous blood (mother) and cheek swab (father)",
+        "collection_method": "In-clinic venous draw or nurse home visit",
+        "collection_fee_type": null,
+        "collection_fee_amount": null,
+        "collection_fee": 0.0,
+        "home_kit_available": false,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": true,
+        "home_phlebotomy_cost": 50.0,
+        "clinic_phlebotomy_cost": 30.0,
+        "clinical_review_type": null,
+        "clinical_review_fee": null
+      },
+      "corrected": {
+        "is_addon": false,
+        "sample_type": "Venous blood (mother) and cheek swab (father)",
+        "collection_fee_type": "self_arranged",
+        "collection_fee": 0.0,
+        "home_kit_available": false,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": true,
+        "home_phlebotomy_cost": 50.0,
+        "clinic_phlebotomy_cost": 30.0
+      },
+      "view": {
+        "sample_type": "multiple",
+        "clinical_review_type": null,
+        "clinical_review_fee": null,
+        "collection_fee_type": "self_arranged",
+        "collection_fee_amount": 30.0,
+        "total_expected_cost": 765.0
+      },
+      "provider_prices": {
+        "self_arranged": 765.0,
+        "clinic": 795.0,
+        "home_visit": 815.0
+      }
+    },
+    {
+      "before": {
+        "id": "2d4d14bf-bb37-4482-a50c-3aa476a31fa4",
+        "provider_id": "goodbody-clinic",
+        "provider_test_id": "2d4d14bf-bb37-4482-a50c-3aa476a31fa4",
+        "test_name": "Lung Cancer Screen Test",
+        "price": 340.0,
+        "is_addon": false,
+        "sample_type": "Blood",
+        "collection_method": "In-clinic blood draw",
+        "collection_fee_type": null,
+        "collection_fee_amount": null,
+        "collection_fee": null,
+        "home_kit_available": false,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": 0.0,
+        "clinic_phlebotomy_cost": null,
+        "clinical_review_type": null,
+        "clinical_review_fee": null
+      },
+      "corrected": {
+        "is_addon": false,
+        "sample_type": "Finger-prick",
+        "collection_fee_type": null,
+        "collection_fee": null,
+        "home_kit_available": true,
+        "clinic_visit_available": false,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": null,
+        "clinic_phlebotomy_cost": null
+      },
+      "view": {
+        "sample_type": "finger_prick",
+        "clinical_review_type": null,
+        "clinical_review_fee": null,
+        "collection_fee_type": "none",
+        "collection_fee_amount": null,
+        "total_expected_cost": 340.0
+      },
+      "provider_prices": {
+        "home_kit": 340.0
+      }
+    },
+    {
+      "before": {
+        "id": "c7d23e90-21bc-4d5d-b90a-ff4be934e9b9",
+        "provider_id": "lola-health",
+        "provider_test_id": "c7d23e90-21bc-4d5d-b90a-ff4be934e9b9",
+        "test_name": "Thyroid & Hormonal Function",
+        "price": 119.0,
+        "is_addon": false,
+        "sample_type": "Finger-prick or venous",
+        "collection_method": "Phlebotomy (nurse visit or clinic)",
+        "collection_fee_type": "none",
+        "collection_fee_amount": 0.0,
+        "collection_fee": 0.0,
+        "home_kit_available": true,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": true,
+        "home_phlebotomy_cost": 0.0,
+        "clinic_phlebotomy_cost": 0.0,
+        "clinical_review_type": null,
+        "clinical_review_fee": null
+      },
+      "corrected": {
+        "is_addon": false,
+        "sample_type": "Finger-prick or venous",
+        "collection_fee_type": "none",
+        "collection_fee": 0.0,
+        "home_kit_available": true,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": true,
+        "home_phlebotomy_cost": 45.0,
+        "clinic_phlebotomy_cost": 35.0
+      },
+      "view": {
+        "sample_type": "multiple",
+        "clinical_review_type": null,
+        "clinical_review_fee": null,
+        "collection_fee_type": "none",
+        "collection_fee_amount": null,
+        "total_expected_cost": 119.0
+      },
+      "provider_prices": {
+        "clinic": 154.0,
+        "home_visit": 164.0,
+        "home_kit": 119.0
+      }
+    },
+    {
+      "before": {
+        "id": "f6473b0c-c9d7-4ebc-8f5d-0a4718727034",
+        "provider_id": "lola-health",
+        "provider_test_id": "f6473b0c-c9d7-4ebc-8f5d-0a4718727034",
+        "test_name": "Core Health 45",
+        "price": 125.0,
+        "is_addon": false,
+        "sample_type": "Venous",
+        "collection_method": "Phlebotomy (nurse visit or clinic)",
+        "collection_fee_type": "self_arranged",
+        "collection_fee_amount": null,
+        "collection_fee": 0.0,
+        "home_kit_available": false,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": true,
+        "home_phlebotomy_cost": 0.0,
+        "clinic_phlebotomy_cost": 0.0,
+        "clinical_review_type": "included",
+        "clinical_review_fee": 0.0
+      },
+      "mapping": {
+        "sample_type": "venous",
+        "clinical_review_type": "included",
+        "clinical_review_fee": 0.0
+      },
+      "corrected": {
+        "is_addon": false,
+        "sample_type": "Venous",
+        "collection_fee_type": "self_arranged",
+        "collection_fee": 0.0,
+        "home_kit_available": false,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": true,
+        "home_phlebotomy_cost": 45.0,
+        "clinic_phlebotomy_cost": 35.0
+      },
+      "view": {
+        "sample_type": "venous",
+        "clinical_review_type": "included",
+        "clinical_review_fee": 0.0,
+        "collection_fee_type": "self_arranged",
+        "collection_fee_amount": 35.0,
+        "total_expected_cost": 125.0
+      },
+      "provider_prices": {
+        "clinic": 160.0,
+        "home_visit": 170.0,
+        "self_arranged": 125.0
+      }
+    },
+    {
+      "before": {
+        "id": "de0309fc-b613-429d-a93f-8b14d2ea0ac1",
+        "provider_id": "lola-health",
+        "provider_test_id": "de0309fc-b613-429d-a93f-8b14d2ea0ac1",
+        "test_name": "TruAge Test",
+        "price": 375.0,
+        "is_addon": false,
+        "sample_type": "Finger-prick",
+        "collection_method": "Home visit",
+        "collection_fee_type": "none",
+        "collection_fee_amount": 0.0,
+        "collection_fee": 0.0,
+        "home_kit_available": true,
+        "clinic_visit_available": false,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": 0.0,
+        "clinic_phlebotomy_cost": 0.0,
+        "clinical_review_type": null,
+        "clinical_review_fee": null
+      },
+      "corrected": {
+        "is_addon": false,
+        "sample_type": "Finger-prick",
+        "collection_fee_type": "none",
+        "collection_fee": 0.0,
+        "home_kit_available": true,
+        "clinic_visit_available": false,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": null,
+        "clinic_phlebotomy_cost": null
+      },
+      "view": {
+        "sample_type": "finger_prick",
+        "clinical_review_type": null,
+        "clinical_review_fee": null,
+        "collection_fee_type": "none",
+        "collection_fee_amount": null,
+        "total_expected_cost": 375.0
+      },
+      "provider_prices": {
+        "home_kit": 375.0
+      }
+    },
+    {
+      "before": {
+        "id": "d0a07bbc-4123-440a-864c-682d50f43f65",
+        "provider_id": "lola-health",
+        "provider_test_id": "d0a07bbc-4123-440a-864c-682d50f43f65",
+        "test_name": "Albumin",
+        "price": 12.0,
+        "is_addon": true,
+        "sample_type": "Venous",
+        "collection_method": "Phlebotomy (nurse visit or clinic)",
+        "collection_fee_type": null,
+        "collection_fee_amount": 0.0,
+        "collection_fee": 0.0,
+        "home_kit_available": false,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": 0.0,
+        "clinic_phlebotomy_cost": 0.0,
+        "clinical_review_type": null,
+        "clinical_review_fee": null
+      },
+      "corrected": {
+        "is_addon": true,
+        "sample_type": "Venous",
+        "collection_fee_type": null,
+        "collection_fee": 0.0,
+        "home_kit_available": false,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": null,
+        "clinic_phlebotomy_cost": null
+      },
+      "view": {
+        "sample_type": "venous",
+        "clinical_review_type": null,
+        "clinical_review_fee": null,
+        "collection_fee_type": null,
+        "collection_fee_amount": null,
+        "total_expected_cost": 12.0
+      },
+      "provider_prices": {}
+    },
+    {
+      "before": {
+        "id": "2196590e-1bfb-4b18-8779-c079e9280f51",
+        "provider_id": "lola-health",
+        "provider_test_id": "2196590e-1bfb-4b18-8779-c079e9280f51",
+        "test_name": "Aluminium",
+        "price": 66.75,
+        "is_addon": false,
+        "sample_type": "Venous",
+        "collection_method": "Phlebotomy (nurse visit or clinic)",
+        "collection_fee_type": null,
+        "collection_fee_amount": 0.0,
+        "collection_fee": 0.0,
+        "home_kit_available": false,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": 0.0,
+        "clinic_phlebotomy_cost": 0.0,
+        "clinical_review_type": null,
+        "clinical_review_fee": null
+      },
+      "corrected": {
+        "is_addon": true,
+        "sample_type": "Venous",
+        "collection_fee_type": null,
+        "collection_fee": 0.0,
+        "home_kit_available": false,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": null,
+        "clinic_phlebotomy_cost": null
+      },
+      "view": {
+        "sample_type": "venous",
+        "clinical_review_type": null,
+        "clinical_review_fee": null,
+        "collection_fee_type": null,
+        "collection_fee_amount": null,
+        "total_expected_cost": 66.75
+      },
+      "provider_prices": {}
+    },
+    {
+      "before": {
+        "id": "28669be9-f672-49c7-9310-da8b64170681",
+        "provider_id": "lola-health",
+        "provider_test_id": "28669be9-f672-49c7-9310-da8b64170681",
+        "test_name": "Urinalysis",
+        "price": 65.0,
+        "is_addon": false,
+        "sample_type": "Urine",
+        "collection_method": "Home visit",
+        "collection_fee_type": "none",
+        "collection_fee_amount": 0.0,
+        "collection_fee": 0.0,
+        "home_kit_available": true,
+        "clinic_visit_available": false,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": 0.0,
+        "clinic_phlebotomy_cost": 0.0,
+        "clinical_review_type": null,
+        "clinical_review_fee": null
+      },
+      "corrected": {
+        "is_addon": false,
+        "sample_type": "Urine",
+        "collection_fee_type": "none",
+        "collection_fee": 0.0,
+        "home_kit_available": true,
+        "clinic_visit_available": false,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": null,
+        "clinic_phlebotomy_cost": null
+      },
+      "view": {
+        "sample_type": "urine",
+        "clinical_review_type": null,
+        "clinical_review_fee": null,
+        "collection_fee_type": "none",
+        "collection_fee_amount": null,
+        "total_expected_cost": 65.0
+      },
+      "provider_prices": {
+        "home_kit": 65.0
+      }
+    },
+    {
+      "before": {
+        "id": "ac6e1ebd-1031-4ba1-b58c-89116a90e049",
+        "provider_id": "lola-health",
+        "provider_test_id": "ac6e1ebd-1031-4ba1-b58c-89116a90e049",
+        "test_name": "Male Hormones Clarity 14",
+        "price": 110.0,
+        "is_addon": false,
+        "sample_type": "Finger-prick or venous",
+        "collection_method": "Phlebotomy (nurse visit or clinic)",
+        "collection_fee_type": "none",
+        "collection_fee_amount": 0.0,
+        "collection_fee": 0.0,
+        "home_kit_available": true,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": true,
+        "home_phlebotomy_cost": 0.0,
+        "clinic_phlebotomy_cost": 0.0,
+        "clinical_review_type": null,
+        "clinical_review_fee": null
+      },
+      "mapping": {
+        "sample_type": "venous",
+        "clinical_review_type": "included",
+        "clinical_review_fee": 0.0
+      },
+      "corrected": {
+        "is_addon": false,
+        "sample_type": "Finger-prick or venous",
+        "collection_fee_type": "none",
+        "collection_fee": 0.0,
+        "home_kit_available": true,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": true,
+        "home_phlebotomy_cost": 45.0,
+        "clinic_phlebotomy_cost": 35.0
+      },
+      "view": {
+        "sample_type": "multiple",
+        "clinical_review_type": "included",
+        "clinical_review_fee": 0.0,
+        "collection_fee_type": "none",
+        "collection_fee_amount": null,
+        "total_expected_cost": 110.0
+      },
+      "provider_prices": {
+        "clinic": 145.0,
+        "home_visit": 155.0,
+        "home_kit": 110.0
+      }
+    },
+    {
+      "before": {
+        "id": "a437b6cf-5a5b-47bd-b5d4-b0c07a4729be",
+        "provider_id": "london-medical-laboratory",
+        "provider_test_id": "a437b6cf-5a5b-47bd-b5d4-b0c07a4729be",
+        "test_name": "Vitamin B12",
+        "price": 39.0,
+        "is_addon": false,
+        "sample_type": "Venous",
+        "collection_method": "Clinic appt",
+        "collection_fee_type": null,
+        "collection_fee_amount": 30.0,
+        "collection_fee": null,
+        "home_kit_available": false,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": 80.0,
+        "clinic_phlebotomy_cost": 35.0,
+        "clinical_review_type": null,
+        "clinical_review_fee": null
+      },
+      "corrected": {
+        "is_addon": false,
+        "sample_type": "Finger-prick or venous",
+        "collection_fee_type": null,
+        "collection_fee": null,
+        "home_kit_available": true,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": true,
+        "home_phlebotomy_cost": 80.0,
+        "clinic_phlebotomy_cost": 35.0
+      },
+      "view": {
+        "sample_type": "multiple",
+        "clinical_review_type": null,
+        "clinical_review_fee": null,
+        "collection_fee_type": "fixed",
+        "collection_fee_amount": 3.99,
+        "total_expected_cost": 42.99
+      },
+      "provider_prices": {
+        "home_kit": 42.99,
+        "clinic": 74.0,
+        "home_visit": 119.0
+      }
+    },
+    {
+      "before": {
+        "id": "e6a13796-2eb4-43eb-bb56-f878ba0eea21",
+        "provider_id": "london-medical-laboratory",
+        "provider_test_id": "e6a13796-2eb4-43eb-bb56-f878ba0eea21",
+        "test_name": "Well Person  Premier Plus Profile",
+        "price": 119.0,
+        "is_addon": false,
+        "sample_type": "Finger-prick or venous",
+        "collection_method": null,
+        "collection_fee_type": null,
+        "collection_fee_amount": null,
+        "collection_fee": null,
+        "home_kit_available": true,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": 80.0,
+        "clinic_phlebotomy_cost": 35.0,
+        "clinical_review_type": null,
+        "clinical_review_fee": null
+      },
+      "corrected": {
+        "is_addon": false,
+        "sample_type": "Venous",
+        "collection_fee_type": null,
+        "collection_fee": null,
+        "home_kit_available": false,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": true,
+        "home_phlebotomy_cost": 80.0,
+        "clinic_phlebotomy_cost": 35.0
+      },
+      "view": {
+        "sample_type": "venous",
+        "clinical_review_type": null,
+        "clinical_review_fee": null,
+        "collection_fee_type": "fixed",
+        "collection_fee_amount": 35.0,
+        "total_expected_cost": 154.0
+      },
+      "provider_prices": {
+        "clinic": 154.0,
+        "home_visit": 199.0
+      }
+    },
+    {
+      "before": {
+        "id": "b890d3bc-cda7-4455-8f2e-a550049934fd",
+        "provider_id": "london-medical-laboratory",
+        "provider_test_id": "b890d3bc-cda7-4455-8f2e-a550049934fd",
+        "test_name": "Coeliac/Gluten Sensitivity Profile",
+        "price": 124.0,
+        "is_addon": false,
+        "sample_type": "Finger-prick or venous",
+        "collection_method": "Clinic appt",
+        "collection_fee_type": null,
+        "collection_fee_amount": 30.0,
+        "collection_fee": null,
+        "home_kit_available": false,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": 80.0,
+        "clinic_phlebotomy_cost": 35.0,
+        "clinical_review_type": null,
+        "clinical_review_fee": null
+      },
+      "corrected": {
+        "is_addon": false,
+        "sample_type": "Venous",
+        "collection_fee_type": null,
+        "collection_fee": null,
+        "home_kit_available": false,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": true,
+        "home_phlebotomy_cost": 80.0,
+        "clinic_phlebotomy_cost": 35.0
+      },
+      "view": {
+        "sample_type": "venous",
+        "clinical_review_type": null,
+        "clinical_review_fee": null,
+        "collection_fee_type": "fixed",
+        "collection_fee_amount": 35.0,
+        "total_expected_cost": 159.0
+      },
+      "provider_prices": {
+        "clinic": 159.0,
+        "home_visit": 204.0
+      }
+    },
+    {
+      "before": {
+        "id": "767cc61c-61ea-4cb5-a50c-5111d8bfd980",
+        "provider_id": "clinilabs",
+        "provider_test_id": "767cc61c-61ea-4cb5-a50c-5111d8bfd980",
+        "test_name": "Amylase Blood Test",
+        "price": 45.0,
+        "is_addon": false,
+        "sample_type": null,
+        "collection_method": null,
+        "collection_fee_type": null,
+        "collection_fee_amount": null,
+        "collection_fee": 0.0,
+        "home_kit_available": true,
+        "clinic_visit_available": false,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": 0.0,
+        "clinic_phlebotomy_cost": 0.0,
+        "clinical_review_type": null,
+        "clinical_review_fee": null
+      },
+      "corrected": {
+        "is_addon": false,
+        "sample_type": "Venous blood",
+        "collection_fee_type": null,
+        "collection_fee": 0.0,
+        "home_kit_available": false,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": null,
+        "clinic_phlebotomy_cost": 30.0
+      },
+      "view": {
+        "sample_type": "venous",
+        "clinical_review_type": null,
+        "clinical_review_fee": null,
+        "collection_fee_type": "from",
+        "collection_fee_amount": 30.0,
+        "total_expected_cost": 75.0
+      },
+      "provider_prices": {
+        "clinic": 75.0
+      }
+    },
+    {
+      "before": {
+        "id": "d484b596-656e-406a-8af8-af1cfd9f1cc5",
+        "provider_id": "clinilabs",
+        "provider_test_id": "d484b596-656e-406a-8af8-af1cfd9f1cc5",
+        "test_name": "Advanced Cholesterol Test",
+        "price": 35.0,
+        "is_addon": false,
+        "sample_type": "Venous blood",
+        "collection_method": null,
+        "collection_fee_type": null,
+        "collection_fee_amount": null,
+        "collection_fee": 0.0,
+        "home_kit_available": false,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": 0.0,
+        "clinic_phlebotomy_cost": 0.0,
+        "clinical_review_type": null,
+        "clinical_review_fee": null
+      },
+      "corrected": {
+        "is_addon": false,
+        "sample_type": "Venous blood",
+        "collection_fee_type": null,
+        "collection_fee": 0.0,
+        "home_kit_available": false,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": null,
+        "clinic_phlebotomy_cost": 30.0
+      },
+      "view": {
+        "sample_type": "venous",
+        "clinical_review_type": null,
+        "clinical_review_fee": null,
+        "collection_fee_type": "from",
+        "collection_fee_amount": 30.0,
+        "total_expected_cost": 65.0
+      },
+      "provider_prices": {
+        "clinic": 65.0
+      }
+    },
+    {
+      "before": {
+        "id": "60a56ada-54cb-4b02-ac11-1d89f6646171",
+        "provider_id": "clinilabs",
+        "provider_test_id": "60a56ada-54cb-4b02-ac11-1d89f6646171",
+        "test_name": "Quantitative Faecal Immunochemical Test (qFIT)",
+        "price": 55.0,
+        "is_addon": false,
+        "sample_type": "Venous blood",
+        "collection_method": null,
+        "collection_fee_type": null,
+        "collection_fee_amount": null,
+        "collection_fee": 0.0,
+        "home_kit_available": false,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": 0.0,
+        "clinic_phlebotomy_cost": 0.0,
+        "clinical_review_type": null,
+        "clinical_review_fee": null
+      },
+      "corrected": {
+        "is_addon": false,
+        "sample_type": "Stool",
+        "collection_fee_type": null,
+        "collection_fee": 0.0,
+        "home_kit_available": false,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": null,
+        "clinic_phlebotomy_cost": null
+      },
+      "view": {
+        "sample_type": "stool",
+        "clinical_review_type": null,
+        "clinical_review_fee": null,
+        "collection_fee_type": null,
+        "collection_fee_amount": null,
+        "total_expected_cost": 55.0
+      },
+      "provider_prices": {
+        "clinic": null
+      }
+    },
+    {
+      "before": {
+        "id": "6f5ca00e-6a09-433b-9e52-638f0f70bc60",
+        "provider_id": "medical-diagnosis",
+        "provider_test_id": "6f5ca00e-6a09-433b-9e52-638f0f70bc60",
+        "test_name": "Stool Culture / Bacteria PCR",
+        "price": 61.0,
+        "is_addon": false,
+        "sample_type": "Venous blood",
+        "collection_method": "In-clinic appointment — venous blood draw",
+        "collection_fee_type": null,
+        "collection_fee_amount": null,
+        "collection_fee": null,
+        "home_kit_available": false,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": 0.0,
+        "clinic_phlebotomy_cost": 21.0,
+        "clinical_review_type": null,
+        "clinical_review_fee": null
+      },
+      "corrected": {
+        "is_addon": false,
+        "sample_type": "Stool",
+        "collection_fee_type": null,
+        "collection_fee": null,
+        "home_kit_available": false,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": null,
+        "clinic_phlebotomy_cost": null
+      },
+      "view": {
+        "sample_type": "stool",
+        "clinical_review_type": null,
+        "clinical_review_fee": null,
+        "collection_fee_type": null,
+        "collection_fee_amount": null,
+        "total_expected_cost": 61.0
+      },
+      "provider_prices": {
+        "clinic": null
+      }
+    },
+    {
+      "before": {
+        "id": "5fe861b0-5b18-4a54-892c-c5880c6c7349",
+        "provider_id": "medical-diagnosis",
+        "provider_test_id": "5fe861b0-5b18-4a54-892c-c5880c6c7349",
+        "test_name": "Chlamydia trachomatis / Neisseria gonorrhoea PCR",
+        "price": 58.0,
+        "is_addon": false,
+        "sample_type": "Swab",
+        "collection_method": "In-clinic appointment — venous blood draw",
+        "collection_fee_type": null,
+        "collection_fee_amount": null,
+        "collection_fee": null,
+        "home_kit_available": false,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": 0.0,
+        "clinic_phlebotomy_cost": 21.0,
+        "clinical_review_type": null,
+        "clinical_review_fee": null
+      },
+      "corrected": {
+        "is_addon": false,
+        "sample_type": "Swab",
+        "collection_fee_type": null,
+        "collection_fee": null,
+        "home_kit_available": false,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": null,
+        "clinic_phlebotomy_cost": null
+      },
+      "view": {
+        "sample_type": "swab",
+        "clinical_review_type": null,
+        "clinical_review_fee": null,
+        "collection_fee_type": null,
+        "collection_fee_amount": null,
+        "total_expected_cost": 58.0
+      },
+      "provider_prices": {
+        "clinic": null
+      }
+    },
+    {
+      "before": {
+        "id": "4431b1a9-a6c6-4c60-ac8c-1e544f9a96f7",
+        "provider_id": "sports-blood-tests",
+        "provider_test_id": "4431b1a9-a6c6-4c60-ac8c-1e544f9a96f7",
+        "test_name": "Blood Test for Male Runners",
+        "price": 129.0,
+        "is_addon": false,
+        "sample_type": "Finger-prick",
+        "collection_method": "Finger-prick kit; clinic or home nurse draw available",
+        "collection_fee_type": null,
+        "collection_fee_amount": null,
+        "collection_fee": null,
+        "home_kit_available": true,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": true,
+        "home_phlebotomy_cost": 59.0,
+        "clinic_phlebotomy_cost": 45.0,
+        "clinical_review_type": null,
+        "clinical_review_fee": null
+      },
+      "corrected": {
+        "is_addon": false,
+        "sample_type": "Finger-prick",
+        "collection_fee_type": null,
+        "collection_fee": null,
+        "home_kit_available": true,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": true,
+        "home_phlebotomy_cost": 59.0,
+        "clinic_phlebotomy_cost": 45.0
+      },
+      "view": {
+        "sample_type": "finger_prick",
+        "clinical_review_type": null,
+        "clinical_review_fee": null,
+        "collection_fee_type": "none",
+        "collection_fee_amount": null,
+        "total_expected_cost": 129.0
+      },
+      "provider_prices": {
+        "home_kit": 129.0,
+        "self_arranged": 129.0,
+        "clinic": 174.0,
+        "home_visit": 188.0
+      }
+    },
+    {
+      "before": {
+        "id": "6e6bda0f-4e82-403c-99dc-0a0307150835",
+        "provider_id": "sports-blood-tests",
+        "provider_test_id": "6e6bda0f-4e82-403c-99dc-0a0307150835",
+        "test_name": "Blood Test For RED-S (MyFORM®)",
+        "price": 129.0,
+        "is_addon": false,
+        "sample_type": "Finger-prick",
+        "collection_method": "Finger-prick kit; clinic or home nurse draw available",
+        "collection_fee_type": null,
+        "collection_fee_amount": null,
+        "collection_fee": null,
+        "home_kit_available": true,
+        "clinic_visit_available": false,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": null,
+        "clinic_phlebotomy_cost": null,
+        "clinical_review_type": null,
+        "clinical_review_fee": null
+      },
+      "corrected": {
+        "is_addon": false,
+        "sample_type": "Finger-prick",
+        "collection_fee_type": null,
+        "collection_fee": null,
+        "home_kit_available": true,
+        "clinic_visit_available": false,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": null,
+        "clinic_phlebotomy_cost": null
+      },
+      "view": {
+        "sample_type": "finger_prick",
+        "clinical_review_type": null,
+        "clinical_review_fee": null,
+        "collection_fee_type": "none",
+        "collection_fee_amount": null,
+        "total_expected_cost": 129.0
+      },
+      "provider_prices": {
+        "home_kit": 129.0
+      }
+    },
+    {
+      "before": {
+        "id": "13dade36-594d-4a29-a491-338dd671753a",
+        "provider_id": "sports-blood-tests",
+        "provider_test_id": "13dade36-594d-4a29-a491-338dd671753a",
+        "test_name": "Blood Test For Advanced Testosterone",
+        "price": 99.0,
+        "is_addon": false,
+        "sample_type": "Finger-prick",
+        "collection_method": null,
+        "collection_fee_type": null,
+        "collection_fee_amount": null,
+        "collection_fee": null,
+        "home_kit_available": true,
+        "clinic_visit_available": false,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": 0.0,
+        "clinic_phlebotomy_cost": 0.0,
+        "clinical_review_type": null,
+        "clinical_review_fee": null
+      },
+      "corrected": {
+        "is_addon": false,
+        "sample_type": "Finger-prick",
+        "collection_fee_type": null,
+        "collection_fee": null,
+        "home_kit_available": true,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": true,
+        "home_phlebotomy_cost": 59.0,
+        "clinic_phlebotomy_cost": 45.0
+      },
+      "view": {
+        "sample_type": "finger_prick",
+        "clinical_review_type": null,
+        "clinical_review_fee": null,
+        "collection_fee_type": "none",
+        "collection_fee_amount": null,
+        "total_expected_cost": 99.0
+      },
+      "provider_prices": {
+        "home_kit": 99.0,
+        "self_arranged": 99.0,
+        "clinic": 144.0,
+        "home_visit": 158.0
+      }
+    },
+    {
+      "before": {
+        "id": "da8066a9-67ac-410f-9026-2c6a40c2e268",
+        "provider_id": "randox",
+        "provider_test_id": "da8066a9-67ac-410f-9026-2c6a40c2e268",
+        "test_name": "AMH Test",
+        "price": 68.0,
+        "is_addon": false,
+        "sample_type": "Venous",
+        "collection_method": "Clinic appointment: sample taken by a trained professional",
+        "collection_fee_type": null,
+        "collection_fee_amount": null,
+        "collection_fee": null,
+        "home_kit_available": false,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": 0.0,
+        "clinic_phlebotomy_cost": 0.0,
+        "clinical_review_type": null,
+        "clinical_review_fee": null
+      },
+      "corrected": {
+        "is_addon": false,
+        "sample_type": "Venous",
+        "collection_fee_type": null,
+        "collection_fee": null,
+        "home_kit_available": false,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": null,
+        "clinic_phlebotomy_cost": 0.0
+      },
+      "view": {
+        "sample_type": "venous",
+        "clinical_review_type": null,
+        "clinical_review_fee": null,
+        "collection_fee_type": "none",
+        "collection_fee_amount": null,
+        "total_expected_cost": 68.0
+      },
+      "provider_prices": {
+        "clinic": 68.0
+      }
+    },
+    {
+      "before": {
+        "id": "1cca9005-4ac2-4869-b21b-5d23ac3d43ed",
+        "provider_id": "randox",
+        "provider_test_id": "1cca9005-4ac2-4869-b21b-5d23ac3d43ed",
+        "test_name": "Anti-Mullerian Hormone (AMH) Home Test Kit",
+        "price": 64.0,
+        "is_addon": false,
+        "sample_type": "Capillary blood (QuickDraw upper-arm device)",
+        "collection_method": "Home kit: Capillary blood (QuickDraw upper-arm device)",
+        "collection_fee_type": null,
+        "collection_fee_amount": 0.0,
+        "collection_fee": null,
+        "home_kit_available": true,
+        "clinic_visit_available": false,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": 0.0,
+        "clinic_phlebotomy_cost": 0.0,
+        "clinical_review_type": null,
+        "clinical_review_fee": null
+      },
+      "corrected": {
+        "is_addon": false,
+        "sample_type": "Capillary blood (QuickDraw upper-arm device)",
+        "collection_fee_type": null,
+        "collection_fee": null,
+        "home_kit_available": true,
+        "clinic_visit_available": false,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": null,
+        "clinic_phlebotomy_cost": null
+      },
+      "view": {
+        "sample_type": "capillary",
+        "clinical_review_type": null,
+        "clinical_review_fee": null,
+        "collection_fee_type": "none",
+        "collection_fee_amount": null,
+        "total_expected_cost": 64.0
+      },
+      "provider_prices": {
+        "home_kit": 64.0
+      }
+    },
+    {
+      "before": {
+        "id": "bf274eac-bc8b-4f9f-8d8f-f02f3037457a",
+        "provider_id": "randox",
+        "provider_test_id": "bf274eac-bc8b-4f9f-8d8f-f02f3037457a",
+        "test_name": "STI Urine Screen",
+        "price": 79.0,
+        "is_addon": false,
+        "sample_type": "Urine or swab",
+        "collection_method": "Clinic appointment: sample taken by a trained professional",
+        "collection_fee_type": null,
+        "collection_fee_amount": null,
+        "collection_fee": null,
+        "home_kit_available": false,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": 0.0,
+        "clinic_phlebotomy_cost": 0.0,
+        "clinical_review_type": null,
+        "clinical_review_fee": null
+      },
+      "corrected": {
+        "is_addon": false,
+        "sample_type": "Urine or swab",
+        "collection_fee_type": null,
+        "collection_fee": null,
+        "home_kit_available": false,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": null,
+        "clinic_phlebotomy_cost": 0.0
+      },
+      "view": {
+        "sample_type": "urine_or_swab",
+        "clinical_review_type": null,
+        "clinical_review_fee": null,
+        "collection_fee_type": "none",
+        "collection_fee_amount": null,
+        "total_expected_cost": 79.0
+      },
+      "provider_prices": {
+        "clinic": 79.0
+      }
+    },
+    {
+      "before": {
+        "id": "295cfd01-cdbc-414a-b322-59cbafea451c",
+        "provider_id": "randox",
+        "provider_test_id": "295cfd01-cdbc-414a-b322-59cbafea451c",
+        "test_name": "The Complete STI Screen",
+        "price": 227.0,
+        "is_addon": false,
+        "sample_type": "Venous blood and urine or swab",
+        "collection_method": "Clinic appointment: sample taken by a trained professional",
+        "collection_fee_type": null,
+        "collection_fee_amount": null,
+        "collection_fee": 0.0,
+        "home_kit_available": false,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": 0.0,
+        "clinic_phlebotomy_cost": 0.0,
+        "clinical_review_type": null,
+        "clinical_review_fee": null
+      },
+      "corrected": {
+        "is_addon": false,
+        "sample_type": "Venous blood and urine or swab",
+        "collection_fee_type": null,
+        "collection_fee": 0.0,
+        "home_kit_available": false,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": null,
+        "clinic_phlebotomy_cost": 0.0
+      },
+      "view": {
+        "sample_type": "multiple",
+        "clinical_review_type": null,
+        "clinical_review_fee": null,
+        "collection_fee_type": "none",
+        "collection_fee_amount": null,
+        "total_expected_cost": 227.0
+      },
+      "provider_prices": {
+        "clinic": 227.0
+      }
+    },
+    {
+      "before": {
+        "id": "1f9819c7-d426-44ab-99cd-2eeb4c6a15f8",
+        "provider_id": "london-health-company",
+        "provider_test_id": "1f9819c7-d426-44ab-99cd-2eeb4c6a15f8",
+        "test_name": "A1c Diabetes Blood Test Kit (HbA1c). Long-Term Blood Sugar Test",
+        "price": 27.0,
+        "is_addon": false,
+        "sample_type": "Finger-prick",
+        "collection_method": "Home kit",
+        "collection_fee_type": null,
+        "collection_fee_amount": 0.0,
+        "collection_fee": null,
+        "home_kit_available": true,
+        "clinic_visit_available": false,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": null,
+        "clinic_phlebotomy_cost": null,
+        "clinical_review_type": null,
+        "clinical_review_fee": null
+      },
+      "corrected": {
+        "is_addon": false,
+        "sample_type": "Finger-prick",
+        "collection_fee_type": null,
+        "collection_fee": null,
+        "home_kit_available": true,
+        "clinic_visit_available": false,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": null,
+        "clinic_phlebotomy_cost": null
+      },
+      "view": {
+        "sample_type": "finger_prick",
+        "clinical_review_type": null,
+        "clinical_review_fee": null,
+        "collection_fee_type": "none",
+        "collection_fee_amount": null,
+        "total_expected_cost": 27.0
+      },
+      "provider_prices": {
+        "home_kit": 27.0
+      }
+    },
+    {
+      "before": {
+        "id": "5fa0d858-1446-4c13-860b-ae92a403886a",
+        "provider_id": "medichecks",
+        "provider_test_id": "5fa0d858-1446-4c13-860b-ae92a403886a",
+        "test_name": "Advanced Diabetes Blood Test",
+        "price": 67.0,
+        "is_addon": false,
+        "sample_type": "Blood",
+        "collection_method": null,
+        "collection_fee_type": null,
+        "collection_fee_amount": null,
+        "collection_fee": 0.0,
+        "home_kit_available": false,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": true,
+        "home_phlebotomy_cost": 59.0,
+        "clinic_phlebotomy_cost": 35.0,
+        "clinical_review_type": null,
+        "clinical_review_fee": null
+      },
+      "corrected": {
+        "is_addon": false,
+        "sample_type": "Blood",
+        "collection_fee_type": null,
+        "collection_fee": 0.0,
+        "home_kit_available": false,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": true,
+        "home_phlebotomy_cost": 59.0,
+        "clinic_phlebotomy_cost": 35.0
+      },
+      "view": {
+        "sample_type": "venous",
+        "clinical_review_type": null,
+        "clinical_review_fee": null,
+        "collection_fee_type": "self_arranged",
+        "collection_fee_amount": 35.0,
+        "total_expected_cost": 67.0
+      },
+      "provider_prices": {
+        "self_arranged": 67.0,
+        "clinic": 102.0,
+        "home_visit": 126.0
+      }
+    },
+    {
+      "before": {
+        "id": "220133fc-9e8d-469a-8b01-335909aa147b",
+        "provider_id": "medichecks",
+        "provider_test_id": "220133fc-9e8d-469a-8b01-335909aa147b",
+        "test_name": "Advanced Female Hormone Blood Test",
+        "price": 99.0,
+        "is_addon": false,
+        "sample_type": "Blood",
+        "collection_method": null,
+        "collection_fee_type": null,
+        "collection_fee_amount": null,
+        "collection_fee": 0.0,
+        "home_kit_available": true,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": true,
+        "home_phlebotomy_cost": 59.0,
+        "clinic_phlebotomy_cost": 35.0,
+        "clinical_review_type": null,
+        "clinical_review_fee": null
+      },
+      "corrected": {
+        "is_addon": false,
+        "sample_type": "Blood",
+        "collection_fee_type": null,
+        "collection_fee": 0.0,
+        "home_kit_available": true,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": true,
+        "home_phlebotomy_cost": 59.0,
+        "clinic_phlebotomy_cost": 35.0
+      },
+      "view": {
+        "sample_type": "venous",
+        "clinical_review_type": null,
+        "clinical_review_fee": null,
+        "collection_fee_type": "none",
+        "collection_fee_amount": null,
+        "total_expected_cost": 99.0
+      },
+      "provider_prices": {
+        "home_kit": 99.0,
+        "self_arranged": 99.0,
+        "clinic": 134.0,
+        "home_visit": 158.0
+      }
+    },
+    {
+      "before": {
+        "id": "b3b5fdfc-6fdc-4ae8-9d19-283de1ccd998",
+        "provider_id": "medical-diagnosis",
+        "provider_test_id": "b3b5fdfc-6fdc-4ae8-9d19-283de1ccd998",
+        "test_name": "3 Hormones - Mix&Match",
+        "price": 88.0,
+        "is_addon": false,
+        "sample_type": "Blood",
+        "collection_method": "Clinic appt",
+        "collection_fee_type": null,
+        "collection_fee_amount": 0.0,
+        "collection_fee": null,
+        "home_kit_available": false,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": 0.0,
+        "clinic_phlebotomy_cost": 0.0,
+        "clinical_review_type": null,
+        "clinical_review_fee": null
+      },
+      "corrected": {
+        "is_addon": false,
+        "sample_type": "Blood",
+        "collection_fee_type": null,
+        "collection_fee": null,
+        "home_kit_available": false,
+        "clinic_visit_available": true,
+        "home_phlebotomy_option": false,
+        "home_phlebotomy_cost": null,
+        "clinic_phlebotomy_cost": 24.0
+      },
+      "view": {
+        "sample_type": "venous",
+        "clinical_review_type": null,
+        "clinical_review_fee": null,
+        "collection_fee_type": "fixed",
+        "collection_fee_amount": 24.0,
+        "total_expected_cost": 112.0
+      },
+      "provider_prices": {
+        "clinic": 112.0
+      }
+    }
+  ]
+}

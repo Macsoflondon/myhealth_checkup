@@ -4,10 +4,20 @@ import {
   selectEducationalProviders,
   resolveSimilarCategory,
   getSimilarCatalogueTests,
-  type CatalogueRow,
+  type PricedCatalogueRow,
 } from "./educational-test-catalogue";
 
-const row = (overrides: Partial<CatalogueRow> = {}): CatalogueRow =>
+const clinic = (total: number) => [
+  {
+    route: "clinic" as const,
+    label: "Clinic blood draw",
+    cost: "added" as const,
+    fee: 35,
+    total,
+  },
+];
+
+const row = (overrides: Partial<PricedCatalogueRow> = {}): PricedCatalogueRow =>
   ({
     id: "11111111-1111-4111-8111-111111111111",
     provider_id: "medichecks",
@@ -15,8 +25,8 @@ const row = (overrides: Partial<CatalogueRow> = {}): CatalogueRow =>
     category_primary: "general-health",
     biomarkers_list: ["Serum Iron", "Ferritin", "Vitamin D (25-OH)"],
     biomarker_count: 3,
-    total_expected_cost: 80,
     price: 45,
+    collection_routes: clinic(80),
     url: "https://www.medichecks.com/products/general-health-blood-test",
     is_addon: false,
     turnaround_days_text: "Results in 3 working days (estimated)",
@@ -32,7 +42,7 @@ const row = (overrides: Partial<CatalogueRow> = {}): CatalogueRow =>
     price_checked_at: "2026-11-22T00:00:00Z",
     updated_at: null,
     ...overrides,
-  }) as CatalogueRow;
+  }) as PricedCatalogueRow;
 
 describe("educational catalogue matching", () => {
   it("matches general health panels, not standalone unrelated markers", () => {
@@ -137,17 +147,22 @@ describe("educational catalogue matching", () => {
     ).toBe(true);
     expect(matchesEducationalPanel(row(), "lipid-profile")).toBe(false);
   });
-  it("sorts by view total expected cost and deduplicates IDs", () => {
+  it("sorts by the price shown, names its route and deduplicates IDs", () => {
     const cheap = row({
       id: "22222222-2222-4222-8222-222222222222",
-      price: 70,
-      total_expected_cost: 70,
+      price: 35,
+      collection_routes: clinic(70),
     });
     const providers = selectEducationalProviders(
       [row(), cheap, row()],
       "general-health",
     );
-    expect(providers.map((provider) => provider.price)).toEqual([70, 80]);
+    expect(
+      providers.map(({ headline }) => [headline.text, headline.label]),
+    ).toEqual([
+      ["£70.00", "Clinic blood draw"],
+      ["£80.00", "Clinic blood draw"],
+    ]);
   });
   it("books by catalogue ID through the tracked redirect, never the fixture URL", () => {
     const provider = selectEducationalProviders([row()], "general-health")[0];
@@ -167,13 +182,17 @@ describe("educational catalogue matching", () => {
         row({
           biomarker_count: null,
           biomarkers_list: null,
-          total_expected_cost: null,
+          price: null,
+          collection_routes: [],
         }),
       ],
       "general-health",
     )[0];
     expect(provider?.biomarkers).toBeNull();
-    expect(provider?.price).toBeNull();
+    expect(provider?.headline).toMatchObject({
+      amount: null,
+      text: "Price not stated",
+    });
   });
   it("excludes add-ons from standalone panel comparisons", () => {
     expect(

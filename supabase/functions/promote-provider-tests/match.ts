@@ -44,12 +44,27 @@ export interface MappingRef {
   provider_test_id: string | null;
 }
 
+const normalised = new Map<string, string>();
+
+/** A run compares each new listing with every master, so names are worked out once. */
 export function normaliseName(name: string): string {
+  const known = normalised.get(name);
+  if (known !== undefined) return known;
+  if (normalised.size > 5000) normalised.clear();
+  const value = normalise(name);
+  normalised.set(name, value);
+  return value;
+}
+
+function normalise(name: string): string {
   return name
     .toLowerCase()
     .replace(/\s*\|.*$/g, "")
     .replace(/[\u2018\u2019']s\b/g, "s")
-    .replace(/\b(blood\s*tests?|home\s*test\s*kit|home\s*kit|test\s*kit)\b/g, " ")
+    .replace(
+      /\b(blood\s*tests?|home\s*test\s*kit|home\s*kit|test\s*kit)\b/g,
+      " ",
+    )
     .replace(/[^a-z0-9\s]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
@@ -127,7 +142,8 @@ export function takenMasterIds(
         m.provider_id === listing.provider_id &&
         !sameListing(m, listing) &&
         !(
-          !!m.provider_test_id && m.provider_test_id === listing.provider_test_id
+          !!m.provider_test_id &&
+          m.provider_test_id === listing.provider_test_id
         ) &&
         activeListings.some((a) => a.id !== listing.id && sameListing(m, a)),
     )
@@ -135,7 +151,11 @@ export function takenMasterIds(
 }
 
 const exactKey = (name: string): string =>
-  name.trim().toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, " ");
+  name
+    .trim()
+    .toLowerCase()
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/\s+/g, " ");
 
 const oldestFirst = (a: MasterRow, b: MasterRow): number =>
   a.created_at < b.created_at

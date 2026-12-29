@@ -6,30 +6,25 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
-import {
-  Clock,
-  ExternalLink,
-  Home,
-  Building2,
-  TestTube,
-} from "lucide-react";
+import { Clock, ExternalLink, Home, Building2, TestTube } from "lucide-react";
 import {
   buildProviderBookingUrl,
   externalLinkProps,
 } from "@/utils/urlTracking";
 import { getProviderLogo } from "@/constants/providers";
 import { canBookDirect } from "@/lib/booking-link-state";
+import {
+  priceHeadline,
+  wholePrice,
+  type PricedTest,
+} from "@/lib/collection-routes";
+import { RoutePrices } from "./route-prices";
 
-interface ProviderTestOption {
+export interface ProviderTestOption extends PricedTest {
   id: string;
   providerId: string;
   providerName: string;
-  /** Total expected cost from unified_provider_tests. */
-  price: number;
-  /** Collection fee label from the view (formatCollectionFee), or null. */
-  feeLabel?: string | null;
   turnaroundTime: string;
-  collectionMethod: string;
   biomarkerCount?: number;
   url?: string;
   url_verified?: boolean | null;
@@ -41,6 +36,17 @@ interface TestProviderPriceTableProps {
   className?: string;
 }
 
+const HeadlineRoute = ({ provider }: { provider: ProviderTestOption }) => {
+  const Icon =
+    provider.collection_routes?.[0]?.route === "home_kit" ? Home : Building2;
+  return (
+    <>
+      <Icon className="mr-1 inline h-3 w-3" aria-hidden="true" />
+      {priceHeadline(provider).shortLabel}
+    </>
+  );
+};
+
 export const TestProviderPriceTable: React.FC<TestProviderPriceTableProps> = ({
   testName,
   providers,
@@ -50,9 +56,15 @@ export const TestProviderPriceTable: React.FC<TestProviderPriceTableProps> = ({
     return null;
   }
 
-  // Sort by price ascending
-  const sortedProviders = [...providers].sort((a, b) => a.price - b.price);
-  const lowestPrice = sortedProviders[0]?.price;
+  const shown = (provider: ProviderTestOption) =>
+    priceHeadline(provider).amount ?? Infinity;
+  const sortedProviders = [...providers].sort((a, b) => shown(a) - shown(b));
+  // A price that leaves out the blood draw never counts as the lowest.
+  const lowestPrice = Math.min(
+    ...providers.map((provider) => wholePrice(provider) ?? Infinity),
+  );
+  const isLowest = (provider: ProviderTestOption) =>
+    wholePrice(provider) === lowestPrice;
 
   return (
     <Card className={className}>
@@ -123,17 +135,13 @@ export const TestProviderPriceTable: React.FC<TestProviderPriceTableProps> = ({
                     </div>
                   </td>
                   <td className="py-4 text-center">
-                    <span className="text-lg font-bold text-primary">
-                      £{provider.price.toFixed(2)}
-                    </span>
-                    {provider.feeLabel && (
-                      <span className="block text-xs text-muted-foreground">
-                        Blood draw: {provider.feeLabel}
-                      </span>
-                    )}
-                    {provider.price === lowestPrice && (
-                      <Badge className="ml-2 bg-green-100 text-green-800 text-xs">
-                        Lowest
+                    <RoutePrices
+                      test={provider}
+                      priceClassName="text-lg text-primary"
+                    />
+                    {isLowest(provider) && (
+                      <Badge className="mt-1 bg-green-100 text-green-800 text-xs">
+                        Lowest price with collection
                       </Badge>
                     )}
                   </td>
@@ -145,18 +153,7 @@ export const TestProviderPriceTable: React.FC<TestProviderPriceTableProps> = ({
                   </td>
                   <td className="py-4 text-center">
                     <Badge variant="outline" className="text-xs">
-                      {provider.collectionMethod.includes("home") ||
-                      provider.collectionMethod.includes("Home") ? (
-                        <>
-                          <Home className="h-3 w-3 mr-1" />
-                          Home Kit
-                        </>
-                      ) : (
-                        <>
-                          <Building2 className="h-3 w-3 mr-1" />
-                          Clinic
-                        </>
-                      )}
+                      <HeadlineRoute provider={provider} />
                     </Badge>
                   </td>
                   <td className="py-4 text-center">
@@ -209,9 +206,9 @@ export const TestProviderPriceTable: React.FC<TestProviderPriceTableProps> = ({
         <div className="md:hidden space-y-4">
           {sortedProviders.map((provider) => (
             <Card key={provider.id} className="relative overflow-hidden">
-              {provider.price === lowestPrice && (
-                <div className="absolute top-0 right-0 bg-green-500 text-white text-xs px-2 py-0.5 rounded-bl">
-                  Lowest Price
+              {isLowest(provider) && (
+                <div className="bg-green-700 px-2 py-0.5 text-right text-xs text-white">
+                  Lowest price with collection
                 </div>
               )}
               <CardContent className="p-4">
@@ -237,15 +234,11 @@ export const TestProviderPriceTable: React.FC<TestProviderPriceTableProps> = ({
                       className="block text-xs text-muted-foreground"
                     />
                   </div>
-                  <div className="ml-auto text-right">
-                    <span className="text-xl font-bold text-primary">
-                      £{provider.price.toFixed(2)}
-                    </span>
-                    {provider.feeLabel && (
-                      <span className="block text-xs text-muted-foreground">
-                        Blood draw: {provider.feeLabel}
-                      </span>
-                    )}
+                  <div className="ml-auto min-w-0 text-right">
+                    <RoutePrices
+                      test={provider}
+                      priceClassName="text-lg text-primary"
+                    />
                   </div>
                 </div>
 
@@ -255,18 +248,9 @@ export const TestProviderPriceTable: React.FC<TestProviderPriceTableProps> = ({
                     <span className="text-xs">{provider.turnaroundTime}</span>
                   </div>
                   <div className="text-center p-2 bg-muted/50 rounded">
-                    {provider.collectionMethod.includes("home") ||
-                    provider.collectionMethod.includes("Home") ? (
-                      <>
-                        <Home className="h-4 w-4 mx-auto mb-1 text-muted-foreground" />
-                        <span className="text-xs">Home Kit</span>
-                      </>
-                    ) : (
-                      <>
-                        <Building2 className="h-4 w-4 mx-auto mb-1 text-muted-foreground" />
-                        <span className="text-xs">Clinic</span>
-                      </>
-                    )}
+                    <span className="text-xs">
+                      <HeadlineRoute provider={provider} />
+                    </span>
                   </div>
                   <div className="text-center p-2 bg-muted/50 rounded">
                     <TestTube className="h-4 w-4 mx-auto mb-1 text-muted-foreground" />

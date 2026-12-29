@@ -19,11 +19,9 @@ import {
 } from "@/components/category/CategoryPageLayout";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import {
-  hasStartingPrice,
-  usePopularTestsFromDatabase,
-} from "@/hooks/usePopularTestsFromDatabase";
+import { usePopularTestsFromDatabase } from "@/hooks/usePopularTestsFromDatabase";
 import { categoryMenuIconFor } from "@/components/header/menuIcons";
+import { priceHeadline } from "@/lib/collection-routes";
 
 const SEO = {
   title: "Most popular tests | myhealth checkup",
@@ -157,6 +155,7 @@ const MostPopularTestsPage = () => {
     if (!popularTests) return [];
     return popularTests.map((t, idx) => {
       const tag = t.category || "General Health";
+      const headline = priceHeadline(t);
       return {
         id: t.id,
         providerId: t.provider_id,
@@ -164,8 +163,10 @@ const MostPopularTestsPage = () => {
         badge: tag,
         badgeColor: categoryMenuIconFor("Most popular tests").color,
         provider: t.provider_name,
-        priceNum: t.price,
-        price: hasStartingPrice(t) ? `from £${t.price}` : `£${t.price}`,
+        testPrice: t.price,
+        routes: t.collection_routes,
+        priceNum: headline.amount ?? 0,
+        price: `${headline.text} (${headline.shortLabel})`,
         turnaround: t.turnaround_time || "2–5 days",
         turnaroundDays: parseTurnaroundDays(t.turnaround_time || "5"),
         biomarkerCount: t.biomarker_count || 0,
@@ -179,7 +180,6 @@ const MostPopularTestsPage = () => {
         url: t.url || undefined,
         url_verified: t.url_verified ?? null,
         imageUrl: t.image_url,
-        collectionOptions: t.collection_options,
         isAddon: t.is_addon,
       } satisfies CategoryTestItem;
     });

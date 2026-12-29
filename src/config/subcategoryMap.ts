@@ -19,6 +19,11 @@ export type SubcategoryDef = {
   excludeAny?: RegExp[];
   /** Extra canonical categories to include in the DB query. */
   siblingCategories?: string[];
+  /**
+   * Canonical categories whose every test belongs here. This page is where
+   * they are listed, so no word in the name or description is needed.
+   */
+  wholeCategories?: string[];
 };
 
 /** Terms that make a test unambiguously female-specific. */
@@ -61,7 +66,7 @@ export const SUBCATEGORY_MAP: Record<string, SubcategoryDef[]> = {
       label: "Female fertility tests",
       matchAny: [/fertility/i, /\bamh\b/i, /ovarian reserve/i],
       excludeAny: MALE_TERMS,
-      siblingCategories: ["fertility", "female-fertility"],
+      siblingCategories: ["fertility"],
     },
     {
       slug: "menopause",
@@ -78,6 +83,7 @@ export const SUBCATEGORY_MAP: Record<string, SubcategoryDef[]> = {
       label: "Thyroid tests",
       matchAny: [/thyroid/i, /\btsh\b/i, /\bt3\b/i, /\bt4\b/i],
       siblingCategories: ["thyroid"],
+      wholeCategories: ["thyroid"],
     },
   ],
   "mens-health": [
@@ -92,7 +98,7 @@ export const SUBCATEGORY_MAP: Record<string, SubcategoryDef[]> = {
       label: "Male fertility tests",
       matchAny: [/fertility/i, /sperm/i, /semen/i],
       excludeAny: FEMALE_TERMS,
-      siblingCategories: ["fertility", "male-fertility"],
+      siblingCategories: ["fertility"],
     },
     {
       slug: "testosterone",
@@ -103,6 +109,8 @@ export const SUBCATEGORY_MAP: Record<string, SubcategoryDef[]> = {
       slug: "prostate",
       label: "Prostate tests",
       matchAny: [/prostate/i, /\bpsa\b/i],
+      excludeAny: FEMALE_TERMS,
+      siblingCategories: ["cancer-screening"],
     },
   ],
   wellness: [
@@ -110,7 +118,8 @@ export const SUBCATEGORY_MAP: Record<string, SubcategoryDef[]> = {
       slug: "heart-health",
       label: "Heart health tests",
       matchAny: [/heart/i, /cardio/i, /cholesterol/i, /lipid/i],
-      siblingCategories: ["general-health", "heart", "heart-health"],
+      siblingCategories: ["general-health", "heart"],
+      wholeCategories: ["heart"],
     },
     {
       slug: "cholesterol",
@@ -123,47 +132,53 @@ export const SUBCATEGORY_MAP: Record<string, SubcategoryDef[]> = {
       label: "Diabetes tests",
       matchAny: [/diabet/i, /hba1c/i, /glucose/i, /insulin/i],
       siblingCategories: ["general-health", "diabetes"],
+      wholeCategories: ["diabetes"],
     },
     {
       slug: "iron-anaemia",
       label: "Iron and anaemia tests",
       matchAny: [
-        /iron/i,
+        /\biron\b/i,
         /ferritin/i,
         /anaem|anemia/i,
         /haemoglobin|hemoglobin/i,
       ],
-      siblingCategories: ["general-health"],
+      siblingCategories: ["general-health", "vitamins"],
     },
     {
       slug: "liver",
       label: "Liver tests",
       matchAny: [/liver/i, /\balt\b/i, /\bast\b/i, /bilirubin/i, /\bggt\b/i],
       siblingCategories: ["general-health", "liver"],
+      wholeCategories: ["liver"],
     },
     {
       slug: "kidney",
       label: "Kidney tests",
       matchAny: [/kidney/i, /renal/i, /creatinine/i, /\begfr\b/i, /\burea\b/i],
       siblingCategories: ["general-health", "kidney-health"],
+      wholeCategories: ["kidney-health"],
     },
     {
       slug: "vitamins",
       label: "Vitamins and nutrition tests",
       matchAny: [/vitamin/i, /nutrition/i, /\bb12\b/i, /folate/i, /\bd3\b/i],
       siblingCategories: ["general-health", "vitamins"],
+      wholeCategories: ["vitamins"],
     },
     {
       slug: "allergy",
       label: "Allergy tests",
       matchAny: [/allerg/i, /\bige\b/i, /intoleran/i],
       siblingCategories: ["general-health", "allergy-testing"],
+      wholeCategories: ["allergy-testing"],
     },
     {
       slug: "thyroid",
       label: "Thyroid tests",
       matchAny: [/thyroid/i, /\btsh\b/i, /\bt3\b/i, /\bt4\b/i],
       siblingCategories: ["general-health", "thyroid"],
+      wholeCategories: ["thyroid"],
     },
   ],
   "sports-performance": [
@@ -185,14 +200,22 @@ export const SUBCATEGORY_MAP: Record<string, SubcategoryDef[]> = {
         /energy/i,
         /fatigue/i,
         /\bb12\b/i,
-        /iron/i,
+        /\biron\b/i,
         /ferritin/i,
         /vitamin d/i,
       ],
       siblingCategories: ["general-health"],
     },
-    { slug: "running", label: "Running tests", matchAny: [/runner/i, /running/i] },
-    { slug: "cycling", label: "Cycling tests", matchAny: [/cyclist/i, /cycling/i] },
+    {
+      slug: "running",
+      label: "Running tests",
+      matchAny: [/runner/i, /running/i],
+    },
+    {
+      slug: "cycling",
+      label: "Cycling tests",
+      matchAny: [/cyclist/i, /cycling/i],
+    },
     { slug: "triathlon", label: "Triathlon tests", matchAny: [/triathl/i] },
     {
       slug: "strength",
@@ -308,6 +331,36 @@ export const SUBCATEGORY_MAP: Record<string, SubcategoryDef[]> = {
       label: "Sports & fitness at-home test kits",
       matchAny: [/sport|fitness|performance/i],
       siblingCategories: ["sports-performance"],
+    },
+    {
+      slug: "allergy",
+      label: "Allergy at-home test kits",
+      matchAny: [/allerg|\bige\b|intoleran/i],
+      siblingCategories: ["allergy-testing"],
+    },
+    {
+      slug: "diabetes",
+      label: "Diabetes at-home test kits",
+      matchAny: [/diabet|hba1c|glucose|insulin/i],
+      siblingCategories: ["diabetes"],
+    },
+    {
+      slug: "liver",
+      label: "Liver at-home test kits",
+      matchAny: [/liver|bilirubin/i],
+      siblingCategories: ["liver"],
+    },
+    {
+      slug: "kidney",
+      label: "Kidney at-home test kits",
+      matchAny: [/kidney|creatinine|\begfr\b/i],
+      siblingCategories: ["kidney-health"],
+    },
+    {
+      slug: "genetic",
+      label: "Genetic at-home test kits",
+      matchAny: [/genetic|\bdna\b/i],
+      siblingCategories: ["genetic-testing"],
     },
   ],
   "cancer-screening": [

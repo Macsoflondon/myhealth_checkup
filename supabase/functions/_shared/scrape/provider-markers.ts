@@ -4,7 +4,9 @@
 // set biomarkers_not_stated when no list can be shown.
 //
 // Imports only the shared HTML text helper, so Deno tests can load it.
+import type { BiomarkerNames } from "./biomarker-names.ts";
 import { htmlToText } from "./html.ts";
+import type { PublishedMarkers } from "./review-items.ts";
 
 export interface MarkerParse {
   /** Individual markers as the provider names them, or null when none can be shown. */
@@ -46,17 +48,21 @@ export function splitMarkerList(text: string): string[] {
   const segments = splitTopLevel(text, /^,\s*/);
   for (const [index, segment] of segments.entries()) {
     if (index > 0 && QUALIFIER.test(segment)) break;
-    const last = index === segments.length - 1 ||
+    const last =
+      index === segments.length - 1 ||
       QUALIFIER.test(segments[index + 1] ?? "");
     items.push(...(last ? splitTopLevel(segment, /^\s+and\s+/) : [segment]));
   }
   return items.map(tidyMarker).filter(Boolean);
 }
 
-/** Capitalises a leading all-lower-case word; leaves eGFR, hCG, p-Tau alone. */
-function tidyMarker(raw: string): string {
-  const text = raw.replace(/\s+/g, " ").replace(/[.:]+$/, "").trim();
-  const first = /^[a-z]+(?=[\s\-(]|$)/.exec(text)?.[0];
+/** Capitalises a leading all-lower-case word; leaves eGFR, hCG, hs-CRP, p-Tau alone. */
+export function tidyMarker(raw: string): string {
+  const text = raw
+    .replace(/\s+/g, " ")
+    .replace(/[.:]+$/, "")
+    .trim();
+  const first = /^(?![a-z]{1,2}-[A-Z])[a-z]+(?=[\s\-(:]|$)/.exec(text)?.[0];
   if (!first || text.length < 2) return text;
   return first.charAt(0).toUpperCase() + text.slice(1);
 }
@@ -64,7 +70,8 @@ function tidyMarker(raw: string): string {
 const plain = (html: string): string =>
   htmlToText(html).replace(/\s+/g, " ").trim();
 
-function keyFact(bodyHtml: string, labels: RegExp): string | null {
+/** A "Label: value" line from Goodbody's Key facts list, as plain text. */
+export function goodbodyFact(bodyHtml: string, labels: RegExp): string | null {
   for (const match of bodyHtml.matchAll(
     /<li>\s*<strong>\s*([^<:]+):\s*<\/strong>([\s\S]*?)<\/li>/gi,
   )) {
@@ -104,6 +111,38 @@ function areaTable(
   return null;
 }
 
+const MEASURES = /^(?:measures|markers|reports)$/i;
+const COUNT_WORDS = [
+  "zero",
+  "one",
+  "two",
+  "three",
+  "four",
+  "five",
+  "six",
+  "seven",
+  "eight",
+  "nine",
+  "ten",
+  "eleven",
+  "twelve",
+];
+/** "11 markers: ", "nine parameters: ", "15: " before the names. */
+const LEADING_COUNT =
+  /^(?:\d{1,4}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s*(?:(?:bio)?markers?|parameters?)?\s*:\s*/i;
+
+/** The number a key fact opens with: "19, listed below", "nine parameters: ...". */
+function openingCount(fact: string): number | null {
+  const raw =
+    /^(\d{1,4}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s*(?:(?:bio)?markers?|parameters?)?\s*[:,]/i.exec(
+      fact,
+    )?.[1] ?? "";
+  if (!raw) return null;
+  const word = COUNT_WORDS.indexOf(raw.toLowerCase());
+  const count = word >= 0 ? word : Number(raw);
+  return count > 0 ? count : null;
+}
+
 /**
  * Goodbody product description: the "Measures:" or "Markers:" key fact, or
  * the "Area | Markers" table when the key fact only gives a number.
@@ -114,14 +153,17 @@ export function parseGoodbodyMarkers(
   advertised: number | null,
 ): MarkerParse {
   if (!bodyHtml) return { list: null, reason: "no description in the feed" };
-  const fact = keyFact(bodyHtml, /^(?:measures|markers|reports)$/i);
+  const fact = goodbodyFact(bodyHtml, MEASURES);
   if (!fact)
     return { list: null, reason: "the page has no Measures or Markers line" };
-  const text = (fact.split(";")[0] ?? "").replace(/^\d+\s*(?:markers)?\s*:\s*/i, "");
+  const text = (fact.split(";")[0] ?? "").replace(LEADING_COUNT, "");
   if (/^\d+\s*,?\s*(?:grouped|listed) below/i.test(text)) {
     const table = areaTable(bodyHtml);
     if (!table) return { list: null, reason: "marker table not found" };
-    if (advertised !== null && table.named.length + table.unnamed === advertised)
+    if (
+      advertised !== null &&
+      table.named.length + table.unnamed === advertised
+    )
       return {
         list: table.named,
         reason: table.unnamed
@@ -149,6 +191,97 @@ export function parseGoodbodyMarkers(
   return {
     list: null,
     reason: `Measures line names ${items.length} item(s), the provider states ${advertised ?? "no count"}`,
+  };
+}
+
+/** What a listing's list holds: the wording cards use beside the number. */
+export type MeasurementType =
+  "biomarkers" | "cancers" | "allergens" | "conditions";
+
+/**
+ * Everything a Goodbody page says it measures. `storedCount` is the count we
+ * hold: it stands in for a number the page does not state. With no number at
+ * all, a list is used only when the library knows every name in it, so prose
+ * never becomes a marker.
+ */
+export function goodbodyPublished(
+  bodyHtml: string | null | undefined,
+  storedCount: number | null,
+  names: BiomarkerNames | null,
+): { markers: PublishedMarkers; measures: MeasurementType } {
+  const none = (reason: string, count: number | null = null) => ({
+    list: null,
+    count,
+    reason,
+  });
+  if (!bodyHtml)
+    return {
+      markers: none("the provider publishes no description"),
+      measures: "biomarkers",
+    };
+  const fact = goodbodyFact(bodyHtml, MEASURES);
+  if (fact) {
+    const stated = openingCount(fact);
+    const parsed = parseGoodbodyMarkers(bodyHtml, stated ?? storedCount);
+    if (parsed.list)
+      return {
+        markers: { list: parsed.list, count: stated, reason: "" },
+        measures: "biomarkers",
+      };
+    if (stated === null) {
+      const listed = splitMarkerList(fact.split(";")[0] ?? "");
+      if (
+        names &&
+        listed.length > 0 &&
+        listed.every((name) => names.resolve(name) !== null)
+      )
+        return {
+          markers: { list: listed, count: null, reason: "" },
+          measures: "biomarkers",
+        };
+    }
+    return {
+      markers: none(
+        stated === null
+          ? "the page describes what is measured but does not itemise it"
+          : `the page states ${stated} biomarkers but its list does not add up to that`,
+        stated,
+      ),
+      measures: "biomarkers",
+    };
+  }
+  const screens = goodbodyFact(bodyHtml, /^screens for$/i);
+  if (screens) {
+    const listed = splitMarkerList(screens.split(";")[0] ?? "");
+    if (
+      listed.length > 0 &&
+      listed.every((name) => /syndrome|trisomy|disease|disorder/i.test(name))
+    )
+      return {
+        markers: { list: listed, count: listed.length, reason: "" },
+        measures: "conditions",
+      };
+    return {
+      markers: none(
+        "the page describes what it screens for but does not itemise it",
+      ),
+      measures: /\bcancers?\b/i.test(screens) ? "cancers" : "conditions",
+    };
+  }
+  const allergens = /^(\d{1,4})\s+(?:individual\s+)?allergens\b/i.exec(
+    goodbodyFact(bodyHtml, /^tests$/i) ?? "",
+  )?.[1];
+  if (allergens)
+    return {
+      markers: none(
+        "the page counts the allergens but does not name each one",
+        Number(allergens),
+      ),
+      measures: "allergens",
+    };
+  return {
+    markers: none("the page has no Measures or Markers line"),
+    measures: "biomarkers",
   };
 }
 

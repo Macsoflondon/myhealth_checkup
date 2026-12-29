@@ -1,5 +1,6 @@
 "use client";
 
+import { useFeaturedKitPrices } from "@/hooks/queries/use-featured-kit-prices";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@/lib/router-compat";
@@ -52,10 +53,10 @@ export type FeaturedKit = {
   /** Hex accent colour for this kit's face + label. */
   accent?: string;
   provider?: string;
-  price?: string;
+  /** The test's page on goodbodyclinic.com. Its live price is read by this. */
+  slug?: string;
   turnaround?: string;
   biomarkers?: string;
-  collection?: string;
   about?: string;
   /** Optional override for the "Compare this test" CTA destination. */
   compareHref?: string;
@@ -100,10 +101,9 @@ const DEFAULT_KITS: FeaturedKit[] = (() => {
       accent: "#1f55c4",
       sample: "Stool Test",
       provider: P,
-      price: "£69.00",
+      slug: "bowel-cancer-screening-test",
       turnaround: "5–7 working days",
       biomarkers: "qFIT — faecal blood",
-      collection: "At-home stool kit",
       about:
         "A simple FIT home test that detects hidden (occult) blood in your stool — an early sign of bowel cancer, polyps and other bowel conditions. Analysed in a UKAS-accredited lab.",
     },
@@ -112,10 +112,9 @@ const DEFAULT_KITS: FeaturedKit[] = (() => {
       accent: "#1f9bd6",
       sample: "Swab Test",
       provider: P,
-      price: "£165.00",
+      slug: "hpv-cervical-cancer-screening-home-test",
       turnaround: "3 working days",
       biomarkers: "24 high-risk HPV types",
-      collection: "At-home swab kit",
       about:
         "A simple home swab that screens for 24 high-risk HPV types (including 16 and 18). Around 95% of cervical cancers are caused by HPV, so detection supports earlier follow-up. UKAS-accredited, GP report included.",
     },
@@ -124,10 +123,9 @@ const DEFAULT_KITS: FeaturedKit[] = (() => {
       accent: "#1e9e5a",
       sample: "Blood Test",
       provider: P,
-      price: "£175.00",
+      slug: "advanced-well-woman-blood-test",
       turnaround: "3–5 working days",
       biomarkers: "52 biomarkers",
-      collection: "In-clinic / home nurse",
       about:
         "A comprehensive health check for women covering hormones, thyroid, iron, vitamins, cholesterol, liver and kidney function in a single test. GP report included.",
     },
@@ -136,10 +134,9 @@ const DEFAULT_KITS: FeaturedKit[] = (() => {
       accent: "#e0156b",
       sample: "Blood Test",
       provider: P,
-      price: "£79.00",
+      slug: "female-hormone-and-fertility-blood-test",
       turnaround: "3–5 working days",
       biomarkers: "7 biomarkers",
-      collection: "At-home / in-clinic",
       about:
         "Checks 7 key female hormones that regulate fertility, mood, energy and thyroid function — giving insight into cycle health and hormonal balance. GP report included.",
     },
@@ -148,10 +145,9 @@ const DEFAULT_KITS: FeaturedKit[] = (() => {
       accent: "#2f74d0",
       sample: "Blood Test",
       provider: P,
-      price: "£175.00",
+      slug: "advanced-well-man-blood-test",
       turnaround: "3–5 working days",
       biomarkers: "49 biomarkers",
-      collection: "In-clinic / home nurse",
       about:
         "An essential all-round health check for men — organ function, cholesterol, diabetes, hormones, iron and vitamins in one comprehensive test. GP report included.",
     },
@@ -160,10 +156,9 @@ const DEFAULT_KITS: FeaturedKit[] = (() => {
       accent: "#1e9e5a",
       sample: "Blood Test",
       provider: P,
-      price: "£69.00",
+      slug: "prostate-psa-blood-test",
       turnaround: "3–5 working days",
       biomarkers: "PSA",
-      collection: "At-home / in-clinic",
       about:
         "Measures prostate-specific antigen (PSA) to support prostate health monitoring and the early detection of potential concerns. GP report included.",
     },
@@ -172,10 +167,9 @@ const DEFAULT_KITS: FeaturedKit[] = (() => {
       accent: "#e0202a",
       sample: "Blood Test",
       provider: P,
-      price: "£249.00",
+      slug: "premium-complete-blood-test",
       turnaround: "3–5 working days",
       biomarkers: "61 biomarkers",
-      collection: "In-clinic / home nurse",
       about:
         "Our most comprehensive health check — 61 biomarkers spanning thyroid, kidney, liver, cholesterol, iron, hormones, vitamins, diabetes, muscle and bone health. GP report included.",
     },
@@ -184,10 +178,9 @@ const DEFAULT_KITS: FeaturedKit[] = (() => {
       accent: "#1e9e5a",
       sample: "Blood Test",
       provider: P,
-      price: "£1,199.00",
+      slug: "trucheck-early-cancer-screening-blood-test",
       turnaround: "2–3 weeks",
       biomarkers: "Up to 70 cancer types",
-      collection: "In-clinic blood draw",
       about:
         "TruCheck™ detects circulating tumour cells (CTCs) in the blood to screen for up to 70 solid-organ cancer types and indicate their likely origin. Includes a UK doctor pre-consultation.",
     },
@@ -196,10 +189,9 @@ const DEFAULT_KITS: FeaturedKit[] = (() => {
       accent: "#e0202a",
       sample: "Blood Test",
       provider: P,
-      price: "£340.00",
+      slug: "lung-cancer-screening-test",
       turnaround: "14 working days",
       biomarkers: "EarlyCDT® autoantibodies",
-      collection: "At-home finger-prick",
       about:
         "The EarlyCDT® blood test detects autoantibodies linked to lung cancer that can appear before symptoms. 99.3% negative predictive value; no GP referral required.",
     },
@@ -208,10 +200,9 @@ const DEFAULT_KITS: FeaturedKit[] = (() => {
       accent: "#1e9e5a",
       sample: "Blood Test",
       provider: P,
-      price: "£89.00",
+      slug: "sports-and-fitness-blood-test",
       turnaround: "3–5 working days",
       biomarkers: "32 biomarkers",
-      collection: "At-home kit",
       about:
         "Tracks 32 biomarkers including organ and muscle health, vitamin levels, iron status and full blood count to optimise training, recovery and performance.",
     },
@@ -222,10 +213,8 @@ const norm = (
   k: FeaturedKit,
 ): Required<Pick<FeaturedKit, "name">> & FeaturedKit => ({
   provider: "Goodbody Clinic",
-  price: "",
   turnaround: "",
   biomarkers: "",
-  collection: "At-home kit",
   about: "",
   accent: "#1e9e5a",
   sample: "Blood Test",
@@ -514,6 +503,9 @@ export default function FeaturedPartnerWheel({
 }: FeaturedPartnerWheelProps) {
   // each kit rendered exactly once around the wheel — no duplicates
   const wheel = (kits && kits.length ? kits : DEFAULT_KITS).map(norm);
+  const { data: prices } = useFeaturedKitPrices();
+  const priceOf = (kit: FeaturedKit) =>
+    kit.slug ? prices?.[kit.slug] : undefined;
 
   // hover previews are a desktop affordance; touch taps go straight to the modal
   const canHover =
@@ -886,7 +878,10 @@ export default function FeaturedPartnerWheel({
                         color: "#081129",
                       }}
                     >
-                      {preview.price}
+                      {priceOf(preview)?.text}
+                    </div>
+                    <div style={{ fontSize: 12, color: "#081129" }}>
+                      {priceOf(preview)?.label}
                     </div>
                     <div
                       style={{ fontSize: 12, color: "#8a94a3", marginTop: 2 }}
@@ -1117,12 +1112,17 @@ export default function FeaturedPartnerWheel({
                         color: "#081129",
                       }}
                     >
-                      {selKit.price}
+                      {priceOf(selKit)?.text}
                     </span>
-                    <span style={{ fontSize: 13, color: "#8a94a3" }}>
-                      incl. lab analysis
+                    <span style={{ fontSize: 13, color: "#5b6678" }}>
+                      {priceOf(selKit)?.label}
                     </span>
                   </div>
+                  {(priceOf(selKit)?.others ?? []).map((line) => (
+                    <div key={line} style={{ fontSize: 13, color: "#5b6678" }}>
+                      {line}
+                    </div>
+                  ))}
                 </div>
               </div>
               <div style={{ padding: "8px 36px 0" }}>
@@ -1130,7 +1130,6 @@ export default function FeaturedPartnerWheel({
                   {[
                     selKit.biomarkers,
                     selKit.turnaround ? `Results in ${selKit.turnaround}` : "",
-                    selKit.collection,
                   ]
                     .filter(Boolean)
                     .map((c, i) => (

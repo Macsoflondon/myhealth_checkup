@@ -1,12 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { isSafeCategorySlug } from "@/lib/category-slug";
+import type { PricedTest } from "@/lib/collection-routes";
+import { priceRows } from "@/lib/viewPricing";
+import { categoryListingFilter } from "@/constants/categories";
 
-export interface ProviderTestRow {
+export interface ProviderTestRow extends PricedTest {
   id: string;
   testName: string;
   provider: string;
-  price: number;
   originalPrice?: number;
   turnaroundDays?: number;
   biomarkerCount?: number;
@@ -21,80 +23,6 @@ export interface ProviderTestRow {
   category?: string;
 }
 
-interface UseProvidersByTestTypeOptions {
-  testType: string;
-  category?: string;
-  enabled?: boolean;
-}
-
-export const useProvidersByTestType = ({
-  testType,
-  category,
-  enabled = true,
-}: UseProvidersByTestTypeOptions) => {
-  return useQuery({
-    queryKey: ["providers-by-test-type", testType, category],
-    queryFn: async (): Promise<ProviderTestRow[]> => {
-      // A category that is not a plain slug matches nothing, like an unknown one.
-      if (category && !isSafeCategorySlug(category)) return [];
-      // Search for similar tests across all providers
-      let query = supabase
-        .from("provider_tests")
-        .select(
-          "id, test_name, provider_id, price, original_price, biomarker_count, sample_type, home_kit_available, clinic_visit_available, gp_consultation_included, url, url_verified, description, category",
-        )
-        .eq("is_active", true)
-        .order("price", { ascending: true });
-
-      // Search by test name similarity
-      if (testType) {
-        // Use ilike for partial matching
-        query = query.ilike("test_name", `%${testType}%`);
-      }
-
-      // Optionally filter by category
-      if (category) {
-        const categorySpaced = category.replace(/-/g, " ");
-        query = query.or(
-          `canonical_category.ilike.%${category}%,category.ilike.%${categorySpaced}%`,
-        );
-      }
-
-      const { data, error } = await query;
-
-      if (error) {
-        console.error("Error fetching providers by test type:", error);
-        throw error;
-      }
-
-      if (!data || data.length === 0) {
-        return [];
-      }
-
-      // Transform database results to ProviderTestRow format
-      return data.map((row) => ({
-        id: row.id,
-        testName: row.test_name,
-        provider: row.provider_id,
-        price: row.price || 0,
-        originalPrice: row.original_price || undefined,
-        turnaroundDays: undefined, // Not in current schema
-        biomarkerCount: row.biomarker_count || undefined,
-        sampleType: row.sample_type || undefined,
-        homeKitAvailable: row.home_kit_available || false,
-        clinicVisitAvailable: row.clinic_visit_available || false,
-        gpReviewIncluded: row.gp_consultation_included || false,
-        url: row.url || undefined,
-        urlVerified: row.url_verified ?? null,
-        description: row.description || undefined,
-        category: row.category || undefined,
-      }));
-    },
-    enabled: enabled && !!testType,
-    staleTime: 5 * 60 * 1000, // 5 minutes
-  });
-};
-
 // Hook to get all providers for a specific category
 export const providersByCategoryQueryOptions = (
   category: string,
@@ -102,18 +30,19 @@ export const providersByCategoryQueryOptions = (
 ) => ({
   queryKey: ["providers-by-category", category],
   queryFn: async (): Promise<ProviderTestRow[]> => {
-    // The category comes from the URL path. Only a plain slug reaches the
-    // filter string; anything else matches nothing, like an unknown category.
-    if (!isSafeCategorySlug(category)) return [];
+    // The category comes from the URL path. Only a slug with a page of its own
+    // reaches the filter; anything else matches nothing.
+    const listed = isSafeCategorySlug(category)
+      ? categoryListingFilter(category)
+      : null;
+    if (!listed) return [];
     const { data, error } = await supabase
       .from("provider_tests")
       .select(
-        "id, test_name, provider_id, price, original_price, biomarker_count, sample_type, home_kit_available, clinic_visit_available, gp_consultation_included, url, url_verified, description, category",
+        "id, test_name, provider_id, price, original_price, biomarker_count, sample_type, home_kit_available, clinic_visit_available, gp_consultation_included, url, url_verified, description, category, is_addon",
       )
       .eq("is_active", true)
-      .or(
-        `canonical_category.ilike.%${category}%,category.ilike.%${category.replace(/-/g, " ")}%`,
-      )
+      .or(listed)
       .order("price", { ascending: true });
 
     if (error) {
@@ -125,11 +54,13 @@ export const providersByCategoryQueryOptions = (
       return [];
     }
 
-    return data.map((row) => ({
+    return (await priceRows(data)).map((row) => ({
       id: row.id,
       testName: row.test_name,
       provider: row.provider_id,
-      price: row.price || 0,
+      price: row.price,
+      collection_routes: row.collection_routes,
+      is_addon: row.is_addon,
       originalPrice: row.original_price || undefined,
       turnaroundDays: undefined,
       biomarkerCount: row.biomarker_count || undefined,
@@ -149,22 +80,3 @@ export const providersByCategoryQueryOptions = (
 
 export const useProvidersByCategory = (category: string, enabled = true) =>
   useQuery(providersByCategoryQueryOptions(category, enabled));
-
-// Group tests by name to show all providers offering similar tests
-export const groupTestsByName = (
-  tests: ProviderTestRow[],
-): Map<string, ProviderTestRow[]> => {
-  const groups = new Map<string, ProviderTestRow[]>();
-
-  tests.forEach((test) => {
-    // Normalise test name for grouping
-    const normalisedName = test.testName.toLowerCase().trim();
-
-    if (!groups.has(normalisedName)) {
-      groups.set(normalisedName, []);
-    }
-    groups.get(normalisedName)!.push(test);
-  });
-
-  return groups;
-};

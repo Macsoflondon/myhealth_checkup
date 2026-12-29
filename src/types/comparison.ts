@@ -1,3 +1,4 @@
+import type { RouteOffer } from "@/lib/collection-routes";
 /**
  * Enhanced comparison types for detailed test comparison
  */
@@ -5,7 +6,6 @@
 import type {
   SampleType,
   CollectionMethod,
-  CollectionFeeType,
   ClinicalReviewType,
 } from "@/lib/comparisonFormat";
 
@@ -36,11 +36,15 @@ export interface EnhancedTestData {
   // Standardised comparison fields
   sampleTypeCode: SampleType | null;
   collectionMethod: CollectionMethod | null;
-  collectionFeeType: CollectionFeeType | null;
-  collectionFeeAmount: number | null;
   clinicalReviewType: ClinicalReviewType | null;
   clinicalReviewFee: number | null;
+  /** The price shown: the cheapest collection route, all in. */
   totalExpectedCost: number | null;
+  /** Lowest price that covers taking the sample. Null when none is stated. */
+  wholePrice: number | null;
+  is_addon: boolean | null;
+  /** Every route with its own whole price, cheapest first. */
+  collection_routes: readonly RouteOffer[] | null;
 
   // Biomarkers — null means no real list/count is known; never inferred
   // from free-text keyword matching

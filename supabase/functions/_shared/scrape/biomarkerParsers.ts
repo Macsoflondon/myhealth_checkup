@@ -40,7 +40,8 @@ export function parseClinilabsProductPage(html: string): ParsedBiomarkers {
   }
 
   let stated: number | null = null;
-  const groupCount = /class="[^"]*\bbio-cat__count\b[^"]*"[^>]*>\s*(\d+)\s*markers?\s*</gi;
+  const groupCount =
+    /class="[^"]*\bbio-cat__count\b[^"]*"[^>]*>\s*(\d+)\s*markers?\s*</gi;
   for (const m of html.matchAll(groupCount)) {
     stated = (stated ?? 0) + Number.parseInt(m[1] ?? "0", 10);
   }
@@ -84,9 +85,10 @@ export function parseMedicalDiagnosisTestsIncluded(html: string): string[] {
     listHtml = heading?.[1] ?? null;
   }
   if (listHtml === null) return [];
-  const raw = [...listHtml.matchAll(/<li[^>]*>([\s\S]*?)<\/li>/gi)].map((m) =>
-    textOf(m[1] ?? ""),
-  );
+  // "Premium Report" is a service some profiles add, not something measured.
+  const raw = [...listHtml.matchAll(/<li[^>]*>([\s\S]*?)<\/li>/gi)]
+    .map((m) => textOf(m[1] ?? ""))
+    .filter((name) => !/^premium report$/i.test(name));
   return normaliseBiomarkers(raw);
 }
 

@@ -92,4 +92,6 @@
 - `popular-test-website-data` cache reads need the same id/provider/URL catalogue match as writes.
 
 - `ProviderComparisonTable` is row-per-test with client sorting; Lato and JetBrains Mono are self-hosted via @fontsource (`font-lato`, `font-data`); no font CDN.
+- The database decides a test's page (`category_for_test()`): the confirmed decision for its provider and product path (`test_category_decisions`), then the rule for the provider's section, then the page it has. `category_pages` holds the 17 values allowed; triggers keep `canonical_category` and its label `category` in step, and a sync's own section goes to `source_section`. Never write either column from code. Why: a wrong first guess used to stay for ever.
+- A category address reads its tests through `categoryListingFilter()`; `wholeCategories` in `subcategoryMap.ts` lists a category's tests without matching words. Why: matching words hid tests from their own page and put women's tests on the men's one.
 - See also `supabase/functions/AGENTS.md`, `src/lib/admin/AGENTS.md`.

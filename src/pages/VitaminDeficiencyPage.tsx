@@ -37,7 +37,6 @@ const VitaminDeficiencyPage = () => (
       },
     ]}
     breadcrumbs={[{ label: "Home", href: "/" }, { label: "Vitamins" }]}
-    compareUrl="/compare?category=vitamins"
   />
 );
 

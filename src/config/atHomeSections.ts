@@ -117,6 +117,46 @@ export const AT_HOME_SECTIONS: AtHomeSectionDef[] = [
     accent: "#22c0d4",
     categories: ["sports-performance"],
   },
+  {
+    slug: "allergy",
+    label: "Allergy",
+    desc: "Allergy and intolerance kits",
+    icon: "✦",
+    accent: "#e70d69",
+    categories: ["allergy-testing"],
+  },
+  {
+    slug: "diabetes",
+    label: "Diabetes",
+    desc: "HbA1c and diabetes risk kits",
+    icon: "◉",
+    accent: "#f0a500",
+    categories: ["diabetes"],
+  },
+  {
+    slug: "liver",
+    label: "Liver",
+    desc: "Liver enzyme and liver function kits",
+    icon: "◧",
+    accent: "#f0a500",
+    categories: ["liver"],
+  },
+  {
+    slug: "kidney",
+    label: "Kidney",
+    desc: "Kidney function kits",
+    icon: "◨",
+    accent: "#22c0d4",
+    categories: ["kidney-health"],
+  },
+  {
+    slug: "genetic",
+    label: "Genetic",
+    desc: "DNA kits for inherited risk and nutrition",
+    icon: "⌬",
+    accent: "#9b59b6",
+    categories: ["genetic-testing"],
+  },
 ];
 
 export function findAtHomeSection(

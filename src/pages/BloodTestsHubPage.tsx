@@ -94,6 +94,7 @@ function PriceCell({ row }: { row: HubTestRow }) {
   return (
     <td className="col-start-2 row-start-1 text-right align-top md:table-cell md:px-4 md:py-3">
       <span className="block text-lg font-bold text-brand-navy">
+        {row.isFrom && "From "}
         {formatFeeAmount(row.total)}
       </span>
       {row.priceNote && (

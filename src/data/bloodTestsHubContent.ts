@@ -41,20 +41,20 @@ export const ALL_IN_PRICE_SECTION: HubSection = {
   id: "all-in-price",
   heading: "What the all-in price includes",
   paragraphs: [
-    "Providers advertise a test price, but you often pay more before a lab sees your blood. Our all-in price adds the fees every buyer pays: the phlebotomy fee (the charge for a trained person to take blood from your arm), kit postage, or a doctor's review the provider requires. We leave out optional extras such as a nurse home visit. If a provider leaves the blood draw to you, its price is not all-in, so we name it under the table instead of ranking it.",
+    "Providers advertise a test price, but you often pay more before a lab sees your blood. Our all-in price adds the cheapest way the provider takes your sample: a home kit, a clinic visit or a nurse at home. It also adds a doctor's review if the provider requires one. Some providers let you arrange the blood draw yourself. That price is not all-in, so we rank the price that covers it. If a provider states no such price, we name it under the table.",
   ],
 };
 
 /**
- * Shown under a table that leaves providers out of its ranking because their
- * matching prices do not include the blood draw. Null when none are left out.
+ * Shown under a table that leaves providers out of its ranking because they
+ * state no price that covers the blood draw. Null when none are left out.
  */
 export function leftOutNote(names: readonly string[]): string | null {
   if (names.length === 0) return null;
   if (names.length === 1)
-    return `${names[0]} also sells tests like these. Its prices leave out the cost of the blood draw, so we do not rank it here.`;
+    return `${names[0]} also sells tests like these. It states no price that covers the blood draw, so we do not rank it here.`;
   const list = `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-  return `${list} also sell tests like these. Their prices leave out the cost of the blood draw, so we do not rank them here.`;
+  return `${list} also sell tests like these. They state no price that covers the blood draw, so we do not rank them here.`;
 }
 
 export const FEE_NOTES_INTRO =
@@ -124,17 +124,13 @@ export interface HubFaq {
  * this one function and the same hub data, so they always match.
  */
 export function bloodTestFaqs(hub: BloodTestsHub): HubFaq[] {
-  // Quote only prices that cover the blood draw: a row whose draw the
-  // buyer arranges is cheaper on paper but not all-in.
-  const allIn = (rows: BloodTestsHub["groups"][number]["rows"]) =>
-    rows.filter((row) => row.priceIsAllIn).map((row) => row.total);
+  // Every row in the tables covers taking the sample.
   const cheapest = Math.min(
-    ...hub.groups.flatMap((group) => allIn(group.rows)),
+    ...hub.groups.flatMap((group) => group.rows.map((row) => row.total)),
   );
   const fullBodyFrom =
-    allIn(
-      hub.groups.find((group) => group.key === "full-body")?.rows ?? [],
-    )[0] ?? null;
+    hub.groups.find((group) => group.key === "full-body")?.rows[0]?.total ??
+    null;
   const costAnswer = [
     Number.isFinite(cheapest)
       ? `The cheapest test in the tables above costs ${formatFeeAmount(cheapest)} all-in.`

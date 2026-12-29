@@ -14,10 +14,7 @@ export function toUniversalTest(
     provider_id: test.providerId,
     test_name: test.testName,
     price: test.price,
-    total_expected_cost: test.totalExpectedCost,
-    collection_fee_type: test.collectionFeeType,
-    collection_fee_amount: test.collectionFeeAmount,
-    collection_fee_note: test.collectionFeeNote,
+    collection_routes: test.collectionRoutes,
     biomarker_count: test.biomarkerCount,
     url: test.url,
     url_verified: test.urlVerified,
@@ -29,7 +26,6 @@ export function toUniversalTest(
     description: test.description,
     sample_type: test.sampleType,
     collection_method: test.collectionMethod,
-    collection_options: test.collectionOptions,
     measurement_type: test.measurementType,
     who_should_test: test.whoShouldTest,
     home_kit_available: test.homeKitAvailable ?? undefined,
@@ -72,7 +68,8 @@ export function HeroPopularTests() {
             titleClassName="text-tertiary"
           />
           <p className="text-sm sm:text-base font-semibold text-tertiary mx-auto leading-snug mt-1.5 text-center max-w-2xl">
-            Explore our nine-provider catalogue. We prioritise provider-listed popular tests.
+            Explore our nine-provider catalogue. We prioritise provider-listed
+            popular tests.
           </p>
         </div>
 

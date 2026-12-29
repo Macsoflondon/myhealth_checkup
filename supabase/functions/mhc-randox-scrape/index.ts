@@ -1,535 +1,568 @@
-// mhc-randox-scrape — myhealth checkup
-// 2026-09-02: write descriptionScraped straight into the customer-facing description
-// field too (verbatim, no LLM rewrite) — description must always be the provider's own text.
-// 2026-09-21: this file was previously deployed straight from the Supabase dashboard and
-// not tracked in this repo at all — pulled in here for reviewability as part of a platform
-// audit.
-// Auth: ../_shared/mhc-auth.ts accepts only the x-mhc-sync-secret header, compared
-// in constant time against Vault mhc_sync_secret; a ?secret= URL is refused (401).
-// No secret is committed here.
-// 2026-10-26: (a) sample_type comes from ../_shared/scrape/randoxSample.ts deriveRandoxSample, which reads only
-// the product's own section and uses the URL for home kit versus clinic. The old rule
-// ("Venous unless finger-prick appears anywhere") picked up cross-sell cards. A null
-// sample (home kit page with no stated method) never overwrites an existing value.
-// (b) Rolling window: with no ?offset= the next offset comes from the latest scrape_runs
-// row (offset + limit), wrapping to 0, so every product URL is covered across cron runs.
-// (c) Products listed in provider_test_exclusions are dropped before slicing.
-// This function never writes image_url (randox-kit-images owns Randox images).
+// mhc-randox-scrape — price and catalogue sync for Randox Health, read from
+// the product pages its sitemap lists.
+//
+// Each run reads the next window of pages: with no ?offset= it starts where
+// the last logged run stopped and wraps round, so every page is read across
+// the day's runs. Products in provider_test_exclusions are never read. This
+// function never writes image_url: randox-kit-images owns Randox pictures.
+// ./AGENTS.md says why the rules are what they are.
+//
+// The description is always the provider's own text, word for word. It is
+// never rewritten.
+//
+// Auth: ../_shared/mhc-auth.ts accepts only the x-mhc-sync-secret header,
+// compared in constant time against Vault mhc_sync_secret. A ?secret= address
+// is refused (401). No secret is committed here.
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { htmlToText } from "../_shared/scrape/html.ts";
-import { parseRandoxWhatsIncluded } from "../_shared/scrape/biomarkerParsers.ts";
-import { checkMhcSyncSecret } from "../_shared/mhc-auth.ts";
-import { turnaroundColumns } from "../_shared/scrape/parseTurnaround.ts";
-import { deriveRandoxSample } from "../_shared/scrape/randoxSample.ts";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
-import { parseRandoxOwnDescription } from "../_shared/scrape/randox-product-state.ts";
-const PROVIDER = "randox";
-const SITEMAPS = ["https://randoxhealth.com/sitemap.xml"];
-const URLMATCH = /\/en-GB\/product\//i;
-const URLEXCLUDE = /gift-card|corporate|training|refer-a-friend/i;
+import { checkMhcSyncSecret } from "../_shared/mhc-auth.ts";
+import { loadBiomarkerNames } from "../_shared/scrape/biomarker-names.ts";
+import {
+  collectionColumns,
+  collectionMethod,
+  type CollectionRoutes,
+} from "../_shared/scrape/collection-routes.ts";
+import { parseRandoxWhatsIncluded } from "../_shared/scrape/biomarkerParsers.ts";
+import { htmlToText } from "../_shared/scrape/html.ts";
+import {
+  type ListingFacts,
+  newListing,
+  notStated,
+} from "../_shared/scrape/listing-row.ts";
+import {
+  LAB_COLUMNS,
+  notATestTitle,
+  sameNameKey,
+  sharedFacts,
+} from "../_shared/scrape/listing-rules.ts";
+import { addListing } from "../_shared/scrape/listing-writes.ts";
+import { fetchPage, isGone } from "../_shared/scrape/page-fetch.ts";
+import { turnaroundColumns } from "../_shared/scrape/parseTurnaround.ts";
+import {
+  parseRandoxOwnDescription,
+  readRandoxProduct,
+} from "../_shared/scrape/randox-product-state.ts";
+import { deriveRandoxSample } from "../_shared/scrape/randoxSample.ts";
+import {
+  BiomarkerComparison,
+  type PublishedMarkers,
+  ReviewItems,
+  storedMarkers,
+} from "../_shared/scrape/review-items.ts";
+import {
+  HIDDEN_LATER,
+  RunOutcome,
+  unreadReason,
+} from "../_shared/scrape/run-outcome.ts";
 
-function norm(s: string | null | undefined): string {
-  return (s || "")
-    .toLowerCase()
-    .replace(/™|®/g, "")
-    .replace(/[^a-z0-9]+/g, " ")
-    .replace(/\b(blood )?test\b/g, " ")
-    .replace(/\bhealth\b|\bcheck\b|\bprofile\b/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+const FUNCTION_NAME = "mhc-randox-scrape";
+const PROVIDER = "randox";
+const USER_AGENT = "myhealthcheckup-sync/1.0";
+const SITEMAP = "https://randoxhealth.com/sitemap.xml";
+const PRODUCT_PAGE = /\/en-GB\/product\//i;
+const NOT_PRODUCTS = /gift-card|corporate|training|refer-a-friend/i;
+const DEFAULT_LIMIT = 40;
+/** No page is requested after this, so the run always gets to its log. */
+const TIME_BUDGET_MS = 100_000;
+/** A larger price move is written, and listed for a person to look at. */
+const LARGE_PRICE_MOVE = 0.4;
+
+interface StoredTest {
+  id: string;
+  test_name: string;
+  url: string | null;
+  price: number | string | null;
+  is_active?: boolean | null;
+  biomarker_count: number | null;
+  biomarkers_list?: unknown;
+  [column: string]: unknown;
 }
-function slugRaw(u: string): string {
-  return (
-    u
-      .replace(/[?#].*$/, "")
-      .replace(/\/+$/, "")
-      .split("/")
-      .pop() || ""
-  ).toLowerCase();
-}
-function slugNorm(u: string): string {
-  return norm(slugRaw(u).replace(/-/g, " "));
-}
-function stripTags(s: string | null | undefined): string {
-  return htmlToText(s || "");
-}
-function deriveCategory(n: string): string {
-  n = n.toLowerCase();
-  if (/cancer|trucheck|guardant|tumour/.test(n)) return "Cancer Screening";
-  if (/sti|sexual|hiv|chlamydia|gonorrh/.test(n)) return "Sexual Health";
-  if (/thyroid/.test(n)) return "Thyroid Function";
-  if (/testosterone|hormone|fertility|menopause|oestr|prolactin/.test(n))
-    return "Hormone Health";
-  if (/vitamin|mineral|nutrition/.test(n)) return "Vitamin & Nutrient Testing";
-  if (/heart|cardiac|cholesterol|lipid/.test(n)) return "Heart Health";
-  if (/liver/.test(n)) return "Comprehensive Blood Panels";
-  if (/kidney/.test(n)) return "Comprehensive Blood Panels";
-  if (/diabet|hba1c|glucose/.test(n)) return "Diabetes & Blood Sugar";
-  if (/bowel|digest|gut|coeliac|h.?pylori/.test(n)) return "Gut Health";
-  if (/sport|performance|fitness/.test(n)) return "Fitness & Performance";
-  if (/dna|genetic|haemochromatosis/.test(n)) return "Longevity Tests";
-  if (/prostate|psa|erectile|male/.test(n)) return "Men's Health";
-  if (/iron|anaemia|ferritin/.test(n)) return "Iron & Anaemia";
-  return "Comprehensive Blood Panels";
-}
-async function fetchText(url: string): Promise<string> {
-  const r = await fetch(url, {
-    headers: { "User-Agent": "myhealthcheckup-sync/1.0" },
+
+const STORED_COLUMNS = [
+  "id",
+  "test_name",
+  "url",
+  "price",
+  "is_active",
+  "biomarker_count",
+  "biomarkers_list",
+  ...LAB_COLUMNS,
+].join(", ");
+
+const json = (body: unknown): Response =>
+  new Response(JSON.stringify(body, null, 2), {
+    headers: { "content-type": "application/json" },
   });
-  if (!r.ok) return "";
-  const buf = new Uint8Array(await r.arrayBuffer());
-  if (buf[0] === 0x1f && buf[1] === 0x8b) {
-    const stream = new Blob([buf])
-      .stream()
-      .pipeThrough(new DecompressionStream("gzip"));
-    return await new Response(stream).text();
-  }
-  return new TextDecoder().decode(buf);
-}
-async function getUrls() {
-  const urls = [];
-  for (const sm of SITEMAPS) {
-    const xml = await fetchText(sm);
-    if (!xml) continue;
-    const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/gi)].map((m) =>
-      m[1].trim(),
+
+const wholeNumber = (value: string | null): number | null => {
+  const parsed = Number(value ?? "");
+  return value !== null && Number.isSafeInteger(parsed) && parsed >= 0
+    ? parsed
+    : null;
+};
+
+/** "clinic/psa-test" from a product address, as the exclusion list holds it. */
+const productPath = (url: string | null): string =>
+  /\/product\/(.+)$/i
+    .exec((url ?? "").replace(/[?#].*$/, "").replace(/\/+$/, ""))?.[1]
+    ?.toLowerCase() ?? "";
+/** The last part of the address, which names the product on its own. */
+const slugOf = (url: string | null): string =>
+  productPath(url).split("/").pop() ?? "";
+
+/** Randox files a kit under /product/home/ and a clinic test under /clinic/. */
+const isHomeKit = (url: string | null): boolean =>
+  productPath(url).startsWith("home/");
+/** Its price covers the kit, or the appointment. */
+const routesOf = (url: string): CollectionRoutes =>
+  isHomeKit(url) ? { kit: 0 } : { clinic: 0 };
+
+/** Product addresses in the sitemap, or why there are none. */
+async function productUrls(): Promise<{ urls: string[]; problem: string }> {
+  const sitemap = await fetchPage(SITEMAP, USER_AGENT);
+  if (sitemap.status !== 200)
+    return { urls: [], problem: unreadReason(sitemap.status) };
+  const addresses = (xml: string) =>
+    [...xml.matchAll(/<loc>([^<]+)<\/loc>/gi)].map((match) =>
+      (match[1] ?? "").trim(),
     );
-    if (/<sitemapindex/i.test(xml)) {
-      for (const sub of locs) {
-        const sx = await fetchText(sub);
-        for (const m of sx.matchAll(/<loc>([^<]+)<\/loc>/gi)) {
-          urls.push(m[1].trim());
-        }
-      }
-    } else {
-      urls.push(...locs);
+  let found = addresses(sitemap.text);
+  if (/<sitemapindex/i.test(sitemap.text)) {
+    const parts: string[] = [];
+    for (const url of found) {
+      const part = await fetchPage(url, USER_AGENT);
+      if (part.status !== 200)
+        return { urls: [], problem: unreadReason(part.status) };
+      parts.push(...addresses(part.text));
     }
+    found = parts;
   }
-  return [...new Set(urls)].filter(
-    (u) => URLMATCH.test(u) && !URLEXCLUDE.test(u),
+  const urls = [...new Set(found)].filter(
+    (url) => PRODUCT_PAGE.test(url) && !NOT_PRODUCTS.test(url),
   );
+  return { urls, problem: urls.length > 0 ? "" : "it lists no products" };
 }
-function extractName(html: string): string | null {
-  const og = html.match(/property="og:title"\s+content="([^"]+)"/i);
-  if (og)
-    return og[1]
-      .replace(/\s*\|.*$/, "")
-      .replace(/\s*Blood Test\s*$/i, "")
-      .trim();
-  const h1 = html.match(/<h1[^>]*>([^<]+)<\/h1>/i);
-  if (h1) {
-    const t = stripTags(h1[1]).trim();
-    if (t && t.toLowerCase() !== "randox health") return t;
-  }
-  const title = html.match(/<title>([^<]+)<\/title>/i);
-  if (title) {
-    const t = title[1].replace(/\s*[|\-–]\s*Randox Health\s*$/i, "").trim();
-    if (t && t.toLowerCase() !== "randox health") return t;
-  }
-  return null;
+
+/** The result time the page states, in the catalogue's wording. */
+function resultTime(text: string): string | null {
+  const range = /within\s*(\d+)\s*(?:to|[-–])\s*(\d+)\s*days/i.exec(text);
+  if (range) return `Results typically within ${range[1]}–${range[2]} days`;
+  const limit = /within\s*(\d+)\s*days/i.exec(text);
+  if (limit) return `Results typically within ${limit[1]} days`;
+  const days = /(\d+)\s*working days/i.exec(text);
+  return days ? `Results in ${days[1]} working days` : null;
 }
-// 2026-09-01, v2: prefer the JSON-LD Product "description" field (confirmed
-// on this site to carry real clinical copy, e.g. the Advanced PSA / PSA
-// Quickdraw samples) over the position-bounded slice. One page (ECG Test)
-// was previously captured as pure analytics/widget script noise because the
-// fallback ran on unstripped script content — now strips all <script>
-// blocks before falling back.
-function extractJsonLdDescription(html: string): string | null {
-  const matches = [
-    ...html.matchAll(/"description"\s*:\s*"((?:[^"\\]|\\.)*)"/gi),
-  ];
-  let best = null;
-  for (const m of matches) {
-    const val = m[1]
-      .replace(/\\\//g, "/")
-      .replace(/\\n/g, " ")
-      .replace(/\\"/g, '"')
-      .replace(/\s+/g, " ")
-      .trim();
-    if (val.length > 40 && (!best || val.length > best.length)) best = val;
-  }
-  return best && best.length > 40 ? best.slice(0, 4000) : null;
+
+/** The markers the page itemises. Panel names are never markers. */
+function publishedMarkers(html: string): PublishedMarkers {
+  const { biomarkers, panels } = parseRandoxWhatsIncluded(html);
+  return biomarkers.length > 0
+    ? { list: biomarkers, count: null, reason: "" }
+    : {
+        list: null,
+        count: null,
+        reason:
+          panels.length > 0
+            ? "the page names panels, not biomarkers"
+            : "the page does not itemise what is measured",
+      };
 }
-function extractDescriptionScraped(
-  html: string,
-  name: string | null,
-): string | null {
-  // 2026-12-19: the product's own record first. The longest "description" on
-  // the page can belong to a cross-sell product (AMH Test stored Everywoman
-  // Complete's text), so that rule is only the fallback for pages with no record.
-  const own = parseRandoxOwnDescription(html);
-  if (own) return own;
-  const jsonLd = extractJsonLdDescription(html);
-  if (jsonLd) return jsonLd;
-  // htmlToText drops script and style blocks itself.
-  const txt = stripTags(html);
-  let startIdx = 0;
-  if (name) {
-    const idx = txt.indexOf(name);
-    if (idx >= 0) startIdx = idx + name.length;
-  }
-  const landmarks = [
-    "Add to basket",
-    "Add to cart",
-    "Related products",
-    "You may also like",
-    "Book now",
-  ];
-  let endIdx = txt.length;
-  for (const lm of landmarks) {
-    const i = txt.indexOf(lm, startIdx);
-    if (i >= 0 && i < endIdx) endIdx = i;
-  }
-  if (endIdx - startIdx > 4500) endIdx = startIdx + 4500;
-  const slice = txt.slice(startIdx, endIdx).trim();
-  return slice && slice.length > 20 ? slice.slice(0, 4000) : null;
-}
-function productPath(u: string): string {
-  const m = u
-    .replace(/[?#].*$/, "")
-    .replace(/\/+$/, "")
-    .match(/\/product\/(.+)$/i);
-  return m ? m[1].toLowerCase() : "";
-}
-function parsePage(html: string, url: string) {
-  const name = extractName(html);
-  let price = null;
-  const pm = stripTags(html).match(/£\s*([\d,]+(?:\.\d{2})?)/);
-  if (pm) price = parseFloat(pm[1].replace(/,/g, ""));
-  const txt = stripTags(html);
-  let taText = null,
-    taDays = null;
-  let m = txt.match(/within\s*(\d+)\s*(?:to|[-–])\s*(\d+)\s*days/i);
-  if (m) {
-    taDays = parseInt(m[2]);
-    taText = `Results typically within ${m[1]}–${m[2]} days`;
-  } else {
-    m = txt.match(/within\s*(\d+)\s*days/i);
-    if (m) {
-      taDays = parseInt(m[1]);
-      taText = `Results typically within ${m[1]} days`;
-    }
-  }
-  if (!taText) {
-    m = txt.match(/(\d+)\s*working days/i);
-    if (m) {
-      taDays = parseInt(m[1]);
-      taText = `Results in ${m[1]} working days`;
-    }
-  }
-  const descriptionScraped = extractDescriptionScraped(html, name);
-  // Itemised markers come from the page's own `whats_included` state.
-  // Panel-only products publish panel names, not markers: bios stays empty.
-  const bios = parseRandoxWhatsIncluded(html).biomarkers;
-  const sample = deriveRandoxSample(
-    url,
-    stripTags(html),
-    extractJsonLdDescription(html),
-    name,
-    bios,
-  );
-  return { name, price, taText, taDays, sample, descriptionScraped, bios };
-}
+
 Deno.serve(
-  withInvocationLog("mhc-randox-scrape", async (req) => {
-  const u = new URL(req.url);
-  const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!supabaseUrl || !serviceRoleKey) {
-    return new Response("not configured", { status: 503 });
-  }
-  const supabase = createClient(supabaseUrl, serviceRoleKey);
-  const auth = await checkMhcSyncSecret(req, supabase, "mhc-randox-scrape");
-  if (!auth.ok) return new Response("unauthorized", { status: 401 });
-  const startedAt = new Date().toISOString();
-  const debug = u.searchParams.get("debug");
-  const dry = u.searchParams.get("dry") === "1";
-  const limit = parseInt(u.searchParams.get("limit") || "20");
-  const sitemapUrls = await getUrls();
-  const { data: exclRows } = await supabase
-    .from("provider_test_exclusions")
-    .select("product_path")
-    .eq("provider_id", PROVIDER);
-  const excludedPaths = new Set(
-    (exclRows || []).map((r) =>
-      String(r.product_path || "")
-        .toLowerCase()
-        .replace(/\/+$/, ""),
-    ),
-  );
-  const excludedUrls = sitemapUrls.filter((x) =>
-    excludedPaths.has(productPath(x)),
-  );
-  const urls = sitemapUrls.filter((x) => !excludedPaths.has(productPath(x)));
-  let offset = 0;
-  const offsetParam = u.searchParams.get("offset");
-  if (offsetParam !== null) {
-    offset = parseInt(offsetParam) || 0;
-  } else {
-    const { data: lastRun } = await supabase
-      .from("scrape_runs")
-      .select("metadata")
+  withInvocationLog(FUNCTION_NAME, async (req) => {
+    const params = new URL(req.url).searchParams;
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!supabaseUrl || !serviceRoleKey)
+      return new Response("not configured", { status: 503 });
+    const supabase = createClient(supabaseUrl, serviceRoleKey);
+    const auth = await checkMhcSyncSecret(req, supabase, FUNCTION_NAME);
+    if (!auth.ok) return new Response("unauthorized", { status: 401 });
+
+    // ?dry=1 reads everything, writes nothing and returns what a run would do.
+    const dry = params.get("dry") === "1";
+    const limit = Math.max(
+      1,
+      wholeNumber(params.get("limit")) ?? DEFAULT_LIMIT,
+    );
+    const startedAt = new Date().toISOString();
+    const stamp = startedAt;
+    const deadline = Date.now() + TIME_BUDGET_MS;
+    const outcome = new RunOutcome();
+    const review = new ReviewItems();
+
+    const { data, error: readError } = await supabase
+      .from("provider_tests")
+      .select(STORED_COLUMNS)
       .eq("provider_id", PROVIDER)
-      .eq("scraper_function", "mhc-randox-scrape")
-      .order("started_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    const meta = lastRun?.metadata || {};
-    const prevOffset = Number(meta.offset);
-    const prevLimit = Number(meta.limit);
-    if (Number.isFinite(prevOffset) && Number.isFinite(prevLimit)) {
-      offset = prevOffset + prevLimit;
-    }
-    if (offset < 0 || offset >= urls.length) offset = 0;
-  }
-  if (debug === "sitemap")
-    return new Response(
-      JSON.stringify(
-        {
-          ok: true,
-          total_product_urls: urls.length,
-          sample: urls.slice(0, 25),
-        },
-        null,
-        2,
+      .limit(1000);
+    if (readError) outcome.noSource("the stored catalogue could not be read");
+    else if (!data?.length)
+      outcome.problem({
+        message: "the stored catalogue is empty, so nothing was added",
+      });
+    const stored = (data ?? []) as unknown as StoredTest[];
+    const active = stored.filter((row) => row.is_active !== false);
+    const hidden = stored.filter((row) => row.is_active === false);
+
+    const { data: exclusions, error: exclusionError } = await supabase
+      .from("provider_test_exclusions")
+      .select("product_path")
+      .eq("provider_id", PROVIDER);
+    if (exclusionError)
+      outcome.problem({
+        message: "the exclusion list could not be read, so nothing was added",
+      });
+    const excluded = new Set(
+      ((exclusions ?? []) as Array<{ product_path: string | null }>).map(
+        ({ product_path }) =>
+          (product_path ?? "").toLowerCase().replace(/\/+$/, ""),
       ),
-      { headers: { "content-type": "application/json" } },
     );
-  // Inactive rows are loaded too, so a deactivated test is matched and left
-  // alone rather than re-inserted as a new active row.
-  const { data: allRows, error: rowsError } = await supabase
-    .from("provider_tests")
-    .select("id,test_name,url,biomarkers_list,price,is_active")
-    .eq("provider_id", PROVIDER);
-  if (rowsError || !allRows) {
-    return new Response(
-      JSON.stringify({
-        ok: false,
-        error: rowsError?.message ?? "provider_tests read returned no data",
-      }),
-      { status: 500, headers: { "content-type": "application/json" } },
-    );
-  }
-  const rows = allRows.filter((r) => r.is_active);
-  const byNorm = new Map();
-  const bySlug = new Map();
-  // Inactive first so an active row with the same slug or name wins.
-  for (const r of [...allRows].sort(
-    (a, b) => Number(a.is_active) - Number(b.is_active),
-  )) {
-    byNorm.set(norm(r.test_name), r);
-    if (r.url) bySlug.set(slugRaw(r.url), r);
-  }
-  const slice = urls.slice(offset, offset + limit);
-  const results = [];
-  const newItems = [];
-  const skippedNoNameOrPrice = [];
-  let updated = 0,
-    inserted = 0,
-    redir = 0,
-    failedWrites = 0;
-  const writeErrors: Array<Record<string, unknown>> = [];
-  for (const url of slice) {
-    let html = "";
-    let finalUrl = url;
-    try {
-      const r = await fetch(url, {
-        headers: { "User-Agent": "myhealthcheckup-sync/1.0" },
-      });
-      if (!r.ok) continue;
-      finalUrl = r.url || url;
-      html = await r.text();
-    } catch (_e) {
-      continue;
+
+    const sitemap = await productUrls();
+    if (sitemap.problem)
+      outcome.noSource(`the sitemap could not be read: ${sitemap.problem}`);
+    const urls = sitemap.urls.filter((url) => !excluded.has(productPath(url)));
+
+    let offset = wholeNumber(params.get("offset"));
+    if (offset === null) {
+      const { data: last } = await supabase
+        .from("scrape_runs")
+        .select("metadata")
+        .eq("provider_id", PROVIDER)
+        .eq("scraper_function", FUNCTION_NAME)
+        .order("started_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      const run = (last as { metadata?: Record<string, unknown> } | null)
+        ?.metadata;
+      const next = Number(run?.["offset"]) + Number(run?.["limit"]);
+      offset = Number.isSafeInteger(next) && next >= 0 ? next : 0;
+      if (urls.length > 0 && offset >= urls.length) offset = 0;
     }
-    if (slugRaw(finalUrl) !== slugRaw(url)) {
-      redir++;
-      continue;
-    }
-    const p = parsePage(html, url);
-    if (p.name && /\bvaccin/i.test(p.name)) {
-      skippedNoNameOrPrice.push({
-        url,
-        name: p.name,
-        price: p.price,
-        reason: "non_test_vaccine",
-      });
-      continue;
-    }
-    if (!p.name || !p.price || p.price <= 0) {
-      skippedNoNameOrPrice.push({ url, name: p.name, price: p.price });
-      continue;
-    }
-    const row = bySlug.get(slugRaw(url)) || byNorm.get(norm(p.name));
-    if (row && !row.is_active) {
-      skippedNoNameOrPrice.push({
-        url,
-        name: p.name,
-        price: p.price,
-        reason: "deactivated_row",
-      });
-      continue;
-    }
-    if (row) {
-      const prevPrice = Number(row.price);
-      if (prevPrice > 0 && Math.abs(p.price - prevPrice) / prevPrice > 0.5) {
-        writeErrors.push({
-          id: row.id,
-          url,
-          error: `price jump ${prevPrice} -> ${p.price}; row not written`,
-        });
+    const part = Math.floor(offset / limit) + 1;
+    const names = await loadBiomarkerNames(supabase);
+    const check = new BiomarkerComparison(review, names, part);
+    const labFacts = sharedFacts(active, LAB_COLUMNS);
+
+    const added: Array<{ test_name: string; url: string; price: number }> = [];
+    const notAdded: Array<{ url: string; title: string; reason: string }> = [];
+    const seen: Array<Record<string, unknown>> = [];
+    let written = 0;
+    let filled = 0;
+
+    // Without the exclusions or our own list, a listed or excluded product
+    // could be added by mistake.
+    const canAdd = !exclusionError && stored.length > 0;
+    const window = readError ? [] : urls.slice(offset, offset + limit);
+    if (urls.length > 0 && window.length === 0 && !readError)
+      outcome.noSource("there is no product page at this offset");
+    let reached = 0;
+    for (const url of window) {
+      if (Date.now() >= deadline) break;
+      reached++;
+      // The address decides which test this is. A name decides only when the
+      // address is new and the name is the same in full.
+      let row = active.find(
+        (test) => productPath(test.url) === productPath(url),
+      );
+      const page = await fetchPage(url, USER_AGENT);
+      const skip = (title: string, reason: string) =>
+        notAdded.push({ url, title, reason });
+      const answeredElsewhere =
+        page.status === 200 && slugOf(page.finalUrl) !== slugOf(url);
+      if (isGone(page.status) || answeredElsewhere) {
+        outcome.gone();
+        const reason = answeredElsewhere
+          ? "the address now opens another page"
+          : "the page no longer exists";
+        if (row) {
+          check.notCompared(row, reason);
+          review.add({
+            kind: "listing",
+            message: `Randox: ${reason}. ${HIDDEN_LATER}`,
+            url,
+            test_id: row.id,
+            test_name: row.test_name,
+          });
+        } else skip("", reason);
         continue;
       }
-      if (!dry) {
-        const upd: Record<string, unknown> = {
+      if (page.status !== 200) {
+        const message = unreadReason(page.status);
+        outcome.unread({
           url,
-          scrape_source_url: url,
-          url_verified: true,
-          price: p.price,
-          base_price: p.price,
-          total_expected_cost: p.price,
-          price_not_stated: false,
-          last_validated_at: new Date().toISOString(),
-        };
-        if (p.taText) {
-          upd.turnaround_days_text = p.taText;
-          upd.turnaround_days = p.taDays;
-          upd.turnaround_not_stated = false;
-          Object.assign(upd, turnaroundColumns(p.taText) ?? {});
-        }
-        if (p.sample) upd.sample_type = p.sample;
-        if (p.bios.length > 0) {
-          upd.biomarkers_list = p.bios;
-          upd.biomarker_count = p.bios.length;
-          upd.biomarkers_not_stated = false;
-        } else if (
-          !Array.isArray(row.biomarkers_list) ||
-          row.biomarkers_list.length === 0
-        ) {
-          // No itemised list published (panel-only page): flag, never invent.
-          upd.biomarkers_not_stated = true;
-        }
-        if (p.descriptionScraped) {
-          upd.description_scraped = p.descriptionScraped;
-          upd.description = p.descriptionScraped;
-          upd.description_source = "scraped_verbatim";
-          upd.description_generated_at = new Date().toISOString();
-        }
-        const { error } = await supabase
-          .from("provider_tests")
-          .update(upd)
-          .eq("id", row.id);
-        if (error) {
-          failedWrites++;
-          writeErrors.push({ id: row.id, url, error: error.message });
-        } else updated++;
-      } else {
-        updated++;
+          ...(row ? { test: row.test_name } : {}),
+          message,
+        });
+        if (row) check.notCompared(row, message);
+        continue;
       }
-    } else {
-      newItems.push({
-        test_name: p.name,
-        url,
-        price: p.price,
-        category: deriveCategory(p.name),
-        turnaround: p.taText,
-      });
-      if (!dry) {
-        const ins: Record<string, unknown> = {
-          provider_id: PROVIDER,
-          test_name: p.name,
-          url,
-          scrape_source_url: url,
-          url_verified: true,
-          price: p.price,
-          base_price: p.price,
-          total_expected_cost: p.price,
-          price_not_stated: false,
-          category: deriveCategory(p.name),
-          sample_type: p.sample,
-          biomarkers_list: p.bios.length > 0 ? p.bios : null,
-          biomarker_count: p.bios.length > 0 ? p.bios.length : null,
-          biomarkers_not_stated: p.bios.length === 0,
-          is_active: true,
-          last_validated_at: new Date().toISOString(),
-        };
-        if (p.taText) {
-          ins.turnaround_days_text = p.taText;
-          ins.turnaround_days = p.taDays;
-          ins.turnaround_not_stated = false;
-          Object.assign(ins, turnaroundColumns(p.taText) ?? {});
+      const product = readRandoxProduct(page.text);
+      row ??= product
+        ? active.find(
+            (test) =>
+              sameNameKey(test.test_name) === sameNameKey(product.name) &&
+              !urls.some(
+                (other) => productPath(other) === productPath(test.url),
+              ),
+          )
+        : undefined;
+      if (!product || product.price === null) {
+        const reason = product
+          ? "no price on the page"
+          : "no product on the page";
+        if (row) {
+          outcome.unread({ url, test: row.test_name, message: reason });
+          check.notCompared(row, reason);
         } else {
-          ins.turnaround_not_stated = true;
+          // Randox's sitemap keeps a few withdrawn products.
+          outcome.read();
+          skip(product?.name ?? "", reason);
         }
-        if (p.descriptionScraped) {
-          ins.description_scraped = p.descriptionScraped;
-          ins.description = p.descriptionScraped;
-          ins.description_source = "scraped_verbatim";
-          ins.description_generated_at = new Date().toISOString();
-        }
-        const { error } = await supabase.from("provider_tests").insert(ins);
-        if (error) {
-          failedWrites++;
-          writeErrors.push({ url, name: p.name, error: error.message });
-        } else inserted++;
+        continue;
       }
+      outcome.read();
+      const { price, inStock } = product;
+      const text = htmlToText(page.text);
+      const markers = publishedMarkers(page.text);
+      const description = parseRandoxOwnDescription(page.text);
+      const turnaround = resultTime(text);
+      const sample = deriveRandoxSample(
+        url,
+        text,
+        description,
+        product.name,
+        markers.list ? [...markers.list] : [],
+      );
+
+      if (!row) {
+        const notATest = notATestTitle(product.name);
+        // The same address, or the same name when Randox gave it a new one.
+        const off =
+          hidden.find((test) => productPath(test.url) === productPath(url)) ??
+          hidden.find(
+            (test) =>
+              productPath(test.url) !== "" &&
+              sameNameKey(test.test_name) === sameNameKey(product.name),
+          );
+        if (notATest) skip(product.name, notATest);
+        else if (off) {
+          skip(product.name, "switched off here");
+          review.add({
+            kind: "listing",
+            message: "On sale at Randox, but switched off here. It stays off.",
+            url,
+            test_id: off.id,
+            test_name: off.test_name,
+          });
+        } else if (!canAdd) skip(product.name, "nothing is added in this run");
+        else {
+          const facts: ListingFacts = {
+            name: product.name,
+            handle: slugOf(url),
+            url,
+            price,
+            inStock,
+            routes: routesOf(url),
+            fee: null,
+            sample,
+            turnaround,
+            description,
+            markers,
+            measures: "biomarkers",
+            reviewed: false,
+            sections: [
+              isHomeKit(url)
+                ? { key: "home", label: "Home tests" }
+                : { key: "clinic", label: "Clinic tests" },
+            ],
+            imageUrl: null,
+          };
+          const result = dry
+            ? null
+            : await addListing(
+                {
+                  db: supabase,
+                  providerId: PROVIDER,
+                  changedBy: FUNCTION_NAME,
+                  userAgent: USER_AGENT,
+                },
+                newListing(PROVIDER, facts, labFacts, stamp),
+              );
+          if (result && !result.added) {
+            const reason =
+              result.reason === "exists"
+                ? "a listing with this name or address already exists"
+                : result.reason === "excluded"
+                  ? "on the owner's exclusion list"
+                  : "the database refused it";
+            skip(product.name, reason);
+            if (result.reason === "failed")
+              outcome.problem({
+                test: product.name,
+                url,
+                message: `not added: ${reason}`,
+              });
+            continue;
+          }
+          added.push({ test_name: product.name, url, price });
+          if (!result) continue;
+          for (const problem of result.problems)
+            outcome.problem({ test: product.name, message: problem });
+          const about = {
+            url,
+            test_id: result.id,
+            test_name: product.name,
+          };
+          // Its picture comes from randox-kit-images.
+          const gaps = notStated(facts).filter((gap) => gap !== "picture");
+          if (gaps.length > 0)
+            review.add({
+              kind: "listing",
+              message: `Added. The provider does not state: ${gaps.join(", ")}.`,
+              ...about,
+            });
+          if (!result.category)
+            review.add({
+              kind: "category",
+              message:
+                "Added without a category, because no rule matches the provider's section.",
+              ...about,
+            });
+        }
+        continue;
+      }
+
+      const before = Number(row.price);
+      const about = { url, test_id: row.id, test_name: row.test_name };
+      if (before > 0 && Math.abs(price - before) / before > LARGE_PRICE_MOVE)
+        review.add({
+          kind: "price",
+          message: `The price moved from £${before} to £${price}.`,
+          ...about,
+        });
+      if (inStock === false)
+        review.add({
+          kind: "stock",
+          message: "The provider shows this test as sold out.",
+          ...about,
+        });
+      const columns: Record<string, unknown> = {
+        url,
+        scrape_source_url: url,
+        url_verified: true,
+        price,
+        base_price: price,
+        total_expected_cost: price,
+        price_not_stated: false,
+        last_validated_at: stamp,
+        ...collectionColumns(routesOf(url)),
+      };
+      if (isHomeKit(row.url) !== isHomeKit(url)) {
+        // The test went from the clinic to a home kit, or back. A sample the
+        // new page does not state is not stated: the old one was another kind.
+        columns["sample_type"] = null;
+        columns["collection_method"] = collectionMethod(routesOf(url), sample);
+      }
+      if (inStock !== null) columns["in_stock"] = inStock;
+      const time = turnaround ? turnaroundColumns(turnaround) : null;
+      if (time)
+        Object.assign(columns, time, {
+          turnaround_days_text: turnaround,
+          turnaround_not_stated: false,
+        });
+      if (sample) columns["sample_type"] = sample;
+      if (description)
+        Object.assign(columns, {
+          description_scraped: description,
+          description,
+          description_source: "scraped_verbatim",
+          description_generated_at: stamp,
+        });
+      const compared = check.compare(
+        {
+          id: row.id,
+          test_name: row.test_name,
+          url,
+          biomarkers_list: row.biomarkers_list,
+        },
+        markers,
+      );
+      if (compared.outcome === "fill") {
+        columns["biomarkers_list"] = compared.list;
+        columns["biomarkers_not_stated"] = false;
+        // The advertised count is never changed, only filled.
+        if (!row.biomarker_count)
+          columns["biomarker_count"] = compared.list.length;
+        filled++;
+      } else if (storedMarkers(row.biomarkers_list).length === 0)
+        columns["biomarkers_not_stated"] = true;
+      seen.push({ test_name: row.test_name, url, price, in_stock: inStock });
+      if (dry) continue;
+      const { error } = await supabase
+        .from("provider_tests")
+        .update(columns)
+        .eq("id", row.id);
+      if (error)
+        outcome.problem({
+          test: row.test_name,
+          url,
+          message: `not written: ${error.message}`,
+        });
+      else written++;
     }
-  }
-  try {
-    await supabase.from("scrape_runs").insert({
-      provider_id: PROVIDER,
-      scraper_function: "mhc-randox-scrape",
-      started_at: startedAt,
-      finished_at: new Date().toISOString(),
-      status:
-        writeErrors.length === 0
-          ? "success"
-          : failedWrites > 0 && updated + inserted === 0
-            ? "error"
-            : "partial",
-      tests_seen: slice.length,
-      tests_new: inserted,
-      tests_updated: updated,
-      tests_deactivated: 0,
-      tests_unchanged: Math.max(0, slice.length - inserted - updated - redir),
-      errors: writeErrors.slice(0, 50),
-      metadata: {
-        total_product_urls: urls.length,
-        existing_active: rows?.length || 0,
-        redirected_skipped: redir,
-        skipped_no_name_or_price: skippedNoNameOrPrice.length,
-        excluded_urls: excludedUrls,
-        offset,
-        limit,
-        dry,
-      },
+    if (reached < window.length)
+      outcome.unread({
+        message: `${window.length - reached} of ${window.length} pages were not read in time`,
+      });
+
+    const metadata = {
+      total_product_urls: urls.length,
+      existing_active: active.length,
+      excluded_urls: sitemap.urls.filter((url) =>
+        excluded.has(productPath(url)),
+      ),
+      offset,
+      // The next run starts at offset + limit, so a window that could not be
+      // read, or was cut short, is read again.
+      limit:
+        window.length === 0 ? 0 : reached < window.length ? reached : limit,
+      added,
+      not_added: notAdded.slice(0, 50),
+      biomarker_lists_filled: filled,
+      ...outcome.metadata(),
+      ...check.metadata(),
+      ...review.metadata(),
+    };
+    if (!dry) {
+      // Logging must never block the answer.
+      const { error } = await supabase.from("scrape_runs").insert({
+        provider_id: PROVIDER,
+        scraper_function: FUNCTION_NAME,
+        started_at: startedAt,
+        finished_at: new Date().toISOString(),
+        status: outcome.status,
+        tests_seen: seen.length + added.length,
+        tests_new: added.length,
+        tests_updated: written,
+        tests_deactivated: 0,
+        tests_unchanged: Math.max(0, seen.length - written),
+        errors: outcome.errors,
+        metadata,
+      });
+      if (error) console.error(`[${FUNCTION_NAME}] run log write failed`);
+    }
+    return json({
+      ok: outcome.status !== "error",
+      provider: PROVIDER,
+      dry,
+      status: outcome.status,
+      errors: outcome.errors,
+      written,
+      ...metadata,
+      tests: seen,
     });
-  } catch (_e) {
-    /* logging must never block the scrape response */
-  }
-  return new Response(
-    JSON.stringify(
-      {
-        ok: true,
-        provider: PROVIDER,
-        dry,
-        total_product_urls: urls.length,
-        existing_active: rows?.length || 0,
-        processed: slice.length,
-        offset,
-        limit,
-        excluded_urls: excludedUrls,
-        updated,
-        inserted,
-        new_count: newItems.length,
-        redirected_skipped: redir,
-        skipped_no_name_or_price: skippedNoNameOrPrice.slice(0, 10),
-        new_items: newItems.slice(0, 30),
-      },
-      null,
-      2,
-    ),
-    { headers: { "content-type": "application/json" } },
-  );
   }),
 );

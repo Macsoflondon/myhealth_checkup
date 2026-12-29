@@ -1,6 +1,6 @@
 /**
- * Fetches the heavy prose fields (provider description, biomarker list,
- * collection options) for a small set of tests that are actually rendered.
+ * Fetches the heavy prose fields (provider description and biomarker list)
+ * for a small set of tests that are actually rendered.
  *
  * Pool queries deliberately omit these columns — a few hundred provider
  * descriptions is close to a megabyte of payload for a handful of visible
@@ -21,7 +21,6 @@ const NO_DETAILS: TestDetailsMap = {};
 export interface TestDetails {
   description: string | null;
   biomarkersList: unknown;
-  collectionOptions: unknown;
 }
 
 export type TestDetailsMap = Record<string, TestDetails>;
@@ -42,7 +41,7 @@ export function testDetailsQueryOptions(ids: readonly string[]) {
       const load = async (): Promise<TestDetailsMap> => {
         const { data: rows, error } = await supabase
           .from("provider_tests")
-          .select("id, description, biomarkers_list, collection_options")
+          .select("id, description, biomarkers_list")
           .in("id", sortedIds);
         if (error) throw error;
 
@@ -52,7 +51,6 @@ export function testDetailsQueryOptions(ids: readonly string[]) {
             description:
               typeof row.description === "string" ? row.description : null,
             biomarkersList: row.biomarkers_list ?? null,
-            collectionOptions: row.collection_options ?? null,
           };
         }
         return map;

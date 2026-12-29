@@ -11,7 +11,7 @@ import {
   isLolaTestProduct,
   lolaTurnaround,
 } from "../../../supabase/functions/_shared/scrape/lola-catalogue";
-import { deriveCollectionVariants } from "@/lib/collectionVariants";
+import { collectionRoutes } from "@/lib/collection-routes";
 import { displayBiomarkerCount } from "@/lib/resolve-test-fields";
 import { PROVIDER_TURNAROUND_TIMES } from "@/constants/providers";
 import { detailedProviders } from "@/data/compare/detailedProviders";
@@ -149,25 +149,22 @@ describe("Lola price model", () => {
           Number(home.price),
         );
       expect(model.clinic_phlebotomy_cost).toBeGreaterThan(0);
-      const routes = deriveCollectionVariants({
-        id: handle,
-        ...model,
-        collection_route_pricing: {
-          home_kit: { fee: 0, feeLabel: null, total: model.price },
-          clinic: {
-            fee: model.clinic_phlebotomy_cost,
-            feeLabel: null,
-            total: model.total_expected_cost,
-          },
-        },
-        sample_type: lolaSampleType(model),
-      });
-      const venous = routes.find((v) => v.route === "venous")!;
-      expect(venous.basePrice).toBe(model.price);
-      expect(venous.total).toBe(model.total_expected_cost);
-      expect(venous.secondary?.total).toBe(Number(home!.price));
-      expect(routes.some((v) => v.route === "home_kit")).toBe(
-        model.home_kit_available,
+      const total = (route: string) =>
+        collectionRoutes(
+          { ...model, provider_id: handle, sample_type: "venous" },
+          [
+            {
+              provider_id: handle,
+              route: "home_kit",
+              fee_type: "none",
+              fee_amount: null,
+            },
+          ],
+        ).find((offer) => offer.route === route)?.total;
+      expect(total("clinic")).toBe(clinic ? Number(clinic.price) : undefined);
+      expect(total("home_visit")).toBe(home ? Number(home.price) : undefined);
+      expect(total("home_kit")).toBe(
+        model.home_kit_available ? model.price : undefined,
       );
     },
   );

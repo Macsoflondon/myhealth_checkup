@@ -2,46 +2,42 @@
  * Single source of truth for prices, fees and totals shown on the site.
  *
  * Consumers keep their own provider_tests query for non-price metadata and
- * take every price field from the unified_provider_tests view, which applies
- * provider_collection_fee_rules. The view's `id` is provider_tests.id, so the
- * two map 1:1.
+ * take every price field from the unified_provider_tests view, whose `id` is
+ * provider_tests.id. The view holds the cheapest collection route. The other
+ * routes are worked out here from the provider's fee rules and the test's own
+ * cost columns, so no other file reads those.
  */
 import type { QueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import type { CollectionFeeType } from "@/lib/comparisonFormat";
 import {
-  formatCollectionFee,
-  type CollectionFeeType,
-} from "@/lib/comparisonFormat";
+  collectionRoutes,
+  type CollectionFeeRule,
+  type FeeRuleRoute,
+  type RouteOffer,
+} from "@/lib/collection-routes";
 
 export const VIEW_PRICING_COLUMNS =
-  "id, provider_id, sample_type, home_kit_available, clinic_visit_available, price, collection_fee_type, collection_fee_amount, collection_fee_note, clinical_review_type, clinical_review_fee, total_expected_cost, price_checked_at";
+  "id, provider_id, is_addon, sample_type, sample_type_raw, home_kit_available, clinic_visit_available, price, collection_fee_type, collection_fee_amount, collection_fee_note, clinical_review_type, clinical_review_fee, total_expected_cost, price_checked_at";
+
+/** What the test's own row says about each route. */
+export const ROUTE_COST_COLUMNS =
+  "id, collection_fee_type, collection_fee, clinic_phlebotomy_cost, home_phlebotomy_option, home_phlebotomy_cost";
 
 const IN_CHUNK = 200;
 
-export interface RoutePricing {
-  fee: number;
-  feeLabel: string | null;
-  total: number;
-}
-
-export interface CollectionFeeRule {
-  provider_id: string;
-  route: "any" | "home_kit" | "clinic_only";
-  fee_type: CollectionFeeType;
-  fee_amount: number | null;
-}
-
 export interface ViewPricing {
   id: string;
+  /** The provider's price for the test alone. */
   price: number | null;
   collection_fee_type: CollectionFeeType | null;
   collection_fee_amount: number | null;
   collection_fee_note: string | null;
+  /** The whole test with its cheapest route. */
   total_expected_cost: number | null;
   price_checked_at: string | null;
-  collection_route_pricing?: Partial<
-    Record<"home_kit" | "clinic", RoutePricing>
-  >;
+  /** Every route the provider sells, cheapest first, each with its own total. */
+  collection_routes: RouteOffer[];
 }
 
 export type ViewPricingFields = Omit<ViewPricing, "id">;
@@ -54,6 +50,14 @@ const FEE_TYPES: readonly CollectionFeeType[] = [
   "self_arranged",
 ];
 
+const RULE_ROUTES: readonly FeeRuleRoute[] = [
+  "any",
+  "home_kit",
+  "clinic_only",
+  "home_visit",
+  "own_draw",
+];
+
 const toNum = (v: unknown): number | null => {
   if (typeof v === "number" && Number.isFinite(v)) return v;
   if (typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v)))
@@ -61,145 +65,124 @@ const toNum = (v: unknown): number | null => {
   return null;
 };
 
-const toFeeType = (v: unknown): CollectionFeeType | null =>
-  typeof v === "string" && (FEE_TYPES as readonly string[]).includes(v)
-    ? (v as CollectionFeeType)
-    : null;
+const toText = (v: unknown): string | null =>
+  typeof v === "string" ? v : null;
 
-export function toViewPricing(
+const toFlag = (v: unknown): boolean | null =>
+  typeof v === "boolean" ? v : null;
+
+const toFeeType = (v: unknown): CollectionFeeType | null =>
+  FEE_TYPES.find((type) => type === v) ?? null;
+
+export function toFeeRule(
   row: Record<string, unknown>,
-  rules: readonly CollectionFeeRule[] = [],
-): ViewPricing {
-  const price = toNum(row.price);
-  const selectedRoute = row.home_kit_available === true ? "home_kit" : "clinic";
-  const selectedFee =
-    viewCollectionFee({
-      collection_fee_type: toFeeType(row.collection_fee_type),
-      collection_fee_amount: toNum(row.collection_fee_amount),
-    }) ?? 0;
-  const reviewFee =
-    typeof row.clinical_review_type === "string" &&
-    !["optional", "not_included", "not_available"].includes(
-      row.clinical_review_type,
-    )
-      ? (toNum(row.clinical_review_fee) ?? 0)
-      : 0;
-  const routes: ViewPricing["collection_route_pricing"] = {};
-  for (const route of ["home_kit", "clinic"] as const) {
-    const available =
-      route === "home_kit"
-        ? row.home_kit_available
-        : row.clinic_visit_available;
-    if (available !== true || price == null) continue;
-    if (route === selectedRoute) {
-      routes[route] = {
-        fee: selectedFee,
-        feeLabel: viewFeeLabel({
-          collection_fee_type: toFeeType(row.collection_fee_type),
-          collection_fee_amount: toNum(row.collection_fee_amount),
-        }),
-        total:
-          toNum(row.total_expected_cost) ?? price + selectedFee + reviewFee,
-      };
-      continue;
-    }
-    // The view exposes its cheapest route only. Resolve an additional blood
-    // route from the same public rules, never from stale scraper fee columns.
-    if (
-      row.sample_type != null &&
-      !["venous", "finger_prick", "capillary", "multiple"].includes(
-        String(row.sample_type),
-      )
-    )
-      continue;
-    const providerRules = rules.filter(
-      (rule) => rule.provider_id === row.provider_id,
-    );
-    const rule =
-      providerRules.find(
-        (entry) =>
-          entry.route === (route === "clinic" ? "clinic_only" : "home_kit"),
-      ) ?? providerRules.find((entry) => entry.route === "any");
-    if (!rule) continue;
-    const fee =
-      viewCollectionFee({
-        collection_fee_type: rule.fee_type,
-        collection_fee_amount: rule.fee_amount,
-      }) ?? 0;
-    routes[route] = {
-      fee,
-      feeLabel: viewFeeLabel({
-        collection_fee_type: rule.fee_type,
-        collection_fee_amount: rule.fee_amount,
-      }),
-      total: Math.round((price + fee + reviewFee) * 100) / 100,
-    };
-  }
+): CollectionFeeRule | null {
+  const route = RULE_ROUTES.find((known) => known === row.route);
+  const feeType = toFeeType(row.fee_type);
+  if (!route || !feeType || typeof row.provider_id !== "string") return null;
   return {
-    id: String(row.id ?? ""),
-    price: toNum(row.price),
-    collection_fee_type: toFeeType(row.collection_fee_type),
-    collection_fee_amount: toNum(row.collection_fee_amount),
-    collection_fee_note:
-      typeof row.collection_fee_note === "string"
-        ? row.collection_fee_note
-        : null,
-    total_expected_cost: toNum(row.total_expected_cost),
-    price_checked_at:
-      typeof row.price_checked_at === "string" ? row.price_checked_at : null,
-    collection_route_pricing: routes,
+    provider_id: row.provider_id,
+    route,
+    fee_type: feeType,
+    fee_amount: toNum(row.fee_amount),
   };
 }
 
-/** One request per 200 ids; returns view pricing keyed by provider_tests.id. */
+/** One test's prices, from its view row, its own cost columns and the rules. */
+export function toViewPricing(
+  row: Record<string, unknown>,
+  costs: Record<string, unknown> | undefined,
+  rules: readonly CollectionFeeRule[],
+): ViewPricing {
+  const price = toNum(row.price);
+  return {
+    id: String(row.id ?? ""),
+    price,
+    collection_fee_type: toFeeType(row.collection_fee_type),
+    collection_fee_amount: toNum(row.collection_fee_amount),
+    collection_fee_note: toText(row.collection_fee_note),
+    total_expected_cost: toNum(row.total_expected_cost),
+    price_checked_at: toText(row.price_checked_at),
+    collection_routes: collectionRoutes(
+      {
+        provider_id: toText(row.provider_id),
+        is_addon: toFlag(row.is_addon),
+        price,
+        sample_type: toText(row.sample_type),
+        sample_type_raw: toText(row.sample_type_raw),
+        home_kit_available: toFlag(row.home_kit_available),
+        clinic_visit_available: toFlag(row.clinic_visit_available),
+        clinical_review_type: toText(row.clinical_review_type),
+        clinical_review_fee: toNum(row.clinical_review_fee),
+        own_fee_type: toFeeType(costs?.collection_fee_type),
+        collection_fee: toNum(costs?.collection_fee),
+        clinic_phlebotomy_cost: toNum(costs?.clinic_phlebotomy_cost),
+        home_phlebotomy_option: toFlag(costs?.home_phlebotomy_option),
+        home_phlebotomy_cost: toNum(costs?.home_phlebotomy_cost),
+      },
+      rules,
+    ),
+  };
+}
+
+type Rows = Record<string, unknown>[];
+
+async function fetchFeeRules(): Promise<CollectionFeeRule[]> {
+  const { data, error } = await supabase
+    .from("provider_collection_fee_rules")
+    .select("provider_id, route, fee_type, fee_amount");
+  if (error) throw error;
+  return (data ?? []).flatMap((row) => toFeeRule(row) ?? []);
+}
+
+async function fetchChunk(
+  ids: string[],
+): Promise<{ priced: Rows; costs: Rows }> {
+  const [priced, costs] = await Promise.all([
+    supabase
+      .from("unified_provider_tests")
+      .select(VIEW_PRICING_COLUMNS)
+      .in("id", ids),
+    supabase.from("provider_tests").select(ROUTE_COST_COLUMNS).in("id", ids),
+  ]);
+  if (priced.error) throw priced.error;
+  if (costs.error) throw costs.error;
+  return {
+    priced: (priced.data ?? []) as unknown as Rows,
+    costs: (costs.data ?? []) as unknown as Rows,
+  };
+}
+
+/** Rows with every price field from the view. Rows it does not list are dropped. */
+export async function priceRows<T extends { id: unknown }>(
+  rows: readonly T[],
+): Promise<Array<T & ViewPricingFields>> {
+  return mergeActiveRows(
+    rows,
+    await fetchViewPricing(rows.map((row) => String(row.id ?? ""))),
+  );
+}
+
+/** View pricing keyed by provider_tests.id, read in batches of 200 ids. */
 export async function fetchViewPricing(
   ids: readonly string[],
 ): Promise<Map<string, ViewPricing>> {
   const unique = Array.from(new Set(ids.filter(Boolean)));
   const out = new Map<string, ViewPricing>();
-  const rawRows: Record<string, unknown>[] = [];
-  for (let i = 0; i < unique.length; i += IN_CHUNK) {
-    const chunk = unique.slice(i, i + IN_CHUNK);
-    const { data, error } = await supabase
-      .from("unified_provider_tests")
-      .select(VIEW_PRICING_COLUMNS)
-      .in("id", chunk);
-    if (error) throw error;
-    rawRows.push(...((data ?? []) as unknown as Record<string, unknown>[]));
-  }
-  const providers = Array.from(
-    new Set(
-      rawRows
-        .filter(
-          (row) =>
-            row.home_kit_available === true &&
-            row.clinic_visit_available === true,
-        )
-        .map((row) => String(row.provider_id)),
-    ),
-  );
-  const rules: CollectionFeeRule[] = [];
-  if (providers.length > 0) {
-    const { data, error } = await supabase
-      .from("provider_collection_fee_rules")
-      .select("provider_id, route, fee_type, fee_amount")
-      .in("provider_id", providers);
-    if (error) throw error;
-    for (const row of data ?? []) {
-      const feeType = toFeeType(row.fee_type);
-      if (!feeType || !["any", "home_kit", "clinic_only"].includes(row.route))
-        continue;
-      rules.push({
-        provider_id: row.provider_id,
-        route: row.route as CollectionFeeRule["route"],
-        fee_type: feeType,
-        fee_amount: toNum(row.fee_amount),
-      });
+  if (unique.length === 0) return out;
+  const batches: string[][] = [];
+  for (let i = 0; i < unique.length; i += IN_CHUNK)
+    batches.push(unique.slice(i, i + IN_CHUNK));
+  const [rules, ...chunks] = await Promise.all([
+    fetchFeeRules(),
+    ...batches.map(fetchChunk),
+  ]);
+  for (const { priced, costs } of chunks) {
+    const costById = new Map(costs.map((row) => [String(row.id), row]));
+    for (const row of priced) {
+      const p = toViewPricing(row, costById.get(String(row.id)), rules);
+      out.set(p.id, p);
     }
-  }
-  for (const raw of rawRows) {
-    const p = toViewPricing(raw, rules);
-    out.set(p.id, p);
   }
   return out;
 }
@@ -231,35 +214,26 @@ export async function loadViewPricing(
 
 /**
  * Overwrite only the price fields on `row`. With no view entry the row keeps
- * its bare price and carries no fee and no total, so nothing built from
- * provider_tests fee columns can be shown.
+ * its bare price and carries no fee, no total and no route, so nothing built
+ * from provider_tests fee columns can be shown.
  */
 export function mergeViewPricing<T extends object>(
   row: T,
   pricing: ViewPricing | undefined,
 ): T & ViewPricingFields {
   if (pricing) {
-    return {
-      ...row,
-      price: pricing.price,
-      collection_fee_type: pricing.collection_fee_type,
-      collection_fee_amount: pricing.collection_fee_amount,
-      collection_fee_note: pricing.collection_fee_note,
-      total_expected_cost: pricing.total_expected_cost,
-      price_checked_at: pricing.price_checked_at,
-      collection_route_pricing: pricing.collection_route_pricing,
-    };
+    const { id: _id, ...fields } = pricing;
+    return { ...row, ...fields };
   }
-  const bare = toNum((row as { price?: unknown }).price);
   return {
     ...row,
-    price: bare,
+    price: toNum((row as { price?: unknown }).price),
     collection_fee_type: null,
     collection_fee_amount: null,
     collection_fee_note: null,
     total_expected_cost: null,
     price_checked_at: null,
-    collection_route_pricing: {},
+    collection_routes: [],
   };
 }
 
@@ -277,25 +251,4 @@ export function mergeActiveRows<T extends { id: unknown }>(
     if (p) out.push(mergeViewPricing(row, p));
   }
   return out;
-}
-
-/** Mandatory collection charge only; the total can also contain clinical review. */
-export function viewCollectionFee(p: {
-  collection_fee_type?: CollectionFeeType | null;
-  collection_fee_amount?: number | null;
-}): number | null {
-  if (!p.collection_fee_type) return null;
-  if (p.collection_fee_type !== "fixed" && p.collection_fee_type !== "from")
-    return 0;
-  return toNum(p.collection_fee_amount);
-}
-
-/** Collection fee label matching the comparison table, or null when there is none. */
-export function viewFeeLabel(p: {
-  collection_fee_type?: CollectionFeeType | null;
-  collection_fee_amount?: number | null;
-}): string | null {
-  if (!p.collection_fee_type || p.collection_fee_type === "none") return null;
-  return formatCollectionFee(p.collection_fee_type, p.collection_fee_amount)
-    .label;
 }

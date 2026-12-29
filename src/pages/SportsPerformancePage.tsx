@@ -40,7 +40,6 @@ const SportsPerformancePage = () => (
       { label: "Home", href: "/" },
       { label: "Sports-fitness health" },
     ]}
-    compareUrl="/compare?category=sports-performance"
   />
 );
 

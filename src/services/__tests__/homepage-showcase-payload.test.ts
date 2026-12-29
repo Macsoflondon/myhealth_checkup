@@ -42,6 +42,10 @@ vi.mock("@/integrations/supabase/client", () => ({
     },
   },
 }));
+vi.mock("@/lib/viewPricing", () => ({
+  priceRows: async (rows: object[]) =>
+    rows.map((row) => ({ ...row, collection_routes: [] })),
+}));
 import { getHomepageShowcaseTests } from "../homepage-test-showcase";
 
 describe("homepage showcase projection", () => {

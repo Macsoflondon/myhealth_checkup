@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { homepageShowcaseQueryOptions } from "@/services/homepage-test-showcase";
 import type { PopularTest } from "@/hooks/usePopularTestsFromDatabase";
-import type { CollectionFeeType } from "@/lib/comparisonFormat";
 import { selectHomepageTestSections } from "@/lib/homepage-provider-selection";
 
 export function useHomepagePopularShowcase() {
@@ -14,6 +13,7 @@ export function useHomepagePopularShowcase() {
         provider_id: test.provider_id,
         provider_name: test.provider_name ?? test.provider_id,
         price: test.price ?? 0,
+        collection_routes: test.collection_routes,
         category: test.category ?? "",
         biomarker_count: test.biomarker_count ?? 0,
         turnaround_time: test.turnaround_days_text ?? "",
@@ -24,10 +24,6 @@ export function useHomepagePopularShowcase() {
         url_verified: test.url_verified,
         markers: [],
         image_url: test.image_url ?? undefined,
-        total_expected_cost: test.total_expected_cost,
-        collection_fee_type:
-          test.collection_fee_type as CollectionFeeType | null,
-        collection_fee_amount: test.collection_fee_amount,
         is_popular: test.is_popular ?? undefined,
         popularity_rank: test.popularity_rank ?? undefined,
         is_addon: test.is_addon ?? undefined,

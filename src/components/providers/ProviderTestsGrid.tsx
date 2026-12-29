@@ -6,11 +6,10 @@ import { UnifiedTestCard } from "@/components/cards/UnifiedTestCard";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getBranding } from "@/data/providerBranding";
-import { hasStartingPrice } from "@/hooks/usePopularTestsFromDatabase";
 import { toUnifiedCardProps } from "@/lib/unifiedCardAdapter";
 import type { ProviderTestCardData } from "@/components/providers/ProviderTestCard";
 import { isJunkTestName } from "@/utils/is-junk-test-name";
-import { deriveCollectionVariants } from "@/lib/collectionVariants";
+import { testListings } from "@/lib/collectionVariants";
 
 const PROVIDER_ID_DB_MAP: Record<string, string> = {
   "randox-health": "randox",
@@ -117,14 +116,7 @@ export const ProviderTestsGrid = ({
             image_url: t.image_url ?? null,
             biomarkers_list: t.biomarkers_list ?? null,
             turnaround_days_text: t.turnaround_days_text ?? null,
-            base_price: t.base_price ?? null,
-            collection_options: t.collection_options ?? null,
-            total_expected_cost: t.total_expected_cost ?? null,
-            collection_fee_type: t.collection_fee_type ?? null,
-            collection_fee_amount: t.collection_fee_amount ?? null,
-            collection_route_pricing: t.collection_route_pricing,
-            home_phlebotomy_cost: t.home_phlebotomy_cost ?? null,
-            price_from: hasStartingPrice(t),
+            collection_routes: t.collection_routes,
             categoryColor: branding?.primary || "#e70d69",
             is_addon: t.is_addon ?? false,
             lab_ukas_accredited: t.lab_ukas_accredited ?? null,
@@ -135,31 +127,16 @@ export const ProviderTestsGrid = ({
             preparation_notes: t.preparation_notes ?? null,
             test_limitations: t.test_limitations ?? null,
           };
-          // One listing per collection route, so kit and professional-draw
-          // prices are never mixed on the same card.
-          const variants = deriveCollectionVariants({
-            id: String(t.id),
-            price: t.price ?? null,
-            base_price: t.base_price ?? null,
-            sample_type: t.sample_type ?? null,
-            collection_method: t.collection_method ?? null,
-            home_kit_available: t.home_kit_available ?? null,
-            clinic_visit_available: t.clinic_visit_available ?? null,
-            total_expected_cost: t.total_expected_cost ?? null,
-            collection_fee_type: t.collection_fee_type ?? null,
-            collection_fee_amount: t.collection_fee_amount ?? null,
-            collection_route_pricing: t.collection_route_pricing,
-            home_phlebotomy_cost: t.home_phlebotomy_cost ?? null,
-          });
-          const single = variants.length === 1 && variants[0].fee <= 0;
-          return variants.map((variant) => (
+          // One card for the kit and one for the blood draw, so their prices
+          // are never mixed.
+          return testListings(t.id, t.collection_routes).map((listing) => (
             <UnifiedTestCard
-              key={variant.variantId}
-              routeVariant={single ? null : variant}
+              key={listing.listingId}
               {...toUnifiedCardProps(card, {
                 provider: providerDisplayName,
                 ctaLabel: t.url ? "View test" : "Compare",
               })}
+              routes={listing.routes}
             />
           ));
         })}

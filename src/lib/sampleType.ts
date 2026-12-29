@@ -17,7 +17,10 @@ export type SampleToken =
   | "urine"
   | "urine_or_swab"
   | "buccal_swab"
-  | "multiple";
+  | "swab"
+  | "semen"
+  | "multiple"
+  | "other";
 
 export interface SampleTypeInfo {
   token: SampleToken | null;
@@ -41,6 +44,7 @@ const HOME: ReadonlySet<SampleToken> = new Set([
   "urine",
   "urine_or_swab",
   "buccal_swab",
+  "swab",
 ]);
 
 const TOKENS: ReadonlySet<string> = new Set([
@@ -53,7 +57,10 @@ const TOKENS: ReadonlySet<string> = new Set([
   "urine",
   "urine_or_swab",
   "buccal_swab",
+  "swab",
+  "semen",
   "multiple",
+  "other",
 ]);
 
 function tokenFor(raw: string): SampleToken | null {
@@ -67,12 +74,13 @@ function tokenFor(raw: string): SampleToken | null {
   if (/finger/.test(s)) return hasVenous ? "multiple" : "finger_prick";
   if (hasVenous) return "venous";
   if (/nail/.test(s)) return "nail";
+  if (/semen|sperm/.test(s)) return "semen";
   if (/stool|faec|fec/.test(s)) return "stool";
   if (/cheek|buccal/.test(s)) return "buccal_swab";
   if (/saliva/.test(s)) return "saliva";
   if (/urine/.test(s) && /swab/.test(s)) return "urine_or_swab";
   if (/urine/.test(s)) return "urine";
-  if (/swab/.test(s)) return "urine_or_swab";
+  if (/swab/.test(s)) return "swab";
   return null;
 }
 
@@ -86,7 +94,10 @@ const LABELS: Record<SampleToken, string> = {
   urine: "Urine",
   urine_or_swab: "Urine or swab",
   buccal_swab: "Cheek swab",
+  swab: "Swab",
+  semen: "Semen sample",
   multiple: "Multiple sample types",
+  other: "Another type of sample",
 };
 
 /** Short form for the home-kit route label, e.g. "At-home kit (saliva)". */
@@ -99,6 +110,8 @@ const KIT_LABELS: Partial<Record<SampleToken, string>> = {
   urine: "urine",
   urine_or_swab: "urine or swab",
   buccal_swab: "cheek swab",
+  swab: "swab",
+  semen: "semen sample",
 };
 
 export function describeSampleType(

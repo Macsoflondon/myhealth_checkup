@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * Audit every provider's active tests against the live taxonomy.
- * Fails (exit 1) if any active product is orphaned (no category mapping)
- * or if a provider has more than 60% of its catalogue stuck on
- * `general-health` only — a signal that aliases need tightening.
+ * Checks every provider's listed tests against the category pages.
+ * Fails (exit 1) if a listed test has no category, or if more than 60% of a
+ * provider's tests sit on general health: a sign that its sections are not
+ * being placed.
  *
  * Usage:  node scripts/audit-provider-taxonomy.mjs
  *
@@ -24,79 +24,69 @@ if (!url || !key) {
 
 const sb = createClient(url, key, { auth: { persistSession: false } });
 const GENERAL_THRESHOLD = 0.6;
+const PAGE = 1000;
 
-const { data: cats, error: cErr } = await sb
-  .from("categories")
-  .select("id,slug");
-if (cErr) throw cErr;
-const generalId = cats.find((c) => c.slug === "general-health")?.id;
-
-const { data: tests, error: tErr } = await sb
-  .from("provider_tests")
-  .select("id,provider_id,test_name,category_ids,is_active")
-  .eq("is_active", true)
-  .limit(5000);
-if (tErr) throw tErr;
-
-const byProvider = new Map();
-const orphans = [];
-
-for (const t of tests) {
-  const cats = t.category_ids ?? [];
-  const slot = byProvider.get(t.provider_id) ?? {
-    active: 0,
-    orphan: 0,
-    onlyGeneral: 0,
-    multi: 0,
-  };
-  slot.active++;
-  if (cats.length === 0) {
-    slot.orphan++;
-    orphans.push(t);
-  } else if (cats.length === 1 && cats[0] === generalId) {
-    slot.onlyGeneral++;
-  } else {
-    slot.multi++;
-  }
-  byProvider.set(t.provider_id, slot);
+const tests = [];
+for (let from = 0; ; from += PAGE) {
+  const { data, error } = await sb
+    .from("provider_tests")
+    .select("id,provider_id,test_name,canonical_category")
+    .eq("is_active", true)
+    .order("id")
+    .range(from, from + PAGE - 1);
+  if (error) throw error;
+  tests.push(...data);
+  if (data.length < PAGE) break;
 }
 
-let fail = false;
+const byProvider = new Map();
+const unplaced = [];
+for (const test of tests) {
+  const row = byProvider.get(test.provider_id) ?? {
+    listed: 0,
+    unplaced: 0,
+    general: 0,
+  };
+  row.listed++;
+  if (!test.canonical_category) {
+    row.unplaced++;
+    unplaced.push(test);
+  } else if (test.canonical_category === "general-health") row.general++;
+  byProvider.set(test.provider_id, row);
+}
+
+let failed = tests.length === 0;
 console.log(
-  `\nProvider taxonomy audit (${tests.length} active tests across ${byProvider.size} providers)\n`,
+  `\nCategory audit (${tests.length} listed tests, ${byProvider.size} providers)\n`,
 );
 console.log(
   "provider".padEnd(28),
-  "active".padStart(7),
-  "orphan".padStart(7),
-  "general-only".padStart(13),
-  "specific".padStart(9),
+  "listed".padStart(7),
+  "no category".padStart(12),
+  "general health".padStart(15),
 );
-for (const [p, s] of [...byProvider.entries()].sort()) {
-  const generalRatio = s.onlyGeneral / s.active;
-  const flag = s.orphan > 0 || generalRatio > GENERAL_THRESHOLD ? " ✗" : "";
-  if (s.orphan > 0 || generalRatio > GENERAL_THRESHOLD) fail = true;
+for (const [provider, row] of [...byProvider.entries()].sort()) {
+  const bad = row.unplaced > 0 || row.general / row.listed > GENERAL_THRESHOLD;
+  failed ||= bad;
   console.log(
-    p.padEnd(28),
-    String(s.active).padStart(7),
-    String(s.orphan).padStart(7),
-    String(s.onlyGeneral).padStart(13),
-    String(s.multi).padStart(9),
-    flag,
+    provider.padEnd(28),
+    String(row.listed).padStart(7),
+    String(row.unplaced).padStart(12),
+    String(row.general).padStart(15),
+    bad ? " ✗" : "",
   );
 }
 
-if (orphans.length) {
-  console.log(`\nOrphan products (${orphans.length}):`);
-  for (const o of orphans.slice(0, 25)) {
-    console.log(`  - [${o.provider_id}] ${o.test_name} (${o.id})`);
-  }
-  if (orphans.length > 25) console.log(`  …and ${orphans.length - 25} more`);
+if (unplaced.length) {
+  console.log(`\nTests with no category (${unplaced.length}):`);
+  for (const test of unplaced.slice(0, 25))
+    console.log(`  - [${test.provider_id}] ${test.test_name} (${test.id})`);
+  if (unplaced.length > 25) console.log(`  …and ${unplaced.length - 25} more`);
 }
 
 console.log(
-  fail
-    ? "\n✗ Audit failed — fix orphans or tighten aliases.\n"
-    : "\n✓ All providers cleanly mapped into the taxonomy.\n",
+  failed
+    ? "\n✗ Audit failed. Place the tests in Crux Control, Audit centre, Category normaliser.\n"
+    : "\n✓ Every listed test is on a category page.\n",
 );
-process.exit(fail ? 1 : 0);
+process.exit(failed ? 1 : 0);

@@ -9,6 +9,7 @@ const listed: CompareTestData = {
   name: "Full blood count",
   provider: "Medichecks",
   providerLogo: "",
+  collection_routes: null,
   price: 59,
   category: "Full Blood Count",
   description: "",
@@ -25,7 +26,10 @@ const placeholder: CompareTestData = {
 };
 
 vi.mock("@/lib/router-compat", () => ({
-  useSearchParams: () => [new URLSearchParams("panel=full-blood-count"), vi.fn()],
+  useSearchParams: () => [
+    new URLSearchParams("panel=full-blood-count"),
+    vi.fn(),
+  ],
 }));
 vi.mock("@/services/CompareService", () => ({
   CompareService: {
@@ -38,7 +42,9 @@ import { compareStore } from "@/stores/compareStore";
 import { useCompareUrlSync } from "@/hooks/useCompareUrlSync";
 
 const wrapper = ({ children }: { children: ReactNode }) => (
-  <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+  <QueryClientProvider client={new QueryClient()}>
+    {children}
+  </QueryClientProvider>
 );
 
 describe("compare panel view", () => {

@@ -5,10 +5,15 @@ import { canBookDirect } from "@/lib/booking-link-state";
 import { PROVIDER_LOGOS } from "@/constants/providers";
 import {
   COLLECTION_METHOD_LABELS,
-  formatCollectionFee,
   formatClinicalReview,
-  computeTotalExpectedCost,
+  formatFeeAmount,
 } from "@/lib/comparisonFormat";
+import {
+  otherRoutes,
+  priceHeadline,
+  routePriceText,
+  routeSummary,
+} from "@/lib/collection-routes";
 import { describeBiomarkers, parseCollection } from "@/lib/resolve-test-fields";
 import {
   Tooltip,
@@ -49,7 +54,7 @@ const SORT_OPTIONS: ReadonlyArray<{
   label: string;
   phrase: string;
 }> = [
-  { key: "cost", label: "All-in cost", phrase: "all-in cost" },
+  { key: "cost", label: "Lowest price", phrase: "lowest price" },
   { key: "biomarkers", label: "Biomarkers", phrase: "biomarker count" },
   { key: "speed", label: "Fastest results", phrase: "fastest results" },
   { key: "sample", label: "Sample method", phrase: "sample method" },
@@ -60,15 +65,9 @@ const formatPrice = (price: number): string =>
 
 const Dash = () => <span className="text-[#94a3b8]">—</span>;
 
-/** Total expected cost. A real price is always present, so the fallback is type narrowing. */
-const allInCost = (t: CompareTestData): number =>
-  computeTotalExpectedCost(
-    t.price,
-    t.collectionFeeType,
-    t.collectionFeeAmount,
-    t.clinicalReviewType,
-    t.clinicalReviewFee,
-  ) ?? t.price;
+/** The price of the cheapest collection route, which is the one shown first. */
+const lowestPrice = (t: CompareTestData): number =>
+  priceHeadline(t).amount ?? Infinity;
 
 const biomarkerInfo = (t: CompareTestData) =>
   describeBiomarkers({
@@ -80,6 +79,9 @@ const biomarkerCount = (t: CompareTestData): number | null =>
   biomarkerInfo(t).count ?? t.biomarkerCount ?? null;
 
 const sampleLabel = (t: CompareTestData): string | null => {
+  if (t.is_addon) return "Same sample as the main test";
+  const routes = routeSummary(t.collection_routes);
+  if (routes) return routes;
   if (t.collectionMethod) return COLLECTION_METHOD_LABELS[t.collectionMethod];
   const parsed = parseCollection(t.features?.collection || "");
   return parsed.label && parsed.label !== "—" ? parsed.label : null;
@@ -162,25 +164,56 @@ const NotedPill = ({
   );
 };
 
+/** What the cheapest route adds to the test price. */
+const collectionFeeLabel = (test: CompareTestData): string => {
+  if (test.is_addon) return "No extra fee";
+  const best = test.collection_routes?.[0];
+  switch (best?.cost) {
+    case "included":
+      return "Included";
+    case "added":
+      return `+${formatFeeAmount(best.fee ?? 0)}`;
+    case "from":
+      return `From ${formatFeeAmount(best.fee ?? 0)}`;
+    case "not_included":
+      return "Not included";
+    default:
+      return "Not stated";
+  }
+};
+
 const CollectionFeeCell = ({ test }: { test: CompareTestData }) => {
-  const fee = formatCollectionFee(
-    test.collectionFeeType,
-    test.collectionFeeAmount,
-  );
-  if (fee.label === "—") return <Dash />;
-  const label = fee.isFree ? "Included" : fee.label;
-  if (fee.isFree && !test.collectionFeeNote)
+  const label = collectionFeeLabel(test);
+  const isFree = label === "Included" || label === "No extra fee";
+  if (isFree && !test.collectionFeeNote)
     return <span className="font-semibold text-[#15803d]">{label}</span>;
   return (
     <NotedPill
       label={label}
       note={test.collectionFeeNote}
       className={
-        fee.isFree
-          ? "bg-[#dcfce7] text-[#15803d]"
-          : "bg-[#fef3c7] text-[#92400e]"
+        isFree ? "bg-[#dcfce7] text-[#15803d]" : "bg-[#fef3c7] text-[#92400e]"
       }
     />
+  );
+};
+
+/** The cheapest route with its whole price, then every other route. */
+const RoutePrices = ({ test }: { test: CompareTestData }) => {
+  const headline = priceHeadline(test);
+  return (
+    <>
+      <span className="font-data font-semibold text-brand-pink">
+        {headline.text}
+      </span>
+      <span className="block text-[13px]">{headline.label}</span>
+      {otherRoutes(test).map((offer) => (
+        <span key={offer.route} className="mt-1 block text-[13px]">
+          <span className="font-data font-medium">{routePriceText(offer)}</span>{" "}
+          {offer.label}
+        </span>
+      ))}
+    </>
   );
 };
 
@@ -283,13 +316,13 @@ export const ProviderComparisonTable = ({
         const aOff = a.available === false;
         const bOff = b.available === false;
         if (aOff !== bOff) return aOff ? 1 : -1;
-        return compareBy(sortKey, a, b) || allInCost(a) - allInCost(b);
+        return compareBy(sortKey, a, b) || lowestPrice(a) - lowestPrice(b);
       }),
     [rows, sortKey],
   );
 
   const activePhrase =
-    SORT_OPTIONS.find((o) => o.key === sortKey)?.phrase ?? "all-in cost";
+    SORT_OPTIONS.find((o) => o.key === sortKey)?.phrase ?? "lowest price";
 
   const cell = (test: CompareTestData, content: ReactNode, extra?: string) => (
     <td className={cn(BODY_CELL, extra)}>
@@ -342,17 +375,17 @@ export const ProviderComparisonTable = ({
               <th scope="col" className={cn(HEAD_CELL, "sm:w-[10%]")}>
                 Biomarkers
               </th>
-              <th scope="col" className={cn(HEAD_CELL, "sm:w-[16%]")}>
+              <th scope="col" className={cn(HEAD_CELL, "sm:w-[12%]")}>
                 Sample
               </th>
               <th scope="col" className={cn(HEAD_CELL, "sm:w-[11%]")}>
                 Test price
               </th>
               <th scope="col" className={cn(HEAD_CELL, "sm:w-[13%]")}>
-                Collection
+                Collection fee
               </th>
-              <th scope="col" className={cn(HEAD_CELL, "sm:w-[12%]")}>
-                All-in cost
+              <th scope="col" className={cn(HEAD_CELL, "sm:w-[16%]")}>
+                Price by collection route
               </th>
               <th scope="col" className={cn(HEAD_CELL, "sm:w-[9%]")}>
                 Results
@@ -412,9 +445,7 @@ export const ProviderComparisonTable = ({
                       <span className="text-[#64748b]">Not offered</span>
                     ) : (
                       <>
-                        <span className="font-data font-semibold text-brand-pink">
-                          {formatPrice(allInCost(test))}
-                        </span>
+                        <RoutePrices test={test} />
                         <PaidReviewPill test={test} />
                       </>
                     )}

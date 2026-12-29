@@ -189,6 +189,8 @@ interface TestSchemaInput {
   readonly url: string;
   readonly description: string;
   readonly priceGbp?: number | null;
+  /** The collection route that price buys, e.g. "Clinic blood draw". */
+  readonly priceRoute?: string | null;
   readonly biomarkerCount?: number | null;
 }
 
@@ -200,6 +202,7 @@ export const buildTestSchema = ({
   url,
   description,
   priceGbp,
+  priceRoute,
   biomarkerCount,
 }: TestSchemaInput): readonly JsonLdNode[] => {
   const test: JsonLdNode = {
@@ -236,6 +239,7 @@ export const buildTestSchema = ({
       "@type": "Offer",
       price: priceGbp.toFixed(2),
       priceCurrency: "GBP",
+      ...(priceRoute ? { description: priceRoute } : {}),
       url,
       seller: { "@type": "Organization", name: providerName },
     };

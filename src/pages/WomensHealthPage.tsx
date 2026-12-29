@@ -37,7 +37,6 @@ const WomensHealthPage = () => (
       },
     ]}
     breadcrumbs={[{ label: "Home", href: "/" }, { label: "Women's Health" }]}
-    compareUrl="/compare?category=womens-health"
   />
 );
 

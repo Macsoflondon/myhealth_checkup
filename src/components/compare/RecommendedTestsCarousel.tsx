@@ -127,6 +127,7 @@ export const RecommendedTestsCarousel: React.FC<
                   results={test.features?.turnaround || "2-5 working days"}
                   collection={test.features?.collection || "Home kit"}
                   price={test.price}
+                  routes={test.collection_routes}
                   provider={test.provider}
                   url={test.url}
                   ctaLabel={
@@ -141,6 +142,8 @@ export const RecommendedTestsCarousel: React.FC<
                     test_name: test.name,
                     description: test.description ?? null,
                     price: test.price ?? null,
+                    collection_routes: test.collection_routes,
+                    is_addon: test.is_addon,
                     category: test.category ?? null,
                     sample_type: test.features?.collection ?? null,
                     biomarker_count: test.biomarkerCount ?? null,
@@ -151,8 +154,6 @@ export const RecommendedTestsCarousel: React.FC<
                       (value) => ({ value }),
                     ),
                     turnaround_days_text: test.features?.turnaround ?? null,
-                    base_price: null,
-                    collection_options: null,
                   }}
                 />
               </CarouselItem>

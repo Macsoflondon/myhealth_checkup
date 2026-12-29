@@ -6,6 +6,8 @@
 // stored against the wrong test (AMH Test carried Everywoman Complete's text
 // until 19/12/2026). Pure: no Deno or network APIs, shared with the app tests.
 
+import { decodeEntities } from "./html.ts";
+
 const STATE_RE = /<script[^>]*\bid="ng-state"[^>]*>([\s\S]*?)<\/script>/i;
 const PRODUCT_KEYS = ["service-details", "htk-details"] as const;
 const MIN_LENGTH = 40;
@@ -46,4 +48,29 @@ export function parseRandoxOwnDescription(html: string): string | null {
   if (typeof raw !== "string") return null;
   const text = raw.replace(/\s+/g, " ").trim();
   return text.length > MIN_LENGTH ? text.slice(0, MAX_LENGTH) : null;
+}
+
+/** What a Randox product page states about its own product. */
+export interface RandoxProduct {
+  name: string;
+  price: number | null;
+  /** False when Randox marks it out of stock, null when it does not say. */
+  inStock: boolean | null;
+}
+
+/**
+ * The product's name, price and stock from its own record. Null for a page
+ * with no product: Randox's sitemap still lists a few it has withdrawn.
+ */
+export function readRandoxProduct(html: string): RandoxProduct | null {
+  const record = parseRandoxProductRecord(html);
+  const name = record?.["name"];
+  if (!record || typeof name !== "string" || !name.trim()) return null;
+  const price = Number(record["price"]);
+  const soldOut = record["out_of_stock"];
+  return {
+    name: decodeEntities(name).replace(/\s+/g, " ").trim(),
+    price: Number.isFinite(price) && price > 0 ? price : null,
+    inStock: typeof soldOut === "boolean" ? !soldOut : null,
+  };
 }
