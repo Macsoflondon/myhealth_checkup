@@ -11,6 +11,7 @@ vi.mock(
   async () => (await import("@/test/render-control")).routerStub,
 );
 
+import { HealthLine } from "../health-line";
 import OverviewSection from "./OverviewSection";
 
 const now = () => new Date().toISOString();
@@ -91,5 +92,23 @@ describe("Platform health tab", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Not available yet",
     );
+  });
+});
+
+describe("Platform health on the Command centre", () => {
+  it("gives the score and what costs it most", async () => {
+    answers(ok(figures(1)), ok([]));
+    renderControl(<HealthLine />);
+    expect(await screen.findByText("80 of 100")).toBeInTheDocument();
+    expect(screen.getByText("1 high incident open.")).toBeInTheDocument();
+  });
+
+  it("is not known when a read failed", async () => {
+    answers(ok(figures(0)), { data: null, error: { message: "timeout" } });
+    renderControl(<HealthLine />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Not known. timeout",
+    );
+    expect(screen.queryByText(/of 100/)).toBeNull();
   });
 });
