@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { supabase } from "@/integrations/supabase/client";
+import { DATABASE_REGION } from "@/lib/function-region";
 import { toast } from "sonner";
 import { logger } from "@/lib/logger";
 import { analytics } from "@/lib/analytics";
@@ -347,6 +348,7 @@ const RecommendationEngine = ({
             age: age ? parseInt(age) : null,
             method_preference: methodPreference || null,
           },
+          region: DATABASE_REGION,
         },
       );
 

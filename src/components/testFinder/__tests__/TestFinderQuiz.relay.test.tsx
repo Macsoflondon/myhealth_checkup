@@ -205,6 +205,8 @@ describe("TestFinderQuiz — Medichecks Decision Tree", () => {
         age: null,
         method_preference: null,
       },
+      // Beside the database, wherever the visitor is.
+      region: "eu-west-2",
     });
 
     // Wait for results
@@ -300,6 +302,8 @@ describe("TestFinderQuiz — Medichecks Decision Tree", () => {
         age: null,
         method_preference: null,
       },
+      // Beside the database, wherever the visitor is.
+      region: "eu-west-2",
     });
   });
 
