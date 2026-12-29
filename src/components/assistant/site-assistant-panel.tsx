@@ -298,7 +298,7 @@ export const ChatPanel = ({ onClose }: { onClose: () => void }) => {
           ) : (
             messages.map((m) => (
               <Fragment key={m.id}>
-                <Message from={m.role}>
+                <Message from={m.role} data-no-translate="true">
                   <MessageContent
                     className={
                       m.role === "user"

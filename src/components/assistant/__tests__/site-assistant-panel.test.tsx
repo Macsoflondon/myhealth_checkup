@@ -59,6 +59,12 @@ describe("ChatPanel", () => {
       1,
     );
     expect(screen.getByText(/call 999/)).toBeInTheDocument();
+    // The page translator must never pick up a visitor's words.
+    expect(
+      screen
+        .getByText("I have crushing chest pain")
+        .closest('[data-no-translate="true"]'),
+    ).not.toBeNull();
   });
 
   it("lists what a search found with a link, the price and what it covers", async () => {

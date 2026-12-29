@@ -75,7 +75,9 @@ function TestPrice({ id, prices }: { id: string; prices: Prices }) {
 function AreaTests({ area, prices }: { area: Area; prices: Prices }) {
   return (
     <div className="space-y-3">
-      <p className="text-sm text-brand-navy">{area.explanation}</p>
+      <p className="text-sm text-brand-navy" data-no-translate="true">
+        {area.explanation}
+      </p>
       {area.tests.length === 0 ? (
         <p className="text-sm text-brand-navy/70">
           No listed test covers this area right now.
@@ -152,7 +154,9 @@ export function GapResults({
       )}
 
       <Card className="space-y-4 p-5">
-        <p className="text-sm text-brand-navy">{result.summary}</p>
+        <p className="text-sm text-brand-navy" data-no-translate="true">
+          {result.summary}
+        </p>
         {result.covered > 0 && (
           <div className="space-y-2">
             <p className="text-sm font-medium text-brand-navy">

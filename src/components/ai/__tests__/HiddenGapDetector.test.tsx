@@ -101,6 +101,11 @@ describe("HiddenGapDetector", () => {
       },
     });
     expect(screen.getByText("Cervical screening")).toBeInTheDocument();
+    for (const written of ["You told us you feel cold.", "Thyroid explained."])
+      expect(screen.getByText(written)).toHaveAttribute(
+        "data-no-translate",
+        "true",
+      );
     expect(screen.getByText(/covered 3 of these 14 areas/)).toBeInTheDocument();
     expect(screen.getByText(/^AI \(Claude/)).toBeInTheDocument();
     expect(

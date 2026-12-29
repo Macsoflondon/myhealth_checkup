@@ -14,9 +14,9 @@ export function AiNotice({
 }) {
   return (
     <p id={id} className={cn("text-xs text-brand-navy/70", className)}>
-      Your answers go to an AI service (Claude, made by Anthropic) through
-      Lovable, which helps to choose the tests. Please do not type your name,
-      address, contact details or anything else that identifies you.{" "}
+      We send your answers to an AI service (Claude, made by Anthropic) through
+      Lovable to help choose the tests. Please do not type your name, contact
+      details or anything else that identifies you.{" "}
       <a
         href="/privacy-policy#ai-tools"
         target="_blank"

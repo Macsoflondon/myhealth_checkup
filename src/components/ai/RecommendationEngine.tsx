@@ -96,7 +96,9 @@ const ResolvedRecommendationList = ({
                 {rec.testName}
               </h3>
               <p className="text-xs text-[#081129]/70 mb-2">{rec.provider}</p>
-              <p className="text-xs text-[#081129]/80">{rec.reason}</p>
+              <p className="text-xs text-[#081129]/80" data-no-translate="true">
+                {rec.reason}
+              </p>
               <p className="text-xs text-[#081129]/70 mt-2">
                 We could not load the live price and details for this test.
                 Please find it in the full list of tests before you decide.
@@ -110,7 +112,7 @@ const ResolvedRecommendationList = ({
             {rec.reason && (
               <p className="text-xs text-[#081129]/70 px-1 leading-relaxed border-l-2 border-[#22c0d4]/50 pl-2">
                 <span className="font-semibold text-[#081129]">Why:</span>{" "}
-                {rec.reason}
+                <span data-no-translate="true">{rec.reason}</span>
               </p>
             )}
           </div>
@@ -184,7 +186,9 @@ export const RecommendationResults = ({
           <Brain className="h-5 w-5 text-[#22c0d4]" />
           Wellness Analysis
         </h2>
-        <p className="text-[#081129]/80 mb-4">{result.analysis}</p>
+        <p className="text-[#081129]/80 mb-4" data-no-translate="true">
+          {result.analysis}
+        </p>
         {result.source && result.recommendedTests.length > 0 && (
           <p className="text-xs text-[#081129]/70 mb-4">
             {result.source === "ai"
@@ -502,7 +506,10 @@ const RecommendationEngine = ({
                   onClick={() => loadPreviousQuery(query)}
                 >
                   <div className="space-y-1 w-full">
-                    <p className="text-sm font-medium line-clamp-1">
+                    <p
+                      className="text-sm font-medium line-clamp-1"
+                      data-no-translate="true"
+                    >
                       {query.query_text}
                     </p>
                     <p className="text-xs text-muted-foreground">
