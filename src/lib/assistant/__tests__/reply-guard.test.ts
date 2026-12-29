@@ -53,6 +53,19 @@ describe("replyGuard", () => {
       shown("You asked for tests under £50.", "under £50").closing,
     ).toBeNull();
     expect(shown("You asked for tests under £50.").text).toBe("");
+    for (const price of ["£**19**", "GBP 19", "19 pounds", "19.50 pounds"])
+      expect(shown(`Iron costs ${price}.`), price).toEqual({
+        text: "",
+        closing: `${PRICE_NOTE}`,
+      });
+    expect(shown("Ferritin is 64 pounds.").text).toBe("Ferritin is 64 pounds.");
+  });
+
+  it("never ranks a provider on quality", () => {
+    expect(
+      shown("Medichecks is the most trusted provider. It lists 40 markers.")
+        .text,
+    ).toBe("It lists 40 markers.");
   });
 
   it("never tells the reader what is or is not wrong with them", () => {
@@ -78,6 +91,19 @@ describe("replyGuard", () => {
       "You are not at risk of cancer.",
       "You can stop taking your tablets.",
       "It is safe to wait.",
+      "Your tiredness is caused by low iron.",
+      "This could be anaemia.",
+      "It sounds like type 2 diabetes.",
+      "You are probably low in vitamin D.",
+      "You have signs of thyroid disease.",
+      "These symptoms are typical of diabetes.",
+      "Your thyroid may be underactive.",
+      "Your risk of diabetes is high.",
+      "You should start taking iron tablets.",
+      "Consider an iron supplement.",
+      "You can skip your smear test.",
+      "This kit replaces your bowel screening.",
+      "This test will tell you what is wrong.",
     ]) {
       const { text, closing } = shown(
         `Here is what I found. ${claim} Take care.`,
@@ -104,6 +130,16 @@ describe("replyGuard", () => {
       "Your results go to you, and your GP can explain them.",
       "This means that you can choose a clinic or a home kit.",
       "These tests suit people who have high cholesterol in the family.",
+      "An underactive thyroid can cause tiredness.",
+      "HbA1c can be raised in diabetes.",
+      "It could be used to check for diabetes.",
+      "This may be a diabetes test you can do at home.",
+      "You can take an iron test at home.",
+      "You could try the vitamin D test from Lola Health.",
+      "A private test does not replace your NHS screening.",
+      "Please do not skip your smear test.",
+      "I cannot say which is the best provider.",
+      "Tell your GP about your symptoms.",
     ])
       expect(shown(fact), fact).toEqual({ text: fact, closing: null });
   });
@@ -123,6 +159,8 @@ describe("replyGuard", () => {
       "[x]( https://evil.example )",
       "See http://myhealthcheckup.co.uk.evil.example now.",
       "<a href='https://evil.example'>Win</a>",
+      "[Win][1]\n\n[1]: //evil.example",
+      "[1]:\n//evil.example\n\n[Win][1]".replace("\n//", " //"),
     ])
       expect(shown(odd).text, odd).not.toMatch(/evil/);
     const ours = "[Compare](/compare) and [NHS 111](https://111.nhs.uk/).";

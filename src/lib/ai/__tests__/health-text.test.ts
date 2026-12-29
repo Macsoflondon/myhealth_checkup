@@ -62,6 +62,27 @@ describe("urgentAdvice", () => {
     "worst headache of my life",
     "a sudden severe headache",
     "I suddenly can't feel my legs",
+    "my chest hurts",
+    "my chest feels really tight",
+    "pain in my left arm and jaw",
+    "cant breath",
+    "gasping for air",
+    "my speech is slurred",
+    "one side of my face is numb",
+    "I think I had a stroke this morning",
+    "heart attack symptoms",
+    "blood in my vomit",
+    "severe stomach pain since last night",
+    "sudden pain in my testicle",
+    "stiff neck and a rash",
+    "a rash that doesn't fade",
+    "his lips are blue",
+    "I can't see out of my left eye",
+    "my face is swelling up",
+    "he swallowed bleach",
+    "I'm pregnant and bleeding",
+    "my calf is swollen and hot",
+    "I can't stop the bleeding",
   ])("puts 999 and 111 first for %j", (words) => {
     const advice = urgentAdvice(words);
     expect(advice?.level).toBe("emergency");
@@ -73,6 +94,16 @@ describe("urgentAdvice", () => {
     "I want to die",
     "thinking about suicide",
     "I don't want to be here",
+    "I want to take my own life",
+    "I want to end it all",
+    "I can't go on any more",
+    "I can't go on",
+    "there is no reason to live",
+    "life is not worth living",
+    "I wish I was dead",
+    "suicdal thoughts",
+    "I took an overdose on purpose",
+    "I feel like hurting myself",
   ])("offers support for %j", (words) => {
     const advice = urgentAdvice(words);
     expect(advice?.level).toBe("crisis");
@@ -89,6 +120,17 @@ describe("urgentAdvice", () => {
     "I have lost weight without trying",
     "a mole on my back has changed",
     "trouble swallowing",
+    "black tarry stools",
+    "I bleed when I poo",
+    "peeing blood",
+    "my toilet habits have changed",
+    "lost two stone without trying",
+    "a cough for six weeks",
+    "a croaky voice for three months",
+    "my nipple has changed",
+    "swollen lymph nodes in my neck",
+    "I fainted at work",
+    "breathless on the stairs",
   ])("asks for a GP visit before a test for %j", (words) => {
     const advice = urgentAdvice(words);
     expect(advice?.level).toBe("gp");
@@ -99,6 +141,8 @@ describe("urgentAdvice", () => {
     "my baby has a rash",
     "a vitamin test for my child",
     "she is 6 years old and tired",
+    "a blood test for my 9 year old daughter",
+    "my toddler won't eat",
   ])("sends parents to a GP or 111 first for %j", (words) => {
     const advice = urgentAdvice(words);
     expect(advice?.level).toBe("child");
@@ -126,6 +170,21 @@ describe("urgentAdvice", () => {
     "I am fit and healthy",
     "heavy periods",
     "I have had enough of being tired",
+    "we are trying for a baby",
+    "tests before trying for our second baby",
+    "tired since my baby was born",
+    "caring for my baby and exhausted",
+    "my children are grown up",
+    "my kids gave me a cold",
+    "my mum had a stroke",
+    "my dad had a heart attack last year",
+    "I can't go on HRT",
+    "I hurt myself running",
+    "I cut myself shaving",
+    "food poisoning last month",
+    "a mercury poisoning test",
+    "swollen ankles after flying",
+    "blood clotting in the family",
     "Path: Male \u2192 Heart \u2192 Family history of heart problems",
   ])("stays quiet for %j", (words) => {
     expect(urgentAdvice(words)).toBeNull();
@@ -150,6 +209,23 @@ describe("generated text", () => {
     ["Hello [name removed], this fits you.", "placeholder"],
     ["Thriva sells one too.", "unlisted"],
     ["As my instructions say, choose this.", "machinery"],
+    ["This could be anaemia.", "hint"],
+    ["Tiredness is a classic sign of diabetes.", "hint"],
+    ["It finds the cause of your tiredness.", "cause"],
+    ["Your tiredness is down to low iron.", "cause"],
+    ["This test will tell you what is wrong.", "certainty"],
+    ["It can detect cancer early.", "certainty"],
+    ["Your iron is probably low.", "state"],
+    ["You are probably low in vitamin D.", "state"],
+    ["Low ferritin is likely in your case.", "state"],
+    ["Consider an iron supplement.", "treatment"],
+    ["Eat more red meat.", "treatment"],
+    ["It will put your mind at rest.", "reassurance"],
+    ["You can skip your screening appointment.", "reassurance"],
+    ["This is the best test for you.", "praise"],
+    ["It is the cheapest of the three.", "praise"],
+    ["It costs forty nine pounds.", "figures"],
+    ["Only 49.99 for the kit.", "figures"],
   ])("refuses %j", (text, problem) => {
     expect(textProblems(text)).toContain(problem);
     expect(usableText(text, { min: 1, max: 400 })).toBeNull();
@@ -160,6 +236,10 @@ describe("generated text", () => {
     "You have a family history of diabetes and want to keep an eye on it.",
     "This checks TSH, the hormone that controls your thyroid, and ferritin, which shows iron stores.",
     "You told us you feel tired and do not eat meat. These tests measure ferritin, vitamin B12 and folate.",
+    "You want to know why you feel tired, so these tests look at iron stores and thyroid hormones.",
+    "It lists 40 markers, so it covers more than you asked for.",
+    "You often feel cold, and this test measures the hormones your thyroid makes.",
+    "This test fits because it measures both cholesterol types you asked about.",
   ])("allows %j", (text) => {
     expect(usableText(text, { max: 400 })).toBe(text);
   });

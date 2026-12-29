@@ -15,13 +15,18 @@ export interface ReplyFacts {
   pages: Set<string>;
 }
 
-const AMOUNT = /£\s?(\d[\d,]*(?:\.\d{1,2})?)/g;
+/** "£49.00", "£**49**", "GBP 49" and "49 pounds". */
+const AMOUNT =
+  /(?:£|\bGBP)[\s*_]*(\d[\d,]*(?:\.\d{1,2})?)|\b(\d[\d,]*(?:\.\d{1,2})?)\s?(?:pounds?|GBP|quid)\b/gi;
+/** The site never ranks providers on quality. "Which is the best" is fine. */
+const RANKING =
+  /(?<!\b(?:which|who|what|there) )\b(?:is|are) (?:the |our |a )?(?:best|most trusted|leading|top|most reliable|most accurate) (?:\w+ )?(?:provider|company|clinic|lab|laboratory|test on the market)s?\b/i;
 const TEST_PAGE = /\/provider\/[\w-]+\/tests\/[\w%.-]+/g;
 const SITE = "https://myhealthcheckup.co.uk";
 
 const amountsIn = (text: string): number[] =>
-  [...text.matchAll(AMOUNT)].map(([, digits]) =>
-    Math.round(Number(digits?.replace(/,/g, "")) * 100),
+  [...text.matchAll(AMOUNT)].map(([, after, before]) =>
+    Math.round(Number((after ?? before)?.replace(/,/g, "")) * 100),
   );
 
 export const noFacts = (): ReplyFacts => ({
@@ -57,6 +62,8 @@ function mayLinkTo(target: string, facts: ReplyFacts): boolean {
 
 const checkLinks = (text: string, facts: ReplyFacts): string =>
   text
+    // "[1]: address" on its own line gives an address to "[words][1]" above it.
+    .replace(/^[ \t]*\[[^\]\n]+\]:.*$/gm, "")
     // A picture's address could carry a visitor's words to another site.
     .replace(/!\[[^\][]*\]\([^()]*\)/g, "")
     .replace(
@@ -100,8 +107,8 @@ export function replyGuard(facts: ReplyFacts) {
   let atLineStart = true;
 
   const isUnsafe = (piece: string): boolean => {
-    // A company the site does not list, or raw HTML.
-    if (/\bthriva\b|<[a-z!/]/i.test(piece)) return true;
+    // A company the site does not list, a "best" provider, or raw HTML.
+    if (/\bthriva\b|<[a-z!/]/i.test(piece) || RANKING.test(piece)) return true;
     if (claimsAboutReader(piece)) return (leftOut.advice = true);
     if (amountsIn(piece).some((amount) => !facts.amounts.has(amount)))
       return (leftOut.price = true);

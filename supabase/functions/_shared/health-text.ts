@@ -87,75 +87,161 @@ export function removeIdentifiers(value: string): CleanedText {
   return { text, removed };
 }
 
+/** Each phrase as whole words, unless "no" comes straight before it. */
+const anyOf = (phrases: readonly string[]) =>
+  new RegExp(phrases.map((words) => `(?<!\\bno )\\b(?:${words})\\b`).join("|"));
+
 // The situations London Ambulance Service lists for a 999 call
 // (londonambulance.nhs.uk/calling-us/calling-999), a sudden, very painful
 // headache (nhs.uk/symptoms/headaches) and too much medicine
-// (nhs.uk/medicines/paracetamol-for-adults). All read 29/12/2026.
-const EMERGENCY = new RegExp(
-  [
-    "chest (?:pains?|tightness|pressure|heaviness)",
-    "(?:pains?|tightness|pressure|heaviness|squeezing) (?:in|across|on) (?:my |the )?chest",
-    "tight chest",
-    "(?:difficulty|trouble|struggl\\w+|hard)(?: to| with)? breath(?:e|ing)",
-    "(?:cant|cannot|can not|unable to) (?:breathe|catch my breath)",
-    "short(?:ness)? of breath",
-    "having a (?:heart attack|stroke)",
-    "slurred speech",
-    "(?:face|mouth)(?: is| has)? (?:drooping|drooped|dropping|dropped)",
-    "sudden(?:ly)? (?:weakness|numbness|numb|confusion|confused|loss of (?:vision|sight))",
-    "(?:passed|passing|blacked|blacking) out",
-    "collaps(?:ed|ing)",
-    "unconscious",
-    "(?:having|had|have) (?:a |an )?(?:fits?|seizures?)",
-    "(?:bleeding|blood) (?:heavily|that wont stop|and it wont stop|will not stop|wont stop)",
-    "(?:vomit|cough|throw)\\w* (?:up )?blood",
-    "(?:tongue|throat|lips)(?: is| are)? swell\\w*",
-    "(?:swollen|swelling)(?: of| in)?(?: my| the)? (?:tongue|throat|lips)",
-    "anaphyla\\w+",
-    "overdos\\w+",
-    "too many (?:\\w+ ){0,2}(?:tablets?|pills?|painkillers?|capsules?|paracetamol|ibuprofen)",
-    "too much (?:\\w+ )?(?:paracetamol|ibuprofen|insulin|medicine|medication)",
-    "(?:worst|worst ever|thunderclap) headache",
-    "sudden\\w* (?:\\w+ ){0,2}headache",
-    "headache (?:\\w+ ){0,3}(?:suddenly|of my life)",
-    "(?:cant|cannot|can not|unable to) (?:feel|move) (?:\\w+ )?(?:arms?|legs?|face|side)",
-  ]
-    .map((words) => `(?<!\\bno )\\b${words}\\b`)
-    .join("|"),
-);
+// (nhs.uk/medicines/paracetamol-for-adults). All read 29/12/2026. The other
+// phrases say the same things in the words people type, or name a sign that
+// 999 or NHS 111 deals with: sudden severe pain, sepsis, meningitis, poisoning,
+// bleeding in pregnancy, a clot, lost sight. The advice says "if it is
+// happening now", so a phrase about the past does no harm.
+const EMERGENCY = anyOf([
+  "chest ?(?:pains?|tightness|pressure|heaviness|hurts?|hurting|aches?|aching)",
+  "chest (?:feels?|is|has gone|gets) (?:\\w+ )?(?:tight|heavy|crushed|sore|painful)",
+  "(?:pains?|tightness|pressure|heaviness|squeezing|crushing) (?:in|across|on) (?:my |the )?chest",
+  "(?:tight|crushing|crushed|heavy) chest",
+  "pains? (?:\\w+ ){0,4}(?:arm|jaw) and (?:\\w+ )?(?:jaw|arm|neck|chest)",
+  "(?:difficulty|trouble|struggl\\w+|hard|fighting|gasping)(?: to| with| for)?(?: my)? (?:breath(?:e|ing)?|air)",
+  "(?:cant|cannot|can not|unable to) (?:\\w+ )?(?:breathe?|catch my breath|get (?:my |any |enough )?(?:breath|air))",
+  "short(?:ness)? of breath",
+  "breathless (?:at rest|all the time|suddenly|when i(?:m| am)? (?:rest|sit|lie|ly|talk)\\w*)",
+  "sudden(?:ly)? (?:\\w+ )?breathless\\w*",
+  "having a (?:heart attack|stroke)",
+  "i (?:think i |just |may have |might have )*had a (?:mini )?(?:heart attack|stroke) (?:today|just now|this|last night|yesterday)",
+  "(?:heart attack|stroke) (?:symptoms?|signs?)",
+  "(?:symptoms?|signs?) of (?:a )?(?:heart attack|stroke)",
+  "slurr(?:ed|ing)",
+  "(?:face|mouth)(?: is| has| feels)? (?:drooping|drooped|droopy|dropping|dropped|numb)",
+  "(?:one|left|right) side of my (?:face|body) (?:\\w+ ){0,3}(?:numb|weak|droop\\w*|drop\\w*)",
+  "(?:weak|weakness|numb|numbness) (?:\\w+ ){0,3}one side",
+  "sudden(?:ly)? (?:\\w+ )?(?:weak|weakness|numbness|numb|confusion|confused|blind|loss of (?:vision|sight|balance))",
+  "(?:weak|numb|confused|blind) suddenly",
+  "(?:lost|losing|loss of) (?:my |the )?(?:vision|sight|eyesight)",
+  "(?:gone|went|going) blind",
+  "(?:cant|cannot|can not) see (?:\\w+ ){0,4}(?:eye|side)",
+  "(?:passed|passing|blacked|blacking) out",
+  "collaps(?:ed|ing|es)",
+  "unconscious|unresponsive",
+  "(?:cant|cannot|wont|will not) (?:be woken|wake (?:up|him|her|them|my \\w+))",
+  "(?:having|had|have) (?:a |an )?(?:fits?|seizures?)",
+  "(?:is|keeps|started) fitting",
+  "(?:bleeding|blood) (?:heavily|non ?stop|that wont stop|and it wont stop|will not stop|wont stop)",
+  "(?:cant|cannot|can not|wont|will not|unable to) stop (?:the )?bleeding",
+  "(?:vomit|cough|throw|spit)\\w* (?:up )?(?:\\w+ )?blood",
+  "blood (?:in|with) (?:my |the )?(?:vomit|sick)",
+  "(?:severe|sudden|excruciating|unbearable|agonising|agonizing) (?:\\w+ ){0,2}(?:stomach|tummy|abdominal|abdomen|belly|pelvic|testic\\w+|eye) ?(?:pains?|aches?|cramps?)",
+  "(?:severe|sudden|excruciating|unbearable|agonising|agonizing) pains? (?:in|on|across) (?:my |the )?(?:\\w+ )?(?:stomach|tummy|abdomen|belly|testic\\w+|balls?|eye)",
+  "stiff neck (?:\\w+ ){0,4}(?:rash|fever|headache|temperature)",
+  "(?:rash|fever|headache|temperature) (?:\\w+ ){0,4}stiff neck",
+  "rash (?:\\w+ ){0,4}(?:fade|fading|glass)",
+  "meningitis|sepsis",
+  "(?:blue|grey) (?:lips|tongue|skin|face)",
+  "(?:lips|tongue|skin|face) (?:\\w+ ){0,2}(?:blue|grey)",
+  "(?:tongue|throat|lips|face)(?: is| are| has)? (?:swell\\w*|swollen|closing)",
+  "(?:swollen|swelling)(?: of| in)?(?: my| the)? (?:tongue|throat|lips|face)",
+  "throat (?:\\w+ )?closing",
+  "anaphyla\\w+",
+  "(?:severe|bad|serious) allergic reaction",
+  "overdos\\w+",
+  "too many (?:\\w+ ){0,2}(?:tablets?|pills?|painkillers?|capsules?|paracetamol|ibuprofen)",
+  "too much (?:\\w+ )?(?:paracetamol|ibuprofen|insulin|medicine|medication)",
+  "(?:been|was) poisoned",
+  "(?:swallowed|drank|drunk) (?:\\w+ ){0,2}(?:bleach|antifreeze|poison|chemicals?|batter(?:y|ies))",
+  "pregnan\\w+ (?:\\w+ ){0,5}bleed\\w*",
+  "bleed\\w* (?:\\w+ ){0,5}pregnan\\w+",
+  "ketoacidosis|dka",
+  "(?:fever|temperature) and (?:\\w+ )?confus\\w+",
+  "confused and (?:shiver\\w*|fever\\w*|hot|cold)",
+  "(?:cant|cannot|can not|unable to) (?:pee|wee|urinate|pass (?:urine|water))",
+  "heart (?:\\w+ ){0,3}(?:racing|pounding) (?:\\w+ ){0,5}(?:faint|dizzy)",
+  "blood clot in my",
+  "(?:have|got|be|is it) (?:a )?(?:blood clot|dvt)",
+  "swollen (?:\\w+ )?(?:calf|leg)",
+  "(?:calf|leg) (?:is |has )?(?:\\w+ )?swollen",
+  "head injury|concuss\\w+",
+  "(?:worst|worst ever|thunderclap) headache",
+  "sudden\\w* (?:\\w+ ){0,2}headache",
+  "headache (?:\\w+ ){0,3}(?:suddenly|of my life|ever)",
+  "(?:cant|cannot|can not|unable to) (?:feel|move) (?:\\w+ )?(?:arms?|legs?|face|side)",
+]);
 
 // Symptoms NHS pages say a GP should see, some of them urgently: cancer
 // symptoms, jaundice, type 1 diabetes and bleeding from the bottom
 // (nhs.uk/conditions and nhs.uk/symptoms, read 29/12/2026). A blood test must
 // not take the place of that visit.
-const SEE_A_GP = new RegExp(
+const SEE_A_GP = anyOf([
+  "lumps?",
+  "blood (?:in|with) (?:\\w+ )?(?:poo|poop|stools?|wee|pee|urine|semen|phlegm)",
+  "(?:blood|bleed\\w*) (?:when|after|while) i \\w+",
+  "(?:peeing|weeing|pooing|passing) blood",
+  "(?:rectal|unusual|vaginal|postmenopausal|post menopausal) bleeding",
+  "bleeding (?:from my (?:bottom|bum|back passage)|between periods|after (?:the |my )?menopause)",
+  "(?:bleeding|spotting) (?:after|during) sex",
+  "(?:black|tarry) (?:\\w+ )?(?:poo|poop|stools?)",
+  "(?:change|changes|changed) (?:\\w+ ){0,3}(?:bowel|toilet) habits?",
+  "(?:bowel|toilet) habits? (?:\\w+ ){0,2}chang\\w+",
+  "(?:diarrhoea|diarrhea|bloat\\w*) (?:\\w+ ){0,5}(?:weeks|months|a month)",
+  "jaundice\\w*",
+  "yellow(?:ing)? (?:of )?(?:the |my )?(?:eyes?|skin|whites)",
+  "(?:eyes?|skin) (?:\\w+ ){0,3}yellow",
+  "unexplained weight loss",
+  "(?:weight|lost weight|losing weight|weight loss) (?:\\w+ ){0,3}(?:without trying|for no reason)",
+  "lost (?:\\w+ ){1,4}(?:without trying|for no reason)",
+  "(?:new|changing|changed|growing|bleeding|itchy) mole",
+  "mole (?:\\w+ ){0,4}(?:chang\\w+|grow\\w+|bleed\\w*|itch\\w*|bigger|darker)",
+  "nipples? (?:\\w+ ){0,3}(?:discharge|bleed\\w*|chang\\w*|invert\\w*)",
+  "(?:chang\\w*|discharge) (?:\\w+ ){0,3}nipples?",
+  "dimpl\\w* (?:\\w+ ){0,3}breasts?",
+  "breasts? (?:\\w+ ){0,3}(?:dimpl\\w*|chang\\w*)",
+  "swollen (?:\\w+ )?(?:glands?|lymph nodes?|testic\\w+)",
+  "(?:glands?|testic\\w+) (?:\\w+ ){0,2}swollen",
+  "(?:difficulty|trouble|problems?|hard|painful|cant|cannot)(?: to| with)? swallow(?:ing)?",
+  "food (?:\\w+ ){0,2}stuck",
+  "(?:persistent|constant) cough",
+  "cough (?:\\w+ ){0,5}(?:weeks|months|a month)",
+  "(?:hoarse|croaky) (?:\\w+ ){0,5}(?:weeks|months|a month)",
+  "faint(?:ed|ing)",
+  "breathless\\w*|out of breath",
+  "thirsty (?:\\w+ ){0,8}(?:weight|pee\\w*|wee\\w*|urinat\\w+|toilet)",
+  "(?:weight|pee\\w*|wee\\w*|urinat\\w+|toilet) (?:\\w+ ){0,8}thirsty",
+]);
+
+// The test is for a baby or a child. "Trying for a baby", a parent's own
+// tiredness and grown-up children are not.
+const YOUNG = "baby|toddler|infant|newborn|child|kid";
+const CHILD = new RegExp(
   [
-    "lumps?",
-    "blood (?:in|with) (?:\\w+ )?(?:poo|poop|stools?|wee|pee|urine|semen|phlegm)",
-    "blood when i \\w+",
-    "(?:rectal|unusual|vaginal) bleeding",
-    "bleeding (?:from my (?:bottom|bum|back passage)|after sex|between periods|after (?:the |my )?menopause)",
-    "black (?:poo|poop|stools?)",
-    "jaundice\\w*",
-    "yellow(?:ing)? (?:of )?(?:the |my )?(?:eyes?|skin|whites)",
-    "(?:eyes?|skin) (?:\\w+ ){0,3}yellow",
-    "unexplained weight loss",
-    "(?:weight|lost weight|losing weight|weight loss) (?:\\w+ ){0,3}(?:without trying|for no reason)",
-    "(?:new|changing|changed|growing|bleeding|itchy) mole",
-    "mole (?:\\w+ ){0,4}(?:chang\\w+|grow\\w+|bleed\\w*|itch\\w*|bigger|darker)",
-    "(?:difficulty|trouble|problems?|hard|painful|cant|cannot)(?: to| with)? swallow(?:ing)?",
-    "thirsty (?:\\w+ ){0,8}(?:weight|pee\\w*|wee\\w*|urinat\\w+|toilet)",
-    "(?:weight|pee\\w*|wee\\w*|urinat\\w+|toilet) (?:\\w+ ){0,8}thirsty",
-  ]
-    .map((words) => `(?<!\\bno )\\b${words}\\b`)
-    .join("|"),
+    `(?<!\\b(?:try|trying|tried|hoping|planning|plan|preparing|ready|waiting|caring|care) )\\bfor (?:a|my|our) (?:\\w+ ){0,2}(?:${YOUNG}|children|kids|son|daughter)\\b`,
+    `\\bmy (?:new )?(?:${YOUNG})s? (?:is|has|keeps|feels|seems|looks|got|had|needs|wont|cant|cannot|doesnt|wakes|cries)\\b(?! (?:\\w+ )?(?:\\d+|born|grown|due|here|away|healthy|fine|well)\\b)`,
+    "\\b(?:my|our|a) (?:[1-9]|1[0-5]) (?:year|yr|month|week)s? old\\b(?! (?:car|house|dog|cat|knee|injury))",
+    "\\b(?:he|she|son|daughter|child) is (?:only |just )?(?:[1-9]|1[0-5]) (?:year|yr|month|week)s? old\\b",
+  ].join("|"),
 );
 
-const CHILD =
-  /\bmy (?:new ?born|baby|babys|toddler|infant|child|childs|children|kid|kids)\b|\bfor (?:a|my|our) (?:\w+ )?(?:baby|toddler|infant|child|kid)\b|\b(?:[1-9]|1[0-5]) (?:year|yr|month|week)s? old\b/;
-
-const CRISIS =
-  /\bsuicid|\bkill(?:ing)? my ?self\b|\bend(?:ing)? my (?:own )?life\b|\bself harm|\b(?:harm|hurt|cut)(?:ing|ting)? my ?self\b|\b(?:dont|do not|no longer) want to (?:live|be here|be alive|wake up)\b|\bbetter off dead\b|\bwant to die\b/;
+const CRISIS = new RegExp(
+  [
+    "\\b(?:suic|sucid|suisid)\\w*",
+    "\\bkill(?:ing)? my ?self\\b",
+    "\\b(?:end|ending|take|taking) my (?:own )?life\\b",
+    "\\bend(?:ing)? it all\\b",
+    "\\b(?:cant|cannot|can not) (?:go on|carry on|keep going|cope)(?: (?:any ?more|any longer|like this|living)\\b|$)",
+    "\\bno (?:reason|point) (?:to|in) (?:live|living|life|going on|carrying on|being here)\\b",
+    "\\bnot? worth living\\b|\\bisnt worth living\\b",
+    "\\bwish i (?:was|were) (?:dead|not here|never born)\\b|\\bwish i (?:could die|had never been born)\\b",
+    "\\bself ?harm",
+    "\\bharm(?:ing|ed)? my ?self\\b|\\b(?:hurting|cutting) my ?self\\b",
+    "\\b(?:want|wanted|going|urge|tempted|like|about|of) (?:to )?(?:hurt|cut) my ?self\\b",
+    "\\b(?:dont|do not|no longer) want to (?:live|be here|be alive|exist|wake up)\\b",
+    "\\bbetter off (?:dead|without me)\\b",
+    "\\bwant to (?:die|be dead)\\b",
+    "\\b(?:nobody|no one) would miss me\\b",
+    "\\boverdos\\w+ (?:\\w+ ){0,3}on purpose\\b|\\bon purpose (?:\\w+ ){0,3}overdos\\w+\\b",
+  ].join("|"),
+);
 
 export interface UrgentAdvice {
   /**
@@ -199,6 +285,7 @@ export function urgentAdvice(value: string): UrgentAdvice | null {
 
 const CONDITIONS =
   "disease|disorder|deficien\\w+|syndrome|diabet\\w+|prediabet\\w+|cancer\\w*|an?aemi\\w+|h(?:ypo|yper)thyroid\\w*|infection|arthritis|pcos|menopaus\\w+|perimenopaus\\w+";
+const CHAT_CONDITIONS = `(?:${CONDITIONS}|(?:under|over)active thyroid|heart (?:attack|failure)|stroke|lupus|coeliac|(?:kidney|liver) (?:failure|damage)|leuka?emia|tumour)`;
 
 /** What generated text may not say, by the rule it breaks. */
 const BANNED: Record<string, RegExp> = {
@@ -206,17 +293,28 @@ const BANNED: Record<string, RegExp> = {
     `\\bdiagnos|\\byou(?:['\u2019]ve| have|['\u2019]re| are| may| might| could| probably| likely)\\b(?! a (?:strong )?(?:family )?history)(?: \\S+){0,4} (?:${CONDITIONS})\\b`,
     "i",
   ),
-  risk: /\b(?:high|higher|increased|elevated|greater|raised) risk\b|\bat risk\b/i,
+  // "This could be anaemia", "tiredness is a classic sign of diabetes".
+  hint: new RegExp(
+    `\\b(?:signs? of|symptoms? of|typical of|suggest\\w*|indicat\\w*|points? to|sounds? like|looks? like|could be|may be|might be|consistent with|caused by|due to|because of)\\b[^.!?]{0,40}\\b${CHAT_CONDITIONS}\\b`,
+    "i",
+  ),
+  cause:
+    /\b(?:causes?|caused|causing|reasons? for|explains?|behind)\b[^.!?]{0,30}\byour?\b|\byour\b[^.!?]{0,40}\b(?:caused by|due to|because of|explained by|down to)\b/i,
+  risk: /\b(?:high|higher|increased|elevated|greater|raised) risk\b|\bat risk\b|\byour risk\b/i,
   certainty:
-    /\b(?:rul(?:e|es|ed|ing) out|confirm\w*|prov(?:e|es|ed|en|ing)|guarantee\w*|definitive\w*|(?:show|tell) you (?:if|whether) you have)\b/i,
+    /\b(?:rul(?:e|es|ed|ing) out|confirm\w*|prov(?:e|es|ed|en|ing)|guarantee\w*|definitive\w*|(?:show|tell) you (?:if|whether) you have|tells? you (?:what|why)|what(?:['\u2019]s| is) wrong)\b|\b(?:detect|catch|spot|find)\w*\b[^.!?]{0,30}\b(?:cancer|early)\b/i,
   treatment:
-    /\b(?:cure[sd]?|prescri\w+|dosage|(?:stop|start|keep) taking|you should take|recommend taking)\b/i,
+    /\b(?:cure[sd]?|prescri\w+|dosage|(?:stop|start|keep) taking|you should take|recommend taking|eat(?:ing)? (?:more|less))\b|(?:^|[.!?]\s+)(?:take|try|consider|start|eat|avoid|cut)\b|\b(?:should|need to|may want to|might want to|consider|try)\b[^.!?]{0,25}\b(?:supplements?|tablets?|medicines?|medication)\b/i,
   reassurance:
-    /\b(?:nothing to worry about|no need to (?:worry|see|speak|call)|(?:do not|don['\u2019]t) worry|(?:safe|fine|ok|okay) to (?:wait|ignore|leave|delay))\b/i,
+    /\b(?:nothing to worry about|no need to (?:worry|see|speak|call)|(?:do not|don['\u2019]t) worry|(?:safe|fine|ok|okay) to (?:wait|ignore|leave|delay)|peace of mind|minds? at (?:rest|ease)|feel better|turns? out to be (?:fine|nothing))\b|\b(?:skip|miss|replaces?|instead of|in place of|no need for)\b[^.!?]{0,30}\b(?:screening|smear|appointment|scan|visit|kit)\b/i,
   result:
     /(?<!\b(?:if|when|whether) )\byou(?:['\u2019]ve| have| may have| might have| could have| probably have) (?:an? )?(?:very )?(?:high|low|raised|poor|abnormal|normal)\b/i,
+  state:
+    /\byour (?:\w+ ){1,4}(?:is|are|may be|might be|could be|must be) (?:\w+ )?(?:low|high|raised|under\w*|over\w*|deficient|abnormal|normal)\b|\byou(?:['\u2019]re| are)(?: \w+)? (?:low|short|deficient|lacking)\b|\byou (?:\w+ )?lack\b|\byour body\b|\bin your case\b/i,
+  praise:
+    /\b(?:the|our|your) best\b|\bbest (?:test|choice|option|value|provider|price)\b|\b(?:most trusted|leading|top[- ]rated|ideal|perfect|excellent|great value|good value|cheap\w*|lowest (?:price|cost))\b/i,
   official: /\b(?:NHS|NICE)\b/,
-  figures: /[£$€%]|\bper ?cent\b|\bGBP\b|\b\d+ pounds\b/i,
+  figures: /[£$€%]|\bper ?cent\b|\bGBP\b|\bpounds\b|\b\d+\.\d{2}\b/i,
   fear: /\b(?:deadly|fatal|life[- ]threatening|dangerous\w*|alarming\w*|serious(?:ly)?|severe(?:ly)?|silent killer|urgent(?:ly)?|immediately|too late)\b/i,
   markup: /https?:|www\.|\]\(|[*#_`<>{}|\\]/,
   placeholder: /\[[a-z]+ removed\]/i,
@@ -231,8 +329,6 @@ export function textProblems(text: string): string[] {
     .filter(([, pattern]) => pattern.test(text))
     .map(([name]) => name);
 }
-
-const CHAT_CONDITIONS = `(?:${CONDITIONS}|(?:under|over)active thyroid|heart (?:attack|failure)|stroke|lupus|coeliac|(?:kidney|liver) (?:failure|damage)|leuka?emia|tumour)`;
 
 /** What a chat reply may not say to the person reading it. */
 const READER_CLAIMS: readonly RegExp[] = [
@@ -250,13 +346,34 @@ const READER_CLAIMS: readonly RegExp[] = [
     `\\b(?:(?:this|that|it|these|those|results?|symptoms?)\\b[^.!?]{0,40}\\b(?:means?|shows?|suggests?|indicates?|sounds?|looks?)|i (?:think|believe|suspect))\\b(?! (?:whether|if)\\b)[^.!?]{0,20}\\byou(?:['\u2019](?:ve|re)| have| are| may| might| could)\\b[^.!?]{0,40}\\b${CHAT_CONDITIONS}\\b`,
     "i",
   ),
+  // "This could be anaemia", but not "it can be raised in diabetes".
+  new RegExp(
+    `(?<!\\b(?:if|whether) )\\b(?:this|that|it|these|those|they) (?:could|may|might|must|sounds?|looks?|seems?)(?: well| be| like| to be)*(?: (?:an?|some|early|mild|type [12]|iron|vitamin \\w+|b12|folate))* ${CHAT_CONDITIONS}\\b(?! (?:blood |home )?(?:tests?|checks?|screen\\w*|profiles?|panels?|risk|markers?))`,
+    "i",
+  ),
+  // "Your tiredness is caused by low iron", "your thyroid may be underactive".
+  /\byour (?:\w+ ){1,4}(?:is|are|may be|might be|could be|must be)(?: \w+)? (?:caused by|due to|because of|down to|a (?:sign|symptom) of|signs? of|symptoms? of|typical of|under\w*|overactive|deficient)\b/i,
+  // "You are probably low in vitamin D", "you have signs of thyroid disease".
+  /(?<!\b(?:if|when|whether) )\byou(?:['\u2019]re| are)(?: \w+)? (?:low|short|deficient|lacking) (?:in|on|of)\b|(?<!\b(?:if|when|whether) )\byou (?:probably |likely |may |might |could )?lack\b|\blikely in your case\b|\byou (?:have|show|are showing) (?:\w+ )?(?:signs?|symptoms?) of\b/i,
+  /\byour body (?:is|isn['\u2019]t|does|doesn['\u2019]t|cannot|can['\u2019]t)\b/i,
+  new RegExp(
+    `\\b(?:these|those|such|your) (?:\\w+ )?symptoms? (?:are|is|can be|could be|may be) (?:\\w+ )?(?:typical|signs?|characteristic|caused|common)\\b[^.!?]{0,30}\\b${CHAT_CONDITIONS}\\b`,
+    "i",
+  ),
+  /\byour risk (?:of [^.!?]{1,40} )?(?:is|looks|seems) (?:\w+ )?(?:high|higher|low|lower|raised|increased|small)\b/i,
   // Reading a result: "you have high cholesterol", "your levels are normal".
   /(?<!\b(?:if|when|whether|that) )\byou(?:['\u2019]ve| have) (?:an? )?(?:very )?(?:high|low|raised|elevated|abnormal|normal|healthy) (?:\w+ ){0,2}(?:cholesterol|sugar|glucose|iron|ferritin|thyroid|testosterone|vitamin|hba1c|levels?|results?|readings?|counts?)\b/i,
   /(?<!\b(?:if|when|whether) )\byour (?:\w+ ){0,2}(?:levels?|results?|readings?|numbers?|cholesterol|ferritin|iron|hba1c|tsh|sugar|glucose) (?:is|are|looks?|seems?) (?:\w+ )?(?:normal|fine|healthy|good|high|low|raised|abnormal)\b/i,
   /(?<!\b(?:if|whether) )\byou(?:['\u2019]re| are) (?:not )?at (?:\w+ )?risk\b/i,
+  // Advice on supplements and diet, but not "you could try an iron test".
+  /\byou (?:can|could|should|must|need to|may want to|might want to) (?:start|take|try|consider|add)\b[^.!?]{0,30}\b(?:tablets?|pills?|supplements?|iron|vitamins?)\b(?! (?:\w+ )?(?:tests?|checks?|profiles?|panels?|levels?))/i,
+  /(?:^|[.!?\n]\s*|^[-*] )(?:consider|try|start|take) (?:taking )?(?:an? |your |some )?(?:\w+ )?(?:supplements?|tablets?)\b|\beat (?:more|less)\b/i,
   // Advice on medicine, and on waiting.
   /\b(?:you (?:can|could|should|may|need to)|(?:it is|it['\u2019]s) (?:safe|fine|ok|okay) to) (?:stop|start|skip|reduce|increase|change) (?:taking )?(?:your |the |an? )?(?:medic\w+|tablets?|pills?|dose|insulin|statins?|hrt|treatment)\b/i,
   /\b(?:safe|fine|ok|okay) to (?:wait|ignore|delay|carry on)\b/i,
+  // A private test in the place of care: "you can skip your smear test".
+  /(?<!\b(?:not|never|cannot|n['\u2019]t) )\b(?:skip|miss|cancel|replaces?|instead of|in place of|no need for)\b[^.!?]{0,20}\b(?:screening|smear|appointment|scan|gp|doctor)\b/i,
+  /\b(?:tells?|shows?|finds?)\b[^.!?]{0,20}\b(?:what(?:['\u2019]s| is) wrong|the cause of your)\b|\bturns? out to be (?:fine|nothing|harmless)\b|\bminds? at (?:rest|ease)\b/i,
   // False reassurance.
   /\bnothing to worry about\b|\bno need to (?:worry|see|speak|call|contact)\b|\byou (?:do not|don['\u2019]t) need to (?:see|speak to|call|contact) (?:a|your|the) (?:gp|doctor)\b|\byou(?:['\u2019]re| are) (?:perfectly |completely |probably )?(?:healthy|fine|in the clear)\b/i,
   new RegExp(
@@ -295,7 +412,8 @@ export function usableText(
   const text = tidyText(value);
   return text.length >= min &&
     text.length <= max &&
-    textProblems(text).length === 0
+    textProblems(text).length === 0 &&
+    !claimsAboutReader(text)
     ? text
     : null;
 }
