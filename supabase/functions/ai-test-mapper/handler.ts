@@ -187,7 +187,7 @@ export function createHandler(deps: MapperDeps) {
       return adminJson(
         {
           error:
-            "This page is out of date. Reload it to use the new test mapper. Nothing was changed.",
+            "This page is older than the test mapper, so it is out of date. Reload it. If that does not help, publish the site in Lovable first. Nothing was changed.",
         },
         400,
       );
