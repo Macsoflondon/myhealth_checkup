@@ -266,6 +266,9 @@ export async function openClaudeTurn(
             usage = {
               inputTokens: total.inputTokens || (usage?.inputTokens ?? 0),
               outputTokens: total.outputTokens,
+              ...(total.thinkingTokens === undefined
+                ? {}
+                : { thinkingTokens: total.thinkingTokens }),
             };
         }
         const index = event["index"];

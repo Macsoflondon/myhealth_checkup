@@ -163,6 +163,42 @@ describe("askClaudeForJson", () => {
     });
   });
 
+  it("turns thinking off for Claude Haiku 5.5 when asked, and never for Sonnet", async () => {
+    const sent = async (over: Partial<ClaudeJsonRequest<Answer>>) => {
+      const { calls, fetchImpl } = server(() => reply());
+      await askClaudeForJson(request(over), GATEWAY, { fetch: fetchImpl });
+      return JSON.parse(String(calls[0]?.init.body)) as Record<string, unknown>;
+    };
+    expect((await sent({ thinking: "off" }))["thinking"]).toEqual({
+      type: "disabled",
+    });
+    expect("thinking" in (await sent({}))).toBe(false);
+    // Claude Sonnet 5.6 always thinks and answers 400 to the setting.
+    expect(
+      "thinking" in (await sent({ thinking: "off", model: CLAUDE_SONNET })),
+    ).toBe(false);
+  });
+
+  it("reads how many of the output tokens were thinking", async () => {
+    const { fetchImpl } = server(() =>
+      reply({
+        usage: {
+          input_tokens: 5021,
+          output_tokens: 1164,
+          output_tokens_details: { thinking_tokens: 790 },
+        },
+      }),
+    );
+    const result = await askClaudeForJson(request(), GATEWAY, {
+      fetch: fetchImpl,
+    });
+    expect(result.usage).toEqual({
+      inputTokens: 5021,
+      outputTokens: 1164,
+      thinkingTokens: 790,
+    });
+  });
+
   it("says when no key is set and sends nothing", async () => {
     const { calls, fetchImpl } = server(() => reply());
     const result = await askClaudeForJson(request(), null, {

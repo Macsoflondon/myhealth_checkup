@@ -155,6 +155,8 @@ export interface ClaudeUsage {
   inputTokens: number;
   /** Includes thinking. */
   outputTokens: number;
+  /** The part of outputTokens spent thinking, when the service says. */
+  thinkingTokens?: number;
 }
 
 interface ClaudeOutcome {
@@ -197,6 +199,12 @@ export interface ClaudeJsonRequest<T> {
   /** A constant JSON schema: a new schema costs compile time on each change. */
   schema: Record<string, unknown>;
   effort: ClaudeEffort;
+  /**
+   * "off" asks Claude Haiku 5.5 to answer with no reasoning first. Only for a
+   * short task that was measured too slow at low effort and whose answer the
+   * caller checks. Claude Sonnet 5.6 always thinks, so it is never sent there.
+   */
+  thinking?: "off";
   /** Thinking and answer together. */
   maxTokens: number;
   /** Covers both attempts and reading the body. */
@@ -227,12 +235,16 @@ function count(value: unknown): number {
 
 export function readUsage(value: unknown): ClaudeUsage | null {
   if (!isRecord(value)) return null;
+  const details = value["output_tokens_details"];
   return {
     inputTokens:
       count(value["input_tokens"]) +
       count(value["cache_creation_input_tokens"]) +
       count(value["cache_read_input_tokens"]),
     outputTokens: count(value["output_tokens"]),
+    ...(isRecord(details) && typeof details["thinking_tokens"] === "number"
+      ? { thinkingTokens: count(details["thinking_tokens"]) }
+      : {}),
   };
 }
 
@@ -390,6 +402,9 @@ export async function askClaudeForJson<T>(
   const payload = JSON.stringify({
     model: routedModel(access.route, request.model),
     max_tokens: request.maxTokens,
+    ...(request.thinking === "off" && request.model === CLAUDE_HAIKU
+      ? { thinking: { type: "disabled" } }
+      : {}),
     system: request.system,
     messages: [{ role: "user", content: request.user }],
     output_config: {
@@ -510,6 +525,14 @@ export async function askClaudeForJson<T>(
             first.result.usage.inputTokens + (second.usage?.inputTokens ?? 0),
           outputTokens:
             first.result.usage.outputTokens + (second.usage?.outputTokens ?? 0),
+          ...(first.result.usage.thinkingTokens === undefined &&
+          second.usage?.thinkingTokens === undefined
+            ? {}
+            : {
+                thinkingTokens:
+                  (first.result.usage.thinkingTokens ?? 0) +
+                  (second.usage?.thinkingTokens ?? 0),
+              }),
         },
       }
     : second;
