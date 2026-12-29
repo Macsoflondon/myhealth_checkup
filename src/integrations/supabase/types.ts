@@ -610,6 +610,43 @@ export type Database = {
         }
         Relationships: []
       }
+      alert_deliveries: {
+        Row: {
+          alert_type: string
+          created_at: string
+          error: string | null
+          id: string
+          outcome: string
+          provider_status: number | null
+          recipients: number
+          sender: string | null
+          subject: string
+        }
+        ComputedFields: never
+        Insert: {
+          alert_type: string
+          created_at?: string
+          error?: string | null
+          id?: string
+          outcome: string
+          provider_status?: number | null
+          recipients?: number
+          sender?: string | null
+          subject: string
+        }
+        Update: {
+          alert_type?: string
+          created_at?: string
+          error?: string | null
+          id?: string
+          outcome?: string
+          provider_status?: number | null
+          recipients?: number
+          sender?: string | null
+          subject?: string
+        }
+        Relationships: []
+      }
       api_rate_limits: {
         Row: {
           client_key: string
@@ -1340,6 +1377,25 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      category_pages: {
+        Row: {
+          label: string
+          page_path: string
+          slug: string
+        }
+        ComputedFields: never
+        Insert: {
+          label: string
+          page_path: string
+          slug: string
+        }
+        Update: {
+          label?: string
+          page_path?: string
+          slug?: string
+        }
+        Relationships: []
       }
       category_slug_redirects: {
         Row: {
@@ -5260,7 +5316,15 @@ export type Database = {
           source_section?: string
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "provider_section_category_map_page"
+            columns: ["canonical_category"]
+            isOneToOne: false
+            referencedRelation: "category_pages"
+            referencedColumns: ["slug"]
+          },
+        ]
       }
       provider_test_biomarkers: {
         Row: {
@@ -6005,7 +6069,15 @@ export type Database = {
           what_is_tested?: string | null
           who_should_test?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "provider_tests_category_page"
+            columns: ["canonical_category"]
+            isOneToOne: false
+            referencedRelation: "category_pages"
+            referencedColumns: ["slug"]
+          },
+        ]
       }
       recommendation_history: {
         Row: {
@@ -7314,6 +7386,7 @@ export type Database = {
       }
       system_health_state: {
         Row: {
+          alert_count: number
           check_id: string
           consecutive_failures: number
           detail: string | null
@@ -7321,10 +7394,12 @@ export type Database = {
           label: string
           last_alerted_at: string | null
           last_checked_at: string | null
+          last_run_at: string | null
           status: string
         }
         ComputedFields: never
         Insert: {
+          alert_count?: number
           check_id: string
           consecutive_failures?: number
           detail?: string | null
@@ -7332,9 +7407,11 @@ export type Database = {
           label: string
           last_alerted_at?: string | null
           last_checked_at?: string | null
+          last_run_at?: string | null
           status?: string
         }
         Update: {
+          alert_count?: number
           check_id?: string
           consecutive_failures?: number
           detail?: string | null
@@ -7342,6 +7419,7 @@ export type Database = {
           label?: string
           last_alerted_at?: string | null
           last_checked_at?: string | null
+          last_run_at?: string | null
           status?: string
         }
         Relationships: []
@@ -7394,6 +7472,45 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "test_categories"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      test_category_decisions: {
+        Row: {
+          canonical_category: string
+          decided_at: string
+          decided_by: string | null
+          product_key: string
+          provider_id: string
+          reason: string
+          test_name: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          canonical_category: string
+          decided_at?: string
+          decided_by?: string | null
+          product_key: string
+          provider_id: string
+          reason: string
+          test_name?: string | null
+        }
+        Update: {
+          canonical_category?: string
+          decided_at?: string
+          decided_by?: string | null
+          product_key?: string
+          provider_id?: string
+          reason?: string
+          test_name?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "test_category_decisions_canonical_category_fkey"
+            columns: ["canonical_category"]
+            isOneToOne: false
+            referencedRelation: "category_pages"
+            referencedColumns: ["slug"]
           },
         ]
       }
@@ -9053,6 +9170,11 @@ export type Database = {
       }
     }
     Functions: {
+      admin_category_review: { Args: { p_search?: string }; Returns: Json }
+      admin_confirm_test_categories: {
+        Args: { p_changes: Json }
+        Returns: Json
+      }
       admin_cron_overview: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -9073,6 +9195,14 @@ export type Database = {
         Returns: Json
       }
       admin_request_price_sync: { Args: { p_provider?: string }; Returns: Json }
+      admin_set_category_rule: {
+        Args: {
+          p_category: string
+          p_provider_id: string
+          p_source_section: string
+        }
+        Returns: Json
+      }
       affiliate_click_rate_hit: {
         Args: { p_ip_hash: string; p_limit?: number }
         Returns: boolean
@@ -9105,6 +9235,15 @@ export type Database = {
         Args: { p_body?: Json; p_timeout_ms?: number; p_url: string }
         Returns: number
       }
+      category_for_test: {
+        Args: { p_provider_id: string; p_section: string; p_url: string }
+        Returns: {
+          canonical_category: string
+          decided_by: string
+          reason: string
+        }[]
+      }
+      category_section_key: { Args: { p_label: string }; Returns: string }
       category_text_to_canonical: {
         Args: { _category: string }
         Returns: string
@@ -9187,6 +9326,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      is_listed_provider: { Args: { p_provider_id: string }; Returns: boolean }
       log_data_access_with_reason: {
         Args: {
           _classification?: string
@@ -9323,6 +9463,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      provider_test_product_key: { Args: { p_url: string }; Returns: string }
       provider_test_product_path: { Args: { u: string }; Returns: string }
       rate_limit_hit: {
         Args: {
@@ -9434,6 +9575,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      security_scan_facts: { Args: Record<PropertyKey, never>; Returns: Json }
       system_health_check: { Args: Record<PropertyKey, never>; Returns: Json }
     }
     Enums: {
