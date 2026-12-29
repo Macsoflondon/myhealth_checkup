@@ -746,6 +746,12 @@ var INCIDENT_COST = {
   medium: { each: 3, most: 15 },
   low: { each: 1, most: 5 }
 };
+var INCIDENT_CLOSES = {
+  critical: "A critical incident stays open until a person resolves it.",
+  high: "A high incident stays open until a person resolves it. The one exception is a function or job that has worked again for a day, and never when its calls were refused.",
+  medium: "Most close by themselves once nothing new has come in for some days. One behind an open alert waits for the alert.",
+  low: "Most close by themselves once nothing new has come in for some days. One behind an open alert waits for the alert."
+};
 var STALE_SYNC_MS = 13 * 36e5;
 var SILENT_CHECKS_MS = 30 * 6e4;
 var SILENT_CHECKS_COST = 30;
@@ -789,7 +795,7 @@ function platformHealth(figures, syncs, now = Date.now()) {
       reasons.push({
         id: `incident:${severity}`,
         label: `${plural(open, `${severity} incident`)} open`,
-        detail: "Open means not yet resolved, by a person or by itself.",
+        detail: INCIDENT_CLOSES[severity],
         points: takeOff(`incident:${severity}`, INCIDENT_COST[severity], open),
         to: "/control/soc-watch?tab=incidents"
       });

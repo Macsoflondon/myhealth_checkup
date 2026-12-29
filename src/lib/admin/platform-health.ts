@@ -50,6 +50,19 @@ const INCIDENT_COST = {
   low: { each: 1, most: 5 },
 } as const;
 
+/**
+ * Whether an open incident can close without a person. The rules are in
+ * supabase/functions/soc-cluster/cluster.ts (automaticCloseNote): saying that
+ * every incident closes by itself would leave a high one open for ever.
+ */
+const INCIDENT_CLOSES: Record<keyof typeof INCIDENT_COST, string> = {
+  critical: "A critical incident stays open until a person resolves it.",
+  high: "A high incident stays open until a person resolves it. The one exception is a function or job that has worked again for a day, and never when its calls were refused.",
+  medium:
+    "Most close by themselves once nothing new has come in for some days. One behind an open alert waits for the alert.",
+  low: "Most close by themselves once nothing new has come in for some days. One behind an open alert waits for the alert.",
+};
+
 /** The syncs run every six hours: later than this, two have been missed. */
 const STALE_SYNC_MS = 13 * 3_600_000;
 /** The checks run every ten minutes: later than this, they have stopped. */
@@ -115,7 +128,7 @@ export function platformHealth(
       reasons.push({
         id: `incident:${severity}`,
         label: `${plural(open, `${severity} incident`)} open`,
-        detail: "Open means not yet resolved, by a person or by itself.",
+        detail: INCIDENT_CLOSES[severity],
         points: takeOff(`incident:${severity}`, INCIDENT_COST[severity], open),
         to: "/control/soc-watch?tab=incidents",
       });

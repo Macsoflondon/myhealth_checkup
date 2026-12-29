@@ -74,6 +74,25 @@ describe("platformHealth", () => {
     expect(health).toMatchObject({ score: 100, state: "good", reasons: [] });
   });
 
+  it("does not say a critical or high incident closes by itself", () => {
+    const { reasons } = platformHealth(
+      figures({ incidents: { critical: 1, high: 1, medium: 1, low: 0 } }),
+      [],
+      NOW,
+    );
+    const detail = (id: string) => reasons.find((r) => r.id === id)?.detail;
+    expect(detail("incident:critical")).toBe(
+      "A critical incident stays open until a person resolves it.",
+    );
+    expect(detail("incident:high")).toMatch(
+      /^A high incident stays open until a person resolves it\./,
+    );
+    expect(detail("incident:high")).toMatch(
+      /never when its calls were refused/,
+    );
+    expect(detail("incident:medium")).toMatch(/^Most close by themselves/);
+  });
+
   it("falls for an open high incident, which used to leave it at 100", () => {
     const health = platformHealth(
       figures({ incidents: { critical: 0, high: 1, medium: 0, low: 0 } }),
