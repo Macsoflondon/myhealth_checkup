@@ -24,6 +24,23 @@ const MoreLink = ({ to, children }: { to: string; children: string }) => (
   </Link>
 );
 
+/**
+ * How many master tests have a listed test. A master test stays in the
+ * catalogue after its last test is taken off sale, so the two numbers differ.
+ */
+function masterTestsHint(
+  catalogue: PlatformHealthFigures["catalogue"],
+): string {
+  const linked = catalogue.master_tests_linked;
+  if (typeof linked !== "number") {
+    return `${formatInt(catalogue.provider_links)} links to listed tests`;
+  }
+  const without = Math.max(0, catalogue.master_tests - linked);
+  return without === 0
+    ? "Each has a listed test"
+    : `${formatInt(linked)} have a listed test, ${formatInt(without)} have none`;
+}
+
 export default function OverviewSection() {
   const health = usePlatformHealth();
   const syncs = usePriceSyncStatus();
@@ -151,7 +168,7 @@ function Health({
         <StatCard
           label="Master tests"
           value={formatInt(catalogue.master_tests)}
-          hint={`${formatInt(catalogue.provider_links)} links to provider tests`}
+          hint={masterTestsHint(catalogue)}
         />
         <StatCard
           label="Price syncs, 24 hours"

@@ -783,7 +783,7 @@ function GscBody({
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel
           title="Top queries"
-          subtitle={`Searches that showed the site, top ${TOP_ROWS} by clicks.`}
+          subtitle={`Searches that showed the site, top ${TOP_ROWS} by clicks, then by impressions.`}
           source={rangedSource(queries.fetchedAt)}
         >
           <GscTable
@@ -798,7 +798,7 @@ function GscBody({
 
         <Panel
           title="Top pages"
-          subtitle={`Pages people reached from Google search, top ${TOP_ROWS} by clicks.`}
+          subtitle={`Pages Google showed in search, top ${TOP_ROWS} by clicks, then by impressions.`}
           source={rangedSource(pages.fetchedAt)}
         >
           <GscTable

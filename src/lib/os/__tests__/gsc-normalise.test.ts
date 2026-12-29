@@ -1,6 +1,11 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   addDays,
+  GSC_RANK_ROWS,
+  GSC_TOP_ROWS,
+  gscAnswerIsFull,
   gscDailyWindow,
   trimGscDaily,
   gscQueryBody,
@@ -281,5 +286,89 @@ describe("top queries and pages", () => {
     expect(
       gscTotalClicks({ rows: [{ keys: ["2026-10-05"], clicks: 12 }] }),
     ).toEqual({ rows: 1, clicks: 12 });
+  });
+});
+
+describe("top lists are ranked here, not by the order Google sends ties in", () => {
+  // What Google sent on 29/12/2026 when no query in the window had a click:
+  // rows in an order of its own, starting with the queries that begin with a
+  // digit. The queries people saw most came later in the answer.
+  const row = (key: string, clicks: number, impressions: number) => ({
+    keys: [key],
+    clicks,
+    impressions,
+    ctr: impressions ? clicks / impressions : 0,
+    position: 10,
+  });
+  const answer = {
+    rows: [
+      row("0gtt", 0, 2),
+      row("1 80 ana titer", 0, 2),
+      ...Array.from({ length: 40 }, (_, i) =>
+        row(`3${String(i).padStart(2, "0")} rare query`, 0, 1),
+      ),
+      row("private blood test", 0, 900),
+      row("thyroid test", 0, 410),
+      row("vitamin d test", 1, 3),
+    ],
+  };
+
+  it("puts clicks first, then impressions, and keeps the top rows only", () => {
+    const top = parseGscTopQueries(answer);
+    expect(top).toHaveLength(GSC_TOP_ROWS);
+    expect(
+      top.slice(0, 4).map((r) => [r.query, r.clicks, r.impressions]),
+    ).toEqual([
+      ["vitamin d test", 1, 3],
+      ["private blood test", 0, 900],
+      ["thyroid test", 0, 410],
+      ["0gtt", 0, 2],
+    ]);
+  });
+
+  it("ranks pages the same way", () => {
+    const top = parseGscTopPages({
+      rows: [
+        row(`${SITE}a`, 0, 5),
+        row(`${SITE}tests/thyroid`, 0, 700),
+        row(`${SITE}compare`, 2, 20),
+      ],
+    });
+    expect(top.map((r) => r.page)).toEqual([
+      `${SITE}compare`,
+      `${SITE}tests/thyroid`,
+      `${SITE}a`,
+    ]);
+  });
+
+  it("gives equal rows one order, whatever order they arrive in", () => {
+    const rows = [row("b", 0, 7), row("a", 0, 7), row("c", 0, 7)];
+    const forwards = parseGscTopQueries({ rows }).map((r) => r.query);
+    const backwards = parseGscTopQueries({ rows: [...rows].reverse() }).map(
+      (r) => r.query,
+    );
+    expect(forwards).toEqual(["a", "b", "c"]);
+    expect(backwards).toEqual(forwards);
+  });
+
+  it("knows when an answer is as long as the request allowed", () => {
+    expect(gscAnswerIsFull(answer, answer.rows.length)).toBe(true);
+    expect(gscAnswerIsFull(answer, GSC_RANK_ROWS)).toBe(false);
+    expect(gscAnswerIsFull({}, 1)).toBe(false);
+  });
+
+  it("asks Google for the most rows one request returns", () => {
+    // Google's limit for rowLimit is 25,000.
+    expect(GSC_RANK_ROWS).toBe(25000);
+    const adapter = readFileSync(
+      join(
+        process.cwd(),
+        "supabase/functions/os-plugins/adapters/search-console.ts",
+      ),
+      "utf8",
+    );
+    expect(adapter).toMatch(/gscQueryBody\(w, \["query"\], GSC_RANK_ROWS\)/);
+    expect(adapter).toMatch(/gscQueryBody\(w, \["page"\], GSC_RANK_ROWS\)/);
+    expect(adapter).not.toMatch(/GSC_TOP_ROWS/);
   });
 });

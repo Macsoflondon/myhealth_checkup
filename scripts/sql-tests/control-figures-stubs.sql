@@ -44,7 +44,8 @@ create table public.tests_master (
   id uuid primary key default gen_random_uuid(), is_active boolean default true
 );
 create table public.provider_test_mapping (
-  id uuid primary key default gen_random_uuid()
+  id uuid primary key default gen_random_uuid(), test_master_id uuid,
+  availability_status text default 'available'
 );
 create table public.scrape_runs (
   id uuid primary key default gen_random_uuid(), provider_id text not null,

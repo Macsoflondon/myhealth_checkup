@@ -83,6 +83,36 @@ describe("Platform health tab", () => {
     expect(screen.queryByText("739")).toBeNull();
   });
 
+  it("says how many master tests have a listed test", async () => {
+    const health = figures(0);
+    answers(
+      ok({
+        ...health,
+        catalogue: {
+          listed_tests: 765,
+          providers: 9,
+          master_tests: 750,
+          provider_links: 765,
+          master_tests_linked: 672,
+        },
+      }),
+      ok([]),
+    );
+    renderControl(<OverviewSection />);
+    expect(
+      await screen.findByText("672 have a listed test, 78 have none"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/links to/)).toBeNull();
+  });
+
+  it("counts links in use when the database does not say how many master tests have one", async () => {
+    answers(ok(figures(0)), ok([]));
+    renderControl(<OverviewSection />);
+    expect(
+      await screen.findByText("520 links to listed tests"),
+    ).toBeInTheDocument();
+  });
+
   it("says a database without the new function is not ready yet", async () => {
     answers(
       { data: null, error: { message: "not found", code: "PGRST202" } },

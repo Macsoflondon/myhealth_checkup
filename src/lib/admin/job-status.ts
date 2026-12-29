@@ -12,14 +12,35 @@ export interface JobStatus {
   detail: string | null;
 }
 
+/** The job that runs every check. No check can cover it, so its checks do. */
+export const HEALTH_CHECK_JOB = "system-health-check";
+/** It runs every ten minutes: two missed runs and a margin. */
+const HEALTH_CHECK_LATE_MS = 25 * 60_000;
+
 export function jobStatus(
   job: Pick<
     CronJobOverview,
     "jobname" | "active" | "last_status" | "last_error"
   >,
   checks: readonly HealthCheck[] | undefined,
+  now: number = Date.now(),
 ): JobStatus {
   if (!job.active) return { tone: "idle", label: "Paused", detail: null };
+  if (job.jobname === HEALTH_CHECK_JOB && checks && checks.length > 0) {
+    // Its work is the checks themselves: it did it when they are fresh.
+    const newest = Math.max(
+      ...checks.map((c) => Date.parse(c.last_checked_at)),
+    );
+    if (job.last_status === "failed")
+      return { tone: "error", label: "Did not start", detail: job.last_error };
+    return now - newest > HEALTH_CHECK_LATE_MS
+      ? {
+          tone: "error",
+          label: "Failing",
+          detail: "Its checks have not been renewed for over 25 minutes.",
+        }
+      : { tone: "ok", label: "Working", detail: null };
+  }
   const check = checks?.find((c) => c.check_id === `cron:${job.jobname}`);
   if (check && check.status !== "ok")
     return {
