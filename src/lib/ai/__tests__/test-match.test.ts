@@ -22,6 +22,8 @@ const row = (
   provider_name: provider,
   price: cost,
   total_expected_cost: cost,
+  collection_fee_type: "fixed",
+  collection_fee_amount: null,
   collection_fee_note: null,
   category_primary: "general-health",
   biomarker_count: markers.length,
@@ -157,7 +159,7 @@ describe("matching a request to tests", () => {
     ]);
   });
 
-  it("orders equal matches by total expected cost, never by provider or popularity", () => {
+  it("orders equal matches by the price with the sample taken, never by provider or popularity", () => {
     const { ranked } = ask("ferritin");
     const ferritin = ranked.filter(({ test }) =>
       test.test_name.startsWith("Ferritin"),
@@ -174,6 +176,29 @@ describe("matching a request to tests", () => {
         .ranked.filter(({ test }) => test.test_name.startsWith("Ferritin"))
         .map(({ cost }) => cost),
     ).toEqual([65, 80]);
+  });
+
+  it("counts the blood draw when a price leaves it out", () => {
+    const own = (provider: string, cost: number, draw: number | null) =>
+      row(provider, "Ferritin Blood Test", cost, ["Ferritin"], {
+        collection_fee_type: "self_arranged",
+        collection_fee_amount: draw,
+      });
+    const rows = [
+      own("no-draw-price", 10, null),
+      own("own-draw", 40, 35),
+      row("whole", "Ferritin Blood Test", 60, ["Ferritin"]),
+    ];
+    const costs = (text: string) =>
+      matchTests({ text, sex: null, method: null }, rows).ranked.map(
+        ({ test, cost }) => [test.provider_id, cost],
+      );
+    expect(costs("ferritin")).toEqual([
+      ["whole", 60],
+      ["own-draw", 75],
+      ["no-draw-price", null],
+    ]);
+    expect(costs("ferritin under £65")).toEqual([["whole", 60]]);
   });
 
   it("never suggests an add-on, an unpriced test or a zero price", () => {

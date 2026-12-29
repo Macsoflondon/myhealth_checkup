@@ -54,6 +54,8 @@ export const catalogueRow = (
   provider_name: `${provider} Ltd`,
   price: cost,
   total_expected_cost: cost,
+  collection_fee_type: "fixed",
+  collection_fee_amount: null,
   collection_fee_note: null,
   category_primary: "general-health",
   biomarker_count: markers.length,

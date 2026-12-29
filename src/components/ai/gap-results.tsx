@@ -4,6 +4,7 @@ import {
   ExternalLink,
   Stethoscope,
 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import type { GapDetectorResult } from "@/api/supabase/gapDetector.api";
 import {
   Accordion,
@@ -16,7 +17,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { formatPrice } from "@/lib/comparisonFormat";
+import { priceHeadline } from "@/lib/collection-routes";
+import { viewPricingQueryOptions, type ViewPricing } from "@/lib/viewPricing";
 
 type Area = GapDetectorResult["first"][number];
 
@@ -44,7 +46,33 @@ const StatusBadge = ({ status }: { status: Area["status"] }) => (
   </Badge>
 );
 
-function AreaTests({ area }: { area: Area }) {
+/** Live prices by test id. Null while they load. */
+type Prices = ReadonlyMap<string, ViewPricing> | null;
+
+/** A test's cheapest price, always with the way of giving a sample it buys. */
+function TestPrice({ id, prices }: { id: string; prices: Prices }) {
+  const pricing = prices?.get(id);
+  if (!pricing)
+    return (
+      <span className="block max-w-32 text-xs text-brand-navy/70">
+        {prices ? "See the test page for the price" : "Loading the price"}
+      </span>
+    );
+  const { text, label, note } = priceHeadline(pricing);
+  return (
+    <>
+      <span className="block text-sm font-bold text-brand-navy">{text}</span>
+      <span className="block max-w-36 text-xs text-brand-navy">{label}</span>
+      {note && (
+        <span className="block max-w-36 text-xs text-brand-navy/70">
+          {note}
+        </span>
+      )}
+    </>
+  );
+}
+
+function AreaTests({ area, prices }: { area: Area; prices: Prices }) {
   return (
     <div className="space-y-3">
       <p className="text-sm text-brand-navy">{area.explanation}</p>
@@ -72,14 +100,7 @@ function AreaTests({ area }: { area: Area }) {
                   </span>
                 </span>
                 <span className="shrink-0 text-right">
-                  <span className="block text-sm font-bold text-brand-navy">
-                    {formatPrice(test.price)}
-                  </span>
-                  {test.collectionFeeNote && (
-                    <span className="block max-w-32 text-xs text-brand-navy/70">
-                      {test.collectionFeeNote}
-                    </span>
-                  )}
+                  <TestPrice id={test.id} prices={prices} />
                 </span>
               </a>
             </li>
@@ -99,6 +120,16 @@ export function GapResults({
   onRestart: () => void;
 }) {
   const hasAreas = result.first.length > 0;
+  const testIds = [...result.first, ...result.others].flatMap(({ tests }) =>
+    tests.map(({ id }) => id),
+  );
+  const { data: priced, isPending } = useQuery({
+    ...viewPricingQueryOptions(testIds),
+    enabled: testIds.length > 0,
+  });
+  const prices = isPending
+    ? null
+    : new Map((priced ?? []).map((row) => [row.id, row]));
   return (
     <div className="mx-auto max-w-3xl space-y-6 p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -196,7 +227,7 @@ export function GapResults({
                 </h3>
                 <StatusBadge status={area.status} />
               </div>
-              <AreaTests area={area} />
+              <AreaTests area={area} prices={prices} />
             </Card>
           ))}
         </section>
@@ -220,7 +251,7 @@ export function GapResults({
                   </span>
                 </AccordionTrigger>
                 <AccordionContent>
-                  <AreaTests area={area} />
+                  <AreaTests area={area} prices={prices} />
                 </AccordionContent>
               </AccordionItem>
             ))}
@@ -230,9 +261,9 @@ export function GapResults({
 
       {hasAreas && (
         <p className="text-xs text-brand-navy/70">
-          Prices are the total expected cost: the listed price plus any fee that
-          every buyer pays. Check the current price with the provider before you
-          book.
+          Each price is the lowest one, with the way of giving your sample that
+          it covers. Open a test to see its other prices, and check the current
+          price with the provider before you book.
         </p>
       )}
 

@@ -6,9 +6,38 @@ import { TestProviders } from "@/test/test-providers";
 import HiddenGapDetector from "../HiddenGapDetector";
 
 const invoke = vi.hoisted(() => vi.fn());
-vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { functions: { invoke } },
-}));
+// The live price rows: the clinic costs £35 on top of the £49 test.
+vi.mock("@/integrations/supabase/client", () => {
+  const rows: Record<string, unknown[]> = {
+    unified_provider_tests: [
+      {
+        id: "thyroid-test",
+        provider_id: "example",
+        price: 49,
+        sample_type: "venous",
+        clinic_visit_available: true,
+      },
+    ],
+    provider_collection_fee_rules: [
+      {
+        provider_id: "example",
+        route: "clinic_only",
+        fee_type: "fixed",
+        fee_amount: 35,
+      },
+    ],
+  };
+  const answer = (table: string) =>
+    Promise.resolve({ data: rows[table] ?? [], error: null });
+  return {
+    supabase: {
+      functions: { invoke },
+      from: (table: string) => ({
+        select: () => Object.assign(answer(table), { in: () => answer(table) }),
+      }),
+    },
+  };
+});
 
 const area = (id: string, name: string) => ({
   id,
@@ -21,8 +50,6 @@ const area = (id: string, name: string) => ({
       name: `${name} Blood Test`,
       provider: "Example Lab",
       providerId: "example",
-      price: 49,
-      collectionFeeNote: null,
       measures: "Measures TSH.",
     },
   ],
@@ -79,6 +106,10 @@ describe("HiddenGapDetector", () => {
     expect(
       screen.getByRole("link", { name: /Thyroid Blood Test/ }),
     ).toHaveAttribute("href", "/provider/example/tests/thyroid-test");
+    // The live price, with the way of giving a sample that it covers.
+    expect(await screen.findByText("£84.00")).toBeInTheDocument();
+    expect(screen.getByText("Clinic blood draw")).toBeInTheDocument();
+    expect(screen.getByText("£49 test + £35 clinic visit")).toBeInTheDocument();
     // Nothing on the page scores the person or ranks how urgent they are.
     expect(document.body.textContent).not.toMatch(/priority|coverage|\d%/i);
 

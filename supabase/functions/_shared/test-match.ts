@@ -4,7 +4,8 @@
 //   1. Work out which health topics and which named markers the words mention.
 //   2. Score each test by the share of those topics' markers it lists, with
 //      extra for a test named for the topic.
-//   3. Put the highest score first, then the lowest total cost.
+//   3. Put the highest score first, then the lowest price with the sample
+//      taken. A price that leaves the blood draw out counts with the draw.
 //   4. Suggest at most one test from each provider while others match.
 // Provider, commission, popularity and stock of markers unrelated to the
 // request never count. Tests for the other sex, add-ons that cannot be bought
@@ -21,7 +22,12 @@ export interface CatalogueTest {
   provider_id: string;
   provider_name: string | null;
   price: number | null;
+  /** The whole price with the cheapest way to give the sample. */
   total_expected_cost: number | null;
+  /** "self_arranged": the total leaves the blood draw out. */
+  collection_fee_type: string | null;
+  /** What a self-arranged total leaves out: the provider's cheapest draw. */
+  collection_fee_amount: number | null;
   collection_fee_note: string | null;
   category_primary: string | null;
   biomarker_count: number | null;
@@ -34,7 +40,7 @@ export interface CatalogueTest {
 
 /** The view columns a CatalogueTest needs. */
 export const CATALOGUE_COLUMNS =
-  "id, test_name, provider_id, provider_name, price, total_expected_cost, collection_fee_note, category_primary, biomarker_count, sample_type, home_kit_available, clinic_visit_available, biomarkers_list, is_addon";
+  "id, test_name, provider_id, provider_name, price, total_expected_cost, collection_fee_type, collection_fee_amount, collection_fee_note, category_primary, biomarker_count, sample_type, home_kit_available, clinic_visit_available, biomarkers_list, is_addon";
 
 /** Lower case, accents off, punctuation to spaces: "Müllerian (AMH)" to "mullerian amh". */
 export function normaliseText(value: string): string {
@@ -641,8 +647,8 @@ export interface MatchRequest {
 export interface MatchedTest {
   test: CatalogueTest;
   score: number;
-  /** Total expected cost: the price plus any fee every buyer pays. */
-  cost: number;
+  /** The price with the sample taken. Null when the draw has no stated price. */
+  cost: number | null;
   /** Markers linked to the request that the listing names, best first. */
   covered: MarkerId[];
   /** True when the test is named for the topic or marker asked about. */
@@ -708,6 +714,18 @@ const OTHER_SEX = 0.5;
 const RARE_WORD = 5;
 /** Below this a test has too little to do with the request to suggest. */
 const MIN_SCORE = 0.3;
+
+/**
+ * What a test costs with the sample taken, so that two tests compare fairly.
+ * Null when the total leaves out a blood draw with no stated price.
+ */
+function costWithSample(test: CatalogueTest, total: number): number | null {
+  if (test.collection_fee_type !== "self_arranged") return total;
+  const draw = test.collection_fee_amount;
+  return draw === null || draw <= 0
+    ? null
+    : Math.round((total + draw) * 100) / 100;
+}
 
 /** How much of a topic a set of markers covers, from 0 to 1. */
 function coverage(topic: Topic, has: ReadonlySet<MarkerId>): number {
@@ -796,8 +814,8 @@ export function matchTests(
   );
 
   const score = (test: CatalogueTest): MatchedTest | null => {
-    const cost = test.total_expected_cost ?? test.price;
-    if (test.is_addon === true || cost === null || cost <= 0) return null;
+    const listed = test.total_expected_cost ?? test.price;
+    if (test.is_addon === true || listed === null || listed <= 0) return null;
     const soldTo = testSex(test.test_name);
     if (sex && soldTo && soldTo !== sex) return null;
 
@@ -847,7 +865,7 @@ export function matchTests(
     return {
       test,
       score: Math.round(total * 100) / 100,
-      cost,
+      cost: costWithSample(test, listed),
       covered: markers.filter((id) => has.has(id)),
       named,
     };
@@ -861,7 +879,7 @@ export function matchTests(
     .sort(
       (a, b) =>
         b.score - a.score ||
-        a.cost - b.cost ||
+        (a.cost ?? Infinity) - (b.cost ?? Infinity) ||
         (a.test.id < b.test.id ? -1 : 1),
     );
 
@@ -886,7 +904,7 @@ export function matchTests(
   if (request.method === "clinic")
     keep(({ test }) => test.clinic_visit_available === true);
   const budget = readBudget(request.text);
-  if (budget !== null) keep(({ cost }) => cost <= budget);
+  if (budget !== null) keep(({ cost }) => cost !== null && cost <= budget);
 
   return {
     topics: topics.map((topic) => topic.label),
