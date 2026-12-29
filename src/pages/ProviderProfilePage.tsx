@@ -1,3 +1,4 @@
+import { TURNAROUND_NOT_STATED } from "@/lib/resolve-test-fields";
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import { useParams, Link } from "@/lib/router-compat";
 import { Helmet } from "react-helmet-async";
@@ -240,7 +241,7 @@ const ProviderProfilePage = () => {
               />
               <div>
                 <p className="text-sm font-medium">
-                  {provider.turnaroundTime || "2-5 days"}
+                  {provider.turnaroundTime || TURNAROUND_NOT_STATED}
                 </p>
                 <p className="text-xs text-muted-foreground">
                   Results turnaround

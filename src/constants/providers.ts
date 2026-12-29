@@ -154,17 +154,6 @@ export const PROVIDER_DETAILS: Record<string, Provider> = {
   },
 };
 
-export const PROVIDER_TURNAROUND_TIMES: Record<string, string> = {
-  "goodbody-clinic": "3-5 days",
-  medichecks: "3-6 days",
-  "lola-health": "2 working days",
-  "london-medical-laboratory": "Next day (in-store) / 3-4 days (home kit)",
-  randox: "2-3 days",
-  "london-health-company": "4-8 days",
-  "medical-diagnosis": "3-6 days",
-  clinilabs: "3-6 days",
-};
-
 export const PROVIDER_COLLECTION_METHODS: Record<string, string> = {
   "goodbody-clinic": "Venous (clinic)",
   medichecks: "Finger-prick or Venous",

@@ -1,3 +1,5 @@
+import { countLabel } from "@/lib/count-label";
+
 /**
  * Schema.org JSON-LD builders and validation.
  *
@@ -230,7 +232,7 @@ export const buildTestSchema = ({
   if (biomarkerCount != null && biomarkerCount > 0) {
     test.subjectOf = {
       "@type": "CreativeWork",
-      name: `${biomarkerCount} biomarkers measured`,
+      name: `${countLabel(biomarkerCount, "biomarker")} measured`,
     };
   }
 

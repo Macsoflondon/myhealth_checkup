@@ -1,3 +1,4 @@
+import { countLabel } from "@/lib/count-label";
 import { useId, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -45,7 +46,7 @@ export function BiomarkerChipList({
         <Heading>{countOnly ? `${title} (${publishedCount})` : title}</Heading>
         <p className="text-sm italic text-[#081129]/50 leading-relaxed">
           {countOnly
-            ? `The provider lists ${publishedCount} ${noun} for this test. We are still collecting the individual names.`
+            ? `The provider lists ${countLabel(publishedCount, noun.replace(/s$/, ""), noun)} for this test. We are still collecting ${publishedCount === 1 ? "its name" : "the individual names"}.`
             : `${title} not published by this provider.`}
         </p>
       </div>

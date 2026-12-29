@@ -1,3 +1,4 @@
+import { TURNAROUND_NOT_STATED } from "@/lib/resolve-test-fields";
 import React from "react";
 import { toSentenceCase, withoutTestsSuffix } from "@/lib/display-label";
 import { Sparkles } from "lucide-react";
@@ -124,7 +125,7 @@ export const RecommendedTestsCarousel: React.FC<
                   // Empty lets the card write a factual summary from the data.
                   description={test.description || ""}
                   biomarkers={test.biomarkerCount || 0}
-                  results={test.features?.turnaround || "2-5 working days"}
+                  results={test.features?.turnaround || TURNAROUND_NOT_STATED}
                   collection={test.features?.collection || "Home kit"}
                   price={test.price}
                   routes={test.collection_routes}

@@ -168,11 +168,7 @@ export function EnhancedComparisonTable({
                 key={test.id}
                 className={`p-4 text-center ${test.id === fastestResults ? "text-blue-600 font-semibold" : ""}`}
               >
-                {test.turnaroundDays ? (
-                  `${test.turnaroundDays} ${test.turnaroundDays === 1 ? "day" : "days"} (typical)`
-                ) : (
-                  <Dash />
-                )}
+                {test.turnaround || <Dash />}
               </div>
             ))}
           </div>

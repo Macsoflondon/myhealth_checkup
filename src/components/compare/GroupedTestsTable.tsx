@@ -1,3 +1,4 @@
+import { TURNAROUND_NOT_STATED } from "@/lib/resolve-test-fields";
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import React, { useState, useMemo } from "react";
 import {
@@ -457,14 +458,14 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
                             </TableCell>
 
                             <TableCell>
-                              {test.turnaroundDays ? (
+                              {test.turnaround ? (
                                 <span className="text-sm flex items-center gap-1">
-                                  <Clock className="h-3 w-3" />
-                                  {test.turnaroundDays} days
+                                  <Clock className="h-3 w-3 shrink-0" />
+                                  {test.turnaround}
                                 </span>
                               ) : (
                                 <span className="text-sm text-muted-foreground">
-                                  2-5 days
+                                  {TURNAROUND_NOT_STATED}
                                 </span>
                               )}
                             </TableCell>

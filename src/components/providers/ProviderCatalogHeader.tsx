@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   TestTube2,
-  Clock,
   MapPin,
   ExternalLink,
   Filter,
@@ -18,7 +17,6 @@ import {
 import {
   PROVIDER_LOGOS,
   getProviderWebsite,
-  PROVIDER_TURNAROUND_TIMES,
   PROVIDER_COLLECTION_METHODS,
 } from "@/constants/providers";
 
@@ -52,7 +50,6 @@ const ProviderCatalogHeader = ({
 }: ProviderCatalogHeaderProps) => {
   const providerLogo = PROVIDER_LOGOS[providerId];
   const providerWebsite = getProviderWebsite(providerId);
-  const turnaroundTime = PROVIDER_TURNAROUND_TIMES[providerId] || "2-5 days";
   const collectionMethod = PROVIDER_COLLECTION_METHODS[providerId] || "Varies";
 
   return (
@@ -62,7 +59,9 @@ const ProviderCatalogHeader = ({
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8">
           <div className="flex items-center gap-4">
             <div className="w-14 h-14 rounded-xl bg-white shadow-md flex items-center justify-center p-2">
-              <img width={160} height={64}
+              <img
+                width={160}
+                height={64}
                 src={providerLogo}
                 alt={`${providerName} logo`}
                 className="w-full h-full object-contain"
@@ -112,12 +111,6 @@ const ProviderCatalogHeader = ({
                 testCount
               )}{" "}
               Tests
-            </span>
-          </div>
-          <div className="flex items-center gap-2 px-4 py-2 bg-secondary/50 rounded-full">
-            <Clock className="h-5 w-5 text-secondary-foreground" />
-            <span className="font-semibold text-white">
-              {turnaroundTime} turnaround
             </span>
           </div>
           <div className="flex items-center gap-2 px-4 py-2 bg-accent/50 rounded-full">

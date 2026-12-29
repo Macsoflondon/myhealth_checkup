@@ -1,3 +1,4 @@
+import { countLabel } from "@/lib/count-label";
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import { ProviderRatingBadge } from "@/components/providers/ProviderRatingBadge";
 import React from "react";
@@ -255,7 +256,9 @@ export const TestProviderPriceTable: React.FC<TestProviderPriceTableProps> = ({
                   <div className="text-center p-2 bg-muted/50 rounded">
                     <TestTube className="h-4 w-4 mx-auto mb-1 text-muted-foreground" />
                     <span className="text-xs">
-                      {provider.biomarkerCount || "-"} markers
+                      {provider.biomarkerCount
+                        ? countLabel(provider.biomarkerCount, "biomarker")
+                        : "Biomarkers not stated"}
                     </span>
                   </div>
                 </div>

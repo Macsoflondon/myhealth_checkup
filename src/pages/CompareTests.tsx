@@ -1,3 +1,4 @@
+import { TURNAROUND_NOT_STATED } from "@/lib/resolve-test-fields";
 import React, { useState, useCallback, useEffect, useMemo } from "react";
 import { useSearchParams, useNavigate, Link } from "@/lib/router-compat";
 import { compareResultsPath } from "@/lib/compareUrl";
@@ -180,9 +181,7 @@ const CompareTests = () => {
           name={test.name}
           description={description || "Comprehensive health screening test"}
           biomarkers={test.biomarkerCount || biomarkers.length}
-          results={
-            test.features?.turnaround || `${test.turnaroundDays ?? "2-3"} days`
-          }
+          results={test.features?.turnaround || TURNAROUND_NOT_STATED}
           collection={test.features?.collection || "Home kit"}
           price={test.price}
           routes={test.collection_routes}

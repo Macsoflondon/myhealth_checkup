@@ -16,7 +16,7 @@ export const detailedProviders = [
     tests: "300+ blood tests available",
     sampleCollection:
       "Home finger-prick kits, clinic venous blood draw, home nurse visits (extra fee)",
-    turnaroundTime: "4-6 working days",
+    turnaroundTime: "Depends on the test",
     keyDifferentiators:
       "Doctor-reviewed results, tests across 12+ health categories, and a choice of home finger-prick kit, clinic blood draw or home nurse visit",
     description:
@@ -177,7 +177,7 @@ export const detailedProviders = [
       "35+ venous blood tests including wellness panels, hormone profiles, fertility testing, vitamin analysis",
     sampleCollection:
       "Home finger-prick kits, clinic venous blood draw, home nurse visits (extra fee)",
-    turnaroundTime: "4-6 working days",
+    turnaroundTime: "Depends on the test",
     keyDifferentiators:
       "Venous blood draws by trained phlebotomists, 200+ clinics across the UK (provider-stated), UKAS-accredited laboratories",
     partnerRegulation: "GPhC-regulated pharmacy partners",
@@ -217,7 +217,7 @@ export const detailedProviders = [
     tests:
       "100+ blood tests including health MOTs, hormone profiles, vitamin panels, longevity analysis",
     sampleCollection: "At-home test kits and in-store tests at partner clinics",
-    turnaroundTime: "3-4 days on most tests",
+    turnaroundTime: "Depends on the test",
     keyDifferentiators:
       "UKAS ISO 15189 accredited, next-day results for many tests (provider-stated), Humanity Age longevity analysis, at-home and in-store options",
     description:
@@ -291,7 +291,7 @@ export const detailedProviders = [
       "Wide range of clinical pathology tests across wellness, hormones and specialist diagnostics",
     sampleCollection:
       "In-clinic phlebotomy at partner sites and postal sample kits where appropriate",
-    turnaroundTime: "3-6 working days (typical)",
+    turnaroundTime: "Depends on the test",
     keyDifferentiators:
       "UKAS-accredited clinical laboratory, clinician-reviewed reports included (provider-stated)",
     description:
@@ -308,7 +308,7 @@ export const detailedProviders = [
       "Broad menu of wellness, hormone, sexual health and travel medical tests",
     sampleCollection:
       "Clinics across London with at-home phlebotomy options for selected tests",
-    turnaroundTime: "4-8 working days (typical)",
+    turnaroundTime: "Depends on the test",
     keyDifferentiators:
       "Clinics across London, at-home phlebotomy for selected tests, clinician-reviewed digital reports (provider-stated)",
     description:
@@ -323,7 +323,7 @@ export const detailedProviders = [
     tests:
       "Specialist diagnostic and health screening blood tests across the UK",
     sampleCollection: "Clinic-based venous draw across UK partner sites",
-    turnaroundTime: "3-6 working days (typical)",
+    turnaroundTime: "Depends on the test",
     keyDifferentiators:
       "Diagnostic blood tests, clinic-based venous draws, UKAS-accredited partner laboratories",
     description:

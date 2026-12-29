@@ -1,3 +1,4 @@
+import { countLabel } from "@/lib/count-label";
 import { BiomarkerChipList } from "@/components/tests/BiomarkerChipList";
 import { routePriceText } from "@/lib/collection-routes";
 import {
@@ -39,7 +40,7 @@ export function EducationalProviderDetails({
         <span>
           {provider.biomarkers === null
             ? "Not stated"
-            : `${provider.biomarkers} biomarkers`}
+            : countLabel(provider.biomarkers, "biomarker")}
         </span>
         <span className="min-w-0 break-words">{provider.turnaround}</span>
         <span className="min-w-0 break-words">{provider.collection}</span>

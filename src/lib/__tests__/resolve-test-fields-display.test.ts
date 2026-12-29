@@ -4,7 +4,11 @@ import {
   isPanelEntry,
   parseCollection,
   resolveCollection,
+  resolveTurnaround,
+  sanitiseTurnaroundText,
   stripCollectionFeeText,
+  turnaroundInDays,
+  turnaroundSortDays,
 } from "@/lib/resolve-test-fields";
 
 describe("describeBiomarkers", () => {
@@ -117,5 +121,59 @@ describe("stripCollectionFeeText", () => {
     expect(
       resolveCollection({ collection_method: raw }, "medical-diagnosis"),
     ).not.toMatch(/£/);
+  });
+});
+
+describe("turnaround", () => {
+  it.each([
+    [
+      "Results in 2 working days (estimated)",
+      "Results in 2 working days (estimated)",
+    ],
+    [
+      "Results in 2 Working Days](https://provider.example/test",
+      "Results in 2 Working Days",
+    ],
+    ["3 days (from the lab) - ", "3 days (from the lab)"],
+    ["3 days)", "3 days"],
+    ["Results in 5 days (see https://provider.example)", "Results in 5 days"],
+    ["2-3 working days;", "2-3 working days"],
+    [" ( ", null],
+    ["", null],
+    [null, null],
+  ])("tidies %j without cutting a closing bracket", (text, tidy) => {
+    expect(sanitiseTurnaroundText(text)).toBe(tidy);
+  });
+
+  it("says that a time is not stated, and never gives a provider's usual one", () => {
+    expect(resolveTurnaround({})).toBe("Not stated");
+    expect(
+      resolveTurnaround({ turnaround_days_text: " ", turnaround_raw: null }),
+    ).toBe("Not stated");
+    expect(resolveTurnaround({ turnaround_raw: "Within 2 working days" })).toBe(
+      "Within 2 working days",
+    );
+  });
+
+  it.each([
+    ["Same Day", 0.5],
+    ["Next day results", 1],
+    ["Results in 4 hours", 4 / 24],
+    ["24-48 hours", 2],
+    ["Results in 3\u20135 working days", 5],
+    ["Results in 1-2 weeks", 14],
+    ["results", null],
+    ["Not stated", null],
+    [undefined, null],
+  ])("reads %j as %j days", (text, days) => {
+    expect(turnaroundInDays(text)).toBe(days);
+  });
+
+  it("puts a test with no stated time last, in a stable order", () => {
+    expect(
+      ["Not stated", "5 Days", "Same Day", null, "Results in 4 hours"].sort(
+        (a, b) => turnaroundSortDays(a) - turnaroundSortDays(b),
+      ),
+    ).toEqual(["Results in 4 hours", "Same Day", "5 Days", "Not stated", null]);
   });
 });
