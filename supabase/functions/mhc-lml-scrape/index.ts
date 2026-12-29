@@ -1,301 +1,637 @@
-// mhc-lml-scrape — myhealth checkup
-// 2026-09-02: write descriptionScraped straight into the customer-facing description
-// field too (verbatim, no LLM rewrite) — description must always be the provider's own text.
-// 2026-09-21: this file was previously deployed straight from the Supabase dashboard and
-// not tracked in this repo at all — pulled in here for reviewability as part of a platform
-// audit.
-// Auth: ../_shared/mhc-auth.ts accepts only the x-mhc-sync-secret header, compared
-// in constant time against Vault mhc_sync_secret; a ?secret= URL is refused (401).
-// No secret is committed here.
+// mhc-lml-scrape — price and catalogue sync for London Medical Laboratory,
+// read from its product pages one at a time.
+//
+// Every run refreshes the tests we list, compares their biomarker lists with
+// the provider's, follows a page that moved, adds tests that are new in the
+// shop and brings back tests a job had retired. The rules are in
+// ../_shared/scrape/listing-rules.ts and lml-product.ts; ./AGENTS.md says why.
+//
+// The description is always the provider's own text, word for word. It is
+// never rewritten.
+//
+// Auth: ../_shared/mhc-auth.ts accepts only the x-mhc-sync-secret header,
+// compared in constant time against Vault mhc_sync_secret. A ?secret= address
+// is refused (401). No secret is committed here.
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { htmlToText } from "../_shared/scrape/html.ts";
-import { checkMhcSyncSecret } from "../_shared/mhc-auth.ts";
-import { turnaroundColumns } from "../_shared/scrape/parseTurnaround.ts";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
+import { checkMhcSyncSecret } from "../_shared/mhc-auth.ts";
+import { loadBiomarkerNames } from "../_shared/scrape/biomarker-names.ts";
+import { collectionColumns } from "../_shared/scrape/collection-routes.ts";
+import {
+  type ListingFacts,
+  newListing,
+  notStated,
+  refreshedColumns,
+  type ShopSection,
+} from "../_shared/scrape/listing-row.ts";
+import {
+  LAB_COLUMNS,
+  notATestTitle,
+  sameNameKey,
+  sharedFacts,
+} from "../_shared/scrape/listing-rules.ts";
+import {
+  addListing,
+  bringBackListing,
+  keepListingImage,
+  type ListingWriter,
+  readRetired,
+} from "../_shared/scrape/listing-writes.ts";
+import {
+  LML_LIST_URL,
+  LML_SECTIONS_URL,
+  lmlHandle,
+  type LmlProduct,
+  lmlProductUrls,
+  lmlSections,
+  readLmlProduct,
+} from "../_shared/scrape/lml-product.ts";
+import { fetchPage, isGone } from "../_shared/scrape/page-fetch.ts";
+import {
+  BiomarkerComparison,
+  ReviewItems,
+  storedMarkers,
+} from "../_shared/scrape/review-items.ts";
+import { RunOutcome, unreadReason } from "../_shared/scrape/run-outcome.ts";
+
+const FUNCTION_NAME = "mhc-lml-scrape";
 const PROVIDER = "london-medical-laboratory";
-function stripTags(s: string | null | undefined): string {
-  return htmlToText(s || "");
+const USER_AGENT = "myhealthcheckup-sync/1.0";
+const DEFAULT_LIMIT = 40;
+/** New product pages read in one run. */
+const MAX_NEW_PAGES = 15;
+const MAX_PICTURES = 10;
+/** No page is requested after this, so the run always gets to its log. */
+const TIME_BUDGET_MS = 100_000;
+/** A larger price move is written, and listed for a person to look at. */
+const LARGE_PRICE_MOVE = 0.4;
+
+interface StoredTest {
+  id: string;
+  test_name: string;
+  url: string | null;
+  price: number | string | null;
+  is_active?: boolean | null;
+  biomarker_count: number | null;
+  biomarkers_list?: unknown;
+  measurement_type?: string | null;
+  sample_type?: string | null;
+  image_url?: string | null;
+  source_section?: string | null;
+  clinical_review_type?: string | null;
+  clinical_review_fee?: number | string | null;
+  [column: string]: unknown;
 }
-function slugRaw(u: string): string {
-  return (
-    u
-      .replace(/[?#].*$/, "")
-      .replace(/\/+$/, "")
-      .split("/")
-      .pop() || ""
-  ).toLowerCase();
-}
-// 2026-09-01, v3: two rows' JSON-LD description values themselves contained
-// embedded HTML (<p>, <strong>) as escaped text — a genuine, real description,
-// just not plain text. Run it through stripTags too, not only the fallback
-// path, so description_scraped is always plain text either way.
-function extractJsonLdDescription(html: string): string | null {
-  const matches = [
-    ...html.matchAll(/"description"\s*:\s*"((?:[^"\\]|\\.)*)"/gi),
-  ];
-  let best = null;
-  for (const m of matches) {
-    const val = m[1]
-      .replace(/\\\//g, "/")
-      .replace(/\\n/g, " ")
-      .replace(/\\"/g, '"')
-      .replace(/\s+/g, " ")
-      .trim();
-    if (val.length > 40 && (!best || val.length > best.length)) best = val;
-  }
-  return best && best.length > 40 ? best.slice(0, 4000) : null;
-}
-function extractDescriptionScraped(
-  html: string,
-  txt: string,
-  title: string | null,
-): string | null {
-  const jsonLd = extractJsonLdDescription(html);
-  if (jsonLd) return stripTags(jsonLd).slice(0, 4000);
-  let startIdx = 0;
-  if (title) {
-    const idx = txt.indexOf(title);
-    if (idx >= 0) startIdx = idx + title.length;
-  }
-  const landmarks = [
-    "Onsite Test",
-    "At Home Phlebotomy",
-    "Add to basket",
-    "Add to cart",
-    "Related products",
-  ];
-  let endIdx = txt.length;
-  for (const lm of landmarks) {
-    const i = txt.indexOf(lm, startIdx);
-    if (i >= 0 && i < endIdx) endIdx = i;
-  }
-  if (endIdx - startIdx > 4500) endIdx = startIdx + 4500;
-  const slice = txt.slice(startIdx, endIdx).trim();
-  return slice && slice.length > 20 ? slice.slice(0, 4000) : null;
-}
-function parsePage(html: string) {
-  let title = null;
-  const og = html.match(/property="og:title"\s+content="([^"]+)"/i);
-  if (og) title = og[1].split("|")[0].trim();
-  if (!title) {
-    const t = html.match(/<title>([^<]+)<\/title>/i);
-    if (t) title = t[1].split("|")[0].trim();
-  }
-  const txt = stripTags(html);
-  let price = null;
-  const pm = txt.match(/£\s*([\d,]+(?:\.\d{2})?)/);
-  if (pm) price = parseFloat(pm[1].replace(/,/g, ""));
-  let taText = null,
-    taDays = null;
-  if (/next day results/i.test(txt)) {
-    taText = "Next day results";
-    taDays = 1;
-  } else {
-    let m = txt.match(/(\d+)\s*(?:to|[-–])\s*(\d+)\s*working days/i);
-    if (m) {
-      taDays = parseInt(m[2]);
-      taText = `Results in ${m[1]}–${m[2]} working days`;
-    } else {
-      m = txt.match(/(\d+)\s*working days/i);
-      if (m) {
-        taDays = parseInt(m[1]);
-        taText = `Results in ${m[1]} working days`;
-      }
-    }
-  }
-  let sample = null;
-  if (/finger-?prick/i.test(txt)) sample = "Finger-prick or venous";
-  else if (/venous/i.test(txt)) sample = "Venous";
-  let clinicFee = null,
-    homeFee = null;
-  const cf = txt.match(/Onsite Test[^£]*£\s*([\d.]+)/i);
-  if (cf) clinicFee = parseFloat(cf[1]);
-  const hf = txt.match(/At Home Phlebotomy[^£]*£\s*([\d.]+)/i);
-  if (hf) homeFee = parseFloat(hf[1]);
-  const descriptionScraped = extractDescriptionScraped(html, txt, title);
-  return {
-    title,
-    price,
-    taText,
-    taDays,
-    sample,
-    clinicFee,
-    homeFee,
-    descriptionScraped,
-  };
-}
+
+const STORED_COLUMNS = [
+  "id",
+  "test_name",
+  "url",
+  "price",
+  "is_active",
+  "biomarker_count",
+  "biomarkers_list",
+  "measurement_type",
+  "sample_type",
+  "image_url",
+  "source_section",
+  "clinical_review_type",
+  "clinical_review_fee",
+  "last_validated_at",
+  ...LAB_COLUMNS,
+].join(", ");
+
+const json = (body: unknown): Response =>
+  new Response(JSON.stringify(body, null, 2), {
+    headers: { "content-type": "application/json" },
+  });
+
+const wholeNumber = (value: string | null, fallback: number): number => {
+  const parsed = Number(value ?? "");
+  return value !== null && Number.isSafeInteger(parsed) && parsed >= 0
+    ? parsed
+    : fallback;
+};
+
+const factsOf = (
+  product: LmlProduct,
+  url: string,
+  price: number,
+  sections: ShopSection[],
+): ListingFacts => ({
+  ...product,
+  handle: lmlHandle(url) ?? "",
+  url,
+  price,
+  measures: "biomarkers",
+  sections,
+});
+
 Deno.serve(
-  withInvocationLog("mhc-lml-scrape", async (req) => {
-  const u = new URL(req.url);
-  const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!supabaseUrl || !serviceRoleKey) {
-    return new Response("not configured", { status: 503 });
-  }
-  const supabase = createClient(supabaseUrl, serviceRoleKey);
-  const auth = await checkMhcSyncSecret(req, supabase, "mhc-lml-scrape");
-  if (!auth.ok) return new Response("unauthorized", { status: 401 });
-  const startedAt = new Date().toISOString();
-  const dry = u.searchParams.get("dry") === "1";
-  const offset = parseInt(u.searchParams.get("offset") || "0");
-  const limit = parseInt(u.searchParams.get("limit") || "20");
-  const { data: allActive, error: selectError } = await supabase
-    .from("provider_tests")
-    .select("id,test_name,url,price")
-    .eq("provider_id", PROVIDER)
-    .eq("is_active", true);
-  const rows = (allActive || []).filter((r) => /\/product\//.test(r.url || ""));
-  const noCrawlableUrl = (allActive || []).filter(
-    (r) => !/\/product\//.test(r.url || ""),
-  );
-  const slice = rows.slice(offset, offset + limit);
-  const results = [];
-  let written = 0,
-    skipped = 0,
-    failedWrites = 0;
-  const writeErrors: Array<Record<string, unknown>> = [];
-  if (selectError)
-    writeErrors.push({ stage: "select", error: selectError.message });
-  for (const row of slice) {
-    let html = "";
-    let finalUrl = row.url;
-    try {
-      const r = await fetch(row.url, {
-        headers: { "User-Agent": "myhealthcheckup-sync/1.0" },
-      });
-      if (!r.ok) {
-        skipped++;
-        continue;
+  withInvocationLog(FUNCTION_NAME, async (req) => {
+    const params = new URL(req.url).searchParams;
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!supabaseUrl || !serviceRoleKey)
+      return new Response("not configured", { status: 503 });
+    const supabase = createClient(supabaseUrl, serviceRoleKey);
+    const auth = await checkMhcSyncSecret(req, supabase, FUNCTION_NAME);
+    if (!auth.ok) return new Response("unauthorized", { status: 401 });
+
+    // ?dry=1 reads everything, writes nothing and returns what a run would do.
+    const dry = params.get("dry") === "1";
+    const offset = wholeNumber(params.get("offset"), 0);
+    const limit = wholeNumber(params.get("limit"), DEFAULT_LIMIT);
+    const startedAt = new Date().toISOString();
+    const stamp = startedAt;
+    const deadline = Date.now() + TIME_BUDGET_MS;
+    const outcome = new RunOutcome();
+    const review = new ReviewItems();
+    const writer: ListingWriter = {
+      db: supabase,
+      providerId: PROVIDER,
+      changedBy: FUNCTION_NAME,
+      userAgent: USER_AGENT,
+    };
+
+    // Oldest check first, so every page gets its turn when the catalogue is
+    // longer than one run.
+    const { data, error: readError } = await supabase
+      .from("provider_tests")
+      .select(STORED_COLUMNS)
+      .eq("provider_id", PROVIDER)
+      .order("last_validated_at", { ascending: true, nullsFirst: true })
+      .limit(1000);
+    if (readError) outcome.noSource("the stored catalogue could not be read");
+    const stored = (data ?? []) as unknown as StoredTest[];
+    const active = stored.filter((row) => row.is_active !== false);
+    const hidden = stored.filter((row) => row.is_active === false);
+    const withPage = active.filter((row) => lmlHandle(row.url) !== null);
+    const slice = withPage.slice(offset, offset + limit);
+    for (const row of active) {
+      if (lmlHandle(row.url) === null)
+        outcome.problem({
+          test: row.test_name,
+          message: "the listing has no product address",
+        });
+    }
+    const names = await loadBiomarkerNames(supabase);
+    const check = new BiomarkerComparison(review, names);
+
+    let written = 0;
+    let filled = 0;
+    let pictures = 0;
+    const seen: Array<Record<string, unknown>> = [];
+    const gone: StoredTest[] = [];
+    const moved: Array<{
+      id: string;
+      test_name: string;
+      from: string;
+      to: string;
+    }> = [];
+    const added: Array<{ test_name: string; url: string; price: number }> = [];
+    const broughtBack: Array<{ id: string; test_name: string; url: string }> =
+      [];
+    const notAdded: Array<{ url: string; title: string; reason: string }> = [];
+
+    /** Writes what the page states over a listed test. */
+    const refresh = async (
+      row: StoredTest,
+      product: LmlProduct,
+      url: string,
+    ): Promise<void> => {
+      if (product.price === null) {
+        outcome.unread({
+          url,
+          test: row.test_name,
+          message: "no price on the page",
+        });
+        check.notCompared({ ...row, url }, "the page shows no price");
+        return;
       }
-      finalUrl = r.url || row.url;
-      html = await r.text();
-    } catch (_e) {
-      skipped++;
-      continue;
-    }
-    if (slugRaw(finalUrl) !== slugRaw(row.url)) {
-      skipped++;
-      results.push({ db_name: row.test_name, skipped: "redirect" });
-      continue;
-    }
-    const p = parsePage(html);
-    if (!p.price || p.price <= 0) {
-      skipped++;
-      results.push({ db_name: row.test_name, skipped: "no price" });
-      continue;
-    }
-    // The price is the first £ on the page, so a large jump is more likely a
-    // parse error than a real change. Hold it for review.
-    const prevPrice = Number(row.price);
-    if (prevPrice > 0 && Math.abs(p.price - prevPrice) / prevPrice > 0.5) {
-      skipped++;
-      writeErrors.push({
-        id: row.id,
-        test_name: row.test_name,
-        error: `price jump ${prevPrice} -> ${p.price}; row not written`,
-      });
-      continue;
-    }
-    if (results.length < 12)
-      results.push({
-        db_name: row.test_name,
-        price: p.price,
-        turnaround: p.taText,
-        sample: p.sample,
-        has_description: !!p.descriptionScraped,
-      });
-    if (!dry) {
-      const upd: Record<string, unknown> = {
-        base_price: p.price,
-        total_expected_cost: p.price,
-        price: p.price,
-        price_not_stated: false,
-        scrape_source_url: row.url,
+      outcome.read();
+      const facts = factsOf(product, url, product.price, []);
+      const columns: Record<string, unknown> = {
+        ...refreshedColumns(facts, row, stamp),
         url_verified: true,
-        last_validated_at: new Date().toISOString(),
       };
-      if (p.taText) {
-        upd.turnaround_days_text = p.taText;
-        upd.turnaround_days = p.taDays;
-        upd.turnaround_not_stated = false;
-        Object.assign(upd, turnaroundColumns(p.taText) ?? {});
+      const before = Number(row.price);
+      if (
+        before > 0 &&
+        Math.abs(product.price - before) / before > LARGE_PRICE_MOVE
+      )
+        review.add({
+          kind: "price",
+          message: `The price moved from £${before} to £${product.price}.`,
+          url,
+          test_id: row.id,
+          test_name: row.test_name,
+        });
+      const listed = storedMarkers(row.biomarkers_list).length > 0;
+      if (listed && (row.measurement_type ?? "biomarkers") !== "biomarkers") {
+        check.notCompared(
+          { ...row, url },
+          `our list holds ${row.measurement_type}, the page names only the panel`,
+        );
+      } else {
+        const compared = check.compare(
+          { ...row, biomarkers_list: row.biomarkers_list, url },
+          product.markers,
+        );
+        if (compared.outcome === "fill") {
+          columns["biomarkers_list"] = compared.list;
+          columns["biomarkers_not_stated"] = false;
+          if (row.biomarker_count === null)
+            columns["biomarker_count"] = compared.list.length;
+          filled++;
+        } else if (!listed) columns["biomarkers_not_stated"] = true;
       }
-      if (p.sample) upd.sample_type = p.sample;
-      if (p.clinicFee != null) upd.clinic_phlebotomy_cost = p.clinicFee;
-      if (p.homeFee != null) upd.home_phlebotomy_cost = p.homeFee;
-      if (p.descriptionScraped) {
-        upd.description_scraped = p.descriptionScraped;
-        upd.description = p.descriptionScraped;
-        upd.description_source = "scraped_verbatim";
-        upd.description_generated_at = new Date().toISOString();
-      }
+      seen.push({
+        test_name: row.test_name,
+        url,
+        price: product.price,
+        turnaround: product.turnaround,
+        ...collectionColumns(product.routes),
+      });
+      if (dry) return;
       const { error } = await supabase
         .from("provider_tests")
-        .update(upd)
+        .update(columns)
         .eq("id", row.id);
       if (error) {
-        failedWrites++;
-        writeErrors.push({
+        outcome.problem({
+          test: row.test_name,
+          url,
+          message: `not written: ${error.message}`,
+        });
+        return;
+      }
+      written++;
+      if (
+        product.imageUrl &&
+        pictures < MAX_PICTURES &&
+        (!row.image_url || row.image_url === product.imageUrl)
+      ) {
+        pictures++;
+        const problem = await keepListingImage(
+          writer,
+          row.id,
+          product.imageUrl,
+        );
+        if (problem) outcome.problem({ test: row.test_name, message: problem });
+      }
+    };
+
+    // 1. The shop's own list of products.
+    const listPage = readError
+      ? { status: 0, text: "", finalUrl: LML_LIST_URL }
+      : await fetchPage(LML_LIST_URL, USER_AGENT);
+    const onSale = lmlProductUrls(listPage.text);
+    if (!readError && onSale.length === 0)
+      outcome.unread({
+        url: LML_LIST_URL,
+        message: `the shop's product list could not be read: ${
+          listPage.status === 200
+            ? "it names no products"
+            : unreadReason(listPage.status)
+        }`,
+      });
+
+    // 2. Tests we list.
+    let reached = 0;
+    for (const row of slice) {
+      if (Date.now() >= deadline) break;
+      reached++;
+      const url = row.url ?? "";
+      const page = await fetchPage(url, USER_AGENT);
+      const finalHandle = lmlHandle(page.finalUrl);
+      const compared = { ...row, url };
+      if (
+        isGone(page.status) ||
+        (page.status === 200 && finalHandle === null)
+      ) {
+        outcome.gone();
+        gone.push(row);
+        check.notCompared(compared, "the provider's page no longer exists");
+        continue;
+      }
+      if (page.status !== 200) {
+        const message = unreadReason(page.status);
+        outcome.unread({ url, test: row.test_name, message });
+        check.notCompared(compared, message);
+        continue;
+      }
+      const product = readLmlProduct(page.text);
+      if (!product) {
+        const message = "the page has no product record";
+        outcome.unread({ url, test: row.test_name, message });
+        check.notCompared(compared, message);
+        continue;
+      }
+      if (finalHandle !== lmlHandle(url)) {
+        // The address now opens another page. It is the same test only when
+        // the name is the same in full.
+        if (sameNameKey(product.name) !== sameNameKey(row.test_name)) {
+          outcome.gone();
+          gone.push(row);
+          check.notCompared(compared, "the address now opens another product");
+          continue;
+        }
+        moved.push({
           id: row.id,
           test_name: row.test_name,
-          error: error.message,
+          from: url,
+          to: page.finalUrl,
         });
-      } else written++;
+      }
+      await refresh(
+        row,
+        product,
+        finalHandle === lmlHandle(url) ? url : page.finalUrl,
+      );
     }
-  }
-  const redirectRatio = slice.length ? skipped / slice.length : 0;
-  const runStatus =
-    noCrawlableUrl.length > 0 || redirectRatio > 0.5 ? "partial" : "success";
-  try {
-    await supabase.from("scrape_runs").insert({
-      provider_id: PROVIDER,
-      scraper_function: "mhc-lml-scrape",
-      started_at: startedAt,
-      finished_at: new Date().toISOString(),
-      status:
-        selectError || (failedWrites > 0 && written === 0)
-          ? "error"
-          : writeErrors.length > 0
-            ? "partial"
-            : runStatus,
-      tests_seen: slice.length,
-      tests_new: 0,
-      tests_updated: written,
-      tests_deactivated: 0,
-      tests_unchanged: Math.max(0, slice.length - written - skipped),
-      errors: writeErrors.slice(0, 50),
-      metadata: {
-        candidates: rows.length,
-        skipped,
-        offset,
-        limit,
-        dry,
-        no_crawlable_url_count: noCrawlableUrl.length,
-        no_crawlable_url_sample: noCrawlableUrl
-          .slice(0, 10)
-          .map((r) => ({ id: r.id, test_name: r.test_name, url: r.url })),
-      },
+    if (reached < slice.length)
+      outcome.unread({
+        message: `${slice.length - reached} of ${slice.length} pages were not read in time`,
+      });
+
+    // 3. Products on sale that no listed test points at.
+    const listedHandles = new Set(
+      active
+        .filter((row) => !gone.includes(row))
+        .map((row) => lmlHandle(row.url)),
+    );
+    for (const move of moved) listedHandles.add(lmlHandle(move.to));
+    const unlisted = onSale.filter((url) => !listedHandles.has(lmlHandle(url)));
+    const canAdd = !readError && stored.length > 0;
+    if (!readError && stored.length === 0)
+      outcome.problem({
+        message: "the stored catalogue is empty, so nothing was added",
+      });
+    const retired = canAdd
+      ? await readRetired(
+          supabase,
+          PROVIDER,
+          hidden.map((row) => row.id),
+        )
+      : new Set<string>();
+    if (retired === null)
+      outcome.problem({
+        message:
+          "the change log could not be read, so no test was added or brought back",
+      });
+    const labFacts = sharedFacts(active, LAB_COLUMNS);
+
+    // The section pages are read only when there is a test to file.
+    let sectionsOf: Map<string, ShopSection[]> | null = null;
+    const sectionsFor = async (handle: string): Promise<ShopSection[]> => {
+      if (!sectionsOf) {
+        sectionsOf = new Map();
+        const list = await fetchPage(LML_SECTIONS_URL, USER_AGENT);
+        for (const section of lmlSections(list.text)) {
+          if (Date.now() >= deadline) break;
+          const page = await fetchPage(section.url, USER_AGENT);
+          for (const url of lmlProductUrls(page.text)) {
+            const key = lmlHandle(url) ?? "";
+            sectionsOf.set(key, [
+              ...(sectionsOf.get(key) ?? []),
+              { key: section.key, label: section.label },
+            ]);
+          }
+        }
+      }
+      return sectionsOf.get(handle) ?? [];
+    };
+
+    for (const [index, url] of (canAdd && retired ? unlisted : []).entries()) {
+      const handle = lmlHandle(url) ?? "";
+      const skip = (title: string, reason: string) =>
+        notAdded.push({ url, title, reason });
+      if (index >= MAX_NEW_PAGES || Date.now() >= deadline) {
+        skip("", "left for the next run");
+        continue;
+      }
+      const page = await fetchPage(url, USER_AGENT);
+      const product = page.status === 200 ? readLmlProduct(page.text) : null;
+      if (!product) {
+        if (isGone(page.status)) skip("", "the page does not exist");
+        else {
+          skip("", "the page could not be read");
+          outcome.unread({
+            url,
+            message:
+              page.status === 200
+                ? "the page has no product record"
+                : unreadReason(page.status),
+          });
+        }
+        continue;
+      }
+      const name = sameNameKey(product.name);
+      const renamed = gone.find((row) => sameNameKey(row.test_name) === name);
+      if (renamed) {
+        gone.splice(gone.indexOf(renamed), 1);
+        moved.push({
+          id: renamed.id,
+          test_name: renamed.test_name,
+          from: renamed.url ?? "",
+          to: url,
+        });
+        await refresh(renamed, product, url);
+        continue;
+      }
+      const notATest =
+        notATestTitle(product.name) ??
+        (collectionColumns(product.routes)
+          ? null
+          : "sold with no way to give a sample");
+      if (notATest) {
+        skip(product.name, notATest);
+        continue;
+      }
+      if (product.price === null) {
+        skip(product.name, "no price on the page");
+        continue;
+      }
+      const before = hidden.filter(
+        (row) =>
+          lmlHandle(row.url) === handle ||
+          (lmlHandle(row.url) !== null && sameNameKey(row.test_name) === name),
+      );
+      const byHand = before.find((row) => !retired?.has(row.id));
+      if (byHand) {
+        skip(product.name, "switched off here by a person");
+        review.add({
+          kind: "listing",
+          message:
+            "On sale at the provider, but switched off here by a person. It stays off.",
+          url,
+          test_id: byHand.id,
+          test_name: byHand.test_name,
+        });
+        continue;
+      }
+      outcome.read();
+      const [row] = before;
+      const needsSection = !row || !row.source_section;
+      const facts = factsOf(
+        product,
+        url,
+        product.price,
+        needsSection ? await sectionsFor(handle) : [],
+      );
+      if (row) {
+        const columns: Record<string, unknown> = {
+          ...refreshedColumns(facts, row, stamp),
+          url_verified: true,
+          data_status: "partial",
+        };
+        const compared = check.compare(
+          { ...row, biomarkers_list: row.biomarkers_list, url },
+          product.markers,
+        );
+        if (compared.outcome === "fill") {
+          columns["biomarkers_list"] = compared.list;
+          columns["biomarkers_not_stated"] = false;
+          columns["biomarker_count"] = compared.list.length;
+          filled++;
+        }
+        const result = dry
+          ? null
+          : await bringBackListing(
+              writer,
+              { ...row, price: row.price, url: row.url },
+              columns,
+            );
+        if (result && !result.back) {
+          skip(product.name, `not brought back: ${result.reason}`);
+          if (result.reason === "failed")
+            outcome.problem({
+              test: row.test_name,
+              url,
+              message: "could not be brought back",
+            });
+          continue;
+        }
+        for (const problem of result?.problems ?? [])
+          outcome.problem({ test: row.test_name, message: problem });
+        broughtBack.push({ id: row.id, test_name: row.test_name, url });
+        continue;
+      }
+      const result = dry
+        ? null
+        : await addListing(
+            writer,
+            newListing(PROVIDER, facts, labFacts, stamp),
+          );
+      if (result && !result.added) {
+        const reason =
+          result.reason === "exists"
+            ? "a listing with this name or address already exists"
+            : result.reason === "excluded"
+              ? "on the owner's exclusion list"
+              : "the database refused it";
+        skip(product.name, reason);
+        if (result.reason === "failed")
+          outcome.problem({
+            test: product.name,
+            url,
+            message: `not added: ${reason}`,
+          });
+        else
+          review.add({
+            kind: "listing",
+            message: `Not added: ${reason}.`,
+            url,
+            test_name: product.name,
+          });
+        continue;
+      }
+      added.push({ test_name: product.name, url, price: product.price });
+      if (!result) continue;
+      for (const problem of result.problems)
+        outcome.problem({ test: product.name, message: problem });
+      const gaps = notStated(facts);
+      if (gaps.length > 0)
+        review.add({
+          kind: "listing",
+          message: `Added. The provider's page does not state: ${gaps.join(", ")}.`,
+          url,
+          test_id: result.id,
+          test_name: product.name,
+        });
+      if (!result.category)
+        review.add({
+          kind: "category",
+          message:
+            "Added without a category, because no rule matches the provider's section.",
+          url,
+          test_id: result.id,
+          test_name: product.name,
+        });
+    }
+    for (const move of moved)
+      review.add({
+        kind: "listing",
+        message:
+          "The provider moved this test to a new address. We followed it.",
+        url: move.to,
+        test_id: move.id,
+        test_name: move.test_name,
+      });
+    for (const row of gone)
+      review.add({
+        kind: "listing",
+        message:
+          "The provider's page no longer exists. The listing is hidden after 72 hours.",
+        ...(row.url ? { url: row.url } : {}),
+        test_id: row.id,
+        test_name: row.test_name,
+      });
+
+    const metadata = {
+      candidates: withPage.length,
+      offset,
+      limit,
+      /** Listed tests left for the next run, oldest check first. */
+      not_reached: withPage.length - offset - reached,
+      products_on_sale: onSale.length,
+      moved,
+      added,
+      brought_back: broughtBack,
+      not_added: notAdded.slice(0, 50),
+      biomarker_lists_filled: filled,
+      ...outcome.metadata(),
+      ...check.metadata(),
+      ...review.metadata(),
+    };
+    if (!dry) {
+      // Logging must never block the answer.
+      const { error } = await supabase.from("scrape_runs").insert({
+        provider_id: PROVIDER,
+        scraper_function: FUNCTION_NAME,
+        started_at: startedAt,
+        finished_at: new Date().toISOString(),
+        status: outcome.status,
+        tests_seen: seen.length + added.length + broughtBack.length,
+        tests_new: added.length,
+        tests_updated: written + broughtBack.length,
+        tests_deactivated: 0,
+        tests_unchanged: Math.max(0, seen.length - written),
+        errors: outcome.errors,
+        metadata,
+      });
+      if (error) console.error(`[${FUNCTION_NAME}] run log write failed`);
+    }
+    return json({
+      ok: outcome.status !== "error",
+      provider: PROVIDER,
+      dry,
+      status: outcome.status,
+      errors: outcome.errors,
+      written,
+      ...metadata,
+      tests: seen,
     });
-  } catch (_e) {
-    /* logging must never block the scrape response */
-  }
-  return new Response(
-    JSON.stringify(
-      {
-        ok: true,
-        provider: PROVIDER,
-        dry,
-        candidates: rows.length,
-        no_crawlable_url_count: noCrawlableUrl.length,
-        processed: slice.length,
-        written,
-        skipped,
-        sample: results,
-      },
-      null,
-      2,
-    ),
-    { headers: { "content-type": "application/json" } },
-  );
   }),
 );

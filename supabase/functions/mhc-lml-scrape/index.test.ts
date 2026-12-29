@@ -1,0 +1,341 @@
+import { assertEquals } from "jsr:@std/assert@1.0.19";
+import { captureHandler } from "../_shared/testing/capture-handler.ts";
+import {
+  fakeDatabase,
+  type FakeRow,
+  syncRequest,
+  withFakeNetwork,
+} from "../_shared/testing/fake-database.ts";
+
+const handler = await captureHandler(() => import("./index.ts"));
+const ORIGIN = "https://www.londonmedicallaboratory.com";
+const LAB = "london-medical-laboratory";
+
+function productPage(
+  name: string,
+  price: string,
+  extra: { kit?: boolean; markers?: string[]; description?: string } = {},
+): string {
+  const record = JSON.stringify({
+    "@context": "https://schema.org/",
+    "@type": "Product",
+    name,
+    description:
+      extra.description ?? "<p>A blood test that checks several markers.</p>",
+    offers: {
+      "@type": "Offer",
+      availability: "https://schema.org/InStock",
+      price,
+      priceCurrency: "GBP",
+    },
+  });
+  const markers = extra.markers ?? ["Ferritin"];
+  return `<html><head><script type="application/ld+json">${record}</script></head><body>
+<p>Was £999.00</p><h1>${name}</h1><p>${markers.length} health indicators tested</p><p>Next Day Results</p>
+<img id="main-image" src="https://s3.eu-west-2.amazonaws.com/images.londonmedicallaboratory.co.uk/a.png">
+<h4>At Home Phlebotomy</h4><p>A nurse visits.</p><p>+£80.00</p>
+<h4>Onsite Test</h4><p>Visit us.</p><p>+£35.00</p>
+${extra.kit ? "<h4>Royal Mail</h4><p>We post a kit.</p><p>+£3.99</p>" : "<p>This test is not available for fingerprick testing</p>"}
+<h5 class="modal-title"> Group (${markers.length} Biomarkers)</h5>${markers
+    .map(
+      (marker) =>
+        `<h3 class="accordion-header accordion-button collapsed"> ${marker} </h3>`,
+    )
+    .join("")}</body></html>`;
+}
+
+const listing = (...slugs: string[]) =>
+  slugs.map((slug) => `<a href="/product/${slug}">Learn more</a>`).join("");
+const SECTIONS =
+  '<a href="/product-category/all" class="btn">All (3)</a><a href="/product-category/womens-health" class="btn">Women&#039;s Health (1)</a>';
+
+const storedTest = (
+  id: string,
+  slug: string,
+  name: string,
+  extra: FakeRow = {},
+) => ({
+  id,
+  provider_id: LAB,
+  test_name: name,
+  url: `${ORIGIN}/product/${slug}`,
+  price: 39,
+  is_active: true,
+  biomarker_count: 1,
+  biomarkers_list: ["Ferritin"],
+  sample_type: "Venous",
+  image_url: "https://database.test/kept.webp",
+  lab_ukas_accredited: true,
+  lab_cqc_regulated: true,
+  lab_iso15189: true,
+  ...extra,
+});
+
+async function run(
+  rows: FakeRow[],
+  pages: Record<string, string | number>,
+  options: { changes?: FakeRow[]; query?: string } = {},
+) {
+  const database = fakeDatabase({
+    provider_tests: rows,
+    product_change_log: options.changes ?? [],
+    biomarker_hub: [
+      { id: "h1", name: "Ferritin", synonyms: [], status: "active" },
+      { id: "h2", name: "Iron", synonyms: [], status: "active" },
+    ],
+  });
+  const asked: string[] = [];
+  const response = await withFakeNetwork(
+    database,
+    (request) => {
+      const url = new URL(request.url);
+      if (url.hostname.endsWith("amazonaws.com"))
+        return new Response(new Uint8Array([1]), {
+          headers: { "content-type": "image/png" },
+        });
+      asked.push(url.pathname);
+      const page = pages[url.pathname];
+      return typeof page === "string"
+        ? new Response(page)
+        : new Response("", { status: page ?? 404 });
+    },
+    () => handler(syncRequest(options.query ?? "limit=40")),
+  );
+  const log = database.writes.find((write) => write.table === "scrape_runs");
+  return {
+    body: (await response.json()) as FakeRow,
+    asked,
+    database,
+    log: log?.body ?? {},
+    metadata: (log?.body["metadata"] ?? {}) as FakeRow,
+    row: (id: string) =>
+      database.tables["provider_tests"]?.find((row) => row["id"] === id) ?? {},
+    named: (name: string) =>
+      database.tables["provider_tests"]?.find(
+        (row) => row["test_name"] === name,
+      ),
+  };
+}
+
+Deno.test(
+  "the price, fees and flags come from the page's own record and options",
+  async () => {
+    const result = await run([storedTest("iron", "iron", "Iron Profile")], {
+      "/product-category/all": listing("iron"),
+      "/product/iron": productPage("Iron Profile", "45.00", { kit: true }),
+    });
+    const row = result.row("iron");
+    assertEquals(
+      [
+        row["price"],
+        row["total_expected_cost"],
+        row["home_kit_available"],
+        row["clinic_visit_available"],
+        row["home_phlebotomy_option"],
+        row["clinic_phlebotomy_cost"],
+        row["home_phlebotomy_cost"],
+        row["collection_fee_type"],
+        row["collection_fee_amount"],
+        row["sample_type"],
+        row["in_stock"],
+      ],
+      [
+        45,
+        48.99,
+        true,
+        true,
+        true,
+        35,
+        80,
+        "fixed",
+        3.99,
+        "Finger-prick or venous",
+        true,
+      ],
+    );
+    assertEquals(result.log["status"], "success");
+    assertEquals(result.metadata["biomarker_check"], {
+      part: 1,
+      compared: 1,
+      match: 1,
+      differ: 0,
+      unreadable: 0,
+      filled: 0,
+      unreadable_tests: [],
+    });
+  },
+);
+
+Deno.test(
+  "a listed test whose address changed is followed by its full name",
+  async () => {
+    const result = await run(
+      [
+        storedTest("moved", "hair-loss-pfoile", "Female Hair Loss Advanced"),
+        storedTest("gone", "old-test", "Old Test"),
+      ],
+      {
+        "/product-category/all": listing("hair-loss-profile"),
+        "/product/hair-loss-profile": productPage(
+          "Female Hair Loss Advanced",
+          "185.00",
+        ),
+      },
+    );
+    assertEquals(
+      result.row("moved")["url"],
+      `${ORIGIN}/product/hair-loss-profile`,
+    );
+    assertEquals(result.row("moved")["price"], 185);
+    // The other page is gone for good: an answer, so the run is a success and
+    // the test is left for the 72-hour rule.
+    assertEquals(result.log["status"], "success");
+    assertEquals("last_validated_at" in result.row("gone"), false);
+    assertEquals(result.database.tables["provider_tests"]?.length, 2);
+  },
+);
+
+Deno.test(
+  "a retired test comes back at its new address, one switched off by a person does not",
+  async () => {
+    const result = await run(
+      [
+        storedTest("listed", "listed", "Listed"),
+        storedTest("auto", "hair-loss-pfoile", "Female Hair Loss Advanced", {
+          is_active: false,
+        }),
+        storedTest("person", "well-person", "Well Person", {
+          is_active: false,
+        }),
+      ],
+      {
+        "/product-category/all": listing(
+          "listed",
+          "hair-loss-profile",
+          "well-person",
+        ),
+        "/product/listed": productPage("Listed", "39.00"),
+        "/product/hair-loss-profile": productPage(
+          "Female Hair Loss Advanced",
+          "185.00",
+        ),
+        "/product/well-person": productPage("Well Person", "119.00"),
+      },
+      {
+        changes: [
+          {
+            provider_id: LAB,
+            provider_test_id: "auto",
+            change_type: "delisted_auto",
+            created_at: "2026-11-08T00:00:00Z",
+          },
+        ],
+      },
+    );
+    assertEquals(result.row("auto")["is_active"], true);
+    assertEquals(
+      result.row("auto")["url"],
+      `${ORIGIN}/product/hair-loss-profile`,
+    );
+    assertEquals(result.row("auto")["total_expected_cost"], 220);
+    assertEquals(result.row("person")["is_active"], false);
+    assertEquals(result.database.tables["provider_tests"]?.length, 3);
+  },
+);
+
+Deno.test(
+  "a new product is added with its shop section and no category",
+  async () => {
+    const result = await run([storedTest("listed", "listed", "Listed")], {
+      "/product-category/all": listing("listed", "PGx", "course"),
+      "/product-category/list": SECTIONS,
+      "/product-category/womens-health": listing("PGx"),
+      "/product/listed": productPage("Listed", "39.00"),
+      "/product/PGx": productPage("Biological Age", "199.00", {
+        markers: ["Ferritin", "Iron"],
+      }),
+      "/product/course": productPage("Phlebotomy Training Course", "500.00"),
+    });
+    const added = result.named("Biological Age") ?? {};
+    assertEquals(
+      [
+        added["url"],
+        added["price"],
+        added["total_expected_cost"],
+        added["biomarkers_list"],
+        added["source_section"],
+        added["source_section_label"],
+        added["sample_type"],
+        added["is_active"],
+      ],
+      [
+        `${ORIGIN}/product/PGx`,
+        199,
+        234,
+        ["Ferritin", "Iron"],
+        "womens-health",
+        "Women's Health",
+        "Venous",
+        true,
+      ],
+    );
+    assertEquals("category" in added, false);
+    assertEquals("canonical_category" in added, false);
+    assertEquals(result.named("Phlebotomy Training Course"), undefined);
+    assertEquals(result.log["tests_new"], 1);
+  },
+);
+
+Deno.test(
+  "pages that could not be read are named, and the run is not a success",
+  async () => {
+    const rows = [
+      storedTest("a", "a", "Test A"),
+      storedTest("b", "b", "Test B"),
+    ];
+    const some = await run(structuredClone(rows), {
+      "/product-category/all": listing("a", "b"),
+      "/product/a": productPage("Test A", "39.00"),
+      "/product/b": 503,
+    });
+    assertEquals(some.log["status"], "partial");
+    assertEquals((some.log["errors"] as FakeRow[])[0]?.["test"], "Test B");
+    assertEquals("last_validated_at" in some.row("b"), false);
+    const none = await run(structuredClone(rows), {
+      "/product-category/all": 503,
+      "/product/a": 503,
+      "/product/b": 503,
+    });
+    assertEquals(none.log["status"], "error");
+    assertEquals(none.body["ok"], false);
+    // An unread shop list never adds anything and is reported.
+    const noList = await run(structuredClone(rows), {
+      "/product-category/all": "<html>maintenance</html>",
+      "/product/a": productPage("Test A", "39.00"),
+      "/product/b": productPage("Test B", "39.00"),
+    });
+    assertEquals(noList.log["status"], "partial");
+  },
+);
+
+Deno.test(
+  "a catalogue longer than one run is read oldest first, and a dry run writes nothing",
+  async () => {
+    const rows = ["a", "b", "c"].map((id) => storedTest(id, id, `Test ${id}`));
+    const pages = {
+      "/product-category/all": listing("a", "b", "c"),
+      "/product/a": productPage("Test a", "39.00"),
+      "/product/b": productPage("Test b", "39.00"),
+    };
+    const result = await run(rows, pages, { query: "limit=2" });
+    assertEquals(result.metadata["not_reached"], 1);
+    assertEquals(result.asked.includes("/product/c"), false);
+    const dry = await run(rows, pages, { query: "limit=2&dry=1" });
+    assertEquals(
+      dry.database.writes.filter(
+        (write) => write.table !== "edge_function_logs",
+      ),
+      [],
+    );
+  },
+);
