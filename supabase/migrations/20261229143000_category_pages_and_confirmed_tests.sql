@@ -112,6 +112,11 @@ drop policy if exists "Admins read confirmed categories" on public.test_category
 create policy "Admins read confirmed categories" on public.test_category_decisions
   for select to authenticated
   using ((select public.has_role((select auth.uid()), 'admin'::public.app_role)));
+-- A second lock, as on product_change_log: has_role() already asks for two-step sign-in.
+drop policy if exists test_category_decisions_read_requires_mfa on public.test_category_decisions;
+create policy test_category_decisions_read_requires_mfa on public.test_category_decisions
+  as restrictive for select to authenticated
+  using (((select auth.jwt()) ->> 'aal') = 'aal2');
 
 insert into public.test_category_decisions
   (provider_id, product_key, canonical_category, reason, test_name, decided_at)

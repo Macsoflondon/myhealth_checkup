@@ -129,4 +129,14 @@ set role authenticated;
 select pg_temp.check((select count(*) = 0 from test_category_decisions), 'a signed-in visitor sees no decision');
 select pg_temp.check(pg_temp.raises($$insert into category_pages values ('x', 'X', '/x')$$, '42501') and pg_temp.raises($$delete from test_category_decisions$$, '42501'), 'and can write neither table');
 reset role;
+select set_config('test.admin', 'on', false), set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-9000-000000000001","aal":"aal2"}', false);
+set role authenticated;
+select pg_temp.check((select count(*) > 700 from test_category_decisions), 'an admin with two-step sign-in reads the decisions');
+reset role;
+-- The admin check asks for two-step sign-in. The table asks again, in case that check is ever loosened.
+create or replace function public.has_role(_user_id uuid, _role public.app_role) returns boolean language sql stable as 'select true';
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-9000-000000000001","aal":"aal1"}', false);
+set role authenticated;
+select pg_temp.check((select count(*) = 0 from test_category_decisions), 'without two-step sign-in nobody does, whatever the admin check says');
+reset role;
 do $$ begin raise notice 'ALL PASSED'; end $$;
