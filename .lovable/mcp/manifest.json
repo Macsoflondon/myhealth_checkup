@@ -321,7 +321,7 @@
       {
         "name": "get_platform_health",
         "title": "Get platform health",
-        "description": "Operational scraper and scheduled-job health. Success, failure and in-progress counts are computed in the database; runs still in progress are reported separately and never counted as failures. Also lists overdue and failing jobs. No patient data; pseudonymous user IDs may be included. Free-text error fields are truncated to 200 characters.",
+        "description": "Platform health as Crux Control shows it: the score out of 100 with each reason it fell, health checks that are down, open incidents, and each provider's last price sync. Also run counts for the chosen window, computed in the database; runs still in progress are reported separately and never counted as failures. No patient data; pseudonymous user IDs may be included. Free-text fields are truncated to 200 characters.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
