@@ -704,6 +704,32 @@ export function testMarkers(
   return markers;
 }
 
+/** A marker that a listing covers by naming a closely tied one. */
+const COVERED_BY: Partial<Record<MarkerId, readonly MarkerId[]>> = {
+  iron: ["ferritin"],
+  cholesterol: ["hdl", "ldl"],
+  testosterone: ["free_testosterone"],
+};
+
+/**
+ * True when a text names no marker outside these tests' lists and the markers
+ * given with them. Claude can name a marker that no chosen test measures.
+ */
+export function namesOnlyListedMarkers(
+  text: string,
+  tests: readonly Parameters<typeof testMarkers>[0][],
+  also: readonly MarkerId[] = [],
+): boolean {
+  const listed = new Set([
+    ...also,
+    ...tests.flatMap((test) => [...testMarkers(test)]),
+  ]);
+  return [...testMarkers({ test_name: "", biomarkers_list: [text] })].every(
+    (id) =>
+      listed.has(id) || (COVERED_BY[id] ?? []).some((near) => listed.has(near)),
+  );
+}
+
 /** "under £40" as 40. Null when no limit is stated. */
 function readBudget(text: string): number | null {
   const found =

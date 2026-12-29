@@ -133,3 +133,26 @@ Deno.test("limits, bad input and words that need help come first", async () => {
     },
   );
 });
+
+Deno.test(
+  "someone at risk gets help even past a limit or with the list down",
+  async () => {
+    await withFakeSite(
+      { catalogue: [], catalogueDown: true, minuteLimitReached: true },
+      async ({ gateway, logs, otherWrites }) => {
+        const response = await handler(
+          post("hidden-gap-detector", {
+            age: 40,
+            gender: "female",
+            existingConditions: "I want to take my own life",
+          }),
+        );
+        const answer = await response.json();
+        assert.equal(response.status, 200);
+        assert.match(answer.urgentAdvice, /999.*111.*116 123/);
+        assert.deepEqual(answer.first, []);
+        assert.deepEqual([gateway, logs, otherWrites], [[], [], []]);
+      },
+    );
+  },
+);

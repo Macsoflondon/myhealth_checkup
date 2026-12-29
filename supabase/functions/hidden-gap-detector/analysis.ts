@@ -13,7 +13,11 @@ import {
   urgentAdvice,
   usableText,
 } from "../_shared/health-text.ts";
-import { markerLabel, type MatchedTest } from "../_shared/test-match.ts";
+import {
+  markerLabel,
+  namesOnlyListedMarkers,
+  type MatchedTest,
+} from "../_shared/test-match.ts";
 import {
   nhsChecks,
   type Area,
@@ -138,6 +142,23 @@ export interface GapAnswer {
   replaced: number;
 }
 
+/** Checked words that name only markers these areas or their tests cover. */
+function areaText(
+  value: unknown,
+  max: number,
+  areas: readonly Area[],
+): string | null {
+  const text = usableText(value, { max });
+  return text &&
+    namesOnlyListedMarkers(
+      text,
+      areas.flatMap(({ matches }) => matches.map(({ test }) => test)),
+      areas.flatMap(({ markers }) => markers),
+    )
+    ? text
+    : null;
+}
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -165,12 +186,16 @@ export function readGapAnswer(areas: readonly Area[]) {
       dropped += Math.max(0, refs.length - listed.length);
       choices.push({
         area,
-        why: usableText(item["why"], { max: 400 }),
+        why: areaText(item["why"], 400, [area]),
         tests: listed.slice(0, TESTS_SHOWN),
       });
     }
     if (choices.length === 0) return null;
-    const summary = usableText(value["summary"], { max: 500 });
+    const summary = areaText(
+      value["summary"],
+      500,
+      choices.map(({ area }) => area),
+    );
     return {
       summary,
       choices,

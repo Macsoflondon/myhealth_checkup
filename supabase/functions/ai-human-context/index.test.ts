@@ -243,3 +243,24 @@ Deno.test(
     await preflight.text();
   },
 );
+
+Deno.test(
+  "someone at risk gets help even past a limit or with the list down",
+  async () => {
+    await withFakeSite(
+      { catalogue: [], catalogueDown: true, minuteLimitReached: true },
+      async ({ gateway, logs, otherWrites }) => {
+        const response = await handler(
+          post("ai-human-context", {
+            query_text: "I want to take my own life",
+          }),
+        );
+        const answer = await response.json();
+        assert.equal(response.status, 200);
+        assert.match(answer.urgentAdvice, /999.*111.*116 123/);
+        assert.deepEqual(answer.recommendedTests, []);
+        assert.deepEqual([gateway, logs, otherWrites], [[], [], []]);
+      },
+    );
+  },
+);

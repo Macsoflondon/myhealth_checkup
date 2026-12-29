@@ -83,6 +83,21 @@ Deno.serve(async (req) => {
     );
 
   const startedAt = Date.now();
+  const { query_text, gender, age, method_preference } = parsed.data;
+  const cleaned = removeIdentifiers(query_text);
+  const request: FinderRequest = {
+    text: cleaned.text,
+    age: age ?? null,
+    sex: gender === "male" || gender === "female" ? gender : null,
+    method:
+      method_preference === "home" || method_preference === "clinic"
+        ? method_preference
+        : null,
+  };
+  // Someone at risk gets help before any limit, setting or read can refuse them.
+  const urgent = urgentAdvice(request.text);
+  if (urgent?.level === "crisis") return json(supportResponse(request.text));
+
   const url = Deno.env.get("SUPABASE_URL") ?? "";
   const anonKey =
     Deno.env.get("SUPABASE_ANON_KEY") ??
@@ -106,20 +121,6 @@ Deno.serve(async (req) => {
       await ipRateKey(req.headers, serviceKey),
     );
     if (limit) return json({ error: LIMIT_MESSAGES[limit] }, 429);
-
-    const { query_text, gender, age, method_preference } = parsed.data;
-    const cleaned = removeIdentifiers(query_text);
-    const request: FinderRequest = {
-      text: cleaned.text,
-      age: age ?? null,
-      sex: gender === "male" || gender === "female" ? gender : null,
-      method:
-        method_preference === "home" || method_preference === "clinic"
-          ? method_preference
-          : null,
-    };
-    const urgent = urgentAdvice(request.text);
-    if (urgent?.level === "crisis") return json(supportResponse(request.text));
 
     const access = resolveClaudeAccess((name) => Deno.env.get(name));
     const [tests, userId, pause] = await Promise.all([

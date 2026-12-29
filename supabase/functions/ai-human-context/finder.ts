@@ -18,8 +18,8 @@ import {
 import { sampleTypeLabel } from "../_shared/sample-label.ts";
 import {
   markerLabel,
+  namesOnlyListedMarkers,
   onePerProvider,
-  testMarkers,
   type MarkerId,
   type MatchedTest,
   type MatchResult,
@@ -127,25 +127,6 @@ export function finderMessage(
   });
 }
 
-/** A marker that a listing covers by naming a closely tied one. */
-const COVERED_BY: Partial<Record<MarkerId, readonly MarkerId[]>> = {
-  iron: ["ferritin"],
-  cholesterol: ["hdl", "ldl"],
-  testosterone: ["free_testosterone"],
-};
-
-/** True when a text names no marker that the test does not list. */
-export function namesOnlyListedMarkers(
-  text: string,
-  test: MatchedTest["test"],
-): boolean {
-  const listed = testMarkers(test);
-  return [...testMarkers({ test_name: "", biomarkers_list: [text] })].every(
-    (id) =>
-      listed.has(id) || (COVERED_BY[id] ?? []).some((near) => listed.has(near)),
-  );
-}
-
 export interface FinderPick {
   match: MatchedTest;
   /** Claude's words when they passed every check, otherwise null. */
@@ -183,12 +164,20 @@ export function readFinderAnswer(shortlist: readonly MatchedTest[]) {
       const reason = usableText(item["reason"], { max: 400 });
       reasons.set(
         match,
-        reason && namesOnlyListedMarkers(reason, match.test) ? reason : null,
+        reason && namesOnlyListedMarkers(reason, [match.test]) ? reason : null,
       );
     }
     if (reasons.size === 0) return null;
-    const summary = usableText(value["summary"], { max: 700 });
     const picks = [...reasons].slice(0, MAX_PICKS);
+    const words = usableText(value["summary"], { max: 700 });
+    const summary =
+      words &&
+      namesOnlyListedMarkers(
+        words,
+        picks.map(([{ test }]) => test),
+      )
+        ? words
+        : null;
     return {
       summary,
       picks: shortlist.flatMap((match) =>

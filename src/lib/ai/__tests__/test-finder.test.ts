@@ -5,7 +5,6 @@ import {
   finderMessage,
   finderResponse,
   finderShortlist,
-  namesOnlyListedMarkers,
   readFinderAnswer,
   ruleReason,
   supportResponse,
@@ -13,6 +12,7 @@ import {
 } from "../../../../supabase/functions/ai-human-context/finder";
 import {
   matchTests,
+  namesOnlyListedMarkers,
   type CatalogueTest,
 } from "../../../../supabase/functions/_shared/test-match";
 
@@ -157,10 +157,24 @@ describe("Claude's answer", () => {
     const [test] = finderResponse(REQUEST, matches, answer).recommendedTests;
     expect(test?.reason).toMatch(/^Measures \d of the \d+ markers linked/);
     const fatigue = CATALOGUE[1] as CatalogueTest;
-    expect(namesOnlyListedMarkers("Shows ferritin, or iron", fatigue)).toBe(
+    expect(namesOnlyListedMarkers("Shows ferritin, or iron", [fatigue])).toBe(
       true,
     );
-    expect(namesOnlyListedMarkers("Shows cortisol", fatigue)).toBe(false);
+    expect(namesOnlyListedMarkers("Shows cortisol", [fatigue])).toBe(false);
+    expect(namesOnlyListedMarkers("Shows cortisol", [], ["cortisol"])).toBe(
+      true,
+    );
+  });
+
+  it("loses a summary that claims a marker no chosen test lists", () => {
+    const answer = read({
+      summary: "You feel tired. These tests measure ferritin and cortisol.",
+      tests: [{ ref: refOf("Tiredness Blood Test"), reason: REASON }],
+    });
+    expect(answer?.summary).toBeNull();
+    expect(finderResponse(REQUEST, matches, answer).analysis).not.toContain(
+      "cortisol",
+    );
   });
 
   it("never shows a diagnosis, a price or an injected instruction", () => {

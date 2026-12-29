@@ -69,6 +69,14 @@ Deno.serve(async (req) => {
   if (!checked.ok) return json({ error: checked.error }, 400);
 
   const startedAt = Date.now();
+  const profile: GapProfile = {
+    ...checked.profile,
+    conditions: removeIdentifiers(checked.profile.conditions).text,
+  };
+  // Someone at risk gets help before any limit, setting or read can refuse them.
+  if (urgentAdvice(profile.conditions)?.level === "crisis")
+    return json(gapSupportResponse(profile));
+
   const url = Deno.env.get("SUPABASE_URL") ?? "";
   const anonKey =
     Deno.env.get("SUPABASE_ANON_KEY") ??
@@ -90,13 +98,6 @@ Deno.serve(async (req) => {
       await ipRateKey(req.headers, serviceKey),
     );
     if (limit) return json({ error: LIMIT_MESSAGES[limit] }, 429);
-
-    const profile: GapProfile = {
-      ...checked.profile,
-      conditions: removeIdentifiers(checked.profile.conditions).text,
-    };
-    if (urgentAdvice(profile.conditions)?.level === "crisis")
-      return json(gapSupportResponse(profile));
 
     const access = resolveClaudeAccess((name) => Deno.env.get(name));
     const [tests, userId, pause] = await Promise.all([

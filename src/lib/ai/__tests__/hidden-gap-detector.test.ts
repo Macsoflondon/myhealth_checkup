@@ -208,6 +208,15 @@ describe("Claude's part", () => {
     expect(result.first[0]?.explanation).toContain("These tests measure TSH");
   });
 
+  it("loses words that name a marker the area does not cover", () => {
+    const answer = read({
+      summary: "You asked about your thyroid, so TSH comes first for you.",
+      areas: [area("thyroid", "This area covers TSH and testosterone.")],
+    });
+    expect(answer?.summary).toContain("TSH");
+    expect(answer?.choices[0]?.why).toBeNull();
+  });
+
   it("is refused when no listed area is named", () => {
     for (const value of [null, {}, { areas: [] }, { areas: [area("x", "y")] }])
       expect(read(value)).toBeNull();
