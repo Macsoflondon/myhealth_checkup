@@ -1,0 +1,42 @@
+/**
+ * What a scheduled job really did. pg_cron only knows that a job's SQL ran,
+ * and most jobs only send a request, so its "succeeded" says nothing about the
+ * work. The health check cron:<job> reads the function log and the run logs.
+ */
+import type { HealthCheck } from "@/api/supabase/control-figures.api";
+import type { CronJobOverview } from "@/api/supabase/control.api";
+
+export interface JobStatus {
+  tone: "ok" | "warn" | "error" | "idle";
+  label: string;
+  detail: string | null;
+}
+
+export function jobStatus(
+  job: Pick<
+    CronJobOverview,
+    "jobname" | "active" | "last_status" | "last_error"
+  >,
+  checks: readonly HealthCheck[] | undefined,
+): JobStatus {
+  if (!job.active) return { tone: "idle", label: "Paused", detail: null };
+  const check = checks?.find((c) => c.check_id === `cron:${job.jobname}`);
+  if (check && check.status !== "ok")
+    return {
+      tone: "error",
+      label: "Failing",
+      detail: check.detail ?? job.last_error,
+    };
+  if (job.last_status === "failed")
+    return { tone: "error", label: "Did not start", detail: job.last_error };
+  if (check && check.consecutive_failures > 0)
+    return { tone: "warn", label: "Failed last time", detail: check.detail };
+  if (job.last_status === null)
+    return { tone: "idle", label: "Not run yet", detail: null };
+  if (check) return { tone: "ok", label: "Working", detail: null };
+  return {
+    tone: "idle",
+    label: "Started",
+    detail: "Its result is not known: no health check covers it.",
+  };
+}

@@ -14,7 +14,8 @@
 --   Four read-only functions. Each checks the admin role and a two-step
 --   sign-in, as admin_price_sync_status() does, and returns counts made in the
 --   database:
---     admin_platform_health()        health checks, open incidents, open alerts
+--     admin_platform_health()        every health check, open incidents, open
+--                                    alerts and the size of the catalogue
 --     admin_function_stats(hours)    calls, failures and timings per function
 --     admin_soc_summary(days)        what each security source recorded
 --     admin_live_metrics()           the last hour
@@ -47,29 +48,38 @@ begin
   end if;
 
   select jsonb_build_object(
+    'measured_at', now(),
     'checks', (
-      select jsonb_build_object(
-        'total', count(*),
-        'last_checked_at', max(c.last_checked_at),
-        'problems', coalesce(
-          jsonb_agg(jsonb_build_object(
-            'check_id', c.check_id, 'label', c.label, 'status', c.status,
-            'detail', c.detail, 'failing_since', c.failing_since)
-            order by c.failing_since, c.check_id)
-          filter (where c.status <> 'ok'), '[]'::jsonb))
+      select coalesce(jsonb_agg(jsonb_build_object(
+        'check_id', c.check_id, 'label', c.label, 'status', c.status,
+        'detail', c.detail, 'consecutive_failures', c.consecutive_failures,
+        'failing_since', c.failing_since, 'last_checked_at', c.last_checked_at)
+        order by c.check_id), '[]'::jsonb)
       from public.system_health_state c),
     'incidents', (
-      select coalesce(jsonb_object_agg(s.severity, s.n), '{}'::jsonb)
-      from (
-        select i.severity, count(*) as n
-        from public.soc_incidents i
-        where i.status in ('open', 'acknowledged')
-        group by i.severity) s),
+      select jsonb_build_object(
+        'critical', count(*) filter (where i.severity = 'critical'),
+        'high', count(*) filter (where i.severity = 'high'),
+        'medium', count(*) filter (where i.severity = 'medium'),
+        'low', count(*) filter (where i.severity not in ('critical', 'high', 'medium')))
+      from public.soc_incidents i
+      where i.status in ('open', 'acknowledged')),
     'open_alerts', (
       select count(*) from public.scraper_alerts a where not a.acknowledged),
-    'open_critical_alerts', (
-      select count(*) from public.scraper_alerts a
-      where not a.acknowledged and a.severity = 'critical')
+    'catalogue', jsonb_build_object(
+      'listed_tests', (select count(*) from public.provider_tests t where t.is_active),
+      'providers', (select count(distinct t.provider_id) from public.provider_tests t where t.is_active),
+      'master_tests', (select count(*) from public.tests_master m where m.is_active),
+      'provider_links', (select count(*) from public.provider_test_mapping)),
+    'price_syncs', (
+      select jsonb_build_object(
+        'runs', count(*),
+        'failed', count(*) filter (where r.status = 'error'),
+        'partial', count(*) filter (where r.status = 'partial'),
+        'last_started_at', max(r.started_at))
+      from public.scrape_runs r
+      where r.started_at >= now() - interval '24 hours'
+        and r.scraper_function like 'mhc-%')
   ) into v_result;
   return v_result;
 end;
@@ -156,7 +166,7 @@ begin
         'critical', count(*) filter (where i.severity = 'critical'),
         'high', count(*) filter (where i.severity = 'high'),
         'medium', count(*) filter (where i.severity = 'medium'),
-        'low', count(*) filter (where i.severity in ('low', 'info')),
+        'low', count(*) filter (where i.severity not in ('critical', 'high', 'medium')),
         'acknowledged', count(*) filter (where i.status = 'acknowledged'))
       from public.soc_incidents i
       where i.status in ('open', 'acknowledged')),
@@ -164,7 +174,9 @@ begin
       select jsonb_build_object(
         'calls', count(*),
         'failures', count(*) filter (where l.status = 'error' or coalesce(l.http_status, 0) >= 500),
-        'refused', count(*) filter (where l.status <> 'error' and l.http_status between 400 and 499))
+        'refused', count(*) filter (where l.status <> 'error' and l.http_status between 400 and 499),
+        -- The log is cleaned weekly, so a 30-day view may hold fewer days.
+        'kept_from', (select min(k.created_at) from public.edge_function_logs k))
       from public.edge_function_logs l
       where l.created_at >= v_since),
     'protected_calls', (
@@ -176,7 +188,12 @@ begin
     'cron', (
       select jsonb_build_object(
         'runs', count(*),
-        'failed', count(*) filter (where d.status = 'failed'))
+        'not_started', count(*) filter (where d.status = 'failed'),
+        -- pg_cron only knows that the SQL ran. The health check holds whether
+        -- the job did its work.
+        'failing_now', (
+          select count(*) from public.system_health_state h
+          where h.check_id like 'cron:%' and h.status <> 'ok'))
       from cron.job_run_details d
       where d.start_time >= v_since),
     'csp_reports', (
@@ -194,9 +211,23 @@ begin
     'security_scans', (
       select jsonb_build_object(
         'total', count(*) filter (where s.scanned_at >= v_since),
-        'unreviewed_changes', count(*) filter (where s.has_diff and s.acknowledged_at is null))
+        'unreviewed_changes', count(*) filter (where s.has_diff and s.acknowledged_at is null),
+        'last_scanned_at', max(s.scanned_at))
       from public.security_scan_snapshots s
       where s.scanned_at >= v_since or s.has_diff),
+    -- The latest scan's findings, whenever it ran. Null before the first scan.
+    'latest_scan', (
+      select jsonb_build_object('total', s.total_findings, 'errors', s.error_count,
+        'warnings', s.warn_count, 'scanned_at', s.scanned_at)
+      from public.security_scan_snapshots s
+      order by s.scanned_at desc limit 1),
+    -- These counters are deleted within hours: they never cover the window.
+    'rate_limits', (
+      select jsonb_build_object(
+        'requests', coalesce(sum(r.request_count), 0),
+        'callers', count(distinct r.client_key))
+      from public.api_rate_limits r
+      where r.window_start >= now() - interval '1 hour'),
     'audit_events', (
       select count(*) from public.audit_logs u where u.created_at >= v_since),
     'role_changes', (
@@ -236,6 +267,10 @@ begin
       select count(*) from public.edge_function_logs l
       where l.created_at >= v_since
         and (l.status = 'error' or coalesce(l.http_status, 0) >= 500)),
+    'function_refusals', (
+      select count(*) from public.edge_function_logs l
+      where l.created_at >= v_since
+        and l.status <> 'error' and l.http_status between 400 and 499),
     'limited_requests', (
       select coalesce(sum(r.request_count), 0) from public.api_rate_limits r
       where r.window_start >= v_since),
