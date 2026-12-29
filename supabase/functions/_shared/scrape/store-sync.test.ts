@@ -287,6 +287,56 @@ Deno.test(
 );
 
 Deno.test(
+  "Medichecks: a feed page far shorter than its last good run is not a success",
+  async () => {
+    const HOUR = 3_600_000;
+    const earlier = (
+      page: number,
+      feed_products: number,
+      hours: number,
+      extra: FakeRow = {},
+    ) => ({
+      provider_id: "medichecks",
+      scraper_function: "test",
+      status: "success",
+      started_at: new Date(Date.now() - hours * HOUR).toISOString(),
+      metadata: { page, feed_products },
+      ...extra,
+    });
+    const page = (size: number, runs: FakeRow[]) =>
+      run(
+        "medichecks",
+        Array.from({ length: size }, (_, i) =>
+          medichecks(`t${i}`, [KIT, BLOOD, "info_biomarkers_2"]),
+        ),
+        Array.from({ length: 8 }, (_, i) => stored(`t${i}`, "medichecks")),
+        { page: 2, runs },
+      );
+    const short = await page(4, [earlier(2, 8, 6)]);
+    assertEquals(short.log["status"], "partial");
+    assertEquals(short.log["errors"], [
+      {
+        message:
+          "page 2 of the product feed has 4 products, its last good run had 8",
+      },
+    ]);
+    // What was read is still refreshed, and what was not is left alone.
+    assertEquals("last_validated_at" in short.row("t0"), true);
+    assertEquals("last_validated_at" in short.row("t7"), false);
+
+    for (const [size, runs, why] of [
+      [6, [earlier(2, 8, 6)], "a quarter fewer is a shop that sells less"],
+      [4, [earlier(1, 8, 6)], "another page's size says nothing"],
+      [4, [earlier(2, 8, 6, { status: "partial" })], "that run was not good"],
+      [4, [earlier(2, 8, 24 * 8)], "after a week it is the shop's new size"],
+      [4, [earlier(2, 8, 6, { metadata: { page: 2 } })], "an older log"],
+      [4, [], "nothing to compare with"],
+    ] as const)
+      assertEquals((await page(size, [...runs])).log["status"], "success", why);
+  },
+);
+
+Deno.test(
   "a shop that does not answer in time is an error that says so",
   async () => {
     const result = await run("medichecks", [], [stored("a", "medichecks")], {

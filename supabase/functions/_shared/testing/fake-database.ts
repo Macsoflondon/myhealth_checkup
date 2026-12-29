@@ -1,5 +1,5 @@
 // A small stand-in for the project's REST and storage endpoints, so a sync's
-// whole entry point can run in a test: reads honour eq and in filters, writes
+// whole entry point can run in a test: reads honour eq, gte and in filters, writes
 // change the rows and are recorded.
 
 export type FakeRow = Record<string, unknown>;
@@ -27,12 +27,18 @@ function matches(row: FakeRow, params: URLSearchParams): boolean {
   for (const [column, condition] of params) {
     if (["select", "order", "limit", "offset", "columns"].includes(column))
       continue;
-    const value = String(row[column] ?? null);
+    const [name = "", key] = column.split("->>");
+    const held = row[name];
+    const value = String(
+      (key === undefined ? held : (held as FakeRow | undefined)?.[key]) ?? null,
+    );
     const [operator, operand = ""] = [
       condition.slice(0, condition.indexOf(".")),
       condition.slice(condition.indexOf(".") + 1),
     ];
     if (operator === "eq" && value !== operand) return false;
+    // Dates only, which sort as text.
+    if (operator === "gte" && value < operand) return false;
     if (operator === "in") {
       const allowed = operand
         .replace(/^\(|\)$/g, "")

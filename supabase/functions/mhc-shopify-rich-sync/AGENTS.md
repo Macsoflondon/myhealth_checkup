@@ -3,6 +3,7 @@
 These rules hold for Goodbody Clinic and London Health Company (this function), Clinilabs (`mhc-shopify-sync`) and Medichecks (`mhc-medichecks-sync`). All four run `_shared/scrape/store-sync.ts`.
 
 - A stored test is matched by its product address, then by the same full name. Never by similar words. Why: a word match treated PrenatalSAFE 3 and PrenatalSAFE 5 as one test and could give a test another product's price.
+- Such a job is "partial" when its page has under three quarters of the products its last good run had, for a week at most. Why: it cannot count missing tests, and half a page used to be a success.
 - A product is added only when its title and options are a sample you give, it has a price and it has no stored row. A gift card, scan, service, add-on, spare part or subscription is never added. Why: the site compares tests that can be bought on their own.
 - A rule about titles can keep a product out, but it never drops a test that is listed: that becomes a review item. Why: "TRT (Testosterone Replacement Therapy) Blood Test" reads like a spare part to a careless rule.
 - Route flags, draw costs and fees come from the provider's own options or tags (`_shared/scrape/collection-routes.ts`). A route that is not sold is null, never 0. When the source names no route, the stored columns are left alone. Why: 0 means "included in the price", and a renamed tag once could have blanked a whole catalogue.

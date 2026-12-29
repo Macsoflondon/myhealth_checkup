@@ -44,6 +44,8 @@ const MAX_NAMED = 50;
 const MISSING_LIMIT = 0.25;
 /** A larger price move is written, and listed for a person to look at. */
 const LARGE_PRICE_MOVE = 0.4;
+/** How long a page's last good run is what the next one is measured by. */
+const GOOD_RUN_DAYS = 7;
 
 export interface StoreRun {
   db: SupabaseClient;
@@ -139,6 +141,37 @@ async function readFeed(run: StoreRun, outcome: RunOutcome): Promise<Feed> {
   else
     outcome.problem({ message: `page ${first} of the product feed is empty` });
   return { products, sources, complete: false };
+}
+
+/**
+ * A job that reads one page of the feed cannot count the listed tests that are
+ * missing, because they may be on another page. So a page is measured by its
+ * own last good run: with over a quarter of those products gone it was cut
+ * short, and the run is "partial". After a week without a good run the shorter
+ * page counts as the shop's new size.
+ */
+async function pageCutShort(
+  run: StoreRun,
+  products: number,
+): Promise<string | null> {
+  if (run.page === null) return null;
+  const since = new Date(Date.now() - GOOD_RUN_DAYS * 86_400_000);
+  const { data } = await run.db
+    .from("scrape_runs")
+    .select("metadata")
+    .eq("provider_id", run.providerId)
+    .eq("scraper_function", run.functionName)
+    .eq("status", "success")
+    .eq("metadata->>page", String(run.page))
+    .gte("started_at", since.toISOString())
+    .order("started_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const { metadata } = (data ?? {}) as { metadata?: Record<string, unknown> };
+  const before = Number(metadata?.["feed_products"]);
+  return before > 0 && products < before * (1 - MISSING_LIMIT)
+    ? `page ${run.page} of the product feed has ${products} products, its last good run had ${before}`
+    : null;
 }
 
 type Match = { product: StoreProduct; method: "url" | "exact" };
@@ -257,6 +290,10 @@ export async function runStoreSync(
     outcome.problem({
       message: `${lacking.length} of ${tests.length} tests in the feed do not say how the sample is taken: its format may have changed`,
     });
+  const cutShort = feed.complete
+    ? await pageCutShort(run, feed.products.length)
+    : null;
+  if (cutShort) outcome.problem({ message: cutShort });
   const { matches, taken } = matchTests(active, feed.products, notTests, store);
   const handleOf = (row: StoredTest) =>
     shopifyProductHandle(row.url, store.domain);
