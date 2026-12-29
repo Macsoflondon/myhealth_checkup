@@ -742,7 +742,10 @@ Deno.test(
     // As on the site: only the profile is listed, both are in the sitemap.
     const one = await run([profileTest], PAIR_PAGES, { alsoOnSale: [SINGLE] });
     assertEquals(one.prices, [["testosterone-profile", 142]]);
-    assertEquals(one.read.includes(SINGLE), false);
+    assertEquals(
+      one.read.some((address) => address === SINGLE),
+      false,
+    );
     assertEquals(
       one.row("testosterone-profile")["url"],
       `${PROFILES}/testosterone-profile/`,
