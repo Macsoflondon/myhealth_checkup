@@ -109,6 +109,8 @@ Deno.test("lists are compared by marker, not by wording or order", () => {
     compareBiomarkerLists(["Potato"], ["B-12 Potato"], names).same,
     false,
   );
+  const allergens = new BiomarkerNames([row("cat", "E-01 Cat epithelium")]);
+  assertEquals(allergens.key("Cat epithelium"), "cat");
 });
 
 Deno.test(

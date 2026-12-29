@@ -58,6 +58,8 @@ export class BiomarkerNames {
   private readonly byName = new Map<string, Entry>();
   private readonly bySynonym = new Map<string, Entry>();
   private readonly byAbbreviation = new Map<string, Entry>();
+  /** Allergens by name alone: the library holds some with their code. */
+  private readonly byAllergen = new Map<string, Entry>();
   private readonly stems = new Map<string, Set<string>>();
 
   constructor(rows: readonly HubRow[]) {
@@ -72,6 +74,9 @@ export class BiomarkerNames {
       for (const synonym of row.synonyms ?? [])
         this.add(this.bySynonym, synonym, entry);
       this.add(this.byAbbreviation, row.abbreviation, entry);
+      for (const name of [row.name, ...(row.synonyms ?? [])])
+        if (name && ALLERGEN_CODE.test(name))
+          this.add(this.byAllergen, name.replace(ALLERGEN_CODE, ""), entry);
     }
   }
 
@@ -158,6 +163,7 @@ export class BiomarkerNames {
       this.resolve(label) ??
       this.resolveRatio(label) ??
       this.resolve(name) ??
+      this.byAllergen.get(lowered(name))?.id ??
       `text:${plainWords(name)}`
     );
   }
