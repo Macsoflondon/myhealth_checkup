@@ -175,18 +175,20 @@ Deno.test(
 Deno.test(
   "a source that cannot be read is an error, and nothing is closed on half a picture",
   async () => {
-    const result = await run({
-      unreadable: "csp_reports",
-      incidents: [
-        incident("denied", "protected-call", "203.0.113.9", "medium", 80),
-      ],
-    });
-    assertEquals(result.status, 500);
-    assertEquals(
-      result.body["error"],
-      "Signals could not be read from csp_reports.",
-    );
-    assertEquals(result.closed, []);
+    for (const unreadable of ["csp_reports", "role_audit_log"]) {
+      const result = await run({
+        unreadable,
+        incidents: [
+          incident("denied", "protected-call", "203.0.113.9", "medium", 80),
+        ],
+      });
+      assertEquals(result.status, 500);
+      assertEquals(
+        result.body["error"],
+        `Signals could not be read from ${unreadable}.`,
+      );
+      assertEquals(result.closed, []);
+    }
   },
 );
 

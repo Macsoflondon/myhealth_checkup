@@ -528,7 +528,10 @@ async function detectAnomalies(
 
 // ============ COR-4 pattern rules ============
 // Hand-written detectors that fuse multiple sources.
-async function detectPatterns(supabase: SupabaseClient): Promise<Cluster[]> {
+async function detectPatterns(
+  supabase: SupabaseClient,
+  unread: Set<string>,
+): Promise<Cluster[]> {
   const patterns: Cluster[] = [];
   const now = new Date();
   const nowIso = now.toISOString();
@@ -536,12 +539,13 @@ async function detectPatterns(supabase: SupabaseClient): Promise<Cluster[]> {
   const oneHourAgo = new Date(now.getTime() - 60 * 60 * 1000).toISOString();
 
   // Pattern 1: role granted + protected-call denial spike from same actor within 1h
-  const { data: recentGrants } = await supabase
+  const { data: recentGrants, error: grantsError } = await supabase
     .from("role_audit_log")
     .select("id, actor_id, target_user_id, role, created_at")
     .eq("action", "granted")
     .gte("created_at", oneHourAgo)
     .limit(50);
+  if (grantsError) unread.add("role_audit_log");
   for (const g of recentGrants ?? []) {
     if (!g.target_user_id) continue;
     const { count } = await supabase
@@ -567,12 +571,13 @@ async function detectPatterns(supabase: SupabaseClient): Promise<Cluster[]> {
   }
 
   // Pattern 2: same caller_id denied ≥5 times across ≥2 distinct functions in 15 min
-  const { data: denials } = await supabase
+  const { data: denials, error: denialsError } = await supabase
     .from("protected_call_log")
     .select("id, caller_id, ip_address, function_name, created_at")
     .eq("status", "denied")
     .gte("created_at", fifteenMinAgo)
     .limit(1000);
+  if (denialsError) unread.add("protected_call_log");
   const grouped = new Map<
     string,
     { fns: Set<string>; ids: string[]; last: string }
@@ -607,11 +612,12 @@ async function detectPatterns(supabase: SupabaseClient): Promise<Cluster[]> {
   }
 
   // Pattern 3: CSP burst — ≥10 distinct blocked URIs in 15 min for same directive
-  const { data: csp } = await supabase
+  const { data: csp, error: cspError } = await supabase
     .from("csp_reports")
     .select("id, blocked_uri, violated_directive, received_at")
     .gte("received_at", fifteenMinAgo)
     .limit(500);
+  if (cspError) unread.add("csp_reports");
   const cspGrouped = new Map<
     string,
     { uris: Set<string>; ids: string[]; last: string }
@@ -714,7 +720,7 @@ Deno.serve(
     const signals = await collectSignals(supabase, since, unread);
     const baseClusters = clusterSignals(signals);
     const anomalies = await detectAnomalies(supabase, unread);
-    const patterns = await detectPatterns(supabase);
+    const patterns = await detectPatterns(supabase, unread);
 
     let created = 0,
       updated = 0;

@@ -57,7 +57,11 @@ Deno.serve(
     });
     if (error) {
       console.error("record_purge_due failed", error.message);
-      return json(500, { error: "queue_unavailable", removed, failed });
+      return json(500, {
+        error: "The list of files due for deletion could not be read.",
+        removed,
+        failed,
+      });
     }
     const due = (data ?? []) as Due[];
 
