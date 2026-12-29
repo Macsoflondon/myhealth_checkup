@@ -56,3 +56,41 @@ for (const [name, caller, token, expected] of cases)
       {},
     ),
   );
+
+Deno.test(
+  "scraper-health-check: a provider it could not count makes the run fail",
+  () =>
+    withFakeSupabase(
+      {},
+      async () => {
+        const response = await handler(
+          new Request("https://test.local/scraper-health-check", {
+            method: "POST",
+            headers: { Authorization: `Bearer ${SERVICE_KEY}` },
+            body: "{}",
+          }),
+        );
+        const body = await response.json();
+        assertEquals([response.status, body.success], [500, false]);
+        assertEquals(
+          body.error,
+          "1 provider check could not be done or stored.",
+        );
+      },
+      {},
+      (url, method) => {
+        if (url.pathname.endsWith("/scraping_jobs") && method === "GET")
+          return Response.json([
+            {
+              provider_id: "randox",
+              status: "completed",
+              expected_min_tests: 37,
+              last_test_count: 44,
+            },
+          ]);
+        if (url.pathname.endsWith("/provider_tests"))
+          return new Response(null, { status: 500 });
+        return null;
+      },
+    ),
+);

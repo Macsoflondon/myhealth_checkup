@@ -1,6 +1,8 @@
 // Pure alert rules for security-alert-notify: the types it sends, who gets
 // them and how the email is rendered. No Deno, npm or network imports, so the
 // tests and the admin page's parity test use the same code the function runs.
+// private.routed_alert_types() holds the same list for the health check, and
+// src/lib/admin/alert-types.test.ts fails when the three disagree.
 
 /** Alert types routed to recipients by their alert_types list. */
 export const ROUTED_ALERT_TYPES = [
@@ -36,21 +38,25 @@ export interface AlertPayload {
   dry_run?: boolean;
 }
 
-const EVIDENCE_INTRO =
-  "Automated Cyber Essentials operational alert. Attach this email to the quarterly evidence pack.";
+const EVIDENCE_NOTE =
+  "Attach this email to the quarterly Cyber Essentials evidence pack.";
+const REMINDER_NOTE =
+  "While a problem lasts you get a reminder once a day for three days, then once a week, and one more email when it is fixed.";
 
 export const INTRO: Record<AlertType, string> = {
-  cron_failure: EVIDENCE_INTRO,
-  rls_failure: EVIDENCE_INTRO,
-  backup_restore_failure: EVIDENCE_INTRO,
-  system_down:
-    "These myhealth checkup systems stopped responding as they should. The health check runs every ten minutes and emails again when each one recovers.",
-  system_recovered: "These myhealth checkup systems are working again.",
+  cron_failure: `These scheduled jobs did not do their work. ${REMINDER_NOTE}`,
+  rls_failure: `A check of the access rules found something open that should be closed. ${EVIDENCE_NOTE}`,
+  backup_restore_failure: `The backup restore test did not pass. ${EVIDENCE_NOTE}`,
+  system_down: `These parts of myhealth checkup stopped working as they should. ${REMINDER_NOTE}`,
+  system_recovered: "These parts of myhealth checkup work again.",
   soc_incident_opened:
-    "SOC watch opened a new critical or high incident. Later signals for the same problem join this incident and do not email again.",
+    "SOC watch opened a critical or high incident, or an open one became critical or high. Later signals for the same problem join it and do not email again.",
   test_alert:
     "This is a test from the Alert routing page in Crux Control. If you received it, alerts reach this address.",
 };
+
+export const ALERT_ROUTING_URL =
+  "https://myhealthcheckup.co.uk/control/alert-routing";
 
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -67,9 +73,17 @@ export function payloadProblem(payload: unknown): string | null {
   if (!payload || typeof payload !== "object")
     return "alert_type and subject required";
   const p = payload as Record<string, unknown>;
-  if (typeof p["alert_type"] !== "string" || typeof p["subject"] !== "string" || !p["subject"])
+  if (
+    typeof p["alert_type"] !== "string" ||
+    typeof p["subject"] !== "string" ||
+    !p["subject"]
+  )
     return "alert_type and subject required";
-  if (!isAlertType(p["alert_type"])) return "alert_type is not one this function sends";
+  if (!isAlertType(p["alert_type"]))
+    return "alert_type is not one this function sends";
+  // An incident email with nothing to say is a fault in the caller.
+  if (p["alert_type"] === "soc_incident_opened" && !hasLines(p["lines"]))
+    return "soc_incident_opened needs at least one line";
   if (
     p["alert_type"] === TEST_ALERT_TYPE &&
     (typeof p["recipient_id"] !== "string" || !UUID.test(p["recipient_id"]))
@@ -78,17 +92,10 @@ export function payloadProblem(payload: unknown): string | null {
   return null;
 }
 
-/**
- * True for the incident email the database trigger soc_incidents_notify
- * still posts on every insert. soc-cluster now sends the incident email
- * itself, with lines, so the trigger's copy (no lines) is not sent and a
- * recipient gets one email per incident.
- */
-export function isSupersededIncidentPayload(payload: AlertPayload): boolean {
-  if (payload.alert_type !== "soc_incident_opened") return false;
-  return !(
-    Array.isArray(payload.lines) &&
-    payload.lines.some((line) => typeof line === "string" && line.trim() !== "")
+function hasLines(lines: unknown): boolean {
+  return (
+    Array.isArray(lines) &&
+    lines.some((line) => typeof line === "string" && line.trim() !== "")
   );
 }
 
@@ -168,6 +175,6 @@ export function renderHtml(p: AlertPayload): string {
     ${linesBlock}
     ${tbody ? `<table style="border-collapse:collapse;border:1px solid #eee">${tbody}</table>` : ""}
     ${detailsBlock}
-    <p style="color:#888;font-size:12px;margin-top:24px">myhealth checkup operational monitoring</p>
+    <p style="color:#888;font-size:12px;margin-top:24px">myhealth checkup monitoring. Choose who gets which alert in Crux Control: <a href="${ALERT_ROUTING_URL}">${ALERT_ROUTING_URL}</a></p>
   </div>`;
 }

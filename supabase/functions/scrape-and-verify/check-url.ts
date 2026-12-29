@@ -1,7 +1,7 @@
 // Direct HTTP check of one product URL.
 //
-// Only a definite answer marks a link broken: HTTP 404 or 410, or a redirect
-// away from the product page. Everything else that is not a success (5xx,
+// Only a definite answer marks a link broken: HTTP 404 or 410 to a GET request,
+// or a redirect away from the product page. Everything else that is not a success (5xx,
 // bot blocks, timeouts, network errors, repeated 429) is inconclusive: no
 // alert is raised and url_verified is left as it was.
 import { productRedirectIssue } from "../_shared/scrape/product-url.ts";
@@ -86,9 +86,9 @@ export async function checkUrl(
       redirect: "follow",
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    // Many hosts reject or mishandle HEAD behind bot filtering — retry with a
-    // ranged GET on any non-2xx except genuine 404/410, which are real signal.
-    if (!res.ok && res.status !== 404 && res.status !== 410) {
+    // Many hosts reject or mishandle HEAD, some with a 404, so anything but a
+    // success is asked again with a ranged GET. That answer decides.
+    if (!res.ok) {
       res = await fetchFn(url, {
         method: "GET",
         headers: { ...REQUEST_HEADERS, Range: "bytes=0-0" },

@@ -249,16 +249,6 @@ export function CategoryPageLayout({
                   description: t.desc,
                   category: t.tag,
                   brand: { "@type": "Brand", name: t.provider },
-                  aggregateRating: (() => {
-                    const live = getRating(t.providerId ?? t.provider);
-                    return live
-                      ? {
-                          "@type": "AggregateRating",
-                          ratingValue: live.rating,
-                          reviewCount: live.reviewCount,
-                        }
-                      : undefined;
-                  })(),
                   ...(t.priceNum > 0
                     ? {
                         offers: {

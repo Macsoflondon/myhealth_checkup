@@ -15,6 +15,9 @@ const PROVIDER_NAME_MAP: Record<string, string> = {
   "Randox Health": "randox",
   "London Medical Laboratory": "london-medical-laboratory",
   "Lola Health": "lola-health",
+  "London Health Company": "london-health-company",
+  "Medical Diagnosis": "medical-diagnosis",
+  EDGE: "sports-blood-tests",
 };
 
 export type ProviderRatingLookup = (
@@ -38,14 +41,14 @@ export function createProviderRatingLookup(
   };
 }
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-/** "09 Nov 2026" from an ISO timestamp (UTC), or null when absent/invalid. */
+/** "09/11/2026" from an ISO timestamp (UTC), or null when absent or invalid. */
 export function formatCheckedDate(iso: string | null): string | null {
   if (!iso) return null;
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return null;
-  return `${String(d.getUTCDate()).padStart(2, "0")} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+  const two = (n: number): string => String(n).padStart(2, "0");
+  return `${two(d.getUTCDate())}/${two(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`;
 }
 
-export const formatReviewCount = (n: number): string => n.toLocaleString("en-GB");
+export const formatReviewCount = (n: number): string =>
+  n.toLocaleString("en-GB");

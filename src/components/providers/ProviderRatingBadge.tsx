@@ -1,7 +1,10 @@
 import { Star } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useProviderRatings } from "@/hooks/queries/useProviderRatings";
-import { formatCheckedDate, formatReviewCount } from "@/lib/provider-rating-lookup";
+import {
+  formatCheckedDate,
+  formatReviewCount,
+} from "@/lib/provider-rating-lookup";
 
 interface ProviderRatingBadgeProps {
   /** Provider ID, alias or display name. */
@@ -10,10 +13,13 @@ interface ProviderRatingBadgeProps {
 }
 
 /**
- * Verified Trustpilot rating with a source link and checked date. Renders
- * nothing while loading or when there is no stored rating.
+ * Trustpilot rating with a source link and the date it was checked. Renders
+ * nothing while loading, or when there is no rating recent enough to show.
  */
-export function ProviderRatingBadge({ provider, className }: ProviderRatingBadgeProps) {
+export function ProviderRatingBadge({
+  provider,
+  className,
+}: ProviderRatingBadgeProps) {
   const { getRating } = useProviderRatings();
   const r = getRating(provider);
   if (!r) return null;
@@ -35,14 +41,20 @@ export function ProviderRatingBadge({ provider, className }: ProviderRatingBadge
   );
   return (
     <span
-      className={cn("inline-flex flex-wrap items-center text-xs gap-x-1 gap-y-0.5", className)}
-      aria-label={`Rated ${stars} out of 5 from ${count} reviews on Trustpilot`}
+      className={cn(
+        "inline-flex flex-wrap items-center text-xs gap-x-1 gap-y-0.5",
+        className,
+      )}
+      aria-label={`Rated ${stars} out of 5 from ${count} reviews on Trustpilot, checked ${checked}`}
     >
-      <Star className="h-3 w-3 shrink-0 fill-[#D4A843] text-[#D4A843]" aria-hidden="true" />
+      <Star
+        className="h-3 w-3 shrink-0 fill-[#D4A843] text-[#D4A843]"
+        aria-hidden="true"
+      />
       <span className="font-semibold">{stars}</span>
       <span>· {count} reviews ·</span>
       {link}
-      {checked && <span className="text-xs">· checked {checked}</span>}
+      <span className="text-xs">· checked {checked}</span>
     </span>
   );
 }

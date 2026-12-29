@@ -11,13 +11,19 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 await captureHandler(() => import("./index.ts"));
 const { runVerification } = await import("./index.ts");
 
+Deno.test("Lola Health is not read as a Shopify store", () => {
+  assertEquals(
+    shopifyStore("lola-health", "https://lolahealth.com/products/iron"),
+    null,
+  );
+});
+
 Deno.test(
   "method choice requires an allowlisted store and its exact product path",
   () => {
     for (const [id, domain] of [
       ["medichecks", "www.medichecks.com"],
       ["clinilabs", "www.clinilabs.co.uk"],
-      ["lola-health", "lolahealth.com"],
       ["goodbody-clinic", "goodbodyclinic.com"],
       ["london-health-company", "londonhealthcompany.co.uk"],
     ]) {
@@ -162,32 +168,35 @@ Deno.test(
     for (const failure of ["http", "malformed", "budget"]) {
       let now = 10000;
       let pages = 0;
-      const result = await readShopifyCatalogue("https://lolahealth.com", {
-        deadline: 11000,
-        staggerStartMs: failure === "budget" ? 1500 : 0,
-        staggerMaxMs: 4000,
-        now: () => now,
-        sleep: (ms) => {
-          now += ms;
-          return Promise.resolve();
+      const result = await readShopifyCatalogue(
+        "https://londonhealthcompany.co.uk",
+        {
+          deadline: 11000,
+          staggerStartMs: failure === "budget" ? 1500 : 0,
+          staggerMaxMs: 4000,
+          now: () => now,
+          sleep: (ms) => {
+            now += ms;
+            return Promise.resolve();
+          },
+          fetchPage: () => {
+            pages++;
+            return Promise.resolve({
+              response:
+                pages === 1
+                  ? Response.json({
+                      products: Array.from({ length: 250 }, (_, i) => ({
+                        handle: "item-" + i,
+                      })),
+                    })
+                  : failure === "http"
+                    ? new Response("", { status: 429 })
+                    : Response.json({ unexpected: [] }),
+              hit429: false,
+            });
+          },
         },
-        fetchPage: () => {
-          pages++;
-          return Promise.resolve({
-            response:
-              pages === 1
-                ? Response.json({
-                    products: Array.from({ length: 250 }, (_, i) => ({
-                      handle: "item-" + i,
-                    })),
-                  })
-                : failure === "http"
-                  ? new Response("", { status: 429 })
-                  : Response.json({ unexpected: [] }),
-            hit429: false,
-          });
-        },
-      });
+      );
       assertEquals(result.complete, false);
       assertEquals(result.rateLimited, failure === "http");
       assertEquals(pages, failure === "budget" ? 1 : 2);
@@ -234,8 +243,8 @@ Deno.test(
           ),
           row(
             "partial",
-            "lola-health",
-            "https://lolahealth.com/products/present",
+            "london-health-company",
+            "https://londonhealthcompany.co.uk/products/present",
           ),
           row(
             "unavailable",
@@ -299,7 +308,7 @@ Deno.test(
       );
       assertEquals(alerts.length, 1);
       assertEquals(catalogRequests["www.clinilabs.co.uk"], 1);
-      assertEquals(catalogRequests["lolahealth.com"], 3);
+      assertEquals(catalogRequests["londonhealthcompany.co.uk"], 3);
       assertEquals(logs[0]?.["status"], "partial");
       const details = logs[0]?.["details"] as {
         checked: number;

@@ -2,7 +2,7 @@
 # index_advisor are stand-ins, so nothing in this server can send a request.
 let
   pkgs = import (builtins.getFlake "nixpkgs") { };
-  fake = name: version: sql: extra: pkgs.runCommand "fake-${name}" { } ''
+  fake = name: version: sql: extra: pkgs.runCommand "fake-${name}" { meta.license = pkgs.lib.licenses.free; } ''
     dir=$out/share/postgresql/extension
     mkdir -p $dir
     printf "comment='stand-in'\ndefault_version='${version}'\nrelocatable=false\n${extra}" > $dir/${name}.control

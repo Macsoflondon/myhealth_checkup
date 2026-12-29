@@ -1,19 +1,21 @@
 /**
  * The alert types security-alert-notify sends, for the Alert routing page.
  * Must match ROUTED_ALERT_TYPES in
- * supabase/functions/security-alert-notify/alerts.ts (parity test beside this file).
+ * supabase/functions/security-alert-notify/alerts.ts and
+ * private.routed_alert_types() in the database (parity test beside this file).
  */
 export const ALERT_TYPE_OPTIONS = [
   {
     value: "cron_failure",
     label: "Scheduled job failed",
     description:
-      "Covers every scheduled job. A database job checks all of them every 10 minutes and emails one alert per failing job at most every six hours, in addition to the existing alert for logged job runs.",
+      "A scheduled job ended with an error, never finished, did not start, or finished without doing its work. Jobs that fail within the same hour come in one email.",
   },
   {
     value: "rls_failure",
     label: "Access rule check failed",
-    description: "The backup restore test found a table without its access rules.",
+    description:
+      "The 15-minute security scan or the backup restore test found a table or a file store open to everyone.",
   },
   {
     value: "backup_restore_failure",
@@ -22,19 +24,20 @@ export const ALERT_TYPE_OPTIONS = [
   },
   {
     value: "system_down",
-    label: "System stopped responding",
-    description: "The 10-minute health check found a system down, with a reminder after 24 hours.",
+    label: "System stopped working",
+    description:
+      "The public site, a listing page, a provider's price sync, an AI feature or an AI OS plugin stopped working.",
   },
   {
     value: "system_recovered",
-    label: "System recovered",
-    description: "A system reported as down is working again.",
+    label: "Working again",
+    description: "Something reported in an earlier email works again.",
   },
   {
     value: "soc_incident_opened",
     label: "Security incident opened",
     description:
-      "SOC watch opened a new critical or high incident. Later signals for the same incident do not email again.",
+      "SOC watch opened a critical or high incident, or an open one became critical or high. Later signals for the same incident do not email again.",
   },
 ] as const;
 
@@ -57,4 +60,24 @@ export function isSentAlertType(value: string): value is SentAlertType {
  */
 export function retiredAlertTypes(stored: readonly string[] | null): string[] {
   return [...new Set(stored ?? [])].filter((type) => !isSentAlertType(type));
+}
+
+/** The label of a sent type, or the stored value when it is not one. */
+export function alertTypeLabel(type: string): string {
+  return (
+    ALERT_TYPE_OPTIONS.find((option) => option.value === type)?.label ??
+    (type === "test_alert" ? "Test alert" : type)
+  );
+}
+
+/** Sent types that no enabled recipient receives: nobody is told about them. */
+export function unroutedAlertTypes(
+  recipients: readonly { enabled: boolean; alert_types: string[] | null }[],
+): SentAlertType[] {
+  const received = new Set(
+    recipients
+      .filter((recipient) => recipient.enabled)
+      .flatMap((recipient) => recipient.alert_types ?? []),
+  );
+  return DEFAULT_ALERT_TYPES.filter((type) => !received.has(type));
 }

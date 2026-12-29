@@ -69,21 +69,12 @@ export const seo = {
     };
   },
 
-  provider: (
-    providerName: string,
-    opts?: { rating?: number | null; reviewCount?: number | null },
-  ) => {
-    const ratingBit =
-      opts?.rating && opts?.reviewCount
-        ? ` Rated ${opts.rating}/5 from ${opts.reviewCount.toLocaleString()} reviews.`
-        : "";
-    return {
-      title: withSuffix(`${providerName} reviews and tests`),
-      description: trimDesc(
-        `${providerName} private health tests reviewed and compared.${ratingBit} Browse the full test range, prices, accreditations and turnaround times.`,
-      ),
-    };
-  },
+  provider: (providerName: string) => ({
+    title: withSuffix(`${providerName} reviews and tests`),
+    description: trimDesc(
+      `${providerName} private health tests reviewed and compared. Browse the full test range, prices, accreditations and turnaround times.`,
+    ),
+  }),
 
   providerCatalog: (providerName: string, testCount?: number) => ({
     title: withSuffix(`${providerName} tests — browse the full range`),
