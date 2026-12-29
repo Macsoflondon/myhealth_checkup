@@ -18,6 +18,7 @@ export interface GatewayRequest {
   system: string;
   max_tokens: number;
   messages: { role: string; content: string }[];
+  thinking?: { type: string };
 }
 
 export interface Recorded {

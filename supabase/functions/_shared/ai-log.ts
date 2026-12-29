@@ -80,6 +80,10 @@ export function aiCallRow(
     route: result.route,
     attempts: result.attempts,
     request_id: result.requestId,
+    // Thinking is paid for and takes time, so each row says how much there was.
+    ...(result.usage?.thinkingTokens === undefined
+      ? {}
+      : { thinking_tokens: result.usage.thinkingTokens }),
   };
   if (result.ok)
     return {

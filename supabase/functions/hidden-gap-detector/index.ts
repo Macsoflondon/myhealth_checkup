@@ -124,6 +124,8 @@ Deno.serve(async (req) => {
         user: gapMessage(profile, areas),
         schema: GAP_SCHEMA,
         effort: "low",
+        // As in the test finder: a short choice the code checks, inside 8 s.
+        thinking: "off",
         maxTokens: 2_000,
         parse: readGapAnswer(areas),
       },

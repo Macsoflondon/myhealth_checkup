@@ -76,6 +76,8 @@ Deno.test(
         );
         assert.equal(gateway.length, 1);
         assert.equal(gateway[0].model, "anthropic/claude-haiku-5-5");
+        // A visitor waits for this answer, so the model does not think first.
+        assert.deepEqual(gateway[0].thinking, { type: "disabled" });
         const sent = gateway[0].messages[0].content;
         assert.equal(/Alex|Example|alex@/.test(sent), false);
         assert.equal(sent.includes("add-on"), false);
