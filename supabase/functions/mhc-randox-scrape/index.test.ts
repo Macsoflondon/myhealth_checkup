@@ -174,6 +174,65 @@ Deno.test(
   },
 );
 
+Deno.test(
+  "a test that goes from the clinic to a home kit, or back, takes the new address's collection",
+  async () => {
+    const clinic = {
+      home_kit_available: false,
+      clinic_visit_available: true,
+      home_phlebotomy_option: false,
+      clinic_phlebotomy_cost: 0,
+      home_phlebotomy_cost: null,
+      sample_type: "Venous",
+      collection_method: "Clinic appointment",
+    };
+    const kit = {
+      home_kit_available: true,
+      clinic_visit_available: false,
+      home_phlebotomy_option: false,
+      clinic_phlebotomy_cost: null,
+      home_phlebotomy_cost: null,
+      sample_type: "Finger-prick",
+      collection_method: "Home finger-prick kit",
+    };
+    const follow = async (from: string, held: FakeRow, to: string, text = "") =>
+      (
+        await run([storedTest(from, "Iron", held)], [to], {
+          [to]: page("Iron", {
+            description: `Iron explained by Randox in its own words. ${text}`,
+          }),
+        })
+      ).row(from);
+    const collection = (row: FakeRow) =>
+      Object.fromEntries(
+        Object.keys(kit).map((column) => [column, row[column]]),
+      );
+
+    const toHome = await follow(
+      "clinic/iron",
+      clinic,
+      "home/iron-kit",
+      "You take a finger-prick sample.",
+    );
+    assertEquals(toHome["url"], `${ORIGIN}/home/iron-kit`);
+    assertEquals(collection(toHome), kit);
+    const toClinic = await follow("home/iron-kit", kit, "clinic/iron");
+    assertEquals(collection(toClinic), {
+      ...clinic,
+      collection_method: "Clinic visit",
+    });
+    // A kit page that does not say how is not stated, never still a blood draw.
+    const silent = await follow("clinic/iron", clinic, "home/iron-kit");
+    assertEquals(
+      [silent["sample_type"], silent["collection_method"]],
+      [null, "Home kit"],
+    );
+    // A new address of the same kind keeps our own wording.
+    const same = await follow("clinic/iron", clinic, "clinic/iron-new");
+    assertEquals(collection(same), clinic);
+  },
+);
+
 Deno.test("each run reads the next window and wraps round", async () => {
   const last = (offset: number, limit: number) => ({
     runs: [

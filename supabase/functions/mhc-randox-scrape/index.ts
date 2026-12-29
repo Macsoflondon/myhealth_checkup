@@ -17,6 +17,11 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
 import { checkMhcSyncSecret } from "../_shared/mhc-auth.ts";
 import { loadBiomarkerNames } from "../_shared/scrape/biomarker-names.ts";
+import {
+  collectionColumns,
+  collectionMethod,
+  type CollectionRoutes,
+} from "../_shared/scrape/collection-routes.ts";
 import { parseRandoxWhatsIncluded } from "../_shared/scrape/biomarkerParsers.ts";
 import { htmlToText } from "../_shared/scrape/html.ts";
 import {
@@ -104,6 +109,13 @@ const productPath = (url: string | null): string =>
 /** The last part of the address, which names the product on its own. */
 const slugOf = (url: string | null): string =>
   productPath(url).split("/").pop() ?? "";
+
+/** Randox files a kit under /product/home/ and a clinic test under /clinic/. */
+const isHomeKit = (url: string | null): boolean =>
+  productPath(url).startsWith("home/");
+/** Its price covers the kit, or the appointment. */
+const routesOf = (url: string): CollectionRoutes =>
+  isHomeKit(url) ? { kit: 0 } : { clinic: 0 };
 
 /** Product addresses in the sitemap, or why there are none. */
 async function productUrls(): Promise<{ urls: string[]; problem: string }> {
@@ -347,14 +359,13 @@ Deno.serve(
           });
         } else if (!canAdd) skip(product.name, "nothing is added in this run");
         else {
-          const home = productPath(url).startsWith("home/");
           const facts: ListingFacts = {
             name: product.name,
             handle: slugOf(url),
             url,
             price,
             inStock,
-            routes: home ? { kit: 0 } : { clinic: 0 },
+            routes: routesOf(url),
             fee: null,
             sample,
             turnaround,
@@ -363,7 +374,7 @@ Deno.serve(
             measures: "biomarkers",
             reviewed: false,
             sections: [
-              home
+              isHomeKit(url)
                 ? { key: "home", label: "Home tests" }
                 : { key: "clinic", label: "Clinic tests" },
             ],
@@ -447,7 +458,14 @@ Deno.serve(
         total_expected_cost: price,
         price_not_stated: false,
         last_validated_at: stamp,
+        ...collectionColumns(routesOf(url)),
       };
+      if (isHomeKit(row.url) !== isHomeKit(url)) {
+        // The test went from the clinic to a home kit, or back. A sample the
+        // new page does not state is not stated: the old one was another kind.
+        columns["sample_type"] = null;
+        columns["collection_method"] = collectionMethod(routesOf(url), sample);
+      }
       if (inStock !== null) columns["in_stock"] = inStock;
       const time = turnaround ? turnaroundColumns(turnaround) : null;
       if (time)

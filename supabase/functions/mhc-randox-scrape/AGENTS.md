@@ -3,6 +3,7 @@
 - The name, price and stock come from the page's own product record (`readRandoxProduct`), never from the first pound sign or the page title. Why: the pages also embed other products.
 - A sitemap that cannot be read, or lists nothing, is an "error". A page that did not answer makes the run "partial" and is named. 404, and an address that opens another page, are answers. Why: failed pages used to be skipped in silence and the run still logged "success", which is what the delisting job acts on.
 - The next run starts at this run's offset + limit, so a window that failed is logged with limit 0 and read again.
+- The address says how the sample is given: `/product/home/` is a kit, `/product/clinic/` an appointment, and both are in the price. A listing that follows its test from one to the other takes the new flags, sample and wording. Why: it would show a clinic visit for a kit.
 - A switched-off test is left alone and listed for a person. Why: Randox gives three addresses to one product (Signature), so a job cannot tell which old listing should return.
 - A stored biomarker list is never overwritten: an empty one is filled, a different one becomes a review item. Panel names are never stored as biomarkers. Why: hand corrections are the source of truth.
 - The sync never writes a category, and never writes a picture (`randox-kit-images` does). Why: categories are never guessed from a name.
