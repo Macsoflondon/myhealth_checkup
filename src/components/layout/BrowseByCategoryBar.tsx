@@ -301,10 +301,10 @@ export default function BrowseByCategoryBar({
       {hydrated && typeof document !== "undefined"
         ? createPortal(
             <div
-              className={`fixed inset-x-0 top-0 z-[1200] transition-opacity duration-150 ease-out motion-reduce:transition-none ${
+              className={`fixed inset-x-0 top-0 z-[1200] transition-[opacity,transform] duration-250 ease-out motion-reduce:transition-none ${
                 mobileBarOut && !mobileOpen
-                  ? "opacity-100"
-                  : "opacity-0 pointer-events-none"
+                  ? "translate-y-0 opacity-100"
+                  : "-translate-y-2 opacity-0 pointer-events-none"
               }`}
               data-testid="sticky-menu-trigger"
               // inert, not aria-hidden: while hidden it must leave the tab order.
@@ -318,7 +318,7 @@ export default function BrowseByCategoryBar({
                   tests from anywhere on the page. Desktop keeps the floating
                   menu button only. */}
               <div
-                className={`flex items-center gap-2 bg-white border-b-2 ${placement === "hero" ? "border-brand-pink" : "border-brand-turquoise"} shadow-[0_6px_18px_-10px_rgba(8,17,41,0.35)] px-4 sm:px-6 md:px-9 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] lg:bg-transparent lg:border-0 lg:shadow-none lg:backdrop-blur-none lg:justify-end lg:pointer-events-none`}
+                className={`flex items-center gap-2 bg-white border-b-2 ${placement === "hero" ? "border-brand-pink" : "border-brand-turquoise"} shadow-[0_6px_18px_-10px_rgba(8,17,41,0.35)] px-4 sm:px-6 md:px-9 py-3 lg:bg-transparent lg:border-0 lg:shadow-none lg:backdrop-blur-none lg:justify-end lg:pointer-events-none`}
               >
                 <Link
                   to="/"
