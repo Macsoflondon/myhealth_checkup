@@ -1,6 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
+import {
+  fetchClinicalSafety,
+  SAFETY_DAYS,
+  type ClinicalSafety,
+} from "@/api/supabase/clinicalSafety.api";
+import { ReadState } from "@/components/control/read-state";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -19,60 +26,57 @@ import {
   Unlock,
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
-import { formatDateTimeYear } from "@/lib/os/format";
+import {
+  countBySeverity,
+  SAFETY_SEVERITIES,
+  type SafetySeverity,
+} from "@/lib/admin/clinical-safety";
+import { formatDateTimeYear, formatTime } from "@/lib/os/format";
 
-type Severity = "critical" | "high" | "medium" | "low";
-const SEVERITIES: Severity[] = ["critical", "high", "medium", "low"];
-
-interface StreamEvent {
-  id: string;
-  source: "soc_incident" | "ai_operation" | "engine_run";
-  severity: Severity;
-  title: string;
-  detail?: string;
-  at: string;
-}
-
-interface FreezeRow {
-  id: string;
-  path: string;
-  reason: string;
-  active: boolean;
-  created_at: string;
-  created_by: string | null;
-}
-
-const severityStyle: Record<Severity, string> = {
+const severityStyle: Record<SafetySeverity, string> = {
   critical: "bg-red-600 text-white border-red-700",
   high: "bg-orange-500 text-white border-orange-600",
   medium: "bg-amber-400 text-black border-amber-500",
   low: "bg-slate-300 text-black border-brand-navy",
 };
 
-const errorTypeToSeverity = (t: string | null): Severity => {
-  if (!t) return "low";
-  const s = t.toLowerCase();
-  if (s.includes("safety") || s.includes("clinical") || s.includes("critical"))
-    return "critical";
-  if (s.includes("timeout") || s.includes("rate_limit") || s.includes("auth"))
-    return "high";
-  return "medium";
-};
-
-const runStatusToSeverity = (status: string): Severity => {
-  if (status === "blocked") return "critical";
-  if (status === "failed") return "high";
-  return "low";
-};
-
-const REFRESH_MS = 5000;
+const REFRESH_MS = 30_000;
 
 export function ClinicalSafetyDashboard() {
+  const safety = useQuery({
+    queryKey: ["control", "clinical-safety"],
+    queryFn: () => fetchClinicalSafety(),
+    staleTime: REFRESH_MS / 2,
+    refetchInterval: REFRESH_MS,
+    refetchOnWindowFocus: true,
+  });
+  return (
+    <ReadState query={safety} what="The safety signals" rows={6}>
+      {(data) => (
+        <Dashboard
+          data={data}
+          updatedAt={safety.dataUpdatedAt}
+          onChanged={() => void safety.refetch()}
+        />
+      )}
+    </ReadState>
+  );
+}
+
+function Dashboard({
+  data: { events, matching, freezes },
+  updatedAt,
+  onChanged,
+}: {
+  data: ClinicalSafety;
+  updatedAt: number;
+  onChanged: () => void;
+}) {
   const { user } = useAuth();
-  const [events, setEvents] = useState<StreamEvent[]>([]);
-  const [filter, setFilter] = useState<Set<Severity>>(new Set(SEVERITIES));
+  const [filter, setFilter] = useState<Set<SafetySeverity>>(
+    new Set(SAFETY_SEVERITIES),
+  );
   const [soundOn, setSoundOn] = useState(false);
-  const [freezes, setFreezes] = useState<FreezeRow[]>([]);
   const [emergencyReason, setEmergencyReason] = useState("");
   const [unfreezeReason, setUnfreezeReason] = useState("");
   const [confirmText, setConfirmText] = useState("");
@@ -80,94 +84,16 @@ export function ClinicalSafetyDashboard() {
   const lastCriticalId = useRef<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
-  const fetchAll = useCallback(async () => {
-    const [incidents, aiOps, runs, frz] = await Promise.all([
-      supabase
-        .from("soc_incidents")
-        .select("id,severity,title,summary,first_seen_at,status")
-        .order("first_seen_at", { ascending: false })
-        .limit(50),
-      supabase
-        .from("ai_operation_logs")
-        .select("id,job_type,model,success,error_type,error_message,created_at")
-        .eq("success", false)
-        .order("created_at", { ascending: false })
-        .limit(30),
-      supabase
-        .from("engine_runs")
-        .select("id,skill,scope,status,current_stage,started_at")
-        .in("status", ["failed", "blocked"])
-        .order("started_at", { ascending: false })
-        .limit(30),
-      supabase
-        .from("engine_freezes")
-        .select("id,path,reason,active,created_at,created_by")
-        .eq("active", true)
-        .order("created_at", { ascending: false }),
-    ]);
-
-    const merged: StreamEvent[] = [];
-    for (const r of incidents.data ?? []) {
-      merged.push({
-        id: `soc-${r.id}`,
-        source: "soc_incident",
-        severity: (r.severity as Severity) ?? "medium",
-        title: r.title ?? "SOC incident",
-        detail: r.summary ?? undefined,
-        at: r.first_seen_at ?? new Date().toISOString(),
-      });
-    }
-    for (const r of aiOps.data ?? []) {
-      merged.push({
-        id: `ai-${r.id}`,
-        source: "ai_operation",
-        severity: errorTypeToSeverity(r.error_type),
-        title: `AI failure · ${r.job_type ?? "unknown"} (${r.model ?? "?"})`,
-        detail: r.error_message ?? r.error_type ?? undefined,
-        at: r.created_at ?? new Date().toISOString(),
-      });
-    }
-    for (const r of runs.data ?? []) {
-      merged.push({
-        id: `run-${r.id}`,
-        source: "engine_run",
-        severity: runStatusToSeverity(r.status),
-        title: `${r.skill} · ${r.status} @ ${r.current_stage}`,
-        detail: r.scope ?? undefined,
-        at: r.started_at ?? new Date().toISOString(),
-      });
-    }
-    merged.sort((a, b) => b.at.localeCompare(a.at));
-    setEvents(merged);
-    setFreezes((frz.data ?? []) as FreezeRow[]);
-
-    const topCritical = merged.find((e) => e.severity === "critical");
-    if (soundOn && topCritical && topCritical.id !== lastCriticalId.current) {
-      lastCriticalId.current = topCritical.id;
-      audioRef.current?.play().catch(() => {});
-    }
-  }, [soundOn]);
-
+  const topCritical = events.find((e) => e.severity === "critical")?.id;
   useEffect(() => {
-    fetchAll();
-    const t = setInterval(fetchAll, REFRESH_MS);
-    return () => clearInterval(t);
-  }, [fetchAll]);
+    if (!soundOn || !topCritical || topCritical === lastCriticalId.current)
+      return;
+    lastCriticalId.current = topCritical;
+    audioRef.current?.play().catch(() => {});
+  }, [soundOn, topCritical]);
 
-  const filtered = useMemo(
-    () => events.filter((e) => filter.has(e.severity)),
-    [events, filter],
-  );
-  const counts = useMemo(() => {
-    const c: Record<Severity, number> = {
-      critical: 0,
-      high: 0,
-      medium: 0,
-      low: 0,
-    };
-    events.forEach((e) => (c[e.severity] += 1));
-    return c;
-  }, [events]);
+  const filtered = events.filter((e) => filter.has(e.severity));
+  const counts = countBySeverity(events);
 
   const globalFreeze = freezes.find((f) => f.path === "*");
 
@@ -177,7 +103,7 @@ export function ClinicalSafetyDashboard() {
     success = true,
     err?: string,
   ) => {
-    await supabase.from("admin_activity_log").insert({
+    const { error } = await supabase.from("admin_activity_log").insert({
       admin_user_id: user?.id ?? null,
       action,
       resource_type: "clinical_safety",
@@ -187,6 +113,12 @@ export function ClinicalSafetyDashboard() {
       success,
       error_message: err ?? null,
     });
+    if (error)
+      toast({
+        title: "The change log was not written",
+        description: error.message,
+        variant: "destructive",
+      });
   };
 
   const triggerEmergencyFreeze = async () => {
@@ -195,7 +127,10 @@ export function ClinicalSafetyDashboard() {
       return;
     }
     if (emergencyReason.trim().length < 10) {
-      toast({ title: "Reason must be ≥ 10 chars", variant: "destructive" });
+      toast({
+        title: "Give a reason of at least 10 characters",
+        variant: "destructive",
+      });
       return;
     }
     setLoading(true);
@@ -223,17 +158,21 @@ export function ClinicalSafetyDashboard() {
       return;
     }
     toast({
-      title: "Global freeze active",
-      description: "All write skills will refuse.",
+      title: "Freeze recorded",
+      description:
+        "Price syncs, scheduled jobs and server functions do not read it and carry on.",
     });
     setEmergencyReason("");
     setConfirmText("");
-    fetchAll();
+    onChanged();
   };
 
   const releaseFreeze = async () => {
     if (unfreezeReason.trim().length < 10) {
-      toast({ title: "Unfreeze reason ≥ 10 chars", variant: "destructive" });
+      toast({
+        title: "Give a reason of at least 10 characters",
+        variant: "destructive",
+      });
       return;
     }
     setLoading(true);
@@ -264,10 +203,10 @@ export function ClinicalSafetyDashboard() {
     }
     toast({ title: "Global freeze released" });
     setUnfreezeReason("");
-    fetchAll();
+    onChanged();
   };
 
-  const toggleSev = (s: Severity) => {
+  const toggleSev = (s: SafetySeverity) => {
     const next = new Set(filter);
     if (next.has(s)) next.delete(s);
     else next.add(s);
@@ -282,10 +221,19 @@ export function ClinicalSafetyDashboard() {
         preload="auto"
       />
 
-      <div className="flex flex-wrap items-center justify-end gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="min-w-0 flex-1 basis-60 text-sm text-muted-foreground">
+          Incidents open now, with AI calls and engine runs that failed in the
+          last {SAFETY_DAYS} days. Last updated at{" "}
+          {formatTime(new Date(updatedAt).toISOString(), { seconds: true })}.
+          {matching > events.length
+            ? ` The newest ${events.length} of ${matching} are counted.`
+            : ""}
+        </p>
         <Button
           variant="outline"
           size="sm"
+          aria-pressed={soundOn}
           onClick={() => setSoundOn((s) => !s)}
         >
           {soundOn ? (
@@ -301,13 +249,14 @@ export function ClinicalSafetyDashboard() {
         <Alert className="border-red-600 bg-red-50 dark:bg-red-950/30">
           <Lock className="h-4 w-4" />
           <AlertTitle className="text-red-700 dark:text-red-300">
-            Global write freeze active
+            Execution engine freeze active
           </AlertTitle>
           <AlertDescription className="space-y-3">
             <div className="text-sm">{globalFreeze.reason}</div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Input
-                placeholder="Release reason (≥10 chars)"
+                placeholder="Why it can be released"
+                aria-label="Why it can be released, at least 10 characters"
                 value={unfreezeReason}
                 onChange={(e) => setUnfreezeReason(e.target.value)}
                 className="max-w-md"
@@ -325,9 +274,11 @@ export function ClinicalSafetyDashboard() {
       )}
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {SEVERITIES.map((s) => (
+        {SAFETY_SEVERITIES.map((s) => (
           <button
             key={s}
+            type="button"
+            aria-pressed={filter.has(s)}
             onClick={() => toggleSev(s)}
             className={`rounded-lg border-2 p-4 text-left transition ${filter.has(s) ? severityStyle[s] : "opacity-40 border-dashed"}`}
           >
@@ -341,14 +292,15 @@ export function ClinicalSafetyDashboard() {
         <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
-              <Activity className="h-4 w-4" /> Live event stream (
-              {filtered.length})
+              <Activity className="h-4 w-4" /> Signals ({filtered.length})
             </CardTitle>
           </CardHeader>
           <CardContent className="max-h-[600px] overflow-y-auto space-y-2">
             {filtered.length === 0 && (
               <p className="text-sm text-muted-foreground">
-                No events match current filters.
+                {events.length === 0
+                  ? `No incident is open, and no AI call or engine run failed in the last ${SAFETY_DAYS} days.`
+                  : "No signal has the severities you picked."}
               </p>
             )}
             {filtered.map((e) => (
@@ -370,7 +322,7 @@ export function ClinicalSafetyDashboard() {
                     {e.source === "soc_incident" && (
                       <ShieldAlert className="h-3 w-3" />
                     )}
-                    <span className="truncate">{e.title}</span>
+                    <span className="min-w-0 break-words">{e.title}</span>
                   </div>
                   {e.detail && (
                     <div className="mt-1 line-clamp-2 text-xs text-muted-foreground">
@@ -395,13 +347,14 @@ export function ClinicalSafetyDashboard() {
           </CardHeader>
           <CardContent className="space-y-3">
             <p className="text-xs text-muted-foreground">
-              Inserts a wildcard freeze (<code>path=*</code>). All write skills
-              in the execution engine will refuse until released. Audit-logged
-              to
-              <code> admin_activity_log</code>.
+              Records a freeze for execution engine skills to check. Nothing
+              else reads it: price syncs, scheduled jobs and server functions
+              keep running and keep writing. The change log records who froze it
+              and why.
             </p>
             <Textarea
-              placeholder="Reason for emergency freeze (≥10 chars)"
+              placeholder="Why are you freezing it? At least 10 characters"
+              aria-label="Reason for the freeze, at least 10 characters"
               value={emergencyReason}
               onChange={(e) => setEmergencyReason(e.target.value)}
               rows={3}
@@ -409,6 +362,7 @@ export function ClinicalSafetyDashboard() {
             />
             <Input
               placeholder='Type "FREEZE ALL" to confirm'
+              aria-label="Type FREEZE ALL to confirm"
               value={confirmText}
               onChange={(e) => setConfirmText(e.target.value)}
               disabled={!!globalFreeze}
@@ -420,7 +374,9 @@ export function ClinicalSafetyDashboard() {
               disabled={loading || !!globalFreeze}
             >
               <Lock className="mr-2 h-4 w-4" />
-              {globalFreeze ? "Freeze already active" : "FREEZE ALL WRITES"}
+              {globalFreeze
+                ? "Freeze already active"
+                : "Freeze the execution engine"}
             </Button>
           </CardContent>
         </Card>

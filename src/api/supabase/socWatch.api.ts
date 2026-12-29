@@ -1,6 +1,12 @@
+/**
+ * The rows behind SOC watch: what each security source recorded that someone
+ * may need to look at. Totals come from admin_soc_summary(), which counts in
+ * the database. This reads the newest rows of each source and says how many
+ * match, so a short list never passes for the whole.
+ */
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
-import type { ApiResponse } from "./base";
+import { toReadError } from "@/lib/admin/read-error";
 import {
   compareSeverityThenTime,
   humaniseToken,
@@ -11,113 +17,20 @@ import {
 } from "@/lib/socWatchUtils";
 
 type PublicTables = Database["public"]["Tables"];
-type TableRow<TableName extends keyof PublicTables> =
-  PublicTables[TableName]["Row"];
+type Row<Name extends keyof PublicTables> = PublicTables[Name]["Row"];
 
-type ScraperAlertRow = Pick<
-  TableRow<"scraper_alerts">,
-  | "id"
-  | "provider_id"
-  | "alert_type"
-  | "severity"
-  | "message"
-  | "created_at"
-  | "acknowledged"
-  | "current_count"
-  | "expected_min"
->;
-
-type OperationalAlertRow = Pick<
-  TableRow<"operational_alerts">,
-  | "id"
-  | "title"
-  | "message"
-  | "severity"
-  | "source"
-  | "entity_type"
-  | "entity_name"
-  | "last_seen_at"
-  | "is_resolved"
-  | "occurrence_count"
->;
-
-type SecurityScanRow = Pick<
-  TableRow<"security_scan_snapshots">,
-  | "id"
-  | "total_findings"
-  | "warn_count"
-  | "error_count"
-  | "has_diff"
-  | "scanned_at"
-  | "created_at"
->;
-
-type CspReportRow = Pick<
-  TableRow<"csp_reports">,
-  "id" | "blocked_uri" | "document_uri" | "violated_directive" | "received_at"
->;
-
-type CronRunRow = Pick<
-  TableRow<"cron_run_log">,
-  | "id"
-  | "job_name"
-  | "status"
-  | "error_message"
-  | "duration_ms"
-  | "started_at"
-  | "finished_at"
-  | "rows_affected"
->;
-
-type EdgeFunctionLogRow = Pick<
-  TableRow<"edge_function_logs">,
-  | "id"
-  | "function_name"
-  | "status"
-  | "error_message"
-  | "http_status"
-  | "duration_ms"
-  | "created_at"
-  | "triggered_by"
->;
-
-type ProtectedCallRow = Pick<
-  TableRow<"protected_call_log">,
-  "id" | "function_name" | "status" | "caller_id" | "ip_address" | "created_at"
->;
-
-type AuditLogRow = Pick<
-  TableRow<"audit_logs">,
-  | "id"
-  | "action"
-  | "table_name"
-  | "reason_code"
-  | "data_classification"
-  | "created_at"
-  | "user_id"
->;
-
-type RoleAuditRow = Pick<
-  TableRow<"role_audit_log">,
-  "id" | "action" | "role" | "actor_id" | "target_user_id" | "created_at"
->;
-
-type ApiRateLimitRow = Pick<
-  TableRow<"api_rate_limits">,
-  "id" | "endpoint" | "client_key" | "request_count" | "window_start"
->;
-
-export type SocSource =
-  | "security-scan"
-  | "csp"
-  | "scraper-alert"
-  | "operational-alert"
-  | "cron"
-  | "edge-function"
-  | "protected-call"
-  | "audit"
-  | "role-audit"
-  | "rate-limit";
+export const SOC_SOURCES = [
+  "security-scan",
+  "operational-alert",
+  "scraper-alert",
+  "edge-function",
+  "protected-call",
+  "cron",
+  "csp",
+  "audit",
+  "role-audit",
+] as const;
+export type SocSource = (typeof SOC_SOURCES)[number];
 
 export interface SocSignal {
   id: string;
@@ -131,127 +44,67 @@ export interface SocSignal {
   evidence: string;
 }
 
-export interface SocHealthItem {
-  id: string;
-  label: string;
-  value: string | number;
-  severity: SocSeverity;
-  detail: string;
-}
-
-export interface SocWatchDashboard {
-  summary: {
-    totalSignals: number;
-    criticalOpen: number;
-    highOpen: number;
-    mediumOpen: number;
-    resolvedSignals: number;
-    functionFailures: number;
-    deniedProtectedCalls: number;
-    cspReports: number;
-    latestSecurityScanAt: string | null;
-    lastUpdatedAt: string;
-  };
+export interface SocSignals {
+  /** Most severe first, then newest. */
   signals: SocSignal[];
-  timeline: SocSignal[];
-  health: SocHealthItem[];
-  severityCounts: Record<SocSeverity, number>;
-  sourceCounts: Record<SocSource, number>;
-  unavailableSources: string[];
+  /** How many rows of each source match, however many are listed here. */
+  matching: Partial<Record<SocSource, number>>;
+  unread: { source: SocSource; reason: string }[];
 }
 
-export interface SocWatchFilters {
-  days?: number;
-  limit?: number;
-}
+export const SOC_ROWS_PER_SOURCE = 100;
 
-const DEFAULT_LIMIT = 120;
-const WATCHED_TABLES = [
-  "scraper_alerts",
-  "operational_alerts",
-  "security_scan_snapshots",
-  "csp_reports",
-  "cron_run_log",
-  "edge_function_logs",
-  "protected_call_log",
-  "audit_logs",
-  "role_audit_log",
-  "api_rate_limits",
-] as const;
-
-function emptySeverityCounts(): Record<SocSeverity, number> {
-  return { critical: 0, high: 0, medium: 0, low: 0, info: 0 };
-}
-
-function emptySourceCounts(): Record<SocSource, number> {
-  return {
-    "security-scan": 0,
-    csp: 0,
-    "scraper-alert": 0,
-    "operational-alert": 0,
-    cron: 0,
-    "edge-function": 0,
-    "protected-call": 0,
-    audit: 0,
-    "role-audit": 0,
-    "rate-limit": 0,
-  };
-}
-
-function isOpenSignal(signal: SocSignal): boolean {
-  return signal.status === "open";
-}
-
-function compactDescription(
-  parts: Array<string | number | null | undefined>,
-): string {
-  return parts
-    .filter(
-      (part) =>
-        part !== null && part !== undefined && String(part).trim().length > 0,
-    )
+const join = (parts: (string | number | null | undefined)[]): string =>
+  parts
+    .filter((part) => part !== null && part !== undefined && part !== "")
     .join(" · ");
-}
 
-function securityScanSignal(row: SecurityScanRow): SocSignal {
-  const severity: SocSeverity =
-    row.error_count > 0
-      ? "high"
-      : row.warn_count > 0 || row.has_diff
-        ? "medium"
-        : "info";
+function securityScanSignal(
+  row: Pick<
+    Row<"security_scan_snapshots">,
+    | "id"
+    | "total_findings"
+    | "warn_count"
+    | "error_count"
+    | "acknowledged_at"
+    | "scanned_at"
+  >,
+): SocSignal {
   return {
     id: `security-${row.id}`,
     source: "security-scan",
-    severity,
-    title: "Security scan snapshot",
-    description: compactDescription([
-      `${row.total_findings} total findings`,
+    severity: row.error_count > 0 ? "high" : "medium",
+    title: "Security findings changed",
+    description: join([
+      `${row.total_findings} findings after the change`,
       `${row.error_count} errors`,
       `${row.warn_count} warnings`,
-      row.has_diff ? "baseline changed" : "no baseline change",
     ]),
-    occurredAt: row.scanned_at ?? row.created_at,
-    status:
-      row.error_count > 0 || row.warn_count > 0 || row.has_diff
-        ? "open"
-        : "logged",
-    entity: "Security baseline",
+    occurredAt: row.scanned_at,
+    status: row.acknowledged_at ? "resolved" : "open",
+    entity: "Security scan",
     evidence: row.id,
   };
 }
 
-function scraperAlertSignal(row: ScraperAlertRow): SocSignal {
+function scraperAlertSignal(
+  row: Pick<
+    Row<"scraper_alerts">,
+    | "id"
+    | "provider_id"
+    | "alert_type"
+    | "severity"
+    | "message"
+    | "created_at"
+    | "acknowledged"
+  >,
+): SocSignal {
   return {
     id: `scraper-${row.id}`,
     source: "scraper-alert",
     severity: normaliseSocSeverity(row.severity),
     title: humaniseToken(row.alert_type),
-    description: compactDescription([
-      row.message,
-      row.current_count != null ? `current ${row.current_count}` : null,
-      row.expected_min != null ? `expected ${row.expected_min}` : null,
-    ]),
+    description: row.message,
     occurredAt: row.created_at,
     status: row.acknowledged ? "resolved" : "open",
     entity: row.provider_id,
@@ -259,32 +112,46 @@ function scraperAlertSignal(row: ScraperAlertRow): SocSignal {
   };
 }
 
-function operationalAlertSignal(row: OperationalAlertRow): SocSignal {
+function operationalAlertSignal(
+  row: Pick<
+    Row<"operational_alerts">,
+    | "id"
+    | "title"
+    | "message"
+    | "severity"
+    | "source"
+    | "entity_type"
+    | "entity_name"
+    | "last_seen_at"
+    | "is_resolved"
+    | "occurrence_count"
+  >,
+): SocSignal {
   return {
     id: `ops-${row.id}`,
     source: "operational-alert",
     severity: normaliseSocSeverity(row.severity),
     title: row.title,
-    description: compactDescription([
-      row.message,
-      row.occurrence_count != null
-        ? `${row.occurrence_count} occurrences`
-        : null,
-    ]),
+    description: join([row.message, `seen ${row.occurrence_count ?? 1} times`]),
     occurredAt: row.last_seen_at,
     status: row.is_resolved ? "resolved" : "open",
-    entity: compactDescription([row.source, row.entity_type, row.entity_name]),
+    entity: join([row.source, row.entity_type, row.entity_name]),
     evidence: row.id,
   };
 }
 
-function cspSignal(row: CspReportRow): SocSignal {
+function cspSignal(
+  row: Pick<
+    Row<"csp_reports">,
+    "id" | "blocked_uri" | "document_uri" | "violated_directive" | "received_at"
+  >,
+): SocSignal {
   return {
     id: `csp-${row.id}`,
     source: "csp",
     severity: "medium",
-    title: "Content Security Policy violation",
-    description: compactDescription([
+    title: "Blocked by the browser (CSP)",
+    description: join([
       row.violated_directive,
       row.blocked_uri ? `blocked ${row.blocked_uri}` : null,
     ]),
@@ -295,83 +162,105 @@ function cspSignal(row: CspReportRow): SocSignal {
   };
 }
 
-function cronSignal(row: CronRunRow): SocSignal {
-  const failed =
-    row.status.toLowerCase() === "error" ||
-    row.status.toLowerCase() === "failed";
+function cronSignal(
+  row: Pick<
+    Row<"cron_run_log">,
+    "id" | "job_name" | "error_message" | "started_at" | "finished_at"
+  >,
+): SocSignal {
   return {
     id: `cron-${row.id}`,
     source: "cron",
-    severity: failed ? "high" : "info",
-    title: `Cron ${humaniseToken(row.status)}`,
-    description: compactDescription([
-      row.error_message,
-      row.duration_ms != null ? `${row.duration_ms}ms` : null,
-      row.rows_affected != null ? `${row.rows_affected} rows` : null,
-    ]),
+    severity: "high",
+    title: "Scheduled job failed",
+    description: row.error_message ?? "The job logged no reason.",
     occurredAt: row.finished_at ?? row.started_at,
-    status: failed ? "open" : "logged",
+    status: "open",
     entity: row.job_name,
     evidence: row.id,
   };
 }
 
-function edgeFunctionSignal(row: EdgeFunctionLogRow): SocSignal {
-  const statusSeverity = severityFromHttpStatus(row.http_status);
-  const executionSeverity = normaliseSocSeverity(row.status);
-  const severity =
-    statusSeverity === "info" ? executionSeverity : statusSeverity;
-  const failed =
-    severity === "high" || severity === "medium" || row.error_message != null;
+function edgeFunctionSignal(
+  row: Pick<
+    Row<"edge_function_logs">,
+    | "id"
+    | "function_name"
+    | "status"
+    | "error_message"
+    | "http_status"
+    | "duration_ms"
+    | "created_at"
+    | "triggered_by"
+  >,
+): SocSignal {
+  const byStatus = severityFromHttpStatus(row.http_status);
   return {
     id: `edge-${row.id}`,
     source: "edge-function",
-    severity,
-    title: `Edge function ${humaniseToken(row.status)}`,
-    description: compactDescription([
+    severity: byStatus === "info" ? normaliseSocSeverity(row.status) : byStatus,
+    title: "Server function failed",
+    description: join([
       row.error_message,
-      row.http_status != null ? `HTTP ${row.http_status}` : null,
-      row.duration_ms != null ? `${row.duration_ms}ms` : null,
+      row.http_status !== null ? `HTTP ${row.http_status}` : null,
+      row.duration_ms !== null ? `${row.duration_ms} ms` : null,
     ]),
     occurredAt: row.created_at,
-    status: failed ? "open" : "logged",
+    status: "open",
     entity: row.function_name,
-    evidence: compactDescription([
+    evidence: join([
       row.id,
-      row.triggered_by
-        ? `trigger ${maskSensitiveIdentifier(row.triggered_by)}`
-        : null,
+      row.triggered_by ? `from ${row.triggered_by}` : null,
     ]),
   };
 }
 
-function protectedCallSignal(row: ProtectedCallRow): SocSignal {
-  const denied = row.status.toLowerCase() === "denied";
+function protectedCallSignal(
+  row: Pick<
+    Row<"protected_call_log">,
+    | "id"
+    | "function_name"
+    | "status"
+    | "caller_id"
+    | "ip_address"
+    | "created_at"
+  >,
+): SocSignal {
   return {
     id: `protected-${row.id}`,
     source: "protected-call",
-    severity: denied ? "medium" : "info",
-    title: `Protected call ${humaniseToken(row.status)}`,
-    description: compactDescription([
+    severity: "medium",
+    title: `Protected call ${row.status}`,
+    description: join([
       row.caller_id ? `caller ${maskSensitiveIdentifier(row.caller_id)}` : null,
       row.ip_address ? `IP ${maskSensitiveIdentifier(row.ip_address)}` : null,
     ]),
     occurredAt: row.created_at,
-    status: denied ? "open" : "logged",
+    status: "open",
     entity: row.function_name,
     evidence: row.id,
   };
 }
 
-function auditLogSignal(row: AuditLogRow): SocSignal {
-  const sensitiveClass =
-    row.data_classification === "C3" || row.data_classification === "C4";
+function auditLogSignal(
+  row: Pick<
+    Row<"audit_logs">,
+    | "id"
+    | "action"
+    | "table_name"
+    | "reason_code"
+    | "data_classification"
+    | "created_at"
+    | "user_id"
+  >,
+): SocSignal {
+  const sensitive = ["C3", "C4"].includes(row.data_classification ?? "");
   return {
     id: `audit-${row.id}`,
     source: "audit",
-    severity: sensitiveClass ? "medium" : "info",
+    severity: sensitive ? "medium" : "info",
     title: `${humaniseToken(row.action)} on ${humaniseToken(row.table_name)}`,
-    description: compactDescription([
+    description: join([
       row.reason_code ? `reason ${row.reason_code}` : null,
       row.data_classification ? `class ${row.data_classification}` : null,
     ]),
@@ -382,14 +271,18 @@ function auditLogSignal(row: AuditLogRow): SocSignal {
   };
 }
 
-function roleAuditSignal(row: RoleAuditRow): SocSignal {
-  const adminChange = row.role === "admin";
+function roleAuditSignal(
+  row: Pick<
+    Row<"role_audit_log">,
+    "id" | "action" | "role" | "actor_id" | "target_user_id" | "created_at"
+  >,
+): SocSignal {
   return {
     id: `role-${row.id}`,
     source: "role-audit",
-    severity: adminChange ? "high" : "medium",
+    severity: row.role === "admin" ? "high" : "medium",
     title: `${humaniseToken(row.role)} role ${humaniseToken(row.action)}`,
-    description: compactDescription([
+    description: join([
       `actor ${maskSensitiveIdentifier(row.actor_id)}`,
       `target ${maskSensitiveIdentifier(row.target_user_id)}`,
     ]),
@@ -400,271 +293,174 @@ function roleAuditSignal(row: RoleAuditRow): SocSignal {
   };
 }
 
-function rateLimitSignal(row: ApiRateLimitRow): SocSignal {
-  const severity: SocSeverity =
-    row.request_count >= 100
-      ? "medium"
-      : row.request_count >= 40
-        ? "low"
-        : "info";
-  return {
-    id: `rate-${row.id}`,
-    source: "rate-limit",
-    severity,
-    title: "API rate limit window",
-    description: `${row.request_count} requests from ${maskSensitiveIdentifier(row.client_key)}`,
-    occurredAt: row.window_start,
-    status: severity === "medium" ? "open" : "logged",
-    entity: row.endpoint,
-    evidence: row.id,
-  };
+interface SourceRead {
+  source: SocSource;
+  signals: SocSignal[];
+  total: number;
+  error: Error | null;
 }
 
-function buildDashboard(input: {
-  scraperAlerts: ScraperAlertRow[];
-  operationalAlerts: OperationalAlertRow[];
-  securityScans: SecurityScanRow[];
-  cspReports: CspReportRow[];
-  cronRuns: CronRunRow[];
-  edgeLogs: EdgeFunctionLogRow[];
-  protectedCalls: ProtectedCallRow[];
-  auditLogs: AuditLogRow[];
-  roleAudits: RoleAuditRow[];
-  rateLimits: ApiRateLimitRow[];
-  unavailableSources: string[];
-  limit: number;
-}): SocWatchDashboard {
-  const signals = [
-    ...input.scraperAlerts.map(scraperAlertSignal),
-    ...input.operationalAlerts.map(operationalAlertSignal),
-    ...input.securityScans.map(securityScanSignal),
-    ...input.cspReports.map(cspSignal),
-    ...input.cronRuns.map(cronSignal),
-    ...input.edgeLogs.map(edgeFunctionSignal),
-    ...input.protectedCalls.map(protectedCallSignal),
-    ...input.auditLogs.map(auditLogSignal),
-    ...input.roleAudits.map(roleAuditSignal),
-    ...input.rateLimits.map(rateLimitSignal),
-  ]
-    .sort(compareSeverityThenTime)
-    .slice(0, input.limit);
-
-  const severityCounts = emptySeverityCounts();
-  const sourceCounts = emptySourceCounts();
-  for (const signal of signals) {
-    severityCounts[signal.severity] += 1;
-    sourceCounts[signal.source] += 1;
-  }
-
-  const openSignals = signals.filter(isOpenSignal);
-  const functionFailures = signals.filter(
-    (signal) => signal.source === "edge-function" && isOpenSignal(signal),
-  ).length;
-  const deniedProtectedCalls = input.protectedCalls.filter(
-    (row) => row.status.toLowerCase() === "denied",
-  ).length;
-  const failedCronRuns = input.cronRuns.filter((row) =>
-    ["error", "failed"].includes(row.status.toLowerCase()),
-  ).length;
-
-  const health: SocHealthItem[] = [
-    {
-      id: "security-baseline",
-      label: "Security baseline",
-      value: input.securityScans[0]?.total_findings ?? "—",
-      severity: input.securityScans[0]?.error_count
-        ? "high"
-        : input.securityScans[0]?.warn_count
-          ? "medium"
-          : "info",
-      detail: input.securityScans[0]?.scanned_at
-        ? `Latest scan ${input.securityScans[0].scanned_at.slice(0, 10)}`
-        : "No scan snapshot returned",
-    },
-    {
-      id: "edge-functions",
-      label: "Edge functions",
-      value: functionFailures,
-      severity: functionFailures > 0 ? "high" : "info",
-      detail: `${input.edgeLogs.length} invocations reviewed`,
-    },
-    {
-      id: "protected-calls",
-      label: "Protected calls",
-      value: deniedProtectedCalls,
-      severity:
-        deniedProtectedCalls >= 5
-          ? "high"
-          : deniedProtectedCalls > 0
-            ? "medium"
-            : "info",
-      detail: `${input.protectedCalls.length} protected calls reviewed`,
-    },
-    {
-      id: "cron",
-      label: "Scheduled jobs",
-      value: failedCronRuns,
-      severity: failedCronRuns > 0 ? "high" : "info",
-      detail: `${input.cronRuns.length} recent job runs reviewed`,
-    },
-  ];
-
+async function read<R>(
+  source: SocSource,
+  query: PromiseLike<{
+    data: R[] | null;
+    error: { message: string; code?: string } | null;
+    count: number | null;
+  }>,
+  toSignal: (row: R) => SocSignal,
+): Promise<SourceRead> {
+  const { data, error, count } = await query;
+  const signals = (data ?? []).map(toSignal);
   return {
-    summary: {
-      totalSignals: signals.length,
-      criticalOpen: openSignals.filter(
-        (signal) => signal.severity === "critical",
-      ).length,
-      highOpen: openSignals.filter((signal) => signal.severity === "high")
-        .length,
-      mediumOpen: openSignals.filter((signal) => signal.severity === "medium")
-        .length,
-      resolvedSignals: signals.filter((signal) => signal.status === "resolved")
-        .length,
-      functionFailures,
-      deniedProtectedCalls,
-      cspReports: input.cspReports.length,
-      latestSecurityScanAt: input.securityScans[0]?.scanned_at ?? null,
-      lastUpdatedAt: new Date().toISOString(),
-    },
+    source,
     signals,
-    timeline: [...signals]
-      .sort(
-        (left, right) =>
-          new Date(right.occurredAt).getTime() -
-          new Date(left.occurredAt).getTime(),
-      )
-      .slice(0, 40),
-    health,
-    severityCounts,
-    sourceCounts,
-    unavailableSources: input.unavailableSources,
+    total: count ?? signals.length,
+    error: error ? toReadError(error) : null,
   };
 }
 
-export const socWatchApi = {
-  async getDashboard(
-    filters: SocWatchFilters = {},
-  ): Promise<ApiResponse<SocWatchDashboard>> {
-    const days = filters.days ?? 7;
-    const limit = filters.limit ?? DEFAULT_LIMIT;
-    const sinceIso = new Date(
-      Date.now() - days * 24 * 60 * 60 * 1000,
-    ).toISOString();
-
-    const results = await Promise.all([
+export async function fetchSocSignals(
+  days: number,
+  now: number = Date.now(),
+): Promise<SocSignals> {
+  const since = new Date(now - days * 86_400_000).toISOString();
+  const exact = { count: "exact" as const };
+  const newest = { ascending: false };
+  const reads = await Promise.all([
+    // Whatever is still open is listed, however old it is.
+    read(
+      "security-scan",
+      supabase
+        .from("security_scan_snapshots")
+        .select(
+          "id, total_findings, warn_count, error_count, acknowledged_at, scanned_at",
+          exact,
+        )
+        .eq("has_diff", true)
+        .or(`acknowledged_at.is.null,scanned_at.gte.${since}`)
+        .order("scanned_at", newest)
+        .limit(SOC_ROWS_PER_SOURCE),
+      securityScanSignal,
+    ),
+    read(
+      "scraper-alert",
       supabase
         .from("scraper_alerts")
         .select(
-          "id, provider_id, alert_type, severity, message, created_at, acknowledged, current_count, expected_min",
+          "id, provider_id, alert_type, severity, message, created_at, acknowledged",
+          exact,
         )
-        .gte("created_at", sinceIso)
-        .order("created_at", { ascending: false })
-        .limit(100),
+        .or(`acknowledged.eq.false,created_at.gte.${since}`)
+        .order("created_at", newest)
+        .limit(SOC_ROWS_PER_SOURCE),
+      scraperAlertSignal,
+    ),
+    read(
+      "operational-alert",
       supabase
         .from("operational_alerts")
         .select(
           "id, title, message, severity, source, entity_type, entity_name, last_seen_at, is_resolved, occurrence_count",
+          exact,
         )
-        .gte("last_seen_at", sinceIso)
-        .order("last_seen_at", { ascending: false })
-        .limit(100),
-      supabase
-        .from("security_scan_snapshots")
-        .select(
-          "id, total_findings, warn_count, error_count, has_diff, scanned_at, created_at",
-        )
-        .gte("scanned_at", sinceIso)
-        .order("scanned_at", { ascending: false })
-        .limit(20),
-      supabase
-        .from("csp_reports")
-        .select(
-          "id, blocked_uri, document_uri, violated_directive, received_at",
-        )
-        .gte("received_at", sinceIso)
-        .order("received_at", { ascending: false })
-        .limit(100),
-      supabase
-        .from("cron_run_log")
-        .select(
-          "id, job_name, status, error_message, duration_ms, started_at, finished_at, rows_affected",
-        )
-        .gte("started_at", sinceIso)
-        .order("started_at", { ascending: false })
-        .limit(100),
+        .or(`is_resolved.eq.false,last_seen_at.gte.${since}`)
+        .order("last_seen_at", newest)
+        .limit(SOC_ROWS_PER_SOURCE),
+      operationalAlertSignal,
+    ),
+    // Failures only, by the same rule as admin_soc_summary(): a visitor who
+    // was refused got the right answer.
+    read(
+      "edge-function",
       supabase
         .from("edge_function_logs")
         .select(
           "id, function_name, status, error_message, http_status, duration_ms, created_at, triggered_by",
+          exact,
         )
-        .gte("created_at", sinceIso)
-        .order("created_at", { ascending: false })
-        .limit(100),
+        .gte("created_at", since)
+        .or("status.eq.error,http_status.gte.500")
+        .order("created_at", newest)
+        .limit(SOC_ROWS_PER_SOURCE),
+      edgeFunctionSignal,
+    ),
+    read(
+      "protected-call",
       supabase
         .from("protected_call_log")
-        .select("id, function_name, status, caller_id, ip_address, created_at")
-        .gte("created_at", sinceIso)
-        .order("created_at", { ascending: false })
-        .limit(100),
+        .select(
+          "id, function_name, status, caller_id, ip_address, created_at",
+          exact,
+        )
+        .gte("created_at", since)
+        .neq("status", "allowed")
+        .order("created_at", newest)
+        .limit(SOC_ROWS_PER_SOURCE),
+      protectedCallSignal,
+    ),
+    read(
+      "cron",
+      supabase
+        .from("cron_run_log")
+        .select("id, job_name, error_message, started_at, finished_at", exact)
+        .gte("started_at", since)
+        .in("status", ["error", "failed"])
+        .order("started_at", newest)
+        .limit(SOC_ROWS_PER_SOURCE),
+      cronSignal,
+    ),
+    read(
+      "csp",
+      supabase
+        .from("csp_reports")
+        .select(
+          "id, blocked_uri, document_uri, violated_directive, received_at",
+          exact,
+        )
+        .gte("received_at", since)
+        .order("received_at", newest)
+        .limit(SOC_ROWS_PER_SOURCE),
+      cspSignal,
+    ),
+    read(
+      "audit",
       supabase
         .from("audit_logs")
         .select(
           "id, action, table_name, reason_code, data_classification, created_at, user_id",
+          exact,
         )
-        .gte("created_at", sinceIso)
-        .order("created_at", { ascending: false })
-        .limit(80),
+        .gte("created_at", since)
+        .order("created_at", newest)
+        .limit(SOC_ROWS_PER_SOURCE),
+      auditLogSignal,
+    ),
+    read(
+      "role-audit",
       supabase
         .from("role_audit_log")
-        .select("id, action, role, actor_id, target_user_id, created_at")
-        .gte("created_at", sinceIso)
-        .order("created_at", { ascending: false })
-        .limit(80),
-      supabase
-        .from("api_rate_limits")
-        .select("id, endpoint, client_key, request_count, window_start")
-        .gte("window_start", sinceIso)
-        .order("window_start", { ascending: false })
-        .limit(80),
-    ]);
+        .select("id, action, role, actor_id, target_user_id, created_at", exact)
+        .gte("created_at", since)
+        .order("created_at", newest)
+        .limit(SOC_ROWS_PER_SOURCE),
+      roleAuditSignal,
+    ),
+  ]);
 
-    const unavailableSources = WATCHED_TABLES.filter(
-      (_, index) => results[index]?.error,
-    );
-    const firstError = results.find((result) => result.error)?.error ?? null;
-
-    const data = buildDashboard({
-      scraperAlerts: (results[0].data ?? []) as ScraperAlertRow[],
-      operationalAlerts: (results[1].data ?? []) as OperationalAlertRow[],
-      securityScans: (results[2].data ?? []) as SecurityScanRow[],
-      cspReports: (results[3].data ?? []) as CspReportRow[],
-      cronRuns: (results[4].data ?? []) as CronRunRow[],
-      edgeLogs: (results[5].data ?? []) as EdgeFunctionLogRow[],
-      protectedCalls: (results[6].data ?? []) as ProtectedCallRow[],
-      auditLogs: (results[7].data ?? []) as AuditLogRow[],
-      roleAudits: (results[8].data ?? []) as RoleAuditRow[],
-      rateLimits: (results[9].data ?? []) as ApiRateLimitRow[],
-      unavailableSources,
-      limit,
-    });
-
-    return { data, error: firstError, count: data.signals.length };
-  },
-
-  subscribeToChanges(onChange: () => void): () => void {
-    const channel = supabase.channel("soc-watch-readonly");
-    for (const table of WATCHED_TABLES) {
-      channel.on(
-        "postgres_changes",
-        { event: "*", schema: "public", table },
-        onChange,
-      );
-    }
-    channel.subscribe();
-
-    return () => {
-      void supabase.removeChannel(channel);
-    };
-  },
-};
+  const failed = reads.filter((source) => source.error !== null);
+  if (failed.length === reads.length && failed[0]?.error) throw failed[0].error;
+  return {
+    signals: reads
+      .flatMap((source) => source.signals)
+      .sort(compareSeverityThenTime),
+    matching: Object.fromEntries(
+      reads
+        .filter((source) => source.error === null)
+        .map((source) => [source.source, source.total]),
+    ),
+    unread: failed.map((source) => ({
+      source: source.source,
+      reason: source.error?.message ?? "",
+    })),
+  };
+}
