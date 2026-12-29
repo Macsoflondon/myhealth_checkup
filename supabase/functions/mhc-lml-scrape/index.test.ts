@@ -89,7 +89,7 @@ async function run(
     database,
     (request) => {
       const url = new URL(request.url);
-      if (url.hostname.endsWith("amazonaws.com"))
+      if (url.hostname.endsWith(".amazonaws.com"))
         return new Response(new Uint8Array([1]), {
           headers: { "content-type": "image/png" },
         });
