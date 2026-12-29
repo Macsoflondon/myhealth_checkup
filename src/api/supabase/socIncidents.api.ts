@@ -31,12 +31,15 @@ async function logEvent(
 ): Promise<void> {
   const actor = await currentUserId();
   if (!actor) return;
-  await supabase.from("soc_incident_events").insert({
+  const { error } = await supabase.from("soc_incident_events").insert({
     incident_id: incidentId,
     actor_id: actor,
     event_type: eventType,
     detail,
   });
+  // The incident itself is saved, with who and when: only this line of its
+  // history is missing.
+  if (error) console.error("incident history not written:", error.message);
 }
 
 async function list(

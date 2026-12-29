@@ -20,13 +20,20 @@ interface RouteCheck {
 }
 
 /** Sitemap hosts that are this site; their URLs are fetched as same-origin paths. */
-const SITE_HOSTS = new Set(["myhealthcheckup.co.uk", "www.myhealthcheckup.co.uk"]);
+const SITE_HOSTS = new Set([
+  "myhealthcheckup.co.uk",
+  "www.myhealthcheckup.co.uk",
+]);
 
 async function fetchText(
   url: string,
 ): Promise<{ ok: boolean; status: number; text: string }> {
   if (/^https?:\/\//i.test(url)) {
-    return { ok: false, status: 0, text: "External URL in sitemap; not fetched" };
+    return {
+      ok: false,
+      status: 0,
+      text: "External URL in sitemap; not fetched",
+    };
   }
   try {
     const res = await fetch(url, { cache: "no-store" });
@@ -93,11 +100,13 @@ export function SeoStatusDashboard() {
     (async () => {
       const sm = await fetchText("/sitemap.xml");
       if (cancelled) return;
+      setSitemapErr(null);
       if (sm.ok) setSitemapUrls(parseSitemap(sm.text));
       else setSitemapErr(`HTTP ${sm.status}: ${sm.text.slice(0, 200)}`);
 
       const rb = await fetchText("/robots.txt");
       if (cancelled) return;
+      setRobotsErr(null);
       if (rb.ok) setRobotsText(rb.text);
       else setRobotsErr(`HTTP ${rb.status}: ${rb.text.slice(0, 200)}`);
     })();
@@ -113,7 +122,10 @@ export function SeoStatusDashboard() {
         const parsed = new URL(u);
         // Always fetch relative to the current origin so the checks work on
         // apex, www and preview hosts without widening connect-src.
-        if (SITE_HOSTS.has(parsed.hostname) || parsed.origin === window.location.origin)
+        if (
+          SITE_HOSTS.has(parsed.hostname) ||
+          parsed.origin === window.location.origin
+        )
           return `${parsed.pathname}${parsed.search}` || "/";
       } catch {
         // not an absolute URL, keep as-is

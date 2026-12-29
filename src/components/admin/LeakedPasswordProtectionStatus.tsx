@@ -6,6 +6,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { ConfirmButton } from "@/components/control/confirm-button";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -15,9 +16,8 @@ import {
   ShieldQuestion,
   RefreshCw,
   ExternalLink,
-  Loader2,
 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { edgeInvoke } from "@/lib/edgeInvoke";
 import { useToast } from "@/hooks/use-toast";
 import { formatDateTimeYear } from "@/lib/os/format";
 
@@ -40,10 +40,9 @@ export const LeakedPasswordProtectionStatus = () => {
   const runCheck = async () => {
     setIsChecking(true);
     try {
-      const { data, error } = await supabase.functions.invoke<ProbeResult>(
+      const data = await edgeInvoke<ProbeResult>(
         "check-leaked-password-protection",
       );
-      if (error) throw error;
       if (!data) throw new Error("Empty response");
       setResult(data);
 
@@ -127,14 +126,17 @@ export const LeakedPasswordProtectionStatus = () => {
         )}
 
         <div className="flex flex-wrap gap-2">
-          <Button onClick={runCheck} disabled={isChecking} size="sm">
-            {isChecking ? (
-              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-            ) : (
-              <RefreshCw className="h-4 w-4 mr-2" />
-            )}
-            {result ? "Re-check status" : "Check status"}
-          </Button>
+          <ConfirmButton
+            size="sm"
+            icon={<RefreshCw aria-hidden />}
+            pending={isChecking}
+            title="Test leaked password protection?"
+            description="This tries to create a test account with a leaked password, then deletes the account. No email is sent."
+            confirmLabel="Test it"
+            onConfirm={() => void runCheck()}
+          >
+            {result ? "Test again" : "Test it"}
+          </ConfirmButton>
           <Button asChild variant="outline" size="sm">
             <a
               href={SUPABASE_AUTH_SETTINGS_URL}

@@ -5,7 +5,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { getProviderName } from "@/constants/providers";
+import { readAll } from "@/api/supabase/read-all";
 import { supabase } from "@/integrations/supabase/client";
+import type { Database } from "@/integrations/supabase/types";
+import { errorText } from "@/lib/admin/read-error";
 import {
   CheckCircle2,
   AlertTriangle,
@@ -48,24 +51,50 @@ interface Issue {
   }>;
 }
 
+type CheckedTest = Pick<
+  Database["public"]["Tables"]["provider_tests"]["Row"],
+  | "id"
+  | "provider_id"
+  | "provider_test_id"
+  | "test_name"
+  | "canonical_category"
+  | "source_section"
+  | "category"
+  | "url"
+  | "image_url"
+>;
+
 export const CategoryVerificationPanel = () => {
   const [stats, setStats] = useState<CategoryStat[]>([]);
   const [issues, setIssues] = useState<Issue[]>([]);
   const [mismatches, setMismatches] = useState<MismatchRow[]>([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const run = async () => {
     setLoading(true);
+    setError(null);
 
-    const { data: rows } = await supabase
-      .from("provider_tests")
-      .select(
-        "id,provider_id,provider_test_id,test_name,canonical_category,source_section,category,url,image_url",
-      )
-      .eq("is_active", true)
-      .limit(5000);
-
-    const list = rows ?? [];
+    let list: CheckedTest[];
+    try {
+      list = await readAll<CheckedTest>((from, to) =>
+        supabase
+          .from("provider_tests")
+          .select(
+            "id,provider_id,provider_test_id,test_name,canonical_category,source_section,category,url,image_url",
+          )
+          .eq("is_active", true)
+          .order("id")
+          .range(from, to),
+      );
+    } catch (failure) {
+      setError(errorText(failure));
+      setStats([]);
+      setIssues([]);
+      setMismatches([]);
+      setLoading(false);
+      return;
+    }
     const byCat = new Map<string, CategoryStat>();
     const missingCanonical: Issue["sample"] = [];
     const missingUrl: Issue["sample"] = [];
@@ -230,9 +259,9 @@ export const CategoryVerificationPanel = () => {
 
   const issueLabel = (k: Issue["kind"]) =>
     ({
-      missing_canonical: "No canonical_category",
-      missing_url: "Missing product URL",
-      missing_image: "Missing image",
+      missing_canonical: "No category page",
+      missing_url: "No product link",
+      missing_image: "No picture stored",
     })[k];
 
   return (
@@ -283,6 +312,11 @@ export const CategoryVerificationPanel = () => {
           on the matching category page.
         </p>
       </CardHeader>
+      {error && (
+        <p role="alert" className="px-6 pb-6 text-sm text-destructive">
+          The listed tests could not be read, so nothing was checked. {error}
+        </p>
+      )}
       <CardContent className="space-y-4">
         {issues.some((i) => i.count > 0) ? (
           <Alert variant="destructive">
@@ -295,12 +329,18 @@ export const CategoryVerificationPanel = () => {
             </AlertDescription>
           </Alert>
         ) : (
-          <Alert>
-            <CheckCircle2 className="h-4 w-4" />
-            <AlertDescription>
-              All active tests have a canonical_category, URL and image.
-            </AlertDescription>
-          </Alert>
+          // Only a finished check that read tests can say so.
+          !loading &&
+          !error &&
+          stats.length > 0 && (
+            <Alert>
+              <CheckCircle2 className="h-4 w-4" />
+              <AlertDescription>
+                Every listed test has a category page, a link and a stored
+                picture.
+              </AlertDescription>
+            </Alert>
+          )
         )}
 
         <div className="grid gap-2">

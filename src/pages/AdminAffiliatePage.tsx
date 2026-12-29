@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button } from "@/components/ui/button";
+import { ConfirmButton } from "@/components/control/confirm-button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,9 +9,13 @@ import {
   importAffiliateConversions,
   type PerformanceBucket,
 } from "@/api/supabase/affiliate.api";
-import { parseConversionsCsv } from "@/lib/affiliate/parse-conversions-csv";
+import {
+  parseConversionsCsv,
+  type ConversionRow,
+} from "@/lib/affiliate/parse-conversions-csv";
 import { AFFILIATE_PROVIDERS } from "@/lib/affiliate/affiliate-config";
 import { londonDayStart, nextLondonDayStart } from "@/lib/affiliate/london-day";
+import { placementName, providerName } from "@/lib/os/format";
 
 const isoDay = (d: Date): string => d.toISOString().slice(0, 10);
 const gbp = (n: number): string =>
@@ -20,6 +24,12 @@ const gbp = (n: number): string =>
   );
 const pct = (n: number | null): string =>
   n === null ? "–" : `${(n * 100).toFixed(1)}%`;
+
+const bucketName = (
+  id: string | null | undefined,
+  kind: "provider_id" | "placement",
+): string =>
+  !id ? "–" : kind === "provider_id" ? providerName(id) : placementName(id);
 
 function BucketTable({
   title,
@@ -67,7 +77,9 @@ function BucketTable({
                   key={r[keyName] ?? "none"}
                   className="border-t border-border"
                 >
-                  <td className="py-2 pr-2">{r[keyName] ?? "–"}</td>
+                  <td className="py-2 pr-2">
+                    {bucketName(r[keyName], keyName)}
+                  </td>
                   <td className="whitespace-nowrap py-2 pl-6 text-right tabular-nums">
                     {r.clicks.toLocaleString("en-GB")}
                   </td>
@@ -99,6 +111,9 @@ export default function AdminAffiliatePage() {
   const [provider, setProvider] = useState("");
   const [importProvider, setImportProvider] = useState("");
   const [messages, setMessages] = useState<string[]>([]);
+  // Rows read from the chosen file. Nothing is written until the import is
+  // confirmed.
+  const [ready, setReady] = useState<ConversionRow[]>([]);
   const qc = useQueryClient();
 
   const perf = useQuery({
@@ -114,6 +129,7 @@ export default function AdminAffiliatePage() {
   const importer = useMutation({
     mutationFn: importAffiliateConversions,
     onSuccess: (s) => {
+      setReady([]);
       setMessages((m) => [
         `Imported ${s.imported} rows: ${s.matched} matched to a click, ${s.unmatched} unmatched.`,
         ...m,
@@ -126,6 +142,7 @@ export default function AdminAffiliatePage() {
 
   const onFile = async (file: File | undefined) => {
     if (!file) return;
+    setReady([]);
     const { rows, errors, duplicatesDropped } = parseConversionsCsv(
       await file.text(),
       importProvider || null,
@@ -138,7 +155,9 @@ export default function AdminAffiliatePage() {
           ]
         : errors,
     );
-    if (rows.length) importer.mutate(rows);
+    setReady(rows);
+    if (rows.length === 0 && errors.length === 0)
+      setMessages(["The file holds no conversion rows."]);
   };
 
   const t = perf.data?.totals;
@@ -176,7 +195,7 @@ export default function AdminAffiliatePage() {
               <option value="">All providers</option>
               {Object.keys(AFFILIATE_PROVIDERS).map((id) => (
                 <option key={id} value={id}>
-                  {id}
+                  {providerName(id)}
                 </option>
               ))}
             </select>
@@ -223,14 +242,11 @@ export default function AdminAffiliatePage() {
       )}
       {t && (
         <p className="text-xs text-muted-foreground">
-          Conversion rate is the share of qualified clicks that led to a
-          matched conversion. Conversions without a matched click are counted
-          separately as unattributed.
+          Conversion rate is the share of qualified clicks that led to a matched
+          conversion. Conversions without a matched click are counted separately
+          as unattributed.
           {perf.data?.clicks_rule ? (
-            <>
-              {" "}
-              Clicks rule: {perf.data.clicks_rule}.
-            </>
+            <> Clicks rule: {perf.data.clicks_rule}.</>
           ) : null}
         </p>
       )}
@@ -290,7 +306,23 @@ export default function AdminAffiliatePage() {
               />
             </div>
           </div>
-          {importer.isPending && <Button disabled>Importing…</Button>}
+          {ready.length > 0 && (
+            <div className="flex flex-wrap items-center gap-3">
+              <p role="status" className="text-sm">
+                {ready.length} {ready.length === 1 ? "row" : "rows"} ready.
+                Nothing is saved yet.
+              </p>
+              <ConfirmButton
+                pending={importer.isPending}
+                title={`Import ${ready.length} conversion ${ready.length === 1 ? "row" : "rows"}?`}
+                description="This adds the rows to the revenue figures. A row with a network reference we already hold for that provider replaces it. There is no undo button: to correct a row, import it again."
+                confirmLabel="Import rows"
+                onConfirm={() => importer.mutate(ready)}
+              >
+                Import rows
+              </ConfirmButton>
+            </div>
+          )}
           {messages.length > 0 && (
             <ul className="list-disc pl-5 text-sm">
               {messages.slice(0, 20).map((m) => (

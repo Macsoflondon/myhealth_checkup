@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   CONTROL_SECTIONS,
@@ -22,4 +23,30 @@ describe("section registry", () => {
       expect(getSection(to), `${from} opens ${to}`).toBeDefined();
     }
   });
+
+  it("opens a page for every section", async () => {
+    const source = readFileSync(
+      "src/components/control/sectionRegistry.ts",
+      "utf8",
+    );
+    const pages = [
+      ...source.matchAll(/lazy\(\s*\(\) =>\s*import\("([^"]+)"\)/g),
+    ]
+      .map((match) => match[1])
+      .map((path) =>
+        path.startsWith("@/")
+          ? path.replace("@/", "/src/")
+          : path.replace("./", "/src/components/control/"),
+      );
+    expect(pages).toHaveLength(CONTROL_SECTIONS.length);
+    const files = import.meta.glob<{ default: unknown }>([
+      "/src/components/control/sections/*Section.tsx",
+      "/src/pages/Admin*Page.tsx",
+    ]);
+    for (const page of pages) {
+      const load = files[`${page}.tsx`];
+      expect(load, `${page} exists`).toBeDefined();
+      expect(typeof (await load()).default, page).toBe("function");
+    }
+  }, 60_000);
 });

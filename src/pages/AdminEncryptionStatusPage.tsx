@@ -26,7 +26,7 @@ import {
   KeyRound,
   Database,
 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { edgeInvoke } from "@/lib/edgeInvoke";
 import { logger } from "@/lib/logger";
 import { formatDateTimeYear } from "@/lib/os/format";
 
@@ -114,14 +114,10 @@ const AdminEncryptionStatusPage: React.FC = () => {
       }, 45_000);
     });
     try {
-      const { data: result, error: fnError } = await Promise.race([
-        supabase.functions.invoke<EncryptionStatusResponse>(
-          "encryption-status",
-          { body: {} },
-        ),
+      const result = await Promise.race([
+        edgeInvoke<EncryptionStatusResponse>("encryption-status", {}),
         timeout,
       ]);
-      if (fnError) throw fnError;
       if (!result) throw new Error("Empty response");
       if (mountedRef.current) setData(result);
     } catch (e) {
