@@ -1,5 +1,11 @@
 import { assertEquals } from "jsr:@std/assert@1.0.19";
 import { captureHandler } from "../_shared/testing/capture-handler.ts";
+import {
+  fakeDatabase,
+  type FakeRow,
+  syncRequest,
+  withFakeNetwork,
+} from "../_shared/testing/fake-database.ts";
 
 const handler = await captureHandler(() => import("./index.ts"));
 const {
@@ -281,6 +287,7 @@ Deno.test(
         }
         return Response.json(changes);
       }
+      if (url.pathname.endsWith("biomarker_hub")) return Response.json([]);
       if (url.pathname.endsWith("scrape_runs")) {
         runs.push(await request.json());
         return Response.json([]);
@@ -354,9 +361,8 @@ Deno.test(
 Deno.test(
   "an out-of-stock page is a review item, sets in_stock false only, and never makes the run partial",
   async () => {
-    const { OUT_OF_STOCK_REASON, medicalDiagnosisOutOfStock } = await import(
-      "./index.ts"
-    );
+    const { OUT_OF_STOCK_REASON, medicalDiagnosisOutOfStock } =
+      await import("./index.ts");
     assertEquals(
       medicalDiagnosisOutOfStock('<body class="single-product outofstock">'),
       true,
@@ -429,13 +435,16 @@ Deno.test(
         status: string;
         out_of_stock: number;
         errors: Array<{ url?: string; message: string }>;
-        review_items: Array<{ url?: string; message: string }>;
+        review_items: Array<Record<string, unknown>>;
       };
     try {
-      // A priceless page with no out-of-stock mark is still a real failure.
+      // A priceless page with no out-of-stock mark is still a real failure,
+      // and it was this run's only page: nothing was read.
       const failed = await call();
-      assertEquals(failed.status, "partial");
-      assertEquals(failed.errors, [{ url: urls[0], message: "price not readable" }]);
+      assertEquals(failed.status, "error");
+      assertEquals(failed.errors, [
+        { url: urls[0], message: "price not readable" },
+      ]);
       assertEquals([failed.review_items, patches], [[], []]);
 
       // Marked out of stock: success, no errors, one review item.
@@ -444,15 +453,28 @@ Deno.test(
       assertEquals(body.errors, []);
       assertEquals(body.status, "success");
       assertEquals(body.out_of_stock, 1);
-      assertEquals(body.review_items, [{ url: urls[0], message: OUT_OF_STOCK_REASON }]);
+      const item = {
+        kind: "stock",
+        message: OUT_OF_STOCK_REASON,
+        url: urls[0],
+        test_id: "lupus",
+        test_name: "Lupus Anticoagulant",
+      };
+      assertEquals(body.review_items, [item]);
       const run = runs.at(-1) ?? {};
-      assertEquals([run["status"], run["errors"], run["tests_deactivated"]], ["success", [], 0]);
+      assertEquals(
+        [run["status"], run["errors"], run["tests_deactivated"]],
+        ["success", [], 0],
+      );
       assertEquals(
         (run["metadata"] as { review_items: unknown }).review_items,
-        [{ url: urls[0], message: OUT_OF_STOCK_REASON }],
+        [item],
       );
       // The only write is in_stock = false on the matching row.
-      assertEquals(patches.map((p) => p.body), [{ in_stock: false }]);
+      assertEquals(
+        patches.map((p) => p.body),
+        [{ in_stock: false }],
+      );
       assertEquals(patches[0]?.query.includes("id=eq.lupus"), true);
 
       // A row already marked out of stock is not written again.
@@ -468,5 +490,200 @@ Deno.test(
         Deno.env.delete("SUPABASE_SERVICE_ROLE_KEY");
       else Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", originalKey);
     }
+  },
+);
+
+const PROFILES = "https://www.medical-diagnosis.co.uk/exam/profiles";
+const productPage = (name: string, markers: string[], stock = "instock") =>
+  `<body class="single-product"><div id="product-1" class="product ${stock}"><h1>${name}</h1>${womensPriceFixture}<p>Turnaround Time: 2 days</p><div class="qntm_product_exams_txt"><ul>${markers.map((marker) => `<li>${marker}</li>`).join("")}</ul></div></div></body>`;
+
+interface ListedTest {
+  slug: string;
+  markers: string[] | null;
+  extra?: FakeRow;
+}
+
+/**
+ * One run of the first of the five parts. The given tests are that part:
+ * the other four are filled with tests this run must not ask for.
+ */
+async function run(
+  part: ListedTest[],
+  pages: Record<string, string | number>,
+  options: { query?: string; sitemaps?: number[] } = {},
+) {
+  const tests: ListedTest[] = [
+    ...part,
+    ...Array.from({ length: part.length * 4 }, (_, i) => ({
+      slug: `z-other-part-${i}`,
+      markers: ["Ferritin"],
+    })),
+  ];
+  const rows: FakeRow[] = tests.map(({ slug, markers, extra }) => ({
+    id: slug,
+    provider_id: "medical-diagnosis",
+    test_name: slug,
+    url: `${PROFILES}/${slug}/`,
+    price: 100,
+    is_active: true,
+    in_stock: true,
+    biomarker_count: markers?.length ?? null,
+    biomarkers_list: markers,
+    clinic_phlebotomy_cost: 24,
+    image_url: "https://images.test/kept.jpg",
+    ...extra,
+  }));
+  const database = fakeDatabase({
+    provider_tests: rows,
+    biomarker_hub: [
+      { id: "h1", name: "Ferritin", synonyms: [], status: "active" },
+      { id: "h2", name: "Vitamin D", synonyms: ["25-OH"], status: "active" },
+    ],
+  });
+  const sitemaps = options.sitemaps ?? [200, 200];
+  let asked = 0;
+  const response = await withFakeNetwork(
+    database,
+    (request) => {
+      if (request.url.includes("sitemap")) {
+        const status = sitemaps[asked++] ?? 200;
+        return new Response(
+          status === 200
+            ? `<urlset>${tests.map(({ slug }) => `<url><loc>${PROFILES}/${slug}/</loc></url>`).join("")}</urlset>`
+            : "",
+          { status },
+        );
+      }
+      const page = pages[new URL(request.url).pathname.split("/")[3] ?? ""];
+      return typeof page === "string"
+        ? new Response(page)
+        : new Response("", { status: page ?? 404 });
+    },
+    () =>
+      handler(
+        syncRequest(
+          options.query ?? "provider=medical-diagnosis&offset=0&limit=30",
+        ),
+      ),
+  );
+  const log = database.writes.find((write) => write.table === "scrape_runs");
+  const metadata = (log?.body["metadata"] ?? {}) as FakeRow;
+  return {
+    body: (await response.json()) as FakeRow,
+    database,
+    log: log?.body ?? {},
+    check: (metadata["biomarker_check"] ?? {}) as FakeRow,
+    review: (metadata["review_items"] ?? []) as FakeRow[],
+    row: (id: string) => rows.find((row) => row["id"] === id) ?? {},
+  };
+}
+
+Deno.test(
+  "a page that answers 404 has answered; any other unread page is named and nothing read is an error",
+  async () => {
+    const tests = ["a", "b", "c"].map((slug) => ({
+      slug,
+      markers: ["Ferritin"],
+    }));
+    const good = productPage("A", ["Ferritin"]);
+    const gone = await run(tests, { a: good, b: good });
+    assertEquals(gone.log["status"], "success");
+    assertEquals(gone.log["errors"], []);
+    assertEquals(
+      gone.review.map((item) => [item["kind"], item["test_id"]]),
+      [["listing", "c"]],
+    );
+    assertEquals("last_validated_at" in gone.row("c"), false);
+
+    const some = await run(tests, { a: good, b: 503, c: good });
+    assertEquals(some.log["status"], "partial");
+    assertEquals(some.log["errors"], [
+      { url: `${PROFILES}/b/`, message: "the page answered HTTP 503" },
+    ]);
+    assertEquals("last_validated_at" in some.row("b"), false);
+    assertEquals([some.check["compared"], some.check["unreadable"]], [2, 1]);
+
+    const none = await run(tests, { a: 429, b: 429, c: 429 });
+    assertEquals(none.log["status"], "error");
+    const noSitemap = await run(
+      tests,
+      { a: good, b: good, c: good },
+      { sitemaps: [500, 500] },
+    );
+    assertEquals(noSitemap.log["status"], "error");
+    const halfSitemap = await run(
+      tests,
+      { a: good, b: good, c: good },
+      { sitemaps: [200, 500] },
+    );
+    assertEquals(halfSitemap.log["status"], "partial");
+  },
+);
+
+Deno.test(
+  "lists are compared by marker, a different one is never overwritten, an empty one is filled",
+  async () => {
+    const { row, check, review, log } = await run(
+      [
+        { slug: "a-same", markers: ["Vitamin D", "Ferritin"] },
+        { slug: "b-other", markers: ["Vitamin D"] },
+        { slug: "c-empty", markers: [] },
+        { slug: "d-silent", markers: ["Ferritin"] },
+      ],
+      {
+        "a-same": productPage("A", ["Ferritin", "25-OH"]),
+        "b-other": productPage("B", ["Vitamin D", "Ferritin"]),
+        "c-empty": productPage("C", ["Ferritin"]),
+        "d-silent": productPage("D", []),
+      },
+    );
+    assertEquals(log["status"], "success");
+    assertEquals([check["part"], check["match"], check["differ"]], [1, 1, 1]);
+    assertEquals([check["filled"], check["unreadable"]], [1, 1]);
+    assertEquals(row("a-same")["biomarkers_list"], ["Vitamin D", "Ferritin"]);
+    assertEquals(row("b-other")["biomarkers_list"], ["Vitamin D"]);
+    assertEquals(row("c-empty")["biomarkers_list"], ["Ferritin"]);
+    assertEquals(row("c-empty")["biomarker_count"], 1);
+    assertEquals(row("d-silent")["biomarkers_list"], ["Ferritin"]);
+    assertEquals(
+      review.map((item) => [item["kind"], item["stored"], item["provider"]]),
+      [["biomarkers", ["Vitamin D"], ["Vitamin D", "Ferritin"]]],
+    );
+  },
+);
+
+Deno.test(
+  "a price shown again puts a test back in stock, and a dry run writes and logs nothing",
+  async () => {
+    const soldOut = [
+      { slug: "a", markers: ["Ferritin"], extra: { in_stock: false } },
+    ];
+    const back = await run(soldOut, { a: productPage("A", ["Ferritin"]) });
+    assertEquals(
+      [
+        back.row("a")["in_stock"],
+        back.row("a")["price"],
+        back.row("a")["total_expected_cost"],
+      ],
+      [true, 156, 180],
+    );
+    const stillOut = await run(soldOut, {
+      a: productPage("A", ["Ferritin"], "outofstock"),
+    });
+    assertEquals(stillOut.row("a")["in_stock"], false);
+    assertEquals(
+      stillOut.review.map((item) => item["kind"]),
+      ["stock"],
+    );
+    const dry = await run(
+      soldOut,
+      { a: productPage("A", ["Ferritin"]) },
+      { query: "provider=medical-diagnosis&offset=0&limit=30&dry=1" },
+    );
+    assertEquals(
+      dry.database.writes.map((write) => write.table),
+      ["edge_function_logs"],
+    );
+    assertEquals(dry.body["matched"], 1);
   },
 );

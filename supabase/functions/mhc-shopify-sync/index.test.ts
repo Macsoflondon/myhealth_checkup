@@ -5,7 +5,7 @@ const SECRET = "test-only-not-a-real-secret-0123456789";
 Deno.env.set("SUPABASE_URL", "https://database.test");
 Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "test-only-key");
 const handler = await captureHandler(() => import("./index.ts"));
-const { LOLA_PAGE_SYNC_WRITES, EMPTY_FEED_MESSAGE } = await import("./index.ts");
+const { LOLA_PAGE_SYNC_WRITES, lolaComparePart } = await import("./index.ts");
 
 interface Recorded {
   method: string;
@@ -71,12 +71,25 @@ function install(
       // No section mapping matches "Blood tests", as in production today.
       if (table === "provider_section_category_map")
         return Response.json([
-          { source_section: "thyroid", canonical_category: "thyroid", needs_review: false },
+          {
+            source_section: "thyroid",
+            canonical_category: "thyroid",
+            needs_review: false,
+          },
         ]);
       if (table === "scraper_alerts" && req.method === "GET")
         return Response.json([
-          { id: "alert-ferritin", provider_id: "lola-health", message: "URL check failed (redirected away from product) for Ferritin" },
-          { id: "alert-peak", provider_id: "lola-health", message: "URL check failed (HTTP 404) for Peak Insights 70" },
+          {
+            id: "alert-ferritin",
+            provider_id: "lola-health",
+            message:
+              "URL check failed (redirected away from product) for Ferritin",
+          },
+          {
+            id: "alert-peak",
+            provider_id: "lola-health",
+            message: "URL check failed (HTTP 404) for Peak Insights 70",
+          },
         ]);
       if (table === "scraper_alerts")
         return Response.json([{ id: "alert-ferritin" }]);
@@ -111,123 +124,12 @@ Deno.test("Lola page sync writes are on", () => {
   assertEquals(LOLA_PAGE_SYNC_WRITES, true);
 });
 
-Deno.test(
-  "Clinilabs: a normal feed still updates rows and records success",
-  async () => {
-    const env = install((url) =>
-      url.hostname === "www.clinilabs.co.uk" &&
-      url.pathname === "/products.json"
-        ? Response.json({
-            products: [
-              {
-                handle: "iron-check",
-                title: "Iron Check",
-                product_type: "Blood Test",
-                tags: [],
-                body_html: "<p>Checks iron.</p>",
-                variants: [{ title: "Default", price: "49.00" }],
-              },
-              {
-                handle: "gift-card",
-                title: "Gift Card",
-                product_type: "giftcard",
-                tags: [],
-                variants: [{ title: "Default", price: "10.00" }],
-              },
-            ],
-          })
-        : null,
-    );
-    try {
-      const response = await call("clinilabs");
-      const body = await response.json();
-      assertEquals(
-        [body.ok, body.seen, body.updated, body.skipped_junk],
-        [true, 2, 1, 1],
-      );
-      assertEquals(env.external, [
-        "https://www.clinilabs.co.uk/products.json?limit=250&page=1",
-      ]);
-      const update = catalogueWrites(env.db).find(
-        (r) =>
-          (r.body as Record<string, unknown>)["test_name"] === "Iron Check",
-      );
-      assert(update, "the product row is updated");
-      assertEquals((update.body as Record<string, unknown>)["price"], 49);
-      const final = runUpdates(env.db).at(-1);
-      assertEquals([final?.["status"], final?.["tests_seen"]], ["success", 2]);
-    } finally {
-      env.restore();
-    }
-  },
-);
-
-Deno.test(
-  "Clinilabs: a Single Marker product with an empty list stores the analyte; a stored list is kept",
-  async () => {
-    const product = (handle: string, title: string, product_type: string) => ({
-      handle,
-      title,
-      product_type,
-      tags: [],
-      variants: [{ title: "Default", price: "39.00" }],
-    });
-    const env = install((url) =>
-      url.pathname === "/products.json"
-        ? Response.json({
-            products: [
-              product("amylase-blood-test", "Amylase Blood Test", "Single Marker"),
-              product("has-list-blood-test", "Ferritin Blood Test", "Single Marker"),
-              product("well-man", "Well Man Blood Test", "Blood Test"),
-            ],
-          })
-        : null,
-    );
-    try {
-      await (await call("clinilabs")).json();
-      const byName = (name: string) =>
-        catalogueWrites(env.db).find(
-          (r) => (r.body as Record<string, unknown>)["test_name"] === name,
-        )?.body as Record<string, unknown>;
-      const amylase = byName("Amylase Blood Test");
-      assertEquals(
-        [amylase["biomarkers_list"], amylase["biomarkers_not_stated"], amylase["biomarker_count"]],
-        [["Amylase"], false, 1],
-      );
-      assertEquals("biomarkers_list" in byName("Ferritin Blood Test"), false);
-      assertEquals("biomarkers_list" in byName("Well Man Blood Test"), false);
-    } finally {
-      env.restore();
-    }
-  },
-);
-
-Deno.test(
-  "Clinilabs: an empty feed is an error run and writes nothing",
-  async () => {
-    const env = install((url) =>
-      url.pathname === "/products.json"
-        ? Response.json({ products: [] })
-        : null,
-    );
-    try {
-      const response = await call("clinilabs");
-      const body = await response.json();
-      assertEquals([body.ok, body.error], [false, EMPTY_FEED_MESSAGE]);
-      assertEquals(env.external.length, 1);
-      assertEquals(catalogueWrites(env.db), []);
-      const updates = runUpdates(env.db);
-      assertEquals(updates.length, 1);
-      assertEquals(updates[0]?.["status"], "error");
-      assertEquals(updates[0]?.["tests_seen"], 0);
-      assertEquals(updates[0]?.["errors"], [
-        { message: "Shopify product feed empty" },
-      ]);
-    } finally {
-      env.restore();
-    }
-  },
-);
+Deno.test("Lola: each of the day's four runs compares its own quarter", () => {
+  const part = (hour: number) =>
+    lolaComparePart(new Date(Date.UTC(2026, 11, 29, hour, 8)));
+  assertEquals([0, 6, 12, 18].map(part), [1, 2, 3, 4]);
+  assertEquals(part(23), 4);
+});
 
 const lolaSites = (url: URL): Response | null => {
   const variant = (name: string, price: string) => ({
@@ -283,7 +185,11 @@ const lolaSites = (url: URL): Response | null => {
         "@type": "BreadcrumbList",
         itemListElement: [
           { position: 1, name: "Home", item: "https://lolahealth.com/" },
-          { position: 2, name: "Blood tests", item: "https://lolahealth.com/blood-tests" },
+          {
+            position: 2,
+            name: "Blood tests",
+            item: "https://lolahealth.com/blood-tests",
+          },
         ],
       },
       {
@@ -298,19 +204,28 @@ const lolaSites = (url: URL): Response | null => {
         },
       },
     ]
-      .map((n) => `<script type="application/ld+json">${JSON.stringify(n)}</script>`)
+      .map(
+        (n) =>
+          `<script type="application/ld+json">${JSON.stringify(n)}</script>`,
+      )
       .join("");
     return new Response(
       `${ld}<script>self.__next_f.push([1,${JSON.stringify(record)}])</script>`,
       { status: 200 },
     );
   }
-  if (url.hostname === "shop.lolahealth.com" && url.pathname === "/api/media/file/new.png")
+  if (
+    url.hostname === "shop.lolahealth.com" &&
+    url.pathname === "/api/media/file/new.png"
+  )
     return new Response(new Uint8Array([137, 80, 78, 71]), {
       status: 200,
       headers: { "content-type": "image/png" },
     });
-  if (url.pathname === "/products/lola-health-gift-card" || url.pathname === "/products/brain-mri-scan")
+  if (
+    url.pathname === "/products/lola-health-gift-card" ||
+    url.pathname === "/products/brain-mri-scan"
+  )
     throw new Error("gift cards and scans must never be requested");
   // The retired product now answers with the general listing page.
   if (url.pathname === "/products/ferritin") {
@@ -344,7 +259,9 @@ Deno.test(
       );
       assert(Date.now() - started >= 1500, "page requests are spaced");
       const writes = catalogueWrites(env.db).filter(
-        (r) => r.method === "PATCH" && !("image_url" in ((r.body ?? {}) as Record<string, unknown>)),
+        (r) =>
+          r.method === "PATCH" &&
+          !("image_url" in ((r.body ?? {}) as Record<string, unknown>)),
       );
       assertEquals(writes.length, 1, "one row updated, none deactivated");
       const patch = writes[0]?.body as Record<string, unknown>;
@@ -364,11 +281,16 @@ Deno.test(
       );
       assertEquals(typeof patch["last_validated_at"], "string");
       assertEquals(typeof patch["scraped_at"], "string");
-      for (const key of Object.keys(patch))
-        assert(
-          !/is_active|phlebotomy_included|_available|_option/.test(key),
-          `${key} must not be written`,
-        );
+      // The options prove how the sample is taken, so the flags follow them.
+      assertEquals(
+        [
+          patch["home_kit_available"],
+          patch["clinic_visit_available"],
+          patch["home_phlebotomy_option"],
+        ],
+        [false, true, true],
+      );
+      assertEquals("is_active" in patch, false);
       const final = runUpdates(env.db).at(-1) ?? {};
       assertEquals(
         [
@@ -393,12 +315,30 @@ Deno.test(
       ]);
       // The new blood test is inserted once, as an add-on, with the provider's
       // accreditation only where every stored row agrees (none stated here).
-      const inserts = catalogueWrites(env.db).filter((r) => r.method === "POST");
+      const inserts = catalogueWrites(env.db).filter(
+        (r) => r.method === "POST",
+      );
       assertEquals(inserts.length, 1);
       const created = inserts[0]?.body as Record<string, unknown>;
       assertEquals(
-        [created["provider_id"], created["provider_test_id"], created["test_name"], created["price"], created["is_addon"], created["is_active"], created["description_source"]],
-        ["lola-health", "new-panel", "New Panel", 29, true, true, "scraped_verbatim"],
+        [
+          created["provider_id"],
+          created["provider_test_id"],
+          created["test_name"],
+          created["price"],
+          created["is_addon"],
+          created["is_active"],
+          created["description_source"],
+        ],
+        [
+          "lola-health",
+          "new-panel",
+          "New Panel",
+          29,
+          true,
+          true,
+          "scraped_verbatim",
+        ],
       );
       assert(!("lab_ukas_accredited" in created));
       const fresh = sync["new_products"] as Record<string, unknown>;
@@ -411,11 +351,17 @@ Deno.test(
       assert(listed, "the listing is logged");
       // No section mapping matches, so the row has no category and is flagged.
       assertEquals(
-        [created["source_section"], "canonical_category" in created, "category" in created],
+        [
+          created["source_section"],
+          "canonical_category" in created,
+          "category" in created,
+        ],
         ["blood-tests", false, false],
       );
       assertEquals(
-        (listed.body as Record<string, Record<string, unknown>>)["new_value"]?.["category_review"],
+        (listed.body as Record<string, Record<string, unknown>>)["new_value"]?.[
+          "category_review"
+        ],
         true,
       );
       assertEquals(fresh["category_review"], ["new-panel"]);
@@ -425,9 +371,14 @@ Deno.test(
       const upload = env.db.find(
         (r) => r.method === "POST" && r.table === `${NEW_ROW_ID}.png`,
       );
-      assert(upload, "the image is uploaded to provider-test-images/lola-health");
+      assert(
+        upload,
+        "the image is uploaded to provider-test-images/lola-health",
+      );
       const repoint = catalogueWrites(env.db).find(
-        (r) => "image_url" in ((r.body ?? {}) as Record<string, unknown>) && r.method === "PATCH",
+        (r) =>
+          "image_url" in ((r.body ?? {}) as Record<string, unknown>) &&
+          r.method === "PATCH",
       );
       assertEquals(
         (repoint?.body as Record<string, unknown>)["image_url"],
@@ -480,9 +431,14 @@ Deno.test(
       assertEquals(closes.length, 1);
       assert(closes[0]?.query.includes("alert-ferritin"));
       assert(!closes[0]?.query.includes("alert-peak"));
-      assertEquals((closes[0]?.body as Record<string, unknown>)["acknowledged"], true);
       assertEquals(
-        (final["metadata"] as Record<string, unknown>)["broken_url_alerts_closed"],
+        (closes[0]?.body as Record<string, unknown>)["acknowledged"],
+        true,
+      );
+      assertEquals(
+        (final["metadata"] as Record<string, unknown>)[
+          "broken_url_alerts_closed"
+        ],
         1,
       );
     } finally {
@@ -495,10 +451,13 @@ Deno.test("Lola: ?dry=1 reads the pages and writes nothing", async () => {
   const env = install(lolaSites);
   try {
     const response = await handler(
-      new Request("https://fn.test/mhc-shopify-sync?provider=lola-health&dry=1", {
-        method: "POST",
-        headers: { "x-mhc-sync-secret": SECRET },
-      }),
+      new Request(
+        "https://fn.test/mhc-shopify-sync?provider=lola-health&dry=1",
+        {
+          method: "POST",
+          headers: { "x-mhc-sync-secret": SECRET },
+        },
+      ),
     );
     assertEquals((await response.json()).writes, false);
     assertEquals(catalogueWrites(env.db), []);
