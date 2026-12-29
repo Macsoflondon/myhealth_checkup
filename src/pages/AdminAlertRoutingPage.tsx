@@ -1,7 +1,8 @@
 /**
  * Admin: Alert routing (IR-3 follow-up).
- * CRUD over security_alert_recipients, plus a test alert per recipient sent
- * through an admin server function.
+ * CRUD over security_alert_recipients, a warning for alert types nobody
+ * receives, a test alert per recipient sent through an admin server function,
+ * and the outcome of the latest alert emails.
  */
 import { useEffect, useState } from "react";
 import { z } from "zod";
@@ -16,6 +17,8 @@ import {
   retiredAlertTypes,
   type AlertRecipient,
 } from "@/api/supabase/alertRecipients.api";
+import { AlertDeliveriesCard } from "@/components/admin/alert-deliveries-card";
+import { alertTypeLabel, unroutedAlertTypes } from "@/lib/admin/alert-types";
 import { sendRecipientTestAlert } from "@/lib/admin/alert-test.functions";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -51,7 +54,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { toast } from "sonner";
-import { Bell, Pencil, Plus, Send, Trash2 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Bell, Pencil, Plus, Send, Trash2, TriangleAlert } from "lucide-react";
 import { formatDateTimeYear } from "@/lib/os/format";
 
 const formSchema = z.object({
@@ -71,6 +75,8 @@ const AdminAlertRoutingPage = () => {
     null,
   );
   const [testingId, setTestingId] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const queryClient = useQueryClient();
   const sendTest = useServerFn(sendRecipientTestAlert);
 
   const form = useForm<FormValues>({
@@ -87,6 +93,7 @@ const AdminAlertRoutingPage = () => {
     setLoading(true);
     const { data, error } = await alertRecipientsApi.list();
     if (error) toast.error(error.message ?? "Failed to load recipients");
+    setLoadFailed(Boolean(error));
     setRows(data ?? []);
     setLoading(false);
   };
@@ -174,13 +181,14 @@ const AdminAlertRoutingPage = () => {
       );
     } finally {
       setTestingId(null);
+      await queryClient.invalidateQueries({
+        queryKey: ["admin", "alert-deliveries"],
+      });
     }
   };
 
   // Stored types that are no longer offered stay ticked until removed.
-  const retiredInForm = retiredAlertTypes([
-    ...(editing?.alert_types ?? []),
-  ]);
+  const retiredInForm = retiredAlertTypes([...(editing?.alert_types ?? [])]);
   const toggleType = (value: string, checked: boolean) => {
     const cur = form.getValues("alert_types");
     form.setValue(
@@ -189,6 +197,8 @@ const AdminAlertRoutingPage = () => {
       { shouldValidate: true },
     );
   };
+
+  const unrouted = loading || loadFailed ? [] : unroutedAlertTypes(rows);
 
   return (
     <div className="space-y-6">
@@ -239,7 +249,9 @@ const AdminAlertRoutingPage = () => {
                       <Checkbox
                         className="mt-0.5"
                         checked={form.watch("alert_types").includes(opt.value)}
-                        onCheckedChange={(v) => toggleType(opt.value, v === true)}
+                        onCheckedChange={(v) =>
+                          toggleType(opt.value, v === true)
+                        }
                       />
                       <span className="min-w-0">
                         <span className="font-medium">{opt.label}</span>{" "}
@@ -306,13 +318,33 @@ const AdminAlertRoutingPage = () => {
       </div>
 
       <p className="text-sm text-muted-foreground">
-        Six alert types are emailed: scheduled job failures, access rule check
-        failures, backup restore failures, a system going down, a system
-        recovering and a new critical or high security incident. Scheduled job
-        failures now cover every scheduled job. A database job checks them
-        every 10 minutes and emails one alert per failing job at most every six
-        hours, in addition to the existing alert for logged job runs.
+        Six alert types are emailed. Every scheduled job, the public site and
+        the systems behind it are checked every 10 minutes. You get one email
+        when something fails, a reminder a day for three days, then one a week,
+        and one email when it works again.
       </p>
+
+      {unrouted.length > 0 && (
+        <div
+          role="alert"
+          className="flex gap-3 rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm"
+        >
+          <TriangleAlert
+            className="mt-0.5 h-4 w-4 shrink-0 text-destructive"
+            aria-hidden="true"
+          />
+          <div className="space-y-1">
+            <p className="font-medium">
+              No one receives {unrouted.length} of the{" "}
+              {ALERT_TYPE_OPTIONS.length} alert types
+            </p>
+            <p className="text-muted-foreground">
+              {unrouted.map(alertTypeLabel).join(", ")}. Tick them for an
+              enabled recipient, or nobody is told when they happen.
+            </p>
+          </div>
+        </div>
+      )}
 
       <Card>
         <CardHeader>
@@ -327,7 +359,9 @@ const AdminAlertRoutingPage = () => {
             </div>
           ) : rows.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground">
-              No recipients yet. Add one so alerts are delivered.
+              {loadFailed
+                ? "The recipients could not be loaded."
+                : "No recipients yet. Add one so alerts are delivered."}
             </div>
           ) : (
             <Table>
@@ -418,6 +452,8 @@ const AdminAlertRoutingPage = () => {
           )}
         </CardContent>
       </Card>
+
+      <AlertDeliveriesCard />
 
       <AlertDialog
         open={!!pendingDelete}

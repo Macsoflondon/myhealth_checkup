@@ -30,6 +30,11 @@ export interface RawSignal {
   title: string;
   summary: string;
   occurredAt: string;
+  /**
+   * A scheduled call that failed. The health check emails the job as failed, so
+   * the incident is opened without a second email.
+   */
+  jobFailure?: boolean;
 }
 
 export interface Cluster {
@@ -45,6 +50,8 @@ export interface Cluster {
   first_seen_at: string;
   last_seen_at: string;
   signals: Array<{ id: string; at: string }>;
+  /** Every signal is a failed scheduled call. */
+  jobFailure?: boolean;
 }
 
 export function hourBucket(iso: string): string {
@@ -73,6 +80,7 @@ export function clusterSignals(signals: RawSignal[]): Cluster[] {
         existing.first_seen_at = s.occurredAt;
       if (s.occurredAt > existing.last_seen_at)
         existing.last_seen_at = s.occurredAt;
+      existing.jobFailure &&= s.jobFailure === true;
     } else {
       clusters.set(key, {
         cluster_key: `${key}::${hourBucket(s.occurredAt)}`,
@@ -85,6 +93,7 @@ export function clusterSignals(signals: RawSignal[]): Cluster[] {
         first_seen_at: s.occurredAt,
         last_seen_at: s.occurredAt,
         signals: [{ id: s.id, at: s.occurredAt }],
+        jobFailure: s.jobFailure === true,
       });
     }
   }
@@ -205,9 +214,11 @@ export function dropResolvedSignals(
     sameKind.flatMap((incident) => incident.sample_signal_ids ?? []),
   );
   const closedAt = Math.max(
-    ...sameKind.map((incident) =>
-      incident.closed_at ? Date.parse(incident.closed_at) : Number.NaN,
-    ).filter((time) => Number.isFinite(time)),
+    ...sameKind
+      .map((incident) =>
+        incident.closed_at ? Date.parse(incident.closed_at) : Number.NaN,
+      )
+      .filter((time) => Number.isFinite(time)),
     Number.NEGATIVE_INFINITY,
   );
   const fresh = cluster.signals.filter((signal) => {
@@ -226,14 +237,75 @@ export function dropResolvedSignals(
   };
 }
 
-// 2026-12-16: an email goes out when a critical or high incident is CREATED,
-// never when a signal joins one.
+// An incident closes by itself once its cause has stopped. Until 29/12/2026
+// nothing closed one, so eight incidents about calls refused before 28/12/2026
+// stayed open. Critical ones, and high ones that are not about our own
+// functions and jobs, always wait for a person.
+
+const HOUR_MS = 3_600_000;
+/** Our own function or job: quiet this long, and it has worked since. */
+export const WORKED_QUIET_HOURS = 24;
+/** Any other source, medium or lower. */
+export const QUIET_HOURS = 72;
+/** Our own function or job that nothing has called since. Twice a weekly job's gap. */
+export const UNCALLED_QUIET_HOURS = 14 * 24;
+
+export interface QuietIncident {
+  source: string;
+  severity: string;
+  last_seen_at: string;
+}
+
+/** Whether an incident is about one of our own functions or scheduled jobs. */
+export const isOwnWork = (source: string): boolean =>
+  source === "edge-function" || source === "cron";
+
+/**
+ * The note an incident is closed with, or null when it stays open. workedAt is
+ * the last time the function or job finished without an error.
+ */
+export function automaticCloseNote(
+  incident: QuietIncident,
+  now: number,
+  workedAt: string | null,
+): string | null {
+  const lastSeen = Date.parse(incident.last_seen_at);
+  const quietHours = (now - lastSeen) / HOUR_MS;
+  if (!Number.isFinite(quietHours) || incident.severity === "critical")
+    return null;
+  if (isOwnWork(incident.source)) {
+    const worked = workedAt === null ? Number.NaN : Date.parse(workedAt);
+    if (worked > lastSeen)
+      return quietHours >= WORKED_QUIET_HOURS
+        ? `Closed automatically: nothing new for ${WORKED_QUIET_HOURS} hours, and it has worked since.`
+        : null;
+    return incident.severity !== "high" && quietHours >= UNCALLED_QUIET_HOURS
+      ? "Closed automatically: nothing new for 14 days, and nothing has called it since."
+      : null;
+  }
+  return incident.severity !== "high" && quietHours >= QUIET_HOURS
+    ? `Closed automatically: no new signal for ${QUIET_HOURS} hours.`
+    : null;
+}
+
+// One email per critical or high incident: when it opens, or when an open one
+// becomes critical or high. Never for a signal that only joins one, and never
+// for a failed scheduled job, which the health check emails.
 
 export const SOC_WATCH_URL = "https://myhealthcheckup.co.uk/control/soc-watch";
 export const INCIDENT_ALERT_TYPE = "soc_incident_opened";
 
-export function shouldNotifyNewIncident(severity: Severity): boolean {
-  return severity === "critical" || severity === "high";
+const isUrgent = (severity: string): boolean =>
+  severity === "critical" || severity === "high";
+
+export function shouldNotifyIncident(
+  cluster: Pick<Cluster, "severity" | "source" | "jobFailure">,
+  /** Severity of the open incident the cluster joined, null for a new one. */
+  before: string | null = null,
+): boolean {
+  if (!isUrgent(cluster.severity)) return false;
+  if (cluster.jobFailure || cluster.source === "cron") return false;
+  return before === null || !isUrgent(before);
 }
 
 export interface IncidentAlert {
@@ -242,12 +314,14 @@ export interface IncidentAlert {
   lines: string[];
 }
 
-/** The security-alert-notify payload for a newly created incident. */
+/** The security-alert-notify payload for an incident. */
 export function incidentAlert(cluster: Cluster): IncidentAlert {
   return {
     alert_type: INCIDENT_ALERT_TYPE,
     subject: `[MHC] ${cluster.title}`.slice(0, 200),
     lines: [
+      `Severity: ${cluster.severity}`,
+      `What happened: ${cluster.summary}`,
       `Source: ${cluster.source}`,
       `Entity: ${cluster.entity}`,
       `Signal count: ${cluster.signals.length}`,

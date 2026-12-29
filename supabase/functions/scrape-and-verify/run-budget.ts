@@ -1,13 +1,5 @@
 export const CHECK_START_BUDGET_MS = 330_000;
 
-export interface VerificationCounts {
-  checked: number;
-  ok: number;
-  broken: number;
-  rateLimited: number;
-  inconclusive?: number;
-}
-
 export function oldestFirst<
   T extends { id: string; url_verified_at: string | null },
 >(rows: T[]): T[] {
@@ -17,31 +9,6 @@ export function oldestFirst<
       age(a.url_verified_at) - age(b.url_verified_at) ||
       a.id.localeCompare(b.id),
   );
-}
-
-export function finalRunDetails(
-  total: number,
-  counts: VerificationCounts,
-  failed: boolean,
-) {
-  const notReached = Math.max(0, total - counts.checked);
-  return {
-    status:
-      failed ||
-      notReached > 0 ||
-      counts.rateLimited > 0 ||
-      (counts.inconclusive ?? 0) > 0
-        ? "partial"
-        : "completed",
-    checked: counts.checked,
-    ok: counts.ok,
-    broken: counts.broken,
-    rate_limited: counts.rateLimited,
-    not_reached: notReached,
-    ...((counts.inconclusive ?? 0) > 0
-      ? { inconclusive: counts.inconclusive }
-      : {}),
-  };
 }
 
 /** The cutoff governs new checks; in-flight requests retain their existing timeouts/retry. */
