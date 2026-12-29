@@ -3,6 +3,9 @@ import { loadViewPricing, mergeViewPricing } from "@/lib/viewPricing";
 import { supabase } from "@/integrations/supabase/client";
 import type { UniversalTestData } from "@/components/cards/UniversalTestCard";
 
+/** A catalogue row before its prices are merged from unified_provider_tests. */
+type UnpricedTest = Omit<UniversalTestData, "collection_routes">;
+
 interface RecInput {
   actualTestId?: string;
   testName: string;
@@ -12,11 +15,11 @@ interface RecInput {
 const SELECT = `
   id, provider_id, test_name, description, price, category, sample_type,
   biomarker_count, biomarkers_list, url, url_verified, image_url, home_kit_available, clinic_visit_available,
-  turnaround_days_text, base_price, collection_options, is_popular,
+  turnaround_days_text, is_popular, is_addon, purchase_notes,
   symptoms, who_should_test
 `;
 
-async function resolveOne(rec: RecInput): Promise<UniversalTestData | null> {
+async function resolveOne(rec: RecInput): Promise<UnpricedTest | null> {
   if (rec.actualTestId) {
     const { data } = await supabase
       .from("provider_tests")
@@ -24,7 +27,7 @@ async function resolveOne(rec: RecInput): Promise<UniversalTestData | null> {
       .eq("id", rec.actualTestId)
       .eq("is_active", true)
       .maybeSingle();
-    if (data) return data as unknown as UniversalTestData;
+    if (data) return data as unknown as UnpricedTest;
   }
 
   // Fallback: fuzzy match by provider + test_name (LIKE for curly apostrophes)
@@ -39,7 +42,7 @@ async function resolveOne(rec: RecInput): Promise<UniversalTestData | null> {
     .ilike("test_name", pattern)
     .limit(1);
 
-  return (data?.[0] as unknown as UniversalTestData) ?? null;
+  return (data?.[0] as unknown as UnpricedTest) ?? null;
 }
 
 export function useResolvedRecommendations(recs: RecInput[]) {

@@ -1,4 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
+import { priceHeadline } from "@/lib/collection-routes";
+import { priceRows } from "@/lib/viewPricing";
 import { supabase } from "@/integrations/supabase/client";
 import { CategoryTestItem } from "@/components/category/CategoryPageLayout";
 import {
@@ -50,7 +52,7 @@ export function useAllTests() {
       const { data, error } = await supabase
         .from("provider_tests")
         .select(
-          "id,provider_id,test_name,description,price,base_price,url,image_url,biomarker_count,biomarkers_list,turnaround_days_text,is_popular,popularity_rank,sample_type,home_kit_available,clinic_visit_available,category,source_section_label,canonical_category",
+          "id,provider_id,test_name,description,price,url,image_url,biomarker_count,biomarkers_list,turnaround_days_text,is_popular,popularity_rank,sample_type,category,source_section_label,canonical_category,is_addon",
         )
         .eq("is_active", true)
         .not("url", "is", null)
@@ -63,9 +65,9 @@ export function useAllTests() {
       if (error) throw error;
       if (!data) return [];
 
-      return data.map((row): CategoryTestItem => {
+      return (await priceRows(data)).map((row): CategoryTestItem => {
         const providerName = PROVIDER_NAMES[row.provider_id] || row.provider_id;
-        const priceNum = Number(row.price ?? row.base_price ?? 0);
+        const headline = priceHeadline(row);
         const biomarkers = Array.isArray(row.biomarkers_list)
           ? (row.biomarkers_list as unknown[]).map(String).slice(0, 6)
           : [];
@@ -74,13 +76,6 @@ export function useAllTests() {
           const m = turnaround.match(/(\d+)/);
           return m ? parseInt(m[1], 10) : 5;
         })();
-        const collection =
-          row.home_kit_available && row.clinic_visit_available
-            ? "Home Kit / Clinic"
-            : row.clinic_visit_available
-              ? "Clinic"
-              : "Home Kit";
-
         const tag = displayFor(row.canonical_category);
         const badgeColor = categoryMenuIconFor(
           resolveCategoryMenuName(row.canonical_category),
@@ -93,8 +88,10 @@ export function useAllTests() {
           badge: tag,
           badgeColor,
           provider: providerName,
-          priceNum,
-          price: `£${priceNum.toFixed(priceNum % 1 === 0 ? 0 : 2)}`,
+          testPrice: row.price,
+          routes: row.collection_routes,
+          priceNum: headline.amount ?? 0,
+          price: `${headline.text} (${headline.shortLabel})`,
           turnaround,
           turnaroundDays,
           biomarkerCount: row.biomarker_count ?? biomarkers.length ?? 0,
@@ -102,7 +99,7 @@ export function useAllTests() {
           desc: row.description || `${row.test_name} from ${providerName}.`,
           biomarkers,
           tag,
-          collection,
+          isAddon: !!row.is_addon,
           url: row.url || undefined,
           imageUrl: row.image_url || undefined,
         };

@@ -7,8 +7,9 @@ import {
   PROVIDER_NAMES,
 } from "@/constants/providers";
 import { buildTestHead, notFoundHead } from "@/lib/seo/route-head";
+import { priceHeadline } from "@/lib/collection-routes";
 import { fetchTestSeoSummary } from "@/lib/seo/test-seo.functions";
-import type { TestData } from "@/utils/testSlugLookup";
+import type { PricedTestData } from "@/utils/testSlugLookup";
 
 const ProviderTestDetailPage = lazy(
   () => import("@/pages/ProviderTestDetailPage"),
@@ -40,7 +41,7 @@ const loadTest = async (
   providerId: string,
   testId: string,
 ): Promise<
-  | { status: "found"; test: TestData }
+  | { status: "found"; test: PricedTestData }
   | { status: "missing" }
   | { status: "failed" }
 > => {
@@ -52,6 +53,16 @@ const loadTest = async (
     console.error("[provider-test] loader lookup failed", error);
     return { status: "failed" };
   }
+};
+
+/** The offer in the page's structured data is the price the page shows. */
+const shownPrice = (test: PricedTestData | null) => {
+  if (!test) return { priceGbp: null, priceRoute: null };
+  const { amount, label, note } = priceHeadline(test);
+  return {
+    priceGbp: amount,
+    priceRoute: note ? `${label}. ${note}` : label,
+  };
 };
 
 export const Route = createFileRoute("/provider/$providerId/tests/$testId")({
@@ -98,7 +109,7 @@ export const Route = createFileRoute("/provider/$providerId/tests/$testId")({
             loaderData.seo?.testName ??
             loaderData.test?.test_name ??
             humanise(params.testId),
-          priceGbp: loaderData.seo?.price ?? loaderData.test?.price ?? null,
+          ...shownPrice(loaderData.test),
           biomarkerCount:
             loaderData.seo?.biomarkerCount ??
             loaderData.test?.biomarker_count ??

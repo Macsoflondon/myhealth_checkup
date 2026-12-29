@@ -31,7 +31,6 @@ describe("fetchTestSeoSummary UUID guard", () => {
       data: {
         test_name: "HIV blood test",
         provider_name: "Medichecks",
-        price: 59,
         biomarker_count: 1,
       },
       error: null,
@@ -55,7 +54,6 @@ describe("fetchTestSeoSummary UUID guard", () => {
     expect(await fetchTestSeoSummary({ data: { testId } })).toEqual({
       testName: "HIV blood test",
       providerName: "Medichecks",
-      price: 59,
       biomarkerCount: 1,
     });
     expect(from).toHaveBeenCalledWith("unified_provider_tests");

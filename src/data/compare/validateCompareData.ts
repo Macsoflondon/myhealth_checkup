@@ -76,7 +76,7 @@ function pushMissing(
 }
 
 function validateMappedTest(
-  test: CompareTestData,
+  test: Omit<CompareTestData, "collection_routes">,
   source: string,
   seenIds: Map<string, string>,
   issues: ValidationIssue[],
@@ -221,11 +221,13 @@ export function validateCompareData(): ValidationReport {
   });
 
   // 2) Validate each compare-ready dataset
-  const datasets: Array<[string, CompareTestData[]]> = [
+  const datasets: Array<
+    [string, Omit<CompareTestData, "collection_routes">[]]
+  > = [
     [
       "mappedTestData",
-      (compareData as CompareTestData[]).filter((t) =>
-        t.id?.startsWith("real-test-"),
+      (compareData as Omit<CompareTestData, "collection_routes">[]).filter(
+        (t) => t.id?.startsWith("real-test-"),
       ),
     ],
     ["medichecksCompareData", medichecksCompareData],

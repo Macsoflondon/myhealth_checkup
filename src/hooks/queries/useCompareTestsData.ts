@@ -12,6 +12,10 @@ import {
 } from "@/services/CompareService";
 import { logger } from "@/lib/logger";
 import { isJunkTestName } from "@/utils/is-junk-test-name";
+import {
+  priceHeadline,
+  type CollectionRouteKey,
+} from "@/lib/collection-routes";
 import { describeSampleType } from "@/lib/sampleType";
 
 // Query keys
@@ -43,6 +47,13 @@ export const defaultFilters: CompareFilters = {
   sortBy: "price-asc",
 };
 
+/** The price each card shows, so filters and order agree with what you see. */
+const shownPrice = (test: CompareTestData): number =>
+  priceHeadline(test).amount ?? Infinity;
+
+const sells = (test: CompareTestData, route: CollectionRouteKey): boolean =>
+  test.collection_routes?.some((offer) => offer.route === route) ?? false;
+
 // Filter application logic
 function applyLocalFilters(
   tests: CompareTestData[],
@@ -53,12 +64,12 @@ function applyLocalFilters(
   // Price range filter
   if (filters.priceRange.min) {
     filtered = filtered.filter(
-      (test) => test.price >= parseFloat(filters.priceRange.min),
+      (test) => shownPrice(test) >= parseFloat(filters.priceRange.min),
     );
   }
   if (filters.priceRange.max) {
     filtered = filtered.filter(
-      (test) => test.price <= parseFloat(filters.priceRange.max),
+      (test) => shownPrice(test) <= parseFloat(filters.priceRange.max),
     );
   }
 
@@ -66,19 +77,21 @@ function applyLocalFilters(
   // capillary blood from the QuickDraw upper-arm device (never venous).
   if (filters.sampleMethod && filters.sampleMethod !== "all") {
     filtered = filtered.filter((test) => {
-      const collection = (test.features?.collection || "").toLowerCase();
-      const token = describeSampleType(collection).token;
-      const isHomeBlood = token === "finger_prick" || token === "capillary";
       switch (filters.sampleMethod) {
-        case "finger-prick":
-          return isHomeBlood || /finger|prick/.test(collection);
-        case "venous":
-          return (
-            !isHomeBlood &&
-            (collection.includes("clinic") || collection.includes("venous"))
+        case "finger-prick": {
+          const kit = test.collection_routes?.find(
+            (offer) => offer.route === "home_kit",
           );
+          if (!kit) return false;
+          const { token } = describeSampleType(kit.label);
+          return (
+            token == null || token === "finger_prick" || token === "capillary"
+          );
+        }
+        case "venous":
+          return sells(test, "clinic") || sells(test, "self_arranged");
         case "home-phlebotomy":
-          return collection.includes("home") && collection.includes("nurse");
+          return sells(test, "home_visit");
         default:
           return true;
       }
@@ -104,9 +117,9 @@ function sortTests(
 
   switch (sortBy) {
     case "price-asc":
-      return sorted.sort((a, b) => a.price - b.price);
+      return sorted.sort((a, b) => shownPrice(a) - shownPrice(b));
     case "price-desc":
-      return sorted.sort((a, b) => b.price - a.price);
+      return sorted.sort((a, b) => shownPrice(b) - shownPrice(a));
     case "turnaround":
       return sorted.sort(
         (a, b) => (a.turnaroundDays ?? 999) - (b.turnaroundDays ?? 999),
@@ -116,7 +129,7 @@ function sortTests(
         (a, b) => (b.popularityScore || 0) - (a.popularityScore || 0),
       );
     default:
-      return sorted.sort((a, b) => a.price - b.price);
+      return sorted.sort((a, b) => shownPrice(a) - shownPrice(b));
   }
 }
 

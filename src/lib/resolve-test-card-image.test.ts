@@ -107,6 +107,8 @@ describe("resolveTestCardImage", () => {
       id: "no-image",
       provider: "Clinilabs",
       providerId: "clinilabs",
+      testPrice: 99,
+      routes: null,
       priceNum: 99,
       price: "£99",
       turnaround: "2 days",

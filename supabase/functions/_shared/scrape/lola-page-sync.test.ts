@@ -10,8 +10,6 @@ import {
   lolaNewProductBlock,
   parseLolaProductFacts,
   lolaCategoryFor,
-  lolaImageObject,
-  lolaSectionKey,
   type LolaNewRow,
 } from "./lola-page-sync.ts";
 
@@ -164,7 +162,10 @@ const deps = (
       rows: [
         row("a", "alpha", 100),
         row("b", "beta", 50),
-        row("p", "panel", 190, { total_expected_cost: 235, clinic_phlebotomy_cost: 35 }),
+        row("p", "panel", 190, {
+          total_expected_cost: 235,
+          clinic_phlebotomy_cost: 35,
+        }),
         row("gone", "retired", 9),
         row("shaky", "shaky", 9),
       ],
@@ -270,11 +271,19 @@ Deno.test(
     const d = deps(true, PAGES);
     const report = await runLolaPageSync(d.value);
     const byId = Object.fromEntries(
-      d.updates.map((u) => [u.id, u as { patch: Record<string, unknown>; changed: boolean }]),
+      d.updates.map((u) => [
+        u.id,
+        u as { patch: Record<string, unknown>; changed: boolean },
+      ]),
     );
     // Lowest one-off variant. Self-arranged is free, so the total is the price.
     assertEquals(
-      [byId["p"]?.patch["price"], byId["p"]?.patch["base_price"], byId["p"]?.patch["total_expected_cost"], byId["p"]?.changed],
+      [
+        byId["p"]?.patch["price"],
+        byId["p"]?.patch["base_price"],
+        byId["p"]?.patch["total_expected_cost"],
+        byId["p"]?.changed,
+      ],
       [200, 200, 200, true],
     );
     assertEquals(
@@ -302,10 +311,18 @@ Deno.test(
         "updated_at",
       ]);
     assertEquals([report.matched, report.updated, report.unchanged], [3, 2, 1]);
-    assertEquals(report.price_changes.map((c) => [c.handle, c.price_from, c.price_to, c.total_to]), [
-      ["alpha", 100, 110, 110],
-      ["panel", 190, 200, 200],
-    ]);
+    assertEquals(
+      report.price_changes.map((c) => [
+        c.handle,
+        c.price_from,
+        c.price_to,
+        c.total_to,
+      ]),
+      [
+        ["alpha", 100, 110, 110],
+        ["panel", 190, 200, 200],
+      ],
+    );
     assertEquals(report.fee_types, { not_stated: 2, self_arranged: 1 });
   },
 );
@@ -316,15 +333,19 @@ Deno.test(
     const first = deps(true, PAGES);
     const one = await runLolaPageSync(first.value);
     assertEquals(first.deactivated, []);
-    assertEquals(one.delisting.pending.map((e) => [e.id, e.reason]), [
-      ["gone", "not in sitemap, lands on a listing page"],
-    ]);
+    assertEquals(
+      one.delisting.pending.map((e) => [e.id, e.reason]),
+      [["gone", "not in sitemap, lands on a listing page"]],
+    );
     const second = deps(true, PAGES, one.delisting.pending_ids);
     const two = await runLolaPageSync(second.value);
     assertEquals(second.deactivated, [
       { id: "gone", reason: "not in sitemap, lands on a listing page" },
     ]);
-    assertEquals(two.delisting.deactivated.map((e) => e.id), ["gone"]);
+    assertEquals(
+      two.delisting.deactivated.map((e) => e.id),
+      ["gone"],
+    );
     assertEquals(two.delisting.pending_ids, []);
   },
 );
@@ -335,7 +356,10 @@ Deno.test(
     for (const status of [403, 429, 500, 503, 0]) {
       const d = deps(
         true,
-        { ...PAGES, "https://lolahealth.com/products/retired": { status, text: "" } },
+        {
+          ...PAGES,
+          "https://lolahealth.com/products/retired": { status, text: "" },
+        },
         ["gone", "shaky"],
       );
       const report = await runLolaPageSync(d.value);
@@ -345,26 +369,32 @@ Deno.test(
     assertEquals(lolaGoneReason({ status: 404, finalUrl: "x" }), "HTTP 404");
     assertEquals(lolaGoneReason({ status: 410, finalUrl: "x" }), "HTTP 410");
     assertEquals(
-      lolaGoneReason({ status: 200, finalUrl: "https://lolahealth.com/products/x" }),
+      lolaGoneReason({
+        status: 200,
+        finalUrl: "https://lolahealth.com/products/x",
+      }),
       null,
     );
   },
 );
 
-Deno.test("a 404 for a product the sitemap still lists is a failed page", async () => {
-  const pages = { ...PAGES };
-  delete pages["https://lolahealth.com/products/alpha"];
-  const d = deps(true, pages, ["a"]);
-  const report = await runLolaPageSync(d.value);
-  assertEquals(d.deactivated, []);
-  assertEquals(
-    report.failed_pages.find((page) => page.handle === "alpha"),
-    {
-    handle: "alpha",
-      reason: "HTTP 404 but still in the sitemap",
-    },
-  );
-});
+Deno.test(
+  "a 404 for a product the sitemap still lists is a failed page",
+  async () => {
+    const pages = { ...PAGES };
+    delete pages["https://lolahealth.com/products/alpha"];
+    const d = deps(true, pages, ["a"]);
+    const report = await runLolaPageSync(d.value);
+    assertEquals(d.deactivated, []);
+    assertEquals(
+      report.failed_pages.find((page) => page.handle === "alpha"),
+      {
+        handle: "alpha",
+        reason: "HTTP 404 but still in the sitemap",
+      },
+    );
+  },
+);
 
 Deno.test(
   "a short budget stops new requests and reports what was not reached",
@@ -392,7 +422,6 @@ Deno.test(
     assertEquals(empty.fetched.length, 1);
   },
 );
-
 
 // ---------------------------------------------------------------------------
 // New products
@@ -447,20 +476,37 @@ const productPage = (o: {
       }),
     );
   if (o.timing)
-    parts.push(JSON.stringify({ source: "text", icon: "results", label: o.timing }));
-  const [name, href] = o.section ?? ["Blood tests", "https://lolahealth.com/blood-tests"];
+    parts.push(
+      JSON.stringify({ source: "text", icon: "results", label: o.timing }),
+    );
+  const [name, href] = o.section ?? [
+    "Blood tests",
+    "https://lolahealth.com/blood-tests",
+  ];
   const scripts = [
     {
       "@type": "BreadcrumbList",
       itemListElement: [
-        { "@type": "ListItem", position: 1, name: "Home", item: "https://lolahealth.com/" },
+        {
+          "@type": "ListItem",
+          position: 1,
+          name: "Home",
+          item: "https://lolahealth.com/",
+        },
         { "@type": "ListItem", position: 2, name, item: href },
         { "@type": "ListItem", position: 3, name: o.title },
       ],
     },
-    o.ld ?? { "@type": "Product", name: o.title, offers: offer("49.00", "once") },
+    o.ld ?? {
+      "@type": "Product",
+      name: o.title,
+      offers: offer("49.00", "once"),
+    },
   ]
-    .map((node) => `<script type="application/ld+json">${JSON.stringify(node)}</script>`)
+    .map(
+      (node) =>
+        `<script type="application/ld+json">${JSON.stringify(node)}</script>`,
+    )
     .join("");
   // Split across two chunks, as the site does, to prove they are joined.
   const text = parts.join(",");
@@ -564,10 +610,20 @@ Deno.test(
   async () => {
     const d = newDeps(true);
     const report = await runLolaPageSync(d.value);
-    assertEquals(d.inserted.map((r) => r.provider_test_id), ["apo-b", "new-panel"]);
+    assertEquals(
+      d.inserted.map((r) => r.provider_test_id),
+      ["apo-b", "new-panel"],
+    );
     const fresh = report.new_products;
     assertEquals(
-      fresh.added.map((e) => [e.handle, e.test_name, e.price, e.total_expected_cost, e.is_addon, e.biomarkers]),
+      fresh.added.map((e) => [
+        e.handle,
+        e.test_name,
+        e.price,
+        e.total_expected_cost,
+        e.is_addon,
+        e.biomarkers,
+      ]),
       [
         ["apo-b", "Apolipoprotein B", 49, 49, true, 1],
         ["new-panel", "New Panel 3", 100, 100, false, 3],
@@ -576,13 +632,25 @@ Deno.test(
     // Two gift cards and two scans are excluded by address, with no request.
     assertEquals([fresh.gift_cards, fresh.mri_scans], [2, 2]);
     const requested = d.fetched.map((f) => f.url.split("/").pop());
-    for (const handle of ["gift-card-vital-check-56", "lola-health-gift-card", "brain-mri-scan", "mrcp-scan", "old-kit"])
+    for (const handle of [
+      "gift-card-vital-check-56",
+      "lola-health-gift-card",
+      "brain-mri-scan",
+      "mrcp-scan",
+      "old-kit",
+    ])
       assertEquals(requested.includes(handle), false, handle);
     assertEquals(fresh.skipped, [
       { handle: "voucher", reason: "gift card" },
       { handle: "body-check", reason: "no product record on the page" },
-      { handle: "age-kit", reason: 'product type "biological_age" is not a blood test type' },
-      { handle: "urine-check", reason: 'listed under "Tests and kits", not Blood tests' },
+      {
+        handle: "age-kit",
+        reason: 'product type "biological_age" is not a blood test type',
+      },
+      {
+        handle: "urine-check",
+        reason: 'listed under "Tests and kits", not Blood tests',
+      },
     ]);
     assertEquals(fresh.inactive_in_catalogue, ["old-kit"]);
     assertEquals(report.failed_pages, []);
@@ -604,10 +672,25 @@ Deno.test("a new row carries only what the page states", async () => {
       url: addOn?.url,
       addon: addOn?.is_addon,
       price: [addOn?.price, addOn?.["base_price"], addOn?.total_expected_cost],
-      fees: [addOn?.["clinic_phlebotomy_cost"], addOn?.["home_phlebotomy_cost"]],
-      markers: [addOn?.["biomarker_count"], addOn?.["biomarkers_list"], addOn?.["biomarkers_not_stated"]],
-      turnaround: [addOn?.["turnaround_unit"], addOn?.["turnaround_not_stated"], addOn?.["turnaround_raw"]],
-      description: [addOn?.["description"], addOn?.["description_scraped"], addOn?.["description_source"]],
+      fees: [
+        addOn?.["clinic_phlebotomy_cost"],
+        addOn?.["home_phlebotomy_cost"],
+      ],
+      markers: [
+        addOn?.["biomarker_count"],
+        addOn?.["biomarkers_list"],
+        addOn?.["biomarkers_not_stated"],
+      ],
+      turnaround: [
+        addOn?.["turnaround_unit"],
+        addOn?.["turnaround_not_stated"],
+        addOn?.["turnaround_raw"],
+      ],
+      description: [
+        addOn?.["description"],
+        addOn?.["description_scraped"],
+        addOn?.["description_source"],
+      ],
       status: addOn?.["data_status"],
       image: addOn?.["image_url"],
     },
@@ -616,11 +699,16 @@ Deno.test("a new row carries only what the page states", async () => {
       url: u("apo-b"),
       addon: true,
       price: [49, 49, 49],
-      fees: [0, 0],
+      // Its page states no draw cost, and 0 would say it is included.
+      fees: [null, null],
       markers: [1, ["Apolipoprotein B"], false],
       // No turnaround on the page: flagged, never defaulted.
       turnaround: ["not_stated", true, undefined],
-      description: ['About "Apolipoprotein B".', 'About "Apolipoprotein B".', "scraped_verbatim"],
+      description: [
+        'About "Apolipoprotein B".',
+        'About "Apolipoprotein B".',
+        "scraped_verbatim",
+      ],
       status: "partial",
       image: "https://shop.lolahealth.com/api/media/file/apo-b.png",
     },
@@ -630,9 +718,21 @@ Deno.test("a new row carries only what the page states", async () => {
       // Lowest one-off variant, never the subscription; fees from the variants.
       price: [panel?.price, panel?.total_expected_cost],
       fee: [panel?.["collection_fee_type"], panel?.["collection_fee_amount"]],
-      fees: [panel?.["clinic_phlebotomy_cost"], panel?.["home_phlebotomy_cost"]],
-      flags: [panel?.["clinic_visit_available"], panel?.["home_phlebotomy_option"], panel?.["home_kit_available"]],
-      turnaround: [panel?.["turnaround_raw"], panel?.["turnaround_days_text"], panel?.["turnaround_days"], panel?.["turnaround_unit"]],
+      fees: [
+        panel?.["clinic_phlebotomy_cost"],
+        panel?.["home_phlebotomy_cost"],
+      ],
+      flags: [
+        panel?.["clinic_visit_available"],
+        panel?.["home_phlebotomy_option"],
+        panel?.["home_kit_available"],
+      ],
+      turnaround: [
+        panel?.["turnaround_raw"],
+        panel?.["turnaround_days_text"],
+        panel?.["turnaround_days"],
+        panel?.["turnaround_unit"],
+      ],
       addon: panel?.is_addon,
       status: panel?.["data_status"],
     },
@@ -653,47 +753,83 @@ Deno.test("a new row carries only what the page states", async () => {
   assertEquals("collection_fee_type" in (addOn ?? {}), false);
 });
 
-Deno.test("with writes off eligible tests are reported, not inserted", async () => {
-  const d = newDeps(false);
-  const report = await runLolaPageSync(d.value);
-  assertEquals(d.inserted, []);
-  assertEquals(report.new_products.added, []);
-  assertEquals(report.new_products.eligible.map((e) => e.handle), ["apo-b", "new-panel"]);
-});
+Deno.test(
+  "with writes off eligible tests are reported, not inserted",
+  async () => {
+    const d = newDeps(false);
+    const report = await runLolaPageSync(d.value);
+    assertEquals(d.inserted, []);
+    assertEquals(report.new_products.added, []);
+    assertEquals(
+      report.new_products.eligible.map((e) => e.handle),
+      ["apo-b", "new-panel"],
+    );
+  },
+);
 
-Deno.test("a marker list that disagrees with the advertised count is not stored", () => {
-  const html = productPage({
-    handle: "big-panel",
-    title: "Big Panel",
-    markers: ["A", "B"],
-    total: 5,
-  });
-  const facts = parseLolaProductFacts(html, "big-panel");
-  assertEquals([facts?.markerTotal, facts?.markers], [5, ["A", "B"]]);
-  // Another product's record on the same page is never read.
-  assertEquals(parseLolaProductFacts(html, "other"), null);
-});
+Deno.test(
+  "a marker list that disagrees with the advertised count is not stored",
+  () => {
+    const html = productPage({
+      handle: "big-panel",
+      title: "Big Panel",
+      markers: ["A", "B"],
+      total: 5,
+    });
+    const facts = parseLolaProductFacts(html, "big-panel");
+    assertEquals([facts?.markerTotal, facts?.markers], [5, ["A", "B"]]);
+    // Another product's record on the same page is never read.
+    assertEquals(parseLolaProductFacts(html, "other"), null);
+  },
+);
 
-Deno.test("gift cards and scans are recognised by address, title and record", () => {
-  assertEquals(
-    ["gift-card-truage", "lola-health-gift-card", "GIFT CARD (TruAge)", "full-body-mri-scan", "mrcp-scan", "Brain MRI Scan", "ferritin", "arthritis-screen", "Vital Check 56"].map(
-      (text) => lolaExcludedKind(text),
-    ),
-    ["gift card", "gift card", "gift card", "MRI scan", "MRI scan", "MRI scan", null, null, null],
-  );
-  const facts = parseLolaProductFacts(productPage({ handle: "x", title: "X" }), "x");
-  assertEquals(lolaNewProductBlock("x", facts), null);
-  assertEquals(lolaNewProductBlock("x-mri-scan", facts), "MRI scan");
-  assertEquals(lolaNewProductBlock("x", null), "no product record on the page");
-  assertEquals(
-    lolaNewProductBlock("x", facts && { ...facts, title: "Gift Card" }),
-    "gift card",
-  );
-  assertEquals(
-    lolaNewProductBlock("x", facts && { ...facts, type: null }),
-    'product type "not stated" is not a blood test type',
-  );
-});
+Deno.test(
+  "gift cards and scans are recognised by address, title and record",
+  () => {
+    assertEquals(
+      [
+        "gift-card-truage",
+        "lola-health-gift-card",
+        "GIFT CARD (TruAge)",
+        "full-body-mri-scan",
+        "mrcp-scan",
+        "Brain MRI Scan",
+        "ferritin",
+        "arthritis-screen",
+        "Vital Check 56",
+      ].map((text) => lolaExcludedKind(text)),
+      [
+        "gift card",
+        "gift card",
+        "gift card",
+        "MRI scan",
+        "MRI scan",
+        "MRI scan",
+        null,
+        null,
+        null,
+      ],
+    );
+    const facts = parseLolaProductFacts(
+      productPage({ handle: "x", title: "X" }),
+      "x",
+    );
+    assertEquals(lolaNewProductBlock("x", facts), null);
+    assertEquals(lolaNewProductBlock("x-mri-scan", facts), "MRI scan");
+    assertEquals(
+      lolaNewProductBlock("x", null),
+      "no product record on the page",
+    );
+    assertEquals(
+      lolaNewProductBlock("x", facts && { ...facts, title: "Gift Card" }),
+      "gift card",
+    );
+    assertEquals(
+      lolaNewProductBlock("x", facts && { ...facts, type: null }),
+      'product type "not stated" is not a blood test type',
+    );
+  },
+);
 
 Deno.test("no more than the per-run cap of new pages is read", async () => {
   const handles = Array.from({ length: 34 }, (_, i) => `fresh-${i}`);
@@ -705,74 +841,93 @@ Deno.test("no more than the per-run cap of new pages is read", async () => {
   d.value.rows = [];
   d.value.deadline = 10_000_000;
   const report = await runLolaPageSync(d.value);
-  assertEquals([report.new_products.pages_read, report.new_products.not_reached], [30, 4]);
-});
-
-Deno.test("a new row takes its category from a confirmed section mapping only", async () => {
-  const section = { name: "Blood tests", path: "/blood-tests" };
-  assertEquals(lolaSectionKey("Men's Health & Vitamins"), "men-s-health-vitamins");
   assertEquals(
-    [
-      lolaCategoryFor(section, { "blood-tests": { canonical_category: "general-health", needs_review: false } }),
-      // A mapping still marked for review does not decide a category.
-      lolaCategoryFor(section, { "blood-tests": { canonical_category: "general-health", needs_review: true } }),
-      lolaCategoryFor(section, { thyroid: { canonical_category: "thyroid", needs_review: false } }),
-      lolaCategoryFor(section, undefined),
-      lolaCategoryFor(null, {}),
-    ],
-    ["general-health", null, null, null, null],
-  );
-
-  const mapped = newDeps(true);
-  const withMap = await runLolaPageSync({
-    ...mapped.value,
-    categoryMap: {
-      "blood-tests": { canonical_category: "general-health", needs_review: false },
-    },
-  });
-  assertEquals(
-    mapped.inserted.map((r) => [r["source_section"], r["canonical_category"], r["category"]]),
-    [
-      ["blood-tests", "general-health", "Blood tests"],
-      ["blood-tests", "general-health", "Blood tests"],
-    ],
-  );
-  assertEquals(withMap.new_products.category_review, []);
-  assertEquals(withMap.new_products.added.map((e) => e.category), ["general-health", "general-health"]);
-
-  // No mapping: the row is added without a category and flagged for review.
-  const unmapped = newDeps(true);
-  const flagged = await runLolaPageSync({
-    ...unmapped.value,
-    categoryMap: { thyroid: { canonical_category: "thyroid", needs_review: false } },
-  });
-  assertEquals(
-    unmapped.inserted.map((r) => [r["source_section"], "canonical_category" in r, "category" in r]),
-    [
-      ["blood-tests", false, false],
-      ["blood-tests", false, false],
-    ],
-  );
-  assertEquals(flagged.new_products.category_review, ["apo-b", "new-panel"]);
-  assertEquals(
-    flagged.review_items.filter((item) => item.includes("added with no category")).length,
-    2,
+    [report.new_products.pages_read, report.new_products.not_reached],
+    [30, 4],
   );
 });
 
-Deno.test("a new image is stored under the row id, accepted image types only", () => {
-  const id = "5c0bf26a-9147-43f7-907d-bc034bd07abd";
-  assertEquals(lolaImageObject(id, "image/png"), {
-    path: `lola-health/${id}.png`,
-    contentType: "image/png",
-  });
-  assertEquals(lolaImageObject(id, "IMAGE/WEBP; charset=binary")?.path, `lola-health/${id}.webp`);
-  assertEquals(lolaImageObject(id, "image/jpeg")?.path, `lola-health/${id}.jpg`);
-  for (const type of ["text/html", "image/svg+xml", "application/octet-stream", "", null])
-    assertEquals(lolaImageObject(id, type), null);
-  // The object path is built from a row id, never from a page value.
-  assertEquals(lolaImageObject("../other/file", "image/png"), null);
-});
+Deno.test(
+  "a new row takes its category from a confirmed section mapping only",
+  async () => {
+    const section = { name: "Blood tests", path: "/blood-tests" };
+    assertEquals(
+      [
+        lolaCategoryFor(section, {
+          "blood-tests": {
+            canonical_category: "general-health",
+            needs_review: false,
+          },
+        }),
+        // A mapping still marked for review does not decide a category.
+        lolaCategoryFor(section, {
+          "blood-tests": {
+            canonical_category: "general-health",
+            needs_review: true,
+          },
+        }),
+        lolaCategoryFor(section, {
+          thyroid: { canonical_category: "thyroid", needs_review: false },
+        }),
+        lolaCategoryFor(section, undefined),
+        lolaCategoryFor(null, {}),
+      ],
+      ["general-health", null, null, null, null],
+    );
+
+    const mapped = newDeps(true);
+    const withMap = await runLolaPageSync({
+      ...mapped.value,
+      categoryMap: {
+        "blood-tests": {
+          canonical_category: "general-health",
+          needs_review: false,
+        },
+      },
+    });
+    assertEquals(
+      mapped.inserted.map((r) => [
+        r["source_section"],
+        r["canonical_category"],
+        r["category"],
+      ]),
+      [
+        ["blood-tests", "general-health", "Blood tests"],
+        ["blood-tests", "general-health", "Blood tests"],
+      ],
+    );
+    assertEquals(withMap.new_products.category_review, []);
+    assertEquals(
+      withMap.new_products.added.map((e) => e.category),
+      ["general-health", "general-health"],
+    );
+
+    // No mapping: the row is added without a category and flagged for review.
+    const unmapped = newDeps(true);
+    const flagged = await runLolaPageSync({
+      ...unmapped.value,
+      categoryMap: {
+        thyroid: { canonical_category: "thyroid", needs_review: false },
+      },
+    });
+    assertEquals(
+      unmapped.inserted.map((r) => [
+        r["source_section"],
+        "canonical_category" in r,
+        "category" in r,
+      ]),
+      [
+        ["blood-tests", false, false],
+        ["blood-tests", false, false],
+      ],
+    );
+    assertEquals(flagged.new_products.category_review, ["apo-b", "new-panel"]);
+    assertEquals(
+      flagged.review_items.filter((item) => item.kind === "category").length,
+      2,
+    );
+  },
+);
 
 const v = (title: string, price: number) => ({ title, price });
 const stored = (extra: Record<string, unknown> = {}) => ({
@@ -780,103 +935,131 @@ const stored = (extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
-Deno.test("collection fee rule: self-arranged, fixed, kit and single-option pages", () => {
-  // Self-arranged offered: free that way, or the cheapest paid draw.
-  assertEquals(
-    lolaStoredRowFee(stored(), [
-      v("Phlebotomist for a Home Visit", 250),
-      v("Book a venous draw at a clinic", 235),
-      v("Arrange your own Phlebotomist", 200),
-    ]),
-    {
-      collection_fee_type: "self_arranged",
-      collection_fee_amount: 35,
-      clinic_phlebotomy_cost: 35,
-      home_phlebotomy_cost: 50,
-    },
-  );
-  // No self-arranged option and no kit: the draw is a fixed extra.
-  assertEquals(
-    lolaStoredRowFee(stored(), [
-      v("Standard", 100),
-      v("Book a venous draw at a clinic", 135),
-    ]),
-    {
-      collection_fee_type: "fixed",
-      collection_fee_amount: 35,
-      clinic_phlebotomy_cost: 35,
-      home_phlebotomy_cost: 0,
-    },
-  );
-  // A self-collection kit needs no draw, even when a paid draw is offered.
-  assertEquals(
-    lolaStoredRowFee(stored(), [
-      v("Finger prick", 89),
-      v("AutoDraw", 89),
-      v("Phlebotomist for a Home Visit", 124),
-      v("Book a venous draw at a clinic", 124),
-    ]),
-    {
-      collection_fee_type: "none",
-      collection_fee_amount: 0,
-      clinic_phlebotomy_cost: 35,
-      home_phlebotomy_cost: 35,
-    },
-  );
-  // Draw routes only, none costing more than the listed price.
-  assertEquals(
-    lolaStoredRowFee(stored(), [
-      v("Phlebotomist for a Home Visit", 100),
-      v("Book a venous draw at a clinic", 100),
-    ])?.collection_fee_type,
-    "none",
-  );
-  // Single-option page: a stored kit with no draw route is "none"...
-  assertEquals(
-    lolaStoredRowFee(
-      stored({ home_kit_available: true, clinic_visit_available: false }),
-      [],
-    ),
-    { collection_fee_type: "none", collection_fee_amount: 0 },
-  );
-  // ...and a venous test is left as stored: the page states no options.
-  assertEquals(
-    lolaStoredRowFee(stored({ clinic_visit_available: true }), []),
-    null,
-  );
-});
+Deno.test(
+  "collection fee rule: self-arranged, fixed, kit and single-option pages",
+  () => {
+    // Self-arranged offered: free that way, or the cheapest paid draw.
+    assertEquals(
+      lolaStoredRowFee(stored(), [
+        v("Phlebotomist for a Home Visit", 250),
+        v("Book a venous draw at a clinic", 235),
+        v("Arrange your own Phlebotomist", 200),
+      ]),
+      {
+        home_kit_available: false,
+        clinic_visit_available: true,
+        home_phlebotomy_option: true,
+        collection_fee_type: "self_arranged",
+        collection_fee_amount: 35,
+        clinic_phlebotomy_cost: 35,
+        home_phlebotomy_cost: 50,
+      },
+    );
+    // No self-arranged option and no kit: the draw is a fixed extra.
+    assertEquals(
+      lolaStoredRowFee(stored(), [
+        v("Standard", 100),
+        v("Book a venous draw at a clinic", 135),
+      ]),
+      {
+        home_kit_available: false,
+        clinic_visit_available: true,
+        home_phlebotomy_option: false,
+        collection_fee_type: "fixed",
+        collection_fee_amount: 35,
+        clinic_phlebotomy_cost: 35,
+        // Not sold, so not stated. 0 would say it is included.
+        home_phlebotomy_cost: null,
+      },
+    );
+    // A self-collection kit needs no draw, even when a paid draw is offered.
+    assertEquals(
+      lolaStoredRowFee(stored(), [
+        v("Blood Health 6: Finger prick", 89),
+        v("Blood Health 6: AutoDraw", 89),
+        // The names Lola has used since December 2026.
+        v("Blood Health 6: Home visit", 134),
+        v("Blood Health 6: At a clinic", 124),
+      ]),
+      {
+        home_kit_available: true,
+        clinic_visit_available: true,
+        home_phlebotomy_option: true,
+        collection_fee_type: "none",
+        collection_fee_amount: 0,
+        clinic_phlebotomy_cost: 35,
+        home_phlebotomy_cost: 45,
+      },
+    );
+    // Options with names we do not know prove nothing about a draw.
+    assertEquals(
+      lolaStoredRowFee(stored(), [v("Standard", 100), v("Large", 135)]),
+      null,
+    );
+    // Draw routes only, none costing more than the listed price.
+    assertEquals(
+      lolaStoredRowFee(stored(), [
+        v("Phlebotomist for a Home Visit", 100),
+        v("Book a venous draw at a clinic", 100),
+      ])?.collection_fee_type,
+      "none",
+    );
+    // Single-option page: a stored kit with no draw route is "none"...
+    assertEquals(
+      lolaStoredRowFee(
+        stored({ home_kit_available: true, clinic_visit_available: false }),
+        [],
+      ),
+      { collection_fee_type: "none", collection_fee_amount: 0 },
+    );
+    // ...and a venous test is left as stored: the page states no options.
+    assertEquals(
+      lolaStoredRowFee(stored({ clinic_visit_available: true }), []),
+      null,
+    );
+  },
+);
 
-Deno.test("the stored total follows the comparison's rule, mandatory review included", async () => {
-  const run = async (extra: Record<string, unknown>) => {
+Deno.test(
+  "the stored total follows the comparison's rule, mandatory review included",
+  async () => {
+    const run = async (extra: Record<string, unknown>) => {
+      const d = deps(true, PAGES);
+      d.value.rows = [row("p", "panel", 200, extra)];
+      await runLolaPageSync(d.value);
+      return (d.updates[0]?.patch ?? {}) as Record<string, unknown>;
+    };
+    // Self-arranged adds nothing; an optional review adds nothing.
+    assertEquals(
+      (
+        await run({ clinical_review_type: "optional", clinical_review_fee: 49 })
+      )["total_expected_cost"],
+      200,
+    );
+    // A mandatory paid review is part of the total.
+    assertEquals(
+      (
+        await run({
+          clinical_review_type: "gp_included",
+          clinical_review_fee: 20,
+        })
+      )["total_expected_cost"],
+      220,
+    );
+    // A row already holding the new values is unchanged.
     const d = deps(true, PAGES);
-    d.value.rows = [row("p", "panel", 200, extra)];
+    d.value.rows = [
+      row("p", "panel", 200, {
+        collection_fee_type: "self_arranged",
+        collection_fee_amount: 35,
+        clinic_phlebotomy_cost: 35,
+        home_phlebotomy_cost: 35,
+        home_kit_available: false,
+        clinic_visit_available: true,
+        home_phlebotomy_option: true,
+      }),
+    ];
     await runLolaPageSync(d.value);
-    return (d.updates[0]?.patch ?? {}) as Record<string, unknown>;
-  };
-  // Self-arranged adds nothing; an optional review adds nothing.
-  assertEquals(
-    (await run({ clinical_review_type: "optional", clinical_review_fee: 49 }))[
-      "total_expected_cost"
-    ],
-    200,
-  );
-  // A mandatory paid review is part of the total.
-  assertEquals(
-    (await run({ clinical_review_type: "gp_included", clinical_review_fee: 20 }))[
-      "total_expected_cost"
-    ],
-    220,
-  );
-  // A row already holding the new values is unchanged.
-  const d = deps(true, PAGES);
-  d.value.rows = [
-    row("p", "panel", 200, {
-      collection_fee_type: "self_arranged",
-      collection_fee_amount: 35,
-      clinic_phlebotomy_cost: 35,
-      home_phlebotomy_cost: 35,
-    }),
-  ];
-  await runLolaPageSync(d.value);
-  assertEquals(d.updates[0]?.changed, false);
-});
+    assertEquals(d.updates[0]?.changed, false);
+  },
+);

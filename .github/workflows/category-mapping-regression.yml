@@ -49,4 +49,4 @@ jobs:
       - name: Summarise on failure
         if: failure()
         run: |
-          echo "::error::Category mapping regression failed — a scraped provider_tests row is missing canonical_category or routed to the wrong page. Check the test output above and the CategoryVerificationPanel in /admin/scrapers."
+          echo "::error::Category check failed: a listed test is not on a category page that exists. See the output above, then Crux Control, Audit centre, Category normaliser."

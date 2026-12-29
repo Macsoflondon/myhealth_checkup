@@ -38,7 +38,7 @@ const BASE_ROW: ProviderTestRow = {
   sample_type: null,
   home_kit_available: null,
   clinic_visit_available: null,
-  home_phlebotomy_cost: null,
+  collection_routes: [],
   category: null,
   source_section_label: null,
   canonical_category: null,
@@ -55,20 +55,44 @@ describe("mapProviderTestRow collection-label honesty", () => {
     expect(item.biomarkers).toEqual(biomarkers);
   });
 
-  it("preserves venous clinic and home-nurse options even with no selected collection fee", () => {
+  it("lists the kit and the blood draw apart, each with its own prices", () => {
     const items = mapProviderTestRowVariants(
       {
         ...BASE_ROW,
-        sample_type: "venous",
-        home_kit_available: false,
-        clinic_visit_available: true,
-        home_phlebotomy_cost: 59,
+        collection_routes: [
+          {
+            route: "home_kit",
+            label: "At-home kit",
+            cost: "included",
+            fee: 0,
+            total: 49,
+          },
+          {
+            route: "clinic",
+            label: "Clinic blood draw",
+            cost: "added",
+            fee: 35,
+            total: 84,
+          },
+          {
+            route: "home_visit",
+            label: "Nurse home visit",
+            cost: "added",
+            fee: 59,
+            total: 108,
+          },
+        ],
       },
       "",
     );
-    expect(items).toHaveLength(1);
-    expect(items[0].routeVariant?.route).toBe("venous");
-    expect(items[0].routeVariant?.secondary?.fee).toBe(59);
+    expect(
+      items.map((item) => [item.price, item.priceNum, item.testPrice]),
+    ).toEqual([
+      ["£49.00 (At-home kit)", 49, 49],
+      ["£84.00 (Clinic visit)", 84, 49],
+    ]);
+    expect(items[1].collection).toBe("Clinic or nurse home visit");
+    expect(items[1].routes?.map((offer) => offer.total)).toEqual([84, 108]);
   });
 
   it("neither flag true (both false) reads as unknown, not 'Home Kit'", () => {

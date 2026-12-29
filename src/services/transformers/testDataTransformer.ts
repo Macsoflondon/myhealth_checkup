@@ -7,6 +7,7 @@ import {
   resolveAccreditationsFromRow,
 } from "@/lib/resolve-test-fields";
 import { formatFeeAmount } from "@/lib/comparisonFormat";
+import { routeSummary, type RouteOffer } from "@/lib/collection-routes";
 
 /**
  * Minimal structural shape the transformer needs. Database rows expose these
@@ -17,9 +18,12 @@ export interface LiveTestRow {
   test_name: string;
   provider_id: string;
   category: string | null;
+  /** The test alone; collection_routes holds the whole price of each route. */
   price: number | null;
+  collection_routes: readonly RouteOffer[] | null;
+  is_addon?: boolean | null;
   description?: string | null;
-  is_active: boolean | null;
+  is_active?: boolean | null;
   url: string | null;
   /** provider_tests.url_verified: null = never checked, true = passed, false = last check failed. */
   url_verified?: boolean | null;
@@ -136,11 +140,15 @@ export class TestDataTransformer {
       name: test.test_name,
       provider: PROVIDER_NAMES[test.provider_id] || test.provider_id,
       price: test.price || 0,
+      collection_routes: test.collection_routes,
+      is_addon: test.is_addon ?? null,
       category,
       description: test.description || "",
       features: {
         turnaround: resolveTurnaround(test, test.provider_id),
-        collection: resolveCollection(test, test.provider_id),
+        collection:
+          routeSummary(test.collection_routes) ??
+          resolveCollection(test, test.provider_id),
         bioMarkers:
           biomarkersList.slice(0, 3).join(", ") ||
           this.extractBioMarkers(test.description || ""),

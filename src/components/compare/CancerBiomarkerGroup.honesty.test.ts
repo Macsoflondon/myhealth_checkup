@@ -34,11 +34,12 @@ const baseTest: EnhancedTestData = {
   clinicVisitAvailable: false,
   sampleTypeCode: "venous",
   collectionMethod: null,
-  collectionFeeType: null,
-  collectionFeeAmount: null,
   clinicalReviewType: null,
   clinicalReviewFee: null,
   totalExpectedCost: 99,
+  wholePrice: null,
+  is_addon: false,
+  collection_routes: null,
   biomarkerCount: null,
   biomarkersList: null,
   accreditations: [],
@@ -78,7 +79,10 @@ describe("testIncludesBiomarker honesty", () => {
 
   it("returns false (never crashes) when biomarkersList is null", () => {
     expect(
-      testIncludesBiomarker({ ...baseTest, biomarkersList: null }, psaBiomarker),
+      testIncludesBiomarker(
+        { ...baseTest, biomarkersList: null },
+        psaBiomarker,
+      ),
     ).toBe(false);
   });
 

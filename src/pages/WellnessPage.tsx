@@ -51,7 +51,6 @@ const WellnessPage = () => {
           { label: "General Wellness", href: "/wellness" },
           { label: mapped.label },
         ]}
-        compareUrl="/compare?category=wellness"
       />
     );
   }
@@ -96,7 +95,6 @@ const WellnessPage = () => {
         { label: "Home", href: "/" },
         { label: "General health tests" },
       ]}
-      compareUrl="/compare?category=wellness"
     />
   );
 };

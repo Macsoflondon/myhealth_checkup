@@ -2,7 +2,12 @@ import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { publicCatalogueRead } from "./public-catalogue-memo";
 import { PROVIDER_NAMES, normalizeProviderId } from "@/constants/providers";
-import { formatFeeAmount } from "@/lib/comparisonFormat";
+import {
+  routeNote,
+  routeShortLabel,
+  type RouteOffer,
+} from "@/lib/collection-routes";
+import { priceRows } from "@/lib/viewPricing";
 
 /**
  * Data for the /tests/blood-tests hub (content plan hub model, 23/12/2026).
@@ -10,10 +15,10 @@ import { formatFeeAmount } from "@/lib/comparisonFormat";
  * Prices come from the unified_provider_tests view, the site's single source
  * of all-in prices. Each table compares one kind of test like for like: the
  * lowest-priced matching test from each provider, cheapest first. Ordering is
- * by price only, so no provider can pay for a higher place. Only prices that
- * include the blood draw are ranked: a provider whose matching tests all leave
- * the draw to the buyer, or charge a fee that varies, is named under the
- * table instead (23/12/2026, from review of #98).
+ * by price only, so no provider can pay for a higher place. Each test is ranked
+ * by its cheapest route that covers taking the sample, and the row names that
+ * route. A provider that states no such price is named under the table instead
+ * (23/12/2026, from review of #98).
  *
  * Two reads run in parallel: a one-column read that counts every blood test
  * listed, and a read of the tests whose names can match a table. The page
@@ -26,14 +31,14 @@ export interface HubTestRow {
   provider: string;
   testName: string;
   biomarkerCount: number | null;
-  /** All-in price: the test plus the fees every buyer pays. */
+  /** All-in price: the test, taking the sample and any review you must pay. */
   total: number;
-  /** How the all-in price breaks down, or what it leaves out. */
+  /** True when the provider states a lowest collection fee, not a fixed one. */
+  isFrom: boolean;
+  /** How the all-in price breaks down. */
   priceNote: string | null;
-  /** False when the buyer arranges the blood draw or the fee varies. */
-  priceIsAllIn: boolean;
   sample: string;
-  /** Where the sample is taken: home kit, clinic or both. */
+  /** The route the all-in price buys: home kit, clinic visit or nurse visit. */
   collection: string;
   turnaround: string;
   href: string;
@@ -53,7 +58,7 @@ export interface HubGroup {
   links: HubGroupLink[];
   rows: HubTestRow[];
   /**
-   * Providers with matching tests whose prices all leave out the blood draw.
+   * Providers with matching tests that state no price covering the blood draw.
    * They are named under the table, not ranked against all-in prices.
    */
   leftOut: string[];
@@ -195,54 +200,33 @@ export const HUB_GROUPS: readonly GroupSpec[] = [
 ];
 
 const ROW_COLUMNS =
-  "id, provider_id, test_name, price, total_expected_cost, collection_fee_type, collection_fee_note, clinical_review_type, clinical_review_fee, biomarker_count, turnaround_days_text, sample_type, home_kit_available, clinic_visit_available, url, price_checked_at";
+  "id, provider_id, test_name, biomarker_count, turnaround_days_text, sample_type, url";
+
+type HubPriceFields =
+  "price" | "collection_routes" | "collection_fee_note" | "price_checked_at";
+type HubListingRow = Omit<HubViewRow, HubPriceFields>;
 
 export interface HubViewRow {
   id: string;
   provider_id: string | null;
   test_name: string | null;
-  price: number | string | null;
-  total_expected_cost: number | string | null;
-  collection_fee_type: string | null;
+  price: number | null;
+  /** Every route with its own whole price, cheapest first. */
+  collection_routes: readonly RouteOffer[];
   collection_fee_note: string | null;
-  clinical_review_type: string | null;
-  clinical_review_fee: number | string | null;
   biomarker_count: number | null;
   turnaround_days_text: string | null;
   sample_type: string | null;
-  home_kit_available: boolean | null;
-  clinic_visit_available: boolean | null;
   url: string | null;
   price_checked_at: string | null;
 }
 
-const toNumber = (value: unknown): number | null => {
-  const n =
-    typeof value === "string" && value.trim() !== "" ? Number(value) : value;
-  return typeof n === "number" && Number.isFinite(n) ? n : null;
-};
-
-const roundPence = (n: number) => Math.round(n * 100) / 100;
-
-const SAMPLE_LABELS: Record<string, string> = {
-  finger_prick: "Finger-prick",
-  capillary: "Capillary (home device)",
-  venous: "Venous blood draw",
-  multiple: "Finger-prick or venous",
-};
-
-export const sampleLabel = (sampleType: string | null): string =>
-  (sampleType && SAMPLE_LABELS[sampleType]) || "Not stated";
-
-/** Same routes as the listing cards: home kit, clinic, both, or not stated. */
-export function collectionLabel(
-  homeKit: boolean | null,
-  clinic: boolean | null,
-): string {
-  if (homeKit && clinic) return "Home kit or clinic";
-  if (homeKit) return "Home kit";
-  if (clinic) return "Clinic";
-  return "Not stated";
+/** The sample each route takes, so a clinic price never says finger-prick. */
+function sampleFor(offer: RouteOffer, sampleType: string | null): string {
+  if (offer.route !== "home_kit") return "Venous blood draw";
+  return sampleType === "capillary"
+    ? "Capillary (home device)"
+    : "Finger-prick";
 }
 
 /** "Results in 3 working days (estimated)" reads as "3 working days (estimated)". */
@@ -253,34 +237,6 @@ export function turnaroundLabel(text: string | null): string {
   if (!trimmed) return "Not stated";
   const lower = trimmed.toLowerCase();
   return lower.charAt(0).toUpperCase() + lower.slice(1);
-}
-
-/** Review types whose fee the view adds to the all-in price. */
-const PAID_REVIEW_TYPES = new Set([
-  "included",
-  "gp_included",
-  "consultant_included",
-  "clinician_included",
-]);
-
-/** One line under the all-in price that shows how it is made up. */
-export function priceNote(row: HubViewRow, total: number): string | null {
-  const price = toNumber(row.price);
-  if (row.collection_fee_type === "self_arranged")
-    return "Blood draw not included";
-  if (row.collection_fee_type === "varies")
-    return "Collection fee varies by location";
-  if (price == null || total - price < 0.005) return null;
-  const review =
-    row.clinical_review_type && PAID_REVIEW_TYPES.has(row.clinical_review_type)
-      ? (toNumber(row.clinical_review_fee) ?? 0)
-      : 0;
-  const fees = roundPence(total - price - review);
-  const parts = [`${formatFeeAmount(price)} test`];
-  // "fee", not "collection": for some home kits the fee is postage.
-  if (fees > 0) parts.push(`${formatFeeAmount(fees)} fee`);
-  if (review > 0) parts.push(`${formatFeeAmount(review)} doctor's review`);
-  return parts.join(" + ");
 }
 
 const byTotal = (a: HubTestRow, b: HubTestRow) =>
@@ -294,47 +250,62 @@ interface Candidate extends HubTestRow {
   feeNote: string | null;
 }
 
-function toCandidate(row: HubViewRow): Candidate | null {
+/** A listed test, and its cheapest price that covers taking the sample. */
+interface ListedTest {
+  providerId: string;
+  provider: string;
+  testName: string;
+  biomarkerCount: number | null;
+  allIn: Candidate | null;
+}
+
+function toListedTest(row: HubViewRow): ListedTest | null {
   const providerId = normalizeProviderId(row.provider_id ?? "");
-  const total = toNumber(row.total_expected_cost);
   const testName = row.test_name?.replace(/\s+/g, " ").trim();
+  const { price } = row;
   if (
     !row.id ||
     !row.url ||
     !testName ||
-    total == null ||
-    total <= 0 ||
+    price == null ||
+    price <= 0 ||
     !BLOOD_SAMPLE_TYPES.includes(row.sample_type ?? "") ||
     !Object.prototype.hasOwnProperty.call(PROVIDER_NAMES, providerId)
   )
     return null;
-  return {
-    id: row.id,
-    providerId,
-    provider: PROVIDER_NAMES[providerId],
-    testName,
-    biomarkerCount:
-      row.biomarker_count && row.biomarker_count > 0
-        ? row.biomarker_count
-        : null,
-    total,
-    priceNote: priceNote(row, total),
-    priceIsAllIn:
-      row.collection_fee_type !== "self_arranged" &&
-      row.collection_fee_type !== "varies",
-    sample: sampleLabel(row.sample_type),
-    collection: collectionLabel(
-      row.home_kit_available,
-      row.clinic_visit_available,
-    ),
-    turnaround: turnaroundLabel(row.turnaround_days_text),
-    href: `/provider/${providerId}/tests/${row.id}`,
-    checkedAt: row.price_checked_at,
-    feeNote: row.collection_fee_note?.trim() || null,
-  };
+  const provider = PROVIDER_NAMES[providerId];
+  const biomarkerCount =
+    row.biomarker_count && row.biomarker_count > 0 ? row.biomarker_count : null;
+  const offer = row.collection_routes.find(
+    (route) => route.cost !== "not_included" && route.total != null,
+  );
+  const allIn: Candidate | null =
+    offer?.total == null
+      ? null
+      : {
+          id: row.id,
+          providerId,
+          provider,
+          testName,
+          biomarkerCount,
+          total: offer.total,
+          isFrom: offer.cost === "from",
+          priceNote: routeNote(offer, price),
+          sample: sampleFor(offer, row.sample_type),
+          collection: routeShortLabel(offer),
+          turnaround: turnaroundLabel(row.turnaround_days_text),
+          href: `/provider/${providerId}/tests/${row.id}`,
+          checkedAt: row.price_checked_at,
+          // The note describes the provider's cheapest route only.
+          feeNote:
+            offer === row.collection_routes[0]
+              ? row.collection_fee_note?.trim() || null
+              : null,
+        };
+  return { providerId, provider, testName, biomarkerCount, allIn };
 }
 
-const matchesGroup = (spec: GroupSpec, row: Candidate): boolean => {
+const matchesGroup = (spec: GroupSpec, row: ListedTest): boolean => {
   const count = row.biomarkerCount;
   if (!spec.match.test(row.testName)) return false;
   if (spec.exclude?.test(row.testName)) return false;
@@ -354,23 +325,23 @@ export function summariseHub(
   allProviderIds: readonly (string | null)[],
 ): BloodTestsHub {
   const rows = candidates
-    .map(toCandidate)
-    .filter((row): row is Candidate => row !== null);
+    .map(toListedTest)
+    .filter((row): row is ListedTest => row !== null);
 
   const shown: Candidate[] = [];
   const groups = HUB_GROUPS.flatMap((spec): HubGroup[] => {
     const cheapestPerProvider = new Map<string, Candidate>();
-    // Providers with a matching test whose price leaves out the blood draw.
+    // Providers with a matching test but no price that covers the blood draw.
     const notAllIn = new Map<string, string>();
     for (const row of rows) {
       if (!matchesGroup(spec, row)) continue;
-      if (!row.priceIsAllIn) {
+      if (!row.allIn) {
         notAllIn.set(row.providerId, row.provider);
         continue;
       }
       const current = cheapestPerProvider.get(row.providerId);
-      if (!current || byTotal(row, current) < 0)
-        cheapestPerProvider.set(row.providerId, row);
+      if (!current || byTotal(row.allIn, current) < 0)
+        cheapestPerProvider.set(row.providerId, row.allIn);
     }
     const chosen = [...cheapestPerProvider.values()]
       .sort(byTotal)
@@ -454,7 +425,7 @@ async function loadHub(): Promise<BloodTestsHub> {
   if (counted.error) throw counted.error;
   if (candidates.error) throw candidates.error;
   const hub = summariseHub(
-    (candidates.data ?? []) as unknown as HubViewRow[],
+    await priceRows((candidates.data ?? []) as unknown as HubListingRow[]),
     (counted.data ?? []).map((row) => row.provider_id),
   );
   // An empty catalogue is an outage, not a result: fail so the page is not
@@ -466,6 +437,6 @@ async function loadHub(): Promise<BloodTestsHub> {
 export const bloodTestsHubQueryOptions = queryOptions({
   queryKey: ["blood-tests-hub"],
   queryFn: () =>
-    publicCatalogueRead("blood-tests-hub-v1", loadHub, { shared: true }),
+    publicCatalogueRead("blood-tests-hub-v2", loadHub, { shared: true }),
   staleTime: 5 * 60 * 1000,
 });

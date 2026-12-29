@@ -1,3 +1,5 @@
+import { routeNote } from "@/lib/collection-routes";
+import { fetchViewPricing } from "@/lib/viewPricing";
 import { createFileRoute } from "@tanstack/react-router";
 import { createOpenAI } from "@ai-sdk/openai";
 import { createClient } from "@supabase/supabase-js";
@@ -35,17 +37,11 @@ interface AssistantTestRow {
   provider_name: string | null;
   test_name: string | null;
   price: number | null;
-  total_expected_cost: number | null;
   biomarkers_list: unknown;
   biomarker_count: number | null;
   turnaround_days_text: string | null;
   sample_type: string | null;
-  home_kit_available: boolean | null;
-  clinic_visit_available: boolean | null;
   updated_at: string | null;
-  collection_fee_type: string | null;
-  collection_fee_amount: number | null;
-  collection_fee_note: string | null;
 }
 
 const json = (status: number, message: string) =>
@@ -177,7 +173,7 @@ async function handle(request: Request): Promise<Response> {
           let q = db
             .from("unified_provider_tests")
             .select(
-              "id, provider_id, provider_name, test_name, price, total_expected_cost, biomarkers_list, biomarker_count, turnaround_days_text, sample_type, home_kit_available, clinic_visit_available, updated_at, collection_fee_type, collection_fee_amount, collection_fee_note",
+              "id, provider_id, provider_name, test_name, price, biomarkers_list, biomarker_count, turnaround_days_text, sample_type, updated_at",
             )
             .ilike("test_name", `%${term}%`)
             .eq("is_addon", false)
@@ -189,29 +185,35 @@ async function handle(request: Request): Promise<Response> {
           const { data, error } = await q.returns<AssistantTestRow[]>();
           if (error) return { error: "Search failed" };
           const seen = new Set<string>();
-          const tests = (data ?? [])
+          const found = (data ?? [])
             .filter((r) => r.id && !seen.has(r.id) && seen.add(r.id))
-            .slice(0, 8)
-            .map((r) => ({
-              id: r.id,
-              providerId: r.provider_id,
-              provider: r.provider_name,
-              name: r.test_name,
-              priceGbp: r.price,
-              totalExpectedCostGbp: r.total_expected_cost,
-              biomarkers: Array.isArray(r.biomarkers_list)
-                ? r.biomarkers_list.slice(0, 40)
-                : [],
-              biomarkerCount: r.biomarker_count,
-              turnaround: r.turnaround_days_text,
-              sampleType: sampleTypeLabel(r.sample_type),
-              homeKit: r.home_kit_available,
-              clinic: r.clinic_visit_available,
-              updatedAt: r.updated_at,
-              collectionFeeType: r.collection_fee_type,
-              collectionFeeAmount: r.collection_fee_amount,
-              collectionFeeNote: r.collection_fee_note,
-            }));
+            .slice(0, 8);
+          const pricing = await fetchViewPricing(
+            found.map((r) => String(r.id)),
+          );
+          const tests = found.map((r) => ({
+            id: r.id,
+            providerId: r.provider_id,
+            provider: r.provider_name,
+            name: r.test_name,
+            priceGbp: r.price,
+            // Every way to give the sample, cheapest first.
+            collectionPrices: (
+              pricing.get(String(r.id))?.collection_routes ?? []
+            ).map((offer) => ({
+              route: offer.label,
+              wholePriceGbp: offer.total,
+              isLowestPrice: offer.cost === "from",
+              note: r.price == null ? null : routeNote(offer, r.price),
+            })),
+            biomarkers: Array.isArray(r.biomarkers_list)
+              ? r.biomarkers_list.slice(0, 40)
+              : [],
+            biomarkerCount: r.biomarker_count,
+            turnaround: r.turnaround_days_text,
+            sampleType: sampleTypeLabel(r.sample_type),
+            updatedAt: r.updated_at,
+          }));
           return { tests };
         },
       }),

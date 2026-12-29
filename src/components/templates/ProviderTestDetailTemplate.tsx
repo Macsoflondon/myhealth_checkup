@@ -1,17 +1,11 @@
 import { normaliseMedicalAcronyms } from "@/lib/medical-acronyms";
-import {
-  fetchViewPricing,
-  mergeActiveRows,
-  viewCollectionFee,
-  viewFeeLabel,
-  type ViewPricing,
-} from "@/lib/viewPricing";
+import { priceRows } from "@/lib/viewPricing";
 import type { CollectionFeeType } from "@/lib/comparisonFormat";
 import {
   describeBiomarkers,
   displayBiomarkerCount,
-  stripCollectionFeeText,
 } from "@/lib/resolve-test-fields";
+import { describeSampleType } from "@/lib/sampleType";
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import Header from "@/components/layout/Header";
 import { Link, useNavigate } from "@/lib/router-compat";
@@ -65,11 +59,21 @@ import { resolveGalleryImages } from "@/lib/test-gallery";
 import { isTestAddon } from "@/lib/test-addon-status";
 import { TestImageGallery } from "@/components/tests/TestImageGallery";
 import { getProviderLogo } from "@/constants/providers";
-import { TestProviderPriceTable } from "@/components/compare/TestProviderPriceTable";
+import {
+  TestProviderPriceTable,
+  type ProviderTestOption,
+} from "@/components/compare/TestProviderPriceTable";
 import { detailedProviders } from "@/data/compare/detailedProviders";
 import RelatedLinks from "@/components/seo/RelatedLinks";
 import { resolveCategorySlug } from "@/lib/internal-links";
-import { deriveCollectionVariants } from "@/lib/collectionVariants";
+import {
+  otherRoutes,
+  priceHeadline,
+  routeDetail,
+  routeNote,
+  routePriceText,
+  type RouteOffer,
+} from "@/lib/collection-routes";
 import { useQuery } from "@tanstack/react-query";
 import {
   biomarkerLibraryHref,
@@ -105,12 +109,10 @@ export interface ProviderTestData {
   collection_fee_note?: string | null;
   price_checked_at?: string | null;
   collection_fee_amount?: number | null;
-  collection_route_pricing?: ViewPricing["collection_route_pricing"];
-
-  home_phlebotomy_cost?: number | null;
+  /** Every route with its own whole price, cheapest first. */
+  collection_routes: readonly RouteOffer[];
   home_kit_available?: boolean | null;
   clinic_visit_available?: boolean | null;
-  home_phlebotomy_option?: boolean | null;
   turnaround_days_text?: string | null;
   turnaround_raw?: string | null;
   clinical_review_type?: string | null;
@@ -151,22 +153,6 @@ function ProviderVerbatimSection({
       </CardContent>
     </Card>
   );
-}
-
-interface ComparisonProviderOption {
-  /** Collection fee label from the view, e.g. "from £30". */
-  feeLabel?: string | null;
-  id: string;
-  providerId: string;
-  providerName: string;
-  price: number;
-  turnaroundTime: string;
-  collectionMethod: string;
-  biomarkerCount?: number;
-  url?: string;
-  url_verified?: boolean | null;
-  rating?: number;
-  reviews?: string;
 }
 
 interface ProviderTestDetailTemplateProps {
@@ -505,74 +491,57 @@ function getTestTurnaround(test: ProviderTestData): string {
   return test.turnaround_days_text || test.turnaround_raw || "";
 }
 
-function getTestSampleType(test: ProviderTestData): string {
-  return test.sample_type || stripCollectionFeeText(test.collection_method);
-}
-
 function formatCurrency(value: number | null | undefined): string {
   if (value == null || Number.isNaN(value)) return "—";
   return `£${value.toFixed(2)}`;
 }
 
-function CollectionOptionsSection({ test }: { test: ProviderTestData }) {
-  const variants = deriveCollectionVariants({
-    id: test.id,
-    price: test.price,
-    base_price: test.price,
-    sample_type: test.sample_type,
-    collection_method: test.collection_method,
-    home_kit_available: test.home_kit_available,
-    clinic_visit_available: test.clinic_visit_available,
-    total_expected_cost: test.total_expected_cost,
-    collection_fee_type: test.collection_fee_type,
-    collection_fee_amount: test.collection_fee_amount,
-    collection_route_pricing: test.collection_route_pricing,
-    home_phlebotomy_cost: test.home_phlebotomy_cost,
-  });
+const ROUTE_ICONS = {
+  home_kit: Home,
+  clinic: Building2,
+  home_visit: Home,
+  self_arranged: Stethoscope,
+} as const;
 
-  if (variants.length === 0) return null;
+function CollectionOptionsSection({ test }: { test: ProviderTestData }) {
+  const { price } = test;
+  if (price == null || test.collection_routes.length === 0) return null;
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Sample collection options</CardTitle>
+        <CardTitle>Ways to give your sample</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        {variants.map((variant, index) => (
-          <div key={variant.variantId}>
-            {index > 0 && <Separator className="my-4" />}
-            <div className="flex items-start space-x-4">
-              {variant.route === "home_kit" ? (
-                <Home className="h-6 w-6 text-primary mt-1 shrink-0" />
-              ) : (
-                <Building2 className="h-6 w-6 text-primary mt-1 shrink-0" />
-              )}
-              <div className="flex-1">
-                <div className="flex items-center justify-between gap-4">
-                  <h3 className="type-card-title">{variant.label}</h3>
-                  <span className="font-bold text-primary">
-                    {formatCurrency(variant.total)}
-                  </span>
+        {test.collection_routes.map((offer, index) => {
+          const Icon = ROUTE_ICONS[offer.route];
+          const note = routeNote(offer, price);
+          return (
+            <div key={offer.route}>
+              {index > 0 && <Separator className="my-4" />}
+              <div className="flex items-start space-x-4">
+                <Icon
+                  className="h-6 w-6 text-primary mt-1 shrink-0"
+                  aria-hidden="true"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline justify-between gap-4">
+                    <h3 className="type-card-title">{offer.label}</h3>
+                    <span className="shrink-0 font-bold text-primary">
+                      {routePriceText(offer)}
+                    </span>
+                  </div>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    {routeDetail(offer)}.
+                  </p>
+                  {note && (
+                    <p className="text-xs text-muted-foreground mt-1">{note}</p>
+                  )}
                 </div>
-                <p className="text-sm text-muted-foreground mt-1">
-                  {variant.detail}
-                </p>
-                {variant.fee > 0 && (
-                  <p className="text-xs text-muted-foreground mt-1">
-                    £{variant.basePrice.toFixed(2)} test + £
-                    {variant.fee.toFixed(2)} collection fee
-                  </p>
-                )}
-                {variant.secondary && (
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Or {variant.secondary.label.toLowerCase()} for{" "}
-                    {formatCurrency(variant.secondary.total)}
-                  </p>
-                )}
               </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </CardContent>
     </Card>
   );
@@ -623,9 +592,9 @@ export default function ProviderTestDetailTemplate({
 }: ProviderTestDetailTemplateProps) {
   const navigate = useNavigate();
 
-  const [otherProviders, setOtherProviders] = useState<
-    ComparisonProviderOption[]
-  >([]);
+  const [otherProviders, setOtherProviders] = useState<ProviderTestOption[]>(
+    [],
+  );
 
   useEffect(() => {
     if (!test?.id) return;
@@ -659,29 +628,23 @@ export default function ProviderTestDetailTemplate({
         .in("id", siblingIds)
         .eq("is_active", true);
 
-      const siblingPricing = await fetchViewPricing(
-        (siblingTests ?? []).map((t) => t.id),
-      );
-      if (cancelled) return;
-
       // Sibling prices come only from unified_provider_tests; a sibling the
       // view doesn't list is not an active comparable test, so it is dropped.
-      const options: ComparisonProviderOption[] = mergeActiveRows(
-        siblingTests ?? [],
-        siblingPricing,
-      ).map((t) => {
+      const priced = await priceRows(siblingTests ?? []);
+      if (cancelled) return;
+
+      const options: ProviderTestOption[] = priced.map((t) => {
         return {
           id: t.id,
           providerId: t.provider_id,
           providerName:
             detailedProviders.find((p) => p.id === t.provider_id)?.name ||
             t.provider_id,
-          price: t.total_expected_cost ?? t.price ?? 0,
-          feeLabel: viewFeeLabel(t),
+          price: t.price,
+          is_addon: t.is_addon,
+          collection_routes: t.collection_routes,
           turnaroundTime:
             t.turnaround_days_text || t.turnaround_raw || "Contact provider",
-          collectionMethod:
-            stripCollectionFeeText(t.collection_method) || "Contact provider",
           biomarkerCount:
             describeBiomarkers(t).count === null
               ? undefined
@@ -730,6 +693,9 @@ export default function ProviderTestDetailTemplate({
   const providerLogo =
     providerConfig.logo || getProviderLogo(providerConfig.id);
   const isAddon = isTestAddon({ ...test, provider_id: providerConfig.id });
+  const priced = { ...test, is_addon: isAddon };
+  const headline = priceHeadline(priced);
+  const others = otherRoutes(priced);
 
   return (
     <>
@@ -867,13 +833,11 @@ export default function ProviderTestDetailTemplate({
                       id: test.id,
                       providerId: providerConfig.id,
                       providerName: providerConfig.name,
-                      price: test.total_expected_cost ?? test.price ?? 0,
-                      feeLabel: viewFeeLabel(test),
+                      price: test.price,
+                      is_addon: isAddon,
+                      collection_routes: test.collection_routes,
                       turnaroundTime:
                         getTestTurnaround(test) || providerConfig.turnaround,
-                      collectionMethod:
-                        getTestSampleType(test) ||
-                        providerConfig.quickInfo.sampleType,
                       biomarkerCount: displayBiomarkerCount(test) || undefined,
                       url: test.url || undefined,
                     },
@@ -920,26 +884,37 @@ export default function ProviderTestDetailTemplate({
                     <>
                       <div className="text-center py-2">
                         <span className="text-3xl font-bold text-primary">
-                          £{(test.total_expected_cost ?? test.price).toFixed(2)}
+                          {headline.text}
                         </span>
-                        {(viewCollectionFee(test) ?? 0) > 0 && (
+                        <p className="mt-1 font-semibold">{headline.label}</p>
+                        {headline.note && (
                           <p className="text-sm text-muted-foreground mt-1">
-                            £{test.price.toFixed(2)} test + £
-                            {(viewCollectionFee(test) ?? 0).toFixed(2)}{" "}
-                            collection fee
+                            {headline.note}
                           </p>
                         )}
+                        {others.length > 0 && (
+                          <ul
+                            aria-label="Other ways to give your sample"
+                            className="mt-2 space-y-1 text-sm"
+                          >
+                            {others.map((offer) => (
+                              <li key={offer.route}>
+                                <strong>{routePriceText(offer)}</strong>{" "}
+                                {offer.label}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
                         {hasDiscount && (
-                          <>
-                            <span className="text-lg text-muted-foreground line-through ml-2">
-                              £{test.original_price?.toFixed(2)}
-                            </span>
+                          <p className="mt-2 text-sm text-muted-foreground">
+                            Test price £{test.price.toFixed(2)}, was{" "}
+                            <s>£{test.original_price?.toFixed(2)}</s>
                             {test.discount_percentage && (
                               <Badge className="ml-2 bg-green-600 text-white hover:bg-green-700">
                                 {test.discount_percentage}% OFF
                               </Badge>
                             )}
-                          </>
+                          </p>
                         )}
                       </div>
                       <Separator />
@@ -977,8 +952,8 @@ export default function ProviderTestDetailTemplate({
                   <div>
                     <p className="font-semibold mb-1">Sample Type</p>
                     <p className="text-muted-foreground">
-                      {getTestSampleType(test) ||
-                        providerConfig.quickInfo.sampleType}
+                      {describeSampleType(test.sample_type).label ??
+                        "Not stated"}
                     </p>
                   </div>
                   <Separator />

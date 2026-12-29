@@ -1,7 +1,10 @@
-import type { CollectionFeeType } from "@/lib/comparisonFormat";
 import { publicCatalogueRead } from "@/services/public-catalogue-memo";
 import { supabase } from "@/integrations/supabase/client";
-import { fetchViewPricing, mergeViewPricing } from "@/lib/viewPricing";
+import {
+  fetchViewPricing,
+  mergeViewPricing,
+  type ViewPricingFields,
+} from "@/lib/viewPricing";
 import {
   getGoodbodyTestBySlug,
   testNameToSlug,
@@ -32,22 +35,17 @@ export interface TestData {
   who_should_test?: string | null;
   sample_type?: string | null;
   collection_method?: string | null;
-  collection_fee_type?: CollectionFeeType | null;
-  collection_fee_note?: string | null;
-  price_checked_at?: string | null;
-  collection_fee_amount?: number | null;
-
-  home_phlebotomy_cost?: number | null;
   home_kit_available?: boolean | null;
   clinic_visit_available?: boolean | null;
-  home_phlebotomy_option?: boolean | null;
   turnaround_days_text?: string | null;
   turnaround_raw?: string | null;
   clinical_review_type?: string | null;
   clinical_review_fee?: number | null;
   gp_review_included?: boolean | null;
-  total_expected_cost?: number | null;
 }
+
+/** A test with every price field from unified_provider_tests. */
+export type PricedTestData = TestData & ViewPricingFields;
 
 /**
  * Generates a URL-friendly slug from a test name
@@ -77,8 +75,8 @@ const SELECT_FIELDS = `
   id, test_name, category, canonical_category, category_ids, description, url, url_verified, price, provider_test_id,
   biomarkers_list, biomarker_count, image_url, gallery_image_urls, is_addon, 
   original_price, discount_percentage, symptoms, conditions, who_should_test,
-  sample_type, collection_method, home_phlebotomy_cost, home_kit_available,
-  clinic_visit_available, home_phlebotomy_option, turnaround_days_text,
+  sample_type, collection_method, home_kit_available,
+  clinic_visit_available, turnaround_days_text,
   turnaround_raw, clinical_review_type, clinical_review_fee, gp_review_included,
   what_is_tested, preparation_notes, test_limitations
 `;
@@ -238,7 +236,7 @@ async function findRawTestByIdOrSlug(
  */
 export async function findTestByIdOrSlug(
   ...args: Parameters<typeof findRawTestByIdOrSlug>
-): Promise<TestData | null> {
+): Promise<PricedTestData | null> {
   return publicCatalogueRead(
     JSON.stringify(["test-detail", ...args]),
     async () => {

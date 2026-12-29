@@ -16,6 +16,7 @@ const panel: CatalogueComparisonPanel = {
       provider: "Medichecks",
       testName: "Full Blood Count (FBC) Blood Test",
       price: 59,
+      priceText: "£59.00",
       biomarkers: 15,
       turnaround: "Results in 2 working days (estimated)",
       priceCheckedAt: "2026-09-03T09:00:00Z",

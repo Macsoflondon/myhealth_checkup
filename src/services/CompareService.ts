@@ -2,13 +2,15 @@ import { logger } from "@/lib/logger";
 import { supabase } from "@/integrations/supabase/client";
 import type { CompareTestData } from "@/types";
 import { baseTestId } from "@/lib/collectionVariants";
+import { priceHeadline, wholePrice } from "@/lib/collection-routes";
+import { priceRows } from "@/lib/viewPricing";
 import { cacheService } from "./CacheService";
-import {
-  TestDataTransformer,
-  type LiveTestRow,
-} from "./transformers/testDataTransformer";
+import { TestDataTransformer } from "./transformers/testDataTransformer";
 
-import { TestQueryBuilder } from "./queryBuilders/testQueryBuilder";
+import {
+  TestQueryBuilder,
+  type UnpricedTestRow,
+} from "./queryBuilders/testQueryBuilder";
 import { getComparePanel } from "@/lib/comparePanels";
 import { compareCategories } from "@/constants/categories";
 import { providers as coreProviders } from "@/constants/providers";
@@ -29,9 +31,7 @@ interface UnifiedCompareRow {
   turnaround_days_text: string | null;
   sample_type: string | null;
   collection_method: string | null;
-  collection_fee_type: string | null;
-  collection_fee_amount: number | null;
-  collection_fee_note: string | null;
+  is_addon: boolean | null;
   clinical_review_type: string | null;
   clinical_review_fee: number | null;
   lab_ukas_accredited: boolean | null;
@@ -90,13 +90,13 @@ export class CompareService {
         return [];
       }
 
-      const result = TestDataTransformer.transformMultiple(data || []).map(
-        (test) => ({
-          ...test,
-          dataSource: "database" as const,
-          lastUpdated: new Date().toISOString(),
-        }),
-      );
+      const result = TestDataTransformer.transformMultiple(
+        await priceRows(data ?? []),
+      ).map((test) => ({
+        ...test,
+        dataSource: "database" as const,
+        lastUpdated: new Date().toISOString(),
+      }));
       cacheService.set(cacheKey, result);
       return result;
     } catch (error) {
@@ -123,7 +123,7 @@ export class CompareService {
       const { data, error } = await supabase
         .from("unified_provider_tests")
         .select(
-          "id, test_name, provider_id, category_primary, price, description, url, url_verified, image_url, biomarker_count, biomarkers_list, turnaround_days_text, sample_type, collection_method, collection_fee_type, collection_fee_amount, collection_fee_note, clinical_review_type, clinical_review_fee, lab_ukas_accredited, lab_cqc_regulated, lab_iso15189",
+          "id, test_name, provider_id, category_primary, price, description, url, url_verified, image_url, biomarker_count, biomarkers_list, turnaround_days_text, sample_type, collection_method, is_addon, clinical_review_type, clinical_review_fee, lab_ukas_accredited, lab_cqc_regulated, lab_iso15189",
         )
         .in("id", unique)
         .returns<UnifiedCompareRow[]>();
@@ -133,7 +133,7 @@ export class CompareService {
         return [];
       }
 
-      const rows: LiveTestRow[] = (data ?? [])
+      const rows: UnpricedTestRow[] = (data ?? [])
         .filter((row) => Boolean(row.id) && Boolean(row.test_name))
         .map((row) => ({
           id: row.id as string,
@@ -151,9 +151,7 @@ export class CompareService {
           turnaround_days_text: row.turnaround_days_text ?? null,
           sample_type: row.sample_type ?? null,
           collection_method: row.collection_method ?? null,
-          collection_fee_type: row.collection_fee_type ?? null,
-          collection_fee_amount: row.collection_fee_amount ?? null,
-          collection_fee_note: row.collection_fee_note ?? null,
+          is_addon: row.is_addon ?? null,
           clinical_review_type: row.clinical_review_type ?? null,
           clinical_review_fee: row.clinical_review_fee ?? null,
           lab_ukas_accredited: row.lab_ukas_accredited ?? null,
@@ -161,7 +159,9 @@ export class CompareService {
           lab_iso15189: row.lab_iso15189 ?? null,
         }));
 
-      const result = TestDataTransformer.transformMultiple(rows);
+      const result = TestDataTransformer.transformMultiple(
+        await priceRows(rows),
+      );
       cacheService.set(cacheKey, result);
 
       return this.orderByIds(result, unique);
@@ -199,14 +199,14 @@ export class CompareService {
       logger.error("Error fetching panel tests:", error);
       return [];
     }
-    const tests = TestDataTransformer.transformMultiple(data ?? []);
+    const tests = TestDataTransformer.transformMultiple(
+      await priceRows(data ?? []),
+    );
     const cheapestByProvider = new Map<string, CompareTestData>();
 
+    // A price that covers taking the sample first, so tests compare like for like.
     const totalOf = (t: CompareTestData) =>
-      t.price +
-      (t.collectionFeeType === "fixed" || t.collectionFeeType === "from"
-        ? (t.collectionFeeAmount ?? 0)
-        : 0);
+      wholePrice(t) ?? priceHeadline(t).amount ?? Infinity;
     for (const test of tests) {
       if (!test.price || test.price <= 0) continue;
       const key = test.provider || test.id;
@@ -230,6 +230,7 @@ export class CompareService {
         provider: p.name,
         providerLogo: p.logo,
         price: 0,
+        collection_routes: null,
         category: panel.label,
         description: "",
         available: false,
@@ -267,7 +268,9 @@ export class CompareService {
         return [];
       }
 
-      const result = TestDataTransformer.transformMultiple(data || []);
+      const result = TestDataTransformer.transformMultiple(
+        await priceRows(data ?? []),
+      );
       cacheService.set(cacheKey, result);
       return result;
     } catch (error) {
