@@ -119,7 +119,9 @@ function extractOgImage(html: string): string | null {
   return m ? decodeAttr(m[1]) : null;
 }
 function looksLikePageFurniture(s: string): boolean {
-  return /No products in the cart|Recent Posts|Kid&#8217;s Health|--!?>/i.test(s);
+  return /No products in the cart|Recent Posts|Kid&#8217;s Health|--!?>/i.test(
+    s,
+  );
 }
 function extractDescriptionScraped(
   html: string,
