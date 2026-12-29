@@ -592,7 +592,42 @@ describe("site assistant", () => {
     expect(logged).toEqual(["cancelled"]);
   });
 
+  it("answers without a search that takes too long", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      replies = [searches("ferritin"), says("The list is slow just now.")];
+      const started = await startReply(
+        { messages: [{ role: "user", content: "ferritin" }], facts: noFacts() },
+        {
+          access: claudeAccess("gateway", "k"),
+          search: () => new Promise(() => undefined),
+          log: () => Promise.resolve(),
+          signal: new AbortController().signal,
+        },
+      );
+      if (!started.ok) throw new Error("not started");
+      const seen: UIMessageChunk[] = [];
+      const reading = (async () => {
+        for await (const chunk of started.chunks) seen.push(chunk);
+      })();
+      await vi.advanceTimersByTimeAsync(10_000);
+      await reading;
+      expect(seen.map(({ type }) => type)).toContain("tool-output-error");
+      expect(JSON.stringify(gateway[1]?.messages)).toContain("took too long");
+      expect(seen.at(-1)?.type).toBe("finish");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("keeps its limits on rate, size and shape", async () => {
+    mocks.rate = {
+      outcome: "limited_today",
+      rule: { endpoint: "x", limit: 30, windowSeconds: 3600, perDay: 100 },
+    };
+    const today = await ask([user("Hi")]);
+    expect(today.response.status).toBe(429);
+    expect(today.error).toMatch(/today's limit/);
     mocks.rate = { outcome: "limited", rule: { endpoint: "x", limit: 10 } };
     const limited = await ask([user("Hi")]);
     expect(limited.response.status).toBe(429);

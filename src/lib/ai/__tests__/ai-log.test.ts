@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   aiCallRow,
+  countAiCalls,
   aiSkippedRow,
   pauseFromRows,
   readAiPause,
@@ -250,5 +251,27 @@ describe("AI log storage", () => {
     expect(new Headers(calls[1]?.init?.headers).get("prefer")).toContain(
       "resolution=ignore-duplicates",
     );
+  });
+});
+
+describe("countAiCalls", () => {
+  it("counts every request that made a call, finished or not", async () => {
+    let asked = "";
+    const store = {
+      url: "https://db.example",
+      serviceKey: "sb_secret_test",
+      fetch: ((input) => {
+        asked = String(input);
+        return Promise.resolve(
+          Response.json([], { headers: { "content-range": "0-0/57" } }),
+        );
+      }) as typeof fetch,
+    };
+    const count = await countAiCalls(store, "site-assistant", new Date(0));
+    expect(count).toBe(57);
+    const query = new URL(asked).searchParams;
+    // A reply the visitor left has success null and a model: it was paid for.
+    expect(query.get("model")).toBe("not.is.null");
+    expect(query.has("success")).toBe(false);
   });
 });

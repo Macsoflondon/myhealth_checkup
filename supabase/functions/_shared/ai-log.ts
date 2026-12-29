@@ -230,8 +230,9 @@ export async function readAiPause(
 }
 
 /**
- * How many replies a feature paid for since a time, for its own daily limit.
- * Null when the count could not be read.
+ * How many calls a feature made since a time, for its own daily limit. A reply
+ * the visitor left unfinished counts, because it was paid for. A row with no
+ * model is a request that made no call. Null when the count could not be read.
  */
 export async function countAiCalls(
   store: AiLogStore,
@@ -241,7 +242,7 @@ export async function countAiCalls(
   const query = new URLSearchParams({
     select: "id",
     job_type: `eq.${jobType}`,
-    success: "not.is.null",
+    model: "not.is.null",
     created_at: `gte.${since.toISOString()}`,
     limit: "1",
   });

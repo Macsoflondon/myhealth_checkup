@@ -4,6 +4,7 @@ import {
   claudeAccess,
   claudePauseSeconds,
   classifyClaudeHttpError,
+  claudeNextStep,
   CLAUDE_HAIKU,
   CLAUDE_SONNET,
   resolveClaudeAccess,
@@ -547,8 +548,26 @@ describe("pauses and classification", () => {
 
   it("classifies a reply with no readable body by its status", () => {
     expect(classifyClaudeHttpError(402, undefined)).toBe("out_of_credits");
+    expect(
+      classifyClaudeHttpError(429, {
+        error: {
+          type: "rate_limit_error",
+          details: { error_code: "contract_spend_limit_reached" },
+        },
+      }),
+    ).toBe("out_of_credits");
     expect(classifyClaudeHttpError(429, "text")).toBe("rate_limited");
     expect(classifyClaudeHttpError(502, null)).toBe("service_error");
     expect(classifyClaudeHttpError(418, {})).toBe("bad_request");
+  });
+});
+
+describe("claudeNextStep", () => {
+  it("names the account that pays on each route", () => {
+    expect(claudeNextStep("out_of_credits", "gateway")).toContain("Lovable");
+    expect(claudeNextStep("out_of_credits", "anthropic")).toContain(
+      "Claude Console",
+    );
+    expect(claudeNextStep("not_configured", null)).toContain("LOVABLE_API_KEY");
   });
 });

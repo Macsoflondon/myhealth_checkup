@@ -124,7 +124,7 @@ async function suggest(
     if (!result.ok)
       return adminJson(
         {
-          error: `${result.message} ${claudeNextStep(result.failure)} Nothing was changed.`,
+          error: `${result.message} ${claudeNextStep(result.failure, result.route)} Nothing was changed.`,
         },
         503,
       );

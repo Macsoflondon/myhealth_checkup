@@ -107,13 +107,18 @@ export function describeClaudeFailure(failure: ClaudeFailure): string {
   return FAILURE_TEXT[failure];
 }
 
-/** What an admin can do about it. */
-export function claudeNextStep(failure: ClaudeFailure): string {
+/** What an admin can do about it. The account that pays depends on the route. */
+export function claudeNextStep(
+  failure: ClaudeFailure,
+  route: ClaudeRoute | null,
+): string {
   switch (failure) {
     case "not_configured":
       return "Add LOVABLE_API_KEY or ANTHROPIC_API_KEY in Supabase, Edge Functions, Secrets.";
     case "out_of_credits":
-      return "Add credits in Lovable, under Workspace settings, Plans & credit usage.";
+      return route === "anthropic"
+        ? "Add credits in the Claude Console, under Billing."
+        : "Add credits in Lovable, under Workspace settings, Plans & credit usage.";
     case "access_denied":
       return "Check the AI key in Supabase, Edge Functions, Secrets.";
     default:
@@ -258,7 +263,7 @@ export function classifyClaudeHttpError(
   if (
     status === 402 ||
     type === "billing_error" ||
-    code === "enforced_spend_limit_reached" ||
+    code.endsWith("_spend_limit_reached") ||
     (status === 400 && /credit balance|spend limit|usage limits/i.test(message))
   )
     return "out_of_credits";

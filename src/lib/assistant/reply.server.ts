@@ -28,6 +28,8 @@ const REPLY_WITHIN_MS = 60_000;
 const MAX_TOKENS = 4_000;
 const SEARCH_ROUNDS = 3;
 const SEARCHES_AT_ONCE = 4;
+/** The price read has no limit of its own, and a slow one must not hold a reply. */
+const SEARCH_WITHIN_MS = 10_000;
 /** Prices are read from the providers about every 6 hours. */
 const PRICE_HOLDS_MS = 6 * 60 * 60 * 1000;
 
@@ -35,6 +37,25 @@ export const FAILED_NOTE =
   "Sorry, I could not finish this answer. Please try again.";
 export const REFUSED_NOTE =
   "Sorry, I cannot help with that. I can answer questions about the tests we compare, their prices and how the site works.";
+
+/** The search's answer, or an error for Claude when it takes too long. */
+async function within(
+  search: Promise<SearchAnswer>,
+  ms: number,
+): Promise<SearchAnswer> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<SearchAnswer>((resolve) => {
+    timer = setTimeout(
+      () => resolve({ error: "The search took too long. Say so." }),
+      ms,
+    );
+  });
+  try {
+    return await Promise.race([search, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 const textOf = ({ parts }: UIMessage) =>
   parts.flatMap((part) => (part.type === "text" ? [part.text] : []));
@@ -211,7 +232,7 @@ async function* writeReply(
           if (index >= SEARCHES_AT_ONCE)
             return Promise.resolve({ error: "Too many searches at once." });
           searches++;
-          return deps.search(input);
+          return within(deps.search(input), SEARCH_WITHIN_MS);
         }),
       );
       const replies: ClaudeBlock[] = [];

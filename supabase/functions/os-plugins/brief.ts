@@ -282,7 +282,7 @@ export async function writeBrief(
         }
       : emptyBrief(
           "failed",
-          `${describeClaudeFailure(result.failure)} ${claudeNextStep(result.failure)}`,
+          `${describeClaudeFailure(result.failure)} ${claudeNextStep(result.failure, result.route)}`,
           result.model,
         ),
   };
@@ -313,7 +313,9 @@ export async function testClaude(
     deps,
   );
   if (!result.ok)
-    throw new Error(`${result.message} ${claudeNextStep(result.failure)}`);
+    throw new Error(
+      `${result.message} ${claudeNextStep(result.failure, result.route)}`,
+    );
   return result.route === "gateway"
     ? `Claude answers through Lovable AI (${result.model}).`
     : `Claude answers with your own Anthropic key (${result.model}).`;

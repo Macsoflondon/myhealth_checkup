@@ -63,12 +63,17 @@ describe("shared rate limit for paid public endpoints", () => {
 });
 
 describe("assistant limits: per address then global", () => {
-  it("declares 10 a minute and 30 an hour per address, and 300 an hour in total", async () => {
+  it("declares 10 a minute, 30 an hour and 100 a day per address, and 300 an hour in total", async () => {
     const { ASSISTANT_RATE_RULES } =
       await import("@/lib/assistant/assistant-rate");
     expect(ASSISTANT_RATE_RULES).toEqual([
       { endpoint: "site-assistant", limit: 10 },
-      { endpoint: "site-assistant-hour", limit: 30, windowSeconds: 3600 },
+      {
+        endpoint: "site-assistant-daily",
+        limit: 30,
+        windowSeconds: 3600,
+        perDay: 100,
+      },
       {
         endpoint: "site-assistant-global",
         limit: 300,
@@ -86,7 +91,7 @@ describe("assistant limits: per address then global", () => {
     const result = await sharedRateLimitSeries(
       post({ "cf-connecting-ip": "8.8.8.8" }),
       ASSISTANT_RATE_RULES,
-      { secret: "secret", hit },
+      { secret: "secret", hit, today: async () => 100 },
     );
     const address = await hmacHex("secret", "8.8.8.8");
     expect(result).toEqual({ outcome: "allowed" });
@@ -94,7 +99,7 @@ describe("assistant limits: per address then global", () => {
       [address, { endpoint: "site-assistant", limit: 10, windowSeconds: 60 }],
       [
         address,
-        { endpoint: "site-assistant-hour", limit: 30, windowSeconds: 3600 },
+        { endpoint: "site-assistant-daily", limit: 30, windowSeconds: 3600 },
       ],
       [
         "all-visitors",
@@ -109,7 +114,7 @@ describe("assistant limits: per address then global", () => {
       await import("@/lib/assistant/assistant-rate");
     const hit = vi.fn(
       async (_key: string, options: { endpoint: string }) =>
-        options.endpoint !== "site-assistant-hour",
+        options.endpoint !== "site-assistant-daily",
     );
     const result = await sharedRateLimitSeries(post(), ASSISTANT_RATE_RULES, {
       secret: "secret",
@@ -117,7 +122,7 @@ describe("assistant limits: per address then global", () => {
     });
     expect(result.outcome).toBe("limited");
     expect(result.outcome === "limited" && result.rule.endpoint).toBe(
-      "site-assistant-hour",
+      "site-assistant-daily",
     );
     expect(hit).toHaveBeenCalledTimes(2);
   });
@@ -134,7 +139,41 @@ describe("assistant limits: per address then global", () => {
       await sharedRateLimitSeries(post(), ASSISTANT_RATE_RULES, {
         secret: "secret",
         hit,
+        today: async () => 1,
       }),
     ).toEqual({ outcome: "unavailable" });
+  });
+
+  it("stops one address at 100 a day, and fails closed when the day cannot be read", async () => {
+    const { sharedRateLimitSeries } = await import("../shared-rate-limit");
+    const { ASSISTANT_RATE_RULES } =
+      await import("@/lib/assistant/assistant-rate");
+    const hit = vi.fn(async () => true);
+    const today = vi.fn(async () => 101);
+    const run = (deps: { today?: () => Promise<number> }) =>
+      sharedRateLimitSeries(
+        post({ "cf-connecting-ip": "8.8.8.8" }),
+        ASSISTANT_RATE_RULES,
+        { secret: "secret", hit, ...deps },
+      );
+    expect(await run({ today })).toMatchObject({
+      outcome: "limited_today",
+      rule: { endpoint: "site-assistant-daily" },
+    });
+    expect(today).toHaveBeenCalledWith(
+      await hmacHex("secret", "8.8.8.8"),
+      "site-assistant-daily",
+    );
+    // The site's shared allowance is not touched.
+    expect(hit).toHaveBeenCalledTimes(2);
+    for (const deps of [{}, { today: () => Promise.reject(new Error("down")) }])
+      expect(await run(deps)).toEqual({ outcome: "unavailable" });
+  });
+
+  it("names every daily rule so that the clean-up job keeps its rows", async () => {
+    const { ASSISTANT_RATE_RULES } =
+      await import("@/lib/assistant/assistant-rate");
+    for (const { endpoint, perDay } of ASSISTANT_RATE_RULES)
+      if (perDay !== undefined) expect(endpoint).toMatch(/-daily$/);
   });
 });

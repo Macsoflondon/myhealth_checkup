@@ -48,7 +48,7 @@ export interface ClaudeToolCall {
 }
 
 export interface ClaudeTurn {
-  /** Every block as it came. A tool's answer must follow it unchanged. */
+  /** Every block with something in it, as it came. A tool's answer follows it. */
   content: ClaudeBlock[];
   /** Empty when the reply is finished. */
   toolCalls: ClaudeToolCall[];
@@ -317,7 +317,13 @@ export async function openClaudeTurn(
       stopReason === "model_context_window_exceeded"
     )
       return fail("truncated");
-    const content = blocks.filter(Boolean);
+    // Claude can open a text block and write nothing in it. The API refuses
+    // such a block when it comes back in the next request.
+    const content = blocks.filter(
+      (block) =>
+        Boolean(block) &&
+        !(block.type === "text" && textOf(block["text"]).trim() === ""),
+    );
     const toolCalls =
       stopReason === "tool_use" ? readToolCalls(content, inputs) : [];
     if (stopReason !== "end_turn" && toolCalls.length === 0)

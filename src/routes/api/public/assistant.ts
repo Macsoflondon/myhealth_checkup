@@ -55,6 +55,8 @@ const UNAVAILABLE =
   "The assistant is not available just now. You can search every test on the compare page.";
 const DAY_FULL =
   "The assistant has reached its limit for today. You can search every test on the compare page.";
+const YOUR_DAY_FULL =
+  "You have reached today's limit for the assistant. You can search every test on the compare page.";
 const SUPPORT_NOTE =
   "I have not looked for any tests, because talking to someone matters more right now. You can come back to this chat at any time.";
 
@@ -80,10 +82,11 @@ const json = (
 const readCatalogue = catalogueReader<ListedTest>(SEARCH_COLUMNS);
 
 async function handle(request: Request): Promise<Response> {
-  // Public by design: 10 a minute and 30 an hour per address, 300 an hour in
-  // total. Fails closed, because every request that passes spends credits.
+  // Public by design: 10 a minute, 30 an hour and 100 a day per address, 300 an
+  // hour in total. Fails closed, because every request that passes spends credits.
   const rate = await sharedRateLimitSeries(request, ASSISTANT_RATE_RULES);
   if (rate.outcome === "unavailable") return json(503, BUSY);
+  if (rate.outcome === "limited_today") return json(429, YOUR_DAY_FULL);
   if (rate.outcome === "limited") {
     const windowSeconds = rate.rule.windowSeconds ?? 60;
     return json(

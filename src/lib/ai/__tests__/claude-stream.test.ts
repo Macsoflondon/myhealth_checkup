@@ -175,6 +175,29 @@ describe("openClaudeTurn", () => {
     });
   });
 
+  it("drops a text block with nothing in it, which the next request would refuse", async () => {
+    const { result } = await run(() =>
+      streamed([
+        opening,
+        start(0, { type: "thinking", thinking: "", signature: "" }),
+        delta(0, { type: "signature_delta", signature: "sig" }),
+        start(1, { type: "text", text: "" }),
+        start(2, {
+          type: "tool_use",
+          id: "tool_1",
+          name: "search_tests",
+          input: {},
+        }),
+        delta(2, { type: "input_json_delta", partial_json: "{}" }),
+        ...ending("tool_use"),
+      ]),
+    );
+    expect(result.ok && result.value.content.map(({ type }) => type)).toEqual([
+      "thinking",
+      "tool_use",
+    ]);
+  });
+
   it("keeps a tool request whole, with its thinking, ready to send back", async () => {
     const { result } = await run(() =>
       streamed([
