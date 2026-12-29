@@ -286,12 +286,15 @@ Deno.serve(
       }
     };
 
-    // 1. The shop's own list of products.
+    // 1. The shop's own lists of products. Its "all" page leaves products
+    // out (three of 37 on 29/12/2026), so every section is read as well.
     const listPage = readError
       ? { status: 0, text: "", finalUrl: LML_LIST_URL }
       : await fetchPage(LML_LIST_URL, USER_AGENT);
-    const onSale = lmlProductUrls(listPage.text);
-    if (!readError && onSale.length === 0)
+    const onSaleByHandle = new Map<string, string>();
+    for (const url of lmlProductUrls(listPage.text))
+      onSaleByHandle.set(lmlHandle(url) ?? "", url);
+    if (!readError && onSaleByHandle.size === 0)
       outcome.unread({
         url: LML_LIST_URL,
         message: `the shop's product list could not be read: ${
@@ -359,6 +362,50 @@ Deno.serve(
         message: `${slice.length - reached} of ${slice.length} pages were not read in time`,
       });
 
+    // The sections are read after the listed tests, so a slow shop cannot
+    // keep a listed price from being refreshed.
+    const sectionsOf = new Map<string, ShopSection[]>();
+    if (!readError) {
+      const sectionList = await fetchPage(LML_SECTIONS_URL, USER_AGENT);
+      const sections = lmlSections(sectionList.text);
+      if (sections.length === 0)
+        outcome.unread({
+          url: LML_SECTIONS_URL,
+          message: `the shop's sections could not be read, so a product only a section lists may be missing: ${
+            sectionList.status === 200
+              ? "the page names no sections"
+              : unreadReason(sectionList.status)
+          }`,
+        });
+      for (const [index, section] of sections.entries()) {
+        if (Date.now() >= deadline) {
+          outcome.unread({
+            message: `${sections.length - index} of ${sections.length} shop sections were not read in time`,
+          });
+          break;
+        }
+        const page = await fetchPage(section.url, USER_AGENT);
+        // A section the shop has just removed is an answer, not a failure.
+        if (isGone(page.status)) continue;
+        if (page.status !== 200) {
+          outcome.unread({
+            url: section.url,
+            message: `the shop section ${section.label} could not be read: ${unreadReason(page.status)}`,
+          });
+          continue;
+        }
+        for (const url of lmlProductUrls(page.text)) {
+          const key = lmlHandle(url) ?? "";
+          sectionsOf.set(key, [
+            ...(sectionsOf.get(key) ?? []),
+            { key: section.key, label: section.label },
+          ]);
+          if (!onSaleByHandle.has(key)) onSaleByHandle.set(key, url);
+        }
+      }
+    }
+    const onSale = [...onSaleByHandle.values()];
+
     // 3. Products on sale that no listed test points at.
     const listedHandles = new Set(
       active
@@ -385,27 +432,6 @@ Deno.serve(
           "the change log could not be read, so no test was added or brought back",
       });
     const labFacts = sharedFacts(active, LAB_COLUMNS);
-
-    // The section pages are read only when there is a test to file.
-    let sectionsOf: Map<string, ShopSection[]> | null = null;
-    const sectionsFor = async (handle: string): Promise<ShopSection[]> => {
-      if (!sectionsOf) {
-        sectionsOf = new Map();
-        const list = await fetchPage(LML_SECTIONS_URL, USER_AGENT);
-        for (const section of lmlSections(list.text)) {
-          if (Date.now() >= deadline) break;
-          const page = await fetchPage(section.url, USER_AGENT);
-          for (const url of lmlProductUrls(page.text)) {
-            const key = lmlHandle(url) ?? "";
-            sectionsOf.set(key, [
-              ...(sectionsOf.get(key) ?? []),
-              { key: section.key, label: section.label },
-            ]);
-          }
-        }
-      }
-      return sectionsOf.get(handle) ?? [];
-    };
 
     for (const [index, url] of (canAdd && retired ? unlisted : []).entries()) {
       const handle = lmlHandle(url) ?? "";
@@ -482,7 +508,7 @@ Deno.serve(
         product,
         url,
         product.price,
-        needsSection ? await sectionsFor(handle) : [],
+        needsSection ? (sectionsOf.get(handle) ?? []) : [],
       );
       if (row) {
         const columns: Record<string, unknown> = {
