@@ -39,6 +39,9 @@ create type public.app_role as enum ('admin', 'user');
 create function public.has_role(_user_id uuid, _role public.app_role) returns boolean language sql stable as $$
   select _user_id = '00000000-0000-4000-8000-00000000000a' and _role = 'admin' $$;
 create schema private;
+create schema vault;
+create table vault.secrets (name text primary key);
+insert into vault.secrets values ('service_role_key');
 
 -- Alert delivery. The stub answers as the real function does: it records what
 -- became of the email. stub_mail.mode: sent, refused, silent (no answer) or raise.

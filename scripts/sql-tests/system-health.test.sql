@@ -266,6 +266,15 @@ select public.check_that((select outcome || ' ' || error from public.alert_deliv
 select public.check_that((pg_temp.state('catalogue_copy')).status = 'down', 'and the run still stores what it found');
 update public.stub_mail set mode = 'sent';
 
+-- A preview copy holds no service key: it calls nobody, and still stores its checks.
+delete from vault.secrets where true;
+select count(*) as requests_before from net.requests \gset
+select public.system_health_check();
+select public.check_that((select count(*) from net.requests) = :requests_before and (select count(*) from public.system_health_probes) = 0, 'without the service key no request is made');
+insert into vault.secrets values ('service_role_key');
+select public.system_health_check();
+select public.check_that((select count(*) from net.requests) = :requests_before + 5, 'with it the five probes are back');
+
 -- Checks whose subject is gone.
 insert into public.system_health_state (check_id, label, status) values
   ('cron:security-scan-snapshot-hourly', 'x', 'ok'), ('price_sync:thyrocare', 'x', 'down'), ('plugin:stripe', 'x', 'ok'), ('page:https://old.test/', 'x', 'down');

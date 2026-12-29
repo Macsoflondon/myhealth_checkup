@@ -166,20 +166,26 @@ begin
    where p.probe_id <> 'ai_engine'
      and p.probe_id <> all (select 'site:' || u from unnest(v_sites) u
                             union all select 'page:' || u from unnest(v_pages) u);
-  for v_id, v_url in
-    select 'site:' || u, u from unnest(v_sites) u
-    union all select 'page:' || u, u from unnest(v_pages) u
-  loop
+  -- A preview copy holds no service key. It must not call the live site, so it
+  -- requests nothing. Only the name of the key is read here.
+  if exists (select 1 from vault.secrets k where k.name = 'service_role_key') then
+    for v_id, v_url in
+      select 'site:' || u, u from unnest(v_sites) u
+      union all select 'page:' || u, u from unnest(v_pages) u
+    loop
+      insert into public.system_health_probes (probe_id, request_id, requested_at)
+      values (v_id, net.http_get(url := v_url, headers := v_agent, timeout_milliseconds := 30000), v_now)
+      on conflict (probe_id) do update
+        set request_id = excluded.request_id, requested_at = excluded.requested_at;
+    end loop;
     insert into public.system_health_probes (probe_id, request_id, requested_at)
-    values (v_id, net.http_get(url := v_url, headers := v_agent, timeout_milliseconds := 30000), v_now)
+    values ('ai_engine', net.http_post(url := v_ai_url, body := '{}'::jsonb,
+        headers := v_agent || '{"Content-Type": "application/json"}', timeout_milliseconds := 30000), v_now)
     on conflict (probe_id) do update
       set request_id = excluded.request_id, requested_at = excluded.requested_at;
-  end loop;
-  insert into public.system_health_probes (probe_id, request_id, requested_at)
-  values ('ai_engine', net.http_post(url := v_ai_url, body := '{}'::jsonb,
-      headers := v_agent || '{"Content-Type": "application/json"}', timeout_milliseconds := 30000), v_now)
-  on conflict (probe_id) do update
-    set request_id = excluded.request_id, requested_at = excluded.requested_at;
+  else
+    delete from public.system_health_probes p where p.probe_id is not null;
+  end if;
 
   -- 3. Price sync: every provider that has a sync job needs a run that read
   -- something in the last 13 hours. How each single run went is cron:<job>.
