@@ -149,6 +149,8 @@ async function* writeReply(
   const guard = replyGuard(facts);
   const usage: ClaudeUsage = { inputTokens: 0, outputTokens: 0 };
   let result: ClaudeResult<ClaudeTurn> | null = null;
+  /** False while the visitor can still leave before the reply is complete. */
+  let complete = false;
   let turns = 0;
   let searches = 0;
   let parts = 0;
@@ -245,11 +247,12 @@ async function* writeReply(
       : result.failure === "refused"
         ? REFUSED_NOTE
         : FAILED_NOTE;
+    complete = true;
     if (note) yield* whole(note);
     yield { type: "finish-step" };
     yield { type: "finish" };
   } finally {
-    const last: ClaudeResult<unknown> = result ?? {
+    const last: ClaudeResult<unknown> = (complete ? result : null) ?? {
       ok: false,
       failure: "cancelled",
       message: "The visitor left before the reply was finished.",

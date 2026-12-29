@@ -1,10 +1,21 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
-import type { UIMessageChunk } from "ai";
+import {
+  DefaultChatTransport,
+  readUIMessageStream,
+  type UIMessage,
+  type UIMessageChunk,
+} from "ai";
 import type { RouteOffer } from "@/lib/collection-routes";
 import type { ViewPricing } from "@/lib/viewPricing";
 import { ASSISTANT_INSTRUCTIONS } from "../assistant-prompt";
-import { ADVICE_NOTE, PRICE_NOTE } from "../reply-guard";
-import { FAILED_NOTE, REFUSED_NOTE } from "../reply.server";
+import { claudeAccess } from "../../../../supabase/functions/_shared/claude";
+import { ADVICE_NOTE, noFacts, PRICE_NOTE } from "../reply-guard";
+import {
+  FAILED_NOTE,
+  REFUSED_NOTE,
+  startReply,
+  toStream,
+} from "../reply.server";
 import type { SharedRateSeriesResult } from "@/lib/server/shared-rate-limit";
 
 const mocks = vi.hoisted(() => ({
@@ -495,6 +506,90 @@ describe("site assistant", () => {
       "auto",
       "none",
     ]);
+  });
+
+  it("sends chunks that the site's own chat client accepts", async () => {
+    replies = [
+      searches("ferritin", "Looking."),
+      says("It costs £40.00 with an at-home kit."),
+    ];
+    const { Route } = await import("@/routes/api/public/assistant");
+    const { POST } = (
+      Route.options as unknown as {
+        server: {
+          handlers: { POST: (c: { request: Request }) => Promise<Response> };
+        };
+      }
+    ).server.handlers;
+    const transport = new DefaultChatTransport({
+      api: "https://myhealthcheckup.co.uk/api/public/assistant",
+      fetch: (input, init) =>
+        POST({
+          request: new Request(String(input), {
+            method: "POST",
+            body: init?.body,
+          }),
+        }),
+    });
+    const stream = await transport.sendMessages({
+      chatId: "c",
+      trigger: "submit-message",
+      messageId: undefined,
+      messages: [user("Cheapest ferritin test?") as UIMessage],
+      abortSignal: undefined,
+    });
+    let last: UIMessage | undefined;
+    for await (const message of readUIMessageStream({ stream })) last = message;
+    expect(
+      last?.parts.map((part) =>
+        part.type === "text"
+          ? part.text
+          : part.type === "tool-search_tests"
+            ? (part as { state: string }).state
+            : part.type,
+      ),
+    ).toEqual([
+      "step-start",
+      "Looking.",
+      "output-available",
+      "step-start",
+      "It costs £40.00 with an at-home kit.",
+    ]);
+    expect(last?.metadata).toHaveProperty("historyProof.signature");
+  });
+
+  it("does not count a reply that the visitor left as an answer", async () => {
+    const leaving = new AbortController();
+    const logged: (string | boolean)[] = [];
+    const never = () =>
+      new Response(new ReadableStream({ start: () => undefined }));
+    replies = [searches("ferritin", "Looking.")];
+    const started = await startReply(
+      { messages: [{ role: "user", content: "ferritin" }], facts: noFacts() },
+      {
+        access: claudeAccess("gateway", "k"),
+        search: () => Promise.resolve({ error: "x" }),
+        log: (result) => {
+          logged.push(result.ok || result.failure);
+          return Promise.resolve();
+        },
+        signal: leaving.signal,
+        fetch: (_, init) =>
+          Promise.resolve(replies.shift()?.() ?? never()).then((response) => {
+            init?.signal?.addEventListener("abort", () => {
+              void response.body?.cancel().catch(() => undefined);
+            });
+            return response;
+          }),
+      },
+    );
+    if (!started.ok) throw new Error("not started");
+    const reader = toStream(started.chunks, () => leaving.abort()).getReader();
+    let seen = "";
+    while (!seen.includes("tool-output"))
+      seen += (await reader.read()).value?.type ?? "";
+    await reader.cancel();
+    expect(logged).toEqual(["cancelled"]);
   });
 
   it("keeps its limits on rate, size and shape", async () => {

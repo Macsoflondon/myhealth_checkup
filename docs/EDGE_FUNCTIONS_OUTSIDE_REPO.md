@@ -46,7 +46,7 @@ Deployed automatically when the Part 14 commit reached `main` (27/11/2026 21:16 
 
 ## Retired HTTP 410 stubs
 
-The owner lists these for deletion from the Supabase dashboard's **Edge Functions** area. This change does not delete them or alter cron jobs.
+The owner listed these for deletion from the Supabase dashboard's **Edge Functions** area. None of them was deployed any more on 29/12/2026.
 
 - `debug-env`
 - `debug-db`

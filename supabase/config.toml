@@ -14,6 +14,11 @@ verify_jwt = false
 [functions.ai-human-context]
 verify_jwt = false
 
+# Hidden gap detector: public, like the test finder. It limits each address and
+# the shared daily total itself, so it does not depend on the kind of site key.
+[functions.hidden-gap-detector]
+verify_jwt = false
+
 
 # Test Recommendations API
 # Public access - Uses Lovable AI to recommend best tests from comparison
