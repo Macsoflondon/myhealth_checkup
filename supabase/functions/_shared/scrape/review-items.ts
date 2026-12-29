@@ -175,9 +175,15 @@ export class BiomarkerComparison {
       // A page can state more markers than it names ("and the 11 related
       // indices"). That many of ours may go unnamed.
       const unnamed = Math.max(0, (published.count ?? 0) - list.length);
+      // Two names for one marker on either side leave the other list longer.
+      const sameLength =
+        stored.length === list.length &&
+        (difference.onlyProvider.length === 0 ||
+          difference.onlyStored.length === 0);
       if (
-        difference.onlyProvider.length === 0 &&
-        difference.onlyStored.length <= unnamed
+        sameLength ||
+        (difference.onlyProvider.length === 0 &&
+          difference.onlyStored.length <= unnamed)
       ) {
         this.match++;
         return { outcome: "match" };

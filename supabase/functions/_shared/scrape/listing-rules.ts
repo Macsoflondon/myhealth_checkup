@@ -69,7 +69,6 @@ const NOT_A_TEST: ReadonlyArray<[RegExp, string]> = [
   [/gift ?cards?/i, "a gift card"],
   [/\b(?:mri|mrcp|x-?rays?|ultrasound|dexa)\b|\bscans?\b/i, "a scan"],
   [/\bvaccin/i, "a vaccine"],
-  [/\b(?:injections?|infusions?|supplements?|capsules)\b/i, "a treatment"],
   [/\b(?:consultations?|appointments?|microsuction)\b/i, "a service"],
   [/\b(?:ecg|holter)\b/i, "a heart recording"],
   [/\bcourses?\b|\btraining\b/i, "a course"],
@@ -78,15 +77,22 @@ const NOT_A_TEST: ReadonlyArray<[RegExp, string]> = [
     "a payment or subscription",
   ],
   [
-    /\blancets?\b|\btubes?\b|\breplacement\b|\bcollection kit\b/i,
+    /\blancets?\b|\btubes?\b|\breplacement (?:kit|tube)s?\b|\bcollection kit\b/i,
     "a spare part or collection kit",
   ],
   [/\badd-?\s?ons?\b/i, "an add-on to another test"],
 ];
 
+/** A treatment, unless the title is a test for people who take it. */
+const TREATMENT = /\b(?:injections?|infusions?|supplements?|capsules)\b/i;
+
 /** What the title says a product is when it is not a test, or null. */
 export function notATestTitle(title: string): string | null {
-  return NOT_A_TEST.find(([pattern]) => pattern.test(title))?.[1] ?? null;
+  const named = NOT_A_TEST.find(([pattern]) => pattern.test(title))?.[1];
+  if (named) return named;
+  return TREATMENT.test(title) && !/\btests?\b/i.test(title)
+    ? "a treatment"
+    : null;
 }
 
 /**

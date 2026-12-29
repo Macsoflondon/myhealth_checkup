@@ -130,12 +130,12 @@ async function run(
         ),
       ),
   );
-  const runs = database.writes.filter((write) => write.table === "scrape_runs");
+  const [log = {}] = database.tables["scrape_runs"] ?? [];
   return {
     body: (await response.json()) as FakeRow,
     database,
-    log: runs[0]?.body ?? {},
-    metadata: (runs[0]?.body["metadata"] ?? {}) as FakeRow,
+    log,
+    metadata: (log["metadata"] ?? {}) as FakeRow,
     row: (id: string) =>
       database.tables["provider_tests"]?.find((row) => row["id"] === id),
     named: (name: string) =>

@@ -13,6 +13,12 @@
  * Vitamin B12"). Counts are always derived from list length, never stored.
  */
 
+import {
+  collectionColumns,
+  type CollectionColumns,
+  type CollectionRoutes,
+} from "./collection-routes.ts";
+
 const FBC_CORE = [
   "Basophils",
   "Eosinophils",
@@ -43,158 +49,159 @@ const LIPIDS = [
 
 const THYROID = ["Free T3", "Free T4", "Thyroid-Stimulating Hormone"] as const;
 
-export const LOLA_PANEL_BIOMARKERS: Readonly<Record<string, readonly string[]>> =
-  {
-    // Lola's page title says 56 but its marker list names 55. We show the 55
-    // it names and do not invent a 56th.
-    "Vital Check 56": [
-      "Albumin",
-      "Ferritin",
-      "Globulin",
-      "Calcium",
-      "Adjusted Calcium",
-      ...LIPIDS,
-      "HbA1c",
-      ...FBC_CORE,
-      "C-Reactive Protein (CRP)",
-      "Uric Acid",
-      "Creatinine",
-      "eGFR",
-      "Urea",
-      "Alanine Aminotransferase (ALT)",
-      "Alkaline Phosphatase",
-      "Total Bilirubin",
-      "Total Protein",
-      "Creatine Kinase (CK)",
-      "Follicle-Stimulating Hormone",
-      "Luteinising Hormone",
-      "Prolactin",
-      "Oestradiol",
-      "Total Testosterone",
-      "Free Androgen Index (FAI)",
-      "Free Testosterone",
-      "SHBG",
-      "Cortisol",
-      ...THYROID,
-      "Active (bioavailable) Vitamin B12",
-      "Magnesium",
-      "Folate (Vitamin B9)",
-      "Vitamin D (25-OH)",
-      "Gamma GT",
-    ],
-    "Female Hormones Clarity 31": [
-      "Albumin",
-      "Ferritin",
-      "Calcium",
-      "Adjusted Calcium",
-      ...LIPIDS,
-      "HbA1c",
-      "High-Sensitivity CRP",
-      "Follicle-Stimulating Hormone",
-      "Luteinising Hormone",
-      "Prolactin",
-      "Progesterone",
-      "DHEA-Sulphate",
-      "Oestradiol",
-      "Total Testosterone",
-      "Free Androgen Index (FAI)",
-      "Free Testosterone",
-      "SHBG",
-      "Cortisol",
-      ...THYROID,
-      "Active (bioavailable) Vitamin B12",
-      "Magnesium",
-      "Folate (Vitamin B9)",
-      "Vitamin D (25-OH)",
-    ],
-    "Female Active Boost 39": [
-      "Ferritin",
-      "Total Iron-Binding Capacity",
-      "Transferrin",
-      "Transferrin Saturation",
-      "Calcium",
-      "Adjusted Calcium",
-      ...FBC_CORE,
-      "C-Reactive Protein (CRP)",
-      "Creatine Kinase (CK)",
-      "Follicle-Stimulating Hormone",
-      "Luteinising Hormone",
-      "Prolactin",
-      "Progesterone",
-      "Oestradiol",
-      "Total Testosterone",
-      "Free Androgen Index (FAI)",
-      "Free Testosterone",
-      "SHBG",
-      "Cortisol",
-      ...THYROID,
-      "Active (bioavailable) Vitamin B12",
-      "Magnesium",
-      "Vitamin D (25-OH)",
-    ],
-    "Male Hormones Clarity 14": [
-      "Albumin",
-      "Ferritin",
-      "Follicle-Stimulating Hormone",
-      "Luteinising Hormone",
-      "Prolactin",
-      "DHEA-Sulphate",
-      "Total Testosterone",
-      "Free Testosterone",
-      "SHBG",
-      "Cortisol",
-      ...THYROID,
-      "Magnesium",
-    ],
-    "Core Health 45": [
-      "Albumin",
-      "Ferritin",
-      "Globulin",
-      "Calcium",
-      "Adjusted Calcium",
-      ...LIPIDS,
-      "HbA1c",
-      ...FBC_CORE,
-      "C-Reactive Protein (CRP)",
-      "Uric Acid",
-      "Creatinine",
-      "eGFR",
-      "Urea",
-      "Alkaline Phosphatase",
-      "Alanine Aminotransferase (ALT)",
-      "Total Bilirubin",
-      "Total Protein",
-      "Oestradiol",
-      "Total Testosterone",
-      "Free Androgen Index (FAI)",
-      "Free Testosterone",
-      "Active (bioavailable) Vitamin B12",
-      "Magnesium",
-      "Vitamin D (25-OH)",
-      "Gamma GT",
-    ],
-    // Lola's page lists 18 markers; the stored list was missing pH.
-    Urinalysis: [
-      "pH",
-      "Glucose (Urine)",
-      "Ketones (Urine)",
-      "Blood (Haematuria)",
-      "Urobilinogen",
-      "Nitrite",
-      "Specific Gravity",
-      "Colour",
-      "Appearance",
-      "Epithelial Cells",
-      "Casts",
-      "Crystals",
-      "Bacteria",
-      "Chromium",
-      "Copper",
-      "Mercury",
-      "White Blood Cells (Urine)",
-      "Red Blood Cells (Urine)",
-    ],
-  };
+export const LOLA_PANEL_BIOMARKERS: Readonly<
+  Record<string, readonly string[]>
+> = {
+  // Lola's page title says 56 but its marker list names 55. We show the 55
+  // it names and do not invent a 56th.
+  "Vital Check 56": [
+    "Albumin",
+    "Ferritin",
+    "Globulin",
+    "Calcium",
+    "Adjusted Calcium",
+    ...LIPIDS,
+    "HbA1c",
+    ...FBC_CORE,
+    "C-Reactive Protein (CRP)",
+    "Uric Acid",
+    "Creatinine",
+    "eGFR",
+    "Urea",
+    "Alanine Aminotransferase (ALT)",
+    "Alkaline Phosphatase",
+    "Total Bilirubin",
+    "Total Protein",
+    "Creatine Kinase (CK)",
+    "Follicle-Stimulating Hormone",
+    "Luteinising Hormone",
+    "Prolactin",
+    "Oestradiol",
+    "Total Testosterone",
+    "Free Androgen Index (FAI)",
+    "Free Testosterone",
+    "SHBG",
+    "Cortisol",
+    ...THYROID,
+    "Active (bioavailable) Vitamin B12",
+    "Magnesium",
+    "Folate (Vitamin B9)",
+    "Vitamin D (25-OH)",
+    "Gamma GT",
+  ],
+  "Female Hormones Clarity 31": [
+    "Albumin",
+    "Ferritin",
+    "Calcium",
+    "Adjusted Calcium",
+    ...LIPIDS,
+    "HbA1c",
+    "High-Sensitivity CRP",
+    "Follicle-Stimulating Hormone",
+    "Luteinising Hormone",
+    "Prolactin",
+    "Progesterone",
+    "DHEA-Sulphate",
+    "Oestradiol",
+    "Total Testosterone",
+    "Free Androgen Index (FAI)",
+    "Free Testosterone",
+    "SHBG",
+    "Cortisol",
+    ...THYROID,
+    "Active (bioavailable) Vitamin B12",
+    "Magnesium",
+    "Folate (Vitamin B9)",
+    "Vitamin D (25-OH)",
+  ],
+  "Female Active Boost 39": [
+    "Ferritin",
+    "Total Iron-Binding Capacity",
+    "Transferrin",
+    "Transferrin Saturation",
+    "Calcium",
+    "Adjusted Calcium",
+    ...FBC_CORE,
+    "C-Reactive Protein (CRP)",
+    "Creatine Kinase (CK)",
+    "Follicle-Stimulating Hormone",
+    "Luteinising Hormone",
+    "Prolactin",
+    "Progesterone",
+    "Oestradiol",
+    "Total Testosterone",
+    "Free Androgen Index (FAI)",
+    "Free Testosterone",
+    "SHBG",
+    "Cortisol",
+    ...THYROID,
+    "Active (bioavailable) Vitamin B12",
+    "Magnesium",
+    "Vitamin D (25-OH)",
+  ],
+  "Male Hormones Clarity 14": [
+    "Albumin",
+    "Ferritin",
+    "Follicle-Stimulating Hormone",
+    "Luteinising Hormone",
+    "Prolactin",
+    "DHEA-Sulphate",
+    "Total Testosterone",
+    "Free Testosterone",
+    "SHBG",
+    "Cortisol",
+    ...THYROID,
+    "Magnesium",
+  ],
+  "Core Health 45": [
+    "Albumin",
+    "Ferritin",
+    "Globulin",
+    "Calcium",
+    "Adjusted Calcium",
+    ...LIPIDS,
+    "HbA1c",
+    ...FBC_CORE,
+    "C-Reactive Protein (CRP)",
+    "Uric Acid",
+    "Creatinine",
+    "eGFR",
+    "Urea",
+    "Alkaline Phosphatase",
+    "Alanine Aminotransferase (ALT)",
+    "Total Bilirubin",
+    "Total Protein",
+    "Oestradiol",
+    "Total Testosterone",
+    "Free Androgen Index (FAI)",
+    "Free Testosterone",
+    "Active (bioavailable) Vitamin B12",
+    "Magnesium",
+    "Vitamin D (25-OH)",
+    "Gamma GT",
+  ],
+  // Lola's page lists 18 markers; the stored list was missing pH.
+  Urinalysis: [
+    "pH",
+    "Glucose (Urine)",
+    "Ketones (Urine)",
+    "Blood (Haematuria)",
+    "Urobilinogen",
+    "Nitrite",
+    "Specific Gravity",
+    "Colour",
+    "Appearance",
+    "Epithelial Cells",
+    "Casts",
+    "Crystals",
+    "Bacteria",
+    "Chromium",
+    "Copper",
+    "Mercury",
+    "White Blood Cells (Urine)",
+    "Red Blood Cells (Urine)",
+  ],
+};
 
 export const LOLA_DEFAULT_TURNAROUND = "2 working days";
 
@@ -266,9 +273,13 @@ export interface LolaPriceModel {
   total_expected_cost: number;
 }
 
-const CLINIC_VARIANT = /venous draw at a clinic/i;
-const HOME_VISIT_VARIANT = /phlebotomist for a home visit/i;
+// Lola renamed its options in December 2026: "Book a venous draw at a clinic"
+// is now "At a clinic", "Phlebotomist for a Home Visit" is "Home visit". Both
+// wordings are read.
+const CLINIC_VARIANT = /\bat a clinic\b/i;
+const HOME_VISIT_VARIANT = /\bhome visit\b/i;
 const SELF_KIT_VARIANT = /autodraw|finger\s*-?prick/i;
+const SELF_ARRANGED_VARIANT = /arrange your own/i;
 
 const round2 = (n: number): number => Math.round(n * 100) / 100;
 
@@ -312,59 +323,40 @@ export function lolaPriceModel(
   };
 }
 
-const SELF_ARRANGED_VARIANT = /arrange your own/i;
-
-export type LolaFeeType = "self_arranged" | "fixed" | "none";
-
-/** The collection fee columns one product page's variants prove. */
-export interface LolaFeeFields {
-  collection_fee_type: LolaFeeType;
-  /** Cheapest paid blood draw, 0 when no draw is charged, null when none is priced. */
-  collection_fee_amount: number | null;
-  clinic_phlebotomy_cost: number;
-  home_phlebotomy_cost: number;
-}
-
 /**
- * Collection fee fields from a page's collection variants. Null when the
- * page offers a single option, which proves nothing about a draw fee.
- *  - "Arrange your own" offered: self_arranged, amount = cheapest paid draw
- *    (shown as "Free if self-arranged, or from £35").
- *  - otherwise a self-collection kit offered: none, the kit needs no draw.
- *  - otherwise: fixed with the cheapest paid draw, or none when no draw
- *    costs more than the listed price.
+ * The ways to give a sample that a page's options prove, each with what it
+ * adds to the lowest price. Null when the page offers a single option, or
+ * options with names we do not know: neither proves anything about a draw.
  */
-export function lolaFeeFields(
+export function lolaRoutes(
   variants: readonly LolaVariant[],
-): LolaFeeFields | null {
+): CollectionRoutes | null {
   const priced = variants
     .map((v) => ({ title: v.title, price: Number(v.price) }))
     .filter((v) => Number.isFinite(v.price) && v.price > 0);
   if (priced.length < 2) return null;
-  const kit = Math.min(...priced.map((v) => v.price));
-  const clinic = priced.find((v) => CLINIC_VARIANT.test(v.title));
-  const home = priced.find((v) => HOME_VISIT_VARIANT.test(v.title));
-  const clinicFee = clinic ? round2(clinic.price - kit) : 0;
-  const homeFee = home ? round2(home.price - kit) : 0;
-  const paid = [clinicFee, homeFee].filter((fee) => fee > 0);
-  const cheapest = paid.length > 0 ? Math.min(...paid) : null;
-  const costs = {
-    clinic_phlebotomy_cost: clinicFee,
-    home_phlebotomy_cost: homeFee,
-  };
-  if (priced.some((v) => SELF_ARRANGED_VARIANT.test(v.title)))
-    return {
-      collection_fee_type: "self_arranged",
-      collection_fee_amount: cheapest,
-      ...costs,
-    };
-  if (priced.some((v) => SELF_KIT_VARIANT.test(v.title)) || cheapest === null)
-    return { collection_fee_type: "none", collection_fee_amount: 0, ...costs };
-  return {
-    collection_fee_type: "fixed",
-    collection_fee_amount: cheapest,
-    ...costs,
-  };
+  const lowest = Math.min(...priced.map((v) => v.price));
+  const routes: CollectionRoutes = {};
+  for (const [route, title] of [
+    ["kit", SELF_KIT_VARIANT],
+    ["own", SELF_ARRANGED_VARIANT],
+    ["clinic", CLINIC_VARIANT],
+    ["nurse", HOME_VISIT_VARIANT],
+  ] as const) {
+    const prices = priced
+      .filter((v) => title.test(v.title))
+      .map((v) => v.price);
+    if (prices.length > 0) routes[route] = round2(Math.min(...prices) - lowest);
+  }
+  return Object.keys(routes).length > 0 ? routes : null;
+}
+
+/** The collection columns one product page's options prove, or null. */
+export function lolaCollectionColumns(
+  variants: readonly LolaVariant[],
+): CollectionColumns | null {
+  const routes = lolaRoutes(variants);
+  return routes ? collectionColumns(routes) : null;
 }
 
 /** True when the model carries variant-derived collection flags. */
@@ -479,71 +471,107 @@ export function lolaSampleType(model: LolaPriceModel): string | null {
 export const LOLA_VARIANT_SNAPSHOT: Readonly<
   Record<string, { testName: string; variants: readonly LolaVariant[] }>
 > = {
-  "peak-insights": { testName: "Peak Insights 70", variants: [
-    { title: "Phlebotomist for a Home Visit", price: 235 },
-    { title: "Book a venous draw at a clinic", price: 235 },
-    { title: "Arrange your own Phlebotomist", price: 200 },
-  ] },
-  "vital-check": { testName: "Vital Check 56", variants: [
-    { title: "Phlebotomist for a Home Visit", price: 190 },
-    { title: "Book a venous draw at a clinic", price: 190 },
-    { title: "Arrange your own Phlebotomist", price: 155 },
-  ] },
-  "core-health": { testName: "Core Health 45", variants: [
-    { title: "Phlebotomist for a Home Visit", price: 160 },
-    { title: "Book a venous draw at a clinic", price: 160 },
-    { title: "Arrange your own Phlebotomist", price: 125 },
-  ] },
-  "female-hormones-clarity": { testName: "Female Hormones Clarity 31", variants: [
-    { title: "Phlebotomist for a Home Visit", price: 155 },
-    { title: "Book a venous draw at a clinic", price: 155 },
-    { title: "Arrange your own Phlebotomist", price: 120 },
-  ] },
-  "female-active-boost": { testName: "Female Active Boost 39", variants: [
-    { title: "Phlebotomist for a Home Visit", price: 180 },
-    { title: "Book a venous draw at a clinic", price: 180 },
-    { title: "Arrange your own Phlebotomist", price: 145 },
-  ] },
-  "male-active-boost": { testName: "Male Active Boost 36", variants: [
-    { title: "Phlebotomist for a Home Visit", price: 175 },
-    { title: "Book a venous draw at a clinic", price: 175 },
-    { title: "Arrange your own Phlebotomist", price: 140 },
-  ] },
-  "male-hormones-clarity": { testName: "Male Hormones Clarity 14", variants: [
-    { title: "Autodraw device (upper arm)", price: 110 },
-    { title: "Phlebotomist for a Home Visit", price: 145 },
-    { title: "Book a venous draw at a clinic", price: 145 },
-  ] },
-  "cardiovascular-health": { testName: "Cardiovascular Health", variants: [
-    { title: "Autodraw device (upper arm)", price: 83 },
-    { title: "Fingerprick", price: 83 },
-    { title: "Phlebotomist for a Home Visit", price: 118 },
-    { title: "Book a venous draw at a clinic", price: 118 },
-  ] },
-  "liver-kidney-function": { testName: "Liver & Kidney Function", variants: [
-    { title: "Autodraw device (upper arm)", price: 81 },
-    { title: "Fingerprick", price: 81 },
-    { title: "Phlebotomist for a Home Visit", price: 116 },
-    { title: "Book a venous draw at a clinic", price: 116 },
-  ] },
-  "thyroid-hormonal-function": { testName: "Thyroid & Hormonal Function", variants: [
-    { title: "Autodraw device (upper arm)", price: 119 },
-    { title: "Fingerprick", price: 119 },
-    { title: "Phlebotomist for a Home Visit", price: 154 },
-    { title: "Book a venous draw at a clinic", price: 154 },
-  ] },
-  "blood-health": { testName: "Blood Health 6", variants: [
-    { title: "Autodraw device (upper arm)", price: 89 },
-    { title: "Fingerprick", price: 89 },
-    { title: "Phlebotomist for a Home Visit", price: 124 },
-    { title: "Book a venous draw at a clinic", price: 124 },
-  ] },
-  "female-hormones-7": { testName: "Female Hormones 7", variants: [
-    { title: "Autodraw device (upper arm)", price: 95 },
-    { title: "Fingerprick", price: 95 },
-    { title: "Phlebotomist for a Home Visit", price: 130 },
-    { title: "Book a venous draw at a clinic", price: 130 },
-  ] },
+  "peak-insights": {
+    testName: "Peak Insights 70",
+    variants: [
+      { title: "Phlebotomist for a Home Visit", price: 235 },
+      { title: "Book a venous draw at a clinic", price: 235 },
+      { title: "Arrange your own Phlebotomist", price: 200 },
+    ],
+  },
+  "vital-check": {
+    testName: "Vital Check 56",
+    variants: [
+      { title: "Phlebotomist for a Home Visit", price: 190 },
+      { title: "Book a venous draw at a clinic", price: 190 },
+      { title: "Arrange your own Phlebotomist", price: 155 },
+    ],
+  },
+  "core-health": {
+    testName: "Core Health 45",
+    variants: [
+      { title: "Phlebotomist for a Home Visit", price: 160 },
+      { title: "Book a venous draw at a clinic", price: 160 },
+      { title: "Arrange your own Phlebotomist", price: 125 },
+    ],
+  },
+  "female-hormones-clarity": {
+    testName: "Female Hormones Clarity 31",
+    variants: [
+      { title: "Phlebotomist for a Home Visit", price: 155 },
+      { title: "Book a venous draw at a clinic", price: 155 },
+      { title: "Arrange your own Phlebotomist", price: 120 },
+    ],
+  },
+  "female-active-boost": {
+    testName: "Female Active Boost 39",
+    variants: [
+      { title: "Phlebotomist for a Home Visit", price: 180 },
+      { title: "Book a venous draw at a clinic", price: 180 },
+      { title: "Arrange your own Phlebotomist", price: 145 },
+    ],
+  },
+  "male-active-boost": {
+    testName: "Male Active Boost 36",
+    variants: [
+      { title: "Phlebotomist for a Home Visit", price: 175 },
+      { title: "Book a venous draw at a clinic", price: 175 },
+      { title: "Arrange your own Phlebotomist", price: 140 },
+    ],
+  },
+  "male-hormones-clarity": {
+    testName: "Male Hormones Clarity 14",
+    variants: [
+      { title: "Autodraw device (upper arm)", price: 110 },
+      { title: "Phlebotomist for a Home Visit", price: 145 },
+      { title: "Book a venous draw at a clinic", price: 145 },
+    ],
+  },
+  "cardiovascular-health": {
+    testName: "Cardiovascular Health",
+    variants: [
+      { title: "Autodraw device (upper arm)", price: 83 },
+      { title: "Fingerprick", price: 83 },
+      { title: "Phlebotomist for a Home Visit", price: 118 },
+      { title: "Book a venous draw at a clinic", price: 118 },
+    ],
+  },
+  "liver-kidney-function": {
+    testName: "Liver & Kidney Function",
+    variants: [
+      { title: "Autodraw device (upper arm)", price: 81 },
+      { title: "Fingerprick", price: 81 },
+      { title: "Phlebotomist for a Home Visit", price: 116 },
+      { title: "Book a venous draw at a clinic", price: 116 },
+    ],
+  },
+  "thyroid-hormonal-function": {
+    testName: "Thyroid & Hormonal Function",
+    variants: [
+      { title: "Autodraw device (upper arm)", price: 119 },
+      { title: "Fingerprick", price: 119 },
+      { title: "Phlebotomist for a Home Visit", price: 154 },
+      { title: "Book a venous draw at a clinic", price: 154 },
+    ],
+  },
+  "blood-health": {
+    testName: "Blood Health 6",
+    variants: [
+      { title: "Autodraw device (upper arm)", price: 89 },
+      { title: "Fingerprick", price: 89 },
+      { title: "Phlebotomist for a Home Visit", price: 124 },
+      { title: "Book a venous draw at a clinic", price: 124 },
+    ],
+  },
+  "female-hormones-7": {
+    testName: "Female Hormones 7",
+    variants: [
+      { title: "Autodraw device (upper arm)", price: 95 },
+      { title: "Fingerprick", price: 95 },
+      { title: "Phlebotomist for a Home Visit", price: 130 },
+      { title: "Book a venous draw at a clinic", price: 130 },
+    ],
+  },
 };
 
 const sqlText = (s: string): string => `'${s.replace(/'/g, "''")}'`;

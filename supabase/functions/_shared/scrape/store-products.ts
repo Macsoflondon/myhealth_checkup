@@ -1,7 +1,7 @@
-// Reads one product of the Goodbody Clinic or London Health Company store
-// feed: whether it is a test we list, its price and options, and what its
-// description states. The description in the feed is the same text as the
-// product page.
+// Reads one product of a provider's Shopify store feed: whether it is a test
+// we list, its price and options, and what the feed states about it. For
+// Goodbody Clinic and London Health Company the feed carries the whole product
+// page; Medichecks states its facts in tags; Clinilabs states very little.
 //
 // Nothing is guessed. What a page does not state stays null, and the listing
 // then says so.
@@ -16,6 +16,7 @@ import { notATestTitle, sectionKey } from "./listing-rules.ts";
 import type { ShopSection } from "./listing-row.ts";
 import { parseLondonHealthMarkers } from "./london-health-markers.ts";
 import {
+  clinilabsSingleMarker,
   goodbodyFact,
   goodbodyPublished,
   type MeasurementType,
@@ -60,10 +61,20 @@ export interface StoreTest {
   /** The shop sections the provider files the test under. */
   sections: ShopSection[];
   imageUrl: string | null;
+  /** Columns only this store writes, given how many markers our list holds. */
+  extra?: (listed: number) => Record<string, unknown>;
 }
 
 export interface StoreRules {
   domain: string;
+  /** The feed carries the whole page, so a list it lacks is not published. */
+  pageInFeed: boolean;
+  /** Keep a price history row for every run, not only when a price moves. */
+  snapshots: boolean;
+  /** What holds for every test this provider sells, for a new listing. */
+  newListingDefaults?: Record<string, unknown>;
+  /** True when a test lacks what the feed normally states about each one. */
+  lacksDetails?(product: StoreProduct): boolean;
   /** What the product is when it is not a test we list, or null. */
   notATest(product: StoreProduct): string | null;
   /** `storedCount` is the biomarker count we hold, when we hold one. */
@@ -154,6 +165,8 @@ function goodbodyKitSample(text: string): string | null {
 
 const goodbody: StoreRules = {
   domain: GOODBODY,
+  pageInFeed: true,
+  snapshots: false,
   notATest(product) {
     const named = notATestTitle(product.title);
     if (named) return named;
@@ -207,6 +220,8 @@ const LONDON_HEALTH_TEST_TYPE = "blood testing kit";
 
 const londonHealth: StoreRules = {
   domain: LONDON_HEALTH,
+  pageInFeed: true,
+  snapshots: false,
   notATest(product) {
     const named = notATestTitle(product.title);
     if (named) return named;
@@ -233,7 +248,171 @@ const londonHealth: StoreRules = {
   },
 };
 
+// ---------------------------------------------------------------------------
+// Medichecks: one price a test. Tags state how the sample is taken, how many
+// biomarkers there are and how long results take.
+// ---------------------------------------------------------------------------
+
+const MEDICHECKS = "https://www.medichecks.com";
+/** Medichecks charges these for a draw it arranges (checked 29/12/2026). */
+const MEDICHECKS_CLINIC_FEE = 35;
+const MEDICHECKS_NURSE_FEE = 59;
+const MEDICHECKS_SAMPLES: ReadonlyArray<[string, string]> = [
+  ["info_sample_blood", "Blood"],
+  ["info_sample_urine", "Urine"],
+  ["info_sample_stool", "Stool"],
+  ["info_sample_saliva", "Saliva"],
+  ["info_sample_swab", "Swab"],
+];
+
+const loweredTags = (product: StoreProduct): string[] =>
+  tagList(product.tags).map((tag) => tag.toLowerCase());
+
+function medichecksRoutes(tags: readonly string[]): CollectionRoutes {
+  const routes: CollectionRoutes = {};
+  // "saliva" is the tag on both kits that take no blood, saliva and stool.
+  if (
+    tags.includes("collection_method_blood_delivery") ||
+    tags.includes("collection_method_saliva")
+  )
+    routes.kit = 0;
+  if (tags.includes("collection_method_blood_pro")) routes.own = 0;
+  if (tags.includes("collection_method_blood_in-store"))
+    routes.clinic = MEDICHECKS_CLINIC_FEE;
+  if (tags.includes("collection_method_blood_nurse-visit"))
+    routes.nurse = MEDICHECKS_NURSE_FEE;
+  return routes;
+}
+
+const medichecks: StoreRules = {
+  domain: MEDICHECKS,
+  pageInFeed: false,
+  snapshots: true,
+  notATest(product) {
+    const type = (product.product_type ?? "").trim();
+    return type.toLowerCase() === "tests"
+      ? notATestTitle(product.title)
+      : `product type "${type || "not stated"}", not a test`;
+  },
+  lacksDetails: (product) =>
+    Object.keys(medichecksRoutes(loweredTags(product))).length === 0,
+  read(product) {
+    const { text: _text, ...shared } = common(product, MEDICHECKS);
+    const tags = loweredTags(product);
+    const numberAfter = (prefix: string): number | null => {
+      const tag = tags.find((candidate) => candidate.startsWith(prefix));
+      const value = Number.parseInt(tag?.slice(prefix.length) ?? "", 10);
+      return Number.isFinite(value) && value > 0 ? value : null;
+    };
+    const count = numberAfter("info_biomarkers_");
+    const days = numberAfter("info_results_");
+    const routes = medichecksRoutes(tags);
+    const free = routes.kit !== undefined || routes.own !== undefined;
+    return {
+      ...shared,
+      routes,
+      sample:
+        MEDICHECKS_SAMPLES.find(([tag]) =>
+          tags.some((candidate) => candidate.includes(tag)),
+        )?.[1] ?? null,
+      turnaround:
+        days === null ? null : `Results in ${days} working days (estimated)`,
+      markers: {
+        list: null,
+        count,
+        reason:
+          count === null
+            ? "the feed states no number of biomarkers"
+            : "the feed states a number only",
+      },
+      measures: "biomarkers",
+      reviewed: true,
+      sections: sectionsNamed([(product.product_type ?? "").trim()]),
+      extra: (listed) => ({
+        gp_review_included: true,
+        // The stored count follows our list. The feed's number is used only
+        // while we hold no list.
+        ...(listed > 0
+          ? { biomarker_count: listed }
+          : count === null
+            ? {}
+            : { biomarker_count: count }),
+        // Tags that name no route prove nothing, so nothing is written.
+        ...(Object.keys(routes).length === 0
+          ? {}
+          : {
+              phlebotomy_included: free,
+              collection_fee: free
+                ? 0
+                : Math.min(
+                    ...[routes.clinic, routes.nurse].filter(
+                      (fee): fee is number => fee !== undefined,
+                    ),
+                  ),
+            }),
+      }),
+    };
+  },
+};
+
+// ---------------------------------------------------------------------------
+// Clinilabs: blood drawn at its clinic, for a fee the feed does not attach to
+// a test. The fee is a provider rule in the database.
+// ---------------------------------------------------------------------------
+
+const CLINILABS = "https://www.clinilabs.co.uk";
+
+const clinilabs: StoreRules = {
+  domain: CLINILABS,
+  pageInFeed: false,
+  snapshots: true,
+  newListingDefaults: {
+    home_kit_available: false,
+    clinic_visit_available: true,
+    home_phlebotomy_option: false,
+  },
+  notATest(product) {
+    const named = notATestTitle(product.title);
+    if (named) return named;
+    const type = (product.product_type ?? "").trim();
+    if (
+      /^(?:gift ?card|service)$/i.test(type) ||
+      loweredTags(product).includes("giftcard") ||
+      /\bphlebotomy\b|\bvenous draw\b/i.test(product.title)
+    )
+      return `product type "${type || "not stated"}", not a test`;
+    return null;
+  },
+  read(product, names, storedCount = null) {
+    const { text: _text, ...shared } = common(product, CLINILABS);
+    // Clinilabs also calls a few panels "Single Marker". Where we hold more
+    // than one marker, its title counts as the marker only when it names one.
+    const title = clinilabsSingleMarker(product);
+    const single =
+      title && ((storedCount ?? 0) <= 1 || names?.resolve(title))
+        ? title
+        : null;
+    return {
+      ...shared,
+      routes: {},
+      sample: null,
+      turnaround: null,
+      markers: single
+        ? { list: [single], count: 1, reason: "" }
+        : {
+            list: null,
+            count: null,
+            reason: "the feed does not itemise what is measured",
+          },
+      measures: "biomarkers",
+      sections: sectionsNamed([(product.product_type ?? "").trim()]),
+    };
+  },
+};
+
 export const STORES: Readonly<Record<string, StoreRules>> = {
   "goodbody-clinic": goodbody,
   "london-health-company": londonHealth,
+  medichecks,
+  clinilabs,
 };

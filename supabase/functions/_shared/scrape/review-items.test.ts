@@ -189,3 +189,58 @@ Deno.test(
     assertStringIncludes(item?.message ?? "", "and 294 more");
   },
 );
+
+Deno.test(
+  "a page that names only part of its markers, or one marker twice, is no difference",
+  () => {
+    const names = new BiomarkerNames(
+      ["Iron", "Ferritin", "Haemoglobin", "Platelets"].map((name, index) => ({
+        id: `m${index}`,
+        name,
+        abbreviation: null,
+        synonyms: name === "Iron" ? ["Serum iron"] : [],
+        status: "active",
+        canonical_id: null,
+      })),
+    );
+    const outcome = (
+      stored: string[],
+      list: string[],
+      count: number | null,
+    ) => {
+      const review = new ReviewItems();
+      const check = new BiomarkerComparison(review, names);
+      const result = check.compare(
+        { id: "t", test_name: "T", url: null, biomarkers_list: stored },
+        { list, count, reason: "" },
+      ).outcome;
+      return [result, review.metadata().review_items[0]?.message];
+    };
+    // "Iron, ferritin and the 2 related indices": the other two go unnamed.
+    assertEquals(
+      outcome(
+        ["Iron", "Ferritin", "Haemoglobin", "Platelets"],
+        ["Iron", "Ferritin"],
+        4,
+      )[0],
+      "match",
+    );
+    assertEquals(
+      outcome(["Iron", "Haemoglobin", "Platelets"], ["Iron", "Ferritin"], 4),
+      [
+        "differ",
+        "Our list has 3 biomarkers, the provider states 4 and names 2. Only ours: Haemoglobin, Platelets. Only theirs: Ferritin.",
+      ],
+    );
+    // The provider writes iron twice, so nothing of ours is wrong.
+    assertEquals(
+      outcome(["Iron", "Ferritin"], ["Iron", "Serum iron"], 2)[0],
+      "match",
+    );
+    // One name each side, and the library knows neither or only ours.
+    assertEquals(
+      outcome(["Iron"], ["The iron in a venous sample"], null)[0],
+      "unreadable",
+    );
+  },
+);

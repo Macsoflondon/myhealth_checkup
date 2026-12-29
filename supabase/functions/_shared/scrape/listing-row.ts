@@ -99,6 +99,15 @@ export function refreshedColumns(
 const isBlood = (sample: string | null): boolean =>
   sample === null || /blood|venous|finger|capillary/i.test(sample);
 
+/** Without these the table's defaults would claim a home kit. */
+const NO_ROUTE_STATED = {
+  home_kit_available: null,
+  clinic_visit_available: null,
+  home_phlebotomy_option: null,
+  clinic_phlebotomy_cost: null,
+  home_phlebotomy_cost: null,
+};
+
 /** A complete row for a test the catalogue does not hold yet. */
 export function newListing(
   providerId: string,
@@ -109,18 +118,23 @@ export function newListing(
   const { list, count } = facts.markers;
   const refreshed = refreshedColumns(facts, {}, stamp);
   const timed = "turnaround_days_text" in refreshed;
+  const routed = "collection_fee_type" in refreshed;
   const [section] = facts.sections;
   return {
     provider_id: providerId,
     provider_test_id: facts.handle,
     test_name: facts.name,
+    ...(routed ? { policy_source_url: facts.url } : NO_ROUTE_STATED),
     ...refreshed,
-    policy_source_url: facts.url,
     url_verified: true,
     url_verified_at: stamp,
     sample_type: facts.sample,
     collection_method: collectionMethod(facts.routes, facts.sample),
-    test_type: isBlood(facts.sample) ? "Blood" : "Home test kit",
+    test_type: isBlood(facts.sample)
+      ? "Blood"
+      : facts.routes.kit === undefined
+        ? null
+        : "Home test kit",
     measurement_type: facts.measures,
     biomarkers_list: list ? [...list] : null,
     biomarker_count: count ?? list?.length ?? null,

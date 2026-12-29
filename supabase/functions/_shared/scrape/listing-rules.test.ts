@@ -3,6 +3,7 @@ import {
   automaticallyRetired,
   notATestTitle,
   sameNameKey,
+  sectionKey,
   sharedFacts,
 } from "./listing-rules.ts";
 
@@ -63,6 +64,8 @@ Deno.test("titles that are not tests are named, and tests are not", () => {
     "Subscription - Cancellation Balance",
     "Iron Test Add-on",
     "Phlebotomy Training Course",
+    "Replacement kit",
+    "Pharmacogenomics (PGx) Test with Consultation",
   ])
     assertEquals(typeof notATestTitle(title), "string", title);
   for (const title of [
@@ -72,6 +75,10 @@ Deno.test("titles that are not tests are named, and tests are not", () => {
     "HPV Cervical Cancer Screening Home Test",
     "Blood Count Test Kit – At-Home Haemoglobin, Red & White Cells, Platelets",
     "Stool Test",
+    // Tests named after a treatment. All three are listed today.
+    "TRT (Testosterone Replacement Therapy) Blood Test",
+    "Weight Loss Injection (GLP-1) Monitoring Blood Test",
+    "Accutane (Isotretinoin) Treatment Blood Test",
   ])
     assertEquals(notATestTitle(title), null, title);
 });
@@ -92,3 +99,8 @@ Deno.test(
     assertEquals(sharedFacts([], ["a"]), {});
   },
 );
+
+Deno.test("a section key is the one the database derives", () => {
+  assertEquals(sectionKey("Men's Health & Vitamins"), "men-s-health-vitamins");
+  assertEquals(sectionKey(" Cancer "), "cancer");
+});
