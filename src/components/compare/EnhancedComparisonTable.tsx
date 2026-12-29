@@ -20,9 +20,14 @@ import type { ComparisonResult, EnhancedTestData } from "@/types/comparison";
 import {
   COLLECTION_METHOD_LABELS,
   formatPrice,
-  formatCollectionFee,
   formatClinicalReview,
 } from "@/lib/comparisonFormat";
+import {
+  otherRoutes,
+  priceHeadline,
+  routePriceText,
+  type PricedTest,
+} from "@/lib/collection-routes";
 import { getTestDetailUrl } from "@/utils/providerRoutes";
 import { TestCardImage } from "@/components/tests/test-card-image";
 
@@ -31,6 +36,12 @@ interface EnhancedComparisonTableProps {
   onRemoveTest: (testId: string) => void;
   onBookTest: (test: EnhancedTestData) => void;
 }
+
+const priced = (test: EnhancedTestData): PricedTest => ({
+  price: test.basePrice,
+  is_addon: test.is_addon,
+  collection_routes: test.collection_routes,
+});
 
 const Dash = () => <span className="text-muted-foreground">—</span>;
 
@@ -49,7 +60,7 @@ export function EnhancedComparisonTable({
           key="value"
           className="bg-green-500/20 text-green-700 border-green-500/30"
         >
-          <TrendingDown className="w-3 h-3 mr-1" /> Best Value
+          <TrendingDown className="w-3 h-3 mr-1" /> Lowest price with collection
         </Badge>,
       );
     }
@@ -117,8 +128,11 @@ export function EnhancedComparisonTable({
                 </CardTitle>
                 <p className="text-sm text-muted-foreground">{test.provider}</p>
                 <div className="text-xl font-bold text-[#e70d69] mt-1">
-                  {formatPrice(test.basePrice)}
+                  {priceHeadline(priced(test)).text}
                 </div>
+                <p className="text-xs font-medium">
+                  {priceHeadline(priced(test)).label}
+                </p>
                 <div className="flex flex-wrap gap-1 mt-2">
                   {getBadges(test)}
                 </div>
@@ -187,50 +201,51 @@ export function EnhancedComparisonTable({
             ))}
           </div>
 
-          {/* 4. Additional collection fees */}
+          {/* 4. Test price on its own */}
           <div className="grid gap-4 items-center" style={gridCols}>
             <div className="p-4 text-sm font-medium flex items-center gap-2">
               <Wallet className="w-4 h-4 text-muted-foreground" />
-              Additional collection fees
+              Test price
             </div>
-            {tests.map((test) => {
-              const fee = formatCollectionFee(
-                test.collectionFeeType,
-                test.collectionFeeAmount,
-              );
-              return (
-                <div key={test.id} className="p-4 text-center">
-                  {fee.isFree ? (
-                    <span className="text-green-700 inline-flex items-center gap-1">
-                      <Check className="w-4 h-4" /> {fee.label}
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center px-2 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-medium">
-                      {fee.label}
-                    </span>
-                  )}
-                </div>
-              );
-            })}
+            {tests.map((test) => (
+              <div key={test.id} className="p-4 text-center">
+                {formatPrice(test.basePrice)}
+              </div>
+            ))}
           </div>
 
-          {/* 5. Total expected cost — flagship row */}
+          {/* 5. Whole price of each way to give the sample */}
           <div
-            className="grid gap-4 items-center bg-primary/5 rounded-lg"
+            className="grid gap-4 items-start bg-primary/5 rounded-lg"
             style={gridCols}
           >
             <div className="p-4 text-sm font-bold flex items-center gap-2">
               <Calculator className="w-4 h-4" />
-              Total expected cost
+              Price by collection route
             </div>
-            {tests.map((test) => (
-              <div
-                key={test.id}
-                className={`p-4 text-center text-xl font-bold ${test.id === bestValue ? "text-green-600" : "text-foreground"}`}
-              >
-                {formatPrice(test.totalExpectedCost)}
-              </div>
-            ))}
+            {tests.map((test) => {
+              const headline = priceHeadline(priced(test));
+              return (
+                <div key={test.id} className="p-4 text-center text-sm">
+                  <span
+                    className={`block text-xl font-bold ${test.id === bestValue ? "text-green-700" : "text-foreground"}`}
+                  >
+                    {headline.text}
+                  </span>
+                  <span className="block font-medium">{headline.label}</span>
+                  {headline.note && (
+                    <span className="block text-xs text-muted-foreground">
+                      {headline.note}
+                    </span>
+                  )}
+                  {otherRoutes(priced(test)).map((offer) => (
+                    <span key={offer.route} className="mt-1 block">
+                      <strong>{routePriceText(offer)}</strong> {offer.label}
+                    </span>
+                  ))}
+                </div>
+              );
+            })}
           </div>
 
           {/* 6. Clinical review */}

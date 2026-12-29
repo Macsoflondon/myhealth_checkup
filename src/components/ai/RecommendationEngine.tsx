@@ -21,11 +21,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { logger } from "@/lib/logger";
 import { analytics } from "@/lib/analytics";
-import {
-  UniversalTestCard,
-  type UniversalTestData,
-} from "@/components/cards/UniversalTestCard";
+import { UniversalTestCard } from "@/components/cards/UniversalTestCard";
 import { useResolvedRecommendations } from "@/hooks/queries/useResolvedRecommendations";
+import { priceHeadline } from "@/lib/collection-routes";
 import { PERSONAL_HEALTH_RECORDS_ENABLED } from "@/lib/personal-health-records";
 
 interface QueryHistoryItem {
@@ -140,7 +138,7 @@ const ResolvedRecommendationList = ({
                 {rec.confidence}% match
               </span>
             </div>
-            <UniversalTestCard test={test as unknown as UniversalTestData} />
+            <UniversalTestCard test={test} />
             {rec.reason && (
               <p className="text-xs text-[#081129]/70 px-1 leading-relaxed border-l-2 border-[#22c0d4]/50 pl-2">
                 <span className="font-semibold text-[#081129]">Why:</span>{" "}
@@ -160,9 +158,13 @@ export const RecommendationResults = ({
 }: {
   result: AIAnalysisResult;
 }) => {
-  const prices = result.recommendedTests
-    .map((rec) => rec.price)
-    .filter((p): p is number => typeof p === "number" && p > 0);
+  // The prices the cards below show, not the ones the suggestion carried.
+  const { data: resolved } = useResolvedRecommendations(
+    result.recommendedTests,
+  );
+  const prices = (resolved ?? [])
+    .map((test) => (test ? priceHeadline(test).amount : null))
+    .filter((p): p is number => p != null);
   const lowest = prices.length > 0 ? Math.min(...prices) : null;
 
   return (
@@ -184,13 +186,13 @@ export const RecommendationResults = ({
           </p>
           <p className="text-white/78 text-sm mt-1">
             {lowest !== null
-              ? `Individual prices from £${lowest.toFixed(0)}`
+              ? `Individual prices from £${lowest.toFixed(2)}`
               : "Individual prices shown per test"}
           </p>
           <p className="text-white/60 text-xs mt-2 max-w-md mx-auto">
             These are suggestions, not a basket. Your expected cost is confirmed
-            once you choose a test and any options such as a GP report or home
-            phlebotomy.
+            once you choose a test, a way to give your sample and any extras
+            such as a GP report.
           </p>
         </div>
       )}

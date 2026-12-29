@@ -7,6 +7,7 @@ import {
   PROVIDER_NAMES,
 } from "@/constants/providers";
 import { buildTestHead, notFoundHead } from "@/lib/seo/route-head";
+import { priceHeadline } from "@/lib/collection-routes";
 import { fetchTestSeoSummary } from "@/lib/seo/test-seo.functions";
 import type { PricedTestData } from "@/utils/testSlugLookup";
 
@@ -54,6 +55,16 @@ const loadTest = async (
   }
 };
 
+/** The offer in the page's structured data is the price the page shows. */
+const shownPrice = (test: PricedTestData | null) => {
+  if (!test) return { priceGbp: null, priceRoute: null };
+  const { amount, label, note } = priceHeadline(test);
+  return {
+    priceGbp: amount,
+    priceRoute: note ? `${label}. ${note}` : label,
+  };
+};
+
 export const Route = createFileRoute("/provider/$providerId/tests/$testId")({
   // Same rules as the provider page: an alias or upper-case provider id
   // moves permanently to the canonical one, and an unknown provider is a
@@ -98,7 +109,7 @@ export const Route = createFileRoute("/provider/$providerId/tests/$testId")({
             loaderData.seo?.testName ??
             loaderData.test?.test_name ??
             humanise(params.testId),
-          priceGbp: loaderData.seo?.price ?? loaderData.test?.price ?? null,
+          ...shownPrice(loaderData.test),
           biomarkerCount:
             loaderData.seo?.biomarkerCount ??
             loaderData.test?.biomarker_count ??

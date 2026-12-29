@@ -457,7 +457,9 @@ export default function ProviderComparisonPage() {
                     <div className="flex items-start gap-3">
                       <Checkbox checked={isSelected} className="mt-1" />
                       <div className="flex-1 min-w-0">
-                        <img width={160} height={64}
+                        <img
+                          width={160}
+                          height={64}
                           src={provider.logo}
                           alt={provider.name}
                           className="h-8 w-auto object-contain mb-2"
@@ -518,7 +520,9 @@ export default function ProviderComparisonPage() {
                             className="p-4 text-center min-w-[180px]"
                           >
                             <div className="flex flex-col items-center gap-2">
-                              <img width={160} height={64}
+                              <img
+                                width={160}
+                                height={64}
                                 src={getProviderLogo(providerId)}
                                 alt={getProviderName(providerId)}
                                 className="h-10 w-auto object-contain"
@@ -564,7 +568,13 @@ export default function ProviderComparisonPage() {
 
                       {/* Price Range */}
                       <tr className="border-b bg-muted/30">
-                        <td className="p-4 font-medium">Price Range</td>
+                        <td className="p-4 font-medium">
+                          Test price range
+                          <span className="block text-xs font-normal text-muted-foreground">
+                            Test only. Open a test to see its price with a home
+                            kit, clinic visit or nurse visit.
+                          </span>
+                        </td>
                         {selectedProviders.map((providerId) => {
                           const stats = providerStats[providerId];
                           return (
@@ -747,7 +757,9 @@ export default function ProviderComparisonPage() {
                               key={providerId}
                               className="p-4 text-center min-w-[160px]"
                             >
-                              <img width={160} height={64}
+                              <img
+                                width={160}
+                                height={64}
                                 src={getProviderLogo(providerId)}
                                 alt={getProviderName(providerId)}
                                 className="h-8 w-auto object-contain mx-auto"

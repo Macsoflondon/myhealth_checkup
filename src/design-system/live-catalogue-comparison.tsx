@@ -11,7 +11,7 @@ export interface CatalogueComparisonRow {
   turnaround: string | null;
   /** When the provider site last confirmed the price. */
   priceCheckedAt: string | null;
-  /** Collection fee line, e.g. "Includes blood draw from £30". */
+  /** What makes up the price, e.g. "£89 test + clinic visit from £30". */
   feeLabel?: string | null;
 }
 

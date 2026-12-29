@@ -1,3 +1,4 @@
+import { priceHeadline } from "@/lib/collection-routes";
 import { openAffiliateUrl } from "@/lib/affiliate/affiliate-tracking";
 import { canBookDirect } from "@/lib/booking-link-state";
 import { useState, useMemo } from "react";
@@ -54,6 +55,20 @@ const CANCER_TYPE_ICONS: Record<string, React.ElementType> = {
   breast: Heart,
   liver: AlertCircle,
   multi: Microscope,
+};
+
+/** The cheapest collection route, named. The comparison lists the others. */
+const PriceWithRoute = ({ test }: { test: EnhancedTestData }) => {
+  const headline = priceHeadline({
+    price: test.basePrice,
+    is_addon: test.is_addon,
+    collection_routes: test.collection_routes,
+  });
+  return (
+    <>
+      {headline.text} · {headline.shortLabel}
+    </>
+  );
 };
 
 export default function CancerComparisonPage() {
@@ -283,9 +298,7 @@ export default function CancerComparisonPage() {
                               className="h-6 w-24"
                             />
                             <Badge variant="secondary">
-                              {test.basePrice != null
-                                ? `£${test.basePrice.toFixed(2)}`
-                                : "POA"}
+                              <PriceWithRoute test={test} />
                             </Badge>
                           </div>
                           <CardTitle className="text-base">
