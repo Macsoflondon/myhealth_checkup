@@ -49,6 +49,12 @@ const listing = (...slugs: string[]) =>
 const SECTIONS =
   '<a href="/product-category/all" class="btn">All (3)</a><a href="/product-category/womens-health" class="btn">Women&#039;s Health (1)</a>';
 
+/** The shop's sections as every run reads them, unless a test says otherwise. */
+const SECTION_PAGES: Record<string, string | number> = {
+  "/product-category/list": SECTIONS,
+  "/product-category/womens-health": "<p>No tests here today.</p>",
+};
+
 const storedTest = (
   id: string,
   slug: string,
@@ -94,7 +100,7 @@ async function run(
           headers: { "content-type": "image/png" },
         });
       asked.push(url.pathname);
-      const page = pages[url.pathname];
+      const page = { ...SECTION_PAGES, ...pages }[url.pathname];
       return typeof page === "string"
         ? new Response(page)
         : new Response("", { status: page ?? 404 });
@@ -354,3 +360,51 @@ Deno.test(
     );
   },
 );
+
+Deno.test(
+  "a product the shop's full list leaves out is found in its section",
+  async () => {
+    // As on 29/12/2026: Biological Age was on sale and in its section, but
+    // the "all" page no longer named it.
+    const result = await run([storedTest("listed", "listed", "Listed")], {
+      "/product-category/all": listing("listed"),
+      "/product-category/list":
+        '<a href="/product-category/all" class="btn">All (1)</a><a href="/product-category/biological-age" class="btn">Longevity (1)</a>',
+      "/product-category/biological-age": listing("biological-age"),
+      "/product/listed": productPage("Listed", "39.00"),
+      "/product/biological-age": productPage("Biological Age", "199.00"),
+    });
+    const added = result.named("Biological Age");
+    assertEquals(added?.["price"], 199);
+    assertEquals(added?.["source_section"], "biological-age");
+    assertEquals(result.metadata["products_on_sale"], 2);
+    assertEquals(result.log["status"], "success");
+  },
+);
+
+Deno.test(
+  "a section that cannot be read makes the run partial and is named",
+  async () => {
+    const result = await run([storedTest("listed", "listed", "Listed")], {
+      "/product-category/all": listing("listed"),
+      "/product-category/womens-health": 500,
+      "/product/listed": productPage("Listed", "39.00"),
+    });
+    assertEquals(result.log["status"], "partial");
+    assertEquals(
+      JSON.stringify(result.log["errors"]).includes(
+        "the shop section Women's Health could not be read",
+      ),
+      true,
+    );
+  },
+);
+
+Deno.test("a section the shop has removed is not a failure", async () => {
+  const result = await run([storedTest("listed", "listed", "Listed")], {
+    "/product-category/all": listing("listed"),
+    "/product-category/womens-health": 404,
+    "/product/listed": productPage("Listed", "39.00"),
+  });
+  assertEquals(result.log["status"], "success");
+});
