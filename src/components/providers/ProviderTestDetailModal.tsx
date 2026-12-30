@@ -17,7 +17,6 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { getBranding } from "@/data/providerBranding";
-import { getGoodbodyTestByName } from "@/data/goodbodyTestDetails";
 import type { ProviderTestCardData } from "./ProviderTestCard";
 import { compareStore } from "@/stores/compareStore";
 import { compareResultsPath } from "@/lib/compareUrl";
@@ -138,21 +137,11 @@ export default function ProviderTestDetailModal({
   const brandColor = branding?.primary || "#22c0d4";
   const accreditations = getAccreditations(test);
 
-  const isGoodbody = test.provider_id.toLowerCase().includes("goodbody");
-  const goodbodyStatic = isGoodbody
-    ? getGoodbodyTestByName(test.test_name)
-    : undefined;
-
-  // The live row first. The hand-typed list only fills a gap.
-  const liveBiomarkers = parseBiomarkersList(test.biomarkers_list);
-  const biomarkers =
-    liveBiomarkers.length > 0
-      ? liveBiomarkers
-      : (goodbodyStatic?.biomarkers ?? []);
+  // The listed row only. A hand-typed Goodbody list used to fill a gap here:
+  // it showed two markers on a 295-allergen test.
+  const biomarkers = parseBiomarkersList(test.biomarkers_list);
   const turnaround =
-    sanitiseTurnaroundText(test.turnaround_days_text) ||
-    goodbodyStatic?.turnaround ||
-    TURNAROUND_NOT_STATED;
+    sanitiseTurnaroundText(test.turnaround_days_text) || TURNAROUND_NOT_STATED;
   const displayedBiomarkerCount =
     test.biomarker_count && test.biomarker_count > 0
       ? test.biomarker_count

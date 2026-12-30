@@ -5,10 +5,6 @@ import {
   mergeViewPricing,
   type ViewPricingFields,
 } from "@/lib/viewPricing";
-import {
-  getGoodbodyTestBySlug,
-  testNameToSlug,
-} from "@/data/goodbodyTestDetails";
 
 interface TestData {
   id: string;
@@ -247,54 +243,6 @@ export async function findTestByIdOrSlug(
   );
 }
 
-/**
- * Check if biomarkers are corrupted (contain location/clinic names instead of actual biomarkers)
- */
-function isBiomarkersCorrupted(biomarkers: string[] | null): boolean {
-  if (!biomarkers || biomarkers.length === 0) return false;
-  const corruptedTerms = [
-    "location",
-    "clinic",
-    "aesthetic",
-    "pharmacy",
-    "centre",
-    "surgery",
-  ];
-  return biomarkers.some((b) =>
-    corruptedTerms.some((term) => b.toLowerCase().includes(term)),
-  );
-}
-
-/**
- * Get static biomarker data for GoodBody tests as fallback
- */
-function getStaticBiomarkers(
-  testName: string,
-  providerId: string,
-): string[] | null {
-  if (providerId !== "goodbody-clinic") return null;
-
-  // Try to find matching static data
-  const slug = testNameToSlug(testName);
-  const staticData = getGoodbodyTestBySlug(slug);
-  if (staticData?.biomarkers) {
-    return staticData.biomarkers;
-  }
-
-  // Try alternate slug formats
-  const altSlug = testName
-    .toLowerCase()
-    .replace(/ blood test$/i, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "");
-  const altData = getGoodbodyTestBySlug(altSlug);
-  if (altData?.biomarkers) {
-    return altData.biomarkers;
-  }
-
-  return null;
-}
-
 interface RawTestData {
   test_name?: string;
   provider_id?: string;
@@ -306,22 +254,12 @@ interface RawTestData {
 }
 
 function parseTestData(data: RawTestData): TestData {
-  let biomarkers = data.biomarkers_list
-    ? Array.isArray(data.biomarkers_list)
-      ? data.biomarkers_list
-      : null
+  // The listed row only: a test with no list shows no list. A hand-typed
+  // Goodbody list used to fill the gap, for any provider, because the query
+  // never selected provider_id and the check defaulted to Goodbody.
+  const biomarkers = Array.isArray(data.biomarkers_list)
+    ? data.biomarkers_list
     : null;
-
-  // Check if biomarkers are corrupted and use static data as fallback
-  if (isBiomarkersCorrupted(biomarkers) || !biomarkers) {
-    const staticBiomarkers = getStaticBiomarkers(
-      data.test_name ?? "",
-      data.provider_id || "goodbody-clinic",
-    );
-    if (staticBiomarkers) {
-      biomarkers = staticBiomarkers;
-    }
-  }
 
   const symptoms = data.symptoms
     ? Array.isArray(data.symptoms)
