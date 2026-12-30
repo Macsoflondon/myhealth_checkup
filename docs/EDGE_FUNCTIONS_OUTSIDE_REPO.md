@@ -21,7 +21,7 @@ Reference copies (MD5 of `index.ts`):
 
 There is no copy of `mhc-biomarker-extract`.
 
-Owner-applied migration `20261127213546_mhc_edge_price_sync_schedule.sql` is copied unchanged (MD5 `b71324f554199b745ddbc78241784026`), not executed. It schedules `mhc-edge` with header auth and adds `sports-blood-tests` to `mhc_price_sync_jobs`. The Deno parser copy has MD5 `30d01aa5efab401e8b697edc02bb9993`; `src/lib/edge-source-parity.test.ts` guards its import-only difference from the app parser.
+Owner-applied migration `20261127213546_mhc_edge_price_sync_schedule.sql` is copied unchanged (MD5 `b71324f554199b745ddbc78241784026`), not executed. It schedules `mhc-edge` with header auth and adds `sports-blood-tests` to `mhc_price_sync_jobs`. `src/lib/edge-source-parity.test.ts` keeps the Deno parser the same as the app parser apart from its import.
 
 ### Changes on 27/11/2026 (platform screening)
 
