@@ -1,5 +1,5 @@
 // A small stand-in for the project's REST and storage endpoints, so a sync's
-// whole entry point can run in a test: reads honour eq, gte and in filters, writes
+// whole entry point can run in a test: reads honour eq, neq, gte and in filters, writes
 // change the rows and are recorded.
 
 export type FakeRow = Record<string, unknown>;
@@ -37,6 +37,7 @@ function matches(row: FakeRow, params: URLSearchParams): boolean {
       condition.slice(condition.indexOf(".") + 1),
     ];
     if (operator === "eq" && value !== operand) return false;
+    if (operator === "neq" && value === operand) return false;
     // Dates only, which sort as text.
     if (operator === "gte" && value < operand) return false;
     if (operator === "in") {

@@ -1,8 +1,5 @@
 import { assertEquals } from "jsr:@std/assert@1.0.19";
-import {
-  edgeArticleLinks,
-  edgeArticlePublicationDate,
-} from "./edge-articles.ts";
+import { edgeArticleLinks, articlePublicationDate } from "./edge-articles.ts";
 
 Deno.test("EDGE index accepts only unique provider biomarker articles", () => {
   assertEquals(
@@ -14,7 +11,7 @@ Deno.test("EDGE index accepts only unique provider biomarker articles", () => {
 });
 Deno.test("EDGE article uses the provider publication date", () => {
   assertEquals(
-    edgeArticlePublicationDate(
+    articlePublicationDate(
       '<script type="application/ld+json">{"@graph":[{"datePublished":"2026-11-01"}]}</script>',
     ),
     "2026-11-01",
@@ -22,10 +19,10 @@ Deno.test("EDGE article uses the provider publication date", () => {
 });
 Deno.test("EDGE missing or invalid date stays unavailable", () => {
   assertEquals(
-    edgeArticlePublicationDate(
+    articlePublicationDate(
       '<script type="application/ld+json">{"datePublished":"invalid"}</script>',
     ),
     null,
   );
-  assertEquals(edgeArticlePublicationDate("<h1>Ferritin</h1>"), null);
+  assertEquals(articlePublicationDate("<h1>Ferritin</h1>"), null);
 });

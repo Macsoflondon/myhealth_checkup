@@ -230,6 +230,7 @@ function parseSitemapEntries(xml: string, pathFilter: string): SitemapEntry[] {
   return entries;
 }
 
+/** As in blog-aggregate: one page at a time, and only the page's own date. */
 async function parseSitemapOg(
   source: BlogSource,
   sitemapUrl: string,
@@ -239,64 +240,39 @@ async function parseSitemapOg(
 
   const entries = parseSitemapEntries(xml, source.pathFilter ?? "/")
     .sort((a, b) => (b.lastmod ?? "").localeCompare(a.lastmod ?? ""))
-    .slice(0, source.maxPages ?? 40);
+    .slice(0, source.maxPages ?? 30);
 
   const posts: AggregatedPost[] = [];
-  const batchSize = 6;
-
-  for (let i = 0; i < entries.length; i += batchSize) {
-    const batch = entries.slice(i, i + batchSize);
-    const pages = await Promise.all(
-      batch.map((entry) => fetchText(entry.loc, 15000)),
+  for (const entry of entries) {
+    await sleep(1500);
+    const html = await fetchText(entry.loc, 15000);
+    if (!html) continue;
+    const published =
+      edgePublicationDate(html) ??
+      toIsoDate(metaFrom(html, "article:published_time"));
+    const title =
+      metaFrom(html, "og:title") ??
+      firstMatch(html, /<title[^>]*>([\s\S]*?)<\/title>/);
+    if (!published || !title) continue;
+    const excerpt = truncate(
+      stripHtml(
+        metaFrom(html, "og:description") ?? metaFrom(html, "description") ?? "",
+      ),
     );
-
-    pages.forEach((html, index) => {
-      const entry = batch[index];
-      if (!html || !entry) return;
-
-      const meta = (property: string): string | null =>
-        firstMatch(
-          html,
-          new RegExp(
-            `<meta[^>]+(?:property|name)="${property}"[^>]+content="([^"]*)"`,
-            "i",
-          ),
-        ) ??
-        firstMatch(
-          html,
-          new RegExp(
-            `<meta[^>]+content="([^"]*)"[^>]+(?:property|name)="${property}"`,
-            "i",
-          ),
-        );
-
-      const title =
-        meta("og:title") ?? firstMatch(html, /<title[^>]*>([\s\S]*?)<\/title>/);
-      if (!title) return;
-
-      const excerpt = truncate(
-        stripHtml(meta("og:description") ?? meta("description") ?? ""),
-      );
-      const published =
-        toIsoDate(meta("article:published_time")) ??
-        entry.lastmod ??
-        new Date().toISOString().slice(0, 10);
-
-      posts.push({
-        provider_id: source.providerId,
-        provider_name: source.providerName,
-        title: stripHtml(title),
-        excerpt,
-        url: entry.loc,
-        image_url: meta("og:image"),
-        category: categoriseArticle(`${title} ${excerpt} ${entry.loc}`),
-        published_at: published,
-        source_type: "sitemap-og",
-        source_url: sitemapUrl,
-      });
+    const image = metaFrom(html, "og:image");
+    posts.push({
+      provider_id: source.providerId,
+      provider_name: source.providerName,
+      title: stripHtml(title),
+      excerpt,
+      url: entry.loc,
+      image_url: image && !isGenericImage(image) ? image : null,
+      category: categoriseArticle(`${title} ${excerpt} ${entry.loc}`),
+      published_at: published,
+      source_type: "sitemap-og",
+      source_url: sitemapUrl,
     });
   }
-
   return posts;
 }
 
@@ -521,7 +497,7 @@ export async function runBlogAggregation(
         new Map(posts.map((post) => [post.url, post])).values(),
       ).filter((post) => post.title.length > 3);
 
-      await enrichFromArticlePages(deduped);
+      if (source.type !== "sitemap-og") await enrichFromArticlePages(deduped);
 
       if (deduped.length > 0) {
         const rows = deduped.map((post) => ({

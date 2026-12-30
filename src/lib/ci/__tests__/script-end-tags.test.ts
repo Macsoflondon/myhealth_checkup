@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { edgePublicationDate } from "@/lib/edge-source";
-import { edgeArticlePublicationDate } from "../../../../supabase/functions/_shared/blog/edge-articles";
+import { articlePublicationDate } from "../../../../supabase/functions/_shared/blog/edge-articles";
 import { readLmlProduct } from "../../../../supabase/functions/_shared/scrape/lml-product";
 import { parseLolaProductPage } from "../../../../supabase/functions/_shared/scrape/lola-page-sync";
 import { readRandoxProduct } from "../../../../supabase/functions/_shared/scrape/randox-product-state";
@@ -40,7 +40,7 @@ describe("script end tags", () => {
   it.each(ends)("every provider page reader accepts %j", (end) => {
     const dated = jsonLd({ datePublished: "2026-04-06T05:57:18.000Z" }, end);
     expect(edgePublicationDate(dated)).toBe("2026-04-06");
-    expect(edgeArticlePublicationDate(dated)).toBe("2026-04-06");
+    expect(articlePublicationDate(dated)).toBe("2026-04-06");
     const product = {
       "@type": "Product",
       name: "Iron",

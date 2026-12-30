@@ -28,8 +28,12 @@ import {
 import { decodeEntities } from "../_shared/blog/decode-entities.ts";
 import {
   edgeArticleLinks,
-  edgeArticlePublicationDate,
+  articlePublicationDate,
 } from "../_shared/blog/edge-articles.ts";
+import {
+  articlesToRead,
+  type SitemapEntry,
+} from "../_shared/blog/sitemap-articles.ts";
 import { repairStoredEntities } from "../_shared/blog/entity-repair.ts";
 
 declare const EdgeRuntime:
@@ -101,6 +105,11 @@ const sleep = (ms: number): Promise<void> =>
 
 /** Posts published within this many days may still gain an image or summary. */
 const RECENT_DAYS = 30;
+
+/** A provider read page by page gets one request at a time, this far apart. */
+const ARTICLE_PAUSE_MS = 1500;
+/** No further article page is started after this long. */
+const SITEMAP_BUDGET_MS = 90_000;
 
 async function fetchOnce(
   url: string,
@@ -246,11 +255,6 @@ function parseRss(
   return posts;
 }
 
-interface SitemapEntry {
-  loc: string;
-  lastmod: string | null;
-}
-
 function parseSitemapEntries(xml: string, pathFilter: string): SitemapEntry[] {
   const blocks = xml.split(/<url[\s>]/).slice(1);
   const entries: SitemapEntry[] = [];
@@ -267,73 +271,79 @@ function parseSitemapEntries(xml: string, pathFilter: string): SitemapEntry[] {
   return entries;
 }
 
+/** When each of these articles was last read, for the ones already stored. */
+async function readLastSeen(
+  supabase: SupabaseClient,
+  providerId: string,
+): Promise<Map<string, string>> {
+  const { data, error } = await supabase
+    .from("provider_blog_posts")
+    .select("url, last_seen_at")
+    .eq("provider_id", providerId);
+  if (error) throw new Error(error.message);
+  const rows = (data ?? []) as Array<{ url: string; last_seen_at: string }>;
+  return new Map(rows.map((row) => [row.url, row.last_seen_at ?? ""]));
+}
+
+/**
+ * Articles of a provider that publishes no feed, from the pages its sitemap
+ * lists, one at a time. An article counts only with the publication date its
+ * own page states: never the sitemap's "lastmod", never today's date.
+ */
 async function parseSitemapOg(
+  supabase: SupabaseClient,
   source: BlogSource,
   sitemapUrl: string,
 ): Promise<AggregatedPost[]> {
+  const started = Date.now();
   const xml = await fetchText(sitemapUrl, 30000);
-  if (!xml) return [];
-
-  const entries = parseSitemapEntries(xml, source.pathFilter ?? "/")
-    .sort((a, b) => (b.lastmod ?? "").localeCompare(a.lastmod ?? ""))
-    .slice(0, source.maxPages ?? 40);
+  if (!xml) throw new Error("Article sitemap unavailable");
+  const { origin } = new URL(sitemapUrl);
+  const entries = articlesToRead(
+    parseSitemapEntries(xml, source.pathFilter ?? "/").filter((entry) =>
+      entry.loc.startsWith(`${origin}/`),
+    ),
+    await readLastSeen(supabase, source.providerId),
+    source.maxPages ?? 30,
+  );
 
   const posts: AggregatedPost[] = [];
-  const batchSize = 6;
-
-  for (let i = 0; i < entries.length; i += batchSize) {
-    const batch = entries.slice(i, i + batchSize);
-    const pages = await Promise.all(
-      batch.map((entry) => fetchText(entry.loc, 15000)),
+  for (const entry of entries) {
+    if (Date.now() - started > SITEMAP_BUDGET_MS) break;
+    await sleep(ARTICLE_PAUSE_MS);
+    const html = await fetchText(entry.loc, 15000, 2, ARTICLE_PAUSE_MS);
+    if (!html) continue;
+    const published =
+      articlePublicationDate(html) ??
+      toIsoDate(metaFrom(html, "article:published_time"));
+    const title =
+      metaFrom(html, "og:title") ??
+      firstMatch(html, /<title[^>]*>([\s\S]*?)<\/title>/);
+    if (!published || !title) continue;
+    const excerpt = truncate(
+      cleanSummary(
+        stripHtml(
+          metaFrom(html, "og:description") ??
+            metaFrom(html, "description") ??
+            "",
+        ),
+      ),
     );
-
-    pages.forEach((html, index) => {
-      const entry = batch[index];
-      if (!html || !entry) return;
-
-      const meta = (property: string): string | null =>
-        firstMatch(
-          html,
-          new RegExp(
-            `<meta[^>]+(?:property|name)="${property}"[^>]+content="([^"]*)"`,
-            "i",
-          ),
-        ) ??
-        firstMatch(
-          html,
-          new RegExp(
-            `<meta[^>]+content="([^"]*)"[^>]+(?:property|name)="${property}"`,
-            "i",
-          ),
-        );
-
-      const title =
-        meta("og:title") ?? firstMatch(html, /<title[^>]*>([\s\S]*?)<\/title>/);
-      if (!title) return;
-
-      const excerpt = truncate(
-        stripHtml(meta("og:description") ?? meta("description") ?? ""),
-      );
-      const published =
-        toIsoDate(meta("article:published_time")) ??
-        entry.lastmod ??
-        new Date().toISOString().slice(0, 10);
-
-      posts.push({
-        provider_id: source.providerId,
-        provider_name: source.providerName,
-        title: stripHtml(title),
-        excerpt,
-        url: entry.loc,
-        image_url: meta("og:image"),
-        category: categoriseArticle(`${title} ${excerpt} ${entry.loc}`),
-        published_at: published,
-        source_type: "sitemap-og",
-        source_url: sitemapUrl,
-      });
+    const image = metaFrom(html, "og:image");
+    const resolved = image ? absoluteUrl(image, entry.loc) : null;
+    posts.push({
+      provider_id: source.providerId,
+      provider_name: source.providerName,
+      title: stripHtml(title),
+      excerpt,
+      url: entry.loc,
+      image_url: resolved && !isGenericImage(resolved) ? resolved : null,
+      category: categoriseArticle(`${title} ${excerpt} ${entry.loc}`),
+      published_at: published,
+      source_type: "sitemap-og",
+      source_url: sitemapUrl,
     });
   }
-
   return posts;
 }
 
@@ -346,7 +356,7 @@ async function collectEdgeIndex(source: BlogSource): Promise<AggregatedPost[]> {
   for (const url of links) {
     const html = await fetchText(url, 15000);
     if (!html) continue;
-    const published = edgeArticlePublicationDate(html);
+    const published = articlePublicationDate(html);
     // The table requires a date. Never invent one when the provider omits it.
     if (!published) continue;
     const title = firstMatch(html, /<h1[^>]*>([\s\S]*?)<\/h1>/i);
@@ -379,11 +389,14 @@ async function collectEdgeIndex(source: BlogSource): Promise<AggregatedPost[]> {
   return posts;
 }
 
-async function collectForSource(source: BlogSource): Promise<AggregatedPost[]> {
+async function collectForSource(
+  supabase: SupabaseClient,
+  source: BlogSource,
+): Promise<AggregatedPost[]> {
   if (source.type === "edge-index") return collectEdgeIndex(source);
   if (source.type === "sitemap-og") {
     const results = await Promise.all(
-      source.urls.map((url) => parseSitemapOg(source, url)),
+      source.urls.map((url) => parseSitemapOg(supabase, source, url)),
     );
     return results.flat();
   }
@@ -513,6 +526,8 @@ async function backfillStoredPosts(
       "url, provider_id, provider_name, title, excerpt, image_url, category, published_at, source_type, source_url",
     )
     .or("image_url.is.null,excerpt.is.null")
+    // Read from their own pages already, and slowly at the provider's pace.
+    .neq("source_type", "sitemap-og")
     .gte("published_at", since)
     .order("published_at", { ascending: false })
     .limit(limit);
@@ -597,12 +612,14 @@ async function runSource(
   source: BlogSource,
 ): Promise<ProviderRunResult & { upserted: number }> {
   try {
-    const posts = await collectForSource(source);
+    const posts = await collectForSource(supabase, source);
     const deduped = Array.from(
       new Map(posts.map((post) => [post.url, post])).values(),
     ).filter((post) => post.title.length > 3);
 
-    await enrichFromArticlePages(await mergeStoredDetails(supabase, deduped));
+    const incomplete = await mergeStoredDetails(supabase, deduped);
+    // Articles from a sitemap were just read from their own pages.
+    if (source.type !== "sitemap-og") await enrichFromArticlePages(incomplete);
 
     let upserted = 0;
     if (deduped.length > 0) {

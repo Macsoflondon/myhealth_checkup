@@ -73,14 +73,22 @@ export const BLOG_SOURCES: BlogSource[] = [
   {
     providerId: "lola-health",
     providerName: "Lola Health",
-    type: "atom",
-    urls: ["https://lolahealth.com/blogs/longevity.atom"],
+    // Lola left Shopify on 07/12/2026 and publishes no feed any more.
+    type: "sitemap-og",
+    urls: ["https://lolahealth.com/sitemap.xml"],
+    pathFilter: "/blogs/longevity/",
+    maxPages: 30,
   },
   {
     providerId: "london-health-company",
     providerName: "London Health Company",
     type: "atom",
-    urls: ["https://londonhealthcompany.co.uk/blogs/news.atom"],
+    // New articles go to the second blog since 21/12/2026. The first one's
+    // feed is empty, and is kept in case articles return to it.
+    urls: [
+      "https://londonhealthcompany.co.uk/blogs/news.atom",
+      "https://londonhealthcompany.co.uk/blogs/health-medical-information.atom",
+    ],
   },
   {
     providerId: "clinilabs",

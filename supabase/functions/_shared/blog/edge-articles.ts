@@ -23,7 +23,8 @@ export function edgeArticleLinks(html: string): string[] {
   ];
 }
 
-export function edgeArticlePublicationDate(html: string): string | null {
+/** The publication date in an article's own structured data, or null. */
+export function articlePublicationDate(html: string): string | null {
   for (const script of scriptBodies(html, JSON_LD_SCRIPT)) {
     try {
       const root: unknown = JSON.parse(script);

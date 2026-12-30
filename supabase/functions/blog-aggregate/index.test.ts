@@ -1,0 +1,212 @@
+// The daily blog run from its entry point, against made-up feeds and article
+// pages in the shape of the live ones. Needs no network once imports are cached.
+import { assertEquals } from "jsr:@std/assert@1.0.19";
+import { captureHandler } from "../_shared/testing/capture-handler.ts";
+import {
+  fakeDatabase,
+  type FakeRow,
+  withFakeNetwork,
+} from "../_shared/testing/fake-database.ts";
+
+const handler = await captureHandler(() => import("./index.ts"));
+const KEY = "test-only-key"; // set by withFakeNetwork
+const LOLA = "https://lolahealth.com";
+const LONDON = "https://londonhealthcompany.co.uk";
+
+const feed = (...entries: string[]) =>
+  `<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><title>Blog</title>${entries.join("")}</feed>`;
+const atomEntry = (url: string, title: string, published: string) =>
+  `<entry><id>${url}</id><published>${published}</published>
+  <link rel="alternate" type="text/html" href="${url}"/><title>${title}</title>
+  <summary type="html"><![CDATA[<p>A summary the provider wrote itself, long enough to stand on its own here.</p>]]></summary>
+  <content type="html"><![CDATA[<img src="https://cdn.shopify.com/s/a.jpg"/><p>Body</p>]]></content></entry>`;
+
+/** A Lola article page. `date` is what its structured data states. */
+const lolaPage = (
+  title: string,
+  o: { date?: string; meta?: string; image?: string; end?: string } = {},
+) => `<html><head><title>${title} | Lola Health</title>
+<meta property="og:title" content="${title}"/>
+<meta property="og:description" content="What ${title} shows, in the words Lola Health wrote for its own article page."/>
+<meta property="og:image" content="${o.image ?? `${LOLA}/brand/share-logo.png`}"/>
+${o.meta ? `<meta property="article:published_time" content="${o.meta}"/>` : ""}
+<script type="application/ld+json">${JSON.stringify({
+  "@type": "BlogPosting",
+  headline: title,
+  ...(o.date ? { datePublished: o.date } : {}),
+  dateModified: "2026-12-24T09:08:17.692Z",
+})}${o.end ?? "</script>"}</head><body><h1>${title}</h1></body></html>`;
+
+const sitemap = (...paths: string[]) =>
+  `<urlset>${paths
+    .map(
+      (path) =>
+        `<url><loc>${path.startsWith("http") ? path : LOLA + path}</loc><lastmod>2026-12-24T09:08:23.066Z</lastmod></url>`,
+    )
+    .join("")}</urlset>`;
+
+async function run(
+  pages: Record<string, string>,
+  posts: FakeRow[] = [],
+  authorization = `Bearer ${KEY}`,
+  method = "POST",
+) {
+  const database = fakeDatabase({ provider_blog_posts: posts });
+  const answer = database.answer.bind(database);
+  database.answer = async (request) =>
+    new URL(request.url).pathname.startsWith("/auth/v1/")
+      ? new Response("{}", {
+          status:
+            request.headers.get("authorization") === "Bearer legacy-service"
+              ? 200
+              : 401,
+        })
+      : await answer(request);
+  const asked: Array<{ url: string; at: number }> = [];
+  const response = await withFakeNetwork(
+    database,
+    (request) => {
+      asked.push({ url: request.url, at: Date.now() });
+      const page = pages[request.url];
+      if (page !== undefined) return new Response(page);
+      if (request.url.endsWith("/biomarkers/"))
+        return new Response("<p>No articles</p>");
+      if (/\.atom$|\/feed$|sitemap\.xml$/.test(request.url))
+        return new Response(feed());
+      return null;
+    },
+    () =>
+      handler(
+        new Request("https://test.local/blog-aggregate", {
+          method,
+          headers: { authorization },
+          body: method === "POST" ? '{"source":"pg_cron"}' : undefined,
+        }),
+      ),
+  );
+  return {
+    status: response.status,
+    body: await response.json(),
+    posts: database.tables["provider_blog_posts"] ?? [],
+    writes: database.writes,
+    asked,
+  };
+}
+
+Deno.test("reads Lola Health's articles from its sitemap", async () => {
+  const at = (slug: string) => `${LOLA}/blogs/longevity/${slug}`;
+  const held: FakeRow = {
+    id: "held",
+    provider_id: "lola-health",
+    provider_name: "Lola Health",
+    title: "Old title",
+    excerpt: "Old",
+    url: at("held"),
+    image_url: "https://cdn.shopify.com/s/held.jpg",
+    category: "Wellness",
+    published_at: "2026-04-06",
+    source_type: "atom",
+    source_url: `${LOLA}/blogs/longevity.atom`,
+    last_seen_at: "2026-12-07T04:00:00Z",
+  };
+  const { status, body, posts, asked } = await run(
+    {
+      [`${LOLA}/sitemap.xml`]: sitemap(
+        "/blogs/longevity",
+        "/products/vital-check",
+        "/blogs/longevity/thyroid",
+        "/blogs/longevity/held",
+        "/blogs/longevity/undated",
+        "/blogs/longevity/meta-only",
+        "https://elsewhere.test/blogs/longevity/thyroid",
+      ),
+      [at("thyroid")]: lolaPage("Thyroid Blood Test", {
+        date: "2026-04-06T05:57:18.000Z",
+        end: "</script >",
+      }),
+      [at("held")]: lolaPage("Held", { date: "2026-04-06T05:57:18.000Z" }),
+      [at("undated")]: lolaPage("Undated"),
+      [at("meta-only")]: lolaPage("Cholesterol Guide", {
+        meta: "2026-05-01T00:00:00Z",
+        image: "/images/heart.jpg",
+      }),
+    },
+    [held],
+  );
+  assertEquals(status, 200);
+  const found = body.providers.find(
+    (p: { providerId: string }) => p.providerId === "lola-health",
+  );
+  assertEquals(found, { providerId: "lola-health", found: 3 });
+  const byUrl = new Map(posts.map((post) => [post["url"], post]));
+  // The date is the article's own: never lastmod (24/12/2026), never today.
+  const thyroid = byUrl.get(at("thyroid"));
+  assertEquals(
+    [
+      thyroid?.["title"],
+      thyroid?.["published_at"],
+      thyroid?.["category"],
+      thyroid?.["source_type"],
+      thyroid?.["image_url"],
+    ],
+    ["Thyroid Blood Test", "2026-04-06", "Thyroid", "sitemap-og", null],
+  );
+  assertEquals(byUrl.get(at("meta-only"))?.["published_at"], "2026-05-01");
+  assertEquals(
+    byUrl.get(at("meta-only"))?.["image_url"],
+    `${LOLA}/images/heart.jpg`,
+  );
+  // No stated date, no row.
+  assertEquals(byUrl.has(at("undated")), false);
+  assertEquals(posts.length, 3);
+  // A stored picture survives a page that only shows the brand logo.
+  const kept = byUrl.get(at("held"));
+  assertEquals(
+    [kept?.["title"], kept?.["image_url"]],
+    ["Held", "https://cdn.shopify.com/s/held.jpg"],
+  );
+  assertEquals(String(kept?.["last_seen_at"]) > "2026-12-07T04:00:00Z", true);
+
+  // Each page asked for once, one at a time, 1.5 seconds apart.
+  const lola = asked.filter(({ url }) => url.startsWith(LOLA));
+  assertEquals(lola.length, 5);
+  lola.slice(1).forEach(({ at: when }, i) => {
+    assertEquals(when - (lola[i]?.at ?? 0) >= 1450, true);
+  });
+});
+
+Deno.test("reads both of London Health Company's blogs", async () => {
+  const url = `${LONDON}/blogs/health-medical-information/typical-liver-results`;
+  const { status, body, posts } = await run({
+    [`${LONDON}/blogs/health-medical-information.atom`]: feed(
+      atomEntry(url, "Typical Liver Results", "2026-12-30T14:26:26+00:00"),
+    ),
+  });
+  assertEquals(status, 200);
+  assertEquals(body.totalUpserted, 1);
+  assertEquals(
+    posts.map((p) => [p["provider_id"], p["url"], p["published_at"]]),
+    [["london-health-company", url, "2026-12-30"]],
+  );
+  assertEquals(posts[0]?.["image_url"], "https://cdn.shopify.com/s/a.jpg");
+});
+
+Deno.test("a sitemap that lists nothing changes nothing", async () => {
+  const { body, posts } = await run({ [`${LOLA}/sitemap.xml`]: " " });
+  assertEquals(posts, []);
+  assertEquals(body.totalUpserted, 0);
+});
+
+Deno.test(
+  "only a POST with the service role credential starts it",
+  async () => {
+    assertEquals((await run({}, [], `Bearer ${KEY}`, "GET")).status, 405);
+    for (const wrong of ["", "Bearer wrong", KEY]) {
+      const refused = await run({}, [], wrong);
+      assertEquals(refused.status, 401);
+      assertEquals([refused.asked.length, refused.writes.length], [0, 0]);
+    }
+    // pg_cron sends the older token, which the sign-in service confirms.
+    assertEquals((await run({}, [], "Bearer legacy-service")).status, 200);
+  },
+);
