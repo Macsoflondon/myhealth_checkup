@@ -1,0 +1,68 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
+import { describe, expect, it } from "vitest";
+
+/**
+ * Claims the site may not make in its own voice, because no record backs
+ * them. Each was live until 30/12/2026.
+ */
+const ROOT = process.cwd();
+
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory())
+      return entry.name === "__tests__" ? [] : sourceFiles(path);
+    return /\.(ts|tsx|json)$/.test(entry.name) &&
+      !/\.(test|spec)\./.test(entry.name)
+      ? [path]
+      : [];
+  });
+}
+
+const lines = sourceFiles(join(ROOT, "src")).flatMap((path) => {
+  const file = relative(ROOT, path).replaceAll("\\", "/");
+  return readFileSync(path, "utf8")
+    .split("\n")
+    .map((text, index) => ({ file, line: index + 1, text }));
+});
+
+describe("claims no record backs", () => {
+  it("names no security certificate as held by us or by every provider", () => {
+    // The FAQ page said "All providers are GDPR-compliant with ISO 27001
+    // certified data security" and that all data is "encrypted using
+    // industry-standard AES-256", while the Trust Centre says we claim no
+    // such certificate. A line may still report what one provider states,
+    // or say that we do not hold a certificate.
+    const certificate = /ISO[ -]?27001|AES-256|SOC ?2|HIPAA/i;
+    const attributed =
+      /\bstates?\b|provider-stated|do not claim|not certified/i;
+    const found = lines
+      .filter(({ text }) => certificate.test(text) && !attributed.test(text))
+      // The Trust Centre's denial runs over two lines.
+      .filter(({ file }) => file !== "src/pages/TrustCentrePage.tsx")
+      .map(({ file, line }) => `${file}:${line}`);
+    expect(found).toEqual([]);
+  });
+
+  it("says nothing on a test card about review or GDPR for every test", () => {
+    // The card's details listed "Clinical review available" and "GDPR
+    // compliant" for all 765 tests. 24 record a review. The price by route
+    // already names a review the buyer pays for.
+    const card = readFileSync(
+      join(ROOT, "src/components/cards/UniversalTestCard.tsx"),
+      "utf8",
+    );
+    expect(card).not.toMatch(/Clinical review|GDPR|GP[- ]review/i);
+  });
+
+  it("shows no button that does nothing on the privacy policy", () => {
+    const policy = readFileSync(
+      join(ROOT, "src/components/compliance/PrivacyPolicy.tsx"),
+      "utf8",
+    );
+    const buttons = policy.match(/<Button\b[^>]*>/g) ?? [];
+    expect(buttons.length).toBeGreaterThan(0);
+    expect(buttons.filter((tag) => !/onClick=|asChild/.test(tag))).toEqual([]);
+  });
+});

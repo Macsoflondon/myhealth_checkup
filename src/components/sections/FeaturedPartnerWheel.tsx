@@ -454,7 +454,7 @@ export default function FeaturedPartnerWheel({
   partnerName = "Goodbody Clinic",
   eyebrow = "Featured Partner of the Month",
   blurbItalic = "High-quality private blood tests & cancer screening.\u00a0\nAccessible, Affordable, Convenient.",
-  blurb = "Blood tests and cancer screening, processed in UKAS-accredited laboratories.\n\n",
+  blurb = "Blood tests and cancer screening, with home kits and clinic appointments.\n\n",
   autoRotate = true,
   autoDriftSpeed = 0.00009,
   faceTexture,

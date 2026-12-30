@@ -286,7 +286,7 @@ const faqCategories = [
     faqs: [
       {
         q: "How is my personal health data protected?",
-        a: "All providers are GDPR-compliant with ISO 27001 certified data security. Your data is encrypted in transit and at rest, stored on secure UK servers.",
+        a: "myhealth checkup does not receive your test results. The provider you buy from holds them, and its privacy policy says how it protects them. Read that policy before you order. Our privacy policy lists what this website collects and how we protect it.",
         popular: true,
       },
       {
@@ -299,15 +299,15 @@ const faqCategories = [
       },
       {
         q: "Can I request my data be deleted?",
-        a: "Yes, under GDPR you have the right to erasure. Contact your provider's data protection team to request deletion of your personal data.",
+        a: "Yes. UK GDPR gives you the right to erasure. Ask your provider to delete what it holds, such as your order and results. To delete what this website holds about you, email support@myhealthcheckup.co.uk.",
       },
       {
         q: "Do you share data with third parties?",
-        a: "No personal data is shared with third parties except as required for test processing (e.g., accredited laboratories). No data is sold or used for marketing without consent.",
+        a: "We do not sell your personal data. We share it with the companies that run this website for us, such as our hosting and analytics services. Some of our tools send what you type to an AI service run by Anthropic or Google, and our privacy policy lists what each tool sends. You buy a test from the provider on its own website, so the provider receives your order.",
       },
       {
         q: "Is my data encrypted?",
-        a: "Yes, all personal and health data is encrypted using industry-standard AES-256 encryption during transmission and storage.",
+        a: "Your connection to this website is encrypted. We encrypt the phone number, address and date of birth saved in an account before we store them. Your provider holds your results, and its privacy policy says how it secures them.",
       },
     ],
   },

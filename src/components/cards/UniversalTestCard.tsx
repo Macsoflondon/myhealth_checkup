@@ -512,75 +512,53 @@ export const UniversalTestDetailModal: React.FC<{
             </div>
           )}
 
-          <div>
-            <div
-              style={{
-                fontFamily: "'Montserrat',sans-serif",
-                fontWeight: 600,
-                fontSize: 13,
-                textTransform: "uppercase",
-                letterSpacing: "0.08em",
-                color: UTC_NAVY,
-                marginBottom: 8,
-              }}
-            >
-              Standards & Accreditation
-            </div>
-            <div className="flex flex-wrap gap-3">
-              {meta.ukas && (
-                <div className="flex items-center gap-1.5">
-                  <CheckCircle size={16} color={UTC_TURQUOISE} />
-                  <span
-                    style={{
-                      fontFamily: "Montserrat,sans-serif",
-                      fontSize: 13,
-                      color: "#475569",
-                    }}
-                  >
-                    UKAS accredited lab
-                  </span>
-                </div>
-              )}
-              {meta.cqc && (
-                <div className="flex items-center gap-1.5">
-                  <CheckCircle size={16} color={UTC_TURQUOISE} />
-                  <span
-                    style={{
-                      fontFamily: "Montserrat,sans-serif",
-                      fontSize: 13,
-                      color: "#475569",
-                    }}
-                  >
-                    CQC regulated
-                  </span>
-                </div>
-              )}
-              <div className="flex items-center gap-1.5">
-                <CheckCircle size={16} color={UTC_TURQUOISE} />
-                <span
-                  style={{
-                    fontFamily: "Montserrat,sans-serif",
-                    fontSize: 13,
-                    color: "#475569",
-                  }}
-                >
-                  Clinical review available
-                </span>
+          {(meta.ukas || meta.cqc) && (
+            <div>
+              <div
+                style={{
+                  fontFamily: "'Montserrat',sans-serif",
+                  fontWeight: 600,
+                  fontSize: 13,
+                  textTransform: "uppercase",
+                  letterSpacing: "0.08em",
+                  color: UTC_NAVY,
+                  marginBottom: 8,
+                }}
+              >
+                Standards & Accreditation
               </div>
-              <div className="flex items-center gap-1.5">
-                <CheckCircle size={16} color={UTC_TURQUOISE} />
-                <span
-                  style={{
-                    fontFamily: "Montserrat,sans-serif",
-                    fontSize: 13,
-                    color: "#475569",
-                  }}
-                >
-                  GDPR compliant
-                </span>
+              <div className="flex flex-wrap gap-3">
+                {meta.ukas && (
+                  <div className="flex items-center gap-1.5">
+                    <CheckCircle size={16} color={UTC_TURQUOISE} />
+                    <span
+                      style={{
+                        fontFamily: "Montserrat,sans-serif",
+                        fontSize: 13,
+                        color: "#475569",
+                      }}
+                    >
+                      UKAS accredited lab
+                    </span>
+                  </div>
+                )}
+                {meta.cqc && (
+                  <div className="flex items-center gap-1.5">
+                    <CheckCircle size={16} color={UTC_TURQUOISE} />
+                    <span
+                      style={{
+                        fontFamily: "Montserrat,sans-serif",
+                        fontSize: 13,
+                        color: "#475569",
+                      }}
+                    >
+                      CQC regulated
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
-          </div>
+          )}
 
           <div
             style={{
