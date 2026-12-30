@@ -7,10 +7,10 @@ import { test, expect } from "@playwright/test";
  */
 
 test.beforeEach(async ({ page }) => {
-  // Start from a clean compare selection so assertions are unambiguous.
-  await page.addInitScript(() =>
-    window.localStorage.removeItem("mhc:compare:v2"),
-  );
+  // Each test has a fresh browser profile, so the selection starts empty. The
+  // key is compareStore's: clearing it on every load, as this did, would also
+  // clear the selection under test when a page is loaded again.
+  await page.goto("/", { waitUntil: "domcontentloaded" });
 });
 
 test.setTimeout(90_000);
@@ -18,8 +18,6 @@ test.setTimeout(90_000);
 test("adding a test from the detail modal lands on /compare/results with the item visible", async ({
   page,
 }) => {
-  await page.goto("/", { waitUntil: "domcontentloaded" });
-
   // The showcase is lazily mounted once it scrolls into view.
   const detailsTrigger = page
     .getByRole("button", { name: /^View details for /i })
@@ -58,7 +56,7 @@ test("adding a test from the detail modal lands on /compare/results with the ite
   const stored = await page.evaluate(
     () =>
       JSON.parse(
-        window.localStorage.getItem("mhc:compare:v2") ?? "[]",
+        window.localStorage.getItem("mhc:compare:v3") ?? "[]",
       ) as Array<{
         name: string;
       }>,
@@ -70,8 +68,6 @@ test("adding a test from the detail modal lands on /compare/results with the ite
 test("a /compare/results deep link rehydrates the selection in a fresh session", async ({
   page,
 }) => {
-  await page.goto("/", { waitUntil: "domcontentloaded" });
-
   const detailsTrigger = page
     .getByRole("button", { name: /^View details for /i })
     .first();
@@ -94,13 +90,13 @@ test("a /compare/results deep link rehydrates the selection in a fresh session",
   await page.context().clearCookies();
   await page.goto("about:blank");
   await page.goto(shareUrl, { waitUntil: "domcontentloaded" });
-  await page.evaluate(() => window.localStorage.removeItem("mhc:compare:v2"));
+  await page.evaluate(() => window.localStorage.removeItem("mhc:compare:v3"));
   await page.reload({ waitUntil: "domcontentloaded" });
 
   await expect(page.getByText(/no tests selected yet/i)).toHaveCount(0);
   const stored = await page.evaluate(async () => {
     for (let i = 0; i < 40; i++) {
-      const raw = window.localStorage.getItem("mhc:compare:v2");
+      const raw = window.localStorage.getItem("mhc:compare:v3");
       if (raw && raw !== "[]") return JSON.parse(raw) as Array<{ id: string }>;
       await new Promise((r) => setTimeout(r, 500));
     }

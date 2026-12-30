@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { fakeVideo } from "./helpers/fake-video";
 
 /**
  * Hero proportion regression for mobile breakpoints.
@@ -28,8 +29,12 @@ for (const bp of BREAKPOINTS) {
     test.use({ viewport: { width: bp.width, height: bp.height } });
 
     test.beforeEach(async ({ page }) => {
+      // The first scene holds, so the headline cannot rotate away mid-test.
+      await fakeVideo(page, { advance: false });
       await page.goto("/", { waitUntil: "domcontentloaded" });
-      await page.waitForLoadState("networkidle").catch(() => {});
+      await page
+        .waitForLoadState("networkidle", { timeout: 8_000 })
+        .catch(() => {});
     });
 
     test("slide 1 H1 scales within its mobile clamp and fits viewport", async ({
@@ -119,6 +124,18 @@ for (const bp of BREAKPOINTS) {
       expect(box.height).toBeLessThanOrEqual(bp.height * 0.85);
       // Image spans full hero width (minus rounded card padding inset)
       expect(box.width).toBeGreaterThanOrEqual(bp.width * 0.85);
+    });
+
+    test("the headline sits on two lines", async ({ page }) => {
+      const headline = page.getByTestId("hero-slide-1").locator("h1");
+      await expect(headline).toHaveCount(1);
+      const lines = await headline.evaluate((h) =>
+        Math.round(
+          h.getBoundingClientRect().height /
+            parseFloat(getComputedStyle(h).lineHeight),
+        ),
+      );
+      expect(lines).toBe(2);
     });
 
     test("Hero has no horizontal overflow", async ({ page }) => {

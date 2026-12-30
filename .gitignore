@@ -43,3 +43,7 @@ supabase/.temp/
 
 # The sitemap the checks in scripts/ read. The site serves its own.
 .cache/
+
+# Playwright output
+playwright-report/
+test-results/

@@ -1,101 +1,79 @@
 import { test, expect, type Page } from "@playwright/test";
 
 /**
- * End-to-end coverage for the AI Wellness Recommendation engine on both entry
- * points (homepage and /recommendations). The Supabase edge function call is
- * stubbed via route interception so the test is deterministic and offline.
+ * The AI wellness recommendations on /recommendations, for a signed-out
+ * visitor. The ai-human-context function is answered here, so no test spends
+ * AI credits or writes a log row on the live project.
  */
-
-const MOCK_RESPONSE = {
+const ANSWER = {
   medicalDisclaimer:
     "This information is for educational purposes only and is not medical advice.",
-  analysis:
-    "Your symptoms suggest reviewing thyroid and general wellness markers.",
-  generalGuidance: "Consider a comprehensive wellness screen.",
+  analysis: "Thyroid and general wellness tests match what you wrote.",
+  generalGuidance: "Consider a general wellness screen.",
   whenToSeeDoctor: "Seek medical advice for persistent symptoms.",
-  hasRecommendations: true,
-  recommendedTests: [
-    {
-      testName: "Advanced Thyroid Function Test",
-      provider: "Medichecks",
-      providerId: "medichecks",
-      price: 79,
-      reason:
-        "Covers TSH, FT3, FT4 and thyroid antibodies to investigate fatigue.",
-      category: "Thyroid",
-      urgency: "medium",
-      confidence: 92,
-    },
-  ],
+  hasRecommendations: false,
+  recommendedTests: [],
 };
+const WISH = "More energy for early morning runs";
 
-async function stubEdgeFunction(page: Page) {
+async function answerFunction(page: Page, status: number, body: unknown) {
+  const sent: Record<string, unknown>[] = [];
   await page.route("**/functions/v1/ai-human-context", async (route) => {
-    const request = route.request();
-    if (request.method() === "POST") {
-      const payload = request.postDataJSON() as Record<string, unknown> | null;
-      // Guard against regressions to the old key names.
-      if (payload) {
-        const keys = Object.keys(payload);
-        if (
-          !keys.includes("query_text") ||
-          !keys.includes("method_preference")
-        ) {
-          throw new Error(
-            `ai-human-context invoked with unexpected payload keys: ${keys.join(", ")}`,
-          );
-        }
-      }
-    }
+    if (route.request().method() === "POST")
+      sent.push(route.request().postDataJSON() as Record<string, unknown>);
     await route.fulfill({
-      status: 200,
+      status,
       contentType: "application/json",
-      headers: { "access-control-allow-origin": "*" },
-      body: JSON.stringify(MOCK_RESPONSE),
+      headers: {
+        "access-control-allow-origin": "*",
+        "access-control-allow-headers": "*",
+      },
+      body: JSON.stringify(body),
     });
   });
+  return sent;
 }
 
 async function fillAndSubmit(page: Page) {
+  await page.goto("/recommendations", { waitUntil: "domcontentloaded" });
   const engine = page.getByTestId("ai-recommendation-engine").first();
-  await expect(engine).toBeVisible({ timeout: 20_000 });
-  // Heading must be visible (regression guard for invisible white-on-white text).
+  // The heading was once white on white, so it must be visible.
   await expect(
     engine.getByRole("heading", { name: /AI wellness recommendations/i }),
-  ).toBeVisible();
-  const textarea = engine.locator("textarea");
+  ).toBeVisible({ timeout: 20_000 });
   const submit = engine.getByRole("button", {
     name: /Get wellness recommendations/i,
   });
   // Typing before hydration is lost, so retry until React enables the button.
   await expect(async () => {
-    await textarea.fill("Persistent fatigue and low energy for six weeks");
+    await engine.locator("textarea").fill(WISH);
     await expect(submit).toBeEnabled({ timeout: 1_000 });
   }).toPass({ timeout: 20_000 });
   await submit.click();
-  return engine;
+  return page.getByTestId("ai-recommendation-results");
 }
 
 test.describe("AI wellness recommendations", () => {
-  test("signed-out visitors are asked to sign in and no AI call is made", async ({
+  test("a signed-out visitor gets an answer", async ({ page }) => {
+    const sent = await answerFunction(page, 200, ANSWER);
+    const results = await fillAndSubmit(page);
+    await expect(results).toContainText(ANSWER.analysis);
+    await expect(results).toContainText(ANSWER.medicalDisclaimer);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({
+      query_text: WISH,
+      age: null,
+      gender: null,
+      method_preference: null,
+    });
+  });
+
+  test("a failed answer says so and points to a professional", async ({
     page,
   }) => {
-    let calls = 0;
-    page.on("request", (r) => {
-      if (r.url().includes("/functions/v1/ai-human-context")) calls += 1;
-    });
-    await stubEdgeFunction(page);
-    await page.goto("/recommendations");
-    const engine = await fillAndSubmit(page);
-    await expect(
-      page.getByText(/Please sign in to get personalised recommendations/i),
-    ).toBeVisible({
-      timeout: 10_000,
-    });
-    await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
-    await expect(engine.getByTestId("ai-recommendation-results")).toHaveCount(
-      0,
-    );
-    expect(calls).toBe(0);
+    await answerFunction(page, 503, { error: "Not available" });
+    const results = await fillAndSubmit(page);
+    await expect(results).toContainText(/couldn't analyse your request/i);
+    await expect(results).toContainText(/healthcare professional/i);
   });
 });

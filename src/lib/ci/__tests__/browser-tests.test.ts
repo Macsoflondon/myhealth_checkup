@@ -1,0 +1,102 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
+import { describe, expect, it } from "vitest";
+
+/**
+ * Keeps the browser tests running and true. Until 30/12/2026 the workflow
+ * named 2 of 15 specs. The other 13 went stale unseen: one looked for a page
+ * element that was gone, another for behaviour that had been changed.
+ */
+const DIR = "tests/e2e";
+const walk = (dir: string): string[] =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    if (/^(node_modules|\..*|dist)$/.test(entry.name)) return [];
+    const path = join(dir, entry.name);
+    return entry.isDirectory() ? walk(path) : [path];
+  });
+const specs = walk(DIR)
+  .filter((file) => file.endsWith(".spec.ts"))
+  .map((file) => ({ file, text: readFileSync(file, "utf8") }));
+
+const routes = walk("src/routes")
+  .map((file) => relative("src/routes", file).replace(/\.tsx?$/, ""))
+  .filter((name) => !name.startsWith("__root"))
+  .map((name) =>
+    name
+      .split(".")
+      .filter((segment) => segment !== "index")
+      .map((segment) =>
+        segment.startsWith("$")
+          ? "[^/]+"
+          : segment.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+      )
+      .join("/"),
+  )
+  .map((body) => new RegExp(`^/${body}$`));
+
+describe("browser tests", () => {
+  it("are all in the folder Playwright reads", () => {
+    expect(specs.length).toBeGreaterThan(8);
+    const playwright = walk(".")
+      .filter((file) => /\.(spec|test)\.tsx?$/.test(file))
+      .filter((file) => !file.startsWith(`${DIR}/`))
+      .filter((file) =>
+        /from "@playwright\/test"/.test(readFileSync(file, "utf8")),
+      )
+      // This file names the package in the line above.
+      .filter((file) => !file.endsWith("browser-tests.test.ts"));
+    expect(playwright).toEqual([]);
+    expect(readFileSync("playwright.config.ts", "utf8")).toContain(
+      `testDir: "./${DIR}"`,
+    );
+  });
+
+  it("all run on each pull request, on both screens", () => {
+    const workflow = readFileSync(".github/workflows/e2e.yml", "utf8");
+    expect(workflow).toMatch(/^ {2}pull_request:/m);
+    expect(workflow).toMatch(
+      /bunx playwright test --project=\$\{\{ matrix\.project \}\}$/m,
+    );
+    const config = readFileSync("playwright.config.ts", "utf8");
+    const projects = [...config.matchAll(/^ {6}name: "([\w-]+)"/gm)].map(
+      (match) => match[1],
+    );
+    expect(projects.length).toBeGreaterThan(1);
+    expect(workflow).toContain(`project: [${projects.join(", ")}]`);
+  });
+
+  it("name only test ids the site has", () => {
+    const source = walk("src")
+      .filter((file) => /\.tsx$/.test(file) && !/\.test\./.test(file))
+      .map((file) => readFileSync(file, "utf8"))
+      .join("\n");
+    const missing = specs.flatMap(({ file, text }) =>
+      [...text.matchAll(/(?:getByTestId\(|data-testid=)["']([\w-]+)["']/g)]
+        .map((match) => match[1]!)
+        .filter((id) => !source.includes(`data-testid="${id}"`))
+        .map((id) => `${file}: ${id}`),
+    );
+    expect(missing).toEqual([]);
+  });
+
+  it("open only addresses the site has", () => {
+    const missing = specs.flatMap(({ file, text }) =>
+      // Quoted paths on a line of their own, in a list, or passed to goto.
+      [...text.matchAll(/(?<=[[(\s:])"(\/[a-z0-9/-]*)"(?=[\],);\s])/g)]
+        .map((match) => match[1]!.replace(/(.)\/$/, "$1"))
+        .filter((path) => path !== "/")
+        .filter((path) => !routes.some((route) => route.test(path)))
+        .map((path) => `${file}: ${path}`),
+    );
+    expect(missing).toEqual([]);
+    expect(existsSync("src/routes/index.tsx")).toBe(true);
+  });
+
+  it("never let a call reach an AI function on the live project", () => {
+    for (const { file, text } of specs)
+      if (/recommendations"/.test(text))
+        expect(text, file).toContain(
+          'route("**/functions/v1/ai-human-context"',
+        );
+  });
+});

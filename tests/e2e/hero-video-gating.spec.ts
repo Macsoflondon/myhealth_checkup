@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { fakeVideo } from "./helpers/fake-video";
 
 /**
  * 2G-class visitors get photos only: no <video> element and no video
@@ -6,6 +7,8 @@ import { test, expect, type Page } from "@playwright/test";
  * the pause button (owner's decision, 08/12/2026). Phones (below md) play the same scenes from
  * the smaller 480p file (owner's decision, 08/12/2026).
  */
+
+test.beforeEach(({ page }) => fakeVideo(page, { advance: true }));
 
 const HERO_STILL = 'img[fetchpriority="high"], picture img';
 
@@ -42,7 +45,6 @@ test.describe("Hero video gating", () => {
       page,
     }) => {
       await page.setViewportSize({ width, height: 800 });
-      const videos = trackVideoRequests(page);
       await page.goto("/");
       await expect(page.locator(HERO_STILL).first()).toBeVisible();
       await expect(page.getByTestId("hero-stage")).toHaveAttribute(
@@ -51,8 +53,13 @@ test.describe("Hero video gating", () => {
         { timeout: 15000 },
       );
       await expect(page.locator("video")).toHaveCount(1);
-      expect(videos.length).toBeGreaterThan(0);
-      expect(videos.every((u) => u.includes("hero-video-mobile"))).toBe(true);
+      // Read the sources, not the requests: Playwright's Chromium cannot
+      // decode MP4 and never asks for a file it cannot play.
+      const files = await page
+        .locator("video source")
+        .evaluateAll((all) => all.map((source) => source.getAttribute("src")));
+      expect(files).toHaveLength(1);
+      expect(files[0]).toContain("hero-video-mobile");
     });
   }
 
