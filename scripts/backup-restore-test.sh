@@ -5,12 +5,17 @@
 # Usage:
 #   SOURCE_DB_URL=... bash scripts/backup-restore-test.sh capture
 #   SOURCE_DB_URL=... RESTORE_DB_URL=... BACKUP_FILE=... bash scripts/backup-restore-test.sh run
+#
+# A failed run emails the alert recipients only when ALERT_SERVICE_KEY holds the
+# service role key: security-alert-notify answers 401 to anyone else.
+# EVIDENCE_ROOT changes where the evidence goes (default: evidence/backups).
+# Tested by scripts/sql-tests/run-backup-restore.sh.
 
 set -euo pipefail
 
 CMD="${1:-help}"
-QUARTER="$(date -u +'%Y-Q%q' 2>/dev/null || python3 -c 'import datetime as d;n=d.datetime.utcnow();print(f"{n.year}-Q{((n.month-1)//3)+1}")')"
-EVIDENCE_DIR="evidence/backups/${QUARTER}"
+QUARTER="$(date -u +'%Y-Q%q' 2>/dev/null || python3 -c 'import datetime as d;n=d.datetime.now(d.timezone.utc);print(f"{n.year}-Q{((n.month-1)//3)+1}")')"
+EVIDENCE_DIR="${EVIDENCE_ROOT:-evidence/backups}/${QUARTER}"
 mkdir -p "${EVIDENCE_DIR}"
 
 CANARY_TABLES=(
@@ -46,6 +51,11 @@ capture_counts() {
   echo "}" >> "$out"
 }
 
+# The canary tables whose rows could not be counted, comma separated.
+uncounted() {
+  python3 -c 'import json,sys;print(",".join(k for k,v in json.load(open(sys.argv[1])).items() if not str(v).isdigit()))' "$1"
+}
+
 case "$CMD" in
   capture)
     : "${SOURCE_DB_URL:?set SOURCE_DB_URL}"
@@ -53,6 +63,11 @@ case "$CMD" in
     capture_counts "$SOURCE_DB_URL" "${EVIDENCE_DIR}/source-counts.json"
     echo "✓ Written ${EVIDENCE_DIR}/source-counts.json"
     cat "${EVIDENCE_DIR}/source-counts.json"
+    UNREAD=$(uncounted "${EVIDENCE_DIR}/source-counts.json")
+    if [ -n "$UNREAD" ]; then
+      echo "✗ These tables could not be counted in the source: ${UNREAD}" >&2
+      exit 1
+    fi
     ;;
 
   run)
@@ -94,7 +109,7 @@ case "$CMD" in
         has_table_privilege('authenticated', format('%I.%I', t.schemaname, t.tablename), 'DELETE') AS auth_delete,
         CASE
           WHEN t.rowsecurity = false                            THEN 'FAIL: RLS disabled'
-          WHEN COALESCE(p.policy_count,0) = 0                    THEN 'FAIL: RLS on but no policies (deny-all)'
+          WHEN COALESCE(p.policy_count,0) = 0                    THEN 'PASS: RLS on with no policies (deny-all)'
           ELSE 'PASS'
         END AS verdict
       FROM pg_tables t
@@ -109,13 +124,18 @@ case "$CMD" in
       ORDER BY t.tablename
     ) TO STDOUT WITH CSV HEADER" > "$RLS_CSV"
 
-    RLS_OFF=$(awk -F, 'NR>1 && $3==\"f\"{c++} END{print c+0}' "$RLS_CSV")
-    RLS_NO_POLICY=$(awk -F, 'NR>1 && $3==\"t\" && $4==0{c++} END{print c+0}' "$RLS_CSV")
-    RLS_FAIL_TABLES=$(awk -F, 'NR>1 && $NF ~ /^\"?FAIL/{print $2}' "$RLS_CSV" | tr -d '"' | paste -sd, -)
+    RLS_OFF=$(awk -F, 'NR>1 && $3=="f"{c++} END{print c+0}' "$RLS_CSV")
+    RLS_NO_POLICY=$(awk -F, 'NR>1 && $3=="t" && $4==0{c++} END{print c+0}' "$RLS_CSV")
+    RLS_FAIL_TABLES=$(awk -F, 'NR>1 && $NF ~ /^"?FAIL/{print $2}' "$RLS_CSV" | tr -d '"' | paste -sd, -)
+    # Row security on with no policy shuts everyone out but the service role.
+    # Production has tables built that way on purpose, so they are listed for
+    # the reader and do not fail the test.
+    RLS_DENY_ALL_TABLES=$(awk -F, 'NR>1 && $3=="t" && $4==0{print $2}' "$RLS_CSV" | paste -sd, -)
     TOTAL_TABLES=$(($(wc -l < "$RLS_CSV") - 1))
 
     echo "   ${TOTAL_TABLES} tables checked | ${RLS_OFF} without RLS | ${RLS_NO_POLICY} RLS-on-no-policy"
     [ -n "$RLS_FAIL_TABLES" ] && echo "   FAIL tables: $RLS_FAIL_TABLES"
+    [ -n "$RLS_DENY_ALL_TABLES" ] && echo "   Closed to everyone (for information): $RLS_DENY_ALL_TABLES"
 
     echo "→ Verifying critical functions..."
     MISSING_FNS=()
@@ -126,6 +146,8 @@ case "$CMD" in
     done
 
     echo "→ Computing drift..."
+    UNCOUNTED=$(printf '%s,%s' "$(uncounted "${EVIDENCE_DIR}/source-counts.json")" "$(uncounted "${EVIDENCE_DIR}/restored-counts.json")" | tr ',' '\n' | sort -u | sed '/^$/d' | paste -sd, -)
+    [ -n "$UNCOUNTED" ] && echo "   Tables that could not be counted: $UNCOUNTED"
     DRIFT=$(python3 - "$EVIDENCE_DIR" <<'PY'
 import json, sys, os
 d = sys.argv[1]
@@ -150,7 +172,8 @@ PY
 
     PASS=true
     [ "$RLS_OFF" -eq 0 ]        || PASS=false
-    [ "$RLS_NO_POLICY" -eq 0 ]  || PASS=false
+    [ "$TOTAL_TABLES" -gt 0 ]   || PASS=false
+    [ -z "$UNCOUNTED" ]         || PASS=false
     [ ${#MISSING_FNS[@]} -eq 0 ]|| PASS=false
     grep -qE 'FATAL|could not' "$LOG" && PASS=false || true
     echo "$DRIFT" | python3 -c "import json,sys; d=json.loads(sys.stdin.read()); sys.exit(0 if all((v['drift_pct'] or 0) <= 0.5 for v in d.values() if v['drift_pct'] is not None) else 1)" || PASS=false
@@ -167,9 +190,11 @@ PY
     "tables_without_rls": ${RLS_OFF},
     "tables_rls_on_no_policy": ${RLS_NO_POLICY},
     "failing_tables": "${RLS_FAIL_TABLES}",
+    "deny_all_tables": "${RLS_DENY_ALL_TABLES}",
     "per_table_csv": "$(basename "$RLS_CSV")"
   },
   "missing_functions": $(printf '%s\n' "${MISSING_FNS[@]:-}" | python3 -c 'import sys,json;print(json.dumps([l for l in sys.stdin.read().split() if l]))'),
+  "tables_not_counted": "${UNCOUNTED}",
   "drift": ${DRIFT},
   "result": "$([ "$PASS" = true ] && echo PASS || echo FAIL)"
 }
@@ -178,12 +203,14 @@ EOF
     # Fire email alert on any failure (RLS, missing functions, drift, restore log errors)
     if [ "$PASS" != true ]; then
       ALERT_URL="${ALERT_URL:-https://clvuioagsgfadynuvodj.supabase.co/functions/v1/security-alert-notify}"
-      ALERT_APIKEY="${ALERT_APIKEY:-eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNsdnVpb2Fnc2dmYWR5bnV2b2RqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTI1MDQ1MDcsImV4cCI6MjA2ODA4MDUwN30.N_ddGrc6YhEYnINwofAI-SNOtsxZr5D-dLVuA5TZEBM}"
       ALERT_TYPE='backup_restore_failure'
-      [ "$RLS_OFF" -gt 0 ] || [ "$RLS_NO_POLICY" -gt 0 ] && ALERT_TYPE='rls_failure'
+      [ "$RLS_OFF" -gt 0 ] && ALERT_TYPE='rls_failure'
+      if [ -z "${ALERT_SERVICE_KEY:-}" ]; then
+        echo "⚠ No email was sent: ALERT_SERVICE_KEY is not set. Tell the security lead yourself."
+      else
       curl -fsS -X POST "$ALERT_URL" \
         -H "Content-Type: application/json" \
-        -H "apikey: $ALERT_APIKEY" \
+        -H @<(printf 'Authorization: Bearer %s' "$ALERT_SERVICE_KEY") \
         -d "$(python3 -c "
 import json, sys
 print(json.dumps({
@@ -191,10 +218,11 @@ print(json.dumps({
   'subject':    '[MHC] Backup restore ${QUARTER}: FAIL',
   'job_name':   'backup-restore-test',
   'duration_ms': ${RTO_MIN}*60000,
-  'error_message': 'RLS off: ${RLS_OFF}, no-policy: ${RLS_NO_POLICY}, missing fns: ${#MISSING_FNS[@]}, fail tables: ${RLS_FAIL_TABLES}',
+  'error_message': 'RLS off: ${RLS_OFF}, missing fns: ${#MISSING_FNS[@]}, fail tables: ${RLS_FAIL_TABLES}, not counted: ${UNCOUNTED}',
   'evidence_path': '${EVIDENCE_DIR}',
   'details': json.loads(open('${REPORT}').read()),
-})) ")" > /dev/null || echo "⚠ alert POST failed (non-fatal)"
+})) ")" > /dev/null || echo "⚠ The alert email was refused. Tell the security lead yourself."
+      fi
     fi
 
     echo
@@ -208,6 +236,6 @@ print(json.dumps({
     ;;
 
   *)
-    sed -n '1,12p' "$0"
+    sed -n '1,14p' "$0"
     ;;
 esac

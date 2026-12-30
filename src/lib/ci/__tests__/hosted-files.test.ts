@@ -1,0 +1,78 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { Route as llms } from "@/routes/llms[.]txt";
+import { Route as mcpCard } from "@/routes/[.]well-known.mcp[.]json";
+import { Route as webMcp } from "@/routes/[.]well-known.web-mcp[.]json";
+
+/**
+ * Lovable hosting serves a file in public/ with no CORS header and no cache
+ * lifetime, and reads no header file from this repository. So the files other
+ * sites read are server routes, and pages take their media from src/assets,
+ * which the build puts under /assets/ with a one-year cache.
+ */
+const walk = (dir: string): string[] =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    return entry.isDirectory() ? walk(path) : [path];
+  });
+
+type Handler = (context: { request: Request }) => Response;
+const handlers = (route: unknown) =>
+  (route as { options: { server: { handlers: Record<string, Handler> } } })
+    .options.server.handlers;
+
+describe("files the host serves", () => {
+  it.each([
+    ["/llms.txt", llms, "text/plain"],
+    ["/.well-known/mcp.json", mcpCard, "application/json"],
+    ["/.well-known/web-mcp.json", webMcp, "application/json"],
+  ])(
+    "%s can be read from another site and cached",
+    async (path, route, type) => {
+      const request = new Request(`https://myhealthcheckup.co.uk${path}`);
+      const response = handlers(route)["GET"]!({ request });
+      expect(response.headers.get("access-control-allow-origin")).toBe("*");
+      expect(response.headers.get("cache-control")).toBe(
+        "public, max-age=3600",
+      );
+      expect(response.headers.get("content-type")).toContain(type);
+      const body = await response.text();
+      expect(body.length).toBeGreaterThan(500);
+      if (type === "application/json") JSON.parse(body);
+      const head = handlers(route)["HEAD"]!({
+        request: new Request(request, { method: "HEAD" }),
+      });
+      expect(await head.text()).toBe("");
+      // The host answers with a file in public/ before it asks the server.
+      expect(existsSync(`public${path}`)).toBe(false);
+    },
+  );
+
+  it("no header file promises what the host does not do", () => {
+    expect(existsSync("public/_headers")).toBe(false);
+    expect(existsSync("vercel.json")).toBe(false);
+  });
+
+  it("no page takes its media from public/", () => {
+    // Fixed addresses that browsers and social networks ask for, and the
+    // small picture shown when there is no other.
+    const fixed =
+      /^\/(?:og-image\.png|favicon\.png|icon-\d+\.png|placeholder\.svg)$/;
+    const used = walk("src")
+      .filter(
+        (file) => /\.tsx?$/.test(file) && !/\.test\.|__tests__/.test(file),
+      )
+      .flatMap((file) =>
+        [
+          ...readFileSync(file, "utf8").matchAll(
+            /["'`](\/[\w@./-]+\.(?:png|jpe?g|webp|avif|svg|gif|mp4|webm))["'`]/g,
+          ),
+        ]
+          .map((match) => match[1]!)
+          .filter((path) => existsSync(`public${path}`) && !fixed.test(path))
+          .map((path) => `${file}: ${path}`),
+      );
+    expect(used).toEqual([]);
+  });
+});

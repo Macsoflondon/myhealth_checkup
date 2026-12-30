@@ -5,9 +5,17 @@ import { isKnownRoute } from "../../../functions/_known-routes";
 
 /**
  * Guards against allow-list drift: every file-based route under src/routes must
- * be recognised by the Cloudflare middleware, otherwise real pages return 404.
+ * be recognised by functions/_known-routes.ts.
  */
-const IGNORED_PREFIXES = ["__root", "api", "[.]lovable"];
+// Not pages: endpoints, and files served by a server route.
+const IGNORED_PREFIXES = [
+  "__root",
+  "api",
+  "[.]lovable",
+  "[.]well-known",
+  "llms[.]txt",
+  "sitemap[.]xml",
+];
 
 const toPath = (file: string): string => {
   const base = file.replace(/\.tsx?$/, "");

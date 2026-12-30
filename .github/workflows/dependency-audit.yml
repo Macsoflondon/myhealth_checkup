@@ -23,11 +23,12 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: "20"
+          node-version: "22"
       - uses: oven-sh/setup-bun@v2
         with: { bun-version: "1.4.4" }
 
-      # Audit bun.lock, the only lockfile, exactly as deploy.yml installs it.
+      # Audit bun.lock, the only lockfile, exactly as every other
+      # workflow installs it.
       - name: Install dependencies from the committed lockfile
         run: bun install --frozen-lockfile --ignore-scripts
 

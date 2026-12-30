@@ -44,10 +44,18 @@ const DIR = "supabase/migrations";
 // the repo): the biomarker audit snapshot tables enable RLS and revoke all from
 // public, anon and authenticated in the same file, leaving only postgres and
 // service_role, which matches production's ACL. They need no GRANT.
+//
+// Found on 30/12/2026, when the lint learned to read names without "public.":
+// 001_full_schema creates five tables, and image_audit_results one, with bare
+// names. Both files are applied and record what ran. In production every one
+// of these tables has row level security on, and biomarker_knowledge_hub is now
+// a view.
 const BASELINE_FILES = new Set([
+  "20260705210133_001_full_schema.sql",
   "20260630110630_enterprise_operational_intelligence_platform.sql",
 ]);
 const BASELINE = new Set([
+  "20260828161906_create_image_audit_results.sql:image_audit_results",
   "20260829113438_biomarker_canonical_phase1_add_columns.sql:biomarker_hub",
   "20260829113822_biomarker_canonical_phase4_taxonomy.sql:biomarker_category_map",
   "20260829234959_provider_test_biomarkers_link_table.sql:provider_test_biomarkers",
@@ -74,17 +82,22 @@ for (const file of files) {
   if (BASELINE_FILES.has(file)) continue;
   const sql = readFileSync(join(DIR, file), "utf8");
   const stripped = sql.replace(/--[^\n]*\n/g, "\n");
+  // public.name, "public"."name" or a bare name, which lands in public. A name
+  // followed by a dot is a schema other than public, and is not checked.
+  // `create temp table` does not match, and `create table as` names nothing: it
+  // is a command tag inside an event trigger.
   const tableRegex =
-    /create\s+table\s+(?:if\s+not\s+exists\s+)?public\.([a-z_][a-z0-9_]*)/gi;
+    /create\s+(?:unlogged\s+)?table\s+(?:if\s+not\s+exists\s+)?(?!(?:if\s+not|as)\b)(?:"?public"?\s*\.\s*)?"?([a-z_][a-z0-9_]*)"?(?![\w".])/gi;
   let m;
   while ((m = tableRegex.exec(stripped)) !== null) {
     const tbl = m[1];
+    const named = `(?:"?public"?\\.)?"?\\b${tbl}\\b"?`;
     const grantRe = new RegExp(
-      `grant\\s+[^;]+\\son\\s+(?:table\\s+)?public\\.${tbl}\\b`,
+      `grant\\s+[^;]+\\son\\s+(?:table\\s+)?(?:[\\w".]+\\s*,\\s*)*${named}(?=[\\s,])`,
       "i",
     );
     const rlsRe = new RegExp(
-      `alter\\s+table\\s+(?:if\\s+exists\\s+)?public\\.${tbl}\\s+enable\\s+row\\s+level\\s+security`,
+      `alter\\s+table\\s+(?:if\\s+exists\\s+)?(?:only\\s+)?${named}\\s+enable\\s+row\\s+level\\s+security`,
       "i",
     );
     if (!grantRe.test(stripped) && !BASELINE.has(`${file}:${tbl}`)) {

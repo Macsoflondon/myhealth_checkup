@@ -230,12 +230,20 @@ const fromEntry = (entry: Response, status: "HIT" | "STALE"): Response => {
   return new Response(entry.body, { status: 200, headers });
 };
 
+/**
+ * What became of the last page this instance tried to store. "unusable": the
+ * page was cut short, too large or carried no nonce. "refused": the cache threw.
+ */
+export type HtmlStoreOutcome = "stored" | "unusable" | "refused";
+
 export interface HtmlCacheDeps {
   store: HtmlCacheStore | null;
   buildId: string;
   now: () => number;
   /** Keeps work alive after the response has been sent. */
   waitUntil: (work: Promise<unknown>) => void;
+  /** Told the outcome of each attempt to store a page. */
+  onStore?: (outcome: HtmlStoreOutcome) => void;
   /** Local development only: lets localhost use the cache for tests. */
   allowPreviewHosts?: boolean;
 }
@@ -269,8 +277,10 @@ export async function serveWithHtmlCache(
       const html = await new Response(body).text();
       const entry = await buildCacheEntry(html, rendered, request, deps.now());
       if (entry) await store.put(key, entry);
+      deps.onStore?.(entry ? "stored" : "unusable");
     } catch {
       // A page that could not be stored is simply rendered again next time.
+      deps.onStore?.("refused");
     }
   };
 

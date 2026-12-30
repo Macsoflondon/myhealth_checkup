@@ -39,6 +39,7 @@ import { Route as HormonesRouteImport } from './routes/hormones'
 import { Route as HowItWorksRouteImport } from './routes/how-it-works'
 import { Route as HowWeRankRouteImport } from './routes/how-we-rank'
 import { Route as LegalRouteImport } from './routes/legal'
+import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
 import { Route as MensHealthRouteImport } from './routes/mens-health'
 import { Route as ModernSlaveryRouteImport } from './routes/modern-slavery'
 import { Route as MostPopularTestsRouteImport } from './routes/most-popular-tests'
@@ -54,6 +55,7 @@ import { Route as ReviewsRouteImport } from './routes/reviews'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as SecurityRouteImport } from './routes/security'
 import { Route as SitemapRouteImport } from './routes/sitemap'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SportsPerformanceRouteImport } from './routes/sports-performance'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as TestCategoriesRouteImport } from './routes/test-categories'
@@ -62,6 +64,8 @@ import { Route as TrustRouteImport } from './routes/trust'
 import { Route as TrustedProvidersRouteImport } from './routes/trusted-providers'
 import { Route as WellnessRouteImport } from './routes/wellness'
 import { Route as WomensHealthRouteImport } from './routes/womens-health'
+import { Route as DotwellKnownMcpDotjsonRouteImport } from './routes/[.]well-known.mcp[.]json'
+import { Route as DotwellKnownWebMcpDotjsonRouteImport } from './routes/[.]well-known.web-mcp[.]json'
 import { Route as AboutIndexRouteImport } from './routes/about.index'
 import { Route as AboutMedicalReviewRouteImport } from './routes/about.medical-review'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
@@ -296,6 +300,11 @@ const LegalRoute = LegalRouteImport.update({
   path: '/legal',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LlmsDottxtRoute = LlmsDottxtRouteImport.update({
+  id: '/llms.txt',
+  path: '/llms.txt',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MensHealthRoute = MensHealthRouteImport.update({
   id: '/mens-health',
   path: '/mens-health',
@@ -371,6 +380,11 @@ const SitemapRoute = SitemapRouteImport.update({
   path: '/sitemap',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SportsPerformanceRoute = SportsPerformanceRouteImport.update({
   id: '/sports-performance',
   path: '/sports-performance',
@@ -411,6 +425,17 @@ const WomensHealthRoute = WomensHealthRouteImport.update({
   path: '/womens-health',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DotwellKnownMcpDotjsonRoute = DotwellKnownMcpDotjsonRouteImport.update({
+  id: '/.well-known/mcp.json',
+  path: '/.well-known/mcp.json',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DotwellKnownWebMcpDotjsonRoute =
+  DotwellKnownWebMcpDotjsonRouteImport.update({
+    id: '/.well-known/web-mcp.json',
+    path: '/.well-known/web-mcp.json',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AboutIndexRoute = AboutIndexRouteImport.update({
   id: '/about/',
   path: '/about/',
@@ -868,6 +893,7 @@ export interface FileRoutesByFullPath {
   '/how-it-works': typeof HowItWorksRoute
   '/how-we-rank': typeof HowWeRankRoute
   '/legal': typeof LegalRoute
+  '/llms.txt': typeof LlmsDottxtRoute
   '/mens-health': typeof MensHealthRoute
   '/modern-slavery': typeof ModernSlaveryRoute
   '/most-popular-tests': typeof MostPopularTestsRoute
@@ -883,6 +909,7 @@ export interface FileRoutesByFullPath {
   '/search': typeof SearchRoute
   '/security': typeof SecurityRoute
   '/sitemap': typeof SitemapRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/sports-performance': typeof SportsPerformanceRoute
   '/terms': typeof TermsRoute
   '/test-categories': typeof TestCategoriesRoute
@@ -891,6 +918,8 @@ export interface FileRoutesByFullPath {
   '/trusted-providers': typeof TrustedProvidersRoute
   '/wellness': typeof WellnessRoute
   '/womens-health': typeof WomensHealthRoute
+  '/.well-known/mcp.json': typeof DotwellKnownMcpDotjsonRoute
+  '/.well-known/web-mcp.json': typeof DotwellKnownWebMcpDotjsonRoute
   '/about/medical-review': typeof AboutMedicalReviewRoute
   '/admin/$section': typeof AdminSectionRoute
   '/admin/login': typeof AdminLoginRoute
@@ -1004,6 +1033,7 @@ export interface FileRoutesByTo {
   '/how-it-works': typeof HowItWorksRoute
   '/how-we-rank': typeof HowWeRankRoute
   '/legal': typeof LegalRoute
+  '/llms.txt': typeof LlmsDottxtRoute
   '/mens-health': typeof MensHealthRoute
   '/modern-slavery': typeof ModernSlaveryRoute
   '/most-popular-tests': typeof MostPopularTestsRoute
@@ -1019,6 +1049,7 @@ export interface FileRoutesByTo {
   '/search': typeof SearchRoute
   '/security': typeof SecurityRoute
   '/sitemap': typeof SitemapRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/sports-performance': typeof SportsPerformanceRoute
   '/terms': typeof TermsRoute
   '/test-categories': typeof TestCategoriesRoute
@@ -1027,6 +1058,8 @@ export interface FileRoutesByTo {
   '/trusted-providers': typeof TrustedProvidersRoute
   '/wellness': typeof WellnessRoute
   '/womens-health': typeof WomensHealthRoute
+  '/.well-known/mcp.json': typeof DotwellKnownMcpDotjsonRoute
+  '/.well-known/web-mcp.json': typeof DotwellKnownWebMcpDotjsonRoute
   '/about/medical-review': typeof AboutMedicalReviewRoute
   '/admin/$section': typeof AdminSectionRoute
   '/admin/login': typeof AdminLoginRoute
@@ -1142,6 +1175,7 @@ export interface FileRoutesById {
   '/how-it-works': typeof HowItWorksRoute
   '/how-we-rank': typeof HowWeRankRoute
   '/legal': typeof LegalRoute
+  '/llms.txt': typeof LlmsDottxtRoute
   '/mens-health': typeof MensHealthRoute
   '/modern-slavery': typeof ModernSlaveryRoute
   '/most-popular-tests': typeof MostPopularTestsRoute
@@ -1157,6 +1191,7 @@ export interface FileRoutesById {
   '/search': typeof SearchRoute
   '/security': typeof SecurityRoute
   '/sitemap': typeof SitemapRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/sports-performance': typeof SportsPerformanceRoute
   '/terms': typeof TermsRoute
   '/test-categories': typeof TestCategoriesRoute
@@ -1165,6 +1200,8 @@ export interface FileRoutesById {
   '/trusted-providers': typeof TrustedProvidersRoute
   '/wellness': typeof WellnessRoute
   '/womens-health': typeof WomensHealthRoute
+  '/.well-known/mcp.json': typeof DotwellKnownMcpDotjsonRoute
+  '/.well-known/web-mcp.json': typeof DotwellKnownWebMcpDotjsonRoute
   '/about/medical-review': typeof AboutMedicalReviewRoute
   '/admin/$section': typeof AdminSectionRoute
   '/admin/login': typeof AdminLoginRoute
@@ -1281,6 +1318,7 @@ export interface FileRouteTypes {
     | '/how-it-works'
     | '/how-we-rank'
     | '/legal'
+    | '/llms.txt'
     | '/mens-health'
     | '/modern-slavery'
     | '/most-popular-tests'
@@ -1296,6 +1334,7 @@ export interface FileRouteTypes {
     | '/search'
     | '/security'
     | '/sitemap'
+    | '/sitemap.xml'
     | '/sports-performance'
     | '/terms'
     | '/test-categories'
@@ -1304,6 +1343,8 @@ export interface FileRouteTypes {
     | '/trusted-providers'
     | '/wellness'
     | '/womens-health'
+    | '/.well-known/mcp.json'
+    | '/.well-known/web-mcp.json'
     | '/about/medical-review'
     | '/admin/$section'
     | '/admin/login'
@@ -1417,6 +1458,7 @@ export interface FileRouteTypes {
     | '/how-it-works'
     | '/how-we-rank'
     | '/legal'
+    | '/llms.txt'
     | '/mens-health'
     | '/modern-slavery'
     | '/most-popular-tests'
@@ -1432,6 +1474,7 @@ export interface FileRouteTypes {
     | '/search'
     | '/security'
     | '/sitemap'
+    | '/sitemap.xml'
     | '/sports-performance'
     | '/terms'
     | '/test-categories'
@@ -1440,6 +1483,8 @@ export interface FileRouteTypes {
     | '/trusted-providers'
     | '/wellness'
     | '/womens-health'
+    | '/.well-known/mcp.json'
+    | '/.well-known/web-mcp.json'
     | '/about/medical-review'
     | '/admin/$section'
     | '/admin/login'
@@ -1554,6 +1599,7 @@ export interface FileRouteTypes {
     | '/how-it-works'
     | '/how-we-rank'
     | '/legal'
+    | '/llms.txt'
     | '/mens-health'
     | '/modern-slavery'
     | '/most-popular-tests'
@@ -1569,6 +1615,7 @@ export interface FileRouteTypes {
     | '/search'
     | '/security'
     | '/sitemap'
+    | '/sitemap.xml'
     | '/sports-performance'
     | '/terms'
     | '/test-categories'
@@ -1577,6 +1624,8 @@ export interface FileRouteTypes {
     | '/trusted-providers'
     | '/wellness'
     | '/womens-health'
+    | '/.well-known/mcp.json'
+    | '/.well-known/web-mcp.json'
     | '/about/medical-review'
     | '/admin/$section'
     | '/admin/login'
@@ -1692,6 +1741,7 @@ export interface RootRouteChildren {
   HowItWorksRoute: typeof HowItWorksRoute
   HowWeRankRoute: typeof HowWeRankRoute
   LegalRoute: typeof LegalRoute
+  LlmsDottxtRoute: typeof LlmsDottxtRoute
   MensHealthRoute: typeof MensHealthRoute
   ModernSlaveryRoute: typeof ModernSlaveryRoute
   MostPopularTestsRoute: typeof MostPopularTestsRoute
@@ -1707,6 +1757,7 @@ export interface RootRouteChildren {
   SearchRoute: typeof SearchRoute
   SecurityRoute: typeof SecurityRoute
   SitemapRoute: typeof SitemapRoute
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   SportsPerformanceRoute: typeof SportsPerformanceRoute
   TermsRoute: typeof TermsRoute
   TestCategoriesRoute: typeof TestCategoriesRoute
@@ -1715,6 +1766,8 @@ export interface RootRouteChildren {
   TrustedProvidersRoute: typeof TrustedProvidersRoute
   WellnessRoute: typeof WellnessRoute
   WomensHealthRoute: typeof WomensHealthRoute
+  DotwellKnownMcpDotjsonRoute: typeof DotwellKnownMcpDotjsonRoute
+  DotwellKnownWebMcpDotjsonRoute: typeof DotwellKnownWebMcpDotjsonRoute
   AboutMedicalReviewRoute: typeof AboutMedicalReviewRoute
   AdminSectionRoute: typeof AdminSectionRoute
   AdminLoginRoute: typeof AdminLoginRoute
@@ -2005,6 +2058,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LegalRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/llms.txt': {
+      id: '/llms.txt'
+      path: '/llms.txt'
+      fullPath: '/llms.txt'
+      preLoaderRoute: typeof LlmsDottxtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/mens-health': {
       id: '/mens-health'
       path: '/mens-health'
@@ -2110,6 +2170,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SitemapRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sports-performance': {
       id: '/sports-performance'
       path: '/sports-performance'
@@ -2164,6 +2231,20 @@ declare module '@tanstack/react-router' {
       path: '/womens-health'
       fullPath: '/womens-health'
       preLoaderRoute: typeof WomensHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/.well-known/mcp.json': {
+      id: '/.well-known/mcp.json'
+      path: '/.well-known/mcp.json'
+      fullPath: '/.well-known/mcp.json'
+      preLoaderRoute: typeof DotwellKnownMcpDotjsonRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/.well-known/web-mcp.json': {
+      id: '/.well-known/web-mcp.json'
+      path: '/.well-known/web-mcp.json'
+      fullPath: '/.well-known/web-mcp.json'
+      preLoaderRoute: typeof DotwellKnownWebMcpDotjsonRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/about/': {
@@ -2795,6 +2876,7 @@ const rootRouteChildren: RootRouteChildren = {
   HowItWorksRoute: HowItWorksRoute,
   HowWeRankRoute: HowWeRankRoute,
   LegalRoute: LegalRoute,
+  LlmsDottxtRoute: LlmsDottxtRoute,
   MensHealthRoute: MensHealthRoute,
   ModernSlaveryRoute: ModernSlaveryRoute,
   MostPopularTestsRoute: MostPopularTestsRoute,
@@ -2810,6 +2892,7 @@ const rootRouteChildren: RootRouteChildren = {
   SearchRoute: SearchRoute,
   SecurityRoute: SecurityRoute,
   SitemapRoute: SitemapRoute,
+  SitemapDotxmlRoute: SitemapDotxmlRoute,
   SportsPerformanceRoute: SportsPerformanceRoute,
   TermsRoute: TermsRoute,
   TestCategoriesRoute: TestCategoriesRoute,
@@ -2818,6 +2901,8 @@ const rootRouteChildren: RootRouteChildren = {
   TrustedProvidersRoute: TrustedProvidersRoute,
   WellnessRoute: WellnessRoute,
   WomensHealthRoute: WomensHealthRoute,
+  DotwellKnownMcpDotjsonRoute: DotwellKnownMcpDotjsonRoute,
+  DotwellKnownWebMcpDotjsonRoute: DotwellKnownWebMcpDotjsonRoute,
   AboutMedicalReviewRoute: AboutMedicalReviewRoute,
   AdminSectionRoute: AdminSectionRoute,
   AdminLoginRoute: AdminLoginRoute,

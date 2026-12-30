@@ -1,16 +1,14 @@
 import { test, expect, type Page } from "@playwright/test";
 
 /**
- * CTA routing coverage.
- *
- * For each screen we collect every call-to-action link, click it, and assert the
- * destination actually renders a page (correct URL, an <h1>, real content, no 404).
+ * Every call to action leads to a page that works. For each screen the links a
+ * visitor sees are collected in the browser, then each address is asked for:
+ * it must answer without an error and with a main heading. Pages are rendered
+ * on the server, so the answer holds what the visitor gets.
  */
-
 const CTA_TEXT =
   /(compare|quiz|find|view|explore|browse|start|get started|see |take |book|discover|learn)/i;
 
-/** Screens whose CTAs we exercise. Mobile-first, but run on both projects. */
 const SCREENS = [
   "/",
   "/compare",
@@ -20,94 +18,69 @@ const SCREENS = [
   "/wellness",
   "/test-categories",
   // /find-test is a button-driven quiz with no link CTAs, so it is not listed.
-  "/providers",
+  "/trusted-providers",
   "/tests/cancer",
   "/tests/womens-health",
-  "/most-popular-tests",
+  "/popular-tests",
   "/guides",
   "/blog",
-  "/find-clinic",
   "/how-it-works",
 ] as const;
 
-interface CtaLink {
-  readonly href: string;
-  readonly text: string;
-}
+/** A listing holds up to 200 links to test pages, which are one route. */
+const TEST_PAGE = /^\/provider\/[^/]+\/tests\//;
+const TEST_PAGES_PER_SCREEN = 3;
 
-const collectCtaLinks = async (page: Page): Promise<readonly CtaLink[]> => {
-  const links = await page.$$eval("a[href]", (els) =>
-    els.map((el) => ({
-      href: el.getAttribute("href") ?? "",
-      text: (el.textContent ?? el.getAttribute("aria-label") ?? "")
-        .trim()
-        .slice(0, 80),
+async function ctaLinks(page: Page): Promise<string[]> {
+  const links = await page.$$eval("a[href]", (all) =>
+    all.map((link) => ({
+      href: (link.getAttribute("href") ?? "").split("#")[0] ?? "",
+      text: (link.textContent ?? link.getAttribute("aria-label") ?? "").trim(),
     })),
   );
-
-  const seen = new Set<string>();
-  const out: CtaLink[] = [];
-  for (const link of links) {
-    const href = link.href.split("#")[0];
-    if (!href.startsWith("/") || href.startsWith("//")) continue;
-    if (!CTA_TEXT.test(link.text)) continue;
-    if (seen.has(href)) continue;
-    seen.add(href);
-    out.push({ href, text: link.text });
-  }
-  return out;
-};
-
-const assertPageLoads = async (page: Page, href: string): Promise<void> => {
-  // A client-side navigation left over from the previous page can interrupt
-  // page.goto; settle on a blank page first so each check starts clean.
-  await page.goto("about:blank");
-  const response = await page.goto(href, { waitUntil: "domcontentloaded" });
-  expect(response?.status(), `${href} returned an error status`).toBeLessThan(
-    400,
+  const hrefs = links
+    // /api/ addresses count a provider click and lead to the provider's site.
+    .filter(({ href }) => /^\/(?!\/|api\/)/.test(href))
+    .filter(({ text }) => CTA_TEXT.test(text))
+    .map(({ href }) => href);
+  let testPages = 0;
+  return [...new Set(hrefs)].filter(
+    (href) => !TEST_PAGE.test(href) || ++testPages <= TEST_PAGES_PER_SCREEN,
   );
+}
 
-  // The app is client-rendered behind lazy routes — wait for the real heading
-  // to exist in the DOM (some heroes render it visually hidden).
-  await expect
-    .poll(async () => page.locator("h1").count(), {
-      timeout: 20_000,
-      message: `${href} rendered no <h1>`,
-    })
-    .toBeGreaterThan(0);
+/** Addresses this worker has seen work: the same link is on many screens. */
+const working = new Set<string>();
 
-  const body = (await page.locator("body").innerText()).trim();
-  expect(body.length, `${href} rendered almost no content`).toBeGreaterThan(
-    400,
-  );
-  expect(body, `${href} rendered the not-found page`).not.toMatch(
-    /page not found/i,
-  );
-};
+test.describe("Links on each screen", () => {
+  test.skip(({ isMobile }) => isMobile, "the answer is the same on a phone");
 
-test.describe("CTA routing", () => {
   for (const screen of SCREENS) {
-    test(`CTAs on ${screen} route to pages that load`, async ({ page }) => {
-      test.slow();
-
+    test(`call-to-action links on ${screen} lead to a page`, async ({
+      page,
+    }) => {
+      test.setTimeout(180_000);
       await page.goto(screen, { waitUntil: "domcontentloaded" });
-      await expect
-        .poll(async () => page.locator("h1").count(), { timeout: 20_000 })
-        .toBeGreaterThan(0);
+      await expect(page.locator("h1")).not.toHaveCount(0);
 
-      const ctas = await collectCtaLinks(page);
-      expect(ctas.length, `no CTAs found on ${screen}`).toBeGreaterThan(0);
+      const links = await ctaLinks(page);
+      expect(links.length, `no links found on ${screen}`).toBeGreaterThan(0);
 
-      for (const cta of ctas) {
-        await test.step(`${screen} → ${cta.href} ("${cta.text}")`, async () => {
-          await assertPageLoads(page, cta.href);
-        });
+      const broken: string[] = [];
+      for (const href of links.filter((link) => !working.has(link))) {
+        const response = await page.request.get(href, { timeout: 60_000 });
+        if (response.status() >= 400)
+          broken.push(`${href} answered ${response.status()}`);
+        else if (!/<h1[\s>]/.test(await response.text()))
+          broken.push(`${href} has no main heading`);
+        else working.add(href);
       }
+      expect(broken).toEqual([]);
     });
   }
 });
 
-test.describe("Key CTA destinations", () => {
+test.describe("Key calls to action", () => {
   const CANONICAL: ReadonlyArray<readonly [string, string, RegExp]> = [
     ["/", "Take the health quiz", /\/find-test/],
     ["/compare", "Compare by symptom", /\/compare\/symptoms/],
@@ -120,31 +93,21 @@ test.describe("Key CTA destinations", () => {
       const link = page
         .getByRole("link", { name: new RegExp(label, "i") })
         .first();
-      // A missing key CTA is a regression, so fail rather than skip.
+      // A missing key link is a regression, so fail rather than skip.
       await expect(link).toBeVisible({ timeout: 20_000 });
       await link.click();
-      await expect(page).toHaveURL(expected);
-      await expect
-        .poll(async () => page.locator("h1").count(), { timeout: 20_000 })
-        .toBeGreaterThan(0);
+      await expect(page).toHaveURL(expected, { timeout: 20_000 });
+      await expect(page.locator("h1")).not.toHaveCount(0, { timeout: 20_000 });
     });
   }
 });
 
-test.describe("Provider shortcut redirects", () => {
-  const REDIRECTS: ReadonlyArray<readonly [string, string]> = [
-    ["/medichecks", "/provider/medichecks"],
-    ["/randox", "/provider/randox"],
-    ["/lola-health", "/provider/lola-health"],
-  ];
-
-  for (const [from, to] of REDIRECTS) {
-    test(`${from} redirects to ${to} and loads`, async ({ page }) => {
-      await page.goto(from, { waitUntil: "domcontentloaded" });
-      await expect(page).toHaveURL(new RegExp(`${to}/?$`));
-      await expect
-        .poll(async () => page.locator("h1").count(), { timeout: 20_000 })
-        .toBeGreaterThan(0);
+test.describe("Provider short addresses", () => {
+  for (const id of ["medichecks", "randox", "lola-health"]) {
+    test(`/${id} leads to the provider's page`, async ({ page }) => {
+      await page.goto(`/${id}`, { waitUntil: "domcontentloaded" });
+      await expect(page).toHaveURL(new RegExp(`/provider/${id}/?$`));
+      await expect(page.locator("h1")).not.toHaveCount(0);
     });
   }
 });

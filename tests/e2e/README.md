@@ -1,19 +1,20 @@
-# E2E tests
+# Browser tests
 
-Playwright suite. Requires the dev server running on `http://localhost:8080`
-(override with `PLAYWRIGHT_BASE_URL`).
+Playwright tests against the dev server on `http://localhost:8080` (another
+address: `PLAYWRIGHT_BASE_URL`). `.github/workflows/e2e.yml` runs every
+`*.spec.ts` file here on each pull request, on a desktop and a phone screen.
 
 ```bash
-bun add -d @playwright/test
+bun install --frozen-lockfile
 bunx playwright install chromium
-bunx playwright test          # runs tests/e2e/*.spec.ts
-python3 tests/e2e/verify-subcategories.py   # full-sweep audit across every subcategory route
+bun run dev &
+bunx playwright test
 ```
 
-`subcategory-nav.spec.ts` exercises the toolbar dropdown (desktop) and
-drawer (mobile) flows for a representative fixture set and asserts
-title / canonical / og:url / BreadcrumbList JSON-LD.
-
-`verify-subcategories.py` sweeps **every** `?subcategory=` route parsed
-from `src/components/header/NavigationItems.tsx` on both viewports and
-prints a pass/fail table.
+- Put a new spec in this folder. `src/lib/ci/__tests__/browser-tests.test.ts`
+  fails for a spec anywhere else, and for one that names a test id or an address
+  the site no longer has.
+- Answer every edge function a test calls with `page.route`, so no test spends
+  AI credits or writes to the live project.
+- The hero video is not in this repository and Playwright's Chromium cannot
+  decode MP4. `helpers/fake-video.ts` gives the video a clock instead.

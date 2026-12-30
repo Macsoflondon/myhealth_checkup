@@ -3,7 +3,7 @@
  * Sitemap category slug audit.
  *
  * Audits the `/tests/<slug>` and `?category=<slug>` addresses in
- * public/sitemap.xml against the category tables in the database. A sitemap
+ * the sitemap against the category tables in the database. A sitemap
  * address must hit a category directly: a sitemap must not list an address
  * that redirects.
  *
@@ -27,7 +27,8 @@
 
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 
-const SITEMAP_PATH = "public/sitemap.xml";
+// Written by scripts/generate-sitemap.ts, with the list the site serves.
+const SITEMAP_PATH = ".cache/sitemap.xml";
 
 // Anchored to the path root: /provider/<id>/tests/<uuid> test detail URLs are
 // not category slugs and must not be audited as such.

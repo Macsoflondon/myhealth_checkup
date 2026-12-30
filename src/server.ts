@@ -9,6 +9,7 @@ import {
   serveWithHtmlCache,
   type HtmlCacheStatus,
   type HtmlCacheStore,
+  type HtmlStoreOutcome,
 } from "./lib/server/public-html-cache";
 import { catalogueReadStats } from "./services/public-catalogue-memo";
 import {
@@ -93,6 +94,9 @@ async function openHtmlStore(): Promise<HtmlCacheStore | null> {
   }
 }
 
+/** What became of the last page this instance tried to store, if any. */
+let lastStore: HtmlStoreOutcome | undefined;
+
 /** Requests this server instance has answered; 1 means it has just started. */
 let requestsServed = 0;
 
@@ -100,7 +104,10 @@ let requestsServed = 0;
  * Server-Timing shows where a response's time went, in DevTools or
  * `curl -D -`: whether the page came from the edge cache, whether this
  * instance had just started, how long loading the app and rendering took, and
- * how many catalogue reads reached the database. Durations and counts only.
+ * how many catalogue reads reached the database. `store` says what became of the
+ * last page this instance rendered and tried to keep: "none" after a request
+ * that should have stored one means the work was dropped. Durations, counts and
+ * fixed words only.
  */
 function serverTiming(input: {
   status: HtmlCacheStatus;
@@ -121,6 +128,7 @@ function serverTiming(input: {
         ? ""
         : ` age=${Math.round(input.ageSeconds)}s`
     }"`,
+    `store;desc="${lastStore ?? "none"}"`,
     `instance;desc="${input.instanceRequest === 1 ? "new" : "warm"} request=${input.instanceRequest}"`,
     `server;dur=${input.totalMs}`,
   ];
@@ -187,6 +195,9 @@ export default {
         waitUntil: (work) => {
           if (typeof background === "function") background.call(ctx, work);
           else void work.catch(() => undefined);
+        },
+        onStore: (outcome) => {
+          lastStore = outcome;
         },
         allowPreviewHosts: import.meta.env.DEV,
       },

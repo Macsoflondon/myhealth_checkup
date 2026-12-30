@@ -12,7 +12,6 @@ const HIDDEN_PREFIXES = [
   "/auth",
   "/reset-password",
   "/dashboard",
-  "/client-portal",
   "/provider",
   "/providers",
 ];

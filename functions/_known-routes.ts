@@ -1,19 +1,11 @@
 /**
- * Canonical list of routes the SPA actually handles.
+ * The routes this site answers, as patterns.
  *
- * Used by `_middleware.ts` to decide whether an unknown URL should:
- *   - fall through to the SPA shell (known route → 200), or
- *   - return a real HTTP 404 with the NotFound shell (unknown route).
- *
- * Keep in sync with src/routes/*.tsx. Express-style `:param` segments are
- * matched as a single non-empty path segment with no slashes.
- *
- * Why a real 404 matters
- * ----------------------
- * Pure-CSR SPAs return HTTP 200 for every URL because the server has no
- * knowledge of client routes — Google flags these as "soft 404s" and
- * wastes crawl budget on garbage URLs (e.g. /foo/bar/baz from broken
- * backlinks). A correct 404 status tells crawlers to drop the URL.
+ * Nothing on the live site reads this file. It was written for a Cloudflare
+ * Pages middleware that never served the domain and was removed with the
+ * deploy workflow on 30/12/2026. Its one reader is
+ * src/lib/__tests__/known-routes-drift.test.ts, which checks that every route
+ * file under src/routes is listed here. `:param` stands for one path segment.
  */
 
 /** Exact-match static paths. */
@@ -36,7 +28,6 @@ export const STATIC_ROUTES: ReadonlySet<string> = new Set([
   "/admin",
   "/admin/login",
   "/admin/recovery",
-  "/typography-showcase",
   "/hidden-gap-detector",
 
   // Discovery / comparison
