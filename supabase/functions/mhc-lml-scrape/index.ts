@@ -54,6 +54,7 @@ import {
 } from "../_shared/scrape/review-items.ts";
 import {
   HIDDEN_LATER,
+  runAnswer,
   RunOutcome,
   unreadReason,
 } from "../_shared/scrape/run-outcome.ts";
@@ -105,8 +106,9 @@ const STORED_COLUMNS = [
   ...LAB_COLUMNS,
 ].join(", ");
 
-const json = (body: unknown): Response =>
+const json = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body, null, 2), {
+    status,
     headers: { "content-type": "application/json" },
   });
 
@@ -652,15 +654,20 @@ Deno.serve(
       });
       if (error) console.error(`[${FUNCTION_NAME}] run log write failed`);
     }
-    return json({
-      ok: outcome.status !== "error",
-      provider: PROVIDER,
-      dry,
-      status: outcome.status,
-      errors: outcome.errors,
-      written,
-      ...metadata,
-      tests: seen,
-    });
+    const answer = runAnswer(outcome.status, outcome.errors);
+    return json(
+      {
+        ok: outcome.status !== "error",
+        ...(answer.error ? { error: answer.error } : {}),
+        provider: PROVIDER,
+        dry,
+        status: outcome.status,
+        errors: outcome.errors,
+        written,
+        ...metadata,
+        tests: seen,
+      },
+      answer.httpStatus,
+    );
   }),
 );

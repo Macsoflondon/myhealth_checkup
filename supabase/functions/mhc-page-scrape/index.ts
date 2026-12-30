@@ -20,6 +20,7 @@ import { loadBiomarkerNames } from "../_shared/scrape/biomarker-names.ts";
 import { fetchPage, isGone } from "../_shared/scrape/page-fetch.ts";
 import {
   HIDDEN_LATER,
+  runAnswer,
   RunOutcome,
   unreadReason,
 } from "../_shared/scrape/run-outcome.ts";
@@ -816,10 +817,12 @@ Deno.serve(
       });
       if (logError) console.error("[mhc-page-scrape] run log write failed");
     }
+    const answer = runAnswer(outcome.status, outcome.errors);
     return new Response(
       JSON.stringify(
         {
           ok: outcome.status !== "error",
+          ...(answer.error ? { error: answer.error } : {}),
           provider: providerId,
           dry,
           matched_urls: allUrls.length,
@@ -842,7 +845,10 @@ Deno.serve(
         null,
         2,
       ),
-      { headers: { "content-type": "application/json" } },
+      {
+        status: answer.httpStatus,
+        headers: { "content-type": "application/json" },
+      },
     );
   }),
 );

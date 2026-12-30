@@ -28,7 +28,12 @@ import {
   ReviewItems,
   storedMarkers,
 } from "./review-items.ts";
-import { HIDDEN_LATER, RunOutcome, type RunStatus } from "./run-outcome.ts";
+import {
+  HIDDEN_LATER,
+  runAnswer,
+  RunOutcome,
+  type RunStatus,
+} from "./run-outcome.ts";
 import { fetchShopifyFeedPage, shopifyFeedUrl } from "./shopify-feed.ts";
 import type { StoreProduct, StoreRules, StoreTest } from "./store-products.ts";
 
@@ -238,9 +243,12 @@ const moved = (stored: unknown, next: unknown): boolean =>
   Math.abs(Number(stored ?? 0) - Number(next ?? 0)) >= 0.005;
 
 /** Reads the feed and brings the catalogue up to date with it. */
-export async function runStoreSync(
-  run: StoreRun,
-): Promise<{ status: RunStatus; body: Record<string, unknown> }> {
+export async function runStoreSync(run: StoreRun): Promise<{
+  status: RunStatus;
+  /** 502 when the run could not read its source, else 200. */
+  httpStatus: number;
+  body: Record<string, unknown>;
+}> {
   const { db, providerId, store, functionName, dry } = run;
   const stamp = new Date().toISOString();
   const outcome = new RunOutcome();
@@ -677,10 +685,13 @@ export async function runStoreSync(
         });
     if (error) console.error(`[${functionName}] run log write failed`);
   }
+  const answer = runAnswer(status, outcome.errors);
   return {
     status,
+    httpStatus: answer.httpStatus,
     body: {
       ok: status !== "error",
+      ...(answer.error ? { error: answer.error } : {}),
       provider: providerId,
       dry,
       status,

@@ -75,6 +75,7 @@ async function run(
   const log =
     database.writes.find((write) => write.table === "scrape_runs")?.body ?? {};
   return {
+    httpStatus: response.status,
     body: (await response.json()) as FakeRow,
     database,
     log,
@@ -144,6 +145,15 @@ Deno.test(
       "home/c": 429,
     });
     assertEquals(none.log["status"], "error");
+    // The caller hears it too, in one sentence.
+    assertEquals(none.httpStatus, 502);
+    assertEquals(
+      String(none.body["error"]).startsWith(
+        "The run failed: the page answered HTTP 429 (",
+      ),
+      true,
+    );
+    assertEquals([gone.httpStatus, "error" in gone.body], [200, false]);
     const moved = await run(rows(), paths, {});
     assertEquals(moved.log["status"], "error");
     const beyond = await run(rows(), paths, {}, { query: "limit=2&offset=40" });

@@ -109,6 +109,7 @@ async function run(
   );
   const log = database.writes.find((write) => write.table === "scrape_runs");
   return {
+    httpStatus: response.status,
     body: (await response.json()) as FakeRow,
     asked,
     database,
@@ -208,6 +209,9 @@ Deno.test("a shop whose every page is gone is not a success", async () => {
     "/product-category/all": listing(...slugs),
   });
   assertEquals(none.log["status"], "error");
+  // The caller hears it too, in one sentence.
+  assertEquals(none.httpStatus, 502);
+  assertEquals(typeof none.body["error"], "string");
   const some = await run(rows(), {
     "/product-category/all": listing(...slugs),
     "/product/a": productPage("a", "39.00"),

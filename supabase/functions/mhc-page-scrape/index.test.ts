@@ -310,6 +310,7 @@ Deno.test(
       throw new Error("Unexpected request path: " + url.pathname);
     };
     try {
+      const answers: number[] = [];
       for (const offset of [0, 30, 60, 90, 120]) {
         const response = await handler(
           new Request(
@@ -317,8 +318,12 @@ Deno.test(
             { headers: { "x-mhc-sync-secret": "test-sync-secret" } },
           ),
         );
-        assertEquals(response.status, 200);
+        answers.push(response.status);
+        await response.body?.cancel();
       }
+      // The second batch holds two pages and could read neither, so that
+      // call failed. The others read a page or had none to read.
+      assertEquals(answers, [200, 502, 200, 200, 200]);
       assertEquals(
         updates.map((u) => u.id),
         ["a-priced", "e-alex3"],
@@ -591,6 +596,7 @@ async function run(
   const log = database.writes.find((write) => write.table === "scrape_runs");
   const metadata = (log?.body["metadata"] ?? {}) as FakeRow;
   return {
+    httpStatus: response.status,
     body: (await response.json()) as FakeRow,
     database,
     log: log?.body ?? {},
@@ -630,8 +636,16 @@ Deno.test(
     assertEquals("last_validated_at" in some.row("b"), false);
     assertEquals([some.check["compared"], some.check["unreadable"]], [2, 1]);
 
+    assertEquals([some.httpStatus, "error" in some.body], [200, false]);
+
     const none = await run(tests, { a: 429, b: 429, c: 429 });
     assertEquals(none.log["status"], "error");
+    // The caller hears it too, in one sentence.
+    assertEquals(none.httpStatus, 502);
+    assertEquals(
+      none.body["error"],
+      `The run failed: the page answered HTTP 429 (${PROFILES}/a/), and 2 more.`,
+    );
     // Every page gone is a shop that moved, not three removed tests.
     assertEquals((await run(tests, {})).log["status"], "error");
     const noSitemap = await run(

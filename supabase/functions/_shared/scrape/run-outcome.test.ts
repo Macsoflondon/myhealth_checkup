@@ -1,5 +1,5 @@
 import { assertEquals } from "jsr:@std/assert@1.0.19";
-import { RunOutcome } from "./run-outcome.ts";
+import { runAnswer, RunOutcome } from "./run-outcome.ts";
 
 function status(act: (outcome: RunOutcome) => void): string {
   const outcome = new RunOutcome();
@@ -88,3 +88,33 @@ Deno.test("at most 50 problems are stored and the count stays exact", () => {
     problem_count: 70,
   });
 });
+
+Deno.test(
+  "a failed run answers 502 with one sentence; any other run answers 200",
+  () => {
+    assertEquals(
+      runAnswer("error", [
+        { message: "the page answered HTTP 429", url: "https://shop.test/a" },
+        { message: "second" },
+        { message: "third" },
+      ]),
+      {
+        httpStatus: 502,
+        error:
+          "The run failed: the page answered HTTP 429 (https://shop.test/a), and 2 more.",
+      },
+    );
+    assertEquals(runAnswer("error", [{ message: "the feed gave no answer" }]), {
+      httpStatus: 502,
+      error: "The run failed: the feed gave no answer.",
+    });
+    assertEquals(runAnswer("error", []), {
+      httpStatus: 502,
+      error: "The run failed and gave no reason.",
+    });
+    assertEquals(runAnswer("partial", [{ message: "one page" }]), {
+      httpStatus: 200,
+    });
+    assertEquals(runAnswer("success", []), { httpStatus: 200 });
+  },
+);
