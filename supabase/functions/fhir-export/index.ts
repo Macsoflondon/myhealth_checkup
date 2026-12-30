@@ -13,7 +13,7 @@
 //   POST /grants              -> create grant { recipient_email, recipient_org?, purpose, expires_in_days? }
 //   POST /grants/:id/revoke   -> revoke grant { reason }
 //   GET  /shared/:token       -> anonymous fetch by grant access token (recipient view)
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import {
   buildBundle,
   buildCapabilityStatement,
@@ -74,10 +74,7 @@ async function sha256Hex(input: string): Promise<string> {
     .join("");
 }
 
-async function fetchUserData(
-  supabase: ReturnType<typeof createClient>,
-  userId: string,
-) {
+async function fetchUserData(supabase: SupabaseClient, userId: string) {
   const [uploadsRes, readingsRes] = await Promise.all([
     supabase
       .from("uploaded_test_results")
@@ -107,10 +104,7 @@ function consentError(error: { code?: string; hint?: string | null }) {
   });
 }
 
-async function activeConsent(
-  supabase: ReturnType<typeof createClient>,
-  userId: string,
-) {
+async function activeConsent(supabase: SupabaseClient, userId: string) {
   // clinical_consent_records is the single consent table (My Health Record A3).
   // Signed-in callers read their own rows through RLS; the service client reads
   // the grant owner's rows for the recipient view.
@@ -129,7 +123,7 @@ async function activeConsent(
 }
 
 async function auditRead(
-  supabase: ReturnType<typeof createClient>,
+  supabase: SupabaseClient,
   reason: string,
   purpose: string,
 ) {

@@ -17,7 +17,10 @@
  * Shopify `body_html`, `description` holds the same text with tags stripped.
  * No LLM is involved at any point.
  */
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";
+import {
+  createClient,
+  type SupabaseClient,
+} from "https://esm.sh/@supabase/supabase-js@2.51.0";
 import { getErrorMessage, internalErrorResponse } from "../_shared/errors.ts";
 import { parseMedichecksProductPage } from "../_shared/scrape/medichecksProductPage.ts";
 import { htmlToText } from "../_shared/scrape/html.ts";
@@ -35,7 +38,7 @@ const MAX_FEED_PAGES = 8;
 const PAGE_SIZE = 250;
 const UPSERT_CHUNK = 25;
 
-type Supa = ReturnType<typeof createClient>;
+type Supa = SupabaseClient;
 
 interface ShopifyImage {
   src?: string;

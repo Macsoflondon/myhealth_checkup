@@ -152,7 +152,7 @@ Deno.serve(
         let plaintext = 0;
         let nulls = 0;
         for (const row of profiles ?? []) {
-          const v = (row as Record<string, unknown>)[column];
+          const v = (row as unknown as Record<string, unknown>)[column];
           if (v === null || v === undefined || v === "") {
             nulls++;
           } else if (typeof v === "string" && v.startsWith("enc:")) {
@@ -191,7 +191,7 @@ Deno.serve(
         let sampleColumn: string | null = null;
         for (const row of profiles ?? []) {
           for (const col of SENSITIVE_USER_PROFILE_FIELDS) {
-            const v = (row as Record<string, unknown>)[col];
+            const v = (row as unknown as Record<string, unknown>)[col];
             if (typeof v === "string" && v.startsWith("enc:")) {
               sampleCipher = v;
               sampleColumn = col;

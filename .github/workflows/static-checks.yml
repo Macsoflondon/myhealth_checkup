@@ -37,6 +37,17 @@ jobs:
       - uses: actions/checkout@v7
       - uses: denoland/setup-deno@v2
         with: { deno-version: "2.9.10" }
+      # `deno test` checks only what a test imports, so an entry point with no
+      # test could hold type errors for months: 42 were found on 30/12/2026.
+      # Left out: mcp and mcp-public. Lovable's plugin bundles both from
+      # src/lib/mcp with the types removed, and the first job's type
+      # check reads that source. Their first line says AUTO-GENERATED.
+      - name: Type check every function entry point
+        working-directory: supabase/functions
+        run: |
+          entry_points=$(grep -L '^// AUTO-GENERATED' */index.ts || true)
+          test -n "$entry_points"
+          deno check --no-lock --allow-import $entry_points
       # Tests that call the deployed functions are ignored here: they run only
       # with MHC_LIVE_FUNCTION_TESTS=1 (supabase/functions/_shared/testing/live-test.ts).
       - name: Edge function unit tests

@@ -1,7 +1,10 @@
 import { clientIp as trustedClientIp } from "../_shared/client-ip.ts";
 import { invalidJsonResponse, readJsonBody } from "../_shared/request-body.ts";
 /* eslint-disable @typescript-eslint/no-explicit-any -- TODO: type properly; inherited from upstream merge 2026-07-10 */
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import {
+  createClient,
+  type SupabaseClient,
+} from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -14,7 +17,7 @@ const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX = 5;
 
 async function checkPersistentRateLimit(
-  supabase: ReturnType<typeof createClient>,
+  supabase: SupabaseClient,
   endpoint: string,
   clientKey: string,
 ): Promise<boolean> {
@@ -314,7 +317,10 @@ Deno.serve(async (req) => {
         sampleType: t.sample_type,
         homeKit: t.home_kit_available,
         clinicVisit: t.clinic_visit_available,
-        description: t.description?.slice(0, 200),
+        description: (t.description as string | null | undefined)?.slice(
+          0,
+          200,
+        ),
         url: t.url,
         isCancerMarkerTest: wantsCancerScreening ? isCancerTest(t) : undefined,
       }));

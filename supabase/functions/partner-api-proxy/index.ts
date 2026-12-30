@@ -61,7 +61,7 @@ function b64url(bytes: Uint8Array): string {
   return btoa(bin).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
 }
 
-function pemToDer(pem: string): Uint8Array {
+function pemToDer(pem: string): Uint8Array<ArrayBuffer> {
   const body = pem.replace(
     /-----BEGIN [^-]+-----|-----END [^-]+-----|\s+/g,
     "",

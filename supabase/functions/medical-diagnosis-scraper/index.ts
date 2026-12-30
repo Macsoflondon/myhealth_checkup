@@ -95,7 +95,7 @@ function slugify(s: string): string {
 
 function determineCategory(
   title: string,
-  description: string,
+  description: string | null,
   cats: WooCategory[],
 ): string {
   const catText = cats

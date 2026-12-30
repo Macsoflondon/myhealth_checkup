@@ -1,5 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- TODO: type properly; inherited from upstream merge 2026-07-10 */
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import {
+  createClient,
+  type SupabaseClient,
+} from "https://esm.sh/@supabase/supabase-js@2";
 import { Resend } from "https://esm.sh/resend@2.0.0";
 import { getErrorMessage } from "../_shared/errors.ts";
 import { legacyGate } from "../_shared/legacy-gate.ts";
@@ -116,7 +119,7 @@ function escapeHtml(value: unknown): string {
 }
 
 async function sendAdminNotification(
-  supabase: ReturnType<typeof createClient>,
+  supabase: SupabaseClient,
   subject: string,
   htmlContent: string,
 ) {
@@ -146,7 +149,7 @@ async function sendAdminNotification(
       authData?.users
         ?.filter((u: { id: string }) => adminUserIds.includes(u.id))
         ?.map((u: { email?: string | null }) => u.email)
-        ?.filter(Boolean) || [];
+        ?.filter((email): email is string => Boolean(email)) || [];
 
     if (adminEmails.length === 0) {
       console.log("No admin emails found");

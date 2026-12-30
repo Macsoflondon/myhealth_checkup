@@ -9,7 +9,7 @@
 //   stamped with siem_exported_at so re-runs are idempotent.
 // - Fails soft: on any per-source error we record last_error and continue.
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -77,10 +77,7 @@ async function shipBatch(source: Source, records: unknown[]): Promise<void> {
     );
 }
 
-async function exportSource(
-  sb: ReturnType<typeof createClient>,
-  source: Source,
-) {
+async function exportSource(sb: SupabaseClient, source: Source) {
   const { data: cursorRow } = await sb
     .from("siem_export_cursor")
     .select("last_exported_at, last_exported_id")
