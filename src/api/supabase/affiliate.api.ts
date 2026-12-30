@@ -1,11 +1,6 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { toReadError } from "@/lib/admin/read-error";
 import type { ConversionRow } from "@/lib/affiliate/parse-conversions-csv";
-
-// The affiliate tables are not in the generated types until the migration
-// is applied to the external project, so use an untyped client view.
-const db = supabase as unknown as SupabaseClient;
 
 export type PerformanceBucket = {
   provider_id?: string;
@@ -44,21 +39,21 @@ export async function fetchAffiliatePerformance(
   to: Date,
   providerId: string | null,
 ): Promise<AffiliatePerformance> {
-  const { data, error } = await db.rpc("affiliate_performance", {
+  const { data, error } = await supabase.rpc("affiliate_performance", {
     p_from: from.toISOString(),
     p_to: to.toISOString(),
-    p_provider: providerId,
+    ...(providerId ? { p_provider: providerId } : {}),
   });
   if (error) throw toReadError(error);
-  return data as AffiliatePerformance;
+  return data as unknown as AffiliatePerformance;
 }
 
 export async function importAffiliateConversions(
   rows: ConversionRow[],
 ): Promise<ImportSummary> {
-  const { data, error } = await db.rpc("import_affiliate_conversions", {
+  const { data, error } = await supabase.rpc("import_affiliate_conversions", {
     p_rows: rows,
   });
   if (error) throw new Error(error.message);
-  return data as ImportSummary;
+  return data as unknown as ImportSummary;
 }

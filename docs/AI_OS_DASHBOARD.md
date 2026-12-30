@@ -1,6 +1,6 @@
 # AI OS dashboard (Crux Control)
 
-_Last updated 2026-10-18._
+_Last updated 2026-12-31._
 
 The AI OS is the rebuilt Crux Control admin portal at `/control`, and since
 18 October 2026 the only admin dashboard. It keeps every existing Crux Control
@@ -138,7 +138,9 @@ results and one indexed snapshots query, which keeps them fast.
   `os_plugin_snapshots` (`ai_briefing`, `brief_7d`, `brief_28d` or
   `brief_90d`). Opening the page only reads that copy, so a visit spends no AI
   credits. A briefing is shown for 6 hours; after that the rule-based insights
-  return. A second request within 10 minutes gets the same briefing.
+  return. A second request within 10 minutes gets the same briefing, and the
+  page says so. A paid attempt that gave no briefing is kept as
+  `brief_attempt_<range>` and holds the next one back for the same time.
   Page paths come from visitors, so a path that is not a plain site path
   reaches the briefing as "an unlisted page", and the prompt tells Claude to
   treat every value as data.
@@ -185,22 +187,36 @@ The Plugins page and the hourly sync pick it up from the catalogue.
   requires AAL2). Anonymous users cannot read or write any AI OS table.
 - `os_get_plugin_secrets` (decrypted values) and
   `os_upsert_network_conversions` are executable by `service_role` only.
-- Setting or removing a credential writes an `audit_logs` row without the
-  value.
+- Setting or removing a credential also writes an `audit_logs` row, without
+  the value.
 - The edge function accepts the service role key (cron) for `sync` only; every
   other action needs an admin user token with MFA. Error messages pass
   through `redact()`, which strips query strings, bearer tokens, Stripe keys
   and PEM blocks.
 - No visitor IP address, user agent or account id is stored anywhere in this
-  feature.
+  feature. To hold the click limits, a keyed hash of the address is counted in
+  `affiliate_click_rate_limits`, apart from the clicks. It changes each day,
+  and the next counted click deletes hashes over an hour old.
+- Turning a plugin on or off, saving its settings, setting a credential and
+  importing or changing conversions each write a row to `admin_activity_log`,
+  which the Change log shows.
+- Site status asks only for https addresses on `myhealthcheckup.co.uk` and
+  does not follow a redirect to another site.
+- The edge function names only the site's own origins in its CORS headers
+  (`_shared/admin-cors.ts`), and refuses a suspended admin.
 
 ## Deploying
+
+Merging to `main` applies the migrations and deploys the function. The steps
+below are for a new project.
 
 1. Apply `supabase/migrations/20261009160000_ai_os_dashboard.sql` (tables,
    RPCs, Vault functions, the `os-plugins-sync` and
    `os-plugin-sync-log-retention` cron jobs), then
    `20261011150000_os_conversions_keep_click_on_move.sql` (replaces
-   `os_upsert_network_conversions` so a moved conversion keeps its click).
+   `os_upsert_network_conversions` so a moved conversion keeps its click), then
+   the `2026123117*` files (click limits, sync claims, Change log rows, the
+   conversion rate and the `offsite` label).
 2. Deploy the `os-plugins` edge function (`verify_jwt = false`; it checks the
    caller itself).
 3. Open `/control/plugins`, run **Test connection** on each plugin you set up,
@@ -213,35 +229,28 @@ says the edge function did not answer.
 
 ## Known issues found while building this (2026-10-09)
 
-- **The public site is unpublished.** `https://www.myhealthcheckup.co.uk/`
-  answers 404 "No published build" (`x-lovable-serve-error: dwl_no_hash`) and
-  the Lovable project reports `is_published: false`. No provider clicks have
-  arrived since 4 October. Republish in Lovable. The Site status plugin flags
-  this as critical.
+Three listed here are closed: the site was republished on 9 October 2026,
+visitors lost direct insert rights on `affiliate_clicks` on 6 November 2026,
+and overlapping manual syncs are refused since 31 December 2026.
+
 - **`funnel_events` replay gap.** Production has accepted visitor funnel
   inserts since migration `20260930151340`, but that file was never committed,
   so a fresh replay dropped visitor events; visitor inserts also depended on
   RLS policy evaluation order. PR #64 restores the file, scopes `admin_funnel`
   to `authenticated` and gates `trackFunnelEvent` on analytics consent. The
   AI OS does not read this table.
-- **Direct inserts skip the ingest labels.** The click endpoint writes to
-  `affiliate_clicks` with the public key, so a script can insert rows through
-  the Data API without a `traffic_flag`. The 120-second sweep rule still
-  catches fast runs; slow scripted inserts would count as qualified. Moving
-  the insert behind a server-only credential would close this.
-- **Manual sync cooldown.** The 60-second cooldown reads the sync log, which
-  is written when a run finishes, so two manual syncs started together can
-  both run. Only admins can start one, and the hourly cron is unaffected.
 - **No GA4 tag in the codebase.** `src/lib/analytics.ts` forwards events to
   `gtag` only if a tag is already on the page.
 
 ## Tests
 
 - SQL: `bash scripts/sql-tests/run-ai-os.sh` replays the affiliate and AI OS
-  migrations twice on a disposable local Postgres with Supabase stand-ins and
-  runs 122 assertions (sweep and burst exclusion, London days and clock
-  changes, the previous window, MFA gating, Vault
+  migrations twice on a disposable local Postgres with Supabase stand-ins, then
+  runs `ai-os-growth.test.sql` (click limits, sync claims, Change log rows, the
+  conversion rate) and `ai-os-dashboard.test.sql` (sweep and burst exclusion,
+  London days and clock changes, the previous window, MFA gating, Vault
   write-only access, conversion upserts, clicks carried from moved copies,
   revenue totals, cron jobs).
+- Edge function: `deno test supabase/functions/os-plugins`.
 - Unit: `src/lib/os/__tests__/` and
   `src/lib/affiliate/__tests__/traffic-quality.test.ts` (vitest).

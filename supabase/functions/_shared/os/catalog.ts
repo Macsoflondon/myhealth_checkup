@@ -119,7 +119,7 @@ export const OS_PLUGINS: readonly OsPluginDefinition[] = [
       "A click shows intent to visit a provider. It does not confirm a booking.",
     ],
     privacy:
-      "Stores the provider, test, page path and placement only. No IP address, user agent or account id.",
+      "Stores the provider, test, page path, placement and time, and a label on automated clicks. No IP address, user agent or account id. To limit abuse, a keyed hash of the address is counted apart from the click and deleted once it is an hour old.",
   },
   {
     id: "conversion_import",
