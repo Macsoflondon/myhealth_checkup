@@ -16,10 +16,15 @@ begin
     from pg_attribute a
     where a.attrelid = 'public.unified_provider_tests'::regclass and a.attnum > 0 and not a.attisdropped
   ) a using (attnum)
-  where (b.attname, b.type) is distinct from (a.attname, a.type);
+  where (b.attname, b.type) is distinct from (a.attname, a.type)
+    and (a.attnum, a.attname, a.type) is distinct from (39, 'in_stock', 'boolean');
   if v_bad is not null then raise exception 'FAIL: the listing''s columns changed: %', v_bad; end if;
-  select count(*) into v_n from public.listing_columns_before;
-  raise notice 'ok: the listing has the same % columns, in the same order, with the same types', v_n;
+  select count(*) into v_n from pg_attribute a
+  where a.attrelid = 'public.unified_provider_tests'::regclass and a.attnum > 0 and not a.attisdropped;
+  if v_n <> 39 or (select count(*) from public.listing_columns_before) <> 38 then
+    raise exception 'FAIL: the listing has % columns', v_n;
+  end if;
+  raise notice 'ok: the listing keeps its 38 columns, in the same order, with the same types, and gains in_stock as the 39th';
 
   select count(*) into v_n
   from public.listing_before b
@@ -30,9 +35,9 @@ begin
   select string_agg(b.test_name, '; ') into v_bad
   from public.listing_before b
   join public.unified_provider_tests u on u.id = b.id
-  where to_jsonb(b) - array['lab_ukas_accredited', 'lab_cqc_regulated', 'lab_iso15189', 'total_expected_cost']
+  where to_jsonb(b) - array['lab_ukas_accredited', 'lab_cqc_regulated', 'lab_iso15189', 'total_expected_cost', 'location_options']
     is distinct from
-      to_jsonb(u) - array['lab_ukas_accredited', 'lab_cqc_regulated', 'lab_iso15189', 'total_expected_cost'];
+      to_jsonb(u) - array['lab_ukas_accredited', 'lab_cqc_regulated', 'lab_iso15189', 'total_expected_cost', 'location_options', 'in_stock'];
   if v_bad is not null then raise exception 'FAIL: another column of the listing changed: %', v_bad; end if;
 
   select string_agg(format('%s %s -> %s', b.test_name, b.total_expected_cost, u.total_expected_cost), '; ') into v_bad
@@ -41,7 +46,7 @@ begin
   where b.total_expected_cost is distinct from u.total_expected_cost;
   if v_bad is not null then raise exception 'FAIL: a listed total changed: %', v_bad; end if;
   select count(*) into v_n from public.listing_before;
-  raise notice 'ok: all % real tests are listed with the same 34 other columns and the same total', v_n;
+  raise notice 'ok: all % real tests are listed with the same 33 other columns and the same total', v_n;
 end $$;
 
 -- 2. The corrections changed the stored columns and nothing else --------------------
@@ -309,7 +314,86 @@ end $$;
 delete from public.provider_tests where provider_test_id like 'grid-%';
 select cache.refresh_unified_provider_tests(true);
 
--- 6. The flags follow the record -------------------------------------------------
+-- 6. Stock, and where a sample can be given -----------------------------------------
+insert into public.provider_tests
+  (id, provider_id, provider_test_id, test_name, price, sample_type, home_kit_available, clinic_visit_available,
+   home_phlebotomy_option, home_phlebotomy_cost, is_addon, in_stock, location_options)
+values
+  ('00000000-0000-4000-d000-000000000001', 'scratch-lab', 'l1', 'Kit only', 30, 'Finger-prick', true, false, false, null, false, true, '["clinic_visit"]'),
+  ('00000000-0000-4000-d000-000000000002', 'scratch-lab', 'l2', 'Clinic or nurse', 30, 'Venous blood', false, true, null, 40, false, false, '["home_kit"]'),
+  ('00000000-0000-4000-d000-000000000003', 'scratch-lab', 'l3', 'All three', 30, 'Finger-prick or venous', true, true, true, null, false, null, null),
+  ('00000000-0000-4000-d000-000000000004', 'scratch-lab', 'l4', 'Nothing stated', 30, 'Venous blood', null, null, null, null, false, true, '["home_kit", "clinic_visit"]'),
+  ('00000000-0000-4000-d000-000000000005', 'scratch-lab', 'l5', 'Nothing sold', 30, 'Venous blood', false, false, false, 0, false, true, '["clinic_visit"]'),
+  ('00000000-0000-4000-d000-000000000006', 'scratch-lab', 'l6', 'Add-on', 10, null, true, false, null, null, true, true, null);
+select cache.refresh_unified_provider_tests(true);
+do $$
+declare
+  v_bad text;
+  v_sold_out bigint;
+  v_unknown bigint;
+begin
+  select string_agg(u.test_name, '; ') into v_bad
+  from public.provider_tests t
+  join public.unified_provider_tests u on u.id = t.id
+  where u.in_stock is distinct from t.in_stock;
+  if v_bad is not null then raise exception 'FAIL: the listing''s stock differs from the stored one: %', v_bad; end if;
+  select count(*) filter (where in_stock is false), count(*) filter (where in_stock is null)
+    into v_sold_out, v_unknown
+  from public.unified_provider_tests;
+  -- One real Medichecks test and "Clinic or nurse" are sold out. One real Randox test and "All three" are unknown.
+  if v_sold_out <> 2 or v_unknown <> 2
+    or (select count(*) from public.unified_provider_tests) <> (select count(*) from public.provider_tests where is_active) then
+    raise exception 'FAIL: % sold out and % of unknown stock are listed', v_sold_out, v_unknown;
+  end if;
+  raise notice 'ok: a sold-out test stays listed with in_stock false, a test of unknown stock shows it empty, never false, and every other test shows what is stored';
+
+  select string_agg(format('%s %s', u.test_name, coalesce(u.location_options::text, 'empty')), '; ') into v_bad
+  from public.unified_provider_tests u
+  join (values
+    ('Kit only', '["home_kit"]'::jsonb),
+    ('Clinic or nurse', '["clinic_visit", "home_visit"]'),
+    ('All three', '["home_kit", "clinic_visit", "home_visit"]'),
+    ('Nothing stated', null),
+    ('Nothing sold', null),
+    ('Add-on', '["home_kit"]')
+  ) w (test_name, want) on w.test_name = u.test_name
+  where u.location_options is distinct from w.want;
+  if v_bad is not null then raise exception 'FAIL: where a sample can be given: %', v_bad; end if;
+  raise notice 'ok: location_options lists home_kit, clinic_visit and home_visit in that order for what the test is sold with, and is empty when nothing is stated or sold';
+
+  -- On every listed test: the two flags beside it, the nurse visit, nothing from the stored column.
+  select string_agg(u.test_name, '; ') into v_bad
+  from public.unified_provider_tests u
+  join public.provider_tests t on t.id = u.id
+  where u.location_options is distinct from (
+      select jsonb_agg(w.place order by w.ord)
+      from (values (1, 'home_kit', t.home_kit_available is true),
+        (2, 'clinic_visit', t.clinic_visit_available is true),
+        (3, 'home_visit', coalesce(t.home_phlebotomy_option, false) or coalesce(t.home_phlebotomy_cost > 0, false))
+      ) w (ord, place, sold)
+      where w.sold)
+    or u.location_options @> '["nowhere"]'::jsonb
+    or (u.location_options is not null and jsonb_typeof(u.location_options) <> 'array');
+  if v_bad is not null then raise exception 'FAIL: location_options contradicts the routes on: %', v_bad; end if;
+  if not exists (select 1 from public.provider_tests where is_active and location_options @> '["nowhere"]'::jsonb) then
+    raise exception 'FAIL: the stored column no longer holds the value the listing must ignore';
+  end if;
+  raise notice 'ok: on every listed test location_options agrees with home_kit_available, clinic_visit_available and the nurse visit, and nothing comes from the stored column';
+end $$;
+-- A writer who changes the stored column changes nothing in the listing.
+update public.provider_tests set location_options = '["nowhere"]'::jsonb where provider_test_id = 'l1';
+select cache.refresh_unified_provider_tests(true);
+do $$
+begin
+  if (select location_options from public.unified_provider_tests where test_name = 'Kit only') is distinct from '["home_kit"]'::jsonb then
+    raise exception 'FAIL: the stored location_options reached the listing';
+  end if;
+  raise notice 'ok: a stored location_options a writer sets never reaches the listing';
+end $$;
+delete from public.provider_tests where provider_test_id in ('l1', 'l2', 'l3', 'l4', 'l5', 'l6');
+select cache.refresh_unified_provider_tests(true);
+
+-- 7. The flags follow the record -------------------------------------------------
 do $$
 declare
   v_bad text;
@@ -460,7 +544,7 @@ begin
   raise notice 'ok: the record refuses % things: verified without a reference or a date, owner_confirmed without a date, an unknown scheme, status or provider, a bad or empty address, a blank reference, a duplicate', v_refused;
 end $$;
 
--- 7. Who reads what -------------------------------------------------------------
+-- 8. Who reads what -------------------------------------------------------------
 do $$
 declare
   v_shown bigint;

@@ -9102,6 +9102,7 @@ export type Database = {
           home_kit_available: boolean | null
           id: string | null
           image_url: string | null
+          in_stock: boolean | null
           is_addon: boolean | null
           is_popular: boolean | null
           lab_cqc_regulated: boolean | null

@@ -2,7 +2,7 @@
 # Checks the provider record migrations on a throwaway database:
 #   20261231100000_provider_accreditations.sql
 #   20261231100100_stored_total_follows_the_listing.sql
-#   20261231100200_listing_reads_the_accreditation_record.sql
+#   20261231100200_listing_record_total_routes_and_stock.sql
 # It builds the listing as production has it (the real tests of
 # src/lib/__tests__/fixtures/collection-routes.json, through migration
 # 20261229130000), keeps a copy, runs the three migrations twice, and then:

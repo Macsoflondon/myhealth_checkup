@@ -1,6 +1,9 @@
--- The public listing reads the accreditation record and the one total rule.
+-- The public listing reads the accreditation record and the one total rule,
+-- derives where a sample can be given, and says whether a test is in stock.
 --
--- What changes in unified_provider_tests: four expressions, nothing else.
+-- What changes in unified_provider_tests. Everything else is the text of
+-- migration 20261229130000, section 4: sections 2 and 3 below are that text
+-- with these expressions changed.
 --   lab_ukas_accredited, lab_cqc_regulated, lab_iso15189
 --     were the test's own stored columns. They are now the provider's row in
 --     provider_accreditations (20261231100000): true when the record shows
@@ -10,16 +13,32 @@
 --     private.provider_test_expected_total() (20261231100100), the function
 --     that also writes provider_tests.total_expected_cost. It takes the same
 --     steps, so the figure is the same on every test.
--- The other 34 columns, their order, their types and the rows are as migration
--- 20261229130000 left them: sections 2 and 3 below are that migration's text,
--- with those four expressions changed.
+--   location_options
+--     was the stored column, which no live sync maintains. On the 765 listed
+--     tests it contradicted home_kit_available or clinic_visit_available on 44
+--     (Goodbody Clinic 18, London Medical Laboratory 19, Lola Health 6, Randox
+--     1) and was empty on 275. It is now worked out from the facts beside it:
+--     a list holding "home_kit", "clinic_visit" and "home_visit" (a nurse at
+--     your home), in that order, for each one the test is sold with. Empty
+--     when none is stated. Same type (jsonb) and shape (a list of words).
+--   in_stock (new, the 39th and last column)
+--     provider_tests.in_stock as stored: false when the provider's page showed
+--     the test as sold out, empty when not known. A sold-out test stays listed.
+--     Live today: true on 761 listed tests, false on 4 (Medichecks Advanced
+--     Diabetes, Blood Urea Nitrogen (BUN) and Calcium; Randox Type 1 Diabetes
+--     Risk Quickdraw), empty on none.
+-- The other 33 columns, their order, their types and the rows are unchanged.
+-- The listing no longer reads the stored location_options or the three stored
+-- flags at all.
 --
 -- What a visitor sees change when this runs (counted on 30/12/2026 on the 765
 -- listed tests): the flags follow the record. Clinilabs shows all three on
 -- 139 tests (was 134). Medichecks no longer shows CQC on 192. Goodbody Clinic
 -- (67), London Medical Laboratory (37) and EDGE (12) no longer show UKAS or
 -- ISO 15189. Lola Health (95) and London Health Company (28) show none. No
--- total changes.
+-- total changes. location_options changes on 374 tests (the 275 that were
+-- empty are filled, none becomes empty): 184 then list home_kit, 699
+-- clinic_visit and 281 home_visit.
 --
 -- How the new definition takes effect: the copy is built here, with its rows,
 -- as cache.unified_provider_tests_mv_next, and the public view is pointed at
@@ -30,8 +49,10 @@
 --
 -- Safe to run twice.
 --
--- Undo: run section 4 of 20261229130000 again (it rebuilds the copy from the
--- stored columns), then
+-- Undo: run section 4 of 20261229130000 again after
+--   drop view public.unified_provider_tests cascade;   -- a view cannot lose a column in place
+-- and recreate the views that read it (api_v1_tests and the three built on
+-- it, catalogue_freshness), then
 --   drop trigger catalogue_cache_mark_change on public.provider_accreditations;
 
 -- 1. Locks ---------------------------------------------------------------------
@@ -68,7 +89,7 @@ with rules as (
          pt.clinical_review_type, pt.clinical_review_fee, pt.biomarker_count,
          pt.biomarkers_list, pt.turnaround_days_text, pt.url, pt.url_verified, pt.image_url, pt.is_popular,
          pt.popularity_rank, pt.scraped_at, pt.updated_at, pt.home_kit_available, pt.clinic_visit_available,
-         pt.location_options, pt.lab_ukas_accredited, pt.lab_cqc_regulated, pt.lab_iso15189, pt.last_validated_at,
+         pt.in_stock, pt.last_validated_at,
          m.sample_type as m_sample_type, m.collection_method as m_collection_method,
          m.clinical_review_type as m_clinical_review_type, m.clinical_review_fee as m_clinical_review_fee
   from public.provider_tests pt
@@ -258,7 +279,13 @@ select
   updated_at,
   home_kit_available,
   clinic_visit_available,
-  location_options,
+  -- Where the sample can be given, from the facts beside it and the nurse
+  -- visit the fee steps use. Empty when none is stated.
+  nullif(to_jsonb(array_remove(array[
+    case when home_kit_available is true then 'home_kit' end,
+    case when clinic_visit_available is true then 'clinic_visit' end,
+    case when home_phlebotomy_option is true or home_phlebotomy_cost > 0 then 'home_visit' end
+  ], null)), '[]'::jsonb) as location_options,
   -- The provider's record, not the test's own columns. True or empty, never false.
   private.provider_accreditation_shown(provider_id, 'ukas') as lab_ukas_accredited,
   private.provider_accreditation_shown(provider_id, 'cqc') as lab_cqc_regulated,
@@ -269,7 +296,9 @@ select
     when 'home_visit' then visit_note
     when 'own_draw' then own_note
   end as collection_fee_note,
-  coalesce(last_validated_at, scraped_at) as price_checked_at
+  coalesce(last_validated_at, scraped_at) as price_checked_at,
+  -- As the provider's page last showed it. False is sold out. Empty is not known.
+  in_stock
 from routed
 with data;
 
@@ -291,7 +320,7 @@ begin
          total_expected_cost, biomarker_count, biomarkers_list, biomarkers_listed, turnaround_days_text,
          url, url_verified, image_url, is_popular, popularity_rank, scraped_at, updated_at,
          home_kit_available, clinic_visit_available, location_options, lab_ukas_accredited,
-         lab_cqc_regulated, lab_iso15189, collection_fee_note, price_checked_at
+         lab_cqc_regulated, lab_iso15189, collection_fee_note, price_checked_at, in_stock
   from cache.unified_provider_tests_mv_next;
   drop materialized view if exists cache.unified_provider_tests_mv;
   alter materialized view cache.unified_provider_tests_mv_next rename to unified_provider_tests_mv;
@@ -301,7 +330,7 @@ end $$;
 comment on materialized view cache.unified_provider_tests_mv is
   'Precomputed rows behind public.unified_provider_tests. Refreshed by cache.refresh_unified_provider_tests() (pg_cron job refresh-catalogue-cache). Applies the anon RLS filter on provider_test_mapping (availability_status = available).';
 comment on view public.unified_provider_tests is
-  'One row per active provider test, read from cache.unified_provider_tests_mv. The copy refreshes within about a minute of any change to provider_tests, provider_test_mapping, provider_collection_fee_rules or provider_accreditations. The collection_fee columns and total_expected_cost describe the cheapest way to give the sample; self_arranged means total_expected_cost leaves the blood draw out and collection_fee_amount is the cheapest draw the provider sells. total_expected_cost comes from private.provider_test_expected_total(), which also writes provider_tests.total_expected_cost. lab_ukas_accredited, lab_cqc_regulated and lab_iso15189 are true when provider_accreditations shows that scheme for the provider (is_shown) and empty otherwise, never false. price_checked_at is when the 6-hourly sync last confirmed the row on the provider site.';
+  'One row per active provider test, read from cache.unified_provider_tests_mv. The copy refreshes within about a minute of any change to provider_tests, provider_test_mapping, provider_collection_fee_rules or provider_accreditations. The collection_fee columns and total_expected_cost describe the cheapest way to give the sample; self_arranged means total_expected_cost leaves the blood draw out and collection_fee_amount is the cheapest draw the provider sells. total_expected_cost comes from private.provider_test_expected_total(), which also writes provider_tests.total_expected_cost. lab_ukas_accredited, lab_cqc_regulated and lab_iso15189 are true when provider_accreditations shows that scheme for the provider (is_shown) and empty otherwise, never false. location_options is worked out from the row: a list of home_kit, clinic_visit and home_visit, empty when none is stated. in_stock is false when the provider showed the test as sold out and empty when not known; a sold-out test stays listed. price_checked_at is when the 6-hourly sync last confirmed the row on the provider site.';
 
 -- 4. A changed status refreshes the copy ---------------------------------------------
 drop trigger if exists catalogue_cache_mark_change on public.provider_accreditations;
@@ -346,14 +375,24 @@ begin
   from public.provider_tests t
   join public.unified_provider_tests u on u.id = t.id
   where t.total_expected_cost is distinct from u.total_expected_cost
+     or t.in_stock is distinct from u.in_stock
      or (t.lab_ukas_accredited, t.lab_cqc_regulated, t.lab_iso15189)
        is distinct from (u.lab_ukas_accredited, u.lab_cqc_regulated, u.lab_iso15189);
   if v_bad > 0 then
-    raise exception '% listed tests store a total or an accreditation flag the listing does not show', v_bad;
+    raise exception '% listed tests store a total, a stock state or an accreditation flag the listing does not show', v_bad;
   end if;
   select count(*) into v_bad from public.unified_provider_tests
   where lab_ukas_accredited is false or lab_cqc_regulated is false or lab_iso15189 is false;
   if v_bad > 0 then
     raise exception 'unified_provider_tests holds % rows with a false accreditation flag', v_bad;
+  end if;
+  -- Where a sample can be given agrees with the two flags beside it.
+  select count(*) into v_bad from public.unified_provider_tests
+  where coalesce(location_options ? 'home_kit', false) is distinct from (home_kit_available is true)
+     or coalesce(location_options ? 'clinic_visit', false) is distinct from (clinic_visit_available is true)
+     or (location_options is not null
+       and (jsonb_typeof(location_options) <> 'array' or jsonb_array_length(location_options) = 0));
+  if v_bad > 0 then
+    raise exception 'unified_provider_tests holds % rows whose location_options contradicts the routes', v_bad;
   end if;
 end $$;

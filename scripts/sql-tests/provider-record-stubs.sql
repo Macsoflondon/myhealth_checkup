@@ -64,6 +64,9 @@ create table public.provider_price_changes (
   changed_at timestamptz not null default now()
 );
 
+-- provider_tests.in_stock as production has it (boolean, default true).
+alter table public.provider_tests add column in_stock boolean default true;
+
 -- 4. The stored columns as the syncs left them on 30/12/2026: a total that is
 -- the price alone (empty for EDGE), every flag true (EDGE without CQC, one
 -- Clinilabs test without any), and dates that must not move.
@@ -78,6 +81,14 @@ set total_expected_cost = case when provider_id = 'sports-blood-tests' then null
 update public.provider_tests
 set lab_ukas_accredited = null, lab_cqc_regulated = null, lab_iso15189 = null
 where id = (select id from public.provider_tests where provider_id = 'clinilabs' order by id limit 1);
+-- One Medichecks test sold out and one Randox test of unknown stock. Every
+-- stored location_options names a place no test is sold at: the listing must
+-- not read it.
+update public.provider_tests set in_stock = false
+where id = (select id from public.provider_tests where provider_id = 'medichecks' order by id limit 1);
+update public.provider_tests set in_stock = null
+where id = (select id from public.provider_tests where provider_id = 'randox' order by id limit 1);
+update public.provider_tests set location_options = '["nowhere"]'::jsonb;
 
 -- Three tests no longer listed: one without a price, one with a wrong stored
 -- total, one of a provider the record does not know.
