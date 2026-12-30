@@ -130,7 +130,7 @@ export interface TestRecommendationsRequest {
   };
 }
 
-export interface TestRecommendationsResponse extends HealthAIAnalysisResponse {}
+export type TestRecommendationsResponse = HealthAIAnalysisResponse;
 
 export const getTestRecommendations = (
   request: TestRecommendationsRequest,

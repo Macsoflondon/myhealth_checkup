@@ -8,6 +8,7 @@
  */
 
 // deno-lint-ignore no-explicit-any -- Supabase client is not typed here.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- the Supabase client type cannot be imported in a file the app also compiles
 type SupabaseClient = any;
 
 import { getErrorMessage } from "../errors.ts";

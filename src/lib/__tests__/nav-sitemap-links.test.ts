@@ -18,12 +18,16 @@ const routeFiles = readdirSync(resolve(root, "src/routes")).filter(
 const escapeRe = (s: string): string =>
   s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+// Stands in for an escaped dot ("[.]" in a route file name) while the name is
+// split on the dots that separate path segments.
+const ESCAPED_DOT = "\u0000";
+
 const routePatterns: RegExp[] = routeFiles.map((file) => {
   const segments = file
     .replace(/\.tsx?$/, "")
-    .replace(/\[\.\]/g, "\u0000")
+    .replace(/\[\.\]/g, ESCAPED_DOT)
     .split(".")
-    .map((s) => s.replace(/\u0000/g, "."))
+    .map((s) => s.replaceAll(ESCAPED_DOT, "."))
     .filter((s) => s !== "index" && !s.startsWith("_"));
   const body = segments
     .map((s) => (s === "$" ? ".+" : s.startsWith("$") ? "[^/]+" : escapeRe(s)))

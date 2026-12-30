@@ -37,10 +37,13 @@ function sanitizeString(str: unknown, maxLength: number): string {
   if (typeof str !== "string") return "";
   // Remove potential prompt injection patterns and limit length
 
-  return str
-    .slice(0, maxLength)
-    .replace(/[\x00-\x1F\x7F]/g, "")
-    .trim();
+  return (
+    str
+      .slice(0, maxLength)
+      // eslint-disable-next-line no-control-regex -- control characters are what this strips
+      .replace(/[\x00-\x1F\x7F]/g, "")
+      .trim()
+  );
 }
 
 function validateInput(
