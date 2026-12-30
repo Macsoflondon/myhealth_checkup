@@ -25,14 +25,19 @@ async function admin() {
   return supabaseAdmin;
 }
 
-/** Reads every row, 1,000 at a time: Supabase returns no more in one answer. */
+/**
+ * Reads every row, 1,000 at a time: Supabase returns no more in one answer.
+ * The pages are cut by position, so the caller must sort by something no two
+ * rows share, and leave out rows written after the export began. Otherwise a
+ * row on a page edge is read twice or missed.
+ */
 export async function readPaged(
   page: (from: number, to: number) => Reply,
 ): Promise<{ rows: Row[]; capped: boolean }> {
   const rows: Row[] = [];
   for (let from = 0; from < EXPORT_ROW_CAP; from += PAGE) {
     const { data, error } = await page(from, from + PAGE - 1);
-    if (error) throw new Error("Catalogue read failed");
+    if (error) throw new Error("The database could not be read. Try again.");
     const batch = (data ?? []) as Row[];
     rows.push(...batch);
     if (batch.length < PAGE) return { rows, capped: false };
@@ -56,6 +61,7 @@ export async function readExport(
 ): Promise<{ rows: Row[]; capped: boolean }> {
   const db = await admin();
   const columns = EXPORT_DATASETS[dataset].columns.join(",");
+  const startedAt = new Date().toISOString();
   switch (dataset) {
     case "tests_master":
       return readPaged((from, to) =>
@@ -79,6 +85,7 @@ export async function readExport(
           .from("provider_metadata")
           .select(columns)
           .order("provider_name")
+          .order("id")
           .range(from, to),
       );
     case "scraper_alerts":
@@ -86,7 +93,9 @@ export async function readExport(
         db
           .from("scraper_alerts")
           .select(columns)
+          .lte("created_at", startedAt)
           .order("created_at", { ascending: false })
+          .order("id")
           .range(from, to),
       );
     case "qualified_clicks": {
@@ -98,7 +107,9 @@ export async function readExport(
           .select(
             "click_id,clicked_at,provider_id,test_id,source_page,placement,destination_host,traffic_flag",
           )
+          .lte("clicked_at", startedAt)
           .order("clicked_at", { ascending: false })
+          .order("click_id")
           .range(from, to),
       );
       const kept = qualifiedClicks(rows as unknown as ClickRow[]).map(
@@ -125,7 +136,8 @@ function dedupe(rows: Row[]): Row[] {
 async function collect(queries: Reply[]): Promise<Row[]> {
   const results = await Promise.all(queries);
   // A search that could not look everywhere must not answer "no matches".
-  if (results.some((result) => result.error)) throw new Error("Search failed");
+  if (results.some((result) => result.error))
+    throw new Error("The database could not be read. Try again.");
   return dedupe(
     results.flatMap((result) => (result.data ?? []) as Row[]),
   ).slice(0, HITS);

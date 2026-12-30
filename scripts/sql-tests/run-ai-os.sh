@@ -22,16 +22,31 @@ run() {
     psql -d "${DB}" -q -v ON_ERROR_STOP=1 -f "$1" >/dev/null
 }
 
+# The stand-ins, then the migrations that shape the growth tables. Those with
+# a repeat are run twice, to prove they re-run cleanly.
 run "${HERE}/supabase-stubs.sql"
 run supabase/migrations/20261001120000_affiliate_click_tracking.sql
 run supabase/migrations/20261009160000_ai_os_dashboard.sql
 run supabase/migrations/20261009160000_ai_os_dashboard.sql
 run supabase/migrations/20261011150000_os_conversions_keep_click_on_move.sql
 run supabase/migrations/20261011150000_os_conversions_keep_click_on_move.sql
+run "${HERE}/ai-os-growth-stubs.sql"
+run supabase/migrations/20261212061707_rate_limit_hit_shared_counter.sql
+for migration in supabase/migrations/2026123117*.sql; do
+  run "${migration}"
+  run "${migration}"
+done
 
-out="$(psql -d "${DB}" -q -v ON_ERROR_STOP=1 -f "${HERE}/ai-os-dashboard.test.sql" 2>&1)" || {
-  echo "${out}" | grep -E "FAIL|ERROR" || echo "${out}"
-  exit 1
-}
-passed="$(echo "${out}" | grep -c "NOTICE:  ok" || true)"
-echo "${out}" | grep -q "ALL TESTS PASSED" && echo "AI OS SQL tests: ${passed} assertions passed."
+# ai-os-growth runs first: the other file leaves rows behind that it would count.
+for name in ai-os-growth ai-os-dashboard; do
+  out="$(psql -d "${DB}" -q -v ON_ERROR_STOP=1 -f "${HERE}/${name}.test.sql" 2>&1)" || {
+    echo "${out}" | grep -E "FAIL|ERROR" || echo "${out}"
+    exit 1
+  }
+  passed="$(echo "${out}" | grep -c "NOTICE:  ok" || true)"
+  if ! echo "${out}" | grep -q "ALL TESTS PASSED"; then
+    echo "${name}: the file did not reach its end."
+    exit 1
+  fi
+  echo "${name}: ${passed} assertions passed."
+done

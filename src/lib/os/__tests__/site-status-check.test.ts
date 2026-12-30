@@ -12,6 +12,7 @@ import {
   type RawResponse,
 } from "../../../../supabase/functions/os-plugins/lib/http";
 import { getOsPlugin } from "../../../../supabase/functions/_shared/os/catalog";
+import { formToConfig } from "@/lib/os/plugin-config";
 import type {
   SiteCheck,
   SiteStatusChecks,
@@ -170,6 +171,15 @@ type FakeAnswer = Omit<RawResponse, "headers"> & {
   headers?: Record<string, string>;
 };
 
+/** The bare domain sends visitors to www, in 12 ms. */
+const MOVED: FakeAnswer = {
+  status: 301,
+  url: APEX,
+  text: "",
+  ms: 12,
+  headers: { location: SITE },
+};
+
 /** Adapter context whose http.raw answers from a table of canned responses. */
 function fakeContext(
   urls: string[],
@@ -204,7 +214,7 @@ describe("site_status adapter", () => {
     const ctx = fakeContext(
       [APEX, SITE],
       {
-        [APEX]: { status: 200, url: SITE, text: REAL_PAGE, ms: 312 },
+        [APEX]: MOVED,
         [SITE]: {
           status: 404,
           url: SITE,
@@ -227,7 +237,7 @@ describe("site_status adapter", () => {
     expect(
       payload.latest.map((c) => [c.url, c.ok, c.status, c.final_url]),
     ).toEqual([
-      [APEX, true, 200, SITE],
+      [APEX, false, 404, SITE],
       [SITE, false, 404, SITE],
     ]);
     expect(payload.latest[0].checked_at).toBe("2026-10-09T12:23:00.000Z");
@@ -237,6 +247,7 @@ describe("site_status adapter", () => {
       "2026-10-09T11:23:00Z",
     ]);
     expect(out.warnings).toEqual([
+      `${APEX}: The host answered 404: Lovable reports no published build. Republish the project in Lovable.`,
       `${SITE}: The host answered 404: Lovable reports no published build. Republish the project in Lovable.`,
     ]);
     // A down address marks the run failed, so the sync log reads "error".
@@ -245,7 +256,7 @@ describe("site_status adapter", () => {
 
   it("marks the run as not failed when every address answers", async () => {
     const ctx = fakeContext([APEX, SITE], {
-      [APEX]: { status: 200, url: SITE, text: REAL_PAGE, ms: 312 },
+      [APEX]: MOVED,
       [SITE]: { status: 200, url: SITE, text: REAL_PAGE, ms: 120 },
     });
     const out = await siteStatus.sync(ctx);
@@ -274,10 +285,53 @@ describe("site_status adapter", () => {
 
   it("reports the status, time and redirect from a test", async () => {
     const ctx = fakeContext([APEX], {
-      [APEX]: { status: 200, url: SITE, text: REAL_PAGE, ms: 312 },
+      [APEX]: MOVED,
+      [SITE]: { status: 200, url: SITE, text: REAL_PAGE, ms: 300 },
     });
     await expect(siteStatus.test(ctx)).resolves.toBe(
       `${APEX} answered 200 in 312 ms after redirecting to ${SITE}.`,
     );
+  });
+
+  it.each([
+    "http://myhealthcheckup.co.uk/",
+    "https://169.254.169.254/latest/meta-data",
+    "https://localhost/",
+    "https://myhealthcheckup.co.uk.evil.example/",
+    "https://evilmyhealthcheckup.co.uk/",
+    "https://user:pass@myhealthcheckup.co.uk/",
+    "https://myhealthcheckup.co.uk:8443/",
+    "ftp://myhealthcheckup.co.uk/",
+    "myhealthcheckup.co.uk",
+  ])("refuses %s before any request", async (address) => {
+    // Any request would throw "unexpected request" instead.
+    await expect(siteStatus.sync(fakeContext([address], {}))).rejects.toThrow(
+      /is not a full web address|cannot be checked/,
+    );
+    // The Plugins page refuses it at save time, with the same sentence.
+    const plugin = getOsPlugin("site_status")!;
+    expect(formToConfig(plugin, { urls: address }, null)).toMatchObject({
+      ok: false,
+      errors: { urls: expect.stringContaining(address) },
+    });
+  });
+
+  it("does not follow a redirect off our own site", async () => {
+    const out = await siteStatus.sync(
+      fakeContext([SITE], {
+        [SITE]: { ...MOVED, headers: { location: "http://10.0.0.1/admin" } },
+      }),
+    );
+    expect(
+      (out.datasets[0].payload as SiteStatusChecks).latest[0],
+    ).toMatchObject({
+      ok: false,
+      problem: "It redirects to 10.0.0.1, which is not our site.",
+    });
+  });
+
+  it("stops at a redirect loop", async () => {
+    const out = await siteStatus.sync(fakeContext([SITE], { [SITE]: MOVED }));
+    expect(out.warnings?.[0]).toMatch(/redirects more than 5 times/);
   });
 });

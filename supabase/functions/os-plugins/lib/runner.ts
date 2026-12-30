@@ -1,7 +1,8 @@
 // Sync and test orchestration for os-plugins: works out which plugins are
 // ready, runs their adapters with time limits, stores the snapshots and
-// writes one sync-log row per attempt. Plugins that are turned off or not set
-// up are skipped before any outbound call.
+// writes one sync-log row per attempt, begun before the sync starts so a second
+// one cannot overlap it. Plugins that are turned off or not set up are skipped
+// before any outbound call.
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";
 import {
   OS_PLUGINS,
@@ -37,6 +38,8 @@ export type ServiceDb = SupabaseClient;
 export const SYNC_TIMEOUT_MS = 60_000;
 export const TEST_TIMEOUT_MS = 30_000;
 export const MANUAL_COOLDOWN_MS = 60_000;
+/** A run still open after this was stopped: the sync limit, and time to save. */
+export const RUNNING_LIMIT_MS = SYNC_TIMEOUT_MS + 60_000;
 const MESSAGE_MAX = 2000;
 
 const DATASET_RE = /^[a-z0-9_]{1,60}$/;
@@ -193,7 +196,7 @@ async function writeLog(
   row: {
     plugin_id: string;
     trigger: OsSyncTrigger | "test";
-    status: "ok" | "error";
+    status: "ok" | "error" | "skipped";
     started_at: Date;
     records: number | null;
     message: string | null;
@@ -211,6 +214,53 @@ async function writeLog(
   if (error) {
     console.error(
       `[os-plugins] sync log insert failed for ${row.plugin_id}: ${error.message}`,
+    );
+  }
+}
+
+type Claim =
+  | { log_id: number }
+  | { log_id: null; refused: "running" | "too_soon"; wait_seconds: number };
+
+/** Opens the plugin's log row, or says why another run is in the way. */
+async function beginSync(
+  runtime: Runtime,
+  pluginId: string,
+  trigger: OsSyncTrigger,
+): Promise<Claim> {
+  const { data, error } = await runtime.db.rpc("os_begin_plugin_sync", {
+    p_plugin: pluginId,
+    p_trigger: trigger,
+    p_running_seconds: RUNNING_LIMIT_MS / 1000,
+    p_manual_wait_seconds: MANUAL_COOLDOWN_MS / 1000,
+  });
+  const row = (Array.isArray(data) ? data[0] : null) as Claim | null;
+  if (error || !row) {
+    throw new StoreReadError(
+      `Could not open the sync log: ${clip(error?.message ?? "no answer", 200)}`,
+    );
+  }
+  return row;
+}
+
+/** Closes the row beginSync opened. */
+async function finishLog(
+  runtime: Runtime,
+  logId: number,
+  result: Pick<OsSyncResult, "status" | "records" | "message">,
+): Promise<void> {
+  const { error } = await runtime.db
+    .from("os_plugin_sync_log")
+    .update({
+      status: result.status,
+      records: result.records,
+      message: result.message === null ? null : clip(result.message),
+      finished_at: new Date().toISOString(),
+    })
+    .eq("id", logId);
+  if (error) {
+    console.error(
+      `[os-plugins] sync log ${logId} was not closed: ${error.message}`,
     );
   }
 }
@@ -273,7 +323,7 @@ async function runOne(
   state: PluginState,
   adapter: PluginAdapter,
   previous: Record<string, unknown>,
-  trigger: OsSyncTrigger,
+  logId: number,
   now: Date,
 ): Promise<OsSyncResult> {
   const started = new Date();
@@ -296,39 +346,26 @@ async function runOne(
       typeof out.records === "number" && Number.isFinite(out.records)
         ? Math.max(0, Math.round(out.records))
         : null;
-    const status = out.failed === true ? "error" : "ok";
-    await writeLog(runtime, {
+    const result: OsSyncResult = {
       plugin_id: state.plugin.id,
-      trigger,
-      status,
-      started_at: started,
-      records,
-      message,
-    });
-    return {
-      plugin_id: state.plugin.id,
-      status,
+      status: out.failed === true ? "error" : "ok",
       records,
       message,
       duration_ms: Date.now() - started.getTime(),
     };
+    await finishLog(runtime, logId, result);
+    return result;
   } catch (e) {
-    const message = failureMessage(e, secrets);
-    await writeLog(runtime, {
-      plugin_id: state.plugin.id,
-      trigger,
-      status: "error",
-      started_at: started,
-      records: null,
-      message,
-    });
-    return {
+    const result: OsSyncResult = {
       plugin_id: state.plugin.id,
       status: "error",
       records: null,
-      message,
+      message: failureMessage(e, secrets),
       duration_ms: Date.now() - started.getTime(),
+      not_done: true,
     };
+    await finishLog(runtime, logId, result);
+    return result;
   }
 }
 
@@ -340,34 +377,6 @@ function skipped(pluginId: string, message: string): OsSyncResult {
     message,
     duration_ms: 0,
   };
-}
-
-/** Plugin ids with a manual sync started within the cooldown window. */
-async function recentManualSyncs(
-  runtime: Runtime,
-  ids: string[],
-  now: Date,
-): Promise<Map<string, number>> {
-  const since = new Date(now.getTime() - MANUAL_COOLDOWN_MS).toISOString();
-  const { data, error } = await runtime.db
-    .from("os_plugin_sync_log")
-    .select("plugin_id, started_at")
-    .eq("trigger", "manual")
-    .gte("started_at", since)
-    .in("plugin_id", ids);
-  if (error) {
-    throw new StoreReadError(
-      `Could not read the sync log: ${clip(error.message, 200)}`,
-    );
-  }
-  const latest = new Map<string, number>();
-  for (const row of (data ?? []) as Record<string, unknown>[]) {
-    if (typeof row.plugin_id !== "string") continue;
-    const t = Date.parse(String(row.started_at));
-    if (!Number.isFinite(t)) continue;
-    latest.set(row.plugin_id, Math.max(latest.get(row.plugin_id) ?? 0, t));
-  }
-  return latest;
 }
 
 async function loadPrevious(
@@ -418,6 +427,7 @@ export async function runSync(
     records: null,
     message,
     duration_ms: 0,
+    not_done: true,
   });
 
   type Loaded = {
@@ -437,6 +447,7 @@ export async function runSync(
   );
 
   const runnable: PluginState[] = [];
+  const notReady: { id: string; message: string }[] = [];
   for (const { plugin, state, error } of loaded) {
     if (state === null) {
       // Credentials could not be read: no outbound call, but log it.
@@ -455,80 +466,113 @@ export async function runSync(
     } else if (!state.readiness.ready) {
       const missing = describeMissing(plugin, state.readiness);
       results.set(plugin.id, skipped(plugin.id, `Not set up yet. ${missing}`));
+      notReady.push({ id: plugin.id, message: missing });
     } else {
       runnable.push(state);
     }
   }
 
-  let toRun = runnable;
-  if (trigger === "manual" && runnable.length > 0) {
-    const recent = await recentManualSyncs(
+  // A plugin that has stored results and is no longer ready has lost a
+  // credential or a setting. The hourly run logs that, so it can be alerted.
+  // A plugin nobody has connected yet stays out of the log.
+  if (trigger === "cron" && notReady.length > 0) {
+    const connected = await loadPrevious(
       runtime,
-      runnable.map((s) => s.plugin.id),
-      now,
+      notReady.map((p) => p.id),
     );
-    toRun = [];
-    for (const state of runnable) {
-      const last = recent.get(state.plugin.id);
-      if (last === undefined) {
-        toRun.push(state);
-        continue;
-      }
-      const wait = Math.max(
-        1,
-        Math.ceil((last + MANUAL_COOLDOWN_MS - now.getTime()) / 1000),
-      );
-      const message =
-        "A manual sync of this plugin started less than a minute ago. " +
-        `Try again in ${wait} s.`;
-      results.set(state.plugin.id, skipped(state.plugin.id, message));
+    for (const { id, message } of notReady) {
+      if (!connected.has(id)) continue;
+      const lost = `This plugin worked before and is no longer set up. ${message}`;
+      await writeLog(runtime, {
+        plugin_id: id,
+        trigger,
+        status: "skipped",
+        started_at: now,
+        records: null,
+        message: lost,
+      });
+      results.set(id, { ...skipped(id, lost), not_done: true });
     }
   }
 
-  if (toRun.length > 0) {
-    let previous: Map<string, Record<string, unknown>>;
+  // Claim first, read second: the history a sync adds to must include
+  // whatever the run before it saved.
+  const claimed: { state: PluginState; logId: number }[] = [];
+  for (const state of runnable) {
+    const { id } = state.plugin;
+    try {
+      const claim = await beginSync(runtime, id, trigger);
+      if (claim.log_id !== null) claimed.push({ state, logId: claim.log_id });
+      else
+        results.set(
+          id,
+          skipped(
+            id,
+            claim.refused === "running"
+              ? "A sync of this plugin is already running."
+              : "A manual sync of this plugin started less than a minute ago. " +
+                  `Try again in ${claim.wait_seconds} s.`,
+          ),
+        );
+    } catch (e) {
+      results.set(id, errorResult(id, failureMessage(e, [])));
+    }
+  }
+
+  if (claimed.length > 0) {
+    let previous: Map<string, Record<string, unknown>> | null = null;
     try {
       previous = await loadPrevious(
         runtime,
-        toRun.map((s) => s.plugin.id),
+        claimed.map((c) => c.state.plugin.id),
       );
     } catch (e) {
       // Without the previous payloads an adapter would overwrite its history,
       // so nothing runs.
       const message = failureMessage(e, []);
-      for (const state of toRun) {
-        await writeLog(runtime, {
-          plugin_id: state.plugin.id,
-          trigger,
-          status: "error",
-          started_at: now,
-          records: null,
-          message,
-        });
-        results.set(state.plugin.id, errorResult(state.plugin.id, message));
+      for (const { state, logId } of claimed) {
+        const result = errorResult(state.plugin.id, message);
+        await finishLog(runtime, logId, result);
+        results.set(state.plugin.id, result);
       }
-      previous = new Map();
-      toRun = [];
     }
-
-    const ran = await Promise.all(
-      toRun.map((state) =>
-        runOne(
-          runtime,
-          state,
-          getAdapter(state.plugin.id) as PluginAdapter,
-          previous.get(state.plugin.id) ?? {},
-          trigger,
-          now,
+    if (previous !== null) {
+      const stored = previous;
+      const ran = await Promise.all(
+        claimed.map(({ state, logId }) =>
+          runOne(
+            runtime,
+            state,
+            getAdapter(state.plugin.id) as PluginAdapter,
+            stored.get(state.plugin.id) ?? {},
+            logId,
+            now,
+          ),
         ),
-      ),
-    );
-    for (const r of ran) results.set(r.plugin_id, r);
+      );
+      for (const r of ran) results.set(r.plugin_id, r);
+    }
   }
 
   return plugins
     .map((p) => results.get(p.id))
     .filter((r): r is OsSyncResult => r !== undefined);
+}
+
+/**
+ * One sentence naming the plugins that did not do their work, or null. A
+ * checked address that is down is not one: that check did its work, and site
+ * status has its own alert.
+ */
+export function syncFailure(results: readonly OsSyncResult[]): string | null {
+  const undone = results.filter((r) => r.not_done === true);
+  if (undone.length === 0) return null;
+  const reasons = undone.map((r) => {
+    const name =
+      OS_PLUGINS.find((p) => p.id === r.plugin_id)?.name ?? r.plugin_id;
+    return `${name}: ${sentence(r.message ?? "no reason was given")}`;
+  });
+  return clip(`The hourly sync is not complete. ${reasons.join(" ")}`, 400);
 }
 
 /**

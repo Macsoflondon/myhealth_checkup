@@ -399,7 +399,12 @@ describe("production state on 9 October 2026", () => {
     expect(byId(insights, "revenue.none")?.title).toBe(
       "No conversions recorded yet",
     );
-    expect(f.get("revenue.commission")?.value).toBe(0);
+    // Nothing was imported, so there is no £0.00 for the briefing to state.
+    expect(f.has("revenue.commission")).toBe(false);
+    expect(f.has("revenue.conversions")).toBe(false);
+    expect(byId(insights, "revenue.none")?.fact_ids).toEqual([
+      "revenue.imports",
+    ]);
     expect(f.get("affiliate.subid_configured")?.value).toBe(0);
   });
 

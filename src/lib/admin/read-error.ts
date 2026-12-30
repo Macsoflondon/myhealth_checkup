@@ -34,6 +34,19 @@ export function toReadError(error: { message: string; code?: string }): Error {
   return new Error(error.message.trim() || "The database gave no reason.");
 }
 
+/**
+ * Why something an admin pressed did not run, in words. Only a refused
+ * sign-in tells them to sign in again.
+ */
+export function actionErrorText(error: unknown): string {
+  const message = error instanceof Error ? error.message : "";
+  if (/^Unauthorized\b/.test(message))
+    return "The server refused it. Sign in again with your two-step code.";
+  if (/failed to fetch|networkerror|load failed/i.test(message))
+    return "The server could not be reached. Check your connection and try again.";
+  return errorText(error);
+}
+
 export const errorText = (error: unknown): string =>
   error instanceof Error && error.message
     ? error.message

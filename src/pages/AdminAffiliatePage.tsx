@@ -16,9 +16,14 @@ import {
 } from "@/lib/affiliate/parse-conversions-csv";
 import { AFFILIATE_PROVIDERS } from "@/lib/affiliate/affiliate-config";
 import { londonDayStart, nextLondonDayStart } from "@/lib/affiliate/london-day";
+import {
+  defaultPerformanceRange,
+  rangeProblem,
+} from "@/lib/affiliate/performance-range";
 import { placementName, providerName } from "@/lib/os/format";
 
-const isoDay = (d: Date): string => d.toISOString().slice(0, 10);
+/** Row problems listed under the import. The rest are counted. */
+const LISTED = 20;
 const gbp = (n: number): string =>
   new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" }).format(
     n,
@@ -104,21 +109,22 @@ function BucketTable({
 }
 
 export default function AdminAffiliatePage() {
-  const today = new Date();
-  const [from, setFrom] = useState(
-    isoDay(new Date(today.getTime() - 30 * 86_400_000)),
-  );
-  const [to, setTo] = useState(isoDay(today));
+  const [initial] = useState(() => defaultPerformanceRange());
+  const [from, setFrom] = useState(initial.from);
+  const [to, setTo] = useState(initial.to);
+  const badRange = rangeProblem(from, to);
   const [provider, setProvider] = useState("");
   const [importProvider, setImportProvider] = useState("");
   const [messages, setMessages] = useState<string[]>([]);
+  const [rowErrors, setRowErrors] = useState<string[]>([]);
   // Rows read from the chosen file. Nothing is written until the import is
   // confirmed.
   const [ready, setReady] = useState<ConversionRow[]>([]);
   const qc = useQueryClient();
 
   const perf = useQuery({
-    queryKey: ["affiliate-performance", from, to, provider],
+    queryKey: ["control", "affiliate-performance", from, to, provider],
+    enabled: badRange === null,
     queryFn: () =>
       fetchAffiliatePerformance(
         londonDayStart(from),
@@ -135,7 +141,11 @@ export default function AdminAffiliatePage() {
         `Imported ${s.imported} rows: ${s.matched} matched to a click, ${s.unmatched} unmatched.`,
         ...m,
       ]);
-      void qc.invalidateQueries({ queryKey: ["affiliate-performance"] });
+      void qc.invalidateQueries({
+        queryKey: ["control", "affiliate-performance"],
+      });
+      // Revenue and the Command centre show the same conversions.
+      void qc.invalidateQueries({ queryKey: ["control", "os", "revenue"] });
     },
     onError: (e: unknown) =>
       setMessages([e instanceof Error ? e.message : "Import failed."]),
@@ -148,20 +158,21 @@ export default function AdminAffiliatePage() {
       await file.text(),
       importProvider || null,
     );
+    setRowErrors(errors);
     setMessages(
       duplicatesDropped > 0
         ? [
-            `Dropped ${duplicatesDropped} duplicate rows (kept the last of each).`,
-            ...errors,
+            `Dropped ${duplicatesDropped} duplicate ${duplicatesDropped === 1 ? "row" : "rows"} (kept the last of each).`,
           ]
-        : errors,
+        : [],
     );
     setReady(rows);
     if (rows.length === 0 && errors.length === 0)
       setMessages(["The file holds no conversion rows."]);
   };
 
-  const t = perf.data?.totals;
+  const shown = badRange ? undefined : perf.data;
+  const t = shown?.totals;
 
   return (
     <div className="space-y-6">
@@ -204,10 +215,16 @@ export default function AdminAffiliatePage() {
         </CardContent>
       </Card>
 
-      {/* The figures below show only once they have been read. */}
-      <ReadState query={perf} what="The affiliate figures" rows={3}>
-        {() => null}
-      </ReadState>
+      {badRange ? (
+        <p role="alert" className="text-sm text-destructive">
+          {badRange}
+        </p>
+      ) : (
+        // The figures below show only once they have been read.
+        <ReadState query={perf} what="The affiliate figures" rows={3}>
+          {() => null}
+        </ReadState>
+      )}
 
       {t && (
         <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-6">
@@ -240,25 +257,24 @@ export default function AdminAffiliatePage() {
       )}
       {t && (
         <p className="text-xs text-muted-foreground">
-          Conversion rate is the share of qualified clicks that led to a matched
-          conversion. Conversions without a matched click are counted separately
-          as unattributed.
-          {perf.data?.clicks_rule ? (
-            <> Clicks rule: {perf.data.clicks_rule}.</>
-          ) : null}
+          Conversion rate is the share of the qualified clicks in this range
+          that led to a conversion in this range. A conversion from an earlier
+          click, an automated click or no known click is in Conversions and not
+          in the rate. A conversion with no known click shows as unattributed.
+          {shown?.clicks_rule ? <> Clicks rule: {shown.clicks_rule}.</> : null}
         </p>
       )}
 
-      {perf.data && (
+      {shown && (
         <div className="grid gap-4 lg:grid-cols-2">
           <BucketTable
             title="By provider"
-            rows={perf.data.by_provider}
+            rows={shown.by_provider}
             keyName="provider_id"
           />
           <BucketTable
             title="By placement"
-            rows={perf.data.by_placement}
+            rows={shown.by_placement}
             keyName="placement"
           />
         </div>
@@ -291,7 +307,7 @@ export default function AdminAffiliatePage() {
                 <option value="">Use provider column</option>
                 {Object.keys(AFFILIATE_PROVIDERS).map((id) => (
                   <option key={id} value={id}>
-                    {id}
+                    {providerName(id)}
                   </option>
                 ))}
               </select>
@@ -326,10 +342,27 @@ export default function AdminAffiliatePage() {
           )}
           {messages.length > 0 && (
             <ul className="list-disc pl-5 text-sm">
-              {messages.slice(0, 20).map((m) => (
-                <li key={m}>{m}</li>
+              {messages.map((m, i) => (
+                <li key={i}>{m}</li>
               ))}
             </ul>
+          )}
+          {rowErrors.length > 0 && (
+            <div className="text-sm" role="status">
+              <p>
+                {rowErrors.length === 1
+                  ? "1 problem was found in this file."
+                  : `${rowErrors.length.toLocaleString("en-GB")} problems were found in this file.`}
+                {rowErrors.length > LISTED &&
+                  ` The first ${LISTED} are listed.`}{" "}
+                A row that is listed here is not imported.
+              </p>
+              <ul className="mt-1 list-disc pl-5">
+                {rowErrors.slice(0, LISTED).map((m, i) => (
+                  <li key={i}>{m}</li>
+                ))}
+              </ul>
+            </div>
           )}
         </CardContent>
       </Card>

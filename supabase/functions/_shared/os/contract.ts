@@ -10,6 +10,14 @@
 
 /** Day counts every ranged snapshot carries. The dashboard offers the same three. */
 export const OS_RANGE_DAYS = [7, 28, 90] as const;
+/**
+ * Days of daily figures the syncs keep: the longest range and the same length
+ * before it, so every range can show a change.
+ */
+export const OS_DAILY_HISTORY_DAYS = 180;
+/** Rows GA4 is asked for. The page says so beside each list. */
+export const GA4_CHANNEL_ROWS = 10;
+export const GA4_OUTBOUND_DOMAIN_ROWS = 25;
 export type OsRangeDays = (typeof OS_RANGE_DAYS)[number];
 export type OsRangeKey = "7" | "28" | "90";
 export type OsRanged<T> = Record<OsRangeKey, T>;
@@ -61,6 +69,8 @@ export type OsSyncResult = {
   records: number | null;
   message: string | null;
   duration_ms: number;
+  /** The plugin should have synced and could not. */
+  not_done?: boolean;
 };
 
 export type OsSyncResponse = { results: OsSyncResult[] };
@@ -127,10 +137,18 @@ export type OsBriefResponse = {
  * A briefing with the figures it was written from. os_plugin_snapshots keeps
  * the latest one for each range, under OS_BRIEF_PLUGIN and osBriefDataset().
  */
-export type OsStoredBrief = { brief: OsBriefResponse; facts: OsFact[] };
+export type OsStoredBrief = {
+  brief: OsBriefResponse;
+  facts: OsFact[];
+  /** This answer is the last briefing again: nothing new was written. */
+  repeated?: boolean;
+};
 
 export const OS_BRIEF_PLUGIN = "ai_briefing";
 export const osBriefDataset = (range: OsBriefRange): string => `brief_${range}`;
+/** The last paid attempt that gave no briefing, so a repeat can wait. */
+export const osBriefAttemptDataset = (range: OsBriefRange): string =>
+  `brief_attempt_${range}`;
 
 // ---------------------------------------------------------------------------
 // Snapshot payloads (os_plugin_snapshots.payload), one per plugin dataset
@@ -165,7 +183,7 @@ export type Ga4Day = {
   key_events: number;
 };
 
-/** ga4 / daily: up to 90 complete days, oldest first. */
+/** ga4 / daily: up to OS_DAILY_HISTORY_DAYS complete days, oldest first. */
 export type Ga4Daily = { property_id: string; days: Ga4Day[] };
 
 /** ga4 / top_pages */
@@ -201,9 +219,13 @@ export type GscDaily = {
 /** search_console / top_queries */
 export type GscTopQueries = {
   ranges: OsRanged<(GscRow & { query: string })[]>;
+  /** The newest day Google had published when the lists were read. */
+  through?: string;
 };
 
 /** search_console / top_pages */
 export type GscTopPages = {
   ranges: OsRanged<(GscRow & { page: string })[]>;
+  /** The newest day Google had published when the lists were read. */
+  through?: string;
 };

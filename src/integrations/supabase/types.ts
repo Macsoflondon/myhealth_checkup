@@ -103,6 +103,31 @@ export type Database = {
         }
         Relationships: []
       }
+      affiliate_click_cap_hits: {
+        Row: {
+          cap: string
+          clicks: number
+          first_at: string
+          last_at: string
+          window_start: string
+        }
+        ComputedFields: never
+        Insert: {
+          cap: string
+          clicks?: number
+          first_at?: string
+          last_at?: string
+          window_start: string
+        }
+        Update: {
+          cap?: string
+          clicks?: number
+          first_at?: string
+          last_at?: string
+          window_start?: string
+        }
+        Relationships: []
+      }
       affiliate_click_rate_limits: {
         Row: {
           hits: number
@@ -9306,6 +9331,15 @@ export type Database = {
         Returns: Json
       }
       admin_soc_summary: { Args: { p_days?: number }; Returns: Json }
+      affiliate_click_admit: {
+        Args: {
+          p_address_cap: number
+          p_hourly_cap: number
+          p_ip_hash: string
+          p_label_over: number
+        }
+        Returns: string
+      }
       affiliate_click_rate_hit: {
         Args: { p_ip_hash: string; p_limit?: number }
         Returns: boolean
@@ -9533,11 +9567,37 @@ export type Database = {
         Returns: string[]
       }
       mhc_sync_secret: { Args: Record<PropertyKey, never>; Returns: string }
+      os_begin_plugin_sync: {
+        Args: {
+          p_manual_wait_seconds: number
+          p_plugin: string
+          p_running_seconds: number
+          p_trigger: string
+        }
+        Returns: {
+          log_id: number
+          refused: string
+          wait_seconds: number
+        }[]
+      }
       os_clicks_summary: {
         Args: { p_from: string; p_to: string }
         Returns: Json
       }
       os_get_plugin_secrets: { Args: { p_plugin: string }; Returns: Json }
+      os_plugin_last_runs: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          finished_at: string | null
+          id: number
+          message: string | null
+          plugin_id: string
+          records: number | null
+          started_at: string
+          status: string
+          trigger: string
+        }[]
+      }
       os_plugin_secret_status: {
         Args: Record<PropertyKey, never>
         Returns: {

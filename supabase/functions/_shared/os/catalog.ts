@@ -1,7 +1,7 @@
 /**
  * AI OS plugin catalogue for Crux Control.
  *
- * Pure data with no imports and no runtime APIs, so the os-plugins edge
+ * Definitions only, with no imports and no runtime APIs, so the os-plugins edge
  * function (Deno) and the dashboard (Vite) load the same definitions.
  * Adding a plugin: add an entry here, an adapter in
  * supabase/functions/os-plugins/adapters/, and register the adapter in
@@ -45,7 +45,36 @@ export type OsPluginConfigField = {
   type: "text" | "list" | "map";
   required?: boolean;
   placeholder?: string;
+  /** Checks one list item. Returns what is wrong in one sentence, or null. */
+  checkItem?: (item: string) => string | null;
 };
+
+const SITE_HOST = "myhealthcheckup.co.uk";
+
+/**
+ * Why site status may not ask for an address, or null. The check runs inside
+ * the backend and reports what it finds, so it may only look at our own site:
+ * otherwise a stolen admin session could use it to probe other hosts.
+ */
+export function siteAddressProblem(address: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(address);
+  } catch {
+    return `"${address}" is not a full web address. Use the form https://${SITE_HOST}/.`;
+  }
+  const host = url.hostname.replace(/\.$/, "");
+  const ours = host === SITE_HOST || host.endsWith(`.${SITE_HOST}`);
+  if (
+    url.protocol !== "https:" ||
+    !ours ||
+    url.port !== "" ||
+    url.username !== "" ||
+    url.password !== ""
+  )
+    return `"${address}" cannot be checked. Use an https address on ${SITE_HOST}.`;
+  return null;
+}
 
 export type OsPluginDefinition = {
   id: string;
@@ -86,11 +115,11 @@ export const OS_PLUGINS: readonly OsPluginDefinition[] = [
     datasets: [],
     docsUrl: null,
     limitations: [
-      "Clicks from automation browsers, crawlers and fast repeat sweeps are counted but kept out of qualified clicks.",
+      "Clicks from automation browsers, crawlers, other websites, one address clicking fast and page sweeps are counted but kept out of qualified clicks.",
       "A click shows intent to visit a provider. It does not confirm a booking.",
     ],
     privacy:
-      "Stores the provider, test, page path and placement only. No IP address, user agent or account id.",
+      "Stores the provider, test, page path, placement and time, and a label on automated clicks. No IP address, user agent or account id. To limit abuse, a keyed hash of the address is counted apart from the click and deleted once it is an hour old.",
   },
   {
     id: "conversion_import",
@@ -119,10 +148,11 @@ export const OS_PLUGINS: readonly OsPluginDefinition[] = [
       {
         key: "urls",
         label: "Addresses to check",
-        help: "Comma-separated full URLs.",
+        help: "Comma-separated full URLs on myhealthcheckup.co.uk, each starting with https://.",
         type: "list",
         required: true,
         placeholder: "https://www.myhealthcheckup.co.uk/",
+        checkItem: siteAddressProblem,
       },
     ],
     defaultConfig: {

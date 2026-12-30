@@ -144,7 +144,7 @@ function SyncHistory() {
   return (
     <Panel
       title="Sync history"
-      subtitle={`The latest ${SYNC_LOG_ROWS} attempts: hourly and manual syncs, and connection tests. The sync skips plugins that are turned off or not set up and logs nothing for them.`}
+      subtitle={`The latest ${SYNC_LOG_ROWS} attempts: hourly and manual syncs, and connection tests. The sync skips plugins that are turned off or were never set up and logs nothing for them. A plugin that worked before and has lost a credential is logged as skipped.`}
       source={{
         label: "Plugin sync log",
         window: "entries kept for 90 days",

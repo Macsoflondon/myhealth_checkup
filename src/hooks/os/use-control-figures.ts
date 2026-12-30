@@ -10,7 +10,6 @@ import {
   fetchCronOverview,
   fetchWebVitalsSummary,
 } from "@/api/supabase/control.api";
-import { fetchBiomarkerGaps } from "@/api/supabase/biomarkerAudit.api";
 
 const SECOND = 1_000;
 const MINUTE = 60 * SECOND;
@@ -81,11 +80,4 @@ export const useWebVitals = (days: number) =>
     queryKey: ["control", "web-vitals", days],
     queryFn: () => fetchWebVitalsSummary(days, 40),
     ...live(5 * MINUTE),
-  });
-
-export const useBiomarkerGaps = () =>
-  useQuery({
-    queryKey: ["control", "biomarker-gaps"],
-    queryFn: fetchBiomarkerGaps,
-    staleTime: MINUTE,
   });

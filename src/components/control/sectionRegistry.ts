@@ -473,3 +473,7 @@ export const SECTION_ALIASES: Record<string, string> = {
 
 export const getSection = (slug: string) =>
   CONTROL_SECTIONS.find((s) => s.slug === slug);
+
+/** The new address of a renamed section. Only names listed above count. */
+export const sectionAlias = (slug: string): string | null =>
+  Object.hasOwn(SECTION_ALIASES, slug) ? (SECTION_ALIASES[slug] ?? null) : null;

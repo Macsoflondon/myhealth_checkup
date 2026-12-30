@@ -1,5 +1,5 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import type { Json } from "@/integrations/supabase/types";
 import { toReadError } from "@/lib/admin/read-error";
 import { edgeInvoke } from "@/lib/edgeInvoke";
 import type { OsRange } from "@/lib/os/range";
@@ -18,48 +18,37 @@ import type {
   SecretStatusRow,
 } from "@/lib/os/types";
 
-// The AI OS tables and RPCs are not in the generated types until the
-// migration is applied, so use an untyped view of the client.
-const db = supabase as unknown as SupabaseClient;
-
 const FUNCTION = "os-plugins";
+/** The status reads settings and Vault only, so a longer wait is a fault. */
+const STATUS_TIMEOUT_MS = 20_000;
 
-async function rpc<T>(
-  name: string,
-  args: Record<string, unknown>,
-  kind: "read" | "write" = "read",
-): Promise<T> {
-  const { data, error } = await db.rpc(name, args);
-  // A read's failure is put in an admin's words. A write keeps the
-  // database's own sentence, which says why it was refused.
-  if (error)
-    throw kind === "read" ? toReadError(error) : new Error(error.message);
-  return data as T;
-}
-
-export function fetchClicksSummary(
+export async function fetchClicksSummary(
   from: Date,
   to: Date,
 ): Promise<ClicksSummary> {
-  return rpc<ClicksSummary>("os_clicks_summary", {
+  const { data, error } = await supabase.rpc("os_clicks_summary", {
     p_from: from.toISOString(),
     p_to: to.toISOString(),
   });
+  if (error) throw toReadError(error);
+  return data as unknown as ClicksSummary;
 }
 
-export function fetchRevenueSummary(
+export async function fetchRevenueSummary(
   from: Date,
   to: Date,
 ): Promise<RevenueSummary> {
-  return rpc<RevenueSummary>("os_revenue_summary", {
+  const { data, error } = await supabase.rpc("os_revenue_summary", {
     p_from: from.toISOString(),
     p_to: to.toISOString(),
   });
+  if (error) throw toReadError(error);
+  return data as unknown as RevenueSummary;
 }
 
 /** Every plugin snapshot in one request (a few dozen rows at most). */
 export async function fetchPluginSnapshots(): Promise<PluginSnapshotRow[]> {
-  const { data, error } = await db
+  const { data, error } = await supabase
     .from("os_plugin_snapshots")
     .select(
       "plugin_id, dataset, payload, period_start, period_end, fetched_at",
@@ -69,7 +58,7 @@ export async function fetchPluginSnapshots(): Promise<PluginSnapshotRow[]> {
 }
 
 export async function fetchPluginSettings(): Promise<PluginSettingsRow[]> {
-  const { data, error } = await db
+  const { data, error } = await supabase
     .from("os_plugin_settings")
     .select("plugin_id, enabled, config, updated_at, updated_by");
   if (error) throw toReadError(error);
@@ -81,14 +70,17 @@ export async function savePluginSettings(row: {
   enabled: boolean;
   config: Record<string, unknown>;
 }): Promise<void> {
-  const { error } = await db
+  const { error } = await supabase
     .from("os_plugin_settings")
-    .upsert(row, { onConflict: "plugin_id" });
+    .upsert(
+      { ...row, config: row.config as NonNullable<Json> },
+      { onConflict: "plugin_id" },
+    );
   if (error) throw new Error(error.message);
 }
 
 export async function fetchSyncLog(limit = 50): Promise<PluginSyncLogRow[]> {
-  const { data, error } = await db
+  const { data, error } = await supabase
     .from("os_plugin_sync_log")
     .select(
       "id, plugin_id, trigger, status, started_at, finished_at, records, message",
@@ -99,8 +91,16 @@ export async function fetchSyncLog(limit = 50): Promise<PluginSyncLogRow[]> {
   return (data ?? []) as PluginSyncLogRow[];
 }
 
-export function fetchSecretStatus(): Promise<SecretStatusRow[]> {
-  return rpc<SecretStatusRow[]>("os_plugin_secret_status", {});
+export async function fetchPluginLastRuns(): Promise<PluginSyncLogRow[]> {
+  const { data, error } = await supabase.rpc("os_plugin_last_runs");
+  if (error) throw toReadError(error);
+  return (data ?? []) as PluginSyncLogRow[];
+}
+
+export async function fetchSecretStatus(): Promise<SecretStatusRow[]> {
+  const { data, error } = await supabase.rpc("os_plugin_secret_status");
+  if (error) throw toReadError(error);
+  return data ?? [];
 }
 
 /** Stores a credential in Vault. An empty value removes it. Never read back. */
@@ -109,11 +109,13 @@ export async function setPluginSecret(
   key: string,
   value: string,
 ): Promise<void> {
-  await rpc<null>(
-    "os_set_plugin_secret",
-    { p_plugin: scope, p_key: key, p_value: value },
-    "write",
-  );
+  const { error } = await supabase.rpc("os_set_plugin_secret", {
+    p_plugin: scope,
+    p_key: key,
+    p_value: value,
+  });
+  // The database's own sentence says why a write was refused.
+  if (error) throw new Error(error.message);
 }
 
 function invoke<T>(body: Record<string, unknown>): Promise<T> {
@@ -121,7 +123,11 @@ function invoke<T>(body: Record<string, unknown>): Promise<T> {
 }
 
 export function fetchPluginStatus(): Promise<OsStatusResponse> {
-  return invoke<OsStatusResponse>({ action: "status" });
+  return edgeInvoke<OsStatusResponse>(
+    FUNCTION,
+    { action: "status" },
+    { timeoutMs: STATUS_TIMEOUT_MS },
+  );
 }
 
 export function syncPlugins(plugins?: string[]): Promise<OsSyncResponse> {

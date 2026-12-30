@@ -4,7 +4,7 @@ import { NavLink, Navigate, useNavigate, useParams } from "@/lib/router-compat";
 import {
   CONTROL_SECTIONS,
   DEFAULT_SECTION,
-  SECTION_ALIASES,
+  sectionAlias,
   SECTION_GROUPS,
   getSection,
   type ControlSection,
@@ -67,7 +67,7 @@ export default function ControlPage() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const alias = SECTION_ALIASES[slug];
+  const alias = sectionAlias(slug);
   if (alias) return <Navigate to={`/control/${alias}`} replace />;
   if (!current) return <Navigate to={`/control/${DEFAULT_SECTION}`} replace />;
 

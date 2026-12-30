@@ -5,6 +5,7 @@
 // and parsing live in gsc-normalise.ts (pure, tested).
 import { OS_RANGE_DAYS } from "../../_shared/os/contract.ts";
 import type {
+  GscDaily,
   GscTopPages,
   GscTopQueries,
   OsRangeKey,
@@ -25,7 +26,6 @@ import {
   gscRangeWindows,
   gscTestWindow,
   gscTotalClicks,
-  gscWindowEnding,
   gscYesterday,
   parseGscDaily,
   parseGscSiteUrl,
@@ -191,6 +191,32 @@ function createClient(ctx: AdapterContext, siteUrl: string): GscClient {
   };
 }
 
+/**
+ * The stored top lists, when they already cover the newest day Google has
+ * published for this property. Google publishes about once a day and its
+ * figures for a published day are final, so asking again each hour would send
+ * six requests of up to 25,000 rows for the same answer.
+ */
+function currentLists(
+  previous: Record<string, unknown>,
+  siteUrl: string,
+  lastDay: string | undefined,
+): { topQueries: GscTopQueries; topPages: GscTopPages } | null {
+  const daily = previous["daily"] as Partial<GscDaily> | null | undefined;
+  const topQueries = previous["top_queries"] as GscTopQueries | undefined;
+  const topPages = previous["top_pages"] as GscTopPages | undefined;
+  if (!lastDay || !Array.isArray(daily?.days)) return null;
+  const complete = [topQueries, topPages].every(
+    (list) =>
+      OS_RANGE_DAYS.every((days) =>
+        Array.isArray(list?.ranges?.[String(days) as OsRangeKey]),
+      ) && (list?.through ?? null) === lastDay,
+  );
+  return complete && daily.site_url === siteUrl && topQueries && topPages
+    ? { topQueries, topPages }
+    : null;
+}
+
 async function sync(ctx: AdapterContext): Promise<AdapterResult> {
   const siteUrl = siteUrlFrom(ctx.config);
   const client = createClient(ctx, siteUrl);
@@ -198,8 +224,8 @@ async function sync(ctx: AdapterContext): Promise<AdapterResult> {
 
   // Daily first, on its own: it settles which credential route works before
   // the six ranged requests run in parallel.
-  // The request reaches back past 90 days so that, after Google's
-  // publishing delay, the series still holds 90 days of data.
+  // The request reaches back a week further than GSC_DAILY_DAYS so that, after
+  // Google's publishing delay, the series still holds that many days.
   const dailyWindow = gscDailyWindow(ctx.now);
   const daily = trimGscDaily(
     parseGscDaily(
@@ -217,6 +243,36 @@ async function sync(ctx: AdapterContext): Promise<AdapterResult> {
   const lastDay =
     daily.days.length > 0 ? daily.days[daily.days.length - 1].date : yesterday;
   const windows = gscRangeWindows(lastDay);
+  const widest = windows["90"];
+  const rangedPeriod = {
+    period_start: widest.startDate,
+    period_end: widest.endDate,
+  };
+  const dailyDataset = {
+    dataset: "daily",
+    payload: daily,
+    period_start: daily.days.length > 0 ? daily.days[0].date : null,
+    period_end: daily.days.length > 0 ? lastDay : null,
+  };
+
+  const kept = currentLists(
+    ctx.previous,
+    siteUrl,
+    daily.days[daily.days.length - 1]?.date,
+  );
+  if (kept) {
+    // Saved again, so each list shows when it was last checked.
+    return {
+      datasets: [
+        dailyDataset,
+        { dataset: "top_queries", payload: kept.topQueries, ...rangedPeriod },
+        { dataset: "top_pages", payload: kept.topPages, ...rangedPeriod },
+      ],
+      records: daily.days.length,
+      warnings: [...client.notes],
+    };
+  }
+
   const ranged = OS_RANGE_DAYS.map(
     (days) => windows[String(days) as OsRangeKey],
   );
@@ -234,9 +290,11 @@ async function sync(ctx: AdapterContext): Promise<AdapterResult> {
 
   const topQueries: GscTopQueries = {
     ranges: toRanged(queryAnswers.map(parseGscTopQueries)),
+    through: lastDay,
   };
   const topPages: GscTopPages = {
     ranges: toRanged(pageAnswers.map(parseGscTopPages)),
+    through: lastDay,
   };
 
   const warnings = [...client.notes];
@@ -256,20 +314,9 @@ async function sync(ctx: AdapterContext): Promise<AdapterResult> {
     );
   }
 
-  const widest = windows["90"];
-  const rangedPeriod = {
-    period_start: widest.startDate,
-    period_end: widest.endDate,
-  };
-
   return {
     datasets: [
-      {
-        dataset: "daily",
-        payload: daily,
-        period_start: daily.days.length > 0 ? daily.days[0].date : null,
-        period_end: daily.days.length > 0 ? lastDay : null,
-      },
+      dailyDataset,
       { dataset: "top_queries", payload: topQueries, ...rangedPeriod },
       { dataset: "top_pages", payload: topPages, ...rangedPeriod },
     ],

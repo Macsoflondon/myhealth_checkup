@@ -7,6 +7,7 @@ import { SectionShell } from "../SectionShell";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { adminSearch } from "@/lib/admin/control-data.functions";
+import { actionErrorText } from "@/lib/admin/read-error";
 import { SEARCH_MAX_LENGTH, SEARCH_MIN_LENGTH } from "@/lib/admin/control-data";
 
 export default function SearchSection() {
@@ -43,7 +44,10 @@ export default function SearchSection() {
         />
         <Button type="submit" disabled={!canSearch}>
           {search.isPending ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
+            <>
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />
+              Searching
+            </>
           ) : (
             "Search"
           )}
@@ -56,8 +60,7 @@ export default function SearchSection() {
 
       {search.isError && (
         <p role="alert" className="text-sm text-destructive">
-          The search could not be run. Check you are signed in with two-step
-          sign-in and try again.
+          The search could not be run. {actionErrorText(search.error)}
         </p>
       )}
       {search.data && total === 0 && (
