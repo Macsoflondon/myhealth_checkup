@@ -269,8 +269,23 @@ Deno.serve(
                 { ...key, payload: written, fetched_at: brief.generated_at },
                 { onConflict: "plugin_id,dataset" },
               );
-            if (error)
+            if (error) {
+              // The page reads the stored copy, so a briefing that was not
+              // stored does not exist for it. Say so: the page used to be
+              // told "written" and then showed nothing.
               console.error("[os-plugins] the briefing was not stored");
+              return json({
+                facts,
+                brief: {
+                  ...brief,
+                  mode: "failed",
+                  headline: null,
+                  points: [],
+                  reason:
+                    "Claude wrote a briefing but it could not be saved. Try again.",
+                },
+              } satisfies OsStoredBrief);
+            }
           }
           return json(written);
         }
