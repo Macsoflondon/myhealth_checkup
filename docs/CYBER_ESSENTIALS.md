@@ -63,13 +63,13 @@ requirements · Op = operational control, outside the repo · Gap = open work.
 
 ## 3. Security update management
 
-| Control                                               | Status | Where / how                                                                                                                                 |
-| ----------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Licensed and supported software                       | Met    | All dependencies in `package.json` are current LTS / latest minor. Supabase + Lovable managed runtimes are always current.                  |
-| Automatic updates enabled                             | Met+   | `.github/dependabot.yml` raises weekly PRs for the packages in `bun.lock` and for GitHub Actions. Edge function imports are pinned by hand. |
-| Critical and high-risk updates applied within 14 days | Op     | Team SLA. Track via the Dependabot dashboard; merge security PRs first.                                                                     |
-| Dependency vulnerability scanning                     | Met+   | `scripts/audit.sh` runs `bun audit --prod` and exits non-zero on high/critical. Hook into CI for hard gating.                               |
-| Patch the OS / browsers on admin devices              | Op     | Auto-update on every device that logs into `/admin`. MDM policy required for CE+ assessor.                                                  |
+| Control                                               | Status | Where / how                                                                                                                                                                                                   |
+| ----------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Licensed and supported software                       | Met    | All dependencies in `package.json` are current LTS / latest minor. Supabase + Lovable managed runtimes are always current.                                                                                    |
+| Automatic updates enabled                             | Met+   | `.github/dependabot.yml` raises weekly PRs for the packages in `bun.lock` and for GitHub Actions. Edge function imports are pinned by hand.                                                                   |
+| Critical and high-risk updates applied within 14 days | Op     | Team SLA. Track via the Dependabot dashboard; merge security PRs first.                                                                                                                                       |
+| Dependency vulnerability scanning                     | Met+   | `.github/workflows/dependency-audit.yml` runs `bun audit --audit-level=high` on every pull request, on `main` and each Monday. It fails on a high or critical advisory and keeps the full report for 30 days. |
+| Patch the OS / browsers on admin devices              | Op     | Auto-update on every device that logs into `/admin`. MDM policy required for CE+ assessor.                                                                                                                    |
 
 ---
 
@@ -166,6 +166,6 @@ requirements · Op = operational control, outside the repo · Gap = open work.
 - Brute-force protection: Supabase Auth rate limits (dashboard) and `src/hooks/useAccountLockout`; `auth-throttle` is an inert 410 stub
 - CSP report sink: `supabase/functions/csp-report/index.ts`
 - Role + audit: `public.user_roles`, `public.role_audit_log`, `public.audit_logs`
-- Dependency hygiene: `.github/dependabot.yml`, `scripts/audit.sh`, `scripts/check-secrets.sh`
+- Dependency hygiene: `.github/dependabot.yml`, `.github/workflows/dependency-audit.yml`, `scripts/check-secrets.sh`
 - Public trust page: `src/pages/TrustCentrePage.tsx` (`/trust`)
 - Security contact: `public/.well-known/security.txt`

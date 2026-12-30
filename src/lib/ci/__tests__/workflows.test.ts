@@ -99,6 +99,16 @@ describe("GitHub workflows", () => {
     expect(named).toEqual(["bun", "github-actions"]);
   });
 
+  it("documents name only workflows and scripts that exist", () => {
+    // A compliance document pointed at scripts/audit.sh, which always passed.
+    const named = readFileSync("docs/CYBER_ESSENTIALS.md", "utf8").matchAll(
+      /`((?:scripts|\.github)\/[\w./-]+\.\w+)`/g,
+    );
+    const paths = [...named].map((match) => match[1]!);
+    expect(paths).toContain(".github/workflows/dependency-audit.yml");
+    expect(paths.filter((path) => !existsSync(path))).toEqual([]);
+  });
+
   it("points no job at a database that does not exist", () => {
     expect(naming(/placeholder\.supabase\.co/)).toEqual([]);
   });
