@@ -28,6 +28,7 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { supabase } from "@/integrations/supabase/client";
 import { logger } from "@/lib/logger";
+import { FunctionsHttpError } from "@supabase/supabase-js";
 
 const CATEGORIES = [
   { value: "complaint", label: "Complaint about a listing or experience" },
@@ -83,6 +84,34 @@ const initialState: FormState = {
   hp: "",
 };
 
+/** Shown when the message did not reach us, with another way to send it. */
+const NOT_SENT =
+  "We could not send your message, so we have not received it. Please email support@myhealthcheckup.co.uk.";
+
+/**
+ * The function's own sentence when it refused (a missing field, too many
+ * requests, an email that could not be sent). Without this the page showed
+ * "Edge Function returned a non-2xx status code".
+ */
+async function refusalSentence(error: unknown): Promise<string> {
+  if (error instanceof FunctionsHttpError) {
+    try {
+      const answer: unknown = await error.context.json();
+      if (
+        answer &&
+        typeof answer === "object" &&
+        "error" in answer &&
+        typeof answer.error === "string" &&
+        answer.error
+      )
+        return answer.error;
+    } catch {
+      // The answer was not JSON.
+    }
+  }
+  return NOT_SENT;
+}
+
 const ComplaintsPage: React.FC = () => {
   const [form, setForm] = useState<FormState>(initialState);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -119,18 +148,14 @@ const ComplaintsPage: React.FC = () => {
           body: { ...parsed.data, hp: form.hp },
         },
       );
-      if (error) throw error;
+      if (error) throw new Error(await refusalSentence(error));
       if (data?.error) throw new Error(data.error);
       setReference(data?.reference ?? null);
       setStatus("ok");
       setForm(initialState);
     } catch (err) {
       logger.error("[complaints] submit failed", err);
-      setServerError(
-        err instanceof Error
-          ? err.message
-          : "Something went wrong. Please try again.",
-      );
+      setServerError(err instanceof Error ? err.message : NOT_SENT);
       setStatus("error");
     }
   };

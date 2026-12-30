@@ -17,6 +17,10 @@ const corsHeaders = {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
+/** Shown when nothing reached us, with another way to get it to us. */
+const NOT_RECEIVED =
+  "We could not send your message, so we have not received it. Please email support@myhealthcheckup.co.uk.";
+
 interface ComplaintBody {
   name?: string;
   email?: string;
@@ -129,7 +133,7 @@ Deno.serve(async (req: Request) => {
     const apiKey = Deno.env.get("RESEND_API_KEY");
     if (!apiKey) {
       console.error("[submit-complaint] RESEND_API_KEY missing");
-      return json({ error: "Email service unavailable." }, 503);
+      return json({ error: NOT_RECEIVED }, 503);
     }
     const resend = new Resend(apiKey);
 
@@ -152,14 +156,22 @@ Deno.serve(async (req: Request) => {
       </p>
     `;
 
-    // Internal notification to compliance inbox
-    await resend.emails.send({
+    // Internal notification to compliance inbox. This email is the only
+    // record of the submission, and Resend answers a refusal as a value, it
+    // does not throw: a refused send must never read as "received".
+    const { error: notifyError } = await resend.emails.send({
       from: "myhealth checkup <support@myhealthcheckup.co.uk>",
       to: ["support@myhealthcheckup.co.uk"],
       reply_to: email,
       subject: `[${reference}] ${category.toUpperCase()} from ${name}`,
       html,
     });
+    if (notifyError) {
+      console.error(
+        `[submit-complaint] the email to the compliance inbox was refused: ${notifyError.name ?? "error"}`,
+      );
+      return json({ error: NOT_RECEIVED }, 502);
+    }
 
     // Consumer acknowledgement, within the shared hourly budget. The complaint
     // itself has already reached the compliance inbox above.
@@ -177,7 +189,7 @@ Deno.serve(async (req: Request) => {
       );
       return json({ ok: true, reference });
     }
-    await resend.emails.send({
+    const { error: ackError } = await resend.emails.send({
       from: "myhealth checkup <support@myhealthcheckup.co.uk>",
       to: [email],
       subject: `We've received your submission (ref ${reference})`,
@@ -199,13 +211,16 @@ Deno.serve(async (req: Request) => {
         <p>— Compliance Team, MYHEALTHCHECKUP LTD (Company No. 16589056)</p>
       `,
     });
+    // The submission itself has reached the compliance inbox. Only the
+    // courtesy copy to the sender failed, and the page shows the reference.
+    if (ackError)
+      console.warn(
+        `[submit-complaint] ${reference} delivered to compliance, the acknowledgement was refused: ${ackError.name ?? "error"}`,
+      );
 
     return json({ ok: true, reference });
   } catch (err) {
     console.error("[submit-complaint] error", err);
-    return json(
-      { error: "Something went wrong. Please try again later." },
-      500,
-    );
+    return json({ error: NOT_RECEIVED }, 500);
   }
 });
