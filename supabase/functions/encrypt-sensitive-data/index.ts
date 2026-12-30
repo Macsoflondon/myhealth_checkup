@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
 import { loadEncryptionKey } from "../_shared/encryption-key.ts";
+import { SENSITIVE_USER_PROFILE_FIELDS } from "../_shared/sensitive-profile-fields.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -125,33 +126,8 @@ async function decryptField(encryptedText: string): Promise<string> {
   return decoder.decode(plaintext);
 }
 
-/**
- * Sensitive field definitions - all PII fields requiring encryption
- */
-const SENSITIVE_USER_PROFILE_FIELDS = [
-  // Medical information
-  "nhs_number",
-  "health_conditions",
-  "allergies",
-  "medications",
-  // Contact information
-  "phone_number",
-  "emergency_contact_name",
-  "emergency_contact_phone",
-  // Address information (PII)
-  "address_line1",
-  "address_line2",
-  "postal_code",
-  // Date of birth (PII)
-  "date_of_birth",
-];
-
-const SENSITIVE_WEARABLE_FIELDS = ["access_token", "refresh_token"];
-
-const SENSITIVE_FIELDS = [
-  ...SENSITIVE_USER_PROFILE_FIELDS,
-  ...SENSITIVE_WEARABLE_FIELDS,
-];
+/** Every field this function encrypts when the caller names none. */
+const SENSITIVE_FIELDS: readonly string[] = SENSITIVE_USER_PROFILE_FIELDS;
 
 Deno.serve(
   withInvocationLog("encrypt-sensitive-data", async (req) => {
@@ -216,10 +192,9 @@ Deno.serve(
       }
 
       // For decrypt actions we must prove the caller owns the ciphertext.
-      // We build the set of ciphertexts the authenticated user is allowed to
-      // decrypt by pulling their own rows from user_profiles + wearable_connections.
-      // Anything not in this set is rejected — preventing this endpoint from acting
-      // as a decryption oracle for stolen blobs.
+      // The set of ciphertexts the signed-in user may decrypt is what their
+      // own user_profiles row holds. Anything else is refused, so this
+      // endpoint cannot decrypt a stolen value for someone else.
       let allowedCiphertexts: Set<string> | null = null;
       if (action === "decrypt" || action === "decryptFields") {
         const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -228,30 +203,31 @@ Deno.serve(
         });
         allowedCiphertexts = new Set<string>();
 
-        const profileCols = SENSITIVE_USER_PROFILE_FIELDS.join(",");
-        const { data: profileRows } = await admin
+        const { data: profileRows, error: profileError } = await admin
           .from("user_profiles")
-          .select(profileCols)
+          .select(SENSITIVE_USER_PROFILE_FIELDS.join(","))
           .eq("user_id", user.id);
-        for (const row of (profileRows ?? []) as Array<
+        // A failed read is not "owns nothing": that returned every stored
+        // value as empty, and a later save could then write the blanks back.
+        if (profileError) {
+          console.error(
+            "encrypt-sensitive-data: the ownership read failed",
+            profileError.message,
+          );
+          return new Response(
+            JSON.stringify({
+              error: "Could not check who owns this data. Nothing was read.",
+            }),
+            {
+              status: 500,
+              headers: { ...corsHeaders, "Content-Type": "application/json" },
+            },
+          );
+        }
+        for (const row of (profileRows ?? []) as unknown as Array<
           Record<string, unknown>
         >) {
           for (const f of SENSITIVE_USER_PROFILE_FIELDS) {
-            const v = row?.[f];
-            if (typeof v === "string" && v.startsWith("enc:"))
-              allowedCiphertexts.add(v);
-          }
-        }
-
-        const wearableCols = SENSITIVE_WEARABLE_FIELDS.join(",");
-        const { data: wearableRows } = await admin
-          .from("wearable_connections")
-          .select(wearableCols)
-          .eq("user_id", user.id);
-        for (const row of (wearableRows ?? []) as Array<
-          Record<string, unknown>
-        >) {
-          for (const f of SENSITIVE_WEARABLE_FIELDS) {
             const v = row?.[f];
             if (typeof v === "string" && v.startsWith("enc:"))
               allowedCiphertexts.add(v);

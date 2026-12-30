@@ -1,23 +1,13 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
 import { loadEncryptionKey } from "../_shared/encryption-key.ts";
+import { SENSITIVE_USER_PROFILE_FIELDS } from "../_shared/sensitive-profile-fields.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
     "authorization, x-client-info, apikey, content-type",
 };
-
-// Mirror of SENSITIVE_USER_PROFILE_FIELDS in encrypt-sensitive-data, scoped to
-// columns that actually exist on user_profiles (text columns only).
-const USER_PROFILE_TEXT_FIELDS = [
-  "phone_number",
-  "address_line1",
-  "address_line2",
-  "postal_code",
-  "emergency_contact_name",
-  "emergency_contact_phone",
-];
 
 // Encryption parameters — must match encrypt-sensitive-data exactly.
 const ALGORITHM = "AES-GCM";
@@ -153,11 +143,11 @@ Deno.serve(
       // ---- PII audit on user_profiles ----
       const { data: profiles, error: profilesErr } = await admin
         .from("user_profiles")
-        .select(`id, ${USER_PROFILE_TEXT_FIELDS.join(", ")}, date_of_birth`);
+        .select(`id, ${SENSITIVE_USER_PROFILE_FIELDS.join(", ")}`);
       if (profilesErr) throw profilesErr;
 
       const totalRows = profiles?.length ?? 0;
-      const piiAudit = USER_PROFILE_TEXT_FIELDS.map((column) => {
+      const piiAudit = SENSITIVE_USER_PROFILE_FIELDS.map((column) => {
         let encrypted = 0;
         let plaintext = 0;
         let nulls = 0;
@@ -181,30 +171,6 @@ Deno.serve(
         };
       });
 
-      // date_of_birth is a date column — can never store ciphertext. Report it for clarity.
-      let dobSet = 0;
-      for (const row of profiles ?? []) {
-        if ((row as Record<string, unknown>).date_of_birth) dobSet++;
-      }
-      const dobNote = {
-        table: "user_profiles",
-        column: "date_of_birth",
-        total_rows: totalRows,
-        encrypted_rows: 0,
-        plaintext_rows: dobSet,
-        null_rows: totalRows - dobSet,
-        note: "Date column — cannot store encrypted ciphertext. Schema-level limitation.",
-      };
-
-      // Sensitive fields declared in encrypt-sensitive-data but not present in schema
-      const declaredButMissing = [
-        "nhs_number",
-        "health_conditions",
-        "allergies",
-        "medications",
-        "date_of_birth (as text)",
-      ];
-
       // ---- Decryption probe ----
       const decryption_probe: {
         attempted: boolean;
@@ -224,7 +190,7 @@ Deno.serve(
         let sampleCipher: string | null = null;
         let sampleColumn: string | null = null;
         for (const row of profiles ?? []) {
-          for (const col of USER_PROFILE_TEXT_FIELDS) {
+          for (const col of SENSITIVE_USER_PROFILE_FIELDS) {
             const v = (row as Record<string, unknown>)[col];
             if (typeof v === "string" && v.startsWith("enc:")) {
               sampleCipher = v;
@@ -287,8 +253,10 @@ Deno.serve(
       return new Response(
         JSON.stringify({
           secrets,
-          pii_audit: [...piiAudit, dobNote],
-          declared_but_missing_in_schema: declaredButMissing,
+          pii_audit: piiAudit,
+          // Always empty: a field that is not a column fails the read above.
+          // Kept so a Crux Control page loaded before 30/12/2026 still renders.
+          declared_but_missing_in_schema: [],
           decryption_probe,
           totals: {
             encrypted_rows: totalEncrypted,
