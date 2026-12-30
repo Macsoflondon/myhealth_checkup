@@ -1,3 +1,5 @@
+import { isWorking } from "./link-check";
+
 /** What the Promotion button shows after promote-provider-tests answers. */
 export interface PromotionRunResult {
   ok: boolean;
@@ -65,6 +67,13 @@ export function toPromotionResult(
       ok: false,
       message: "The promotion job refused the server's credentials.",
     };
+  if (record["already_running"] === true)
+    return {
+      ...result,
+      ok: false,
+      message:
+        "Another run is working now. Its result appears below when it finishes.",
+    };
   // A run that left tests out answers with an error status and its counts.
   if (result.processed === 0)
     return {
@@ -79,5 +88,44 @@ export function toPromotionResult(
     ...result,
     ok: record["success"] === true && result.errorCount === 0,
     message: `${base}${failures}`,
+  };
+}
+
+export interface PromotionRunState {
+  tone: "ok" | "warn" | "error" | "idle";
+  label: string;
+  message: string;
+}
+
+/** One row of the promotion job's log, in words. */
+export function describePromotionRun(
+  row: { status: string; started_at: string; details: unknown },
+  now: number = Date.now(),
+): PromotionRunState {
+  if (isWorking(row, now))
+    return { tone: "idle", label: "Running", message: "Not finished yet." };
+  if (row.status === "running")
+    return {
+      tone: "error",
+      label: "Cut off",
+      message: "The run stopped before it could save a result.",
+    };
+  if (row.status === "completed")
+    return {
+      tone: "ok",
+      label: "Finished",
+      message: toPromotionResult(200, row.details).message,
+    };
+  if (row.status === "partial")
+    return {
+      tone: "warn",
+      label: "Left some out",
+      message: toPromotionResult(500, row.details).message,
+    };
+  return {
+    tone: "error",
+    label: "Failed",
+    message:
+      "The run stopped because of an error. Nothing is reported as linked.",
   };
 }

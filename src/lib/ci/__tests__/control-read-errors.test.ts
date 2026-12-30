@@ -131,7 +131,6 @@ describe("Crux Control reads", () => {
     // that is still being applied. Only a write keeps the database's own
     // sentence, which says why it was refused: these are the writes.
     const WRITES: Record<string, number> = {
-      "src/api/supabase/priceSync.api.ts": 1, // requestPriceSync
       "src/api/supabase/affiliate.api.ts": 1, // importAffiliateConversions
       "src/api/supabase/os.api.ts": 2, // savePluginSettings, setPluginSecret
     };

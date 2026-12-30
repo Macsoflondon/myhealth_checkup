@@ -43,6 +43,8 @@ create table public.provider_tests (
   unique (provider_id, provider_test_id)
 );
 create unique index provider_tests_unique_active on public.provider_tests (provider_id, test_name) where is_active;
+create table public.provider_metadata (slug text unique, provider_name text not null);
+insert into public.provider_metadata values ('randox', 'Randox Health'), ('clinilabs', 'Clinilabs');
 create table public.provider_section_category_map (
   id uuid primary key default gen_random_uuid(),
   provider_id text not null,

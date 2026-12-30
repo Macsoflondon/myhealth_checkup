@@ -34,31 +34,3 @@ export function describeReview(review: CategoryReview, search: string): string {
     ? `${found} The newest ${review.tests.length} are shown.`
     : found;
 }
-
-export interface SectionWithoutRule {
-  provider_id: string;
-  source_section: string;
-  tests: number;
-  example: string;
-}
-
-/** Provider sections that placed no test, because nobody wrote a rule for them. */
-export function sectionsWithoutRule(
-  tests: readonly CategoryReviewTest[],
-): SectionWithoutRule[] {
-  const found = new Map<string, SectionWithoutRule>();
-  for (const test of tests) {
-    if (test.decided_by !== "none" || !test.source_section) continue;
-    const key = `${test.provider_id}/${test.source_section}`;
-    const entry = found.get(key);
-    if (entry) entry.tests += 1;
-    else
-      found.set(key, {
-        provider_id: test.provider_id,
-        source_section: test.source_section,
-        tests: 1,
-        example: test.test_name,
-      });
-  }
-  return [...found.values()].sort((a, b) => b.tests - a.tests);
-}

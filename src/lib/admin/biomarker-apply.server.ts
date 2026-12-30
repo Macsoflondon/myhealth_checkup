@@ -10,16 +10,32 @@ export interface ApplyListResult {
 const isObject = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 
+/** Why admin_apply_biomarker_list() wrote nothing. */
+const REFUSALS: Record<string, string> = {
+  not_listed: "This test is no longer listed.",
+  changed:
+    "The test changed while you were looking at it. Nothing was written.",
+  no_list: "That sync run holds no list for this test. Nothing was written.",
+};
+
+/** The admin's own connection, so the database sees who asks. */
+export interface AdminRpc {
+  rpc: (
+    name: "admin_apply_biomarker_list",
+    args: { p_run_id: string; p_test_id: string; p_updated_at: string },
+  ) => PromiseLike<{ data: unknown; error: { code?: string } | null }>;
+}
+
 /**
  * Replaces one test's biomarker list with the list its provider publishes. The
  * browser names the sync run and the test: the lists are read here, from the
- * run, and every rule is checked again. The old list goes to
- * admin_activity_log, so a change can be put back.
+ * run, and every rule is checked again. The database keeps the old list in
+ * admin_activity_log in the same step, so a change can be put back.
  */
 export async function applyProviderList(
   runId: string,
   testId: string,
-  adminUserId: string,
+  admin: AdminRpc,
 ): Promise<ApplyListResult> {
   const { supabaseAdmin: db } =
     await import("@/integrations/supabase/client.server");
@@ -77,40 +93,35 @@ export async function applyProviderList(
   });
   if (blocked) return { ok: false, message: blocked };
 
-  const next = difference.provider ?? [];
-  const { data: updated, error } = await db
-    .from("provider_tests")
-    .update({
-      biomarkers_list: next,
-      biomarker_count: next.length,
-      biomarkers_not_stated: false,
-    })
-    .eq("id", testId)
-    .eq("is_active", true)
-    // Nothing is written if the row changed after it was read above.
-    .eq("updated_at", test.data.updated_at)
-    .select("id");
-  const ok = !error && (updated ?? []).length === 1;
-  const message = ok
-    ? `${test.data.test_name} now lists ${next.length} ${next.length === 1 ? "biomarker" : "biomarkers"}. Public pages follow within a few minutes.`
-    : error
-      ? "The database refused the change. Nothing was written."
-      : "The test changed while you were looking at it. Nothing was written.";
-
-  // The audit row is best effort: a failed log write never hides the result.
-  const { error: logError } = await db.from("admin_activity_log").insert([
+  // The change and its log row are one database step, made with the admin's own
+  // sign-in: the old list is kept, or nothing is changed.
+  const { data: answer, error } = await admin.rpc(
+    "admin_apply_biomarker_list",
     {
-      admin_user_id: adminUserId,
-      action: "biomarker_list_applied",
-      resource_type: "provider_tests",
-      resource_id: testId,
-      resource_name: test.data.test_name,
-      old_value: { biomarkers_list: current },
-      new_value: { biomarkers_list: next, scrape_run_id: runId },
-      success: ok,
-      error_message: ok ? null : message,
+      p_run_id: runId,
+      p_test_id: testId,
+      // Nothing is written if the row changed after it was read above.
+      p_updated_at: test.data.updated_at,
     },
-  ]);
-  if (logError) console.error("biomarker apply: audit log write failed");
-  return { ok, message };
+  );
+  if (error) {
+    console.error("biomarker apply:", error.code);
+    return {
+      ok: false,
+      message: "The database refused the change. Nothing was written.",
+    };
+  }
+  const applied = isObject(answer) ? answer : {};
+  if (applied["ok"] !== true)
+    return {
+      ok: false,
+      message:
+        REFUSALS[String(applied["reason"])] ??
+        "The database gave no answer. Check the test before you try again.",
+    };
+  const count = Number(applied["biomarkers"]);
+  return {
+    ok: true,
+    message: `${test.data.test_name} now lists ${count} ${count === 1 ? "biomarker" : "biomarkers"}. Public pages follow within a few minutes.`,
+  };
 }

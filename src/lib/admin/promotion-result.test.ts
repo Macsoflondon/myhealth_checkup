@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { toPromotionResult } from "./promotion-result";
+import { describePromotionRun, toPromotionResult } from "./promotion-result";
 
 describe("toPromotionResult", () => {
   it("reports the job's counts on success", () => {
@@ -69,5 +69,45 @@ describe("toPromotionResult", () => {
       status: 500,
     });
     expect(toPromotionResult(200, null).ok).toBe(false);
+  });
+});
+
+describe("describePromotionRun", () => {
+  const now = Date.parse("2026-12-31T12:00:00Z");
+  const row = (status: string, minutesAgo: number, details: unknown = null) =>
+    describePromotionRun(
+      {
+        status,
+        started_at: new Date(now - minutesAgo * 60_000).toISOString(),
+        details,
+      },
+      now,
+    );
+
+  it("tells a run at work from one that was cut off", () => {
+    expect(row("running", 1).label).toBe("Running");
+    expect(row("running", 8)).toMatchObject({
+      tone: "error",
+      label: "Cut off",
+    });
+  });
+
+  it("shows a finished run's counts, and a failed run as failed", () => {
+    expect(row("completed", 9, { success: true, processed: 5 })).toMatchObject({
+      tone: "ok",
+      message: "5 listings read, 0 mappings written, 0 new master tests.",
+    });
+    expect(row("failed", 9, { error: "x" })).toMatchObject({
+      tone: "error",
+      label: "Failed",
+    });
+    expect(row("anything else", 9).tone).toBe("error");
+  });
+
+  it("says when another run is working", () => {
+    expect(toPromotionResult(200, { already_running: true })).toMatchObject({
+      ok: false,
+      message: expect.stringContaining("Another run is working"),
+    });
   });
 });

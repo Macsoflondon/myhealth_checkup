@@ -10,11 +10,14 @@ interface PriceSyncCycle {
   started_at: string;
   finished_at: string | null;
   tests_seen: number;
+  /** Rows written, changed or not. Lola Health counts changed rows only. */
   tests_updated: number;
   tests_new: number;
   tests_deactivated: number;
   errors: number;
   runs: number;
+  /** Listed prices that moved in this sync. Absent until migration 20261231180000 has run. */
+  prices_changed?: number;
 }
 
 export interface PriceSyncStatusRow {
@@ -53,6 +56,6 @@ export async function requestPriceSync(
   const { data, error } = await supabase.rpc("admin_request_price_sync", {
     ...(providerId ? { p_provider: providerId } : {}),
   });
-  if (error) throw new Error(error.message);
+  if (error) throw toReadError(error);
   return data as unknown as PriceSyncRequestResult;
 }

@@ -1,5 +1,7 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  LOLA_QUARTERS,
   newestRunPerPart,
   onlyIn,
   summariseComparison,
@@ -289,5 +291,38 @@ describe("the differences", () => {
         reason: "The page lists no biomarkers.",
       },
     ]);
+  });
+});
+
+describe("Lola Health, compared a quarter at a time", () => {
+  const quarter = (part: number) =>
+    detail({
+      id: `q${part}`,
+      provider_id: "lola-health",
+      biomarker_check: { part, compared: 24, match: 24, differ: 0 },
+    });
+
+  it("says how many quarters no run compared", () => {
+    const [lola] = summariseComparison(
+      ["lola-health"],
+      [quarter(1), quarter(2), quarter(4)],
+    ).providers;
+    expect(lola).toMatchObject({ compared: 72, partsMissing: 1 });
+    expect(
+      summariseComparison(["lola-health"], [1, 2, 3, 4].map(quarter))
+        .providers[0],
+    ).toMatchObject({ compared: 96, partsMissing: 0 });
+    // Nothing compared at all is its own state, not a number of parts.
+    expect(summariseComparison(["lola-health"], []).providers[0]).toMatchObject(
+      { state: "not_compared", partsMissing: 0 },
+    );
+  });
+
+  it("expects as many quarters as the sync makes", () => {
+    const sync = readFileSync(
+      "supabase/functions/mhc-shopify-sync/index.ts",
+      "utf8",
+    );
+    expect(sync).toContain(`const LOLA_COMPARE_PARTS = ${LOLA_QUARTERS};`);
   });
 });

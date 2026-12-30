@@ -160,6 +160,78 @@ describe("Test catalogue", () => {
   });
 });
 
+describe("Test catalogue table", () => {
+  const master = (id: string, test_name: string, biomarkers: unknown) => ({
+    id,
+    test_name,
+    category: "general",
+    sample_type: null,
+    biomarkers,
+  });
+  const show = async () => {
+    stub((table) => {
+      if (table === "tests_master")
+        return {
+          data: [
+            master("m1", "Iron", ["Iron", "Ferritin"]),
+            master("m2", "Zinc", []),
+          ],
+          error: null,
+        };
+      if (table === "provider_tests")
+        return {
+          data: [
+            { id: "l1", provider_id: "randox", test_name: "Iron", price: 0 },
+          ],
+          error: null,
+        };
+      return {
+        data: [
+          {
+            test_master_id: "m1",
+            provider_id: "randox",
+            provider_test_uuid: "l1",
+          },
+        ],
+        error: null,
+      };
+    });
+    renderControl(<AdminTestDashboardPage />);
+    return (await screen.findByText("Zinc")).closest("tr")!;
+  };
+
+  it("shows a dash, not 0, for a test whose biomarkers are not known", async () => {
+    const zinc = await show();
+    expect(within(zinc).getAllByRole("cell")[3]).toHaveTextContent(/^–$/);
+    const iron = screen.getByText("Iron").closest("tr")!;
+    expect(within(iron).getAllByRole("cell")[3]).toHaveTextContent(/^2$/);
+  });
+
+  it("sorts from the keyboard and says how it is sorted", async () => {
+    await show();
+    const header = screen.getByRole("columnheader", { name: "Test name" });
+    expect(header).toHaveAttribute("aria-sort", "ascending");
+    const button = within(header).getByRole("button", { name: "Test name" });
+    button.focus();
+    expect(button).toHaveFocus();
+    fireEvent.click(button);
+    expect(header).toHaveAttribute("aria-sort", "descending");
+    expect(screen.getAllByRole("row")[1]).toHaveTextContent("Zinc");
+    expect(
+      screen.getByRole("columnheader", { name: "Category" }),
+    ).toHaveAttribute("aria-sort", "none");
+  });
+
+  it("finds a provider by the name the page shows", async () => {
+    await show();
+    fireEvent.change(screen.getByPlaceholderText(/Search tests/), {
+      target: { value: "Randox Health" },
+    });
+    expect(screen.queryByText("Zinc")).toBeNull();
+    expect(screen.getByText("Iron")).toBeInTheDocument();
+  });
+});
+
 describe("Audit console", () => {
   const row = (source: string, n: number) => ({
     source,
@@ -344,7 +416,7 @@ describe("Alerts", () => {
     expect(db.invoke).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Check counts" }));
     expect(
-      await screen.findByText(/The check did not finish\. .*\[500\]: no/),
+      await screen.findByText(/The check did not finish\. no$/),
     ).toBeInTheDocument();
   });
 });

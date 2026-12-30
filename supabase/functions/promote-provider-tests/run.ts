@@ -33,6 +33,28 @@ export interface PromotionStore {
   log: (outcome: PromotionOutcome) => Promise<void>;
 }
 
+/** The run's own row in scrape_run_log, which also keeps a second run out. */
+export interface PromotionRunRow {
+  /** False when another run is working. */
+  begin: () => Promise<boolean>;
+  /** The run stopped before it had an outcome. */
+  fail: () => Promise<void>;
+}
+
+/** One run, or null when another is working. A run that stops says so in its row. */
+export async function runAlone<T>(
+  row: PromotionRunRow,
+  run: () => Promise<T>,
+): Promise<T | null> {
+  if (!(await row.begin())) return null;
+  try {
+    return await run();
+  } catch (error) {
+    await row.fail().catch(() => {});
+    throw error;
+  }
+}
+
 export interface PromotionOutcome {
   /** True only when every listed test is mapped and nothing failed. */
   success: boolean;

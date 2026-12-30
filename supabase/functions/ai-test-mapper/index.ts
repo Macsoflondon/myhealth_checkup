@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.51.0";
-import { verifyAdminCaller } from "../_shared/admin-access.ts";
+import { liveAdminRpc } from "../_shared/admin-rpc.ts";
 import {
   afterResponse,
   registerPromptVersion,
@@ -7,13 +7,13 @@ import {
 } from "../_shared/ai-log.ts";
 import { askClaudeForJson, resolveClaudeAccess } from "../_shared/claude.ts";
 import { signedInUserId } from "../_shared/signed-in-user.ts";
-import type { MappingRef } from "../promote-provider-tests/match.ts";
 import type { Listing } from "../promote-provider-tests/plan.ts";
 import { createHandler } from "./handler.ts";
 import {
   MAPPER,
   MAPPER_PROMPT_VERSION,
   MAPPER_SYSTEM,
+  type MapperLink,
   type Master,
 } from "./mapper.ts";
 
@@ -51,7 +51,7 @@ async function readAll<T>(
 
 Deno.serve(
   createHandler({
-    verify: verifyAdminCaller,
+    ...liveAdminRpc,
     userId: (req) =>
       signedInUserId(url, Deno.env.get("SUPABASE_ANON_KEY") ?? "", req),
     catalogue: async () => {
@@ -61,63 +61,18 @@ Deno.serve(
           "id,provider_id,provider_test_id,test_name,description,price,base_price,url,canonical_category,biomarker_count,biomarkers_list,sample_type,turnaround_days_text,home_kit_available,clinic_visit_available",
           true,
         ),
-        readAll<Omit<Master, "biomarkers"> & { biomarkers: unknown }>(
+        readAll<Master>(
           "tests_master",
-          "id,test_name,category,created_at,biomarkers",
+          "id,test_name,category,created_at",
           true,
         ),
-        readAll<MappingRef>(
+        readAll<MapperLink>(
           "provider_test_mapping",
-          "id,provider_id,test_master_id,provider_test_uuid,provider_test_id",
+          "id,provider_id,test_master_id,provider_test_uuid,provider_test_id,availability_status",
           false,
         ),
       ]);
-      return {
-        listings,
-        mappings,
-        masters: masters.map((master) => {
-          const biomarkers = Array.isArray(master.biomarkers)
-            ? master.biomarkers.filter(
-                (item): item is string => typeof item === "string",
-              )
-            : [];
-          return {
-            ...master,
-            biomarkers,
-            biomarker_count: biomarkers.length || null,
-          };
-        }),
-      };
-    },
-    save: async (rows) => {
-      const { error } = await database()
-        .from("provider_test_mapping")
-        .upsert(
-          rows.map((row) => ({
-            ...row,
-            last_scraped_at: new Date().toISOString(),
-          })),
-          { onConflict: "provider_id,test_master_id" },
-        );
-      return error?.message ?? null;
-    },
-    recordSave: async (userId, rows, problem) => {
-      const { error } = await database()
-        .from("admin_activity_log")
-        .insert({
-          admin_user_id: userId,
-          action: "test_mappings_saved",
-          resource_type: "provider_test_mapping",
-          new_value: {
-            mappings: rows.map((row) => ({
-              provider_test_uuid: row.provider_test_uuid,
-              test_master_id: row.test_master_id,
-            })),
-          },
-          success: problem === null,
-          error_message: problem,
-        });
-      if (error) console.error(`[${MAPPER}] activity log write failed`);
+      return { listings, masters, mappings };
     },
     ask: (request) => {
       const access = resolveClaudeAccess((name) => Deno.env.get(name));

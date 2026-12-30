@@ -23,12 +23,13 @@ fresh() {
 migrate() {
   run --single-transaction -f "${MIG}"/*_category_pages_and_confirmed_tests.sql
   run --single-transaction -f "${MIG}"/*_category_rules_applied.sql
+  run --single-transaction -f "${MIG}"/*_category_review_counts_every_section.sql
 }
 trap 'psql -qc "drop database if exists ${DB}" >/dev/null 2>&1 || true' EXIT
 
 fresh
 migrate
-echo "ok: both migrations run on an empty copy"
+echo "ok: the migrations run on an empty copy"
 
 fresh
 run <<'SQL'

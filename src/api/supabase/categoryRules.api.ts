@@ -44,6 +44,15 @@ export interface CategoryReview {
   matching: number;
   pages: CategoryPage[];
   tests: CategoryReviewTest[];
+  /** Provider sections nobody wrote a rule for, over every open test. */
+  sections_without_rule: SectionWithoutRule[];
+}
+
+export interface SectionWithoutRule {
+  provider_id: string;
+  source_section: string;
+  tests: number;
+  example: string;
 }
 
 export interface CategoryChange {
@@ -82,7 +91,11 @@ export async function fetchCategoryReview(
     // this was set. It keeps a preview a preview while a release goes out.
     dryRun: true,
   });
-  if (!Array.isArray(review?.tests) || !Array.isArray(review?.pages))
+  if (
+    !Array.isArray(review?.tests) ||
+    !Array.isArray(review?.pages) ||
+    !Array.isArray(review?.sections_without_rule)
+  )
     throw new Error(
       "The category check is still being updated. Try again in a few minutes.",
     );

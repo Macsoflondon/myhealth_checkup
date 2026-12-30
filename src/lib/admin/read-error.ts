@@ -25,7 +25,12 @@ export function toReadError(error: { message: string; code?: string }): Error {
     return new Error("Your sign-in has expired. Sign in again.");
   if (code === "42501")
     return new Error(
-      "The database refused this read. Sign in again with your two-step code.",
+      "The database refused this request. Sign in again with your two-step code.",
+    );
+  // The admin server functions refuse with this one word.
+  if (/^unauthori[sz]ed\b/i.test(error.message))
+    return new Error(
+      "Your sign-in was refused. Sign in again with your two-step code.",
     );
   if (/failed to fetch|networkerror|load failed/i.test(error.message))
     return new Error(
@@ -46,8 +51,10 @@ export function actionErrorText(error: unknown): string {
     return "The server could not be reached. Check your connection and try again.";
   return errorText(error);
 }
+/** edgeInvoke puts "scrape-and-verify [503]: " before what a function said. */
+const FUNCTION_PREFIX = /^[a-z0-9-]+ \[\d{3}\]: /;
 
 export const errorText = (error: unknown): string =>
   error instanceof Error && error.message
-    ? error.message
+    ? error.message.replace(FUNCTION_PREFIX, "")
     : "No reason was given.";

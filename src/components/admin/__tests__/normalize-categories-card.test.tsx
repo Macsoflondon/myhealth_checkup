@@ -10,15 +10,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const edgeInvoke = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/edgeInvoke", () => ({ edgeInvoke }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
+vi.mock("@/integrations/supabase/client", async () => ({
+  supabase: (await import("@/test/query-stub")).queryStub(() => ({
+    data: [],
+    error: null,
+    count: 0,
+  })),
+}));
 
 import type { CategoryReviewTest } from "@/api/supabase/categoryRules.api";
-import {
-  changeFor,
-  describeReview,
-  sectionsWithoutRule,
-} from "@/lib/admin/category-review";
+import { changeFor, describeReview } from "@/lib/admin/category-review";
 import { NormalizeCategoriesCard } from "../NormalizeCategoriesCard";
+import { SectionMappingAuditPanel } from "../SectionMappingAuditPanel";
 
 const pages = [
   { slug: "diabetes", label: "Diabetes", page_path: "/tests/diabetes" },
@@ -43,6 +46,7 @@ const review = (tests: CategoryReviewTest[], over = {}) => ({
   matching: tests.length,
   pages,
   tests,
+  sections_without_rule: [],
   ...over,
 });
 const show = () =>
@@ -210,22 +214,31 @@ describe("category normaliser", () => {
   });
 });
 
-describe("sections without a rule", () => {
-  it("counts only tests nobody has placed, by the provider's section", () => {
+describe("category rules", () => {
+  it("lists the sections with no rule that the database counted", async () => {
+    // The test itself is not among the 200 the answer holds.
+    edgeInvoke.mockResolvedValue(
+      review([], {
+        open: 260,
+        sections_without_rule: [
+          {
+            provider_id: "medichecks",
+            source_section: "wellness",
+            tests: 2,
+            example: "New HbA1c Test",
+          },
+        ],
+      }),
+    );
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <SectionMappingAuditPanel />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText("Sections with no rule (1)")).toBeTruthy();
     expect(
-      sectionsWithoutRule([
-        test({ source_section: "wellness" }),
-        test({ id: "b", source_section: "wellness" }),
-        test({ id: "c", source_section: "heart", decided_by: "rule" }),
-        test({ id: "d" }),
-      ]),
-    ).toEqual([
-      {
-        provider_id: "medichecks",
-        source_section: "wellness",
-        tests: 2,
-        example: "New HbA1c Test",
-      },
-    ]);
+      screen.getByText("2 tests, for example New HbA1c Test"),
+    ).toBeTruthy();
+    expect(screen.queryByText(/has a checked rule/)).toBeNull();
   });
 });

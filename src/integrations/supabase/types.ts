@@ -3654,6 +3654,7 @@ export type Database = {
       }
       mhc_manual_runs: {
         Row: {
+          answered_at: string | null
           error: string | null
           id: number
           job_name: string
@@ -3663,9 +3664,12 @@ export type Database = {
           requested_by: string | null
           run_after: string
           sent_at: string | null
+          status_code: number | null
+          timed_out: boolean | null
         }
         ComputedFields: never
         Insert: {
+          answered_at?: string | null
           error?: string | null
           id?: never
           job_name: string
@@ -3675,8 +3679,12 @@ export type Database = {
           requested_by?: string | null
           run_after: string
           sent_at?: string | null
+          status_code?: number | null
+          timed_out?: boolean | null
         }
         Update: {
+          answered_at?: string | null
+
           error?: string | null
           id?: never
           job_name?: string
@@ -3686,6 +3694,8 @@ export type Database = {
           requested_by?: string | null
           run_after?: string
           sent_at?: string | null
+          status_code?: number | null
+          timed_out?: boolean | null
         }
         Relationships: []
       }
@@ -5755,6 +5765,7 @@ export type Database = {
           collection_fee_type: string | null
           collection_fee_verification: string | null
           collection_method: string | null
+          confirmed_test_id: string | null
           created_at: string
           current_price: number | null
           discount_percentage: number | null
@@ -5785,6 +5796,7 @@ export type Database = {
           collection_fee_type?: string | null
           collection_fee_verification?: string | null
           collection_method?: string | null
+          confirmed_test_id?: string | null
           created_at?: string
           current_price?: number | null
           discount_percentage?: number | null
@@ -5814,6 +5826,7 @@ export type Database = {
           collection_fee_type?: string | null
           collection_fee_verification?: string | null
           collection_method?: string | null
+          confirmed_test_id?: string | null
           created_at?: string
           current_price?: number | null
           discount_percentage?: number | null
@@ -9279,6 +9292,10 @@ export type Database = {
       }
     }
     Functions: {
+      admin_apply_biomarker_list: {
+        Args: { p_run_id: string; p_test_id: string; p_updated_at: string }
+        Returns: Json
+      }
       admin_category_review: { Args: { p_search?: string }; Returns: Json }
       admin_confirm_test_categories: {
         Args: { p_changes: Json }
@@ -9330,6 +9347,14 @@ export type Database = {
         }
         Returns: Json
       }
+      admin_set_test_master: {
+        Args: { p_from: string; p_test_id: string; p_to: string }
+        Returns: Json
+      }
+      admin_test_mapper_counts: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       admin_soc_summary: { Args: { p_days?: number }; Returns: Json }
       affiliate_click_admit: {
         Args: {
@@ -9356,6 +9381,7 @@ export type Database = {
           source: string
         }[]
       }
+      begin_promotion_run: { Args: Record<PropertyKey, never>; Returns: string }
       call_edge_with_automations: {
         Args: { p_body?: Json; p_url: string }
         Returns: number

@@ -142,6 +142,8 @@ describe("Biomarker audit tab", () => {
     show();
 
     expect(await screen.findByText("140 of 163")).toBeVisible();
+    // Some of these pages do give a list: the library does not know a name.
+    expect(screen.getByText("Tests not compared (2)")).toBeVisible();
     expect(screen.getByText("Magnesium").tagName).toBe("STRONG");
     expect(screen.getByText("Urea").tagName).toBe("STRONG");
     fireEvent.click(

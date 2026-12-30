@@ -166,6 +166,22 @@ describe("Crawls tab", () => {
     ).toBeInTheDocument();
   });
 
+  it("gives the real reason a promotion run did not start", async () => {
+    db.promote.mockRejectedValueOnce(new Error("Failed to fetch"));
+    renderControl(<CrawlsSection />);
+    await press("Link tests now");
+    confirm("Link tests");
+    expect(
+      await screen.findByText(/The database could not be reached/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/two-step code/)).toBeNull();
+
+    db.promote.mockRejectedValueOnce(new Error("Unauthorized"));
+    await press("Link tests now");
+    confirm("Link tests");
+    expect(await screen.findByText(/two-step code/)).toBeInTheDocument();
+  });
+
   it("asks first, then shows the check as running, not as failed or done", async () => {
     db.invoke.mockImplementation(async () => {
       linkRows = [linkRow("running", now(), { scope: "all" }), done];
@@ -241,6 +257,20 @@ describe("Providers tab", () => {
       screen.getByText("Clinilabs, Medichecks, Lola Health"),
     ).toBeInTheDocument();
     expect(screen.getByText("176")).toBeInTheDocument();
+  });
+
+  it("shows prices changed, not the rows each sync wrote", async () => {
+    rpcs["admin_price_sync_status"] = {
+      data: [
+        syncRow("randox", {}, { prices_changed: 3 }),
+        syncRow("clinilabs"),
+      ],
+      error: null,
+    };
+    renderControl(<ProvidersSection />);
+    expect(await screen.findByText("3, 1, 2")).toBeInTheDocument();
+    // The database did not count them for this one: a dash, never the rows written.
+    expect(screen.getByText("–, 1, 2")).toBeInTheDocument();
   });
 
   it("lists price changes, and pages a sync could not read with the reason", async () => {

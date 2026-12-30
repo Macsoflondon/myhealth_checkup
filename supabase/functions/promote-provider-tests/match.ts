@@ -12,6 +12,8 @@
 // same way.
 //
 // The order now, against every ACTIVE master:
+//   0. the master an admin chose for this listing in the Test mapper, while
+//      no other active listing of its provider holds it;
 //   1. the master this listing is already mapped to (unless their names
 //      carry opposite gender words);
 //   2. the oldest master with exactly the same name, in any category;
@@ -42,6 +44,8 @@ export interface MappingRef {
   test_master_id: string;
   provider_test_uuid: string | null;
   provider_test_id: string | null;
+  /** The listing an admin put on this master by hand (admin_set_test_master). */
+  confirmed_test_id?: string | null;
 }
 
 const normalised = new Map<string, string>();
@@ -127,6 +131,14 @@ export function mappedMasterIds(
     .map((m) => m.test_master_id);
 }
 
+/** The master an admin chose for this listing. Null when nobody chose one. */
+export const confirmedMasterId = (
+  listing: ListingRef,
+  mappings: readonly MappingRef[],
+): string | null =>
+  mappings.find((m) => m.confirmed_test_id === listing.id)?.test_master_id ??
+  null;
+
 /**
  * Masters whose mapping for this provider belongs to another listing that is
  * still active. Writing this listing there would overwrite that mapping.
@@ -170,7 +182,8 @@ const oldestFirst = (a: MasterRow, b: MasterRow): number =>
  * The master a listing maps to, or null when one must be created.
  * `masters` holds every ACTIVE master; `mapped` the masters this listing is
  * already mapped to (inactive ones are ignored); `taken` the masters another
- * active listing of the same provider holds.
+ * active listing of the same provider holds; `confirmed` the master an admin
+ * chose, which comes before an older mapping.
  */
 export function pickMaster(
   listing: {
@@ -181,7 +194,14 @@ export function pickMaster(
   masters: readonly MasterRow[],
   mapped: readonly string[] = [],
   taken: readonly string[] = [],
+  confirmed: string | null = null,
 ): string | null {
+  if (
+    confirmed &&
+    !taken.includes(confirmed) &&
+    masters.some((m) => m.id === confirmed)
+  )
+    return confirmed;
   const kept = masters
     .filter(
       (m) =>

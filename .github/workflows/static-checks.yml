@@ -85,8 +85,8 @@ jobs:
           set -uo pipefail
           failed=""
           for suite in access-rules account-access ai-os backup-restore \
-            categories collection-routes control-figures cron-evidence \
-            cron-overview edge-result-times \
+            catalogue-admin categories collection-routes control-figures \
+            cron-evidence cron-overview edge-result-times \
             feed-list price-sync security-scan sync-secret system-health; do
             echo "::group::${suite}"
             if bash "scripts/sql-tests/run-${suite}.sh"; then

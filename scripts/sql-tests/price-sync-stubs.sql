@@ -65,7 +65,13 @@ create table public.scrape_runs (
   tests_updated int not null default 0,
   tests_new int not null default 0,
   tests_deactivated int not null default 0,
-  errors jsonb not null default '[]'
+  errors jsonb not null default '[]',
+  metadata jsonb
+);
+create table public.provider_price_changes (
+  id bigint generated always as identity primary key,
+  provider_id text not null,
+  changed_at timestamptz not null default now()
 );
 create table public.provider_tests (id serial primary key, provider_id text, is_active boolean);
 insert into public.provider_tests (provider_id, is_active)

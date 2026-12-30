@@ -6,6 +6,7 @@ import type {
   StoredMapping,
 } from "./plan.ts";
 import {
+  runAlone,
   runPromotion,
   type PromotionOutcome,
   type PromotionStore,
@@ -238,3 +239,33 @@ Deno.test(
     );
   },
 );
+
+Deno.test("only one run works at a time", async () => {
+  let ran = 0;
+  const row = {
+    begin: () => Promise.resolve(false),
+    fail: () => Promise.resolve(),
+  };
+  assertEquals(await runAlone(row, () => Promise.resolve(++ran)), null);
+  assertEquals(ran, 0);
+});
+
+Deno.test("a run that stops with an error leaves a failed row", async () => {
+  let failed = 0;
+  const { store } = fakeStore(many(3), {
+    mappings: () => Promise.reject(new Error("read failed")),
+  });
+  const row = {
+    begin: () => Promise.resolve(true),
+    fail: () => {
+      failed++;
+      return Promise.reject(new Error("log down"));
+    },
+  };
+  await assertRejects(
+    () => runAlone(row, () => runPromotion(store)),
+    Error,
+    "read failed",
+  );
+  assertEquals(failed, 1);
+});

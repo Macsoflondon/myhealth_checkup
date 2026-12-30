@@ -3,7 +3,8 @@ import { getErrorMessage } from "../_shared/errors.ts";
 import {
   noProductsAlert,
   oneJobPerProvider,
-  withoutOpenDuplicates,
+  sortAlerts,
+  type OpenAlert,
   type AlertRow,
 } from "./rules.ts";
 import { verifyAdminCaller } from "../_shared/admin-access.ts";
@@ -54,13 +55,13 @@ Deno.serve(
     try {
       const { data: jobs, error: jobsErr } = await supabase
         .from("scraping_jobs")
-        .select(
-          "provider_id, status, expected_min_tests, last_test_count, last_scraped, error_message",
-        );
+        .select("provider_id, expected_min_tests, last_test_count");
 
       if (jobsErr) throw jobsErr;
 
       const alerts: AlertRow[] = [];
+      const counted: { providerId: string; jobId: string; current: number }[] =
+        [];
       /** Checks that could not be done or stored: the run then answers 500. */
       let notDone = 0;
 
@@ -102,13 +103,7 @@ Deno.serve(
         const previous = job.last_test_count;
         const floor = job.expected_min_tests;
 
-        // Persist current count for next comparison
-        await supabase
-          .from("scraping_jobs")
-          .update({
-            last_test_count: current,
-          })
-          .eq("provider_id", job.provider_id);
+        counted.push({ providerId, jobId: job.provider_id, current });
 
         // Rule 1: hard floor breach
         if (typeof floor === "number" && current < floor) {
@@ -154,7 +149,7 @@ Deno.serve(
           });
         }
 
-        // Rule 5: no price sync run saw a product in the last 24 hours.
+        // Rule 4: no price sync run saw a product in the last 24 hours.
         if (!sawProducts.has(providerId))
           alerts.push(
             noProductsAlert(
@@ -164,26 +159,13 @@ Deno.serve(
               typeof floor === "number" ? floor : null,
             ),
           );
-
-        // Rule 4: scrape failed
-        if (job.status === "failed") {
-          alerts.push({
-            provider_id: providerId,
-            alert_type: "scrape_failed",
-            severity: "critical",
-            message: `${providerId}: last scrape failed — ${job.error_message ?? "unknown error"}`,
-            current_count: current,
-            previous_count: previous,
-            expected_min: floor,
-          });
-        }
       }
 
-      // Dedupe against every unacknowledged alert of the same provider and
-      // type, whatever its age. One open alert per problem is enough.
+      // One open alert per problem is enough, whatever its age. A repeat brings
+      // that alert up to date, so an old one never hides a new drop.
       const { data: openAlerts, error: openErr } = await supabase
         .from("scraper_alerts")
-        .select("provider_id, alert_type")
+        .select("id, provider_id, alert_type")
         .eq("acknowledged", false)
         .in("alert_type", [
           "below_floor",
@@ -193,20 +175,54 @@ Deno.serve(
         ])
         .limit(10000);
       if (openErr) throw openErr;
-      const fresh = withoutOpenDuplicates(alerts, openAlerts ?? []);
+      const { fresh, repeats } = sortAlerts(
+        alerts,
+        (openAlerts ?? []) as OpenAlert[],
+      );
 
+      const notStored = new Set<string>();
+      const stored = (alert: AlertRow, error: unknown) => {
+        if (!error) return true;
+        console.error(
+          `Failed to store alert for ${alert.provider_id}: ${getErrorMessage(error)}`,
+        );
+        notDone++;
+        notStored.add(alert.provider_id);
+        return false;
+      };
       let inserted = 0;
       for (const alert of fresh) {
-        const { error: insErr } = await supabase
+        const { error } = await supabase.from("scraper_alerts").insert(alert);
+        if (stored(alert, error)) inserted++;
+      }
+      let updated = 0;
+      for (const { id, alert } of repeats) {
+        const { error } = await supabase
           .from("scraper_alerts")
-          .insert(alert);
-        if (insErr) {
+          .update({
+            severity: alert.severity,
+            message: alert.message,
+            current_count: alert.current_count,
+            previous_count: alert.previous_count,
+            expected_min: alert.expected_min,
+          })
+          .eq("id", id);
+        if (stored(alert, error)) updated++;
+      }
+
+      // The count the next run compares with. It moves on only when this run's
+      // alerts are stored: written first, a drop whose alert failed was lost.
+      for (const { providerId, jobId, current } of counted) {
+        if (notStored.has(providerId)) continue;
+        const { error } = await supabase
+          .from("scraping_jobs")
+          .update({ last_test_count: current })
+          .eq("provider_id", jobId);
+        if (error) {
           console.error(
-            `Failed to insert alert for ${alert.provider_id}: ${getErrorMessage(insErr)}`,
+            `Count not saved for ${providerId}: ${getErrorMessage(error)}`,
           );
           notDone++;
-        } else {
-          inserted++;
         }
       }
 
@@ -221,6 +237,7 @@ Deno.serve(
           providers_checked: providers.length,
           alerts_raised: alerts.length,
           alerts_inserted: inserted,
+          alerts_updated: updated,
         }),
         {
           status: notDone === 0 ? 200 : 500,

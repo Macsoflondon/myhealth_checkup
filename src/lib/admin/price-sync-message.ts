@@ -1,6 +1,9 @@
-import type { PriceSyncRequestResult } from "@/api/supabase/priceSync.api";
+import type {
+  PriceSyncRequestResult,
+  PriceSyncStatusRow,
+} from "@/api/supabase/priceSync.api";
 import { getProviderName } from "@/constants/providers";
-import { formatTime } from "@/lib/os/format";
+import { formatInt, formatTime } from "@/lib/os/format";
 
 /** What a request for a price sync did, in words. Never claims a sync ran. */
 export function describeSyncRequest(result: PriceSyncRequestResult): {
@@ -28,4 +31,19 @@ export function describeSyncRequest(result: PriceSyncRequestResult): {
     ...skipped,
   ];
   return { ok: queued.length > 0, message: lines.join(" ") };
+}
+
+/** "37 tests read, 2 prices changed, 1 new test". */
+export function describeCycle(
+  cycle: NonNullable<PriceSyncStatusRow["last_cycle"]>,
+): string {
+  const count = (n: number, one: string, many: string) =>
+    `${formatInt(n)} ${n === 1 ? one : many}`;
+  return [
+    count(cycle.tests_seen, "test read", "tests read"),
+    ...(cycle.prices_changed === undefined
+      ? []
+      : [count(cycle.prices_changed, "price changed", "prices changed")]),
+    count(cycle.tests_new, "new test", "new tests"),
+  ].join(", ");
 }

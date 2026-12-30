@@ -3,7 +3,7 @@ import {
   canonicalProvider,
   noProductsAlert,
   oneJobPerProvider,
-  withoutOpenDuplicates,
+  sortAlerts,
   type AlertRow,
 } from "./rules.ts";
 
@@ -51,9 +51,9 @@ const alert = (
 });
 
 Deno.test(
-  "an open alert of any age, or under an alias, suppresses a repeat",
+  "an open alert of any age, or under an alias, is brought up to date and not repeated",
   () => {
-    const fresh = withoutOpenDuplicates(
+    const { fresh, repeats } = sortAlerts(
       [
         alert("randox", "below_floor"),
         alert("randox", "no_data"),
@@ -62,13 +62,17 @@ Deno.test(
         alert("medichecks", "sudden_drop"),
       ],
       [
-        { provider_id: "randox", alert_type: "below_floor" },
-        { provider_id: "randox-health", alert_type: "no_data" },
+        { id: "1", provider_id: "randox", alert_type: "below_floor" },
+        { id: "2", provider_id: "randox-health", alert_type: "no_data" },
       ],
     );
     assertEquals(
       fresh.map((a) => `${a.provider_id}|${a.alert_type}`),
       ["lola-health|scrape_failed", "medichecks|sudden_drop"],
+    );
+    assertEquals(
+      repeats.map(({ id, alert: a }) => `${id}|${a.alert_type}`),
+      ["1|below_floor", "2|no_data"],
     );
   },
 );

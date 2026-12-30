@@ -25,8 +25,10 @@ import {
   useRequestPriceSync,
 } from "@/hooks/os/use-price-sync";
 import { applyProviderBiomarkerList } from "@/lib/admin/biomarker-apply.functions";
+import { errorText, toReadError } from "@/lib/admin/read-error";
 import { sameNames } from "@/lib/admin/biomarker-audit-rules";
 import {
+  AUDIT_WINDOW_HOURS,
   onlyIn,
   type BiomarkerDifference,
   type ProviderComparison,
@@ -134,7 +136,7 @@ function AuditBody({
           value={formatInt(Math.max(0, active - compared))}
           hint={
             compared > 0
-              ? `${plural(sum("unreadable"), "page")} gave no list we could read, ${plural(sum("filled"), "empty list")} filled`
+              ? `${plural(sum("unreadable"), "test")} listed below with the reason, ${plural(sum("filled"), "empty list")} filled`
               : "Not a match and not a fault: nothing has been compared"
           }
         />
@@ -145,7 +147,7 @@ function AuditBody({
         subtitle="Medichecks publishes only a number of biomarkers, so its check compares counts."
         source={{
           label: "Latest price sync of each provider",
-          window: "last 24 hours",
+          window: `last ${AUDIT_WINDOW_HOURS} hours`,
         }}
         actions={
           <ConfirmButton
@@ -219,7 +221,7 @@ function AuditBody({
 }
 
 const CHECK_EFFECT =
-  "This runs the provider's price sync, because the sync makes the comparison. It also updates live prices and links to match the provider, as the six-hourly schedule does. Results appear here within about 15 minutes.";
+  "This runs the provider's price sync, because the sync makes the comparison. It also updates live prices and links to match the provider, as the six-hourly schedule does. A Lola Health sync compares a quarter of its lists, so all four quarters take a day. Results appear here within about 15 minutes.";
 
 function LastChecked({
   provider,
@@ -326,9 +328,9 @@ function Difference({
       applyList({ data: { runId: item.runId, testId } }),
     onSuccess: (result) =>
       result.ok ? toast.success(result.message) : toast.error(result.message),
-    onError: () =>
-      toast.error("Nothing was changed.", {
-        description: "Sign in again with your two-step code and retry.",
+    onError: (error) =>
+      toast.error("The change was not confirmed.", {
+        description: errorText(toReadError(error)),
       }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: AUDIT_KEY }),
   });
@@ -452,8 +454,8 @@ function Unreadable({ audit }: { audit: BiomarkerAudit }) {
   if (total === 0) return null;
   return (
     <Panel
-      title={`Pages with no list we could read (${formatInt(total)})`}
-      subtitle="We compared nothing for these tests, so any list we show has not been checked."
+      title={`Tests not compared (${formatInt(total)})`}
+      subtitle="Each sync read these tests and could not compare their lists. The reason is beside each one. Any list we show for them has not been checked."
     >
       <DataTable
         columns={[
@@ -483,7 +485,7 @@ function Unreadable({ audit }: { audit: BiomarkerAudit }) {
       />
       {total > audit.unreadable.length && (
         <p className="mt-3 text-xs text-muted-foreground">
-          {plural(total - audit.unreadable.length, "more page")} counted but not
+          {plural(total - audit.unreadable.length, "more test")} counted but not
           listed. Each sync keeps its first 50.
         </p>
       )}

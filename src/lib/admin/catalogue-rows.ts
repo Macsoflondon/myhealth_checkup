@@ -77,3 +77,29 @@ export function priceRange(
     ? { min: Math.min(...prices), max: Math.max(...prices) }
     : null;
 }
+
+/** How many biomarkers a stored list names. Null when it names none: unknown, not 0. */
+export function biomarkerCount(biomarkers: unknown): number | null {
+  const count =
+    typeof biomarkers === "object" && biomarkers !== null
+      ? Object.keys(biomarkers).length
+      : 0;
+  return count > 0 ? count : null;
+}
+
+/** True when the words are in a row's name, its category or a provider's name. */
+export function matchesSearch(
+  row: CatalogueRow,
+  search: string,
+  providerName: (id: string) => string,
+): boolean {
+  const words = search.trim().toLowerCase();
+  return [
+    row.test_name,
+    row.category,
+    ...row.providers.flatMap((p) => [
+      p.provider_id,
+      providerName(p.provider_id),
+    ]),
+  ].some((text) => text.toLowerCase().includes(words));
+}

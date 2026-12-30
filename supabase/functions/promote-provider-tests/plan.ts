@@ -11,6 +11,7 @@
 // the test was listed, so 12 tests held two or three, on different masters.
 
 import {
+  confirmedMasterId,
   mappedMasterIds,
   normaliseName,
   pickMaster,
@@ -261,6 +262,7 @@ export function planPromotion(input: PromotionInput): PromotionPlan {
         masters,
         mappedMasterIds(test, mappings),
         takenMasterIds(test, mappings, tests),
+        confirmedMasterId(test, mappings),
       );
       if (!masterId) {
         masterId = newId();

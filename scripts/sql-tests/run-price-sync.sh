@@ -45,6 +45,27 @@ run supabase/migrations/20261228064245_d2dc3990-1c99-4689-a4d5-5be818691c22.sql
 run supabase/migrations/20261228103300_price_sync_one_feed_page_list.sql
 # 30/12/2026: a cycle that was cut off or is still running is not Synced.
 run supabase/migrations/20261230110000_price_sync_cycle_status.sql
+# 31/12/2026: one queue request at a time, kept answers, one run of each part in the last sync.
+run supabase/migrations/20261231180000_price_sync_queue_and_status.sql
+run supabase/migrations/20261231180000_price_sync_queue_and_status.sql
+
+# Two admins press Sync now in the same moment. The first call holds its
+# transaction open for a second, as a slow feed fetch would.
+admin="select set_config('test.uid', '00000000-0000-4000-8000-000000000001', false), set_config('test.admin', 'on', false), set_config('request.jwt.claims', '{\"aal\":\"aal2\"}', false);"
+request="select public.admin_request_price_sync('randox');"
+psql -d "${DB}" -q -v ON_ERROR_STOP=1 -c "${admin} begin; ${request} select pg_sleep(1.5); commit;" >/dev/null &
+first=$!
+sleep 0.5
+psql -d "${DB}" -q -v ON_ERROR_STOP=1 -c "${admin} ${request}" >/dev/null
+wait "${first}"
+queued=$(psql -d "${DB}" -qAt -c "select count(*) from public.mhc_manual_runs where provider_id = 'randox'")
+if [ "${queued}" != 1 ]; then
+  echo "FAIL: two requests in the same moment queued Randox ${queued} times"
+  exit 1
+fi
+echo "ok: two requests in the same moment queue one sync"
+psql -d "${DB}" -q -c "truncate public.mhc_manual_runs, net.requests" >/dev/null
+
 PGOPTIONS="-c client_min_messages=notice" \
   psql -d "${DB}" -q -v ON_ERROR_STOP=1 -f "${HERE}/price-sync.test.sql" 2>&1 \
   | grep -E "ok:|FAIL|ERROR|ALL PASSED"
