@@ -69,7 +69,6 @@ export async function keepListingImage(
 interface ListedPrice {
   test_name: string | null;
   price: unknown;
-  total_expected_cost: unknown;
   url: unknown;
 }
 
@@ -86,7 +85,6 @@ async function record(
     provider_id: providerId,
     test_name: listed.test_name,
     price: listed.price,
-    total_expected_cost: listed.total_expected_cost,
     scrape_source_url: listed.url,
   });
   const log = await db.from("product_change_log").insert({
@@ -152,7 +150,6 @@ export async function addListing(
     {
       test_name: row.test_name,
       price: row.price,
-      total_expected_cost: row.total_expected_cost,
       url: row.url,
     },
     {
@@ -212,7 +209,6 @@ export async function bringBackListing(
     {
       test_name: row.test_name,
       price: patch["price"],
-      total_expected_cost: patch["total_expected_cost"],
       url: patch["url"],
     },
     {

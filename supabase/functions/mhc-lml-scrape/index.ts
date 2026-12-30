@@ -83,8 +83,6 @@ interface StoredTest {
   sample_type?: string | null;
   image_url?: string | null;
   source_section?: string | null;
-  clinical_review_type?: string | null;
-  clinical_review_fee?: number | string | null;
   [column: string]: unknown;
 }
 
@@ -100,8 +98,6 @@ const STORED_COLUMNS = [
   "sample_type",
   "image_url",
   "source_section",
-  "clinical_review_type",
-  "clinical_review_fee",
   "last_validated_at",
   ...LAB_COLUMNS,
 ].join(", ");

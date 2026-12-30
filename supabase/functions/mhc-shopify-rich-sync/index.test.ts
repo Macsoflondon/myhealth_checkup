@@ -201,7 +201,8 @@ Deno.test(
         test: "iron-check",
         url: "https://goodbodyclinic.com/products/iron-check",
         price: 79,
-        total: 79,
+        // No total is sent: the database works it out when it stores the row.
+        total: undefined,
         kit: true,
         clinic: false,
         clinicCost: null,
@@ -274,7 +275,7 @@ Deno.test("only a job's retirement is undone, never a person's", async () => {
   const back = result.row("auto") ?? {};
   assertEquals(back["is_active"], true);
   assertEquals(back["price"], 199);
-  assertEquals(back["total_expected_cost"], 199);
+  assertEquals("total_expected_cost" in back, false);
   assertEquals(back["collection_fee_type"], "self_arranged");
   assertEquals(back["clinic_phlebotomy_cost"], 40);
   for (const id of ["manual", "unlogged", "both"])

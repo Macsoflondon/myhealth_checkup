@@ -428,7 +428,7 @@ Deno.serve(
     const { data: rows, error: rowsError } = await supabase
       .from("provider_tests")
       .select(
-        "id, test_name, biomarker_count, biomarkers_list, clinic_phlebotomy_cost, image_url, url, price, is_active, in_stock",
+        "id, test_name, biomarker_count, biomarkers_list, image_url, url, price, is_active, in_stock",
       )
       .eq("provider_id", providerId)
       .eq("is_active", true);
@@ -463,7 +463,7 @@ Deno.serve(
         ? await supabase
             .from("provider_tests")
             .select(
-              "id, test_name, biomarker_count, biomarkers_list, clinic_phlebotomy_cost, image_url, url, price, is_active, in_stock",
+              "id, test_name, biomarker_count, biomarkers_list, image_url, url, price, is_active, in_stock",
             )
             .eq("provider_id", providerId)
             .eq("is_active", false)
@@ -478,7 +478,6 @@ Deno.serve(
       test_name: string;
       biomarker_count: number | null;
       biomarkers_list: string[] | null;
-      clinic_phlebotomy_cost: number | null;
       image_url: string | null;
       url: string | null;
       price: number | null;
@@ -703,14 +702,9 @@ Deno.serve(
           upd.data_status = "partial";
         }
         if (p.price && p.price > 0) {
-          // Keep the stored clinic fee in the comparable total.
-          const clinicFee =
-            Number(row.clinic_phlebotomy_cost) > 0
-              ? Number(row.clinic_phlebotomy_cost)
-              : 0;
+          // The database works the total out from the price and the fee rules.
           upd.price = p.price;
           upd.base_price = p.price;
-          upd.total_expected_cost = p.price + clinicFee;
           upd.price_not_stated = false;
         }
         upd.in_stock = !soldOut;

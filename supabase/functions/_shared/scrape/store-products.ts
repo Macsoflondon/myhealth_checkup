@@ -352,13 +352,7 @@ const medichecks: StoreRules = {
             : { biomarker_count: count }),
         // Tags that name no route prove nothing, so nothing is written.
         ...(Number.isFinite(charge)
-          ? {
-              phlebotomy_included: free,
-              collection_fee: charge,
-              ...(shared.price === null
-                ? {}
-                : { total_expected_cost: round2(shared.price + charge) }),
-            }
+          ? { phlebotomy_included: free, collection_fee: charge }
           : {}),
       }),
     };
