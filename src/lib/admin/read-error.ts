@@ -39,7 +39,10 @@ export function toReadError(error: { message: string; code?: string }): Error {
   return new Error(error.message.trim() || "The database gave no reason.");
 }
 
+/** edgeInvoke puts "scrape-and-verify [503]: " before what a function said. */
+const FUNCTION_PREFIX = /^[a-z0-9-]+ \[\d{3}\]: /;
+
 export const errorText = (error: unknown): string =>
   error instanceof Error && error.message
-    ? error.message
+    ? error.message.replace(FUNCTION_PREFIX, "")
     : "No reason was given.";

@@ -33,4 +33,16 @@ describe("toReadError", () => {
     );
     expect(errorText(null)).toBe("No reason was given.");
   });
+
+  it("shows what a function said without the function's name", () => {
+    expect(errorText(new Error("ai-test-mapper [400]: Choose one."))).toBe(
+      "Choose one.",
+    );
+    expect(errorText(new Error("Price sync: no [400] here"))).toBe(
+      "Price sync: no [400] here",
+    );
+    expect(toReadError({ message: "Unauthorized" }).message).toMatch(
+      /two-step code/,
+    );
+  });
 });
