@@ -16,10 +16,7 @@ const TYPES = "src/integrations/supabase/types.ts";
  * Calls that are known to be broken, each with what removes it. Take the entry
  * out with the call.
  */
-const BEING_REMOVED: Record<string, string> = {
-  "supabase/functions/audit-scrape-completeness/index.ts rpc audit_backstop_data_status":
-    "finding CAT-21 retires the function: nothing calls it",
-};
+const BEING_REMOVED: Record<string, string> = {};
 
 const walk = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
