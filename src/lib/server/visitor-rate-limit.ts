@@ -1,4 +1,4 @@
-import { clientIp } from "@/lib/mcp/rate-limit";
+import { clientRateAddress } from "@/lib/mcp/rate-limit";
 import { hashVisitor } from "@/lib/affiliate/click-redirect";
 
 /** Counts one hit for this visitor; resolves false once the window's limit is passed. */
@@ -16,8 +16,12 @@ export async function withinVisitorLimit(
   secret: string,
   hit: RateHit,
 ): Promise<boolean> {
-  const ip = clientIp(request.headers) ?? "unknown";
-  const ipHash = await hashVisitor(scope ? `${scope}|${ip}` : ip, secret);
+  // The IPv4 address, or the /64 of an IPv6 one.
+  const address = clientRateAddress(request.headers) ?? "unknown";
+  const ipHash = await hashVisitor(
+    scope ? `${scope}|${address}` : address,
+    secret,
+  );
   try {
     return await hit(ipHash, limit);
   } catch {

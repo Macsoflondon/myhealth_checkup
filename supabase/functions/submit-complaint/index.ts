@@ -31,6 +31,11 @@ const RATE_LIMIT_MAX = 5; // max submissions per IP
 const RATE_LIMIT_WINDOW_MIN = 60; // minutes
 // One shared budget for acknowledgements, whoever asks: the address is caller-supplied.
 const ACK_HOURLY_CAP = 30;
+// One shared budget for the emails to our own mailbox, whoever asks, so a
+// flood of forms cannot fill it or use up the email service's allowance. A
+// complaint over the budget is still stored: Crux Control lists it and the
+// health check reports it.
+const NOTIFY_HOURLY_CAP = 30;
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -276,8 +281,21 @@ Deno.serve(
           );
         }
 
-        // The email to our own mailbox. It says whether the person has their
-        // acknowledgement, so someone can send one by hand.
+        // The email to our own mailbox, within its own shared hourly
+        // budget. It says whether the person has their acknowledgement, so
+        // someone can send one by hand.
+        if (
+          !(await outboundEmailAllowed(
+            supabase,
+            "submit-complaint-notify",
+            NOTIFY_HOURLY_CAP,
+          ))
+        ) {
+          console.warn(
+            `[submit-complaint] ${reference} stored, hourly cap on emails to the support mailbox reached`,
+          );
+          return json({ ok: true, reference, acknowledged });
+        }
         const result = await sendEmail(
           {
             to: [SUPPORT_ADDRESS],

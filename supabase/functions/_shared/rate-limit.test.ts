@@ -37,6 +37,24 @@ Deno.test("ipRateKey hashes the trusted IP and never returns it", async () => {
   assertEquals(key.includes("203.0.113.9"), false);
 });
 
+Deno.test(
+  "ipRateKey gives one home IPv6 connection one key, whichever address it uses",
+  async () => {
+    const key = (ip: string) =>
+      ipRateKey(new Headers({ "cf-connecting-ip": ip }), "secret");
+    // Before 31/12/2026 each of these 2^64 addresses had a limit of its own.
+    const first = await key("2001:db8:1:2::1");
+    assertEquals(first, await hmacHex("secret", "2001:db8:1:2::/64"));
+    assertEquals(await key("2001:db8:1:2:dead:beef:0:1"), first);
+    assertEquals(await key("2001:0DB8:0001:0002:ffff:ffff:ffff:ffff"), first);
+    // The next /64 is someone else.
+    assertEquals((await key("2001:db8:1:3::1")) === first, false);
+    // An IPv4 caller is counted the same whichever way the address is written.
+    assertEquals(await key("::ffff:203.0.113.9"), await key("203.0.113.9"));
+    assertEquals(first.includes("2001"), false);
+  },
+);
+
 Deno.test("ipRateKey ignores a caller-supplied forwarding list", async () => {
   const headers = new Headers({ "x-forwarded-for": "198.51.100.1" });
   assertEquals(await ipRateKey(headers, "secret"), UNKNOWN_CLIENT_KEY);

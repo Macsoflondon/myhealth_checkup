@@ -501,10 +501,8 @@ var find_tests_by_biomarker_default = defineTool7({
 
 // src/lib/mcp/rate-limit.ts
 import { createClient as createClient2 } from "npm:@supabase/supabase-js@2.111.0";
-var PUBLIC_RATE_LIMIT = 60;
-var PUBLIC_RATE_WINDOW_SECONDS = 60;
-var PUBLIC_RATE_ENDPOINT = "mcp-public";
-var UNKNOWN_CLIENT_KEY = "unknown";
+
+// supabase/functions/_shared/client-ip.ts
 function clientIp(headers) {
   for (const name of ["cf-connecting-ip", "x-real-ip"]) {
     const value = headers.get(name)?.trim();
@@ -524,6 +522,47 @@ function isIpLiteral(value) {
     return false;
   }
 }
+function ipv6Groups(ip) {
+  let host;
+  try {
+    host = new URL(`http://[${ip}]/`).hostname;
+  } catch {
+    return null;
+  }
+  if (!host.startsWith("[") || !host.endsWith("]")) return null;
+  const [head = "", tail] = host.slice(1, -1).split("::");
+  const left = head ? head.split(":") : [];
+  const right = tail ? tail.split(":") : [];
+  if (tail === void 0 && left.length !== 8) return null;
+  const groups = [
+    ...left,
+    ...Array(Math.max(0, 8 - left.length - right.length)).fill("0"),
+    ...right
+  ].map((group) => Number.parseInt(group, 16));
+  return groups.length === 8 && groups.every((group) => group >= 0 && group <= 65535) ? groups : null;
+}
+function rateLimitAddress(ip) {
+  if (!ip.includes(":")) return ip;
+  const groups = ipv6Groups(ip);
+  if (!groups) return ip;
+  const mappedIpv4 = groups.slice(0, 5).every((group) => group === 0) && groups[5] === 65535;
+  if (mappedIpv4) {
+    const high = groups[6] ?? 0;
+    const low = groups[7] ?? 0;
+    return `${high >> 8}.${high & 255}.${low >> 8}.${low & 255}`;
+  }
+  return `${groups.slice(0, 4).map((group) => group.toString(16)).join(":")}::/64`;
+}
+function clientRateAddress(headers) {
+  const ip = clientIp(headers);
+  return ip === null ? null : rateLimitAddress(ip);
+}
+
+// src/lib/mcp/rate-limit.ts
+var PUBLIC_RATE_LIMIT = 60;
+var PUBLIC_RATE_WINDOW_SECONDS = 60;
+var PUBLIC_RATE_ENDPOINT = "mcp-public";
+var UNKNOWN_CLIENT_KEY = "unknown";
 async function hmacHex(secret, value) {
   const encoder = new TextEncoder();
   const key = await crypto.subtle.importKey(
@@ -540,10 +579,10 @@ async function hmacHex(secret, value) {
   ).join("");
 }
 async function clientKeyFor(headers, secret) {
-  const ip = clientIp(headers);
-  if (!ip) return UNKNOWN_CLIENT_KEY;
+  const address = clientRateAddress(headers);
+  if (!address) return UNKNOWN_CLIENT_KEY;
   if (!secret) throw new Error("rate limit secret is not set");
-  return hmacHex(secret, ip);
+  return hmacHex(secret, address);
 }
 function secondsLeftInWindow(now = Date.now(), windowSeconds = PUBLIC_RATE_WINDOW_SECONDS) {
   const elapsed = Math.floor(now / 1e3) % windowSeconds;

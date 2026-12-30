@@ -177,9 +177,24 @@ Deno.test(
       "limit submit-complaint-email-global",
       "email person",
       "stamp acknowledged_at",
+      "limit submit-complaint-notify-email-global",
       "email support",
       "stamp notified_at",
     ]);
+    // Both emails count against one hourly budget each, shared by every caller.
+    assertEquals(
+      result.steps
+        .filter((step) => step.what.endsWith("-email-global"))
+        .map((step) => [
+          step.body["p_client_key"],
+          step.body["p_limit"],
+          step.body["p_window_seconds"],
+        ]),
+      [
+        ["all-callers", 30, 3600],
+        ["all-callers", 30, 3600],
+      ],
+    );
 
     // The row holds what was sent, the reference, and when consent was given.
     const { consent_given_at, filter: _, ...row } = result.stored!;
@@ -329,6 +344,28 @@ Deno.test(
   },
 );
 
+Deno.test(
+  "over the shared budget for emails to support the complaint is stored, not emailed",
+  async () => {
+    // A flood from many addresses: each within its own limit.
+    const result = await submit(complaint, {
+      over: ["submit-complaint-notify-email-global"],
+    });
+    assertEquals(result.status, 200);
+    assertEquals(result.body, {
+      ok: true,
+      reference: result.stored!["reference"],
+      acknowledged: true,
+    });
+    // Stored and acknowledged. No email to support, so notified_at stays
+    // empty and the complaint shows in Crux Control and the health check.
+    assertEquals(
+      result.order.filter((what) => !what.startsWith("limit")),
+      ["store", "email person", "stamp acknowledged_at"],
+    );
+  },
+);
+
 Deno.test("the sixth complaint in an hour from one address waits", async () => {
   const result = await submit(complaint, { over: ["submit-complaint"] });
   assertEquals(result.status, 429);
@@ -429,6 +466,7 @@ Deno.test(
       { storeFails: true },
       { resendKey: null },
       { over: ["submit-complaint-email-global"] },
+      { over: ["submit-complaint-notify-email-global"] },
     ] as Scenario[]) {
       const result = await submit(complaint, scenario);
       for (const typed of [

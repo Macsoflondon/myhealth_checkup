@@ -79,3 +79,61 @@ it("no site or Edge function reads X-Forwarded-For outside the approved helpers 
     .filter((path) => readsForwardedHeader(readFileSync(path, "utf8")));
   expect(violations).toEqual([]);
 });
+
+/**
+ * A limit by address counts what one caller holds: an IPv4 address, or the
+ * /64 of an IPv6 one. That rule lives in clientRateAddress (and ipRateKey,
+ * which is built on it). A limiter that starts from clientIp keys on the
+ * single address, and one home IPv6 connection then has 2^64 limits.
+ *
+ * So only these files may read the whole address, and each keeps it as a
+ * record, never as a limit key.
+ */
+const keepsTheAddressAsARecord = new Map([
+  ["supabase/functions/_shared/client-ip.ts", "the helper itself"],
+  ["supabase/functions/_shared/audit.ts", "protected_call_log.ip_address"],
+  [
+    "supabase/functions/admin-recovery/index.ts",
+    "admin_recovery_tokens.redeemed_ip",
+  ],
+  [
+    "supabase/functions/newsletter-subscribe/index.ts",
+    "newsletter_subscribers.consent_ip",
+  ],
+  ["supabase/functions/csp-report/index.ts", "csp_reports.ip_address"],
+  // Written by the MCP plugin from src/lib/mcp: it carries the helper.
+  ["supabase/functions/mcp-public/index.ts", "a bundled copy of the helper"],
+  // Nothing on the site calls these two. They are due to answer 410.
+  ["supabase/functions/quiz-recommendations/index.ts", "to be retired"],
+  ["supabase/functions/test-recommendations/index.ts", "to be retired"],
+]);
+
+const readsWholeAddress = (source: string): boolean =>
+  /\b(?:clientIp|trustedClientIp)\s*\(/.test(source);
+
+it("guard recognises a read of the whole address", () => {
+  expect(readsWholeAddress("const ip = clientIp(req.headers);")).toBe(true);
+  expect(readsWholeAddress("trustedClientIp (headers) ?? null")).toBe(true);
+  expect(readsWholeAddress("clientRateAddress(req.headers)")).toBe(false);
+  expect(readsWholeAddress("export { clientIp, clientRateAddress };")).toBe(
+    false,
+  );
+});
+
+it("a limit by address starts from clientRateAddress, never from the whole address", () => {
+  const violations = [...files("src"), ...files("supabase/functions")]
+    .map((path) => relative(process.cwd(), path).replaceAll("\\", "/"))
+    .filter((path) => !/\.(test|spec)\.[cm]?[jt]sx?$|_test\.ts$/.test(path))
+    .filter((path) => !path.includes("/_vendor/"))
+    .filter((path) => !keepsTheAddressAsARecord.has(path))
+    .filter((path) => readsWholeAddress(readFileSync(path, "utf8")));
+  expect(violations).toEqual([]);
+});
+
+it("the bundled MCP function carries the /64 rule of its source", () => {
+  const bundle = readFileSync("supabase/functions/mcp-public/index.ts", "utf8");
+  expect(bundle).toContain("function clientRateAddress(headers)");
+  expect(bundle).toMatch(
+    /async function clientKeyFor\(headers, secret\) \{\s*const address = clientRateAddress\(headers\);/,
+  );
+});

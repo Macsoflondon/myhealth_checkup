@@ -23,6 +23,24 @@ describe("shared rate limit for paid public endpoints", () => {
     expect(JSON.stringify(hit.mock.calls)).not.toContain("8.8.8.8");
   });
 
+  it("counts one IPv6 connection as one visitor, whichever of its addresses it uses", async () => {
+    const hit = vi.fn(async (_key: string) => true);
+    for (const ip of ["2001:db8:1:2::1", "2001:db8:1:2:dead:beef:0:1"])
+      await sharedRateLimit(post({ "cf-connecting-ip": ip }), OPTIONS, {
+        secret: "secret",
+        hit,
+      });
+    await sharedRateLimit(
+      post({ "cf-connecting-ip": "2001:db8:1:3::1" }),
+      OPTIONS,
+      { secret: "secret", hit },
+    );
+    const keys = hit.mock.calls.map((call) => call[0]);
+    expect(keys[0]).toBe(await hmacHex("secret", "2001:db8:1:2::/64"));
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[0]);
+  });
+
   it("uses the key unknown when no trusted IP is present", async () => {
     const hit = vi.fn(async (_key: string) => true);
     await sharedRateLimit(post({ "x-forwarded-for": "9.9.9.9" }), OPTIONS, {

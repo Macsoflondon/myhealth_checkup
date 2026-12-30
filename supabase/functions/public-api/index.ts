@@ -1,4 +1,4 @@
-import { clientIp as trustedClientIp } from "../_shared/client-ip.ts";
+import { clientRateAddress } from "../_shared/client-ip.ts";
 // YourHealth Checkup — public comparison API (v1)
 //
 // Read-only JSON API over the api_v1_* views. Built for AI agents and any
@@ -1202,12 +1202,13 @@ function rateKey(): Promise<CryptoKey> {
 }
 
 async function clientKey(req: Request): Promise<string> {
-  const ip = trustedClientIp(req.headers);
-  if (!ip) return "unknown";
+  // The IPv4 address, or the /64 of an IPv6 one: never the single address.
+  const address = clientRateAddress(req.headers);
+  if (!address) return "unknown";
   const mac = await crypto.subtle.sign(
     "HMAC",
     await rateKey(),
-    new TextEncoder().encode(ip),
+    new TextEncoder().encode(address),
   );
   return Array.from(new Uint8Array(mac), (x) =>
     x.toString(16).padStart(2, "0"),

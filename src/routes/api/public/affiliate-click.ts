@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
-import { clientIp } from "@/lib/mcp/rate-limit";
+import { clientRateAddress } from "@/lib/mcp/rate-limit";
 import {
   AFFILIATE_PLACEMENTS,
   buildAffiliateUrl,
@@ -54,9 +54,10 @@ async function withinRateLimit(
   admin: Admin,
   request: Request,
 ): Promise<boolean> {
-  const ip = clientIp(request.headers) ?? "unknown";
+  // The IPv4 address, or the /64 of an IPv6 one.
+  const address = clientRateAddress(request.headers) ?? "unknown";
   const secret = process.env["SUPABASE_SERVICE_ROLE_KEY"] ?? "";
-  const ipHash = await hashVisitor(ip, secret);
+  const ipHash = await hashVisitor(address, secret);
   const { data, error } = await admin.rpc("affiliate_click_rate_hit", {
     p_ip_hash: ipHash,
     p_limit: AFFILIATE_CLICKS_PER_WINDOW,

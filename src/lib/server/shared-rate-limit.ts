@@ -1,4 +1,8 @@
-import { clientIp, hmacHex, secondsLeftInWindow } from "@/lib/mcp/rate-limit";
+import {
+  clientRateAddress,
+  hmacHex,
+  secondsLeftInWindow,
+} from "@/lib/mcp/rate-limit";
 import { loadAdmin } from "@/lib/server/visitor-rate-limit";
 
 /** limited_today: over the rule's perDay, so waiting for the next window does not help. */
@@ -38,8 +42,9 @@ export type SharedRateDeps = {
 /**
  * Counts one request against public.rate_limit_hit, which every server
  * isolate shares. The caller is identified only by an HMAC-SHA-256 of the
- * trusted IP under the service-role key ("unknown" when there is none); the
- * raw IP is never stored or logged. Any failure answers "unavailable" so
+ * trusted IP under the service-role key ("unknown" when there is none), and
+ * for IPv6 of its /64, which is what one connection holds; the raw IP is
+ * never stored or logged. Any failure answers "unavailable" so
  * paid endpoints can fail closed.
  */
 export async function sharedRateLimit(
@@ -57,8 +62,9 @@ export async function sharedRateLimit(
     if (!secret || !hit) return "unavailable";
     let key = options.clientKey;
     if (key === undefined) {
-      const ip = clientIp(request.headers);
-      key = ip ? await hmacHex(secret, ip) : "unknown";
+      // The IPv4 address, or the /64 of an IPv6 one.
+      const address = clientRateAddress(request.headers);
+      key = address ? await hmacHex(secret, address) : "unknown";
     }
     if (!(await hit(key, resolved))) return "limited";
     if (options.perDay === undefined) return "allowed";
