@@ -156,3 +156,52 @@ describe("Provider clicks", () => {
     expect(text).toContain("at most 600 clicks an hour");
   });
 });
+
+describe("a refresh that fails", () => {
+  const stale = /The refresh at .* failed, so these figures are from/;
+  const day = (date: string) => ({
+    date,
+    clicks: 4,
+    impressions: 90,
+    ctr: 0.04,
+    position: 8,
+  });
+  const site = [
+    {
+      plugin_id: "search_console",
+      dataset: "daily",
+      payload: { days: [day("2026-12-27"), day("2026-12-28")] },
+      period_start: null,
+      period_end: null,
+      fetched_at: now(),
+    },
+  ];
+
+  it.each([
+    ["Provider clicks", ClicksSection, "Qualified clicks"],
+    ["Revenue", RevenueSection, "Affiliate commission"],
+    ["Traffic", TrafficSection, "Search clicks per day"],
+    ["Command centre", CommandSection, "Headline figures"],
+  ])("%s keeps the figures and says they are old", async (_, Page, shown) => {
+    tables.os_plugin_snapshots = { data: site, error: null };
+    const { client } = renderControl(<Page />);
+    expect((await screen.findAllByText(shown)).length).toBeGreaterThan(0);
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(screen.queryByText(stale)).toBeNull();
+
+    rpcs = { os_clicks_summary: down, os_revenue_summary: down };
+    tables = { os_plugin_snapshots: down };
+    await client.refetchQueries();
+    expect((await screen.findAllByText(stale)).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(shown).length).toBeGreaterThan(0);
+  });
+
+  it("shows only the reason when nothing was ever read", async () => {
+    tables = { os_plugin_snapshots: down };
+    renderControl(<TrafficSection />);
+    expect(
+      await screen.findByText(/could not be loaded.*connection reset/),
+    ).toBeTruthy();
+    expect(screen.queryByText("Google Search Console")).toBeNull();
+  });
+});

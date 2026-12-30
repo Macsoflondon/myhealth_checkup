@@ -22,6 +22,7 @@ import {
   StatusPill,
   type StatusTone,
 } from "@/components/os/ui";
+import { ReadState, type ReadQuery } from "../read-state";
 import { HealthLine } from "../health-line";
 import { BriefingPanel } from "./briefing-panel";
 import {
@@ -183,10 +184,7 @@ export default function CommandSection() {
     loading: status.isLoading,
   };
   const incomplete =
-    (!!clicks.error && !clicks.data) ||
-    (!!revenue.error && !revenue.data) ||
-    (!!snapshots.error && !rows) ||
-    (!!status.error && !status.data);
+    !!clicks.error || !!revenue.error || !!snapshots.error || !!status.error;
   const nowIso = now.toISOString();
 
   return (
@@ -239,8 +237,8 @@ export default function CommandSection() {
         )}
         {settled && incomplete && (
           <p className="mt-3 text-xs text-muted-foreground">
-            Some figures did not load, so this list may be incomplete. The
-            panels below show which.
+            Some figures did not load or are not current, so this list may be
+            incomplete. The panels below show which.
           </p>
         )}
       </Panel>
@@ -249,6 +247,15 @@ export default function CommandSection() {
         <h2 id="command-headlines" className="sr-only">
           Headline figures
         </h2>
+        {[
+          { query: clicks, what: "Provider clicks" },
+          { query: revenue, what: "Commission" },
+          { query: snapshots, what: "Google and site status figures" },
+          { query: status, what: "Plugin status" },
+          { query: syncLog, what: "The sync log" },
+        ].map(({ query, what }) => (
+          <StaleNotice key={what} query={query} what={what} />
+        ))}
         <KpiGrid>
           {headlineTiles({
             facts,
@@ -287,6 +294,29 @@ export default function CommandSection() {
       />
 
       <Limitations items={LIMITATIONS} />
+    </div>
+  );
+}
+
+/**
+ * A tile shows its own error when nothing was read. When an earlier read
+ * worked and the refresh failed, the tile keeps the old figure, so this line
+ * says which figures are old and from when.
+ */
+function StaleNotice({
+  query,
+  what,
+}: {
+  query: ReadQuery<unknown>;
+  what: string;
+}) {
+  if (query.data === undefined || !query.error) return null;
+  return (
+    <div>
+      <p className="text-xs font-medium">{what}</p>
+      <ReadState query={query} what={what}>
+        {() => null}
+      </ReadState>
     </div>
   );
 }

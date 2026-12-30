@@ -5,17 +5,16 @@
  * independent cross-check.
  */
 import { Download } from "lucide-react";
+import { ReadState } from "@/components/control/read-state";
 import { Button } from "@/components/ui/button";
 import {
   BarList,
   DailyChart,
   DataTable,
   EmptyState,
-  ErrorNote,
   KpiGrid,
   KpiTile,
   Limitations,
-  LoadingRows,
   Panel,
   SourceLine,
   StatusPill,
@@ -83,37 +82,19 @@ export default function ClicksSection() {
 
   return (
     <div className="space-y-6">
-      {clicks.data ? (
-        <ClicksBody
-          summary={clicks.data}
-          win={win}
-          range={range}
-          ga4={ga4.data}
-          ga4FetchedAt={ga4.fetchedAt}
-        />
-      ) : clicks.error ? (
-        <ErrorNote error={clicks.error} />
-      ) : (
-        <ClicksLoading />
-      )}
+      <ReadState query={clicks} what="Provider clicks" rows={8}>
+        {(summary) => (
+          <ClicksBody
+            summary={summary}
+            win={win}
+            range={range}
+            ga4={ga4.data}
+            ga4FetchedAt={ga4.fetchedAt}
+          />
+        )}
+      </ReadState>
       <Limitations items={limitations} />
     </div>
-  );
-}
-
-function ClicksLoading() {
-  return (
-    <>
-      <KpiGrid>
-        <KpiTile label="Qualified clicks" value={null} loading />
-        <KpiTile label="All recorded clicks" value={null} loading />
-        <KpiTile label="Excluded as automated" value={null} loading />
-        <KpiTile label="Last qualified click" value={null} loading />
-      </KpiGrid>
-      <Panel title="Clicks per day">
-        <LoadingRows rows={6} />
-      </Panel>
-    </>
   );
 }
 

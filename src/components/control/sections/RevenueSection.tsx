@@ -4,17 +4,16 @@
  * shown but never counted. Commission has no part in provider ranking.
  */
 import { Download } from "lucide-react";
+import { ReadState } from "@/components/control/read-state";
 import { Button } from "@/components/ui/button";
 import {
   BarList,
   DailyChart,
   DataTable,
   EmptyState,
-  ErrorNote,
   KpiGrid,
   KpiTile,
   Limitations,
-  LoadingRows,
   Panel,
   SourceLine,
   StatusPill,
@@ -83,34 +82,14 @@ export default function RevenueSection() {
         never affects how providers rank on YourHealth Checkup.
       </p>
 
-      {revenue.data ? (
-        <AffiliateRevenue summary={revenue.data} win={win} />
-      ) : revenue.error ? (
-        <ErrorNote error={revenue.error} />
-      ) : (
-        <RevenueLoading />
-      )}
+      <ReadState query={revenue} what="Affiliate revenue" rows={8}>
+        {(summary) => <AffiliateRevenue summary={summary} win={win} />}
+      </ReadState>
 
       <ImportPanel />
 
       <Limitations items={limitationsOf("conversion_import")} />
     </div>
-  );
-}
-
-function RevenueLoading() {
-  return (
-    <>
-      <KpiGrid>
-        <KpiTile label="Commission" value={null} loading />
-        <KpiTile label="Confirmed" value={null} loading />
-        <KpiTile label="Pending" value={null} loading />
-        <KpiTile label="Reversed" value={null} loading />
-      </KpiGrid>
-      <Panel title="Commission per day">
-        <LoadingRows rows={6} />
-      </Panel>
-    </>
   );
 }
 

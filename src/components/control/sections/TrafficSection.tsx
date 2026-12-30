@@ -4,22 +4,26 @@
  * complete day, so every window here is anchored on the series, not on today.
  */
 import type { ReactNode } from "react";
+import { ReadState } from "@/components/control/read-state";
 import { Button } from "@/components/ui/button";
 import {
   BarList,
   DailyChart,
   DataTable,
   EmptyState,
-  ErrorNote,
   KpiGrid,
   KpiTile,
   Limitations,
-  LoadingRows,
   Panel,
   StatusPill,
   type SourceInfo,
 } from "@/components/os/ui";
-import { useOsRange, usePluginStatus, useSnapshot } from "@/hooks/os/useOs";
+import {
+  useOsRange,
+  usePluginSnapshots,
+  usePluginStatus,
+  useSnapshot,
+} from "@/hooks/os/useOs";
 import { providerForHost } from "@/lib/affiliate/affiliate-config";
 import {
   formatAgo,
@@ -65,8 +69,6 @@ function limitationsOf(pluginId: string): string[] {
 }
 
 type Snapshot<T> = {
-  isLoading: boolean;
-  error: unknown;
   data: T | null;
   fetchedAt: string | null;
 };
@@ -116,6 +118,15 @@ function missingSettings(
 // ---------------------------------------------------------------------------
 
 export default function TrafficSection() {
+  const snapshots = usePluginSnapshots();
+  return (
+    <ReadState query={snapshots} what="Traffic and search figures" rows={8}>
+      {() => <TrafficBody />}
+    </ReadState>
+  );
+}
+
+function TrafficBody() {
   const [range] = useOsRange();
   const days = rangeDays(range);
   const key = snapshotRangeKey(range);
@@ -142,14 +153,7 @@ export default function TrafficSection() {
         title={GA4}
         intro="Visits to the site as Google Analytics 4 (GA4) recorded them."
       >
-        {ga4Daily.isLoading ? (
-          <PartLoading
-            kpis={["Sessions", "Users", "Engaged sessions", "Key events"]}
-            chart="Sessions per day"
-          />
-        ) : ga4Daily.error ? (
-          <ErrorNote error={ga4Daily.error} />
-        ) : ga4Daily.data ? (
+        {ga4Daily.data ? (
           <Ga4Body
             daily={ga4Daily}
             pages={ga4Pages}
@@ -175,19 +179,7 @@ export default function TrafficSection() {
         title={GSC}
         intro="How the site appears in Google search results."
       >
-        {gscDaily.isLoading ? (
-          <PartLoading
-            kpis={[
-              "Clicks",
-              "Impressions",
-              "Click-through rate",
-              "Average position",
-            ]}
-            chart="Search clicks per day"
-          />
-        ) : gscDaily.error ? (
-          <ErrorNote error={gscDaily.error} />
-        ) : gscDaily.data ? (
+        {gscDaily.data ? (
           <GscBody
             daily={gscDaily}
             queries={gscQueries}
@@ -231,21 +223,6 @@ function Part({
       </div>
       {children}
     </section>
-  );
-}
-
-function PartLoading({ kpis, chart }: { kpis: string[]; chart: string }) {
-  return (
-    <>
-      <KpiGrid>
-        {kpis.map((label) => (
-          <KpiTile key={label} label={label} value={null} loading />
-        ))}
-      </KpiGrid>
-      <Panel title={chart}>
-        <LoadingRows rows={6} />
-      </Panel>
-    </>
   );
 }
 

@@ -26,14 +26,16 @@ import type { OsFact, OsInsightInput, PluginSnapshotRow } from "@/lib/os/types";
 const MIN = 60_000;
 
 const osKeys = {
-  all: ["os"] as const,
-  clicks: (from: string, to: string) => ["os", "clicks", from, to] as const,
-  revenue: (from: string, to: string) => ["os", "revenue", from, to] as const,
-  snapshots: ["os", "snapshots"] as const,
-  settings: ["os", "settings"] as const,
-  syncLog: ["os", "sync-log"] as const,
-  status: ["os", "status"] as const,
-  secrets: ["os", "secrets"] as const,
+  all: ["control", "os"] as const,
+  clicks: (from: string, to: string) =>
+    ["control", "os", "clicks", from, to] as const,
+  revenue: (from: string, to: string) =>
+    ["control", "os", "revenue", from, to] as const,
+  snapshots: ["control", "os", "snapshots"] as const,
+  settings: ["control", "os", "settings"] as const,
+  syncLog: ["control", "os", "sync-log"] as const,
+  status: ["control", "os", "status"] as const,
+  secrets: ["control", "os", "secrets"] as const,
 };
 
 const RANGE_STORAGE_KEY = "mhc-os-range";
@@ -121,7 +123,11 @@ export function usePluginSnapshots() {
   });
 }
 
-/** One dataset's snapshot, typed by the caller from the shared contract. */
+/**
+ * One dataset's snapshot, typed by the caller from the shared contract. The
+ * page that uses it shows a failed read through ReadState on
+ * usePluginSnapshots(), the one query behind every dataset.
+ */
 export function useSnapshot<T>(pluginId: string, dataset: string) {
   const q = usePluginSnapshots();
   const row = useMemo<PluginSnapshotRow | undefined>(
@@ -130,8 +136,6 @@ export function useSnapshot<T>(pluginId: string, dataset: string) {
     [q.data, pluginId, dataset],
   );
   return {
-    isLoading: q.isLoading,
-    error: q.error,
     data: (row?.payload ?? null) as T | null,
     fetchedAt: row?.fetched_at ?? null,
   };
@@ -177,7 +181,7 @@ export function useSyncPlugins() {
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: osKeys.snapshots });
       void qc.invalidateQueries({ queryKey: osKeys.syncLog });
-      void qc.invalidateQueries({ queryKey: ["os", "revenue"] });
+      void qc.invalidateQueries({ queryKey: ["control", "os", "revenue"] });
     },
   });
 }
