@@ -250,17 +250,22 @@ on conflict (provider_id, scheme) do nothing;
 
 -- 3. The flag for one provider and scheme ---------------------------------------
 -- True or empty, never false: an empty flag says nothing about the provider.
+-- plpgsql, so each session plans the lookup once: it runs for every test written.
 create or replace function private.provider_accreditation_shown(p_provider_id text, p_scheme text)
 returns boolean
-language sql
+language plpgsql
 stable
 set search_path = ''
 as $$
-  select true
-  from public.provider_accreditations a
-  where a.provider_id = p_provider_id
-    and a.scheme = p_scheme
-    and a.is_shown
+begin
+  return (
+    select true
+    from public.provider_accreditations a
+    where a.provider_id = p_provider_id
+      and a.scheme = p_scheme
+      and a.is_shown
+  );
+end;
 $$;
 revoke all on function private.provider_accreditation_shown(text, text) from public, anon, authenticated;
 grant execute on function private.provider_accreditation_shown(text, text) to service_role;

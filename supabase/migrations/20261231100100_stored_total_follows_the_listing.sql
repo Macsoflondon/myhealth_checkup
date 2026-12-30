@@ -56,6 +56,7 @@ create schema if not exists private;
 -- The steps and their names are those of the listing (migration 20261229130000,
 -- section 4): sampled, sold, charged, cheapest. A change to one belongs in both;
 -- scripts/sql-tests/run-provider-record.sh fails when they disagree.
+-- plpgsql, so each session plans the rule once: it runs for every test written.
 create or replace function private.provider_test_expected_total(
   p_provider_id text,
   p_price numeric,
@@ -75,104 +76,108 @@ create or replace function private.provider_test_expected_total(
   p_mapping_review_fee numeric
 )
 returns numeric
-language sql
+language plpgsql
 stable
 set search_path = ''
 as $$
-  with rules as (
-    -- One row, empty when the provider has no rule.
-    select
-      max(r.fee_type) filter (where r.route = 'home_kit') as kit_type,
-      max(r.fee_amount) filter (where r.route = 'home_kit') as kit_amount,
-      max(r.fee_type) filter (where r.route = 'clinic_only') as clinic_type,
-      max(r.fee_amount) filter (where r.route = 'clinic_only') as clinic_amount,
-      max(r.fee_type) filter (where r.route = 'any') as any_type,
-      max(r.fee_amount) filter (where r.route = 'any') as any_amount,
-      max(r.fee_amount) filter (where r.route = 'home_visit') as visit_amount,
-      max(r.fee_type) filter (where r.route = 'own_draw') as own_type
-    from public.provider_collection_fee_rules r
-    where r.provider_id = p_provider_id
-  ), sampled as (
-    select
-      -- The test's own wording first. The mapping row is older.
-      case
-        when nullif(btrim(p_sample_type), '') is null then p_mapping_sample_type
-        when p_sample_type ~* 'capillary|quickdraw' then 'capillary'
-        when p_sample_type ~* 'nail' then 'nail'
-        when p_sample_type ~* 'semen|sperm' then 'semen'
-        when p_sample_type ~* 'venous|blood' and p_sample_type ~* 'urine|swab|stool|saliva' then 'multiple'
-        when p_sample_type ~* 'urine' and p_sample_type ~* 'swab' then 'urine_or_swab'
-        when p_sample_type ~* 'finger' and p_sample_type ~* 'venous|blood' then 'multiple'
-        when p_sample_type ~* 'finger' then 'finger_prick'
-        when p_sample_type ~* 'venous|blood' then 'venous'
-        when p_sample_type ~* 'saliva' then 'saliva'
-        when p_sample_type ~* 'stool|faec' then 'stool'
-        when p_sample_type ~* 'urine' then 'urine'
-        when p_sample_type ~* 'cheek|buccal' then 'buccal_swab'
-        when p_sample_type ~* 'swab' then 'swab'
-        else 'other'
-      end as norm_sample_type,
-      -- Type and fee from the same source, never one from each.
-      coalesce(p_clinical_review_type, p_mapping_review_type) as review_type,
-      case when p_clinical_review_type is not null then p_clinical_review_fee else p_mapping_review_fee end as review_fee
-  ), sold as (
-    select s.*,
-      s.norm_sample_type is null or s.norm_sample_type = any (array['venous', 'finger_prick', 'capillary', 'multiple']) as is_blood,
-      p_is_addon is not true and p_home_kit_available is true as sells_kit,
-      p_is_addon is not true and p_clinic_visit_available is true as sells_clinic,
-      p_is_addon is not true and (p_home_phlebotomy_cost > 0 or p_home_phlebotomy_option is true) as sells_visit
-    from sampled s
-  ), charged as (
-    select s.*,
-      s.is_blood and p_is_addon is not true and (
-        p_collection_fee_type = 'self_arranged'
-        or (p_collection_fee_type is null and s.sells_visit and r.own_type = 'none')
-      ) as sells_own_draw,
-      -- What each route adds to the price. Null when not sold or not stated.
-      case when s.sells_kit then
-        case when coalesce(r.kit_type, r.any_type) = 'none' then 0
-             else case when r.kit_type is null then r.any_amount else r.kit_amount end
-        end
-      end as kit_fee,
-      case when s.sells_clinic then
+begin
+  return (
+    with rules as (
+      -- One row, empty when the provider has no rule.
+      select
+        max(r.fee_type) filter (where r.route = 'home_kit') as kit_type,
+        max(r.fee_amount) filter (where r.route = 'home_kit') as kit_amount,
+        max(r.fee_type) filter (where r.route = 'clinic_only') as clinic_type,
+        max(r.fee_amount) filter (where r.route = 'clinic_only') as clinic_amount,
+        max(r.fee_type) filter (where r.route = 'any') as any_type,
+        max(r.fee_amount) filter (where r.route = 'any') as any_amount,
+        max(r.fee_amount) filter (where r.route = 'home_visit') as visit_amount,
+        max(r.fee_type) filter (where r.route = 'own_draw') as own_type
+      from public.provider_collection_fee_rules r
+      where r.provider_id = p_provider_id
+    ), sampled as (
+      select
+        -- The test's own wording first. The mapping row is older.
         case
-          when not s.is_blood then
-            case when coalesce(r.clinic_type, r.any_type) = 'none' then 0 else nullif(p_collection_fee, 0) end
-          when case when r.clinic_type is null then r.any_amount else r.clinic_amount end > 0
-            then case when r.clinic_type is null then r.any_amount else r.clinic_amount end
-          when p_clinic_phlebotomy_cost > 0 then p_clinic_phlebotomy_cost
-          when coalesce(r.clinic_type, r.any_type) = 'none' then 0
-          when coalesce(r.clinic_type, r.any_type) = 'varies' then p_clinic_phlebotomy_cost
-        end
-      end as clinic_fee,
-      case when s.sells_visit and s.is_blood
-        then coalesce(r.visit_amount, nullif(p_home_phlebotomy_cost, 0))
-      end as visit_fee
-    from sold s
-    cross join rules r
-  ), cheapest as (
-    select c.*,
-      -- least() skips nulls, so a route with no stated fee never wins.
-      least(c.kit_fee, c.clinic_fee, c.visit_fee, case when c.sells_own_draw then 0 end) as best_fee
-    from charged c
-  ), summed as (
-    select
-      -- No price, no total: a test without a price never shows its fee as one.
-      round(
-        nullif(p_price, 0)
-          + coalesce(c.best_fee, 0::numeric)
-          + case
-              when c.review_type is not null
-               and c.review_type <> all (array['optional', 'not_included', 'not_available'])
-              then coalesce(c.review_fee, 0::numeric)
-              else 0::numeric
-            end,
-        2) as total
-    from cheapest c
-  )
-  -- Pounds and pence, and never more than the stored column can hold.
-  select case when abs(s.total) < 100000000 then s.total end
-  from summed s
+          when nullif(btrim(p_sample_type), '') is null then p_mapping_sample_type
+          when p_sample_type ~* 'capillary|quickdraw' then 'capillary'
+          when p_sample_type ~* 'nail' then 'nail'
+          when p_sample_type ~* 'semen|sperm' then 'semen'
+          when p_sample_type ~* 'venous|blood' and p_sample_type ~* 'urine|swab|stool|saliva' then 'multiple'
+          when p_sample_type ~* 'urine' and p_sample_type ~* 'swab' then 'urine_or_swab'
+          when p_sample_type ~* 'finger' and p_sample_type ~* 'venous|blood' then 'multiple'
+          when p_sample_type ~* 'finger' then 'finger_prick'
+          when p_sample_type ~* 'venous|blood' then 'venous'
+          when p_sample_type ~* 'saliva' then 'saliva'
+          when p_sample_type ~* 'stool|faec' then 'stool'
+          when p_sample_type ~* 'urine' then 'urine'
+          when p_sample_type ~* 'cheek|buccal' then 'buccal_swab'
+          when p_sample_type ~* 'swab' then 'swab'
+          else 'other'
+        end as norm_sample_type,
+        -- Type and fee from the same source, never one from each.
+        coalesce(p_clinical_review_type, p_mapping_review_type) as review_type,
+        case when p_clinical_review_type is not null then p_clinical_review_fee else p_mapping_review_fee end as review_fee
+    ), sold as (
+      select s.*,
+        s.norm_sample_type is null or s.norm_sample_type = any (array['venous', 'finger_prick', 'capillary', 'multiple']) as is_blood,
+        p_is_addon is not true and p_home_kit_available is true as sells_kit,
+        p_is_addon is not true and p_clinic_visit_available is true as sells_clinic,
+        p_is_addon is not true and (p_home_phlebotomy_cost > 0 or p_home_phlebotomy_option is true) as sells_visit
+      from sampled s
+    ), charged as (
+      select s.*,
+        s.is_blood and p_is_addon is not true and (
+          p_collection_fee_type = 'self_arranged'
+          or (p_collection_fee_type is null and s.sells_visit and r.own_type = 'none')
+        ) as sells_own_draw,
+        -- What each route adds to the price. Null when not sold or not stated.
+        case when s.sells_kit then
+          case when coalesce(r.kit_type, r.any_type) = 'none' then 0
+               else case when r.kit_type is null then r.any_amount else r.kit_amount end
+          end
+        end as kit_fee,
+        case when s.sells_clinic then
+          case
+            when not s.is_blood then
+              case when coalesce(r.clinic_type, r.any_type) = 'none' then 0 else nullif(p_collection_fee, 0) end
+            when case when r.clinic_type is null then r.any_amount else r.clinic_amount end > 0
+              then case when r.clinic_type is null then r.any_amount else r.clinic_amount end
+            when p_clinic_phlebotomy_cost > 0 then p_clinic_phlebotomy_cost
+            when coalesce(r.clinic_type, r.any_type) = 'none' then 0
+            when coalesce(r.clinic_type, r.any_type) = 'varies' then p_clinic_phlebotomy_cost
+          end
+        end as clinic_fee,
+        case when s.sells_visit and s.is_blood
+          then coalesce(r.visit_amount, nullif(p_home_phlebotomy_cost, 0))
+        end as visit_fee
+      from sold s
+      cross join rules r
+    ), cheapest as (
+      select c.*,
+        -- least() skips nulls, so a route with no stated fee never wins.
+        least(c.kit_fee, c.clinic_fee, c.visit_fee, case when c.sells_own_draw then 0 end) as best_fee
+      from charged c
+    ), summed as (
+      select
+        -- No price, no total: a test without a price never shows its fee as one.
+        round(
+          nullif(p_price, 0)
+            + coalesce(c.best_fee, 0::numeric)
+            + case
+                when c.review_type is not null
+                 and c.review_type <> all (array['optional', 'not_included', 'not_available'])
+                then coalesce(c.review_fee, 0::numeric)
+                else 0::numeric
+              end,
+          2) as total
+      from cheapest c
+    )
+    -- Pounds and pence, and never more than the stored column can hold.
+    select case when abs(s.total) < 100000000 then s.total end
+    from summed s
+  );
+end;
 $$;
 revoke all on function private.provider_test_expected_total(text, numeric, boolean, text, text, boolean, boolean, boolean, numeric, numeric, numeric, text, text, numeric, text, numeric) from public, anon, authenticated;
 grant execute on function private.provider_test_expected_total(text, numeric, boolean, text, text, boolean, boolean, boolean, numeric, numeric, numeric, text, text, numeric, text, numeric) to service_role;
@@ -182,30 +187,35 @@ comment on function private.provider_test_expected_total(text, numeric, boolean,
 -- The total of one stored test: its own columns, and the mapping row the listing reads.
 create or replace function private.provider_test_total_for(p_test public.provider_tests)
 returns numeric
-language sql
+language plpgsql
 stable
 set search_path = ''
 as $$
-  select private.provider_test_expected_total(
-    (p_test).provider_id, (p_test).price, (p_test).is_addon, (p_test).sample_type, m.sample_type,
-    (p_test).home_kit_available, (p_test).clinic_visit_available, (p_test).home_phlebotomy_option,
-    (p_test).home_phlebotomy_cost, (p_test).clinic_phlebotomy_cost, (p_test).collection_fee,
-    (p_test).collection_fee_type, (p_test).clinical_review_type, (p_test).clinical_review_fee,
-    m.clinical_review_type, m.clinical_review_fee)
-  from (select 1) one
-  left join lateral (
-    -- The same row, by the same order, as the listing's own lookup.
-    select m2.sample_type, m2.clinical_review_type, m2.clinical_review_fee
-    from public.provider_test_mapping m2
-    where m2.provider_id = (p_test).provider_id
-      and m2.provider_test_id = (p_test).provider_test_id
-      and m2.availability_status = 'available'
-    order by (m2.provider_test_uuid = (p_test).id) desc nulls last,
-             (m2.sample_type is not null or m2.collection_method is not null or m2.collection_fee_type is not null or m2.clinical_review_type is not null) desc,
-             m2.updated_at desc nulls last,
-             m2.id
-    limit 1
-  ) m on true
+declare
+  v_sample_type text;
+  v_review_type text;
+  v_review_fee numeric;
+begin
+  -- The same row, by the same order, as the listing's own lookup. No row leaves the three empty.
+  select m2.sample_type, m2.clinical_review_type, m2.clinical_review_fee
+    into v_sample_type, v_review_type, v_review_fee
+  from public.provider_test_mapping m2
+  where m2.provider_id = p_test.provider_id
+    and m2.provider_test_id = p_test.provider_test_id
+    and m2.availability_status = 'available'
+  order by (m2.provider_test_uuid = p_test.id) desc nulls last,
+           (m2.sample_type is not null or m2.collection_method is not null or m2.collection_fee_type is not null or m2.clinical_review_type is not null) desc,
+           m2.updated_at desc nulls last,
+           m2.id
+  limit 1;
+
+  return private.provider_test_expected_total(
+    p_test.provider_id, p_test.price, p_test.is_addon, p_test.sample_type, v_sample_type,
+    p_test.home_kit_available, p_test.clinic_visit_available, p_test.home_phlebotomy_option,
+    p_test.home_phlebotomy_cost, p_test.clinic_phlebotomy_cost, p_test.collection_fee,
+    p_test.collection_fee_type, p_test.clinical_review_type, p_test.clinical_review_fee,
+    v_review_type, v_review_fee);
+end;
 $$;
 revoke all on function private.provider_test_total_for(public.provider_tests) from public, anon, authenticated;
 grant execute on function private.provider_test_total_for(public.provider_tests) to service_role;
