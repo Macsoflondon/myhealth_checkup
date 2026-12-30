@@ -5,7 +5,7 @@ const MensHealthPage = () => (
   <DbCategoryPage
     canonicalCategory="mens-health"
     seoTitle="Men's health tests | myhealth checkup"
-    seoDescription="Comprehensive men's health testing including testosterone, prostate PSA, erectile dysfunction, and complete male wellness screening from £45."
+    seoDescription="Comprehensive men's health testing including testosterone, prostate PSA, erectile dysfunction, and complete male wellness screening."
     seoKeywords="men's health tests, testosterone test, prostate PSA test, male hormones, erectile dysfunction test, well man test"
     canonicalUrl="https://myhealthcheckup.co.uk/tests/mens-health"
     headline="Men's health tests"

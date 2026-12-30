@@ -61,6 +61,29 @@ describe("claims no record backs", () => {
     expect(found).toEqual([]);
   });
 
+  it("types no price into a category page's title or description", () => {
+    // Ten category titles said "from \u00a339", "from \u00a349" and so on.
+    // None matched the cheapest listed test: hormones said 39 where it was
+    // 27, men's health 49 where it was 19. A price on a page comes from the
+    // catalogue.
+    const typedPrice = /\u00a3\s?\d/;
+    const inCategoryContent = lines
+      .filter(({ file }) => file === "src/data/categoryContent.ts")
+      .filter(({ text }) => typedPrice.test(text))
+      .map(({ line }) => `src/data/categoryContent.ts:${line}`);
+    expect(inCategoryContent).toEqual([]);
+    const inPageHeads = lines
+      .filter(({ file }) => /^src\/(pages|routes)\//.test(file))
+      .filter(({ text }) =>
+        /\b(?:seoTitle|seoDescription|subtitle|title|description)\s*[:=]/.test(
+          text,
+        ),
+      )
+      .filter(({ text }) => typedPrice.test(text))
+      .map(({ file, line }) => `${file}:${line}`);
+    expect(inPageHeads).toEqual([]);
+  });
+
   it("says nothing on a test card about review or GDPR for every test", () => {
     // The card's details listed "Clinical review available" and "GDPR
     // compliant" for all 765 tests. 24 record a review. The price by route
