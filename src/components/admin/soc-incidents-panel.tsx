@@ -304,18 +304,16 @@ export function SocIncidentsPanel() {
                 </SelectContent>
               </Select>
             </div>
-            <Button
-              onClick={() => clusterMutation.mutate()}
-              disabled={clusterMutation.isPending}
+            <ConfirmButton
+              title="Check for new incidents now?"
+              description="The clustering job runs once. It can open, update or close incidents, and a new high or critical incident sends an alert email. It also runs by itself every five minutes."
+              confirmLabel="Run the check"
+              pending={clusterMutation.isPending}
+              icon={<RefreshCw className="mr-2 h-4 w-4" />}
+              onConfirm={() => clusterMutation.mutate()}
             >
-              <RefreshCw
-                className={cn(
-                  "mr-2 h-4 w-4",
-                  clusterMutation.isPending && "animate-spin",
-                )}
-              />
               Check for new incidents
-            </Button>
+            </ConfirmButton>
           </div>
         </div>
 
@@ -410,14 +408,17 @@ export function SocIncidentsPanel() {
                         >
                           <div className="flex flex-wrap justify-end gap-1">
                             {isActive && inc.status === "open" && (
-                              <Button
+                              <ConfirmButton
                                 size="sm"
                                 variant="outline"
-                                onClick={() => ackMutation.mutate(inc.id)}
-                                disabled={ackMutation.isPending}
+                                title="Acknowledge this incident?"
+                                description="It is marked as seen by you. It stays open until someone resolves it."
+                                confirmLabel="Acknowledge"
+                                pending={ackMutation.isPending}
+                                onConfirm={() => ackMutation.mutate(inc.id)}
                               >
                                 Acknowledge
-                              </Button>
+                              </ConfirmButton>
                             )}
                             {isActive && !inc.assignee_id && (
                               <Button

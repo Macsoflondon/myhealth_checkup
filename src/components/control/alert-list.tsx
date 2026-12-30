@@ -1,6 +1,6 @@
 import type { AlertRow } from "@/api/supabase/alerts.api";
 import { EmptyState, StatusPill, type StatusTone } from "@/components/os/ui";
-import { Button } from "@/components/ui/button";
+import { ConfirmButton } from "@/components/control/confirm-button";
 import { useAcknowledgeAlert } from "@/hooks/os/use-alerts";
 import { formatDateTimeYear, providerName } from "@/lib/os/format";
 
@@ -51,17 +51,20 @@ export function AlertList({
             )}
           </div>
           {!alert.acknowledged && (
-            <Button
+            <ConfirmButton
               size="sm"
               variant="outline"
               className="h-10 shrink-0 self-start"
-              disabled={
+              title="Acknowledge this alert?"
+              description="It is marked as seen by you and leaves the open list. This cannot be undone here."
+              confirmLabel="Acknowledge"
+              pending={
                 acknowledge.isPending && acknowledge.variables === alert.id
               }
-              onClick={() => acknowledge.mutate(alert.id)}
+              onConfirm={() => acknowledge.mutate(alert.id)}
             >
               Acknowledge
-            </Button>
+            </ConfirmButton>
           )}
         </li>
       ))}

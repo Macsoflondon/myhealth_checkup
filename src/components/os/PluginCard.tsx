@@ -27,6 +27,7 @@ import {
   PlugZap,
   RefreshCw,
 } from "lucide-react";
+import { ConfirmButton } from "@/components/control/confirm-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -450,35 +451,35 @@ export function PluginCard({ plugin }: { plugin: OsPluginDefinition }) {
 
       {!native && (
         <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
+          <ConfirmButton
             variant="outline"
             className="h-10"
-            onClick={() => void onTest()}
-            disabled={test.isPending}
+            title={`Test the connection to ${plugin.name}?`}
+            description={
+              plugin.id === "ai_briefing"
+                ? "One short request goes to the AI service now. It uses a small amount of Lovable AI credit."
+                : "One request goes to the service now. Nothing stored here changes."
+            }
+            confirmLabel="Test the connection"
+            pending={test.isPending}
+            icon={<PlugZap aria-hidden />}
+            onConfirm={() => void onTest()}
           >
-            {test.isPending ? (
-              <Loader2 className="animate-spin" aria-hidden />
-            ) : (
-              <PlugZap aria-hidden />
-            )}
             {test.isPending ? "Testing" : "Test connection"}
-          </Button>
+          </ConfirmButton>
           {plugin.kind === "sync" && (
-            <Button
-              type="button"
+            <ConfirmButton
               variant="outline"
               className="h-10"
-              onClick={() => void onSync()}
-              disabled={sync.isPending}
+              title={`Sync ${plugin.name} now?`}
+              description="This asks the service for fresh figures and replaces the ones stored for this dashboard. The hourly sync does the same."
+              confirmLabel="Sync now"
+              pending={sync.isPending}
+              icon={<RefreshCw aria-hidden />}
+              onConfirm={() => void onSync()}
             >
-              {sync.isPending ? (
-                <Loader2 className="animate-spin" aria-hidden />
-              ) : (
-                <RefreshCw aria-hidden />
-              )}
               {sync.isPending ? "Syncing" : "Sync now"}
-            </Button>
+            </ConfirmButton>
           )}
         </div>
       )}
@@ -1008,16 +1009,31 @@ function SecretField({
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          className="h-10"
-          onClick={() => void onSave()}
-          disabled={!hasValue || pending}
-        >
-          {pending && <Loader2 className="animate-spin" aria-hidden />}
-          Save to Vault
-        </Button>
+        {inVault ? (
+          <ConfirmButton
+            variant="outline"
+            className="h-10"
+            title={`Replace the stored ${secret.label}?`}
+            description="The value in Vault is overwritten. This page cannot read the old one back."
+            confirmLabel="Replace it"
+            pending={pending}
+            disabled={!hasValue}
+            onConfirm={() => void onSave()}
+          >
+            Save to Vault
+          </ConfirmButton>
+        ) : (
+          <Button
+            type="button"
+            variant="outline"
+            className="h-10"
+            onClick={() => void onSave()}
+            disabled={!hasValue || pending}
+          >
+            {pending && <Loader2 className="animate-spin" aria-hidden />}
+            Save to Vault
+          </Button>
+        )}
         {inVault && (
           <Button
             type="button"

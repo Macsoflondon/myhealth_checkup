@@ -319,6 +319,13 @@ describe("Alerts", () => {
     stub(answers({ data: [], error: null }));
     renderControl(<NotificationsSection />);
     fireEvent.click(await screen.findByRole("button", { name: "Acknowledge" }));
+    // The first press asks. The second, in the dialog, writes.
+    expect(db.toastError).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "Acknowledge",
+      }),
+    );
     await waitFor(() =>
       expect(db.toastError).toHaveBeenCalledWith(
         "The alert was not acknowledged",

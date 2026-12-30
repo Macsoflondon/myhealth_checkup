@@ -2,14 +2,16 @@
 // and what really happened to each alert email.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { testAlertResult } from "@/lib/admin/alert-test.server";
 
 const list = vi.fn();
 const recent = vi.fn();
+const send = vi.fn();
 vi.mock("@tanstack/react-start", async (original) => ({
   ...(await original<typeof import("@tanstack/react-start")>()),
-  useServerFn: () => vi.fn(),
+  useServerFn: () => send,
 }));
 vi.mock("@/lib/admin/alert-test.functions", () => ({
   sendRecipientTestAlert: vi.fn(),
@@ -61,6 +63,24 @@ afterEach(() => {
 });
 
 describe("AdminAlertRoutingPage", () => {
+  it("sends a test email only after the question is answered", async () => {
+    send.mockResolvedValue({ ok: true, message: "Sent" });
+    show();
+    await userEvent.click(
+      await screen.findByRole("button", { name: /Send test/ }),
+    );
+    expect(send).not.toHaveBeenCalled();
+    expect(screen.getByRole("alertdialog")).toHaveTextContent(
+      "One real email goes to this address now",
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Send the test email" }),
+    );
+    await waitFor(() =>
+      expect(send).toHaveBeenCalledWith({ data: { recipientId: "1" } }),
+    );
+  });
+
   it("warns about every type that reaches nobody", async () => {
     list.mockResolvedValue({
       data: [recipient(["system_down", "system_recovered"])],
