@@ -37,4 +37,16 @@ describe("typed test data", () => {
       .filter((path) => typedList.test(readFileSync(path, "utf8")));
     expect(readers).toEqual([]);
   });
+
+  it("names no picture on a provider's own server", () => {
+    // Logos are bundled and test pictures come from the listed row. A typed
+    // address on a provider's site breaks when they move the file, and the
+    // image policy refuses it (the grouped table held five until 30/12/2026).
+    const remotePicture =
+      /https?:\/\/[a-z0-9.-]*(?:medichecks|randoxhealth|goodbodyclinic|londonmedicallaboratory|lolahealth|clinilabs|medical-diagnosis|londonhealthcompany|sportsbloodtests)\.[a-z.]+\/[^"'`\s]*\.(?:svg|png|jpe?g|webp|gif|avif)/i;
+    const holders = sources("src").filter((path) =>
+      remotePicture.test(readFileSync(path, "utf8")),
+    );
+    expect(holders).toEqual([]);
+  });
 });
