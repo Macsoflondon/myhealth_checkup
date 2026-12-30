@@ -20,28 +20,42 @@
 --   owner_confirmed  the owner signed it off. The row keeps the date.
 --   claimed          the provider says so and no register match is held.
 --   none             nothing is held.
--- Only verified and owner_confirmed are shown anywhere (is_shown). The three
--- columns on provider_tests stay and stop being a record of their own: the
--- database writes them from this table on every insert and update, so a sync
--- can no longer set one, and they change when a status changes.
+-- A row also says who holds the accreditation (the provider or a laboratory),
+-- whether that is a partner laboratory, where the register entry and the page
+-- that ties the provider to the holder can be read, what the accreditation
+-- covers, and, for CQC, whether the registration covers testing.
+--
+-- One rule decides a badge (is_shown): the status is verified, or it is
+-- owner_confirmed and a reference is recorded; and a CQC registration covers
+-- testing. Nothing else is shown anywhere. The three columns on provider_tests
+-- stay and stop being a record of their own: the database writes them from
+-- this table on every insert and update, so a sync can no longer set one, and
+-- they change when a row of the record changes.
 --
 -- The 27 rows are record A as it stood on 30/12/2026, read with SELECT. No
--- status is raised. Where A keeps a register number and a date checked the row
--- is verified. Where A says "claimed" it is claimed. Two rows are claimed
--- because A keeps less than a verified row needs: Medichecks CQC (A says
--- "CQC registered" for three partner laboratories and keeps no registration
--- number) and London Health Company CQC (a location number from the provider's
--- own price list, with no date checked). EDGE is owner_confirmed on
--- 07/11/2026: the owner's sign-off is written in migration 20261107150742,
--- docs/edge-activation.md and src/constants/providerMeta.ts ("UKAS ISO 15189
--- laboratory, CQC-regulated partner clinics").
+-- status is raised, and nothing is taken from the register check of
+-- 30/12/2026: its results come in a later migration.
+--   * Where A keeps a register number and a date checked the row is verified.
+--     Where A says "claimed" it is claimed.
+--   * Medichecks CQC is claimed: A says "CQC registered" for three partner
+--     laboratories and keeps no registration number.
+--   * London Health Company CQC is claimed: A keeps a location number from the
+--     provider's own price list, with no date checked.
+--   * EDGE is claimed on all three: the owner signed it off on 07/11/2026 on
+--     the provider's statement (migration 20261107150742, docs/edge-activation.md)
+--     and no reference is recorded.
+--   * covers_testing: A states it for Medichecks ("diagnostic & screening
+--     procedures": true) and for Lola Health (a prescribing service, separate
+--     from the blood test service: false). For the other seven A lists a CQC
+--     registration without saying what it covers. They are seeded true, as A
+--     records each as the registration of the provider's testing service.
 --
 -- Live rows changed when this runs (counted on 30/12/2026): 27 rows added to
 -- provider_accreditations. On provider_tests, 485 of 953 rows change a flag
--- (436 of the 765 listed): Clinilabs 5 gain all three; EDGE 12 gain CQC;
--- Medichecks 206 lose CQC; Goodbody Clinic 69 and London Medical Laboratory 39
--- lose UKAS and ISO 15189; Lola Health 108 and London Health Company 46 lose
--- all three. Nothing else on those rows changes: not updated_at, scraped_at or
+-- (436 of the 765 listed): Clinilabs 5 gain all three; Medichecks 206 lose
+-- CQC; Goodbody Clinic 69, London Medical Laboratory 39 and EDGE 12 lose UKAS
+-- and ISO 15189; Lola Health 108 and London Health Company 46 lose all three.
+-- Nothing else on those rows changes: not updated_at, scraped_at or
 -- last_validated_at, and no log or history row is written. The old values are
 -- kept in private.accreditation_flags_before_20261231.
 --
@@ -67,47 +81,74 @@ create table if not exists public.provider_accreditations (
   provider_id text not null references public.provider_metadata (slug) on update cascade,
   scheme text not null,
   status text not null,
+  holder_name text,
+  holder_is_partner boolean,
   reference text,
-  source_url text,
+  register_url text,
+  evidence_url text,
+  scope_note text,
+  covers_testing boolean,
   checked_on date,
   note text,
-  is_shown boolean not null generated always as (status in ('verified', 'owner_confirmed')) stored,
+  is_shown boolean not null generated always as (
+    (status = 'verified' or (status = 'owner_confirmed' and reference is not null))
+    and (scheme <> 'cqc' or covers_testing is true)
+  ) stored,
   constraint provider_accreditations_pkey primary key (provider_id, scheme),
   constraint provider_accreditations_scheme_check check (scheme in ('ukas', 'cqc', 'iso15189')),
   constraint provider_accreditations_status_check
     check (status in ('verified', 'owner_confirmed', 'claimed', 'none')),
-  -- A status that shows a badge keeps what backs it.
+  -- A verified row keeps its register reference, and both keep their date.
   constraint provider_accreditations_evidence_check check (
     (status <> 'verified' or (reference is not null and checked_on is not null))
     and (status <> 'owner_confirmed' or checked_on is not null)
   ),
-  constraint provider_accreditations_reference_check check (reference is null or btrim(reference) <> ''),
-  constraint provider_accreditations_source_url_check check (source_url is null or source_url ~ '^https://[^[:space:]]+$')
+  -- Empty is empty: a blank would count as a recorded reference.
+  constraint provider_accreditations_no_blank_check check (
+    (reference is null or btrim(reference) <> '')
+    and (holder_name is null or btrim(holder_name) <> '')
+    and (scope_note is null or btrim(scope_note) <> '')
+  ),
+  constraint provider_accreditations_address_check check (
+    (register_url is null or register_url ~ '^https://[^[:space:]]+$')
+    and (evidence_url is null or evidence_url ~ '^https://[^[:space:]]+$')
+  )
 );
 
 comment on table public.provider_accreditations is
-  'The one record of which provider holds UKAS, CQC and ISO 15189. One row for a provider and a scheme. Only a verified or owner_confirmed row is shown on the site (is_shown). claimed and none show nothing. provider_tests.lab_ukas_accredited, lab_cqc_regulated and lab_iso15189 and the same columns of unified_provider_tests are written from here.';
+  'The one record of which provider holds UKAS, CQC and ISO 15189. One row for a provider and a scheme. Only a row with is_shown is shown on the site. provider_tests.lab_ukas_accredited, lab_cqc_regulated and lab_iso15189 and the same columns of unified_provider_tests are written from here.';
 comment on column public.provider_accreditations.provider_id is
   'The provider, as provider_tests.provider_id and provider_metadata.slug name it.';
 comment on column public.provider_accreditations.scheme is
   'ukas, cqc or iso15189.';
 comment on column public.provider_accreditations.status is
   'verified: matched to an entry in the public register. owner_confirmed: the owner signed it off. claimed: the provider says so and no register match is held. none: nothing is held.';
+comment on column public.provider_accreditations.holder_name is
+  'Who holds it, as the register names them: the provider itself or a laboratory. Empty when not known.';
+comment on column public.provider_accreditations.holder_is_partner is
+  'True when the holder is a partner laboratory or clinic, false when it is the provider''s own. Empty when not stated.';
 comment on column public.provider_accreditations.reference is
-  'The register reference: a UKAS laboratory number or a CQC provider or location number. Required for verified.';
-comment on column public.provider_accreditations.source_url is
-  'The address where the entry can be read. Empty until it has been read there.';
+  'The register reference: a UKAS laboratory number or a CQC provider or location number. Required for verified. An owner_confirmed row is shown only with one.';
+comment on column public.provider_accreditations.register_url is
+  'The address of the entry in the public register. Empty until it has been read there.';
+comment on column public.provider_accreditations.evidence_url is
+  'The address of the page that ties the provider to the holder.';
+comment on column public.provider_accreditations.scope_note is
+  'What the accreditation or registration covers, in plain words.';
+comment on column public.provider_accreditations.covers_testing is
+  'For CQC: true when the registration covers diagnostic and screening procedures. A CQC row is shown only when this is true.';
 comment on column public.provider_accreditations.checked_on is
-  'The day the register was read, or the day the owner signed it off. Required for verified and owner_confirmed.';
+  'The day the register or the provider''s statement was read, or the day the owner signed it off. Required for verified and owner_confirmed.';
 comment on column public.provider_accreditations.note is
   'The research record in its own words. For admins only.';
 comment on column public.provider_accreditations.is_shown is
-  'True for verified and owner_confirmed. The only rule that decides a badge.';
+  'The only rule that decides a badge: verified, or owner_confirmed with a reference recorded; and for CQC, the registration covers testing.';
 
 alter table public.provider_accreditations enable row level security;
 revoke all on public.provider_accreditations from public, anon, authenticated;
 -- Visitors read what backs a badge, never the research notes.
-grant select (provider_id, scheme, status, reference, source_url, checked_on, is_shown)
+grant select (provider_id, scheme, status, holder_name, holder_is_partner, reference, register_url,
+    evidence_url, scope_note, covers_testing, checked_on, is_shown)
   on public.provider_accreditations to anon, authenticated;
 grant select, insert, update, delete on public.provider_accreditations to service_role;
 
@@ -119,77 +160,91 @@ create policy "Anyone reads the accreditation shown on the site"
   using (is_shown);
 
 -- 2. The 27 rows, as record A stood on 30/12/2026 ---------------------------------
--- note is the line of provider_metadata.accreditations, word for word. A row is
--- added only for a provider provider_metadata lists, and never replaces one.
-insert into public.provider_accreditations (provider_id, scheme, status, reference, checked_on, note)
-select v.provider_id, v.scheme, v.status, v.reference, v.checked_on::date, v.note
+-- note is the line of provider_metadata.accreditations, word for word. The
+-- holder and the partner flag are filled only where that line or the record's
+-- legal name states them. A row is added only for a provider provider_metadata
+-- lists, and never replaces one.
+insert into public.provider_accreditations
+  (provider_id, scheme, status, holder_name, holder_is_partner, reference, covers_testing, checked_on, note)
+select v.provider_id, v.scheme, v.status, v.holder_name, v.holder_is_partner, v.reference,
+  v.covers_testing, v.checked_on::date, v.note
 from (values
-  ('clinilabs', 'ukas', 'verified', 'Lab No. 27641', '2026-08-13',
+  -- "in-house lab": the provider's own laboratory.
+  ('clinilabs', 'ukas', 'verified', null, false, 'Lab No. 27641', null::boolean, '2026-08-13',
    'UKAS ISO 15189:2022 (Lab No. 27641, in-house lab — 41-42 Foley Street, London W1W 7TS)'),
-  ('clinilabs', 'iso15189', 'verified', 'Lab No. 27641', '2026-08-13',
+  ('clinilabs', 'iso15189', 'verified', null, false, 'Lab No. 27641', null, '2026-08-13',
    'UKAS ISO 15189:2022 (Lab No. 27641, in-house lab — 41-42 Foley Street, London W1W 7TS)'),
-  ('clinilabs', 'cqc', 'verified', 'Location ID 1-12815843796', '2026-08-13',
+  ('clinilabs', 'cqc', 'verified', null, null, 'Location ID 1-12815843796', true, '2026-08-13',
    'CQC (Location ID 1-12815843796 — registered 12 Oct 2022, not yet inspected)'),
 
-  ('goodbody-clinic', 'ukas', 'claimed', null, '2026-08-14',
+  ('goodbody-clinic', 'ukas', 'claimed', null, null, null, null, '2026-08-14',
    'UKAS/ISO 15189 claimed sitewide but no lab ever named — unverified against UKAS''s own register (searched, no match)'),
-  ('goodbody-clinic', 'iso15189', 'claimed', null, '2026-08-14',
+  ('goodbody-clinic', 'iso15189', 'claimed', null, null, null, null, '2026-08-14',
    'UKAS/ISO 15189 claimed sitewide but no lab ever named — unverified against UKAS''s own register (searched, no match)'),
-  ('goodbody-clinic', 'cqc', 'verified', 'Provider ID 1-11874400532, Location ID 1-12257123221', '2026-08-14',
+  ('goodbody-clinic', 'cqc', 'verified', null, null, 'Provider ID 1-11874400532, Location ID 1-12257123221', true, '2026-08-14',
    'CQC (Provider ID 1-11874400532, Location ID 1-12257123221 — Beckington, Somerset; registered 14 Jun 2022, not yet inspected)'),
 
-  ('lola-health', 'ukas', 'claimed', null, '2026-08-13',
+  ('lola-health', 'ukas', 'claimed', null, null, null, null, '2026-08-13',
    'UKAS/ISO 15189 claimed for blood & urine tests only, but processing lab never named — unverified against UKAS''s own register (searched, no match)'),
-  ('lola-health', 'iso15189', 'claimed', null, '2026-08-13',
+  ('lola-health', 'iso15189', 'claimed', null, null, null, null, '2026-08-13',
    'UKAS/ISO 15189 claimed for blood & urine tests only, but processing lab never named — unverified against UKAS''s own register (searched, no match)'),
-  ('lola-health', 'cqc', 'none', null, '2026-08-13',
+  -- The record states that the pending registration is not for the blood test service.
+  ('lola-health', 'cqc', 'none', null, null, null, false, '2026-08-13',
    'CQC: not yet registered — Lola Health''s own T&Cs state a prescribing-service registration is still pending, separate from the core blood-test service'),
 
   -- Record A holds no UKAS or ISO 15189 line and no date checked for this provider.
-  ('london-health-company', 'ukas', 'none', null, null, null),
-  ('london-health-company', 'iso15189', 'none', null, null, null),
-  ('london-health-company', 'cqc', 'claimed', 'Location ID 1-21620242165', null,
+  ('london-health-company', 'ukas', 'none', null, null, null, null, null, null),
+  ('london-health-company', 'iso15189', 'none', null, null, null, null, null, null),
+  ('london-health-company', 'cqc', 'claimed', null, null, 'Location ID 1-21620242165', true, null,
    'CQC (Location ID 1-21620242165)'),
 
-  ('london-medical-laboratory', 'ukas', 'claimed', null, '2026-08-13',
+  ('london-medical-laboratory', 'ukas', 'claimed', null, null, null, null, '2026-08-13',
    'UKAS/ISO 15189 claimed but contradicted — no matching organisation on UKAS''s register; CQC''s 2021/22 inspection report found ISO 15189 for blood tests still "in progress" at that time, no newer report exists'),
-  ('london-medical-laboratory', 'iso15189', 'claimed', null, '2026-08-13',
+  ('london-medical-laboratory', 'iso15189', 'claimed', null, null, null, null, '2026-08-13',
    'UKAS/ISO 15189 claimed but contradicted — no matching organisation on UKAS''s register; CQC''s 2021/22 inspection report found ISO 15189 for blood tests still "in progress" at that time, no newer report exists'),
-  ('london-medical-laboratory', 'cqc', 'verified', 'Location ID 1-4123098323, Certificate CRT1-4708702735', '2026-08-13',
+  ('london-medical-laboratory', 'cqc', 'verified', null, null, 'Location ID 1-4123098323, Certificate CRT1-4708702735', true, '2026-08-13',
    'CQC (Location ID 1-4123098323, Certificate CRT1-4708702735 — inspected 26 Nov 2021; second location 1-24889329196 registered Nov 2025, not yet inspected)'),
 
-  ('medical-diagnosis', 'ukas', 'verified', 'Lab No. 8567', '2026-08-13',
+  ('medical-diagnosis', 'ukas', 'verified', null, false, 'Lab No. 8567', null, '2026-08-13',
    'UKAS ISO 15189:2022 (Lab No. 8567, in-house lab — Neasden, London; covers core biochemistry/haematology/immunology/serology panel, not unnamed referral-lab "specialist" tests)'),
-  ('medical-diagnosis', 'iso15189', 'verified', 'Lab No. 8567', '2026-08-13',
+  ('medical-diagnosis', 'iso15189', 'verified', null, false, 'Lab No. 8567', null, '2026-08-13',
    'UKAS ISO 15189:2022 (Lab No. 8567, in-house lab — Neasden, London; covers core biochemistry/haematology/immunology/serology panel, not unnamed referral-lab "specialist" tests)'),
-  ('medical-diagnosis', 'cqc', 'verified', 'Location ID 1-322145621, Provider ID 1-197751605', '2026-08-13',
+  ('medical-diagnosis', 'cqc', 'verified', null, null, 'Location ID 1-322145621, Provider ID 1-197751605', true, '2026-08-13',
    'CQC (Location ID 1-322145621, Provider ID 1-197751605 — inspected 27 Sept 2022, inspected-not-rated)'),
 
+  -- "via 3 named partner labs": the references are theirs, in the same order.
   ('medichecks', 'ukas', 'verified',
-   'Eurofins Clinical Diagnostics UK Ltd #9256, Inuvi Diagnostics Ltd #10641, The Doctors Laboratory Ltd #9317', '2026-08-14',
+   'Eurofins Clinical Diagnostics UK Ltd, Inuvi Diagnostics Ltd, The Doctors Laboratory Ltd', true,
+   '#9256, #10641, #9317', null, '2026-08-14',
    'UKAS ISO 15189:2022 — via 3 named partner labs (Eurofins Clinical Diagnostics UK Ltd #9256, Inuvi Diagnostics Ltd #10641, The Doctors Laboratory Ltd #9317); Medichecks.com Ltd itself holds no direct UKAS accreditation'),
   ('medichecks', 'iso15189', 'verified',
-   'Eurofins Clinical Diagnostics UK Ltd #9256, Inuvi Diagnostics Ltd #10641, The Doctors Laboratory Ltd #9317', '2026-08-14',
+   'Eurofins Clinical Diagnostics UK Ltd, Inuvi Diagnostics Ltd, The Doctors Laboratory Ltd', true,
+   '#9256, #10641, #9317', null, '2026-08-14',
    'UKAS ISO 15189:2022 — via 3 named partner labs (Eurofins Clinical Diagnostics UK Ltd #9256, Inuvi Diagnostics Ltd #10641, The Doctors Laboratory Ltd #9317); Medichecks.com Ltd itself holds no direct UKAS accreditation'),
   -- Record A keeps no registration number for the three laboratories.
-  ('medichecks', 'cqc', 'claimed', null, '2026-08-14',
+  ('medichecks', 'cqc', 'claimed',
+   'Eurofins Clinical Diagnostics UK Ltd, Inuvi Diagnostics Ltd, The Doctors Laboratory Ltd', true,
+   null, true, '2026-08-14',
    'CQC registered — same 3 partner labs, diagnostic & screening procedures; none inspected/rated yet'),
 
-  ('randox', 'ukas', 'verified', 'Lab ID 9329', '2026-08-13',
+  -- The record's legal name gives this company as Randox's own laboratory.
+  ('randox', 'ukas', 'verified', 'Randox Clinical Laboratory Services Ltd', false, 'Lab ID 9329', null, '2026-08-13',
    'UKAS ISO 15189:2022 (Lab ID 9329, Randox Clinical Laboratory Services Ltd — Antrim/Warrington/Dublin/London sites; Randox''s own site still cites the outdated 2012 revision)'),
-  ('randox', 'iso15189', 'verified', 'Lab ID 9329', '2026-08-13',
+  ('randox', 'iso15189', 'verified', 'Randox Clinical Laboratory Services Ltd', false, 'Lab ID 9329', null, '2026-08-13',
    'UKAS ISO 15189:2022 (Lab ID 9329, Randox Clinical Laboratory Services Ltd — Antrim/Warrington/Dublin/London sites; Randox''s own site still cites the outdated 2012 revision)'),
-  ('randox', 'cqc', 'verified', 'Provider ID 1-2087566821', '2026-08-13',
+  ('randox', 'cqc', 'verified', 'Randox Health London Ltd', false, 'Provider ID 1-2087566821', true, '2026-08-13',
    'CQC (Provider ID 1-2087566821, Randox Health London Ltd — England clinics only; Liverpool rated Good, Kensington & Manchester registered but not yet inspected)'),
 
-  -- The owner's sign-off of 07/11/2026 (migration 20261107150742).
-  ('sports-blood-tests', 'ukas', 'owner_confirmed', null, '2026-11-07',
-   'UKAS ISO 15189: EDGE states that every laboratory it works with holds it, and names none, so it has not been checked against the UKAS register. Owner sign-off 07/11/2026: UKAS ISO 15189 laboratory, CQC-regulated partner clinics.'),
-  ('sports-blood-tests', 'iso15189', 'owner_confirmed', null, '2026-11-07',
-   'UKAS ISO 15189: EDGE states that every laboratory it works with holds it, and names none, so it has not been checked against the UKAS register. Owner sign-off 07/11/2026: UKAS ISO 15189 laboratory, CQC-regulated partner clinics.'),
-  ('sports-blood-tests', 'cqc', 'owner_confirmed', null, '2026-11-07',
-   'CQC: partner clinics recorded as CQC-regulated by myhealth checkup on 07/11/2026, no registration number held')
-) as v (provider_id, scheme, status, reference, checked_on, note)
+  -- Claimed, not owner_confirmed: the sign-off of 07/11/2026 rests on the
+  -- provider's statement and no reference is recorded. The statement was read
+  -- on 29/12/2026 (migration 20261229150300).
+  ('sports-blood-tests', 'ukas', 'claimed', null, null, null, null, '2026-12-29',
+   'UKAS ISO 15189: EDGE states that every laboratory it works with holds it, and names none, so it has not been checked against the UKAS register. The owner signed it off on 07/11/2026 on the provider''s statement; no reference is recorded.'),
+  ('sports-blood-tests', 'iso15189', 'claimed', null, null, null, null, '2026-12-29',
+   'UKAS ISO 15189: EDGE states that every laboratory it works with holds it, and names none, so it has not been checked against the UKAS register. The owner signed it off on 07/11/2026 on the provider''s statement; no reference is recorded.'),
+  ('sports-blood-tests', 'cqc', 'claimed', null, true, null, true, '2026-11-07',
+   'CQC: partner clinics recorded as CQC-regulated by myhealth checkup on 07/11/2026, no registration number held. The owner signed it off on 07/11/2026 on the provider''s statement; no reference is recorded.')
+) as v (provider_id, scheme, status, holder_name, holder_is_partner, reference, covers_testing, checked_on, note)
 join public.provider_metadata pm on pm.slug = v.provider_id
 on conflict (provider_id, scheme) do nothing;
 
@@ -210,7 +265,7 @@ $$;
 revoke all on function private.provider_accreditation_shown(text, text) from public, anon, authenticated;
 grant execute on function private.provider_accreditation_shown(text, text) to service_role;
 comment on function private.provider_accreditation_shown(text, text) is
-  'True when the record shows this scheme for this provider (verified or owner_confirmed), otherwise empty. The flags of provider_tests and of unified_provider_tests come from here.';
+  'True when the record shows this scheme for this provider (is_shown), otherwise empty. The flags of provider_tests and of unified_provider_tests come from here.';
 
 -- 4. The three columns on provider_tests follow the record ------------------------
 create or replace function private.provider_tests_set_accreditation_flags()
@@ -380,8 +435,13 @@ returns table (
   provider_name text,
   scheme text,
   status text,
+  holder_name text,
+  holder_is_partner boolean,
   reference text,
-  source_url text,
+  register_url text,
+  evidence_url text,
+  scope_note text,
+  covers_testing boolean,
   checked_on date,
   note text,
   research_source text,
@@ -415,9 +475,9 @@ begin
     where t.is_active
     group by t.provider_id
   )
-  select p.id, coalesce(pm.provider_name, p.id), s.scheme, a.status, a.reference, a.source_url,
-    a.checked_on, a.note, pm.metadata ->> 'accreditation_research_source',
-    coalesce(a.is_shown, false), coalesce(l.tests, 0)
+  select p.id, coalesce(pm.provider_name, p.id), s.scheme, a.status, a.holder_name, a.holder_is_partner,
+    a.reference, a.register_url, a.evidence_url, a.scope_note, a.covers_testing, a.checked_on, a.note,
+    pm.metadata ->> 'accreditation_research_source', coalesce(a.is_shown, false), coalesce(l.tests, 0)
   from providers p
   cross join (values ('ukas', 1), ('iso15189', 2), ('cqc', 3)) as s (scheme, ord)
   left join public.provider_accreditations a on a.provider_id = p.id and a.scheme = s.scheme

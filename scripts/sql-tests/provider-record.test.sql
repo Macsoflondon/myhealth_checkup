@@ -325,7 +325,7 @@ begin
     ('medical-diagnosis', true, true, true),
     ('medichecks', true, null, true),
     ('randox', true, true, true),
-    ('sports-blood-tests', true, true, true)
+    ('sports-blood-tests', null, null, null)
   ) w (provider_id, ukas, cqc, iso) on w.provider_id = u.provider_id
   where (u.lab_ukas_accredited, u.lab_cqc_regulated, u.lab_iso15189) is distinct from (w.ukas, w.cqc, w.iso);
   if v_bad is not null then raise exception 'FAIL: listed flags differ from the record for %', v_bad; end if;
@@ -333,7 +333,7 @@ begin
       where provider_id <> 'scratch-lab' and provider_id <> 'new-provider') <> 9 then
     raise exception 'FAIL: the fixture no longer lists all nine providers';
   end if;
-  raise notice 'ok: each of the nine providers shows the flags its record gives: verified and owner_confirmed show, claimed and none do not';
+  raise notice 'ok: each of the nine providers shows the flags its record gives: a verified row shows, a claimed or empty one does not';
 
   select string_agg(t.test_name, '; ') into v_bad
   from public.provider_tests t
@@ -361,11 +361,10 @@ begin
   raise notice 'ok: a provider with no record shows no flag, even when the writer sent true';
 end $$;
 
--- A status that changes reaches the tests at once and the listing after its refresh.
+-- A row that changes reaches the tests at once and the listing after its refresh.
 do $$
 declare
-  v_step text;
-  v_want boolean;
+  v_case record;
   v_refresh text;
 begin
   delete from cache.catalogue_changes where true;
@@ -374,27 +373,51 @@ begin
   if not exists (select 1 from cache.catalogue_changes where source = 'provider_accreditations:insert') then
     raise exception 'FAIL: a change to the record does not mark the listing for a refresh';
   end if;
-  foreach v_step in array array['claimed', 'verified', 'none', 'owner_confirmed', 'gone'] loop
-    if v_step = 'gone' then
-      delete from public.provider_accreditations where provider_id = 'scratch-lab' and scheme = 'ukas';
-    else
-      update public.provider_accreditations
-      set status = v_step,
-          reference = case when v_step = 'verified' then 'Lab No. 1' end,
-          checked_on = case when v_step in ('verified', 'owner_confirmed') then date '2026-12-30' end
-      where provider_id = 'scratch-lab' and scheme = 'ukas';
-    end if;
-    v_want := case when v_step in ('verified', 'owner_confirmed') then true end;
-    if (select lab_ukas_accredited from public.provider_tests where provider_test_id = 's3') is distinct from v_want then
-      raise exception 'FAIL: status % did not reach the stored flag', v_step;
+  for v_case in
+    select * from (values
+      (1, 'ukas', 'claimed', null, null::boolean, null::boolean),
+      (2, 'ukas', 'verified', 'Lab No. 1', null, true),
+      (3, 'ukas', 'none', null, null, null),
+      -- The owner's word shows only with a reference recorded.
+      (4, 'ukas', 'owner_confirmed', null, null, null),
+      (5, 'ukas', 'owner_confirmed', 'Lab No. 1', null, true),
+      -- A CQC registration shows only when it covers testing.
+      (6, 'cqc', 'verified', '1-1', null, null),
+      (7, 'cqc', 'verified', '1-1', false, null),
+      (8, 'cqc', 'verified', '1-1', true, true),
+      (9, 'cqc', 'owner_confirmed', null, true, null),
+      (10, 'cqc', 'owner_confirmed', '1-1', true, true),
+      (11, 'cqc', 'claimed', '1-1', true, null)
+    ) c (step, scheme, status, reference, covers_testing, want)
+    order by 1
+  loop
+    update public.provider_accreditations
+    set status = v_case.status, reference = v_case.reference, covers_testing = v_case.covers_testing,
+        checked_on = case when v_case.status in ('verified', 'owner_confirmed') then date '2026-12-30' end
+    where provider_id = 'scratch-lab' and scheme = v_case.scheme;
+    if (select case v_case.scheme when 'ukas' then lab_ukas_accredited else lab_cqc_regulated end
+        from public.provider_tests where provider_test_id = 's3') is distinct from v_case.want then
+      raise exception 'FAIL: step % (% %) did not reach the stored flag', v_case.step, v_case.scheme, v_case.status;
     end if;
     v_refresh := cache.refresh_unified_provider_tests();
-    if (select lab_ukas_accredited from public.unified_provider_tests where test_name = 'No fee known') is distinct from v_want
-      or (select lab_cqc_regulated from public.unified_provider_tests where test_name = 'No fee known') is not null then
-      raise exception 'FAIL: status % did not reach the listing (%)', v_step, v_refresh;
+    if (select case v_case.scheme when 'ukas' then lab_ukas_accredited else lab_cqc_regulated end
+        from public.unified_provider_tests where test_name = 'No fee known') is distinct from v_case.want
+      or (select lab_iso15189 from public.unified_provider_tests where test_name = 'No fee known') is not null then
+      raise exception 'FAIL: step % (% %) did not reach the listing (%)', v_case.step, v_case.scheme, v_case.status, v_refresh;
     end if;
   end loop;
-  raise notice 'ok: claimed, verified, none, owner_confirmed and a deleted row each reach the stored flag at once and the listing at its next refresh';
+  raise notice 'ok: UKAS shows when verified, or owner_confirmed with a reference; CQC only when it also covers testing; each change reaches the stored flag at once and the listing at its next refresh';
+
+  update public.provider_accreditations set status = 'verified', reference = 'Lab No. 1', checked_on = date '2026-12-30'
+  where provider_id = 'scratch-lab' and scheme = 'ukas';
+  delete from public.provider_accreditations where provider_id = 'scratch-lab' and scheme = 'ukas';
+  update public.provider_accreditations set status = 'none', reference = null, covers_testing = null
+  where provider_id = 'scratch-lab' and scheme = 'cqc';
+  if exists (select 1 from public.provider_tests where provider_test_id = 's3'
+      and (lab_ukas_accredited is not null or lab_cqc_regulated is not null)) then
+    raise exception 'FAIL: a deleted row left its flag behind';
+  end if;
+  raise notice 'ok: a row that is deleted takes its flag with it';
 
   -- A writer cannot set a flag.
   update public.provider_tests set lab_ukas_accredited = true, lab_cqc_regulated = true, lab_iso15189 = true
@@ -419,7 +442,8 @@ begin
       ('owner_confirmed without a date', $q$insert into public.provider_accreditations (provider_id, scheme, status) values ('scratch-lab', 'iso15189', 'owner_confirmed')$q$),
       ('an unknown scheme', $q$insert into public.provider_accreditations (provider_id, scheme, status) values ('scratch-lab', 'mhra', 'none')$q$),
       ('an unknown status', $q$insert into public.provider_accreditations (provider_id, scheme, status) values ('scratch-lab', 'iso15189', 'pending')$q$),
-      ('an address that is not https', $q$insert into public.provider_accreditations (provider_id, scheme, status, source_url) values ('scratch-lab', 'iso15189', 'none', 'ukas.com/27641')$q$),
+      ('a register address that is not https', $q$insert into public.provider_accreditations (provider_id, scheme, status, register_url) values ('scratch-lab', 'iso15189', 'none', 'ukas.com/27641')$q$),
+      ('an evidence address that is empty text', $q$insert into public.provider_accreditations (provider_id, scheme, status, evidence_url) values ('scratch-lab', 'iso15189', 'none', '')$q$),
       ('a blank reference', $q$insert into public.provider_accreditations (provider_id, scheme, status, reference) values ('scratch-lab', 'iso15189', 'claimed', ' ')$q$),
       ('a provider that is not listed', $q$insert into public.provider_accreditations (provider_id, scheme, status) values ('nobody', 'ukas', 'none')$q$),
       ('a second row for the same scheme', $q$insert into public.provider_accreditations (provider_id, scheme, status) values ('clinilabs', 'ukas', 'none')$q$)
@@ -432,7 +456,8 @@ begin
       when check_violation or foreign_key_violation or unique_violation then v_refused := v_refused + 1;
     end;
   end loop;
-  raise notice 'ok: the record refuses % things: a shown status without what backs it, an unknown scheme, status or provider, a bad address, a blank reference, a duplicate', v_refused;
+  if v_refused <> 10 then raise exception 'FAIL: % of 10 refused', v_refused; end if;
+  raise notice 'ok: the record refuses % things: verified without a reference or a date, owner_confirmed without a date, an unknown scheme, status or provider, a bad or empty address, a blank reference, a duplicate', v_refused;
 end $$;
 
 -- 7. Who reads what -------------------------------------------------------------
@@ -442,10 +467,10 @@ declare
   v_all bigint;
 begin
   select count(*) filter (where is_shown), count(*) into v_shown, v_all from public.provider_accreditations;
-  if v_all <> 28 or v_shown <> 16 then
+  if v_all <> 28 or v_shown <> 13 then
     raise exception 'FAIL: the record holds % rows, % shown', v_all, v_shown;
   end if;
-  raise notice 'ok: the record holds the 27 seeded rows (16 shown) and one test row';
+  raise notice 'ok: the record holds the 27 seeded rows (13 shown) and one test row';
 end $$;
 
 set role anon;
@@ -454,8 +479,8 @@ declare
   v_rows bigint;
 begin
   select count(*) into v_rows from public.provider_accreditations;
-  if v_rows <> 16 or exists (
-    select 1 from public.provider_accreditations where status not in ('verified', 'owner_confirmed')
+  if v_rows <> 13 or exists (
+    select 1 from public.provider_accreditations where status <> 'verified' or not is_shown
   ) then
     raise exception 'FAIL: a visitor reads % rows of the record', v_rows;
   end if;
@@ -464,6 +489,17 @@ begin
     where provider_id = 'clinilabs' and scheme = 'ukas' and reference = 'Lab No. 27641' and checked_on = date '2026-08-13'
   ) then
     raise exception 'FAIL: a visitor cannot read what backs a badge';
+  end if;
+  if not exists (
+    select 1 from public.provider_accreditations
+    where provider_id = 'medichecks' and scheme = 'ukas' and holder_is_partner
+      and holder_name = 'Eurofins Clinical Diagnostics UK Ltd, Inuvi Diagnostics Ltd, The Doctors Laboratory Ltd'
+      and register_url is null and evidence_url is null and scope_note is null
+  ) or not exists (
+    select 1 from public.provider_accreditations
+    where provider_id = 'randox' and scheme = 'cqc' and covers_testing and holder_name = 'Randox Health London Ltd'
+  ) then
+    raise exception 'FAIL: a visitor cannot read who holds an accreditation';
   end if;
   begin
     perform note from public.provider_accreditations;
@@ -490,7 +526,7 @@ begin
     raise exception 'FAIL: a visitor reads the old flags';
   exception when insufficient_privilege then null;
   end;
-  raise notice 'ok: a visitor reads the 16 shown rows with their reference and date, never a claimed or empty one, never the notes, and writes nothing';
+  raise notice 'ok: a visitor reads the 13 shown rows with their holder, reference and date, never a claimed or empty one, never the notes, and writes nothing';
 end $$;
 reset role;
 
@@ -504,7 +540,7 @@ declare
   v_bad text;
 begin
   perform set_config('request.jwt.claims', '{"sub": "00000000-0000-4000-c000-000000000002", "aal": "aal2"}', true);
-  if (select count(*) from public.provider_accreditations) <> 16 then
+  if (select count(*) from public.provider_accreditations) <> 13 then
     raise exception 'FAIL: a signed-in member reads more than the shown rows';
   end if;
   begin
@@ -531,7 +567,8 @@ begin
     ('Medichecks', 'cqc', 'claimed', null, false),
     ('London Health Company', 'cqc', 'claimed', 'Location ID 1-21620242165', false),
     ('London Health Company', 'ukas', 'none', null, false),
-    ('EDGE', 'cqc', 'owner_confirmed', null, true),
+    ('EDGE', 'cqc', 'claimed', null, false),
+    ('EDGE', 'ukas', 'claimed', null, false),
     ('Clinilabs', 'iso15189', 'verified', 'Lab No. 27641', true),
     ('Scratch Lab', 'iso15189', null, null, false),
     ('new-provider', 'ukas', null, null, false)
@@ -542,14 +579,24 @@ begin
   if v_bad is not null then raise exception 'FAIL: the admin view differs: %', v_bad; end if;
   if not exists (
     select 1 from public.admin_provider_accreditations() r
+    where r.provider_id = 'lola-health' and r.scheme = 'cqc' and r.covers_testing is false and not r.is_shown
+  ) or not exists (
+    select 1 from public.admin_provider_accreditations() r
+    where r.provider_id = 'medichecks' and r.scheme = 'cqc' and r.covers_testing and r.holder_is_partner
+      and r.status = 'claimed' and not r.is_shown
+  ) then
+    raise exception 'FAIL: the admin view does not show what a CQC row covers';
+  end if;
+  if not exists (
+    select 1 from public.admin_provider_accreditations() r
     where r.provider_id = 'clinilabs' and r.scheme = 'ukas'
       and r.note like 'UKAS ISO 15189:2022 (Lab No. 27641%'
       and r.research_source = 'claude/clinilabs-accreditation-research-2026-08-13.md'
       and r.checked_on = date '2026-08-13' and r.listed_tests > 0
   ) or not exists (
     select 1 from public.admin_provider_accreditations() r
-    where r.provider_id = 'sports-blood-tests' and r.scheme = 'ukas' and r.checked_on = date '2026-11-07'
-      and r.note like '%Owner sign-off 07/11/2026%'
+    where r.provider_id = 'sports-blood-tests' and r.scheme = 'ukas' and r.checked_on = date '2026-12-29'
+      and r.note like '%The owner signed it off on 07/11/2026 on the provider''s statement%'
   ) then
     raise exception 'FAIL: the admin view does not show what backs a row';
   end if;

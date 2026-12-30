@@ -4889,33 +4889,48 @@ export type Database = {
       provider_accreditations: {
         Row: {
           checked_on: string | null
+          covers_testing: boolean | null
+          evidence_url: string | null
+          holder_is_partner: boolean | null
+          holder_name: string | null
           is_shown: boolean
           note: string | null
           provider_id: string
           reference: string | null
+          register_url: string | null
           scheme: string
-          source_url: string | null
+          scope_note: string | null
           status: string
         }
         ComputedFields: never
         Insert: {
           checked_on?: string | null
+          covers_testing?: boolean | null
+          evidence_url?: string | null
+          holder_is_partner?: boolean | null
+          holder_name?: string | null
           is_shown?: never
           note?: string | null
           provider_id: string
           reference?: string | null
+          register_url?: string | null
           scheme: string
-          source_url?: string | null
+          scope_note?: string | null
           status: string
         }
         Update: {
           checked_on?: string | null
+          covers_testing?: boolean | null
+          evidence_url?: string | null
+          holder_is_partner?: boolean | null
+          holder_name?: string | null
           is_shown?: never
           note?: string | null
           provider_id?: string
           reference?: string | null
+          register_url?: string | null
           scheme?: string
-          source_url?: string | null
+          scope_note?: string | null
           status?: string
         }
         Relationships: [
@@ -9342,15 +9357,20 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: {
           checked_on: string
+          covers_testing: boolean
+          evidence_url: string
+          holder_is_partner: boolean
+          holder_name: string
           is_shown: boolean
           listed_tests: number
           note: string
           provider_id: string
           provider_name: string
           reference: string
+          register_url: string
           research_source: string
           scheme: string
-          source_url: string
+          scope_note: string
           status: string
         }[]
       }

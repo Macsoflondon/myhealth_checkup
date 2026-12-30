@@ -3,8 +3,8 @@
 -- What changes in unified_provider_tests: four expressions, nothing else.
 --   lab_ukas_accredited, lab_cqc_regulated, lab_iso15189
 --     were the test's own stored columns. They are now the provider's row in
---     provider_accreditations (20261231100000): true when that scheme is
---     verified or owner_confirmed, otherwise empty. Never false.
+--     provider_accreditations (20261231100000): true when the record shows
+--     that scheme (is_shown), otherwise empty. Never false.
 --   total_expected_cost
 --     was worked out in the listing. It is now
 --     private.provider_test_expected_total() (20261231100100), the function
@@ -16,10 +16,10 @@
 --
 -- What a visitor sees change when this runs (counted on 30/12/2026 on the 765
 -- listed tests): the flags follow the record. Clinilabs shows all three on
--- 139 tests (was 134). EDGE shows CQC on 12 (was none). Medichecks no longer
--- shows CQC on 192. Goodbody Clinic (67) and London Medical Laboratory (37) no
--- longer show UKAS or ISO 15189. Lola Health (95) and London Health Company
--- (28) show none. No total changes.
+-- 139 tests (was 134). Medichecks no longer shows CQC on 192. Goodbody Clinic
+-- (67), London Medical Laboratory (37) and EDGE (12) no longer show UKAS or
+-- ISO 15189. Lola Health (95) and London Health Company (28) show none. No
+-- total changes.
 --
 -- How the new definition takes effect: the copy is built here, with its rows,
 -- as cache.unified_provider_tests_mv_next, and the public view is pointed at
@@ -301,7 +301,7 @@ end $$;
 comment on materialized view cache.unified_provider_tests_mv is
   'Precomputed rows behind public.unified_provider_tests. Refreshed by cache.refresh_unified_provider_tests() (pg_cron job refresh-catalogue-cache). Applies the anon RLS filter on provider_test_mapping (availability_status = available).';
 comment on view public.unified_provider_tests is
-  'One row per active provider test, read from cache.unified_provider_tests_mv. The copy refreshes within about a minute of any change to provider_tests, provider_test_mapping, provider_collection_fee_rules or provider_accreditations. The collection_fee columns and total_expected_cost describe the cheapest way to give the sample; self_arranged means total_expected_cost leaves the blood draw out and collection_fee_amount is the cheapest draw the provider sells. total_expected_cost comes from private.provider_test_expected_total(), which also writes provider_tests.total_expected_cost. lab_ukas_accredited, lab_cqc_regulated and lab_iso15189 are true when provider_accreditations shows that scheme for the provider (verified or owner_confirmed) and empty otherwise, never false. price_checked_at is when the 6-hourly sync last confirmed the row on the provider site.';
+  'One row per active provider test, read from cache.unified_provider_tests_mv. The copy refreshes within about a minute of any change to provider_tests, provider_test_mapping, provider_collection_fee_rules or provider_accreditations. The collection_fee columns and total_expected_cost describe the cheapest way to give the sample; self_arranged means total_expected_cost leaves the blood draw out and collection_fee_amount is the cheapest draw the provider sells. total_expected_cost comes from private.provider_test_expected_total(), which also writes provider_tests.total_expected_cost. lab_ukas_accredited, lab_cqc_regulated and lab_iso15189 are true when provider_accreditations shows that scheme for the provider (is_shown) and empty otherwise, never false. price_checked_at is when the 6-hourly sync last confirmed the row on the provider site.';
 
 -- 4. A changed status refreshes the copy ---------------------------------------------
 drop trigger if exists catalogue_cache_mark_change on public.provider_accreditations;
