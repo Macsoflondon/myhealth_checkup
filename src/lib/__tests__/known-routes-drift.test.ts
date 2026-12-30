@@ -5,7 +5,7 @@ import { isKnownRoute } from "../../../functions/_known-routes";
 
 /**
  * Guards against allow-list drift: every file-based route under src/routes must
- * be recognised by the Cloudflare middleware, otherwise real pages return 404.
+ * be recognised by functions/_known-routes.ts.
  */
 const IGNORED_PREFIXES = ["__root", "api", "[.]lovable"];
 

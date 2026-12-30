@@ -2,12 +2,10 @@
  * SEO regression check.
  *
  * Verifies, for every public route in the sitemap:
- *   1. The route also appears in scripts/prerender-routes.mjs (so bots get an SSR snapshot)
- *      — dynamic routes excluded.
- *   2. Either index.html (sitewide) or the route's React page sets:
+ *   1. Either index.html (sitewide) or the route's React page sets:
  *        canonical, og:title, og:description, og:url
  *      and at least one <script type="application/ld+json">.
- *   3. No `www.myhealthcheckup.co.uk` URLs leak into canonical / og:url / sitemap / JSON-LD.
+ *   2. No `www.myhealthcheckup.co.uk` URLs leak into canonical / og:url / sitemap / JSON-LD.
  *
  * Run:  bunx tsx scripts/seo-regression.mjs   (or)   node scripts/seo-regression.mjs
  */
@@ -32,15 +30,6 @@ const sitemapPaths = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) =>
 if (WWW_HOST_RE.test(sitemap)) {
   fail.push("sitemap.xml still contains www. URLs");
 }
-
-// ---- 2. Read prerender route list -----------------------------------------
-const prerenderSrc = readFileSync(
-  resolve(ROOT, "scripts/prerender-routes.mjs"),
-  "utf8",
-);
-const prerenderPaths = [...prerenderSrc.matchAll(/"(\/[^"]*)"/g)].map(
-  (m) => m[1],
-);
 
 // ---- 3. Walk src/ for Helmet usage ---------------------------------------
 function walk(dir) {
@@ -70,24 +59,6 @@ for (const f of allSrc) {
       `${f.replace(ROOT + "/", "")} still references www.myhealthcheckup.co.uk`,
     );
   }
-}
-
-// ---- 4. Sitemap ↔ prerender coverage --------------------------------------
-// Dynamic detail routes are server-rendered on demand, not prerendered.
-const DYNAMIC_PREFIXES = ["/provider/"];
-const dynamicSegment = (p) =>
-  /:[A-Za-z]/.test(p) ||
-  DYNAMIC_PREFIXES.some((prefix) => p.startsWith(prefix));
-const missingPrerender = sitemapPaths
-  .filter((p) => !dynamicSegment(p))
-  .filter((p) => !prerenderPaths.includes(p));
-
-// SSR renders every route on demand, so a missing prerender entry is only a
-// warm-cache gap, not a crawlability failure.
-for (const p of missingPrerender) {
-  warn.push(
-    `sitemap has ${p} but it's not in scripts/prerender-routes.mjs (SSR still serves it)`,
-  );
 }
 
 // ---- 5. Root route sanity -------------------------------------------------
@@ -140,7 +111,6 @@ console.log(
 
 // ---- 6. Report -------------------------------------------------------------
 console.log(`Sitemap routes: ${sitemapPaths.length}`);
-console.log(`Prerender routes: ${prerenderPaths.length}`);
 console.log(`Source files scanned: ${allSrc.length}`);
 console.log();
 

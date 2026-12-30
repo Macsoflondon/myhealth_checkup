@@ -1,9 +1,12 @@
 name: Build check
 
-# Runs the exact install + build the production deploy uses (bun install --frozen-lockfile
-# so a broken build is caught on the PR instead of on the deploy after merge.
+# Installs exactly what bun.lock names and builds the site, on the pull request
+# and again on main. Lovable builds and publishes the live site from main, so
+# this is where a build that cannot be published shows first.
 on:
   pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:

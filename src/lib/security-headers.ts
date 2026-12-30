@@ -1,7 +1,7 @@
 /**
  * HTTP security headers applied to every response the app server produces.
  *
- * Lovable hosting does not read public/_headers or vercel.json, so these are
+ * Lovable hosting reads no header file from this repository, so these are
  * set by request middleware in src/start.ts. The CSP lists only origins the
  * site actually loads: Supabase (REST, auth, realtime, storage), Cookiebot
  * consent, the image hosts in IMAGE_SOURCES and local video. Fonts are
