@@ -3,28 +3,12 @@ import { DataTable, StatusPill } from "@/components/os/ui";
 import { usePriceChanges } from "@/hooks/os/use-control-figures";
 import { usePriceSyncStatus } from "@/hooks/os/use-price-sync";
 import { useImageCheck, usePageReads } from "@/hooks/os/use-run-log";
-import { staleSyncReason } from "@/lib/admin/platform-health";
+import { syncState } from "@/lib/admin/platform-health";
 import { formatDateTime, formatInt, providerName } from "@/lib/os/format";
 import { PageReadsPanel } from "../page-reads-panel";
 import { PRICE_CHANGE_DAYS, PriceChangesPanel } from "../price-changes-panel";
 import { ReadState } from "../read-state";
 import { SectionShell, StatCard } from "../SectionShell";
-
-/** How the provider's last sync went, judged by its age as well. */
-function syncState(row: PriceSyncStatusRow): {
-  tone: "ok" | "warn" | "error" | "idle";
-  label: string;
-} {
-  if (row.active_tests === 0) return { tone: "idle", label: "No tests listed" };
-  if (!row.last_cycle) return { tone: "error", label: "Never synced" };
-  if (["error", "failed"].includes(row.last_cycle.status))
-    return { tone: "error", label: "Failed" };
-  if (staleSyncReason(row, Date.now()))
-    return { tone: "error", label: "Out of date" };
-  return row.last_cycle.status === "partial"
-    ? { tone: "warn", label: "Partly synced" }
-    : { tone: "ok", label: "Synced" };
-}
 
 export default function ProvidersSection() {
   const syncs = usePriceSyncStatus();
@@ -48,7 +32,13 @@ function Providers({ rows }: { rows: readonly PriceSyncStatusRow[] }) {
   const pictures = useImageCheck();
 
   const listed = rows.filter((row) => row.active_tests > 0);
-  const toLookAt = listed.filter((row) => syncState(row).tone !== "ok");
+  const now = Date.now();
+  const toLookAt = listed.filter(
+    (row) => !["ok", "idle"].includes(syncState(row, now).tone),
+  );
+  const running = listed.filter(
+    (row) => row.last_cycle?.status === "running",
+  ).length;
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -64,7 +54,9 @@ function Providers({ rows }: { rows: readonly PriceSyncStatusRow[] }) {
           hint={
             toLookAt.length > 0
               ? toLookAt.map((row) => providerName(row.provider_id)).join(", ")
-              : "Every last sync finished in full"
+              : running > 0
+                ? "A sync is running now"
+                : "Every last sync finished in full"
           }
         />
         <StatCard
@@ -89,7 +81,7 @@ function Providers({ rows }: { rows: readonly PriceSyncStatusRow[] }) {
           rows={[...rows]
             .sort((a, b) => b.active_tests - a.active_tests)
             .map((row) => {
-              const state = syncState(row);
+              const state = syncState(row, now);
               const cycle = row.last_cycle;
               const pages = reads.data?.providers.find(
                 (p) => p.providerId === row.provider_id,
