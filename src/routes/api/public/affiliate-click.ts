@@ -14,6 +14,7 @@ import {
   AFFILIATE_CLICKS_PER_WINDOW,
   AFFILIATE_HOURLY_CAP,
   hashVisitor,
+  visitorNetwork,
   isCatalogueTestId,
   verifiedProviderUrl,
 } from "@/lib/affiliate/click-redirect";
@@ -85,7 +86,7 @@ export async function admitClick(
 ): Promise<ClickDecision> {
   const ip = clientIp(request.headers) ?? "unknown";
   const secret = process.env["SUPABASE_SERVICE_ROLE_KEY"] ?? "";
-  const ipHash = await hashVisitor(ip, secret);
+  const ipHash = await hashVisitor(visitorNetwork(ip), secret);
   try {
     const { data, error } = await rpc({
       p_ip_hash: ipHash,

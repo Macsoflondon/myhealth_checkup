@@ -4,6 +4,7 @@ import {
   hashVisitor,
   isCatalogueTestId,
   verifiedProviderUrl,
+  visitorNetwork,
 } from "../click-redirect";
 import { handleAffiliateAnchorClick } from "../affiliate-tracking";
 
@@ -19,6 +20,24 @@ describe("booking click redirect rules", () => {
     );
     expect(h).toMatch(/^[0-9a-f]{64}$/);
     expect(h).not.toContain("203.0.113.9");
+  });
+  it("counts an IPv6 visitor by network, not by address", () => {
+    const network = "2001:db8:1:2::/64";
+    for (const ip of [
+      "2001:db8:1:2:aaaa:bbbb:cccc:dddd",
+      "2001:0DB8:0001:0002::1",
+      "2001:db8:1:2::",
+    ])
+      expect(visitorNetwork(ip)).toBe(network);
+    expect(visitorNetwork("2001:db8:1:3::1")).not.toBe(network);
+    expect(visitorNetwork("2001:db8::1")).toBe("2001:db8:0:0::/64");
+    expect(visitorNetwork("::1")).toBe("0:0:0:0::/64");
+  });
+  it("leaves IPv4 and unknown visitors as they are", () => {
+    expect(visitorNetwork("203.0.113.9")).toBe("203.0.113.9");
+    expect(visitorNetwork("::ffff:203.0.113.9")).toBe("203.0.113.9");
+    expect(visitorNetwork("unknown")).toBe("unknown");
+    expect(visitorNetwork("not:an:address:")).toBe("not:an:address:");
   });
   it("only accepts catalogue UUIDs as test ids", () => {
     expect(isCatalogueTestId("90261ac9-1111-4222-8333-444455556666")).toBe(

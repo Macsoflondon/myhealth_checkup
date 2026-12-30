@@ -62,6 +62,39 @@ export function trackedClickHref(
   return `${AFFILIATE_CLICK_ENDPOINT}?${q.toString()}`;
 }
 
+/**
+ * The part of an address that stands for one visitor. A home or phone line is
+ * given a whole IPv6 network (the first 64 bits) and a device may change the
+ * rest as often as it likes, so counting full IPv6 addresses counts nothing.
+ */
+export function visitorNetwork(ip: string): string {
+  if (!ip.includes(":")) return ip;
+  let host: string;
+  try {
+    // The URL parser writes every form of one address the same way, in hex.
+    host = new URL(`http://[${ip}]/`).hostname.slice(1, -1);
+  } catch {
+    return ip;
+  }
+  const mapped = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(host);
+  if (mapped) {
+    // An IPv4 address written as IPv6 is that IPv4 address.
+    return [mapped[1], mapped[2]]
+      .flatMap((part) => {
+        const n = parseInt(part ?? "0", 16);
+        return [n >> 8, n & 255];
+      })
+      .join(".");
+  }
+  const [head = "", tail = ""] = host.split("::");
+  const left = head ? head.split(":") : [];
+  const right = tail ? tail.split(":") : [];
+  const groups = host.includes("::")
+    ? [...left, ...Array(8 - left.length - right.length).fill("0"), ...right]
+    : left;
+  return `${groups.slice(0, 4).join(":")}::/64`;
+}
+
 /** Salted, day-rotating SHA-256 of the address. The raw IP is never stored. */
 export async function hashVisitor(
   ip: string,

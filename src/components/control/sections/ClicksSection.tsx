@@ -173,6 +173,8 @@ function ClicksBody({
         <SourceLine source={source} />
       </div>
 
+      <NotRecordedPanel summary={summary} source={source} />
+
       {totals.raw === 0 ? (
         <EmptyState
           title="No provider clicks in this period"
@@ -367,6 +369,53 @@ function LastClickTile({ summary }: { summary: ClicksSummary }) {
         </div>
       }
     />
+  );
+}
+
+const CAP_LABEL = {
+  address: `One address passed ${AFFILIATE_ADDRESS_CAP} clicks in ${AFFILIATE_WINDOW_MINUTES} minutes`,
+  hourly: `All addresses together passed ${AFFILIATE_HOURLY_CAP} clicks in an hour`,
+};
+
+/** Shown only when a cap was reached: the totals above are then short. */
+function NotRecordedPanel({
+  summary,
+  source,
+}: {
+  summary: ClicksSummary;
+  source: SourceInfo;
+}) {
+  const missed = summary.not_recorded;
+  if (!missed || missed.clicks <= 0) return null;
+  return (
+    <Panel
+      title="Clicks not recorded"
+      subtitle={`${formatInt(missed.clicks)} ${missed.clicks === 1 ? "click" : "clicks"} came after a cap was reached. The visitors reached the provider. The figures on this page leave these clicks out.`}
+      source={source}
+    >
+      <DataTable
+        emptyText="No cap was reached in this period."
+        columns={[
+          { key: "cap", label: "Cap reached" },
+          { key: "when", label: "When" },
+          { key: "clicks", label: "Clicks", align: "right" },
+        ]}
+        rows={missed.times.map((t) => ({
+          key: `${t.cap}:${t.started_at}`,
+          cells: {
+            cap: CAP_LABEL[t.cap],
+            when: `${formatDateTime(t.started_at)} to ${formatDateTime(t.ended_at)}`,
+            clicks: formatInt(t.clicks),
+          },
+        }))}
+      />
+      {missed.times_total > missed.times.length && (
+        <p className="mt-3 text-xs text-muted-foreground">
+          The newest {formatInt(missed.times.length)} of{" "}
+          {formatInt(missed.times_total)} times are shown.
+        </p>
+      )}
+    </Panel>
   );
 }
 

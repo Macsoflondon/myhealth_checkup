@@ -1,0 +1,158 @@
+/** Clicks, Revenue, Traffic and the Command centre: what an admin sees. */
+import { screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { queryStub } from "@/test/query-stub";
+import { renderControl } from "@/test/render-control";
+
+const db = vi.hoisted(() => ({
+  rpc: vi.fn(),
+  from: vi.fn(),
+  invoke: vi.fn(),
+}));
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: { rpc: db.rpc, from: db.from },
+}));
+vi.mock("@/lib/edgeInvoke", async (original) => ({
+  ...(await original<typeof import("@/lib/edgeInvoke")>()),
+  edgeInvoke: db.invoke,
+}));
+vi.mock("@/lib/router-compat", async () => ({
+  ...(await import("@/test/render-control")).routerStub,
+  useSearchParams: () => [new URLSearchParams("range=28d"), vi.fn()],
+}));
+vi.mock("../health-line", () => ({ HealthLine: () => null }));
+
+import ClicksSection from "./ClicksSection";
+import CommandSection from "./CommandSection";
+import RevenueSection from "./RevenueSection";
+import TrafficSection from "./TrafficSection";
+
+const now = () => new Date().toISOString();
+const clicksSummary = (over: object = {}) => ({
+  from: now(),
+  to: now(),
+  generated_at: now(),
+  method: {
+    burst_window_seconds: 120,
+    burst_min_clicks: 10,
+    timezone: "Europe/London",
+  },
+  totals: {
+    raw: 40,
+    qualified: 11,
+    excluded: 29,
+    excluded_by_reason: { burst: 29 },
+  },
+  previous: { raw: 0, qualified: 0 },
+  daily: [],
+  by_provider: [],
+  by_placement: [],
+  top_pages: [],
+  top_tests: [],
+  excluded_bursts: [],
+  last_click_at: now(),
+  last_qualified_click_at: now(),
+  tracking_since: now(),
+  not_recorded: { clicks: 0, times_total: 0, times: [] },
+  ...over,
+});
+const revenueSummary = (over: object = {}) => ({
+  from: now(),
+  to: now(),
+  generated_at: now(),
+  totals: {
+    conversions: 0,
+    pending: 0,
+    confirmed: 0,
+    reversed: 0,
+    commission_gbp: 0,
+    commission_confirmed_gbp: 0,
+    commission_pending_gbp: 0,
+    commission_reversed_gbp: 0,
+    order_value_gbp: 0,
+    attributed: 0,
+    unattributed: 0,
+    missing_commission: 0,
+  },
+  previous: { conversions: 0, commission_gbp: 0 },
+  daily: [],
+  by_provider: [],
+  by_source: [],
+  last_converted_at: null,
+  last_imported_at: null,
+  earliest_converted_at: null,
+  ...over,
+});
+
+let rpcs: Record<string, unknown>;
+let tables: Record<string, unknown>;
+const down = { data: null, error: { message: "connection reset by peer" } };
+
+beforeEach(() => {
+  for (const fn of Object.values(db)) fn.mockReset();
+  rpcs = {
+    os_clicks_summary: { data: clicksSummary(), error: null },
+    os_revenue_summary: { data: revenueSummary(), error: null },
+  };
+  tables = {};
+  db.rpc.mockImplementation((name: string) =>
+    Promise.resolve(rpcs[name] ?? { data: [], error: null }),
+  );
+  db.from.mockImplementation(
+    queryStub((name) => tables[name] ?? { data: [], error: null }).from,
+  );
+  db.invoke.mockResolvedValue({
+    plugins: [],
+    ai_available: false,
+    checked_at: now(),
+  });
+});
+
+describe("Provider clicks", () => {
+  it("says when a cap was reached and how many clicks it left out", async () => {
+    rpcs.os_clicks_summary = {
+      data: clicksSummary({
+        not_recorded: {
+          clicks: 12,
+          times_total: 1,
+          times: [
+            {
+              cap: "hourly",
+              started_at: "2026-12-31T10:20:00Z",
+              ended_at: "2026-12-31T10:59:00Z",
+              clicks: 12,
+            },
+          ],
+        },
+      }),
+      error: null,
+    };
+    renderControl(<ClicksSection />);
+    expect(await screen.findByText("Clicks not recorded")).toBeTruthy();
+    expect(
+      screen.getByText("All addresses together passed 600 clicks in an hour"),
+    ).toBeTruthy();
+    expect(screen.getByText(/10:20.*10:59/)).toBeTruthy();
+  });
+
+  it("shows no cap panel when none was reached, or before the update", async () => {
+    rpcs.os_clicks_summary = {
+      data: clicksSummary({ not_recorded: undefined }),
+      error: null,
+    };
+    renderControl(<ClicksSection />);
+    expect(
+      await screen.findByText(/Rapid clicks from one address: 29/),
+    ).toBeTruthy();
+    expect(screen.queryByText("Clicks not recorded")).toBeNull();
+  });
+
+  it("states the three limits", async () => {
+    const { container } = renderControl(<ClicksSection />);
+    await screen.findByText("Automated traffic excluded");
+    const text = (container.textContent ?? "").replace(/\s+/g, " ");
+    expect(text).toContain("first 20 in 10 minutes");
+    expect(text).toContain("at most 200 clicks in 10 minutes");
+    expect(text).toContain("at most 600 clicks an hour");
+  });
+});

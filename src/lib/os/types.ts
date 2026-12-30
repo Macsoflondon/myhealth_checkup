@@ -56,6 +56,18 @@ export type ClicksSummary = {
     clicks: number;
     providers: string[];
   }[];
+  /** Clicks a cap kept out of the record. Absent before 31 Dec 2026. */
+  not_recorded?: {
+    clicks: number;
+    times_total: number;
+    /** The newest five, newest first. */
+    times: {
+      cap: "address" | "hourly";
+      started_at: string;
+      ended_at: string;
+      clicks: number;
+    }[];
+  };
   last_click_at: string | null;
   last_qualified_click_at: string | null;
   /** The first recorded click. Absent from summaries before 9 Oct 2026. */
