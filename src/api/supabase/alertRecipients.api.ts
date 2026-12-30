@@ -102,7 +102,7 @@ async function toggle(
 async function logRefusedChange(
   operation: "insert" | "update" | "delete",
   resourceId: string | null,
-  value: { email?: string | null },
+  value: Record<string, unknown>,
   failure: { message: string },
 ): Promise<void> {
   const { error } = await supabase.from("admin_activity_log").insert([
@@ -110,7 +110,7 @@ async function logRefusedChange(
       action: `alert_recipient_${operation}`,
       resource_type: "security_alert_recipients",
       resource_id: resourceId,
-      resource_name: value.email ?? null,
+      resource_name: typeof value.email === "string" ? value.email : null,
       new_value: value as never,
       success: false,
       error_message: failure.message,
