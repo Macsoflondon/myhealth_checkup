@@ -145,5 +145,62 @@ select t.ok(not exists (select 1 from public.admin_activity_log where action = '
   and exists (select 1 from public.edge_function_logs where function_name = 'new-run'),
   'and only the old rows');
 
+-- ---------------------------------------------------------------------------
+\echo == Alert recipient changes are recorded (20261231110100)
+-- ---------------------------------------------------------------------------
+select t.as_owner();
+select to_regclass('private.alert_recipient_allowlist') is not null as has_allowlist \gset
+\if :has_allowlist
+insert into private.alert_recipient_allowlist (email) values ('ops@example.test') on conflict do nothing;
+\endif
+delete from public.admin_activity_log;
+
+select t.sign_in(:'admin');
+insert into public.security_alert_recipients (email, label, alert_types) values ('ops@example.test', 'Ops', '{system_down}');
+update public.security_alert_recipients set enabled = false where email = 'ops@example.test';
+delete from public.security_alert_recipients where email = 'ops@example.test';
+select t.ok((select count(*) = 3
+    and count(*) filter (where action = 'alert_recipient_insert') = 1
+    and count(*) filter (where action = 'alert_recipient_update') = 1
+    and count(*) filter (where action = 'alert_recipient_delete') = 1
+  from public.admin_activity_log
+  where resource_type = 'security_alert_recipients' and resource_name = 'ops@example.test'),
+  'adding, changing and removing a recipient each leave one change log row');
+select t.ok((select bool_and(admin_user_id = :'admin' and success) from public.admin_activity_log
+  where resource_type = 'security_alert_recipients'), 'each names the admin who made the change');
+select t.ok((select old_value ->> 'enabled' = 'true' and new_value ->> 'enabled' = 'false'
+  from public.admin_activity_log where action = 'alert_recipient_update'), 'a change keeps the values before and after');
+select t.ok((select old_value is null and new_value ->> 'email' = 'ops@example.test' and new_value -> 'alert_types' = '["system_down"]'
+    from public.admin_activity_log where action = 'alert_recipient_insert')
+  and (select new_value is null and old_value ->> 'label' = 'Ops' from public.admin_activity_log where action = 'alert_recipient_delete'),
+  'a new recipient has no before, and a removed one no after');
+
+select t.as_server();
+insert into public.security_alert_recipients (email, alert_types) values ('ops@example.test', '{system_down}');
+select t.as_owner();
+select t.ok((select admin_user_id is null and count(*) = 1 from public.admin_activity_log
+  where action = 'alert_recipient_insert' and admin_user_id is null group by admin_user_id),
+  'a change made without a signed-in admin is recorded too, under nobody');
+
+select t.sign_in(:'member');
+select t.ok(t.refused($$insert into public.security_alert_recipients (email) values ('member@example.test')$$)
+  and t.changed($$update public.security_alert_recipients set enabled = false$$) = 0
+  and t.changed($$delete from public.security_alert_recipients$$) = 0, 'a member cannot change the recipients');
+select t.sign_in(:'admin', 'aal1');
+select t.ok(t.changed($$update public.security_alert_recipients set enabled = false$$) = 0,
+  'nor an admin without two-step sign-in');
+select t.as_owner();
+select t.ok((select count(*) = 4 from public.admin_activity_log where resource_type = 'security_alert_recipients'),
+  'a refused change leaves no row');
+
+-- The change and its record are one transaction.
+alter table public.admin_activity_log add constraint t_log_refused check (action <> 'alert_recipient_update') not valid;
+select t.sign_in(:'admin');
+select t.ok(t.error_of($$update public.security_alert_recipients set enabled = false where email = 'ops@example.test'$$) like '%t_log_refused%',
+  'a change whose record cannot be written does not happen');
+select t.ok((select enabled from public.security_alert_recipients where email = 'ops@example.test'), 'the recipient is unchanged');
+select t.as_owner();
+alter table public.admin_activity_log drop constraint t_log_refused;
+
 rollback;
 \echo ALL PASSED

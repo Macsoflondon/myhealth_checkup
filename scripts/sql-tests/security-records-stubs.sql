@@ -191,3 +191,36 @@ BEGIN
   END LOOP;
 END;
 $function$;
+
+-- Alert recipients, and the six alert types that are sent.
+create function private.routed_alert_types() returns text[] language sql immutable set search_path to '' as $function$
+  select array[
+    'cron_failure',
+    'rls_failure',
+    'backup_restore_failure',
+    'system_down',
+    'system_recovered',
+    'soc_incident_opened'
+  ]
+$function$;
+revoke all on function private.routed_alert_types() from public;
+create table public.security_alert_recipients (
+  id uuid primary key default gen_random_uuid(),
+  email text not null unique,
+  label text,
+  alert_types text[] not null default array['cron_failure', 'rls_failure', 'backup_restore_failure'],
+  enabled boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create trigger security_alert_recipients_set_updated_at before update on public.security_alert_recipients
+  for each row execute function public.update_updated_at_column();
+alter table public.security_alert_recipients enable row level security;
+create policy "Admins manage alert recipients" on public.security_alert_recipients for all to authenticated
+  using (has_role((select auth.uid()), 'admin'::app_role)) with check (has_role((select auth.uid()), 'admin'::app_role));
+select public.stub_mfa_rules('security_alert_recipients', 'security_alert_recipients_read_requires_mfa');
+grant all on public.security_alert_recipients to authenticated, service_role;
+grant references, trigger on public.security_alert_recipients to anon;
+-- The one recipient production holds, under a stand-in address.
+insert into public.security_alert_recipients (email, label, alert_types)
+  values ('owner@example.test', 'Owner', private.routed_alert_types());
