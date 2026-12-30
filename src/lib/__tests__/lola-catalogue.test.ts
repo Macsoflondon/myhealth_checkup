@@ -75,11 +75,11 @@ describe("Lola turnaround", () => {
     }
   });
 
-  it("provider-level values match the product pages", () => {
-    const lola = detailedProviders.find((p) => p.id === "lola-health");
-    expect(lola?.turnaroundTime).toBe(
-      "2 working days (3-4 weeks for epigenetic and gut microbiome tests)",
-    );
+  it("types no result time for a provider as a whole", () => {
+    // The profile page used to print one typed sentence per provider. Each
+    // test row carries its own result time, and that is what the site shows.
+    for (const provider of detailedProviders)
+      expect(provider, provider.id).not.toHaveProperty("turnaroundTime");
   });
 });
 

@@ -28,6 +28,25 @@ describe("what a card says about a test", () => {
     expect(found).toEqual([]);
   });
 
+  it("types no result time for a provider as a whole", () => {
+    // Each test page prints its own row's result time. Until 30/12/2026 the
+    // page also printed a sentence typed once per provider: Medichecks
+    // "Results in 3 working days" on all 192 pages, true for 48 of them, and
+    // Goodbody "2 to 3 working days" beside a row that says 17.
+    const config = readFileSync(
+      "src/constants/providerTestPageConfig.ts",
+      "utf8",
+    );
+    const typed = config
+      .split("\n")
+      .filter((line) =>
+        /working days?|same[- ]day|next[- ]day|\b\d+\s*(?:hours?|days?)\b|turnaround/i.test(
+          line,
+        ),
+      );
+    expect(typed).toEqual([]);
+  });
+
   it("never writes a count beside a fixed plural", () => {
     expect([0, 1, 2, 1204].map((n) => countLabel(n, "biomarker"))).toEqual([
       "0 biomarkers",

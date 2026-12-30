@@ -54,10 +54,6 @@ const providerConfigs: Record<string, ProviderConfig> = {
           "Established in 2001 with ISO 15189 accredited laboratories",
       },
       {
-        title: "Results in 3 working days",
-        description: "Medichecks' estimate; not guaranteed",
-      },
-      {
         title: "Free delivery",
         description: "Medichecks lists free delivery of home kits",
       },
@@ -110,10 +106,6 @@ const providerConfigs: Record<string, ProviderConfig> = {
       {
         title: "UKAS accredited",
         description: "ISO 15189 laboratories and CQC-regulated clinics",
-      },
-      {
-        title: "Results in 2 to 3 working days",
-        description: "Goodbody Clinic's typical turnaround; not guaranteed",
       },
       {
         title: "Walk-in available",
@@ -189,10 +181,6 @@ const providerConfigs: Record<string, ProviderConfig> = {
         {
           bold: "Laboratory:",
           text: "Randox laboratories, which Randox states are ISO certified",
-        },
-        {
-          bold: "Turnaround:",
-          text: "Randox lists results in 3 to 5 working days for most tests; not guaranteed",
         },
         {
           bold: "Results:",
@@ -278,11 +266,6 @@ const providerConfigs: Record<string, ProviderConfig> = {
     badgeText: "London Medical Laboratory Test",
     features: [
       {
-        title: "Express results",
-        description:
-          "London Medical Laboratory lists same-day results for some tests",
-      },
-      {
         title: "UKAS accredited",
         description: "ISO 15189 accredited laboratory",
       },
@@ -298,10 +281,6 @@ const providerConfigs: Record<string, ProviderConfig> = {
     whyChoose: {
       title: "About London Medical Laboratory",
       items: [
-        {
-          bold: "Turnaround:",
-          text: "London Medical Laboratory lists same-day and next-day results for most tests; not guaranteed",
-        },
         {
           bold: "Laboratory:",
           text: "UKAS-accredited to ISO 15189",
@@ -345,10 +324,6 @@ const providerConfigs: Record<string, ProviderConfig> = {
         description: "Clinic locations available across the UK",
       },
       {
-        title: "Results in 2 to 5 working days",
-        description: "Clinilabs' typical turnaround; not guaranteed",
-      },
-      {
         title: "Test range",
         description:
           "Blood tests for general health, hormones, vitamins and more",
@@ -368,10 +343,6 @@ const providerConfigs: Record<string, ProviderConfig> = {
         {
           bold: "Clinics:",
           text: "Partner clinics across the UK",
-        },
-        {
-          bold: "Results:",
-          text: "Online results, typically in 2 to 5 working days",
         },
       ],
     },
@@ -405,11 +376,6 @@ const providerConfigs: Record<string, ProviderConfig> = {
         title: "Test range",
         description: "Blood tests and health checks",
       },
-      {
-        title: "Results in 2 to 4 working days",
-        description:
-          "London Health Company's typical turnaround; not guaranteed",
-      },
     ],
     whyChoose: {
       title: "About London Health Company",
@@ -421,10 +387,6 @@ const providerConfigs: Record<string, ProviderConfig> = {
         {
           bold: "Tests:",
           text: "Blood tests and health screening panels",
-        },
-        {
-          bold: "Results:",
-          text: "Online results, typically in 2 to 4 working days",
         },
       ],
     },
@@ -458,10 +420,6 @@ const providerConfigs: Record<string, ProviderConfig> = {
         title: "Accredited laboratories",
         description: "UKAS-accredited partner laboratories",
       },
-      {
-        title: "Results online",
-        description: "Online results, typically in 2 to 5 working days",
-      },
     ],
     whyChoose: {
       title: "About Medical Diagnosis",
@@ -477,10 +435,6 @@ const providerConfigs: Record<string, ProviderConfig> = {
         {
           bold: "Collection:",
           text: "Venous blood draws at Medical Diagnosis clinics",
-        },
-        {
-          bold: "Results:",
-          text: "Online results, typically in 2 to 5 working days",
         },
       ],
     },
@@ -534,10 +488,6 @@ const providerConfigs: Record<string, ProviderConfig> = {
         {
           bold: "Laboratory:",
           text: "Samples analysed in a UKAS ISO 15189 accredited laboratory",
-        },
-        {
-          bold: "Turnaround:",
-          text: "EDGE lists results in 2-3 working days for most tests; not guaranteed",
         },
         {
           bold: "Data security:",
