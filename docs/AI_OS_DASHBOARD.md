@@ -69,7 +69,8 @@ results and one indexed snapshots query, which keeps them fast.
 
 - **Qualified clicks.** A click is excluded from qualified clicks when
   `traffic_flag` is set at ingest (`headless` automation browser, `bot`
-  crawler, `burst` fast clicking from one address), or when it falls inside a 120-second span holding 10 or more
+  crawler, `burst` fast clicking from one address,
+  `offsite` a click that did not come from one of our pages), or when it falls inside a 120-second span holding 10 or more
   clicks on the same page (reason `sweep`). Excluded clicks stay in the raw
   totals, and the Clicks section lists each page sweep.
 - **Click limits.** The database function `affiliate_click_admit` decides what
@@ -84,12 +85,15 @@ results and one indexed snapshots query, which keeps them fast.
   were not recorded, and the Clicks screen shows it. An IPv6 visitor is
   counted by network (the first 64 bits), because one device can use any
   number of addresses inside it.
-- **Why page sweeps are left out.** The 180 clicks on `/provider/lola-health` between 02:02 and 02:05 UTC on
-  4 October 2026 (one session clicking every Lola Health test) are the reason
-  for this rule; against production data the rule separates exactly those 180.
-- **Ingest labels.** `/api/public/affiliate-click` reads the user agent to
-  set `traffic_flag` and the client address to count against the limit, then
-  discards both.
+- **Why page sweeps are left out.** The 180 clicks on
+  `/provider/lola-health` between 02:02 and 02:05 UTC on 4 October 2026 (one
+  session clicking every Lola Health test) are the reason for this rule;
+  against production data the rule separates exactly those 180.
+- **Ingest labels.** `/api/public/affiliate-click` reads the user agent, the
+  page path and the browser's origin headers to set `traffic_flag`, and the
+  client address to count against the limits. It keeps the page path and a
+  keyed hash of the address (in `affiliate_click_rate_limits`, deleted by the
+  next counted click after an hour), and discards the rest.
 - **Syncs.** `os_begin_plugin_sync` opens a `running` row in
   `os_plugin_sync_log` before a sync starts, and refuses a second one for the
   same plugin until the first ends. The hourly job gets 502 with one sentence

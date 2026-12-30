@@ -115,7 +115,7 @@ export const OS_PLUGINS: readonly OsPluginDefinition[] = [
     datasets: [],
     docsUrl: null,
     limitations: [
-      "Clicks from automation browsers, crawlers and fast repeat sweeps are counted but kept out of qualified clicks.",
+      "Clicks from automation browsers, crawlers, other websites, one address clicking fast and page sweeps are counted but kept out of qualified clicks.",
       "A click shows intent to visit a provider. It does not confirm a booking.",
     ],
     privacy:

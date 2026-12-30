@@ -77,6 +77,15 @@ select pg_temp.as_user('00000000-0000-0000-0000-00000000000b', 'aal2');
 select pg_temp.eq('a member sees no cap rows', (select count(*) from public.affiliate_click_cap_hits), 0::bigint);
 reset role;
 
+insert into public.affiliate_clicks (click_id, clicked_at, provider_id, source_page, placement, destination_host, traffic_flag)
+values (gen_random_uuid(), '2026-05-20 10:00Z', 'medichecks', '/made-up', 'card', 'medichecks.com', 'offsite');
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a', 'aal2');
+select pg_temp.eq('an offsite click is recorded and not qualified',
+  (select (j->'totals'->>'raw') || '/' || (j->'totals'->>'qualified') || '/' || (j->'totals'->'excluded_by_reason'->>'offsite')
+     from public.os_clicks_summary('2026-05-19Z', '2026-05-21Z') j), '1/0/1');
+reset role;
+
 -- ---------- plugin sync claims (cc-growth-8, cc-growth-9) ----------
 set role service_role;
 create temp table c1 as select * from public.os_begin_plugin_sync('site_status', 'manual', 120, 60);

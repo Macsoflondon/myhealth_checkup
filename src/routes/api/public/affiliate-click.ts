@@ -19,6 +19,7 @@ import {
   verifiedProviderUrl,
 } from "@/lib/affiliate/click-redirect";
 import {
+  cameFromOurPages,
   classifyTraffic,
   type TrafficFlag,
 } from "@/lib/affiliate/traffic-quality";
@@ -31,7 +32,8 @@ import {
  * label. No IP, user agent or account data.
  *
  * Limits (numbers in click-redirect.ts): an address past the first limit has
- * its clicks labelled "burst"; past the address cap, or past the hourly cap
+ * its clicks labelled "burst", and a click that did not come from one of our
+ * pages is labelled "offsite". Past the address cap, or past the hourly cap
  * for all addresses, a click is not recorded. The visitor is sent on in every
  * case.
  */
@@ -108,13 +110,14 @@ export async function admitClick(
 export function clickLabel(
   decision: ClickDecision,
   request: Request,
+  sourcePage: string,
 ): { traffic_flag: TrafficFlag | null } | null {
   if (decision !== "ok" && decision !== "burst") return null;
   return {
-    traffic_flag: classifyTraffic(
-      request.headers.get("user-agent"),
-      decision === "burst",
-    ),
+    traffic_flag: classifyTraffic(request.headers.get("user-agent"), {
+      fromOurPages: cameFromOurPages(request, sourcePage),
+      overAddressLimit: decision === "burst",
+    }),
   };
 }
 
@@ -206,7 +209,7 @@ export async function handleAffiliateBeacon(
   if (!destination_host) return new Response(null, { status: 400 });
   const decision = await deps.admit(request);
   if (decision === "unavailable") return new Response(null, { status: 503 });
-  const label = clickLabel(decision, request);
+  const label = clickLabel(decision, request, source_page);
   if (!label) {
     return new Response(null, {
       status: 429,
@@ -275,13 +278,14 @@ export async function handleAffiliateRedirectWith(
   const pl = params.get("pl");
   const placement = isAffiliatePlacement(pl) ? pl : "card";
   const clickId = newClickId();
-  const label = clickLabel(await deps.admit(request), request);
+  const sourcePage = sanitiseSourcePage(params.get("src") ?? "/");
+  const label = clickLabel(await deps.admit(request), request, sourcePage);
   if (label) {
     await deps.insert({
       click_id: clickId,
       provider_id: test.provider_id,
       test_id: test.id,
-      source_page: sanitiseSourcePage(params.get("src") ?? "/"),
+      source_page: sourcePage,
       placement,
       destination_host: destination.hostname.toLowerCase(),
       ...label,

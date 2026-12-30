@@ -65,12 +65,14 @@ const REASON_LABEL: Record<ClickExclusionReason, string> = {
   burst: "Rapid clicks from one address",
   headless: "Automation browser",
   bot: "Crawler",
+  offsite: "Not from one of our pages",
 };
 const REASON_ORDER: ClickExclusionReason[] = [
   "sweep",
   "burst",
   "headless",
   "bot",
+  "offsite",
 ];
 
 export default function ClicksSection() {
@@ -430,10 +432,10 @@ function ExcludedPanel({
           within {formatInt(method.burst_window_seconds)} seconds of each other,
           we count them as an automated sweep and leave them out of qualified
           clicks. Clicks flagged on arrival are left out too: those from an
-          automation browser or a crawler, and those one address makes after its
-          first {formatInt(AFFILIATE_CLICKS_PER_WINDOW)} in{" "}
-          {AFFILIATE_WINDOW_MINUTES} minutes. Every click left out stays in the
-          recorded total.
+          automation browser or a crawler, those that did not come from a page
+          of this site, and those one address makes after its first{" "}
+          {formatInt(AFFILIATE_CLICKS_PER_WINDOW)} in {AFFILIATE_WINDOW_MINUTES}{" "}
+          minutes. Every click left out stays in the recorded total.
         </p>
         <p className="text-sm text-muted-foreground">
           Two caps stop recording. One address is recorded for at most{" "}

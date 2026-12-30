@@ -57,7 +57,7 @@ describe("booking click beacon", () => {
 const IPHONE =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
 
-function harness(decision: ClickDecision) {
+function harness(decision: ClickDecision, page = "/compare") {
   const rows: AffiliateClickRow[] = [];
   const deps: AffiliateBeaconDeps = {
     lookupTest: async (id) => ({
@@ -71,7 +71,7 @@ function harness(decision: ClickDecision) {
   const get = () =>
     handleAffiliateRedirectWith(
       new Request(
-        `http://x/api/public/affiliate-click?test=${TEST_ID}&pl=card&src=/compare`,
+        `http://x/api/public/affiliate-click?test=${TEST_ID}&pl=card&src=${page}`,
         { headers: { "user-agent": IPHONE } },
       ),
       deps,
@@ -80,8 +80,8 @@ function harness(decision: ClickDecision) {
     handleAffiliateBeacon(
       new Request("http://x/api/public/affiliate-click", {
         method: "POST",
-        headers: { "user-agent": IPHONE },
-        body: JSON.stringify({ ...base, test_id: null }),
+        headers: { "user-agent": IPHONE, origin: "http://x" },
+        body: JSON.stringify({ ...base, source_page: page, test_id: null }),
       }),
       deps,
     );
@@ -99,10 +99,18 @@ describe("click limits", () => {
     expect(h.rows.map((r) => r.traffic_flag)).toEqual(["burst", "burst"]);
   });
 
+  it("records a click from a page we do not have as offsite", async () => {
+    const h = harness("ok", "/made-up-page");
+    expect((await h.get()).status).toBe(302);
+    expect((await h.post()).status).toBe(204);
+    expect(h.rows.map((r) => r.traffic_flag)).toEqual(["offsite", "offsite"]);
+  });
+
   it("records an ordinary click with no label", async () => {
     const h = harness("ok");
     await h.get();
-    expect(h.rows[0]?.traffic_flag).toBeNull();
+    await h.post();
+    expect(h.rows.map((r) => r.traffic_flag)).toEqual([null, null]);
   });
 
   it.each(["address_cap", "hourly_cap", "unavailable"] as const)(

@@ -18,9 +18,11 @@ export type {
 /**
  * sweep: 10+ clicks on one page within 120 seconds. headless and bot:
  * flagged at ingest from the user agent. burst: flagged at ingest because the
- * address had passed AFFILIATE_CLICKS_PER_WINDOW.
+ * address had passed AFFILIATE_CLICKS_PER_WINDOW. offsite: flagged at ingest
+ * because the click did not come from one of our pages.
  */
-export type ClickExclusionReason = "sweep" | "burst" | "headless" | "bot";
+export type ClickExclusionReason =
+  "sweep" | "burst" | "headless" | "bot" | "offsite";
 
 export type ClicksSummary = {
   from: string;
