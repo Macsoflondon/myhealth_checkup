@@ -9,7 +9,7 @@ import { ReadState } from "@/components/control/read-state";
 import { StatCard } from "@/components/control/SectionShell";
 import { EmptyState, StatusPill } from "@/components/os/ui";
 import { Button } from "@/components/ui/button";
-import { useBiomarkerGaps } from "@/hooks/os/use-control-figures";
+import { useBiomarkerGaps } from "@/hooks/os/use-biomarker-gaps";
 import { formatDateTimeYear, providerName } from "@/lib/os/format";
 import { countLabel } from "@/lib/count-label";
 

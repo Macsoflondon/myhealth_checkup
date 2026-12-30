@@ -7,9 +7,9 @@
 import { Download } from "lucide-react";
 import { ReadState } from "@/components/control/read-state";
 import { Button } from "@/components/ui/button";
+import { DailyChart } from "@/components/os/daily-chart";
 import {
   BarList,
-  DailyChart,
   DataTable,
   EmptyState,
   KpiGrid,
