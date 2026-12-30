@@ -76,5 +76,11 @@ export async function setAlertAcknowledged(
     p_id: id,
     p_on: acknowledged,
   });
-  if (error) throw toReadError(error);
+  if (!error) return;
+  // The function refuses a session without the admin role or two-step sign-in.
+  if (error.code === "42501")
+    throw new Error(
+      "The database refused this change. Sign in again with your two-step code.",
+    );
+  throw toReadError(error);
 }

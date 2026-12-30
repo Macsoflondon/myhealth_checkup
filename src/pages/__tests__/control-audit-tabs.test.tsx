@@ -315,8 +315,15 @@ describe("Alerts", () => {
     ).toBeInTheDocument();
   });
 
-  it("says so when an acknowledgement changed nothing", async () => {
-    stub(answers({ data: [], error: null }));
+  // Acknowledging goes through admin_acknowledge_alert() since 31/12/2026.
+  // It refuses with a reason, where the table update it replaced answered a
+  // refusal with no rows and no error.
+  it("says so when the database refuses an acknowledgement", async () => {
+    stub(answers(none));
+    db.rpc.mockResolvedValue({
+      data: null,
+      error: { code: "42501", message: "Two-step sign-in required" },
+    });
     renderControl(<NotificationsSection />);
     fireEvent.click(await screen.findByRole("button", { name: "Acknowledge" }));
     // The first press asks. The second, in the dialog, writes.
@@ -329,9 +336,16 @@ describe("Alerts", () => {
     await waitFor(() =>
       expect(db.toastError).toHaveBeenCalledWith(
         "The alert was not acknowledged",
-        { description: expect.stringContaining("Nothing changed") },
+        {
+          description:
+            "The database refused this change. Sign in again with your two-step code.",
+        },
       ),
     );
+    expect(db.rpc).toHaveBeenCalledWith("admin_acknowledge_alert", {
+      p_id: "a1",
+      p_on: true,
+    });
   });
 
   it("checks test counts only after a confirm, and shows a failure", async () => {
