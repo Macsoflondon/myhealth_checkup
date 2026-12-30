@@ -25,6 +25,51 @@ export function sanitiseCspText(value: unknown): string | null {
   return redact(value.replace(CONTROL_CHARACTERS, " ").trim());
 }
 
+/** Every directive a browser can report. */
+const CSP_DIRECTIVES = new Set([
+  "base-uri",
+  "child-src",
+  "connect-src",
+  "default-src",
+  "fenced-frame-src",
+  "font-src",
+  "form-action",
+  "frame-ancestors",
+  "frame-src",
+  "img-src",
+  "manifest-src",
+  "media-src",
+  "navigate-to",
+  "object-src",
+  "prefetch-src",
+  "report-to",
+  "report-uri",
+  "require-trusted-types-for",
+  "sandbox",
+  "script-src",
+  "script-src-attr",
+  "script-src-elem",
+  "style-src",
+  "style-src-attr",
+  "style-src-elem",
+  "trusted-types",
+  "upgrade-insecure-requests",
+  "worker-src",
+]);
+
+/**
+ * The violated directive as its name alone, or "other". The text comes from
+ * the caller, and SOC watch opens one incident per directive, so an invented
+ * directive must not become a new incident of its own. Older browsers send
+ * the whole policy line ("script-src 'self' https://..."): the name is its
+ * first word.
+ */
+export function sanitiseCspDirective(value: unknown): string | null {
+  if (typeof value !== "string" || value.trim() === "") return null;
+  const name = value.trim().split(/\s+/)[0]!.toLowerCase();
+  return CSP_DIRECTIVES.has(name) ? name : "other";
+}
+
 /**
  * document-uri / blocked-uri: scheme + host + path only. Opaque schemes
  * (data:, blob:, about:) keep the scheme alone, and browser keywords such as
@@ -72,7 +117,7 @@ export function summariseCspReports(
     if (body === null || typeof body !== "object") continue;
     const fields = body as Record<string, unknown>;
     out.push({
-      directive: sanitiseCspText(
+      directive: sanitiseCspDirective(
         fields["violated-directive"] ??
           fields["effective-directive"] ??
           fields["effectiveDirective"],
