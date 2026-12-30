@@ -202,5 +202,43 @@ select t.ok((select enabled from public.security_alert_recipients where email = 
 select t.as_owner();
 alter table public.admin_activity_log drop constraint t_log_refused;
 
+-- ---------------------------------------------------------------------------
+\echo == The record of who read health data (20261231110300)
+-- ---------------------------------------------------------------------------
+select t.as_owner();
+select t.ok((select prosecdef and proconfig = array['search_path=""'] from pg_proc
+  where oid = 'public.log_data_access_with_reason(text, uuid, text, text, text)'::regprocedure),
+  'the read log function runs as its owner, with an empty search path');
+
+select t.sign_in(:'member', 'aal1');
+select t.ok(public.log_data_access_with_reason('uploaded_test_results', null, 'FHIR_SELF_EXPORT', 'Own export', 'C3') is not null,
+  'a signed-in user can record a read of health data');
+select t.ok((select count(*) = 1 and bool_and(user_id = :'member' and action = 'READ' and data_classification = 'C3'
+    and reason_code = 'FHIR_SELF_EXPORT')
+  from public.audit_logs where table_name = 'uploaded_test_results'), 'the row names that user and the reason, and the user can read it back');
+select t.ok(t.refused($$insert into public.audit_logs (action, table_name) values ('READ', 'forged')$$),
+  'and still cannot write the data access log directly');
+select t.ok(t.error_of($$select public.log_data_access_with_reason('t', null, 'no')$$) like '%reason_code is required%'
+  and t.error_of($$select public.log_data_access_with_reason('t', null, 'reason', null, 'C9')$$) like '%invalid data_classification%',
+  'a read needs a reason and a known classification');
+
+select t.as_visitor();
+select t.ok(t.refused($$select public.log_data_access_with_reason('t', null, 'visitor')$$), 'a visitor cannot call the read log');
+
+select t.as_server();
+select t.ok(public.log_data_access_with_reason('data_sharing_grants', '00000000-0000-4000-8000-00000000009a',
+  'DATA_SHARING_GRANT_ACCESS', 'Recipient accessed grant', 'C3') is not null,
+  'a server function can record a read by a recipient who has no account');
+select t.as_owner();
+select t.ok((select user_id is null and record_id = '00000000-0000-4000-8000-00000000009a' from public.audit_logs
+  where reason_code = 'DATA_SHARING_GRANT_ACCESS'), 'that row names the sharing grant and no user');
+select t.ok(t.error_of($$select public.log_data_access_with_reason('t', null, 'direct session')$$) like '%authentication required%',
+  'a database session with neither a user nor the service key is refused');
+select t.sign_in(:'admin2');
+select t.ok((select count(*) = 2 from public.audit_logs where action = 'READ'), 'an admin reads every row of the data access log');
+select t.sign_in(:'admin');
+select t.ok(t.changed($$update public.audit_logs set reason_code = 'edited'$$) = 0 and t.changed($$delete from public.audit_logs$$) = 0,
+  'and no session can edit or delete one');
+
 rollback;
 \echo ALL PASSED

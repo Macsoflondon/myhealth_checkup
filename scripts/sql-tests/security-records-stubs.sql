@@ -224,3 +224,64 @@ grant references, trigger on public.security_alert_recipients to anon;
 -- The one recipient production holds, under a stand-in address.
 insert into public.security_alert_recipients (email, label, alert_types)
   values ('owner@example.test', 'Owner', private.routed_alert_types());
+
+-- The data access log, and the function that records a read of health data
+-- (not SECURITY DEFINER on live, so every call failed).
+create table public.audit_logs (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid,
+  action text not null,
+  table_name text not null,
+  record_id uuid,
+  old_data jsonb,
+  new_data jsonb,
+  ip_address inet,
+  user_agent text,
+  created_at timestamptz not null default now(),
+  reason_code text,
+  purpose text,
+  data_classification text,
+  siem_exported_at timestamptz
+);
+alter table public.audit_logs enable row level security;
+create policy "Audit logs cannot be deleted" on public.audit_logs for delete using (false);
+create policy "Audit logs cannot be inserted directly" on public.audit_logs for insert with check (false);
+create policy "Audit logs cannot be updated" on public.audit_logs for update using (false) with check (false);
+create policy "Audit logs: admins or own" on public.audit_logs for select to authenticated
+  using (has_role((select auth.uid()), 'admin'::app_role) or (select auth.uid()) = user_id);
+grant all on public.audit_logs to authenticated, service_role;
+create function public.set_audit_log_user_id() returns trigger
+language plpgsql security definer set search_path to 'public' as $function$
+BEGIN
+  NEW.user_id := auth.uid();
+  RETURN NEW;
+END;
+$function$;
+create trigger audit_logs_set_user_id before insert on public.audit_logs
+  for each row execute function public.set_audit_log_user_id();
+create function public.log_data_access_with_reason(_table_name text, _record_id uuid, _reason_code text,
+  _purpose text default null::text, _classification text default 'C2'::text)
+returns uuid language plpgsql set search_path to 'public' as $function$
+DECLARE
+  _id uuid;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'authentication required';
+  END IF;
+  IF _reason_code IS NULL OR length(btrim(_reason_code)) < 3 THEN
+    RAISE EXCEPTION 'reason_code is required (>= 3 chars)';
+  END IF;
+  IF _classification NOT IN ('C0','C1','C2','C3','C4') THEN
+    RAISE EXCEPTION 'invalid data_classification';
+  END IF;
+  INSERT INTO public.audit_logs (
+    user_id, action, table_name, record_id,
+    reason_code, purpose, data_classification
+  ) VALUES (
+    auth.uid(), 'READ', _table_name, _record_id,
+    _reason_code, _purpose, _classification
+  ) RETURNING id INTO _id;
+  RETURN _id;
+END;
+$function$;
+grant execute on function public.log_data_access_with_reason(text, uuid, text, text, text) to public, authenticated, service_role;
