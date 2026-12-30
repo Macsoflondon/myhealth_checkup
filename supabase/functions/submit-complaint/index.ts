@@ -1,6 +1,9 @@
-import { clientIp as trustedClientIp } from "../_shared/client-ip.ts";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
-import { outboundEmailAllowed } from "../_shared/rate-limit.ts";
+import {
+  ipRateKey,
+  outboundEmailAllowed,
+  rateLimitHit,
+} from "../_shared/rate-limit.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 import { Resend } from "https://esm.sh/resend@2.0.0";
 
@@ -101,33 +104,33 @@ Deno.serve(
           400,
         );
 
-      // Per-IP rate limit (sliding window via api_rate_limits)
-      const ip = trustedClientIp(req.headers) ?? "unknown";
+      // At most five an hour from one address. The key is a keyed hash of
+      // the address: until 30/12/2026 the address itself was written to
+      // api_rate_limits, against the rule in _shared/rate-limit.ts. A counter
+      // that cannot be read lets the complaint through: a person must
+      // always be able to complain.
       const supabaseUrl = Deno.env.get("SUPABASE_URL");
       const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
       if (supabaseUrl && serviceKey) {
         const supabase = createClient(supabaseUrl, serviceKey);
-        const windowStart = new Date(
-          Date.now() - RATE_LIMIT_WINDOW_MIN * 60_000,
-        ).toISOString();
-        const { count: recentCount } = await supabase
-          .from("api_rate_limits")
-          .select("*", { count: "exact", head: true })
-          .eq("client_key", ip)
-          .eq("endpoint", "submit-complaint")
-          .gte("window_start", windowStart);
-        if ((recentCount ?? 0) >= RATE_LIMIT_MAX) {
+        let allowed = true;
+        try {
+          allowed = await rateLimitHit(
+            supabase,
+            "submit-complaint",
+            await ipRateKey(req.headers, serviceKey),
+            RATE_LIMIT_MAX,
+            RATE_LIMIT_WINDOW_MIN * 60,
+          );
+        } catch {
+          console.error("[submit-complaint] the rate limit could not be read");
+        }
+        if (!allowed) {
           return json(
             { error: "Too many requests. Please try again later." },
             429,
           );
         }
-        await supabase.from("api_rate_limits").insert({
-          client_key: ip,
-          endpoint: "submit-complaint",
-          window_start: new Date().toISOString(),
-          request_count: 1,
-        });
       }
 
       const reference = `MHC-${Date.now().toString(36).toUpperCase()}-${Math.random()

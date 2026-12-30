@@ -5,6 +5,7 @@ import { clientIp as trustedClientIp } from "../_shared/client-ip.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { summariseCspReports } from "../_shared/csp-sanitise.ts";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
+import { ipRateKey, rateLimitHit } from "../_shared/rate-limit.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -52,24 +53,32 @@ Deno.serve(
         Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
       );
 
+      // Kept with each stored report, which only admins can read.
       const ip = trustedClientIp(req.headers) ?? "unknown";
 
-      const windowStart = new Date(Date.now() - 60 * 60_000).toISOString();
-      const { count } = await supabase
-        .from("api_rate_limits")
-        .select("id", { count: "exact", head: true })
-        .eq("client_key", `csp:${ip}`)
-        .eq("endpoint", "csp-report")
-        .gte("window_start", windowStart);
-      if ((count ?? 0) >= MAX_REPORTS_PER_HOUR) {
+      // At most 200 an hour from one address, counted by the shared counter
+      // under a keyed hash of the address. Until 30/12/2026 this function
+      // wrote the address itself to api_rate_limits, and two requests at the
+      // same moment could both pass. A counter that cannot be read lets the
+      // report through: reports are how a fault in the policy is seen.
+      let allowed = true;
+      try {
+        allowed = await rateLimitHit(
+          supabase,
+          "csp-report",
+          await ipRateKey(
+            req.headers,
+            Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"),
+          ),
+          MAX_REPORTS_PER_HOUR,
+          3600,
+        );
+      } catch {
+        console.error("[csp-report] the rate limit could not be read");
+      }
+      if (!allowed) {
         return new Response(null, { status: 429, headers: corsHeaders });
       }
-
-      await supabase.from("api_rate_limits").insert({
-        client_key: `csp:${ip}`,
-        endpoint: "csp-report",
-        window_start: new Date().toISOString(),
-      });
 
       // Persist to csp_reports (admin-readable, service-role writable), one
       // row per violation. Legacy report-uri posts one {"csp-report": {...}}

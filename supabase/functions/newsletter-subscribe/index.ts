@@ -1,6 +1,10 @@
 import { clientIp as trustedClientIp } from "../_shared/client-ip.ts";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
-import { outboundEmailAllowed } from "../_shared/rate-limit.ts";
+import {
+  ipRateKey,
+  outboundEmailAllowed,
+  rateLimitHit,
+} from "../_shared/rate-limit.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 import { Resend } from "https://esm.sh/resend@2.0.0";
 
@@ -47,8 +51,13 @@ Deno.serve(
           return json({ ok: true, message: "Thanks — you're subscribed." });
         }
 
-        const email = (body.email ?? "").trim().toLowerCase();
-        const source = (body.source ?? "footer").slice(0, 64);
+        // A number or null where text belongs used to throw and answer 500.
+        const email = (typeof body.email === "string" ? body.email : "")
+          .trim()
+          .toLowerCase();
+        const source = (
+          typeof body.source === "string" ? body.source : "footer"
+        ).slice(0, 64);
         const consent = body.consent === true;
 
         if (!email || email.length > 254 || !EMAIL_RE.test(email)) {
@@ -63,33 +72,38 @@ Deno.serve(
           Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
         );
 
-        const ip = trustedClientIp(req.headers) ?? "unknown";
+        // Kept with the sign-up as evidence of consent. Null when the address
+        // is not known: the column is an inet and cannot hold a word, so a
+        // local or preview request used to answer 500 here.
+        const ip = trustedClientIp(req.headers);
         const ua = req.headers.get("user-agent") ?? null;
 
-        // Per-IP rate limit (sliding window via api_rate_limits)
-        const windowStart = new Date(
-          Date.now() - RATE_LIMIT_WINDOW_MIN * 60_000,
-        ).toISOString();
-        const { count: recentCount } = await supabase
-          .from("api_rate_limits")
-          .select("*", { count: "exact", head: true })
-          .eq("client_key", ip)
-          .eq("endpoint", "newsletter-subscribe")
-          .gte("window_start", windowStart);
-
-        if ((recentCount ?? 0) >= RATE_LIMIT_MAX) {
+        // At most five an hour from one address. The key is a keyed hash of
+        // the address: until 30/12/2026 the address itself was written to
+        // api_rate_limits, against the rule in _shared/rate-limit.ts.
+        let allowed = true;
+        try {
+          allowed = await rateLimitHit(
+            supabase,
+            "newsletter-subscribe",
+            await ipRateKey(
+              req.headers,
+              Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"),
+            ),
+            RATE_LIMIT_MAX,
+            RATE_LIMIT_WINDOW_MIN * 60,
+          );
+        } catch {
+          console.error(
+            "newsletter-subscribe: the rate limit could not be read",
+          );
+        }
+        if (!allowed) {
           return json(
             { error: "Too many requests. Please try again later." },
             429,
           );
         }
-
-        await supabase.from("api_rate_limits").insert({
-          client_key: ip,
-          endpoint: "newsletter-subscribe",
-          window_start: new Date().toISOString(),
-          request_count: 1,
-        });
 
         // Write only: the email's unique constraint handles duplicates without reading
         // private subscriber records or changing an existing opt-out. Duplicate and
