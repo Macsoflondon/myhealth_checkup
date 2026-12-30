@@ -1,5 +1,13 @@
 import { clientIp as trustedClientIp } from "../_shared/client-ip.ts";
 import { isActiveAdmin, readAalClaim } from "../_shared/admin-access.ts";
+import {
+  BRAND_SENDER_NAME,
+  RESEND_TEST_SENDER,
+  sendEmail,
+  type SendResult,
+  SUPPORT_ADDRESS,
+  whyNotSent,
+} from "../_shared/email.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";
 
 const corsHeaders = {
@@ -11,6 +19,8 @@ const corsHeaders = {
 
 const TOKEN_TTL_MINUTES = 15;
 const MIN_PASSWORD_LENGTH = 12;
+/** Also what alert_deliveries keeps: it names no address and no token. */
+const RECOVERY_SUBJECT = "Your administrator recovery token";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -66,9 +76,32 @@ const findUserByEmail = async (
 };
 
 /**
+ * One row in alert_deliveries for each attempt to email a token, with what
+ * the email service really answered. Best effort: a failed write is logged
+ * and never changes the answer. It holds no address and no token.
+ */
+const recordDelivery = async (
+  admin: ReturnType<typeof serviceClient>,
+  result: SendResult | null,
+  problem: string | null,
+): Promise<void> => {
+  const { error } = await admin.from("alert_deliveries").insert({
+    alert_type: "admin_recovery",
+    subject: RECOVERY_SUBJECT,
+    outcome: result?.outcome ?? "failed",
+    recipients: result?.accepted ?? 0,
+    sender: result?.sender ?? null,
+    provider_status: result?.status ?? null,
+    error: problem?.slice(0, 500) ?? null,
+  });
+  if (error)
+    console.error("admin-recovery: the delivery could not be recorded");
+};
+
+/**
  * ISSUE — an already-signed-in admin (AAL2) mints a short-lived, single-use
- * recovery token for another existing admin account. Returned exactly once so
- * it can be handed over out of band.
+ * recovery token for another existing admin account. The token leaves only
+ * by email to that account's address: the issuing admin never sees it.
  */
 const handleIssue = async (req: Request, body: Record<string, unknown>) => {
   const authHeader = req.headers.get("Authorization") ?? "";
@@ -110,22 +143,27 @@ const handleIssue = async (req: Request, body: Record<string, unknown>) => {
     return json({ error: "Target account is not an active admin" }, 403);
   }
 
+  // Checked before a token exists: without the key no email can leave.
+  const resendKey = Deno.env.get("RESEND_API_KEY");
+  if (!resendKey) {
+    const error =
+      "The recovery email was not sent, so no token was issued: RESEND_API_KEY is not set.";
+    await recordDelivery(admin, null, error);
+    return json({ error }, 503);
+  }
+
   const token = generateToken();
+  const tokenHash = await sha256Hex(token);
   const expiresAt = new Date(
     Date.now() + TOKEN_TTL_MINUTES * 60_000,
   ).toISOString();
 
-  // Invalidate any outstanding tokens for this account before minting a new one.
-  await admin
-    .from("admin_recovery_tokens")
-    .update({ used_at: new Date().toISOString() })
-    .eq("target_user_id", target.id)
-    .is("used_at", null);
-
+  // A token the account already holds stays valid until this one has left:
+  // a refused email must not cost the admin the token that did arrive.
   const { error: insertErr } = await admin
     .from("admin_recovery_tokens")
     .insert({
-      token_hash: await sha256Hex(token),
+      token_hash: tokenHash,
       target_user_id: target.id,
       target_email: target.email,
       issued_by: caller.id,
@@ -134,42 +172,54 @@ const handleIssue = async (req: Request, body: Record<string, unknown>) => {
   if (insertErr) throw insertErr;
 
   // Deliver the token ONLY to the target account's registered email address,
-  // so the issuing admin never sees it and cannot take over the account.
-  const resendKey = Deno.env.get("RESEND_API_KEY");
-  if (!resendKey) {
-    await admin
-      .from("admin_recovery_tokens")
-      .update({ used_at: new Date().toISOString() })
-      .eq("token_hash", await sha256Hex(token));
-    return json({ error: "Recovery email is not configured" }, 503);
-  }
-  const mailRes = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${resendKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      from: "YourHealth Checkup <support@myhealthcheckup.co.uk>",
+  // so the issuing admin never sees it and cannot take over the account. The
+  // shared sender gives each request a time limit, tries a busy service once
+  // more and reports what the email service really answered.
+  const result = await sendEmail(
+    {
       to: [target.email],
-      subject: "Your administrator recovery token",
-      text: `A recovery token was requested for your administrator account.\n\nToken: ${token}\n\nIt expires in ${TOKEN_TTL_MINUTES} minutes and can be used once at https://myhealthcheckup.co.uk/admin/recovery.\n\nIf you did not expect this, contact the other administrators immediately.`,
-    }),
-  });
-  if (!mailRes.ok) {
-    console.error("admin-recovery: email send failed", mailRes.status);
-    await admin
+      subject: RECOVERY_SUBJECT,
+      text: `Another administrator asked for a recovery token for your YourHealth Checkup admin account.\n\nToken: ${token}\n\nIt works once, for ${TOKEN_TTL_MINUTES} minutes, at https://myhealthcheckup.co.uk/admin/recovery. It resets your password and removes your two-step devices.\n\nIf you did not expect this email, tell the other administrators now.`,
+    },
+    { apiKey: resendKey, from: SUPPORT_ADDRESS, fromName: BRAND_SENDER_NAME },
+  );
+  await recordDelivery(admin, result, result.error);
+
+  if (result.outcome !== "sent") {
+    // Nobody received this token, so it must never work.
+    const { error: burnErr } = await admin
       .from("admin_recovery_tokens")
       .update({ used_at: new Date().toISOString() })
-      .eq("token_hash", await sha256Hex(token));
-    return json({ error: "Could not send the recovery email" }, 502);
+      .eq("token_hash", tokenHash);
+    if (burnErr)
+      console.error("admin-recovery: the unsent token could not be cancelled");
+    console.error("admin-recovery: the recovery email was not sent");
+    return json(
+      {
+        error: `The recovery email was not sent, so no token was issued: ${whyNotSent(result)}.`,
+      },
+      502,
+    );
   }
+
+  // The new token has left. Only it may work from now on.
+  const { error: retireErr } = await admin
+    .from("admin_recovery_tokens")
+    .update({ used_at: new Date().toISOString() })
+    .eq("target_user_id", target.id)
+    .is("used_at", null)
+    .neq("token_hash", tokenHash);
+  if (retireErr)
+    console.error("admin-recovery: an earlier token could not be retired");
 
   return json({
     success: true,
     delivered: true,
     expiresAt,
     expiresInMinutes: TOKEN_TTL_MINUTES,
+    // True while Resend has no verified domain: the email then arrives only
+    // at the address that owns the Resend account.
+    from_test_address: result.sender === RESEND_TEST_SENDER,
   });
 };
 
