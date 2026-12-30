@@ -45,6 +45,36 @@ describe("GitHub workflows", () => {
     expect(missing).toEqual([]);
   });
 
+  it("sets up one supported Node version, and 22 at the lowest", () => {
+    // Under 20 the Supabase client throws at start: it needs the WebSocket
+    // that Node has built in from version 22.
+    const versions = workflows.flatMap(({ file, code }) =>
+      [...code.matchAll(/node-version:\s*"?([^"\s}]+)"?/g)].map(
+        (match) => `${file}: ${match[1]}`,
+      ),
+    );
+    expect(versions.length).toBeGreaterThan(5);
+    expect(versions.filter((entry) => !entry.endsWith(": 22"))).toEqual([]);
+    const without = workflows
+      .filter(({ code }) => /setup-bun/.test(code))
+      .filter(({ code }) => !/setup-node/.test(code))
+      .map(({ file }) => file);
+    expect(without).toEqual([]);
+  });
+
+  it("no step hides its own failure", () => {
+    // `test -f x || ls` passes whatever is there. Writing a report file for a
+    // later upload is the one allowed use: the check itself is another step.
+    const hidden = workflows.flatMap(({ file, code }) =>
+      code
+        .split("\n")
+        .filter((line) => /\|\| *(?:ls|echo|true|:)\b/.test(line))
+        .filter((line) => !/=\$\(|bun audit --json/.test(line))
+        .map((line) => `${file}: ${line.trim()}`),
+    );
+    expect(hidden).toEqual([]);
+  });
+
   it("builds main as well as each pull request", () => {
     const build = workflows.find(({ file }) => file === "build-check.yml")!;
     expect(build.code).toMatch(/^ {2}pull_request:/m);
