@@ -60,7 +60,7 @@ const articleJsonLd = {
   author: { "@type": "Organization", name: "YourHealth Checkup" },
   publisher: {
     "@type": "Organization",
-    name: "MYHEALTHCHECKUP LTD",
+    name: "YOURHEALTH CHECKUP LTD",
     url: BASE_URL,
   },
 };

@@ -311,7 +311,7 @@ const ComplaintsPage: React.FC = () => {
                         htmlFor="consent"
                         className="text-sm leading-snug font-normal"
                       >
-                        I consent to MYHEALTHCHECKUP LTD processing the
+                        I consent to YOURHEALTH CHECKUP LTD processing the
                         information above for the sole purpose of responding to
                         my submission, in line with the UK GDPR and the Data
                         Protection Act 2018.
@@ -452,7 +452,7 @@ const ComplaintsPage: React.FC = () => {
                     </a>
                   </p>
                   <p>
-                    MYHEALTHCHECKUP LTD · Company No. 16589056 · Clapham, SW
+                    YOURHEALTH CHECKUP LTD · Company No. 16589056 · Clapham, SW
                     London, UK
                   </p>
                 </CardContent>

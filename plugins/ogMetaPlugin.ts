@@ -284,7 +284,7 @@ const routeMetadata: Record<string, RouteMeta> = {
   "/modern-slavery": {
     title: "Modern Slavery Statement | YourHealth Checkup",
     description:
-      "MYHEALTHCHECKUP LTD modern slavery and human trafficking statement as required under the Modern Slavery Act 2015.",
+      "YOURHEALTH CHECKUP LTD modern slavery and human trafficking statement as required under the Modern Slavery Act 2015.",
     url: `${BASE_URL}/modern-slavery`,
   },
   "/dashboard": {

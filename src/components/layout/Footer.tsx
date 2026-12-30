@@ -151,7 +151,7 @@ const StayInformedSection = () => {
           {/* Copyright + Medical Disclaimer — pushed to bottom of column */}
           <div className="mt-6 sm:mt-auto w-full space-y-2 px-1">
             <p className="text-xs text-white/78 leading-snug text-center break-words">
-              © 2026 MYHEALTHCHECKUP LTD. Registered in England &amp; Wales,
+              © 2026 YOURHEALTH CHECKUP LTD. Registered in England &amp; Wales,
               Company No. 16589056. All rights reserved.
             </p>
           </div>

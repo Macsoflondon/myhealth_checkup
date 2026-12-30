@@ -194,7 +194,7 @@ export const buildArticleHead = ({
           author: { "@type": "Organization", name: "YourHealth Checkup" },
           publisher: {
             "@type": "Organization",
-            name: "MYHEALTHCHECKUP LTD",
+            name: "YOURHEALTH CHECKUP LTD",
             url: SITE_URL,
           },
         }),
@@ -240,7 +240,7 @@ export const buildCollectionHead = ({
           breadcrumb: { "@id": `${url}#breadcrumb` },
           provider: {
             "@type": "Organization",
-            name: "MYHEALTHCHECKUP LTD",
+            name: "YOURHEALTH CHECKUP LTD",
             url: SITE_URL,
           },
         }),

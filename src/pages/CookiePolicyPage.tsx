@@ -23,7 +23,7 @@ const CookiePolicyPage = () => {
       <main className="flex-grow bg-white">
         <PageBanner
           title="Cookie policy"
-          subtitle="This Cookie policy explains how MYHEALTHCHECKUP LTD uses cookies and similar technologies."
+          subtitle="This Cookie policy explains how YOURHEALTH CHECKUP LTD uses cookies and similar technologies."
         />
 
         <div className="container mx-auto px-4 py-12">
@@ -34,7 +34,7 @@ const CookiePolicyPage = () => {
               </p>
               <div className="bg-blue-50 p-4 rounded-lg mt-4 text-left max-w-md mx-auto">
                 <p className="text-sm text-brand-navy">
-                  <strong>Company:</strong> MYHEALTHCHECKUP LTD (trading as
+                  <strong>Company:</strong> YOURHEALTH CHECKUP LTD (trading as
                   YourHealth Checkup)
                   <br />
                   <strong>Company Registration Number:</strong> 16589056

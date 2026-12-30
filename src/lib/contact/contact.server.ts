@@ -70,7 +70,7 @@ export async function deliverContactMessage(
       <p>We aim to respond within two business days. YourHealth Checkup is an
          independent comparison platform and does not provide medical care or
          clinical advice.</p>
-      <p>— MYHEALTHCHECKUP LTD</p>
+      <p>— YOURHEALTH CHECKUP LTD</p>
     `,
   });
 }

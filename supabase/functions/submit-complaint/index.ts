@@ -196,7 +196,7 @@ Deno.serve(async (req: Request) => {
            Competition and Markets Authority (CMA), the Advertising Standards
            Authority (ASA), or the Information Commissioner's Office (ICO)
            where applicable.</p>
-        <p>— Compliance Team, MYHEALTHCHECKUP LTD (Company No. 16589056)</p>
+        <p>— Compliance Team, YOURHEALTH CHECKUP LTD (Company No. 16589056)</p>
       `,
     });
 

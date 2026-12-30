@@ -1,7 +1,7 @@
 1. Stage 2 Data Protection Impact Assessment (DPIA)
 
 Reference: DPIA-MHC-2026-STAGE2  
-Controller: MYHEALTHCHECKUP LTD (ICO: ZC202547, Company No: 16589056)  
+Controller: YOURHEALTH CHECKUP LTD (ICO: ZC202547, Company No: 16589056)  
 Lead Reviewer: Nathanial Smith (Founder / Caldicott & Privacy Lead)  
 Status: Approved by Nathanial Smith on 29/11/2026 (owner sign-off in chat). Technical claims still require verification before activation.  
 

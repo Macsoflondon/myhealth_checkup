@@ -67,7 +67,7 @@ export const Route = createFileRoute("/guides/$slug")({
           author: { "@type": "Organization", name: "YourHealth Checkup" },
           publisher: {
             "@type": "Organization",
-            name: "MYHEALTHCHECKUP LTD",
+            name: "YOURHEALTH CHECKUP LTD",
             url: SITE_URL,
           },
         }),

@@ -3,7 +3,7 @@
 **Scope:** YourHealth Checkup web application (this repository) and its Lovable
 Cloud / Supabase backend, accessed by admins and end-users over HTTPS.
 
-**Boundary owner:** MYHEALTHCHECKUP LTD.
+**Boundary owner:** YOURHEALTH CHECKUP LTD.
 
 **Hosting:** Lovable Cloud (Cloudflare Pages frontend, Supabase EU PostgreSQL +
 Edge Functions backend, Resend for transactional email, Lovable AI Gateway for

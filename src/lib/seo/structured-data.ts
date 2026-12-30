@@ -12,7 +12,7 @@ import { countLabel } from "@/lib/count-label";
 export const SITE_URL = "https://myhealthcheckup.co.uk";
 export const ORGANISATION = {
   "@type": "Organization",
-  name: "MYHEALTHCHECKUP LTD",
+  name: "YOURHEALTH CHECKUP LTD",
   url: SITE_URL,
 } as const;
 

@@ -423,5 +423,8 @@ Part 5 (12/12/2026), after the owner switched off public sign-up and the GitHub 
 
 ## Brand renamed to YourHealth Checkup (30/12/2026)
 
-- [x] Site copy, page titles, share picture, footer, emails, assistant and test finder instructions, public data feeds, documents and saved rules use "YourHealth Checkup". The registered company, web address, email addresses, social handles, robot names and tracking tags keep their spelling.
+- [x] Site copy, page titles, share picture, footer, emails, assistant and test finder instructions, public data feeds, documents and saved rules use "YourHealth Checkup". The web address, email addresses, social handles, robot names and tracking tags keep their spelling.
 - [ ] The welcome email sent by `landing-signup` still uses the old name: it is deployed outside this repository, so the owner updates it there. Its copy under `docs/edge-functions-outside-repo` stays as deployed until then.
+- [x] Registered company name changed to YOURHEALTH CHECKUP LTD in the code and documents.
+- [x] Owner confirmed the exact registered spelling.
+- [ ] Owner publishes once Companies House shows the new name.

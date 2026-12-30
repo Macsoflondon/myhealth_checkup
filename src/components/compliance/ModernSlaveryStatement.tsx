@@ -11,7 +11,7 @@ const ModernSlaveryStatement = () => {
 
       <div className="bg-blue-50 p-4 rounded-lg mb-6">
         <p className="text-sm text-brand-navy">
-          <strong>Company:</strong> MYHEALTHCHECKUP LTD
+          <strong>Company:</strong> YOURHEALTH CHECKUP LTD
         </p>
       </div>
 
@@ -21,9 +21,9 @@ const ModernSlaveryStatement = () => {
           Our Commitment
         </h2>
         <p className="text-brand-navy leading-relaxed">
-          MYHEALTHCHECKUP LTD is committed to preventing modern slavery, human
-          trafficking, and unethical practices within our operations and supply
-          chains.
+          YOURHEALTH CHECKUP LTD is committed to preventing modern slavery,
+          human trafficking, and unethical practices within our operations and
+          supply chains.
         </p>
       </Card>
 

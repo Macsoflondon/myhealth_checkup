@@ -153,7 +153,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         // a sitewide default would emit a second title and description on every
         // page. Each route supplies its own via buildRouteHead().
 
-        { name: "author", content: "MYHEALTHCHECKUP LTD" },
+        { name: "author", content: "YOURHEALTH CHECKUP LTD" },
         { name: "robots", content: "index, follow" },
         {
           name: "google-site-verification",

@@ -165,7 +165,7 @@ const ContactPage = () => {
             mainEntity: {
               "@type": "Organization",
               name: "YourHealth Checkup",
-              legalName: "MYHEALTHCHECKUP LTD",
+              legalName: "YOURHEALTH CHECKUP LTD",
               email: "support@myhealthcheckup.co.uk",
               address: {
                 "@type": "PostalAddress",
@@ -436,7 +436,7 @@ const ContactPage = () => {
                 </CardHeader>
                 <CardContent>
                   <address className="not-italic">
-                    <p className="font-medium">MYHEALTHCHECKUP LTD</p>
+                    <p className="font-medium">YOURHEALTH CHECKUP LTD</p>
                     <p>2/369 Clapham Road</p>
                     <p>SW London, SW9 9BT</p>
                     <p>United Kingdom</p>

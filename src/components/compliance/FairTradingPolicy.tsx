@@ -17,7 +17,8 @@ const FairTradingPolicy = () => {
         </div>
         <div className="mt-4 p-4 bg-muted/50 rounded-lg">
           <p className="text-sm">
-            <strong>Company:</strong> MYHEALTHCHECKUP LTD (Company No. 16589056)
+            <strong>Company:</strong> YOURHEALTH CHECKUP LTD (Company No.
+            16589056)
           </p>
           <p className="text-sm">
             <strong>Trading Name:</strong> YourHealth Checkup
@@ -142,11 +143,11 @@ const FairTradingPolicy = () => {
               >
                 support@myhealthcheckup.co.uk
               </a>{" "}
-              or write to Compliance Department, MYHEALTHCHECKUP LTD, Clapham,
-              London, United Kingdom. Complaints are acknowledged within 10
-              working days and investigated thoroughly. If unresolved, consumers
-              may refer the matter to the Competition and Markets Authority
-              (CMA) or Trading Standards.
+              or write to Compliance Department, YOURHEALTH CHECKUP LTD,
+              Clapham, London, United Kingdom. Complaints are acknowledged
+              within 10 working days and investigated thoroughly. If unresolved,
+              consumers may refer the matter to the Competition and Markets
+              Authority (CMA) or Trading Standards.
             </p>
           </CardContent>
         </Card>
