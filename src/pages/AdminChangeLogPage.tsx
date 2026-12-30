@@ -33,7 +33,7 @@ export default function AdminChangeLogPage() {
   const [resourceType, setResourceType] = useState<string>("all");
 
   const listQuery = useQuery({
-    queryKey: ["admin-change-log", days],
+    queryKey: ["control", "admin-change-log", days],
     queryFn: () => fetchActivity(Number(days)),
     refetchInterval: 60_000,
   });

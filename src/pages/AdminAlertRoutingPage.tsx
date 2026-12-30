@@ -183,7 +183,7 @@ const AdminAlertRoutingPage = () => {
     } finally {
       setTestingId(null);
       await queryClient.invalidateQueries({
-        queryKey: ["admin", "alert-deliveries"],
+        queryKey: ["control", "alert-deliveries"],
       });
     }
   };

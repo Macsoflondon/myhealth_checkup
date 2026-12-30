@@ -185,7 +185,7 @@ function Totals() {
   const sync = usePriceSyncStatus();
   const providerIds = sync.data?.map((row) => row.provider_id) ?? [];
   const biomarkers = useQuery({
-    queryKey: ["biomarker-audit", providerIds],
+    queryKey: ["control", "biomarker-audit", providerIds],
     queryFn: () => fetchBiomarkerAudit(providerIds),
     enabled: providerIds.length > 0,
   });

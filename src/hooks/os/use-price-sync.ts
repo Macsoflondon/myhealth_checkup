@@ -6,7 +6,8 @@ import {
 } from "@/api/supabase/priceSync.api";
 import { describeSyncRequest } from "@/lib/admin/price-sync-message";
 
-const STATUS_KEY = ["price-sync-status"] as const;
+// Under "control", so an action elsewhere in Crux Control reads it again.
+const STATUS_KEY = ["control", "price-sync-status"] as const;
 
 /** Every provider's last and next sync. Polls faster while a sync is queued. */
 export function usePriceSyncStatus() {

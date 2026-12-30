@@ -134,11 +134,13 @@ describe("AdminAlertRoutingPage", () => {
   it("says so when the list of alert emails cannot be read", async () => {
     recent.mockResolvedValue({ data: null, error: new Error("denied") });
     show();
-    await waitFor(() =>
-      expect(
-        screen.getByText("The list of alert emails could not be loaded."),
-      ).toBeTruthy(),
-    );
+    // The reason is shown, and the read can be tried again.
+    expect(
+      await screen.findByText(
+        /The list of alert emails could not be loaded\. denied/,
+      ),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
   });
 });
 
