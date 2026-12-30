@@ -1,4 +1,5 @@
 import { PROVIDER_LOGO_ASSETS } from "@/constants/providerLogoAssets";
+import medichecksLogo from "@/assets/providers/logos/provider-medichecks-new-v3.webp?no-inline";
 // Provider-specific configuration for test detail pages
 // This file contains all the unique content for each provider
 
@@ -40,7 +41,7 @@ const providerConfigs: Record<string, ProviderConfig> = {
   medichecks: {
     id: "medichecks",
     name: "Medichecks",
-    logo: "/lovable-uploads/provider-medichecks-new-v3.webp",
+    logo: medichecksLogo,
     badgeText: "Medichecks Blood Test",
     features: [
       {
