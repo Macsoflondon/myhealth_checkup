@@ -3,6 +3,7 @@ import {
   assertExists,
   assertMatch,
 } from "https://deno.land/std@0.224.0/assert/mod.ts";
+import { liveTest } from "../_shared/testing/live-test.ts";
 
 // The function is retired (2026-12-12). verify_jwt stays on, so the gateway
 // answers 401 without a valid token and the stub answers 410 with one.
@@ -28,22 +29,30 @@ const post = (body: unknown) =>
     body: JSON.stringify(body),
   });
 
-Deno.test("send-test-notification: OPTIONS returns CORS headers", async () => {
-  const res = await fetch(FUNCTION_URL, { method: "OPTIONS" });
-  assertEquals(res.status, 200);
-  assertEquals(res.headers.get("access-control-allow-origin"), "*");
-  assertExists(res.headers.get("access-control-allow-headers"));
-  await res.text();
-});
+liveTest(
+  "send-test-notification: OPTIONS returns CORS headers",
+  async () => {
+    const res = await fetch(FUNCTION_URL, { method: "OPTIONS" });
+    assertEquals(res.status, 200);
+    assertEquals(res.headers.get("access-control-allow-origin"), "*");
+    assertExists(res.headers.get("access-control-allow-headers"));
+    await res.text();
+  },
+  [],
+);
 
-Deno.test("send-test-notification: POST answers 410 Retired", async () => {
-  const res = await post({ type: "email", notificationType: "test_results" });
-  assertEquals(res.status, 410);
-  assertMatch(res.headers.get("content-type") || "", /application\/json/);
-  assertEquals(await res.json(), { error: RETIRED_MESSAGE });
-});
+liveTest(
+  "send-test-notification: POST answers 410 Retired",
+  async () => {
+    const res = await post({ type: "email", notificationType: "test_results" });
+    assertEquals(res.status, 410);
+    assertMatch(res.headers.get("content-type") || "", /application\/json/);
+    assertEquals(await res.json(), { error: RETIRED_MESSAGE });
+  },
+  [],
+);
 
-Deno.test(
+liveTest(
   "send-test-notification: 410 response carries CORS headers",
   async () => {
     const res = await post({ type: "sms", notificationType: "price_drop" });
@@ -51,15 +60,20 @@ Deno.test(
     assertEquals(res.headers.get("access-control-allow-origin"), "*");
     await res.text();
   },
+  [],
 );
 
-Deno.test("send-test-notification: GET also answers 410", async () => {
-  const res = await fetch(FUNCTION_URL, {
-    headers: {
-      apikey: SUPABASE_ANON_KEY,
-      Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-    },
-  });
-  assertEquals(res.status, 410);
-  assertEquals(await res.json(), { error: RETIRED_MESSAGE });
-});
+liveTest(
+  "send-test-notification: GET also answers 410",
+  async () => {
+    const res = await fetch(FUNCTION_URL, {
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+      },
+    });
+    assertEquals(res.status, 410);
+    assertEquals(await res.json(), { error: RETIRED_MESSAGE });
+  },
+  [],
+);

@@ -1,8 +1,10 @@
 // Contract tests for the public comparison API and its MCP server.
-// Run against the deployed function (or a local one via PUBLIC_API_BASE):
-//   deno test --allow-net --allow-env supabase/functions/public-api/index.test.ts
+// They call the deployed function (or a local one via PUBLIC_API_BASE), so
+// they run only when asked for:
+//   MHC_LIVE_FUNCTION_TESTS=1 deno test --allow-net --allow-env supabase/functions/public-api/index.test.ts
 
 import { assert, assertEquals } from "jsr:@std/assert@1";
+import { liveTest } from "../_shared/testing/live-test.ts";
 
 const BASE =
   Deno.env.get("PUBLIC_API_BASE") ??
@@ -28,7 +30,7 @@ async function rpc(body: unknown) {
   };
 }
 
-Deno.test(
+liveTest(
   "index reports coverage and every response carries meta",
   async () => {
     const { status, body, headers } = await get("/");
@@ -40,9 +42,10 @@ Deno.test(
     assert(body.meta.disclaimer.includes("not a medical provider"));
     assertEquals(headers.get("access-control-allow-origin"), "*");
   },
+  [],
 );
 
-Deno.test(
+liveTest(
   "tests are ordered by total expected cost and exclude add-ons by default",
   async () => {
     const { body } = await get("/tests.json?limit=20");
@@ -58,9 +61,10 @@ Deno.test(
       body.results.every((r: { is_addon: boolean }) => r.is_addon === false),
     );
   },
+  [],
 );
 
-Deno.test(
+liveTest(
   "every listed test carries the mandatory transparency fields",
   async () => {
     const { body } = await get("/tests.json?limit=50");
@@ -74,9 +78,10 @@ Deno.test(
       assert(typeof t.last_checked_at === "string", "last checked");
     }
   },
+  [],
 );
 
-Deno.test(
+liveTest(
   "compare_biomarker resolves a shared abbreviation and lists alternatives",
   async () => {
     const { body } = await get("/compare/biomarker.json?biomarker=b12");
@@ -84,60 +89,70 @@ Deno.test(
     assert(body.summary.provider_count >= 2);
     assert(Array.isArray(body.other_possible_matches));
   },
+  [],
 );
 
-Deno.test("unknown biomarker returns 404 with a JSON error", async () => {
-  const { status, body } = await get(
-    "/compare/biomarker.json?biomarker=zzzzzz",
-  );
-  assertEquals(status, 404);
-  assertEquals(body.error.code, "biomarker_not_found");
-});
+liveTest(
+  "unknown biomarker returns 404 with a JSON error",
+  async () => {
+    const { status, body } = await get(
+      "/compare/biomarker.json?biomarker=zzzzzz",
+    );
+    assertEquals(status, 404);
+    assertEquals(body.error.code, "biomarker_not_found");
+  },
+  [],
+);
 
-Deno.test("MCP handshake, tool list and a tool call", async () => {
-  const init = await rpc({
-    jsonrpc: "2.0",
-    id: 1,
-    method: "initialize",
-    params: {
-      protocolVersion: "2025-06-18",
-      capabilities: {},
-      clientInfo: { name: "test", version: "1" },
-    },
-  });
-  assertEquals(init.body.result.protocolVersion, "2025-06-18");
+liveTest(
+  "MCP handshake, tool list and a tool call",
+  async () => {
+    const init = await rpc({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: {
+        protocolVersion: "2025-06-18",
+        capabilities: {},
+        clientInfo: { name: "test", version: "1" },
+      },
+    });
+    assertEquals(init.body.result.protocolVersion, "2025-06-18");
 
-  const note = await rpc({
-    jsonrpc: "2.0",
-    method: "notifications/initialized",
-  });
-  assertEquals(note.status, 202);
+    const note = await rpc({
+      jsonrpc: "2.0",
+      method: "notifications/initialized",
+    });
+    assertEquals(note.status, 202);
 
-  const list = await rpc({ jsonrpc: "2.0", id: 2, method: "tools/list" });
-  const names = list.body.result.tools.map((t: { name: string }) => t.name);
-  assert(names.includes("compare_biomarker"));
-  assert(names.includes("find_tests_by_biomarkers"));
+    const list = await rpc({ jsonrpc: "2.0", id: 2, method: "tools/list" });
+    const names = list.body.result.tools.map((t: { name: string }) => t.name);
+    assert(names.includes("compare_biomarker"));
+    assert(names.includes("find_tests_by_biomarkers"));
 
-  const call = await rpc({
-    jsonrpc: "2.0",
-    id: 3,
-    method: "tools/call",
-    params: { name: "compare_tests", arguments: { q: "vitamin d" } },
-  });
-  assertEquals(call.body.result.isError, false);
-  assert(call.body.result.structuredContent.provider_count >= 1);
-});
+    const call = await rpc({
+      jsonrpc: "2.0",
+      id: 3,
+      method: "tools/call",
+      params: { name: "compare_tests", arguments: { q: "vitamin d" } },
+    });
+    assertEquals(call.body.result.isError, false);
+    assert(call.body.result.structuredContent.provider_count >= 1);
+  },
+  [],
+);
 
-Deno.test(
+liveTest(
   "shared abbreviations resolve to the most widely offered biomarker",
   async () => {
     const { body } = await get("/compare/biomarker.json?biomarker=hdl");
     assertEquals(body.biomarker.name, "HDL Cholesterol");
     assert(body.summary.provider_count >= 5);
   },
+  [],
 );
 
-Deno.test(
+liveTest(
   "equivalent biomarker rows are folded together (HbA1c includes Clinilabs)",
   async () => {
     const { body } = await get(
@@ -148,9 +163,10 @@ Deno.test(
     );
     assert(ids.includes("clinilabs"), `providers: ${ids.join(", ")}`);
   },
+  [],
 );
 
-Deno.test(
+liveTest(
   "cheapest picks never use a stale price when a fresh one exists",
   async () => {
     for (const b of ["psa", "b12", "ferritin", "tsh"]) {
@@ -167,9 +183,10 @@ Deno.test(
       }
     }
   },
+  [],
 );
 
-Deno.test(
+liveTest(
   "clinic-only tests with a published collection fee include it in the total",
   async () => {
     const { body } = await get(
@@ -185,52 +202,70 @@ Deno.test(
           r.price.price_gbp + r.price.collection_fee_gbp,
       );
   },
+  [],
 );
 
-Deno.test("non-test rows are excluded", async () => {
-  const { body } = await get("/tests.json?search=collection%20method");
-  assertEquals(body.total, 0);
-});
+liveTest(
+  "non-test rows are excluded",
+  async () => {
+    const { body } = await get("/tests.json?search=collection%20method");
+    assertEquals(body.total, 0);
+  },
+  [],
+);
 
-Deno.test(
+liveTest(
   "paging past the end returns an empty page, not an error",
   async () => {
     const { status, body } = await get("/tests.json?offset=5000&limit=5");
     assertEquals(status, 200);
     assertEquals(body.results.length, 0);
   },
+  [],
 );
 
-Deno.test("unusable filters are rejected with 400 and carry meta", async () => {
-  for (const q of [
-    "provider=*",
-    "collection=nurse",
-    "sort=cheapest",
-    "search=%25",
-  ]) {
-    const { status, body } = await get(`/tests.json?${q}`);
-    assertEquals(status, 400, q);
-    assert(body.meta?.disclaimer, q);
-  }
-});
+liveTest(
+  "unusable filters are rejected with 400 and carry meta",
+  async () => {
+    for (const q of [
+      "provider=*",
+      "collection=nurse",
+      "sort=cheapest",
+      "search=%25",
+    ]) {
+      const { status, body } = await get(`/tests.json?${q}`);
+      assertEquals(status, 400, q);
+      assert(body.meta?.disclaimer, q);
+    }
+  },
+  [],
+);
 
-Deno.test("malformed MCP messages get JSON-RPC errors", async () => {
-  for (const bad of [null, [null], 5]) {
-    const res = await rpc(bad);
-    const reply = Array.isArray(res.body) ? res.body[0] : res.body;
-    assertEquals(reply.error.code, -32600);
-  }
-  const missing = await rpc({
-    jsonrpc: "2.0",
-    id: 9,
-    method: "tools/call",
-    params: { name: "get_test", arguments: {} },
-  });
-  assertEquals(missing.body.result.isError, true);
-});
+liveTest(
+  "malformed MCP messages get JSON-RPC errors",
+  async () => {
+    for (const bad of [null, [null], 5]) {
+      const res = await rpc(bad);
+      const reply = Array.isArray(res.body) ? res.body[0] : res.body;
+      assertEquals(reply.error.code, -32600);
+    }
+    const missing = await rpc({
+      jsonrpc: "2.0",
+      id: 9,
+      method: "tools/call",
+      params: { name: "get_test", arguments: {} },
+    });
+    assertEquals(missing.body.result.isError, true);
+  },
+  [],
+);
 
-Deno.test("write methods are refused", async () => {
-  const res = await fetch(`${BASE}/tests.json`, { method: "POST" });
-  await res.body?.cancel();
-  assertEquals(res.status, 405);
-});
+liveTest(
+  "write methods are refused",
+  async () => {
+    const res = await fetch(`${BASE}/tests.json`, { method: "POST" });
+    await res.body?.cancel();
+    assertEquals(res.status, 405);
+  },
+  [],
+);
