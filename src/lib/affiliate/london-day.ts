@@ -23,14 +23,27 @@ function londonOffsetMs(at: Date): number {
   return asUtc - Math.floor(at.getTime() / 1000) * 1000;
 }
 
-/** Midnight in Europe/London on the given YYYY-MM-DD date, as a UTC instant. */
-export function londonDayStart(isoDate: string): Date {
+/**
+ * A clock time in Europe/London on the given YYYY-MM-DD date, as a UTC
+ * instant. With no time it is midnight.
+ */
+export function londonTime(
+  isoDate: string,
+  hours = 0,
+  minutes = 0,
+  seconds = 0,
+): Date {
   const [y, m, d] = isoDate.split("-").map(Number);
-  const guess = Date.UTC(y, m - 1, d);
+  const guess = Date.UTC(y, m - 1, d, hours, minutes, seconds);
   // Two passes settle the offset across a clock change.
   let t = guess - londonOffsetMs(new Date(guess));
   t = guess - londonOffsetMs(new Date(t));
   return new Date(t);
+}
+
+/** Midnight in Europe/London on the given YYYY-MM-DD date, as a UTC instant. */
+export function londonDayStart(isoDate: string): Date {
+  return londonTime(isoDate);
 }
 
 /** Exclusive upper bound: midnight in Europe/London at the start of the next day. */
