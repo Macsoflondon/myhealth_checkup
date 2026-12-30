@@ -21,6 +21,7 @@ import {
   type ProviderDatasetRow,
 } from "../_shared/scrape/applyProviderRows.ts";
 import { legacyGate } from "../_shared/legacy-gate.ts";
+import { limitedText } from "../_shared/limited-body.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -124,10 +125,13 @@ Deno.serve(async (req) => {
 
     const res = await fetch(
       `https://api.apify.com/v2/datasets/${encodeURIComponent(datasetId)}/items?clean=true&format=json`,
-      { headers: { Authorization: `Bearer ${apifyToken}` } },
+      {
+        headers: { Authorization: `Bearer ${apifyToken}` },
+        signal: AbortSignal.timeout(30_000),
+      },
     );
     if (!res.ok) {
-      const errorBody = await res.text();
+      const errorBody = await limitedText(res);
       const message = `Apify dataset read failed [${res.status}]: ${errorBody.slice(0, 400)}`;
       console.error(`[apify-ingest] ${message}`);
       await supabase.from("scraper_alerts").insert({
@@ -149,7 +153,7 @@ Deno.serve(async (req) => {
       return json({ success: false, error: message }, 502);
     }
 
-    const items = (await res.json()) as ProviderDatasetRow[];
+    const items = JSON.parse(await limitedText(res)) as ProviderDatasetRow[];
     if (!Array.isArray(items))
       return json({ error: "Dataset did not return an array" }, 502);
 

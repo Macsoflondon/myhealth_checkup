@@ -87,3 +87,48 @@ Deno.test(
     }
   },
 );
+
+Deno.test(
+  "a picture over 5 MB is dropped before it is read whole",
+  async () => {
+    const db = {
+      storage: {
+        from: () => ({
+          upload: () => Promise.reject(new Error("must not store")),
+          getPublicUrl: () => ({ data: { publicUrl: "" } }),
+        }),
+      },
+    };
+    const original = globalThis.fetch;
+    let sent = 0;
+    const endless = (headers: Record<string, string>) =>
+      new Response(
+        new ReadableStream({
+          pull(controller) {
+            sent++;
+            controller.enqueue(new Uint8Array(1_000_000));
+          },
+        }),
+        { headers: { "content-type": "image/png", ...headers } },
+      );
+    const copy = (headers: Record<string, string>) => {
+      sent = 0;
+      globalThis.fetch = () => Promise.resolve(endless(headers));
+      return storeListingImage(db, {
+        providerId: "goodbody-clinic",
+        rowId: ROW,
+        sourceUrl: "https://cdn.test/a.png",
+        userAgent: "test",
+      });
+    };
+    try {
+      const tooBig = { problem: "picture empty or over 5 MB" };
+      assertEquals(await copy({ "content-length": "6000000" }), tooBig);
+      assertEquals(sent <= 1, true, "a stated length is refused unread");
+      assertEquals(await copy({}), tooBig);
+      assertEquals(sent <= 8, true, "an unstated one stops at the limit");
+    } finally {
+      globalThis.fetch = original;
+    }
+  },
+);

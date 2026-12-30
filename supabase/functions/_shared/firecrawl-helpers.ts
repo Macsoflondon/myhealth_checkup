@@ -2,6 +2,8 @@
 // Shared Firecrawl helpers for provider scrapers.
 // Uses v2 endpoint with stealth proxy + long timeouts to bypass Cloudflare/anti-bot.
 
+import { limitedText } from "./limited-body.ts";
+
 export interface FirecrawlScrapeOpts {
   formats?: (string | Record<string, unknown>)[];
   onlyMainContent?: boolean;
@@ -14,6 +16,8 @@ const V2 = "https://api.firecrawl.dev/v2";
 
 const RETRY_STATUS = new Set([408, 425, 429, 500, 502, 503, 504, 522, 524]);
 const MAX_ATTEMPTS = 5;
+/** One try. Firecrawl itself is told to give up on a page after 90 s. */
+const ATTEMPT_TIMEOUT_MS = 100_000;
 
 function backoffDelay(
   attempt: number,
@@ -36,7 +40,10 @@ async function fetchWithRetry(
   let lastErr: unknown;
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     try {
-      const res = await fetch(url, init);
+      const res = await fetch(url, {
+        ...init,
+        signal: AbortSignal.timeout(ATTEMPT_TIMEOUT_MS),
+      });
       if (res.ok) return res;
       if (!RETRY_STATUS.has(res.status) || attempt === MAX_ATTEMPTS) return res;
       const delay = backoffDelay(attempt, res.headers.get("retry-after"));
@@ -99,7 +106,7 @@ export async function firecrawlScrape(
     const text = await res.text().catch(() => "");
     throw new Error(`Firecrawl scrape ${res.status}: ${text.slice(0, 200)}`);
   }
-  const json = await res.json();
+  const json = JSON.parse(await limitedText(res));
   if (json?.data && !json.markdown) {
     return { success: json.success, data: json.data, ...json.data };
   }
@@ -129,7 +136,7 @@ export async function firecrawlMap(
     `map ${new URL(url).hostname}`,
   );
   if (!res.ok) throw new Error(`Firecrawl map ${res.status}`);
-  const data = await res.json();
+  const data = JSON.parse(await limitedText(res));
   const rawLinks = data.links ?? data.data?.links ?? [];
   return rawLinks
     .map((l: unknown) =>

@@ -36,6 +36,7 @@ function isBoilerplate(text: string): boolean {
 
 import { resolveScrapedFee } from "./fees.ts";
 import { legacyGate } from "../_shared/legacy-gate.ts";
+import { limitedText } from "../_shared/limited-body.ts";
 export { extractPhlebotomyFee } from "./fees.ts";
 
 interface WooPrices {
@@ -167,12 +168,13 @@ async function fetchWooPage(
       "User-Agent": "MyHealthCheckup/1.0",
       Accept: "application/json",
     },
+    signal: AbortSignal.timeout(20_000),
   });
   if (!res.ok) {
     if (res.status === 400 || res.status === 404) return [];
     throw new Error(`Woo store/products HTTP ${res.status}`);
   }
-  return await res.json();
+  return JSON.parse(await limitedText(res));
 }
 
 Deno.serve(async (req) => {

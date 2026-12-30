@@ -21,6 +21,7 @@ import {
   type ParsedBiomarkers,
 } from "../_shared/scrape/biomarkerParsers.ts";
 import { legacyGate } from "../_shared/legacy-gate.ts";
+import { limitedText } from "../_shared/limited-body.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -97,9 +98,10 @@ async function fetchProductBiomarkers(
     await acquireRateToken(PROVIDER_ID, getProviderRateLimit(PROVIDER_ID));
     const res = await fetch(`${SHOPIFY_BASE}/products/${handle}`, {
       headers: { "User-Agent": "MyHealthCheckup/1.0", Accept: "text/html" },
+      signal: AbortSignal.timeout(20_000),
     });
     if (res.ok) {
-      const parsed = parseClinilabsProductPage(await res.text());
+      const parsed = parseClinilabsProductPage(await limitedText(res));
       if (parsed.biomarkers.length > 0) return { ...parsed, source: "page" };
     } else {
       await res.body?.cancel();
@@ -148,9 +150,10 @@ async function fetchShopifyPage(page: number): Promise<ShopifyProduct[]> {
       "User-Agent": "MyHealthCheckup/1.0",
       Accept: "application/json",
     },
+    signal: AbortSignal.timeout(20_000),
   });
   if (!res.ok) throw new Error(`Shopify products.json HTTP ${res.status}`);
-  const json = await res.json();
+  const json = JSON.parse(await limitedText(res));
   return json.products || [];
 }
 

@@ -8,6 +8,9 @@ import { getErrorMessage, internalErrorResponse } from "../_shared/errors.ts";
 import { hideListedTests } from "./hide.ts";
 import { legacyGate } from "../_shared/legacy-gate.ts";
 
+/** How long one of our own functions may work: the platform ends it then. */
+const FUNCTION_TIMEOUT_MS = 150_000;
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
@@ -144,6 +147,7 @@ Deno.serve(async (req) => {
               Authorization: `Bearer ${serviceKey}`,
             },
             body: JSON.stringify({ replace: true }),
+            signal: AbortSignal.timeout(FUNCTION_TIMEOUT_MS),
           });
           const text = await res.text();
           console.log(

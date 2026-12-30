@@ -15,6 +15,7 @@ import {
   newCounters,
 } from "../_shared/scrape/index.ts";
 import { legacyGate } from "../_shared/legacy-gate.ts";
+import { limitedText } from "../_shared/limited-body.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -430,9 +431,10 @@ async function fetchWithDelay(url: string, delay = 1500): Promise<string> {
       Accept: "text/html,application/xhtml+xml",
       "Accept-Language": "en-GB,en;q=0.9",
     },
+    signal: AbortSignal.timeout(20_000),
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.text();
+  return await limitedText(res);
 }
 
 async function discoverUrlsWithFirecrawl(
@@ -450,9 +452,10 @@ async function discoverUrlsWithFirecrawl(
         search: "product",
         limit: 200,
       }),
+      signal: AbortSignal.timeout(20_000),
     });
     if (!res.ok) return [];
-    const data = await res.json();
+    const data = JSON.parse(await limitedText(res));
     const links: string[] = data.links || [];
     return links.filter(
       (u: string) =>

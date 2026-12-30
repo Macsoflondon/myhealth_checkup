@@ -10,6 +10,22 @@ import { describe, expect, it } from "vitest";
 const FUNCTIONS = join(process.cwd(), "supabase/functions");
 const FOLDERS = [
   "_shared/scrape",
+  "blog-aggregate",
+  // The kept old price functions (_shared/legacy-gate.ts) and their helpers.
+  "lola-health-scraper",
+  "goodbody-scraper",
+  "randox-scraper",
+  "clinilabs-scraper",
+  "london-health-scraper",
+  "medical-diagnosis-scraper",
+  "scrape-london-lab",
+  "medichecks-firecrawl",
+  "apify-scrape-provider",
+  "apify-ingest",
+  "run-all-scrapers",
+  "purge-and-rescrape",
+  "sync-apify-data",
+  "trigger-all-scrapers",
   "randox-kit-images",
   ...readdirSync(FUNCTIONS).filter((name) => name.startsWith("mhc-")),
 ];
@@ -29,19 +45,23 @@ function requests(source: string): string[] {
   });
 }
 
-const found = FOLDERS.flatMap((folder) =>
-  readdirSync(join(FUNCTIONS, folder), { recursive: true, encoding: "utf8" })
-    .filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"))
-    .flatMap((name) => {
-      const file = join(folder, name);
-      // Comments mention fetch() too.
-      const source = readFileSync(join(FUNCTIONS, file), "utf8").replace(
-        /^\s*(?:\/\/|\*).*$/gm,
-        "",
-      );
-      return requests(source).map((text) => ({ file, text }));
-    }),
-);
+const FILES = [
+  "_shared/firecrawl-helpers.ts",
+  ...FOLDERS.flatMap((folder) =>
+    readdirSync(join(FUNCTIONS, folder), { recursive: true, encoding: "utf8" })
+      .filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"))
+      .map((name) => join(folder, name)),
+  ),
+];
+
+const found = FILES.flatMap((file) => {
+  // Comments mention fetch() too.
+  const source = readFileSync(join(FUNCTIONS, file), "utf8").replace(
+    /^\s*(?:\/\/|\*).*$/gm,
+    "",
+  );
+  return requests(source).map((text) => ({ file, text }));
+});
 
 describe("requests the price syncs send", () => {
   it("finds the known ones", () => {
@@ -51,6 +71,10 @@ describe("requests the price syncs send", () => {
       "_shared/scrape/shopify-feed.ts",
       "_shared/scrape/listing-image.ts",
       "mhc-shopify-sync/index.ts",
+      "mhc-edge-sync/index.ts",
+      "blog-aggregate/index.ts",
+      "run-all-scrapers/index.ts",
+      "_shared/firecrawl-helpers.ts",
     ])
       expect(files).toContain(file);
   });

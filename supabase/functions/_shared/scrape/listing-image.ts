@@ -1,6 +1,8 @@
 // Copies a listing's picture into our own storage, so visitors never load it
 // from the provider and it survives a change on the provider's site.
 
+import { limitedBytes } from "../limited-body.ts";
+
 /** Written out so no type package is needed: the part of supabase-js used. */
 interface ImageStore {
   storage: {
@@ -85,8 +87,8 @@ export async function storeListingImage(
       await response.body?.cancel();
       return { problem: "picture type not accepted" };
     }
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    if (bytes.length === 0 || bytes.length > IMAGE_MAX_BYTES)
+    const bytes = await limitedBytes(response, IMAGE_MAX_BYTES);
+    if (!bytes || bytes.length === 0)
       return { problem: "picture empty or over 5 MB" };
     const bucket = db.storage.from(IMAGE_BUCKET);
     const { error } = await bucket.upload(target.path, bytes, {

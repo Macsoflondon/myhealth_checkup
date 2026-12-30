@@ -19,6 +19,7 @@ import {
   newCounters,
 } from "../_shared/scrape/index.ts";
 import { legacyGate } from "../_shared/legacy-gate.ts";
+import { limitedText } from "../_shared/limited-body.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -43,9 +44,11 @@ interface BiomarkerFeedEntry {
 async function loadBiomarkerFeed(): Promise<Map<string, string[]>> {
   const map = new Map<string, string[]>();
   try {
-    const res = await fetch(BIOMARKER_FEED_URL);
+    const res = await fetch(BIOMARKER_FEED_URL, {
+      signal: AbortSignal.timeout(20_000),
+    });
     if (!res.ok) return map;
-    const feed = (await res.json()) as BiomarkerFeedEntry[];
+    const feed = JSON.parse(await limitedText(res)) as BiomarkerFeedEntry[];
     for (const entry of feed) {
       const markers: string[] = [];
       for (const cat of entry.biomarker_categories ?? []) {

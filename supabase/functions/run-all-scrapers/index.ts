@@ -4,6 +4,9 @@ import { Resend } from "https://esm.sh/resend@2.0.0";
 import { getErrorMessage } from "../_shared/errors.ts";
 import { legacyGate } from "../_shared/legacy-gate.ts";
 
+/** How long one of our own functions may work: the platform ends it then. */
+const FUNCTION_TIMEOUT_MS = 150_000;
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
@@ -52,6 +55,7 @@ async function sendSlackNotification(text: string, blocks?: unknown) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(blocks ? { text, blocks } : { text }),
+      signal: AbortSignal.timeout(10_000),
     });
   } catch (err) {
     console.error("Slack notify error:", getErrorMessage(err));
@@ -319,6 +323,7 @@ async function runBatch(
           body: JSON.stringify(
             scraper.apify ? { provider_id: scraper.id } : { replace: true },
           ),
+          signal: AbortSignal.timeout(FUNCTION_TIMEOUT_MS),
         },
       );
 
@@ -380,6 +385,7 @@ async function runBatch(
             Authorization: `Bearer ${supabaseServiceKey}`,
           },
           body: JSON.stringify({}),
+          signal: AbortSignal.timeout(FUNCTION_TIMEOUT_MS),
         },
       );
       console.log(`[${runId}] scrape-popular-tests status: ${popRes.status}`);
@@ -412,6 +418,7 @@ async function runBatch(
             Authorization: `Bearer ${supabaseServiceKey}`,
           },
           body: JSON.stringify({}),
+          signal: AbortSignal.timeout(FUNCTION_TIMEOUT_MS),
         },
       );
       const auditBody = await auditRes.json().catch(() => ({}));

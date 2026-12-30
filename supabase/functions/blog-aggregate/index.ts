@@ -35,6 +35,7 @@ import {
   type SitemapEntry,
 } from "../_shared/blog/sitemap-articles.ts";
 import { repairStoredEntities } from "../_shared/blog/entity-repair.ts";
+import { limitedText } from "../_shared/limited-body.ts";
 
 declare const EdgeRuntime:
   { waitUntil(promise: Promise<unknown>): void } | undefined;
@@ -115,24 +116,20 @@ async function fetchOnce(
   url: string,
   timeoutMs: number,
 ): Promise<string | null> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetch(url, {
       headers: { "User-Agent": USER_AGENT, Accept: "*/*" },
-      signal: controller.signal,
+      signal: AbortSignal.timeout(timeoutMs),
     });
     if (!response.ok) {
       console.warn(`blog-aggregate: HTTP ${response.status} for ${url}`);
       await response.body?.cancel();
       return null;
     }
-    return await response.text();
+    return await limitedText(response);
   } catch (error) {
     console.warn(`blog-aggregate: fetch failed for ${url}: ${String(error)}`);
     return null;
-  } finally {
-    clearTimeout(timer);
   }
 }
 
@@ -687,7 +684,10 @@ async function isServiceRoleToken(
   try {
     const res = await fetch(
       `${supabaseUrl}/auth/v1/admin/users?page=1&per_page=1`,
-      { headers: { apikey: token, Authorization: `Bearer ${token}` } },
+      {
+        headers: { apikey: token, Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(10_000),
+      },
     );
     await res.body?.cancel();
     return res.ok;

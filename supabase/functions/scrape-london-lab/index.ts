@@ -2,6 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";
 import { internalErrorResponse } from "../_shared/errors.ts";
 import { htmlToText } from "../_shared/scrape/html.ts";
 import { legacyGate } from "../_shared/legacy-gate.ts";
+import { limitedText } from "../_shared/limited-body.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -498,11 +499,12 @@ async function fetchWithDelay(
         "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
       "Accept-Language": "en-GB,en;q=0.9",
     },
+    signal: AbortSignal.timeout(20_000),
   });
 
   if (!response.ok)
     throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-  return response.text();
+  return await limitedText(response);
 }
 
 Deno.serve(async (req) => {

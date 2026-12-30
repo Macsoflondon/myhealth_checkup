@@ -22,6 +22,7 @@ import { getErrorMessage, internalErrorResponse } from "../_shared/errors.ts";
 import { parseMedichecksProductPage } from "../_shared/scrape/medichecksProductPage.ts";
 import { htmlToText } from "../_shared/scrape/html.ts";
 import { legacyGate } from "../_shared/legacy-gate.ts";
+import { limitedText } from "../_shared/limited-body.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -203,13 +204,16 @@ async function fetchCatalogue(): Promise<CatalogueRow[]> {
       headers: {
         "User-Agent": "MyHealthCheckupBot/1.0 (+https://myhealthcheckup.co.uk)",
       },
+      signal: AbortSignal.timeout(20_000),
     });
     if (!res.ok) {
       throw new Error(
-        `Medichecks products feed failed [${res.status}]: ${(await res.text()).slice(0, 300)}`,
+        `Medichecks products feed failed [${res.status}]: ${(await limitedText(res)).slice(0, 300)}`,
       );
     }
-    const payload = (await res.json()) as { products?: ShopifyProduct[] };
+    const payload = JSON.parse(await limitedText(res)) as {
+      products?: ShopifyProduct[];
+    };
     const products = Array.isArray(payload.products) ? payload.products : [];
     if (products.length === 0) break;
 
@@ -267,8 +271,11 @@ async function fetchProductPage(url: string): Promise<string | null> {
   let delay = 2000;
   for (let attempt = 0; attempt < 4; attempt++) {
     try {
-      const res = await fetch(url, { headers: { "User-Agent": PAGE_UA } });
-      if (res.ok) return await res.text();
+      const res = await fetch(url, {
+        headers: { "User-Agent": PAGE_UA },
+        signal: AbortSignal.timeout(20_000),
+      });
+      if (res.ok) return await limitedText(res);
       if (res.status !== 429 && res.status < 500) return null;
     } catch {
       /* retry below */

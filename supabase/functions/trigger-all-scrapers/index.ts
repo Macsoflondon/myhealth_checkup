@@ -5,6 +5,9 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";
 import { legacyGate } from "../_shared/legacy-gate.ts";
 
+/** How long one of our own functions may work: the platform ends it then. */
+const FUNCTION_TIMEOUT_MS = 150_000;
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
@@ -72,6 +75,7 @@ Deno.serve(async (req) => {
               "Content-Type": "application/json",
             },
             body: JSON.stringify({}),
+            signal: AbortSignal.timeout(FUNCTION_TIMEOUT_MS),
           });
           const text = await res.text().catch(() => "");
           console.log(

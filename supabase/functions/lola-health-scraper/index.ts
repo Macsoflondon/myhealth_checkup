@@ -125,11 +125,12 @@ async function fetchLolaCollectionProducts(): Promise<any[]> {
         "Mozilla/5.0 (compatible; LovableBot/1.0; +https://lovable.dev)",
       Accept: "application/json,text/plain,*/*",
     },
+    signal: AbortSignal.timeout(20_000),
   });
 
   if (!response.ok)
     throw new Error(`Lola collection fetch failed: ${response.status}`);
-  const data = await response.json();
+  const data = JSON.parse(await limitedText(response));
   return Array.isArray(data?.products) ? data.products : [];
 }
 
@@ -214,6 +215,7 @@ import {
   runInChunks,
 } from "../_shared/firecrawl-helpers.ts";
 import { legacyGate } from "../_shared/legacy-gate.ts";
+import { limitedText } from "../_shared/limited-body.ts";
 
 /**
  * Lola Health is a phlebotomy service: blood panels are collected by a nurse

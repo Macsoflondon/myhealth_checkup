@@ -29,6 +29,7 @@ import {
   parseEdgeProduct,
 } from "../_shared/scrape/edge-source.ts";
 import { turnaroundColumns } from "../_shared/scrape/parseTurnaround.ts";
+import { limitedText } from "../_shared/limited-body.ts";
 
 const PROVIDER_ID = "sports-blood-tests";
 const USER_AGENT =
@@ -120,7 +121,7 @@ Deno.serve(async (req: Request) => {
       await res.body?.cancel();
       throw new Error(`EDGE source HTTP ${res.status}`);
     }
-    return res.text();
+    return await limitedText(res);
   };
 
   try {
