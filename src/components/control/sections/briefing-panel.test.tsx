@@ -133,6 +133,17 @@ describe("BriefingPanel", () => {
     expect(screen.getByText("Rule insight")).toBeInTheDocument();
   });
 
+  it("does not wait for the plugin status to show what is ready", () => {
+    show({ status: undefined, stored: stored("2026-12-29T06:30:00Z") });
+    expect(screen.getByText("Clicks are steady.")).toBeInTheDocument();
+    show({ status: undefined });
+    expect(screen.getByText("Rule insight")).toBeInTheDocument();
+    expect(screen.getByText(/Checking whether a briefing/)).toBeInTheDocument();
+    // It does not say the key is missing before it knows.
+    expect(screen.queryByText(/no working key/)).toBeNull();
+    expect(screen.queryByRole("link", { name: "Open plugins" })).toBeNull();
+  });
+
   it("offers no button without a working key, or when turned off", () => {
     show({ status: status(false) });
     expect(screen.queryByRole("button")).toBeNull();

@@ -46,7 +46,7 @@ import {
   useSavePluginSettings,
   useSecretStatus,
   useSetPluginSecret,
-  useSyncLog,
+  usePluginLastRuns,
   useSyncPlugins,
   useTestPlugin,
 } from "@/hooks/os/useOs";
@@ -273,7 +273,7 @@ function SubHeading({ children }: { children: ReactNode }) {
 export function PluginCard({ plugin }: { plugin: OsPluginDefinition }) {
   const headingId = useId();
   const status = usePluginStatus();
-  const log = useSyncLog();
+  const lastRuns = usePluginLastRuns();
   const snapshots = usePluginSnapshots();
   const test = useTestPlugin();
   const sync = useSyncPlugins();
@@ -285,24 +285,27 @@ export function PluginCard({ plugin }: { plugin: OsPluginDefinition }) {
     ? (statusPlugins.find((p) => p.plugin_id === plugin.id) ?? null)
     : null;
 
-  const logRows = useMemo(
-    () => (log.data ?? []).filter((r) => r.plugin_id === plugin.id),
-    [log.data, plugin.id],
+  // Newest first: one sync and one connection test at most.
+  const runs = useMemo(
+    () =>
+      (lastRuns.data ?? [])
+        .filter((r) => r.plugin_id === plugin.id)
+        .sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at)),
+    [lastRuns.data, plugin.id],
   );
   const snapRows = useMemo(
     () => (snapshots.data ?? []).filter((r) => r.plugin_id === plugin.id),
     [snapshots.data, plugin.id],
   );
   const latestFetch = latestInstant(snapRows.map((r) => r.fetched_at));
-  const lastSync = logRows.find((r) => r.trigger !== "test");
-  const lastTest = logRows.find((r) => r.trigger === "test");
-  const logTruncated = (log.data?.length ?? 0) >= SYNC_LOG_ROWS;
+  const lastSync = runs.find((r) => r.trigger !== "test");
+  const lastTest = runs.find((r) => r.trigger === "test");
 
   const checking =
-    !native && (status.isLoading || log.isLoading || snapshots.isLoading);
+    !native && (status.isLoading || lastRuns.isLoading || snapshots.isLoading);
   const state = checking
     ? null
-    : pluginState(plugin, entry, logRows[0], latestFetch);
+    : pluginState(plugin, entry, runs[0], latestFetch);
 
   const missing =
     entry && entry.enabled
@@ -366,13 +369,11 @@ export function PluginCard({ plugin }: { plugin: OsPluginDefinition }) {
     }
   }
 
-  const noRow = log.isLoading
+  const noRow = lastRuns.isLoading
     ? "Loading"
-    : log.error
+    : lastRuns.error
       ? "The sync log did not load."
-      : logTruncated
-        ? `None in the latest ${SYNC_LOG_ROWS} log entries`
-        : `None in the last ${LOG_RETENTION_DAYS} days`;
+      : `None in the last ${LOG_RETENTION_DAYS} days`;
 
   return (
     <article

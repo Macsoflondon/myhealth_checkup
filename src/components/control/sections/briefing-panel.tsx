@@ -78,6 +78,7 @@ export function BriefingPanel({
     );
 
   const available = status?.ai_available === true;
+  const checking = status === undefined && !statusError;
   const recent = stored && isRecentBrief(stored, now) ? stored : null;
   const button = available && (
     <ConfirmButton
@@ -137,11 +138,13 @@ export function BriefingPanel({
 
   const note = statusError
     ? `The AI briefing could not be checked: ${sentence(statusError)} The rule-based insights are shown.`
-    : !available
-      ? offNote(status)
-      : stored
-        ? `The last briefing is from ${formatDateTime(stored.brief.generated_at)}, so the rule-based insights are shown.`
-        : "No briefing has been written for this range yet, so the rule-based insights are shown.";
+    : checking
+      ? "Checking whether a briefing can be written. The rule-based insights are shown."
+      : !available
+        ? offNote(status)
+        : stored
+          ? `The last briefing is from ${formatDateTime(stored.brief.generated_at)}, so the rule-based insights are shown.`
+          : "No briefing has been written for this range yet, so the rule-based insights are shown.";
   return (
     <Panel
       title="AI briefing"
@@ -160,7 +163,7 @@ export function BriefingPanel({
               " A briefing uses Lovable AI credits and is shown for 6 hours."}
           </p>
           {button}
-          {!available && !statusError && (
+          {!available && !statusError && !checking && (
             <Button asChild variant="outline" size="sm" className="h-10">
               <Link to="/control/plugins">Open plugins</Link>
             </Button>
@@ -204,9 +207,9 @@ function BriefingText({
         ))}
       </ul>
       <p className="text-[11px] leading-snug text-muted-foreground">
-        Written by Claude from the figures at that time, shown under each line.
-        Lines whose numbers did not match a figure were removed (
-        {formatInt(brief.dropped)} removed).
+        Written by Claude from the figures on the page of the admin who asked,
+        at that time. They are shown under each line. Lines whose numbers did
+        not match a figure were removed ({formatInt(brief.dropped)} removed).
       </p>
     </div>
   );

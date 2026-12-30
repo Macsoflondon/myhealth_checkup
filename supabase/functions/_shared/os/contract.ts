@@ -219,9 +219,13 @@ export type GscDaily = {
 /** search_console / top_queries */
 export type GscTopQueries = {
   ranges: OsRanged<(GscRow & { query: string })[]>;
+  /** The newest day Google had published when the lists were read. */
+  through?: string;
 };
 
 /** search_console / top_pages */
 export type GscTopPages = {
   ranges: OsRanged<(GscRow & { page: string })[]>;
+  /** The newest day Google had published when the lists were read. */
+  through?: string;
 };

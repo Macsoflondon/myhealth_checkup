@@ -19,6 +19,8 @@ import type {
 } from "@/lib/os/types";
 
 const FUNCTION = "os-plugins";
+/** The status reads settings and Vault only, so a longer wait is a fault. */
+const STATUS_TIMEOUT_MS = 20_000;
 
 export async function fetchClicksSummary(
   from: Date,
@@ -89,6 +91,12 @@ export async function fetchSyncLog(limit = 50): Promise<PluginSyncLogRow[]> {
   return (data ?? []) as PluginSyncLogRow[];
 }
 
+export async function fetchPluginLastRuns(): Promise<PluginSyncLogRow[]> {
+  const { data, error } = await supabase.rpc("os_plugin_last_runs");
+  if (error) throw toReadError(error);
+  return (data ?? []) as PluginSyncLogRow[];
+}
+
 export async function fetchSecretStatus(): Promise<SecretStatusRow[]> {
   const { data, error } = await supabase.rpc("os_plugin_secret_status");
   if (error) throw toReadError(error);
@@ -115,7 +123,11 @@ function invoke<T>(body: Record<string, unknown>): Promise<T> {
 }
 
 export function fetchPluginStatus(): Promise<OsStatusResponse> {
-  return invoke<OsStatusResponse>({ action: "status" });
+  return edgeInvoke<OsStatusResponse>(
+    FUNCTION,
+    { action: "status" },
+    { timeoutMs: STATUS_TIMEOUT_MS },
+  );
 }
 
 export function syncPlugins(plugins?: string[]): Promise<OsSyncResponse> {

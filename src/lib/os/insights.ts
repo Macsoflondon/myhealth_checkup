@@ -568,6 +568,17 @@ function revenueFacts(add: AddFact, input: InsightInput, d: Derived) {
   const r = input.revenue;
   if (!r || !r.totals) return;
   const t = r.totals;
+  // Zeros before the first import mean "not set up", not "earned nothing".
+  if (!r.last_imported_at && t.conversions === 0 && t.reversed === 0) {
+    add(
+      "revenue.imports",
+      "Affiliate revenue reports",
+      "None imported yet",
+      "text",
+      "all imports",
+    );
+    return;
+  }
   add(
     "revenue.commission",
     "Affiliate commission, confirmed and pending",
@@ -1012,7 +1023,7 @@ function noConversionsRule(ctx: RuleContext): Insight[] {
       title: "No conversions recorded yet",
       detail:
         "No affiliate conversions have been imported. Upload a network report as CSV in Affiliate imports.",
-      fact_ids: cite(ctx, ["revenue.conversions", "revenue.commission"]),
+      fact_ids: cite(ctx, ["revenue.imports"]),
       href: "/control/revenue",
     },
   ];

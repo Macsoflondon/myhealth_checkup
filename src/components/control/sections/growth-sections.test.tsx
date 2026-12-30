@@ -28,6 +28,7 @@ vi.mock("../health-line", () => ({ HealthLine: () => null }));
 
 import ClicksSection from "./ClicksSection";
 import CommandSection from "./CommandSection";
+import PluginsSection from "./PluginsSection";
 import RevenueSection from "./RevenueSection";
 import TrafficSection from "./TrafficSection";
 
@@ -246,5 +247,43 @@ describe("Traffic comparisons", () => {
     tables.os_plugin_snapshots = { data: history(120), error: null };
     renderControl(<TrafficSection />);
     expect(await screen.findByText(/Changes need 180 days/)).toBeTruthy();
+  });
+});
+
+describe("Plugins", () => {
+  it("shows the last sync and test however old they are", async () => {
+    const run = (trigger: string, started_at: string) => ({
+      id: 1,
+      plugin_id: "search_console",
+      trigger,
+      status: "ok",
+      started_at,
+      finished_at: started_at,
+      records: null,
+      message: `The ${trigger} answer.`,
+    });
+    rpcs.os_plugin_last_runs = {
+      data: [run("cron", now()), run("test", "2026-10-22T19:39:51Z")],
+      error: null,
+    };
+    renderControl(<PluginsSection />);
+    expect(await screen.findByText("The test answer.")).toBeTruthy();
+    expect(screen.getByText("The cron answer.")).toBeTruthy();
+    expect(screen.queryByText(/None in the latest/)).toBeNull();
+  });
+});
+
+describe("Command centre", () => {
+  it("shows the insights while the plugin status has not answered", async () => {
+    db.invoke.mockReturnValue(new Promise(() => {}));
+    renderControl(<CommandSection />);
+    expect(
+      await screen.findByText(/Checking whether a briefing can be written/),
+    ).toBeTruthy();
+    expect(db.invoke).toHaveBeenCalledWith(
+      "os-plugins",
+      { action: "status" },
+      { timeoutMs: 20_000 },
+    );
   });
 });

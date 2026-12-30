@@ -4,6 +4,7 @@ import {
   CONTROL_SECTIONS,
   DEFAULT_SECTION,
   SECTION_ALIASES,
+  sectionAlias,
   SECTION_GROUPS,
   getSection,
 } from "./sectionRegistry";
@@ -22,6 +23,12 @@ describe("section registry", () => {
       expect(getSection(from), `${from} is retired`).toBeUndefined();
       expect(getSection(to), `${from} opens ${to}`).toBeDefined();
     }
+  });
+
+  it("only follows addresses that were renamed", () => {
+    expect(sectionAlias("analytics")).toBe("clicks");
+    for (const slug of ["constructor", "__proto__", "toString", "nope", ""])
+      expect(sectionAlias(slug), slug).toBeNull();
   });
 
   it("opens a page for every section", async () => {

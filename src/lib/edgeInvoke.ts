@@ -28,8 +28,12 @@ export class EdgeFunctionError extends Error {
 export async function edgeInvoke<T = unknown>(
   name: string,
   body?: Record<string, unknown>,
+  options: { timeoutMs?: number } = {},
 ): Promise<T> {
-  const { data, error } = await supabase.functions.invoke<T>(name, { body });
+  const { data, error } = await supabase.functions.invoke<T>(name, {
+    body,
+    ...(options.timeoutMs ? { timeout: options.timeoutMs } : {}),
+  });
   if (!error) return data as T;
 
   let message = error.message || `Edge function ${name} failed`;
