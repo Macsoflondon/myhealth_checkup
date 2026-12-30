@@ -147,7 +147,8 @@ describe("SQL in supabase/", () => {
     const strays = readdirSync("supabase", { recursive: true })
       .map(String)
       .filter((path) => path.endsWith(".sql"))
-      .filter((path) => !path.startsWith("migrations/"));
+      // rollbacks/ holds the written undo of an applied migration, run by hand.
+      .filter((path) => !/^(?:migrations|rollbacks)\//.test(path));
     expect(strays).toEqual([]);
   });
 });
