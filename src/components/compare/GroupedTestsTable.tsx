@@ -1,4 +1,5 @@
 import { TURNAROUND_NOT_STATED } from "@/lib/resolve-test-fields";
+import { getTestDetailUrl } from "@/utils/providerRoutes";
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import React, { useState, useMemo } from "react";
 import {
@@ -519,7 +520,10 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
                                     asChild
                                   >
                                     <a
-                                      href={`/${test.provider}/${encodeURIComponent(test.testName)}`}
+                                      href={getTestDetailUrl(
+                                        test.provider,
+                                        test.id,
+                                      )}
                                     >
                                       View
                                     </a>
