@@ -1,8 +1,9 @@
-// Site status: one anonymous GET per configured address, following
-// redirects, timed, and classified by site-status-check.ts (which spots
+// Site status: one anonymous GET per configured address, following redirects
+// that stay on our own site, timed, and classified by site-status-check.ts (which spots
 // Lovable's "No published build" placeholder as well as plain errors).
+import { siteAddressProblem } from "../../_shared/os/catalog.ts";
 import type { SiteCheck, SiteStatusChecks } from "../../_shared/os/contract.ts";
-import { errorText } from "../lib/http.ts";
+import { errorText, type RawResponse } from "../lib/http.ts";
 import {
   classifySiteResponse,
   headersToRecord,
@@ -17,6 +18,7 @@ import {
 
 /** Addresses checked per run. Each may take up to 15 s; they run together. */
 const MAX_URLS = 10;
+const CHECK_TIMEOUT_MS = 15_000;
 
 const REQUEST_HEADERS = {
   "user-agent": "myhealthcheckup-ai-os-status/1.0",
@@ -32,20 +34,8 @@ function configuredUrls(ctx: AdapterContext): {
     throw new ConfigError("Addresses to check is not set.");
   }
   for (const url of listed) {
-    let parsed: URL | null = null;
-    try {
-      parsed = new URL(url);
-    } catch {
-      parsed = null;
-    }
-    const web =
-      parsed !== null &&
-      (parsed.protocol === "https:" || parsed.protocol === "http:");
-    if (!web) {
-      throw new ConfigError(
-        `"${url}" is not a full web address. Use the form https://www.example.co.uk/.`,
-      );
-    }
+    const problem = siteAddressProblem(url);
+    if (problem) throw new ConfigError(problem);
   }
   const warnings: string[] = [];
   if (listed.length > MAX_URLS) {
@@ -56,15 +46,47 @@ function configuredUrls(ctx: AdapterContext): {
   return { urls: listed.slice(0, MAX_URLS), warnings };
 }
 
+const MAX_REDIRECTS = 5;
+
+/** The final answer for an address. A redirect off our own site is refused. */
+async function fetchPage(
+  ctx: AdapterContext,
+  address: string,
+): Promise<RawResponse> {
+  const deadline = Date.now() + CHECK_TIMEOUT_MS;
+  let url = address;
+  let ms = 0;
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    const res = await ctx.http.raw(url, {
+      redirect: "manual",
+      timeoutMs: Math.max(1, deadline - Date.now()),
+      headers: REQUEST_HEADERS,
+    });
+    ms += res.ms;
+    const next = res.headers.get("location");
+    if (res.status < 300 || res.status > 399 || !next)
+      return { ...res, url, ms };
+    let target: string;
+    try {
+      target = new URL(next, url).href;
+    } catch {
+      throw new Error(`It redirects to an address that cannot be read.`);
+    }
+    if (siteAddressProblem(target)) {
+      throw new Error(
+        `It redirects to ${new URL(target).host}, which is not our site.`,
+      );
+    }
+    url = target;
+  }
+  throw new Error(`It redirects more than ${MAX_REDIRECTS} times.`);
+}
+
 async function checkUrl(ctx: AdapterContext, url: string): Promise<SiteCheck> {
   // Every check in a run carries the run's time, so the dashboard can group them.
   const checkedAt = ctx.now.toISOString();
   try {
-    const res = await ctx.http.raw(url, {
-      redirect: "follow",
-      timeoutMs: 15_000,
-      headers: REQUEST_HEADERS,
-    });
+    const res = await fetchPage(ctx, url);
     const verdict = classifySiteResponse({
       status: res.status,
       finalUrl: res.url,

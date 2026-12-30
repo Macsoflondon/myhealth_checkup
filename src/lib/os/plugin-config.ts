@@ -213,7 +213,15 @@ export function formToConfig(
     const text = values[field.key] ?? "";
     let parsed: unknown;
     if (field.type === "list") {
-      parsed = parseList(text);
+      const items = parseList(text);
+      const problem = items
+        .map((item) => field.checkItem?.(item) ?? null)
+        .find((p) => p !== null);
+      if (problem) {
+        errors[field.key] = problem;
+        continue;
+      }
+      parsed = items;
     } else if (field.type === "map") {
       const result = parseMap(text);
       if (!result.ok) {
