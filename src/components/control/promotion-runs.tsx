@@ -2,6 +2,7 @@ import { RefreshCw } from "lucide-react";
 import { DataTable, Panel, StatusPill } from "@/components/os/ui";
 import { useRunLog, useRunPromotion } from "@/hooks/os/use-run-log";
 import { toPromotionResult } from "@/lib/admin/promotion-result";
+import { actionErrorText } from "@/lib/admin/read-error";
 import { formatDateTime } from "@/lib/os/format";
 import { ConfirmButton } from "./confirm-button";
 import { ReadState } from "./read-state";
@@ -38,8 +39,7 @@ export function PromotionRuns() {
     >
       {promote.isError ? (
         <p role="alert" className="mb-3 text-sm text-rose-700">
-          The job was refused. Sign in again with your two-step code and try
-          again.
+          The job did not run. {actionErrorText(promote.error)}
         </p>
       ) : (
         promote.data && (
