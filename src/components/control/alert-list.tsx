@@ -1,7 +1,7 @@
 import type { AlertRow } from "@/api/supabase/alerts.api";
 import { EmptyState, StatusPill, type StatusTone } from "@/components/os/ui";
 import { ConfirmButton } from "@/components/control/confirm-button";
-import { useAcknowledgeAlert } from "@/hooks/os/use-alerts";
+import { useAcknowledgeAlert, useReopenAlert } from "@/hooks/os/use-alerts";
 import { formatDateTimeYear, providerName } from "@/lib/os/format";
 
 const TONE: Record<string, StatusTone> = {
@@ -11,7 +11,10 @@ const TONE: Record<string, StatusTone> = {
   medium: "warn",
 };
 
-/** Alerts, newest first, with a button to acknowledge each open one. */
+/**
+ * Alerts, newest first. An open one can be acknowledged and an acknowledged
+ * one reopened. Both ask first, and the database records who did it.
+ */
 export function AlertList({
   alerts,
   emptyTitle,
@@ -20,6 +23,7 @@ export function AlertList({
   emptyTitle: string;
 }) {
   const acknowledge = useAcknowledgeAlert();
+  const reopen = useReopenAlert();
   if (alerts.length === 0) return <EmptyState title={emptyTitle} />;
   return (
     <ul className="divide-y rounded-xl border bg-card">
@@ -50,13 +54,26 @@ export function AlertList({
               </p>
             )}
           </div>
-          {!alert.acknowledged && (
+          {alert.acknowledged ? (
+            <ConfirmButton
+              size="sm"
+              variant="outline"
+              className="h-10 shrink-0 self-start"
+              title="Reopen this alert?"
+              description="It returns to the open list. The change log records that you reopened it."
+              confirmLabel="Reopen"
+              pending={reopen.isPending && reopen.variables === alert.id}
+              onConfirm={() => reopen.mutate(alert.id)}
+            >
+              Reopen
+            </ConfirmButton>
+          ) : (
             <ConfirmButton
               size="sm"
               variant="outline"
               className="h-10 shrink-0 self-start"
               title="Acknowledge this alert?"
-              description="It is marked as seen by you and leaves the open list. This cannot be undone here."
+              description="It is marked as seen by you and leaves the open list. Press Undo in the message that follows to reopen it."
               confirmLabel="Acknowledge"
               pending={
                 acknowledge.isPending && acknowledge.variables === alert.id

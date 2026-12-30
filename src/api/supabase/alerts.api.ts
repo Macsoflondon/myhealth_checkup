@@ -62,19 +62,19 @@ export async function fetchAlerts(): Promise<Alerts> {
   };
 }
 
-export async function acknowledgeAlert(id: string): Promise<void> {
-  const { data: user } = await supabase.auth.getUser();
-  const { data, error } = await supabase
-    .from("scraper_alerts")
-    .update({
-      acknowledged: true,
-      acknowledged_by: user.user?.id ?? null,
-      acknowledged_at: new Date().toISOString(),
-    })
-    .eq("id", id)
-    .select("id");
+/**
+ * Acknowledges an alert, or reopens it. The database function checks the
+ * admin role and two-step sign-in, writes the three acknowledge columns and
+ * records the change in the change log. A session cannot update an alert
+ * itself. An alert already in the state asked for is left as it is.
+ */
+export async function setAlertAcknowledged(
+  id: string,
+  acknowledged: boolean,
+): Promise<void> {
+  const { error } = await supabase.rpc("admin_acknowledge_alert", {
+    p_id: id,
+    p_on: acknowledged,
+  });
   if (error) throw toReadError(error);
-  // Row security answers a refused update with no rows and no error.
-  if ((data ?? []).length === 0)
-    throw new Error("Nothing changed. Sign in again with your two-step code.");
 }

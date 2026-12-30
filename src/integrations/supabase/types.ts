@@ -9263,6 +9263,10 @@ export type Database = {
       }
     }
     Functions: {
+      admin_acknowledge_alert: {
+        Args: { p_id: string; p_on?: boolean }
+        Returns: boolean
+      }
       admin_alert_recipient_addresses: {
         Args: Record<PropertyKey, never>
         Returns: {

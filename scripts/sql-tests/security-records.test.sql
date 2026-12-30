@@ -343,5 +343,65 @@ select t.ok((select count(*) = 0 from (select id from public.mfa_backup_codes) c
 select t.as_visitor();
 select t.ok(t.refused($$select id from public.mfa_backup_codes$$), 'a visitor reads nothing');
 
+-- ---------------------------------------------------------------------------
+\echo == Acknowledging an alert (20261231110500)
+-- ---------------------------------------------------------------------------
+\set alert '00000000-0000-4000-8000-0000000000e1'
+select t.as_server();
+insert into public.scraper_alerts (id, provider_id, alert_type, severity, message)
+  values (:'alert', 'medichecks', 'below_floor', 'critical', '12 tests listed, at least 80 expected');
+select t.as_owner();
+delete from public.admin_activity_log;
+
+select t.sign_in(:'admin');
+select t.ok(public.admin_acknowledge_alert(:'alert'), 'an admin acknowledges an alert');
+select t.ok((select acknowledged and acknowledged_by = :'admin' and acknowledged_at is not null
+    and message = '12 tests listed, at least 80 expected' and severity = 'critical'
+  from public.scraper_alerts where id = :'alert'), 'the alert names that admin and the time, and nothing else changed');
+select t.ok((select count(*) = 1 and bool_and(admin_user_id = :'admin' and resource_id = :'alert'
+    and resource_name = 'medichecks: below_floor' and old_value ->> 'acknowledged' = 'false'
+    and new_value ->> 'acknowledged' = 'true' and new_value ->> 'acknowledged_by' = :'admin')
+  from public.admin_activity_log where action = 'alert_acknowledged'), 'and the change log records who acknowledged it');
+select t.ok(public.admin_acknowledge_alert(:'alert', true) is false
+  and (select count(*) = 1 from public.admin_activity_log where resource_type = 'scraper_alerts'),
+  'acknowledging it again changes and records nothing');
+
+select t.sign_in(:'admin2');
+select t.ok(public.admin_acknowledge_alert(:'alert', false), 'an admin reopens an acknowledged alert');
+select t.ok((select not acknowledged and acknowledged_by is null and acknowledged_at is null
+  from public.scraper_alerts where id = :'alert'), 'the alert is open again, with nobody recorded against it');
+select t.ok((select count(*) = 1 and bool_and(admin_user_id = :'admin2' and old_value ->> 'acknowledged_by' = :'admin'
+    and new_value ->> 'acknowledged' = 'false' and new_value -> 'acknowledged_by' = 'null')
+  from public.admin_activity_log where action = 'alert_reopened'), 'and the change log records who reopened it, and who had acknowledged it');
+select t.ok(public.admin_acknowledge_alert(:'alert', false) is false, 'reopening an open alert changes nothing');
+select t.ok(t.error_of($$select public.admin_acknowledge_alert('00000000-0000-4000-8000-0000000000ee')$$) = 'This alert no longer exists'
+  and t.error_of($$select public.admin_acknowledge_alert(null)$$) = 'An alert and a state are required'
+  and t.error_of(format($$select public.admin_acknowledge_alert(%L, null)$$, :'alert')) = 'An alert and a state are required',
+  'an alert that is gone, or a request without one, is refused in plain words');
+
+select t.ok(t.refused($$update public.scraper_alerts set acknowledged = true$$)
+  and t.refused($$update public.scraper_alerts set message = 'All fine', severity = 'info'$$)
+  and t.refused($$delete from public.scraper_alerts$$) and t.refused($$truncate public.scraper_alerts$$)
+  and t.refused($$insert into public.scraper_alerts (provider_id, alert_type, message) values ('x', 'no_data', 'm')$$),
+  'an admin session cannot change, add or delete an alert any other way');
+select t.ok((select count(*) = 1 from public.scraper_alerts), 'an admin still reads the alerts');
+
+select t.sign_in(:'member');
+select t.ok(t.error_of(format($$select public.admin_acknowledge_alert(%L)$$, :'alert')) = 'Admin role required', 'a member cannot acknowledge an alert');
+select t.sign_in(:'admin', 'aal1');
+select t.ok(t.error_of(format($$select public.admin_acknowledge_alert(%L)$$, :'alert')) = 'Admin role required',
+  'nor an admin without two-step sign-in');
+select t.as_visitor();
+select t.ok(t.refused(format($$select public.admin_acknowledge_alert(%L)$$, :'alert')), 'nor a visitor');
+
+-- The syncs and SOC watch close and reopen alerts with the service role.
+select t.as_server();
+select t.ok(t.changed($$update public.scraper_alerts set acknowledged = true, acknowledged_at = now() where acknowledged = false$$) = 1
+  and t.changed($$update public.scraper_alerts set acknowledged = false, acknowledged_by = null, acknowledged_at = null$$) = 1,
+  'a server function still closes and reopens alerts');
+select t.as_owner();
+select t.ok((select count(*) = 2 from public.admin_activity_log where resource_type = 'scraper_alerts'),
+  'only an admin''s own acknowledgement is written to the change log');
+
 rollback;
 \echo ALL PASSED

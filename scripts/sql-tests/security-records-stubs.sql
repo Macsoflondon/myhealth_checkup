@@ -350,3 +350,31 @@ language sql set search_path to 'public', 'private' as $function$
 $function$;
 revoke all on function public.regenerate_mfa_backup_codes() from public;
 grant execute on function public.regenerate_mfa_backup_codes() to authenticated, service_role;
+
+-- Alerts the price syncs and checks raise. An admin acknowledged one by
+-- updating the table.
+create table public.scraper_alerts (
+  id uuid primary key default gen_random_uuid(),
+  provider_id text not null,
+  alert_type text not null check (alert_type = any (array['below_floor', 'sudden_drop', 'scrape_failed', 'no_data',
+    'broken_url', 'denied_call_burst', 'completeness_audit_failure'])),
+  severity text not null default 'warning' check (severity = any (array['info', 'warning', 'critical'])),
+  message text not null,
+  current_count integer,
+  previous_count integer,
+  expected_min integer,
+  acknowledged boolean not null default false,
+  acknowledged_by uuid,
+  acknowledged_at timestamptz,
+  created_at timestamptz not null default now()
+);
+alter table public.scraper_alerts enable row level security;
+create policy "Admins can acknowledge alerts" on public.scraper_alerts for update to authenticated
+  using (has_role((select auth.uid()), 'admin'::app_role)) with check (has_role((select auth.uid()), 'admin'::app_role));
+create policy "Admins can view scraper alerts" on public.scraper_alerts for select to authenticated
+  using (has_role((select auth.uid()), 'admin'::app_role));
+create policy "Block client-side inserts on scraper alerts" on public.scraper_alerts for insert to authenticated with check (false);
+create policy "Block deletes on scraper alerts" on public.scraper_alerts for delete to authenticated using (false);
+select public.stub_mfa_rules('scraper_alerts', 'scraper_alerts_read_requires_mfa');
+grant all on public.scraper_alerts to authenticated, service_role;
+grant references, trigger on public.scraper_alerts to anon;
