@@ -23,6 +23,10 @@ async function act(
     events?: Array<{ detail: Record<string, unknown> }>;
     /** Ids the database says it changed. */
     changed?: string[];
+    /** The incident's entity. */
+    entity?: string;
+    /** Sent as the body in place of the action, as written. */
+    rawBody?: string;
   } = {},
 ) {
   const patches: Patch[] = [];
@@ -48,7 +52,7 @@ async function act(
         return Response.json({
           id: INCIDENT,
           source: options.source ?? "scraper-alert",
-          entity: "randox:broken_url",
+          entity: options.entity ?? "randox:broken_url",
         });
       if (table === "soc_incident_events" && method === "GET") {
         eventFilters.push(url.searchParams.get("detail->>action") ?? "");
@@ -81,7 +85,8 @@ async function act(
           Authorization: `Bearer ${userToken("aal2")}`,
           "content-type": "application/json",
         },
-        body: JSON.stringify({ incident_id: INCIDENT, action }),
+        body:
+          options.rawBody ?? JSON.stringify({ incident_id: INCIDENT, action }),
       }),
     );
     result = { status: response.status, body: await response.json() };
@@ -98,6 +103,49 @@ Deno.test("acknowledging records the alerts it closed", async () => {
   assertEquals([status, body.affected], [200, 2]);
   assertEquals(patches[0]?.query["acknowledged"], "eq.false");
   assertEquals((stored[0]?.detail as { ids: string[] }).ids, ["a1", "a2"]);
+  // Who closed them and when is written with the change.
+  assertEquals(patches[0]?.body["acknowledged"], true);
+  assertEquals(typeof patches[0]?.body["acknowledged_by"], "string");
+  assertEquals(typeof patches[0]?.body["acknowledged_at"], "string");
+});
+
+Deno.test("a provider with colons of its own is matched whole", async () => {
+  const { status, patches } = await act(
+    "acknowledge_scraper_alerts_for_entity",
+    { entity: "ip:2001:db8::1:denied_burst", changed: ["a9"] },
+  );
+  assertEquals(status, 200);
+  assertEquals(patches[0]?.query["provider_id"], "eq.ip:2001:db8::1");
+  assertEquals(patches[0]?.query["alert_type"], "eq.denied_burst");
+});
+
+Deno.test(
+  "an operational alert with no type or name is matched as empty",
+  async () => {
+    const { status, patches } = await act(
+      "resolve_operational_alerts_for_entity",
+      {
+        source: "operational-alert",
+        entity: "cron:?:nightly:sync",
+        changed: ["o7"],
+      },
+    );
+    assertEquals(status, 200);
+    assertEquals(patches[0]?.query["source"], "eq.cron");
+    assertEquals(patches[0]?.query["entity_type"], "is.null");
+    assertEquals(patches[0]?.query["entity_name"], "eq.nightly:sync");
+    assertEquals(typeof patches[0]?.body["resolved_by"], "string");
+  },
+);
+
+Deno.test("a body that is not JSON is refused, not a crash", async () => {
+  const { status, body, patches } = await act(
+    "acknowledge_scraper_alerts_for_entity",
+    { rawBody: "{not json" },
+  );
+  assertEquals(status, 400);
+  assertEquals(body.error, "The request body is not valid JSON.");
+  assertEquals(patches, []);
 });
 
 Deno.test("Undo reopens only the alerts that action closed", async () => {
@@ -117,7 +165,11 @@ Deno.test("Undo reopens only the alerts that action closed", async () => {
   assertEquals([status, body.affected], [200, 2]);
   assertEquals(eventFilters, ["eq.acknowledge_scraper_alerts_for_entity"]);
   assertEquals(patches.length, 1);
-  assertEquals(patches[0]?.body, { acknowledged: false });
+  assertEquals(patches[0]?.body, {
+    acknowledged: false,
+    acknowledged_by: null,
+    acknowledged_at: null,
+  });
   // By id, never by provider and type: that reopened months of alerts.
   assertEquals(patches[0]?.query["id"], "in.(a1,a2)");
   assertEquals(patches[0]?.query["provider_id"], undefined);
@@ -162,7 +214,11 @@ Deno.test("operational alerts follow the same rule", async () => {
   });
   assertEquals([undone.status, undone.body.affected], [200, 1]);
   assertEquals(undone.patches[0]?.query["id"], "in.(o1)");
-  assertEquals(undone.patches[0]?.body, { is_resolved: false });
+  assertEquals(undone.patches[0]?.body, {
+    is_resolved: false,
+    resolved_by: null,
+    resolved_at: null,
+  });
 });
 
 Deno.test("an action for the wrong kind of incident is refused", async () => {

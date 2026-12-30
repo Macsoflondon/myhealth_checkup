@@ -61,7 +61,14 @@ Deno.serve(async (req) => {
   );
   if (roleErr || !isAdminRow) return jsonResp({ error: "admin only" }, 403);
 
-  const parsed = BodySchema.safeParse(await req.json());
+  // A body that is not JSON used to throw here and answer 500.
+  let sent: unknown;
+  try {
+    sent = await req.json();
+  } catch {
+    return jsonResp({ error: "The request body is not valid JSON." }, 400);
+  }
+  const parsed = BodySchema.safeParse(sent);
   if (!parsed.success)
     return jsonResp({ error: parsed.error.flatten().fieldErrors }, 400);
   const { incident_id, action } = parsed.data;
@@ -104,7 +111,7 @@ Deno.serve(async (req) => {
   /** Updates the given rows in groups, so the request stays short. */
   const reopen = async (
     table: "scraper_alerts" | "operational_alerts",
-    change: Record<string, boolean>,
+    change: Record<string, boolean | null>,
     closedColumn: string,
     ids: string[],
   ): Promise<string[]> => {
@@ -130,12 +137,22 @@ Deno.serve(async (req) => {
             { error: "action requires scraper-alert source" },
             400,
           );
-        const [providerId, alertType] = (incident.entity ?? "").split(":");
+        // The entity is "<provider>:<type>". A provider can hold colons of
+        // its own ("ip:2001:db8::1" for a burst of refused calls), so the
+        // type is what follows the last one.
+        const entity = incident.entity ?? "";
+        const cut = entity.lastIndexOf(":");
+        const providerId = cut > 0 ? entity.slice(0, cut) : "";
+        const alertType = cut > 0 ? entity.slice(cut + 1) : "";
         if (!providerId || !alertType)
           return jsonResp({ error: "cannot parse entity" }, 400);
         const { data, error } = await service
           .from("scraper_alerts")
-          .update({ acknowledged: true })
+          .update({
+            acknowledged: true,
+            acknowledged_by: userData.user.id,
+            acknowledged_at: new Date().toISOString(),
+          })
           .eq("provider_id", providerId)
           .eq("alert_type", alertType)
           .eq("acknowledged", false)
@@ -155,7 +172,7 @@ Deno.serve(async (req) => {
         if (!ids) return jsonResp({ error: NOT_RECORDED }, 409);
         detail.ids = await reopen(
           "scraper_alerts",
-          { acknowledged: false },
+          { acknowledged: false, acknowledged_by: null, acknowledged_at: null },
           "acknowledged",
           ids,
         );
@@ -168,15 +185,30 @@ Deno.serve(async (req) => {
             { error: "action requires operational-alert source" },
             400,
           );
-        const [src, entType, entName] = (incident.entity ?? "").split(":");
-        const { data, error } = await service
+        // "<source>:<type>:<name>". The name is the rest, colons and all,
+        // and "?" stands for a type or name the alert does not have.
+        const [src = "", entType = "?", ...rest] = (
+          incident.entity ?? ""
+        ).split(":");
+        const entName = rest.length > 0 ? rest.join(":") : "?";
+        let rows = service
           .from("operational_alerts")
-          .update({ is_resolved: true })
+          .update({
+            is_resolved: true,
+            resolved_by: userData.user.id,
+            resolved_at: new Date().toISOString(),
+          })
           .eq("source", src)
-          .eq("entity_type", entType)
-          .eq("entity_name", entName)
-          .eq("is_resolved", false)
-          .select("id");
+          .eq("is_resolved", false);
+        rows =
+          entType === "?"
+            ? rows.is("entity_type", null)
+            : rows.eq("entity_type", entType);
+        rows =
+          entName === "?"
+            ? rows.is("entity_name", null)
+            : rows.eq("entity_name", entName);
+        const { data, error } = await rows.select("id");
         if (error) return jsonResp({ error: error.message }, 500);
         detail.ids = (data ?? []).map((row) => String(row.id));
         affected = data?.length ?? 0;
@@ -192,7 +224,7 @@ Deno.serve(async (req) => {
         if (!ids) return jsonResp({ error: NOT_RECORDED }, 409);
         detail.ids = await reopen(
           "operational_alerts",
-          { is_resolved: false },
+          { is_resolved: false, resolved_by: null, resolved_at: null },
           "is_resolved",
           ids,
         );
