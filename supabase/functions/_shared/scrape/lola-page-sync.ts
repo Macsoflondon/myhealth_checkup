@@ -36,6 +36,7 @@ import {
   lolaPriceModel,
 } from "./lola-catalogue.ts";
 import { expectedTotal } from "./expected-total.ts";
+import { JSON_LD_SCRIPT, scriptBodies } from "./html.ts";
 import { sectionKey } from "./listing-rules.ts";
 import type { PublishedMarkers, ReviewItem } from "./review-items.ts";
 import { turnaroundColumns } from "./parseTurnaround.ts";
@@ -183,13 +184,10 @@ function pagePriceWithoutOffers(
 /** Reads the one-off price from a Lola product page. */
 export function parseLolaProductPage(html: string): LolaPagePrice | null {
   const products: Json[] = [];
-  const scripts = html.matchAll(
-    /<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi,
-  );
-  for (const script of scripts) {
+  for (const script of scriptBodies(html, JSON_LD_SCRIPT)) {
     let parsed: unknown;
     try {
-      parsed = JSON.parse(script[1] ?? "");
+      parsed = JSON.parse(script);
     } catch {
       continue;
     }
@@ -375,12 +373,10 @@ export function parseLolaProductFacts(
   }
 
   let section: LolaProductFacts["section"] = null;
-  for (const script of html.matchAll(
-    /<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi,
-  )) {
+  for (const script of scriptBodies(html, JSON_LD_SCRIPT)) {
     let parsed: unknown;
     try {
-      parsed = JSON.parse(script[1] ?? "");
+      parsed = JSON.parse(script);
     } catch {
       continue;
     }

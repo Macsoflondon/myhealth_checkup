@@ -9,7 +9,12 @@ import {
   type FeeColumns,
   ownDrawFee,
 } from "./collection-routes.ts";
-import { decodeEntities, htmlToText } from "./html.ts";
+import {
+  decodeEntities,
+  htmlToText,
+  JSON_LD_SCRIPT,
+  scriptBodies,
+} from "./html.ts";
 import { resultTimeFromPage } from "./result-time.ts";
 import type { PublishedMarkers } from "./review-items.ts";
 
@@ -86,13 +91,11 @@ const isObject = (value: unknown): value is Json =>
 
 /** The page's product record. Raw line breaks inside its text are allowed. */
 function productRecord(html: string): Json | null {
-  for (const script of html.matchAll(
-    /<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi,
-  )) {
+  for (const script of scriptBodies(html, JSON_LD_SCRIPT)) {
     try {
       const parsed: unknown = JSON.parse(
         // eslint-disable-next-line no-control-regex -- JSON does not allow raw line breaks
-        (script[1] ?? "").replace(/[\u0000-\u001f]+/g, " "),
+        script.replace(/[\u0000-\u001f]+/g, " "),
       );
       if (isObject(parsed) && parsed["@type"] === "Product") return parsed;
     } catch {

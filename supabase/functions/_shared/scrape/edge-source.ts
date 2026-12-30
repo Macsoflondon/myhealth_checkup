@@ -1,6 +1,8 @@
 import {
   htmlToText,
   decodeEntities,
+  JSON_LD_SCRIPT,
+  scriptBodies,
 } from "./html.ts";
 
 export const EDGE_ORIGIN = "https://www.sportsbloodtests.co.uk";
@@ -69,11 +71,9 @@ export function parseEdgeProduct(html: string, url: string) {
 }
 
 export function edgePublicationDate(html: string): string | null {
-  for (const match of html.matchAll(
-    /<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi,
-  )) {
+  for (const script of scriptBodies(html, JSON_LD_SCRIPT)) {
     try {
-      const root: unknown = JSON.parse(match[1]);
+      const root: unknown = JSON.parse(script);
       if (!root || typeof root !== "object") continue;
       const graph: unknown = "@graph" in root ? root["@graph"] : [root];
       if (!Array.isArray(graph)) continue;

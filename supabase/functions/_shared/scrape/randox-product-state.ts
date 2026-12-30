@@ -6,9 +6,13 @@
 // stored against the wrong test (AMH Test carried Everywoman Complete's text
 // until 19/12/2026). Pure: no Deno or network APIs, shared with the app tests.
 
-import { decodeEntities, decodeProviderText } from "./html.ts";
+import {
+  decodeEntities,
+  decodeProviderText,
+  NG_STATE_SCRIPT,
+  scriptBodies,
+} from "./html.ts";
 
-const STATE_RE = /<script[^>]*\bid="ng-state"[^>]*>([\s\S]*?)<\/script>/i;
 const PRODUCT_KEYS = ["service-details", "htk-details"] as const;
 const MIN_LENGTH = 40;
 const MAX_LENGTH = 4000;
@@ -21,11 +25,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export function parseRandoxProductRecord(
   html: string,
 ): Record<string, unknown> | null {
-  const match = html.match(STATE_RE);
-  if (!match || !match[1]) return null;
+  const [text] = scriptBodies(html, NG_STATE_SCRIPT);
+  if (!text) return null;
   let state: unknown;
   try {
-    state = JSON.parse(match[1]);
+    state = JSON.parse(text);
   } catch {
     return null;
   }
