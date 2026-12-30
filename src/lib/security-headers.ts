@@ -68,11 +68,31 @@ const COOKIEBOT = [
 ];
 
 /**
+ * The path as the router reads it. The router matches a decoded path, so
+ * `/%61dmin/login` is the admin sign-in page: tested raw, it got the public
+ * policy and the consent script (found 30/12/2026). Escapes are decoded a few
+ * times over (a doubly encoded letter stays on the strict side), one by one
+ * so a malformed escape elsewhere cannot switch the decoding off, and
+ * backslashes and repeated slashes are folded.
+ */
+const surfacePath = (pathname: string): string => {
+  let path = pathname;
+  for (let pass = 0; pass < 3; pass++) {
+    const decoded = path.replace(/%([0-9a-f]{2})/gi, (_, hex: string) =>
+      String.fromCharCode(Number.parseInt(hex, 16)),
+    );
+    if (decoded === path) break;
+    path = decoded;
+  }
+  return path.replace(/\\/g, "/").replace(/\/{2,}/g, "/");
+};
+
+/**
  * Admin surfaces: sign-in, break-glass recovery and Crux Control. They load
  * no third-party script and get the admin policy below.
  */
 export const isAdminSurfacePath = (pathname: string): boolean =>
-  /^\/(admin|control)(\/|$)/i.test(pathname);
+  /^\/(admin|control)(\/|$)/i.test(surfacePath(pathname));
 
 /**
  * Signed-in account surfaces that may show personal or health information.
@@ -81,7 +101,7 @@ export const isAdminSurfacePath = (pathname: string): boolean =>
  */
 export const isAccountSurfacePath = (pathname: string): boolean =>
   /^\/(account|portal|dashboard|health-dashboard|profile)(\/|$)/i.test(
-    pathname,
+    surfacePath(pathname),
   );
 
 /** Admin or account surface: no third-party script and no tracking. */
