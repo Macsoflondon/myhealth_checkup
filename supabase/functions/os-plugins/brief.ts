@@ -28,7 +28,7 @@ import {
 import { validateBrief } from "./lib/number-check.ts";
 
 export const BRIEF_JOB = "os-ai-briefing";
-export const BRIEF_PROMPT_VERSION = "2026-12-29";
+export const BRIEF_PROMPT_VERSION = "2026-12-30";
 /** A short summary of figures already on the page. */
 const BRIEF_MODEL = CLAUDE_SONNET;
 /** Inside the function's own limit of 150 seconds. */
@@ -181,7 +181,7 @@ const BRIEF_SCHEMA = {
   },
 };
 
-export const BRIEF_SYSTEM = `You write the operating briefing for the team that runs myhealth checkup, a UK website that compares private blood tests from several providers and earns money when visitors click through to a provider.
+export const BRIEF_SYSTEM = `You write the operating briefing for the team that runs YourHealth Checkup, a UK website that compares private blood tests from several providers and earns money when visitors click through to a provider.
 
 The user message is JSON with two lists:
 - facts: the figures the dashboard shows. Each has an id, label, value, unit, period and source.

@@ -27,7 +27,7 @@ import {
 import type { GapProfile } from "./validate.ts";
 
 export const GAP_DETECTOR = "hidden-gap-detector";
-export const GAP_PROMPT_VERSION = "2026-12-29";
+export const GAP_PROMPT_VERSION = "2026-12-30";
 
 const AREAS_FIRST = 4;
 const TESTS_SHOWN = 2;
@@ -38,7 +38,7 @@ const STATUS_TEXT: Record<AreaStatus, string> = {
   extra: "often left out of a usual health check",
 };
 
-export const GAP_SYSTEM = `You help visitors to myhealth checkup, a UK website that compares private health tests sold by other companies. The site is not a medical provider. A visitor wants to know which areas of health their usual checks may leave out.
+export const GAP_SYSTEM = `You help visitors to YourHealth Checkup, a UK website that compares private health tests sold by other companies. The site is not a medical provider. A visitor wants to know which areas of health their usual checks may leave out.
 
 The user message is JSON:
 - person: age, sex, how active they are, when they last had a full health check, and anything they typed about health conditions or concerns. "[... removed]" marks a detail the site took out.

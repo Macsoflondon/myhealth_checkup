@@ -25,7 +25,7 @@ import {
 } from "../promote-provider-tests/plan.ts";
 
 export const MAPPER = "ai-test-mapper";
-export const MAPPER_PROMPT_VERSION = "2026-12-29";
+export const MAPPER_PROMPT_VERSION = "2026-12-30";
 
 const CANDIDATES = 8;
 const MARKERS_SENT = 40;
@@ -189,7 +189,7 @@ export function sortByRule(
   return { answered, questions };
 }
 
-export const MAPPER_SYSTEM = `You check the product list of myhealth checkup, a UK website that compares private health tests. Each provider sells its own version of a test. A master test stands for one kind of test across all providers. For each listed test, decide which of its candidate masters, if any, is the same kind of test. An administrator reads your answer and decides.
+export const MAPPER_SYSTEM = `You check the product list of YourHealth Checkup, a UK website that compares private health tests. Each provider sells its own version of a test. A master test stands for one kind of test across all providers. For each listed test, decide which of its candidate masters, if any, is the same kind of test. An administrator reads your answer and decides.
 
 The user message is JSON. Each entry in tests has a ref, the test's name, provider, category, sample and biomarkers, and up to ${CANDIDATES} candidates with a ref, name, category and biomarkers. An empty biomarker list means that it is not known.
 

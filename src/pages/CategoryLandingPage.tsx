@@ -135,7 +135,7 @@ const CategoryLandingPage: React.FC = () => {
 
           {/* Open Graph */}
           <meta property="og:type" content="website" />
-          <meta property="og:site_name" content="myhealth checkup" />
+          <meta property="og:site_name" content="YourHealth Checkup" />
           <meta property="og:title" content={content.title} />
           <meta property="og:description" content={content.metaDescription} />
           <meta property="og:url" content={canonicalUrl} />
@@ -165,7 +165,7 @@ const CategoryLandingPage: React.FC = () => {
               url: canonicalUrl,
               isPartOf: {
                 "@type": "WebSite",
-                name: "myhealth checkup",
+                name: "YourHealth Checkup",
                 url: "https://myhealthcheckup.co.uk",
               },
               mainEntity: {

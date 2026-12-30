@@ -7,7 +7,7 @@ const HiddenGapDetectorPage = () => {
   return (
     <>
       <Helmet>
-        <title>Hidden gap detector | myhealth checkup</title>
+        <title>Hidden gap detector | YourHealth Checkup</title>
         <meta
           name="description"
           content="See which free checks the NHS offers at your age, which areas a usual health check often leaves out, and which UK private tests cover them."
@@ -23,7 +23,7 @@ const HiddenGapDetectorPage = () => {
 
         <meta
           property="og:title"
-          content="Hidden gap detector | myhealth checkup"
+          content="Hidden gap detector | YourHealth Checkup"
         />
         <meta
           property="og:description"
@@ -38,7 +38,7 @@ const HiddenGapDetectorPage = () => {
         <meta name="twitter:card" content="summary_large_image" />
         <meta
           name="twitter:title"
-          content="Hidden gap detector | myhealth checkup"
+          content="Hidden gap detector | YourHealth Checkup"
         />
         <meta
           name="twitter:description"

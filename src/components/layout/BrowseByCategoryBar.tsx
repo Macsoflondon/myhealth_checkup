@@ -25,7 +25,7 @@ import {
 } from "@/components/ui/sheet";
 
 /**
- * Brand bar: the myhealth checkup wordmark plus the menu drawer that carries
+ * Brand bar: the YourHealth Checkup wordmark plus the menu drawer that carries
  * every category, section, account and language link. Desktop category pills
  * complement the drawer beneath the brand bar on public pages.
  */

@@ -1,9 +1,9 @@
 ---
 name: mhc-audit-loop
-description: "Self-verifying audit-and-fix loop for myhealth checkup. Trigger when the user asks for a full audit of test cards, an audit of every card/listing surface, a platform-wide code audit, or says cards are missing information, showing wrong information, linking to the wrong place, or that changes keep regressing (e.g. after Lovable edits). Also trigger on [AUDIT-LOOP] <scope>. Unlike a one-pass review, this skill audits against a written contract, fixes, re-verifies its own fixes adversarially, and repeats until two consecutive clean passes — and refuses to report success without an evidence ledger."
+description: "Self-verifying audit-and-fix loop for YourHealth Checkup. Trigger when the user asks for a full audit of test cards, an audit of every card/listing surface, a platform-wide code audit, or says cards are missing information, showing wrong information, linking to the wrong place, or that changes keep regressing (e.g. after Lovable edits). Also trigger on [AUDIT-LOOP] <scope>. Unlike a one-pass review, this skill audits against a written contract, fixes, re-verifies its own fixes adversarially, and repeats until two consecutive clean passes — and refuses to report success without an evidence ledger."
 ---
 
-# myhealth checkup — Audit Loop
+# YourHealth Checkup — Audit Loop
 
 An audit that checks its own work before reporting. Use for two scopes:
 

@@ -3,9 +3,13 @@ import { buildCollectionHead } from "@/lib/seo/route-head";
 /** Search params accepted by category routes that support ?subcategory=. */
 export type SubcategorySearch = { subcategory?: string };
 
-export const validateSubcategorySearch = (raw: Record<string, unknown>): SubcategorySearch => {
+export const validateSubcategorySearch = (
+  raw: Record<string, unknown>,
+): SubcategorySearch => {
   const v = raw["subcategory"];
-  return typeof v === "string" && /^[a-z0-9-]{1,60}$/.test(v) ? { subcategory: v } : {};
+  return typeof v === "string" && /^[a-z0-9-]{1,60}$/.test(v)
+    ? { subcategory: v }
+    : {};
 };
 
 type SubcategoryHeadInput = {
@@ -21,11 +25,16 @@ type SubcategoryHeadInput = {
  * description, so the menu label, page heading and search title agree. The
  * canonical stays on the parent path (the shared builder strips queries).
  */
-export const buildSubcategoryHead = ({ title, description, path, subLabel }: SubcategoryHeadInput) => {
+export const buildSubcategoryHead = ({
+  title,
+  description,
+  path,
+  subLabel,
+}: SubcategoryHeadInput) => {
   if (!subLabel) return buildCollectionHead({ title, description, path });
   const root = title.split("|")[0]?.trim() ?? title;
   return buildCollectionHead({
-    title: `${subLabel} — ${root} | myhealth checkup`,
+    title: `${subLabel} — ${root} | YourHealth Checkup`,
     description: `Compare ${subLabel.toLowerCase()} from UKAS-accredited UK providers. ${description}`,
     path,
   });

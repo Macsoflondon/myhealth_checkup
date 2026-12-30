@@ -13,7 +13,7 @@ export const Route = createFileRoute("/test/lipid-profile")({
   },
   head: () =>
     buildRouteHead({
-      title: "Lipid profile blood tests compared | myhealth checkup",
+      title: "Lipid profile blood tests compared | YourHealth Checkup",
       description:
         "Compare cholesterol and lipid profile blood tests in the UK: biomarkers, sample methods, turnaround and prices in GBP.",
       path: "/test/lipid-profile",

@@ -9,7 +9,7 @@ const BloodTestAnalysisPage = lazy(
 export const Route = createFileRoute("/blood-test-analysis")({
   head: () =>
     buildRouteHead({
-      title: "Blood test analysis tool | myhealth checkup",
+      title: "Blood test analysis tool | YourHealth Checkup",
       description:
         "Understand what your blood test biomarkers mean in plain English, with context on typical reference ranges.",
       path: "/blood-test-analysis",

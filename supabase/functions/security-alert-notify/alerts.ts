@@ -47,8 +47,8 @@ export const INTRO: Record<AlertType, string> = {
   cron_failure: `These scheduled jobs did not do their work. ${REMINDER_NOTE}`,
   rls_failure: `A check of the access rules found something open that should be closed. ${EVIDENCE_NOTE}`,
   backup_restore_failure: `The backup restore test did not pass. ${EVIDENCE_NOTE}`,
-  system_down: `These parts of myhealth checkup stopped working as they should. ${REMINDER_NOTE}`,
-  system_recovered: "These parts of myhealth checkup work again.",
+  system_down: `These parts of YourHealth Checkup stopped working as they should. ${REMINDER_NOTE}`,
+  system_recovered: "These parts of YourHealth Checkup work again.",
   soc_incident_opened:
     "SOC watch opened a critical or high incident, or an open one became critical or high. Later signals for the same problem join it and do not email again.",
   test_alert:
@@ -165,7 +165,7 @@ export function renderHtml(p: AlertPayload): string {
         .join("")}</ul>`
     : "";
   const intro =
-    INTRO[p.alert_type] ?? "Automated myhealth checkup operational alert.";
+    INTRO[p.alert_type] ?? "Automated YourHealth Checkup operational alert.";
   const detailsBlock = p.details
     ? `<h3 style="margin-top:24px">Details</h3><pre style="background:#f6f8fa;padding:12px;border-radius:6px;font-size:12px;overflow:auto">${escapeHtml(JSON.stringify(p.details, null, 2))}</pre>`
     : "";
@@ -175,6 +175,6 @@ export function renderHtml(p: AlertPayload): string {
     ${linesBlock}
     ${tbody ? `<table style="border-collapse:collapse;border:1px solid #eee">${tbody}</table>` : ""}
     ${detailsBlock}
-    <p style="color:#888;font-size:12px;margin-top:24px">myhealth checkup monitoring. Choose who gets which alert in Crux Control: <a href="${ALERT_ROUTING_URL}">${ALERT_ROUTING_URL}</a></p>
+    <p style="color:#888;font-size:12px;margin-top:24px">YourHealth Checkup monitoring. Choose who gets which alert in Crux Control: <a href="${ALERT_ROUTING_URL}">${ALERT_ROUTING_URL}</a></p>
   </div>`;
 }

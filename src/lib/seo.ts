@@ -4,10 +4,10 @@
  * Audit "Per-Page Unique Titles and Meta Descriptions" — every route must
  * emit a distinct <title> and meta description so pages can rank
  * independently. All builders enforce the agreed templates and the brand
- * suffix " | myhealth checkup" so we never drift.
+ * suffix " | YourHealth Checkup" so we never drift.
  */
 
-const SITE = "myhealth checkup";
+const SITE = "YourHealth Checkup";
 const BASE_URL = "https://myhealthcheckup.co.uk";
 
 const clean = (s: string) => s.replace(/\s+/g, " ").trim();

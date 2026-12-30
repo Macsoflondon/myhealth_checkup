@@ -30,7 +30,7 @@ export const categoryContent: Record<string, CategoryContent> = {
     name: "Hormone tests",
     slug: "hormones",
     title:
-      "Hormone blood tests UK | Compare prices from £39 | myhealth checkup",
+      "Hormone blood tests UK | Compare prices from £39 | YourHealth Checkup",
     metaDescription:
       "Compare hormone blood tests from UK private providers. Check testosterone, oestrogen, cortisol and more, analysed in UKAS-accredited labs.",
     heroTitle: "Hormone tests",
@@ -114,7 +114,7 @@ export const categoryContent: Record<string, CategoryContent> = {
     name: "Thyroid tests",
     slug: "thyroid",
     title:
-      "Thyroid function tests UK | Compare prices from £29 | myhealth checkup",
+      "Thyroid function tests UK | Compare prices from £29 | YourHealth Checkup",
     metaDescription:
       "Compare thyroid blood tests from trusted UK providers. Check TSH, T3, T4 & thyroid antibodies. Fast results from UKAS accredited labs. Find your perfect test today.",
     heroTitle: "Thyroid tests",
@@ -203,7 +203,7 @@ export const categoryContent: Record<string, CategoryContent> = {
     name: "General health",
     slug: "general-health",
     title:
-      "General health blood tests UK | Full health checks from £49 | myhealth checkup",
+      "General health blood tests UK | Full health checks from £49 | YourHealth Checkup",
     metaDescription:
       "Compare comprehensive health check blood tests from UK's top private providers. Cholesterol, liver, kidney function and more from UKAS accredited labs.",
     heroTitle: "General health tests",
@@ -283,7 +283,7 @@ export const categoryContent: Record<string, CategoryContent> = {
     name: "Women's health tests",
     slug: "womens-health",
     title:
-      "Women's health blood tests UK | hormone and fertility tests from £49 | myhealth checkup",
+      "Women's health blood tests UK | hormone and fertility tests from £49 | YourHealth Checkup",
     metaDescription:
       "Compare women's health blood tests from trusted UK providers. Check hormones, fertility, menopause markers & more. Discreet home testing with fast results.",
     heroTitle: "Women's health tests",
@@ -367,7 +367,7 @@ export const categoryContent: Record<string, CategoryContent> = {
     name: "Men's health tests",
     slug: "mens-health",
     title:
-      "Men's health blood tests UK | testosterone and prostate tests from £49 | myhealth checkup",
+      "Men's health blood tests UK | testosterone and prostate tests from £49 | YourHealth Checkup",
     metaDescription:
       "Compare men's health blood tests from UK providers: testosterone, PSA and heart health markers, analysed by UKAS-accredited labs.",
     heroTitle: "Men's health tests",
@@ -456,7 +456,7 @@ export const categoryContent: Record<string, CategoryContent> = {
     name: "Fertility tests",
     slug: "fertility",
     title:
-      "Fertility blood tests UK | AMH & hormone tests from £49 | myhealth checkup",
+      "Fertility blood tests UK | AMH & hormone tests from £49 | YourHealth Checkup",
     metaDescription:
       "Compare fertility blood tests from UK providers. Check AMH, FSH, LH and other reproductive hormones, with home kit and clinic options.",
     heroTitle: "Fertility tests",
@@ -540,7 +540,7 @@ export const categoryContent: Record<string, CategoryContent> = {
     name: "Heart health",
     slug: "heart-health",
     title:
-      "Heart health blood tests UK | Cholesterol & cardiac tests from £39 | myhealth checkup",
+      "Heart health blood tests UK | Cholesterol & cardiac tests from £39 | YourHealth Checkup",
     metaDescription:
       "Compare heart health blood tests from trusted UK providers. Check cholesterol, triglycerides, inflammation markers & cardiac risk. Fast results from UKAS labs.",
     heroTitle: "Heart health tests",
@@ -629,7 +629,7 @@ export const categoryContent: Record<string, CategoryContent> = {
     name: "Diabetes tests",
     slug: "diabetes",
     title:
-      "Diabetes blood tests UK | HbA1c & glucose tests from £29 | myhealth checkup",
+      "Diabetes blood tests UK | HbA1c & glucose tests from £29 | YourHealth Checkup",
     metaDescription:
       "Compare diabetes blood tests from UK's trusted providers. Check HbA1c, fasting glucose & insulin resistance. Monitor blood sugar control. Fast, accurate results.",
     heroTitle: "Diabetes tests",
@@ -718,7 +718,7 @@ export const categoryContent: Record<string, CategoryContent> = {
     name: "Vitamin tests",
     slug: "vitamins",
     title:
-      "Vitamin & mineral blood tests UK | Deficiency tests from £29 | myhealth checkup",
+      "Vitamin & mineral blood tests UK | Deficiency tests from £29 | YourHealth Checkup",
     metaDescription:
       "Compare vitamin and mineral blood tests from UK providers. Check vitamin D, B12, iron, folate & more. Identify deficiencies affecting your energy and health.",
     heroTitle: "Vitamin and mineral tests",
@@ -802,7 +802,7 @@ export const categoryContent: Record<string, CategoryContent> = {
     name: "Cancer screening",
     slug: "cancer-screening",
     title:
-      "Cancer marker blood tests UK | PSA, CEA & CA125 from £39 | myhealth checkup",
+      "Cancer marker blood tests UK | PSA, CEA & CA125 from £39 | YourHealth Checkup",
     metaDescription:
       "Compare cancer screening blood tests from UK's trusted providers. Check PSA, CEA, CA125 & other tumour markers. Early detection from UKAS accredited laboratories.",
     heroTitle: "Cancer screening tests",

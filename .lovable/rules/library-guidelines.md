@@ -1,4 +1,4 @@
-# myhealth checkup — Guidelines
+# YourHealth Checkup — Guidelines
 
 ## Components
 

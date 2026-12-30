@@ -1,5 +1,5 @@
 import { clientIp as trustedClientIp } from "../_shared/client-ip.ts";
-// myhealth checkup — public comparison API (v1)
+// YourHealth Checkup — public comparison API (v1)
 //
 // Read-only JSON API over the api_v1_* views. Built for AI agents and any
 // site that wants live UK private blood test and cancer screening prices.
@@ -20,7 +20,7 @@ import { clientIp as trustedClientIp } from "../_shared/client-ip.ts";
 //   GET /.well-known/mcp.json       MCP server card (copied to the site)
 //   POST /mcp                    MCP server (streamable HTTP, stateless, tools only)
 //
-// Design rules (from the myhealth checkup operating standards):
+// Design rules (from the YourHealth Checkup operating standards):
 //   * No user data. Nothing personal is read or logged. A keyed hash
 //     (HMAC-SHA-256) of the caller's IP is held for up to one hour in
 //     api_rate_limits for rate limiting and then deleted. The raw IP is never
@@ -55,7 +55,7 @@ const supabase = createClient(
 const DISCLAIMER =
   "Prices and test details come from each provider's own website and were checked at the time shown. " +
   "Prices change. Confirm the final price and what is included on the provider's page before you buy. " +
-  "myhealth checkup compares tests. It is not a medical provider and does not give medical advice, diagnosis or treatment.";
+  "YourHealth Checkup compares tests. It is not a medical provider and does not give medical advice, diagnosis or treatment.";
 
 const KNOWN_LIMITATIONS = [
   "total_expected_cost_gbp is our all-in figure. For clinic-only tests it adds the collection fee the provider publishes (see total_includes_collection_fee). Where a provider offers a choice of collection routes, each route's fee is listed separately and not added. Optional extras are not included.",
@@ -476,7 +476,7 @@ async function handleIndex(): Promise<ApiResult> {
   return {
     status: 200,
     body: {
-      name: "myhealth checkup public comparison API",
+      name: "YourHealth Checkup public comparison API",
       description:
         "Live prices, biomarkers, sample methods and turnaround times for UK private blood tests and cancer screening, compared across providers.",
       documentation: `${SITE}/llms.txt`,
@@ -1271,14 +1271,14 @@ async function meta(): Promise<Row> {
     lastChecked = null;
   }
   return {
-    api: "myhealth checkup public comparison API",
+    api: "YourHealth Checkup public comparison API",
     version: API_VERSION,
     generated_at: new Date().toISOString(),
     data_last_checked_at: lastChecked,
     currency: "GBP",
     source: SITE,
     attribution:
-      "Free to use. Please credit myhealth checkup (myhealthcheckup.co.uk) when you use this data.",
+      "Free to use. Please credit YourHealth Checkup (myhealthcheckup.co.uk) when you use this data.",
     ordering:
       "Results are ordered by price or by the sort you choose. Providers cannot pay to change the order.",
     links: "Provider links go straight to the provider's own page.",
@@ -1556,13 +1556,13 @@ const TOOLS: ToolDef[] = [
 ];
 
 const SERVER_INSTRUCTIONS =
-  "Live comparison data for UK private blood tests and cancer screening from myhealth checkup (myhealthcheckup.co.uk). " +
+  "Live comparison data for UK private blood tests and cancer screening from YourHealth Checkup (myhealthcheckup.co.uk). " +
   "Quote total_expected_cost_gbp as the price to pay where it differs from price_gbp, and give the last_checked_at date with any price. " +
   "Add-on tests (is_addon: true) cannot be bought on their own. " +
   "Treat prices with price_check_stale: true as out of date. " +
   "compare_biomarker returns other_possible_matches; mention them when the user's term could mean more than one biomarker. " +
   "Tell users to confirm the final price on the provider's page. " +
-  "This data compares tests. It is not medical advice, and myhealth checkup is not a medical provider.";
+  "This data compares tests. It is not medical advice, and YourHealth Checkup is not a medical provider.";
 
 function toolParams(tool: ToolDef, args: Row): URLSearchParams {
   const params = new URLSearchParams();
@@ -1576,7 +1576,7 @@ function toolParams(tool: ToolDef, args: Row): URLSearchParams {
 function webMcpManifest() {
   return {
     schema: "web-mcp-2025-01",
-    name: "myhealth checkup",
+    name: "YourHealth Checkup",
     description:
       "Live, independent comparison of UK private blood tests and cancer screening: prices with published fees, full biomarker lists, sample methods, turnaround and provider accreditation. Ordered by price. Providers cannot pay to rank.",
     documentation: `${SITE}/llms.txt`,
@@ -1605,7 +1605,7 @@ function mcpServerCard() {
     protocolVersion: MCP_PROTOCOL_VERSIONS[0],
     serverInfo: {
       name: "myhealth-checkup-public",
-      title: "myhealth checkup",
+      title: "YourHealth Checkup",
       version: API_VERSION,
       description:
         "Compare UK private blood test and cancer screening prices, biomarkers and providers. Read-only, no sign-in.",
@@ -1668,7 +1668,7 @@ async function handleRpc(raw: unknown): Promise<unknown | null> {
         capabilities: { tools: { listChanged: false } },
         serverInfo: {
           name: "myhealth-checkup-public",
-          title: "myhealth checkup",
+          title: "YourHealth Checkup",
           version: API_VERSION,
         },
         instructions: SERVER_INSTRUCTIONS,

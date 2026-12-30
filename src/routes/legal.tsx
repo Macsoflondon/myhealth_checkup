@@ -7,9 +7,9 @@ const LegalPage = lazy(() => import("@/pages/LegalPage"));
 export const Route = createFileRoute("/legal")({
   head: () =>
     buildRouteHead({
-      title: "Legal information | myhealth checkup",
+      title: "Legal information | YourHealth Checkup",
       description:
-        "Legal notices for myhealth checkup, including company information, terms of use and regulatory disclosures.",
+        "Legal notices for YourHealth Checkup, including company information, terms of use and regulatory disclosures.",
       path: "/legal",
     }),
   component: LegalPage,

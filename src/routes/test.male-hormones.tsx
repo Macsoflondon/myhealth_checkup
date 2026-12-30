@@ -13,7 +13,7 @@ export const Route = createFileRoute("/test/male-hormones")({
   },
   head: () =>
     buildRouteHead({
-      title: "Male hormone blood tests compared | myhealth checkup",
+      title: "Male hormone blood tests compared | YourHealth Checkup",
       description:
         "Compare male hormone blood tests across UK providers: biomarkers, sample methods, turnaround times and prices in GBP.",
       path: "/test/male-hormones",

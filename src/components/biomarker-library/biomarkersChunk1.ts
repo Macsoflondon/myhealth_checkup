@@ -1,5 +1,5 @@
 // biomarkersChunk1.ts — Auto-generated chunk 1 of 15
-// Part of the myhealth checkup Biomarker Library (610 biomarkers total)
+// Part of the YourHealth Checkup Biomarker Library (610 biomarkers total)
 
 export const biomarkersChunk1 = [
   {

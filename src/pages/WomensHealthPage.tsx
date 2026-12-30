@@ -4,7 +4,7 @@ import { Heart, Baby, Users } from "lucide-react";
 const WomensHealthPage = () => (
   <DbCategoryPage
     canonicalCategory="womens-health"
-    seoTitle="Women's health tests | myhealth checkup"
+    seoTitle="Women's health tests | YourHealth Checkup"
     pillLabel="Women's health"
     seoDescription="Comprehensive women's health testing including hormones, fertility, menopause, and PCOS screening from trusted UK providers. Compare prices and book today."
     seoKeywords="women's health tests, hormone test, fertility test, menopause test, PCOS test, well woman test"

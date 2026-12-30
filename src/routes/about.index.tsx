@@ -7,9 +7,9 @@ const AboutUsPage = lazy(() => import("@/pages/AboutUsPage"));
 export const Route = createFileRoute("/about/")({
   head: () =>
     buildRouteHead({
-      title: "About myhealth checkup | Our mission",
+      title: "About YourHealth Checkup | Our mission",
       description:
-        "How myhealth checkup compares UK private diagnostics independently, with transparent pricing, full biomarker lists and accredited providers only.",
+        "How YourHealth Checkup compares UK private diagnostics independently, with transparent pricing, full biomarker lists and accredited providers only.",
       path: "/about",
     }),
   component: AboutUsPage,

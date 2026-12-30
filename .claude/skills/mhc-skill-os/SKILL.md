@@ -1,9 +1,9 @@
 ---
 name: mhc-skill-os
-description: "Deterministic command-driven execution framework for myhealth checkup. Trigger when the user issues a bracketed skill command (PATCH, AUDIT, VERIFY, REGRESSION, SECURE, OPTIMISE, POLISH, DEBUG, FREEZE, UNFREEZE, REVERT, COMPLETE, CHECKPOINT, RESUME) or asks to operate the platform under the Skill Operating System. Overrides freeform behaviour: every action must map to one of the 14 skills below."
+description: "Deterministic command-driven execution framework for YourHealth Checkup. Trigger when the user issues a bracketed skill command (PATCH, AUDIT, VERIFY, REGRESSION, SECURE, OPTIMISE, POLISH, DEBUG, FREEZE, UNFREEZE, REVERT, COMPLETE, CHECKPOINT, RESUME) or asks to operate the platform under the Skill Operating System. Overrides freeform behaviour: every action must map to one of the 14 skills below."
 ---
 
-# myhealth checkup — Skill Operating System v1.0
+# YourHealth Checkup — Skill Operating System v1.0
 
 Deterministic execution model. No implicit actions. Every change traceable, reversible, verifiable, isolated. If a request is ambiguous, request clarification or default to VERIFY (no modification).
 
@@ -102,4 +102,4 @@ Then the work. Close with the next required stage or COMPLETE.
 - Scope creep detected mid-execution → stop, report, request AUDIT.
 - Frozen target → refuse, cite freeze entry.
 
-This skill overrides freeform behaviour for the myhealth checkup project only.
+This skill overrides freeform behaviour for the YourHealth Checkup project only.

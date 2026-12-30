@@ -335,7 +335,7 @@ export const ProviderComparisonTable = ({
       <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
         <p aria-live="polite" className="font-lato text-base text-[#475569]">
           Sorted by {activePhrase}. No provider can pay for placement on
-          myhealth checkup.
+          YourHealth Checkup.
         </p>
         <div
           role="group"

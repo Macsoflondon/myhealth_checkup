@@ -4,7 +4,7 @@ import { Zap, Activity, TrendingUp } from "lucide-react";
 const SportsPerformancePage = () => (
   <DbCategoryPage
     canonicalCategory="sports-performance"
-    seoTitle="Sports performance tests | myhealth checkup"
+    seoTitle="Sports performance tests | YourHealth Checkup"
     pillLabel="Sports-fitness health"
     seoDescription="Optimise your fitness and athletic performance with comprehensive health blood tests from trusted UK providers."
     seoKeywords="fitness health tests, bodybuilding blood tests, athletic blood tests, sports nutrition testing, recovery markers"

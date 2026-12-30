@@ -158,13 +158,13 @@ const ContactPage = () => {
           {serializeJsonLd({
             "@context": "https://schema.org",
             "@type": "ContactPage",
-            name: "myhealth checkup",
+            name: "YourHealth Checkup",
             url: "https://myhealthcheckup.co.uk/contact",
             description:
-              "Contact myhealth checkup, an independent UK comparison platform for private blood tests and cancer screening from accredited providers.",
+              "Contact YourHealth Checkup, an independent UK comparison platform for private blood tests and cancer screening from accredited providers.",
             mainEntity: {
               "@type": "Organization",
-              name: "myhealth checkup",
+              name: "YourHealth Checkup",
               legalName: "MYHEALTHCHECKUP LTD",
               email: "support@myhealthcheckup.co.uk",
               address: {
@@ -178,7 +178,7 @@ const ContactPage = () => {
             },
             isPartOf: {
               "@type": "WebSite",
-              name: "myhealth checkup",
+              name: "YourHealth Checkup",
               url: "https://myhealthcheckup.co.uk",
             },
           })}
@@ -436,7 +436,7 @@ const ContactPage = () => {
                 </CardHeader>
                 <CardContent>
                   <address className="not-italic">
-                    <p className="font-medium">myhealth checkup Ltd</p>
+                    <p className="font-medium">MYHEALTHCHECKUP LTD</p>
                     <p>2/369 Clapham Road</p>
                     <p>SW London, SW9 9BT</p>
                     <p>United Kingdom</p>

@@ -5,6 +5,6 @@ import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
 const OAuthConsent = lazy(() => import("@/pages/OAuthConsent"));
 
 export const Route = createFileRoute("/.lovable/oauth/consent")({
-  head: () => buildPrivateRouteHead("Authorise Access | myhealth checkup"),
+  head: () => buildPrivateRouteHead("Authorise Access | YourHealth Checkup"),
   component: OAuthConsent,
 });

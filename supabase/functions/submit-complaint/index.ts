@@ -154,7 +154,7 @@ Deno.serve(async (req: Request) => {
 
     // Internal notification to compliance inbox
     await resend.emails.send({
-      from: "myhealth checkup <support@myhealthcheckup.co.uk>",
+      from: "YourHealth Checkup <support@myhealthcheckup.co.uk>",
       to: ["support@myhealthcheckup.co.uk"],
       reply_to: email,
       subject: `[${reference}] ${category.toUpperCase()} from ${name}`,
@@ -178,12 +178,12 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true, reference });
     }
     await resend.emails.send({
-      from: "myhealth checkup <support@myhealthcheckup.co.uk>",
+      from: "YourHealth Checkup <support@myhealthcheckup.co.uk>",
       to: [email],
       subject: `We've received your submission (ref ${reference})`,
       html: `
         <p>Hello,</p>
-        <p>Thank you for contacting myhealth checkup. Your reference is
+        <p>Thank you for contacting YourHealth Checkup. Your reference is
            <strong>${reference}</strong>.</p>
         <p>Under our published service level:</p>
         <ul>

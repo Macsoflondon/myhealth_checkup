@@ -162,7 +162,7 @@ export const buildProviderSchema = ({
     description,
     url,
     areaServed: "GB",
-    isPartOf: { "@type": "WebSite", name: "myhealth checkup", url: SITE_URL },
+    isPartOf: { "@type": "WebSite", name: "YourHealth Checkup", url: SITE_URL },
   };
 
   if (rating != null && reviewCount != null && reviewCount > 0) {

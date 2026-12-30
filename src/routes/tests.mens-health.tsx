@@ -30,7 +30,7 @@ export const Route = createFileRoute("/tests/mens-health")({
   validateSearch: validateSubcategorySearch,
   head: ({ match }) =>
     buildSubcategoryHead({
-      title: "Men's health blood tests UK | myhealth checkup",
+      title: "Men's health blood tests UK | YourHealth Checkup",
       description:
         "Compare private men's health panels covering testosterone, PSA, cholesterol and general wellbeing markers.",
       path: "/tests/mens-health",

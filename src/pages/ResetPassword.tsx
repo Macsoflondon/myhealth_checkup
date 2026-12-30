@@ -148,7 +148,7 @@ const ResetPassword = () => {
     return (
       <div className="min-h-screen flex flex-col">
         <Helmet>
-          <title>Verify identity | myhealth checkup</title>
+          <title>Verify identity | YourHealth Checkup</title>
           <meta name="robots" content="noindex, follow" />
         </Helmet>
         <Header />
@@ -170,7 +170,7 @@ const ResetPassword = () => {
   return (
     <div className="min-h-screen flex flex-col">
       <Helmet>
-        <title>Reset password | myhealth checkup</title>
+        <title>Reset password | YourHealth Checkup</title>
         <meta name="robots" content="noindex, follow" />
       </Helmet>
       <Header />

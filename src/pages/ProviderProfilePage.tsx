@@ -68,7 +68,7 @@ const ProviderProfilePage = () => {
   return (
     <MainLayout>
       <Helmet>
-        <title>{`${provider.name} reviews and tests | myhealth checkup`}</title>
+        <title>{`${provider.name} reviews and tests | YourHealth Checkup`}</title>
         <meta
           name="description"
           content={providerPageDescription(provider.name, providerRatingData)}
@@ -78,10 +78,10 @@ const ProviderProfilePage = () => {
           href={`https://myhealthcheckup.co.uk/provider/${provider.id}`}
         />
         <meta property="og:type" content="website" />
-        <meta property="og:site_name" content="myhealth checkup" />
+        <meta property="og:site_name" content="YourHealth Checkup" />
         <meta
           property="og:title"
-          content={`${provider.name} reviews and tests | myhealth checkup`}
+          content={`${provider.name} reviews and tests | YourHealth Checkup`}
         />
         <meta
           property="og:description"

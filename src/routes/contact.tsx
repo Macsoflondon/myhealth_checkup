@@ -7,9 +7,9 @@ const ContactPage = lazy(() => import("@/pages/ContactPage"));
 export const Route = createFileRoute("/contact")({
   head: () =>
     buildRouteHead({
-      title: "Contact myhealth checkup",
+      title: "Contact YourHealth Checkup",
       description:
-        "Get in touch with the myhealth checkup team about listings, data corrections, partnerships or general enquiries.",
+        "Get in touch with the YourHealth Checkup team about listings, data corrections, partnerships or general enquiries.",
       path: "/contact",
     }),
   component: ContactPage,

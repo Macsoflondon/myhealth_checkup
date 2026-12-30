@@ -93,7 +93,7 @@ describe("compare page metadata", () => {
       )?.title;
       expect(title, "missing <title>").toBeTruthy();
       expect(title!.length).toBeLessThan(70);
-      expect(title).toContain("myhealth checkup");
+      expect(title).toContain("YourHealth Checkup");
       expect(title).not.toMatch(/Lovable/i);
 
       const description = metaValue(head, "name", "description");

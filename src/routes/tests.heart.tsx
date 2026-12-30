@@ -25,7 +25,7 @@ export const Route = createFileRoute("/tests/heart")({
 
   head: () =>
     buildCollectionHead({
-      title: "Heart health blood tests UK | myhealth checkup",
+      title: "Heart health blood tests UK | YourHealth Checkup",
       description:
         "Compare cardiovascular blood tests covering cholesterol, lipoprotein(a), ApoB and inflammation markers from UK providers.",
       path: "/tests/heart",

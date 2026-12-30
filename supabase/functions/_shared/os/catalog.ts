@@ -79,7 +79,7 @@ export const OS_PLUGINS: readonly OsPluginDefinition[] = [
     category: "clicks",
     kind: "native",
     summary:
-      "Every click from a myhealth checkup page to a provider's site, logged by /api/public/affiliate-click.",
+      "Every click from a YourHealth Checkup page to a provider's site, logged by /api/public/affiliate-click.",
     secretGroups: [],
     config: [],
     defaultConfig: {},

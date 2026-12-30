@@ -135,10 +135,10 @@ export default function FerritinVsIronComparisonGuidePage() {
     description: DESCRIPTION,
     datePublished: UPDATED,
     dateModified: UPDATED,
-    author: { "@type": "Organization", name: "myhealth checkup" },
+    author: { "@type": "Organization", name: "YourHealth Checkup" },
     publisher: {
       "@type": "Organization",
-      name: "myhealth checkup",
+      name: "YourHealth Checkup",
       url: BASE_URL,
     },
     mainEntityOfPage: CANONICAL,

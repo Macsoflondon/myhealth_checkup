@@ -12,15 +12,15 @@ const PrivacyPolicy = () => {
 
       <div className="bg-blue-50 p-4 rounded-lg mb-6">
         <p className="text-sm text-brand-navy">
-          <strong>Company:</strong> myhealthcheckup Ltd (trading as myhealth
-          checkup)
+          <strong>Company:</strong> MYHEALTHCHECKUP LTD (trading as YourHealth
+          Checkup)
           <br />
           <strong>Company Registration Number:</strong> 16589056
           <br />
           <strong>Registered Office:</strong> Flat 2/369 Clapham Road, London,
           United Kingdom, SW9 9BT
           <br />
-          myhealthcheckup Ltd is registered with the Information Commissioner's
+          MYHEALTHCHECKUP LTD is registered with the Information Commissioner's
           Office (ICO) as a data controller, registration reference ZC202547.
         </p>
       </div>
@@ -31,7 +31,7 @@ const PrivacyPolicy = () => {
           1. Introduction
         </h2>
         <p className="text-brand-navy leading-relaxed mb-4">
-          myhealthcheckup Ltd ("we", "our", "us") is committed to protecting
+          MYHEALTHCHECKUP LTD ("we", "our", "us") is committed to protecting
           your personal data. This privacy policy explains how we collect,
           process, and protect your personal information when you use
           myhealthcheckup.co.uk ("Website"). We comply fully with the UK General

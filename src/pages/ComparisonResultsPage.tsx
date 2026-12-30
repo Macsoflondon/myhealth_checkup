@@ -64,7 +64,7 @@ const ComparisonResultsPage = () => {
                   <p>
                     Prices, turnaround times and inclusions are taken from
                     provider listings and can change. Turnaround times are
-                    typical and not guaranteed. myhealth checkup does not
+                    typical and not guaranteed. YourHealth Checkup does not
                     provide medical care or diagnosis.
                   </p>
                   <p>

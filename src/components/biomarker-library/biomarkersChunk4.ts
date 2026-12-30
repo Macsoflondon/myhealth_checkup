@@ -1,4 +1,4 @@
-// biomarkersChunk4.ts — chunk 4 of 15 — myhealth checkup Biomarker Library
+// biomarkersChunk4.ts — chunk 4 of 15 — YourHealth Checkup Biomarker Library
 export const biomarkersChunk4 = [
   {
     id: "osteocalcin",

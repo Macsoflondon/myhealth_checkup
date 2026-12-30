@@ -11,7 +11,7 @@ const AffiliateDisclosure = () => {
 
       <div className="bg-blue-50 p-4 rounded-lg mb-6">
         <p className="text-sm text-brand-navy">
-          <strong>Company:</strong> myhealthcheckup Ltd
+          <strong>Company:</strong> MYHEALTHCHECKUP LTD
           <br />
           <strong>CMA & ASA Compliant</strong>
         </p>
@@ -23,7 +23,7 @@ const AffiliateDisclosure = () => {
           Transparency Statement
         </h2>
         <p className="text-brand-navy leading-relaxed">
-          myhealthcheckup Ltd may earn a commission when you purchase services
+          MYHEALTHCHECKUP LTD may earn a commission when you purchase services
           via links on our Website.
         </p>
       </Card>

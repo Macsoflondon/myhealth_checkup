@@ -154,7 +154,7 @@ async function sendAdminNotification(
     const resend = new Resend(resendApiKey);
 
     const { error: emailError } = await resend.emails.send({
-      from: "myhealth checkup <notifications@resend.dev>",
+      from: "YourHealth Checkup <notifications@resend.dev>",
       to: adminEmails,
       subject: subject,
       html: htmlContent,
@@ -210,7 +210,7 @@ function generateEmailHtml(
     <body style="font-family: 'Montserrat', Arial, sans-serif; background-color: #f5f5f5; margin: 0; padding: 20px;">
       <div style="max-width: 600px; margin: 0 auto; background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,0.1);">
         <div style="background: #081129; padding: 24px; text-align: center;">
-          <h1 style="color: white; margin: 0; font-size: 24px;">myhealth checkup</h1>
+          <h1 style="color: white; margin: 0; font-size: 24px;">YourHealth Checkup</h1>
           <p style="color: #22c0d4; margin: 8px 0 0 0; font-size: 14px;">Scraper Status Report</p>
         </div>
         
@@ -252,7 +252,7 @@ function generateEmailHtml(
         </div>
         
         <div style="background: #f8f9fa; padding: 16px; text-align: center; font-size: 12px; color: #666;">
-          <p style="margin: 0;">myhealth checkup Admin Notification</p>
+          <p style="margin: 0;">YourHealth Checkup Admin Notification</p>
         </div>
       </div>
     </body>

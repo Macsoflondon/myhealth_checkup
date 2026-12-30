@@ -126,8 +126,8 @@ export function MfaStepUp({
             />
             <p className="text-xs text-white/78">
               Open your authenticator app (Google Authenticator, Authy,
-              1Password…) and enter the newest 6-digit code shown for myhealth
-              checkup.
+              1Password…) and enter the newest 6-digit code shown for YourHealth
+              Checkup.
             </p>
           </div>
 

@@ -7,7 +7,7 @@ const CompareTests = lazy(() => import("@/pages/CompareTests"));
 export const Route = createFileRoute("/compare/")({
   head: () => {
     const base = buildCollectionHead({
-      title: "Blood test price comparison UK | myhealth checkup",
+      title: "Blood test price comparison UK | YourHealth Checkup",
       description:
         "Compare private blood test prices across UK providers. Check biomarkers, home kits, clinic collection, additional fees and typical turnaround times.",
       path: "/compare",

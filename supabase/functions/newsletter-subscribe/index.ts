@@ -117,10 +117,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
       try {
         const resend = new Resend(resendKey);
         await resend.emails.send({
-          from: "myhealth checkup <support@myhealthcheckup.co.uk>",
+          from: "YourHealth Checkup <support@myhealthcheckup.co.uk>",
           reply_to: "support@myhealthcheckup.co.uk",
           to: [email],
-          subject: "Welcome to myhealth checkup",
+          subject: "Welcome to YourHealth Checkup",
           html: `
             <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:600px;margin:0 auto;">
               <div style="background:#081129;padding:32px 24px;text-align:center;border-radius:8px 8px 0 0;">
@@ -128,7 +128,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
               </div>
               <div style="background:#ffffff;padding:32px 24px;border-radius:0 0 8px 8px;">
                 <p style="color:#333;font-size:16px;line-height:1.6;margin:0 0 16px;">
-                  Thanks for joining myhealth checkup. You'll receive independent updates on private health testing, new providers, and price changes — no spam.
+                  Thanks for joining YourHealth Checkup. You'll receive independent updates on private health testing, new providers, and price changes — no spam.
                 </p>
                 <p style="color:#666;font-size:13px;line-height:1.6;margin:24px 0 0;">
                   You can unsubscribe at any time by replying to any of our emails.

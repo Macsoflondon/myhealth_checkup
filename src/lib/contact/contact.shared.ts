@@ -1,7 +1,8 @@
 import { z } from "zod";
 
 export const SUPPORT_INBOX = "support@myhealthcheckup.co.uk";
-export const CONTACT_FROM = "myhealth checkup <support@myhealthcheckup.co.uk>";
+export const CONTACT_FROM =
+  "YourHealth Checkup <support@myhealthcheckup.co.uk>";
 
 export const contactInputSchema = z.object({
   firstName: z.string().trim().min(1).max(100),

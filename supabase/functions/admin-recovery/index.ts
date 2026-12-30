@@ -150,7 +150,7 @@ const handleIssue = async (req: Request, body: Record<string, unknown>) => {
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      from: "myhealth checkup <support@myhealthcheckup.co.uk>",
+      from: "YourHealth Checkup <support@myhealthcheckup.co.uk>",
       to: [target.email],
       subject: "Your administrator recovery token",
       text: `A recovery token was requested for your administrator account.\n\nToken: ${token}\n\nIt expires in ${TOKEN_TTL_MINUTES} minutes and can be used once at https://myhealthcheckup.co.uk/admin/recovery.\n\nIf you did not expect this, contact the other administrators immediately.`,

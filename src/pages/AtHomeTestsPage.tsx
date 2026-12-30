@@ -36,7 +36,7 @@ import { priceHeadline } from "@/lib/collection-routes";
 import { homeKitFirst } from "@/lib/collectionVariants";
 
 const SEO = {
-  title: "Compare UK at-home health test kits | myhealth checkup",
+  title: "Compare UK at-home health test kits | YourHealth Checkup",
   description:
     "Compare at-home test kits from UKAS-accredited UK providers. Home test kits posted to your door: finger-prick, QuickDraw, saliva, stool and urine samples, with prices, biomarkers and typical turnaround times.",
   keywords:
@@ -287,7 +287,7 @@ const AtHomeTestsPage: React.FC = () => {
 
   return (
     <CategoryPageLayout
-      seoTitle={`${section.label} at-home test kits | myhealth checkup`}
+      seoTitle={`${section.label} at-home test kits | YourHealth Checkup`}
       seoDescription={`Compare ${section.label.toLowerCase()} at-home test kits from UKAS-accredited UK labs, with prices, biomarkers and typical turnaround times.`}
       seoKeywords={SEO.keywords}
       canonicalUrl={`${SEO.canonical}?subcategory=${section.slug}`}

@@ -1,4 +1,4 @@
-# Security policy for myhealth checkup
+# Security policy for YourHealth Checkup
 # https://myhealthcheckup.co.uk
 # Format: https://datatracker.ietf.org/doc/html/rfc9116
 

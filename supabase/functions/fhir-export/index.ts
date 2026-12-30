@@ -447,7 +447,7 @@ Deno.serve(async (req) => {
     )
       return json(409, { error: "export_unverified" });
     const bundle = (job.output as StoredExportJob["output"])?.bundle;
-    const filename = `myhealthcheckup-fhir-${userId}-${new Date().toISOString().slice(0, 10)}.json`;
+    const filename = `yourhealth-checkup-fhir-${userId}-${new Date().toISOString().slice(0, 10)}.json`;
     return fhirJson(200, bundle, {
       "Content-Disposition": `attachment; filename="${filename}"`,
       "Cache-Control": "no-store",
@@ -560,7 +560,7 @@ Deno.serve(async (req) => {
         "FHIR_SELF_EXPORT",
         "Patient-initiated FHIR R4 export (Art.20 portability).",
       );
-      const filename = `myhealthcheckup-fhir-${userId}-${new Date().toISOString().slice(0, 10)}.json`;
+      const filename = `yourhealth-checkup-fhir-${userId}-${new Date().toISOString().slice(0, 10)}.json`;
       return fhirJson(200, bundle, {
         "Content-Disposition": `attachment; filename="${filename}"`,
         "Cache-Control": "no-store",

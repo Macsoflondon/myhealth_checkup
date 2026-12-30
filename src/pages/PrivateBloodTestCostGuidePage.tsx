@@ -118,7 +118,7 @@ const faqs = [
   },
   {
     q: "Are cheaper private blood tests less accurate?",
-    a: "Not necessarily. All laboratories listed on myhealth checkup are UKAS-accredited to ISO 15189, meaning analytical accuracy is independently audited regardless of price. Cheaper tests usually cover fewer markers, not lower-quality analysis.",
+    a: "Not necessarily. All laboratories listed on YourHealth Checkup are UKAS-accredited to ISO 15189, meaning analytical accuracy is independently audited regardless of price. Cheaper tests usually cover fewer markers, not lower-quality analysis.",
   },
   {
     q: "Can I claim a private blood test on health insurance?",
@@ -140,7 +140,7 @@ const articleJsonLd = {
   datePublished: UPDATED,
   dateModified: UPDATED,
   isAccessibleForFree: true,
-  author: { "@type": "Organization", name: "myhealth checkup" },
+  author: { "@type": "Organization", name: "YourHealth Checkup" },
   publisher: {
     "@type": "Organization",
     name: "MYHEALTHCHECKUP LTD",
@@ -182,7 +182,7 @@ export const PrivateBloodTestCostGuidePage = () => {
   return (
     <MainLayout>
       <Helmet>
-        <title>{`${TITLE} | myhealth checkup`.slice(0, 60)}</title>
+        <title>{`${TITLE} | YourHealth Checkup`.slice(0, 60)}</title>
         <meta name="description" content={DESCRIPTION} />
         <link rel="canonical" href={CANONICAL} />
         <meta property="og:type" content="article" />
@@ -416,7 +416,7 @@ export const PrivateBloodTestCostGuidePage = () => {
             The three non-negotiables when comparing providers on price alone:
             UKAS accreditation (ISO 15189) on the analysing laboratory, CQC
             regulation on the clinic, and a clearly stated turnaround time. All
-            providers listed on myhealth checkup meet these standards; the
+            providers listed on YourHealth Checkup meet these standards; the
             comparison table shows the differences that actually matter — number
             of biomarkers, sample method, typical turnaround, and total
             delivered price.
@@ -465,7 +465,7 @@ export const PrivateBloodTestCostGuidePage = () => {
           Editorial note: prices in this guide are typical retail rates from
           public provider websites in July 2026 and change frequently. This
           article is for information only and does not constitute medical
-          advice. myhealth checkup is an independent comparison platform and
+          advice. YourHealth Checkup is an independent comparison platform and
           does not provide clinical care.
         </p>
       </article>

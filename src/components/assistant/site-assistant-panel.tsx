@@ -214,7 +214,7 @@ export const ChatPanel = ({ onClose }: { onClose: () => void }) => {
   return (
     <div
       role="dialog"
-      aria-label="myhealth checkup assistant"
+      aria-label="YourHealth Checkup assistant"
       className="fixed bottom-24 left-4 right-4 z-[60] flex h-[min(620px,calc(100dvh-8rem))] flex-col overflow-hidden rounded-2xl border border-brand-navy/15 bg-background shadow-e3 sm:left-6 sm:right-auto sm:w-[400px]"
     >
       <header className="flex items-center gap-3 border-b border-brand-navy/10 px-4 py-3">
@@ -227,7 +227,7 @@ export const ChatPanel = ({ onClose }: { onClose: () => void }) => {
         />
         <div className="min-w-0 flex-1">
           <p className="font-heading text-sm font-bold text-brand-navy">
-            Ask myhealth checkup
+            Ask YourHealth Checkup
           </p>
           <p className="text-xs text-brand-navy/60">
             Not medical advice. Your questions go to an AI service (Claude, made

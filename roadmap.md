@@ -295,7 +295,7 @@ Part 5 (12/12/2026), after the owner switched off public sign-up and the GitHub 
 - [x] 9. Homepage mission copy and accessible quiz button colour
 - [x] 10. Test finder: anonymous, 8/min and 30/day per IP, Deno tests (deploy from main chat after accept)
 - [x] 11. Em dashes removed from touched copy
-- [x] Swapped "Trusted by users" and "Why myhealth checkup" on the homepage and placed "Featured Partner of the Month" above the moved section; order guarded by a unit test.
+- [x] Swapped "Trusted by users" and "Why YourHealth Checkup" on the homepage and placed "Featured Partner of the Month" above the moved section; order guarded by a unit test.
 
 - [x] 06/11/2026 open items: acronym normaliser at render time (IgG etc.), font weights trimmed, article images to WebP + img dimensions, Cookiebot no-shift guard, comparison tray lazy + 16 unused packages removed, 44px touch targets in shared components, chat button hides on scroll-down (<640px), drawer scroll-position fix, deep scan reviewed, e2e 69/69 per project. Not published; no database changes.
 
@@ -420,3 +420,8 @@ Part 5 (12/12/2026), after the owner switched off public sign-up and the GitHub 
 - [x] Drafts and a full-replay test written for the stop at `20261216030325` and for `mhc-shopify-prefetch` on copies. Nothing applied.
 - [x] Owner approved. Migration `20261228101344` and three replay adaptations committed; the owner ran the feed function by hand on both copies.
 - [ ] Separate live check once the GitHub integration has applied `20261228101344` (expect 536 versions), then merge `main` into pull requests 100 and 93.
+
+## Brand renamed to YourHealth Checkup (30/12/2026)
+
+- [x] Site copy, page titles, share picture, footer, emails, assistant and test finder instructions, public data feeds, documents and saved rules use "YourHealth Checkup". The registered company, web address, email addresses, social handles, robot names and tracking tags keep their spelling.
+- [ ] The welcome email sent by `landing-signup` still uses the old name: it is deployed outside this repository, so the owner updates it there. Its copy under `docs/edge-functions-outside-repo` stays as deployed until then.

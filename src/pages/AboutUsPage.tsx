@@ -33,15 +33,15 @@ const AboutUsPage = () => {
                 confusion.
               </p>
               <p>
-                At myhealth checkup, we exist to fix a broken market. The UK
+                At YourHealth Checkup, we exist to fix a broken market. The UK
                 private diagnostics sector is growing fast, but it remains
                 fragmented, opaque, and genuinely difficult for consumers to
                 navigate. Dozens of providers, inconsistent terminology, hidden
                 costs, and no way to compare what you are actually buying. We
-                built myhealth checkup to change that.
+                built YourHealth Checkup to change that.
               </p>
               <p>
-                myhealth checkup is an independent comparison platform for
+                YourHealth Checkup is an independent comparison platform for
                 private health testing in the UK. No paid rankings. No in-house
                 lab promotions. No financial incentive to push you towards any
                 particular provider. Just transparent, biomarker-level
@@ -80,8 +80,8 @@ const AboutUsPage = () => {
                 turning to private diagnostics to take back control.
               </p>
               <p>
-                myhealth checkup puts that control in your hands. No GP referral
-                required. No opaque pricing. No confusion. Just clear,
+                YourHealth Checkup puts that control in your hands. No GP
+                referral required. No opaque pricing. No confusion. Just clear,
                 clinically credible information that helps you make the right
                 decision for your health, on your terms.
               </p>
@@ -96,12 +96,12 @@ const AboutUsPage = () => {
             <div className="h-0.5 w-16 bg-[#e70d69] mb-6 rounded-full" />
             <div className="font-['DM_Sans'] text-[#081129]/85 text-base md:text-lg leading-relaxed space-y-4">
               <p>
-                The next phase of myhealth checkup goes beyond comparison. We
+                The next phase of YourHealth Checkup goes beyond comparison. We
                 are building something that does not yet exist in the UK private
                 diagnostics market.
               </p>
               <p>
-                We have not launched this engine, and myhealth checkup has no
+                We have not launched this engine, and YourHealth Checkup has no
                 connection to NHS systems today. We are designing it to convert
                 your private test results into NHS-compatible structured data,
                 using HL7 FHIR R4, a standard the NHS uses to exchange health
@@ -136,12 +136,12 @@ const AboutUsPage = () => {
             <div className="h-0.5 w-16 bg-[#22c0d4] mb-6 rounded-full" />
             <div className="font-['DM_Sans'] text-[#081129]/85 text-base md:text-lg leading-relaxed space-y-4">
               <p>
-                Every provider featured on myhealth checkup is screened against
-                the highest standards before inclusion. We only list providers
-                operating from UKAS-accredited laboratories, CQC-regulated
-                facilities, and ISO 15189-certified environments. If a provider
-                does not meet those standards, they are not on our platform. It
-                is that straightforward.
+                Every provider featured on YourHealth Checkup is screened
+                against the highest standards before inclusion. We only list
+                providers operating from UKAS-accredited laboratories,
+                CQC-regulated facilities, and ISO 15189-certified environments.
+                If a provider does not meet those standards, they are not on our
+                platform. It is that straightforward.
               </p>
               <p>
                 We believe accreditation is not a nice-to-have. It is the
@@ -158,14 +158,14 @@ const AboutUsPage = () => {
             <div className="h-0.5 w-16 bg-[#e70d69] mb-6 rounded-full" />
             <div className="font-['DM_Sans'] text-[#081129]/85 text-base md:text-lg leading-relaxed space-y-4">
               <p>
-                myhealth checkup launched in 2025 and is currently in late-stage
-                platform development, with public launch targeted for July 2026.
-                We have onboarded six trusted UK provider partners including
-                Medichecks, Randox Health, London Medical Laboratory, and
-                Goodbody Clinic, with further integrations in progress.
+                YourHealth Checkup launched in 2025 and is currently in
+                late-stage platform development, with public launch targeted for
+                July 2026. We have onboarded six trusted UK provider partners
+                including Medichecks, Randox Health, London Medical Laboratory,
+                and Goodbody Clinic, with further integrations in progress.
               </p>
               <p>
-                myhealth checkup currently helps you compare private tests and
+                YourHealth Checkup currently helps you compare private tests and
                 save your preferences. Your account does not store test results,
                 biomarker readings or health scores yet. Any future personal
                 health-record features would require explicit consent and the

@@ -234,14 +234,10 @@ const StayInformedSection = () => {
         <div className="h-[2px] bg-brand-pink" />
         <div className="pt-4 text-center">
           <div className="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4">
-            <div className="flex items-center gap-1">
-              <span className="font-heading font-bold text-xl sm:text-2xl md:text-3xl text-white">
-                myhealth
-              </span>
-              <span className="font-heading font-bold text-xl sm:text-2xl md:text-3xl text-brand-turquoise">
-                checkup
-              </span>
-            </div>
+            <p className="font-heading font-bold text-xl sm:text-2xl md:text-3xl text-white">
+              Your<span className="text-brand-turquoise">Health</span> Check
+              <span className="text-brand-pink-on-dark">up</span>
+            </p>
             <p className="font-heading font-bold text-xs sm:text-sm md:text-base text-white">
               Your <span className="text-brand-turquoise">health.</span> Your{" "}
               <span className="text-brand-pink-on-dark">choice.</span>

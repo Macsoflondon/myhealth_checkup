@@ -188,7 +188,7 @@ Deno.serve(async (req) => {
     });
 
     // Build AI prompt
-    const systemPrompt = `You are a health analysis assistant for myhealth checkup, a UK-based health test comparison platform. 
+    const systemPrompt = `You are a health analysis assistant for YourHealth Checkup, a UK-based health test comparison platform. 
 You provide preliminary analysis of blood test results to help users understand their results.
 
 CRITICAL RULES:

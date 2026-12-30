@@ -35,7 +35,7 @@ const TermsConditionsPage = () => {
               </CardHeader>
               <CardContent>
                 <p>
-                  By accessing and using myhealth checkup's website and
+                  By accessing and using YourHealth Checkup's website and
                   services, you accept and agree to be bound by these terms and
                   conditions. If you do not agree to these terms, please do not
                   use our services.
@@ -49,7 +49,7 @@ const TermsConditionsPage = () => {
               </CardHeader>
               <CardContent>
                 <p className="mb-4">
-                  myhealth checkup provides a comparison platform for private
+                  YourHealth Checkup provides a comparison platform for private
                   health testing services in the UK. Our services include:
                 </p>
                 <ul className="list-disc pl-6 space-y-2">
@@ -157,7 +157,7 @@ const TermsConditionsPage = () => {
                 <p className="mb-4">
                   All content on our platform, including but not limited to
                   text, graphics, logos, images, software, and data
-                  compilations, is owned by myhealth checkup or our licensors
+                  compilations, is owned by YourHealth Checkup or our licensors
                   and is protected by UK and international copyright laws.
                 </p>
                 <p className="text-sm text-muted-foreground">
@@ -190,8 +190,8 @@ const TermsConditionsPage = () => {
               </CardHeader>
               <CardContent>
                 <p className="mb-4">
-                  To the fullest extent permitted by law, myhealth checkup shall
-                  not be liable for any indirect, incidental, special,
+                  To the fullest extent permitted by law, YourHealth Checkup
+                  shall not be liable for any indirect, incidental, special,
                   consequential, or punitive damages arising from your use of
                   our services.
                 </p>

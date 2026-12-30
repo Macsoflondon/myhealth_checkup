@@ -422,7 +422,7 @@ export default function ProviderTestDetailModal({
             <p className="text-sm text-[#081129]/80 leading-relaxed flex gap-2">
               <ShieldCheck className="w-4 h-4 text-[#22c0d4] shrink-0 mt-0.5" />
               <span>
-                myhealth checkup is an independent comparison platform. We do
+                YourHealth Checkup is an independent comparison platform. We do
                 not provide medical advice. Always confirm test details,
                 pricing, and availability directly with the provider before
                 booking.

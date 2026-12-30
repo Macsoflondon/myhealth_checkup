@@ -99,7 +99,7 @@ const ORG_JSONLD = JSON.stringify({
     {
       "@type": "Organization",
       "@id": "https://myhealthcheckup.co.uk/#organization",
-      name: "myhealth checkup",
+      name: "YourHealth Checkup",
       url: "https://myhealthcheckup.co.uk/",
       logo: {
         "@type": "ImageObject",
@@ -114,7 +114,7 @@ const ORG_JSONLD = JSON.stringify({
       "@type": "WebSite",
       "@id": "https://myhealthcheckup.co.uk/#website",
       url: "https://myhealthcheckup.co.uk/",
-      name: "myhealth checkup",
+      name: "YourHealth Checkup",
       publisher: { "@id": "https://myhealthcheckup.co.uk/#organization" },
       potentialAction: {
         "@type": "SearchAction",
@@ -166,7 +166,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         // Each route supplies its own self-referencing social metadata via
         // buildRouteHead(), so a hardcoded homepage default would leak onto
         // sub-pages for crawlers that read the server-rendered shell.
-        { property: "og:site_name", content: "myhealth checkup" },
+        { property: "og:site_name", content: "YourHealth Checkup" },
         { name: "twitter:card", content: "summary_large_image" },
         { name: "twitter:site", content: "@myhealthcheckup" },
         { name: "theme-color", content: "#081129" },

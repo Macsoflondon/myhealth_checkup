@@ -111,7 +111,7 @@ const NotificationHistoryPage = () => {
   return (
     <div className="min-h-screen flex flex-col">
       <Helmet>
-        <title>Notifications | myhealth checkup</title>
+        <title>Notifications | YourHealth Checkup</title>
         <meta name="robots" content="noindex, follow" />
       </Helmet>
       <Header />

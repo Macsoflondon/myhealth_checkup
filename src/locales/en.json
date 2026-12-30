@@ -75,7 +75,7 @@
     "newsletterText": "Stay updated with the latest health insights and test recommendations",
     "emailPlaceholder": "Enter your email",
     "subscribe": "Subscribe",
-    "copyright": "© 2024 myhealth checkup. All rights reserved.",
+    "copyright": "© 2024 YourHealth Checkup. All rights reserved.",
     "links": {
       "aboutUs": "About us",
       "howItWorks": "How it works",
@@ -115,12 +115,12 @@
     "japanese": "日本語"
   },
   "womensHealth": {
-    "pageTitle": "Women's health blood tests | Female hormone & fertility testing | myhealth checkup",
+    "pageTitle": "Women's health blood tests | Female hormone & fertility testing | YourHealth Checkup",
     "metaDescription": "Comprehensive women's health testing including female hormones, menopause, PCOS, fertility AMH, and pregnancy testing from £55.",
     "metaKeywords": "women's health tests, female hormones, menopause test, PCOS test, AMH fertility test, pregnancy test, well woman test",
-    "ogTitle": "Women's health blood tests | myhealth checkup",
+    "ogTitle": "Women's health blood tests | YourHealth Checkup",
     "ogDescription": "Professional women's health testing including hormones, fertility, and wellness screening",
-    "twitterTitle": "Women's health blood tests | myhealth checkup",
+    "twitterTitle": "Women's health blood tests | YourHealth Checkup",
     "twitterDescription": "Comprehensive women's health testing with fast results",
     "badge": "Women's health",
     "title": "Women's health",

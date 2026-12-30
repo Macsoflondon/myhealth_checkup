@@ -15,7 +15,7 @@ export const Route = createFileRoute("/test/female-hormones")({
   },
   head: () =>
     buildRouteHead({
-      title: "Female hormone blood tests compared | myhealth checkup",
+      title: "Female hormone blood tests compared | YourHealth Checkup",
       description:
         "Compare female hormone blood tests across UK providers: biomarkers, sample methods, turnaround times and prices in GBP.",
       path: "/test/female-hormones",

@@ -13,7 +13,7 @@
 // Imports nothing, so Deno, Node and Vitest load it.
 
 export const MEDICAL_DISCLAIMER =
-  "This information is for educational purposes only and is not medical advice. myhealth checkup does not provide medical care, diagnosis, or treatment. Always discuss symptoms or test results with your GP or another qualified healthcare professional.";
+  "This information is for educational purposes only and is not medical advice. YourHealth Checkup does not provide medical care, diagnosis, or treatment. Always discuss symptoms or test results with your GP or another qualified healthcare professional.";
 
 /** Shown with every set of results. */
 export const DOCTOR_ADVICE =

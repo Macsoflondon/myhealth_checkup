@@ -646,9 +646,9 @@ export const UniversalTestDetailModal: React.FC<{
                 margin: 0,
               }}
             >
-              myhealth checkup is an independent comparison platform. We do not
-              provide medical advice. Always confirm test details, pricing, and
-              availability directly with the provider before booking.
+              YourHealth Checkup is an independent comparison platform. We do
+              not provide medical advice. Always confirm test details, pricing,
+              and availability directly with the provider before booking.
             </p>
           </div>
 

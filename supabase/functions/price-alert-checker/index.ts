@@ -157,7 +157,7 @@ Deno.serve(
           // Send email notification
           try {
             const { error: sendError } = await resend.emails.send({
-              from: "myhealth checkup <support@myhealthcheckup.co.uk>",
+              from: "YourHealth Checkup <support@myhealthcheckup.co.uk>",
               reply_to: "support@myhealthcheckup.co.uk",
               to: [userData.user.email],
               subject: `🎉 Price Drop Alert: ${subjectTestName}`,

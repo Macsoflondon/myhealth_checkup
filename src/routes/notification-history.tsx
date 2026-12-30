@@ -8,7 +8,8 @@ const NotificationHistoryPage = lazy(
 );
 
 export const Route = createFileRoute("/notification-history")({
-  head: () => buildPrivateRouteHead("Notification history | myhealth checkup"),
+  head: () =>
+    buildPrivateRouteHead("Notification history | YourHealth Checkup"),
   component: () => (
     <ProtectedRoute>
       <NotificationHistoryPage />

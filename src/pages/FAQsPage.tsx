@@ -42,8 +42,8 @@ const faqCategories = [
     icon: <TrendingUp className="h-5 w-5" />,
     faqs: [
       {
-        q: "What is myhealth checkup?",
-        a: "myhealth checkup is an independent UK platform for comparing private health tests. You can compare prices, biomarkers and providers side by side, then book directly with the provider you choose.",
+        q: "What is YourHealth Checkup?",
+        a: "YourHealth Checkup is an independent UK platform for comparing private health tests. You can compare prices, biomarkers and providers side by side, then book directly with the provider you choose.",
         popular: true,
       },
       {
@@ -305,10 +305,10 @@ const faqCategories = [
       },
       {
         q: "Who has access to my test results?",
-        a: "Your provider controls access to your results and explains who can view them. myhealth checkup does not receive or store your test results.",
+        a: "Your provider controls access to your results and explains who can view them. YourHealth Checkup does not receive or store your test results.",
       },
       {
-        q: "Does myhealth checkup store my results?",
+        q: "Does YourHealth Checkup store my results?",
         a: "No. Your account does not store test results, biomarker readings or health scores yet. Your provider supplies your results through its own service and explains its storage and security arrangements.",
       },
       {

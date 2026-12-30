@@ -1,4 +1,4 @@
-// randox-kit-images — myhealth checkup
+// randox-kit-images — YourHealth Checkup
 // 2026-10-25: one source of truth for Randox kit box images. Every Randox
 // customer is posted the Randox kit and takes it to the clinic, so every
 // Randox test (clinic or home) shows a Randox kit box.

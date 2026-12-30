@@ -3,7 +3,7 @@
   "protocolVersion": "2025-11-25",
   "serverInfo": {
     "name": "myhealth-checkup-public",
-    "title": "myhealth checkup",
+    "title": "YourHealth Checkup",
     "version": "1.0",
     "description": "Compare UK private blood test and cancer screening prices, biomarkers and providers. Read-only, no sign-in.",
     "documentationUrl": "https://myhealthcheckup.co.uk/llms.txt"

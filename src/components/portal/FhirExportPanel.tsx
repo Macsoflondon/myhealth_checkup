@@ -121,7 +121,8 @@ export function FhirExportPanel() {
       const blob = await res.blob();
       const dispo = res.headers.get("content-disposition") ?? "";
       const match = /filename="([^"]+)"/.exec(dispo);
-      const filename = match?.[1] ?? `myhealthcheckup-fhir-${Date.now()}.json`;
+      const filename =
+        match?.[1] ?? `yourhealth-checkup-fhir-${Date.now()}.json`;
       const objectUrl = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = objectUrl;
@@ -178,7 +179,7 @@ export function FhirExportPanel() {
           const objectUrl = URL.createObjectURL(blob);
           const a = document.createElement("a");
           a.href = objectUrl;
-          a.download = `myhealthcheckup-fhir-async-${Date.now()}.json`;
+          a.download = `yourhealth-checkup-fhir-async-${Date.now()}.json`;
           document.body.appendChild(a);
           a.click();
           a.remove();

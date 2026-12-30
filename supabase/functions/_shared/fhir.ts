@@ -305,7 +305,7 @@ export function buildCapabilityStatement(baseUrl: string = FHIR_BASE_URL) {
     publisher: "MYHEALTHCHECKUP LTD",
     kind: "instance",
     software: {
-      name: "myhealth checkup FHIR Export",
+      name: "YourHealth Checkup FHIR Export",
       version: "1.1.0",
     },
     implementation: {

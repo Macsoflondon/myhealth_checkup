@@ -7,9 +7,9 @@ const CookiePolicyPage = lazy(() => import("@/pages/CookiePolicyPage"));
 export const Route = createFileRoute("/cookies")({
   head: () =>
     buildRouteHead({
-      title: "Cookie policy | myhealth checkup",
+      title: "Cookie policy | YourHealth Checkup",
       description:
-        "The cookies myhealth checkup uses, what each one does and how to manage your preferences.",
+        "The cookies YourHealth Checkup uses, what each one does and how to manage your preferences.",
       path: "/cookies",
     }),
   component: CookiePolicyPage,

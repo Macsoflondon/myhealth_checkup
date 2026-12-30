@@ -408,7 +408,7 @@ export default function HeroMasthead() {
           {/* The whole stage links to the live site. */}
           <a
             href="https://myhealthcheckup.co.uk"
-            aria-label="myhealth checkup — visit myhealthcheckup.co.uk"
+            aria-label="YourHealth Checkup — visit myhealthcheckup.co.uk"
             className="hero-slide absolute inset-0 block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-turquoise"
           >
             {/* First photo: visible from first paint and the LCP element. The

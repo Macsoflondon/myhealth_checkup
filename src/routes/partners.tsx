@@ -7,7 +7,7 @@ const PartnersPage = lazy(() => import("@/pages/PartnersPage"));
 export const Route = createFileRoute("/partners")({
   head: () =>
     buildRouteHead({
-      title: "Partner With myhealth checkup",
+      title: "Partner With YourHealth Checkup",
       description:
         "Information for UK diagnostics providers who want their accredited tests listed on our comparison platform.",
       path: "/partners",

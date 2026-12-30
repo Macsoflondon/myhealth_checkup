@@ -13,7 +13,7 @@ const WellnessPage = () => {
     return (
       <MappedCategoryPage
         category={mapped}
-        seoTitle={`${mapped.label} | myhealth checkup`}
+        seoTitle={`${mapped.label} | YourHealth Checkup`}
         seoDescription={mapped.subtitle}
         seoKeywords={`${mapped.label.toLowerCase()}, private blood tests uk, health screening`}
         canonicalUrl={`https://myhealthcheckup.co.uk/wellness?subcategory=${mapped.slug}`}
@@ -58,7 +58,7 @@ const WellnessPage = () => {
   return (
     <DbCategoryPage
       canonicalCategory="wellness"
-      seoTitle="General health tests | myhealth checkup"
+      seoTitle="General health tests | YourHealth Checkup"
       pillLabel="General health"
       seoDescription="Compare wellness blood tests from UKAS-accredited UK providers, with clear pricing, biomarker lists and typical turnaround times."
       seoKeywords="wellness blood tests, health screening, liver test, kidney test, cholesterol test, vitamin test"

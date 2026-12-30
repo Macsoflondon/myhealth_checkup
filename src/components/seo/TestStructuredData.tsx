@@ -27,7 +27,7 @@ const TestStructuredData = ({ data, url }: TestStructuredDataProps) => {
     category: data.category,
     brand: {
       "@type": "Brand",
-      name: "myhealth checkup",
+      name: "YourHealth Checkup",
     },
     offers: {
       "@type": "AggregateOffer",

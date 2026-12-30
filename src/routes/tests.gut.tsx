@@ -25,7 +25,7 @@ export const Route = createFileRoute("/tests/gut")({
 
   head: () =>
     buildCollectionHead({
-      title: "Gut health tests UK | myhealth checkup",
+      title: "Gut health tests UK | YourHealth Checkup",
       description:
         "Compare private gut health tests including coeliac, microbiome and digestive panels from UK providers.",
       path: "/tests/gut",

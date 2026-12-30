@@ -1,6 +1,6 @@
 {
-  "name": "myhealth checkup - UK Health Test Comparison",
-  "short_name": "myhealth checkup",
+  "name": "YourHealth Checkup - UK Health Test Comparison",
+  "short_name": "YourHealth Checkup",
   "description": "Compare private health tests from UK providers. Real-time prices, expert reviews, and AI recommendations.",
   "start_url": "/",
   "display": "standalone",

@@ -85,7 +85,7 @@ const MedichecksMensHealthPage = () => {
   return (
     <MainLayout>
       <Helmet>
-        <title>Medichecks men's health tests | myhealth checkup</title>
+        <title>Medichecks men's health tests | YourHealth Checkup</title>
         <meta
           name="description"
           content="Support your wellbeing with our Men's Health blood test collection. Check testosterone, prostate health, fertility and more with home test kits or clinic appointments."

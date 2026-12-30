@@ -356,7 +356,7 @@ const CompareTests = () => {
           </section>
 
           <CategoryPageBottom
-            benefitsTitle="Why compare with myhealth checkup?"
+            benefitsTitle="Why compare with YourHealth Checkup?"
             benefits={[
               COMPARE_BENEFITS[0],
               COMPARE_BENEFITS[1],

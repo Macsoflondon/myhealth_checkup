@@ -1,4 +1,4 @@
-# myhealth checkup robots.txt
+# YourHealth Checkup robots.txt
 # Indexing is intentionally allowed for all public pages.
 # Only auth, admin, dashboard, and account or private areas are blocked.
 #

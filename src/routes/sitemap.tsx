@@ -7,9 +7,9 @@ const SitemapPage = lazy(() => import("@/pages/SitemapPage"));
 export const Route = createFileRoute("/sitemap")({
   head: () =>
     buildRouteHead({
-      title: "Site map | myhealth checkup",
+      title: "Site map | YourHealth Checkup",
       description:
-        "Every page on myhealth checkup in one place: comparisons, categories, provider profiles, guides and legal information.",
+        "Every page on YourHealth Checkup in one place: comparisons, categories, provider profiles, guides and legal information.",
       path: "/sitemap",
     }),
   component: SitemapPage,
