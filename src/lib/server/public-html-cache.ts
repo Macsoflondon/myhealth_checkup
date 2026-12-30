@@ -93,7 +93,12 @@ export const htmlCacheKey = (
   }`;
 };
 
-const SCRIPT_RE = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;
+// A browser ends a script at "</script" followed by white space, "/" or ">",
+// and ignores whatever else the end tag holds ("</script\t\n bar>"). The
+// pattern ends it at the same place, so the text hashed here is the text a
+// browser would run. It used to accept only white space before the ">".
+const SCRIPT_RE =
+  /<script\b([^>]*)>([\s\S]*?)<\/script(?:[\t\n\f\r /][^>]*)?>/gi;
 const DATA_TYPE_RE =
   /\btype\s*=\s*["']?application\/(?:ld\+)?json["']?(?:\s|$)/i;
 const NONCE_ATTRIBUTE_RE =

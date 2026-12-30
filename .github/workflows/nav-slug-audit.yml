@@ -32,7 +32,11 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: "20"
+          # The taxonomy audit creates a Supabase client, which needs the
+          # WebSocket that Node has built in from version 22. Under 20 it
+          # threw at start, which nobody saw while this workflow skipped
+          # every step.
+          node-version: "22"
 
       # Both values are public: every page the site serves carries them, and
       # they are committed in .env. Until 30/12/2026 this workflow read them

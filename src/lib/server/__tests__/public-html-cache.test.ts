@@ -245,6 +245,19 @@ describe("public page cache: script policy of a stored page", () => {
     expect(policy).toContain("https://consent.cookiebot.com");
   });
 
+  it("ends an inline script where a browser does, whatever its end tag holds", () => {
+    expect(
+      executableInlineScripts(
+        "<script>one()</script\t\n bar><p>between</p>" +
+          "<script>two()</script/><script>three()</script >",
+      ),
+    ).toEqual(["one()", "two()", "three()"]);
+    // "</scripty>" is not an end tag, so the script runs on to the next one.
+    expect(
+      executableInlineScripts("<script>a()</scripty>b()</script>"),
+    ).toEqual(["a()</scripty>b()"]);
+  });
+
   it("does not hash an injected script that lacked the response nonce", async () => {
     const h = harness();
     const authorised = "window.authorised=1;";
