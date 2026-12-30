@@ -243,6 +243,26 @@ Deno.test(
 );
 
 Deno.test(
+  "a source the database could not store never fails the sign-up",
+  async () => {
+    const stored = async (source: unknown) =>
+      (await post({ ...signUp, source })).call(
+        "newsletter_request_confirmation",
+      )?.["p_source"];
+    assertEquals(await stored("home hero"), "home hero");
+    assertEquals(await stored(undefined), "footer");
+    assertEquals(await stored(7), "footer");
+    assertEquals(await stored("foot\u0000er"), "footer");
+    assertEquals(await stored("s".repeat(80)), "s".repeat(64));
+    // Cut in the middle of a character: the half is replaced, not stored.
+    assertEquals(
+      await stored(`${"s".repeat(63)}😀`),
+      `${"s".repeat(63)}\ufffd`,
+    );
+  },
+);
+
+Deno.test(
   "an email the service refused is not called sent, and nobody is subscribed",
   async () => {
     // Today's state: the domain is not verified in Resend.

@@ -167,9 +167,11 @@ async function signUp(
   const email = (typeof body.email === "string" ? body.email : "")
     .trim()
     .toLowerCase();
-  const source = (
-    typeof body.source === "string" ? body.source : "footer"
-  ).slice(0, 64);
+  // Where the form sits. A value the database could not store is not kept.
+  const source =
+    typeof body.source === "string" && !hasControlCharacter(body.source)
+      ? body.source.slice(0, 64).toWellFormed()
+      : "footer";
   // A control character or half a character is no part of an address, and
   // the database cannot store a NUL.
   if (
