@@ -37,6 +37,8 @@ interface Site {
   admin?: boolean;
   enabled?: boolean;
   stored?: OsStoredBrief;
+  /** The last paid attempt that failed. */
+  attempt?: { at: string; reason: string };
   storeDown?: boolean;
   env?: Record<string, string>;
   vault?: Record<string, string>;
@@ -107,7 +109,14 @@ async function call(body: Record<string, unknown>, site: Site = {}) {
       if (method === "GET")
         return site.storeDown
           ? reply({ message: "down" }, 500)
-          : reply(site.stored ? [{ payload: site.stored }] : []);
+          : reply([
+              ...(site.stored
+                ? [{ dataset: "brief_28d", payload: site.stored }]
+                : []),
+              ...(site.attempt
+                ? [{ dataset: "brief_attempt_28d", payload: site.attempt }]
+                : []),
+            ]);
       if (site.writeDown) return reply({ message: "refused" }, 500);
       seen.snapshots.push(sent);
     }
@@ -191,9 +200,11 @@ Deno.test(
 Deno.test("a repeat within ten minutes gets the same briefing", async () => {
   const soon = await call(ask, { stored: briefing(9) });
   assert.equal(soon.answer.brief.headline, "Stored.");
+  assert.equal(soon.answer.repeated, true);
   assert.equal(soon.asked.length, 0);
   const later = await call(ask, { stored: briefing(11) });
   assert.equal(later.asked.length, 1);
+  assert.equal(later.answer.repeated, undefined);
   // With no way to tell a repeat, it does not spend.
   const blind = await call(ask, { storeDown: true });
   assert.deepEqual([blind.status, blind.asked.length], [502, 0]);
@@ -231,6 +242,29 @@ Deno.test(
     assert.equal(wrong.answer.brief.mode, "failed");
   },
 );
+
+Deno.test("a paid attempt that failed holds the next one back", async () => {
+  const wrong = await call(ask, {
+    answer: () => claudeReply({ headline: "x", points: [good.points[1]] }),
+  });
+  assert.equal(wrong.snapshots.length, 1);
+  assert.equal(wrong.snapshots[0]!.dataset, "brief_attempt_28d");
+  const minutesAgo = (n: number) => ({
+    at: new Date(Date.now() - n * 60_000).toISOString(),
+    reason: "It did not pass the checks.",
+  });
+  const soon = await call(ask, { attempt: minutesAgo(3) });
+  assert.equal(soon.asked.length, 0);
+  assert.equal(soon.answer.brief.mode, "failed");
+  assert.match(soon.answer.brief.reason, /try again in 7 minutes/);
+  const later = await call(ask, { attempt: minutesAgo(11) });
+  assert.equal(later.asked.length, 1);
+  // A broken row never blocks the button for good.
+  const broken = await call(ask, {
+    attempt: { at: "2099-01-01T00:00:00Z", reason: "" },
+  });
+  assert.equal(broken.asked.length, 1);
+});
 
 Deno.test("it needs an admin, a plugin that is on, and figures", async () => {
   assert.equal((await call(ask, { admin: false })).status, 403);
@@ -271,7 +305,7 @@ Deno.test(
     assert.equal(lost.answer.brief.mode, "failed");
     assert.equal(
       lost.answer.brief.reason,
-      "Claude wrote a briefing but it could not be saved. Try again.",
+      "Claude wrote a briefing but it could not be saved. Wait 10 minutes, then try again.",
     );
     assert.deepEqual(
       [lost.answer.brief.headline, lost.answer.brief.points],

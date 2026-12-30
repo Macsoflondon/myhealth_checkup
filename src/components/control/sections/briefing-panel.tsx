@@ -3,7 +3,7 @@ import { Sparkles } from "lucide-react";
 import { ConfirmButton } from "@/components/control/confirm-button";
 import { LoadingRows, Panel, StatusPill } from "@/components/os/ui";
 import { Button } from "@/components/ui/button";
-import { formatDateTime, formatInt } from "@/lib/os/format";
+import { formatDateTime, formatInt, formatTime } from "@/lib/os/format";
 import { formatFactValue } from "@/lib/os/insights";
 import type {
   OsBriefResponse,
@@ -15,6 +15,9 @@ import { Link } from "@/lib/router-compat";
 
 /** After this the figures have moved on, so the rule-based insights return. */
 const SHOWN_FOR_MS = 6 * 60 * 60 * 1000;
+
+/** The function gives the same briefing back inside this time. */
+const REPEATED_FOR_MS = 10 * 60 * 1000;
 
 const isRecentBrief = ({ brief }: OsStoredBrief, now: Date): boolean =>
   now.getTime() - Date.parse(brief.generated_at) < SHOWN_FOR_MS;
@@ -40,6 +43,8 @@ export interface BriefingPanelProps {
   writing: boolean;
   /** Why the last press gave no briefing. */
   problem: string | null;
+  /** When the briefing the last press got back was written, if not a new one. */
+  repeatedFrom?: string | null;
   /** Asks Claude for a new briefing. Uses AI credits. */
   onWrite: () => void;
   now: Date;
@@ -59,6 +64,7 @@ export function BriefingPanel({
   stored,
   writing,
   problem,
+  repeatedFrom = null,
   onWrite,
   now,
   windowLabel,
@@ -119,6 +125,12 @@ export function BriefingPanel({
         }}
       >
         {failure}
+        {repeatedFrom &&
+          now.getTime() - Date.parse(repeatedFrom) < REPEATED_FOR_MS && (
+            <p role="status" className="mb-3 text-xs text-muted-foreground">
+              {`The briefing from ${formatTime(repeatedFrom)} is less than 10 minutes old, so no new one was written.`}
+            </p>
+          )}
         <BriefingText {...recent} />
       </Panel>
     );

@@ -155,13 +155,17 @@ export default function CommandSection() {
     osBriefDataset(range),
   );
   const writeBriefing = useWriteBriefing();
-  const attempt = writeBriefing.data?.brief;
+  // An answer belongs to the range it was asked for.
+  const answered =
+    writeBriefing.variables?.range === range ? writeBriefing.data : undefined;
+  const attempt = answered?.brief;
   const failedBrief = attempt && attempt.mode !== "ai" ? attempt : undefined;
-  const briefProblem = writeBriefing.error
-    ? errorSentence(writeBriefing.error)
-    : failedBrief
-      ? (failedBrief.reason ?? "No reason was given.")
-      : null;
+  const briefProblem =
+    writeBriefing.error && writeBriefing.variables?.range === range
+      ? errorSentence(writeBriefing.error)
+      : failedBrief
+        ? (failedBrief.reason ?? "No reason was given.")
+        : null;
 
   const clicksState: QueryState<ClicksSummary> = {
     data: clicks.data,
@@ -198,6 +202,7 @@ export default function CommandSection() {
         stored={storedBrief}
         writing={writeBriefing.isPending}
         problem={briefProblem}
+        repeatedFrom={answered?.repeated ? answered.brief.generated_at : null}
         onWrite={() =>
           writeBriefing.mutate({
             range,

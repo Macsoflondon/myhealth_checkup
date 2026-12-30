@@ -15,6 +15,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";
 import { getOsPlugin, OS_PLUGINS } from "../_shared/os/catalog.ts";
 import {
   OS_BRIEF_PLUGIN,
+  osBriefAttemptDataset,
   osBriefDataset,
   type OsStatusResponse,
   type OsStoredBrief,
@@ -29,6 +30,7 @@ import { resolveClaudeAccess } from "../_shared/claude.ts";
 import { internalErrorResponse } from "../_shared/errors.ts";
 import { getAdapter } from "./adapters/index.ts";
 import {
+  type BriefAttempt,
   BRIEF_JOB,
   BRIEF_PROMPT_VERSION,
   BRIEF_SYSTEM,
@@ -38,8 +40,10 @@ import {
   isTooSoon,
   parseBriefRequest,
   readStoredBrief,
+  recentFailure,
   testClaude,
   unavailableBrief,
+  waitingBrief,
   writeBrief,
 } from "./brief.ts";
 import { authenticate, corsHeaders, FUNCTION_NAME, json } from "./lib/auth.ts";
@@ -216,18 +220,33 @@ Deno.serve(
             plugin_id: OS_BRIEF_PLUGIN,
             dataset: osBriefDataset(range),
           };
-          const { data: row, error: readError } = await runtime.db
+          const attemptKey = {
+            plugin_id: OS_BRIEF_PLUGIN,
+            dataset: osBriefAttemptDataset(range),
+          };
+          const { data: rows, error: readError } = await runtime.db
             .from("os_plugin_snapshots")
-            .select("payload")
-            .match(key)
-            .maybeSingle();
+            .select("dataset, payload")
+            .eq("plugin_id", OS_BRIEF_PLUGIN)
+            .in("dataset", [key.dataset, attemptKey.dataset]);
           // Without the last one there is no way to tell a repeat from a new
           // request, and a repeat costs credits.
           if (readError) {
             throw new StoreReadError("Could not read the last briefing.");
           }
-          const last = readStoredBrief(row?.payload);
-          if (last && isTooSoon(last)) return json(last);
+          const payloadOf = (dataset: string): unknown =>
+            rows?.find((row) => row.dataset === dataset)?.payload;
+          const last = readStoredBrief(payloadOf(key.dataset));
+          if (last && isTooSoon(last)) {
+            return json({ ...last, repeated: true } satisfies OsStoredBrief);
+          }
+          const failure = recentFailure(payloadOf(attemptKey.dataset));
+          if (failure) {
+            return json({
+              brief: waitingBrief(failure),
+              facts,
+            } satisfies OsStoredBrief);
+          }
 
           const { brief, result } = await writeBrief(
             input,
@@ -262,6 +281,27 @@ Deno.serve(
             }),
           ]);
           const written: OsStoredBrief = { brief, facts };
+          // Claude answered and was paid, but gave nothing to show. A refusal
+          // that cost nothing, such as no credits left, can be retried at once.
+          const holdRepeat = async (reason: string) => {
+            const at = new Date().toISOString();
+            const { error } = await runtime.db
+              .from("os_plugin_snapshots")
+              .upsert(
+                {
+                  ...attemptKey,
+                  payload: { at, reason } satisfies BriefAttempt,
+                  fetched_at: at,
+                },
+                { onConflict: "plugin_id,dataset" },
+              );
+            if (error) {
+              console.error("[os-plugins] the failed attempt was not stored");
+            }
+          };
+          if (brief.mode === "failed" && result.usage !== null) {
+            await holdRepeat(brief.reason ?? "");
+          }
           if (brief.mode === "ai") {
             const { error } = await runtime.db
               .from("os_plugin_snapshots")
@@ -274,6 +314,7 @@ Deno.serve(
               // stored does not exist for it. Say so: the page used to be
               // told "written" and then showed nothing.
               console.error("[os-plugins] the briefing was not stored");
+              await holdRepeat("The briefing could not be saved.");
               return json({
                 facts,
                 brief: {
@@ -282,7 +323,7 @@ Deno.serve(
                   headline: null,
                   points: [],
                   reason:
-                    "Claude wrote a briefing but it could not be saved. Try again.",
+                    "Claude wrote a briefing but it could not be saved. Wait 10 minutes, then try again.",
                 },
               } satisfies OsStoredBrief);
             }

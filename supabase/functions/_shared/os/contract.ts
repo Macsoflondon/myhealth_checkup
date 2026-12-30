@@ -127,10 +127,18 @@ export type OsBriefResponse = {
  * A briefing with the figures it was written from. os_plugin_snapshots keeps
  * the latest one for each range, under OS_BRIEF_PLUGIN and osBriefDataset().
  */
-export type OsStoredBrief = { brief: OsBriefResponse; facts: OsFact[] };
+export type OsStoredBrief = {
+  brief: OsBriefResponse;
+  facts: OsFact[];
+  /** This answer is the last briefing again: nothing new was written. */
+  repeated?: boolean;
+};
 
 export const OS_BRIEF_PLUGIN = "ai_briefing";
 export const osBriefDataset = (range: OsBriefRange): string => `brief_${range}`;
+/** The last paid attempt that gave no briefing, so a repeat can wait. */
+export const osBriefAttemptDataset = (range: OsBriefRange): string =>
+  `brief_attempt_${range}`;
 
 // ---------------------------------------------------------------------------
 // Snapshot payloads (os_plugin_snapshots.payload), one per plugin dataset

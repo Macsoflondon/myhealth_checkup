@@ -117,6 +117,14 @@ describe("BriefingPanel", () => {
     ).toBeInTheDocument();
   });
 
+  it("says when a press gave the last briefing back", () => {
+    const at = "2026-12-29T11:55:00Z";
+    show({ stored: stored(at), repeatedFrom: at });
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "The briefing from 11:55 is less than 10 minutes old, so no new one was written.",
+    );
+  });
+
   it("says why there is no briefing", () => {
     show({ problem: "The AI account is out of credits" });
     expect(screen.getByRole("alert")).toHaveTextContent(
