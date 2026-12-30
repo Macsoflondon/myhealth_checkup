@@ -233,21 +233,24 @@ const BookingButton = ({
         <p className="text-xs text-center text-muted-foreground">
           This test's direct booking link needs checking.
         </p>
-        <Button
-          variant="outline"
-          size="lg"
-          className="h-auto min-h-12 w-full whitespace-normal py-2 text-center"
-          asChild
-        >
-          <a
-            href={fallbackUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center justify-center"
+        {fallbackUrl && (
+          <Button
+            variant="outline"
+            size="lg"
+            className="h-auto min-h-12 w-full whitespace-normal py-2 text-center"
+            asChild
           >
-            Browse all {providerConfig.name} tests
-          </a>
-        </Button>
+            <a
+              href={fallbackUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-center"
+            >
+              Visit the {providerConfig.name} website
+              <span className="sr-only"> (opens in a new tab)</span>
+            </a>
+          </Button>
+        )}
       </div>
     );
   }
@@ -272,26 +275,29 @@ const BookingButton = ({
       </p>
 
       {/* Fallback option */}
-      <div className="pt-2 border-t border-border">
-        <p className="text-xs text-center text-muted-foreground mb-2">
-          Link not working?
-        </p>
-        <Button
-          variant="outline"
-          size="sm"
-          className="h-auto min-h-8 w-full whitespace-normal py-1.5 text-center"
-          asChild
-        >
-          <a
-            href={fallbackUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center justify-center text-xs"
+      {fallbackUrl && (
+        <div className="pt-2 border-t border-border">
+          <p className="text-xs text-center text-muted-foreground mb-2">
+            Link not working?
+          </p>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-auto min-h-8 w-full whitespace-normal py-1.5 text-center"
+            asChild
           >
-            Browse all {providerConfig.name} tests
-          </a>
-        </Button>
-      </div>
+            <a
+              href={fallbackUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-center text-xs"
+            >
+              Visit the {providerConfig.name} website
+              <span className="sr-only"> (opens in a new tab)</span>
+            </a>
+          </Button>
+        </div>
+      )}
     </div>
   );
 };
@@ -589,6 +595,7 @@ export default function ProviderTestDetailTemplate({
   const [otherProviders, setOtherProviders] = useState<ProviderTestOption[]>(
     [],
   );
+  const providerWebsite = getProviderFallbackUrl(providerConfig.id);
 
   useEffect(() => {
     if (!test?.id) return;
@@ -1022,17 +1029,18 @@ export default function ProviderTestDetailTemplate({
                     Book your test now
                   </a>
                 </Button>
-              ) : (
+              ) : providerWebsite ? (
                 <Button variant="outline" size="lg" asChild>
                   <a
-                    href={getProviderFallbackUrl(providerConfig.id)}
+                    href={providerWebsite}
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    Browse all {providerConfig.name} tests
+                    Visit the {providerConfig.name} website
+                    <span className="sr-only"> (opens in a new tab)</span>
                   </a>
                 </Button>
-              )}
+              ) : null}
               <AffiliateCommissionNote className="mt-3 text-center" />
             </CardContent>
           </Card>
