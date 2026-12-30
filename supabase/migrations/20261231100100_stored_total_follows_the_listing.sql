@@ -25,8 +25,8 @@
 --      transaction, on the rows whose total really changes.
 --   4. provider_test_history.total_expected_cost is copied from the test when a
 --      history row is written, whatever the writer sent.
---   5. The rows that differ today are corrected: 186 listed tests (above) and
---      the tests no longer listed that differ. Nothing else on a row changes:
+--   5. The rows that differ today are corrected: 313 of 953, the 186 listed
+--      tests above and 127 no longer listed. Nothing else on a row changes:
 --      not updated_at, scraped_at or last_validated_at, and no row is added to
 --      product_change_log, provider_test_history or provider_price_changes.
 --      Older history rows keep the total that was stored when they were written.
