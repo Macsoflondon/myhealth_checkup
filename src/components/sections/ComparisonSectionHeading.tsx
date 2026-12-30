@@ -1,5 +1,3 @@
-import { SectionHeading } from "@/components/ui/section-heading";
-
 interface ComparisonSectionHeadingProps {
   showDisclaimer?: boolean;
   className?: string;

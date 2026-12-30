@@ -11,7 +11,7 @@ interface QuizCTABannerProps {
  * The standard site-wide quiz call to action.
  * Must look identical on every page — do not fork the styling locally.
  */
-export const QuizCTABanner = ({
+const QuizCTABanner = ({
   quizLink = "/find-test",
   className,
 }: QuizCTABannerProps) => {

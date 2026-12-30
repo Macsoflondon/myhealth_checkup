@@ -1,4 +1,4 @@
-export interface NavDropdownItem {
+interface NavDropdownItem {
   name: string;
   path: string;
 }
@@ -259,5 +259,3 @@ export const moreNavigationSections = [
 export const moreNavigationItems = moreNavigationSections.flatMap(
   (section) => section.items,
 );
-export const navigationItems = primaryNavigationItems;
-export { NavigationMenu as NavigationItems } from "./NavigationMenu";

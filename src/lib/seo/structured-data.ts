@@ -9,12 +9,7 @@ import { countLabel } from "@/lib/count-label";
  * node is caught by tests before it reaches production.
  */
 
-export const SITE_URL = "https://myhealthcheckup.co.uk";
-export const ORGANISATION = {
-  "@type": "Organization",
-  name: "MYHEALTHCHECKUP LTD",
-  url: SITE_URL,
-} as const;
+const SITE_URL = "https://myhealthcheckup.co.uk";
 
 export type JsonLdNode = Record<string, unknown>;
 
@@ -124,19 +119,6 @@ export const validateJsonLd = (
   });
 
   return issues;
-};
-
-/** Throws when the graph is invalid — used by build-time validation scripts. */
-export const assertValidJsonLd = (
-  graph: unknown,
-  options: ValidateOptions = {},
-): void => {
-  const issues = validateJsonLd(graph, options);
-  if (issues.length > 0) {
-    throw new Error(
-      `Invalid JSON-LD:\n${issues.map((i) => `  - ${i.node}: ${i.message}`).join("\n")}`,
-    );
-  }
 };
 
 interface ProviderSchemaInput {

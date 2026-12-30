@@ -14,7 +14,7 @@ import {
   type RouteOffer,
 } from "@/lib/collection-routes";
 
-export const PROVIDER_NAMES: Record<string, string> = {
+const PROVIDER_NAMES: Record<string, string> = {
   medichecks: "Medichecks",
   "goodbody-clinic": "Goodbody Clinic",
   "lola-health": "Lola Health",

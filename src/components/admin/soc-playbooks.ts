@@ -1,6 +1,6 @@
 import type { SocReversibleAction } from "@/api/supabase/socIncidents.api";
 
-export interface SocPlaybookAction {
+interface SocPlaybookAction {
   key: SocReversibleAction;
   label: string;
   destructive?: boolean;
@@ -15,7 +15,7 @@ export interface SocPlaybook {
 }
 
 // Static, hand-curated playbooks. All actions are reversible or idempotent.
-export const socPlaybooks: Record<string, SocPlaybook> = {
+const socPlaybooks: Record<string, SocPlaybook> = {
   "protected-call": {
     source: "protected-call",
     title: "Denied protected call playbook",

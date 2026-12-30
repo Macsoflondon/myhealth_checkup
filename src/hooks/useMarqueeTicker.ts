@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useCallback, RefObject } from "react";
+import { useEffect, useRef, useCallback, RefObject } from "react";
 
 /**
  * Drives a horizontal infinite-marquee ticker via JS-controlled translate3d.

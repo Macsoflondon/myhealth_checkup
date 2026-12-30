@@ -6,7 +6,7 @@ import {
   type ProviderRatingLookup,
 } from "@/lib/provider-rating-lookup";
 
-export const providerRatingsQueryKey = ["provider-ratings"] as const;
+const providerRatingsQueryKey = ["provider-ratings"] as const;
 
 /**
  * Live provider star ratings from public.provider_ratings. The lookup returns

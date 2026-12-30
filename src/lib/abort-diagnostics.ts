@@ -8,8 +8,6 @@
  * lifecycle, and how long the request had been running.
  */
 
-import { isClientAbort } from "./is-client-abort";
-
 export type AbortPhase =
   | "pre-render" // socket died before SSR produced a response
   | "during-render" // SSR handler threw the abort
@@ -132,17 +130,6 @@ export function recordAbort(
   // console.warn (not error) keeps it out of the crash reporter.
   console.warn(`[abort] ${JSON.stringify(record)}`);
   return record;
-}
-
-/** Convenience: record only when the error really is a client abort. */
-export function recordIfClientAbort(
-  error: unknown,
-  phase: AbortPhase,
-  requestId?: string,
-): boolean {
-  if (!isClientAbort(error)) return false;
-  recordAbort(error, phase, requestId);
-  return true;
 }
 
 export function getRecentAborts(): AbortRecord[] {

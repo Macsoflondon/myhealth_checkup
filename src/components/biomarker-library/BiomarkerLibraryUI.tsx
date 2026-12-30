@@ -697,12 +697,6 @@ const BiomarkerCard = ({
   );
 };
 
-export interface BiomarkerLibrarySearch {
-  search?: string;
-  category?: string;
-  biomarker?: string;
-}
-
 export default function BiomarkerLibraryUI() {
   const params = useSearch({ from: "/biomarker-database" });
   const navigate = useNavigate({ from: "/biomarker-database" });

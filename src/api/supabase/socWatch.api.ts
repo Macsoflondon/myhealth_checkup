@@ -52,7 +52,7 @@ export interface SocSignals {
   unread: { source: SocSource; reason: string }[];
 }
 
-export const SOC_ROWS_PER_SOURCE = 100;
+const SOC_ROWS_PER_SOURCE = 100;
 
 const join = (parts: (string | number | null | undefined)[]): string =>
   parts

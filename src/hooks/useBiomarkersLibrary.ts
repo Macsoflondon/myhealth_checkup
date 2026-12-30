@@ -27,7 +27,7 @@ interface UseBiomarkersLibraryReturn {
   getBiomarkersByCategory: (category: string) => BiomarkerDefinition[];
 }
 
-export const BIOMARKERS_LIBRARY_QUERY_KEY = ["biomarkers-library"] as const;
+const BIOMARKERS_LIBRARY_QUERY_KEY = ["biomarkers-library"] as const;
 
 const EMPTY: BiomarkerDefinition[] = [];
 

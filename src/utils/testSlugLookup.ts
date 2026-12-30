@@ -8,10 +8,9 @@ import {
 import {
   getGoodbodyTestBySlug,
   testNameToSlug,
-  GoodbodyTestDetail,
 } from "@/data/goodbodyTestDetails";
 
-export interface TestData {
+interface TestData {
   id: string;
   test_name: string;
   category: string;
@@ -50,7 +49,7 @@ export type PricedTestData = TestData & ViewPricingFields;
 /**
  * Generates a URL-friendly slug from a test name
  */
-export function generateTestSlug(testName: string): string {
+function generateTestSlug(testName: string): string {
   return testName
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
@@ -133,7 +132,7 @@ export function matchTestBySlug<T extends SlugMatchRow>(
  * to one that ran and found nothing. Callers must not treat it as a miss:
  * the route would answer 404 for a real test during an outage.
  */
-export class TestLookupError extends Error {
+class TestLookupError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "TestLookupError";

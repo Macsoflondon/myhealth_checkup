@@ -1,28 +1,18 @@
 import type { EducationalPanel } from "@/services/educational-test-catalogue";
 
-export interface TestProvider {
-  name: string;
-  price: number;
-  url: string;
-  features: string[];
-  turnaround?: string;
-  biomarkers?: number;
-  bookingUrl?: string;
-}
-
-export interface TestBiomarkerSection {
+interface TestBiomarkerSection {
   title: string;
   markers: string[];
 }
 
-export interface TestHighlight {
+interface TestHighlight {
   title: string;
   items: string[];
   bgColor?: string;
   textColor?: string;
 }
 
-export interface TestFeatureBadge {
+interface TestFeatureBadge {
   icon: React.ComponentType<{ className?: string }>;
   label: string;
 }

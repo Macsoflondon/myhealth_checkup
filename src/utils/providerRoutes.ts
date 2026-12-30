@@ -13,7 +13,7 @@ import { normalizeProviderId } from "@/constants/providers";
  */
 
 // Map database provider_id to URL route path (canonical routes)
-export const PROVIDER_ROUTE_MAP: Record<string, string> = {
+const PROVIDER_ROUTE_MAP: Record<string, string> = {
   "goodbody-clinic": "/goodbody-clinic",
   goodbody: "/goodbody-clinic", // Alias
   "lola-health": "/lola-health",
@@ -28,7 +28,7 @@ export const PROVIDER_ROUTE_MAP: Record<string, string> = {
 };
 
 // Provider display names
-export const PROVIDER_DISPLAY_NAMES: Record<string, string> = {
+const PROVIDER_DISPLAY_NAMES: Record<string, string> = {
   "goodbody-clinic": "Goodbody Clinic",
   goodbody: "Goodbody Clinic",
   "lola-health": "Lola Health",
@@ -47,7 +47,7 @@ export const PROVIDER_DISPLAY_NAMES: Record<string, string> = {
  * Every provider renders the same /provider/:id layout (ProviderProfilePage)
  * to keep the experience identical across the catalogue.
  */
-export const PROVIDER_PROFILE_ROUTE_MAP: Record<string, string> = {
+const PROVIDER_PROFILE_ROUTE_MAP: Record<string, string> = {
   medichecks: "/provider/medichecks",
   goodbody: "/provider/goodbody-clinic",
   "goodbody-clinic": "/provider/goodbody-clinic",
@@ -126,26 +126,4 @@ export function normalizeProviderFromName(providerName: string): string {
   if (name.includes("london")) return "london-medical-laboratory";
 
   return providerName;
-}
-
-/**
- * Generate test URL from provider name string (for MegaMenu compatibility)
- * @param providerName - The provider name from test data
- * @param testId - The test ID or slug
- * @param fallbackCategory - Category for fallback URL
- * @returns The URL path for the test
- */
-export function getTestUrlFromProviderName(
-  providerName: string | undefined,
-  testId: string,
-  fallbackCategory?: string,
-): string {
-  if (!providerName) {
-    return fallbackCategory
-      ? `/compare?category=${fallbackCategory}`
-      : "/compare";
-  }
-
-  const providerId = normalizeProviderFromName(providerName);
-  return getTestDetailUrl(providerId, testId);
 }

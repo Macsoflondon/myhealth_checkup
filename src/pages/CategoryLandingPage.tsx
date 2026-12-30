@@ -20,7 +20,6 @@ import {
   CheckCircle,
   ArrowRight,
   Shield,
-  Clock,
   Sparkles,
   TrendingUp,
   Users,
@@ -36,19 +35,13 @@ import {
   Zap,
   Pill,
 } from "lucide-react";
-import {
-  getCategoryContent,
-  type CategoryContent,
-} from "@/data/categoryContent";
+import { getCategoryContent } from "@/data/categoryContent";
 import RelatedLinks from "@/components/seo/RelatedLinks";
 import {
   categoryCanonicalPath,
   getCategoryGuideLinks,
 } from "@/lib/internal-links";
-import {
-  useProvidersByCategory,
-  type ProviderTestRow,
-} from "@/hooks/queries/useProvidersByTestType";
+import { useProvidersByCategory } from "@/hooks/queries/useProvidersByTestType";
 import { useRecommendedTests } from "@/hooks/queries/useRecommendedTests";
 import { Loader2 } from "lucide-react";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";

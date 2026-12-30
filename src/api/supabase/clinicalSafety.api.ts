@@ -11,7 +11,7 @@ import {
 export const SAFETY_DAYS = 7;
 const ROWS = 200;
 
-export interface EngineFreeze {
+interface EngineFreeze {
   id: string;
   path: string;
   reason: string;

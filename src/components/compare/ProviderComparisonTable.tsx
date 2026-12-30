@@ -461,5 +461,3 @@ export const ProviderComparisonTable = ({
     </div>
   );
 };
-
-export default ProviderComparisonTable;

@@ -20,7 +20,6 @@ import {
   Home,
   FlaskConical,
   CheckCircle,
-  Plus,
   X,
   Syringe,
   Scale,
@@ -58,10 +57,10 @@ import {
 } from "@/components/header/menuIcons";
 
 // ─── Design tokens (kept inline to mirror AtHomeTestsPage exactly) ───────────
-export const UTC_NAVY = "#081129";
-export const UTC_TURQUOISE = "#22c0d4";
-export const UTC_PINK = "#e70d69";
-export const UTC_TINT = "#f0f4fa";
+const UTC_NAVY = "#081129";
+const UTC_TURQUOISE = "#22c0d4";
+const UTC_PINK = "#e70d69";
+const UTC_TINT = "#f0f4fa";
 
 // ─── Universal test data ─────────────────────────────────────────────────────
 export interface UniversalTestData {
@@ -1459,5 +1458,3 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
     </>
   );
 };
-
-export default UniversalTestCard;

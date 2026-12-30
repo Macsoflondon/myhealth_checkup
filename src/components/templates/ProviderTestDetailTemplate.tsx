@@ -587,8 +587,6 @@ export default function ProviderTestDetailTemplate({
   isLoading,
   testId,
 }: ProviderTestDetailTemplateProps) {
-  const navigate = useNavigate();
-
   const [otherProviders, setOtherProviders] = useState<ProviderTestOption[]>(
     [],
   );

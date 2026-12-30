@@ -40,10 +40,6 @@ const findRule = (testName: string | null | undefined) =>
 export const getTestDisplayName = (testName: string): string =>
   findRule(testName)?.displayName ?? normaliseMedicalAcronyms(testName);
 
-/** True when the display name differs from the provider's own test name. */
-export const hasPlainEnglishName = (testName: string): boolean =>
-  findRule(testName) !== undefined;
-
 /** Hand-picked related pages for mapped tests; empty when none apply. */
 export const getRelatedTestLinks = (
   testName: string,

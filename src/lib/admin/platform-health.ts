@@ -10,7 +10,7 @@ import type {
 import type { PriceSyncStatusRow } from "@/api/supabase/priceSync.api";
 import { formatAgo, formatDateTime, providerName } from "@/lib/os/format";
 
-export interface HealthReason {
+interface HealthReason {
   id: string;
   label: string;
   detail: string;

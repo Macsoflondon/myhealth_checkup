@@ -1,13 +1,7 @@
 import { Link, useNavigate } from "@/lib/router-compat";
 import { useState } from "react";
 import { Helmet } from "react-helmet-async";
-import {
-  Search,
-  Home,
-  Compass,
-  MessageCircle,
-  FlaskConical,
-} from "lucide-react";
+import { Search, Home, MessageCircle, FlaskConical } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import Header from "@/components/layout/Header";

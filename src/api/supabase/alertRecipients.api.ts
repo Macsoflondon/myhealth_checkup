@@ -9,7 +9,7 @@ type Update =
   Database["public"]["Tables"]["security_alert_recipients"]["Update"];
 
 export type AlertRecipient = Row;
-export type AlertRecipientInput = {
+type AlertRecipientInput = {
   email: string;
   label?: string | null;
   alert_types: string[];

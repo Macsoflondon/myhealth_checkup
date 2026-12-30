@@ -5,7 +5,7 @@ import {
   getProviderName,
 } from "@/constants/providers";
 
-export const providerLogos: Record<string, string> = {
+const providerLogos: Record<string, string> = {
   medichecks:
     "https://www.medichecks.com/static/version1720697605/frontend/Medichecks/default/en_GB/images/logo.svg",
   randox:
@@ -22,7 +22,7 @@ export const providerLogos: Record<string, string> = {
     "https://lolahealth.com/wp-content/uploads/2023/06/lola-health-logo.svg",
 };
 
-export const providerDisplayNames: Record<string, string> = {
+const providerDisplayNames: Record<string, string> = {
   medichecks: "Medichecks",
   randox: "Randox Health",
   "randox-health": "Randox Health",

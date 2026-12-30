@@ -24,7 +24,7 @@ export interface CategoryContent {
   keywords: string[];
 }
 
-export const categoryContent: Record<string, CategoryContent> = {
+const categoryContent: Record<string, CategoryContent> = {
   hormones: {
     id: "hormones",
     name: "Hormone tests",
@@ -929,26 +929,6 @@ export const getCategoryContent = (slug: string): CategoryContent | null => {
   const mappedSlug = slugMappings[normalisedSlug];
   if (mappedSlug && categoryContent[mappedSlug]) {
     return categoryContent[mappedSlug];
-  }
-
-  return null;
-};
-
-export const getAllCategoryIds = (): string[] => {
-  return Object.keys(categoryContent);
-};
-
-export const getCategoryByName = (name: string): CategoryContent | null => {
-  const normalised = name.toLowerCase();
-
-  for (const content of Object.values(categoryContent)) {
-    if (
-      content.name.toLowerCase() === normalised ||
-      content.id === normalised ||
-      content.slug === normalised
-    ) {
-      return content;
-    }
   }
 
   return null;

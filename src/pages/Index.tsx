@@ -42,20 +42,12 @@ const AccreditedProvidersBar = lazy(
   () => import("@/components/sections/AccreditedProvidersBar"),
 );
 
-const DreamHealthShowcase = lazy(
-  () => import("@/components/sections/DreamHealthShowcase"),
-);
 const ClinicAndHelpSection = lazy(
   () => import("@/components/sections/ClinicAndHelpSection"),
 );
-const CallToAction = lazy(() => import("@/components/sections/CallToAction"));
 
 const StartJourneySection = lazyPreloadable(
   () => import("@/components/sections/StartJourneySection"),
-);
-
-const NewsletterSection = lazy(
-  () => import("@/components/sections/NewsletterSection"),
 );
 
 const HeroPopularTests = lazyPreloadable(() =>

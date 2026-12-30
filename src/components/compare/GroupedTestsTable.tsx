@@ -14,7 +14,6 @@ import { Badge } from "@/components/ui/badge";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import {
   Heart,
-  ExternalLink,
   Check,
   X as XIcon,
   Clock,
@@ -545,4 +544,3 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
 
 // Memoise the whole table — large grid that re-renders unnecessarily when
 // parent re-renders with the same props (filter chips, scroll state, etc).
-export default React.memo(GroupedTestsTable);

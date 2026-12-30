@@ -106,7 +106,7 @@ const LINKABLE_PROVIDER_IDS = [
   "clinilabs",
 ] as const;
 
-export const isLinkableCategory = (
+const isLinkableCategory = (
   slug: string | null | undefined,
 ): slug is LinkableCategorySlug =>
   !!slug && (LINKABLE_CATEGORY_SLUGS as readonly string[]).includes(slug);

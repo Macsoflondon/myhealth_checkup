@@ -13,7 +13,7 @@ export interface LinkCheckRow {
   details: unknown;
 }
 
-export interface LinkCheckProvider {
+interface LinkCheckProvider {
   providerId: string;
   total: number;
   ok: number;

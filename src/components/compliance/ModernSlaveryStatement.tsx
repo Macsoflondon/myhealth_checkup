@@ -1,5 +1,4 @@
-import React from "react";
-import { Shield, Users, CheckCircle, FileText } from "lucide-react";
+import { Shield, CheckCircle, FileText } from "lucide-react";
 import { Card } from "@/components/ui/card";
 
 const ModernSlaveryStatement = () => {

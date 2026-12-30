@@ -2,7 +2,7 @@
  * Page routes answer GET and HEAD only. Server functions, /api routes and
  * platform or framework paths keep their own method handling.
  */
-export const PAGE_ALLOW_HEADER = "GET, HEAD";
+const PAGE_ALLOW_HEADER = "GET, HEAD";
 
 const EXEMPT_PREFIXES = ["/api/", "/_", "/.lovable/", "/~"];
 

@@ -1,7 +1,7 @@
 import { withBrand } from "@/lib/seo/route-head";
 import { Link } from "@/lib/router-compat";
 import { Helmet } from "react-helmet-async";
-import { ArrowRight, Beaker, Droplets, ShieldCheck } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { MainLayout } from "@/layouts/MainLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -122,10 +122,6 @@ const faqs = [
     a: "Ferritin does not require fasting. Serum iron is best drawn fasting in the morning because levels naturally vary throughout the day. Follow the specific instructions from your chosen UKAS-accredited provider.",
   },
 ];
-
-const TURQUOISE = "#22c0d4";
-const PINK = "#e70d69";
-const NAVY = "#081129";
 
 export default function FerritinVsIronComparisonGuidePage() {
   const articleSchema = {

@@ -18,7 +18,7 @@ import { publicCatalogueRead } from "@/services/public-catalogue-memo";
 const MEMO_MIN_IDS = 6;
 const NO_DETAILS: TestDetailsMap = {};
 
-export interface TestDetails {
+interface TestDetails {
   description: string | null;
   biomarkersList: unknown;
 }

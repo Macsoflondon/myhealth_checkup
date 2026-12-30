@@ -1,11 +1,5 @@
 import { useEffect, useState } from "react";
-import {
-  FileText,
-  Calendar,
-  Building2,
-  Trash2,
-  ExternalLink,
-} from "lucide-react";
+import { FileText, Calendar, Building2, Trash2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";

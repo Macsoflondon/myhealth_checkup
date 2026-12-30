@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
-export const MENU_PINK = "#e70d69";
+const MENU_PINK = "#e70d69";
 export const MENU_TURQUOISE = "#22c0d4";
 
 export type MenuIconEntry = { Icon: LucideIcon; color: string };
@@ -165,8 +165,3 @@ export const MORE_SECTION_ICONS: Record<string, MenuIconEntry> = {
   "Complete biomarker reference library": { Icon: Library, color: "#8b5cf6" },
   "Contact us": { Icon: Phone, color: MENU_PINK },
 };
-
-/** Resolve an icon for any menu item name — categories first, then sections. */
-export const menuIconFor = (name: string): MenuIconEntry =>
-  CATEGORY_MENU_ICONS[name] ??
-  MORE_SECTION_ICONS[name] ?? { Icon: Info, color: MENU_TURQUOISE };

@@ -33,8 +33,6 @@ export const SENSITIVE_USER_PROFILE_FIELDS = [
  */
 export const SENSITIVE_FIELDS = [...SENSITIVE_USER_PROFILE_FIELDS] as const;
 
-export type SensitiveField = (typeof SENSITIVE_FIELDS)[number];
-
 interface EncryptionResponse {
   success: boolean;
   data?: unknown;
@@ -235,16 +233,3 @@ export function isEncrypted(value: string | null | undefined): boolean {
 }
 
 // Export service instance
-export const encryptionService = {
-  encryptField,
-  decryptField,
-  encryptArray,
-  decryptArray,
-  encryptSensitiveFields,
-  decryptSensitiveFields,
-  isEncrypted,
-  SENSITIVE_FIELDS,
-  SENSITIVE_USER_PROFILE_FIELDS,
-};
-
-export default encryptionService;

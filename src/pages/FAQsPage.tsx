@@ -1,13 +1,9 @@
-import React, { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo } from "react";
 import QuizCTABanner from "@/components/sections/QuizCTABanner";
-import { Link } from "@/lib/router-compat";
 import { Helmet } from "react-helmet-async";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 
-import PageHeading from "@/components/ui/page-heading";
-import { SectionHeading } from "@/components/ui/section-heading";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Accordion,
   AccordionContent,
@@ -20,21 +16,11 @@ import { Button } from "@/components/ui/button";
 import {
   Search,
   Mail,
-  Phone,
   TrendingUp,
   Shield,
   FileCheck,
-  ChevronRight,
   AlertCircle,
 } from "lucide-react";
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb";
 import { StandardPageHero } from "@/components/layout/StandardPageHero";
 const faqCategories = [
   {
@@ -399,16 +385,6 @@ const FAQsPage = () => {
     }, 300);
     return () => clearTimeout(timer);
   }, [searchQuery]);
-
-  // Popular questions from all categories
-  const popularQuestions = faqCategories.flatMap((cat) =>
-    cat.faqs
-      .filter((faq) => faq.popular)
-      .map((faq) => ({
-        ...faq,
-        category: cat.title,
-      })),
-  );
 
   // Memoize filtered categories for performance
   const filteredCategories = useMemo(

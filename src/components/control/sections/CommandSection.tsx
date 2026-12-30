@@ -45,7 +45,6 @@ import {
 import {
   buildFacts,
   buildInsights,
-  formatFactValue,
   latestSiteChecks,
   toInsightInputs,
   type Insight,

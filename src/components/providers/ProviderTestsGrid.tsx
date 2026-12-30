@@ -164,5 +164,3 @@ export const ProviderTestsGrid = ({
 
 const moreLabel = (count: number) =>
   `Show ${count} more ${count === 1 ? "test" : "tests"}`;
-
-export default ProviderTestsGrid;

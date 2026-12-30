@@ -34,7 +34,7 @@ export interface HealthCheck {
   last_checked_at: string;
 }
 
-export interface OpenIncidents {
+interface OpenIncidents {
   critical: number;
   high: number;
   medium: number;
@@ -138,7 +138,7 @@ export interface LiveMetrics {
 export const fetchLiveMetrics = (): Promise<LiveMetrics> =>
   readFunction("admin_live_metrics");
 
-export interface PriceChange {
+interface PriceChange {
   id: number;
   provider_test_id: string;
   provider_id: string;

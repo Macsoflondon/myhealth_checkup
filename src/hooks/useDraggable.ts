@@ -1,6 +1,6 @@
 import { useState, useCallback } from "react";
 
-export interface DraggableItem {
+interface DraggableItem {
   id: string;
   index: number;
 }

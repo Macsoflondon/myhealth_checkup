@@ -15,7 +15,7 @@ import {
   getNameFilterForSlug,
 } from "@/constants/categories";
 
-export const recommendedQueryKeys = {
+const recommendedQueryKeys = {
   byCategory: (category: string) => ["recommended", "tests", category] as const,
 };
 

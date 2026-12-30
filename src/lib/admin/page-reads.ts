@@ -15,14 +15,14 @@ export interface PageReadRun extends SyncRunRow {
   problem_count: unknown;
 }
 
-export interface PageProblem {
+interface PageProblem {
   providerId: string;
   message: string;
   url: string | null;
   test: string | null;
 }
 
-export interface ProviderPageReads {
+interface ProviderPageReads {
   providerId: string;
   /** Null when the latest sync recorded no page counts. */
   read: number | null;

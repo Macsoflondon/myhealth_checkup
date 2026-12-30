@@ -1,4 +1,3 @@
-import React from "react";
 import { PROVIDER_LOGO_ASSETS } from "@/constants/providerLogoAssets";
 
 interface ProviderLogoProps {

@@ -8,7 +8,7 @@
 
 const SITE_URL = "https://myhealthcheckup.co.uk";
 
-export interface ComparedTest {
+interface ComparedTest {
   readonly name: string;
   readonly why: string;
   readonly keyBiomarkers: readonly string[];

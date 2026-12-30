@@ -6,7 +6,7 @@ export interface ProviderBrand {
   accentLight: string; // light tint for feature cards
 }
 
-export const providerBranding: Record<string, ProviderBrand> = {
+const providerBranding: Record<string, ProviderBrand> = {
   medichecks: {
     primary: "#E0005A",
     accent: "#1C1C3A",

@@ -9,10 +9,10 @@ import { favoritesApi, ordersApi, savedProvidersApi } from "@/api";
 import { UserPreferencesService } from "@/services/UserPreferencesService";
 import { toast } from "@/components/ui/sonner";
 import { logger } from "@/lib/logger";
-import type { Favorite, Order, SavedProvider } from "@/api";
+import type { Favorite, Order } from "@/api";
 
 // Query keys for cache invalidation
-export const dashboardQueryKeys = {
+const dashboardQueryKeys = {
   favorites: (userId: string) => ["dashboard", "favorites", userId] as const,
   orders: (userId: string) => ["dashboard", "orders", userId] as const,
   savedProviders: (userId: string) =>

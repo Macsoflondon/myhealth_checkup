@@ -231,7 +231,10 @@ var search_tests_default = defineTool({
       offset: args.offset,
       sort: args.sort,
       results: (data ?? []).map(
-        (r) => withAccreditation({ ...r, sample_type: sampleTypeLabel(r.sample_type) })
+        (r) => withAccreditation({
+          ...r,
+          sample_type: sampleTypeLabel(r.sample_type)
+        })
       ),
       note: PRICE_NOTE
     });

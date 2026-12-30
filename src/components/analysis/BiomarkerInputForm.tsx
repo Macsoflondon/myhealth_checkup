@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -97,8 +97,7 @@ export function BiomarkerInputForm({
   );
   const [searchQuery, setSearchQuery] = useState("");
 
-  const { biomarkers, searchBiomarkers, getBiomarkerInfo } =
-    useBiomarkersLibrary();
+  const { searchBiomarkers, getBiomarkerInfo } = useBiomarkersLibrary();
 
   const addEntry = () => {
     setEntries([...entries, { biomarkerName: "", value: "", unit: "" }]);

@@ -17,7 +17,7 @@ interface RelatedLinksProps extends RelatedLinksInput {
   className?: string;
 }
 
-export const RelatedLinks = ({
+const RelatedLinks = ({
   categorySlug,
   providerId,
   limit,

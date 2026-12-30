@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from "react";
 // Phones (<768px) keep the compact mobile header.
 const MOBILE_BREAKPOINT = 768;
 
-export function useIsMobile() {
+function useIsMobile() {
   const [isMobile, setIsMobile] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
     return window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT - 1}px)`).matches;

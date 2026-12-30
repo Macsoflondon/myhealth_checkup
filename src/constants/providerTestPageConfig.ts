@@ -2,12 +2,12 @@ import { PROVIDER_LOGO_ASSETS } from "@/constants/providerLogoAssets";
 // Provider-specific configuration for test detail pages
 // This file contains all the unique content for each provider
 
-export interface ProviderFeature {
+interface ProviderFeature {
   title: string;
   description: string;
 }
 
-export interface ProviderWhyChoose {
+interface ProviderWhyChoose {
   title: string;
   items: Array<{
     bold: string;
@@ -15,7 +15,7 @@ export interface ProviderWhyChoose {
   }>;
 }
 
-export interface ProviderQuickInfo {
+interface ProviderQuickInfo {
   labProcessing: string;
   resultsDelivery: string;
   supportPhone?: string;
@@ -36,7 +36,7 @@ export interface ProviderConfig {
   canonicalBase: string;
 }
 
-export const providerConfigs: Record<string, ProviderConfig> = {
+const providerConfigs: Record<string, ProviderConfig> = {
   medichecks: {
     id: "medichecks",
     name: "Medichecks",

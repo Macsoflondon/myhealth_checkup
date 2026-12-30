@@ -1,8 +1,5 @@
 import { UniversalTestCard } from "@/components/cards/UniversalTestCard";
-import {
-  fromLegacyUnified,
-  type LegacyUnifiedProps,
-} from "@/lib/universalTestAdapter";
+import { fromLegacyUnified } from "@/lib/universalTestAdapter";
 import type { ProviderTestCardData } from "@/components/providers/ProviderTestCard";
 import type { RouteOffer } from "@/lib/collection-routes";
 
@@ -54,5 +51,3 @@ export function UnifiedTestCard(props: UnifiedTestCardProps) {
     />
   );
 }
-
-export default UnifiedTestCard;

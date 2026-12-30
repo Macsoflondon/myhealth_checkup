@@ -7,11 +7,9 @@ import {
   useNavigate as tsNavigate,
   useLocation as tsLocation,
   useParams as tsParams,
-  useSearch as tsSearch,
   useRouter,
   Link as TSLink,
   Navigate as TSNavigate,
-  Outlet as TSOutlet,
 } from "@tanstack/react-router";
 import {
   useMemo,
@@ -206,8 +204,6 @@ export function Navigate({
 
 // ---------- Outlet ----------
 
-export const Outlet = TSOutlet;
-
 // ---------- NavLink (react-router-dom compat, incl. function-form props) ----------
 
 type NavLinkRenderProps = { isActive: boolean; isPending: boolean };
@@ -249,11 +245,3 @@ export const NavLink = forwardRef<HTMLAnchorElement, NavLinkProps>(
 // Unit tests wrap components in <MemoryRouter>; real routing context comes from
 // the TanStack router in the app. This keeps test files type-checking until the
 // test suite is re-wired to TanStack's test utilities.
-export function MemoryRouter({
-  children,
-}: {
-  children?: ReactNode;
-  initialEntries?: string[];
-}) {
-  return <>{children}</>;
-}

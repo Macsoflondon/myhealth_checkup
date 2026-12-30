@@ -9,7 +9,7 @@ import { decodeEntities } from "./decode-entities";
 const USER_AGENT =
   "Mozilla/5.0 (compatible; myhealthcheckup-aggregator/1.0; +https://myhealthcheckup.co.uk)";
 
-export interface AggregatedPost {
+interface AggregatedPost {
   provider_id: string;
   provider_name: string;
   title: string;

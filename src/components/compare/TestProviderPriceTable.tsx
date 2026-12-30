@@ -300,5 +300,3 @@ export const TestProviderPriceTable: React.FC<TestProviderPriceTableProps> = ({
     </Card>
   );
 };
-
-export default TestProviderPriceTable;

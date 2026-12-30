@@ -14,8 +14,8 @@ export interface ClickRow {
   traffic_flag: string | null;
 }
 
-export const SWEEP_WINDOW_MS = 120_000;
-export const SWEEP_MIN_CLICKS = 10;
+const SWEEP_WINDOW_MS = 120_000;
+const SWEEP_MIN_CLICKS = 10;
 
 export function qualifiedClicks<T extends ClickRow>(rows: readonly T[]): T[] {
   const byPage = new Map<string, Array<{ row: T; at: number }>>();

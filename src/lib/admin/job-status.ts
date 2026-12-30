@@ -13,7 +13,7 @@ export interface JobStatus {
 }
 
 /** The job that runs every check. No check can cover it, so its checks do. */
-export const HEALTH_CHECK_JOB = "system-health-check";
+const HEALTH_CHECK_JOB = "system-health-check";
 /** It runs every ten minutes: two missed runs and a margin. */
 const HEALTH_CHECK_LATE_MS = 25 * 60_000;
 

@@ -9,7 +9,7 @@ interface CacheEntry<T> {
 /**
  * Generic cache service for managing in-memory data caching
  */
-export class CacheService {
+class CacheService {
   private static instance: CacheService;
   private cache: Map<string, CacheEntry<unknown>>;
 

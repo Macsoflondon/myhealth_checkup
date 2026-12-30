@@ -9,11 +9,9 @@ export type {
   OsInsightInput,
   OsInsightSeverity,
   OsPluginStatus,
-  OsRangeKey,
   OsStatusResponse,
   OsStoredBrief,
   OsSyncResponse,
-  OsSyncResult,
   OsTestResponse,
 } from "../../../supabase/functions/_shared/os/contract";
 

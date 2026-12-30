@@ -85,23 +85,3 @@ export interface SavedComparison {
   createdAt: string;
   updatedAt: string;
 }
-
-export interface ComparisonFilters {
-  category: string;
-  providers: string[];
-  priceRange: [number, number];
-  maxTurnaround: number | null;
-  // New standardised filter groups
-  sampleTypes: SampleType[];
-  collectionMethods: CollectionMethod[];
-  feeFilter: "all" | "none" | "additional";
-  clinicalReview: Array<"included" | "optional" | "not_included">;
-}
-
-export type SortOption =
-  | "price-asc"
-  | "price-desc"
-  | "turnaround-asc"
-  | "turnaround-desc"
-  | "biomarkers-desc"
-  | "total-cost-asc";

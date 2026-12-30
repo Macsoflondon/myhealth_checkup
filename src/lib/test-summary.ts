@@ -147,7 +147,7 @@ const GENERIC_DESCRIPTION_PATTERNS: readonly RegExp[] = [
   /^price includes the premium report\.?$/i,
 ];
 
-export const isGenericDescription = (description?: string | null): boolean => {
+const isGenericDescription = (description?: string | null): boolean => {
   const value = tidy(description);
   if (!value) return true;
   return GENERIC_DESCRIPTION_PATTERNS.some((re) => re.test(value));
@@ -169,7 +169,7 @@ export const resolveTestSummary = (
  * (or a word boundary with an ellipsis when no sentence fits). Falls back to
  * the factual generated summary when there is no usable provider text.
  */
-export const CARD_SUMMARY_MAX_LENGTH = 200;
+const CARD_SUMMARY_MAX_LENGTH = 200;
 
 export const excerptTestDescription = (
   description: string | null | undefined,

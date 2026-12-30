@@ -17,10 +17,9 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { getBranding } from "@/data/providerBranding";
-import { detailedProviders } from "@/data/compare/detailedProviders";
 import { getGoodbodyTestByName } from "@/data/goodbodyTestDetails";
 import type { ProviderTestCardData } from "./ProviderTestCard";
-import { compareStore, useCompareItems } from "@/stores/compareStore";
+import { compareStore } from "@/stores/compareStore";
 import { compareResultsPath } from "@/lib/compareUrl";
 import type { CompareTestData } from "@/types";
 import { canBookDirect } from "@/lib/booking-link-state";
@@ -76,18 +75,6 @@ export const getAccreditations = (
   );
 };
 
-const getProviderTagline = (providerId: string): string => {
-  const provider = detailedProviders.find(
-    (p) =>
-      p.id.toLowerCase() === providerId.toLowerCase() ||
-      providerId.toLowerCase().startsWith(p.id.toLowerCase()),
-  );
-  if (provider?.keyDifferentiators) {
-    return provider.keyDifferentiators.split(",")[0].trim();
-  }
-  return "Trusted UK health testing provider";
-};
-
 const parseBiomarkersList = (biomarkersList: unknown): string[] => {
   if (!biomarkersList) return [];
   if (Array.isArray(biomarkersList)) {
@@ -141,7 +128,6 @@ export default function ProviderTestDetailModal({
   onOpenChange,
 }: ProviderTestDetailModalProps) {
   const navigate = useNavigate();
-  const compareItems = useCompareItems();
   if (!test) return null;
   const providerDescription = test.description?.trim() ?? "";
   const aboutExcerpt = providerDescriptionExcerpt(providerDescription);
@@ -151,7 +137,6 @@ export default function ProviderTestDetailModal({
   const branding = getBranding(test.provider_id);
   const brandColor = branding?.primary || "#22c0d4";
   const accreditations = getAccreditations(test);
-  const tagline = getProviderTagline(test.provider_id);
 
   const isGoodbody = test.provider_id.toLowerCase().includes("goodbody");
   const goodbodyStatic = isGoodbody

@@ -34,7 +34,7 @@ export const SUPPORTED_LANGUAGES = [
   "zh",
   "ja",
 ] as const;
-export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number];
+type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number];
 
 const isSupported = (code: string): code is SupportedLanguage =>
   (SUPPORTED_LANGUAGES as readonly string[]).includes(code);
@@ -43,7 +43,7 @@ const isSupported = (code: string): code is SupportedLanguage =>
  * Resolve a BCP-47 tag (en-GB, pt-BR, zh-Hant-TW, nb-NO) to a supported code.
  * All English variants collapse to 'en' (GB English is the base locale).
  */
-export const resolveLanguageTag = (tag: string): SupportedLanguage | null => {
+const resolveLanguageTag = (tag: string): SupportedLanguage | null => {
   const normalised = tag.toLowerCase().trim();
   if (!normalised) return null;
   if (normalised.startsWith("en")) return "en";
@@ -59,7 +59,7 @@ export const resolveLanguageTag = (tag: string): SupportedLanguage | null => {
  * Best match across the full ordered browser/OS preference list, not just the
  * first entry — a user with ["nb-NO", "de-DE", "en-GB"] gets German, not English.
  */
-export const detectPreferredLanguage = (
+const detectPreferredLanguage = (
   tags: readonly string[] = typeof navigator === "undefined"
     ? []
     : navigator.languages?.length
@@ -87,7 +87,7 @@ const detector = new LanguageDetector();
 detector.addDetector(navigatorBestMatch);
 
 /** Keep <html lang>/<html dir> in sync with the active language. */
-export const syncDocumentLanguage = (code: string) => {
+const syncDocumentLanguage = (code: string) => {
   if (typeof document === "undefined") return;
   document.documentElement.lang = code === "en" ? "en-GB" : code;
   document.documentElement.dir = code === "ar" ? "rtl" : "ltr";

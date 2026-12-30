@@ -64,7 +64,7 @@ export interface EducationalProvider {
   bookingUrl: string;
 }
 
-export function catalogueMarkerNames(value: unknown): string[] {
+function catalogueMarkerNames(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((entry: unknown) => {
     if (typeof entry === "string") return [entry];

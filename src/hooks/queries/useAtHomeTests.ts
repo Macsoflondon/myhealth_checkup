@@ -96,25 +96,3 @@ export const atHomeTestsQueryOptions = (
 
 export const useAtHomeTests = (category?: string, search?: string) =>
   useQuery(atHomeTestsQueryOptions(useQueryClient(), category, search));
-
-export const useAtHomeCategories = () => {
-  return useQuery({
-    queryKey: ["at-home-categories"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("provider_tests")
-        .select("category")
-        .eq("is_active", true)
-        .eq("home_kit_available", true)
-        .eq("is_addon", false)
-        .not("price", "is", null)
-        .gt("price", 0);
-      if (error) throw error;
-      const cats = Array.from(
-        new Set((data || []).map((r) => r.category).filter(Boolean)),
-      ).sort();
-      return ["All", ...cats];
-    },
-    staleTime: 10 * 60 * 1000,
-  });
-};

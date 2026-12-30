@@ -5,7 +5,7 @@ import type { BiomarkerDifference } from "./biomarker-comparison";
  * so it is refused when the provider's list holds a known page label, the
  * comparison is old, or our list has changed since it was made.
  */
-export const APPLY_MAX_AGE_DAYS = 14;
+const APPLY_MAX_AGE_DAYS = 14;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const normalise = (label: string): string =>

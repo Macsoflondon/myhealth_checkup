@@ -17,7 +17,7 @@ export type AffiliateProviderConfig = {
   referral?: AffiliateReferralConfig;
 };
 
-export type AffiliateReferralConfig = {
+type AffiliateReferralConfig = {
   /** Network the programme runs on. */
   network: string;
   /** The owner's referral short link (reference only, not used for routing). */

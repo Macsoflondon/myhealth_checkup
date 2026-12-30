@@ -57,7 +57,7 @@ interface PriceLine {
   note: string | null;
 }
 
-export interface FoundTest {
+interface FoundTest {
   name: string;
   provider: string;
   page: string;

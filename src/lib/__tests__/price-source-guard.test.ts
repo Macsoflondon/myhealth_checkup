@@ -71,8 +71,6 @@ describe("price source guard", () => {
   const OWN_AMOUNTS: Record<string, string> = {
     "lib/collection-routes.ts": "the helper itself",
     "lib/comparisonFormat.ts": "fee and review formatters",
-    "lib/utils.ts": "general price formatter",
-    "lib/seo.ts": "page titles built from a given price",
     "lib/seo/structured-data.ts":
       "search engine offer, whose description names the route",
     "lib/os/format.ts": "dashboard revenue",

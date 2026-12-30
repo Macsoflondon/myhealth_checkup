@@ -3,7 +3,7 @@ import { priceRows } from "@/lib/viewPricing";
 import { ApiResponse } from "./base";
 import { supabase } from "@/integrations/supabase/client";
 
-export interface Test {
+interface Test {
   id: string;
   test_name: string;
   category: string;
@@ -28,7 +28,7 @@ export interface Test {
   updated_at: string;
 }
 
-export interface ProviderTest {
+interface ProviderTest {
   id: string;
   provider_id: string;
   provider_test_id: string;

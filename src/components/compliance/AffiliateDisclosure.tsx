@@ -1,5 +1,4 @@
-import React from "react";
-import { DollarSign, Shield, CheckCircle } from "lucide-react";
+import { Shield, CheckCircle } from "lucide-react";
 import { Card } from "@/components/ui/card";
 
 const AffiliateDisclosure = () => {

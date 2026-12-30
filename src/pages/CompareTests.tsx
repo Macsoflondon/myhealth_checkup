@@ -1,14 +1,12 @@
 import { TURNAROUND_NOT_STATED } from "@/lib/resolve-test-fields";
-import React, { useState, useCallback, useEffect, useMemo } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { useSearchParams, useNavigate, Link } from "@/lib/router-compat";
 import { compareResultsPath } from "@/lib/compareUrl";
-import { compareStore, useCompareItems } from "@/stores/compareStore";
+import { useCompareItems } from "@/stores/compareStore";
 import MainLayout from "@/layouts/MainLayout";
 
 import { UnifiedTestCard } from "@/components/cards/UnifiedTestCard";
-import ComparisonSectionHeading from "@/components/sections/ComparisonSectionHeading";
 import type { CompareTestData } from "@/services/CompareService";
-import { Button } from "@/components/ui/button";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import {
   useCompareTestsData,
@@ -91,18 +89,6 @@ const CompareTests = () => {
       setFilters((prev) => ({ ...prev, selectedCategory: next }));
     }
   }, [urlCategory, queryCategory, filters.selectedCategory]);
-
-  const handleToggleSelect = useCallback((test: CompareTestData) => {
-    compareStore.toggle(test);
-  }, []);
-
-  const handleRemoveTest = useCallback((testId: string) => {
-    compareStore.remove(testId);
-  }, []);
-
-  const handleClearAll = useCallback(() => {
-    compareStore.clear();
-  }, []);
 
   useEffect(() => {
     if (searchParams.get("openCompare") === "1") {

@@ -18,14 +18,14 @@
  * local hosts. It only logs, so preview traffic never reaches production
  * security telemetry.
  */
-export const CSP_REPORT_PATH = "/api/public/csp-report";
+const CSP_REPORT_PATH = "/api/public/csp-report";
 
 /**
  * Production report sink: the csp-report edge function stores each report in
  * public.csp_reports, which SOC Watch, soc-cluster (CSP burst detection) and
  * siem-export read. Reports sent to CSP_REPORT_PATH only reached server logs.
  */
-export const CSP_REPORT_URL =
+const CSP_REPORT_URL =
   "https://clvuioagsgfadynuvodj.supabase.co/functions/v1/csp-report";
 
 /** Hosts that always get the strict production policy, whatever headers say. */
@@ -151,7 +151,7 @@ export const isEditorPreviewHost = (host: string): boolean => {
 };
 
 /** Where a host's CSP reports go: production telemetry, or local logs for previews. */
-export const cspReportEndpoint = (host: string): string =>
+const cspReportEndpoint = (host: string): string =>
   isEditorPreviewHost(host) ? CSP_REPORT_PATH : CSP_REPORT_URL;
 
 /** 128-bit random value, base64, for one HTML response. */
@@ -241,7 +241,7 @@ export const buildContentSecurityPolicy = (
   return parts.join("; ");
 };
 
-export const PERMISSIONS_POLICY = [
+const PERMISSIONS_POLICY = [
   "accelerometer=()",
   "autoplay=(self)",
   "camera=()",
@@ -289,7 +289,7 @@ export const buildSecurityHeaders = (
 };
 
 /** Returns the response with security headers set, copying it if immutable. */
-export const applySecurityHeaders = (
+const applySecurityHeaders = (
   response: Response,
   host: string,
   pathname = "/",

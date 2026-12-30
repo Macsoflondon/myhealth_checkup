@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "@/lib/router-compat";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -40,7 +39,6 @@ export const AdminMFAGuard = ({
   isLoading,
   onMFAComplete,
 }: AdminMFAGuardProps) => {
-  const { user } = useAuth();
   const navigate = useNavigate();
   const [setupStep, setSetupStep] = useState<"initial" | "qr" | "verify">(
     "initial",

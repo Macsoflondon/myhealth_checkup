@@ -1,7 +1,7 @@
 import { getProviderLogo, normalizeProviderId } from "@/constants/providers";
 import { PROVIDER_LOGO_ASSETS } from "@/constants/providerLogoAssets";
 
-export const PROVIDER_META: Record<
+const PROVIDER_META: Record<
   string,
   {
     displayName: string;

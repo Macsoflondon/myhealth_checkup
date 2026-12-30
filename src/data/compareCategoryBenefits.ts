@@ -6,7 +6,6 @@ import {
   Shield,
   FlaskConical,
   Droplet,
-  Brain,
   TrendingUp,
   Sparkles,
   Scale,
@@ -27,7 +26,7 @@ import {
 } from "@/lib/display-label";
 import { getCategoryDisplayName } from "@/utils/categoryTaglines";
 
-export interface CompareBenefit {
+interface CompareBenefit {
   icon: LucideIcon;
   title: string;
   description: string;

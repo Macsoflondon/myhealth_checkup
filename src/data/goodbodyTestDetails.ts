@@ -19,7 +19,7 @@ export interface GoodbodyTestDetail {
   goodbodyUrl: string;
 }
 
-export const goodbodyTestDetails: Record<string, GoodbodyTestDetail> = {
+const goodbodyTestDetails: Record<string, GoodbodyTestDetail> = {
   "advanced-vitamins": {
     slug: "advanced-vitamins",
     name: "Advanced Vitamins",
@@ -1090,13 +1090,6 @@ export const getGoodbodyTestBySlug = (
   slug: string,
 ): GoodbodyTestDetail | undefined => {
   return goodbodyTestDetails[slug];
-};
-
-/**
- * Get all Goodbody test slugs
- */
-export const getAllGoodbodyTestSlugs = (): string[] => {
-  return Object.keys(goodbodyTestDetails);
 };
 
 /**

@@ -116,5 +116,3 @@ export class UserPreferencesService {
     });
   }
 }
-
-export const userPreferencesService = new UserPreferencesService();

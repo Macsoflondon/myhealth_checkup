@@ -7,9 +7,6 @@
 
 export type TrafficFlag = "headless" | "bot" | "burst";
 
-/** Clicks from one address within a minute before later ones count as a burst. */
-export const AFFILIATE_BURST_THRESHOLD = 10;
-
 const HEADLESS_UA =
   /HeadlessChrome|Playwright|Puppeteer|PhantomJS|Lighthouse|Selenium|webdriver|Cypress/i;
 

@@ -1,5 +1,4 @@
-import React from "react";
-import { Shield, Mail, Phone, MapPin, Clock, FileText } from "lucide-react";
+import { Mail, FileText } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 

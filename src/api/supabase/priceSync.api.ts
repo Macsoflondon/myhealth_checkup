@@ -8,7 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 // Not in the generated types until the migration is applied.
 const db = supabase as unknown as SupabaseClient;
 
-export interface PriceSyncCycle {
+interface PriceSyncCycle {
   status: string;
   started_at: string;
   finished_at: string | null;

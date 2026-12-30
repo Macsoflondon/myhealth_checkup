@@ -557,18 +557,6 @@ export default function FeaturedPartnerWheel({
     }
   };
 
-  const step = (dir: number) => {
-    a.current.idleUntil = performance.now() + 4000;
-    a.current.vel = 0;
-    const base = a.current.target !== null ? a.current.target : a.current.pos;
-    a.current.target = base + dir;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      a.current.pos = base + dir;
-      a.current.target = null;
-      apply();
-    }
-  };
-
   const startDrag = (e: React.PointerEvent, kit: FeaturedKit | null) => {
     a.current.dragging = true;
     a.current.target = null;
@@ -1251,57 +1239,5 @@ export default function FeaturedPartnerWheel({
           document.body,
         )}
     </div>
-  );
-}
-
-function NavButton({
-  side,
-  onClick,
-}: {
-  side: "left" | "right";
-  onClick: () => void;
-}) {
-  const [h, setH] = useState(false);
-  return (
-    <button
-      onClick={onClick}
-      aria-label={side === "left" ? "Rotate left" : "Rotate right"}
-      onMouseEnter={() => setH(true)}
-      onMouseLeave={() => setH(false)}
-      style={
-        {
-          position: "absolute",
-          [side]: 0,
-          top: 330,
-          zIndex: 6,
-          width: 54,
-          height: 54,
-          borderRadius: "50%",
-          border: `1px solid ${h ? "#22c0d4" : "#e3e8ee"}`,
-          background: h ? "#22c0d4" : "rgba(255,255,255,0.92)",
-          boxShadow: "0 10px 24px -10px rgba(8,17,41,.35)",
-          cursor: "pointer",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          color: h ? "#fff" : "#22c0d4",
-        } as React.CSSProperties
-      }
-    >
-      <svg
-        width="22"
-        height="22"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <polyline
-          points={side === "left" ? "15 18 9 12 15 6" : "9 18 15 12 9 6"}
-        />
-      </svg>
-    </button>
   );
 }

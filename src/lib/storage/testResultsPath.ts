@@ -13,7 +13,7 @@
 export const TEST_RESULTS_MAX_BYTES = 20 * 1024 * 1024;
 
 /** MIME types accepted for laboratory reports and result photographs. */
-export const TEST_RESULTS_ALLOWED_MIME_TYPES = [
+const TEST_RESULTS_ALLOWED_MIME_TYPES = [
   "application/pdf",
   "image/jpeg",
   "image/png",
@@ -21,9 +21,6 @@ export const TEST_RESULTS_ALLOWED_MIME_TYPES = [
   "image/heic",
   "image/heif",
 ] as const;
-
-export type TestResultsMimeType =
-  (typeof TEST_RESULTS_ALLOWED_MIME_TYPES)[number];
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

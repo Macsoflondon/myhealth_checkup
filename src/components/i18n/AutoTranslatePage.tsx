@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "@/lib/router-compat";
 import { supabase } from "@/integrations/supabase/client";
-import { FALLBACK_LABELS, getFallbackLabel } from "@/i18n/fallbackLabels";
+import { getFallbackLabel } from "@/i18n/fallbackLabels";
 
 /**
  * Global DOM auto-translator — tuned for zero-perceived-latency.
@@ -52,7 +52,6 @@ const FOLLOW_UP_SWEEPS_MS = [250, 900, 1800];
 // Sourced from a shared module (see `src/i18n/fallbackLabels.ts`) so
 // tests/audits and i18next's `parseMissingKeyHandler` share the same
 // dictionary. Do not inline additions here — add them in that module.
-const LOCAL_TRANSLATIONS = FALLBACK_LABELS;
 
 // ── Persistent cache ────────────────────────────────────────────────────────
 const cache = new Map<string, string>();

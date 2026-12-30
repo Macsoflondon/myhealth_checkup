@@ -11,7 +11,7 @@
  * before a provider is wired up. Never throws.
  */
 
-export type AnalyticsProps = Record<
+type AnalyticsProps = Record<
   string,
   string | number | boolean | null | undefined
 >;
@@ -29,7 +29,7 @@ import { isTrackingFreePath } from "@/lib/security-headers";
 
 const isBrowser = typeof window !== "undefined";
 
-export function trackEvent(event: string, props: AnalyticsProps = {}): void {
+function trackEvent(event: string, props: AnalyticsProps = {}): void {
   if (!isBrowser) return;
   // Account and admin pages never send analytics events.
   if (isTrackingFreePath(window.location.pathname)) return;

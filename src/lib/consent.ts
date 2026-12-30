@@ -16,7 +16,7 @@
 export type ConsentCategory =
   "necessary" | "analytics" | "marketing" | "functional";
 
-export interface CookiePreferences {
+interface CookiePreferences {
   necessary: boolean;
   analytics: boolean;
   marketing: boolean;
@@ -47,7 +47,7 @@ const DEFAULT_PREFS: CookiePreferences = {
   functional: false,
 };
 
-export function getConsent(): CookiePreferences {
+function getConsent(): CookiePreferences {
   if (typeof window === "undefined") return DEFAULT_PREFS;
   const consent = window.Cookiebot?.consent;
   if (!consent) return DEFAULT_PREFS;
@@ -63,9 +63,9 @@ export function hasConsent(category: ConsentCategory): boolean {
   return getConsent()[category] === true;
 }
 
-export const COOKIEBOT_CBID = "8a435b14-6f4f-4015-93f4-f2ffe5d6f9ff";
+const COOKIEBOT_CBID = "8a435b14-6f4f-4015-93f4-f2ffe5d6f9ff";
 export const COOKIEBOT_SCRIPT_ID = "Cookiebot";
-export const COOKIEBOT_SRC = "https://consent.cookiebot.com/uc.js";
+const COOKIEBOT_SRC = "https://consent.cookiebot.com/uc.js";
 
 /**
  * Load the Cookiebot banner script. Call once, after React has hydrated.
@@ -106,7 +106,7 @@ export function loadCookiebotWhenIdle(): () => void {
   return () => window.clearTimeout(timer);
 }
 
-export function loadCookiebot(): void {
+function loadCookiebot(): void {
   if (typeof document === "undefined") return;
   if (document.getElementById(COOKIEBOT_SCRIPT_ID)) return;
   const script = document.createElement("script");

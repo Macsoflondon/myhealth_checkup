@@ -8,7 +8,7 @@ import { joinWords } from "../../../supabase/functions/_shared/health-text";
 /** Site assistant prompt and model, kept in one place. */
 export const ASSISTANT_PROMPT_VERSION = "2026-12-29";
 export const ASSISTANT_MODEL: ClaudeModel = CLAUDE_SONNET;
-export const ASSISTANT_MAX_INPUT_CHARS = 1000;
+const ASSISTANT_MAX_INPUT_CHARS = 1000;
 export const ASSISTANT_MAX_HISTORY = 20;
 
 export const ASSISTANT_INSTRUCTIONS = `You are the help assistant for myhealth checkup (myhealthcheckup.co.uk), an independent UK website that compares private blood tests and health checks. Answer in Great British English, calmly and briefly.

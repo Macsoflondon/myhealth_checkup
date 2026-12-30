@@ -43,7 +43,7 @@ import {
   Share2,
 } from "lucide-react";
 
-export type SectionStatus = "live" | "beta" | "stub";
+type SectionStatus = "live" | "beta" | "stub";
 
 export type SectionGroup =
   "command" | "growth" | "catalogue" | "operations" | "security" | "system";

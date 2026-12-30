@@ -11,7 +11,6 @@ import {
 } from "@/utils/urlTracking";
 import { getProviderWebsite } from "@/constants/providers";
 import { ProviderRatingBadge } from "@/components/providers/ProviderRatingBadge";
-import { EyebrowBadge } from "@/components/ui/EyebrowBadge";
 
 interface ProviderEntry {
   id: string;

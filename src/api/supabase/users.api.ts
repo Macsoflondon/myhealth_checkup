@@ -28,7 +28,7 @@ export interface UserProfile {
   updated_at: string;
 }
 
-export interface UserPreferences {
+interface UserPreferences {
   id: string;
   user_id: string;
   theme?: string;
