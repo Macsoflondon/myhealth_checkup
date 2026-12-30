@@ -453,7 +453,8 @@ const categoryContent: Record<string, CategoryContent> = {
     id: "fertility",
     name: "Fertility tests",
     slug: "fertility",
-    title: "Fertility blood tests UK | AMH & hormone tests | YourHealth Checkup",
+    title:
+      "Fertility blood tests UK | AMH & hormone tests | YourHealth Checkup",
     metaDescription:
       "Compare fertility blood tests from UK providers. Check AMH, FSH, LH and other reproductive hormones, with home kit and clinic options.",
     heroTitle: "Fertility tests",
@@ -625,7 +626,8 @@ const categoryContent: Record<string, CategoryContent> = {
     id: "diabetes",
     name: "Diabetes tests",
     slug: "diabetes",
-    title: "Diabetes blood tests UK | HbA1c & glucose tests | YourHealth Checkup",
+    title:
+      "Diabetes blood tests UK | HbA1c & glucose tests | YourHealth Checkup",
     metaDescription:
       "Compare diabetes blood tests from UK's trusted providers. Check HbA1c, fasting glucose & insulin resistance. Monitor blood sugar control. Fast, accurate results.",
     heroTitle: "Diabetes tests",
@@ -797,7 +799,8 @@ const categoryContent: Record<string, CategoryContent> = {
     id: "cancer-screening",
     name: "Cancer screening",
     slug: "cancer-screening",
-    title: "Cancer marker blood tests UK | PSA, CEA & CA125 | YourHealth Checkup",
+    title:
+      "Cancer marker blood tests UK | PSA, CEA & CA125 | YourHealth Checkup",
     metaDescription:
       "Compare cancer screening blood tests from UK's trusted providers. Check PSA, CEA, CA125 & other tumour markers. Early detection from UKAS accredited laboratories.",
     heroTitle: "Cancer screening tests",
