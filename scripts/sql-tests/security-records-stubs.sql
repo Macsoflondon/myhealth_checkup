@@ -509,3 +509,82 @@ create policy "reference_range_contexts public read active" on public.reference_
 grant select on public.curated_test_profiles, public.curated_test_profile_biomarkers, public.reference_range_contexts
   to anon, authenticated;
 grant all on public.curated_test_profiles, public.curated_test_profile_biomarkers, public.reference_range_contexts to service_role;
+
+-- Left-over grants. Functions that PUBLIC, so a visitor, could execute, with
+-- the ACLs production held, and the triggers that use them.
+create table public.category_aliases (category_id uuid not null, alias text not null, match_type text not null);
+create table public.category_test_mapping (provider_test_id uuid not null, category_id uuid not null);
+create table public.stub_provider_tests (id uuid primary key default gen_random_uuid(), test_name text not null);
+create function public.resolve_categories_for_text(_text text) returns uuid[]
+language plpgsql stable set search_path to 'public' as $function$
+DECLARE
+  result uuid[] := '{}'::uuid[];
+  lower_text text;
+BEGIN
+  IF _text IS NULL OR _text = '' THEN RETURN result; END IF;
+  lower_text := lower(_text);
+
+  SELECT COALESCE(array_agg(DISTINCT category_id), '{}'::uuid[]) INTO result
+  FROM public.category_aliases
+  WHERE (match_type = 'exact'    AND lower(alias) = lower_text)
+     OR (match_type = 'contains' AND lower_text LIKE '%' || lower(alias) || '%')
+     OR (match_type = 'regex'    AND lower_text ~ alias);
+
+  RETURN result;
+END;
+$function$;
+grant execute on function public.resolve_categories_for_text(text) to public, service_role;
+-- The two triggers that call it: SECURITY DEFINER, owned by the database owner.
+create function public.provider_tests_autoclassify() returns trigger
+language plpgsql security definer set search_path to 'public' as $$
+begin
+  insert into public.category_test_mapping (provider_test_id, category_id)
+  select new.id, unnest(public.resolve_categories_for_text(new.test_name));
+  return new;
+end $$;
+create function public.provider_tests_autoclassify_upd() returns trigger
+language plpgsql security definer set search_path to 'public' as $$
+begin
+  delete from public.category_test_mapping where provider_test_id = new.id;
+  insert into public.category_test_mapping (provider_test_id, category_id)
+  select new.id, unnest(public.resolve_categories_for_text(new.test_name));
+  return new;
+end $$;
+revoke all on function public.provider_tests_autoclassify(), public.provider_tests_autoclassify_upd() from public;
+create trigger stub_provider_tests_autoclassify after insert on public.stub_provider_tests
+  for each row execute function public.provider_tests_autoclassify();
+create trigger stub_provider_tests_autoclassify_upd after update of test_name on public.stub_provider_tests
+  for each row execute function public.provider_tests_autoclassify_upd();
+grant all on public.stub_provider_tests, public.category_test_mapping, public.category_aliases to service_role;
+
+create function public.mcp_run_status_class(p_status text) returns text language sql immutable as $$
+  select case when p_status in ('success', 'completed') then 'ok' else 'other' end $$;
+create function public.provider_test_product_path(u text) returns text language sql immutable as $$
+  select regexp_replace(coalesce(u, ''), '^https?://[^/]+', '') $$;
+grant execute on function public.mcp_run_status_class(text), public.provider_test_product_path(text)
+  to public, authenticated, service_role;
+-- One of the four trigger functions PUBLIC could execute, on a table an admin writes.
+create table public.os_plugin_settings (plugin text primary key, enabled boolean not null default false,
+  updated_at timestamptz not null default '2026-01-01');
+create function public.os_plugin_settings_touch() returns trigger language plpgsql as $$
+begin new.updated_at := now(); return new; end $$;
+grant execute on function public.os_plugin_settings_touch() to public, authenticated, service_role;
+create trigger os_plugin_settings_touch before update on public.os_plugin_settings
+  for each row execute function public.os_plugin_settings_touch();
+insert into public.os_plugin_settings (plugin) values ('ga4');
+grant select, update on public.os_plugin_settings to authenticated;
+create function public.categories_set_path() returns trigger language plpgsql as $$ begin return new; end $$;
+create function public.validate_live_comparison_panel_rows() returns trigger language plpgsql as $$ begin return new; end $$;
+create function private.tests_master_normalise_sample_type() returns trigger language plpgsql as $$ begin return new; end $$;
+grant execute on function public.categories_set_path(), public.validate_live_comparison_panel_rows() to public;
+
+-- Table rights no session can use. audit_retention_policy lost its write
+-- rights on 6 December and kept TRUNCATE.
+alter table public.audit_retention_policy enable row level security;
+grant select, references, trigger, truncate on public.audit_retention_policy to authenticated;
+grant references, trigger on public.audit_retention_policy to anon;
+-- A locked biomarker table: the migration must leave its grants alone.
+create table public.biomarker_hub (id uuid primary key default gen_random_uuid(), status text not null default 'active');
+alter table public.biomarker_hub enable row level security;
+grant select, references, trigger, truncate on public.biomarker_hub to authenticated;
+grant select, references, trigger on public.biomarker_hub to anon;

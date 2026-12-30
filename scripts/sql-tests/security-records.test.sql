@@ -544,5 +544,95 @@ select t.ok(not exists (
       case p.cmd when 'ALL' then 'SELECT, INSERT, UPDATE, DELETE' else p.cmd end)),
   'no policy a visitor can reach asks for a role, on any table');
 
+-- ---------------------------------------------------------------------------
+\echo == Left-over grants (20261231111000)
+-- ---------------------------------------------------------------------------
+\set locked '(biomarker_hub|provider_test_biomarkers|known_scrape_junk_labels|biomarker_category_map|clinical_loinc_mappings|clinical_snomed_mappings|biomarker_library_public|biomarkers_library|biomarker_data_quality|biomarker_guard|biomarker_ddl_guard|biomarker_lock_|refresh_provider_test_biomarkers)'
+select current_setting('server_version_num')::integer >= 170000 as has_maintain \gset
+select t.as_owner();
+select t.ok(not has_function_privilege('anon', 'public.resolve_categories_for_text(text)', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'public.resolve_categories_for_text(text)', 'EXECUTE')
+  and has_function_privilege('service_role', 'public.resolve_categories_for_text(text)', 'EXECUTE'),
+  'neither a visitor nor a session can run the category matcher');
+select t.ok((select count(*) = 2 and bool_and(p.prosecdef
+    and has_function_privilege(p.proowner, 'public.resolve_categories_for_text(text)', 'EXECUTE'))
+  from pg_proc p where p.pronamespace = 'public'::regnamespace
+    and p.proname in ('provider_tests_autoclassify', 'provider_tests_autoclassify_upd')),
+  'the two triggers that use it run as their owner, who still may');
+select t.ok(not has_function_privilege('anon', 'public.mcp_run_status_class(text)', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.provider_test_product_path(text)', 'EXECUTE')
+  and has_function_privilege('authenticated', 'public.mcp_run_status_class(text)', 'EXECUTE')
+  and has_function_privilege('authenticated', 'public.provider_test_product_path(text)', 'EXECUTE'),
+  'a visitor cannot run the two text helpers, and a session that needs them still can');
+select t.ok((select count(*) = 4 and bool_and(not has_function_privilege('anon', p.oid, 'EXECUTE')
+    and not has_function_privilege('authenticated', p.oid, 'EXECUTE'))
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  where (n.nspname, p.proname) in (('public', 'categories_set_path'), ('public', 'os_plugin_settings_touch'),
+    ('public', 'validate_live_comparison_panel_rows'), ('private', 'tests_master_normalise_sample_type'))),
+  'the four trigger functions are no longer granted to anyone who cannot use the grant');
+\if :real_schema
+-- On a database built from every migration: nothing else is left open.
+select t.ok(not exists (
+  select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname in ('public', 'private') and p.prokind = 'f'
+    and (p.proacl is null or exists (select 1 from aclexplode(p.proacl) a where a.grantee = 0 and a.privilege_type = 'EXECUTE'))
+    and p.proname not in ('mcp_find_tests_by_biomarker', 'mcp_get_provider', 'mcp_list_categories', 'mcp_list_providers')
+    and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')),
+  'no function is executable by everyone, except the four public MCP read tools');
+\endif
+
+\if :real_schema
+\else
+-- A trigger fires without the writer holding EXECUTE on its function.
+select t.sign_in(:'admin');
+update public.os_plugin_settings set enabled = true where plugin = 'ga4';
+select t.ok((select enabled and updated_at > '2026-06-01' from public.os_plugin_settings where plugin = 'ga4'),
+  'a session''s write still fires a trigger whose function it may not execute');
+select t.as_server();
+insert into public.category_aliases values ('00000000-0000-4000-8000-0000000000ca', 'thyroid', 'contains');
+insert into public.stub_provider_tests (id, test_name) values ('00000000-0000-4000-8000-0000000000d1', 'Advanced Thyroid Check');
+select t.ok((select count(*) = 1 from public.category_test_mapping where provider_test_id = '00000000-0000-4000-8000-0000000000d1'),
+  'a new test is still given its categories by the trigger');
+select t.as_owner();
+select t.ok(has_table_privilege('authenticated', 'public.biomarker_hub', 'TRUNCATE')
+  and has_table_privilege('anon', 'public.biomarker_hub', 'TRIGGER'), 'a locked biomarker table keeps the grants it had');
+\endif
+
+select t.as_owner();
+select t.ok(not has_table_privilege('authenticated', 'public.audit_retention_policy', 'TRUNCATE')
+  and has_table_privilege('authenticated', 'public.audit_retention_policy', 'SELECT'),
+  'a session can no longer empty the retention settings, and an admin still reads them');
+select t.ok(not exists (
+  select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace, unnest(array['anon', 'authenticated']) who
+  where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm', 'f') and c.relname !~ :'locked'
+    and has_table_privilege(who, c.oid, 'TRUNCATE, REFERENCES, TRIGGER')),
+  'no visitor or session can empty, reference or add a trigger to any table');
+\if :has_maintain
+select t.ok(not exists (
+  select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace, unnest(array['anon', 'authenticated']) who
+  where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm', 'f') and c.relname !~ :'locked'
+    and has_table_privilege(who, c.oid, 'MAINTAIN')), 'nor run maintenance on one');
+\endif
+select t.ok(has_table_privilege('authenticated', 'public.admin_activity_log', 'SELECT, INSERT')
+  and has_table_privilege('authenticated', 'public.security_alert_recipients', 'SELECT, INSERT, UPDATE, DELETE')
+  and has_table_privilege('service_role', 'public.admin_activity_log', 'TRUNCATE'),
+  'the rights a session and the server use are still there');
+create table public.t_made_later (id integer primary key);
+select t.ok(not has_table_privilege('authenticated', 'public.t_made_later', 'TRUNCATE, REFERENCES, TRIGGER')
+  and not has_table_privilege('anon', 'public.t_made_later', 'TRUNCATE, REFERENCES, TRIGGER'),
+  'a table made after this gets none of them by default');
+\if :real_schema
+select t.ok(has_table_privilege('authenticated', 'public.t_made_later', 'SELECT')
+  and has_table_privilege('service_role', 'public.t_made_later', 'TRUNCATE'),
+  'and still gets the rights the Data API uses');
+-- 31 tables grant a visitor SELECT with no policy that admits one. That is
+-- safe only while row level security is on for each.
+select t.ok(not exists (
+  select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = 'public' and c.relkind in ('r', 'p') and not c.relrowsecurity
+    and has_table_privilege('anon', c.oid, 'SELECT, INSERT, UPDATE, DELETE')),
+  'every table a visitor holds a right on has row level security on');
+\endif
+
 rollback;
 \echo ALL PASSED
