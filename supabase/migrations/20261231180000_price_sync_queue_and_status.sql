@@ -282,9 +282,17 @@ begin
       s.provider_id, s.status, s.started_at, s.finished_at, s.tests_seen,
       s.tests_updated, s.tests_new, s.tests_deactivated, s.errors
     from latest l
-    join public.scrape_runs s on s.provider_id = l.provider_id
-      and s.started_at >= l.newest - interval '40 minutes'
-      and s.scraper_function like 'mhc-%' and s.scraper_function <> 'mhc-image-sync'
+    -- The limit keeps this a short walk of the same index for each provider. A
+    -- plain join reads the whole table. No cycle has come near 100 runs.
+    cross join lateral (
+      select r.*
+      from public.scrape_runs r
+      where r.provider_id = l.provider_id
+        and r.started_at >= l.newest - interval '40 minutes'
+        and r.scraper_function like 'mhc-%' and r.scraper_function <> 'mhc-image-sync'
+      order by r.started_at desc
+      limit 100
+    ) s
     cross join lateral (
       select coalesce(s.metadata ->> 'page', s.metadata ->> 'batch_index', s.metadata ->> 'offset', '') as part
     ) k

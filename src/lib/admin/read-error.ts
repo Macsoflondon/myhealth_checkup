@@ -25,7 +25,7 @@ export function toReadError(error: { message: string; code?: string }): Error {
     return new Error("Your sign-in has expired. Sign in again.");
   if (code === "42501")
     return new Error(
-      "The database refused this read. Sign in again with your two-step code.",
+      "The database refused this request. Sign in again with your two-step code.",
     );
   // The admin server functions refuse with this one word.
   if (/^unauthori[sz]ed\b/i.test(error.message))
