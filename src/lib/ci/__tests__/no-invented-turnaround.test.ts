@@ -47,6 +47,25 @@ describe("what a card says about a test", () => {
     expect(typed).toEqual([]);
   });
 
+  it("types no result time, count or description on the home page wheel", () => {
+    // Until 30/12/2026 the featured wheel typed all three for each kit. Five
+    // of ten disagreed with the listed test: "3 working days" beside a test
+    // listed at 1 to 2, "32 biomarkers" for a test that measures 11.
+    const wheel = readFileSync(
+      "src/components/sections/FeaturedPartnerWheel.tsx",
+      "utf8",
+    );
+    const typed = wheel
+      .split("\n")
+      .filter((line) =>
+        /\d[\d\u2013-]*\s*(?:working )?(?:days?|weeks?)\b|\d+\+?\s*(?:biomarkers?|cancer types|HPV types|UK clinics|clinics)|GP[- ]review|GP report|\b(?:turnaround|biomarkers|about):\s*["'`]/i.test(
+          line,
+        ),
+      );
+    expect(typed).toEqual([]);
+    expect(wheel).toContain("useFeaturedKits");
+  });
+
   it("never writes a count beside a fixed plural", () => {
     expect([0, 1, 2, 1204].map((n) => countLabel(n, "biomarker"))).toEqual([
       "0 biomarkers",

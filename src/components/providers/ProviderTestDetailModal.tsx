@@ -33,6 +33,7 @@ import {
   routePriceText,
   routeSummary,
 } from "@/lib/collection-routes";
+import { measurementNoun } from "@/lib/measured-label";
 
 interface ProviderTestDetailModalProps {
   test: ProviderTestCardData | null;
@@ -105,19 +106,6 @@ const getCollectionDetail = (
   );
 };
 
-/** What the headline count actually measures, per provider data. */
-const measurementNoun = (
-  measurementType?: string | null,
-  category?: string | null,
-): string => {
-  const type = (measurementType || "").toLowerCase();
-  if (type === "cancers") return "cancer types";
-  if (type === "conditions") return "conditions";
-  if (type === "allergens" || /allerg/i.test(category || ""))
-    return "allergens";
-  return "biomarkers";
-};
-
 const getProviderInitial = (name: string) => name.charAt(0).toUpperCase();
 
 export default function ProviderTestDetailModal({
@@ -151,7 +139,10 @@ export default function ProviderTestDetailModal({
   const headline = priceHeadline(priced);
   const others = otherRoutes(priced);
   const collectionDetail = getCollectionDetail(test, isAddon);
-  const countNoun = measurementNoun(test.measurement_type, test.category);
+  const countNoun = measurementNoun(
+    test.measurement_type,
+    test.category,
+  ).plural;
   const providerLogo = getProviderLogo(test.provider_id);
 
   const handleCompare = () => {

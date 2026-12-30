@@ -1,6 +1,6 @@
 "use client";
 
-import { useFeaturedKitPrices } from "@/hooks/queries/use-featured-kit-prices";
+import { useFeaturedKits } from "@/hooks/queries/use-featured-kits";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@/lib/router-compat";
@@ -53,11 +53,12 @@ export type FeaturedKit = {
   /** Hex accent colour for this kit's face + label. */
   accent?: string;
   provider?: string;
-  /** The test's page on goodbodyclinic.com. Its live price is read by this. */
+  /**
+   * The last part of the test's page address on goodbodyclinic.com. The
+   * price, result time, what the test measures and its description are read
+   * from the listed test with this address. None of them is typed here.
+   */
   slug?: string;
-  turnaround?: string;
-  biomarkers?: string;
-  about?: string;
   /** Optional override for the "Compare this test" CTA destination. */
   compareHref?: string;
 };
@@ -102,10 +103,6 @@ const DEFAULT_KITS: FeaturedKit[] = (() => {
       sample: "Stool Test",
       provider: P,
       slug: "bowel-cancer-screening-test",
-      turnaround: "5–7 working days",
-      biomarkers: "qFIT — faecal blood",
-      about:
-        "A simple FIT home test that detects hidden (occult) blood in your stool — an early sign of bowel cancer, polyps and other bowel conditions. Analysed in a UKAS-accredited lab.",
     },
     {
       name: "HPV Cervical Cancer Screening",
@@ -113,10 +110,6 @@ const DEFAULT_KITS: FeaturedKit[] = (() => {
       sample: "Swab Test",
       provider: P,
       slug: "hpv-cervical-cancer-screening-home-test",
-      turnaround: "3 working days",
-      biomarkers: "24 high-risk HPV types",
-      about:
-        "A simple home swab that screens for 24 high-risk HPV types (including 16 and 18). Around 95% of cervical cancers are caused by HPV, so detection supports earlier follow-up. UKAS-accredited, GP report included.",
     },
     {
       name: "Advanced Well Woman",
@@ -124,10 +117,6 @@ const DEFAULT_KITS: FeaturedKit[] = (() => {
       sample: "Blood Test",
       provider: P,
       slug: "advanced-well-woman-blood-test",
-      turnaround: "3–5 working days",
-      biomarkers: "52 biomarkers",
-      about:
-        "A comprehensive health check for women covering hormones, thyroid, iron, vitamins, cholesterol, liver and kidney function in a single test. GP report included.",
     },
     {
       name: "Female Hormone & Fertility",
@@ -135,10 +124,6 @@ const DEFAULT_KITS: FeaturedKit[] = (() => {
       sample: "Blood Test",
       provider: P,
       slug: "female-hormone-and-fertility-blood-test",
-      turnaround: "3–5 working days",
-      biomarkers: "7 biomarkers",
-      about:
-        "Checks 7 key female hormones that regulate fertility, mood, energy and thyroid function — giving insight into cycle health and hormonal balance. GP report included.",
     },
     {
       name: "Advanced Well Man",
@@ -146,10 +131,6 @@ const DEFAULT_KITS: FeaturedKit[] = (() => {
       sample: "Blood Test",
       provider: P,
       slug: "advanced-well-man-blood-test",
-      turnaround: "3–5 working days",
-      biomarkers: "49 biomarkers",
-      about:
-        "An essential all-round health check for men — organ function, cholesterol, diabetes, hormones, iron and vitamins in one comprehensive test. GP report included.",
     },
     {
       name: "Prostate PSA",
@@ -157,10 +138,6 @@ const DEFAULT_KITS: FeaturedKit[] = (() => {
       sample: "Blood Test",
       provider: P,
       slug: "prostate-psa-blood-test",
-      turnaround: "3–5 working days",
-      biomarkers: "PSA",
-      about:
-        "Measures prostate-specific antigen (PSA) to support prostate health monitoring and the early detection of potential concerns. GP report included.",
     },
     {
       name: "Premium Complete",
@@ -168,10 +145,6 @@ const DEFAULT_KITS: FeaturedKit[] = (() => {
       sample: "Blood Test",
       provider: P,
       slug: "premium-complete-blood-test",
-      turnaround: "3–5 working days",
-      biomarkers: "61 biomarkers",
-      about:
-        "Our most comprehensive health check — 61 biomarkers spanning thyroid, kidney, liver, cholesterol, iron, hormones, vitamins, diabetes, muscle and bone health. GP report included.",
     },
     {
       name: "Early Cancer Screening",
@@ -179,10 +152,6 @@ const DEFAULT_KITS: FeaturedKit[] = (() => {
       sample: "Blood Test",
       provider: P,
       slug: "trucheck-early-cancer-screening-blood-test",
-      turnaround: "2–3 weeks",
-      biomarkers: "Up to 70 cancer types",
-      about:
-        "TruCheck™ detects circulating tumour cells (CTCs) in the blood to screen for up to 70 solid-organ cancer types and indicate their likely origin. Includes a UK doctor pre-consultation.",
     },
     {
       name: "Lung Cancer Screening",
@@ -190,10 +159,6 @@ const DEFAULT_KITS: FeaturedKit[] = (() => {
       sample: "Blood Test",
       provider: P,
       slug: "lung-cancer-screening-test",
-      turnaround: "14 working days",
-      biomarkers: "EarlyCDT® autoantibodies",
-      about:
-        "The EarlyCDT® blood test detects autoantibodies linked to lung cancer that can appear before symptoms. 99.3% negative predictive value; no GP referral required.",
     },
     {
       name: "Sports & Fitness",
@@ -201,10 +166,6 @@ const DEFAULT_KITS: FeaturedKit[] = (() => {
       sample: "Blood Test",
       provider: P,
       slug: "sports-and-fitness-blood-test",
-      turnaround: "3–5 working days",
-      biomarkers: "32 biomarkers",
-      about:
-        "Tracks 32 biomarkers including organ and muscle health, vitamin levels, iron status and full blood count to optimise training, recovery and performance.",
     },
   ];
 })();
@@ -213,9 +174,6 @@ const norm = (
   k: FeaturedKit,
 ): Required<Pick<FeaturedKit, "name">> & FeaturedKit => ({
   provider: "Goodbody Clinic",
-  turnaround: "",
-  biomarkers: "",
-  about: "",
   accent: "#1e9e5a",
   sample: "Blood Test",
   ...k,
@@ -496,16 +454,21 @@ export default function FeaturedPartnerWheel({
   partnerName = "Goodbody Clinic",
   eyebrow = "Featured Partner of the Month",
   blurbItalic = "High-quality private blood tests & cancer screening.\u00a0\nAccessible, Affordable, Convenient.",
-  blurb = "Over 60 blood and wellness tests, processed in UKAS-accredited laboratories and reviewed by a GP to support clinical accuracy and reliable results.\n\n",
+  blurb = "Blood tests and cancer screening, processed in UKAS-accredited laboratories.\n\n",
   autoRotate = true,
   autoDriftSpeed = 0.00009,
   faceTexture,
 }: FeaturedPartnerWheelProps) {
   // each kit rendered exactly once around the wheel — no duplicates
   const wheel = (kits && kits.length ? kits : DEFAULT_KITS).map(norm);
-  const { data: prices } = useFeaturedKitPrices();
-  const priceOf = (kit: FeaturedKit) =>
-    kit.slug ? prices?.[kit.slug] : undefined;
+  // Price, result time, what the test measures and its description all come
+  // from the listed test. Until they load, and for a kit with no listed
+  // test, the preview shows the name alone.
+  const { data: facts } = useFeaturedKits(
+    wheel.flatMap((kit) => (kit.slug ? [kit.slug] : [])),
+  );
+  const factsOf = (kit: FeaturedKit) =>
+    kit.slug ? facts?.[kit.slug] : undefined;
 
   // hover previews are a desktop affordance; touch taps go straight to the modal
   const canHover =
@@ -667,11 +630,11 @@ export default function FeaturedPartnerWheel({
 .gbp-box:hover{border-color:var(--color-brand-pink)}
 .gbp-face{flex:none;width:88px;height:119px;border-radius:14px;overflow:hidden;box-shadow:0 8px 20px -10px rgba(8,17,41,.45)}
 .gbp-text{flex:1;min-width:0;text-align:left}
-.gbp-side{flex:none;text-align:right;padding-left:8px;border-left:1px solid #eef2f5}
+.gbp-side{flex:none;max-width:190px;text-align:right;padding-left:8px;border-left:1px solid #eef2f5}
 @media (max-width:640px){
 .gbp-preview{flex-direction:column;align-items:stretch;gap:12px;padding:18px 20px}
 .gbp-face{display:none}
-.gbp-side{display:flex;align-items:baseline;justify-content:space-between;gap:12px;text-align:left;padding-left:0;border-left:none;border-top:1px solid #eef2f5;padding-top:12px}
+.gbp-side{display:flex;max-width:none;align-items:baseline;justify-content:space-between;gap:12px;text-align:left;padding-left:0;border-left:none;border-top:1px solid #eef2f5;padding-top:12px}
 .gbp-side .gbp-cta{margin-top:0!important}
 }`}</style>
 
@@ -846,6 +809,7 @@ export default function FeaturedPartnerWheel({
                     {preview.name}
                   </div>
                   <p
+                    className="line-clamp-4"
                     style={{
                       margin: "8px 0 0",
                       fontSize: 13.5,
@@ -853,7 +817,7 @@ export default function FeaturedPartnerWheel({
                       color: "#5b6678",
                     }}
                   >
-                    {preview.about}
+                    {factsOf(preview)?.about}
                   </p>
                 </div>
                 <div className="gbp-side">
@@ -866,15 +830,15 @@ export default function FeaturedPartnerWheel({
                         color: "#081129",
                       }}
                     >
-                      {priceOf(preview)?.text}
+                      {factsOf(preview)?.text}
                     </div>
                     <div style={{ fontSize: 12, color: "#081129" }}>
-                      {priceOf(preview)?.label}
+                      {factsOf(preview)?.label}
                     </div>
                     <div
                       style={{ fontSize: 12, color: "#8a94a3", marginTop: 2 }}
                     >
-                      {preview.biomarkers}
+                      {factsOf(preview)?.measures}
                     </div>
                   </div>
                   <div
@@ -1100,13 +1064,13 @@ export default function FeaturedPartnerWheel({
                         color: "#081129",
                       }}
                     >
-                      {priceOf(selKit)?.text}
+                      {factsOf(selKit)?.text}
                     </span>
                     <span style={{ fontSize: 13, color: "#5b6678" }}>
-                      {priceOf(selKit)?.label}
+                      {factsOf(selKit)?.label}
                     </span>
                   </div>
-                  {(priceOf(selKit)?.others ?? []).map((line) => (
+                  {(factsOf(selKit)?.others ?? []).map((line) => (
                     <div key={line} style={{ fontSize: 13, color: "#5b6678" }}>
                       {line}
                     </div>
@@ -1115,10 +1079,7 @@ export default function FeaturedPartnerWheel({
               </div>
               <div style={{ padding: "8px 36px 0" }}>
                 <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-                  {[
-                    selKit.biomarkers,
-                    selKit.turnaround ? `Results in ${selKit.turnaround}` : "",
-                  ]
+                  {[factsOf(selKit)?.measures, factsOf(selKit)?.turnaround]
                     .filter(Boolean)
                     .map((c, i) => (
                       <span
@@ -1145,36 +1106,8 @@ export default function FeaturedPartnerWheel({
                     color: "#4a5563",
                   }}
                 >
-                  {selKit.about}
+                  {factsOf(selKit)?.about}
                 </p>
-                <div
-                  className="gbp-box"
-                  style={{
-                    margin: "20px 0 0",
-                    padding: "14px 16px",
-                    background: "#f7f9fb",
-                    borderRadius: 14,
-                  }}
-                >
-                  <div
-                    style={{
-                      fontFamily: HEAD,
-                      fontWeight: 700,
-                      fontSize: 12,
-                      letterSpacing: ".1em",
-                      textTransform: "uppercase",
-                      color: "#9aa4b2",
-                    }}
-                  >
-                    How it works
-                  </div>
-                  <div style={{ fontSize: 13, color: "#6b7585", marginTop: 4 }}>
-                    Take your sample at home or in one of 200+ UK clinics,
-                    return it in the pre-paid envelope, and receive a clear,
-                    GP-reviewed report. All samples are processed in
-                    UKAS-accredited laboratories.
-                  </div>
-                </div>
               </div>
               <div
                 style={{
