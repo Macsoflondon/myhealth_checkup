@@ -1,5 +1,10 @@
 # Roadmap
 
+## 30 December security scan: selected findings
+- [x] A suspended or deleted owner's health-record links are refused before any record is read (`fhir-export`, shared rule in `_shared/account-status.ts`).
+- [x] An admin recovery token works only while the admin who issued it is still an active admin (`admin-recovery`).
+- [ ] After deploy: confirm both functions run the new version.
+
 ## 29 December AI features on Claude
 - [x] Every OpenAI call, package and prompt replaced with Claude through one shared client (`supabase/functions/_shared/claude.ts`, `claude-stream.ts`). A guard test fails if OpenAI returns.
 - [x] Test finder and hidden gap detector on Claude Haiku 5.5, with a rule-based answer ready inside about 8 seconds. The gap detector needs no account.

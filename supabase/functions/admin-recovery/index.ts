@@ -197,7 +197,7 @@ const handleRedeem = async (req: Request, body: Record<string, unknown>) => {
 
   const { data: record, error: lookupErr } = await admin
     .from("admin_recovery_tokens")
-    .select("id, target_user_id, target_email, expires_at, used_at")
+    .select("id, target_user_id, target_email, issued_by, expires_at, used_at")
     .eq("token_hash", await sha256Hex(token))
     .maybeSingle();
   if (lookupErr) throw lookupErr;
@@ -233,6 +233,14 @@ const handleRedeem = async (req: Request, body: Record<string, unknown>) => {
   // Defence in depth: the account must still be an active admin at redemption time.
   if (!(await isActiveAdmin(admin, record.target_user_id))) {
     return json({ error: "Target account is not an active admin" }, 403);
+  }
+
+  // The issuer must still hold that right too. A removed issuer leaves null.
+  if (!record.issued_by || !(await isActiveAdmin(admin, record.issued_by))) {
+    return json(
+      { error: "Recovery token is no longer valid. Ask for a new one." },
+      403,
+    );
   }
 
   const { error: updErr } = await admin.auth.admin.updateUserById(

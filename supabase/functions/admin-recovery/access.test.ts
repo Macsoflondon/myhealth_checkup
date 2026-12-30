@@ -20,13 +20,27 @@ const call = (body: unknown) =>
     }),
   );
 
-/** `suspended` is the one account that is not active. */
-const respond = (suspended: string | null) => (url: URL, method: string) => {
+interface Scenario {
+  /** The one account that is not active. */
+  suspended?: string;
+  /** The one account that no longer holds the admin role. */
+  demoted?: string;
+  /** The issuer's account was deleted, which clears issued_by. */
+  issuerDeleted?: boolean;
+}
+
+const respond = (scenario: Scenario) => (url: URL, method: string) => {
+  if (url.pathname.endsWith("/user_roles"))
+    return Response.json(
+      url.searchParams.get("user_id") === `eq.${scenario.demoted}`
+        ? []
+        : [{ role: "admin" }],
+    );
   if (url.pathname.endsWith("/user_profiles"))
     return Response.json([
       {
         account_status:
-          url.searchParams.get("user_id") === `eq.${suspended}`
+          url.searchParams.get("user_id") === `eq.${scenario.suspended}`
             ? "suspended"
             : "active",
       },
@@ -40,6 +54,7 @@ const respond = (suspended: string | null) => (url: URL, method: string) => {
         id: "token-row",
         target_user_id: OTHER_ID,
         target_email: target.email,
+        issued_by: scenario.issuerDeleted ? null : USER_ID,
         used_at: null,
         expires_at: new Date(Date.now() + 60_000).toISOString(),
       },
@@ -57,15 +72,38 @@ const redeem = {
   newPassword: "test-password-long",
 };
 
-const cases: [string, unknown, string | null, number][] = [
-  ["an active admin can issue a token", issue, null, 200],
-  ["a suspended admin cannot issue a token", issue, USER_ID, 403],
-  ["no token is issued for a suspended admin", issue, OTHER_ID, 403],
-  ["an active admin can redeem a token", redeem, null, 200],
-  ["a suspended admin cannot redeem a token", redeem, OTHER_ID, 403],
+const cases: [string, unknown, Scenario, number][] = [
+  ["an active admin can issue a token", issue, {}, 200],
+  [
+    "a suspended admin cannot issue a token",
+    issue,
+    { suspended: USER_ID },
+    403,
+  ],
+  [
+    "no token is issued for a suspended admin",
+    issue,
+    { suspended: OTHER_ID },
+    403,
+  ],
+  ["an active admin can redeem a token", redeem, {}, 200],
+  [
+    "a suspended admin cannot redeem a token",
+    redeem,
+    { suspended: OTHER_ID },
+    403,
+  ],
+  [
+    "a suspended issuer's token is refused",
+    redeem,
+    { suspended: USER_ID },
+    403,
+  ],
+  ["a demoted issuer's token is refused", redeem, { demoted: USER_ID }, 403],
+  ["a deleted issuer's token is refused", redeem, { issuerDeleted: true }, 403],
 ];
 
-for (const [name, body, suspended, expected] of cases)
+for (const [name, body, scenario, expected] of cases)
   Deno.test(`admin-recovery: ${name}`, () =>
     withFakeSupabase(
       {} satisfies Caller,
@@ -77,6 +115,6 @@ for (const [name, body, suspended, expected] of cases)
         if (expected === 403) assertEquals(work, []);
       },
       { RESEND_API_KEY: "test-key" },
-      respond(suspended),
+      respond(scenario),
     ),
   );

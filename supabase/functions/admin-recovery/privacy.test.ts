@@ -62,6 +62,7 @@ for (const scenario of [
               : {
                   id: "token-row",
                   target_user_id: target.id,
+                  issued_by: "issuing-admin",
                   target_email: target.email,
                   used_at: null,
                   expires_at: new Date(Date.now() + 60000).toISOString(),
