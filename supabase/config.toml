@@ -232,6 +232,15 @@ verify_jwt = false
 [functions.mhc-randox-scrape]
 verify_jwt = false
 
+# EDGE (sports-blood-tests) prices and result times, cron job mhc-edge.
+[functions.mhc-edge-sync]
+verify_jwt = false
+
+# Provider blog articles, run daily by the aggregate-provider-blogs cron job.
+# Security: service-role credential checked in code before anything is read.
+[functions.blog-aggregate]
+verify_jwt = false
+
 # Randox kit box images, run every 6 hours by the randox-kit-images cron job
 # (migration 20261026140150) through net.http_get with no Authorization header.
 # Security: the x-mhc-sync-secret header is checked in code against the Vault
