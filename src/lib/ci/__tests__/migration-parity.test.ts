@@ -1,3 +1,4 @@
+import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   compareMigrationSets,
@@ -136,5 +137,17 @@ describe("parseExclusionRegistry", () => {
       "20260806004010",
       "20260806004150",
     ]);
+  });
+});
+
+describe("SQL in supabase/", () => {
+  // Three unapplied drafts sat in supabase/manual-migrations until 30/12/2026.
+  // One would have posted the service role key to a preview address.
+  it("is all in migrations/, where it is reviewed, recorded and run", () => {
+    const strays = readdirSync("supabase", { recursive: true })
+      .map(String)
+      .filter((path) => path.endsWith(".sql"))
+      .filter((path) => !path.startsWith("migrations/"));
+    expect(strays).toEqual([]);
   });
 });
