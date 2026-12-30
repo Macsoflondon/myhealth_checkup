@@ -1,7 +1,8 @@
 // Provider blog aggregation (edge function). Called daily by pg_cron job
 // aggregate-provider-blogs via public.call_edge_with_automations. Reads public
 // provider feeds and upserts into provider_blog_posts with the service-role
-// client. Ported from src/lib/blog/aggregator.server.ts.
+// client. This is the only copy: the one under src/lib was removed on
+// 30/12/2026.
 // Auth: service-role credential only. Accepts the runtime key, or a legacy
 // service_role JWT that GoTrue itself verifies (pg_cron sends the legacy JWT
 // from Vault, while the runtime key is the newer sb_secret_ format).
