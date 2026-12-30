@@ -18,7 +18,7 @@
 type SupabaseLike = any;
 
 import { looksTruncated } from "./biomarkerParsers.ts";
-import { listingTotal } from "./collection-routes.ts";
+import { type FeeColumns, listingTotal } from "./collection-routes.ts";
 import { turnaroundColumns } from "./parseTurnaround.ts";
 
 export interface ProviderDatasetRow {
@@ -73,10 +73,8 @@ function toPrice(value: unknown): number | null {
   return price !== null && price > 1 ? price : null;
 }
 
-interface Candidate {
+interface Candidate extends FeeColumns {
   id: string;
-  collection_fee_type: string | null;
-  collection_fee_amount: number | null;
   clinical_review_type: string | null;
   clinical_review_fee: number | null;
 }
@@ -199,17 +197,10 @@ export async function applyProviderRows(
         price,
         base_price: price,
         price_not_stated: false,
-        total_expected_cost: listingTotal(
-          price,
-          {
-            collection_fee_type: listed.collection_fee_type,
-            collection_fee_amount: listed.collection_fee_amount,
-          },
-          {
-            type: listed.clinical_review_type,
-            fee: listed.clinical_review_fee,
-          },
-        ),
+        total_expected_cost: listingTotal(price, listed, {
+          type: listed.clinical_review_type,
+          fee: listed.clinical_review_fee,
+        }),
         scraped_at: nowIso,
         last_validated_at: nowIso,
       });
