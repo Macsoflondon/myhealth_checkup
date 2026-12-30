@@ -60,7 +60,6 @@ const CARD_SURFACES = [
   "src/components/tests/SimilarTestsSection.tsx",
   "src/pages/CompareTests.tsx",
   "src/pages/MedichecksMensHealthPage.tsx",
-  "src/pages/MedichecksTestsCatalogPage.tsx",
   "src/pages/ProviderComparisonPage.tsx",
 ];
 

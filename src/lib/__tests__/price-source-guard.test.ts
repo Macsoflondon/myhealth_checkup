@@ -73,8 +73,6 @@ describe("price source guard", () => {
     "lib/comparisonFormat.ts": "fee and review formatters",
     "lib/utils.ts": "general price formatter",
     "lib/seo.ts": "page titles built from a given price",
-    "components/seo/TestStructuredData.tsx":
-      "search engine markup for sample pages, not used by any route",
     "lib/seo/structured-data.ts":
       "search engine offer, whose description names the route",
     "lib/os/format.ts": "dashboard revenue",
@@ -89,7 +87,6 @@ describe("price source guard", () => {
     "components/dashboard/TestResultUploader.tsx": "a file size",
     "pages/ProviderComparisonPage.tsx":
       "range and average, labelled as each test with its cheapest collection",
-    "pages/MedichecksTestsCatalogPage.tsx": "price filter limits",
   };
 
   it("no other file prints a price without its collection route", () => {
