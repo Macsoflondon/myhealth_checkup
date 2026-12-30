@@ -75,7 +75,8 @@ jobs:
           failed=""
           for suite in access-rules account-access ai-os categories \
             collection-routes control-figures cron-overview edge-result-times \
-            feed-list price-sync security-scan sync-secret system-health; do
+            email-forms feed-list price-sync security-scan sync-secret \
+            system-health; do
             echo "::group::${suite}"
             if bash "scripts/sql-tests/run-${suite}.sh"; then
               echo "::endgroup::"

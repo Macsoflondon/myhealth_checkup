@@ -119,6 +119,8 @@ const ComplaintsPage: React.FC = () => {
     "idle",
   );
   const [reference, setReference] = useState<string | null>(null);
+  // True only when the email service accepted the email with the reference.
+  const [acknowledged, setAcknowledged] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
 
   const update = <K extends keyof FormState>(key: K, value: FormState[K]) => {
@@ -150,7 +152,12 @@ const ComplaintsPage: React.FC = () => {
       );
       if (error) throw new Error(await refusalSentence(error));
       if (data?.error) throw new Error(data.error);
-      setReference(data?.reference ?? null);
+      // A reference means the message is stored with us. Without one it is
+      // not, whatever else the answer says.
+      if (typeof data?.reference !== "string" || !data.reference)
+        throw new Error(NOT_SENT);
+      setReference(data.reference);
+      setAcknowledged(data.acknowledged === true);
       setStatus("ok");
       setForm(initialState);
     } catch (err) {
@@ -179,21 +186,30 @@ const ComplaintsPage: React.FC = () => {
               </CardHeader>
               <CardContent>
                 {status === "ok" ? (
-                  <div className="flex flex-col items-start gap-3 p-4 rounded-lg bg-green-50 border border-green-200">
+                  <div
+                    role="status"
+                    className="flex flex-col items-start gap-3 p-4 rounded-lg bg-green-50 border border-green-200"
+                  >
                     <CheckCircle2 className="w-6 h-6 text-green-600" />
                     <h3 className="font-semibold text-green-900">
-                      Thanks — we've received your submission
+                      We have your message
                     </h3>
                     <p className="text-sm text-green-900/80">
                       Your reference is{" "}
-                      <span className="font-mono font-semibold">
+                      <span
+                        className="font-mono font-semibold"
+                        data-no-translate="true"
+                      >
                         {reference}
                       </span>
-                      . We've sent an acknowledgement to your email and will
-                      respond within our published SLA.
+                      .{" "}
+                      {acknowledged
+                        ? "We have emailed it to you."
+                        : "We could not email it to you, so please note it down."}{" "}
+                      We reply within the times shown on this page.
                     </p>
                     <Button variant="outline" onClick={() => setStatus("idle")}>
-                      Submit another
+                      Send another message
                     </Button>
                   </div>
                 ) : (
@@ -347,6 +363,10 @@ const ComplaintsPage: React.FC = () => {
                         {errors.consent}
                       </p>
                     )}
+                    <p className="text-xs text-muted-foreground">
+                      We keep your message and contact details for 24 months
+                      from the day we receive them, then delete them.
+                    </p>
 
                     {serverError && (
                       <div className="flex items-start gap-2 p-3 rounded-md bg-destructive/10 text-destructive text-sm">

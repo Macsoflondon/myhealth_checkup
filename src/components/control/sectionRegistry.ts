@@ -39,6 +39,7 @@ import {
   FileSearch,
   BellRing,
   KeyRound,
+  MessageSquareWarning,
   ShieldCheck,
   Share2,
 } from "lucide-react";
@@ -292,6 +293,18 @@ export const CONTROL_SECTIONS: ControlSection[] = [
     group: "operations",
     usesRange: false,
     component: lazy(() => import("./sections/NotificationsSection")),
+  },
+  {
+    slug: "complaints",
+    title: "Complaints and feedback",
+    short: "Complaints",
+    description:
+      "What people sent through the complaints form, and whether each message reached the support mailbox and was acknowledged.",
+    icon: MessageSquareWarning,
+    status: "live",
+    group: "operations",
+    usesRange: false,
+    component: lazy(() => import("./sections/ComplaintsSection")),
   },
   {
     slug: "ops",

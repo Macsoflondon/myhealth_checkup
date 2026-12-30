@@ -1,92 +1,446 @@
-// What a consumer is told when the email that carries their complaint is
-// refused. Needs no network.
-import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1.0.19";
+// What becomes of a complaint, and what the person is told, when the
+// database or the email service says no. Runs the deployed handler against a
+// fake database and a fake Resend, so it needs no network.
+import {
+  assert,
+  assertEquals,
+  assertMatch,
+  assertStringIncludes,
+} from "jsr:@std/assert@1.0.19";
 import { captureHandler } from "../_shared/testing/capture-handler.ts";
 import { withFakeSupabase } from "../_shared/testing/admin-scenarios.ts";
 
-Deno.env.set("RESEND_API_KEY", "key-for-tests");
 const handler = await captureHandler(() => import("./index.ts"));
 
 const complaint = {
   name: "A Consumer",
-  email: "consumer@example.test",
+  email: "Consumer@Example.test",
   category: "complaint",
-  message: "The price on your page did not match the provider page.",
+  providerName: "Medichecks",
+  orderRef: "ORD-77",
+  message: "My thyroid results came a week late and nobody answered.",
   consent: true,
 };
 
-async function submit(resend: (call: number) => Response, body = complaint) {
-  let mails = 0;
-  let result: { status: number; body: Record<string, unknown> } | undefined;
+const SENT = { status: 200, body: { id: "mail-id" } };
+const NOT_VERIFIED = {
+  status: 403,
+  body: {
+    name: "validation_error",
+    message: "The myhealthcheckup.co.uk domain is not verified.",
+  },
+};
+const OWNER_ONLY = {
+  status: 403,
+  body: {
+    message:
+      "You can only send testing emails to your own email address (owner@example.com).",
+  },
+};
+
+interface Scenario {
+  /** What Resend answers to an email for this address: the last one repeats. */
+  toPerson?: Array<{ status: number; body: unknown }>;
+  toSupport?: Array<{ status: number; body: unknown }>;
+  resendKey?: string | null;
+  /** The insert fails outright, or its first reference is already taken. */
+  storeFails?: boolean;
+  referenceTaken?: boolean;
+  /** Counters that answer "over the limit". */
+  over?: string[];
+  raw?: string;
+}
+
+interface Step {
+  /** "store", "stamp notified_at", "email support", "limit submit-complaint" … */
+  what: string;
+  body: Record<string, unknown>;
+}
+
+async function submit(body: unknown = complaint, scenario: Scenario = {}) {
+  const steps: Step[] = [];
+  const said: string[] = [];
+  let answered: { status: number; body: Record<string, unknown> } | undefined;
+  let stores = 0;
+  const sentTo = { person: 0, support: 0 };
   await withFakeSupabase(
     {},
     async () => {
-      const response = await handler(
-        new Request("https://test.local/submit-complaint", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(body),
-        }),
-      );
-      result = { status: response.status, body: await response.json() };
+      const fake = globalThis.fetch;
+      const consoles = [console.log, console.warn, console.error];
+      console.log =
+        console.warn =
+        console.error =
+          (...args: unknown[]) => {
+            said.push(args.map(String).join(" "));
+          };
+      // Read the bodies before the shared fake answers.
+      globalThis.fetch = async (input, init) => {
+        const url = new URL(
+          input instanceof Request ? input.url : String(input),
+        );
+        const sent = init?.body ? JSON.parse(String(init.body)) : {};
+        if (url.hostname === "api.resend.com")
+          steps.push({
+            what:
+              sent.to[0] === "support@myhealthcheckup.co.uk"
+                ? "email support"
+                : "email person",
+            body: sent,
+          });
+        else if (url.pathname.endsWith("/consumer_complaints"))
+          steps.push({
+            what:
+              init?.method === "POST"
+                ? "store"
+                : `stamp ${Object.keys(sent).join(",")}`,
+            body: { ...sent, filter: decodeURIComponent(url.search) },
+          });
+        else if (url.pathname.endsWith("/rpc/rate_limit_hit"))
+          steps.push({ what: `limit ${sent.p_endpoint}`, body: sent });
+        return await fake(input, init);
+      };
+      try {
+        const response = await handler(
+          new Request("https://test.local/submit-complaint", {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              "cf-connecting-ip": "203.0.113.9",
+            },
+            body: scenario.raw ?? JSON.stringify(body),
+          }),
+        );
+        answered = { status: response.status, body: await response.json() };
+      } finally {
+        globalThis.fetch = fake;
+        [console.log, console.warn, console.error] = consoles;
+      }
     },
-    {},
-    (url) => {
-      if (url.hostname === "api.resend.com") return resend(++mails);
-      if (url.pathname.endsWith("/api_rate_limits"))
-        return new Response(JSON.stringify([]), {
-          status: 200,
-          headers: {
-            "content-type": "application/json",
-            "content-range": "*/0",
-          },
-        });
+    {
+      RESEND_API_KEY:
+        scenario.resendKey === undefined ? "key-for-tests" : scenario.resendKey,
+    },
+    (url, method) => {
+      if (url.hostname === "api.resend.com") {
+        const last = steps.at(-1)!;
+        const [replies, key] =
+          last.what === "email support"
+            ? ([scenario.toSupport ?? [SENT], "support"] as const)
+            : ([scenario.toPerson ?? [SENT], "person"] as const);
+        const reply = replies[Math.min(sentTo[key]++, replies.length - 1)]!;
+        return Response.json(reply.body, { status: reply.status });
+      }
+      if (url.pathname.endsWith("/rpc/rate_limit_hit"))
+        return Response.json(
+          !scenario.over?.includes(String(steps.at(-1)?.body["p_endpoint"])),
+        );
+      if (url.pathname.endsWith("/consumer_complaints")) {
+        if (method !== "POST") return new Response(null, { status: 204 });
+        stores++;
+        if (scenario.storeFails)
+          return Response.json(
+            { code: "XX000", message: "the database is down" },
+            { status: 500 },
+          );
+        if (scenario.referenceTaken && stores === 1)
+          return Response.json(
+            { code: "23505", message: "duplicate key value" },
+            { status: 409 },
+          );
+        return new Response(null, { status: 201 });
+      }
       return null;
     },
   );
-  return { ...result!, mails };
+  return {
+    ...answered!,
+    steps,
+    order: steps.map((step) => step.what),
+    stored: steps.filter((step) => step.what === "store").at(-1)?.body,
+    emails: steps.filter((step) => step.what.startsWith("email")),
+    said: said.join("\n"),
+  };
 }
 
-const sent = () => Response.json({ id: "mail-id" });
-const refused = () =>
-  Response.json(
-    { name: "validation_error", message: "The domain is not verified." },
-    { status: 403 },
-  );
-
-Deno.test("a complaint whose email is sent gets a reference", async () => {
-  const { status, body, mails } = await submit(sent);
-  assertEquals(status, 200);
-  assertEquals(body.ok, true);
-  assertEquals(typeof body.reference, "string");
-  assertEquals(mails, 2);
-});
-
-Deno.test("a refused email is never reported as received", async () => {
-  const { status, body, mails } = await submit(refused);
-  assertEquals(status, 502);
-  assertEquals(body.ok, undefined);
-  assertEquals(body.reference, undefined);
-  assertStringIncludes(String(body.error), "we have not received it");
-  assertStringIncludes(String(body.error), "support@myhealthcheckup.co.uk");
-  // The acknowledgement is not attempted once the complaint itself failed.
-  assertEquals(mails, 1);
-});
-
 Deno.test(
-  "a refused acknowledgement still counts: the complaint arrived",
+  "a complaint is stored before any email, and each accepted email stamps it",
   async () => {
-    const { status, body } = await submit((call) =>
-      call === 1 ? sent() : refused(),
+    const result = await submit();
+    assertEquals(result.status, 200);
+    const reference = String(result.body["reference"]);
+    assertMatch(reference, /^MHC-[0-9A-Z]+-[0-9A-Z]{4}$/);
+    assertEquals(result.body, { ok: true, reference, acknowledged: true });
+    assertEquals(result.order, [
+      "limit submit-complaint",
+      "store",
+      "limit submit-complaint-email-global",
+      "email person",
+      "stamp acknowledged_at",
+      "email support",
+      "stamp notified_at",
+    ]);
+
+    // The row holds what was sent, the reference, and when consent was given.
+    const { consent_given_at, filter: _, ...row } = result.stored!;
+    assertEquals(row, {
+      reference,
+      category: "complaint",
+      name: "A Consumer",
+      email: "consumer@example.test",
+      provider_name: "Medichecks",
+      order_ref: "ORD-77",
+      message: complaint.message,
+    });
+    assert(Math.abs(Date.parse(String(consent_given_at)) - Date.now()) < 5000);
+    // Each stamp is for this complaint alone.
+    for (const step of result.steps.filter((s) => s.what.startsWith("stamp")))
+      assertEquals(step.body["filter"], `?reference=eq.${reference}`);
+
+    // The person gets their reference, and a reply reaches support.
+    const [toPerson, toSupport] = result.emails.map((step) => step.body);
+    assertEquals(
+      [toPerson!["to"], toPerson!["reply_to"], toPerson!["subject"]],
+      [
+        ["consumer@example.test"],
+        "support@myhealthcheckup.co.uk",
+        `We have your message (reference ${reference})`,
+      ],
     );
-    assertEquals(status, 200);
-    assertEquals(body.ok, true);
-    assertEquals(typeof body.reference, "string");
+    assertStringIncludes(String(toPerson!["text"]), reference);
+    // The message goes to the support mailbox only, and a reply reaches the person.
+    assertEquals(
+      [toSupport!["to"], toSupport!["reply_to"]],
+      [["support@myhealthcheckup.co.uk"], "consumer@example.test"],
+    );
+    assertStringIncludes(String(toSupport!["html"]), complaint.message);
+    assertStringIncludes(
+      String(toSupport!["html"]),
+      "The person was emailed their reference.",
+    );
+    assertEquals(JSON.stringify(toPerson).includes(complaint.message), false);
   },
 );
 
-Deno.test("a missing name is refused before any email", async () => {
-  const { status, mails } = await submit(sent, { ...complaint, name: "" });
-  assertEquals(status, 400);
-  assertEquals(mails, 0);
+Deno.test(
+  "a complaint whose emails are refused is still received, and the answer says what was sent",
+  async () => {
+    // Today's state: the domain is not verified in Resend.
+    const refused = [NOT_VERIFIED, OWNER_ONLY];
+    const result = await submit(complaint, {
+      toPerson: refused,
+      toSupport: refused,
+    });
+    assertEquals(result.status, 200);
+    assertEquals(result.body, {
+      ok: true,
+      reference: result.stored!["reference"],
+      acknowledged: false,
+    });
+    // Stored, both emails tried from both senders, and nothing stamped: the
+    // health check and the admin list see a complaint no email carried.
+    assertEquals(
+      result.order.filter((what) => !what.startsWith("limit")),
+      [
+        "store",
+        "email person",
+        "email person",
+        "email support",
+        "email support",
+      ],
+    );
+    assertStringIncludes(
+      String(result.emails.at(-1)!.body["html"]),
+      "The person was NOT emailed an acknowledgement. Acknowledge by hand within 2 business days.",
+    );
+  },
+);
+
+Deno.test(
+  "a complaint that could not be stored is never reported as received",
+  async () => {
+    const result = await submit(complaint, { storeFails: true });
+    assertEquals(result.status, 500);
+    assertEquals(result.body, {
+      error:
+        "We could not send your message, so we have not received it. Please email support@myhealthcheckup.co.uk.",
+    });
+    // No email claims a complaint that does not exist.
+    assertEquals(result.emails, []);
+  },
+);
+
+Deno.test("each email is judged on its own", async () => {
+  const noAck = await submit(complaint, {
+    toPerson: [NOT_VERIFIED, OWNER_ONLY],
+  });
+  assertEquals([noAck.status, noAck.body["acknowledged"]], [200, false]);
+  assertEquals(
+    noAck.order.filter((what) => what.startsWith("stamp")),
+    ["stamp notified_at"],
+  );
+
+  const noNotice = await submit(complaint, {
+    toSupport: [{ status: 500, body: { message: "down" } }],
+  });
+  assertEquals([noNotice.status, noNotice.body["acknowledged"]], [200, true]);
+  assertEquals(
+    noNotice.order.filter((what) => what.startsWith("stamp")),
+    ["stamp acknowledged_at"],
+  );
 });
+
+Deno.test(
+  "without an email key the complaint is stored and nothing is sent",
+  async () => {
+    const result = await submit(complaint, { resendKey: null });
+    assertEquals(result.status, 200);
+    assertEquals(result.body["acknowledged"], false);
+    assertEquals(typeof result.body["reference"], "string");
+    assertEquals(
+      result.order.filter((what) => !what.startsWith("limit")),
+      ["store"],
+    );
+  },
+);
+
+Deno.test("a reference that is taken is replaced once", async () => {
+  const result = await submit(complaint, { referenceTaken: true });
+  assertEquals(result.status, 200);
+  assertEquals(result.order.filter((what) => what === "store").length, 2);
+  assertEquals(result.body["reference"], result.stored!["reference"]);
+});
+
+Deno.test(
+  "over the acknowledgement budget the complaint is stored and support is told to acknowledge",
+  async () => {
+    const result = await submit(complaint, {
+      over: ["submit-complaint-email-global"],
+    });
+    assertEquals([result.status, result.body["acknowledged"]], [200, false]);
+    assertEquals(
+      result.order.filter((what) => !what.startsWith("limit")),
+      ["store", "email support", "stamp notified_at"],
+    );
+    assertStringIncludes(
+      String(result.emails[0]!.body["html"]),
+      "The person was NOT emailed an acknowledgement.",
+    );
+  },
+);
+
+Deno.test("the sixth complaint in an hour from one address waits", async () => {
+  const result = await submit(complaint, { over: ["submit-complaint"] });
+  assertEquals(result.status, 429);
+  assertStringIncludes(
+    String(result.body["error"]),
+    "support@myhealthcheckup.co.uk",
+  );
+  assertEquals(result.order, ["limit submit-complaint"]);
+  // The counter holds a keyed hash, never the address.
+  const key = String(result.steps[0]!.body["p_client_key"]);
+  assertMatch(key, /^[0-9a-f]{64}$/);
+});
+
+Deno.test(
+  "a form that cannot be accepted is refused before anything is stored or sent",
+  async () => {
+    const refusals: Array<[unknown, string]> = [
+      [{ ...complaint, name: "" }, "Please enter your name."],
+      [{ ...complaint, name: 7 }, "Please enter your name."],
+      [{ ...complaint, email: null }, "Please enter a valid email address."],
+      [
+        { ...complaint, email: "nobody" },
+        "Please enter a valid email address.",
+      ],
+      [{ ...complaint, category: "spam" }, "Please choose a valid category."],
+      [
+        { ...complaint, message: ["an", "array"] },
+        "Please provide at least 20 characters describing the issue.",
+      ],
+      // Ten faces are twenty code units but ten characters.
+      [
+        { ...complaint, message: "😀".repeat(10) },
+        "Please provide at least 20 characters describing the issue.",
+      ],
+      [
+        { ...complaint, consent: "yes" },
+        "You must consent to us processing your data to respond.",
+      ],
+      // A field no person sees was filled in.
+      [
+        { ...complaint, hp: "Acme Ltd" },
+        "We could not accept this form. Please email support@myhealthcheckup.co.uk.",
+      ],
+      ["text", "Please enter your name."],
+      [null, "Please enter your name."],
+    ];
+    for (const [body, sentence] of refusals) {
+      const result = await submit(body);
+      assertEquals([result.status, result.body], [400, { error: sentence }]);
+      assertEquals(result.order, [], sentence);
+    }
+    const broken = await submit(null, { raw: "{not json" });
+    assertEquals(
+      [broken.status, broken.body, broken.order],
+      [400, { error: "Request body must be valid JSON." }, []],
+    );
+  },
+);
+
+Deno.test(
+  "odd text is stored whole or cut at the limit, never broken",
+  async () => {
+    const result = await submit({
+      ...complaint,
+      name: `  Zoë — O'Neil | ${"n".repeat(200)}`,
+      providerName: "p".repeat(161),
+      orderRef: "o".repeat(65),
+      // A NUL, half an emoji and a whole one.
+      message: `Twenty characters, a nul \u0000 and \ud83d half a face 😀`,
+    });
+    assertEquals(result.status, 200);
+    const row = result.stored!;
+    assertEquals([...String(row["name"])].length, 120);
+    assert(String(row["name"]).startsWith("Zoë — O'Neil | n"));
+    assertEquals(
+      [String(row["provider_name"]).length, String(row["order_ref"]).length],
+      [160, 64],
+    );
+    assertEquals(
+      row["message"],
+      "Twenty characters, a nul  and \ufffd half a face 😀",
+    );
+    // The name is escaped in the email to support.
+    assertStringIncludes(
+      String(result.emails.at(-1)!.body["html"]),
+      "Zoë — O&#39;Neil | n",
+    );
+  },
+);
+
+Deno.test(
+  "what the person typed never reaches a log line, whatever fails",
+  async () => {
+    const refused = [NOT_VERIFIED, OWNER_ONLY];
+    for (const scenario of [
+      {},
+      { toPerson: refused, toSupport: refused },
+      { storeFails: true },
+      { resendKey: null },
+      { over: ["submit-complaint-email-global"] },
+    ] as Scenario[]) {
+      const result = await submit(complaint, scenario);
+      for (const typed of [
+        "A Consumer",
+        "consumer@example.test",
+        "Consumer@Example.test",
+        "thyroid",
+        "Medichecks",
+        "ORD-77",
+        "203.0.113.9",
+      ])
+        assertEquals(result.said.includes(typed), false, typed);
+    }
+  },
+);

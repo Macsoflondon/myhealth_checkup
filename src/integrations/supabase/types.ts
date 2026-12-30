@@ -2162,6 +2162,54 @@ export type Database = {
           },
         ]
       }
+      consumer_complaints: {
+        Row: {
+          acknowledged_at: string | null
+          category: string
+          consent_given_at: string
+          created_at: string
+          email: string
+          first_seen_at: string | null
+          id: string
+          message: string
+          name: string
+          notified_at: string | null
+          order_ref: string | null
+          provider_name: string | null
+          reference: string
+        }
+        Insert: {
+          acknowledged_at?: string | null
+          category: string
+          consent_given_at: string
+          created_at?: string
+          email: string
+          first_seen_at?: string | null
+          id?: string
+          message: string
+          name: string
+          notified_at?: string | null
+          order_ref?: string | null
+          provider_name?: string | null
+          reference: string
+        }
+        Update: {
+          acknowledged_at?: string | null
+          category?: string
+          consent_given_at?: string
+          created_at?: string
+          email?: string
+          first_seen_at?: string | null
+          id?: string
+          message?: string
+          name?: string
+          notified_at?: string | null
+          order_ref?: string | null
+          provider_name?: string | null
+          reference?: string
+        }
+        Relationships: []
+      }
       cron_run_log: {
         Row: {
           created_at: string
@@ -9259,6 +9307,7 @@ export type Database = {
         Args: { p_changes: Json }
         Returns: Json
       }
+      admin_consumer_complaints: { Args: { p_limit?: number }; Returns: Json }
       admin_cron_overview: {
         Args: Record<PropertyKey, never>
         Returns: {

@@ -1,11 +1,31 @@
+// Takes a complaint or feedback from /complaints.
+//
+// The complaint is stored first, in public.consumer_complaints. Only then are
+// the two emails sent: one to our support mailbox, one to the person with
+// their reference. Each stamp on the row (notified_at, acknowledged_at) is
+// set only when the email service accepted that email. So a refused email
+// loses nothing: the complaint is in Crux Control, and the health check
+// reports one that reached neither the mailbox nor an admin.
+//
+// The answer is true in every case: a reference only when the row was
+// stored, and "acknowledged" only when the acknowledgement was accepted.
+//
+// The name, address and message are personal data, and the message can hold
+// health details. They go to the table and the support mailbox and nowhere
+// else: never to a log line.
+import {
+  BRAND_SENDER_NAME,
+  sendEmail,
+  SUPPORT_ADDRESS,
+} from "../_shared/email.ts";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
 import {
   ipRateKey,
   outboundEmailAllowed,
   rateLimitHit,
 } from "../_shared/rate-limit.ts";
+import { invalidJsonResponse, readJsonBody } from "../_shared/request-body.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
-import { Resend } from "https://esm.sh/resend@2.0.0";
 
 const RATE_LIMIT_MAX = 5; // max submissions per IP
 const RATE_LIMIT_WINDOW_MIN = 60; // minutes
@@ -24,17 +44,6 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 /** Shown when nothing reached us, with another way to get it to us. */
 const NOT_RECEIVED =
   "We could not send your message, so we have not received it. Please email support@myhealthcheckup.co.uk.";
-
-interface ComplaintBody {
-  name?: string;
-  email?: string;
-  category?: string;
-  providerName?: string;
-  orderRef?: string;
-  message?: string;
-  consent?: boolean;
-  hp?: string; // honeypot
-}
 
 const ALLOWED_CATEGORIES = new Set([
   "complaint",
@@ -60,6 +69,27 @@ const esc = (s: string) =>
       ]!,
   );
 
+/**
+ * Text from the form, safe to store: a value that is not text is empty, a
+ * broken character or a NUL cannot reach the database, and the limit counts
+ * characters the way the table's own check does.
+ */
+const text = (value: unknown, max: number): string =>
+  typeof value === "string"
+    ? [...value.toWellFormed().replaceAll("\u0000", "").trim()]
+        .slice(0, max)
+        .join("")
+    : "";
+
+const newReference = (): string => {
+  const random = crypto.getRandomValues(new Uint32Array(1))[0]!;
+  return `MHC-${Date.now().toString(36).toUpperCase()}-${random
+    .toString(36)
+    .toUpperCase()
+    .padStart(4, "0")
+    .slice(-4)}`;
+};
+
 // Each call leaves one row in the call log (outcome, status, time taken:
 // no address, no words), so a form that fails shows in Crux Control.
 Deno.serve(
@@ -69,20 +99,31 @@ Deno.serve(
     if (req.method !== "POST")
       return json({ error: "Method not allowed" }, 405);
 
+    const parsed = await readJsonBody(req);
+    if (!parsed.ok) return invalidJsonResponse(corsHeaders);
+    const body =
+      parsed.value !== null && typeof parsed.value === "object"
+        ? (parsed.value as Record<string, unknown>)
+        : {};
+
     try {
-      const body = (await req.json().catch(() => ({}))) as ComplaintBody;
+      // Honeypot: a field no person sees. Nothing is stored, and the answer
+      // says so, in case a browser filled it in for a real person.
+      if (typeof body.hp === "string" && body.hp.length > 0)
+        return json(
+          {
+            error:
+              "We could not accept this form. Please email support@myhealthcheckup.co.uk.",
+          },
+          400,
+        );
 
-      // Honeypot
-      if (body.hp && body.hp.length > 0) {
-        return json({ ok: true, reference: "MHC-IGNORED" });
-      }
-
-      const name = (body.name ?? "").trim().slice(0, 120);
-      const email = (body.email ?? "").trim().toLowerCase().slice(0, 254);
-      const category = (body.category ?? "").trim().toLowerCase();
-      const providerName = (body.providerName ?? "").trim().slice(0, 160);
-      const orderRef = (body.orderRef ?? "").trim().slice(0, 64);
-      const message = (body.message ?? "").trim().slice(0, 5000);
+      const name = text(body.name, 120);
+      const email = text(body.email, 254).toLowerCase();
+      const category = text(body.category, 40).toLowerCase();
+      const providerName = text(body.providerName, 160);
+      const orderRef = text(body.orderRef, 64);
+      const message = text(body.message, 5000);
       const consent = body.consent === true;
 
       if (!name) return json({ error: "Please enter your name." }, 400);
@@ -90,7 +131,7 @@ Deno.serve(
         return json({ error: "Please enter a valid email address." }, 400);
       if (!ALLOWED_CATEGORIES.has(category))
         return json({ error: "Please choose a valid category." }, 400);
-      if (message.length < 20)
+      if ([...message].length < 20)
         return json(
           {
             error:
@@ -104,50 +145,146 @@ Deno.serve(
           400,
         );
 
-      // At most five an hour from one address. The key is a keyed hash of
-      // the address: until 30/12/2026 the address itself was written to
-      // api_rate_limits, against the rule in _shared/rate-limit.ts. A counter
-      // that cannot be read lets the complaint through: a person must
-      // always be able to complain.
       const supabaseUrl = Deno.env.get("SUPABASE_URL");
       const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-      if (supabaseUrl && serviceKey) {
-        const supabase = createClient(supabaseUrl, serviceKey);
-        let allowed = true;
-        try {
-          allowed = await rateLimitHit(
-            supabase,
-            "submit-complaint",
-            await ipRateKey(req.headers, serviceKey),
-            RATE_LIMIT_MAX,
-            RATE_LIMIT_WINDOW_MIN * 60,
-          );
-        } catch {
-          console.error("[submit-complaint] the rate limit could not be read");
-        }
-        if (!allowed) {
-          return json(
-            { error: "Too many requests. Please try again later." },
-            429,
-          );
-        }
-      }
-
-      const reference = `MHC-${Date.now().toString(36).toUpperCase()}-${Math.random()
-
-        .toString(36)
-        .slice(2, 6)
-        .toUpperCase()}`;
-
-      const apiKey = Deno.env.get("RESEND_API_KEY");
-      if (!apiKey) {
-        console.error("[submit-complaint] RESEND_API_KEY missing");
+      if (!supabaseUrl || !serviceKey) {
+        console.error("[submit-complaint] the database is not set up");
         return json({ error: NOT_RECEIVED }, 503);
       }
-      const resend = new Resend(apiKey);
+      const supabase = createClient(supabaseUrl, serviceKey);
 
-      const html = `
-      <h2>New consumer ${esc(category)} submission</h2>
+      // At most five an hour from one address. The key is a keyed hash of
+      // the address, never the address. A counter that cannot be read lets
+      // the complaint through: a person must always be able to complain.
+      let allowed = true;
+      try {
+        allowed = await rateLimitHit(
+          supabase,
+          "submit-complaint",
+          await ipRateKey(req.headers, serviceKey),
+          RATE_LIMIT_MAX,
+          RATE_LIMIT_WINDOW_MIN * 60,
+        );
+      } catch {
+        console.error("[submit-complaint] the rate limit could not be read");
+      }
+      if (!allowed)
+        return json(
+          {
+            error:
+              "You have sent several messages in the last hour. Please try again later or email support@myhealthcheckup.co.uk.",
+          },
+          429,
+        );
+
+      // Store first. Until this row exists nothing has been received.
+      let reference = "";
+      let stored = false;
+      for (let attempt = 0; attempt < 2 && !stored; attempt++) {
+        reference = newReference();
+        const { error } = await supabase.from("consumer_complaints").insert({
+          reference,
+          category,
+          name,
+          email,
+          provider_name: providerName || null,
+          order_ref: orderRef || null,
+          message,
+          consent_given_at: new Date().toISOString(),
+        });
+        if (!error) stored = true;
+        // 23505: the reference is taken. Anything else will not mend itself.
+        else if (error.code !== "23505") break;
+      }
+      if (!stored) {
+        console.error("[submit-complaint] the complaint could not be stored");
+        return json({ error: NOT_RECEIVED }, 500);
+      }
+
+      // The complaint exists from here on, so the person gets the reference
+      // whatever becomes of the emails.
+      let acknowledged = false;
+      try {
+        const apiKey = Deno.env.get("RESEND_API_KEY");
+        if (!apiKey) {
+          console.error(
+            `[submit-complaint] ${reference} stored, RESEND_API_KEY is not set, no email sent`,
+          );
+          return json({ ok: true, reference, acknowledged });
+        }
+        const sender = {
+          apiKey,
+          from: SUPPORT_ADDRESS,
+          fromName: BRAND_SENDER_NAME,
+        };
+        const stamp = async (column: "notified_at" | "acknowledged_at") => {
+          const { error } = await supabase
+            .from("consumer_complaints")
+            .update({ [column]: new Date().toISOString() })
+            .eq("reference", reference);
+          if (error)
+            console.error(
+              `[submit-complaint] ${reference}: ${column} could not be stamped`,
+            );
+        };
+
+        // The acknowledgement to the person, within the shared hourly budget.
+        if (
+          await outboundEmailAllowed(
+            supabase,
+            "submit-complaint",
+            ACK_HOURLY_CAP,
+          )
+        ) {
+          const result = await sendEmail(
+            {
+              to: [email],
+              replyTo: SUPPORT_ADDRESS,
+              subject: `We have your message (reference ${reference})`,
+              text: [
+                "Hello,",
+                `We have your message. Your reference is ${reference}.`,
+                "We aim to reply in full within 10 business days. A data protection request can take up to 30 calendar days (UK GDPR, Article 12).",
+                "If our reply does not settle the matter, you can take it to the Competition and Markets Authority, the Advertising Standards Authority or the Information Commissioner's Office.",
+                "To add anything, reply to this email and quote your reference.",
+                "Compliance Team, YOURHEALTH CHECKUP LTD (Company No. 16589056)",
+              ].join("\n\n"),
+              html: `
+        <p>Hello,</p>
+        <p>We have your message. Your reference is <strong>${reference}</strong>.</p>
+        <p>We aim to reply in full within <strong>10 business days</strong>. A
+           data protection request can take up to <strong>30 calendar days</strong>
+           (UK GDPR, Article 12).</p>
+        <p>If our reply does not settle the matter, you can take it to the
+           Competition and Markets Authority, the Advertising Standards
+           Authority or the Information Commissioner's Office.</p>
+        <p>To add anything, reply to this email and quote your reference.</p>
+        <p>Compliance Team, YOURHEALTH CHECKUP LTD (Company No. 16589056)</p>
+      `,
+            },
+            sender,
+          );
+          acknowledged = result.outcome === "sent";
+          if (acknowledged) await stamp("acknowledged_at");
+          else
+            console.warn(
+              `[submit-complaint] ${reference} stored, the acknowledgement was not sent (${result.outcome})`,
+            );
+        } else {
+          console.warn(
+            `[submit-complaint] ${reference} stored, hourly acknowledgement cap reached`,
+          );
+        }
+
+        // The email to our own mailbox. It says whether the person has their
+        // acknowledgement, so someone can send one by hand.
+        const result = await sendEmail(
+          {
+            to: [SUPPORT_ADDRESS],
+            replyTo: email,
+            subject: `[${reference}] ${category.toUpperCase()} from ${name}`,
+            html: `
+      <h2>New ${esc(category)} submission</h2>
       <p><strong>Reference:</strong> ${reference}</p>
       <p><strong>Received:</strong> ${new Date().toISOString()}</p>
       <hr/>
@@ -160,76 +297,33 @@ Deno.serve(
       <p style="white-space:pre-wrap">${esc(message)}</p>
       <hr/>
       <p style="font-size:12px;color:#666">
-        SLA: acknowledge within 2 business days; full response within 10 business
-        days; escalation rights to CMA / ASA / ICO disclosed to the consumer.
+        ${
+          acknowledged
+            ? "The person was emailed their reference."
+            : "The person was NOT emailed an acknowledgement. Acknowledge by hand within 2 business days."
+        }
+        Reply in full within 10 business days. The complaint is also in Crux
+        Control, Complaints.
       </p>
-    `;
-
-      // Internal notification to compliance inbox. This email is the only
-      // record of the submission, and Resend answers a refusal as a value, it
-      // does not throw: a refused send must never read as "received".
-      const { error: notifyError } = await resend.emails.send({
-        from: "YourHealth Checkup <support@myhealthcheckup.co.uk>",
-        to: ["support@myhealthcheckup.co.uk"],
-        reply_to: email,
-        subject: `[${reference}] ${category.toUpperCase()} from ${name}`,
-        html,
-      });
-      if (notifyError) {
+    `,
+          },
+          sender,
+        );
+        if (result.outcome === "sent") await stamp("notified_at");
+        else
+          console.error(
+            `[submit-complaint] ${reference} stored, the email to the support mailbox was not sent (${result.outcome})`,
+          );
+      } catch {
+        // What failed may carry what the person typed: it is not logged.
         console.error(
-          `[submit-complaint] the email to the compliance inbox was refused: ${notifyError.name ?? "error"}`,
+          `[submit-complaint] ${reference} stored, an email failed`,
         );
-        return json({ error: NOT_RECEIVED }, 502);
       }
-
-      // Consumer acknowledgement, within the shared hourly budget. The complaint
-      // itself has already reached the compliance inbox above.
-      const ackAllowed =
-        supabaseUrl && serviceKey
-          ? await outboundEmailAllowed(
-              createClient(supabaseUrl, serviceKey),
-              "submit-complaint",
-              ACK_HOURLY_CAP,
-            )
-          : false;
-      if (!ackAllowed) {
-        console.warn(
-          `[submit-complaint] hourly acknowledgement cap reached, ${reference} delivered to compliance, acknowledgement skipped`,
-        );
-        return json({ ok: true, reference });
-      }
-      const { error: ackError } = await resend.emails.send({
-        from: "YourHealth Checkup <support@myhealthcheckup.co.uk>",
-        to: [email],
-        subject: `We've received your submission (ref ${reference})`,
-        html: `
-        <p>Hello,</p>
-        <p>Thank you for contacting YourHealth Checkup. Your reference is
-           <strong>${reference}</strong>.</p>
-        <p>Under our published service level:</p>
-        <ul>
-          <li>We acknowledge every submission within <strong>2 business days</strong>.</li>
-          <li>We aim to provide a full response within <strong>10 business days</strong>.</li>
-          <li>Complex data protection or regulatory matters may take up to
-              <strong>30 calendar days</strong> (UK GDPR Art. 12).</li>
-        </ul>
-        <p>If you are unhappy with our response you can escalate to the
-           Competition and Markets Authority (CMA), the Advertising Standards
-           Authority (ASA), or the Information Commissioner's Office (ICO)
-           where applicable.</p>
-        <p>— Compliance Team, YOURHEALTH CHECKUP LTD (Company No. 16589056)</p>
-      `,
-      });
-      // The submission itself has reached the compliance inbox. Only the
-      // courtesy copy to the sender failed, and the page shows the reference.
-      if (ackError)
-        console.warn(
-          `[submit-complaint] ${reference} delivered to compliance, the acknowledgement was refused: ${ackError.name ?? "error"}`,
-        );
-
-      return json({ ok: true, reference });
-    } catch (err) {
-      console.error("[submit-complaint] error", err);
+      return json({ ok: true, reference, acknowledged });
+    } catch {
+      // The error itself may carry what the person typed: it is not logged.
+      console.error("[submit-complaint] the request failed");
       return json({ error: NOT_RECEIVED }, 500);
     }
   }),
