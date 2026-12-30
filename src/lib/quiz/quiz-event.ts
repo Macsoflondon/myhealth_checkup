@@ -2,7 +2,11 @@ import { z } from "zod";
 import { AFFILIATE_PROVIDERS } from "@/lib/affiliate/affiliate-config";
 import { isQuizNodeId } from "./quiz-node-ids";
 
-export const QUIZ_EVENT_NAMES = ["quiz_start", "quiz_complete", "provider_click"] as const;
+export const QUIZ_EVENT_NAMES = [
+  "quiz_start",
+  "quiz_complete",
+  "provider_click",
+] as const;
 export type QuizEventName = (typeof QUIZ_EVENT_NAMES)[number];
 
 export const QUIZ_EVENT_ENDPOINT = "/api/public/quiz-event";
@@ -23,7 +27,9 @@ export const quizEventSchema = z
     quiz_node_id: z.string().refine(isQuizNodeId).optional(),
     provider_id: z
       .string()
-      .refine((p) => Object.prototype.hasOwnProperty.call(AFFILIATE_PROVIDERS, p))
+      .refine((p) =>
+        Object.prototype.hasOwnProperty.call(AFFILIATE_PROVIDERS, p),
+      )
       .optional(),
     test_id: uuid.optional(),
   })
@@ -31,9 +37,14 @@ export const quizEventSchema = z
   .superRefine((v, ctx) => {
     const isClick = v.event === "provider_click";
     const ok = isClick
-      ? v.provider_id !== undefined && v.test_id !== undefined && v.quiz_node_id === undefined
-      : v.quiz_node_id !== undefined && v.provider_id === undefined && v.test_id === undefined;
-    if (!ok) ctx.addIssue({ code: "custom", message: "fields do not match event" });
+      ? v.provider_id !== undefined &&
+        v.test_id !== undefined &&
+        v.quiz_node_id === undefined
+      : v.quiz_node_id !== undefined &&
+        v.provider_id === undefined &&
+        v.test_id === undefined;
+    if (!ok)
+      ctx.addIssue({ code: "custom", message: "fields do not match event" });
   });
 
 export type QuizEvent = z.infer<typeof quizEventSchema>;
@@ -68,13 +79,18 @@ export type QuizEventDeps = {
   now?: () => number;
 };
 
-export async function handleQuizEvent(request: Request, deps: QuizEventDeps): Promise<Response> {
+export async function handleQuizEvent(
+  request: Request,
+  deps: QuizEventDeps,
+): Promise<Response> {
   const declared = Number(request.headers.get("content-length") ?? "0");
-  if (declared > MAX_QUIZ_EVENT_BYTES) return new Response(null, { status: 413 });
+  if (declared > MAX_QUIZ_EVENT_BYTES)
+    return new Response(null, { status: 413 });
   let body: unknown;
   try {
     const text = await request.text();
-    if (text.length > MAX_QUIZ_EVENT_BYTES) return new Response(null, { status: 413 });
+    if (text.length > MAX_QUIZ_EVENT_BYTES)
+      return new Response(null, { status: 413 });
     body = JSON.parse(text);
   } catch {
     return new Response(null, { status: 400 });
@@ -82,7 +98,10 @@ export async function handleQuizEvent(request: Request, deps: QuizEventDeps): Pr
   const parsed = quizEventSchema.safeParse(body);
   if (!parsed.success) return new Response(null, { status: 400 });
   const now = (deps.now ?? Date.now)();
-  if (Math.abs(new Date(parsed.data.occurred_at).getTime() - now) > QUIZ_EVENT_CLOCK_SKEW_MS) {
+  if (
+    Math.abs(new Date(parsed.data.occurred_at).getTime() - now) >
+    QUIZ_EVENT_CLOCK_SKEW_MS
+  ) {
     return new Response(null, { status: 400 });
   }
   const e = parsed.data;
@@ -92,7 +111,10 @@ export async function handleQuizEvent(request: Request, deps: QuizEventDeps): Pr
     }
   }
   if (!(await deps.withinLimit(request))) {
-    return new Response(null, { status: 429, headers: { "retry-after": "600" } });
+    return new Response(null, {
+      status: 429,
+      headers: { "retry-after": "600" },
+    });
   }
   const ok = await deps.insert(toFunnelRow(e));
   return new Response(null, { status: ok ? 204 : 502 });

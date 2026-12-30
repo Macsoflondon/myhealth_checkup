@@ -118,9 +118,7 @@ const SectionHeading = ({
     <p className="font-heading text-xs font-bold uppercase tracking-[0.22em] text-[#22c0d4]">
       {eyebrow}
     </p>
-    <h2 className="mt-2 type-section-title text-[#081129]">
-      {title}
-    </h2>
+    <h2 className="mt-2 type-section-title text-[#081129]">{title}</h2>
     {intro ? (
       <p className="mt-3 text-sm sm:text-base leading-relaxed text-muted-foreground">
         {intro}
@@ -139,9 +137,7 @@ const TileGrid = ({ items }: { items: readonly Item[] }) => (
         <span className="mb-3 inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#22c0d4]/10">
           <Icon className="h-4 w-4 text-[#0e7490]" />
         </span>
-        <h3 className="type-card-title text-[#081129]">
-          {title}
-        </h3>
+        <h3 className="type-card-title text-[#081129]">{title}</h3>
         <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
           {body}
         </p>
@@ -254,9 +250,7 @@ const HowWeRank = () => {
                 <span className="mb-3 inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#22c0d4]/15">
                   <Icon className="h-4 w-4 text-[#22c0d4]" />
                 </span>
-                <h3 className="type-card-title text-white">
-                  {title}
-                </h3>
+                <h3 className="type-card-title text-white">{title}</h3>
                 <p className="mt-1.5 text-sm leading-relaxed text-white/70">
                   {body}
                 </p>

@@ -46,10 +46,40 @@ const DISPLAY_LABELS: Readonly<Record<string, string>> = {
   "Men's Health": "Men's health",
 };
 
-export const displayLabel = (name: string): string => DISPLAY_LABELS[name] ?? name;
+export const displayLabel = (name: string): string =>
+  DISPLAY_LABELS[name] ?? name;
 
 const KEEP_CAPITALISED = new Set([
-  "UK", "NHS", "IgA", "IgG", "IgM", "IgE", "HbA1c", "TSH", "PSA", "CRP", "LDL", "HDL", "DHEA", "SHBG", "AMH", "FSH", "LH", "eGFR", "ALT", "GGT", "B12", "D", "Medichecks", "Randox", "Lola", "Clinilabs", "Goodbody", "London", "British", "English",
+  "UK",
+  "NHS",
+  "IgA",
+  "IgG",
+  "IgM",
+  "IgE",
+  "HbA1c",
+  "TSH",
+  "PSA",
+  "CRP",
+  "LDL",
+  "HDL",
+  "DHEA",
+  "SHBG",
+  "AMH",
+  "FSH",
+  "LH",
+  "eGFR",
+  "ALT",
+  "GGT",
+  "B12",
+  "D",
+  "Medichecks",
+  "Randox",
+  "Lola",
+  "Clinilabs",
+  "Goodbody",
+  "London",
+  "British",
+  "English",
 ]);
 
 /**
@@ -62,7 +92,9 @@ export const toSentenceCase = (text: string): string => {
     .map((w, i) => {
       if (i === 0) return w.charAt(0).toUpperCase() + w.slice(1);
       if (KEEP_CAPITALISED.has(w.replace(/[^A-Za-z]/g, ""))) return w;
-      return /^[A-Z][a-z'’]+[,:]?$/.test(w) ? w.charAt(0).toLowerCase() + w.slice(1) : w;
+      return /^[A-Z][a-z'’]+[,:]?$/.test(w)
+        ? w.charAt(0).toLowerCase() + w.slice(1)
+        : w;
     })
     .join(" ");
 };
@@ -76,7 +108,8 @@ export const withoutTestsSuffix = (label: string): string =>
 
 const isAcronymOrProper = (word: string): boolean => {
   const bare = word.replace(/[^A-Za-z0-9]/g, "");
-  if (bare.length >= 2 && bare === bare.toUpperCase() && /[A-Z]/.test(bare)) return true;
+  if (bare.length >= 2 && bare === bare.toUpperCase() && /[A-Z]/.test(bare))
+    return true;
   if (/\d/.test(bare)) return true;
   return KEEP_CAPITALISED.has(bare);
 };
@@ -94,4 +127,5 @@ export const labelMidSentence = (label: string): string => {
 };
 
 /** Capitalises only the first character (for a label at the start of a heading). */
-export const capitaliseFirst = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+export const capitaliseFirst = (text: string): string =>
+  text.charAt(0).toUpperCase() + text.slice(1);

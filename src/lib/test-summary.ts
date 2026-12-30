@@ -46,7 +46,8 @@ const softLower = (value: string): string =>
 
 const describeCollection = (raw: string): string => {
   if (!raw) return "";
-  if (/sample|swab|kit|visit|draw|appointment/i.test(raw)) return softLower(raw);
+  if (/sample|swab|kit|visit|draw|appointment/i.test(raw))
+    return softLower(raw);
   const info = describeSampleType(raw);
   if (info.token === "finger_prick") return "a finger-prick blood sample";
   if (info.token === "multiple") return softLower(info.label ?? raw);
@@ -58,7 +59,6 @@ const describeCollection = (raw: string): string => {
   }
   return `a ${softLower(raw)} sample`;
 };
-
 
 const lowerFirst = (value: string): string =>
   value.length > 1 && value.slice(1) === value.slice(1).toLowerCase()

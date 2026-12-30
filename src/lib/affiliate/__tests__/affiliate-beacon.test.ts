@@ -7,10 +7,19 @@ import {
 const TEST_ID = "dcc3f301-4eca-4b0c-bf67-33fa13c8854a";
 function run(body: Record<string, unknown>) {
   const rows: AffiliateClickRow[] = [];
-  const req = new Request("http://x/api/public/affiliate-click", { method: "POST", body: JSON.stringify(body) });
+  const req = new Request("http://x/api/public/affiliate-click", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
   return handleAffiliateBeacon(req, {
     lookupTest: async (id) =>
-      id === TEST_ID ? { id, provider_id: "medichecks", url: "https://www.medichecks.com/products/x" } : null,
+      id === TEST_ID
+        ? {
+            id,
+            provider_id: "medichecks",
+            url: "https://www.medichecks.com/products/x",
+          }
+        : null,
     withinLimit: async () => true,
     insert: async (r) => (rows.push(r), true),
   }).then((res) => ({ status: res.status, rows }));

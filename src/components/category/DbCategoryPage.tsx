@@ -82,7 +82,9 @@ export function DbCategoryPage({
           canonicalCategory={canonicalCategory}
           parentPath={(() => {
             try {
-              return new URL(rest.canonicalUrl).pathname.replace(/\/$/, "") || "/";
+              return (
+                new URL(rest.canonicalUrl).pathname.replace(/\/$/, "") || "/"
+              );
             } catch {
               return rest.canonicalUrl;
             }

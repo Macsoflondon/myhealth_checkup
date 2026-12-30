@@ -28,7 +28,8 @@ export function normalizeBiomarkers(list: BiomarkerListInput): string[] {
     }
     if (entry && typeof entry === "object") {
       const value = (entry as { value?: unknown }).value;
-      if (typeof value === "string" && value.trim()) out.push(normaliseMedicalAcronyms(value.trim()));
+      if (typeof value === "string" && value.trim())
+        out.push(normaliseMedicalAcronyms(value.trim()));
     }
   }
   return out;

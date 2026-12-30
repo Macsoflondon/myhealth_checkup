@@ -5,12 +5,12 @@ integration applies it, then the live check (step 3) follows. The owner ran the 
 the pull request 100 and 93 copies. The text below is the review as approved.
 Follows `docs/preview-sync-secret-review-2026-12-28.md`. Migration `20261228095038` is live.
 
-| File | Purpose |
-| --- | --- |
-| `docs/preview-replay-policy-2026-12-28.patch` | Draft 1: replay adaptation of `20261216030325` |
-| `docs/preview-feed-fetch-review-2026-12-28.sql` | Draft 2: new migration for live and existing copies |
-| `docs/preview-feed-fetch-replay-2026-12-28.patch` | Draft 2: replay adaptation of `20261014120000` and `20261214043659` |
-| `scripts/sql-tests/run-preview-replay.sh` | Rebuilds from every migration on a throwaway PostgreSQL 17 and checks both |
+| File                                              | Purpose                                                                    |
+| ------------------------------------------------- | -------------------------------------------------------------------------- |
+| `docs/preview-replay-policy-2026-12-28.patch`     | Draft 1: replay adaptation of `20261216030325`                             |
+| `docs/preview-feed-fetch-review-2026-12-28.sql`   | Draft 2: new migration for live and existing copies                        |
+| `docs/preview-feed-fetch-replay-2026-12-28.patch` | Draft 2: replay adaptation of `20261014120000` and `20261214043659`        |
+| `scripts/sql-tests/run-preview-replay.sh`         | Rebuilds from every migration on a throwaway PostgreSQL 17 and checks both |
 
 ## Draft 1: fresh copies stop at 20261216030325
 

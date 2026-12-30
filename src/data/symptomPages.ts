@@ -346,7 +346,12 @@ export const symptomPages: SymptomPageData[] = [
       {
         name: "Female hormone profile",
         why: "A broader look at reproductive hormones",
-        keyBiomarkers: ["Oestradiol", "Progesterone", "Testosterone", "Prolactin"],
+        keyBiomarkers: [
+          "Oestradiol",
+          "Progesterone",
+          "Testosterone",
+          "Prolactin",
+        ],
         searchQuery: "female+hormone",
       },
       {
@@ -371,7 +376,12 @@ export const symptomPages: SymptomPageData[] = [
       {
         name: "Full blood count",
         why: "Measures white blood cells and checks for anaemia",
-        keyBiomarkers: ["White blood cells", "Neutrophils", "Lymphocytes", "Haemoglobin"],
+        keyBiomarkers: [
+          "White blood cells",
+          "Neutrophils",
+          "Lymphocytes",
+          "Haemoglobin",
+        ],
         searchQuery: "full+blood+count",
       },
       {
@@ -414,7 +424,12 @@ export const symptomPages: SymptomPageData[] = [
       {
         name: "Sports profile",
         why: "Combines markers relevant to training, recovery and muscle health",
-        keyBiomarkers: ["Creatine kinase", "Testosterone", "Cortisol", "Ferritin"],
+        keyBiomarkers: [
+          "Creatine kinase",
+          "Testosterone",
+          "Cortisol",
+          "Ferritin",
+        ],
         searchQuery: "sports",
       },
       {
@@ -469,7 +484,8 @@ export const symptomPages: SymptomPageData[] = [
     name: "Sleep problems",
     icon: "🌙",
     colorHex: "#081129",
-    shortDescription: "Trouble getting to sleep, staying asleep or waking refreshed",
+    shortDescription:
+      "Trouble getting to sleep, staying asleep or waking refreshed",
     clinicalExplanation:
       "Poor sleep is most often linked to stress, routine or lifestyle. Some physical factors can contribute, including an overactive thyroid, changes in the stress hormone cortisol, and low iron stores, which are associated with restless legs.",
     recommendedTests: [
@@ -513,7 +529,12 @@ export const symptomPages: SymptomPageData[] = [
       {
         name: "Hormone profile",
         why: "Measures androgens linked to oil production in the skin",
-        keyBiomarkers: ["Testosterone", "Free androgen index", "SHBG", "DHEA-S"],
+        keyBiomarkers: [
+          "Testosterone",
+          "Free androgen index",
+          "SHBG",
+          "DHEA-S",
+        ],
         searchQuery: "hormone",
       },
       {

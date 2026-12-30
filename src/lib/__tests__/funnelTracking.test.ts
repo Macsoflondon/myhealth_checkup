@@ -7,7 +7,12 @@ const fetchMock = vi.fn();
 
 function setConsent(analytics: boolean): void {
   window.Cookiebot = {
-    consent: { necessary: true, statistics: analytics, marketing: false, preferences: false },
+    consent: {
+      necessary: true,
+      statistics: analytics,
+      marketing: false,
+      preferences: false,
+    },
   };
 }
 const sentBody = (i = 0): Record<string, unknown> =>
@@ -43,13 +48,20 @@ describe("trackFunnelEvent", () => {
 
   it("posts to the server endpoint only, never the database", async () => {
     setConsent(true);
-    await trackFunnelEvent("provider_click", { provider_id: "medichecks", test_id: TEST_ID });
+    await trackFunnelEvent("provider_click", {
+      provider_id: "medichecks",
+      test_id: TEST_ID,
+    });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0][0]).toBe("/api/public/quiz-event");
     const body = sentBody();
-    expect(Object.keys(body).sort()).toEqual(
-      ["event", "occurred_at", "provider_id", "session_id", "test_id"],
-    );
+    expect(Object.keys(body).sort()).toEqual([
+      "event",
+      "occurred_at",
+      "provider_id",
+      "session_id",
+      "test_id",
+    ]);
     expect(body.session_id).toMatch(UUID);
   });
 
@@ -64,9 +76,13 @@ describe("trackFunnelEvent", () => {
     setConsent(true);
     vi.spyOn(console, "warn").mockImplementation(() => {});
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 429 }));
-    await expect(trackFunnelEvent("quiz_start", { quiz_node_id: "gender" })).resolves.toBeUndefined();
+    await expect(
+      trackFunnelEvent("quiz_start", { quiz_node_id: "gender" }),
+    ).resolves.toBeUndefined();
     fetchMock.mockRejectedValueOnce(new Error("offline"));
-    await expect(trackFunnelEvent("quiz_start", { quiz_node_id: "gender" })).resolves.toBeUndefined();
+    await expect(
+      trackFunnelEvent("quiz_start", { quiz_node_id: "gender" }),
+    ).resolves.toBeUndefined();
   });
 
   it("skips the event when session storage is blocked", async () => {

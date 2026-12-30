@@ -1,8 +1,5 @@
 import { clientIp as trustedClientIp } from "../_shared/client-ip.ts";
-import {
-  invalidJsonResponse,
-  readJsonBody,
-} from "../_shared/request-body.ts";
+import { invalidJsonResponse, readJsonBody } from "../_shared/request-body.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 
 const corsHeaders = {
@@ -298,8 +295,8 @@ Deno.serve(async (req) => {
         const known = knownTests.get(item.id);
         const belongsToCatalogue = Boolean(
           known &&
-            known.provider_id === item.provider_id &&
-            normaliseUrl(known.url) === normaliseUrl(item.url),
+          known.provider_id === item.provider_id &&
+          normaliseUrl(known.url) === normaliseUrl(item.url),
         );
         const hit = belongsToCatalogue ? cacheMap.get(item.id) : undefined;
         if (

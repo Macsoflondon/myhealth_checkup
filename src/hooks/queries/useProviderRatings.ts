@@ -22,6 +22,9 @@ export function useProviderRatings(): {
     queryFn: fetchProviderRatings,
     staleTime: 60 * 60 * 1000,
   });
-  const getRating = useMemo(() => createProviderRatingLookup(data ?? []), [data]);
+  const getRating = useMemo(
+    () => createProviderRatingLookup(data ?? []),
+    [data],
+  );
   return { getRating, isLoading };
 }

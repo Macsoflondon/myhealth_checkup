@@ -24,20 +24,20 @@ Check view price parity before/after: only EDGE source prices should change; exi
 
 ## Verified source prices (06/11/2026)
 
-| Test | GBP |
-|---|---:|
-| Male runner | 129 |
-| Female runner | 130 |
-| Male cyclist | 129 |
-| Female cyclist | 130 |
-| Male triathlete | 129 |
-| Female triathlete | 130 |
-| Male weightlifter | 125 |
-| Female weightlifter | 125 |
-| Male CrossFitter | 120 |
-| Female CrossFitter | 129 |
-| Advanced Testosterone | 99 |
-| RED-S MyFORM® | 129 |
+| Test                  | GBP |
+| --------------------- | --: |
+| Male runner           | 129 |
+| Female runner         | 130 |
+| Male cyclist          | 129 |
+| Female cyclist        | 130 |
+| Male triathlete       | 129 |
+| Female triathlete     | 130 |
+| Male weightlifter     | 125 |
+| Female weightlifter   | 125 |
+| Male CrossFitter      | 120 |
+| Female CrossFitter    | 129 |
+| Advanced Testosterone |  99 |
+| RED-S MyFORM®         | 129 |
 
 24 biomarker articles show source publication date 22/05/2025; a fresh check does not imply fresh clinical review.
 

@@ -27,23 +27,25 @@ export function DesktopCategoryToolbar() {
         {primaryNavigationItems
           .filter((item) => item.name in ICONS && item.name !== "How it works")
           .map((item) => {
-          const { Icon, color } = ICONS[item.name] ?? {
-            Icon: Star,
-            color: TURQUOISE,
-          };
-          return (
-            <div key={item.name} className="shrink-0">
-              <CategoryPillDropdown
-                item={item}
-                color={color}
-                Icon={Icon}
-                compact
-                dense
-                displayName={SHORT_NAMES[item.name] ?? displayLabel(item.name)}
-              />
-            </div>
-          );
-        })}
+            const { Icon, color } = ICONS[item.name] ?? {
+              Icon: Star,
+              color: TURQUOISE,
+            };
+            return (
+              <div key={item.name} className="shrink-0">
+                <CategoryPillDropdown
+                  item={item}
+                  color={color}
+                  Icon={Icon}
+                  compact
+                  dense
+                  displayName={
+                    SHORT_NAMES[item.name] ?? displayLabel(item.name)
+                  }
+                />
+              </div>
+            );
+          })}
       </div>
     </nav>
   );

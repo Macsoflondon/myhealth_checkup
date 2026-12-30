@@ -32,7 +32,11 @@ export type AffiliatePerformance = {
   by_placement: PerformanceBucket[];
 };
 
-export type ImportSummary = { imported: number; matched: number; unmatched: number };
+export type ImportSummary = {
+  imported: number;
+  matched: number;
+  unmatched: number;
+};
 
 export async function fetchAffiliatePerformance(
   from: Date,

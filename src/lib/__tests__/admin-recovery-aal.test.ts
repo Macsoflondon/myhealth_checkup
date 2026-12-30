@@ -20,8 +20,12 @@ beforeAll(async () => {
 });
 
 const b64url = (o: unknown) =>
-  btoa(JSON.stringify(o)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-const token = (payload: unknown) => `${b64url({ alg: "HS256" })}.${b64url(payload)}.sig`;
+  btoa(JSON.stringify(o))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+const token = (payload: unknown) =>
+  `${b64url({ alg: "HS256" })}.${b64url(payload)}.sig`;
 
 describe("readAalClaim", () => {
   it("returns aal2 from the payload", () => {

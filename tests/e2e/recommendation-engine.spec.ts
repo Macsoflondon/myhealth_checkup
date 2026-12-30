@@ -64,7 +64,9 @@ async function fillAndSubmit(page: Page) {
     engine.getByRole("heading", { name: /AI wellness recommendations/i }),
   ).toBeVisible();
   const textarea = engine.locator("textarea");
-  const submit = engine.getByRole("button", { name: /Get wellness recommendations/i });
+  const submit = engine.getByRole("button", {
+    name: /Get wellness recommendations/i,
+  });
   // Typing before hydration is lost, so retry until React enables the button.
   await expect(async () => {
     await textarea.fill("Persistent fatigue and low energy for six weeks");
@@ -75,7 +77,9 @@ async function fillAndSubmit(page: Page) {
 }
 
 test.describe("AI wellness recommendations", () => {
-  test("signed-out visitors are asked to sign in and no AI call is made", async ({ page }) => {
+  test("signed-out visitors are asked to sign in and no AI call is made", async ({
+    page,
+  }) => {
     let calls = 0;
     page.on("request", (r) => {
       if (r.url().includes("/functions/v1/ai-human-context")) calls += 1;
@@ -83,11 +87,15 @@ test.describe("AI wellness recommendations", () => {
     await stubEdgeFunction(page);
     await page.goto("/recommendations");
     const engine = await fillAndSubmit(page);
-    await expect(page.getByText(/Please sign in to get personalised recommendations/i)).toBeVisible({
+    await expect(
+      page.getByText(/Please sign in to get personalised recommendations/i),
+    ).toBeVisible({
       timeout: 10_000,
     });
     await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
-    await expect(engine.getByTestId("ai-recommendation-results")).toHaveCount(0);
+    await expect(engine.getByTestId("ai-recommendation-results")).toHaveCount(
+      0,
+    );
     expect(calls).toBe(0);
   });
 });

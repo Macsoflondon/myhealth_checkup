@@ -16,11 +16,11 @@
 
 Development SSR response captured from `http://localhost:8080/` before and after the changes:
 
-| Measurement | Before | After |
-| --- | ---: | ---: |
-| UTF-8 HTML bytes | 536,766 | 518,987 |
-| SSR article text characters | 15,842 | 15,842 |
-| SSR article elements | 12 | 12 |
+| Measurement                 |  Before |   After |
+| --------------------------- | ------: | ------: |
+| UTF-8 HTML bytes            | 536,766 | 518,987 |
+| SSR article text characters |  15,842 |  15,842 |
+| SSR article elements        |      12 |      12 |
 
 Saved card-text arrays compare equal. Reduction: **17,779 bytes (3.31%)**. These are development-preview HTML measurements, not production transfer sizes or compressed sizes.
 

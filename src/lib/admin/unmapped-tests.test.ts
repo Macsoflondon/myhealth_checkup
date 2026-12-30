@@ -10,10 +10,26 @@ describe("unmapped provider tests", () => {
       { id: "4", provider_id: "randox", test_name: "Liver" },
     ];
     const mappings = [
-      { provider_test_uuid: "1", provider_id: "medichecks", provider_test_name: "Old name" },
-      { provider_test_uuid: null, provider_id: "medichecks", provider_test_name: "Thyroid" },
-      { provider_test_uuid: null, provider_id: "medichecks", provider_test_name: "Iron" },
-      { provider_test_uuid: "gone", provider_id: null, provider_test_name: null },
+      {
+        provider_test_uuid: "1",
+        provider_id: "medichecks",
+        provider_test_name: "Old name",
+      },
+      {
+        provider_test_uuid: null,
+        provider_id: "medichecks",
+        provider_test_name: "Thyroid",
+      },
+      {
+        provider_test_uuid: null,
+        provider_id: "medichecks",
+        provider_test_name: "Iron",
+      },
+      {
+        provider_test_uuid: "gone",
+        provider_id: null,
+        provider_test_name: null,
+      },
     ];
     expect(countUnmappedTests(tests, mappings)).toEqual({
       activeTests: 4,

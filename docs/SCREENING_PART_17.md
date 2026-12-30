@@ -10,11 +10,11 @@ The old GitHub EDGE runner is removed. The deployed entry point remains outside 
 
 All supplied hashes match the files committed to the repository:
 
-| File | MD5 |
-| --- | --- |
+| File                                                                  | MD5                                |
+| --------------------------------------------------------------------- | ---------------------------------- |
 | `supabase/migrations/20261127213546_mhc_edge_price_sync_schedule.sql` | `b71324f554199b745ddbc78241784026` |
-| `supabase/functions/_shared/scrape/edge-source.ts` | `30d01aa5efab401e8b697edc02bb9993` |
-| `docs/edge-functions-outside-repo/mhc-edge-sync/index.ts` | `470ad942d0d9c8a0172ae9a2a74c5da3` |
+| `supabase/functions/_shared/scrape/edge-source.ts`                    | `30d01aa5efab401e8b697edc02bb9993` |
+| `docs/edge-functions-outside-repo/mhc-edge-sync/index.ts`             | `470ad942d0d9c8a0172ae9a2a74c5da3` |
 
 The existing landing-signup, blog-aggregate and provider-test-image-sync reference hashes also match their inventory. Their documented deployed versions are 4, 12 and 8 respectively; EDGE is version 1. Documentation distinguishes reference copies from automatic deployment source.
 
@@ -34,6 +34,7 @@ Full Deno-green and separate production-build acceptance remain unverified for t
 ## Files changed
 
 Added:
+
 - `supabase/migrations/20261127213546_mhc_edge_price_sync_schedule.sql` (already-applied SQL, copied only)
 - `supabase/functions/_shared/scrape/edge-source.ts`
 - `src/lib/edge-source-parity.test.ts`
@@ -41,6 +42,7 @@ Added:
 - `docs/SCREENING_PART_17.md`
 
 Updated:
+
 - `docs/EDGE_FUNCTIONS_OUTSIDE_REPO.md`
 - `CLAUDE.md`
 - `AGENTS.md`
@@ -49,6 +51,7 @@ Updated:
 - `docs/claude-pending-work.md` (removed obsolete instructions to activate the deleted runner)
 
 Deleted as authorised:
+
 - `.github/workflows/edge-price-sync.yml`
 - `scripts/edge-price-sync.ts`
 

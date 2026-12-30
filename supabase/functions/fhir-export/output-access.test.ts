@@ -9,40 +9,49 @@ const completedJob: StoredExportJob = {
 };
 const now = new Date("2026-12-14T00:00:00.000Z").getTime();
 
-Deno.test("withdrawn consent blocks a previously completed health export", async () => {
-  const result = await outputAccessError(
-    completedJob,
-    "user-1",
-    () => Promise.resolve(false),
-    now,
-  );
+Deno.test(
+  "withdrawn consent blocks a previously completed health export",
+  async () => {
+    const result = await outputAccessError(
+      completedJob,
+      "user-1",
+      () => Promise.resolve(false),
+      now,
+    );
 
-  assertEquals(result, { status: 403, error: "consent_required" });
-});
+    assertEquals(result, { status: 403, error: "consent_required" });
+  },
+);
 
-Deno.test("active consent still permits an unexpired completed export", async () => {
-  const result = await outputAccessError(
-    completedJob,
-    "user-1",
-    () => Promise.resolve(true),
-    now,
-  );
+Deno.test(
+  "active consent still permits an unexpired completed export",
+  async () => {
+    const result = await outputAccessError(
+      completedJob,
+      "user-1",
+      () => Promise.resolve(true),
+      now,
+    );
 
-  assertEquals(result, null);
-});
+    assertEquals(result, null);
+  },
+);
 
-Deno.test("another user's export is rejected before checking consent", async () => {
-  let consentChecked = false;
-  const result = await outputAccessError(
-    completedJob,
-    "user-2",
-    () => {
-      consentChecked = true;
-      return Promise.resolve(true);
-    },
-    now,
-  );
+Deno.test(
+  "another user's export is rejected before checking consent",
+  async () => {
+    let consentChecked = false;
+    const result = await outputAccessError(
+      completedJob,
+      "user-2",
+      () => {
+        consentChecked = true;
+        return Promise.resolve(true);
+      },
+      now,
+    );
 
-  assertEquals(result, { status: 403, error: "forbidden" });
-  assertEquals(consentChecked, false);
-});
+    assertEquals(result, { status: 403, error: "forbidden" });
+    assertEquals(consentChecked, false);
+  },
+);

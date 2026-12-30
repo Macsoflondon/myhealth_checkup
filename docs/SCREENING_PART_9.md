@@ -26,18 +26,18 @@
 - Final full run invoked through the unchanged `call_edge_with_service_role` helper, request **77201**: **202**, no request timeout; live edge duration **788ms**.
 - Run **f27ac3f4-876c-4eba-beb6-59fd089b4824** started **22/11/2026 07:29:10.244 UTC** and completed **07:31:46.350 UTC**, approximately **156.1 seconds**.
 
-| Provider | Method | Checked | OK | Broken | Rate-limited | Other inconclusive | Not reached |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Medichecks | Shopify catalogue | 192 | 192 | 0 | 0 | 0 | 0 |
-| Clinilabs | Shopify catalogue | 139 | 139 | 0 | 0 | 0 | 0 |
-| Lola | Shopify catalogue | 104 | 104 | 0 | 0 | 0 | 0 |
-| Goodbody | Shopify catalogue | 58 | 58 | 0 | 0 | 0 | 0 |
-| London Health Company | Shopify catalogue | 14 | 14 | 0 | 0 | 0 | 0 |
-| Randox | HTTP page | 44 | 44 | 0 | 0 | 0 | 0 |
-| Medical Diagnosis | HTTP page | 151 | 151 | 0 | 0 | 0 | 0 |
-| London Medical Laboratory | HTTP page | 34 | 34 | 0 | 0 | 0 | 0 |
-| EDGE | HTTP page | 12 | 12 | 0 | 0 | 0 | 0 |
-| **Total** | | **748** | **748** | **0** | **0** | **0** | **0** |
+| Provider                  | Method            | Checked |      OK | Broken | Rate-limited | Other inconclusive | Not reached |
+| ------------------------- | ----------------- | ------: | ------: | -----: | -----------: | -----------------: | ----------: |
+| Medichecks                | Shopify catalogue |     192 |     192 |      0 |            0 |                  0 |           0 |
+| Clinilabs                 | Shopify catalogue |     139 |     139 |      0 |            0 |                  0 |           0 |
+| Lola                      | Shopify catalogue |     104 |     104 |      0 |            0 |                  0 |           0 |
+| Goodbody                  | Shopify catalogue |      58 |      58 |      0 |            0 |                  0 |           0 |
+| London Health Company     | Shopify catalogue |      14 |      14 |      0 |            0 |                  0 |           0 |
+| Randox                    | HTTP page         |      44 |      44 |      0 |            0 |                  0 |           0 |
+| Medical Diagnosis         | HTTP page         |     151 |     151 |      0 |            0 |                  0 |           0 |
+| London Medical Laboratory | HTTP page         |      34 |      34 |      0 |            0 |                  0 |           0 |
+| EDGE                      | HTTP page         |      12 |      12 |      0 |            0 |                  0 |           0 |
+| **Total**                 |                   | **748** | **748** |  **0** |        **0** |              **0** |       **0** |
 
 All five Shopify catalogues were complete. The final log status is **completed**, with no persistence/discovery errors. The total reflects the active catalogue at the time of this run, not the earlier 751-row snapshot.
 

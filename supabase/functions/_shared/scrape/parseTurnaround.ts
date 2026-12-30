@@ -110,7 +110,11 @@ export function turnaroundColumns(
   input: string | null | undefined,
 ): TurnaroundColumns | null {
   const r = parseTurnaround(input);
-  if (r.unit === "not_stated" || !r.raw || (r.days === null && r.hours === null)) {
+  if (
+    r.unit === "not_stated" ||
+    !r.raw ||
+    (r.days === null && r.hours === null)
+  ) {
     return null;
   }
   return {

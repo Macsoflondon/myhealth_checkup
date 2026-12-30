@@ -52,9 +52,7 @@ export const HealthScoreCard = () => {
 
   return (
     <Card className="p-6 border-2">
-      <h3 className="type-card-title mb-6 text-[#081129]">
-        Health scores
-      </h3>
+      <h3 className="type-card-title mb-6 text-[#081129]">Health scores</h3>
 
       {!score ? (
         <div className="text-center py-8">

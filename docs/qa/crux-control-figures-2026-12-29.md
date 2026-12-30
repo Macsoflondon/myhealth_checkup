@@ -110,12 +110,12 @@ marked 13 older links discontinued. Each tab loaded, stated "All times are UK
 time" and showed no failed read. Three figures were wrong and one status said
 less than it knew.
 
-| Tab             | Figure                        | Live value                                                                                         | Verdict | What changed                                                                                                  |
-| --------------- | ----------------------------- | -------------------------------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------- |
-| Platform health | links to provider tests       | 853 shown. 765 links are in use and 88 are discontinued                                            | wrong   | migration `20261229170000` counts links in use, and the card says 672 of 750 master tests have a listed test  |
-| Test catalogue  | master tests with no listing  | 73 shown, 78 in the database: 16 discontinued links still matched a listed test                    | wrong   | `fetchCatalogue` reads links in use only                                                                      |
-| Traffic         | top queries, 7 and 28 days    | 25 queries beginning with a digit, 85 impressions of 28,955: Google breaks ties in an arbitrary way | wrong   | the adapter asks for 25,000 rows and ranks them by clicks, then impressions                                   |
-| Automations     | `system-health-check` status  | "Started. Its result is not known"                                                                 | hidden  | judged by how fresh its checks are                                                                            |
+| Tab             | Figure                       | Live value                                                                                          | Verdict | What changed                                                                                                 |
+| --------------- | ---------------------------- | --------------------------------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------ |
+| Platform health | links to provider tests      | 853 shown. 765 links are in use and 88 are discontinued                                             | wrong   | migration `20261229170000` counts links in use, and the card says 672 of 750 master tests have a listed test |
+| Test catalogue  | master tests with no listing | 73 shown, 78 in the database: 16 discontinued links still matched a listed test                     | wrong   | `fetchCatalogue` reads links in use only                                                                     |
+| Traffic         | top queries, 7 and 28 days   | 25 queries beginning with a digit, 85 impressions of 28,955: Google breaks ties in an arbitrary way | wrong   | the adapter asks for 25,000 rows and ranks them by clicks, then impressions                                  |
+| Automations     | `system-health-check` status | "Started. Its result is not known"                                                                  | hidden  | judged by how fresh its checks are                                                                           |
 
 Checked and right on the same visit: Platform health score 71 (one high
 incident, provider blogs, one low incident), 765 listed tests from 9 providers,

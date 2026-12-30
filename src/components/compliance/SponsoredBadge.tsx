@@ -53,9 +53,7 @@ const SponsoredBadge: React.FC<SponsoredBadgeProps> = ({
 }) => {
   const { label, tooltip } = COPY[variant];
   const sizeClasses =
-    size === "sm"
-      ? "text-xs px-2 py-0.5 gap-1"
-      : "text-xs px-2.5 py-1 gap-1.5";
+    size === "sm" ? "text-xs px-2 py-0.5 gap-1" : "text-xs px-2.5 py-1 gap-1.5";
 
   return (
     <Tooltip>

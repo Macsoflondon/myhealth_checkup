@@ -10,7 +10,10 @@ const MAX_PAGES = 20;
 
 /** Reads every row of a query in pages of 1,000 (the API's row cap). */
 async function readAll<T>(
-  page: (from: number, to: number) => PromiseLike<{
+  page: (
+    from: number,
+    to: number,
+  ) => PromiseLike<{
     data: T[] | null;
     error: unknown;
   }>,
@@ -26,7 +29,8 @@ async function readAll<T>(
 }
 
 export async function readUnmappedTestCount(): Promise<UnmappedTestCount> {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { supabaseAdmin } =
+    await import("@/integrations/supabase/client.server");
   const [tests, mappings] = await Promise.all([
     readAll<ActiveTestKey>((from, to) =>
       supabaseAdmin

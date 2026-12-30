@@ -1,6 +1,7 @@
 # Roadmap
 
 ## 29 December AI features on Claude
+
 - [x] Every OpenAI call, package and prompt replaced with Claude through one shared client (`supabase/functions/_shared/claude.ts`, `claude-stream.ts`). A guard test fails if OpenAI returns.
 - [x] Test finder and hidden gap detector on Claude Haiku 5.5, with a rule-based answer ready inside about 8 seconds. The gap detector needs no account.
 - [x] Site assistant, test mapper and Command centre briefing on Claude Sonnet 5.6. The mapper writes only what an admin confirms. A briefing is written only on a button press.
@@ -10,17 +11,20 @@
 - [ ] Owner decision: blood test analysis and page translation still use Google Gemini.
 
 ## 29 December security scan: selected findings
+
 - [x] `fhir-export` deployed: the server sets and signs the 7-day export expiry, a grant is revoked once, and the access count adds up.
 - [x] Owner approved `docs/access-rules-review-2026-12-29.sql` as one new migration; prepared `20261229092700` for the GitHub integration, with executable SQL unchanged and tests pointed at the final file. All 17 SQL scenarios and 1,613 unit tests passed, plus secrets, grants and local migration inventory checks.
 - [x] `20261229092700` verified on live on 29/12/2026 (539 versions, matching the repo): rules, functions, trigger and privileges match the approved file. The three selected grouped Security issues are marked fixed.
 
 ## 28 December security scan: access rules
+
 - [x] Health-record sharing links carry a server-signed expiry (`fhir-export/share-token.ts`), so editing the grant row cannot extend one past 90 days.
 - [x] Applied `docs/access-rules-review-2026-12-28.sql` (suspended admins, retired catalogue rows) as migration 20261228092720 with the owner's one-off approval; checked live. Tests: `scripts/sql-tests/run-access-rules.sh`.
 - [x] `admin-recovery`, `scraper-health-check` and `scrape-popular-tests` refuse suspended admins (`_shared/admin-access.ts`); the two scraper functions also require two-step sign-in.
 - [x] Owner accepted that product photos of retired tests stay public in the image bucket.
 
 ## 20 December idle home page speed
+
 - [x] Measured the idle visit on production and from real-visitor data; details in `docs/idle-home-speed-2026-12-20.md`.
 - [x] Edge page cache for signed-out public pages in `src/server.ts`, with script hashes replacing the nonce on stored pages; Server-Timing and `x-mhc-cache` on every response.
 - [x] Tests: 13 unit tests, plus browser checks on `/`, `/tests/cancer` and `/wellness` against the production build in the hosting runtime.
@@ -28,6 +32,7 @@
 - [ ] Owner decision: optional keep-warm job (SQL in the doc, not applied).
 
 ## 16 December Crux Control fixes, part 4
+
 - [x] Parity files written for 14 changes from 14 and 16 Dec 2026 (versions 20261214032636 to 20261216113933, excluding those already in 20261214040000 and 20261214050000).
 - [x] `ai-test-mapper` deployed (type errors fixed first; no admin session here, so the key message is unchecked in the page).
 - [x] Lola collection fees: the page sync sets fee type, amount and draw costs from collection variants; the total follows the comparison's rule. `mhc-shopify-sync` deployed and one authorised sync run.
@@ -36,11 +41,13 @@
 - [ ] Owner decision: Lola single-option pages (add-ons) state no collection options, so their fee type stays unset.
 
 ## 12 December selected price-sync security finding
+
 - [x] Confirm the live status function checks the admin role but not completed two-step sign-in; anonymous execution is already denied.
 - [x] Prepare docs/price-sync-status-mfa-review.sql with a fail-closed admin and AAL2 guard, unchanged aggregation and acceptance checks.
 - [x] Applied 12/12/2026 as migration 20261212060926. Note: public.has_role already required AAL2 for the admin role, so the live gap was not exploitable; the explicit guard is defence in depth.
 
 ## 12 December security review
+
 - [x] Retired `send-test-notification`: it now answers HTTP 410, with the email code removed and its tests rewritten.
 - [x] Fixed `indexnow-submit` and the Crux Control "IndexNow resubmit" button: apex host and key location, auth before body validation, and the live sitemap submitted in batches when no URLs are sent.
 - [x] 404 logging: the not-found page logs once, for the path that failed, never for the route being navigated to.
@@ -68,6 +75,7 @@ Part 5 (12/12/2026), after the owner switched off public sign-up and the GitHub 
 - [ ] Owner items in Supabase Auth: CAPTCHA is off; manual identity linking is on and can go off; magic links and email OTP are on and unused (switch off only after confirming password reset still works).
 
 ## 8 December launch and private sign-in
+
 - [x] Remove header/menu account access, public sitemap account entries and active guest sign-in prompts; /auth redirects to admin login and original account code is retained.
 - [x] Put admin sign-in beneath Follow us, followed by a separate medical disclosure region.
 - [x] Verify navigation, footer and redirects at 375/768/1280px, and all nine general kit images at 375/1280px; 1,404 unit tests and changed-file lint pass.
@@ -76,31 +84,37 @@ Part 5 (12/12/2026), after the owner switched off public sign-up and the GitHub 
 - [ ] Publication waits on requested owner-only access and full launch acceptance. The first publish was refused before the obsolete finding was cleared; full-project lint still has 1,576 errors and 48 warnings, while typecheck passed.
 
 ## 29 November Stage 2 activation request
+
 - [x] Inspect live ownership policies, consent fields and the disabled database gate; correct the earlier unverified launch-readiness claims.
 - [x] Prepare an unapplied SQL review draft outside the managed migrations directory, preserving the existing Stage 1 triggers and storage gates.
 - [x] Six existing Stage 1 gate regressions passed; diff checks and automatic compilation passed. Draft SQL has not been executed or acceptance-tested.
 - [ ] Activation is blocked on Claude applying a reviewed migration, verified governance sign-off, versioned consent capture/enforcement, and two-member access/upload/score verification; application flags remain disabled. No publication or database changes.
 
 ## 29 November top category carousel
+
 - [x] Move the existing category ticker into the shared brand bar, including its sticky header, without duplicating the homepage ticker.
 - [x] Verified animated ticker, sticky visibility and menu access on homepage, comparison, heart category, cookies and Clinilabs profile at 375/390/1280px; no overflow or page errors. All 1,376 unit tests, changed-file lint and automatic compilation passed. JS smoke runner cannot launch its missing Chromium binary; Python browser checks passed. No publication or database changes.
 
 ## 27 November screening, part 16
+
 - [x] Removed strict-dynamic from script-src only; nonce, sources, Cookiebot nonce, private HTML caching and all other directives preserved.
 - [x] 1,369 unit tests, changed-file lint and automatic compilation passed. Four browser routes returned 200 with zero CSP/page errors; filtering and nonce-free same-origin script execution verified. No publication/migrations. Separate production build unavailable because manual builds are prohibited; details in docs/SCREENING_PART_16.md.
 
 ## 27 November sync-secret transition, step 3
+
 - [x] Existing header-only auth/comments/callers/SQL assertions verified; query-only requests return mismatch and any URL secret remains refused. No Apify, cron or production database definition changes.
 - [x] 1,368 unit, nine auth Deno, seven scraper Deno and 45 isolated SQL scenarios passed; changed-code lint and automatic compilation passed. Seven functions deployed together; 28 live auth checks passed, and direct manual Clinilabs sync returned 200 with a persisted success row (139 updated). Full Deno run: 212 passed, five unrelated live-auth expectation failures; details in docs/SYNC_SECRET_STEP_3.md.
 - [ ] Real admin manual queue verification blocked by unavailable admin MFA session; direct manual sync and isolated queue tests passed. Post-deploy scheduled run verification waits for the 28/11/2026 00:00–00:34 UTC cycle; no work runs after this turn ends.
 
 ## 27 November screening, part 17 (completes part 15)
+
 - [x] Owner deployed mhc-edge-sync v1 and applied 20261127213546; reported 21:36 UTC success (12 updated, zero errors). No deployment, database or cron changes in this task.
 - [x] Copy supplied applied migration, shared Deno parser and outside-repo entry point byte for byte; remove retired GitHub workflow/script and correct documentation.
 - [x] Three supplied MD5s match; app/Deno source and behaviour parity pass; 1,376 unit tests, parser typecheck and changed-code lint pass. Automatic compilation reports build OK. Full configured Deno suite: 212 passed, five existing live-auth expectation failures (quiz-recommendations and security-alert-notify), unchanged from step 3; no access controls weakened. Commit the repository handoff.
 - [ ] Separate production-build verification is blocked by the sandbox prohibition on manual builds. Full Deno-green acceptance is blocked by unrelated deployed-endpoint tests that expect anonymous/public-key requests to be accepted but receive 401; see docs/SCREENING_PART_17.md.
 
 ## 27 November screening, part 14
+
 - [x] Add matching site and Edge stage 1 constants; gate account health-record features while preserving View/Delete for existing records and keeping stage 2 code.
 - [x] Stop health-query writes/history reads in RecommendationEngine, BloodTestAnalysisPage and the three named Edge functions; deploy those functions.
 - [x] Add the fixed rolling 24-hour global paid-AI ceiling with keyword-scoring fallback and a once-per-window warning.
@@ -108,28 +122,33 @@ Part 5 (12/12/2026), after the owner switched off public sign-up and the GitHub 
 - [x] Add focused dashboard, stage-gate and global-ceiling tests; 1,368 unit tests, 21 deployed-function Deno tests and changed-file lint pass. Public browser checks show no history/save prompts or page errors; automatic build is OK. Signed-in browser verification is unavailable for the user-managed backend; component tests cover existing-file View/Delete. Commit without publishing or migrations.
 
 ## 22 November screening, part 9
+
 - [x] Verify own-domain Shopify product handles against one complete paginated live catalogue per store; retain per-page checks elsewhere, provider pools, 429 handling and the time budget.
 - [x] Preserve incomplete-catalogue state and log provider methods. 16 Deno / 1,355 unit tests and lint/automatic compilation pass. Deployed v198; final scheduled-auth check returned 202 in 788ms, then completed all 748 links in 156.1s: 748 OK, zero broken/rate-limited/inconclusive/not-reached. Fixed Unicode-handle mismatch found during initial live check and acknowledged only its temporary false alert. Per-provider counts in docs/SCREENING_PART_9.md.
 - [x] Saved tested changes without publishing, migrations or cron changes.
 
 ## 22 November screening, part 8
+
 - [x] Return 202 and retain link verification with EdgeRuntime.waitUntil.
 - [x] Prioritise never/oldest-checked URLs and stop starting work after 330 seconds, retaining provider pools, Lola and 429/redirect handling.
 - [x] Deployed v195; 10 Deno and 1,355 platform tests, changed-file lint and automatic compilation pass. Live scheduled-auth path returned 202 in 701ms; background log finalised partial after 330.25s: 748 URLs, 728 checked, 301 OK, 0 broken, 427 rate-limited, 20 not reached. Counts reconcile; provider rate limits remain unchanged. Details in docs/SCREENING_PART_8.md; no publishing, migrations or cron changes.
 
 ## 22 November screening, part 7
+
 - [x] Parse Medical Diagnosis WooCommerce prices; reject unpriced/non-product pages without refreshing fields.
 - [x] Union sitemap matches, active stored URLs and recent automatic delist URLs before five-way batching; preserve manual delists.
 - [x] All four rules and coverage tested: 10 Deno / 1,355 platform tests, changed-file lint and automatic compilation pass. Deployed v167; five live dry batches attempted 154 paths without catalogue writes. Correct £156/£188/£72 samples and ALEX3 £331 source verified; unpriced Sputum excluded. See docs/SCREENING_PART_7.md; no publishing, migrations or cron changes.
 - [ ] Scheduled price correction and ALEX3 persistence await 12:16–12:28 UTC jobs; four provider 429 responses and one other unreadable listing were recorded during dry checks.
 
 ## Public header and ferritin guide
+
 - [x] Match inner-page brand sizing and slogan to the homepage; retain the mobile hamburger and sticky bar.
 - [x] Add the desktop category toolbar beneath inner-page branding without duplicating the homepage toolbar.
 - [x] Replace the ferritin-versus-iron navy heading box with the standard white heading area.
 - [x] Verified homepage, compare and guide at 375/768/1280/1689px: slogan visible, one desktop toolbar, no overflow or page errors; category link opens popular tests. Typography regression and changed-file lint pass; automatic compilation clean. Committed without publishing.
 
 ## 22 November screening, part 6
+
 - [x] Slim compare, search, recommended, panel and category projections; rendered-card/table details and base-ID deduplication preserve prose/markers. Public server evidence preserves subcategory matching, add-on classification and missing-count fallback.
 - [x] Hosted 364 WebPs for 182 mapped kits; 53,547,689 original bytes versus 799,590 at 320px or 1,726,920 at 640px; original maps retained.
 - [x] Category Unsplash candidates 480/800/1200px at q=70; hero network trace shows only the AVIF still.
@@ -138,6 +157,7 @@ Part 5 (12/12/2026), after the owner switched off public sign-up and the GitHub 
 - [ ] JavaScript Playwright smoke suite could not launch its missing Chromium version; Python Chromium route checks passed instead.
 
 ## 22 November screening, part 5
+
 - [x] Shared complete entity decoding, parity tests, app aggregation/public article read and bounded repair/EDGE article helpers implemented. Deno tests and prepared entry-point handoff pass.
 - [ ] Restore and deploy blog-aggregate — sandbox refused adding the missing function entry point. Updated standalone source is prepared; daily production EDGE handling and stored-row repair remain unapplied. Documentation accurately retains outside-repository status.
 - [x] Responsive Shopify images and build-generated 480/768px illustrative variants implemented; exact dimensions verified for all ten variants, mobile images/fallbacks render and retain lazy/async/dimensions.
@@ -147,16 +167,19 @@ Part 5 (12/12/2026), after the owner switched off public sign-up and the GitHub 
 - [ ] Production build/artefact verification — manual builds are prohibited by the sandbox workflow; build-hook image tests and automatic compilation are verified, not a production artefact.
 
 ## 22 November security screening, part 4
+
 - [x] Replace forwarded-address reads with validated Cloudflare/gateway helpers and repository guard tests; two additional sibling functions and existing nullable-helper consumers covered.
 - [ ] Restore landing-signup and deploy its address fix — blocked by the sandbox's explicit prohibition on adding absent Edge-function source. Upload SHA-256 matches; existing verify_jwt=false setting recorded, production signup unchanged.
 - [x] Correct blog aggregation documentation and inventory out-of-repository functions, including the still-blocked landing-signup restoration.
 - [x] 1,315 unit tests, 35 targeted Deno tests, 15 live public API checks and eight retried legacy live tests passed; 14 deployed versions verified from invocation logs. Automatic compilation clean. Lint run: one pre-existing intentional control-regex finding plus existing generated MCP formatting/no-var findings remain. Details in docs/SECURITY_SCREENING_PART_4.md. No publishing, migrations or cron changes.
 
 ## Medical Diagnosis batch coverage follow-up
+
 - [x] Partition stable matched paths into five dynamic slices using the existing offset/limit batch positions; preserve urls_only and report batch_index, batch_count and slice_size.
 - [x] Exact coverage tests for 150, 151 and 180 URLs pass (15 Deno tests plus 3 targeted URL tests); automatic compilation clean. Deployed mhc-page-scrape v159 confirmed in logs. All five live URL-only calls return 200 with 152 matched URLs and slice_size=31: batch lengths are 31/31/31/31/28, covering all 152. No cron, migration or catalogue price updates; site not published.
 
 ## 22 November backend screening
+
 - [x] Remove password verification from auth-throttle; strict 254-character email, check/failure schema and 2KB streaming body cap. Client never sends passwords to the throttle. Live check 200, password field 400; mocked bucket isolation/429 tested.
 - [x] Detect homepage/non-product redirects and prefer stable URLs in both scrapers. Deployed versions: auth-throttle 171, scrape-and-verify 188, mhc-shopify-rich-sync 154, mhc-page-scrape 156, confirmed by edge logs. Dry runs: London Health Company 14/14 matches, Goodbody 58/58, Medical Diagnosis 152 matched URLs, 2/2 sampled pages; written=0. No hand-edited prices or migrations executed.
 - [x] Copy all six already-applied migration files byte for byte; all supplied MD5s match.
@@ -166,6 +189,7 @@ Part 5 (12/12/2026), after the owner switched off public sign-up and the GitHub 
 - [x] Medical Diagnosis coverage fixed in function v159: existing offsets identify five dynamic partitions rather than a 150-item capacity. No cron or migration changes required.
 
 ## 22 November performance screening
+
 - [x] Resize public Storage/Shopify product images with contain transforms and responsive candidates, prioritise the first two listing cards, and optimise EDGE kit/logo assets; other unresizable image hosts remain unchanged.
 - [x] Gate wheel/marquees/timers by viewport, visibility and reduced motion, replace two per-frame marquees with compositor animation, and batch reveal scans.
 - [x] Filter compact homepage reads (677 rows / 442,894 bytes to 52 rows / 23,252 bytes for the main query; selected-row biomarker enrichment additional), hydrate prefetched homepage/listing queries once and memoise public SSR catalogue reads for five minutes. HTML cache headers unchanged: hosting support unverified.
@@ -175,25 +199,30 @@ Part 5 (12/12/2026), after the owner switched off public sign-up and the GitHub 
 - [ ] Production performance, locale bundle and uploaded script verification await a local production artefact; none is available in this sandbox. Full uploaded script against preview: 44 checks, `pages with failures: 4` (home/provider decoration and kit text); subsequent corrections passed compilation but final script rerun timed out before emitting results. Homepage reveal/hydration attribute warnings and unresizable-image warnings remain. No claim of complete production verification.
 
 ## 22 November mobile accessibility screening
+
 - [x] Fix wrapping stats, seven source-backed educational comparisons and similar-test categories; keep educational copy and use tracked catalogue product links.
 - [x] Fix public text sizes, form sizes, targeted tap targets, contrast tokens/quotes, eyebrow, footer and British spelling without changing brand bars.
 - [x] Verify ten public routes and nine real provider detail pages at 360/390px: no measured unintended overflow or visible text below 12px outside branding; measured fields are 16px. All 1,277 unit tests passed, final 17 focused tests passed, core lint and SEO checks passed, automatic build OK. No publishing or database changes. Fresh Lighthouse contrast scoring and native iOS focus behaviour remain unverified.
 
 ## Claude hand-off and nine-provider coverage
+
 - [x] Consolidate all pending Claude work in docs/claude-pending-work.md, with activation prerequisites and verification gates; this is a repository hand-off, not a started Claude session.
 - [x] Update current platform provider counts and coverage to nine, including EDGE; preserve source-backed catalogue data and remove the upper showcase's eight-card cap.
 - [x] Verify preview changes and save the hand-off: provider directory shows nine cards with EDGE's image loaded and no horizontal overflow at 375/1280px; homepage checked at 390/1280px; 18 focused regressions and eight browser smoke tests pass, SEO/lint and automatic build clean. No database changes or publishing.
 
 ## Homepage SEO Soft 404
+
 - [x] Prefetch and hydrate the existing live comparison query in the homepage loader, preserving the canonical, prices and comparison journey.
 - [x] Verified HTTP 200 and four source-backed comparison rows without JavaScript, 375/1280px screenshots with no overflow, hydrated prices without errors, populated comparison-link destination, 63 tests, changed-file lint, SEO/structured-data checks and automatic build OK. Preview only; Google classification remains subject to publishing and recrawl.
 
 ## Medichecks kit photographs
+
 - [x] Audit all 192 active Medichecks tests: 191 image URLs return 200, ten blocked promotional assets and one missing image.
 - [x] Retrieve official photographs for all 11 affected tests; preserve the real box artwork and isolate it on white, with per-test source evidence.
 - [x] Ultimate Performance photo loads in sports listing and test details at 1280/375px; screenshots checked, 32 image regressions and all 1,236 unit tests pass, changed-file lint and automatic build clean. Preview only; no database changes or publishing.
 
 ## EDGE provider updates
+
 - [x] EDGE display maps and homepage provider labels updated; stable sports-blood-tests ID retained.
 - [x] Verified all 12 fixed-product prices (£99–£130), full marker lists and verbatim descriptions; prepared exact-price migration including omitted Advanced Testosterone.
 - [x] Added EDGE's 24 biomarker articles to daily aggregation; verified source publication dates and prepared article migration with no provider-icon heroes.
@@ -207,7 +236,6 @@ Part 5 (12/12/2026), after the owner switched off public sign-up and the GitHub 
 - [x] Optimise blood-test comparison titles, social metadata and source-priced Product/MedicalTest, CollectionPage and breadcrumb JSON-LD; remove hidden FAQ markup and root image overrides. Six routes verified in SSR HTML and populated comparison page checked; 1,139 tests passed, final 42 SEO regressions passed, SEO validation and changed-file lint clean, automatic build OK. Preview only; no catalogue writes or publishing. Existing nine SEO warnings remain non-blocking.
 
 - [x] Match the "Take Control of Your Health Today" panel to the test cards' turquoise border and glow, give the two live catalogue panels below it a navy outline that warms to turquoise on hover, and give all three buttons a navy border with alternate hover fills (turquoise↔pink, white→navy). Verified computed border/glow values identical to a test card at rest and hover, and at 1280/768/393px; 1,131 tests passed, changed-file lint clean, automatic build OK. Preview only; no database changes.
-
 
 - [x] Audit all 446 stored provider articles: 236 missing images, 11 logo images, 2 broken URLs; shared renderer supplies local topic illustrations, category guides now use live articles, hub shows actual check date. Six feeds verified current; Randox public index has no article links in retrieved HTML, LML says no articles found. 1,131 tests passed; changed-file lint, SEO and automatic build passed; phone/desktop images verified. Full lint has pre-existing errors; smoke runner browser executable missing. No database writes.
 
@@ -295,6 +323,7 @@ Part 5 (12/12/2026), after the owner switched off public sign-up and the GitHub 
 - [x] 06/11/2026 open items: acronym normaliser at render time (IgG etc.), font weights trimmed, article images to WebP + img dimensions, Cookiebot no-shift guard, comparison tray lazy + 16 unused packages removed, 44px touch targets in shared components, chat button hides on scroll-down (<640px), drawer scroll-position fix, deep scan reviewed, e2e 69/69 per project. Not published; no database changes.
 
 ## Part 11 (queued after part 10)
+
 - [x] Hero: still image only below md / reduced motion / Save-Data; update e2e
 - [x] Homepage fingerprick + clinic images 320/640 WebP; dedupe PSA and Goodbody widths
 - [x] 24px tap targets: guides breadcrumbs, cancer-screening-compare names, conditions "View tests"
@@ -303,6 +332,7 @@ Part 5 (12/12/2026), after the owner switched off public sign-up and the GitHub 
 - [x] Delete blog-aggregate.yml; update CLAUDE.md and EDGE_FUNCTIONS_OUTSIDE_REPO.md
 
 ## 6 December selected security findings
+
 - [x] Bind Apify imports to server-recorded provider runs; both handlers reject unbound datasets before fetch/write and accept simulated bound imports.
 - [x] Remove recovery IP addresses from diagnostic logs; all four simulated paths passed.
 - [x] Prepare docs/selected-security-review.sql for Claude; production read-only inspection confirms five database findings remain active until application and verification.
@@ -313,6 +343,7 @@ Part 5 (12/12/2026), after the owner switched off public sign-up and the GitHub 
 - [ ] Authenticated production success flows remain unverified without an approved real account/catalogue replay.
 
 ## Crux Control fixes, part 1 (14/12/2026)
+
 - [x] A1 CSP reports: URLs cut to scheme + host + path, emails redacted, 300-character cap, in the site route and the csp-report function source.
 - [ ] A1 follow-up: csp-report edge function not redeployed (no deploy instruction), so csp_reports still stores full URLs until it is.
 - [x] A2/A3 Category values must be a plain slug of at most 50 characters before any filter string is built; injection tests added.
@@ -328,6 +359,7 @@ Part 5 (12/12/2026), after the owner switched off public sign-up and the GitHub 
 - [ ] D12 to D16 not checked in a signed-in admin browser session; site not published.
 
 ## Crux Control fixes, part 2 (14/12/2026)
+
 - [x] A1 to A5 Lola: sitemap and product-page sync is the normal path, writes on (`LOLA_PAGE_SYNC_WRITES`), two-run delisting rule. Deployed. One authorised run: 95 seen, 8 updated, 87 unchanged, 9 pending deactivation.
 - [x] A1 follow-up: owner removed Lola from `mhc_prefetch_shopify_feeds()`; recorded in the part 3 parity file.
 - [ ] A4 follow-up: the 9 pending Lola rows are deactivated on the next run (06:08 UTC cron) if still gone. Confirm.
@@ -350,6 +382,7 @@ Part 5 (12/12/2026), after the owner switched off public sign-up and the GitHub 
 - [ ] Not checked in a signed-in admin browser session (no admin session available here); site not published.
 
 ## Crux Control fixes, part 3 (16/12/2026)
+
 - [x] 1 Alert routing offers the six types that are sent; new recipients get all six; stored types no longer offered are labelled and kept.
 - [x] 2 soc-cluster emails a new critical or high incident (soc_incident_opened); never on signal_added. Deployed with security-alert-notify.
 - [ ] 2 follow-up (owner, database): the soc_incidents_notify trigger still posts its own incident payload. The sender now ignores it, so the trigger can be dropped.
@@ -364,6 +397,7 @@ Part 5 (12/12/2026), after the owner switched off public sign-up and the GitHub 
 - [ ] Not checked in a signed-in admin browser session; site not published.
 
 ## Penetration test fixes (16/12/2026)
+
 - [x] Parity file supabase/migrations/20261216050000_catalogue_repair_and_dedupe_parity.sql written, not executed; cleanup review file marked applied. Correction: the Supabase GitHub integration applied this file to production at 12:24 UTC on 16/12/2026 when it reached main. Each statement in it was a no-op there, and production recorded version 20261216050000, so the file stays in supabase/migrations.
 - [x] 1 to 4 Edge functions: web-vitals limit, malformed JSON is 400, hourly email caps, complaint acknowledgement without the name. Deployed and checked.
 - [ ] 4 follow-up (owner): landing-signup is deployed outside the repository; its capped copy is in docs/edge-functions-outside-repo and needs an owner deploy.
@@ -384,31 +418,35 @@ Part 5 (12/12/2026), after the owner switched off public sign-up and the GitHub 
 - [ ] 3 sweep (owner decision): blood-test-analysis, sports-test-recommendations, test-recommendations, encrypt-sensitive-data, provider-scraper and ai-test-mapper answer 500 to malformed JSON, to signed-in callers only.
 
 ## Selected security fixes (17/12/2026)
+
 - [x] Newsletter signup uses insert-only duplicate handling, with no subscriber lookup or opt-out changes.
 - [x] Export downloads and completed manifests require a server proof bound to the job, owner, expiry and output; regression tests cover forged and altered exports.
 - [ ] Owner deployment: deploy newsletter-subscribe and fhir-export, then check live signup and signed export requests. No deployment or database change was made here.
 
 ## Homepage LCP preload filter (22/12/2026)
+
 - [x] Initial homepage script preloads reduced from 36 to 3 through TanStack's generated manifest; browser JavaScript and dynamic-import maps are unchanged.
 - [x] Three-run lab comparison at 1.6 Mbit/s, 150 ms latency and 4x CPU: median LCP 4.128 s to 2.220 s; hydration and catalogue interaction checks passed; 1,540 tests passed and the production build passed.
 - [ ] Owner publish and production measurement. The local wellness catalogue returned the same pre-existing unavailable response before and after, so its full rendering was not verified. Nothing was published.
 
-
-
 ## Homepage catalogue card consistency (23/12/2026)
+
 - [x] Reuse the weekly UniversalTestCard for the lower nine-provider grid; retain its distinct catalogue selection and existing detail modal.
 - [x] Desktop (1280px) and mobile (375px): all nine images are square and uncropped, borders and provider strips match the upper grid, and the existing detail modal opens and closes. All 1,540 unit tests passed; changed-file lint and platform build passed.
 - [x] Smoke suite attempted but could not launch its missing Node Playwright Chromium executable; Python Chromium checks above passed. No publishing or database changes.
 
 ## Price sync two-step sign-in (23/12/2026)
+
 - [x] Owner approved a one-off apply on 28/12/2026. Applied as migration `20261228064245`; live function body matches the reviewed draft exactly, grants unchanged. aal1 and missing-aal refusal cases added to `scripts/sql-tests/price-sync.test.sql`.
 
 ## Manual price sync page count (28/12/2026)
+
 - [x] Draft `docs/price-sync-feed-list-review-2026-12-28.sql` and `scripts/sql-tests/run-feed-list.sh` written. Nothing applied.
 - [x] Owner approved with corrections (Lola's mark, unreadable pages, pages still arriving). Committed as migration `20261228103300`.
 - [ ] Live check after the GitHub integration applies it: `docs/price-sync-feed-list-review-2026-12-28.md`.
 
 ## Preview copies calling live sync functions (28/12/2026)
+
 - [x] Cause confirmed; draft SQL, replay patch and throwaway-database test written. Nothing applied.
 - [x] Owner approved. Migration `20261228095038` and the replay adaptation committed; the pull request 100 copy was fixed by hand by the owner.
 - [x] Owner confirmed live has `20261228095038` (535 versions), with the function, grants and returned secret correct.

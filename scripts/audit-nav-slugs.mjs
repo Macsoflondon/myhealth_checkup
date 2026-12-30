@@ -28,7 +28,8 @@ const SITEMAP_PATH = "public/sitemap.xml";
 const COMPARE_SLUG_RE = /\/compare\?category=([a-z0-9-]+)/g;
 // Anchored to the path root: /provider/<id>/tests/<uuid> test detail URLs are
 // not category slugs and must not be audited as such.
-const TESTS_PATH_RE = /^(?:https?:\/\/[^/]+)?\/tests\/([a-z0-9-]+)\/?(?:[?#].*)?$/g;
+const TESTS_PATH_RE =
+  /^(?:https?:\/\/[^/]+)?\/tests\/([a-z0-9-]+)\/?(?:[?#].*)?$/g;
 
 // /tests/<slug> pages with their own route file (e.g. tests.cancer.tsx) are
 // canonical pages in their own right; the DB slug redirect only applies to the

@@ -19,87 +19,89 @@ const MAX_ROWS_PER_REQUEST = 20;
 
 Deno.serve(
   withInvocationLog("csp-report", async (req) => {
-  if (req.method === "OPTIONS")
-    return new Response("ok", { headers: corsHeaders });
-  if (req.method !== "POST") {
-    return new Response(null, { status: 405, headers: corsHeaders });
-  }
-
-  try {
-    const ct = (req.headers.get("content-type") ?? "").toLowerCase();
-    if (
-      !ct.includes("csp-report") &&
-      !ct.includes("reports+json") &&
-      !ct.includes("application/json")
-    ) {
-      return new Response(null, { status: 415, headers: corsHeaders });
+    if (req.method === "OPTIONS")
+      return new Response("ok", { headers: corsHeaders });
+    if (req.method !== "POST") {
+      return new Response(null, { status: 405, headers: corsHeaders });
     }
 
-    const raw = await req.text();
-    if (raw.length > MAX_BODY_BYTES) {
-      return new Response(null, { status: 413, headers: corsHeaders });
-    }
-
-    let parsed: unknown;
     try {
-      parsed = JSON.parse(raw);
+      const ct = (req.headers.get("content-type") ?? "").toLowerCase();
+      if (
+        !ct.includes("csp-report") &&
+        !ct.includes("reports+json") &&
+        !ct.includes("application/json")
+      ) {
+        return new Response(null, { status: 415, headers: corsHeaders });
+      }
+
+      const raw = await req.text();
+      if (raw.length > MAX_BODY_BYTES) {
+        return new Response(null, { status: 413, headers: corsHeaders });
+      }
+
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        return new Response(null, { status: 400, headers: corsHeaders });
+      }
+
+      const supabase = createClient(
+        Deno.env.get("SUPABASE_URL")!,
+        Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+      );
+
+      const ip = trustedClientIp(req.headers) ?? "unknown";
+
+      const windowStart = new Date(Date.now() - 60 * 60_000).toISOString();
+      const { count } = await supabase
+        .from("api_rate_limits")
+        .select("id", { count: "exact", head: true })
+        .eq("client_key", `csp:${ip}`)
+        .eq("endpoint", "csp-report")
+        .gte("window_start", windowStart);
+      if ((count ?? 0) >= MAX_REPORTS_PER_HOUR) {
+        return new Response(null, { status: 429, headers: corsHeaders });
+      }
+
+      await supabase.from("api_rate_limits").insert({
+        client_key: `csp:${ip}`,
+        endpoint: "csp-report",
+        window_start: new Date().toISOString(),
+      });
+
+      // Persist to csp_reports (admin-readable, service-role writable), one
+      // row per violation. Legacy report-uri posts one {"csp-report": {...}}
+      // object with kebab-case keys; the Reporting API (report-to, used by
+      // Chromium) posts an array of {type, body: {...}} with camelCase keys.
+      // Both are normalised so SOC Watch and soc-cluster, which read
+      // violated_directive / blocked_uri / document_uri, see every browser.
+      // Report bodies are caller-supplied, so only the reduced fields are
+      // stored: URLs as scheme + host + path, emails redacted, 300 characters
+      // each. The raw report is never written.
+      const rows = summariseCspReports(parsed, MAX_ROWS_PER_REQUEST).map(
+        (r) => ({
+          ip_address: ip,
+          user_agent: req.headers.get("user-agent")?.slice(0, 512) ?? null,
+          report: {
+            "violated-directive": r.directive,
+            "blocked-uri": r.blockedUri,
+            "document-uri": r.documentUri,
+            disposition: r.disposition,
+          },
+          document_uri: r.documentUri,
+          violated_directive: r.directive,
+          blocked_uri: r.blockedUri,
+        }),
+      );
+      if (rows.length > 0) {
+        await supabase.from("csp_reports").insert(rows);
+      }
+
+      return new Response(null, { status: 204, headers: corsHeaders });
     } catch {
-      return new Response(null, { status: 400, headers: corsHeaders });
+      return new Response(null, { status: 500, headers: corsHeaders });
     }
-
-    const supabase = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-    );
-
-    const ip = trustedClientIp(req.headers) ?? "unknown";
-
-    const windowStart = new Date(Date.now() - 60 * 60_000).toISOString();
-    const { count } = await supabase
-      .from("api_rate_limits")
-      .select("id", { count: "exact", head: true })
-      .eq("client_key", `csp:${ip}`)
-      .eq("endpoint", "csp-report")
-      .gte("window_start", windowStart);
-    if ((count ?? 0) >= MAX_REPORTS_PER_HOUR) {
-      return new Response(null, { status: 429, headers: corsHeaders });
-    }
-
-    await supabase.from("api_rate_limits").insert({
-      client_key: `csp:${ip}`,
-      endpoint: "csp-report",
-      window_start: new Date().toISOString(),
-    });
-
-    // Persist to csp_reports (admin-readable, service-role writable), one
-    // row per violation. Legacy report-uri posts one {"csp-report": {...}}
-    // object with kebab-case keys; the Reporting API (report-to, used by
-    // Chromium) posts an array of {type, body: {...}} with camelCase keys.
-    // Both are normalised so SOC Watch and soc-cluster, which read
-    // violated_directive / blocked_uri / document_uri, see every browser.
-    // Report bodies are caller-supplied, so only the reduced fields are
-    // stored: URLs as scheme + host + path, emails redacted, 300 characters
-    // each. The raw report is never written.
-    const rows = summariseCspReports(parsed, MAX_ROWS_PER_REQUEST).map((r) => ({
-      ip_address: ip,
-      user_agent: req.headers.get("user-agent")?.slice(0, 512) ?? null,
-      report: {
-        "violated-directive": r.directive,
-        "blocked-uri": r.blockedUri,
-        "document-uri": r.documentUri,
-        disposition: r.disposition,
-      },
-      document_uri: r.documentUri,
-      violated_directive: r.directive,
-      blocked_uri: r.blockedUri,
-    }));
-    if (rows.length > 0) {
-      await supabase.from("csp_reports").insert(rows);
-    }
-
-    return new Response(null, { status: 204, headers: corsHeaders });
-  } catch {
-    return new Response(null, { status: 500, headers: corsHeaders });
-  }
   }),
 );

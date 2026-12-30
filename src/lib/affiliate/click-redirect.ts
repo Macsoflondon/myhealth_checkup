@@ -43,7 +43,11 @@ export function trackedClickHref(
   placement: AffiliatePlacement,
   sourcePage: string,
 ): string {
-  const q = new URLSearchParams({ test: testId, pl: placement, src: sourcePage });
+  const q = new URLSearchParams({
+    test: testId,
+    pl: placement,
+    src: sourcePage,
+  });
   return `${AFFILIATE_CLICK_ENDPOINT}?${q.toString()}`;
 }
 

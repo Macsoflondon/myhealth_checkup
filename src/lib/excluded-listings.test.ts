@@ -3,9 +3,13 @@ import { isExcludedListing } from "@/lib/excluded-listings";
 
 describe("isExcludedListing", () => {
   it("hides Goodbody's Blood Draw Appointment", () => {
-    expect(isExcludedListing("goodbody-clinic", "Blood Draw Appointment")).toBe(true);
+    expect(isExcludedListing("goodbody-clinic", "Blood Draw Appointment")).toBe(
+      true,
+    );
   });
   it("keeps real Goodbody tests", () => {
-    expect(isExcludedListing("goodbody-clinic", "Testosterone Blood Test")).toBe(false);
+    expect(
+      isExcludedListing("goodbody-clinic", "Testosterone Blood Test"),
+    ).toBe(false);
   });
 });

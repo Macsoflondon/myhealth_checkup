@@ -1,4 +1,7 @@
-import { assertEquals, assertRejects } from "https://deno.land/std@0.224.0/assert/mod.ts";
+import {
+  assertEquals,
+  assertRejects,
+} from "https://deno.land/std@0.224.0/assert/mod.ts";
 import {
   GLOBAL_CLIENT_KEY,
   hmacHex,
@@ -8,9 +11,16 @@ import {
   UNKNOWN_CLIENT_KEY,
   type RateLimitClient,
 } from "./rate-limit.ts";
-import { INVALID_JSON_MESSAGE, invalidJsonResponse, readJsonBody } from "./request-body.ts";
+import {
+  INVALID_JSON_MESSAGE,
+  invalidJsonResponse,
+  readJsonBody,
+} from "./request-body.ts";
 
-function client(result: { data: unknown; error: unknown }, calls: unknown[] = []): RateLimitClient {
+function client(
+  result: { data: unknown; error: unknown },
+  calls: unknown[] = [],
+): RateLimitClient {
   return {
     rpc: (name, args) => {
       calls.push({ name, args });
@@ -37,43 +47,102 @@ Deno.test("ipRateKey refuses to hash without a secret", async () => {
   await assertRejects(() => ipRateKey(headers, undefined));
 });
 
-Deno.test("rateLimitHit passes the limit to rate_limit_hit and reads its answer", async () => {
-  const calls: unknown[] = [];
-  assertEquals(await rateLimitHit(client({ data: true, error: null }, calls), "web-vitals", "k", 30), true);
-  assertEquals(calls, [
-    {
-      name: "rate_limit_hit",
-      args: { p_endpoint: "web-vitals", p_client_key: "k", p_limit: 30, p_window_seconds: 60 },
-    },
-  ]);
-  assertEquals(await rateLimitHit(client({ data: false, error: null }), "web-vitals", "k", 30), false);
-  await assertRejects(() => rateLimitHit(client({ data: null, error: { code: "x" } }), "web-vitals", "k", 30));
-});
-
-Deno.test("outboundEmailAllowed uses one hourly key for everyone and fails closed", async () => {
-  const calls: unknown[] = [];
-  assertEquals(await outboundEmailAllowed(client({ data: true, error: null }, calls), "newsletter-subscribe", 60), true);
-  assertEquals(calls, [
-    {
-      name: "rate_limit_hit",
-      args: {
-        p_endpoint: "newsletter-subscribe-email-global",
-        p_client_key: GLOBAL_CLIENT_KEY,
-        p_limit: 60,
-        p_window_seconds: 3600,
+Deno.test(
+  "rateLimitHit passes the limit to rate_limit_hit and reads its answer",
+  async () => {
+    const calls: unknown[] = [];
+    assertEquals(
+      await rateLimitHit(
+        client({ data: true, error: null }, calls),
+        "web-vitals",
+        "k",
+        30,
+      ),
+      true,
+    );
+    assertEquals(calls, [
+      {
+        name: "rate_limit_hit",
+        args: {
+          p_endpoint: "web-vitals",
+          p_client_key: "k",
+          p_limit: 30,
+          p_window_seconds: 60,
+        },
       },
-    },
-  ]);
-  assertEquals(await outboundEmailAllowed(client({ data: false, error: null }), "submit-complaint", 30), false);
-  assertEquals(await outboundEmailAllowed(client({ data: null, error: { code: "x" } }), "submit-complaint", 30), false);
-});
+    ]);
+    assertEquals(
+      await rateLimitHit(
+        client({ data: false, error: null }),
+        "web-vitals",
+        "k",
+        30,
+      ),
+      false,
+    );
+    await assertRejects(() =>
+      rateLimitHit(
+        client({ data: null, error: { code: "x" } }),
+        "web-vitals",
+        "k",
+        30,
+      ),
+    );
+  },
+);
+
+Deno.test(
+  "outboundEmailAllowed uses one hourly key for everyone and fails closed",
+  async () => {
+    const calls: unknown[] = [];
+    assertEquals(
+      await outboundEmailAllowed(
+        client({ data: true, error: null }, calls),
+        "newsletter-subscribe",
+        60,
+      ),
+      true,
+    );
+    assertEquals(calls, [
+      {
+        name: "rate_limit_hit",
+        args: {
+          p_endpoint: "newsletter-subscribe-email-global",
+          p_client_key: GLOBAL_CLIENT_KEY,
+          p_limit: 60,
+          p_window_seconds: 3600,
+        },
+      },
+    ]);
+    assertEquals(
+      await outboundEmailAllowed(
+        client({ data: false, error: null }),
+        "submit-complaint",
+        30,
+      ),
+      false,
+    );
+    assertEquals(
+      await outboundEmailAllowed(
+        client({ data: null, error: { code: "x" } }),
+        "submit-complaint",
+        30,
+      ),
+      false,
+    );
+  },
+);
 
 Deno.test("readJsonBody never throws on a malformed body", async () => {
-  const bad = await readJsonBody(new Request("http://x", { method: "POST", body: "{not json" }));
+  const bad = await readJsonBody(
+    new Request("http://x", { method: "POST", body: "{not json" }),
+  );
   assertEquals(bad.ok, false);
   const empty = await readJsonBody(new Request("http://x", { method: "POST" }));
   assertEquals(empty.ok, false);
-  const good = await readJsonBody(new Request("http://x", { method: "POST", body: '{"a":1}' }));
+  const good = await readJsonBody(
+    new Request("http://x", { method: "POST", body: '{"a":1}' }),
+  );
   assertEquals(good, { ok: true, value: { a: 1 } });
 });
 

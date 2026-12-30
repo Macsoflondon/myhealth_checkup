@@ -61,9 +61,15 @@ export const primaryNavigationItems: PrimaryNavItem[] = [
         name: "Female fertility tests",
         path: "/tests/womens-health?subcategory=fertility",
       },
-      { name: "Menopause tests", path: "/tests/womens-health?subcategory=menopause" },
+      {
+        name: "Menopause tests",
+        path: "/tests/womens-health?subcategory=menopause",
+      },
       { name: "PCOS tests", path: "/tests/womens-health?subcategory=pcos" },
-      { name: "Thyroid tests", path: "/tests/womens-health?subcategory=thyroid" },
+      {
+        name: "Thyroid tests",
+        path: "/tests/womens-health?subcategory=thyroid",
+      },
       { name: "View all women's tests", path: "/tests/womens-health" },
     ],
   },
@@ -74,7 +80,10 @@ export const primaryNavigationItems: PrimaryNavItem[] = [
     megaMenu: true,
     dropdownItems: [
       { name: "Men's health checks", path: "/tests/mens-health" },
-      { name: "Male hormone tests", path: "/tests/mens-health?subcategory=hormones" },
+      {
+        name: "Male hormone tests",
+        path: "/tests/mens-health?subcategory=hormones",
+      },
       {
         name: "Male fertility tests",
         path: "/tests/mens-health?subcategory=fertility",
@@ -83,7 +92,10 @@ export const primaryNavigationItems: PrimaryNavItem[] = [
         name: "Testosterone tests",
         path: "/tests/mens-health?subcategory=testosterone",
       },
-      { name: "Prostate tests", path: "/tests/mens-health?subcategory=prostate" },
+      {
+        name: "Prostate tests",
+        path: "/tests/mens-health?subcategory=prostate",
+      },
       { name: "View all men's tests", path: "/tests/mens-health" },
     ],
   },
@@ -106,9 +118,18 @@ export const primaryNavigationItems: PrimaryNavItem[] = [
         name: "Energy & fatigue tests",
         path: "/sports-performance?subcategory=energy",
       },
-      { name: "Running tests", path: "/sports-performance?subcategory=running" },
-      { name: "Cycling tests", path: "/sports-performance?subcategory=cycling" },
-      { name: "Triathlon tests", path: "/sports-performance?subcategory=triathlon" },
+      {
+        name: "Running tests",
+        path: "/sports-performance?subcategory=running",
+      },
+      {
+        name: "Cycling tests",
+        path: "/sports-performance?subcategory=cycling",
+      },
+      {
+        name: "Triathlon tests",
+        path: "/sports-performance?subcategory=triathlon",
+      },
       {
         name: "Strength & weightlifting tests",
         path: "/sports-performance?subcategory=strength",
@@ -173,8 +194,14 @@ export const primaryNavigationItems: PrimaryNavItem[] = [
     megaMenu: true,
     dropdownItems: [
       { name: "All at-home tests", path: "/at-home-tests" },
-      { name: "Women's health at-home test kits", path: "/at-home-tests?subcategory=womens" },
-      { name: "Men's health at-home test kits", path: "/at-home-tests?subcategory=mens" },
+      {
+        name: "Women's health at-home test kits",
+        path: "/at-home-tests?subcategory=womens",
+      },
+      {
+        name: "Men's health at-home test kits",
+        path: "/at-home-tests?subcategory=mens",
+      },
       {
         name: "General health at-home test kits",
         path: "/at-home-tests?subcategory=general",

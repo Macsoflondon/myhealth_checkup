@@ -8,13 +8,16 @@ const post = (body: unknown) =>
     body: JSON.stringify(body),
   });
 
-Deno.test("retired throttle answers 410 and reveals no attempt state", async () => {
-  for (const outcome of ["check", "failure"]) {
-    const res = await handler(post({ email: "reader@example.com", outcome }));
-    assertEquals(res.status, 410);
-    assertEquals(await res.json(), { error: "Gone" });
-  }
-});
+Deno.test(
+  "retired throttle answers 410 and reveals no attempt state",
+  async () => {
+    for (const outcome of ["check", "failure"]) {
+      const res = await handler(post({ email: "reader@example.com", outcome }));
+      assertEquals(res.status, 410);
+      assertEquals(await res.json(), { error: "Gone" });
+    }
+  },
+);
 
 Deno.test("retired throttle answers 410 to any method", async () => {
   const res = await handler(

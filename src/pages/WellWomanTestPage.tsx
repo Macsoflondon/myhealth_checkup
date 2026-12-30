@@ -9,8 +9,7 @@ const WellWomanTestPage = () => {
       "Comprehensive female health screening including hormone analysis, fertility markers, general health indicators and nutritional status tailored specifically for women.",
     category: "Women's Health",
     breadcrumbTitle: "Well Woman Test",
-    metaTitle:
-      "Well woman blood test: compare UK providers | myhealth checkup",
+    metaTitle: "Well woman blood test: compare UK providers | myhealth checkup",
     metaDescription:
       "Compare Well Woman Tests from top UK providers. Comprehensive female health screening including hormones, fertility, and general health markers.",
 

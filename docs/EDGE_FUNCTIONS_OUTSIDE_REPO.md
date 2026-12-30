@@ -6,13 +6,13 @@ Inventory supplied by the site owner on 22/11/2026. Absence from this repository
 
 Inventory reconciled with owner-supplied deployment evidence on 27/11/2026. These five functions are deployed straight from the Supabase dashboard or CLI, not from this repository, so a push to `main` does not redeploy them. Their source is kept as reference copies under `docs/edge-functions-outside-repo/`, byte for byte as deployed. ESLint ignores that folder so the copies stay identical to what runs.
 
-| Function | Purpose | Invocation | Authentication | Deployed version | Last deployed |
-| --- | --- | --- | --- | --- | --- |
-| `blog-aggregate` | Reads provider blog feeds and upserts `provider_blog_posts` | Daily pg_cron job `aggregate-provider-blogs` | Service-role credential, checked in code | 12 | 27/11/2026 03:03 UTC |
-| `provider-test-image-sync` | Copies provider product images into the `provider-test-images` bucket and links them on `provider_tests` (modes `pair`, `rehost`, `og`) | Manual | `x-mhc-sync-secret` header against Vault `mhc_sync_secret`, through `_shared/mhc-auth.ts` | 8 | 27/11/2026 21:01 UTC |
-| `landing-signup` | Public signup form and confirmation email; writes `landing_signups` | Public form | Anonymous; `verify_jwt = false`; per-address rate limit | 7 | 17/12/2026 |
-| `mhc-edge-sync` | Refreshes exact EDGE product prices through shared provider upsert; confirms 404/410 before deactivation and logs `scrape_runs` | Six-hourly pg_cron `mhc-edge` (minute 32) and admin manual price-sync queue | `verify_jwt = false`; `x-mhc-sync-secret` checked against Vault by `_shared/mhc-auth.ts` | 1 | 27/11/2026 (owner deployed; success at 21:36 UTC) |
-| `mhc-biomarker-extract` | Biomarker extraction helper | Manual | Service-role bearer | 16 | 15/08/2026 |
+| Function                   | Purpose                                                                                                                                 | Invocation                                                                  | Authentication                                                                            | Deployed version | Last deployed                                     |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ---------------- | ------------------------------------------------- |
+| `blog-aggregate`           | Reads provider blog feeds and upserts `provider_blog_posts`                                                                             | Daily pg_cron job `aggregate-provider-blogs`                                | Service-role credential, checked in code                                                  | 12               | 27/11/2026 03:03 UTC                              |
+| `provider-test-image-sync` | Copies provider product images into the `provider-test-images` bucket and links them on `provider_tests` (modes `pair`, `rehost`, `og`) | Manual                                                                      | `x-mhc-sync-secret` header against Vault `mhc_sync_secret`, through `_shared/mhc-auth.ts` | 8                | 27/11/2026 21:01 UTC                              |
+| `landing-signup`           | Public signup form and confirmation email; writes `landing_signups`                                                                     | Public form                                                                 | Anonymous; `verify_jwt = false`; per-address rate limit                                   | 7                | 17/12/2026                                        |
+| `mhc-edge-sync`            | Refreshes exact EDGE product prices through shared provider upsert; confirms 404/410 before deactivation and logs `scrape_runs`         | Six-hourly pg_cron `mhc-edge` (minute 32) and admin manual price-sync queue | `verify_jwt = false`; `x-mhc-sync-secret` checked against Vault by `_shared/mhc-auth.ts`  | 1                | 27/11/2026 (owner deployed; success at 21:36 UTC) |
+| `mhc-biomarker-extract`    | Biomarker extraction helper                                                                                                             | Manual                                                                      | Service-role bearer                                                                       | 16               | 15/08/2026                                        |
 
 Reference copies (MD5 of `index.ts`):
 
@@ -76,6 +76,7 @@ The owner listed these for deletion from the Supabase dashboard's **Edge Functio
 - `thriva-scraper`
 - `mhc-thriva-scrape`
 - `generate-test-descriptions`
+
 ### Changes on 16/12/2026 (penetration test)
 
 - `landing-signup`: the reference copy now caps confirmation emails at 60 an hour across all callers through `_shared/rate-limit.ts` (`outboundEmailAllowed`, counter `landing-signup-email-global` in `public.rate_limit_hit`). Above the cap the signup is still stored, the email is skipped and a warning is logged. The function has no folder under `supabase/functions`, so it cannot be deployed from the repository; it was deployed by the owner as version 7 on 17/12/2026 together with `_shared/rate-limit.ts` and `_shared/client-ip.ts`.

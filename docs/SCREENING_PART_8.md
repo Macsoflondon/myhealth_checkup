@@ -25,15 +25,15 @@
 - Scheduled-path request **77191** returned **202**, `timed_out: false`, in **701ms** according to live edge logs.
 - Run **815ad1e4-758f-41b3-8e5e-8225492ccf61** started **22/11/2026 07:12:35.851 UTC** and finalised **07:18:06.101 UTC**, approximately **330.25 seconds** later.
 
-| Outcome | Count |
-| --- | ---: |
-| Discovered active URLs | 748 |
-| Checked | 728 |
-| OK | 301 |
-| Broken | 0 |
-| Rate-limited | 427 |
-| Not reached | 20 |
-| Final status | partial |
+| Outcome                |   Count |
+| ---------------------- | ------: |
+| Discovered active URLs |     748 |
+| Checked                |     728 |
+| OK                     |     301 |
+| Broken                 |       0 |
+| Rate-limited           |     427 |
+| Not reached            |      20 |
+| Final status           | partial |
 
 Counts reconcile: **728 = 301 + 0 + 427**; **748 = 728 + 20**. The log has a completion timestamp and no internal persistence/discovery errors. Lola reached 84 links; its remaining 20 were left untouched by the time-budget cutoff.
 

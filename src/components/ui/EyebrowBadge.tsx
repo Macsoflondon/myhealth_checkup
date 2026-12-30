@@ -99,7 +99,10 @@ export const EyebrowBadge = React.forwardRef<HTMLElement, EyebrowBadgeProps>(
       >
         <span
           aria-hidden="true"
-          className={cn("h-px shrink-0 bg-brand-pink max-[400px]:hidden", s.rule)}
+          className={cn(
+            "h-px shrink-0 bg-brand-pink max-[400px]:hidden",
+            s.rule,
+          )}
         />
         <span
           className={cn(
@@ -113,7 +116,10 @@ export const EyebrowBadge = React.forwardRef<HTMLElement, EyebrowBadgeProps>(
         </span>
         <span
           aria-hidden="true"
-          className={cn("h-px shrink-0 bg-brand-pink max-[400px]:hidden", s.rule)}
+          className={cn(
+            "h-px shrink-0 bg-brand-pink max-[400px]:hidden",
+            s.rule,
+          )}
         />
       </Tag>
     );

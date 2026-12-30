@@ -236,7 +236,9 @@ export const MoreDropdownMenu: React.FC<MoreDropdownMenuProps> = ({
                                   className="w-1.5 h-1.5 rounded-full shrink-0"
                                   style={{ background: color }}
                                 />
-                                <span className="truncate">{displayLabel(sub.name)}</span>
+                                <span className="truncate">
+                                  {displayLabel(sub.name)}
+                                </span>
                               </a>
                             </li>
                           ))}

@@ -6,12 +6,12 @@ Not published. No database change was made. The SQL at the end is optional and n
 
 Measured from a London-side client against `https://myhealthcheckup.co.uk` on 20/12/2026 (04:22 to 04:58 UTC). `PUT /` is answered by the server before any page is rendered, so it shows the cost of starting the server and loading the app without rendering or reading the catalogue.
 
-| State | `PUT /` (start and app load, no render) | First `GET /` | Next `GET /` |
-|---|---|---|---|
-| Warm | 0.04 s | 0.39 s | 0.67 to 0.77 s |
-| Idle 5 minutes | 0.45 s | 1.84 s | 1.00 to 1.05 s |
-| Idle 10 minutes | 0.89 s | 1.31 s | 0.67 to 1.43 s |
-| Idle 20 minutes | 0.29 s | 1.24 s | 0.70 to 1.15 s |
+| State           | `PUT /` (start and app load, no render) | First `GET /` | Next `GET /`   |
+| --------------- | --------------------------------------- | ------------- | -------------- |
+| Warm            | 0.04 s                                  | 0.39 s        | 0.67 to 0.77 s |
+| Idle 5 minutes  | 0.45 s                                  | 1.84 s        | 1.00 to 1.05 s |
+| Idle 10 minutes | 0.89 s                                  | 1.31 s        | 0.67 to 1.43 s |
+| Idle 20 minutes | 0.29 s                                  | 1.24 s        | 0.70 to 1.15 s |
 
 - Database reads are not slow: each home page catalogue read answered in 0.05 to 0.08 s from here, including a new TLS connection (0.02 to 0.03 s). The home page makes about 12 reads in three rounds.
 - Starting an idle server and loading the app costs 0.3 to 0.9 s before any rendering.
@@ -86,12 +86,12 @@ Real visitors, 15 to 22 Dec, home page: LCP p75 7.7 s (41 readings), FCP p75 7.5
 
 Three fresh local production visits per build, 1280 x 1800, 1.6 Mbit/s download, 150 ms latency and 4x CPU throttling:
 
-| Median | Baseline | Filtered | Change |
-|---|---:|---:|---:|
-| LCP | 4,128 ms | 2,220 ms | 1,908 ms faster (46%) |
-| DOM Content Loaded | 2,365 ms | 2,480 ms | 115 ms slower |
-| Load | 4,506 ms | 4,163 ms | 344 ms faster |
-| Scripts finished by LCP | 36 | 2 | 34 fewer |
-| Encoded resource bytes finished by LCP | 520,319 | 153,463 | 70% fewer |
+| Median                                 | Baseline | Filtered |                Change |
+| -------------------------------------- | -------: | -------: | --------------------: |
+| LCP                                    | 4,128 ms | 2,220 ms | 1,908 ms faster (46%) |
+| DOM Content Loaded                     | 2,365 ms | 2,480 ms |         115 ms slower |
+| Load                                   | 4,506 ms | 4,163 ms |         344 ms faster |
+| Scripts finished by LCP                |       36 |        2 |              34 fewer |
+| Encoded resource bytes finished by LCP |  520,319 |  153,463 |             70% fewer |
 
 LCP ranges were 4,008 to 4,244 ms before and 2,136 to 2,228 ms after. The largest paint remained the 40 KB hero AVIF. Every run passed a keyboard pause/play hydration check with no page errors or CSP errors. `/tests/cancer` rendered and its sort control worked after the same manifest filter. `/wellness` returned the existing catalogue-unavailable 500 response on both baseline and filtered local builds, so its full catalogue rendering was not verified here. `/control` retained `private, no-store` and its security headers. Nothing was published; production LCP still needs the owner's after-publish measurement.
