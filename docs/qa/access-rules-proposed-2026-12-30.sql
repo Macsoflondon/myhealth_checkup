@@ -12,12 +12,10 @@
 -- Part 1. The two logs become append-only for a signed-in session.
 -- (Finding cc-security-7.)
 --
--- Today the policy "admin_admin_log" covers every command, and the role
--- authenticated holds UPDATE and DELETE on admin_activity_log and
--- edge_function_logs. An admin session can therefore rewrite or delete the
--- trail that Audit console and Change log show, and can add a row that names
--- another admin. No row has been changed or deleted so far (0 updates, 0
--- deletes in the table statistics on 30/12/2026).
+-- A log is only evidence if nobody can change it afterwards. Today a
+-- signed-in admin holds more than read and add on these two tables. No row
+-- has been changed or deleted so far (0 updates, 0 deletes in the table
+-- statistics on 30/12/2026).
 --
 -- After this: a signed-in admin can read both logs and add a row to
 -- admin_activity_log, and that row always names the admin who added it.
@@ -123,12 +121,10 @@ grant execute on function public.log_data_access_with_reason(text, uuid, text, t
 -- Part 4. A signed-in session can no longer read backup-code hashes.
 -- (Finding cc-security-11, first step.)
 --
--- The hash is an unsalted SHA-256 of a ten-character code. A session at the
--- password step can read it and work the code out offline. No backup code
--- exists today. After this a session can still see that its codes exist and
--- which are used, and cannot read the hash. The two further steps (a salted
--- hash, and an attempt limit and a kept record in mfa-recovery) are code
--- changes and are listed in the audit ledger.
+-- The browser needs to know that codes exist and which are used. It has no
+-- need of the hash, so the hash stops being readable. No backup code exists
+-- today. Two further steps are code changes and are in the owner's copy of
+-- the audit ledger.
 -- ---------------------------------------------------------------------------
 revoke select on public.mfa_backup_codes from authenticated;
 grant select (id, user_id, used_at, created_at) on public.mfa_backup_codes to authenticated;
