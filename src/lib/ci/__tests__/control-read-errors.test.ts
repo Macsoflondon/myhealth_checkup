@@ -25,6 +25,9 @@ const FILES = [
   ...["runLog", "securityScans", "socIncidents", "socWatch"].map(
     (name) => `src/api/supabase/${name}.api.ts`,
   ),
+  ...["affiliate", "categoryRules"].map(
+    (name) => `src/api/supabase/${name}.api.ts`,
+  ),
   ...[
     "src/components/control",
     "src/components/admin",
@@ -121,5 +124,24 @@ describe("Crux Control reads", () => {
 
   it.each(FILES)("%s looks at every error", (file) => {
     expect(ignoredErrors(readFileSync(file, "utf8"))).toEqual([]);
+  });
+
+  it("puts a failed read in an admin's words, never the database's raw text", () => {
+    // toReadError() names an expired sign-in, a refused read and an update
+    // that is still being applied. Only a write keeps the database's own
+    // sentence, which says why it was refused: these are the writes.
+    const WRITES: Record<string, number> = {
+      "src/api/supabase/priceSync.api.ts": 1, // requestPriceSync
+      "src/api/supabase/affiliate.api.ts": 1, // importAffiliateConversions
+      "src/api/supabase/os.api.ts": 2, // savePluginSettings, setPluginSecret
+    };
+    const raw = /new Error\(\s*\w*[eE]rror\.message\s*\)/g;
+    const found = FILES.filter((file) => file.startsWith("src/api/supabase/"))
+      .map((file) => [
+        file,
+        (readFileSync(file, "utf8").match(raw) ?? []).length,
+      ])
+      .filter(([file, count]) => count !== (WRITES[file as string] ?? 0));
+    expect(found).toEqual([]);
   });
 });

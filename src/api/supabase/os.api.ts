@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import { toReadError } from "@/lib/admin/read-error";
 import { edgeInvoke } from "@/lib/edgeInvoke";
 import type { OsRange } from "@/lib/os/range";
 import type {
@@ -23,9 +24,16 @@ const db = supabase as unknown as SupabaseClient;
 
 const FUNCTION = "os-plugins";
 
-async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T> {
+async function rpc<T>(
+  name: string,
+  args: Record<string, unknown>,
+  kind: "read" | "write" = "read",
+): Promise<T> {
   const { data, error } = await db.rpc(name, args);
-  if (error) throw new Error(error.message);
+  // A read's failure is put in an admin's words. A write keeps the
+  // database's own sentence, which says why it was refused.
+  if (error)
+    throw kind === "read" ? toReadError(error) : new Error(error.message);
   return data as T;
 }
 
@@ -56,7 +64,7 @@ export async function fetchPluginSnapshots(): Promise<PluginSnapshotRow[]> {
     .select(
       "plugin_id, dataset, payload, period_start, period_end, fetched_at",
     );
-  if (error) throw new Error(error.message);
+  if (error) throw toReadError(error);
   return (data ?? []) as PluginSnapshotRow[];
 }
 
@@ -64,7 +72,7 @@ export async function fetchPluginSettings(): Promise<PluginSettingsRow[]> {
   const { data, error } = await db
     .from("os_plugin_settings")
     .select("plugin_id, enabled, config, updated_at, updated_by");
-  if (error) throw new Error(error.message);
+  if (error) throw toReadError(error);
   return (data ?? []) as PluginSettingsRow[];
 }
 
@@ -87,7 +95,7 @@ export async function fetchSyncLog(limit = 50): Promise<PluginSyncLogRow[]> {
     )
     .order("started_at", { ascending: false })
     .limit(limit);
-  if (error) throw new Error(error.message);
+  if (error) throw toReadError(error);
   return (data ?? []) as PluginSyncLogRow[];
 }
 
@@ -101,11 +109,11 @@ export async function setPluginSecret(
   key: string,
   value: string,
 ): Promise<void> {
-  await rpc<null>("os_set_plugin_secret", {
-    p_plugin: scope,
-    p_key: key,
-    p_value: value,
-  });
+  await rpc<null>(
+    "os_set_plugin_secret",
+    { p_plugin: scope, p_key: key, p_value: value },
+    "write",
+  );
 }
 
 function invoke<T>(body: Record<string, unknown>): Promise<T> {

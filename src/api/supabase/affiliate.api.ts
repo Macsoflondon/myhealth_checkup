@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import { toReadError } from "@/lib/admin/read-error";
 import type { ConversionRow } from "@/lib/affiliate/parse-conversions-csv";
 
 // The affiliate tables are not in the generated types until the migration
@@ -48,7 +49,7 @@ export async function fetchAffiliatePerformance(
     p_to: to.toISOString(),
     p_provider: providerId,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw toReadError(error);
   return data as AffiliatePerformance;
 }
 
