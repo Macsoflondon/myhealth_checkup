@@ -24,6 +24,7 @@ describe("summarisePageReads", () => {
     const reads = summarisePageReads([
       run({
         part: 2,
+        batch_index: 1,
         status: "partial",
         pages_unread: 2,
         problem_count: 2,
@@ -55,6 +56,27 @@ describe("summarisePageReads", () => {
       url: "https://example.com/a",
       test: "TORCH",
     });
+  });
+
+  it("reads one Lola run, because every run reads every page", () => {
+    // part is the quarter of the biomarker lists a run compared, not its pages.
+    const lola = { provider_id: "lola-health", pages_read: 95 };
+    const { providers, problems } = summarisePageReads([
+      run({ ...lola, part: 4, started_at: "2026-12-29T18:08:00Z" }),
+      run({
+        ...lola,
+        part: 3,
+        started_at: "2026-12-29T15:40:00Z",
+        pages_read: 94,
+        pages_unread: 1,
+        problem_count: 1,
+        errors: [{ message: "the page did not answer" }],
+      }),
+    ]);
+    expect(providers).toEqual([
+      { providerId: "lola-health", read: 95, gone: 0, unread: 0, problems: 0 },
+    ]);
+    expect(problems).toEqual([]);
   });
 
   it("shows a sync that recorded no pages as not known", () => {

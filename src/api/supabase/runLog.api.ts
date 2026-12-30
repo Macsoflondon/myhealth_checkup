@@ -35,7 +35,7 @@ export async function fetchPriceSyncRuns(limit = 20): Promise<PriceSyncRun[]> {
   return data ?? [];
 }
 
-/** Every part of every provider runs at least four times in a day. */
+/** A day holds at least two runs of every slice of a provider's pages. */
 export async function fetchPageReads(
   now: number = Date.now(),
 ): Promise<PageReads> {
