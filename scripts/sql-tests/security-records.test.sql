@@ -1,0 +1,149 @@
+-- Scenario checks for migrations 20261231110000 to 20261231111000.
+-- Run through run-security-records.sh only. Never load into a real project.
+-- Everything happens in one transaction that is rolled back at the end.
+\set ON_ERROR_STOP 1
+begin;
+
+create schema t;
+grant usage on schema t to anon, authenticated, service_role;
+create function t.ok(p boolean, label text) returns void language plpgsql as $$
+begin
+  if p is not true then raise exception 'FAIL: %', label; end if;
+  raise notice 'ok: %', label;
+end $$;
+-- True when the statement is refused for lack of a privilege or by a row rule.
+create function t.refused(cmd text) returns boolean language plpgsql as $$
+begin execute cmd; return false; exception when insufficient_privilege then return true; end $$;
+-- The message a statement fails with, or null when it runs.
+create function t.error_of(cmd text) returns text language plpgsql as $$
+begin execute cmd; return null; exception when others then return sqlerrm; end $$;
+create function t.changed(cmd text) returns integer language plpgsql as $$
+declare n integer; begin execute cmd; get diagnostics n = row_count; return n; end $$;
+-- A browser session: the API role with the user's token.
+create function t.sign_in(who uuid, aal text default 'aal2') returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', who, 'role', 'authenticated', 'aal', aal)::text, true);
+  set local role authenticated;
+end $$;
+create function t.as_visitor() returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+  set local role anon;
+end $$;
+-- A server function: the service key, with no signed-in user.
+create function t.as_server() returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  set local role service_role;
+end $$;
+-- The database owner, as a migration or a scheduled job runs.
+create function t.as_owner() returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', '', true);
+  reset role;
+end $$;
+
+\set admin '00000000-0000-4000-8000-0000000000a1'
+\set admin2 '00000000-0000-4000-8000-0000000000a2'
+\set member '00000000-0000-4000-8000-0000000000b1'
+insert into auth.users (id) values (:'admin'), (:'admin2'), (:'member');
+-- On the real schema a new account already gets the "user" role.
+insert into public.user_roles (user_id, role) values (:'admin', 'admin'), (:'admin2', 'admin'), (:'member', 'user')
+  on conflict do nothing;
+
+-- ---------------------------------------------------------------------------
+\echo == The change log, the function log and security scans (20261231110000)
+-- ---------------------------------------------------------------------------
+insert into public.admin_activity_log (admin_user_id, action, resource_type, created_at)
+  values (:'admin2', 'old_row', 'seed', now() - interval '500 days'),
+         (null, 'system_row', 'seed', now());
+insert into public.edge_function_logs (function_name, status, created_at)
+  values ('old-run', 'success', now() - interval '100 days'), ('new-run', 'success', now());
+insert into public.security_scan_snapshots (id, findings, has_diff)
+  values ('00000000-0000-4000-8000-00000000005c', '[{"id":"kept"}]', true);
+
+select t.sign_in(:'admin');
+select t.ok((select count(*) = 2 from public.admin_activity_log), 'an admin reads the change log');
+select t.ok((select count(*) = 2 from public.edge_function_logs), 'an admin reads the function log');
+insert into public.admin_activity_log (admin_user_id, action, resource_type) values (:'admin2', 'claimed_other', 'x');
+insert into public.admin_activity_log (admin_user_id, action, resource_type) values (null, 'claimed_nobody', 'x');
+insert into public.admin_activity_log (admin_user_id, action, resource_type) values (:'admin', 'own_row', 'x');
+select t.ok((select bool_and(admin_user_id = :'admin') and count(*) = 3 from public.admin_activity_log
+  where action in ('claimed_other', 'claimed_nobody', 'own_row')),
+  'a row added by a signed-in admin names that admin, whatever it claimed');
+select t.ok(t.refused($$update public.admin_activity_log set action = 'edited'$$), 'an admin session cannot edit the change log');
+select t.ok(t.refused($$delete from public.admin_activity_log$$), 'an admin session cannot delete from the change log');
+select t.ok(t.refused($$truncate public.admin_activity_log$$), 'an admin session cannot empty the change log');
+select t.ok(t.refused($$insert into public.edge_function_logs (function_name, status) values ('forged', 'success')$$),
+  'an admin session cannot add to the function log');
+select t.ok(t.refused($$update public.edge_function_logs set status = 'success'$$), 'an admin session cannot edit the function log');
+select t.ok(t.refused($$delete from public.edge_function_logs$$), 'an admin session cannot delete from the function log');
+select t.ok(t.refused($$truncate public.edge_function_logs$$), 'an admin session cannot empty the function log');
+
+select t.ok(t.changed($$update public.security_scan_snapshots set acknowledged_at = now(),
+  acknowledged_by = '00000000-0000-4000-8000-0000000000a2'$$) = 1, 'an admin marks a security scan as reviewed');
+select t.ok((select acknowledged_by = :'admin' from public.security_scan_snapshots),
+  'and the reviewer recorded is that admin, whatever the request sent');
+select t.ok(t.refused($$update public.security_scan_snapshots set findings = '[]'$$), 'an admin session cannot rewrite what a scan found');
+select t.ok(t.refused($$update public.security_scan_snapshots set has_diff = false, acknowledged_at = now()$$),
+  'nor change another column while marking it reviewed');
+select t.ok(t.refused($$delete from public.security_scan_snapshots$$) and t.refused($$truncate public.security_scan_snapshots$$)
+  and t.refused($$insert into public.security_scan_snapshots (findings) values ('[]')$$),
+  'nor add, delete or empty scans');
+
+-- On a database built from every migration: the page's own view and the
+-- database functions that write the change log.
+select to_regclass('public.unified_audit_log') is not null as real_schema \gset
+\if :real_schema
+select t.ok((select count(*) filter (where source = 'admin_activity_log') = 5
+    and count(*) filter (where source = 'edge_function_logs') = 2
+  from public.unified_audit_log where source in ('admin_activity_log', 'edge_function_logs')),
+  'System logs and Audit console still list both logs for an admin');
+select t.sign_in(:'member');
+select public.mcp_log_denied_tool_call('get_admin_audit_trail');
+select t.sign_in(:'admin');
+select t.ok((select admin_user_id = :'member' and success is false from public.admin_activity_log where action = 'mcp.denied'),
+  'a refused MCP tool call is still recorded, under the caller');
+\endif
+
+select t.sign_in(:'admin', 'aal1');
+select t.ok((select count(*) = 0 from public.admin_activity_log) and (select count(*) = 0 from public.edge_function_logs),
+  'an admin without two-step sign-in reads neither log');
+select t.ok(t.refused($$insert into public.admin_activity_log (action, resource_type) values ('aal1', 'x')$$),
+  'and cannot add to the change log');
+
+select t.sign_in(:'member');
+select t.ok((select count(*) = 0 from public.admin_activity_log) and (select count(*) = 0 from public.edge_function_logs),
+  'a member reads neither log');
+select t.ok(t.refused($$insert into public.admin_activity_log (action, resource_type) values ('member', 'x')$$),
+  'a member cannot add to the change log');
+
+select t.as_visitor();
+select t.ok(t.refused($$select 1 from public.admin_activity_log$$) and t.refused($$select 1 from public.edge_function_logs$$),
+  'a visitor reads neither log');
+select t.ok(t.refused($$insert into public.admin_activity_log (action, resource_type) values ('visitor', 'x')$$),
+  'a visitor cannot add to the change log');
+
+select t.as_server();
+insert into public.admin_activity_log (admin_user_id, action, resource_type) values (:'admin2', 'server_row', 'x');
+insert into public.edge_function_logs (function_name, status) values ('server-run', 'success');
+update public.security_scan_snapshots set findings = '[{"id":"rescanned"}]';
+select t.as_owner();
+select t.ok((select admin_user_id = :'admin2' from public.admin_activity_log where action = 'server_row'),
+  'a server function keeps the admin it was told to record');
+select t.ok((select count(*) = 1 from public.edge_function_logs where function_name = 'server-run'),
+  'a server function still writes the function log');
+select t.ok((select findings = '[{"id":"rescanned"}]' and acknowledged_by = :'admin' from public.security_scan_snapshots),
+  'the scan function still writes scans, and keeps the reviewer');
+
+select t.ok((select count(*) = 2 from public.apply_audit_retention() r where r.rows_deleted = 1
+  and r.source in ('admin_activity_log', 'edge_function_logs')), 'the retention job still deletes old rows from both logs');
+select t.ok(not exists (select 1 from public.admin_activity_log where action = 'old_row')
+  and not exists (select 1 from public.edge_function_logs where function_name = 'old-run')
+  and exists (select 1 from public.admin_activity_log where action = 'own_row')
+  and exists (select 1 from public.edge_function_logs where function_name = 'new-run'),
+  'and only the old rows');
+
+rollback;
+\echo ALL PASSED

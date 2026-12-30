@@ -1,0 +1,193 @@
+-- Stand-ins for run-security-records.sh only. Never load into a real project.
+--
+-- Each table, policy, grant and function below is what production held on
+-- 30/12/2026, before the migrations 20261231110000 to 20261231111000 (read
+-- with pg_policies, pg_class.relacl and pg_get_functiondef). The migrations
+-- under test then run on top, so a check that passes here passes for the
+-- same reason it will on production.
+do $$ begin create role anon nologin; exception when duplicate_object then null; end $$;
+do $$ begin create role authenticated nologin; exception when duplicate_object then null; end $$;
+do $$ begin create role service_role nologin bypassrls; exception when duplicate_object then null; end $$;
+grant usage on schema public to anon, authenticated, service_role;
+
+create schema auth;
+grant usage on schema auth to anon, authenticated, service_role;
+create table auth.users (id uuid primary key);
+create function auth.jwt() returns jsonb language sql stable as $$
+  select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
+create function auth.uid() returns uuid language sql stable as $$
+  select nullif(auth.jwt() ->> 'sub', '')::uuid $$;
+create function auth.role() returns text language sql stable as $$ select auth.jwt() ->> 'role' $$;
+
+create schema private;
+grant usage on schema private to authenticated, service_role;
+create schema extensions;
+grant usage on schema extensions to public;
+
+create type public.app_role as enum ('admin', 'moderator', 'user');
+create table public.user_roles (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null,
+  role public.app_role not null,
+  unique (user_id, role)
+);
+create table public.user_profiles (user_id uuid primary key, account_status text default 'active');
+alter table public.user_roles enable row level security;
+alter table public.user_profiles enable row level security;
+
+-- private.has_role and its public wrapper, as migration 20261228092720 left them.
+create function private.has_role(_user_id uuid, _role public.app_role)
+returns boolean language plpgsql stable security definer set search_path to 'public' as $function$
+DECLARE
+  _has boolean;
+  _aal text;
+BEGIN
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.user_roles
+    WHERE user_id = _user_id
+      AND role = _role
+  ) INTO _has;
+
+  IF NOT _has THEN
+    RETURN false;
+  END IF;
+
+  -- A suspended or deleted account keeps no role.
+  IF EXISTS (
+    SELECT 1
+    FROM public.user_profiles
+    WHERE user_id = _user_id
+      AND account_status <> 'active'
+  ) THEN
+    RETURN false;
+  END IF;
+
+  IF _role = 'admin'::public.app_role THEN
+    BEGIN
+      _aal := (auth.jwt() ->> 'aal');
+    EXCEPTION WHEN OTHERS THEN
+      _aal := NULL;
+    END;
+    IF _aal IS DISTINCT FROM 'aal2' THEN
+      RETURN false;
+    END IF;
+  END IF;
+
+  RETURN true;
+END;
+$function$;
+revoke all on function private.has_role(uuid, public.app_role) from public;
+grant execute on function private.has_role(uuid, public.app_role) to authenticated, service_role;
+create function public.has_role(_user_id uuid, _role public.app_role)
+returns boolean language sql stable set search_path to 'public', 'private' as $function$
+  SELECT private.has_role(_user_id, _role);
+$function$;
+revoke all on function public.has_role(uuid, public.app_role) from public;
+grant execute on function public.has_role(uuid, public.app_role) to anon, authenticated, service_role;
+
+create function public.update_updated_at_column() returns trigger language plpgsql as $$
+begin new.updated_at := now(); return new; end $$;
+
+-- The two-step rules every admin table carries (admin_writes_require_mfa_*).
+create function public.stub_mfa_rules(p_table text, p_read_rule text) returns void language plpgsql as $$
+declare v_aal constant text := $q$((select auth.jwt()) ->> 'aal') = 'aal2'$q$;
+begin
+  execute format('create policy %I on public.%I as restrictive for select to authenticated using (%s)', p_read_rule, p_table, v_aal);
+  execute format('create policy admin_writes_require_mfa_ins on public.%I as restrictive for insert to authenticated with check (%s)', p_table, v_aal);
+  execute format('create policy admin_writes_require_mfa_upd on public.%I as restrictive for update to authenticated using (%s)', p_table, v_aal);
+  execute format('create policy admin_writes_require_mfa_del on public.%I as restrictive for delete to authenticated using (%s)', p_table, v_aal);
+end $$;
+
+-- The change log and the function log.
+create table public.admin_activity_log (
+  id uuid primary key default gen_random_uuid(),
+  admin_user_id uuid references auth.users (id) on delete set null,
+  action text not null,
+  resource_type text not null,
+  resource_id text,
+  resource_name text,
+  old_value jsonb,
+  new_value jsonb,
+  ip_address text,
+  user_agent text,
+  session_id text,
+  success boolean default true,
+  error_message text,
+  created_at timestamptz not null default now()
+);
+create table public.edge_function_logs (
+  id uuid primary key default gen_random_uuid(),
+  function_name text not null,
+  invocation_id text,
+  status text not null,
+  http_status integer,
+  duration_ms integer,
+  memory_mb integer,
+  error_message text,
+  error_stack text,
+  request_size_bytes bigint,
+  response_size_bytes bigint,
+  triggered_by text,
+  created_at timestamptz not null default now()
+);
+alter table public.admin_activity_log enable row level security;
+alter table public.edge_function_logs enable row level security;
+create policy admin_admin_log on public.admin_activity_log for all to authenticated
+  using (has_role((select auth.uid()), 'admin'::app_role));
+create policy admin_edge_fn on public.edge_function_logs for all to authenticated
+  using (has_role((select auth.uid()), 'admin'::app_role));
+select public.stub_mfa_rules('admin_activity_log', 'admin_activity_read_requires_mfa');
+select public.stub_mfa_rules('edge_function_logs', 'edge_function_logs_read_requires_mfa');
+grant all on public.admin_activity_log, public.edge_function_logs to authenticated, service_role;
+grant references, trigger on public.admin_activity_log, public.edge_function_logs to anon;
+
+-- Security scan snapshots: the scan function writes them, an admin marks one as reviewed.
+create table public.security_scan_snapshots (
+  id uuid primary key default gen_random_uuid(),
+  scanned_at timestamptz not null default now(),
+  total_findings integer not null default 0,
+  error_count integer not null default 0,
+  warn_count integer not null default 0,
+  findings jsonb not null default '[]',
+  added_findings jsonb not null default '[]',
+  removed_findings jsonb not null default '[]',
+  modified_findings jsonb not null default '[]',
+  has_diff boolean not null default false,
+  acknowledged_at timestamptz,
+  acknowledged_by uuid,
+  created_at timestamptz not null default now()
+);
+alter table public.security_scan_snapshots enable row level security;
+create policy "Admins can acknowledge scan snapshots" on public.security_scan_snapshots for update to authenticated
+  using (has_role((select auth.uid()), 'admin'::app_role)) with check (has_role((select auth.uid()), 'admin'::app_role));
+create policy "Admins can view scan snapshots" on public.security_scan_snapshots for select to authenticated
+  using (has_role((select auth.uid()), 'admin'::app_role));
+create policy "Block public deletes" on public.security_scan_snapshots for delete to anon, authenticated using (false);
+create policy "Block public inserts" on public.security_scan_snapshots for insert to anon, authenticated with check (false);
+select public.stub_mfa_rules('security_scan_snapshots', 'security_scan_snapshots_read_requires_mfa');
+grant all on public.security_scan_snapshots to authenticated, service_role;
+grant references, trigger on public.security_scan_snapshots to anon;
+
+-- The retention job, as live: it deletes old log rows as the database owner.
+create table public.audit_retention_policy (
+  source text primary key, retention_days integer not null, time_column text not null default 'created_at'
+);
+insert into public.audit_retention_policy values
+  ('admin_activity_log', 400, 'created_at'), ('edge_function_logs', 90, 'created_at');
+create function public.apply_audit_retention() returns table (source text, rows_deleted integer)
+language plpgsql security definer set search_path to 'public' as $function$
+DECLARE
+  pol record;
+  n integer;
+BEGIN
+  FOR pol IN SELECT * FROM public.audit_retention_policy LOOP
+    EXECUTE format(
+      'DELETE FROM public.%I WHERE %I < now() - ($1 || '' days'')::interval',
+      pol.source, pol.time_column
+    ) USING pol.retention_days::text;
+    GET DIAGNOSTICS n = ROW_COUNT;
+    source := pol.source; rows_deleted := n; RETURN NEXT;
+  END LOOP;
+END;
+$function$;
