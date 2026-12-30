@@ -83,7 +83,6 @@ Deno.test(
           return Response.json([
             {
               provider_id: "randox",
-              status: "completed",
               expected_min_tests: 37,
               last_test_count: 44,
             },
@@ -93,4 +92,92 @@ Deno.test(
         return null;
       },
     ),
+);
+
+/** A provider that fell from 100 tests to 40, and what the run wrote for it. */
+const drop = async (
+  open: unknown[],
+  alertStatus = 200,
+): Promise<{ status: number; writes: string[] }> => {
+  let status = 0;
+  const writes: string[] = [];
+  await withFakeSupabase(
+    {},
+    async () => {
+      const response = await handler(
+        new Request("https://test.local/scraper-health-check", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${SERVICE_KEY}` },
+          body: "{}",
+        }),
+      );
+      status = response.status;
+      await response.body?.cancel();
+    },
+    {},
+    (url, method) => {
+      const table = url.pathname.split("/").pop();
+      if (method !== "GET" && method !== "HEAD") {
+        if (table !== "scraping_jobs" && table !== "scraper_alerts")
+          return null;
+        writes.push(`${method} ${table} ${url.search}`.trim());
+        return table === "scraper_alerts" && alertStatus !== 200
+          ? Response.json({ message: "down" }, { status: alertStatus })
+          : new Response(null, { status: 204 });
+      }
+      if (table === "scraping_jobs")
+        return Response.json([
+          {
+            provider_id: "randox",
+            // Only the retired scrapers wrote this. It raises nothing now.
+            status: "failed",
+            expected_min_tests: 10,
+            last_test_count: 100,
+          },
+        ]);
+      if (table === "scrape_runs")
+        return Response.json([{ provider_id: "randox" }]);
+      if (table === "scraper_alerts") return Response.json(open);
+      if (table === "provider_tests")
+        return new Response(null, { headers: { "content-range": "0-0/40" } });
+      return null;
+    },
+  );
+  return { status, writes };
+};
+
+Deno.test(
+  "scraper-health-check: a drop is stored as an alert, then the count moves on",
+  async () => {
+    assertEquals(await drop([]), {
+      status: 200,
+      writes: [
+        "POST scraper_alerts",
+        "PATCH scraping_jobs ?provider_id=eq.randox",
+      ],
+    });
+  },
+);
+
+Deno.test(
+  "scraper-health-check: a new drop updates the alert that is still open",
+  async () => {
+    const open = [
+      { id: "old", provider_id: "randox", alert_type: "sudden_drop" },
+    ];
+    assertEquals((await drop(open)).writes, [
+      "PATCH scraper_alerts ?id=eq.old",
+      "PATCH scraping_jobs ?provider_id=eq.randox",
+    ]);
+  },
+);
+
+Deno.test(
+  "scraper-health-check: the count stays when the alert could not be stored",
+  async () => {
+    assertEquals(await drop([], 500), {
+      status: 500,
+      writes: ["POST scraper_alerts"],
+    });
+  },
 );

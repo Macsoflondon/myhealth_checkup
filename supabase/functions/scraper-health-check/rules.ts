@@ -53,24 +53,34 @@ export const alertKey = (alert: {
   alert_type: string;
 }): string => `${canonicalProvider(alert.provider_id)}|${alert.alert_type}`;
 
+export interface OpenAlert {
+  id: string;
+  provider_id: string;
+  alert_type: string;
+}
+
 /**
- * Drops alerts that repeat an unacknowledged alert of the same provider and
- * type, however old it is, and repeats within this run. Open alerts stored
- * under an alias count for the real provider.
+ * New alerts to insert, and open ones to bring up to date. An alert repeats an
+ * unacknowledged one of the same provider and type, however old that is. Open
+ * alerts stored under an alias count for the real provider.
  */
-export function withoutOpenDuplicates(
+export function sortAlerts(
   alerts: readonly AlertRow[],
-  open: ReadonlyArray<{ provider_id: string; alert_type: string }>,
-): AlertRow[] {
-  const seen = new Set(open.map(alertKey));
+  open: readonly OpenAlert[],
+): { fresh: AlertRow[]; repeats: { id: string; alert: AlertRow }[] } {
+  const openIds = new Map(open.map((alert) => [alertKey(alert), alert.id]));
+  const seen = new Set<string>();
   const fresh: AlertRow[] = [];
+  const repeats: { id: string; alert: AlertRow }[] = [];
   for (const alert of alerts) {
     const key = alertKey(alert);
     if (seen.has(key)) continue;
     seen.add(key);
-    fresh.push(alert);
+    const id = openIds.get(key);
+    if (id) repeats.push({ id, alert });
+    else fresh.push(alert);
   }
-  return fresh;
+  return { fresh, repeats };
 }
 
 /** Raised when no price sync run saw any product in the last 24 hours. */
