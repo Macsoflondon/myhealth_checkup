@@ -91,23 +91,21 @@ const ConditionsPage = () => {
             subtitle="Specialised testing for specific health conditions and symptoms. Get answers and take control of your health."
           >
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <Link to="/find-test" className="w-full sm:w-auto">
-                <Button
-                  size="lg"
-                  className="w-full sm:w-auto bg-[#e70d69] hover:bg-[#e70d69]/90 text-white whitespace-nowrap"
-                >
-                  Take the health quiz
-                </Button>
-              </Link>
-              <Link to="/compare" className="w-full sm:w-auto">
-                <Button
-                  size="lg"
-                  variant="outline"
-                  className="w-full sm:w-auto border-white text-white hover:bg-white/10 whitespace-nowrap"
-                >
-                  Compare all tests
-                </Button>
-              </Link>
+              <Button
+                asChild
+                size="lg"
+                className="w-full sm:w-auto bg-[#e70d69] hover:bg-[#e70d69]/90 text-white whitespace-nowrap"
+              >
+                <Link to="/find-test">Take the health quiz</Link>
+              </Button>
+              <Button
+                asChild
+                size="lg"
+                variant="outline"
+                className="w-full sm:w-auto border-white text-white hover:bg-white/10 whitespace-nowrap"
+              >
+                <Link to="/compare">Compare all tests</Link>
+              </Button>
             </div>
           </PageBanner>
 

@@ -10,7 +10,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import {
@@ -366,15 +366,22 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
                       </TableCell>
 
                       <TableCell className="text-right">
-                        <Button size="sm" variant="outline" className="gap-1">
+                        {/* The row is the control. This is its label, not a second button. */}
+                        <span
+                          className={cn(
+                            buttonVariants({ size: "sm", variant: "outline" }),
+                            "gap-1",
+                          )}
+                        >
                           Compare
                           <ChevronDown
+                            aria-hidden="true"
                             className={cn(
                               "h-3 w-3 transition-transform",
                               isExpanded && "rotate-180",
                             )}
                           />
-                        </Button>
+                        </span>
                       </TableCell>
                     </TableRow>
 
