@@ -103,6 +103,30 @@ describe("Clinical safety tab", () => {
     expect(tone.play).toHaveBeenCalledTimes(1);
   });
 
+  it("plays once on the press with two critical incidents open, and says how the sound behaves", async () => {
+    tone.play.mockClear();
+    stub({
+      soc_incidents: {
+        data: [
+          { ...incident("critical"), id: "c1", title: "First critical" },
+          { ...incident("critical"), id: "c2", title: "Second critical" },
+        ],
+        error: null,
+        count: 2,
+      },
+    });
+    renderControl(<ClinicalSafetyDashboard />);
+    await screen.findByText("First critical");
+    fireEvent.click(
+      screen.getByRole("button", { name: /Critical alert sound: off/ }),
+    );
+    // The two incidents already on screen are not announced one after another.
+    expect(tone.play).toHaveBeenCalledTimes(1);
+    expect(
+      screen.getByText(/plays once for each new critical incident/),
+    ).toBeInTheDocument();
+  });
+
   it("leaves the sound off when the browser cannot play it", async () => {
     tone.arm.mockReturnValueOnce(false);
     tone.play.mockClear();
