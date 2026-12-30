@@ -1,5 +1,11 @@
-import { describe, expect, it } from "vitest";
-import { toCsv } from "./csv";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const db = vi.hoisted(() => ({ from: vi.fn() }));
+vi.mock("@/integrations/supabase/client.server", () => ({
+  supabaseAdmin: { from: db.from },
+}));
+
+import { readExport } from "./control-data.server";
 import {
   pagePathOnly,
   qualifiedClicks,
@@ -63,26 +69,6 @@ describe("qualified clicks", () => {
   });
 });
 
-describe("csv", () => {
-  it("quotes, escapes and writes lists as JSON", () => {
-    expect(
-      toCsv(
-        [
-          { a: 'He said "hi"', b: ["x", "y"], c: null },
-          { a: "plain", b: 1.5, c: true },
-        ],
-        ["a", "b", "c"],
-      ),
-    ).toBe('a,b,c\r\n"He said ""hi""","[""x"",""y""]",\r\nplain,1.5,true\r\n');
-  });
-
-  it("neutralises cells a spreadsheet would run as a formula", () => {
-    expect(
-      toCsv([{ a: "=HYPERLINK(1)" }, { a: "+44" }, { a: -5 }], ["a"]),
-    ).toBe("a\r\n'=HYPERLINK(1)\r\n'+44\r\n-5\r\n");
-  });
-});
-
 describe("export column lists", () => {
   it("never include an address, user agent or user id column", () => {
     for (const dataset of Object.values(EXPORT_DATASETS))
@@ -91,4 +77,79 @@ describe("export column lists", () => {
           /(^|_)(ip|user_agent|user_id|email|phone|acknowledged_by|approved_by)($|_)/,
         );
   });
+});
+
+/**
+ * A table as Postgres serves it: rows that tie on the requested order come
+ * back in any order, a different one on each request, and `arrives` is
+ * written between the first page and the second.
+ */
+function shiftingTable(
+  rows: Record<string, unknown>[],
+  arrives: Record<string, unknown>,
+) {
+  let request = 0;
+  return () => {
+    const order: [string, boolean][] = [];
+    let before: [string, string] | null = null;
+    const query = {
+      select: () => query,
+      lte: (column: string, value: string) => {
+        before = [column, value];
+        return query;
+      },
+      order: (column: string, options?: { ascending: boolean }) => {
+        order.push([column, options?.ascending !== false]);
+        return query;
+      },
+      range: (from: number, to: number) => {
+        request += 1;
+        const flip = request % 2 === 0 ? -1 : 1;
+        const all = (request > 1 ? [...rows, arrives] : rows)
+          .filter((r) => !before || String(r[before[0]]) <= before[1])
+          .sort((a, b) => {
+            for (const [column, ascending] of order) {
+              const by = String(a[column]).localeCompare(String(b[column]));
+              if (by !== 0) return ascending ? by : -by;
+            }
+            return flip * String(a["n"]).localeCompare(String(b["n"]));
+          });
+        return Promise.resolve({ data: all.slice(from, to + 1), error: null });
+      },
+    };
+    return query;
+  };
+}
+
+describe("reading an export in pages", () => {
+  beforeEach(() => db.from.mockReset());
+
+  it.each([
+    ["scraper_alerts", "created_at", "id"],
+    ["qualified_clicks", "clicked_at", "click_id"],
+  ] as const)(
+    "%s: no row twice and none missed at a page edge",
+    async (dataset, time, id) => {
+      // Rows 995 to 1,004 share one time, across the edge of the first page.
+      const rows = Array.from({ length: 1_500 }, (_, n) => ({
+        [id]: `row-${String((n * 7) % 1_500).padStart(4, "0")}`,
+        [time]: new Date(
+          Date.UTC(2026, 5, 1) - (n >= 995 && n < 1_005 ? 995 : n) * 3_600_000,
+        ).toISOString(),
+        source_page: `/page-${n}`,
+        traffic_flag: null,
+        n: String(n).padStart(4, "0"),
+      }));
+      const arrives = {
+        ...rows[0],
+        [id]: "row-late",
+        [time]: "2099-01-01T00:00:00.000Z",
+        n: "late",
+      };
+      db.from.mockImplementation(shiftingTable(rows, arrives));
+      const { rows: read } = await readExport(dataset);
+      expect(read).toHaveLength(1_500);
+      expect(new Set(read.map((r) => r[id])).size).toBe(1_500);
+    },
+  );
 });

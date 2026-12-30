@@ -34,6 +34,24 @@ export function csvCell(value: CsvValue): string {
   return NEEDS_QUOTES.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
+/**
+ * Columns named after the row's own keys, for rows whose values are not
+ * known in advance. Lists and objects are written as JSON.
+ */
+export function namedColumns(
+  names: readonly string[],
+): CsvColumn<Record<string, unknown>>[] {
+  return names.map((name) => ({
+    header: name,
+    value: (row) => {
+      const value = row[name];
+      return typeof value === "object" && value !== null
+        ? JSON.stringify(value)
+        : (value as CsvValue);
+    },
+  }));
+}
+
 /** A header row then one row per item, each line ending in CRLF. */
 export function toCsv<T>(
   rows: readonly T[],
@@ -60,11 +78,19 @@ export function csvFilename(name: string): string {
 export function downloadCsv(filename: string, csv: string): void {
   // The byte order mark tells Excel the file is UTF-8, so £ signs and accented
   // names survive.
-  const blob = new Blob(["﻿", csv], { type: "text/csv;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
+  save(csvFilename(filename), ["\uFEFF", csv], "text/csv;charset=utf-8");
+}
+
+/** Saves a value as a JSON file in the browser. */
+export function downloadJson(name: string, value: unknown): void {
+  save(`${name}.json`, [JSON.stringify(value, null, 2)], "application/json");
+}
+
+function save(filename: string, parts: string[], type: string): void {
+  const url = URL.createObjectURL(new Blob(parts, { type }));
   const link = document.createElement("a");
   link.href = url;
-  link.download = csvFilename(filename);
+  link.download = filename;
   link.style.display = "none";
   document.body.appendChild(link);
   try {

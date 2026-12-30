@@ -15,8 +15,8 @@ import { DataTable } from "@/components/os/ui";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { toCsv } from "@/lib/admin/csv";
 import { errorText } from "@/lib/admin/read-error";
+import { downloadCsv, namedColumns, toCsv } from "@/lib/os/csv";
 import { formatDateTimeYear, formatInt } from "@/lib/os/format";
 
 const SOURCE_LABEL: Record<AuditSource, string> = {
@@ -49,7 +49,7 @@ function save(rows: readonly LogRow[], name: string): void {
       ip: row.ip_address,
       detail: row.payload,
     })),
-    [
+    namedColumns([
       "time_utc",
       "source",
       "actor",
@@ -58,16 +58,9 @@ function save(rows: readonly LogRow[], name: string): void {
       "class",
       "ip",
       "detail",
-    ],
+    ]),
   );
-  const url = URL.createObjectURL(
-    new Blob([csv], { type: "text/csv;charset=utf-8" }),
-  );
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.click();
-  URL.revokeObjectURL(url);
+  downloadCsv(name, csv);
 }
 
 export default function AdminAuditConsolePage() {

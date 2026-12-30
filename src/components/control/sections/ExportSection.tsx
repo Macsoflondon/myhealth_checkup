@@ -10,20 +10,11 @@ import {
   EXPORT_ROW_CAP,
   type ExportDatasetId,
 } from "@/lib/admin/control-data";
-import { toCsv } from "@/lib/admin/csv";
+import { actionErrorText } from "@/lib/admin/read-error";
+import { downloadCsv, downloadJson, namedColumns, toCsv } from "@/lib/os/csv";
+import { londonToday } from "@/lib/os/range";
 
 type Format = "csv" | "json";
-
-function save(name: string, content: string, type: string) {
-  const url = URL.createObjectURL(new Blob([content], { type }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
-}
 
 export default function ExportSection() {
   const fetchExport = useServerFn(adminExport);
@@ -39,19 +30,10 @@ export default function ExportSection() {
       const { json, capped } = await fetchExport({ data: { dataset } });
       const rows = JSON.parse(json) as Record<string, unknown>[];
       const columns = EXPORT_DATASETS[dataset].columns;
-      const stamp = new Date().toISOString().slice(0, 10);
+      const name = `${dataset}-${londonToday()}`;
       if (format === "csv")
-        save(
-          `${dataset}-${stamp}.csv`,
-          toCsv(rows, columns),
-          "text/csv;charset=utf-8",
-        );
-      else
-        save(
-          `${dataset}-${stamp}.json`,
-          JSON.stringify(rows, null, 2),
-          "application/json",
-        );
+        downloadCsv(name, toCsv(rows, namedColumns(columns)));
+      else downloadJson(name, rows);
       setMessage(
         `${EXPORT_DATASETS[dataset].label}: ${rows.length.toLocaleString("en-GB")} rows downloaded${
           capped
@@ -59,11 +41,9 @@ export default function ExportSection() {
             : "."
         }`,
       );
-    } catch {
+    } catch (error) {
       setFailed(true);
-      setMessage(
-        "The export could not be made. Check you are signed in with two-step sign-in and try again.",
-      );
+      setMessage(`The export could not be made. ${actionErrorText(error)}`);
     } finally {
       setBusy(null);
     }
@@ -100,7 +80,9 @@ export default function ExportSection() {
                   aria-label={`Download ${EXPORT_DATASETS[dataset].label} as ${format.toUpperCase()}`}
                 >
                   <Download className="mr-1 h-3.5 w-3.5" />
-                  {busy === `${dataset}:${format}` ? "…" : format.toUpperCase()}
+                  {busy === `${dataset}:${format}`
+                    ? "Reading"
+                    : format.toUpperCase()}
                 </Button>
               ))}
             </div>
