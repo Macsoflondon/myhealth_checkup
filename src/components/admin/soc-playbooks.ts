@@ -48,7 +48,8 @@ const socPlaybooks: Record<string, SocPlaybook> = {
         key: "reverse_acknowledge_scraper_alerts_for_entity",
         label: "Undo: reopen those alerts",
         destructive: true,
-        description: "Reverses the acknowledge action for the same entity.",
+        description:
+          "Reopens only the alerts that the last acknowledge action on this incident closed.",
       },
     ],
   },
@@ -71,7 +72,8 @@ const socPlaybooks: Record<string, SocPlaybook> = {
         key: "reverse_resolve_operational_alerts_for_entity",
         label: "Undo: reopen those alerts",
         destructive: true,
-        description: "Reverses the resolve action for the same entity.",
+        description:
+          "Reopens only the alerts that the last resolve action on this incident closed.",
       },
     ],
   },

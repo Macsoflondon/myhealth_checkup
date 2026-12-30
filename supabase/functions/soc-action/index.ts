@@ -1,5 +1,6 @@
 // SOC reversible admin actions.
-// Admin-only. Every action is safe to re-run and reversible (or a no-op if already applied).
+// Admin-only. A closing action records the rows it changed in its event, and
+// its Undo reopens exactly those rows. Every action is safe to re-run.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { z } from "npm:zod";
@@ -78,81 +79,132 @@ Deno.serve(async (req) => {
   let affected = 0;
   const detail: Record<string, unknown> = { action, entity: incident.entity };
 
-  switch (action) {
-    case "acknowledge_scraper_alerts_for_entity": {
-      if (incident.source !== "scraper-alert")
-        return jsonResp({ error: "action requires scraper-alert source" }, 400);
-      const [providerId, alertType] = (incident.entity ?? "").split(":");
-      if (!providerId || !alertType)
-        return jsonResp({ error: "cannot parse entity" }, 400);
+  /**
+   * The rows the newest run of a closing action on this incident changed.
+   * Undo reopens those and no others: it used to reopen every alert ever
+   * closed for the same provider and type, however and whenever it was
+   * closed. Null when that run recorded no rows (before 30/12/2026).
+   */
+  const lastClosed = async (forward: string): Promise<string[] | null> => {
+    const { data, error } = await service
+      .from("soc_incident_events")
+      .select("detail")
+      .eq("incident_id", incident_id)
+      .eq("detail->>action", forward)
+      .order("created_at", { ascending: false })
+      .limit(1);
+    if (error) throw new Error(error.message);
+    const ids = (data?.[0]?.detail as { ids?: unknown } | undefined)?.ids;
+    return Array.isArray(ids) && ids.every((id) => typeof id === "string")
+      ? ids
+      : null;
+  };
+  const NOT_RECORDED =
+    "The alerts this incident closed were not recorded, so Undo cannot tell them from alerts closed at other times. Reopen the ones you need one at a time.";
+  /** Updates the given rows in groups, so the request stays short. */
+  const reopen = async (
+    table: "scraper_alerts" | "operational_alerts",
+    change: Record<string, boolean>,
+    closedColumn: string,
+    ids: string[],
+  ): Promise<string[]> => {
+    const done: string[] = [];
+    for (let at = 0; at < ids.length; at += 100) {
       const { data, error } = await service
-        .from("scraper_alerts")
-        .update({ acknowledged: true })
-        .eq("provider_id", providerId)
-        .eq("alert_type", alertType)
-        .eq("acknowledged", false)
+        .from(table)
+        .update(change)
+        .in("id", ids.slice(at, at + 100))
+        .eq(closedColumn, true)
         .select("id");
-      if (error) return jsonResp({ error: error.message }, 500);
-      affected = data?.length ?? 0;
-      break;
+      if (error) throw new Error(error.message);
+      done.push(...(data ?? []).map((row) => String(row.id)));
     }
-    case "reverse_acknowledge_scraper_alerts_for_entity": {
-      if (incident.source !== "scraper-alert")
-        return jsonResp({ error: "action requires scraper-alert source" }, 400);
-      const [providerId, alertType] = (incident.entity ?? "").split(":");
-      if (!providerId || !alertType)
-        return jsonResp({ error: "cannot parse entity" }, 400);
-      const { data, error } = await service
-        .from("scraper_alerts")
-        .update({ acknowledged: false })
-        .eq("provider_id", providerId)
-        .eq("alert_type", alertType)
-        .eq("acknowledged", true)
-        .select("id");
-      if (error) return jsonResp({ error: error.message }, 500);
-      affected = data?.length ?? 0;
-      break;
-    }
-    case "resolve_operational_alerts_for_entity": {
-      if (incident.source !== "operational-alert")
-        return jsonResp(
-          { error: "action requires operational-alert source" },
-          400,
+    return done;
+  };
+
+  try {
+    switch (action) {
+      case "acknowledge_scraper_alerts_for_entity": {
+        if (incident.source !== "scraper-alert")
+          return jsonResp(
+            { error: "action requires scraper-alert source" },
+            400,
+          );
+        const [providerId, alertType] = (incident.entity ?? "").split(":");
+        if (!providerId || !alertType)
+          return jsonResp({ error: "cannot parse entity" }, 400);
+        const { data, error } = await service
+          .from("scraper_alerts")
+          .update({ acknowledged: true })
+          .eq("provider_id", providerId)
+          .eq("alert_type", alertType)
+          .eq("acknowledged", false)
+          .select("id");
+        if (error) return jsonResp({ error: error.message }, 500);
+        detail.ids = (data ?? []).map((row) => String(row.id));
+        affected = data?.length ?? 0;
+        break;
+      }
+      case "reverse_acknowledge_scraper_alerts_for_entity": {
+        if (incident.source !== "scraper-alert")
+          return jsonResp(
+            { error: "action requires scraper-alert source" },
+            400,
+          );
+        const ids = await lastClosed("acknowledge_scraper_alerts_for_entity");
+        if (!ids) return jsonResp({ error: NOT_RECORDED }, 409);
+        detail.ids = await reopen(
+          "scraper_alerts",
+          { acknowledged: false },
+          "acknowledged",
+          ids,
         );
-      const [src, entType, entName] = (incident.entity ?? "").split(":");
-      const query = service
-        .from("operational_alerts")
-        .update({ is_resolved: true })
-        .eq("source", src)
-        .eq("entity_type", entType)
-        .eq("entity_name", entName)
-        .eq("is_resolved", false)
-        .select("id");
-      const { data, error } = await query;
-      if (error) return jsonResp({ error: error.message }, 500);
-      affected = data?.length ?? 0;
-      break;
-    }
-    case "reverse_resolve_operational_alerts_for_entity": {
-      if (incident.source !== "operational-alert")
-        return jsonResp(
-          { error: "action requires operational-alert source" },
-          400,
+        affected = (detail.ids as string[]).length;
+        break;
+      }
+      case "resolve_operational_alerts_for_entity": {
+        if (incident.source !== "operational-alert")
+          return jsonResp(
+            { error: "action requires operational-alert source" },
+            400,
+          );
+        const [src, entType, entName] = (incident.entity ?? "").split(":");
+        const { data, error } = await service
+          .from("operational_alerts")
+          .update({ is_resolved: true })
+          .eq("source", src)
+          .eq("entity_type", entType)
+          .eq("entity_name", entName)
+          .eq("is_resolved", false)
+          .select("id");
+        if (error) return jsonResp({ error: error.message }, 500);
+        detail.ids = (data ?? []).map((row) => String(row.id));
+        affected = data?.length ?? 0;
+        break;
+      }
+      case "reverse_resolve_operational_alerts_for_entity": {
+        if (incident.source !== "operational-alert")
+          return jsonResp(
+            { error: "action requires operational-alert source" },
+            400,
+          );
+        const ids = await lastClosed("resolve_operational_alerts_for_entity");
+        if (!ids) return jsonResp({ error: NOT_RECORDED }, 409);
+        detail.ids = await reopen(
+          "operational_alerts",
+          { is_resolved: false },
+          "is_resolved",
+          ids,
         );
-      const [src, entType, entName] = (incident.entity ?? "").split(":");
-      const query = service
-        .from("operational_alerts")
-        .update({ is_resolved: false })
-        .eq("source", src)
-        .eq("entity_type", entType)
-        .eq("entity_name", entName)
-        .eq("is_resolved", true)
-        .select("id");
-      const { data, error } = await query;
-      if (error) return jsonResp({ error: error.message }, 500);
-      affected = data?.length ?? 0;
-      break;
+        affected = (detail.ids as string[]).length;
+        break;
+      }
     }
+  } catch (error) {
+    return jsonResp(
+      { error: error instanceof Error ? error.message : "The action failed." },
+      500,
+    );
   }
 
   detail.affected = affected;
