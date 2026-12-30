@@ -15,5 +15,5 @@ export const applyProviderBiomarkerList = createServerFn({ method: "POST" })
   )
   .handler(async ({ context, data }) => {
     await requireAdminMfa(context);
-    return applyProviderList(data.runId, data.testId, context.userId);
+    return applyProviderList(data.runId, data.testId, context.supabase);
   });

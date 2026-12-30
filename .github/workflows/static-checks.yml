@@ -84,7 +84,7 @@ jobs:
         run: |
           set -uo pipefail
           failed=""
-          for suite in access-rules account-access ai-os categories \
+          for suite in access-rules account-access ai-os catalogue-admin categories \
             collection-routes control-figures cron-overview edge-result-times \
             feed-list price-sync security-scan sync-secret system-health; do
             echo "::group::${suite}"
