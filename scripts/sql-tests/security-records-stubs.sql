@@ -378,3 +378,104 @@ create policy "Block deletes on scraper alerts" on public.scraper_alerts for del
 select public.stub_mfa_rules('scraper_alerts', 'scraper_alerts_read_requires_mfa');
 grant all on public.scraper_alerts to authenticated, service_role;
 grant references, trigger on public.scraper_alerts to anon;
+
+-- Vault and pg_net, as run-preview-replay.sh stands them in: a secret is kept
+-- in the clear and a request is queued, never sent.
+create schema vault;
+create table vault.secrets (id uuid primary key default gen_random_uuid(), name text unique, description text not null default '',
+  secret text not null, created_at timestamptz not null default now(), updated_at timestamptz not null default now());
+create view vault.decrypted_secrets as select *, secret as decrypted_secret from vault.secrets;
+create function vault.create_secret(new_secret text, new_name text default null, new_description text default '', new_key_id uuid default null)
+returns uuid language sql as $$
+  insert into vault.secrets (secret, name, description) values (new_secret, new_name, coalesce(new_description, '')) returning id $$;
+create schema net;
+create table net.http_request_queue (id bigserial primary key, method text not null, url text not null, headers jsonb, body bytea,
+  timeout_milliseconds int not null);
+create function net.http_post(url text, body jsonb default '{}', params jsonb default '{}',
+  headers jsonb default '{"Content-Type":"application/json"}', timeout_milliseconds int default 5000)
+returns bigint language sql volatile as $$
+  insert into net.http_request_queue (method, url, headers, body, timeout_milliseconds)
+  values ('POST', url, headers, convert_to(body::text, 'UTF8'), timeout_milliseconds) returning id $$;
+
+-- The helper scheduled jobs call a function through, with the service key.
+create function public.call_edge_with_service_role(p_url text, p_body jsonb default '{}'::jsonb)
+returns bigint language plpgsql security definer set search_path to 'public', 'vault' as $function$
+declare
+  v_key text;
+  v_request_id bigint;
+begin
+  select decrypted_secret
+    into v_key
+  from vault.decrypted_secrets
+  where name = 'service_role_key'
+  limit 1;
+
+  if v_key is null or length(v_key) = 0 then
+    raise exception 'Missing Vault secret: service_role_key';
+  end if;
+
+  select net.http_post(
+    url := p_url,
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'apikey', v_key,
+      'Authorization', 'Bearer ' || v_key
+    ),
+    body := coalesce(p_body, '{}'::jsonb),
+    timeout_milliseconds := 120000
+  )
+  into v_request_id;
+
+  return v_request_id;
+end;
+$function$;
+revoke all on function public.call_edge_with_service_role(text, jsonb) from public;
+grant execute on function public.call_edge_with_service_role(text, jsonb) to service_role;
+
+-- The helper the clean-up jobs run their SQL through.
+create table public.cron_run_log (
+  id uuid primary key default gen_random_uuid(),
+  job_name text not null,
+  started_at timestamptz not null default now(),
+  finished_at timestamptz,
+  duration_ms integer,
+  status text not null,
+  rows_affected integer,
+  error_message text
+);
+alter table public.cron_run_log enable row level security;
+create function public.run_logged_cleanup(_job_name text, _sql text) returns uuid
+language plpgsql security definer set search_path to 'public' as $function$
+declare
+  _log_id uuid;
+  _start  timestamptz := clock_timestamp();
+  _rows   integer;
+begin
+  insert into public.cron_run_log(job_name, started_at, status)
+  values (_job_name, _start, 'running')
+  returning id into _log_id;
+
+  begin
+    execute _sql;
+    get diagnostics _rows = row_count;
+
+    update public.cron_run_log
+       set finished_at   = clock_timestamp(),
+           duration_ms   = (extract(epoch from clock_timestamp() - _start) * 1000)::integer,
+           status        = 'success',
+           rows_affected = _rows
+     where id = _log_id;
+  exception when others then
+    update public.cron_run_log
+       set finished_at   = clock_timestamp(),
+           duration_ms   = (extract(epoch from clock_timestamp() - _start) * 1000)::integer,
+           status        = 'error',
+           error_message = sqlerrm
+     where id = _log_id;
+  end;
+
+  return _log_id;
+end;
+$function$;
+revoke all on function public.run_logged_cleanup(text, text) from public;
+grant execute on function public.run_logged_cleanup(text, text) to service_role;

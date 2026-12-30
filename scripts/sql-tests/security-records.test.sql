@@ -435,5 +435,64 @@ select t.ok(t.error_of('select public.admin_platform_health()') like '%Admin rol
   and t.error_of('select public.admin_live_metrics()') like '%Admin role required%', 'and stay closed to a member');
 \endif
 
+-- ---------------------------------------------------------------------------
+\echo == The clean-up helper is the owner's alone (20261231110700)
+-- ---------------------------------------------------------------------------
+select t.as_owner();
+select t.ok(public.run_logged_cleanup('t-clean-up',
+    $$delete from public.edge_function_logs where created_at < now() - interval '30 days'$$) is not null,
+  'a scheduled clean-up still runs through the helper');
+select t.ok((select status = 'success' and finished_at is not null from public.cron_run_log where job_name = 't-clean-up'),
+  'and still logs how it ended');
+select t.ok(not has_function_privilege('service_role', 'public.run_logged_cleanup(text, text)', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'public.run_logged_cleanup(text, text)', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.run_logged_cleanup(text, text)', 'EXECUTE'),
+  'only the database owner may call it');
+select t.as_server();
+select t.ok(t.refused($$select public.run_logged_cleanup('x', 'alter role anon superuser')$$),
+  'the service key can no longer run SQL as the owner through it');
+select t.sign_in(:'admin');
+select t.ok(t.refused($$select public.run_logged_cleanup('x', 'select 1')$$), 'nor an admin session');
+select t.as_owner();
+select t.ok(not exists (select 1 from public.cron_run_log where job_name = 'x'), 'a refused call leaves no trace of a run');
+
+-- ---------------------------------------------------------------------------
+\echo == The service key goes to this project only (20261231110800)
+-- ---------------------------------------------------------------------------
+\set fn 'https://clvuioagsgfadynuvodj.supabase.co/functions/v1/'
+select t.as_owner();
+select vault.create_secret('test-service-key', 'service_role_key')
+where not exists (select 1 from vault.decrypted_secrets where name = 'service_role_key');
+select count(*) as queued from net.http_request_queue \gset
+select t.ok(public.call_edge_with_service_role(:'fn' || 'soc-cluster', '{"source":"cron"}') is not null
+  and public.call_edge_with_service_role(:'fn' || 'os-plugins?action=sync') is not null
+  and public.call_edge_with_service_role('https://clvuioagsgfadynuvodj.functions.supabase.co/security-alert-notify') is not null,
+  'a scheduled job still calls a function of this project');
+select t.ok((select count(*) = 3 and bool_and(headers ->> 'Authorization' = 'Bearer ' || (select decrypted_secret
+      from vault.decrypted_secrets where name = 'service_role_key')
+    and headers ->> 'apikey' is not null and timeout_milliseconds = 120000 and method = 'POST')
+  from (select * from net.http_request_queue order by id desc limit 3) sent),
+  'with the service key and the two-minute limit, as before');
+select t.ok((select bool_and(t.error_of(format('select public.call_edge_with_service_role(%L)', u))
+    = 'Refusing to send the service role key to a URL that is not a function of this project')
+  from unnest(array[
+    'https://another-project.supabase.co/functions/v1/soc-cluster',
+    'https://clvuioagsgfadynuvodj.supabase.co.example.test/functions/v1/soc-cluster',
+    'https://clvuioagsgfadynuvodj.supabase.co@example.test/functions/v1/soc-cluster',
+    'https://example.test/?next=https://clvuioagsgfadynuvodj.supabase.co/functions/v1/soc-cluster',
+    'http://clvuioagsgfadynuvodj.supabase.co/functions/v1/soc-cluster',
+    'https://clvuioagsgfadynuvodj.supabase.co/rest/v1/user_roles',
+    'https://clvuioagsgfadynuvodj.supabase.co/functions/v1/',
+    'https://clvuioagsgfadynuvodj.supabase.co/functions/v1/../../rest/v1/user_roles',
+    'HTTPS://CLVUIOAGSGFADYNUVODJ.SUPABASE.CO/functions/v1/soc-cluster',
+    ' https://clvuioagsgfadynuvodj.supabase.co/functions/v1/soc-cluster',
+    'https://example.test/collect',
+    '']) u), 'a URL that is not a function of this project is refused, however it is dressed');
+select t.ok(t.error_of('select public.call_edge_with_service_role(null)')
+  = 'Refusing to send the service role key to a URL that is not a function of this project', 'and so is no URL at all');
+select t.ok((select count(*) = :queued + 3 from net.http_request_queue), 'nothing was sent for a refused URL');
+select t.sign_in(:'admin');
+select t.ok(t.refused(format('select public.call_edge_with_service_role(%L)', :'fn' || 'soc-cluster')), 'a session still cannot call the helper');
+
 rollback;
 \echo ALL PASSED
