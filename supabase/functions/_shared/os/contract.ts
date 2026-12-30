@@ -61,6 +61,8 @@ export type OsSyncResult = {
   records: number | null;
   message: string | null;
   duration_ms: number;
+  /** The plugin should have synced and could not. */
+  not_done?: boolean;
 };
 
 export type OsSyncResponse = { results: OsSyncResult[] };

@@ -9567,11 +9567,37 @@ export type Database = {
         Returns: string[]
       }
       mhc_sync_secret: { Args: Record<PropertyKey, never>; Returns: string }
+      os_begin_plugin_sync: {
+        Args: {
+          p_manual_wait_seconds: number
+          p_plugin: string
+          p_running_seconds: number
+          p_trigger: string
+        }
+        Returns: {
+          log_id: number
+          refused: string
+          wait_seconds: number
+        }[]
+      }
       os_clicks_summary: {
         Args: { p_from: string; p_to: string }
         Returns: Json
       }
       os_get_plugin_secrets: { Args: { p_plugin: string }; Returns: Json }
+      os_plugin_last_runs: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          finished_at: string | null
+          id: number
+          message: string | null
+          plugin_id: string
+          records: number | null
+          started_at: string
+          status: string
+          trigger: string
+        }[]
+      }
       os_plugin_secret_status: {
         Args: Record<PropertyKey, never>
         Returns: {

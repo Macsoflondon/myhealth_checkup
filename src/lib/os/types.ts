@@ -133,7 +133,8 @@ export type PluginSyncLogRow = {
   id: number;
   plugin_id: string;
   trigger: "cron" | "manual" | "test";
-  status: "ok" | "error" | "skipped";
+  /** running: begun and not ended yet. */
+  status: "running" | "ok" | "error" | "skipped";
   started_at: string;
   finished_at: string | null;
   records: number | null;

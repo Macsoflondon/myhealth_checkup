@@ -90,6 +90,12 @@ results and one indexed snapshots query, which keeps them fast.
 - **Ingest labels.** `/api/public/affiliate-click` reads the user agent to
   set `traffic_flag` and the client address to count against the limit, then
   discards both.
+- **Syncs.** `os_begin_plugin_sync` opens a `running` row in
+  `os_plugin_sync_log` before a sync starts, and refuses a second one for the
+  same plugin until the first ends. The hourly job gets 502 with one sentence
+  when a plugin could not do its work, or worked before and has lost a
+  credential. A plugin nobody connected is left out, and an address that is
+  down is a result of the site check, not a failed job.
 - **Comparisons.** Each change figure compares the window with the same
   number of London calendar days before it (`os_previous_window`). While the
   current window is still running, the previous one stops at the same London

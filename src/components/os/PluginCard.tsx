@@ -179,6 +179,9 @@ export function LogStatusPill({
   if (row.status === "error") {
     return <StatusPill tone="error">Failed</StatusPill>;
   }
+  if (row.status === "running") {
+    return <StatusPill tone="idle">Running</StatusPill>;
+  }
   return <StatusPill tone="idle">Skipped</StatusPill>;
 }
 

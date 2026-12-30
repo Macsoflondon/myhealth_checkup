@@ -77,5 +77,46 @@ select pg_temp.as_user('00000000-0000-0000-0000-00000000000b', 'aal2');
 select pg_temp.eq('a member sees no cap rows', (select count(*) from public.affiliate_click_cap_hits), 0::bigint);
 reset role;
 
+-- ---------- plugin sync claims (cc-growth-8, cc-growth-9) ----------
+set role service_role;
+create temp table c1 as select * from public.os_begin_plugin_sync('site_status', 'manual', 120, 60);
+select pg_temp.eq('first claim opens a running row',
+  (select l.status || '/' || l.trigger from public.os_plugin_sync_log l join c1 on c1.log_id = l.id), 'running/manual');
+select pg_temp.eq('a second manual sync is refused while it runs',
+  (select refused from public.os_begin_plugin_sync('site_status', 'manual', 120, 60)), 'running');
+select pg_temp.eq('so is the hourly one',
+  (select refused from public.os_begin_plugin_sync('site_status', 'cron', 120, 60)), 'running');
+select pg_temp.eq('another plugin is free',
+  (select refused from public.os_begin_plugin_sync('ga4', 'manual', 120, 60)), null::text);
+update public.os_plugin_sync_log l set status = 'ok', finished_at = now() from c1 where c1.log_id = l.id;
+select pg_temp.eq('a manual sync waits a minute after the last one began',
+  (select refused || case when wait_seconds between 1 and 60 then ' ok' else ' bad' end
+     from public.os_begin_plugin_sync('site_status', 'manual', 120, 60)), 'too_soon ok');
+create temp table c2 as select * from public.os_begin_plugin_sync('site_status', 'cron', 120, 60);
+select pg_temp.eq('the hourly sync does not wait', (select log_id is not null from c2), true);
+-- The function was stopped: its row stays open past the limit.
+update public.os_plugin_sync_log l set started_at = now() - interval '3 minutes' from c2 where c2.log_id = l.id;
+select pg_temp.eq('an abandoned run does not block the next',
+  (select refused from public.os_begin_plugin_sync('site_status', 'cron', 120, 60)), null::text);
+select pg_temp.eq('and is closed as an error',
+  (select l.status || ': ' || l.message from public.os_plugin_sync_log l join c2 on c2.log_id = l.id),
+  'error: The sync stopped before it finished.');
+select pg_temp.expect_error('a test cannot claim a sync', $q$select * from public.os_begin_plugin_sync('ga4', 'test', 120, 60)$q$, '22023');
+reset role;
+
+insert into public.os_plugin_sync_log (plugin_id, trigger, status, started_at) values
+  ('search_console', 'test', 'ok', now() - interval '60 days'),
+  ('search_console', 'test', 'error', now() - interval '70 days'),
+  ('search_console', 'cron', 'ok', now() - interval '2 hours'),
+  ('search_console', 'manual', 'ok', now() - interval '3 hours');
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a', 'aal2');
+select pg_temp.eq('last runs: one sync and one test, however old',
+  (select string_agg(trigger || '/' || status, ',' order by trigger) from public.os_plugin_last_runs() where plugin_id = 'search_console'), 'cron/ok,test/ok');
+select pg_temp.expect_error('the browser cannot claim a sync', $q$select * from public.os_begin_plugin_sync('ga4', 'cron', 120, 60)$q$, '42501');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b', 'aal2');
+select pg_temp.eq('a member sees no runs', (select count(*) from public.os_plugin_last_runs()), 0::bigint);
+reset role;
+
 rollback;
 do $$ begin raise notice 'ALL TESTS PASSED'; end $$;

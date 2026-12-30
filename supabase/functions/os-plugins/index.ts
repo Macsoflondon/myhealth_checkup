@@ -4,7 +4,8 @@
 // - status (admin): readiness of every sync and service plugin, with where
 //   each credential was found (never its value).
 // - sync (admin or the hourly cron): pulls each ready plugin's API into
-//   os_plugin_snapshots and logs the attempt in os_plugin_sync_log.
+//   os_plugin_snapshots and logs the attempt in os_plugin_sync_log. The cron
+//   gets 502 and one sentence when a plugin could not do its work.
 // - test (admin): one cheap authenticated call for one plugin.
 // - brief (admin, on a button press): writes the AI briefing, checks its
 //   numbers against the facts sent and stores it for the page to read.
@@ -53,6 +54,7 @@ import {
   runSync,
   runTest,
   StoreReadError,
+  syncFailure,
   syncPlugins,
   toStatus,
 } from "./lib/runner.ts";
@@ -153,7 +155,12 @@ Deno.serve(
           const response: OsSyncResponse = {
             results: await runSync(runtime, pluginIds, trigger),
           };
-          return json(response);
+          // The page shows each result. The scheduled job has only the status.
+          const failure =
+            trigger === "cron" ? syncFailure(response.results) : null;
+          return failure
+            ? json({ error: failure, ...response }, 502)
+            : json(response);
         }
 
         case "test": {
