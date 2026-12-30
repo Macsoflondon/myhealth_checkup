@@ -48,6 +48,7 @@ export function safeErrorMessage(error: unknown): string {
  * Who called, from the request alone. A label for the log, never an
  * authorisation decision: tokens are read, not verified.
  *  - cron: pg_cron calls arrive through pg_net, or carry a sync secret header
+ *    (a refused one is relabelled: see callerAfterAnswer)
  *  - service: another server holding the service role key
  *  - admin: a signed-in user's token (these functions only accept admins)
  *  - public: everything else
@@ -75,6 +76,30 @@ export function triggeredBy(req: Request, serviceRoleKey: string): TriggeredBy {
     // Not a readable token: treated as an anonymous caller.
   }
   return "public";
+}
+
+/**
+ * The label kept once the answer is known. "cron", and "service" read from an
+ * unverified token, rest on headers anyone can send. A 401 or 403 means the
+ * function did not accept them, so the call is a refused visitor and not a
+ * failed scheduled run. A caller holding the real service role key stays
+ * "service": its refusal is a fault of ours.
+ */
+export function callerAfterAnswer(
+  caller: TriggeredBy,
+  httpStatus: number,
+  provenService: boolean,
+): TriggeredBy {
+  const refused = httpStatus === 401 || httpStatus === 403;
+  const claimed = caller === "cron" || caller === "service";
+  return refused && claimed && !provenService ? "public" : caller;
+}
+
+/** Whether the request carries the service role key itself. */
+function holdsServiceKey(req: Request, serviceRoleKey: string): boolean {
+  const auth = req.headers.get("authorization") ?? "";
+  const bearer = /^Bearer\s+(.+)$/i.exec(auth)?.[1]?.trim() ?? "";
+  return serviceRoleKey !== "" && bearer === serviceRoleKey;
 }
 
 /**
@@ -192,16 +217,17 @@ export function withInvocationLog(
     if (req.method === "OPTIONS") return await handler(req);
     const started = Date.now();
     let caller: TriggeredBy = "public";
+    let provenService = false;
     try {
-      caller = triggeredBy(
-        req,
-        Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
-      );
+      const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+      caller = triggeredBy(req, key);
+      provenService = holdsServiceKey(req, key);
     } catch {
       // Keep the default label.
     }
     try {
       const response = await handler(req);
+      caller = callerAfterAnswer(caller, response.status, provenService);
       const facts = {
         functionName,
         caller,

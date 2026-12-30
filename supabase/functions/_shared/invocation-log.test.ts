@@ -277,3 +277,54 @@ Deno.test(
     }
   },
 );
+
+Deno.test(
+  "a refused call that only claims to be a scheduled run is not a failed run",
+  async () => {
+    Deno.env.set("SUPABASE_URL", "https://database.test");
+    Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", SERVICE);
+    const original = globalThis.fetch;
+    const rows: Array<Record<string, unknown>> = [];
+    globalThis.fetch = async (input, init) => {
+      rows.push(await new Request(input as string, init).json());
+      return new Response(null, { status: 201 });
+    };
+    const run = async (headers: Record<string, string>, status: number) => {
+      const response = await withInvocationLog("demo", () =>
+        Response.json({ error: "Unauthorized" }, { status }),
+      )(req(headers));
+      assertEquals(response.status, status);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      const row = rows.at(-1);
+      return [row?.["triggered_by"], row?.["status"], row?.["http_status"]];
+    };
+    const forged = `Bearer x.${btoa(JSON.stringify({ role: "service_role" }))}.y`;
+    try {
+      const claims: Record<string, string>[] = [
+        { "user-agent": "pg_net/0.20.3" },
+        { "x-mhc-sync-secret": "wrong" },
+        { "x-cron-secret": "wrong" },
+        { authorization: forged },
+      ];
+      for (const headers of claims)
+        for (const status of [401, 403])
+          assertEquals(await run(headers, status), [
+            "public",
+            "success",
+            status,
+          ]);
+      // An accepted scheduled run that fails still counts as one.
+      const pgNet = { "user-agent": "pg_net/0.20.3" };
+      assertEquals(await run(pgNet, 500), ["cron", "error", 500]);
+      assertEquals(await run(pgNet, 409), ["cron", "error", 409]);
+      // Our own key being refused is our fault, not a stranger's call.
+      assertEquals(await run({ authorization: `Bearer ${SERVICE}` }, 401), [
+        "service",
+        "error",
+        401,
+      ]);
+    } finally {
+      globalThis.fetch = original;
+    }
+  },
+);
