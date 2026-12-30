@@ -16,9 +16,9 @@ export type {
 } from "../../../supabase/functions/_shared/os/contract";
 
 /**
- * sweep: 10+ clicks on one page within 120 seconds. burst: one address
- * clicking faster than a person can (flagged at ingest). headless and bot:
- * flagged at ingest from the user agent.
+ * sweep: 10+ clicks on one page within 120 seconds. headless and bot:
+ * flagged at ingest from the user agent. burst: a label the database still
+ * accepts and no code writes; the per-address limit replaced it.
  */
 export type ClickExclusionReason = "sweep" | "burst" | "headless" | "bot";
 

@@ -28,6 +28,7 @@ import {
   useSnapshot,
 } from "@/hooks/os/useOs";
 import { providerForHost } from "@/lib/affiliate/affiliate-config";
+import { AFFILIATE_CLICKS_PER_WINDOW } from "@/lib/affiliate/click-redirect";
 import { downloadCsv, toCsv } from "@/lib/os/csv";
 import {
   daysSince,
@@ -57,6 +58,7 @@ const QUIET_AFTER_MS = 2 * DAY_MS;
 
 const REASON_LABEL: Record<ClickExclusionReason, string> = {
   sweep: "Page sweep",
+  // No click has carried this label since the per-address limit replaced it.
   burst: "Rapid clicks from one address",
   headless: "Automation browser",
   bot: "Crawler",
@@ -393,10 +395,12 @@ function ExcludedPanel({
           When {formatInt(method.burst_min_clicks)} or more clicks hit one page
           within {formatInt(method.burst_window_seconds)} seconds of each other,
           we count them as an automated sweep and leave them out of qualified
-          clicks. Clicks flagged on arrival as coming from an automation
-          browser, a crawler or a single connection clicking faster than a
-          person can are left out too, and every excluded click stays in the
-          recorded total.
+          clicks. Clicks flagged on arrival as coming from an automation browser
+          or a crawler are left out too. Every click left out stays in the
+          recorded total. One address is recorded for at most{" "}
+          {formatInt(AFFILIATE_CLICKS_PER_WINDOW)} clicks in ten minutes: its
+          later clicks in that time still reach the provider and are not
+          recorded.
         </p>
         <DataTable
           emptyText={emptyText}

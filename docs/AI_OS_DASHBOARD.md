@@ -69,17 +69,21 @@ results and one indexed snapshots query, which keeps them fast.
 
 - **Qualified clicks.** A click is excluded from qualified clicks when
   `traffic_flag` is set at ingest (`headless` automation browser, `bot`
-  crawler, `burst` more than 10 clicks a minute from one address), or when it
-  falls inside a 120-second span holding 10 or more clicks on the same page
-  (reason `sweep`). Excluded clicks stay in the raw totals, and the Clicks
-  section lists each page sweep.
+  crawler), or when it falls inside a 120-second span holding 10 or more
+  clicks on the same page (reason `sweep`). Excluded clicks stay in the raw
+  totals, and the Clicks section lists each page sweep.
+- **Fast clicking from one address** is not labelled. The endpoint records at
+  most 20 clicks per address in ten minutes (`AFFILIATE_CLICKS_PER_WINDOW`,
+  counted against a hash of the address). A later click in that time still
+  sends the visitor to the provider and is not recorded, so it is in neither
+  total. Corrected 30/12/2026: this file and the Clicks screen described a
+  `burst` label that no code has written since the limit replaced it.
   The 180 clicks on `/provider/lola-health` between 02:02 and 02:05 UTC on
   4 October 2026 (one session clicking every Lola Health test) are the reason
   for this rule; against production data the rule separates exactly those 180.
-- **Ingest labels.** `/api/public/affiliate-click` reads the user agent and
-  the client address only to set `traffic_flag`, then discards both. If the
-  frontend deploys before the migration, the endpoint retries the insert
-  without the label so no click is lost.
+- **Ingest labels.** `/api/public/affiliate-click` reads the user agent to
+  set `traffic_flag` and the client address to count against the limit, then
+  discards both.
 - **Comparisons.** Each change figure compares the window with the same
   number of London calendar days before it (`os_previous_window`). While the
   current window is still running, the previous one stops at the same London

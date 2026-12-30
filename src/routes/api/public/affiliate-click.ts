@@ -85,10 +85,7 @@ async function record(
   },
   request: Request,
 ): Promise<boolean> {
-  const traffic_flag = classifyTraffic(
-    request.headers.get("user-agent"),
-    false,
-  );
+  const traffic_flag = classifyTraffic(request.headers.get("user-agent"));
   const { error } = await admin
     .from("affiliate_clicks")
     .insert({ ...row, traffic_flag });
