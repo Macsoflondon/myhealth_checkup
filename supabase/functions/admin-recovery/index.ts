@@ -1,3 +1,15 @@
+// Break-glass recovery for admin accounts.
+//
+// issue:  a signed-in admin with two-step sign-in has a single-use token
+//         emailed to another admin's own address.
+// redeem: whoever holds that token resets the account's password and removes
+//         its two-step devices. No role is granted here.
+//
+// Every attempt at either leaves a row in protected_call_log (what was tried
+// and why it ended as it did, never a token, a password or an email address),
+// which SOC watch reads. One address may make ten attempts at each in an
+// hour; the eleventh is refused before anything is looked up.
+import { logProtectedCall } from "../_shared/audit.ts";
 import { clientIp as trustedClientIp } from "../_shared/client-ip.ts";
 import { isActiveAdmin, readAalClaim } from "../_shared/admin-access.ts";
 import {
@@ -8,6 +20,8 @@ import {
   SUPPORT_ADDRESS,
   whyNotSent,
 } from "../_shared/email.ts";
+import { hmacHex, ipRateKey, rateLimitHit } from "../_shared/rate-limit.ts";
+import { invalidJsonResponse, readJsonBody } from "../_shared/request-body.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";
 
 const corsHeaders = {
@@ -21,6 +35,12 @@ const TOKEN_TTL_MINUTES = 15;
 const MIN_PASSWORD_LENGTH = 12;
 /** Also what alert_deliveries keeps: it names no address and no token. */
 const RECOVERY_SUBJECT = "Your administrator recovery token";
+/** Attempts one address may make at each action, and failed ones one account may take, in an hour. */
+const ATTEMPTS_PER_HOUR = 10;
+const HOUR_SECONDS = 3600;
+
+type Action = "issue" | "redeem";
+type Admin = ReturnType<typeof serviceClient>;
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -56,9 +76,95 @@ const serviceClient = () =>
     { auth: { persistSession: false } },
   );
 
+/** Who an attempt was by and about, where the function knows it. Ids only. */
+interface Parties {
+  callerId?: string | null;
+  targetUserId?: string | null;
+}
+
+/**
+ * Answers, and leaves the attempt's row in protected_call_log. `reason` is a
+ * fixed word of ours, never anything the caller typed.
+ */
+const finish = async (
+  req: Request,
+  admin: Admin,
+  action: Action,
+  status: number,
+  body: Record<string, unknown>,
+  reason: string,
+  parties: Parties = {},
+): Promise<Response> => {
+  await logProtectedCall({
+    functionName: "admin-recovery",
+    client: admin,
+    status: status < 300 ? "allowed" : status >= 500 ? "error" : "denied",
+    req,
+    callerId: parties.callerId ?? null,
+    details: {
+      action,
+      reason,
+      ...(parties.targetUserId ? { target_user_id: parties.targetUserId } : {}),
+    },
+  });
+  return json(body, status);
+};
+
+/**
+ * Counts one hit. False when the limit is passed. A counter that cannot be
+ * read lets the attempt through: this function is the way back in, and a
+ * token cannot be guessed.
+ */
+const withinLimit = async (
+  admin: Admin,
+  endpoint: string,
+  key: string,
+  limit: number,
+): Promise<boolean> => {
+  try {
+    return await rateLimitHit(admin, endpoint, key, limit, HOUR_SECONDS);
+  } catch {
+    console.error("admin-recovery: an attempt limit could not be read");
+    return true;
+  }
+};
+
+/**
+ * Refuses an attempt over a limit. The first refusal in the hour is logged;
+ * the ones after it are covered by that row, so a flood of requests cannot
+ * fill the log.
+ */
+const tooMany = async (
+  req: Request,
+  admin: Admin,
+  action: Action,
+  counter: string,
+  key: string,
+  sentence: string,
+): Promise<Response> => {
+  const first = await withinLimit(admin, `${counter}-refused`, key, 1);
+  if (first)
+    return finish(
+      req,
+      admin,
+      action,
+      429,
+      { error: sentence },
+      "too_many_attempts",
+    );
+  return json({ error: sentence }, 429);
+};
+
+/** The caller's address as the limiter counts it: a keyed hash, never the address. */
+const addressKey = (req: Request): Promise<string> =>
+  ipRateKey(req.headers, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"));
+
+const TOO_MANY_FROM_ADDRESS =
+  "Too many recovery attempts from this network. Try again in an hour.";
+
 /** Resolve an auth user by email using paged admin listing. */
 const findUserByEmail = async (
-  admin: ReturnType<typeof serviceClient>,
+  admin: Admin,
   email: string,
 ): Promise<{ id: string; email: string } | null> => {
   const target = email.trim().toLowerCase();
@@ -81,7 +187,7 @@ const findUserByEmail = async (
  * and never changes the answer. It holds no address and no token.
  */
 const recordDelivery = async (
-  admin: ReturnType<typeof serviceClient>,
+  admin: Admin,
   result: SendResult | null,
   problem: string | null,
 ): Promise<void> => {
@@ -103,45 +209,58 @@ const recordDelivery = async (
  * recovery token for another existing admin account. The token leaves only
  * by email to that account's address: the issuing admin never sees it.
  */
-const handleIssue = async (req: Request, body: Record<string, unknown>) => {
+const handleIssue = async (
+  req: Request,
+  admin: Admin,
+  body: Record<string, unknown>,
+): Promise<Response> => {
+  const refuse = (
+    status: number,
+    error: string,
+    reason: string,
+    parties?: Parties,
+  ) => finish(req, admin, "issue", status, { error }, reason, parties);
+
   const authHeader = req.headers.get("Authorization") ?? "";
   const jwt = authHeader.replace(/^Bearer\s+/i, "").trim();
-  if (!jwt) return json({ error: "Authentication required" }, 401);
-
-  const admin = serviceClient();
+  if (!jwt) return refuse(401, "Authentication required", "no_session");
 
   const { data: userData, error: userErr } = await admin.auth.getUser(jwt);
   const caller = userData?.user;
   if (userErr || !caller)
-    return json({ error: "Authentication required" }, 401);
+    return refuse(401, "Authentication required", "invalid_session");
+  const by = { callerId: caller.id };
 
   // Require an admin caller who has completed a second factor.
   // The user object has no aal field; the claim lives in the verified JWT.
   const aal = readAalClaim(jwt);
-  if (!(await isActiveAdmin(admin, caller.id))) {
-    return json({ error: "Admin access required" }, 403);
-  }
-  if (aal !== "aal2") {
-    return json(
-      {
-        error: "Multi-factor authentication required to issue recovery tokens",
-      },
+  if (!(await isActiveAdmin(admin, caller.id)))
+    return refuse(403, "Admin access required", "not_an_admin", by);
+  if (aal !== "aal2")
+    return refuse(
       403,
+      "Multi-factor authentication required to issue recovery tokens",
+      "no_two_step_sign_in",
+      by,
     );
-  }
 
   const email = typeof body.email === "string" ? body.email.trim() : "";
-  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    return json({ error: "A valid target email is required" }, 400);
-  }
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+    return refuse(400, "A valid target email is required", "no_email", by);
 
   const target = await findUserByEmail(admin, email);
-  if (!target) return json({ error: "No account found for that email" }, 404);
+  if (!target)
+    return refuse(404, "No account found for that email", "no_account", by);
+  const parties = { ...by, targetUserId: target.id };
 
   // Recovery restores access for existing admins; it never escalates privilege.
-  if (!(await isActiveAdmin(admin, target.id))) {
-    return json({ error: "Target account is not an active admin" }, 403);
-  }
+  if (!(await isActiveAdmin(admin, target.id)))
+    return refuse(
+      403,
+      "Target account is not an active admin",
+      "target_not_an_admin",
+      parties,
+    );
 
   // Checked before a token exists: without the key no email can leave.
   const resendKey = Deno.env.get("RESEND_API_KEY");
@@ -149,7 +268,7 @@ const handleIssue = async (req: Request, body: Record<string, unknown>) => {
     const error =
       "The recovery email was not sent, so no token was issued: RESEND_API_KEY is not set.";
     await recordDelivery(admin, null, error);
-    return json({ error }, 503);
+    return refuse(503, error, "email_not_set_up", parties);
   }
 
   const token = generateToken();
@@ -194,11 +313,11 @@ const handleIssue = async (req: Request, body: Record<string, unknown>) => {
     if (burnErr)
       console.error("admin-recovery: the unsent token could not be cancelled");
     console.error("admin-recovery: the recovery email was not sent");
-    return json(
-      {
-        error: `The recovery email was not sent, so no token was issued: ${whyNotSent(result)}.`,
-      },
+    return refuse(
       502,
+      `The recovery email was not sent, so no token was issued: ${whyNotSent(result)}.`,
+      "email_not_sent",
+      parties,
     );
   }
 
@@ -212,37 +331,57 @@ const handleIssue = async (req: Request, body: Record<string, unknown>) => {
   if (retireErr)
     console.error("admin-recovery: an earlier token could not be retired");
 
-  return json({
-    success: true,
-    delivered: true,
-    expiresAt,
-    expiresInMinutes: TOKEN_TTL_MINUTES,
-    // True while Resend has no verified domain: the email then arrives only
-    // at the address that owns the Resend account.
-    from_test_address: result.sender === RESEND_TEST_SENDER,
-  });
+  return finish(
+    req,
+    admin,
+    "issue",
+    200,
+    {
+      success: true,
+      delivered: true,
+      expiresAt,
+      expiresInMinutes: TOKEN_TTL_MINUTES,
+      // True while Resend has no verified domain: the email then arrives only
+      // at the address that owns the Resend account.
+      from_test_address: result.sender === RESEND_TEST_SENDER,
+    },
+    "token_emailed",
+    parties,
+  );
 };
 
 /**
  * REDEEM — consumes a single-use token to reset the password and clear MFA for
  * the exact account the token was minted for. No role changes occur here.
  */
-const handleRedeem = async (req: Request, body: Record<string, unknown>) => {
+const handleRedeem = async (
+  req: Request,
+  admin: Admin,
+  body: Record<string, unknown>,
+): Promise<Response> => {
+  const refuse = (
+    status: number,
+    error: string,
+    reason: string,
+    parties?: Parties,
+    extra: Record<string, unknown> = {},
+  ) =>
+    finish(req, admin, "redeem", status, { error, ...extra }, reason, parties);
+
   const token = typeof body.token === "string" ? body.token.trim() : "";
   const email = typeof body.email === "string" ? body.email.trim() : "";
   const newPassword =
     typeof body.newPassword === "string" ? body.newPassword : "";
 
   if (!token || !email || !newPassword)
-    return json({ error: "Invalid payload" }, 400);
-  if (newPassword.length < MIN_PASSWORD_LENGTH) {
-    return json(
-      { error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters` },
+    return refuse(400, "Invalid payload", "incomplete_request");
+  if (newPassword.length < MIN_PASSWORD_LENGTH)
+    return refuse(
       400,
+      `Password must be at least ${MIN_PASSWORD_LENGTH} characters`,
+      "password_too_short",
     );
-  }
 
-  const admin = serviceClient();
   const nowIso = new Date().toISOString();
 
   const { data: record, error: lookupErr } = await admin
@@ -259,11 +398,30 @@ const handleRedeem = async (req: Request, body: Record<string, unknown>) => {
     record.target_email.toLowerCase() !== email.toLowerCase();
 
   if (invalid) {
-    return json(
-      { error: "Recovery token is invalid, expired or already used" },
+    // Ten failed attempts on one account in an hour, whatever addresses they
+    // come from. A valid token is never refused on this count: otherwise
+    // anyone who knows an admin's email could block that admin's recovery.
+    const account = await hmacHex(
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
+      `admin-recovery-account:${email.toLowerCase()}`,
+    );
+    const counter = "admin-recovery-redeem-account";
+    if (!(await withinLimit(admin, counter, account, ATTEMPTS_PER_HOUR)))
+      return tooMany(
+        req,
+        admin,
+        "redeem",
+        counter,
+        account,
+        "Too many failed recovery attempts for this account. Try again in an hour.",
+      );
+    return refuse(
       401,
+      "Recovery token is invalid, expired or already used",
+      "invalid_token",
     );
   }
+  const parties = { targetUserId: record.target_user_id };
 
   // Burn the token first so a concurrent replay cannot reuse it.
   const { data: burned, error: burnErr } = await admin
@@ -275,23 +433,30 @@ const handleRedeem = async (req: Request, body: Record<string, unknown>) => {
     .maybeSingle();
   if (burnErr) throw burnErr;
   if (!burned)
-    return json(
-      { error: "Recovery token is invalid, expired or already used" },
+    return refuse(
       401,
+      "Recovery token is invalid, expired or already used",
+      "token_already_used",
+      parties,
     );
 
   // Defence in depth: the account must still be an active admin at redemption time.
-  if (!(await isActiveAdmin(admin, record.target_user_id))) {
-    return json({ error: "Target account is not an active admin" }, 403);
-  }
+  if (!(await isActiveAdmin(admin, record.target_user_id)))
+    return refuse(
+      403,
+      "Target account is not an active admin",
+      "target_not_an_admin",
+      parties,
+    );
 
   // The issuer must still hold that right too. A removed issuer leaves null.
-  if (!record.issued_by || !(await isActiveAdmin(admin, record.issued_by))) {
-    return json(
-      { error: "Recovery token is no longer valid. Ask for a new one." },
+  if (!record.issued_by || !(await isActiveAdmin(admin, record.issued_by)))
+    return refuse(
       403,
+      "Recovery token is no longer valid. Ask for a new one.",
+      "issuer_not_an_admin",
+      parties,
     );
-  }
 
   const { error: updErr } = await admin.auth.admin.updateUserById(
     record.target_user_id,
@@ -302,23 +467,52 @@ const handleRedeem = async (req: Request, body: Record<string, unknown>) => {
   );
   if (updErr) throw updErr;
 
-  const { data: factorsData } = await admin.auth.admin.mfa.listFactors({
-    userId: record.target_user_id,
-  });
+  // The password is new from here on. A device that stays would still lock
+  // the admin out, so each removal is checked and the answer counts what is
+  // left. The token is spent either way.
+  const { data: factorsData, error: listErr } =
+    await admin.auth.admin.mfa.listFactors({
+      userId: record.target_user_id,
+    });
+  if (listErr)
+    return refuse(
+      500,
+      "The password was changed, but the two-step devices could not be read, so none was removed. Ask for a new recovery token and try again.",
+      "devices_not_read",
+      parties,
+    );
   const factors = factorsData?.factors ?? [];
+  let left = 0;
   for (const factor of factors) {
-    await admin.auth.admin.mfa.deleteFactor({
+    const { error: deleteErr } = await admin.auth.admin.mfa.deleteFactor({
       userId: record.target_user_id,
       id: factor.id,
     });
+    if (deleteErr) left++;
   }
+  if (left > 0)
+    return refuse(
+      500,
+      `The password was changed, but ${left} of ${factors.length} two-step devices could not be removed. Ask for a new recovery token and try again.`,
+      "devices_left",
+      parties,
+      { factorsCleared: factors.length - left, factorsLeft: left },
+    );
 
-  return json({
-    success: true,
-    message:
-      "Password reset and MFA factors cleared. Re-enrol MFA after signing in.",
-    factorsCleared: factors.length,
-  });
+  return finish(
+    req,
+    admin,
+    "redeem",
+    200,
+    {
+      success: true,
+      message:
+        "Password reset and MFA factors cleared. Re-enrol MFA after signing in.",
+      factorsCleared: factors.length,
+    },
+    "account_recovered",
+    parties,
+  );
 };
 
 Deno.serve(async (req) => {
@@ -326,20 +520,52 @@ Deno.serve(async (req) => {
     return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
-  try {
-    const body = (await req.json().catch(() => ({}))) as Record<
-      string,
-      unknown
-    >;
-    const action = typeof body.action === "string" ? body.action : "";
-
-    if (action === "issue") return await handleIssue(req, body);
-    if (action === "redeem") return await handleRedeem(req, body);
-
+  // Read before any client, limit or log write: a body that is not JSON, or
+  // names no action of ours, is not an attempt and leaves nothing behind.
+  const parsed = await readJsonBody(req);
+  if (!parsed.ok) return invalidJsonResponse(corsHeaders);
+  const body =
+    parsed.value !== null && typeof parsed.value === "object"
+      ? (parsed.value as Record<string, unknown>)
+      : {};
+  const action = body.action;
+  if (action !== "issue" && action !== "redeem")
     return json(
       { error: 'Unknown action. Expected "issue" or "redeem".' },
       400,
     );
+
+  try {
+    const admin = serviceClient();
+    // Ten attempts an hour from one address at each action, counted before
+    // anything is looked up. This also bounds what one address can write to
+    // the log.
+    const counter = `admin-recovery-${action}`;
+    const address = await addressKey(req);
+    if (!(await withinLimit(admin, counter, address, ATTEMPTS_PER_HOUR)))
+      return await tooMany(
+        req,
+        admin,
+        action,
+        counter,
+        address,
+        TOO_MANY_FROM_ADDRESS,
+      );
+    try {
+      return action === "issue"
+        ? await handleIssue(req, admin, body)
+        : await handleRedeem(req, admin, body);
+    } catch (err) {
+      console.error("admin-recovery error:", err);
+      return await finish(
+        req,
+        admin,
+        action,
+        500,
+        { error: "Internal error" },
+        "internal_error",
+      );
+    }
   } catch (err) {
     console.error("admin-recovery error:", err);
     return json({ error: "Internal error" }, 500);

@@ -11,6 +11,16 @@ export interface LogProtectedCallArgs {
   req?: Request;
   callerId?: string | null;
   details?: Record<string, unknown>;
+  /** The caller's own service-role client, when it already has one. */
+  client?: ServiceWriter;
+}
+
+/** Kept loose so a client from either supabase-js build fits. */
+interface ServiceWriter {
+  from(table: string): unknown;
+}
+interface LogTable {
+  insert(row: Record<string, unknown>): PromiseLike<unknown>;
 }
 
 let _client: ReturnType<typeof createClient> | null = null;
@@ -27,11 +37,11 @@ export async function logProtectedCall(
   args: LogProtectedCallArgs,
 ): Promise<void> {
   try {
-    const c = client();
+    const c: ServiceWriter | null = args.client ?? client();
     if (!c) return;
     const ip = args.req ? clientIp(args.req.headers) : null;
     const ua = args.req?.headers.get("user-agent") ?? null;
-    await c.from("protected_call_log").insert({
+    await (c.from("protected_call_log") as LogTable).insert({
       caller_id: args.callerId ?? null,
       function_name: args.functionName,
       status: args.status,
