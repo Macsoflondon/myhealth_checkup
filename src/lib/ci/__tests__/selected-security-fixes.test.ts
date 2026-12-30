@@ -27,6 +27,8 @@ type Handler = (request: Request) => Promise<Response>;
 
 /** Each key the shared limiter was asked to count, as endpoint:key. */
 const rateLimitKeys: string[] = [];
+/** Who the shared sender was asked to email. */
+const sentEmails: string[] = [];
 
 function loadHandler(name: string, createClient: () => unknown) {
   const source = readFileSync(
@@ -57,9 +59,23 @@ function loadHandler(name: string, createClient: () => unknown) {
       checkShareToken,
       createShareToken,
       MAX_SHARE_DAYS,
-      outboundEmailAllowed: async () => false,
+      outboundEmailAllowed: async () => true,
+      // The shared sender: here every email is accepted.
+      sendEmail: async (email: { to: string[] }) => {
+        sentEmails.push(email.to.join(","));
+        return {
+          outcome: "sent",
+          accepted: 1,
+          sender: "support@myhealthcheckup.co.uk",
+          status: 200,
+          error: null,
+        };
+      },
+      BRAND_SENDER_NAME: "YourHealth Checkup",
+      SUPPORT_ADDRESS: "support@myhealthcheckup.co.uk",
       // The shared limiter: a keyed hash of the address, never the address.
       ipRateKey: async () => "hashed-address",
+      hmacHex: async () => "hashed-mailbox",
       rateLimitHit: async (_client: unknown, endpoint: string, key: string) => {
         rateLimitKeys.push(`${endpoint}:${key}`);
         return true;
@@ -436,40 +452,61 @@ describe("selected subscriber and export security fixes", () => {
       ),
     ).toBe(true);
   });
-  it.each([{}, { error: { code: "23505" } }])(
-    "newsletter signup never reads or updates private subscriber records",
-    async (result) => {
-      const { client, calls } = mockClient({ newsletter_subscribers: result });
-      const response = await loadHandler(
-        "newsletter-subscribe",
-        () => client,
-      )(
-        new Request("https://example.test/newsletter-subscribe", {
-          method: "POST",
-          body: JSON.stringify({
-            email: "visitor@example.test",
-            consent: true,
-          }),
+  it("newsletter signup never reads or updates private subscriber records", async () => {
+    // The handler does the same for an address that is new, pending,
+    // unsubscribed or already active: one call to the database function
+    // that holds the rule (migration 20261231131000), which gives back only
+    // the unsubscribe token for the email. It never reads the list, so its
+    // answer cannot tell a caller who is subscribed, and it never writes a
+    // status, so it cannot undo an opt-out.
+    const { client, calls } = mockClient({
+      "rpc:newsletter_request_confirmation": {
+        data: "7b0a4f6e-3c1d-4e2a-9f5b-0a1b2c3d4e5f",
+      },
+    });
+    sentEmails.length = 0;
+    const response = await loadHandler(
+      "newsletter-subscribe",
+      () => client,
+    )(
+      new Request("https://example.test/newsletter-subscribe", {
+        method: "POST",
+        body: JSON.stringify({
+          email: "visitor@example.test",
+          consent: true,
         }),
-      );
-      expect(response.status).toBe(200);
-      expect(await response.json()).toEqual({
-        ok: true,
-        message: "Thanks — you're subscribed.",
-      });
-      expect(
-        calls
-          .filter((call) => call.table === "newsletter_subscribers")
-          .map((call) => call.method),
-      ).toEqual(["insert"]);
-      // The limiter counts a hash through the shared counter. The function
-      // writes no address of its own to api_rate_limits.
-      expect(rateLimitKeys.at(-1)).toBe("newsletter-subscribe:hashed-address");
-      expect(calls.filter((call) => call.table === "api_rate_limits")).toEqual(
-        [],
-      );
-    },
-  );
+      }),
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      ok: true,
+      message:
+        "Check your inbox. We have sent a link to confirm your subscription.",
+    });
+    expect(calls.filter((call) => call.method !== "rpc")).toEqual([]);
+    expect(calls.map((call) => call.table)).toEqual([
+      "rpc:newsletter_request_confirmation",
+    ]);
+    const [args] = calls[0].args as [Record<string, unknown>];
+    expect(Object.keys(args).sort()).toEqual([
+      "p_email",
+      "p_expires_at",
+      "p_source",
+      "p_token_hash",
+    ]);
+    // Nothing is active until the mailbox follows the link in this email.
+    expect(sentEmails).toEqual(["visitor@example.test"]);
+    // The limiters count hashes through the shared counter: one of the
+    // caller's address, one of the mailbox named. The function writes no
+    // address of either kind to api_rate_limits.
+    expect(rateLimitKeys.slice(-2)).toEqual([
+      "newsletter-subscribe:hashed-address",
+      "newsletter-subscribe-recipient:hashed-mailbox",
+    ]);
+    expect(calls.filter((call) => call.table === "api_rate_limits")).toEqual(
+      [],
+    );
+  });
 
   it.each(["output", "status"])(
     "rejects fabricated completed export %s",

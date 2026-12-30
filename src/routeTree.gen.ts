@@ -100,6 +100,8 @@ import { Route as MedicalDiagnosisTestIdRouteImport } from './routes/medical-dia
 import { Route as MedichecksIndexRouteImport } from './routes/medichecks.index'
 import { Route as MedichecksTestIdRouteImport } from './routes/medichecks.$testId'
 import { Route as MedichecksMensHealthRouteImport } from './routes/medichecks.mens-health'
+import { Route as NewsletterConfirmRouteImport } from './routes/newsletter.confirm'
+import { Route as NewsletterUnsubscribeRouteImport } from './routes/newsletter.unsubscribe'
 import { Route as ProvidersIndexRouteImport } from './routes/providers.index'
 import { Route as ProvidersClinilabsRouteImport } from './routes/providers.clinilabs'
 import { Route as ProvidersCompareRouteImport } from './routes/providers.compare'
@@ -609,6 +611,16 @@ const MedichecksMensHealthRoute = MedichecksMensHealthRouteImport.update({
   path: '/medichecks/mens-health',
   getParentRoute: () => rootRouteImport,
 } as any)
+const NewsletterConfirmRoute = NewsletterConfirmRouteImport.update({
+  id: '/newsletter/confirm',
+  path: '/newsletter/confirm',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NewsletterUnsubscribeRoute = NewsletterUnsubscribeRouteImport.update({
+  id: '/newsletter/unsubscribe',
+  path: '/newsletter/unsubscribe',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProvidersIndexRoute = ProvidersIndexRouteImport.update({
   id: '/providers/',
   path: '/providers/',
@@ -914,6 +926,8 @@ export interface FileRoutesByFullPath {
   '/medical-diagnosis/$testId': typeof MedicalDiagnosisTestIdRoute
   '/medichecks/$testId': typeof MedichecksTestIdRoute
   '/medichecks/mens-health': typeof MedichecksMensHealthRoute
+  '/newsletter/confirm': typeof NewsletterConfirmRoute
+  '/newsletter/unsubscribe': typeof NewsletterUnsubscribeRoute
   '/providers/clinilabs': typeof ProvidersClinilabsRoute
   '/providers/compare': typeof ProvidersCompareRoute
   '/providers/edge': typeof ProvidersEdgeRoute
@@ -1050,6 +1064,8 @@ export interface FileRoutesByTo {
   '/medical-diagnosis/$testId': typeof MedicalDiagnosisTestIdRoute
   '/medichecks/$testId': typeof MedichecksTestIdRoute
   '/medichecks/mens-health': typeof MedichecksMensHealthRoute
+  '/newsletter/confirm': typeof NewsletterConfirmRoute
+  '/newsletter/unsubscribe': typeof NewsletterUnsubscribeRoute
   '/providers/clinilabs': typeof ProvidersClinilabsRoute
   '/providers/compare': typeof ProvidersCompareRoute
   '/providers/edge': typeof ProvidersEdgeRoute
@@ -1188,6 +1204,8 @@ export interface FileRoutesById {
   '/medical-diagnosis/$testId': typeof MedicalDiagnosisTestIdRoute
   '/medichecks/$testId': typeof MedichecksTestIdRoute
   '/medichecks/mens-health': typeof MedichecksMensHealthRoute
+  '/newsletter/confirm': typeof NewsletterConfirmRoute
+  '/newsletter/unsubscribe': typeof NewsletterUnsubscribeRoute
   '/providers/clinilabs': typeof ProvidersClinilabsRoute
   '/providers/compare': typeof ProvidersCompareRoute
   '/providers/edge': typeof ProvidersEdgeRoute
@@ -1327,6 +1345,8 @@ export interface FileRouteTypes {
     | '/medical-diagnosis/$testId'
     | '/medichecks/$testId'
     | '/medichecks/mens-health'
+    | '/newsletter/confirm'
+    | '/newsletter/unsubscribe'
     | '/providers/clinilabs'
     | '/providers/compare'
     | '/providers/edge'
@@ -1463,6 +1483,8 @@ export interface FileRouteTypes {
     | '/medical-diagnosis/$testId'
     | '/medichecks/$testId'
     | '/medichecks/mens-health'
+    | '/newsletter/confirm'
+    | '/newsletter/unsubscribe'
     | '/providers/clinilabs'
     | '/providers/compare'
     | '/providers/edge'
@@ -1600,6 +1622,8 @@ export interface FileRouteTypes {
     | '/medical-diagnosis/$testId'
     | '/medichecks/$testId'
     | '/medichecks/mens-health'
+    | '/newsletter/confirm'
+    | '/newsletter/unsubscribe'
     | '/providers/clinilabs'
     | '/providers/compare'
     | '/providers/edge'
@@ -1737,6 +1761,8 @@ export interface RootRouteChildren {
   MedicalDiagnosisTestIdRoute: typeof MedicalDiagnosisTestIdRoute
   MedichecksTestIdRoute: typeof MedichecksTestIdRoute
   MedichecksMensHealthRoute: typeof MedichecksMensHealthRoute
+  NewsletterConfirmRoute: typeof NewsletterConfirmRoute
+  NewsletterUnsubscribeRoute: typeof NewsletterUnsubscribeRoute
   ProvidersClinilabsRoute: typeof ProvidersClinilabsRoute
   ProvidersCompareRoute: typeof ProvidersCompareRoute
   ProvidersEdgeRoute: typeof ProvidersEdgeRoute
@@ -2432,6 +2458,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MedichecksMensHealthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/newsletter/confirm': {
+      id: '/newsletter/confirm'
+      path: '/newsletter/confirm'
+      fullPath: '/newsletter/confirm'
+      preLoaderRoute: typeof NewsletterConfirmRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/newsletter/unsubscribe': {
+      id: '/newsletter/unsubscribe'
+      path: '/newsletter/unsubscribe'
+      fullPath: '/newsletter/unsubscribe'
+      preLoaderRoute: typeof NewsletterUnsubscribeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/providers/': {
       id: '/providers/'
       path: '/providers'
@@ -2841,6 +2881,8 @@ const rootRouteChildren: RootRouteChildren = {
   MedicalDiagnosisTestIdRoute: MedicalDiagnosisTestIdRoute,
   MedichecksTestIdRoute: MedichecksTestIdRoute,
   MedichecksMensHealthRoute: MedichecksMensHealthRoute,
+  NewsletterConfirmRoute: NewsletterConfirmRoute,
+  NewsletterUnsubscribeRoute: NewsletterUnsubscribeRoute,
   ProvidersClinilabsRoute: ProvidersClinilabsRoute,
   ProvidersCompareRoute: ProvidersCompareRoute,
   ProvidersEdgeRoute: ProvidersEdgeRoute,

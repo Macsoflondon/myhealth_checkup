@@ -132,8 +132,16 @@ verify_jwt = false
 
 # Submit Consumer Complaint / Feedback
 # Public endpoint - consumers must be able to lodge a complaint without auth
-# Security: honeypot, schema validation, length caps, Resend-based emailing
+# Security: body checked before any write, length caps, hashed per-address
+# limit; the complaint is stored in consumer_complaints before any email
 [functions.submit-complaint]
+verify_jwt = false
+
+# Newsletter sign-up, confirmation and unsubscribe
+# Public endpoint - the footer form and the two links in the confirmation email
+# Security: body checked before any write, hashed per-address and per-mailbox
+# limits, one shared hourly email cap, confirmation token stored as a hash
+[functions.newsletter-subscribe]
 verify_jwt = false
 
 [functions.verify-provider-images]

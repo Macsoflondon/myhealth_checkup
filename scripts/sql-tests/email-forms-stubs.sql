@@ -43,3 +43,29 @@ BEGIN
   END LOOP;
 END;
 $function$;
+
+-- As production holds it (first migration 20260420142216, with the grants of
+-- 20260927190000), and its two subscribers, both active.
+create function public.update_updated_at_column() returns trigger
+language plpgsql as $$ begin new.updated_at = now(); return new; end $$;
+create table public.newsletter_subscribers (
+  id uuid primary key default gen_random_uuid(),
+  email text not null unique,
+  source text default 'footer',
+  status text not null default 'active',
+  consent_ip inet,
+  consent_user_agent text,
+  subscribed_at timestamptz not null default now(),
+  unsubscribed_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+alter table public.newsletter_subscribers enable row level security;
+create policy "Admins can view subscriber records" on public.newsletter_subscribers
+  for select to authenticated using (public.has_role((select auth.uid()), 'admin'::public.app_role));
+create trigger set_newsletter_subscribers_updated_at before update on public.newsletter_subscribers
+  for each row execute function public.update_updated_at_column();
+grant insert, select, update, delete on public.newsletter_subscribers to authenticated, service_role;
+insert into public.newsletter_subscribers (email, source, status, consent_ip, consent_user_agent, subscribed_at) values
+  ('first@example.test', 'footer', 'active', '203.0.113.1', 'Browser/1', '2026-04-20 10:00+00'),
+  ('second@example.test', 'from-address-test', 'active', '203.0.113.2', 'Browser/2', '2026-05-19 10:00+00');

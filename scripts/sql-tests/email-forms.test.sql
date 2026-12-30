@@ -1,5 +1,6 @@
 -- Scenarios for the complaints table and its admin list (migration
--- 20261231130000). Raises on the first wrong answer.
+-- 20261231130000) and for the newsletter's confirmation step (migration
+-- 20261231131000). Raises on the first wrong answer.
 create function public.check_that(p_ok boolean, p_label text) returns void
 language plpgsql as $$
 begin
@@ -207,5 +208,154 @@ select check_that(
   and exists (select 1 from public.consumer_complaints where reference = 'MHC-KEPT')
   and (select count(*) from public.consumer_complaints) = 5,
   'the shared clean-up deletes a complaint after 24 months and nothing younger');
+
+-- ── 5. Newsletter: the people already subscribed ───────────────────────────
+select check_that(
+  (select count(*) = 2 and bool_and(n.status = 'active' and n.confirm_token_hash is null
+      and n.confirm_expires_at is null and n.confirmed_at is null and n.consent_ip is not null)
+     and count(distinct n.unsubscribe_token) = 2
+     from public.newsletter_subscribers n),
+  'the two people already subscribed stay active, each with their own unsubscribe token');
+-- Running the migration again changes nothing for them.
+create temp table tokens_before as select email, unsubscribe_token from public.newsletter_subscribers;
+\i supabase/migrations/20261231131000_newsletter_double_opt_in.sql
+select check_that(
+  (select count(*) = 2 from public.newsletter_subscribers n
+     join tokens_before b on b.email = n.email and b.unsubscribe_token = n.unsubscribe_token),
+  'a second run of the migration keeps every unsubscribe token');
+select check_that(
+  (select column_default from information_schema.columns
+    where table_schema = 'public' and table_name = 'newsletter_subscribers' and column_name = 'status') like '%pending%'
+  and breaks($$insert into public.newsletter_subscribers (email, status) values ('vip@example.test', 'vip')$$, '23514')
+  and breaks($$insert into public.newsletter_subscribers (email, confirm_token_hash) values ('half@example.test', repeat('a', 64))$$, '23514'),
+  'a row is pending unless it says otherwise, and only the three statuses and a whole token are accepted');
+
+-- ── 6. Newsletter: who may run the three steps ─────────────────────────────
+set role anon;
+select check_that(
+  refused($$select public.newsletter_request_confirmation('x@example.test', 'footer', repeat('a', 64), now() + interval '7 days')$$)
+  and refused($$select public.newsletter_confirm(repeat('a', 64), null, null)$$)
+  and refused($$select public.newsletter_unsubscribe(gen_random_uuid())$$)
+  and refused('select count(*) from public.newsletter_subscribers'),
+  'a visitor can run none of the three steps and cannot read the list');
+reset role;
+set role authenticated;
+select as_user('member', 'aal2');
+select check_that(
+  refused($$select public.newsletter_request_confirmation('x@example.test', 'footer', repeat('a', 64), now() + interval '7 days')$$)
+  and refused($$select public.newsletter_confirm(repeat('a', 64), null, null)$$)
+  and refused($$select public.newsletter_unsubscribe(gen_random_uuid())$$),
+  'a signed-in member can run none of the three steps');
+reset role;
+
+-- ── 7. Newsletter: sign up, confirm, unsubscribe, sign up again ────────────
+set role service_role;
+create temp table steps (step text primary key, token uuid, ok boolean);
+grant all on steps to public;
+
+-- A new address is stored pending, lower case, and is not a subscriber yet.
+insert into steps (step, token)
+select 'new', public.newsletter_request_confirmation('  New.Person@Example.test ', repeat('s', 80), repeat('1', 64), now() + interval '7 days');
+select check_that(
+  (select n.status = 'pending' and n.confirm_token_hash = repeat('1', 64) and n.confirm_expires_at > now() + interval '6 days'
+      and n.confirmed_at is null and n.consent_ip is null and n.source = repeat('s', 64)
+      and n.unsubscribe_token = (select token from steps where step = 'new')
+     from public.newsletter_subscribers n where n.email = 'new.person@example.test'),
+  'a sign-up is stored pending with the hash of its token, and holds no address until it is confirmed');
+select check_that(
+  (select count(*) from public.newsletter_subscribers where status = 'active') = 2,
+  'a pending address is not counted as a subscriber');
+
+-- Only the newest link works.
+insert into steps (step, token)
+select 'again', public.newsletter_request_confirmation('new.person@example.test', null, repeat('2', 64), now() + interval '7 days');
+select check_that(
+  (select token from steps where step = 'again') = (select token from steps where step = 'new')
+  and (select count(*) from public.newsletter_subscribers where email = 'new.person@example.test') = 1,
+  'a second sign-up is the same row and the same unsubscribe link');
+insert into steps (step, ok) select 'old link', public.newsletter_confirm(repeat('1', 64), '203.0.113.9', 'Browser/9');
+insert into steps (step, ok) select 'unknown link', public.newsletter_confirm(repeat('f', 64), '203.0.113.9', 'Browser/9');
+select check_that(
+  (select not ok from steps where step = 'old link') and (select not ok from steps where step = 'unknown link')
+  and (select status = 'pending' from public.newsletter_subscribers where email = 'new.person@example.test'),
+  'an older or unknown link confirms nothing');
+
+insert into steps (step, ok) select 'confirm', public.newsletter_confirm(repeat('2', 64), '203.0.113.9', repeat('u', 600));
+select check_that(
+  (select ok from steps where step = 'confirm')
+  and (select n.status = 'active' and n.confirmed_at is not null and n.confirm_token_hash is null and n.confirm_expires_at is null
+      and n.consent_ip = '203.0.113.9' and char_length(n.consent_user_agent) = 512 and n.unsubscribed_at is null
+     from public.newsletter_subscribers n where n.email = 'new.person@example.test'),
+  'the newest link makes the address active and records where the consent came from');
+insert into steps (step, ok) select 'confirm twice', public.newsletter_confirm(repeat('2', 64), '203.0.113.9', 'Browser/9');
+select check_that((select not ok from steps where step = 'confirm twice'), 'a link works once');
+
+-- A link that has run out confirms nothing.
+select public.newsletter_request_confirmation('late@example.test', 'footer', repeat('3', 64), now() + interval '7 days');
+reset role;
+update public.newsletter_subscribers set confirm_expires_at = now() - interval '1 second' where email = 'late@example.test';
+set role service_role;
+insert into steps (step, ok) select 'late', public.newsletter_confirm(repeat('3', 64), null, null);
+select check_that(
+  (select not ok from steps where step = 'late')
+  and (select status = 'pending' and confirmed_at is null from public.newsletter_subscribers where email = 'late@example.test'),
+  'a link that has run out confirms nothing');
+
+-- Someone already active who signs up again stays active, whatever they do next.
+insert into steps (step, token)
+select 'active again', public.newsletter_request_confirmation('first@example.test', 'footer', repeat('4', 64), now() + interval '7 days');
+select check_that(
+  (select n.status = 'active' and n.confirm_token_hash = repeat('4', 64) and n.subscribed_at = '2026-04-20 10:00+00'
+      and n.consent_ip = '203.0.113.1'
+     from public.newsletter_subscribers n where n.email = 'first@example.test'),
+  'a sign-up for an active address changes neither its status nor its consent record');
+insert into steps (step, ok) select 'active confirms', public.newsletter_confirm(repeat('4', 64), '203.0.113.8', 'Browser/8');
+select check_that(
+  (select ok from steps where step = 'active confirms')
+  and (select n.status = 'active' and n.subscribed_at = '2026-04-20 10:00+00' and n.confirmed_at is not null
+     from public.newsletter_subscribers n where n.email = 'first@example.test'),
+  'an active address that confirms keeps the day it first subscribed');
+
+-- Unsubscribing: for good, and an older confirmation link cannot undo it.
+select public.newsletter_request_confirmation('second@example.test', 'footer', repeat('5', 64), now() + interval '7 days');
+insert into steps (step, ok)
+select 'unsubscribe', public.newsletter_unsubscribe((select unsubscribe_token from public.newsletter_subscribers where email = 'second@example.test'));
+create temp table left_at as select unsubscribed_at from public.newsletter_subscribers where email = 'second@example.test';
+insert into steps (step, ok) select 'undo by old link', public.newsletter_confirm(repeat('5', 64), null, null);
+insert into steps (step, ok)
+select 'unsubscribe twice', public.newsletter_unsubscribe((select unsubscribe_token from public.newsletter_subscribers where email = 'second@example.test'));
+insert into steps (step, ok) select 'unknown unsubscribe', public.newsletter_unsubscribe('00000000-0000-4000-8000-000000000000');
+select check_that(
+  (select ok from steps where step = 'unsubscribe') and (select not ok from steps where step = 'undo by old link')
+  and (select ok from steps where step = 'unsubscribe twice') and (select not ok from steps where step = 'unknown unsubscribe')
+  and (select n.status = 'unsubscribed' and n.confirm_token_hash is null and n.unsubscribed_at = (select unsubscribed_at from left_at)
+     from public.newsletter_subscribers n where n.email = 'second@example.test'),
+  'the unsubscribe link works at once, a second press changes nothing, and an older confirmation link cannot undo it');
+
+-- Signing up again after unsubscribing: nothing changes until the mailbox confirms.
+select public.newsletter_request_confirmation('second@example.test', 'footer', repeat('6', 64), now() + interval '7 days');
+select check_that(
+  (select n.status = 'unsubscribed' and n.unsubscribed_at is not null and n.confirm_token_hash = repeat('6', 64)
+     from public.newsletter_subscribers n where n.email = 'second@example.test'),
+  'a sign-up after unsubscribing leaves the opt-out in force');
+insert into steps (step, ok) select 'back', public.newsletter_confirm(repeat('6', 64), '203.0.113.7', 'Browser/7');
+select check_that(
+  (select ok from steps where step = 'back')
+  and (select n.status = 'active' and n.unsubscribed_at is null and n.subscribed_at > '2026-05-19 10:00+00' and n.consent_ip = '203.0.113.7'
+     from public.newsletter_subscribers n where n.email = 'second@example.test'),
+  'confirming from the mailbox subscribes them again, from that day');
+
+select check_that(
+  breaks($$select public.newsletter_request_confirmation('not-an-address', 'footer', repeat('a', 64), now() + interval '7 days')$$, '22023')
+  and breaks($$select public.newsletter_request_confirmation(null, 'footer', repeat('a', 64), now() + interval '7 days')$$, '22023')
+  and breaks($$select public.newsletter_request_confirmation('a@example.test', 'footer', 'short', now() + interval '7 days')$$, '22023')
+  and breaks($$select public.newsletter_request_confirmation('a@example.test', 'footer', repeat('a', 64), now() - interval '1 minute')$$, '22023')
+  and not exists (select 1 from public.newsletter_subscribers where email in ('a@example.test', 'not-an-address')),
+  'a bad address, token or end time is refused before anything is stored');
+select check_that(
+  breaks($$select public.newsletter_request_confirmation('b@example.test', 'footer', repeat('4', 64), now() + interval '7 days');
+           select public.newsletter_request_confirmation('c@example.test', 'footer', repeat('4', 64), now() + interval '7 days')$$, '23505'),
+  'two addresses never hold the same token');
+reset role;
 
 do $$ begin raise notice 'ALL PASSED'; end $$;

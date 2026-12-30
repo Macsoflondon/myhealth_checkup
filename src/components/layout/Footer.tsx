@@ -1,7 +1,10 @@
-/* eslint-disable @typescript-eslint/no-explicit-any -- TODO: type properly; inherited from upstream merge 2026-07-10 */
 import { useState } from "react";
 import { Link } from "@/lib/router-compat";
 import { supabase } from "@/integrations/supabase/client";
+import { refusalSentence } from "@/lib/function-refusal";
+
+/** Shown when the sign-up failed and the function gave no sentence of its own. */
+const SIGN_UP_FAILED = "We could not sign you up. Please try again.";
 
 const Footer = () => {
   return (
@@ -52,17 +55,19 @@ const StayInformedSection = () => {
     setError(null);
     setLoading(true);
     try {
-      const { data, error: fnErr } = await supabase.functions.invoke(
-        "newsletter-subscribe",
-        { body: { email: email.trim(), source: "footer", consent: true } },
-      );
-      if (fnErr || (data as any)?.error) {
-        setError((data as any)?.error || "Subscription failed. Try again.");
-      } else {
-        setSubmitted(true);
-      }
+      const { data, error: fnErr } = await supabase.functions.invoke<{
+        ok?: boolean;
+        error?: string;
+      }>("newsletter-subscribe", {
+        body: { email: email.trim(), source: "footer", consent: true },
+      });
+      // The function says in a sentence why it refused: too many requests,
+      // or a confirmation email that could not be sent.
+      if (fnErr) setError(await refusalSentence(fnErr, SIGN_UP_FAILED));
+      else if (data?.ok !== true) setError(data?.error || SIGN_UP_FAILED);
+      else setSubmitted(true);
     } catch {
-      setError("Subscription failed. Try again.");
+      setError(SIGN_UP_FAILED);
     } finally {
       setLoading(false);
     }
@@ -165,8 +170,13 @@ const StayInformedSection = () => {
             and platform improvements — when they matter.
           </p>
           {submitted ? (
-            <p className="text-brand-turquoise font-heading font-bold text-sm tracking-wide">
-              Subscribed ✓ — thank you.
+            // Nobody is subscribed yet: the link in the email does that.
+            <p
+              role="status"
+              className="text-brand-turquoise font-heading font-bold text-sm tracking-wide"
+            >
+              Check your inbox. We have sent you a link to confirm your
+              subscription.
             </p>
           ) : (
             <div className="flex flex-col gap-2.5">
@@ -203,8 +213,9 @@ const StayInformedSection = () => {
           {/* Said where the address is collected: what we send, and where
               the rest is explained. */}
           <p className="mt-3 text-xs text-white/78 leading-relaxed">
-            Subscribe and we email you about new tests and providers. We never
-            share your email, and you can unsubscribe at any time.{" "}
+            Subscribe and we email you a link to confirm your address. After
+            that we email you about new tests and providers. We never share your
+            email, and you can unsubscribe at any time.{" "}
             <Link
               to="/privacy-policy"
               className="underline underline-offset-2 hover:text-brand-turquoise"

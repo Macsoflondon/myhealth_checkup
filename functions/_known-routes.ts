@@ -133,6 +133,9 @@ export const STATIC_ROUTES: ReadonlySet<string> = new Set([
   "/blog/ferritin-vs-iron-comparison-guide",
   "/blog/private-blood-test-cost-guide",
   "/complaints",
+  // Reached from the links in a newsletter email
+  "/newsletter/confirm",
+  "/newsletter/unsubscribe",
   "/feedback",
   "/security",
   "/trust",

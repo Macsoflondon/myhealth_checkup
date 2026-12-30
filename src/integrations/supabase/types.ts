@@ -3714,6 +3714,9 @@ export type Database = {
       }
       newsletter_subscribers: {
         Row: {
+          confirm_expires_at: string | null
+          confirm_token_hash: string | null
+          confirmed_at: string | null
           consent_ip: unknown
           consent_user_agent: string | null
           created_at: string
@@ -3722,11 +3725,15 @@ export type Database = {
           source: string | null
           status: string
           subscribed_at: string
+          unsubscribe_token: string
           unsubscribed_at: string | null
           updated_at: string
         }
         ComputedFields: never
         Insert: {
+          confirm_expires_at?: string | null
+          confirm_token_hash?: string | null
+          confirmed_at?: string | null
           consent_ip?: unknown
           consent_user_agent?: string | null
           created_at?: string
@@ -3735,10 +3742,14 @@ export type Database = {
           source?: string | null
           status?: string
           subscribed_at?: string
+          unsubscribe_token?: string
           unsubscribed_at?: string | null
           updated_at?: string
         }
         Update: {
+          confirm_expires_at?: string | null
+          confirm_token_hash?: string | null
+          confirmed_at?: string | null
           consent_ip?: unknown
           consent_user_agent?: string | null
           created_at?: string
@@ -3747,6 +3758,7 @@ export type Database = {
           source?: string | null
           status?: string
           subscribed_at?: string
+          unsubscribe_token?: string
           unsubscribed_at?: string | null
           updated_at?: string
         }
@@ -9582,6 +9594,24 @@ export type Database = {
         Returns: string[]
       }
       mhc_sync_secret: { Args: Record<PropertyKey, never>; Returns: string }
+      newsletter_confirm: {
+        Args: {
+          p_consent_ip: unknown
+          p_consent_user_agent: string
+          p_token_hash: string
+        }
+        Returns: boolean
+      }
+      newsletter_request_confirmation: {
+        Args: {
+          p_email: string
+          p_expires_at: string
+          p_source: string
+          p_token_hash: string
+        }
+        Returns: string
+      }
+      newsletter_unsubscribe: { Args: { p_token: string }; Returns: boolean }
       os_clicks_summary: {
         Args: { p_from: string; p_to: string }
         Returns: Json

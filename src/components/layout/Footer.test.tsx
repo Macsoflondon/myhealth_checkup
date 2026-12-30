@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
+import { FunctionsHttpError } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Footer from "./Footer";
 
@@ -33,6 +34,63 @@ describe("Footer", () => {
     expect(
       screen.getByRole("link", { name: "How we use your email" }),
     ).toHaveProperty("pathname", "/privacy-policy");
+  });
+
+  it("says to check the inbox, and never that the address is subscribed", async () => {
+    render(<Footer />);
+    typeEmail(" reader@example.test ");
+    subscribe();
+    const done = await screen.findByRole("status");
+    expect(done.textContent).toBe(
+      "Check your inbox. We have sent you a link to confirm your subscription.",
+    );
+    expect(document.body.textContent).not.toMatch(/Subscribed/);
+    expect(invoke).toHaveBeenCalledWith("newsletter-subscribe", {
+      body: { email: "reader@example.test", source: "footer", consent: true },
+    });
+    // The form says what happens before the address is given.
+    expect(screen.getByText(/we email you a link to confirm/)).toBeTruthy();
+  });
+
+  it("shows the function's sentence when the confirmation email could not be sent", async () => {
+    // A refusal arrives as an HTTP error whose body holds the sentence.
+    invoke.mockResolvedValue({
+      data: null,
+      error: new FunctionsHttpError(
+        Response.json(
+          {
+            error:
+              "We could not send the confirmation email. Please try again later.",
+          },
+          { status: 502 },
+        ),
+      ),
+    });
+    render(<Footer />);
+    typeEmail("reader@example.test");
+    subscribe();
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "We could not send the confirmation email. Please try again later.",
+    );
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("does not report a sign-up the function did not confirm", async () => {
+    for (const answer of [
+      { data: null, error: null },
+      { data: {}, error: null },
+      { data: null, error: new Error("network") },
+    ]) {
+      invoke.mockResolvedValue(answer);
+      const view = render(<Footer />);
+      typeEmail("reader@example.test");
+      subscribe();
+      expect((await screen.findByRole("alert")).textContent).toBe(
+        "We could not sign you up. Please try again.",
+      );
+      expect(screen.queryByRole("status")).toBeNull();
+      view.unmount();
+    }
   });
 
   it("keeps a refusal on screen, announced, until the next keystroke", async () => {
