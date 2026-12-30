@@ -157,5 +157,32 @@ delete from public.affiliate_clicks where click_id = '2a000000-0000-4000-8000-00
 select pg_temp.eq('click retention leaves no row',
   (select count(*) from public.admin_activity_log where action = 'conversions_updated'), 2::bigint);
 
+-- ---------- affiliate conversion rate (cc-growth-11) ----------
+insert into public.affiliate_clicks (click_id, clicked_at, provider_id, source_page, placement, destination_host, traffic_flag) values
+  ('3a000000-0000-4000-8000-000000000001', '2026-05-10 10:00Z', 'medichecks', '/a', 'card', 'medichecks.com', null),
+  ('3a000000-0000-4000-8000-000000000002', '2026-05-10 11:00Z', 'medichecks', '/a', 'card', 'medichecks.com', null),
+  ('3a000000-0000-4000-8000-000000000003', '2026-05-10 12:00Z', 'medichecks', '/a', 'card', 'medichecks.com', 'bot'),
+  ('3a000000-0000-4000-8000-000000000004', '2026-04-01 12:00Z', 'medichecks', '/a', 'card', 'medichecks.com', null);
+insert into public.affiliate_conversions (provider_id, network_reference, status, converted_at, click_id) values
+  ('medichecks', 'RATE-1', 'confirmed', '2026-05-11Z', '3a000000-0000-4000-8000-000000000001'),
+  ('medichecks', 'RATE-2', 'pending',   '2026-05-12Z', '3a000000-0000-4000-8000-000000000001'),
+  ('medichecks', 'RATE-3', 'confirmed', '2026-05-12Z', '3a000000-0000-4000-8000-000000000003'),
+  ('medichecks', 'RATE-4', 'confirmed', '2026-05-12Z', '3a000000-0000-4000-8000-000000000004'),
+  ('medichecks', 'RATE-5', 'reversed',  '2026-05-12Z', '3a000000-0000-4000-8000-000000000002'),
+  ('medichecks', 'RATE-6', 'confirmed', '2026-05-12Z', null);
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a', 'aal2');
+create temp table perf as select public.affiliate_performance('2026-05-01Z', '2026-06-01Z') as j;
+select pg_temp.eq('five conversions count', (j->'totals'->>'conversions')::int, 5) from perf;
+select pg_temp.eq('the rate counts the one qualified click that converted', (j->'totals'->>'conversion_rate')::numeric, 0.5) from perf;
+select pg_temp.eq('and so does the provider row', (j->'by_provider'->0->>'conversion_rate')::numeric, 0.5) from perf;
+select pg_temp.eq('one conversion has no known click',
+  (select (p->>'conversions')::int from perf, jsonb_array_elements(j->'by_placement') p where p->>'placement' = 'unattributed'), 1);
+select pg_temp.eq('no clicks gives no rate',
+  public.affiliate_performance('2026-05-01Z', '2026-06-01Z', 'randox')->'totals'->'conversion_rate', 'null'::jsonb);
+select pg_temp.expect_error('affiliate range reversed', $q$select public.affiliate_performance('2026-06-01Z', '2026-05-01Z')$q$, '22023');
+select pg_temp.expect_error('affiliate range empty', $q$select public.affiliate_performance(null, '2026-05-01Z')$q$, '22023');
+reset role;
+
 rollback;
 do $$ begin raise notice 'ALL TESTS PASSED'; end $$;
