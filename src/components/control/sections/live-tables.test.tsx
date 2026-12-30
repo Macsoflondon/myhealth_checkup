@@ -166,6 +166,22 @@ describe("Crawls tab", () => {
     ).toBeInTheDocument();
   });
 
+  it("gives the real reason a promotion run did not start", async () => {
+    db.promote.mockRejectedValueOnce(new Error("Failed to fetch"));
+    renderControl(<CrawlsSection />);
+    await press("Link tests now");
+    confirm("Link tests");
+    expect(
+      await screen.findByText(/The database could not be reached/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/two-step code/)).toBeNull();
+
+    db.promote.mockRejectedValueOnce(new Error("Unauthorized"));
+    await press("Link tests now");
+    confirm("Link tests");
+    expect(await screen.findByText(/two-step code/)).toBeInTheDocument();
+  });
+
   it("asks first, then shows the check as running, not as failed or done", async () => {
     db.invoke.mockImplementation(async () => {
       linkRows = [linkRow("running", now(), { scope: "all" }), done];

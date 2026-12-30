@@ -25,6 +25,7 @@ import {
   useRequestPriceSync,
 } from "@/hooks/os/use-price-sync";
 import { applyProviderBiomarkerList } from "@/lib/admin/biomarker-apply.functions";
+import { errorText, toReadError } from "@/lib/admin/read-error";
 import { sameNames } from "@/lib/admin/biomarker-audit-rules";
 import {
   AUDIT_WINDOW_HOURS,
@@ -327,9 +328,9 @@ function Difference({
       applyList({ data: { runId: item.runId, testId } }),
     onSuccess: (result) =>
       result.ok ? toast.success(result.message) : toast.error(result.message),
-    onError: () =>
-      toast.error("Nothing was changed.", {
-        description: "Sign in again with your two-step code and retry.",
+    onError: (error) =>
+      toast.error("The change was not confirmed.", {
+        description: errorText(toReadError(error)),
       }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: AUDIT_KEY }),
   });

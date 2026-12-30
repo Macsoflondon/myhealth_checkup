@@ -37,6 +37,13 @@ export interface LinkCheckResult {
 /** No run lasts longer. A row still "running" after this was cut off. */
 const RUN_LIMIT_MS = 7 * 60_000;
 
+/** A run of the link check or the promotion job that can still finish. */
+export const isWorking = (
+  row: Pick<LinkCheckRow, "status" | "started_at">,
+  now: number = Date.now(),
+): boolean =>
+  row.status === "running" && now - Date.parse(row.started_at) < RUN_LIMIT_MS;
+
 type Json = Record<string, unknown>;
 const isObject = (value: unknown): value is Json =>
   value !== null && typeof value === "object" && !Array.isArray(value);
@@ -77,7 +84,7 @@ export function describeLinkCheck(
   };
 
   if (row.status === "running")
-    return now - Date.parse(row.started_at) < RUN_LIMIT_MS
+    return isWorking(row, now)
       ? {
           ...figures,
           state: "running",

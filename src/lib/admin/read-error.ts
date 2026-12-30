@@ -27,6 +27,11 @@ export function toReadError(error: { message: string; code?: string }): Error {
     return new Error(
       "The database refused this read. Sign in again with your two-step code.",
     );
+  // The admin server functions refuse with this one word.
+  if (/^unauthori[sz]ed\b/i.test(error.message))
+    return new Error(
+      "Your sign-in was refused. Sign in again with your two-step code.",
+    );
   if (/failed to fetch|networkerror|load failed/i.test(error.message))
     return new Error(
       "The database could not be reached. Check your connection.",
