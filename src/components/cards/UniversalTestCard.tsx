@@ -26,6 +26,7 @@ import {
   Building2,
 } from "lucide-react";
 import { getProviderMeta } from "@/constants/providerMeta";
+import { getTestDetailUrl } from "@/utils/providerRoutes";
 import { getProviderLogo } from "@/constants/providers";
 import { ProviderRatingBadge } from "@/components/providers/ProviderRatingBadge";
 import { compareStore, useCompareItems } from "@/stores/compareStore";
@@ -656,6 +657,15 @@ export const UniversalTestDetailModal: React.FC<{
           {canBookDirect(test.url, test.url_verified) && (
             <AffiliateCommissionNote className="mt-2 text-center" />
           )}
+          <p className="mt-3 text-center">
+            <a
+              href={getTestDetailUrl(test.provider_id, baseTestId(test.id))}
+              className="text-sm font-semibold underline underline-offset-2"
+              style={{ color: UTC_NAVY }}
+            >
+              Open the full page for this test
+            </a>
+          </p>
         </div>
       </div>
     </div>,
@@ -730,6 +740,8 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
     if (onOpenDetail) onOpenDetail();
     else setInternalOpen(true);
   };
+  /** The test's own page: /provider/<provider>/tests/<id>. */
+  const detailUrl = getTestDetailUrl(test.provider_id, baseTestId(test.id));
 
   const handleCompare = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -906,19 +918,36 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
             </div>
           </div>
 
-          {/* "View details" affordance — the accessible route on touch devices */}
-          <button
-            type="button"
+          {/* "View details": the accessible route on touch devices, and a
+              real link to the test's own page. A plain click opens the
+              details here; a new-tab click, a search engine and a browser
+              without scripts follow the address. Until 30/12/2026 no card
+              held a link to any of the test pages. */}
+          <a
+            href={detailUrl}
+            aria-label={`View details of ${test.test_name}`}
             onClick={(e) => {
               e.stopPropagation();
+              if (
+                e.defaultPrevented ||
+                e.button !== 0 ||
+                e.metaKey ||
+                e.ctrlKey ||
+                e.shiftKey ||
+                e.altKey
+              )
+                return;
+              e.preventDefault();
               handleOpen();
             }}
+            onKeyDown={(e) => e.stopPropagation()}
             // Transparent 44px hit area around the small visual pill.
             className={`absolute right-1 top-1 z-20 flex min-h-11 min-w-11 items-center justify-center p-2 transition-opacity duration-[1500ms] ease-in-out motion-reduce:transition-none ${showDetails ? "opacity-0 pointer-events-none" : "opacity-100"}`}
             style={{
               background: "transparent",
               border: "none",
               cursor: "pointer",
+              textDecoration: "none",
             }}
           >
             <span
@@ -934,7 +963,7 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
             >
               View details
             </span>
-          </button>
+          </a>
 
           {/* Body */}
           <div
