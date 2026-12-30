@@ -8,13 +8,6 @@ import {
 import { loadViewPricing, mergeActiveRows } from "@/lib/viewPricing";
 import { supabase } from "@/integrations/supabase/client";
 
-const WEBSITE_ENRICHMENT_PROVIDERS = new Set([
-  "lola-health",
-  "london-medical-laboratory",
-]);
-
-const WEBSITE_ENRICHMENT_BATCH_SIZE = 12;
-
 const PROVIDER_BASE_URLS: Record<string, string> = {
   "lola-health": "https://lolahealth.com",
   "london-medical-laboratory": "https://www.londonmedicallaboratory.com",
@@ -22,15 +15,6 @@ const PROVIDER_BASE_URLS: Record<string, string> = {
 
 const hasAbsoluteImageUrl = (url?: string | null) =>
   !!url && /^https?:\/\//i.test(url);
-
-const hasMeaningfulPrice = (value?: number | null) =>
-  Number.isFinite(value) && Number(value) > 0;
-
-const extractPriceFromText = (value?: string | null) => {
-  if (!value) return null;
-  const match = value.match(/£\s?(\d+(?:\.\d{1,2})?)/i);
-  return match ? Number.parseFloat(match[1]) : null;
-};
 
 const normalizeProviderAssetUrl = (
   url: string | null | undefined,
@@ -52,152 +36,21 @@ const normalizeProviderAssetUrl = (
   }
 };
 
+/**
+ * A card shows what the database holds. The only change made here is to turn
+ * a relative image path into a full address. Prices come from
+ * unified_provider_tests alone (loadViewPricing), and names and descriptions
+ * from the price sync: nothing is read from a provider's page for a visitor.
+ */
 function normalizeTestRecord(test: PopularTest): PopularTest {
   const normalizedImage = normalizeProviderAssetUrl(
     test.image_url,
     test.provider_id,
     test.url,
   );
-  const descriptionPrice = extractPriceFromText(test.description);
-  const fallbackPrice = hasMeaningfulPrice(test.price)
-    ? test.price
-    : hasMeaningfulPrice(test.base_price)
-      ? test.base_price
-      : descriptionPrice;
-
-  return {
-    ...test,
-    image_url: normalizedImage ?? test.image_url,
-    price: fallbackPrice ?? test.price,
-    base_price:
-      hasMeaningfulPrice(test.base_price) || test.provider_id !== "lola-health"
-        ? test.base_price
-        : (fallbackPrice ?? test.base_price),
-  };
-}
-
-async function enrichTestsFromWebsite(
-  tests: PopularTest[],
-  /**
-   * False when the pool query omitted `description`; a missing description is
-   * then an artefact of the lean column list, not missing provider data, so it
-   * must not trigger enrichment.
-   */
-  descriptionsLoaded: boolean = true,
-): Promise<PopularTest[]> {
-  const items = tests
-    .filter(
-      (test) =>
-        WEBSITE_ENRICHMENT_PROVIDERS.has(test.provider_id) &&
-        !!test.url &&
-        (!hasAbsoluteImageUrl(test.image_url) ||
-          (descriptionsLoaded && !test.description?.trim())),
-    )
-    .map((test) => ({
-      id: test.id,
-      provider_id: test.provider_id,
-      url: test.url,
-      test_name: test.test_name,
-    }));
-
-  if (items.length === 0) return tests.map(normalizeTestRecord);
-
-  const batches = Array.from(
-    { length: Math.ceil(items.length / WEBSITE_ENRICHMENT_BATCH_SIZE) },
-    (_, index) =>
-      items.slice(
-        index * WEBSITE_ENRICHMENT_BATCH_SIZE,
-        (index + 1) * WEBSITE_ENRICHMENT_BATCH_SIZE,
-      ),
-  );
-
-  const responses = await Promise.all(
-    batches.map(async (batch) => {
-      const { data, error } = await supabase.functions.invoke(
-        "popular-test-website-data",
-        {
-          body: { items: batch },
-        },
-      );
-
-      if (error || !data?.items || !Array.isArray(data.items)) {
-        console.warn(
-          "Popular test website enrichment failed:",
-          error?.message || "No enrichment data",
-        );
-        return [];
-      }
-
-      return data.items as Array<{
-        id?: string;
-        title?: string;
-        description?: string;
-        image_url?: string;
-        price?: number | null;
-      }>;
-    }),
-  );
-
-  const enrichmentById = new Map<
-    string,
-    {
-      title?: string;
-      description?: string;
-      image_url?: string;
-      price?: number | null;
-    }
-  >();
-
-  for (const item of responses.flat()) {
-    if (!item?.id) continue;
-    enrichmentById.set(item.id, {
-      title: item.title,
-      description: item.description,
-      image_url: item.image_url,
-      price: item.price,
-    });
-  }
-
-  return tests.map((test) => {
-    const enrichment = enrichmentById.get(test.id);
-    const normalizedCurrentImage = normalizeProviderAssetUrl(
-      test.image_url,
-      test.provider_id,
-      test.url,
-    );
-
-    if (!enrichment) return normalizeTestRecord(test);
-
-    const enrichedPrice = hasMeaningfulPrice(enrichment.price)
-      ? Number(enrichment.price)
-      : null;
-    const nextPrice = hasMeaningfulPrice(test.price)
-      ? test.price
-      : (enrichedPrice ?? test.price);
-    const nextBasePrice = hasMeaningfulPrice(test.base_price)
-      ? test.base_price
-      : test.provider_id === "lola-health"
-        ? (enrichedPrice ??
-          extractPriceFromText(enrichment.description) ??
-          test.base_price)
-        : test.base_price;
-
-    return normalizeTestRecord({
-      ...test,
-      test_name: enrichment.title?.trim() || test.test_name,
-      description: enrichment.description?.trim() || test.description,
-      image_url:
-        normalizeProviderAssetUrl(
-          enrichment.image_url,
-          test.provider_id,
-          test.url,
-        ) ??
-        normalizedCurrentImage ??
-        test.image_url,
-      price: nextPrice,
-      base_price: nextBasePrice,
-    });
-  });
+  return normalizedImage && normalizedImage !== test.image_url
+    ? { ...test, image_url: normalizedImage }
+    : test;
 }
 
 export interface PopularTest {
@@ -218,7 +71,6 @@ export interface PopularTest {
   description?: string;
   image_url?: string;
   turnaround_days_text?: string;
-  base_price?: number;
   /** Every route with its own whole price, cheapest first. */
   collection_routes: readonly RouteOffer[];
   is_popular?: boolean;
@@ -256,10 +108,10 @@ function parseMarkers(raw: unknown): string[] {
  */
 /** Columns needed to rank and render a card, minus the heavy prose fields. */
 const LEAN_POOL_COLUMNS =
-  "id, test_name, provider_id, price, category, sample_type, collection_method, measurement_type, url, url_verified, biomarker_count, popularity_rank, image_url, turnaround_days_text, base_price, is_popular, is_addon";
+  "id, test_name, provider_id, price, category, sample_type, collection_method, measurement_type, url, url_verified, biomarker_count, popularity_rank, image_url, turnaround_days_text, is_popular, is_addon";
 
 const FULL_POOL_COLUMNS =
-  "id, test_name, provider_id, price, category, sample_type, collection_method, measurement_type, url, url_verified, biomarker_count, popularity_rank, biomarkers_list, description, image_url, turnaround_days_text, base_price, is_popular, is_addon";
+  "id, test_name, provider_id, price, category, sample_type, collection_method, measurement_type, url, url_verified, biomarker_count, popularity_rank, biomarkers_list, description, image_url, turnaround_days_text, is_popular, is_addon";
 
 interface PoolRow {
   id: string;
@@ -278,7 +130,6 @@ interface PoolRow {
   description?: string | null;
   image_url: string | null;
   turnaround_days_text: string | null;
-  base_price: number | null;
   is_popular: boolean | null;
   is_addon: boolean | null;
 }
@@ -347,13 +198,12 @@ export const popularTestsQueryOptions = (
           description: test.description || undefined,
           image_url: (test as any).image_url || undefined,
           turnaround_days_text: (test as any).turnaround_days_text || undefined,
-          base_price: (test as any).base_price ?? undefined,
           collection_routes: test.collection_routes,
           is_popular: (test as any).is_popular ?? undefined,
           is_addon: test.is_addon ?? undefined,
         }));
 
-        return enrichTestsFromWebsite(mappedTests, !lean);
+        return mappedTests.map(normalizeTestRecord);
       }
 
       // Fallback: Get diverse tests from all providers based on price
@@ -415,9 +265,9 @@ export const popularTestsQueryOptions = (
         }
       }
 
-      return enrichTestsFromWebsite(diverseTests);
+      return diverseTests.map(normalizeTestRecord);
     },
-    staleTime: 60 * 60 * 1000, // 1h — backed by edge function cache
+    staleTime: 60 * 60 * 1000, // 1h: prices change with the six-hourly sync
     gcTime: 2 * 60 * 60 * 1000,
     refetchOnWindowFocus: false,
     refetchOnMount: false,

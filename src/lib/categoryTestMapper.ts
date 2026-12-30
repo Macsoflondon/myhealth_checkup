@@ -44,7 +44,7 @@ export const BADGE_COLOR_BY_CATEGORY: Record<string, string> = {
 
 /** Columns required to build a CategoryTestItem from provider_tests. */
 export const CATEGORY_TEST_COLUMNS =
-  "id,provider_id,test_name,price,base_price,url,url_verified,image_url,biomarker_count,turnaround_days_text,is_popular,popularity_rank,sample_type,home_kit_available,clinic_visit_available,category,source_section_label,canonical_category,is_addon,purchase_notes";
+  "id,provider_id,test_name,price,url,url_verified,image_url,biomarker_count,turnaround_days_text,is_popular,popularity_rank,sample_type,home_kit_available,clinic_visit_available,category,source_section_label,canonical_category,is_addon,purchase_notes";
 
 export interface ProviderTestRow {
   id: string;
@@ -52,7 +52,6 @@ export interface ProviderTestRow {
   test_name: string;
   description?: string | null;
   price: number | null;
-  base_price: number | null;
   url: string | null;
   /** provider_tests.url_verified: null = never checked, true = passed, false = last check failed. */
   url_verified?: boolean | null;
@@ -82,7 +81,7 @@ export function mapProviderTestRow(
 ): CategoryTestItem {
   const providerName = PROVIDER_NAMES[row.provider_id] || row.provider_id;
   const isAddon = isTestAddon(row);
-  const testPrice = row.price ?? row.base_price ?? null;
+  const testPrice = row.price ?? null;
   const headline = priceHeadline({
     price: testPrice,
     is_addon: isAddon,

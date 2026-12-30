@@ -113,8 +113,8 @@ export const isTrackingFreePath = (pathname: string): boolean =>
  * https host. An injected script can otherwise send stolen data out as an
  * image request, the route skimmers use when connect-src is locked down.
  * Sources (checked 19 Nov 2026): Supabase Storage (re-hosted test images),
- * provider_tests.image_url, provider_blog_posts.image_url,
- * popular_test_enrichment_cache.image_url and hardcoded images in src/.
+ * provider_tests.image_url, provider_blog_posts.image_url and hardcoded
+ * images in src/.
  * Shared hosts are narrowed to the path a provider uses. A new provider image
  * host shows up as an img-src report in SOC Watch; add it here.
  */

@@ -32,13 +32,19 @@ const FORBIDDEN: Array<[string, RegExp]> = [
     /clinic_phlebotomy_cost|home_phlebotomy_cost|home_phlebotomy_option/,
   ],
   [
+    // provider_tests.base_price is the sync's copy of the price. A page that
+    // falls back to it shows a price the view did not give.
+    "second price column",
+    /\bbase_price\b/,
+  ],
+  [
     "clinic fee arithmetic",
     /price\s*\+\s*(clinicFee|clinic_fee)|(clinicFee|clinic_fee)\s*\+\s*\w*price/i,
   ],
 ];
 
 describe("price source guard", () => {
-  it("no raw route costs or clinic fee arithmetic outside the two helpers", () => {
+  it("no raw route costs, second price column or clinic fee arithmetic outside the two helpers", () => {
     const hits: string[] = [];
     for (const f of files(ROOT)) {
       const rel = relative(ROOT, f);
