@@ -113,6 +113,19 @@ update provider_tests set canonical_category = 'heart' where id = '00000000-0000
 alter table provider_tests enable trigger trg_provider_tests_autoset_canonical;
 select pg_temp.check(pg_temp.open('00000000-0000-4000-8000-000000000001') @> '{"current":"heart","proposed":"general-health","decided_by":"confirmed"}', 'a test that disagrees with the rules is listed with its old and new page');
 
+-- A section nobody wrote a rule for is found behind 200 newer tests.
+insert into provider_tests (provider_id, test_name, source_section, canonical_category, url, created_at)
+  select 'clinilabs', 'Newer ' || n, 'crowded-section', 'heart', 'https://www.clinilabs.co.uk/products/newer-' || n, now() + interval '1 day' from generate_series(1, 201) n;
+insert into provider_tests (provider_id, test_name, source_section, canonical_category, url, created_at)
+  values ('randox', 'Oldest', 'forgotten-section', 'heart', 'https://randoxhealth.com/en-GB/product/home/oldest', now() - interval '9 days');
+create temp table reviewed as select admin_category_review() as r;
+select pg_temp.check((select jsonb_array_length(r -> 'tests') = 200 and not exists (select 1 from jsonb_array_elements(r -> 'tests') t where t ->> 'test_name' = 'Oldest') from reviewed), 'the list stops at 200 tests');
+select pg_temp.check((select r -> 'sections_without_rule' @> '[{"provider_id":"randox","source_section":"forgotten-section","tests":1,"example":"Oldest"},{"provider_id":"clinilabs","source_section":"crowded-section","tests":201}]' from reviewed), 'the sections with no rule are counted over every open test');
+select pg_temp.check((select not exists (select 1 from jsonb_array_elements(r -> 'sections_without_rule') n join provider_section_category_map m on m.provider_id = n ->> 'provider_id' and m.source_section = n ->> 'source_section') from reviewed), 'a section with a rule is not among them');
+select pg_temp.check(admin_category_review('nothing like this') -> 'sections_without_rule' = (select r -> 'sections_without_rule' from reviewed), 'and do not depend on the search');
+select pg_temp.check((admin_category_review('Randox Health') ->> 'matching')::int = (select count(*) from provider_tests where provider_id = 'randox' and is_active) and (admin_category_review('medichecks') ->> 'matching')::int > 0, 'a search finds a provider by its name, and by its id when it has no name');
+delete from provider_tests where source_section in ('crowded-section', 'forgotten-section');
+
 -- Who may do what.
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-9000-000000000001","aal":"aal1"}', false);
 select pg_temp.check(pg_temp.raises('select admin_category_review()', '42501') and pg_temp.raises($$select admin_confirm_test_categories('[{}]')$$, '42501') and pg_temp.raises($$select admin_set_category_rule('randox', 'x', 'heart')$$, '42501'), 'an admin without two-step sign-in is refused');

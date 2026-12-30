@@ -20,11 +20,7 @@ import {
 } from "@/components/ui/card";
 import { getProviderName } from "@/constants/providers";
 import { toast } from "@/hooks/use-toast";
-import {
-  CATEGORY_REVIEW_KEY,
-  sectionsWithoutRule,
-  testCount,
-} from "@/lib/admin/category-review";
+import { CATEGORY_REVIEW_KEY, testCount } from "@/lib/admin/category-review";
 import { ConfirmButton } from "@/components/control/confirm-button";
 import { CategorySelect } from "./CategorySelect";
 
@@ -155,7 +151,7 @@ export function SectionMappingAuditPanel() {
 
   const rules = useMemo(() => rulesQuery.data ?? [], [rulesQuery.data]);
   const pages = reviewQuery.data?.pages ?? [];
-  const missing = sectionsWithoutRule(reviewQuery.data?.tests ?? []);
+  const missing = reviewQuery.data?.sections_without_rule ?? [];
   const waiting = rules.filter((rule) => rule.needs_review);
   const byProvider = useMemo(() => {
     const groups = new Map<string, CategoryRule[]>();
