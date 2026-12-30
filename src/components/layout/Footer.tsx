@@ -43,11 +43,13 @@ const StayInformedSection = () => {
 
   const handleSubmit = async () => {
     const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+    // The reason stays until the next attempt or the next keystroke: it used
+    // to vanish after three seconds, read or not.
     if (!valid) {
       setError("Please enter a valid email.");
-      setTimeout(() => setError(null), 2500);
       return;
     }
+    setError(null);
     setLoading(true);
     try {
       const { data, error: fnErr } = await supabase.functions.invoke(
@@ -56,13 +58,11 @@ const StayInformedSection = () => {
       );
       if (fnErr || (data as any)?.error) {
         setError((data as any)?.error || "Subscription failed. Try again.");
-        setTimeout(() => setError(null), 3000);
       } else {
         setSubmitted(true);
       }
     } catch {
       setError("Subscription failed. Try again.");
-      setTimeout(() => setError(null), 3000);
     } finally {
       setLoading(false);
     }
@@ -151,8 +151,8 @@ const StayInformedSection = () => {
           {/* Copyright + Medical Disclaimer — pushed to bottom of column */}
           <div className="mt-6 sm:mt-auto w-full space-y-2 px-1">
             <p className="text-xs text-white/78 leading-snug text-center break-words">
-              © 2026 YOURHEALTH CHECKUP LTD. Registered in England &amp; Wales,
-              Company No. 16589056. All rights reserved.
+              © {new Date().getFullYear()} YOURHEALTH CHECKUP LTD. Registered in
+              England &amp; Wales, Company No. 16589056. All rights reserved.
             </p>
           </div>
         </div>
@@ -173,7 +173,10 @@ const StayInformedSection = () => {
               <input
                 type="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setError(null);
+                }}
                 onKeyDown={(e) => e.key === "Enter" && handleSubmit()}
                 placeholder="Your email address"
                 aria-label="Email address"
@@ -190,11 +193,25 @@ const StayInformedSection = () => {
               >
                 {loading ? "Subscribing…" : "Subscribe"}
               </button>
-              {error && <p className="text-xs text-brand-pink mt-1">{error}</p>}
+              {error && (
+                <p role="alert" className="text-xs text-brand-pink mt-1">
+                  {error}
+                </p>
+              )}
             </div>
           )}
+          {/* Said where the address is collected: what we send, and where
+              the rest is explained. */}
           <p className="mt-3 text-xs text-white/78 leading-relaxed">
-            We will never share your email. Unsubscribe at any time.
+            Subscribe and we email you about new tests and providers. We never
+            share your email, and you can unsubscribe at any time.{" "}
+            <Link
+              to="/privacy-policy"
+              className="underline underline-offset-2 hover:text-brand-turquoise"
+            >
+              How we use your email
+            </Link>
+            .
           </p>
         </div>
       </div>
