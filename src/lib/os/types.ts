@@ -17,8 +17,8 @@ export type {
 
 /**
  * sweep: 10+ clicks on one page within 120 seconds. headless and bot:
- * flagged at ingest from the user agent. burst: a label the database still
- * accepts and no code writes; the per-address limit replaced it.
+ * flagged at ingest from the user agent. burst: flagged at ingest because the
+ * address had passed AFFILIATE_CLICKS_PER_WINDOW.
  */
 export type ClickExclusionReason = "sweep" | "burst" | "headless" | "bot";
 

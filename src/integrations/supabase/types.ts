@@ -103,6 +103,31 @@ export type Database = {
         }
         Relationships: []
       }
+      affiliate_click_cap_hits: {
+        Row: {
+          cap: string
+          clicks: number
+          first_at: string
+          last_at: string
+          window_start: string
+        }
+        ComputedFields: never
+        Insert: {
+          cap: string
+          clicks?: number
+          first_at?: string
+          last_at?: string
+          window_start: string
+        }
+        Update: {
+          cap?: string
+          clicks?: number
+          first_at?: string
+          last_at?: string
+          window_start?: string
+        }
+        Relationships: []
+      }
       affiliate_click_rate_limits: {
         Row: {
           hits: number
@@ -9306,6 +9331,15 @@ export type Database = {
         Returns: Json
       }
       admin_soc_summary: { Args: { p_days?: number }; Returns: Json }
+      affiliate_click_admit: {
+        Args: {
+          p_address_cap: number
+          p_hourly_cap: number
+          p_ip_hash: string
+          p_label_over: number
+        }
+        Returns: string
+      }
       affiliate_click_rate_hit: {
         Args: { p_ip_hash: string; p_limit?: number }
         Returns: boolean

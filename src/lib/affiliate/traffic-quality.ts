@@ -3,12 +3,10 @@
  * The endpoint reads the user agent here and discards it; only the label is
  * stored (affiliate_clicks.traffic_flag). Flagged clicks stay in the table
  * and in the dashboard's raw totals, but not in qualified clicks.
- *
- * Fast clicking from one address is not labelled here. The endpoint's limit
- * (AFFILIATE_CLICKS_PER_WINDOW in ten minutes) stops recording it instead.
  */
 
-export type TrafficFlag = "headless" | "bot";
+/** burst: the address passed AFFILIATE_CLICKS_PER_WINDOW in the window. */
+export type TrafficFlag = "headless" | "bot" | "burst";
 
 const HEADLESS_UA =
   /HeadlessChrome|Playwright|Puppeteer|PhantomJS|Lighthouse|Selenium|webdriver|Cypress/i;
@@ -20,10 +18,12 @@ const BOT_UA =
 
 export function classifyTraffic(
   userAgent: string | null | undefined,
+  overAddressLimit: boolean,
 ): TrafficFlag | null {
   const ua = (userAgent ?? "").trim();
   if (HEADLESS_UA.test(ua)) return "headless";
   // Browsers always send a user agent; an empty one is a script.
   if (ua === "" || BOT_UA.test(ua)) return "bot";
+  if (overAddressLimit) return "burst";
   return null;
 }

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { classifyTraffic } from "@/lib/affiliate/traffic-quality";
+import { classifyTraffic as classify } from "@/lib/affiliate/traffic-quality";
+
+const classifyTraffic = (ua: string | null, over = false) => classify(ua, over);
 
 const SAFARI_IPHONE =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
@@ -46,7 +48,12 @@ describe("classifyTraffic", () => {
     expect(classifyTraffic(null)).toBe("bot");
   });
 
-  it("never labels a real browser: fast clicking is stopped by the limit", () => {
-    expect(classifyTraffic(CHROME_DESKTOP)).toBeNull();
+  it("labels a browser past the address limit as burst", () => {
+    expect(classifyTraffic(CHROME_DESKTOP, true)).toBe("burst");
+  });
+
+  it("keeps the more exact label when a crawler is also past the limit", () => {
+    expect(classifyTraffic("curl/8.5.0", true)).toBe("bot");
+    expect(classifyTraffic("Playwright/1.48", true)).toBe("headless");
   });
 });

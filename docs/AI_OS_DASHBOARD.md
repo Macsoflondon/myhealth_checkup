@@ -69,16 +69,22 @@ results and one indexed snapshots query, which keeps them fast.
 
 - **Qualified clicks.** A click is excluded from qualified clicks when
   `traffic_flag` is set at ingest (`headless` automation browser, `bot`
-  crawler), or when it falls inside a 120-second span holding 10 or more
+  crawler, `burst` fast clicking from one address), or when it falls inside a 120-second span holding 10 or more
   clicks on the same page (reason `sweep`). Excluded clicks stay in the raw
   totals, and the Clicks section lists each page sweep.
-- **Fast clicking from one address** is not labelled. The endpoint records at
-  most 20 clicks per address in ten minutes (`AFFILIATE_CLICKS_PER_WINDOW`,
-  counted against a hash of the address). A later click in that time still
-  sends the visitor to the provider and is not recorded, so it is in neither
-  total. Corrected 30/12/2026: this file and the Clicks screen described a
-  `burst` label that no code has written since the limit replaced it.
-  The 180 clicks on `/provider/lola-health` between 02:02 and 02:05 UTC on
+- **Click limits.** The database function `affiliate_click_admit` decides what
+  happens to each click. The numbers live in
+  `src/lib/affiliate/click-redirect.ts` and the Clicks screen reads them from
+  there. An address past 20 clicks in ten minutes
+  (`AFFILIATE_CLICKS_PER_WINDOW`) has its clicks recorded as `burst`. Past 200
+  in ten minutes (`AFFILIATE_ADDRESS_CAP`), or past 600 recorded in an hour
+  from all addresses (`AFFILIATE_HOURLY_CAP`), a click is not recorded and is
+  in neither total. The visitor reaches the provider in every case. Each time
+  a cap is reached, `affiliate_click_cap_hits` keeps when and how many clicks
+  were not recorded, and the Clicks screen shows it. An IPv6 visitor is
+  counted by network (the first 64 bits), because one device can use any
+  number of addresses inside it.
+- **Why page sweeps are left out.** The 180 clicks on `/provider/lola-health` between 02:02 and 02:05 UTC on
   4 October 2026 (one session clicking every Lola Health test) are the reason
   for this rule; against production data the rule separates exactly those 180.
 - **Ingest labels.** `/api/public/affiliate-click` reads the user agent to
