@@ -16,20 +16,22 @@ Method: twelve read-only reviews, one per area, each told to give the file and l
 | low      | 9     | 7          | 0        | 2     | 0            | 143  | 161   |
 
 - Found by the lead outside the reviews and fixed: listed under "Found and fixed by the lead".
+- Found by the lead and left open: 2, listed under "Found by the lead and left open".
 - Unverified: three things, listed under "Unverified".
+- Passes: five, the cap. The fifth, the pull request's own checks, found three faults, so the loop ended without two clean passes in a row. See "Passes".
 - Blocked: nothing is blocked by a fault. 5 changes and the open decisions wait for the owner.
 
 "Open" means a real finding that this pass did not fix. Most are low. Each is listed below by its id so the next pass can start from it.
 
 ## Checks run on the final tree
 
-Run by `full.sh` on the branch head before the ledger was added, then format, the brand name test and the secret scan again after it. Real output:
+Run by `full.sh` on commit `9b0247eb`, the last commit that changed code or checks (the ledger is the only later change; format, the brand name test and the secret scan ran again after it). Real output:
 
 | Check                      | Command                                                                                                                   | Result                                                                                                                                                                                                                                          |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Types                      | `npx tsc --noEmit -p tsconfig.json` (unused locals and parameters refused)                                                | exit 0                                                                                                                                                                                                                                          |
 | Lint                       | `npx eslint . --quiet`                                                                                                    | exit 0                                                                                                                                                                                                                                          |
-| Unit tests                 | `npx vitest run`                                                                                                          | 238 passed (238) files, 2648 passed (2648) tests                                                                                                                                                                                                |
+| Unit tests                 | `npx vitest run`                                                                                                          | 238 passed (238) files, 2649 passed (2649) tests                                                                                                                                                                                                |
 | Function tests             | `deno test` in `supabase/functions`                                                                                       | 547 passed, 0 failed, 46 ignored (the 46 are the tests that call a deployed function, off unless asked)                                                                                                                                         |
 | Secret scan                | `bash scripts/check-secrets.sh`                                                                                           | exit 0                                                                                                                                                                                                                                          |
 | Access rule lint           | `node scripts/check-rls-grants.mjs`                                                                                       | exit 0                                                                                                                                                                                                                                          |
@@ -44,7 +46,22 @@ Run by `full.sh` on the branch head before the ledger was added, then format, th
 | Pages render on the server | local server, 13 addresses incl. a live test id                                                                           | 12 answer 200 with the expected text, an unknown address answers 404                                                                                                                                                                            |
 | Admin security policy      | local server, `/control`, `/%63ontrol`, `/admin/login`, `/%61dmin/login`, `/Control`                                      | all get the admin policy; `/` gets the public one                                                                                                                                                                                               |
 
-Earlier full runs in this pass, each of which found faults in the lead's own changes that partial runs had missed: run 1 found the sign-up test loader broken by the call log wrapper (2 unit tests); run 3 found three function tests still describing the old limiter. Both were repaired and rerun. The pull request's own checks are a further independent run.
+Earlier full runs in this pass, each of which found faults in the lead's own changes that partial runs had missed: run 1 found the sign-up test loader broken by the call log wrapper (2 unit tests); run 3 found three function tests still describing the old limiter. Both were repaired and rerun. The pull request's own checks, on a clean machine, then found three more (next section).
+
+## The pull request's checks (GitHub and Supabase)
+
+| Run    | Commit     | Result                                                                              |
+| ------ | ---------- | ----------------------------------------------------------------------------------- |
+| First  | `40a471f9` | 19 passed, 3 failed: the sitemap audit workflow, the database suites, code scanning |
+| Second | `9b0247eb` | 22 check runs, all passed                                                           |
+
+The 22: Supabase Preview (every migration replays on a fresh database), Supabase advisor snapshot, build, vitest, deno test, tsc + eslint, Static checks (secrets and access rule lint), SQL scenario suites, migration parity, sitemap validate, sitemap slug audit, `provider_tests` category invariants, biomarker reference report, bun audit, the browser job, CodeQL and six Analyze runs.
+
+The three failures, each a fault the local runs could not see:
+
+- **Sitemap slug audit.** This audit made the workflow run its steps (TOOLING-2). Its taxonomy script then threw at start under Node 20: the Supabase client needs the WebSocket that Node has built in from version 22. The workflow now uses 22.
+- **Database suites.** `edge-result-times` compared rows in name order. The order follows the database's language rules, so it passed on the local C locale and failed on the en_US one in GitHub's database image. The comparison now names its ordering.
+- **Code scanning.** The pattern that finds inline scripts in a cached page (`src/lib/server/public-html-cache.ts`) ended a script only at `</script` plus white space. A browser also ends one at `</script/>` and `</script bar>`. The cache lists the hashes of a page's inline scripts in its security policy, so the text it hashes has to be the text a browser runs. The pattern now ends a script where a browser does; a test covers the three forms and failed on the old pattern.
 
 ## Live facts used as evidence (read-only, 30/12/2026)
 
@@ -392,6 +409,7 @@ One row per finding. This repository is public, so 48 security findings that are
 | Account settings                                | A failed load showed an empty form that could be saved over the stored details; a cleared field was stored as an empty string.                                                             | e158cccb.                                                                                     |
 | Raw addresses in the limiter                    | Three public endpoints wrote visitors' addresses to `api_rate_limits`.                                                                                                                     | b101e956.                                                                                     |
 | Brand name                                      | The owner renamed the platform on `main` during the audit (15 commits). 26 files conflicted.                                                                                               | 5f807803 (merge): the audit's text uses the new name; `brand-name.test.ts` passes.            |
+| Faults the pull request's checks found          | A workflow on a Node version its script cannot start under; a database suite whose result depended on the database's locale; a script end tag pattern narrower than a browser's.           | 9b0247eb, with a test for the pattern.                                                        |
 | The lead's own regressions, caught by full runs | The call log wrapper broke a test loader; the new limiter left three function tests describing the old one; a planted file name tripped the no-OpenAI guard.                               | 39df236f, d2b805cd, b9b6f458.                                                                 |
 
 ## Checks added, so a fault cannot come back unseen
@@ -412,6 +430,7 @@ One row per finding. This repository is public, so 48 security findings that are
 | `src/components/i18n/AutoTranslatePage.test.tsx`                                                                                                                                                                                                | Typed text, an admin or account page, or an unmarked echo of a visitor's words sent for translation.                                                                                                                                                                                                                     |
 | `src/hooks/queries/useActiveTestCount.test.tsx`                                                                                                                                                                                                 | A typed test count.                                                                                                                                                                                                                                                                                                      |
 | `src/hooks/__tests__/provider-fallback-url.test.ts`                                                                                                                                                                                             | A provider with a test page and no real fallback address.                                                                                                                                                                                                                                                                |
+| `src/lib/server/__tests__/public-html-cache.test.ts` (extended)                                                                                                                                                                                 | An inline script in a cached page whose end the cache and a browser read differently.                                                                                                                                                                                                                                    |
 | `src/components/layout/Footer.test.tsx`                                                                                                                                                                                                         | A newsletter form with no word on what it sends, an error that vanishes, a typed year.                                                                                                                                                                                                                                   |
 | `src/services/featured-kits.test.ts`, `src/lib/measured-label.test.ts`                                                                                                                                                                          | A home page kit whose facts do not come from its listed row.                                                                                                                                                                                                                                                             |
 | `src/lib/admin/seo-crawl.test.ts`, `critical-announcer.test.ts`                                                                                                                                                                                 | The SEO status crash; the alert sound firing at the wrong time.                                                                                                                                                                                                                                                          |
@@ -453,9 +472,14 @@ Statements that depend on the answer and were not changed: the home page sentenc
 
 ## Unverified
 
-- **End-to-end browser tests** (`tests/e2e`): no browser can be installed in the audit workspace. The pull request's E2E workflow runs them.
+- **Browser tests**: no browser can be installed in the audit workspace. The pull request's browser job passed, and it runs two of the eight specs in `tests/e2e` (the accredited providers bar and the render smoke of the home and comparison pages). The other six, and the seven in `e2e/`, ran nowhere (see "Found by the lead and left open").
 - **Crux Control in a browser**: no browser was connected and signing in needs the owner. Every change there is covered by unit tests, function tests or database scenarios, not by a click.
 - **Pages on the live domain**: the site serves what Lovable last published. The owner told Lovable on 30/12/2026 that he will publish once the registered company name has changed, so this audit did not publish. Page fixes are verified on a local server, not on the domain.
+
+## Found by the lead and left open
+
+- **Browser tests that never run.** `.github/workflows/e2e.yml` runs two of the eight specs in `tests/e2e`. The seven specs in `e2e/` (710 lines) sit outside the folder `playwright.config.ts` reads, and no script or workflow names them, so nothing can run them. Fix: run the whole of `tests/e2e` in the workflow, and move the seven into it or delete them. Not done here: without a browser, a spec that fails cannot be told from a spec that is out of date.
+- **Seven patterns accept only `</script>` as a script end tag** where they read a provider's page for its data block (`_shared/scrape/lml-product.ts`, `randox-product-state.ts`, `lola-page-sync.ts` twice, `_shared/blog/edge-articles.ts`, and the EDGE pair `_shared/scrape/edge-source.ts` and `src/lib/edge-source.ts`). They read data and guard nothing, so code scanning's concern does not apply; a page that wrote `</script >` would read as having no data block. Left as they are: no run has shown a fault, and the EDGE pair belongs to a function that is deployed from outside the repository.
 
 ## Not read
 
@@ -466,8 +490,9 @@ Each review says what it did not read. In sum: most of the 72 public page files 
 - Pass 1: the twelve reviews, then fixes, highest first.
 - Pass 2: full run after the fixes and the merge of `main`. It found two failing unit tests (the lead's own) and four files to format; a rerun of the unused-code scan found one more unused file; a read of the translator found the search-term echo. All repaired.
 - Pass 3: full run after further fixes. It found three function tests describing the old limiter. Repaired.
-- Pass 4: full run on the final tree: the table at the top. No new finding.
-- The loop's exit rule is two clean passes in a row. Pass 4 is the first clean one; the pull request's checks are the second, run by GitHub and Supabase on a clean machine.
+- Pass 4: full run on the tree as it then stood. No new finding.
+- Pass 5: the pull request's checks on GitHub and Supabase. Three faults, listed above. All three repaired in `9b0247eb`; the same checks then passed (22 of 22) and so did the local full run.
+- The loop's exit rule is two clean passes in a row and its cap is five passes. It reached the cap with one clean pass (4), then a pass with three findings (5). The rerun after pass 5 verifies those three fixes; it is not counted as a sixth pass. What is unresolved: the 166 open findings (none high) and the two items the lead left open. Why it did not converge sooner: each of the three faults lived in something the audit workspace cannot reproduce (GitHub's Node version, its database locale, its code scanner), so only the pull request could find them.
 
 ## What merging changes, and what waits
 
