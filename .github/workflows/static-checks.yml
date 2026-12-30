@@ -42,3 +42,51 @@ jobs:
       - name: Edge function unit tests
         working-directory: supabase/functions
         run: deno test --no-lock --allow-env --allow-net --allow-read --allow-sys --allow-import .
+
+  # The database functions behind Crux Control's figures, the price sync
+  # queue, the health alerts and the access rules each have a scenario suite.
+  # Until 30/12/2026 they ran only when someone ran them by hand.
+  database-scenarios:
+    name: SQL scenario suites
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v7
+      # Each suite builds and drops its own throwaway database on the service
+      # above. None of them reaches a real Supabase project.
+      - name: Run every suite
+        run: |
+          set -uo pipefail
+          failed=""
+          for suite in access-rules account-access ai-os categories \
+            collection-routes control-figures cron-overview edge-result-times \
+            feed-list price-sync security-scan sync-secret system-health; do
+            echo "::group::${suite}"
+            if bash "scripts/sql-tests/run-${suite}.sh"; then
+              echo "::endgroup::"
+            else
+              echo "::endgroup::"
+              echo "::error::The ${suite} suite failed."
+              failed="${failed} ${suite}"
+            fi
+          done
+          if [ -n "${failed}" ]; then
+            echo "Failed:${failed}"
+            exit 1
+          fi
+

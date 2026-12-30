@@ -74,6 +74,8 @@ secret test-secret
 headers; edge
 q -f "${MIG}/20261228064245_d2dc3990-1c99-4689-a4d5-5be818691c22.sql"
 q -f "${MIG}/20261228103300_price_sync_one_feed_page_list.sql"
+# 30/12/2026: the suite also checks that a cut-off cycle is not Synced.
+q -f "${MIG}/20261230110000_price_sync_cycle_status.sql"
 q -c "delete from cron.job where jobname = 'randox-kit-images'"
 psql -d "${DB}" -q -v ON_ERROR_STOP=1 -f "${HERE}/price-sync.test.sql" 2>&1 | grep -E "FAIL|ERROR|ALL PASSED"
 echo "SYNC SECRET: ALL PASSED"

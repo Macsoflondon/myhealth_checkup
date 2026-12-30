@@ -4,6 +4,9 @@ on:
   pull_request:
     paths:
       - "src/routes/**"
+      - "src/data/symptomPages.ts"
+      - "src/data/goalPages.ts"
+      - "src/data/biomarkerGuides.ts"
       - "public/sitemap.xml"
       - "scripts/generate-sitemap.ts"
       - "scripts/validate-sitemap.mjs"

@@ -61,5 +61,7 @@ echo "ok: the fetch still raises without the secret"
 
 echo "3. The full manual price sync suite"
 q -c "truncate net.requests" -c "truncate public.mhc_feed_requests" -c "drop table public.expected_feeds"
+# 30/12/2026: the suite also checks that a cut-off cycle is not Synced.
+q -f "${MIG}/20261230110000_price_sync_cycle_status.sql"
 psql -d "${DB}" -qX -v ON_ERROR_STOP=1 -f "${HERE}/price-sync.test.sql" 2>&1 | grep -E "FAIL|ERROR|all eight|ALL PASSED"
 echo "FEED LIST: ALL PASSED"

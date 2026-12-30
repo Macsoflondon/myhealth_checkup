@@ -5,6 +5,9 @@
 
 import { writeFileSync } from "fs";
 import { resolve } from "path";
+import { biomarkerGuides } from "../src/data/biomarkerGuides";
+import { goalPages } from "../src/data/goalPages";
+import { symptomPages } from "../src/data/symptomPages";
 
 // Hosted builds (e.g. Lovable publish) run this via `npx tsx`, which does not
 // read .env, so the publishable key was missing and every provider/test page
@@ -605,8 +608,20 @@ async function fetchDynamicEntries(): Promise<SitemapEntry[]> {
 const isPublic = (path: string) =>
   !PRIVATE_PREFIXES.some((p) => path === p || path.startsWith(p + "/"));
 
+/**
+ * Symptom, goal and guide pages come from the data files that make the
+ * pages, so a page added there is in the sitemap without a second edit. The
+ * hand list above went on naming 5 of 15 symptom pages and 12 of 13 guides
+ * (found 30/12/2026). An entry already listed above keeps its own dates.
+ */
+const dataEntries: SitemapEntry[] = [
+  ...symptomPages.map((page) => `/compare/symptoms/${page.slug}`),
+  ...goalPages.map((page) => `/compare/goals/${page.slug}`),
+  ...biomarkerGuides.map((guide) => `/guides/${guide.slug}`),
+].map((path) => ({ path, changefreq: "monthly", priority: "0.7" }));
+
 const dynamicEntries = await fetchDynamicEntries();
-const allEntries = [...rawEntries, ...dynamicEntries];
+const allEntries = [...rawEntries, ...dataEntries, ...dynamicEntries];
 
 // De-duplicate by path — a dynamic row must never emit a second <loc>.
 const seen = new Set<string>();

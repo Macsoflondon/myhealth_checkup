@@ -18,9 +18,6 @@ jobs:
     name: provider_tests canonical_category invariants
     timeout-minutes: 10
     runs-on: ubuntu-latest
-    env:
-      VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
     steps:
       - uses: actions/checkout@v7
 
@@ -28,22 +25,25 @@ jobs:
         with:
           bun-version: latest
 
-      - name: Check Supabase secrets
-        id: secrets-check
+      # Both values are public: every page the site serves carries them, and
+      # they are committed in .env. Until 30/12/2026 this workflow read them
+      # from repository secrets that were never set, skipped every step and
+      # still showed a pass.
+      - name: Read the public Supabase address and key from .env
         run: |
-          if [ -z "$VITE_SUPABASE_URL" ] || [ -z "$VITE_SUPABASE_PUBLISHABLE_KEY" ]; then
-            echo "::warning::VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY not configured — skipping category mapping check"
-            echo "skip=true" >> $GITHUB_OUTPUT
-          else
-            echo "skip=false" >> $GITHUB_OUTPUT
-          fi
+          for name in VITE_SUPABASE_URL VITE_SUPABASE_PUBLISHABLE_KEY; do
+            value="$(grep -E "^${name}=" .env | head -n1 | sed -E 's/^[^=]+=//; s/^"//; s/"$//')"
+            if [ -z "$value" ]; then
+              echo "::error::${name} is not in .env, so nothing can be checked."
+              exit 1
+            fi
+            echo "${name}=${value}" >> "$GITHUB_ENV"
+          done
 
       - name: Install dependencies
-        if: steps.secrets-check.outputs.skip != 'true'
         run: bun install --frozen-lockfile
 
       - name: Run category mapping regression suite
-        if: steps.secrets-check.outputs.skip != 'true'
         run: bunx vitest run src/components/admin/__tests__/categoryMapping.test.ts --reporter=verbose
 
       - name: Summarise on failure
