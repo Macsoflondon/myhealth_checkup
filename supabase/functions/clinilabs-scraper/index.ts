@@ -20,6 +20,7 @@ import {
   reconcileBiomarkerCount,
   type ParsedBiomarkers,
 } from "../_shared/scrape/biomarkerParsers.ts";
+import { legacyGate } from "../_shared/legacy-gate.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -154,6 +155,9 @@ async function fetchShopifyPage(page: number): Promise<ShopifyProduct[]> {
 }
 
 Deno.serve(async (req) => {
+  const switchedOff = legacyGate();
+  if (switchedOff) return switchedOff;
+
   if (req.method === "OPTIONS")
     return new Response(null, { headers: corsHeaders });
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";

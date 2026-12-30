@@ -23,11 +23,14 @@ for (const [name, handler] of [
         "SUPABASE_URL",
         "SUPABASE_SERVICE_ROLE_KEY",
         "APIFY_API_TOKEN",
+        "LEGACY_SCRAPERS",
       ];
       const previous = names.map((key) => Deno.env.get(key));
       Deno.env.set("SUPABASE_URL", "https://database.test");
       Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "test-key");
       Deno.env.set("APIFY_API_TOKEN", "test-token");
+      // Kept functions are off by default (_shared/legacy-gate.ts).
+      Deno.env.set("LEGACY_SCRAPERS", "on");
       let datasetReads = 0;
       let writes = 0;
       let bound = false;

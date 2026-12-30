@@ -35,6 +35,7 @@ function isBoilerplate(text: string): boolean {
 }
 
 import { resolveScrapedFee } from "./fees.ts";
+import { legacyGate } from "../_shared/legacy-gate.ts";
 export { extractPhlebotomyFee } from "./fees.ts";
 
 interface WooPrices {
@@ -175,6 +176,9 @@ async function fetchWooPage(
 }
 
 Deno.serve(async (req) => {
+  const switchedOff = legacyGate();
+  if (switchedOff) return switchedOff;
+
   if (req.method === "OPTIONS")
     return new Response(null, { headers: corsHeaders });
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";

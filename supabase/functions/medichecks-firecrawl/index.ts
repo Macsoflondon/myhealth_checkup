@@ -21,6 +21,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";
 import { getErrorMessage, internalErrorResponse } from "../_shared/errors.ts";
 import { parseMedichecksProductPage } from "../_shared/scrape/medichecksProductPage.ts";
 import { htmlToText } from "../_shared/scrape/html.ts";
+import { legacyGate } from "../_shared/legacy-gate.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -500,6 +501,9 @@ async function syncCatalogue(supabase: Supa, runId: string): Promise<void> {
 }
 
 Deno.serve(async (req) => {
+  const switchedOff = legacyGate();
+  if (switchedOff) return switchedOff;
+
   if (req.method === "OPTIONS")
     return new Response(null, { headers: corsHeaders });
 

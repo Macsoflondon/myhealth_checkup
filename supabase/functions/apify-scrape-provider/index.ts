@@ -7,13 +7,13 @@
  * pointing at `apify-ingest`, and returns immediately with the run id.
  * It deliberately does NOT poll — waiting would reintroduce the timeout.
  */
-import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";
 import { internalErrorResponse } from "../_shared/errors.ts";
 import {
   apifyWebhookHeadersTemplate,
   readApifyIngestSecret,
 } from "../_shared/apify-ingest-secret.ts";
+import { legacyGate } from "../_shared/legacy-gate.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -49,7 +49,10 @@ function isAuthorised(req: Request): boolean {
   return Boolean(cronSecret) && cronHeader === cronSecret;
 }
 
-serve(async (req) => {
+Deno.serve(async (req) => {
+  const switchedOff = legacyGate();
+  if (switchedOff) return switchedOff;
+
   if (req.method === "OPTIONS")
     return new Response(null, { headers: corsHeaders });
 

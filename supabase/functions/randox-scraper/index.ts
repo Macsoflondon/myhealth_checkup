@@ -14,6 +14,7 @@ import {
   finishScrapeRun,
   newCounters,
 } from "../_shared/scrape/index.ts";
+import { legacyGate } from "../_shared/legacy-gate.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -464,6 +465,9 @@ async function discoverUrlsWithFirecrawl(
 }
 
 Deno.serve(async (req) => {
+  const switchedOff = legacyGate();
+  if (switchedOff) return switchedOff;
+
   if (req.method === "OPTIONS")
     return new Response(null, { headers: corsHeaders });
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";

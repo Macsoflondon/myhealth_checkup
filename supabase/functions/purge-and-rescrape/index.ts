@@ -1,11 +1,12 @@
-// Admin one-off: purge all rows in `provider_tests` for a given provider, then
+// Admin one-off: switch off every listed test of a given provider, then
 // re-trigger that provider's scraper so the improved parser repopulates
 // categories/biomarkers from scratch. Use when in-place normalisation isn't
 // enough (e.g. provider source has been restructured).
 
-import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getErrorMessage, internalErrorResponse } from "../_shared/errors.ts";
+import { hideListedTests } from "./hide.ts";
+import { legacyGate } from "../_shared/legacy-gate.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -45,7 +46,10 @@ const waitUntil = (p: Promise<unknown>): void => {
   );
 };
 
-serve(async (req) => {
+Deno.serve(async (req) => {
+  const switchedOff = legacyGate();
+  if (switchedOff) return switchedOff;
+
   if (req.method === "OPTIONS")
     return new Response(null, { headers: corsHeaders });
 
@@ -110,29 +114,15 @@ serve(async (req) => {
   const supabase = createClient(supabaseUrl, serviceKey);
 
   try {
-    // 1. Count before purge for visibility
-    const { count: before } = await supabase
-      .from("provider_tests")
-      .select("*", { count: "exact", head: true })
-      .eq("provider_id", providerId)
-      .eq("is_active", true);
-
-    // 2. Soft purge: deactivate rather than hard delete. A re-scrape that dies
-    //    partway (previously a 504) must never be able to destroy the
-    //    catalogue — deactivated rows are reactivated by the upsert, and any
-    //    genuinely retired product simply stays inactive.
-    const { error: deactivateErr } = await supabase
-      .from("provider_tests")
-      .update({ is_active: false, updated_at: new Date().toISOString() })
-      .eq("provider_id", providerId)
-      .eq("is_active", true);
-    if (deactivateErr) throw deactivateErr;
-
+    // 1. Switch the listed tests off rather than delete them. Each gets the
+    //    change log row the live syncs look for, so they bring it back when
+    //    they next read it on the provider's site.
+    const hidden = await hideListedTests(supabase, providerId);
     console.log(
-      `[purge-and-rescrape] deactivated ${before ?? 0} rows for ${providerId}`,
+      `[purge-and-rescrape] deactivated ${hidden} rows for ${providerId}`,
     );
 
-    // 3. Reset scraping_jobs row so dashboard reflects fresh state
+    // 2. Reset scraping_jobs row so dashboard reflects fresh state
     await supabase.from("scraping_jobs").upsert(
       {
         provider_id: providerId,
@@ -143,7 +133,7 @@ serve(async (req) => {
       { onConflict: "provider_id" },
     );
 
-    // 4. Fire-and-forget the scraper with service-role auth
+    // 3. Fire-and-forget the scraper with service-role auth
     waitUntil(
       (async () => {
         try {
@@ -194,9 +184,9 @@ serve(async (req) => {
       JSON.stringify({
         success: true,
         providerId,
-        purgedRows: before ?? 0,
+        purgedRows: hidden,
         scraperDispatched: scraperFn,
-        message: `Deactivated ${before ?? 0} rows for ${providerId}. Re-scrape running in background; surviving products will be reactivated.`,
+        message: `Deactivated ${hidden} rows for ${providerId}. Re-scrape running in background; surviving products will be reactivated.`,
       }),
       {
         headers: { ...corsHeaders, "Content-Type": "application/json" },

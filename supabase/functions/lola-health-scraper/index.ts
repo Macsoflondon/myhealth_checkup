@@ -213,6 +213,7 @@ import {
   firecrawlMap,
   runInChunks,
 } from "../_shared/firecrawl-helpers.ts";
+import { legacyGate } from "../_shared/legacy-gate.ts";
 
 /**
  * Lola Health is a phlebotomy service: blood panels are collected by a nurse
@@ -240,6 +241,9 @@ async function mapLola(apiKey: string): Promise<string[]> {
 }
 
 Deno.serve(async (req) => {
+  const switchedOff = legacyGate();
+  if (switchedOff) return switchedOff;
+
   if (req.method === "OPTIONS")
     return new Response(null, { headers: corsHeaders });
 

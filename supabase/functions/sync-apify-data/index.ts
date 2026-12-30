@@ -5,6 +5,7 @@ import {
   applyProviderRows,
   type ProviderDatasetRow,
 } from "../_shared/scrape/applyProviderRows.ts";
+import { legacyGate } from "../_shared/legacy-gate.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -53,6 +54,9 @@ async function isAuthorised(req: Request): Promise<boolean> {
 }
 
 Deno.serve(async (req) => {
+  const switchedOff = legacyGate();
+  if (switchedOff) return switchedOff;
+
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
