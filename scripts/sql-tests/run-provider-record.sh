@@ -130,4 +130,39 @@ begin
 end $$;
 SQL
 echo "ok: run again without the fault, the same correction puts the total and the flag right and moves no date"
+
+# A later migration that changes the record can keep the dates still too: it
+# switches the record's own trigger off for its change, then runs the same
+# block as section 5 of 20261231100000 (taken from that file here).
+sql -c "create table public.quiet_before as select id, updated_at from public.provider_tests"
+{
+  cat <<'SQL'
+alter table public.provider_accreditations disable trigger provider_accreditations_reach_tests;
+update public.provider_accreditations
+set status = 'verified', reference = '1-1', covers_testing = true, checked_on = '2026-12-30'
+where provider_id = 'lola-health' and scheme = 'cqc';
+alter table public.provider_accreditations enable trigger provider_accreditations_reach_tests;
+SQL
+  sed -n '/^do \$\$$/,/^end \$\$;$/p' "${MIG}"/20261231100000_*.sql
+} | sql --single-transaction
+sql <<'SQL'
+select cache.refresh_unified_provider_tests(true);
+do $$
+begin
+  if exists (select 1 from public.provider_tests where provider_id = 'lola-health' and lab_cqc_regulated is not true)
+    or exists (select 1 from public.unified_provider_tests where provider_id = 'lola-health' and lab_cqc_regulated is not true)
+    or not exists (select 1 from public.unified_provider_tests where provider_id = 'lola-health')
+    or exists (
+      select 1 from public.quiet_before b join public.provider_tests t using (id)
+      where b.updated_at is distinct from t.updated_at)
+    or exists (
+      select 1 from pg_trigger
+      where tgrelid in ('public.provider_tests'::regclass, 'public.provider_accreditations'::regclass)
+        and not tgisinternal and tgenabled <> 'O')
+  then
+    raise exception 'FAIL: a later change to the record was not applied quietly';
+  end if;
+end $$;
+SQL
+echo "ok: a later migration can raise a status, reach every test and the listing, and move no date"
 echo "PROVIDER RECORD: ALL PASSED"
