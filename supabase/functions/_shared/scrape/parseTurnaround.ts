@@ -25,10 +25,6 @@ function normaliseDashes(s: string): string {
   return s.replace(/[\u2010-\u2015\u2212]/g, "-");
 }
 
-function pickUpper(a: number, b: number | null): number {
-  return b === null ? a : Math.max(a, b);
-}
-
 export function parseTurnaround(
   input: string | null | undefined,
 ): TurnaroundParseResult {
@@ -50,7 +46,7 @@ export function parseTurnaround(
   // Numeric range: "2-5 days", "24-48 hours", "2 to 5 working days"
   const rangeMatch = text.match(/(\d+)\s*(?:-|to)\s*(\d+)\s*([a-z ]+)/i);
   if (rangeMatch) {
-    const lo = parseInt(rangeMatch[1], 10);
+    // The later end of a range: a result promised in "2-5 days" may take 5.
     const hi = parseInt(rangeMatch[2], 10);
     const tail = rangeMatch[3];
     if (HOUR_WORDS.test(tail)) {
@@ -89,9 +85,6 @@ export function parseTurnaround(
 
   return { raw, hours: null, days: null, unit: "not_stated" };
 }
-
-// Silence unused-import linters when someone lifts pickUpper for future ranges.
-void pickUpper;
 
 export interface TurnaroundColumns {
   turnaround_raw: string;

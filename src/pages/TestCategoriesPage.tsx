@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import { Shield, FlaskConical, Scale } from "lucide-react";
 import { CategoryPageLayout } from "@/components/category/CategoryPageLayout";
 import {
@@ -47,19 +46,11 @@ const BENEFITS_TUPLE: [
 
 const PILL_LABEL = "All test categories";
 const SUBTITLE =
-  "Every clinically validated test from our trusted UK providers, filterable by category.";
+  "Every listed test from the UK providers we compare, with prices, biomarkers and result times.";
 const BENEFITS_TITLE = "Why Compare Through myhealth checkup?";
 
 const TestCategoriesPage = () => {
   const { data: tests, isLoading, isFetching, error, refetch } = useAllTests();
-
-  const filters = useMemo(() => {
-    if (!tests) return ["All"];
-    const unique = Array.from(new Set(tests.map((t) => t.tag)))
-      .filter(Boolean)
-      .sort();
-    return ["All", ...unique];
-  }, [tests]);
 
   if (isLoading || (isFetching && !tests)) {
     return (
@@ -118,16 +109,8 @@ const TestCategoriesPage = () => {
       seoDescription={SEO.description}
       seoKeywords={SEO.keywords}
       canonicalUrl={SEO.canonical}
-      pillLabel={PILL_LABEL}
       headline="Browse tests by category"
       subtitle={SUBTITLE}
-      searchPlaceholder="Search by test name, biomarker, or category…"
-      trustStats={[
-        { value: "50,000+", label: "Tests compared" },
-        { value: "4.8★", label: "Average rating" },
-        { value: "8", label: "Trusted providers" },
-      ]}
-      filters={filters}
       tests={tests}
       benefitsTitle={BENEFITS_TITLE}
       benefits={BENEFITS_TUPLE}

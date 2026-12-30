@@ -49,7 +49,7 @@ const cleanName = (name: string) =>
     .replace(/\s*\| Book Online today$/i, "")
     .trim();
 
-/** Keep catalogue evidence unchanged while sharing the weekly card presentation. */
+/** Keep catalogue evidence unchanged while sharing the card presentation of the section above. */
 const toUniversalTest = (t: PopularTest): UniversalTestData => ({
   id: t.id,
   provider_id: t.provider_id,
@@ -139,8 +139,7 @@ const DreamHealthShowcase = () => {
           Find your perfect test match
         </h2>
         <p className="mt-4 text-base lg:text-lg text-[#081129]/70 max-w-2xl mx-auto whitespace-pre-line">
-          Explore more provider-listed popular tests and unranked catalogue
-          selections, separate from our tests of the week.
+          More tests from the same providers. None repeats a test shown above.
         </p>
         <div className="mt-6 flex justify-center">
           <button

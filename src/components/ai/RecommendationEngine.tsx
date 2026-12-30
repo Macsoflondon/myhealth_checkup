@@ -276,7 +276,7 @@ const RecommendationEngine = ({
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, session) => {
+    } = supabase.auth.onAuthStateChange((_event, session) => {
       setUser(session?.user ?? null);
       if (PERSONAL_HEALTH_RECORDS_ENABLED && session?.user) {
         loadQueryHistory(session.user.id);

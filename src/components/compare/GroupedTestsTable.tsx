@@ -380,7 +380,7 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
 
                     {/* Expanded Provider Rows */}
                     {isExpanded &&
-                      group.providers.map((test, idx) => {
+                      group.providers.map((test) => {
                         const whole = wholePrice(test);
                         const isCheapest =
                           whole != null && whole === group.bestWholePrice;

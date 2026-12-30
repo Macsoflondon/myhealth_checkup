@@ -61,7 +61,7 @@ export interface CategoryTestItem {
   clinicVisitAvailable?: boolean | null;
 }
 
-interface BenefitItem {
+export interface BenefitItem {
   icon: LucideIcon;
   title: string;
   description: string;
@@ -79,13 +79,8 @@ export interface CategoryPageLayoutProps {
   seoKeywords?: string;
   canonicalUrl: string;
   /* Hero */
-  pillLabel: string;
   headline: string;
   subtitle: string;
-  searchPlaceholder: string;
-  trustStats: { value: string; label: string }[];
-  /* Filters */
-  filters: string[];
   /* Test data */
   tests: CategoryTestItem[];
   /** Parent navigation category used by card accent pills on category-specific routes. */
@@ -95,7 +90,6 @@ export interface CategoryPageLayoutProps {
   benefits: [BenefitItem, BenefitItem, BenefitItem];
   /* Breadcrumb */
   breadcrumbs: BreadcrumbSegment[];
-  breadcrumbBackLabel?: string;
   /* Optional compare URL */
   /** Optional subsection navigation rendered under the hero. */
   subsectionNav?: React.ReactNode;
@@ -106,22 +100,15 @@ export function CategoryPageLayout({
   seoDescription,
   seoKeywords,
   canonicalUrl,
-  pillLabel,
   headline,
   subtitle,
-  searchPlaceholder,
-  trustStats,
-  filters,
   tests,
   categoryAccent,
   benefitsTitle,
   benefits,
   breadcrumbs,
   subsectionNav,
-  breadcrumbBackLabel = "Back",
 }: CategoryPageLayoutProps) {
-  const [activeFilter, setActiveFilter] = useState("All");
-  const [search, setSearch] = useState("");
   const { getRating } = useProviderRatings();
   const [sort, setSort] = useState("popular");
   // First-screen details arrive with the page (same key as the route's
@@ -132,14 +119,9 @@ export function CategoryPageLayout({
     if (!hydrated) return [];
     const first = new Set(firstScreenIds);
     return tests
-      .filter(
-        (test) =>
-          test.detailsDeferred &&
-          !first.has(String(test.id)) &&
-          (activeFilter === "All" || test.tag === activeFilter),
-      )
+      .filter((test) => test.detailsDeferred && !first.has(String(test.id)))
       .map((test) => String(test.id));
-  }, [hydrated, tests, firstScreenIds, activeFilter]);
+  }, [hydrated, tests, firstScreenIds]);
   const firstScreenDetails = useTestDetailsByIds(firstScreenIds);
   const laterDetails = useTestDetailsByIds(laterIds);
   const details = useMemo(
@@ -162,19 +144,7 @@ export function CategoryPageLayout({
   );
 
   const filtered = useMemo(() => {
-    let list = hydratedTests;
-    if (activeFilter !== "All")
-      list = list.filter((t) => t.tag === activeFilter);
-    if (search.trim()) {
-      const q = search.toLowerCase();
-      list = list.filter(
-        (t) =>
-          t.title.toLowerCase().includes(q) ||
-          t.desc.toLowerCase().includes(q) ||
-          t.biomarkers.some((b) => b.toLowerCase().includes(q)),
-      );
-    }
-    const sorted = [...list];
+    const sorted = [...hydratedTests];
     switch (sort) {
       case "price-asc":
         sorted.sort((a, b) => a.priceNum - b.priceNum);
@@ -201,16 +171,7 @@ export function CategoryPageLayout({
         break;
     }
     return sorted;
-  }, [hydratedTests, activeFilter, search, sort, getRating]);
-
-  // Derive per-filter accent colors from each tag's first matching test badgeColor
-  const filterColors = useMemo(() => {
-    const map: Record<string, string> = {};
-    for (const t of tests) {
-      if (t.tag && !map[t.tag]) map[t.tag] = t.badgeColor;
-    }
-    return map;
-  }, [tests]);
+  }, [hydratedTests, sort, getRating]);
 
   return (
     <>
@@ -281,14 +242,9 @@ export function CategoryPageLayout({
           <section className="pt-12 sm:pt-16 pb-10 sm:pb-14 px-4 sm:px-6 lg:px-12 xl:px-16 bg-white">
             <div className="max-w-6xl mx-auto">
               <CategoryFilters
-                filters={filters}
-                activeFilter={activeFilter}
-                onFilterChange={setActiveFilter}
                 sort={sort}
                 onSortChange={setSort}
                 resultCount={filtered.length}
-                searchTerm={search || undefined}
-                filterColors={filterColors}
               />
 
               {/* Cards grid */}

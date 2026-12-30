@@ -14,4 +14,4 @@ export { savedProvidersApi } from "./supabase/savedProviders.api";
 // Re-export commonly used function helpers
 export type { Favorite } from "./supabase/favorites.api";
 export type { Order } from "./supabase/orders.api";
-export type { UserProfile } from "./supabase/users.api";
+export type { UserProfileUpdate } from "./supabase/users.api";

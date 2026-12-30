@@ -252,7 +252,6 @@ describe("the test page", () => {
         }}
         providerConfig={providerConfig}
         isLoading={false}
-        testId="cl"
       />,
       { wrapper: TestProviders },
     );

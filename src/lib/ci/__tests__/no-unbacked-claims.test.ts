@@ -45,6 +45,22 @@ describe("claims no record backs", () => {
     expect(found).toEqual([]);
   });
 
+  it("claims no customers, sales rank or rating that nothing measures", () => {
+    // Until 30/12/2026: "Trusted by thousands", "50,000+ Customers served",
+    // "4.8\u2605 Average rating" (passed to fourteen category pages), "Join
+    // thousands of customers", a "Best selling" sort that ordered by
+    // biomarker count, and a home section headed "most popular tests ... of
+    // the week" that showed the first test of each provider by name.
+    const claim =
+      /trusted by thousands|thousands of (?:customers|people|users|patients)|customers served|average rating|highest[- ]rated tests|best[- ]selling|best selling|join thousands|\d[\d,]*\+ (?:customers|users|people|reviews|tests compared)|\d\.\d ?\u2605|of the week/i;
+    const found = lines
+      .filter(({ text }) => claim.test(text))
+      // The reviews route explains in a comment that the site holds none.
+      .filter(({ file }) => file !== "src/routes/reviews.tsx")
+      .map(({ file, line }) => `${file}:${line}`);
+    expect(found).toEqual([]);
+  });
+
   it("says nothing on a test card about review or GDPR for every test", () => {
     // The card's details listed "Clinical review available" and "GDPR
     // compliant" for all 765 tests. 24 record a review. The price by route

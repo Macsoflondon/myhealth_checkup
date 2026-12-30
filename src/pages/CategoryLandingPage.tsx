@@ -89,7 +89,7 @@ const CategoryLandingPage: React.FC = () => {
     useRecommendedTests(content?.slug ?? "", 8);
 
   // Handle test selection for carousel
-  const handleSelectTest = (test: unknown) => {
+  const handleSelectTest = () => {
     navigate(`/compare?category=${content?.slug ?? ""}`);
   };
 

@@ -27,7 +27,7 @@ export const Route = createFileRoute("/popular-tests")({
     buildRouteHead({
       title: "Most popular UK blood tests",
       description:
-        "The private blood tests UK consumers compare most often, with pricing, biomarkers and typical turnaround times.",
+        "Provider best sellers first, then other listed blood tests, with prices, biomarkers and result times.",
       path: "/popular-tests",
     }),
   component: MostPopularTestsPage,

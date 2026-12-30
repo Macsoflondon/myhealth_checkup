@@ -161,7 +161,6 @@ interface ProviderTestDetailTemplateProps {
   test: ProviderTestData | null;
   providerConfig: ProviderConfig;
   isLoading: boolean;
-  testId: string;
 }
 
 // Loading skeleton component
@@ -586,7 +585,6 @@ export default function ProviderTestDetailTemplate({
   test,
   providerConfig,
   isLoading,
-  testId,
 }: ProviderTestDetailTemplateProps) {
   const [otherProviders, setOtherProviders] = useState<ProviderTestOption[]>(
     [],

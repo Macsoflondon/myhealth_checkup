@@ -5,19 +5,11 @@ const GutHealthPage = () => (
   <DbCategoryPage
     canonicalCategory="gut"
     seoTitle="Gut health tests | myhealth checkup"
-    pillLabel="Gut Health"
     seoDescription="Compare gut health and microbiome tests from trusted UK providers — digestive markers, food intolerance and bacterial analysis."
     seoKeywords="gut health test, microbiome test, food intolerance, digestive health"
     canonicalUrl="https://myhealthcheckup.co.uk/tests/gut"
     headline="Gut health tests"
     subtitle="Advanced testing for digestive health, food intolerances and the gut-body connection."
-    searchPlaceholder="Search by symptom or test — e.g. 'bloating', 'microbiome'"
-    trustStats={[
-      { value: "12,000+", label: "Tests compared" },
-      { value: "4.6★", label: "Average rating" },
-      { value: "5", label: "Trusted providers" },
-    ]}
-    filters={["All"]}
     benefitsTitle="Why test your gut?"
     benefits={[
       {

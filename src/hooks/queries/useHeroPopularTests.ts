@@ -76,7 +76,7 @@ export function useHeroPopularTests() {
   const query = useQuery({
     ...homepageShowcaseQueryOptions,
     select: (tests): HeroPopularTest[] =>
-      mapHeroRows(selectHomepageTestSections(tests).weekly),
+      mapHeroRows(selectHomepageTestSections(tests).lead),
   });
   const details = useTestDetailsByIds(query.data?.map((test) => test.id) ?? []);
   return {

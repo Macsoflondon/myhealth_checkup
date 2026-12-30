@@ -219,11 +219,6 @@ const AtHomeTestsPage: React.FC = () => {
     });
   }, [atHomeTests, section]);
 
-  const filters = useMemo(() => {
-    const unique = Array.from(new Set(tests.map((t) => t.tag))).filter(Boolean);
-    return ["All", ...unique];
-  }, [tests]);
-
   if (isLoading || (isFetching && !atHomeTests)) {
     return (
       <StatusShell>
@@ -255,16 +250,8 @@ const AtHomeTestsPage: React.FC = () => {
         seoDescription={SEO.description}
         seoKeywords={SEO.keywords}
         canonicalUrl={SEO.canonical}
-        pillLabel="At-home test kits"
         headline="At-home test kits"
         subtitle="Compare at-home test kits from UKAS-accredited UK providers: finger-prick, saliva, stool and urine samples, with clear pricing, full biomarker lists and typical turnaround times."
-        searchPlaceholder="Search by test name or biomarker…"
-        trustStats={[
-          { value: `${tests.length}`, label: "At-home kits" },
-          { value: "UKAS", label: "Accredited labs" },
-          { value: "Fast", label: "Online results" },
-        ]}
-        filters={filters}
         tests={tests}
         subsectionNav={
           <SubcategoryChips
@@ -291,16 +278,8 @@ const AtHomeTestsPage: React.FC = () => {
       seoDescription={`Compare ${section.label.toLowerCase()} at-home test kits from UKAS-accredited UK labs, with prices, biomarkers and typical turnaround times.`}
       seoKeywords={SEO.keywords}
       canonicalUrl={`${SEO.canonical}?subcategory=${section.slug}`}
-      pillLabel={`${section.label} at-home test kits`}
       headline={`${section.label} at-home test kits`}
       subtitle={section.desc}
-      searchPlaceholder="Search by test name or biomarker…"
-      trustStats={[
-        { value: `${tests.length}`, label: `${section.label} kits` },
-        { value: "UKAS", label: "Accredited labs" },
-        { value: "Fast", label: "Online results" },
-      ]}
-      filters={filters}
       tests={tests}
       subsectionNav={
         <SubcategoryChips

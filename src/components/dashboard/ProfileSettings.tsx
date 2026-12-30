@@ -12,7 +12,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Save, Loader2, User, MapPin, Phone, AlertCircle } from "lucide-react";
-import { usersApi, type UserProfile } from "@/api";
+import { usersApi, type UserProfileUpdate } from "@/api";
 import { logger } from "@/lib/logger";
 import {
   Select,
@@ -25,8 +25,10 @@ import ChangePasswordCard from "./ChangePasswordCard";
 
 const ProfileSettings = () => {
   const { user } = useAuth();
-  const [profile, setProfile] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  // A profile that failed to load shows no form: saving an empty form would
+  // write blanks over the stored details.
+  const [loadFailed, setLoadFailed] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
   // Form fields
@@ -51,13 +53,14 @@ const ProfileSettings = () => {
   const fetchProfile = async () => {
     if (!user) return;
 
+    setIsLoading(true);
     try {
       const { data, error } = await usersApi.getUserProfile(user.id);
 
       if (error) throw error;
 
+      setLoadFailed(false);
       if (data) {
-        setProfile(data);
         setFirstName(data.first_name || "");
         setLastName(data.last_name || "");
         setDateOfBirth(data.date_of_birth || "");
@@ -72,7 +75,7 @@ const ProfileSettings = () => {
       }
     } catch (error) {
       logger.error("Error fetching profile:", error);
-      toast.error("Failed to load profile");
+      setLoadFailed(true);
     } finally {
       setIsLoading(false);
     }
@@ -83,18 +86,19 @@ const ProfileSettings = () => {
 
     setIsSaving(true);
     try {
-      const updates: Partial<UserProfile> = {
-        first_name: firstName,
-        last_name: lastName,
-        date_of_birth: dateOfBirth || undefined,
-        gender: gender || undefined,
-        phone_number: phoneNumber || undefined,
-        address_line1: addressLine1 || undefined,
-        address_line2: addressLine2 || undefined,
-        city: city || undefined,
-        postal_code: postalCode || undefined,
-        emergency_contact_name: emergencyContactName || undefined,
-        emergency_contact_phone: emergencyContactPhone || undefined,
+      // An emptied field is stored as empty, so a detail can be removed.
+      const updates: UserProfileUpdate = {
+        first_name: firstName || null,
+        last_name: lastName || null,
+        date_of_birth: dateOfBirth || null,
+        gender: gender || null,
+        phone_number: phoneNumber || null,
+        address_line1: addressLine1 || null,
+        address_line2: addressLine2 || null,
+        city: city || null,
+        postal_code: postalCode || null,
+        emergency_contact_name: emergencyContactName || null,
+        emergency_contact_phone: emergencyContactPhone || null,
       };
 
       const { error } = await usersApi.updateUserProfile(user.id, updates);
@@ -115,6 +119,19 @@ const ProfileSettings = () => {
     return (
       <div className="flex justify-center items-center py-12">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (loadFailed) {
+    return (
+      <div role="alert" className="space-y-4 py-12 text-center">
+        <p className="text-brand-navy">
+          We could not load your profile. Your saved details have not changed.
+        </p>
+        <Button variant="outline" onClick={fetchProfile}>
+          Try again
+        </Button>
       </div>
     );
   }

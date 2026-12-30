@@ -22,7 +22,7 @@ const shownPrice = (test: Parameters<typeof priceHeadline>[0]): number =>
   priceHeadline(test).amount ?? Infinity;
 
 const MedichecksMensHealthPage = () => {
-  const [sortBy, setSortBy] = useState<MedichecksSortOption>("best-selling");
+  const [sortBy, setSortBy] = useState<MedichecksSortOption>("most-biomarkers");
   const [currentPage, setCurrentPage] = useState(1);
 
   const { data: tests, isLoading } = useQuery({
@@ -55,9 +55,8 @@ const MedichecksMensHealthPage = () => {
           return shownPrice(a) - shownPrice(b);
         case "price-desc":
           return shownPrice(b) - shownPrice(a);
-        case "best-selling":
+        case "most-biomarkers":
         default:
-          // Default sort by biomarker count as proxy for popularity
           return (b.biomarker_count || 0) - (a.biomarker_count || 0);
       }
     });

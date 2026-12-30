@@ -103,7 +103,6 @@ export const ComparisonBar = ({
     useDraggable({
       items: orderedTests,
       onReorder: setOrderedTests,
-      getId: (test) => test.id,
     });
 
   const isEmpty = selectedTests.length === 0;

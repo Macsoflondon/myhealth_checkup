@@ -5,7 +5,7 @@ interface DraggableItem {
   index: number;
 }
 
-export interface DragHandlers<T = unknown> {
+export interface DragHandlers {
   onDragStart: (e: React.DragEvent, item: DraggableItem) => void;
   onDragEnd: (e: React.DragEvent) => void;
   onDragOver: (e: React.DragEvent) => void;
@@ -17,14 +17,12 @@ export interface DragHandlers<T = unknown> {
 interface UseDraggableOptions<T> {
   items: T[];
   onReorder: (reorderedItems: T[]) => void;
-  getId: (item: T) => string;
 }
 
 export function useDraggable<T>({
   items,
   onReorder,
-  getId,
-}: UseDraggableOptions<T>): DragHandlers<T> {
+}: UseDraggableOptions<T>): DragHandlers {
   const [draggedItem, setDraggedItem] = useState<DraggableItem | null>(null);
   const [draggedOverIndex, setDraggedOverIndex] = useState<number | null>(null);
 

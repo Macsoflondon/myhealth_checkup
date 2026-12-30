@@ -29,7 +29,7 @@ export const Route = createFileRoute("/")({
     // Details for the hero strip only, under the key the hero reads. The
     // lower showcase loads its own after hydration.
     const hero = showcase?.length
-      ? selectHomepageTestSections(showcase).weekly.map((test) => test.id)
+      ? selectHomepageTestSections(showcase).lead.map((test) => test.id)
       : [];
     if (hero.length)
       await context.queryClient.prefetchQuery(testDetailsQueryOptions(hero));
