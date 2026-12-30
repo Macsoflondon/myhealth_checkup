@@ -42,6 +42,8 @@ function loadHandler(name: string, createClient: () => unknown) {
         },
       },
       createClient,
+      // The call log wrapper is not under test here: the handler runs bare.
+      withInvocationLog: (_name: string, handler: Handler) => handler,
       trustedClientIp: clientIp,
       readJsonBody,
       invalidJsonResponse,

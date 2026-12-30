@@ -301,8 +301,12 @@ const CompareTests = () => {
 
               {searchFellBack && (
                 <p className="text-sm text-[#081129]/70 mb-6">
-                  No tests matched &ldquo;{filters.searchQuery.trim()}&rdquo;.
-                  Showing all tests instead.
+                  No tests matched &ldquo;
+                  {/* The visitor's own words: never sent for translation. */}
+                  <span data-no-translate="true">
+                    {filters.searchQuery.trim()}
+                  </span>
+                  &rdquo;. Showing all tests instead.
                 </p>
               )}
 

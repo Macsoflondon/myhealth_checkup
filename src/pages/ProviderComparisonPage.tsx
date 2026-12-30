@@ -746,7 +746,9 @@ export default function ProviderComparisonPage() {
 
                 {searchFellBack ? (
                   <p className="text-sm text-muted-foreground mb-6">
-                    No comparable tests matched &ldquo;{searchTerm.trim()}
+                    No comparable tests matched &ldquo;
+                    {/* The visitor's own words: never sent for translation. */}
+                    <span data-no-translate="true">{searchTerm.trim()}</span>
                     &rdquo;, so all comparable tests are shown.
                   </p>
                 ) : (

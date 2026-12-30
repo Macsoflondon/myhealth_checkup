@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, waitFor } from "@testing-library/react";
 import { AutoTranslatePage } from "./AutoTranslatePage";
@@ -130,4 +132,28 @@ describe("AutoTranslatePage", () => {
     expect(sent).toContain("An unusual heading for this page");
     expect(sent).not.toMatch(/tired|diabetes|[Pp]rivate/);
   });
+
+  it("finds no screen that repeats a visitor's words unmarked", () => {
+    // A page that quotes what the visitor typed ("No tests matched ...")
+    // shows it inside data-no-translate. An opening quote mark followed
+    // straight by a value is one that is not marked.
+    const screens = sourceFiles(join(process.cwd(), "src")).filter((path) =>
+      path.endsWith(".tsx"),
+    );
+    expect(screens.length).toBeGreaterThan(300);
+    const unmarked = screens.filter((path) =>
+      /(?:&ldquo;|&lsquo;|\u201c|\u2018)\s*\{(?!\/\*)/.test(
+        readFileSync(path, "utf8"),
+      ),
+    );
+    expect(unmarked.map((path) => relative(process.cwd(), path))).toEqual([]);
+  });
 });
+
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) return sourceFiles(path);
+    return /\.(test|spec)\.tsx?$/.test(entry.name) ? [] : [path];
+  });
+}
