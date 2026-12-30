@@ -494,5 +494,55 @@ select t.ok((select count(*) = :queued + 3 from net.http_request_queue), 'nothin
 select t.sign_in(:'admin');
 select t.ok(t.refused(format('select public.call_edge_with_service_role(%L)', :'fn' || 'soc-cluster')), 'a session still cannot call the helper');
 
+-- ---------------------------------------------------------------------------
+\echo == Public reads never ask for a role (20261231110900)
+-- ---------------------------------------------------------------------------
+\set shown '00000000-0000-4000-8000-0000000000c1'
+\set hidden '00000000-0000-4000-8000-0000000000c2'
+select t.as_server();
+insert into public.curated_test_profiles (id, slug, name, is_published)
+  values (:'shown', 't-shown', 'Published profile', true), (:'hidden', 't-hidden', 'Draft profile', false);
+\if :real_schema
+\else
+-- The stand-in tables hold no link to the biomarker tables, so rows fit here.
+insert into public.curated_test_profile_biomarkers (curated_test_profile_id, biomarker_id)
+  values (:'shown', gen_random_uuid()), (:'hidden', gen_random_uuid());
+insert into public.reference_range_contexts (biomarker_id, governance_status, is_active)
+  values (gen_random_uuid(), 'approved', true), (gen_random_uuid(), 'draft', true), (gen_random_uuid(), 'approved', false);
+\endif
+
+select t.as_visitor();
+select t.ok(t.error_of('select count(*) from public.curated_test_profiles') is null
+  and (select array_agg(slug) = array['t-shown'] from public.curated_test_profiles where slug like 't-%'),
+  'a visitor reads the published profile, and a draft beside it no longer fails the read');
+select t.ok(t.error_of('select count(*) from public.curated_test_profile_biomarkers') is null
+  and t.error_of('select count(*) from public.reference_range_contexts') is null,
+  'the other two public reads run for a visitor as well');
+select t.sign_in(:'member', 'aal1');
+select t.ok((select array_agg(slug) = array['t-shown'] from public.curated_test_profiles where slug like 't-%'),
+  'a member reads what a visitor reads');
+select t.sign_in(:'admin');
+select t.ok((select count(*) = 2 from public.curated_test_profiles where slug like 't-%'), 'an admin with two-step sign-in reads the draft too');
+select t.sign_in(:'admin', 'aal1');
+select t.ok((select count(*) = 1 from public.curated_test_profiles where slug like 't-%'), 'an admin without it reads what a visitor reads');
+\if :real_schema
+\else
+select t.as_visitor();
+select t.ok((select count(*) = 1 from public.curated_test_profile_biomarkers) and (select count(*) = 1 from public.reference_range_contexts),
+  'a visitor reads only the biomarkers of a published profile, and only an approved, active range');
+select t.sign_in(:'admin');
+select t.ok((select count(*) = 2 from public.curated_test_profile_biomarkers) and (select count(*) = 3 from public.reference_range_contexts),
+  'an admin reads every biomarker link and every range');
+\endif
+
+select t.as_owner();
+select t.ok(not exists (
+  select 1 from pg_policies p
+  where p.schemaname = 'public' and p.roles && array['anon', 'public']::name[]
+    and coalesce(p.qual, '') || coalesce(p.with_check, '') ~ 'has_role\('
+    and has_table_privilege('anon', format('%I.%I', p.schemaname, p.tablename),
+      case p.cmd when 'ALL' then 'SELECT, INSERT, UPDATE, DELETE' else p.cmd end)),
+  'no policy a visitor can reach asks for a role, on any table');
+
 rollback;
 \echo ALL PASSED

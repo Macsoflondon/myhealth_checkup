@@ -479,3 +479,33 @@ end;
 $function$;
 revoke all on function public.run_logged_cleanup(text, text) from public;
 grant execute on function public.run_logged_cleanup(text, text) to service_role;
+
+-- Three tables a visitor reads, whose policies asked for the admin role.
+-- (The real tables point at the biomarker tables. These hold the ids only.)
+create table public.curated_test_profiles (
+  id uuid primary key default gen_random_uuid(), slug text not null unique, name text not null,
+  is_published boolean not null default false
+);
+create table public.curated_test_profile_biomarkers (
+  id uuid primary key default gen_random_uuid(),
+  curated_test_profile_id uuid not null references public.curated_test_profiles (id) on delete cascade,
+  biomarker_id uuid not null
+);
+create table public.reference_range_contexts (
+  id uuid primary key default gen_random_uuid(), biomarker_id uuid,
+  governance_status text not null default 'draft', is_active boolean not null default false
+);
+alter table public.curated_test_profiles enable row level security;
+alter table public.curated_test_profile_biomarkers enable row level security;
+alter table public.reference_range_contexts enable row level security;
+create policy "curated_test_profiles public read published" on public.curated_test_profiles for select to anon, authenticated
+  using (is_published or (select has_role((select auth.uid()), 'admin'::app_role)));
+create policy "curated_test_profile_biomarkers public read" on public.curated_test_profile_biomarkers for select to anon, authenticated
+  using (exists (select 1 from curated_test_profiles p
+      where p.id = curated_test_profile_biomarkers.curated_test_profile_id and p.is_published)
+    or (select has_role((select auth.uid()), 'admin'::app_role)));
+create policy "reference_range_contexts public read active" on public.reference_range_contexts for select to anon, authenticated
+  using ((is_active and governance_status = 'approved') or (select has_role((select auth.uid()), 'admin'::app_role)));
+grant select on public.curated_test_profiles, public.curated_test_profile_biomarkers, public.reference_range_contexts
+  to anon, authenticated;
+grant all on public.curated_test_profiles, public.curated_test_profile_biomarkers, public.reference_range_contexts to service_role;
