@@ -28,7 +28,7 @@ const PLANTED: Record<string, string> = {
   ".env.production": `AWS=${"AKIA"}${"ABCDEFGHIJKLMNOP"}`,
   ".github/workflows/deploy.yml": `token: ${"gh"}p_${LETTERS.slice(0, 40)}`,
   ".lovable/notes.md": `${"sb_"}secret_${LETTERS.slice(0, 32)}`,
-  "src/openai.ts": `const k = "${"sk-"}proj-${LETTERS.slice(0, 32)}";`,
+  "src/project-key.ts": `const k = "${"sk-"}proj-${LETTERS.slice(0, 32)}";`,
   "src/resend.ts": `const k = "${"re"}_${LETTERS.slice(0, 8)}_${LETTERS.slice(0, 24)}";`,
   "src/firecrawl.ts": `const k = "${"fc"}-${"0123456789abcdef".repeat(2)}";`,
   "src/apify.ts": `const k = "${"apify"}_api_${LETTERS.slice(0, 36)}";`,
