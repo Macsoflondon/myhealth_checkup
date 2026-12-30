@@ -12,7 +12,19 @@ interface Site {
   /** The public site's answer. */
   page?: () => Promise<Response>;
   settingsDown?: boolean;
+  accountStatus?: string;
+  roleDenied?: boolean;
+  /** The bearer to send, in place of the usual one for the caller. */
+  bearer?: string;
 }
+
+const jwt = (claims: object, signature: string) =>
+  ["{}", JSON.stringify(claims), signature]
+    .map((part, i) => (i < 2 ? btoa(part) : part))
+    .join(".");
+/** The same project's service key in its other form, and a forgery. */
+const OTHER_KEY = jwt({ role: "service_role" }, "genuine");
+const FORGED = jwt({ role: "service_role" }, "forged");
 
 async function sync(caller: "cron" | "admin", site: Site = {}) {
   const seen = {
@@ -45,8 +57,12 @@ async function sync(caller: "cron" | "admin", site: Site = {}) {
     }
     const table = url.pathname.split("/").pop();
     if (table === "user") return reply({ id: "admin-1", aud: "authenticated" });
-    if (table === "has_role") return reply(true);
-    if (table === "profiles") return reply([]);
+    if (table === "has_role") return reply(site.roleDenied !== true);
+    if (table === "user_profiles")
+      return reply([{ account_status: site.accountStatus ?? "active" }]);
+    // The Auth admin API accepts any genuine service key of the project.
+    if (url.pathname === "/auth/v1/admin/users")
+      return reply({}, body === null && site.bearer === OTHER_KEY ? 200 : 401);
     if (table === "os_get_plugin_secrets") return reply({});
     if (table === "os_plugin_settings")
       return site.settingsDown
@@ -83,7 +99,7 @@ async function sync(caller: "cron" | "admin", site: Site = {}) {
       new Request("https://functions.test/os-plugins", {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${caller === "cron" ? "service-key-for-tests" : "admin-token"}`,
+          Authorization: `Bearer ${site.bearer ?? (caller === "cron" ? "service-key-for-tests" : "admin-token")}`,
         },
         body: JSON.stringify({ action: "sync" }),
       }),
@@ -196,4 +212,23 @@ Deno.test("a plugin that cannot run fails the hourly job", async () => {
   assert.match(answer.error, /Site status: "not an address"/);
   assert.equal(closed[0]!.status, "error");
   assert.equal((await sync("cron", { settingsDown: true })).status, 502);
+});
+
+Deno.test(
+  "either form of the service key passes, a forged one does not",
+  async () => {
+    const other = await sync("cron", { bearer: OTHER_KEY });
+    assert.equal(other.status, 200);
+    assert.equal(resultOf(other.answer, "site_status")?.status, "ok");
+    const forged = await sync("cron", { bearer: FORGED, roleDenied: true });
+    assert.equal(forged.status, 403);
+    assert.deepEqual(forged.order, []);
+  },
+);
+
+Deno.test("a suspended admin is refused", async () => {
+  const { status, order } = await sync("admin", {
+    accountStatus: "suspended",
+  });
+  assert.deepEqual([status, order.length], [403, 0]);
 });
