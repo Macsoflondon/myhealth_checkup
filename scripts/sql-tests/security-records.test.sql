@@ -55,6 +55,7 @@ insert into public.user_roles (user_id, role) values (:'admin', 'admin'), (:'adm
 -- ---------------------------------------------------------------------------
 \echo == The change log, the function log and security scans (20261231110000)
 -- ---------------------------------------------------------------------------
+select count(*) as log_rows from public.admin_activity_log \gset
 insert into public.admin_activity_log (admin_user_id, action, resource_type, created_at)
   values (:'admin2', 'old_row', 'seed', now() - interval '500 days'),
          (null, 'system_row', 'seed', now());
@@ -64,7 +65,7 @@ insert into public.security_scan_snapshots (id, findings, has_diff)
   values ('00000000-0000-4000-8000-00000000005c', '[{"id":"kept"}]', true);
 
 select t.sign_in(:'admin');
-select t.ok((select count(*) = 2 from public.admin_activity_log), 'an admin reads the change log');
+select t.ok((select count(*) = :log_rows + 2 from public.admin_activity_log), 'an admin reads the change log');
 select t.ok((select count(*) = 2 from public.edge_function_logs), 'an admin reads the function log');
 insert into public.admin_activity_log (admin_user_id, action, resource_type) values (:'admin2', 'claimed_other', 'x');
 insert into public.admin_activity_log (admin_user_id, action, resource_type) values (null, 'claimed_nobody', 'x');
@@ -96,7 +97,7 @@ select t.ok(t.refused($$delete from public.security_scan_snapshots$$) and t.refu
 -- database functions that write the change log.
 select to_regclass('public.unified_audit_log') is not null as real_schema \gset
 \if :real_schema
-select t.ok((select count(*) filter (where source = 'admin_activity_log') = 5
+select t.ok((select count(*) filter (where source = 'admin_activity_log') = :log_rows + 5
     and count(*) filter (where source = 'edge_function_logs') = 2
   from public.unified_audit_log where source in ('admin_activity_log', 'edge_function_logs')),
   'System logs and Audit console still list both logs for an admin');
@@ -149,10 +150,8 @@ select t.ok(not exists (select 1 from public.admin_activity_log where action = '
 \echo == Alert recipient changes are recorded (20261231110100)
 -- ---------------------------------------------------------------------------
 select t.as_owner();
-select to_regclass('private.alert_recipient_allowlist') is not null as has_allowlist \gset
-\if :has_allowlist
-insert into private.alert_recipient_allowlist (email) values ('ops@example.test') on conflict do nothing;
-\endif
+-- Two addresses the owner has allowed (20261231110200).
+insert into private.alert_recipient_allowlist (email) values ('ops@example.test'), ('second@example.test');
 delete from public.admin_activity_log;
 
 select t.sign_in(:'admin');
@@ -183,7 +182,7 @@ select t.ok((select admin_user_id is null and count(*) = 1 from public.admin_act
   'a change made without a signed-in admin is recorded too, under nobody');
 
 select t.sign_in(:'member');
-select t.ok(t.refused($$insert into public.security_alert_recipients (email) values ('member@example.test')$$)
+select t.ok(t.refused($$insert into public.security_alert_recipients (email) values ('second@example.test')$$)
   and t.changed($$update public.security_alert_recipients set enabled = false$$) = 0
   and t.changed($$delete from public.security_alert_recipients$$) = 0, 'a member cannot change the recipients');
 select t.sign_in(:'admin', 'aal1');
@@ -201,6 +200,59 @@ select t.ok(t.error_of($$update public.security_alert_recipients set enabled = f
 select t.ok((select enabled from public.security_alert_recipients where email = 'ops@example.test'), 'the recipient is unchanged');
 select t.as_owner();
 alter table public.admin_activity_log drop constraint t_log_refused;
+
+-- ---------------------------------------------------------------------------
+\echo == Only allowed addresses and sent alert types (20261231110200)
+-- ---------------------------------------------------------------------------
+select t.as_owner();
+select t.ok(not exists (select 1 from public.security_alert_recipients r
+  where not exists (select 1 from private.alert_recipient_allowlist a where a.email = lower(btrim(r.email)))),
+  'every recipient there was when the list was made is on it');
+\if :real_schema
+\else
+-- The stand-in database held two recipients before the migration ran.
+select t.ok((select array_agg(email order by email) = array['ops@example.test', 'owner@example.test', 'retired@example.test', 'second@example.test']
+  from private.alert_recipient_allowlist), 'the list starts with the recipients of that day, in lower case, and no other address');
+select t.ok((select alert_types = array['system_down', 'cron_failure'] from public.security_alert_recipients
+  where lower(email) = 'retired@example.test'), 'a type that is no longer sent was taken off its recipient, the rest kept in order');
+\endif
+
+select t.sign_in(:'admin');
+select t.ok((select array_agg(email order by email) @> array['ops@example.test', 'second@example.test']
+    and bool_and(in_use = (email <> 'second@example.test'))
+  from public.admin_alert_recipient_addresses()), 'the page reads the allowed addresses, and which are recipients now');
+select t.ok(t.error_of($$insert into public.security_alert_recipients (email, alert_types) values ('outsider@example.test', '{system_down}')$$)
+  = 'This address is not on the list of allowed alert recipients', 'an admin cannot add an address that is not on the list');
+select t.ok(t.error_of($$update public.security_alert_recipients set email = 'outsider@example.test' where email = 'ops@example.test'$$)
+  = 'This address is not on the list of allowed alert recipients', 'nor change a recipient to one');
+select t.ok(t.error_of($$update public.security_alert_recipients set alert_types = '{system_down,price_drop}' where email = 'ops@example.test'$$)
+  = 'Unknown alert type: price_drop', 'nor store an alert type that is not sent');
+select t.ok(t.error_of($$update public.security_alert_recipients set alert_types = array['system_down', null] where email = 'ops@example.test'$$)
+  = 'Unknown alert type: null', 'nor an empty one');
+insert into public.security_alert_recipients (email, alert_types) values ('  Second@Example.TEST ', '{system_down,soc_incident_opened}');
+select t.ok((select count(*) = 1 from public.security_alert_recipients where email = 'second@example.test'),
+  'an allowed address is stored trimmed and in lower case');
+select t.ok(t.error_of($$insert into public.security_alert_recipients (email, alert_types) values ('SECOND@example.test', '{system_down}')$$)
+  like '%security_alert_recipients_email_key%', 'so the same address cannot be added twice in another case');
+select t.ok(t.changed($$update public.security_alert_recipients set enabled = false, label = 'Paused' where email = 'second@example.test'$$) = 1,
+  'a recipient can still be paused and renamed');
+select t.ok(t.refused($$insert into private.alert_recipient_allowlist (email) values ('outsider@example.test')$$),
+  'an admin session cannot add to the list');
+select t.sign_in(:'member');
+select t.ok(t.error_of($$select * from public.admin_alert_recipient_addresses()$$) = 'Admin role required', 'a member cannot read the list');
+select t.sign_in(:'admin', 'aal1');
+select t.ok(t.error_of($$select * from public.admin_alert_recipient_addresses()$$) = 'Admin role required',
+  'nor an admin without two-step sign-in');
+select t.as_visitor();
+select t.ok(t.refused($$select * from public.admin_alert_recipient_addresses()$$), 'nor a visitor');
+select t.as_server();
+select t.ok(t.error_of($$insert into public.security_alert_recipients (email, alert_types) values ('outsider@example.test', '{system_down}')$$)
+  = 'This address is not on the list of allowed alert recipients', 'a server function cannot add an outside address either');
+select t.ok(t.refused($$insert into private.alert_recipient_allowlist (email) values ('outsider@example.test')$$)
+  and t.refused($$select 1 from private.alert_recipient_allowlist$$), 'and holds no right on the list');
+select t.as_owner();
+select t.ok(t.error_of($$insert into private.alert_recipient_allowlist (email) values ('Mixed@Example.test')$$) like '%alert_recipient_allowlist_email_check%',
+  'the list itself holds lower case addresses only');
 
 -- ---------------------------------------------------------------------------
 \echo == The record of who read health data (20261231110300)

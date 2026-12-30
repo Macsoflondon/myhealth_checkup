@@ -6,14 +6,15 @@ import { queryStub, type StubCall } from "@/test/query-stub";
  * happens (migration 20261231110100). The browser used to write one as well,
  * in a second request. It now records only a change the database refused.
  */
-const { answers } = vi.hoisted(() => ({
+const { answers, rpc } = vi.hoisted(() => ({
   answers: {} as Record<string, unknown>,
+  rpc: vi.fn(),
 }));
 const stub = queryStub(
   (table) => answers[table] ?? { data: null, error: null },
 );
 vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { from: (table: string) => stub.from(table) },
+  supabase: { from: (table: string) => stub.from(table), rpc },
 }));
 
 const { alertRecipientsApi } = await import("../alertRecipients.api");
@@ -43,6 +44,21 @@ afterEach(() => {
 });
 
 describe("alertRecipientsApi", () => {
+  it("reads the allowed addresses from the database's own list", async () => {
+    const addresses = [{ email: "owner@example.test", in_use: true }];
+    rpc.mockResolvedValue({ data: addresses, error: null });
+    expect(await alertRecipientsApi.allowedAddresses()).toEqual({
+      data: addresses,
+      error: null,
+    });
+    expect(rpc).toHaveBeenCalledWith("admin_alert_recipient_addresses");
+    rpc.mockResolvedValue({ data: null, error: { message: "denied" } });
+    expect(await alertRecipientsApi.allowedAddresses()).toEqual({
+      data: [],
+      error: { message: "denied" },
+    });
+  });
+
   it("leaves the change log to the database when a change works", async () => {
     answers["security_alert_recipients"] = { data: RECIPIENT, error: null };
     await alertRecipientsApi.create(input);

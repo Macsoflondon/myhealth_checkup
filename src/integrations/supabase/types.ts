@@ -9263,6 +9263,13 @@ export type Database = {
       }
     }
     Functions: {
+      admin_alert_recipient_addresses: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          email: string
+          in_use: boolean
+        }[]
+      }
       admin_category_review: { Args: { p_search?: string }; Returns: Json }
       admin_confirm_test_categories: {
         Args: { p_changes: Json }

@@ -224,6 +224,10 @@ grant references, trigger on public.security_alert_recipients to anon;
 -- The one recipient production holds, under a stand-in address.
 insert into public.security_alert_recipients (email, label, alert_types)
   values ('owner@example.test', 'Owner', private.routed_alert_types());
+-- Not on production: a recipient that holds a type which is no longer sent,
+-- and an address in mixed case, so the allow list migration's clean-up runs.
+insert into public.security_alert_recipients (email, label, alert_types)
+  values ('Retired@Example.test', 'Old types', array['system_down', 'price_drop', 'cron_failure']);
 
 -- The data access log, and the function that records a read of health data
 -- (not SECURITY DEFINER on live, so every call failed).

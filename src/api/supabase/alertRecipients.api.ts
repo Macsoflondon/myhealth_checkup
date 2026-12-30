@@ -23,6 +23,21 @@ export {
   retiredAlertTypes,
 } from "@/lib/admin/alert-types";
 
+/** An address that may receive alerts, and whether it is a recipient now. */
+export interface AllowedAddress {
+  email: string;
+  in_use: boolean;
+}
+
+/**
+ * The addresses the database accepts as recipients. The list is changed by a
+ * migration only: no screen and no session can add to it.
+ */
+async function allowedAddresses(): Promise<ApiResponse<AllowedAddress[]>> {
+  const { data, error } = await supabase.rpc("admin_alert_recipient_addresses");
+  return { data: data ?? [], error };
+}
+
 async function list(): Promise<ApiResponse<AlertRecipient[]>> {
   const { data, error } = await supabase
     .from("security_alert_recipients")
@@ -119,4 +134,11 @@ async function logRefusedChange(
   if (error) console.error("change log not written:", error.message);
 }
 
-export const alertRecipientsApi = { list, create, update, remove, toggle };
+export const alertRecipientsApi = {
+  list,
+  allowedAddresses,
+  create,
+  update,
+  remove,
+  toggle,
+};
