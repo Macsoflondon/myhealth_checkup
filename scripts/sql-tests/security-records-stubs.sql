@@ -285,3 +285,64 @@ BEGIN
 END;
 $function$;
 grant execute on function public.log_data_access_with_reason(text, uuid, text, text, text) to public, authenticated, service_role;
+
+-- Backup codes, and the function that made them (unsalted SHA-256 on live).
+create extension if not exists pgcrypto schema extensions;
+create table public.mfa_backup_codes (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  code_hash text not null,
+  used_at timestamptz,
+  created_at timestamptz not null default now(),
+  unique (user_id, code_hash)
+);
+alter table public.mfa_backup_codes enable row level security;
+create policy "Users can view their own backup codes" on public.mfa_backup_codes for select to authenticated
+  using ((select auth.uid()) = user_id);
+grant select on public.mfa_backup_codes to authenticated;
+grant all on public.mfa_backup_codes to service_role;
+create function private.regenerate_mfa_backup_codes() returns text[]
+language plpgsql security definer set search_path to 'public', 'extensions' as $function$
+declare
+  v_uid      uuid := auth.uid();
+  v_aal      text := coalesce(auth.jwt() ->> 'aal', '');
+  v_alphabet text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  v_codes    text[] := '{}';
+  v_raw      text;
+  i int;
+  j int;
+begin
+  if v_uid is null then
+    raise exception 'Not authenticated' using errcode = '28000';
+  end if;
+
+  if v_aal <> 'aal2' then
+    raise exception 'Two-step verification must be completed before backup codes can be issued'
+      using errcode = '42501';
+  end if;
+
+  delete from public.mfa_backup_codes where user_id = v_uid;
+
+  for i in 1..10 loop
+    v_raw := '';
+    for j in 1..10 loop
+      v_raw := v_raw || substr(v_alphabet, 1 + (get_byte(gen_random_bytes(1), 0) % 32), 1);
+    end loop;
+
+    insert into public.mfa_backup_codes (user_id, code_hash)
+    values (v_uid, encode(digest(v_raw, 'sha256'), 'hex'));
+
+    v_codes := array_append(v_codes, substr(v_raw, 1, 5) || '-' || substr(v_raw, 6, 5));
+  end loop;
+
+  return v_codes;
+end;
+$function$;
+revoke all on function private.regenerate_mfa_backup_codes() from public;
+grant execute on function private.regenerate_mfa_backup_codes() to authenticated, service_role;
+create function public.regenerate_mfa_backup_codes() returns text[]
+language sql set search_path to 'public', 'private' as $function$
+  SELECT private.regenerate_mfa_backup_codes();
+$function$;
+revoke all on function public.regenerate_mfa_backup_codes() from public;
+grant execute on function public.regenerate_mfa_backup_codes() to authenticated, service_role;

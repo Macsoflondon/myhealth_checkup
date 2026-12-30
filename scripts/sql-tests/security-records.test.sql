@@ -240,5 +240,56 @@ select t.sign_in(:'admin');
 select t.ok(t.changed($$update public.audit_logs set reason_code = 'edited'$$) = 0 and t.changed($$delete from public.audit_logs$$) = 0,
   'and no session can edit or delete one');
 
+-- ---------------------------------------------------------------------------
+\echo == Backup codes (20261231110400)
+-- ---------------------------------------------------------------------------
+\set salt '00112233445566778899aabbccddeeff'
+\set hash 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+select t.as_owner();
+-- A code issued before the change: unsalted, with no parameters beside it.
+insert into public.mfa_backup_codes (user_id, code_hash) values (:'admin', repeat('b', 64));
+select t.ok((select hash_algorithm = 'sha256' and hash_iterations is null and hash_salt is null
+  from public.mfa_backup_codes where user_id = :'admin'), 'a code from before the change is marked as the old format');
+
+select t.as_server();
+select t.ok(public.store_mfa_backup_codes(:'admin', jsonb_build_array(
+    jsonb_build_object('hash', :'hash', 'salt', :'salt', 'iterations', 210000),
+    jsonb_build_object('hash', repeat('c', 64), 'salt', repeat('1', 32), 'iterations', 600000))) = 2,
+  'the server stores a new set of codes');
+select t.ok((select count(*) = 2 and bool_and(hash_algorithm = 'pbkdf2-sha256' and used_at is null)
+    and min(hash_iterations) = 210000 and max(hash_iterations) = 600000
+  from public.mfa_backup_codes where user_id = :'admin'),
+  'the set replaces the old codes, and each code keeps its own salt and iteration count');
+select t.ok(t.error_of(format($$select public.store_mfa_backup_codes(%L, '[{"hash":"%s","salt":"%s","iterations":209999}]')$$,
+    :'admin', :'hash', :'salt')) like '%mfa_backup_codes_hash_format%', 'a code with fewer than 210,000 iterations is refused');
+select t.ok(t.error_of(format($$select public.store_mfa_backup_codes(%L, '[{"hash":"%s","salt":"0011","iterations":210000}]')$$,
+    :'admin', :'hash')) like '%mfa_backup_codes_hash_format%', 'a code without a 16-byte salt is refused');
+select t.ok(t.error_of(format($$select public.store_mfa_backup_codes(%L, '[{"hash":"short","salt":"%s","iterations":210000}]')$$,
+    :'admin', :'salt')) like '%mfa_backup_codes_hash_format%', 'a hash of the wrong length is refused');
+select t.ok(t.error_of(format($$select public.store_mfa_backup_codes(%L, '[]')$$, :'admin')) like '%Between 1 and 20 codes%'
+  and t.error_of($$select public.store_mfa_backup_codes(null, '[{}]')$$) like '%An account is required%',
+  'an empty set, or one for no account, is refused');
+select t.ok((select count(*) = 2 from public.mfa_backup_codes where user_id = :'admin'), 'a refused set leaves the stored codes as they were');
+update public.mfa_backup_codes set used_at = now() where user_id = :'admin' and code_hash = :'hash';
+
+select t.sign_in(:'admin', 'aal1');
+select t.ok((select count(*) = 2 and count(used_at) = 1 and bool_and(hash_algorithm = 'pbkdf2-sha256')
+  from (select id, user_id, used_at, created_at, hash_algorithm from public.mfa_backup_codes) c),
+  'a session sees that its codes exist, which are used and their format');
+select t.ok(t.refused($$select code_hash from public.mfa_backup_codes$$), 'a session cannot read a backup code hash');
+select t.ok(t.refused($$select hash_salt from public.mfa_backup_codes$$) and t.refused($$select * from public.mfa_backup_codes$$),
+  'nor a salt, nor every column at once');
+select t.ok(t.refused($$delete from public.mfa_backup_codes$$) and t.refused($$update public.mfa_backup_codes set used_at = null$$)
+  and t.refused(format($$insert into public.mfa_backup_codes (user_id, code_hash) values (%L, 'x')$$, :'admin')),
+  'a session cannot add, change or delete a code');
+select t.ok(t.refused(format($$select public.store_mfa_backup_codes(%L, '[]')$$, :'admin')), 'a session cannot store codes itself');
+select t.sign_in(:'admin', 'aal2');
+select t.ok(t.error_of($$select public.regenerate_mfa_backup_codes()$$) like '%made by the mfa-recovery function%',
+  'the old function no longer makes codes in the old format');
+select t.sign_in(:'admin2');
+select t.ok((select count(*) = 0 from (select id from public.mfa_backup_codes) c), 'another account, admin or not, sees none of them');
+select t.as_visitor();
+select t.ok(t.refused($$select id from public.mfa_backup_codes$$), 'a visitor reads nothing');
+
 rollback;
 \echo ALL PASSED

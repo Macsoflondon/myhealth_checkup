@@ -3587,6 +3587,9 @@ export type Database = {
         Row: {
           code_hash: string
           created_at: string
+          hash_algorithm: string
+          hash_iterations: number | null
+          hash_salt: string | null
           id: string
           used_at: string | null
           user_id: string
@@ -3595,6 +3598,9 @@ export type Database = {
         Insert: {
           code_hash: string
           created_at?: string
+          hash_algorithm?: string
+          hash_iterations?: number | null
+          hash_salt?: string | null
           id?: string
           used_at?: string | null
           user_id: string
@@ -3602,6 +3608,9 @@ export type Database = {
         Update: {
           code_hash?: string
           created_at?: string
+          hash_algorithm?: string
+          hash_iterations?: number | null
+          hash_salt?: string | null
           id?: string
           used_at?: string | null
           user_id?: string
@@ -9679,6 +9688,10 @@ export type Database = {
         Returns: undefined
       }
       security_scan_facts: { Args: Record<PropertyKey, never>; Returns: Json }
+      store_mfa_backup_codes: {
+        Args: { p_codes: Json; p_user_id: string }
+        Returns: number
+      }
       system_health_check: { Args: Record<PropertyKey, never>; Returns: Json }
     }
     Enums: {
