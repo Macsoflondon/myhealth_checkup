@@ -1,14 +1,19 @@
 #!/usr/bin/env node
 /**
  * Checks every provider's listed tests against the category pages.
- * Fails (exit 1) if a listed test has no category, or if more than 60% of a
- * provider's tests sit on general health: a sign that its sections are not
+ * Fails (exit 1) if a listed test has no category, if its category has no row
+ * in category_pages or that row's address has no route, or if more than 60% of
+ * a provider's tests sit on general health: a sign that its sections are not
  * being placed.
+ *
+ * A category's page is category_pages.page_path. That is often not
+ * /tests/<category>: sexual health tests are on /compare?category=sexual-health.
  *
  * Usage:  node scripts/audit-provider-taxonomy.mjs
  *
  * Reads SUPABASE_URL and SUPABASE_ANON_KEY (or VITE_ equivalents).
  */
+import { existsSync, readFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 
 const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
@@ -39,7 +44,31 @@ for (let from = 0; ; from += PAGE) {
   if (data.length < PAGE) break;
 }
 
+const { data: pages, error: pagesError } = await sb
+  .from("category_pages")
+  .select("slug,page_path");
+if (pagesError) throw pagesError;
+const pagePaths = new Map(pages.map((page) => [page.slug, page.page_path]));
+
+// /tests/$category serves only the slugs in this file; any other is a 404.
+const landingSlugs = new Set(
+  [
+    ...readFileSync("src/data/categoryContent.ts", "utf8").matchAll(
+      /^ {4}slug: "([a-z0-9-]+)"/gm,
+    ),
+  ].map((match) => match[1]),
+);
+/** Whether a route file, or the category landing page, answers an address. */
+function hasRoute(address) {
+  const path = address.split("?")[0].replace(/^\/|\/$/g, "");
+  const file = `src/routes/${path.replaceAll("/", ".")}`;
+  if (existsSync(`${file}.tsx`) || existsSync(`${file}.index.tsx`)) return true;
+  const landing = /^tests\/([a-z0-9-]+)$/.exec(path);
+  return landing !== null && landingSlugs.has(landing[1]);
+}
+
 const byProvider = new Map();
+const byCategory = new Map();
 const unplaced = [];
 for (const test of tests) {
   const row = byProvider.get(test.provider_id) ?? {
@@ -51,7 +80,13 @@ for (const test of tests) {
   if (!test.canonical_category) {
     row.unplaced++;
     unplaced.push(test);
-  } else if (test.canonical_category === "general-health") row.general++;
+  } else {
+    byCategory.set(
+      test.canonical_category,
+      (byCategory.get(test.canonical_category) ?? 0) + 1,
+    );
+    if (test.canonical_category === "general-health") row.general++;
+  }
   byProvider.set(test.provider_id, row);
 }
 
@@ -84,9 +119,30 @@ if (unplaced.length) {
   if (unplaced.length > 25) console.log(`  …and ${unplaced.length - 25} more`);
 }
 
+let pageless = 0;
+console.log("\ncategory".padEnd(29), "listed".padStart(7), "  page");
+for (const [category, listed] of [...byCategory.entries()].sort()) {
+  const address = pagePaths.get(category);
+  const problem = !address
+    ? "✗ no row in category_pages"
+    : !hasRoute(address)
+      ? `✗ ${address} has no route`
+      : null;
+  if (problem) pageless += listed;
+  console.log(
+    category.padEnd(28),
+    String(listed).padStart(7),
+    ` ${problem ?? address}`,
+  );
+}
+if (pageless) {
+  failed = true;
+  console.log(`\n${pageless} listed tests are in a category with no page.`);
+}
+
 console.log(
   failed
-    ? "\n✗ Audit failed. Place the tests in Crux Control, Audit centre, Category normaliser.\n"
-    : "\n✓ Every listed test is on a category page.\n",
+    ? "\n✗ Audit failed. Place the tests in Crux Control, Audit centre, Category normaliser. A category with no page needs a category_pages row whose address has a route.\n"
+    : "\n✓ Every listed test is in a category whose page exists.\n",
 );
 process.exit(failed ? 1 : 0);
