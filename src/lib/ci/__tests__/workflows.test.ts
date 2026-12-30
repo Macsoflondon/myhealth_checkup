@@ -89,6 +89,16 @@ describe("GitHub workflows", () => {
     expect(hashed.filter((name) => !existsSync(name))).toEqual([]);
   });
 
+  it("Dependabot updates the lockfile the repository has", () => {
+    const config = readFileSync(".github/dependabot.yml", "utf8");
+    const named = [...config.matchAll(/package-ecosystem:\s*"?([\w-]+)"?/g)]
+      .map((match) => match[1])
+      .sort();
+    expect(existsSync("bun.lock")).toBe(true);
+    expect(existsSync("package-lock.json")).toBe(false);
+    expect(named).toEqual(["bun", "github-actions"]);
+  });
+
   it("points no job at a database that does not exist", () => {
     expect(naming(/placeholder\.supabase\.co/)).toEqual([]);
   });

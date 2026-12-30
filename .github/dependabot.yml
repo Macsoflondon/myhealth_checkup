@@ -1,6 +1,8 @@
 version: 2
 updates:
-  - package-ecosystem: "npm"
+  # bun, not npm: bun.lock is the only lockfile, and every workflow installs with
+  # --frozen-lockfile, so an update that leaves bun.lock alone cannot pass.
+  - package-ecosystem: "bun"
     directory: "/"
     schedule:
       interval: "weekly"
