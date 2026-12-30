@@ -4,6 +4,7 @@ import {
   assertExists,
   assertMatch,
 } from "https://deno.land/std@0.224.0/assert/mod.ts";
+import { liveTest } from "../_shared/testing/live-test.ts";
 
 const SUPABASE_URL = Deno.env.get("VITE_SUPABASE_URL")!;
 const SUPABASE_ANON_KEY = Deno.env.get("VITE_SUPABASE_PUBLISHABLE_KEY")!;
@@ -11,7 +12,7 @@ const FUNCTION_URL = `${SUPABASE_URL}/functions/v1/price-alert-checker`;
 
 // ─── CORS ───────────────────────────────────────────────────────────
 
-Deno.test("price-alert-checker: OPTIONS returns CORS headers", async () => {
+liveTest("price-alert-checker: OPTIONS returns CORS headers", async () => {
   const res = await fetch(FUNCTION_URL, { method: "OPTIONS" });
   assertEquals(res.status, 200);
   assertExists(res.headers.get("access-control-allow-origin"));
@@ -20,7 +21,7 @@ Deno.test("price-alert-checker: OPTIONS returns CORS headers", async () => {
 
 // ─── Auth guard (verify_jwt = true) ─────────────────────────────────
 
-Deno.test("price-alert-checker: rejects unauthenticated requests", async () => {
+liveTest("price-alert-checker: rejects unauthenticated requests", async () => {
   const res = await fetch(FUNCTION_URL, {
     method: "POST",
     headers: {
@@ -36,7 +37,7 @@ Deno.test("price-alert-checker: rejects unauthenticated requests", async () => {
 
 // ─── Auth with invalid bearer ───────────────────────────────────────
 
-Deno.test("price-alert-checker: rejects invalid bearer token", async () => {
+liveTest("price-alert-checker: rejects invalid bearer token", async () => {
   const res = await fetch(FUNCTION_URL, {
     method: "POST",
     headers: {
@@ -52,7 +53,7 @@ Deno.test("price-alert-checker: rejects invalid bearer token", async () => {
 
 // ─── Content-Type on errors ─────────────────────────────────────────
 
-Deno.test(
+liveTest(
   "price-alert-checker: returns JSON content type on auth error",
   async () => {
     const res = await fetch(FUNCTION_URL, {
@@ -70,7 +71,7 @@ Deno.test(
 
 // ─── CORS on error responses ────────────────────────────────────────
 
-Deno.test(
+liveTest(
   "price-alert-checker: includes CORS headers on error responses",
   async () => {
     const res = await fetch(FUNCTION_URL, {
@@ -88,7 +89,7 @@ Deno.test(
 
 // ─── Error response is valid JSON ───────────────────────────────────
 
-Deno.test("price-alert-checker: error response is valid JSON", async () => {
+liveTest("price-alert-checker: error response is valid JSON", async () => {
   const res = await fetch(FUNCTION_URL, {
     method: "POST",
     headers: {

@@ -4,6 +4,7 @@ import {
   assertExists,
   assertMatch,
 } from "https://deno.land/std@0.224.0/assert/mod.ts";
+import { liveTest } from "../_shared/testing/live-test.ts";
 
 const SUPABASE_URL = Deno.env.get("VITE_SUPABASE_URL")!;
 const SUPABASE_ANON_KEY = Deno.env.get("VITE_SUPABASE_PUBLISHABLE_KEY")!;
@@ -11,7 +12,7 @@ const FUNCTION_URL = `${SUPABASE_URL}/functions/v1/encrypt-sensitive-data`;
 
 // ─── CORS ───────────────────────────────────────────────────────────
 
-Deno.test("encrypt-sensitive-data: OPTIONS returns CORS headers", async () => {
+liveTest("encrypt-sensitive-data: OPTIONS returns CORS headers", async () => {
   const res = await fetch(FUNCTION_URL, { method: "OPTIONS" });
   assertEquals(res.status, 200);
   assertExists(res.headers.get("access-control-allow-origin"));
@@ -20,7 +21,7 @@ Deno.test("encrypt-sensitive-data: OPTIONS returns CORS headers", async () => {
 
 // ─── Auth guard ─────────────────────────────────────────────────────
 
-Deno.test(
+liveTest(
   "encrypt-sensitive-data: rejects unauthenticated requests",
   async () => {
     const res = await fetch(FUNCTION_URL, {
@@ -39,7 +40,7 @@ Deno.test(
 
 // ─── Input validation ───────────────────────────────────────────────
 
-Deno.test("encrypt-sensitive-data: rejects invalid action", async () => {
+liveTest("encrypt-sensitive-data: rejects invalid action", async () => {
   const res = await fetch(FUNCTION_URL, {
     method: "POST",
     headers: {
@@ -57,7 +58,7 @@ Deno.test("encrypt-sensitive-data: rejects invalid action", async () => {
 
 // ─── Data type validation ───────────────────────────────────────────
 
-Deno.test(
+liveTest(
   "encrypt-sensitive-data: rejects non-string data for encrypt action (unauthed)",
   async () => {
     const res = await fetch(FUNCTION_URL, {
@@ -77,7 +78,7 @@ Deno.test(
 
 // ─── Content-Type ───────────────────────────────────────────────────
 
-Deno.test(
+liveTest(
   "encrypt-sensitive-data: returns JSON content type on error",
   async () => {
     const res = await fetch(FUNCTION_URL, {
@@ -95,7 +96,7 @@ Deno.test(
 
 // ─── CORS on error responses ────────────────────────────────────────
 
-Deno.test(
+liveTest(
   "encrypt-sensitive-data: includes CORS headers on error responses",
   async () => {
     const res = await fetch(FUNCTION_URL, {

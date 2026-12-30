@@ -6,6 +6,7 @@ import {
   assertExists,
   assertMatch,
 } from "https://deno.land/std@0.224.0/assert/mod.ts";
+import { liveTest } from "../_shared/testing/live-test.ts";
 
 const SUPABASE_URL = Deno.env.get("VITE_SUPABASE_URL")!;
 const SUPABASE_ANON_KEY = Deno.env.get("VITE_SUPABASE_PUBLISHABLE_KEY")!;
@@ -13,7 +14,7 @@ const FUNCTION_URL = `${SUPABASE_URL}/functions/v1/blood-test-analysis`;
 
 // ─── CORS ───────────────────────────────────────────────────────────
 
-Deno.test("blood-test-analysis: OPTIONS returns CORS headers", async () => {
+liveTest("blood-test-analysis: OPTIONS returns CORS headers", async () => {
   const res = await fetch(FUNCTION_URL, { method: "OPTIONS" });
   assertEquals(res.status, 200);
   assertExists(res.headers.get("access-control-allow-origin"));
@@ -22,7 +23,7 @@ Deno.test("blood-test-analysis: OPTIONS returns CORS headers", async () => {
 
 // ─── Auth guard ─────────────────────────────────────────────────────
 
-Deno.test("blood-test-analysis: rejects unauthenticated requests", async () => {
+liveTest("blood-test-analysis: rejects unauthenticated requests", async () => {
   const res = await fetch(FUNCTION_URL, {
     method: "POST",
     headers: {
@@ -39,7 +40,7 @@ Deno.test("blood-test-analysis: rejects unauthenticated requests", async () => {
 
 // ─── Auth with invalid bearer ───────────────────────────────────────
 
-Deno.test("blood-test-analysis: rejects invalid bearer token", async () => {
+liveTest("blood-test-analysis: rejects invalid bearer token", async () => {
   const res = await fetch(FUNCTION_URL, {
     method: "POST",
     headers: {
@@ -58,7 +59,7 @@ Deno.test("blood-test-analysis: rejects invalid bearer token", async () => {
 
 // ─── Input validation: missing readings ─────────────────────────────
 
-Deno.test(
+liveTest(
   "blood-test-analysis: rejects missing readings (unauthed → 401)",
   async () => {
     const res = await fetch(FUNCTION_URL, {
@@ -77,7 +78,7 @@ Deno.test(
 
 // ─── Input validation: empty readings array ─────────────────────────
 
-Deno.test(
+liveTest(
   "blood-test-analysis: rejects empty readings array (unauthed → 401)",
   async () => {
     const res = await fetch(FUNCTION_URL, {
@@ -95,7 +96,7 @@ Deno.test(
 
 // ─── Content-Type on errors ─────────────────────────────────────────
 
-Deno.test(
+liveTest(
   "blood-test-analysis: returns JSON content type on auth error",
   async () => {
     const res = await fetch(FUNCTION_URL, {
@@ -115,7 +116,7 @@ Deno.test(
 
 // ─── CORS on error responses ────────────────────────────────────────
 
-Deno.test(
+liveTest(
   "blood-test-analysis: includes CORS headers on error responses",
   async () => {
     const res = await fetch(FUNCTION_URL, {
@@ -135,7 +136,7 @@ Deno.test(
 
 // ─── Error response structure ───────────────────────────────────────
 
-Deno.test("blood-test-analysis: error response is valid JSON", async () => {
+liveTest("blood-test-analysis: error response is valid JSON", async () => {
   const res = await fetch(FUNCTION_URL, {
     method: "POST",
     headers: {
