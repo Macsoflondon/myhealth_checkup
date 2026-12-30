@@ -269,18 +269,38 @@ function parseSitemapEntries(xml: string, pathFilter: string): SitemapEntry[] {
   return entries;
 }
 
-/** When each of these articles was last read, for the ones already stored. */
-async function readLastSeen(
+/** The addresses already stored for a provider. */
+async function readStoredUrls(
   supabase: SupabaseClient,
   providerId: string,
-): Promise<Map<string, string>> {
+): Promise<Set<string>> {
   const { data, error } = await supabase
     .from("provider_blog_posts")
-    .select("url, last_seen_at")
+    .select("url")
     .eq("provider_id", providerId);
   if (error) throw new Error(error.message);
-  const rows = (data ?? []) as Array<{ url: string; last_seen_at: string }>;
-  return new Map(rows.map((row) => [row.url, row.last_seen_at ?? ""]));
+  return new Set(((data ?? []) as Array<{ url: string }>).map((r) => r.url));
+}
+
+/**
+ * Stamps every stored article the provider still lists, whether or not this
+ * run reads its page. The site hides an article not listed for a week
+ * (src/lib/blog/listed-articles.ts), so the list must keep the others visible.
+ */
+async function markListed(
+  supabase: SupabaseClient,
+  providerId: string,
+  urls: readonly string[],
+): Promise<void> {
+  const last_seen_at = new Date().toISOString();
+  for (let i = 0; i < urls.length; i += 50) {
+    const { error } = await supabase
+      .from("provider_blog_posts")
+      .update({ last_seen_at })
+      .eq("provider_id", providerId)
+      .in("url", urls.slice(i, i + 50));
+    if (error) throw new Error(error.message);
+  }
 }
 
 /**
@@ -297,12 +317,19 @@ async function parseSitemapOg(
   const xml = await fetchText(sitemapUrl, 30000);
   if (!xml) throw new Error("Article sitemap unavailable");
   const { origin } = new URL(sitemapUrl);
+  const listed = parseSitemapEntries(xml, source.pathFilter ?? "/").filter(
+    (entry) => entry.loc.startsWith(`${origin}/`),
+  );
+  await markListed(
+    supabase,
+    source.providerId,
+    listed.map((entry) => entry.loc),
+  );
   const entries = articlesToRead(
-    parseSitemapEntries(xml, source.pathFilter ?? "/").filter((entry) =>
-      entry.loc.startsWith(`${origin}/`),
-    ),
-    await readLastSeen(supabase, source.providerId),
+    listed,
+    await readStoredUrls(supabase, source.providerId),
     source.maxPages ?? 30,
+    Math.floor(started / 86_400_000),
   );
 
   const posts: AggregatedPost[] = [];
@@ -345,12 +372,17 @@ async function parseSitemapOg(
   return posts;
 }
 
-async function collectEdgeIndex(source: BlogSource): Promise<AggregatedPost[]> {
+async function collectEdgeIndex(
+  supabase: SupabaseClient,
+  source: BlogSource,
+): Promise<AggregatedPost[]> {
   const indexUrl = source.urls[0];
   const index = indexUrl ? await fetchText(indexUrl, 20000) : null;
   if (!index) throw new Error("EDGE article index unavailable");
   const posts: AggregatedPost[] = [];
-  const links = edgeArticleLinks(index).slice(0, source.maxPages ?? 100);
+  const listed = edgeArticleLinks(index);
+  await markListed(supabase, source.providerId, listed);
+  const links = listed.slice(0, source.maxPages ?? 100);
   for (const url of links) {
     const html = await fetchText(url, 15000);
     if (!html) continue;
@@ -391,7 +423,7 @@ async function collectForSource(
   supabase: SupabaseClient,
   source: BlogSource,
 ): Promise<AggregatedPost[]> {
-  if (source.type === "edge-index") return collectEdgeIndex(source);
+  if (source.type === "edge-index") return collectEdgeIndex(supabase, source);
   if (source.type === "sitemap-og") {
     const results = await Promise.all(
       source.urls.map((url) => parseSitemapOg(supabase, source, url)),
@@ -544,13 +576,8 @@ async function backfillStoredPosts(
 
   const { error: upsertError } = await supabase
     .from("provider_blog_posts")
-    .upsert(
-      improved.map((post) => ({
-        ...post,
-        last_seen_at: new Date().toISOString(),
-      })),
-      { onConflict: "url" },
-    );
+    // No last_seen_at: this pass reads our own rows, not the provider's list.
+    .upsert(improved, { onConflict: "url" });
 
   return upsertError ? 0 : improved.length;
 }

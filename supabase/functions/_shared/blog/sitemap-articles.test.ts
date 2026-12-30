@@ -7,7 +7,7 @@ const entry = (loc: string, lastmod: string | null = null) => ({
 });
 const locs = (entries: { loc: string }[]) => entries.map((e) => e.loc);
 
-Deno.test("new articles come first, then those unread the longest", () => {
+Deno.test("new articles come first, then stored ones in turn", () => {
   const entries = [
     entry("old-a", "2026-12-24"),
     entry("new-early", "2026-12-07"),
@@ -16,35 +16,33 @@ Deno.test("new articles come first, then those unread the longest", () => {
     entry("new-undated"),
     entry("new-late", "2026-12-20"),
   ];
-  const seen = new Map([
-    ["old-a", "2026-12-28T04:00:00Z"],
-    ["old-b", "2026-12-29T04:00:00Z"],
-    ["gone", "2026-11-26T04:00:00Z"],
-  ]);
-  assertEquals(locs(articlesToRead(entries, seen, 10)), [
+  const stored = new Set(["old-a", "old-b", "gone"]);
+  assertEquals(locs(articlesToRead(entries, stored, 10, 0)), [
     "new-late",
     "new-early",
     "new-undated",
     "old-a",
     "old-b",
   ]);
-  // A third of the run stays with stored articles.
-  assertEquals(locs(articlesToRead(entries, seen, 3)), [
+  // A third of the run stays with stored articles, a different one each day.
+  assertEquals(locs(articlesToRead(entries, stored, 3, 0)), [
     "new-late",
     "new-early",
     "old-a",
   ]);
+  assertEquals(locs(articlesToRead(entries, stored, 3, 1)).at(-1), "old-b");
 });
 
-Deno.test("every article is read in turn over a few runs", () => {
+Deno.test("every stored article is read within a week", () => {
   const entries = Array.from({ length: 128 }, (_, i) => entry(`a${i}`));
-  const seen = new Map<string, string>();
-  let runs = 0;
-  while (seen.size < entries.length && runs < 20) {
-    runs++;
-    for (const { loc } of articlesToRead(entries, seen, 30))
-      seen.set(loc, String(runs).padStart(3, "0"));
+  const stored = new Set(entries.map(({ loc }) => loc));
+  // Whatever day the week starts on.
+  for (const start of [0, 3, 20817]) {
+    const read = new Set<string>();
+    for (let day = start; day < start + 7; day++)
+      for (const { loc } of articlesToRead(entries, stored, 30, day))
+        read.add(loc);
+    assertEquals(read.size, 128);
   }
-  assertEquals([seen.size, runs], [128, 6]);
-  assertEquals(articlesToRead([], seen, 30), []);
+  assertEquals(articlesToRead([], stored, 30, 5), []);
 });

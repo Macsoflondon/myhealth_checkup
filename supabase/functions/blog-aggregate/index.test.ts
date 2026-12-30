@@ -210,3 +210,72 @@ Deno.test(
     assertEquals((await run({}, [], "Bearer legacy-service")).status, 200);
   },
 );
+
+Deno.test(
+  "an article still listed is stamped, one no longer listed is not",
+  async () => {
+    const EDGE = "https://www.sportsbloodtests.co.uk/biomarkers/";
+    const old = "2026-12-07T04:00:00Z";
+    const held = (provider_id: string, url: string, o: FakeRow = {}) => ({
+      id: url,
+      provider_id,
+      provider_name: provider_id,
+      title: "Held article",
+      excerpt: "A summary the provider wrote, long enough to stand on its own.",
+      url,
+      image_url: "https://cdn.shopify.com/s/held.jpg",
+      category: "Wellness",
+      published_at: "2026-04-06",
+      source_type: "atom",
+      source_url: null,
+      last_seen_at: old,
+      ...o,
+    });
+    const lola = (slug: string) => `${LOLA}/blogs/longevity/${slug}`;
+    // 40 listed articles: more than one run reads, and no page answers.
+    const slugs = Array.from({ length: 40 }, (_, i) => `listed-${i}`);
+    const originalTimeout = globalThis.setTimeout;
+    globalThis.setTimeout = ((run: () => void) =>
+      originalTimeout(run, 0)) as typeof setTimeout;
+    try {
+      const { status, posts, asked } = await run(
+        {
+          [`${LOLA}/sitemap.xml`]: sitemap(
+            ...slugs.map((slug) => `/blogs/longevity/${slug}`),
+          ),
+          [EDGE]: `<a href="${EDGE}ferritin/">Ferritin</a>`,
+        },
+        [
+          ...slugs.map((slug) => held("lola-health", lola(slug))),
+          held("lola-health", lola("knee-mri-scan-in-york")),
+          held("sports-blood-tests", `${EDGE}ferritin/`),
+          held("sports-blood-tests", `${EDGE}gone/`),
+          // Recent and without a picture: the catch-up pass reads its page,
+          // which does not make it listed.
+          held("clinilabs", "https://www.clinilabs.co.uk/blogs/health-hub/x", {
+            image_url: null,
+            published_at: new Date().toISOString().slice(0, 10),
+          }),
+        ],
+      );
+      assertEquals(status, 200);
+      const read = new Set(
+        asked.map(({ url }) => url).filter((url) => url.includes("/listed-")),
+      );
+      assertEquals(read.size, 30);
+      const stale = posts.filter((post) => post["last_seen_at"] === old);
+      assertEquals(
+        stale.map((post) => post["url"]),
+        [
+          lola("knee-mri-scan-in-york"),
+          `${EDGE}gone/`,
+          "https://www.clinilabs.co.uk/blogs/health-hub/x",
+        ],
+      );
+      // Nothing is deleted.
+      assertEquals(posts.length, 44);
+    } finally {
+      globalThis.setTimeout = originalTimeout;
+    }
+  },
+);
