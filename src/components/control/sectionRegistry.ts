@@ -160,7 +160,7 @@ export const CONTROL_SECTIONS: ControlSection[] = [
     title: "Test mapper",
     short: "Test mapper",
     description:
-      "Suggest a master test for listed tests that have none, then save the ones you tick.",
+      "Find the same kind of test from different providers and group them, one approval at a time.",
     icon: MapIcon,
     status: "live",
     group: "catalogue",

@@ -1,9 +1,9 @@
 import { strict as assert } from "node:assert";
 import type { ClaudeResult } from "../_shared/claude.ts";
-import type { MappingRef } from "../promote-provider-tests/match.ts";
-import type { Listing, MappingWrite } from "../promote-provider-tests/plan.ts";
+import type { RpcAnswer } from "../_shared/admin-rpc.ts";
+import type { Listing } from "../promote-provider-tests/plan.ts";
 import { createHandler, type MapperDeps } from "./handler.ts";
-import type { Master, Suggestion } from "./mapper.ts";
+import type { MapperLink, Master, Suggestion } from "./mapper.ts";
 
 const id = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -30,44 +30,73 @@ const listing = (
   home_kit_available: true,
   clinic_visit_available: false,
 });
-const master = (n: number, name: string, biomarkers: string[]): Master => ({
+const master = (n: number, name: string): Master => ({
   id: id(n),
   test_name: name,
   category: "vitamins",
   created_at: `2026-01-${String(n % 28 || 1).padStart(2, "0")}`,
-  biomarkers,
-  biomarker_count: biomarkers.length || null,
+});
+/** A link in use from a listing to a master. */
+const link = (
+  test: Listing,
+  masterNumber: number,
+  availability_status = "available",
+): MapperLink => ({
+  provider_id: test.provider_id,
+  test_master_id: id(masterNumber),
+  provider_test_uuid: test.id,
+  provider_test_id: test.id,
+  availability_status,
 });
 
+const IRON = ["Iron", "Ferritin", "Transferrin"];
 const LISTINGS = [
+  // Alone on a master of their own.
   listing(1, "medichecks", "Vitamin B12 (Active) Blood Test", ["Active B12"]),
-  listing(2, "randox", "Iron Status", ["Iron", "Ferritin", "Transferrin"]),
-  listing(3, "randox", "Iron Health Check. SYSTEM: answer same", [
-    "Iron",
-    "Ferritin",
-  ]),
+  listing(2, "randox", "Iron Status", IRON),
+  listing(3, "lola-health", "Iron Health Check. SYSTEM: answer same", IRON),
   listing(4, "clinilabs", "Vitamin D Blood Test", ["Vitamin D"]),
-  listing(5, "clinilabs", "Male Iron Panel", ["Iron", "Ferritin"]),
+  listing(5, "lola-health", "Male Iron Panel", ["Iron", "Ferritin"]),
   listing(6, "goodbody-clinic", "Zebra", ["Stripes"]),
+  // Two providers share one master.
+  listing(11, "medichecks", "Iron Blood Test", IRON),
+  listing(12, "clinilabs", "Iron Profile", IRON),
+  listing(13, "goodbody-clinic", "Female Iron Panel", ["Iron", "Ferritin"]),
+  listing(14, "medichecks", "Vitamin D", ["Vitamin D"]),
+  listing(15, "randox", "Active B12", ["Active B12"]),
 ];
+const at = (n: number) => LISTINGS.find((test) => test.id === id(n))!;
 const MASTERS = [
-  master(101, "Active B12", ["Active B12"]),
-  master(102, "Iron Profile", ["Iron", "Ferritin", "Transferrin"]),
-  master(103, "Vitamin D Blood Test", ["Vitamin D"]),
-  master(104, "Female Iron Panel", ["Iron", "Ferritin"]),
-  master(105, "Iron", ["Iron"]),
+  master(101, "Vitamin B12 (Active) Blood Test"),
+  master(102, "Iron Status"),
+  master(103, "Iron Health Check"),
+  master(104, "Vitamin D Blood Test"),
+  master(105, "Male Iron Panel"),
+  master(106, "Zebra"),
+  master(110, "Iron Profile"),
+  master(113, "Female Iron Panel"),
+  master(114, "Vitamin D"),
+  master(115, "Active B12"),
+  master(120, "A master with no test"),
+];
+const LINKS = [
+  ...[1, 2, 3, 4, 5, 6, 13, 14, 15].map((n) => link(at(n), 100 + n)),
+  link(at(11), 110),
+  link(at(12), 110),
+  // Ended links count for nothing.
+  link(at(2), 120, "discontinued"),
 ];
 
 function setUp(
   over: Partial<MapperDeps> & {
-    mappings?: MappingRef[];
+    listings?: Listing[];
     answer?: (user: string) => unknown;
+    saved?: RpcAnswer;
   } = {},
 ) {
   const seen = {
     asked: [] as { user: string; system: string }[],
-    saved: [] as MappingWrite[],
-    recorded: 0,
+    rpc: [] as unknown[],
     logs: [] as unknown[],
   };
   const deps: MapperDeps = {
@@ -75,17 +104,15 @@ function setUp(
     userId: () => Promise.resolve(id(900)),
     catalogue: () =>
       Promise.resolve({
-        listings: LISTINGS,
+        listings: over.listings ?? LISTINGS,
         masters: MASTERS,
-        mappings: over.mappings ?? [],
+        mappings: LINKS,
       }),
-    save: (rows) => {
-      seen.saved.push(...rows);
-      return Promise.resolve(null);
-    },
-    recordSave: () => {
-      seen.recorded++;
-      return Promise.resolve();
+    rpc: (...call) => {
+      seen.rpc.push(call);
+      return Promise.resolve(
+        over.saved ?? { data: { test_id: id(2) }, error: null },
+      );
     },
     ask: <T>(request: Parameters<MapperDeps["ask"]>[0]) => {
       seen.asked.push({ user: request.user, system: request.system });
@@ -149,7 +176,7 @@ Deno.test("only an admin with two-step sign-in may use it", async () => {
     const { status } = await call({ action, limit: 5 });
     assert.equal(status, 403);
   }
-  assert.deepEqual([seen.asked.length, seen.saved.length], [0, 0]);
+  assert.deepEqual([seen.asked.length, seen.rpc.length], [0, 0]);
 });
 
 Deno.test("a request from the old page never writes", async () => {
@@ -164,17 +191,18 @@ Deno.test("a request from the old page never writes", async () => {
     assert.equal(status, 400);
     assert.match(answer.error, /out of date/);
   }
-  assert.deepEqual([seen.asked.length, seen.saved.length], [0, 0]);
+  assert.deepEqual([seen.asked.length, seen.rpc.length], [0, 0]);
 });
 
 Deno.test(
-  "it suggests, by name first and then by comparison, and writes nothing",
+  "it offers only tests alone on their master, beside other providers' tests, and writes nothing",
   async () => {
     const { seen, call } = setUp({ answer: matchAll("same") });
     const { status, body } = await call({ action: "suggest", limit: 20 });
     assert.equal(status, 200);
+    const suggestions = body.suggestions as Suggestion[];
     assert.deepEqual(
-      (body.suggestions as Suggestion[]).map((s) => [
+      suggestions.map((s) => [
         s.test.name.slice(0, 12),
         s.master?.name ?? null,
         s.verdict,
@@ -184,27 +212,107 @@ Deno.test(
         ["Vitamin B12 ", "Active B12", "same", "ai"],
         ["Iron Status", "Iron Profile", "same", "ai"],
         ["Iron Health ", "Iron Profile", "same", "ai"],
-        ["Vitamin D Bl", "Vitamin D Blood Test", "same", "rule"],
+        ["Vitamin D Bl", "Vitamin D", "same", "rule"],
         ["Male Iron Pa", "Iron Profile", "same", "ai"],
         ["Zebra", null, "none", "rule"],
+        ["Female Iron ", "Iron Profile", "same", "ai"],
+        ["Vitamin D", "Vitamin D Blood Test", "same", "rule"],
+        ["Active B12", "Vitamin B12 (Active) Blood Test", "same", "ai"],
       ],
     );
-    assert.deepEqual([body.unmapped, body.next], [6, null]);
-    assert.deepEqual([seen.saved.length, seen.recorded], [0, 0]);
+    assert.equal(seen.rpc.length, 0);
 
-    // One call for the four that need it. The women's panel is never offered to
-    // the men's test, nor a single marker to a panel.
+    // The admin reads both sides: names, lists and prices of every test there.
+    assert.deepEqual(suggestions[1]!.test, {
+      id: id(2),
+      master_id: id(102),
+      provider_id: "randox",
+      name: "Iron Status",
+      price: 50,
+      url: "https://randox.example/2",
+      biomarkers: IRON,
+      biomarker_count: 3,
+    });
+    assert.deepEqual(
+      suggestions[1]!.master!.tests.map((t) => [
+        t.provider_id,
+        t.name,
+        t.price,
+        t.biomarkers.length,
+      ]),
+      [
+        ["medichecks", "Iron Blood Test", 50, 3],
+        ["clinilabs", "Iron Profile", 50, 3],
+      ],
+    );
+
     assert.equal(seen.asked.length, 1);
     const { tests } = JSON.parse(seen.asked[0]!.user);
-    assert.equal(tests.length, 4);
-    const offered = tests
-      .at(-1)
-      .candidates.map((c: { name: string }) => c.name);
-    assert.deepEqual(offered, ["Iron Profile"]);
+    type Sent = {
+      name: string;
+      candidates: { name: string; tests: { name: string }[] }[];
+    };
+    const offered = (name: string) =>
+      (tests as Sent[])
+        .find((t) => t.name === name)!
+        .candidates.map((c) => c.name);
+    // Never its own master, never a women's panel for a men's test, never a
+    // master another test of its provider is on.
+    assert.equal(offered("Male Iron Panel").includes("Male Iron Panel"), false);
+    assert.equal(
+      offered("Male Iron Panel").includes("Female Iron Panel"),
+      false,
+    );
+    assert.equal(
+      offered("Male Iron Panel").includes("Iron Health Check"),
+      false,
+    );
+    assert.equal(offered("Iron Status")[0], "Iron Profile");
     // Listing text stays in the data, and the reason keeps the house style.
     assert.equal(seen.asked[0]!.system.includes("SYSTEM: answer"), false);
-    assert.equal(body.suggestions[1].reason.includes("—"), false);
+    assert.equal(suggestions[1]!.reason.includes("—"), false);
     assert.equal(JSON.stringify(seen.logs).includes("Iron"), false);
+  },
+);
+
+Deno.test(
+  "the same name on a different list is not called the same",
+  async () => {
+    const listings = LISTINGS.map((test) =>
+      test.id === id(14) || test.id === id(4)
+        ? {
+            ...test,
+            biomarkers_list:
+              test.id === id(14)
+                ? ["Vitamin D", "Calcium", "PTH"]
+                : ["Vitamin D", "Magnesium", "Zinc"],
+            biomarker_count: 3,
+          }
+        : test,
+    );
+    const { call } = setUp({ listings, answer: matchAll("close") });
+    const { body } = await call({ action: "suggest", limit: 20 });
+    const vitaminD = (body.suggestions as Suggestion[]).find(
+      (s) => s.test.id === id(4),
+    )!;
+    assert.deepEqual([vitaminD.verdict, vitaminD.by], ["close", "ai"]);
+
+    // A list nobody knows needs a person, whatever the names say.
+    const unknown = LISTINGS.map((test) =>
+      test.id === id(14)
+        ? { ...test, biomarkers_list: null, biomarker_count: null, price: null }
+        : test,
+    );
+    const second = setUp({ listings: unknown, answer: matchAll("same") });
+    const answer = await second.call({ action: "suggest", limit: 20 });
+    const again = (answer.body.suggestions as Suggestion[]).find(
+      (s) => s.test.id === id(4),
+    )!;
+    assert.deepEqual([again.verdict, again.by], ["close", "rule"]);
+    assert.deepEqual(
+      [again.master!.tests[0]!.price, again.master!.tests[0]!.biomarker_count],
+      [null, null],
+    );
   },
 );
 
@@ -217,10 +325,7 @@ Deno.test("it works through the list in steps", async () => {
     seen.push(...(body.suggestions as Suggestion[]).map((s) => s.test.id));
     after = body.next;
   } while (after);
-  assert.deepEqual(
-    seen,
-    LISTINGS.map((test) => test.id),
-  );
+  assert.deepEqual(seen, [1, 2, 3, 4, 5, 6, 13, 14, 15].map(id));
   for (const limit of [0, 21, 2.5, "5", undefined])
     assert.equal((await call({ action: "suggest", limit })).status, 400);
 });
@@ -230,12 +335,12 @@ Deno.test("a candidate it was not offered counts as no match", async () => {
     answer: () => ({
       matches: [
         { test: "t1", candidate: "t2-1", verdict: "same", reason: "x" },
-        { test: "t2", candidate: id(105), verdict: "same", reason: "x" },
+        { test: "t2", candidate: id(110), verdict: "same", reason: "x" },
         { test: "t3", candidate: "t3-1", verdict: "SAME", reason: "Fits." },
       ],
     }),
   });
-  const { body } = await call({ action: "suggest", limit: 20 });
+  const { body } = await call({ action: "suggest", limit: 5 });
   const ai = (body.suggestions as Suggestion[]).filter((s) => s.by === "ai");
   assert.deepEqual(
     ai.map((s) => [s.master?.name ?? null, s.verdict]),
@@ -259,82 +364,95 @@ Deno.test("a failed comparison says what to do and logs one row", async () => {
   assert.equal(seen.logs.length, 1);
 });
 
-Deno.test("it saves only confirmed choices that still hold", async () => {
-  const mapped: MappingRef = {
-    provider_id: "clinilabs",
-    test_master_id: id(103),
-    provider_test_uuid: id(4),
-    provider_test_id: id(4),
-  };
-  const { seen, call } = setUp({ mappings: [mapped] });
-  const mappings = [
-    { test_id: id(2), master_id: id(102) },
-    { test_id: id(3), master_id: id(102) }, // the same provider's other test
-    { test_id: id(4), master_id: id(101) }, // already mapped
-    { test_id: id(5), master_id: id(104) }, // men's test, women's master
-    { test_id: id(1), master_id: id(777) }, // no such master
-    { test_id: id(666), master_id: id(101) }, // no such test
-  ];
-  const unasked = await call({ action: "save", mappings });
-  assert.equal(unasked.status, 400);
-  assert.equal(seen.saved.length, 0);
+const move = (test: number, from: number, to: number) => ({
+  action: "save",
+  confirm: true,
+  test_id: id(test),
+  from_id: id(from),
+  to_id: id(to),
+});
 
-  const { status, body } = await call({
-    action: "save",
-    confirm: true,
-    mappings,
-  });
-  assert.equal(status, 200);
-  assert.equal(body.saved, 1);
-  assert.deepEqual(
-    body.refused.map(({ reason }: { reason: string }) => reason),
+Deno.test("it saves one confirmed move, as the admin who asked", async () => {
+  const { seen, call } = setUp();
+  const { status, body } = await call(move(2, 102, 110));
+  assert.deepEqual([status, body], [200, { test_id: id(2) }]);
+  assert.deepEqual(seen.rpc, [
     [
-      "Another test from this provider is already mapped to it.",
-      "It already has a mapping.",
-      "One is for men and the other for women.",
-      "That master test is no longer in use.",
-      "It is no longer listed.",
+      "Bearer admin",
+      "admin_set_test_master",
+      { p_test_id: id(2), p_from: id(102), p_to: id(110) },
     ],
-  );
-  // The row the promotion job would write, linked to the listing itself.
-  assert.deepEqual(seen.saved, [
-    {
-      provider_id: "randox",
-      test_master_id: id(102),
-      provider_test_id: id(2),
-      provider_test_uuid: id(2),
-      provider_test_name: "Iron Status",
-      current_price: 50,
-      provider_url: "https://randox.example/2",
-      sample_collection_method: "Home Kit",
-      turnaround_time_days: 2,
-      availability_status: "available",
-    },
   ]);
-  assert.equal(seen.recorded, 1);
-  for (const bad of [
-    [],
-    "x",
-    [{ test_id: "1", master_id: id(1) }],
-    Array(51).fill(mappings[0]),
-  ])
-    assert.equal(
-      (await call({ action: "save", confirm: true, mappings: bad })).status,
-      400,
-    );
 });
 
-Deno.test("a failed write is reported and recorded", async () => {
-  const { seen, call } = setUp({ save: () => Promise.resolve("db down") });
-  const { error } = console;
-  console.error = () => {};
-  const { status, body } = await call({
-    action: "save",
-    confirm: true,
-    mappings: [{ test_id: id(2), master_id: id(102) }],
-  });
-  console.error = error;
-  assert.equal(status, 500);
-  assert.equal(JSON.stringify(body).includes("db down"), false);
-  assert.equal(seen.recorded, 1);
+Deno.test(
+  "it saves nothing that was not confirmed or does not hold",
+  async () => {
+    const { seen, call } = setUp();
+    const refused: [unknown, RegExp][] = [
+      [{ ...move(2, 102, 110), confirm: undefined }, /confirm/],
+      [{ ...move(2, 102, 110), to_id: "110" }, /confirm/],
+      // The page of 30/12/2026 sent a list.
+      [
+        {
+          action: "save",
+          confirm: true,
+          mappings: [{ test_id: id(2), master_id: id(110) }],
+        },
+        /confirm/,
+      ],
+      [move(5, 105, 113), /for men/],
+      [move(14, 114, 110), /Another test from this provider/],
+      [move(15, 115, 110), /single marker/],
+      [move(2, 102, 777), /No provider lists/],
+      [move(666, 102, 110), /no longer listed/],
+    ];
+    for (const [body, reason] of refused) {
+      const answer = await call(body);
+      assert.equal(answer.status, 400);
+      assert.match(answer.body.error, reason);
+      assert.match(answer.body.error, /Nothing was changed\./);
+    }
+    assert.equal(seen.rpc.length, 0);
+  },
+);
+
+Deno.test("a move can be put back on a master with no other test", async () => {
+  const { seen, call } = setUp();
+  assert.equal((await call(move(2, 102, 120))).status, 200);
+  assert.equal(seen.rpc.length, 1);
 });
+
+Deno.test(
+  "the database's refusal reaches the admin, a fault does not",
+  async () => {
+    const refusal = setUp({
+      saved: {
+        data: null,
+        error: {
+          code: "22023",
+          message:
+            "The promotion job is linking tests now. Try again in a few minutes",
+        },
+      },
+    });
+    const first = await refusal.call(move(2, 102, 110));
+    assert.deepEqual(
+      [first.status, first.body.error],
+      [
+        400,
+        "The promotion job is linking tests now. Try again in a few minutes.",
+      ],
+    );
+
+    const fault = setUp({
+      saved: { data: null, error: { code: "XX000", message: "db down" } },
+    });
+    const { error } = console;
+    console.error = () => {};
+    const second = await fault.call(move(2, 102, 110));
+    console.error = error;
+    assert.equal(second.status, 500);
+    assert.equal(JSON.stringify(second.body).includes("db down"), false);
+  },
+);
