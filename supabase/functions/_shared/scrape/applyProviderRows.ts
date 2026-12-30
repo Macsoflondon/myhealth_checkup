@@ -10,6 +10,7 @@
  *      Never a substring/`ilike '%...%'` match.
  *   3. Zero matches or more than one match => skip the row entirely.
  *      Ambiguity must never write.
+ *   4. A test counts as checked only when a price was read for it.
  */
 
 // deno-lint-ignore no-explicit-any
@@ -17,6 +18,7 @@
 type SupabaseLike = any;
 
 import { looksTruncated } from "./biomarkerParsers.ts";
+import { listingTotal } from "./collection-routes.ts";
 import { turnaroundColumns } from "./parseTurnaround.ts";
 
 export interface ProviderDatasetRow {
@@ -52,14 +54,34 @@ export interface ApplyResult {
   errors: { test_name: string | null; message: string }[];
 }
 
+/**
+ * A plain amount: digits with at most two decimals. "From £49 to £99" is not
+ * one, and stripping its other characters once made it 4999.
+ */
 function toNumber(value: unknown): number | null {
-  if (value === null || value === undefined || value === "") return null;
-  const n =
-    typeof value === "number"
-      ? value
-      : Number(String(value).replace(/[^0-9.]/g, ""));
-  return Number.isFinite(n) ? n : null;
+  if (typeof value !== "number" && typeof value !== "string") return null;
+  const text = String(value).trim();
+  return /^\d+(\.\d{1,2})?$/.test(text) ? Number(text) : null;
 }
+
+/**
+ * A price that may be stored, by the rule of upsertWithProvenance: £1 or less
+ * is a placeholder and never replaces a price.
+ */
+function toPrice(value: unknown): number | null {
+  const price = toNumber(value);
+  return price !== null && price > 1 ? price : null;
+}
+
+interface Candidate {
+  id: string;
+  collection_fee_type: string | null;
+  collection_fee_amount: number | null;
+  clinical_review_type: string | null;
+  clinical_review_fee: number | null;
+}
+const CANDIDATE_COLUMNS =
+  "id, collection_fee_type, collection_fee_amount, clinical_review_type, clinical_review_fee";
 
 /** Trailing-slash-insensitive URL variants for exact matching. */
 function urlVariants(raw: string): string[] {
@@ -110,11 +132,11 @@ export async function applyProviderRows(
     }
 
     // 1. Stable identifier first: the provider's product URL.
-    let candidates: { id: string }[] = [];
+    let candidates: Candidate[] = [];
     if (rawUrl) {
       const { data, error } = await supabase
         .from("provider_tests")
-        .select("id")
+        .select(CANDIDATE_COLUMNS)
         .eq("provider_id", providerId)
         .eq("is_active", true)
         .in("url", urlVariants(rawUrl))
@@ -130,7 +152,7 @@ export async function applyProviderRows(
     if (candidates.length === 0 && name) {
       const { data, error } = await supabase
         .from("provider_tests")
-        .select("id")
+        .select(CANDIDATE_COLUMNS)
         .eq("provider_id", providerId)
         .eq("is_active", true)
         .ilike("test_name", escapeLikeLiteral(name))
@@ -151,7 +173,8 @@ export async function applyProviderRows(
       });
       continue;
     }
-    if (candidates.length > 1) {
+    const [listed] = candidates;
+    if (!listed || candidates.length > 1) {
       result.skipped_ambiguous++;
       result.unmatched.push({
         test_name: name || null,
@@ -164,15 +187,32 @@ export async function applyProviderRows(
 
     result.matched++;
 
-    const basePrice = toNumber(item.base_price ?? item.price);
+    const price = toPrice(item.base_price ?? item.price);
     const clinicFee = toNumber(item.clinic_fee ?? item.clinic_phlebotomy_cost);
     const homeFee = toNumber(item.home_nurse_fee ?? item.home_phlebotomy_cost);
 
-    const patch: Record<string, unknown> = {
-      scraped_at: nowIso,
-      last_validated_at: nowIso,
-    };
-    if (basePrice !== null) patch.base_price = basePrice;
+    const patch: Record<string, unknown> = {};
+    // The stamps say when the price was read, so a row without a readable
+    // price leaves them alone and the 72-hour rule still sees an old price.
+    if (price !== null)
+      Object.assign(patch, {
+        price,
+        base_price: price,
+        price_not_stated: false,
+        total_expected_cost: listingTotal(
+          price,
+          {
+            collection_fee_type: listed.collection_fee_type,
+            collection_fee_amount: listed.collection_fee_amount,
+          },
+          {
+            type: listed.clinical_review_type,
+            fee: listed.clinical_review_fee,
+          },
+        ),
+        scraped_at: nowIso,
+        last_validated_at: nowIso,
+      });
     if (clinicFee !== null) patch.clinic_phlebotomy_cost = clinicFee;
     if (homeFee !== null) patch.home_phlebotomy_cost = homeFee;
     if (typeof item.gp_review_included === "boolean")
@@ -204,11 +244,19 @@ export async function applyProviderRows(
         : null;
     if (ta) Object.assign(patch, ta);
     if (options.scrapeSourceUrl) patch.url_verified_at = nowIso;
+    if (Object.keys(patch).length === 0) {
+      result.unmatched.push({
+        test_name: name || null,
+        url: rawUrl || null,
+        reason: "no_fields",
+      });
+      continue;
+    }
 
     const { error: updateError } = await supabase
       .from("provider_tests")
       .update(patch)
-      .eq("id", candidates[0].id)
+      .eq("id", listed.id)
       .eq("provider_id", providerId);
 
     if (updateError) {
