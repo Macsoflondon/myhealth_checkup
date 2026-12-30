@@ -1,11 +1,11 @@
 {
   "name": "YourHealth Checkup - UK Health Test Comparison",
   "short_name": "YourHealth Checkup",
-  "description": "Compare private health tests from UK providers. Real-time prices, expert reviews, and AI recommendations.",
+  "description": "Compare private health tests from nine UK providers: prices, biomarkers and result times. Prices are checked every six hours.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#081129",
-  "theme_color": "#22c0d4",
+  "theme_color": "#081129",
   "orientation": "portrait",
   "icons": [
     {

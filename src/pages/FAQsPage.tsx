@@ -222,7 +222,7 @@ const faqCategories = [
       },
       {
         q: "Are prices fixed?",
-        a: "We display real-time pricing from providers. Final prices are confirmed during the booking process with your chosen provider.",
+        a: "No. Each provider sets its own price and can change it at any time. We read every provider's listed prices four times a day. The price you pay is the one your chosen provider shows when you book.",
       },
       {
         q: "What payment methods are accepted?",
@@ -368,7 +368,7 @@ const faqCategories = [
       },
       {
         q: "How often are prices updated?",
-        a: "Prices are updated in real-time through our live price feed system, ensuring you always see current market rates.",
+        a: "Every six hours. We read each provider's listed prices four times a day. A price can change between two checks, so confirm it on the provider's site before you book.",
       },
     ],
   },

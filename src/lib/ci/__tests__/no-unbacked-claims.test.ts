@@ -61,6 +61,20 @@ describe("claims no record backs", () => {
     expect(found).toEqual([]);
   });
 
+  it("does not call prices real-time or live", () => {
+    // Prices are read from each provider every six hours. Two FAQ answers
+    // and the web manifest said "real-time" until 30/12/2026.
+    const claim =
+      /real[- ]?time (?:pric|rate|cost)|pric\w* (?:are |is )?(?:updated |shown |displayed )?(?:in )?real[- ]?time|live price feed|always see current/i;
+    const found = lines
+      .filter(({ text }) => claim.test(text))
+      .map(({ file, line }) => `${file}:${line}`);
+    expect(found).toEqual([]);
+    expect(readFileSync("public/manifest.json", "utf8")).not.toMatch(
+      /real[- ]?time/i,
+    );
+  });
+
   it("types no price into a category page's title or description", () => {
     // Ten category titles said "from \u00a339", "from \u00a349" and so on.
     // None matched the cheapest listed test: hormones said 39 where it was
