@@ -62,6 +62,37 @@ describe("GitHub workflows", () => {
     expect(without).toEqual([]);
   });
 
+  it("installs exactly what bun.lock names, with one version of bun", () => {
+    const bun = workflows.flatMap(({ file, code }) =>
+      [...code.matchAll(/bun-version:\s*"?([^"\s}]+)"?/g)].map(
+        (match) => `${file}: ${match[1]}`,
+      ),
+    );
+    expect(bun.length).toBeGreaterThan(5);
+    expect(bun.filter((entry) => !entry.endsWith(": 1.4.4"))).toEqual([]);
+    const loose = workflows.flatMap(({ file, code }) =>
+      code
+        .split("\n")
+        .filter((line) =>
+          /\b(?:bun|npm|yarn|pnpm) (?:install|ci|i)\b/.test(line),
+        )
+        .filter((line) => !/bun install --frozen-lockfile/.test(line))
+        .map((line) => `${file}: ${line.trim()}`),
+    );
+    expect(loose).toEqual([]);
+    const hashed = workflows.flatMap(({ code }) =>
+      [...code.matchAll(/hashFiles\(([^)]*)\)/g)].flatMap((match) =>
+        [...match[1]!.matchAll(/'([^']+)'/g)].map((name) => name[1]!),
+      ),
+    );
+    expect(hashed.length).toBeGreaterThan(0);
+    expect(hashed.filter((name) => !existsSync(name))).toEqual([]);
+  });
+
+  it("points no job at a database that does not exist", () => {
+    expect(naming(/placeholder\.supabase\.co/)).toEqual([]);
+  });
+
   it("no step hides its own failure", () => {
     // `test -f x || ls` passes whatever is there. Writing a report file for a
     // later upload is the one allowed use: the check itself is another step.

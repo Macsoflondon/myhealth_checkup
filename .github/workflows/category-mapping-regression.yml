@@ -25,7 +25,7 @@ jobs:
         with: { node-version: "22" }
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version: "1.4.4"
 
       # Both values are public: every page the site serves carries them, and
       # they are committed in .env. Until 30/12/2026 this workflow read them
