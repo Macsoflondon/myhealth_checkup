@@ -3,14 +3,14 @@
  *
  * Large catalogues (Medichecks, Medical Diagnosis, Clinilabs) cannot be
  * scraped inside a 150 s edge function. This function loads the provider's
- * crawl config, starts an `apify/cheerio-scraper` run, registers webhooks
- * pointing at `apify-ingest`, and returns immediately with the run id.
+ * crawl config, starts an `apify/cheerio-scraper` run, registers a webhook
+ * for that run pointing at `apify-ingest`, and returns immediately with the run id.
  * It deliberately does NOT poll — waiting would reintroduce the timeout.
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";
 import { internalErrorResponse } from "../_shared/errors.ts";
 import {
-  apifyWebhookHeadersTemplate,
+  apifyRunWebhook,
   readApifyIngestSecret,
 } from "../_shared/apify-ingest-secret.ts";
 import { legacyGate } from "../_shared/legacy-gate.ts";
@@ -23,6 +23,7 @@ const corsHeaders = {
 
 const ACTOR_ID = "apify~cheerio-scraper";
 const PROVIDER_ID_RE = /^[a-z0-9][a-z0-9-]{1,63}$/;
+const APIFY_TIMEOUT_MS = 30_000;
 const DEFAULT_MAX_PAGES = 300;
 const DEFAULT_MAX_CONCURRENCY = 4;
 
@@ -130,19 +131,6 @@ Deno.serve(async (req) => {
       );
     const scrapeRunId: string = runRow.id;
 
-    // The secret travels only in a header, never the URL, so it stays out of logs.
-    const webhookUrl = `${supabaseUrl}/functions/v1/apify-ingest`;
-    const headersTemplate = apifyWebhookHeadersTemplate(ingestSecret);
-
-    const payloadTemplate = JSON.stringify({
-      eventType: "{{eventType}}",
-      runId: "{{resource.id}}",
-      datasetId: "{{resource.defaultDatasetId}}",
-      status: "{{resource.status}}",
-      providerId,
-      scrapeRunId,
-    });
-
     const input = {
       startUrls,
       globs: (Array.isArray(config.globs) ? config.globs : []).map(
@@ -165,36 +153,7 @@ Deno.serve(async (req) => {
       ignoreSslErrors: false,
     };
 
-    const webhooks = [
-      {
-        eventTypes: [
-          "ACTOR.RUN.SUCCEEDED",
-          "ACTOR.RUN.FAILED",
-          "ACTOR.RUN.TIMED_OUT",
-          "ACTOR.RUN.ABORTED",
-        ],
-        requestUrl: webhookUrl,
-        payloadTemplate,
-        headersTemplate,
-      },
-    ];
-    const webhooksParam = btoa(JSON.stringify(webhooks));
-
-    const startRes = await fetch(
-      `https://api.apify.com/v2/acts/${ACTOR_ID}/runs?webhooks=${encodeURIComponent(webhooksParam)}`,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${apifyToken}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(input),
-      },
-    );
-
-    if (!startRes.ok) {
-      const errorBody = await startRes.text();
-      const message = `Apify run start failed [${startRes.status}]: ${errorBody.slice(0, 500)}`;
+    const failRun = async (message: string) => {
       console.error(`[apify-scrape-provider] ${message}`);
       await supabase
         .from("scrape_runs")
@@ -211,11 +170,32 @@ Deno.serve(async (req) => {
         message: message.slice(0, 1000),
       });
       return json({ success: false, error: message }, 502);
+    };
+    const callApify = (path: string, body: unknown) =>
+      fetch(`https://api.apify.com/v2/${path}`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apifyToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(APIFY_TIMEOUT_MS),
+      });
+
+    const startRes = await callApify(`acts/${ACTOR_ID}/runs`, input);
+
+    if (!startRes.ok) {
+      const errorBody = await startRes.text();
+      return await failRun(
+        `Apify run start failed [${startRes.status}]: ${errorBody.slice(0, 500)}`,
+      );
     }
 
     const started = await startRes.json();
     const apifyRunId: string = started?.data?.id ?? "";
     const datasetId: string = started?.data?.defaultDatasetId ?? "";
+    if (!apifyRunId || !datasetId)
+      return await failRun("Apify started a run without naming it");
 
     await supabase
       .from("scrape_runs")
@@ -228,6 +208,33 @@ Deno.serve(async (req) => {
         },
       })
       .eq("id", scrapeRunId);
+
+    // Registered once the run is recorded, because apify-ingest only accepts a
+    // run it can find. The secret goes in the body of this request: Apify's
+    // other way, a "webhooks" value in the address of the start request, would
+    // leave it in every log of that address.
+    const webhookRes = await callApify(
+      "webhooks",
+      apifyRunWebhook({
+        runId: apifyRunId,
+        requestUrl: `${supabaseUrl}/functions/v1/apify-ingest`,
+        secret: ingestSecret,
+        providerId,
+        scrapeRunId,
+      }),
+    ).catch(() => null);
+    await webhookRes?.body?.cancel();
+    if (!webhookRes?.ok) {
+      // Nothing would ever read the results, so stop paying for the run.
+      const stopped = await callApify(
+        `actor-runs/${encodeURIComponent(apifyRunId)}/abort`,
+        {},
+      ).catch(() => null);
+      await stopped?.body?.cancel();
+      return await failRun(
+        `Apify webhook registration failed [${webhookRes?.status ?? "no answer"}]. Run ${apifyRunId} ${stopped?.ok ? "was stopped" : "could not be stopped"}.`,
+      );
+    }
 
     console.log(
       `[apify-scrape-provider] ${providerId} dispatched run ${apifyRunId}`,

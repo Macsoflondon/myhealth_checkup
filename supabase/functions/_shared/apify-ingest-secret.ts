@@ -4,8 +4,9 @@
 // public.apify_ingest_secret(), executable by service_role only (migration
 // 20261127031905). There is no environment fallback and never a fallback to
 // the service role key, which must not reach Apify or any third party.
-// The value travels only in the x-apify-ingest-secret header and is never
-// logged. Imports nothing Deno-specific so Vitest can load it as well.
+// It reaches Apify in the body of the request that registers the webhook, and
+// comes back in the x-apify-ingest-secret header. It is never in an address
+// and never logged. Imports nothing Deno-specific so Vitest can load it as well.
 import { constantTimeEqual, type MhcRpcClient } from "./mhc-auth.ts";
 
 export const APIFY_INGEST_SECRET_HEADER = "x-apify-ingest-secret";
@@ -50,4 +51,40 @@ export async function checkApifyIngestSecret(
 /** The headersTemplate Apify sends back on its webhook call. */
 export function apifyWebhookHeadersTemplate(secret: string): string {
   return JSON.stringify({ [APIFY_INGEST_SECRET_HEADER]: secret });
+}
+
+/**
+ * The body of POST https://api.apify.com/v2/webhooks for one run: Apify calls
+ * `requestUrl` once, when that run ends.
+ */
+export function apifyRunWebhook(run: {
+  runId: string;
+  requestUrl: string;
+  secret: string;
+  providerId: string;
+  scrapeRunId: string;
+}): Record<string, unknown> {
+  return {
+    isAdHoc: true,
+    idempotencyKey: run.scrapeRunId,
+    condition: { actorRunId: run.runId },
+    eventTypes: [
+      "ACTOR.RUN.SUCCEEDED",
+      "ACTOR.RUN.FAILED",
+      "ACTOR.RUN.TIMED_OUT",
+      "ACTOR.RUN.ABORTED",
+    ],
+    requestUrl: run.requestUrl,
+    // The names in double braces are filled in by Apify, inside strings.
+    shouldInterpolateStrings: true,
+    payloadTemplate: JSON.stringify({
+      eventType: "{{eventType}}",
+      runId: "{{resource.id}}",
+      datasetId: "{{resource.defaultDatasetId}}",
+      status: "{{resource.status}}",
+      providerId: run.providerId,
+      scrapeRunId: run.scrapeRunId,
+    }),
+    headersTemplate: apifyWebhookHeadersTemplate(run.secret),
+  };
 }
