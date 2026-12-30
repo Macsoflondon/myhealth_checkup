@@ -36,6 +36,7 @@ import {
   LAUNCHER_PAGE_CLEARANCE,
 } from "@/components/assistant/site-assistant";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
+import { rootIndexingMeta } from "@/lib/seo/route-head";
 import { reportLovableError } from "@/lib/lovable-error-reporting";
 import { lazyWithRetry } from "@/lib/lazyWithRetry";
 import { COOKIEBOT_SCRIPT_ID, loadCookiebotWhenIdle } from "@/lib/consent";
@@ -144,7 +145,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         throw redirect({ href: location.href, reloadDocument: true });
       }
     },
-    head: () => ({
+    head: ({ matches }) => ({
       meta: [
         { charSet: "utf-8" },
         { name: "viewport", content: "width=device-width, initial-scale=1.0" },
@@ -154,7 +155,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         // page. Each route supplies its own via buildRouteHead().
 
         { name: "author", content: "YOURHEALTH CHECKUP LTD" },
-        { name: "robots", content: "index, follow" },
+        ...rootIndexingMeta(matches),
         {
           name: "google-site-verification",
           content: "d-S0SbPF-GVT1OxyYdzTj45dGI9dV0W5jRY76zau1GY",

@@ -430,3 +430,46 @@ describe("responses that are never cached anywhere", () => {
     expect(fn.headers.get("cache-control")).toBe("private, no-store");
   });
 });
+
+describe("public page cache: what became of a store", () => {
+  const outcomes = async (store: HtmlCacheStore, html?: string) => {
+    const seen: string[] = [];
+    const work: Promise<unknown>[] = [];
+    const { response } = await serveWithHtmlCache(
+      get("/"),
+      async () => {
+        const page = rendered("one");
+        return html === undefined ? page : new Response(html, page);
+      },
+      {
+        store,
+        buildId: "b",
+        now: () => 0,
+        waitUntil: (promise) => void work.push(promise),
+        onStore: (outcome) => void seen.push(outcome),
+      },
+    );
+    await response.text();
+    await Promise.all(work);
+    return seen;
+  };
+  const empty = { match: async () => undefined };
+
+  it("tells a stored page from a refused one and an unusable one", async () => {
+    expect(await outcomes({ ...empty, put: async () => undefined })).toEqual([
+      "stored",
+    ]);
+    expect(
+      await outcomes({
+        ...empty,
+        put: async () => Promise.reject(new Error("no")),
+      }),
+    ).toEqual(["refused"]);
+    expect(
+      await outcomes(
+        { ...empty, put: async () => undefined },
+        "<html>cut short",
+      ),
+    ).toEqual(["unusable"]);
+  });
+});

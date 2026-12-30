@@ -141,6 +141,21 @@ export const notFoundHead = () => ({
 });
 
 /**
+ * What the root head tells search engines. An address no route answers has only
+ * the root head, so it must not ask to be indexed or go without a title there.
+ * Until 30/12/2026 it answered 404 with "index, follow".
+ */
+export const rootIndexingMeta = (
+  matches: ReadonlyArray<{
+    readonly status: string;
+    readonly _notFound?: boolean;
+  }>,
+) =>
+  matches.some((match) => match._notFound || match.status === "notFound")
+    ? notFoundHead().meta
+    : [{ name: "robots", content: "index, follow" }];
+
+/**
  * Head metadata for private, non-indexable routes (auth, account dashboards).
  * These are intentionally excluded from sitemap.xml and blocked in robots.txt,
  * so they also carry an explicit noindex directive.
