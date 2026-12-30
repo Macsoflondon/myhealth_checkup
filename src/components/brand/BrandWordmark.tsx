@@ -14,7 +14,7 @@ const UP_PATH =
 export function BrandWordmark({
   className = "",
   myhealthClassName = "fill-brand-navy",
-  checkupClassName = "fill-brand-turquoise",
+  checkupClassName = "fill-brand-navy",
 }: {
   className?: string;
   /** Fill for the navy header lettering. */
