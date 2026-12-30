@@ -74,14 +74,14 @@ async function refresh(
   return { ...result!, asked, writes };
 }
 
-Deno.test("without a key it asks nobody and says so", async () => {
+Deno.test("without a key it asks nobody and answers an error", async () => {
   const { status, body, asked, writes } = await refresh({ key: null });
   assertEquals(
     [status, body["ok"], body["configured"], body["checked"]],
-    [200, true, false, 0],
+    [503, undefined, false, 0],
   );
   assertEquals(
-    String(body["message"]).startsWith("No Trustpilot API key is set"),
+    String(body["error"]).startsWith("No Trustpilot API key is set"),
     true,
   );
   assertEquals(asked, []);
@@ -189,9 +189,10 @@ Deno.test(
 Deno.test(
   "only the scheduled call and an admin with two-step sign-in may run it",
   async () => {
+    // An allowed caller gets as far as the missing key, which is a 503.
     assertEquals(
       (await refresh({ key: null, token: userToken("aal2") })).status,
-      200,
+      503,
     );
     const cases: Array<[string, Caller, number]> = [
       ["", {}, 401],

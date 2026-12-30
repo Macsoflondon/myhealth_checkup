@@ -37,6 +37,7 @@ export default function LiveMetricsSection() {
                 label="Function failures"
                 value={formatInt(m.function_failures)}
                 tone={m.function_failures > 0 ? "bad" : "good"}
+                hint="Only functions that keep a call log are counted"
               />
               <StatCard
                 label="Requests counted by rate limits"

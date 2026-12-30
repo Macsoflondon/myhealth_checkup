@@ -124,7 +124,9 @@ Deno.serve(
         .in("provider_id", Object.keys(PROVIDER_DOMAINS));
       if (error)
         return json({ error: "The ratings table could not be written." }, 500);
-      return json({ ok: true, configured: false, checked: 0, message: NO_KEY });
+      // An error status, not 200: the job did not do its work, and a 200
+      // showed it as Working in Crux Control while no rating was refreshed.
+      return json({ error: NO_KEY, configured: false, checked: 0 }, 503);
     }
 
     const rated: string[] = [];
