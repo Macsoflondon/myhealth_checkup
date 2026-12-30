@@ -9,9 +9,9 @@ const AffiliateDisclosurePage = lazy(
 export const Route = createFileRoute("/affiliate-disclosure")({
   head: () =>
     buildRouteHead({
-      title: "Affiliate disclosure | myhealth checkup",
+      title: "Affiliate disclosure | YourHealth Checkup",
       description:
-        "How myhealth checkup earns revenue, and why affiliate relationships never influence rankings or comparisons.",
+        "How YourHealth Checkup earns revenue, and why affiliate relationships never influence rankings or comparisons.",
       path: "/affiliate-disclosure",
     }),
   component: AffiliateDisclosurePage,

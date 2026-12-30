@@ -4,7 +4,7 @@ import { Shield, Heart, Users } from "lucide-react";
 const CancerScreeningPage = () => (
   <DbCategoryPage
     canonicalCategory="cancer-screening"
-    seoTitle="Cancer screening | myhealth checkup"
+    seoTitle="Cancer screening | YourHealth Checkup"
     seoDescription="Compare cancer screening tests from accredited UK providers: prostate, bowel, breast and cervical cancer tests."
     seoKeywords="cancer screening, prostate cancer test, bowel cancer screening, breast cancer markers, multi-cancer detection"
     canonicalUrl="https://myhealthcheckup.co.uk/tests/cancer"

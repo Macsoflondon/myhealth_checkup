@@ -29,7 +29,7 @@ import { categoryMenuIconFor } from "@/components/header/menuIcons";
 import { priceHeadline } from "@/lib/collection-routes";
 
 const SEO = {
-  title: "Most popular tests | myhealth checkup",
+  title: "Most popular tests | YourHealth Checkup",
   description:
     "Provider best sellers first, then other listed blood tests, with prices, biomarkers and result times.",
   keywords:

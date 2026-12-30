@@ -5,6 +5,6 @@ import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
 const AdminRecovery = lazy(() => import("@/pages/AdminRecovery"));
 
 export const Route = createFileRoute("/admin/recovery")({
-  head: () => buildPrivateRouteHead("Recovery | Admin | myhealth checkup"),
+  head: () => buildPrivateRouteHead("Recovery | Admin | YourHealth Checkup"),
   component: AdminRecovery,
 });

@@ -5247,6 +5247,87 @@ export type Database = {
         }
         Relationships: []
       }
+      provider_price_changes: {
+        Row: {
+          changed_at: string
+          id: number
+          new_price: number
+          old_price: number
+          provider_id: string
+          provider_test_id: string
+          test_name: string
+        }
+        ComputedFields: never
+        Insert: {
+          changed_at?: string
+          id?: never
+          new_price: number
+          old_price: number
+          provider_id: string
+          provider_test_id: string
+          test_name: string
+        }
+        Update: {
+          changed_at?: string
+          id?: never
+          new_price?: number
+          old_price?: number
+          provider_id?: string
+          provider_test_id?: string
+          test_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "provider_price_changes_provider_test_id_fkey"
+            columns: ["provider_test_id"]
+            isOneToOne: false
+            referencedRelation: "api_v1_biomarker_offers"
+            referencedColumns: ["test_id"]
+          },
+          {
+            foreignKeyName: "provider_price_changes_provider_test_id_fkey"
+            columns: ["provider_test_id"]
+            isOneToOne: false
+            referencedRelation: "api_v1_tests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "provider_price_changes_provider_test_id_fkey"
+            columns: ["provider_test_id"]
+            isOneToOne: false
+            referencedRelation: "biomarker_data_quality"
+            referencedColumns: ["provider_test_id"]
+          },
+          {
+            foreignKeyName: "provider_price_changes_provider_test_id_fkey"
+            columns: ["provider_test_id"]
+            isOneToOne: false
+            referencedRelation: "biomarker_provider_comparison"
+            referencedColumns: ["provider_test_id"]
+          },
+          {
+            foreignKeyName: "provider_price_changes_provider_test_id_fkey"
+            columns: ["provider_test_id"]
+            isOneToOne: false
+            referencedRelation: "comparison_test_groups"
+            referencedColumns: ["provider_test_id"]
+          },
+          {
+            foreignKeyName: "provider_price_changes_provider_test_id_fkey"
+            columns: ["provider_test_id"]
+            isOneToOne: false
+            referencedRelation: "provider_tests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "provider_price_changes_provider_test_id_fkey"
+            columns: ["provider_test_id"]
+            isOneToOne: false
+            referencedRelation: "provider_tests_needing_rescrape"
+            referencedColumns: ["provider_test_id"]
+          },
+        ]
+      }
       provider_ratings: {
         Row: {
           checked_at: string | null
@@ -9193,6 +9274,24 @@ export type Database = {
           schedule: string
         }[]
       }
+      admin_function_stats: {
+        Args: { p_hours?: number }
+        Returns: {
+          calls: number
+          failures: number
+          function_name: string
+          last_called_at: string
+          last_failure: string
+          last_failure_at: string
+          last_failure_caller: string
+          p50_ms: number
+          p95_ms: number
+          p99_ms: number
+          refused: number
+        }[]
+      }
+      admin_live_metrics: { Args: Record<PropertyKey, never>; Returns: Json }
+      admin_platform_health: { Args: Record<PropertyKey, never>; Returns: Json }
       admin_price_sync_status: {
         Args: Record<PropertyKey, never>
         Returns: Json
@@ -9206,6 +9305,7 @@ export type Database = {
         }
         Returns: Json
       }
+      admin_soc_summary: { Args: { p_days?: number }; Returns: Json }
       affiliate_click_rate_hit: {
         Args: { p_ip_hash: string; p_limit?: number }
         Returns: boolean

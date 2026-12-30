@@ -125,7 +125,7 @@ const LegalPage = () => {
               CMA &amp; DMCC compliance
             </h2>
             <p className="text-sm sm:text-base leading-relaxed text-white/85">
-              myhealth checkup operates in full compliance with the UK
+              YourHealth Checkup operates in full compliance with the UK
               Competition and Markets Authority (CMA) and the Digital Markets,
               Competition and Consumers Act 2024. Prices include mandatory fees
               where known, sponsored placements are clearly labelled, ranking

@@ -4,7 +4,7 @@ import { Activity, Clock, TrendingUp } from "lucide-react";
 const DiabetesTestingPage = () => (
   <DbCategoryPage
     canonicalCategory="diabetes"
-    seoTitle="Diabetes blood tests UK | myhealth checkup"
+    seoTitle="Diabetes blood tests UK | YourHealth Checkup"
     seoDescription="Compare diabetes screening and monitoring tests from UK providers — HbA1c, glucose tolerance and insulin resistance testing."
     seoKeywords="diabetes test, HbA1c test, glucose tolerance, insulin resistance"
     canonicalUrl="https://myhealthcheckup.co.uk/tests/diabetes"

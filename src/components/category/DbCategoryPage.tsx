@@ -42,7 +42,7 @@ export function DbCategoryPage({ canonicalCategory, ...rest }: Props) {
         const parentTitleRoot = rest.seoTitle.split("|")[0].trim();
         return {
           ...rest,
-          seoTitle: `${sub.label} — ${parentTitleRoot} | myhealth checkup`,
+          seoTitle: `${sub.label} — ${parentTitleRoot} | YourHealth Checkup`,
           seoDescription: `Compare ${sub.label.toLowerCase()} from UKAS-accredited UK providers. ${rest.seoDescription}`,
           canonicalUrl,
           headline: sub.label,

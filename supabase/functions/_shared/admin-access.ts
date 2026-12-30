@@ -9,6 +9,7 @@ import {
   createClient,
   type SupabaseClient,
 } from "https://esm.sh/@supabase/supabase-js@2.51.0";
+import { isActiveAccount } from "./account-status.ts";
 
 type ServiceClient = SupabaseClient;
 
@@ -30,25 +31,6 @@ export function readAalClaim(jwt: string): string | null {
   } catch {
     return null;
   }
-}
-
-/**
- * False for a suspended or deleted account. A user with no profile row, or no
- * status, counts as active. Throws when the lookup fails, so callers refuse.
- */
-async function isActiveAccount(
-  service: ServiceClient,
-  userId: string,
-): Promise<boolean> {
-  const { data, error } = await service
-    .from("user_profiles")
-    .select("account_status")
-    .eq("user_id", userId)
-    .maybeSingle();
-  if (error) throw error;
-  const status = (data as { account_status?: string | null } | null)
-    ?.account_status;
-  return status == null || status === "active";
 }
 
 /** The account holds the admin role and is not suspended or deleted. */

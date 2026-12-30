@@ -13,7 +13,7 @@ export const Route = createFileRoute("/test/iron-profile")({
   },
   head: () =>
     buildRouteHead({
-      title: "Iron profile blood tests compared | myhealth checkup",
+      title: "Iron profile blood tests compared | YourHealth Checkup",
       description:
         "Compare iron profile blood tests in the UK: ferritin and related biomarkers, sample methods, turnaround and prices in GBP.",
       path: "/test/iron-profile",

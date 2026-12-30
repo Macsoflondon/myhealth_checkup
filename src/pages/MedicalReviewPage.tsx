@@ -36,7 +36,7 @@ const MedicalReviewPage = () => {
     description: REVIEWER.scope,
     affiliation: {
       "@type": "Organization",
-      name: "myhealth checkup",
+      name: "YourHealth Checkup",
       url: "https://myhealthcheckup.co.uk/",
     },
     hasCredential: [
@@ -197,7 +197,7 @@ const MedicalReviewPage = () => {
                 <span className="font-mono font-semibold text-foreground">
                   {REVIEWER.registration.number}
                 </span>
-                ). myhealth checkup is not a medical provider and does not
+                ). YourHealth Checkup is not a medical provider and does not
                 deliver clinical care.
               </p>
             </CardContent>

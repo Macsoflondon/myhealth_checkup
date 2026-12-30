@@ -25,7 +25,7 @@ export const Route = createFileRoute("/fertility-tests")({
 
   head: () =>
     buildRouteHead({
-      title: "Fertility blood tests UK | myhealth checkup",
+      title: "Fertility blood tests UK | YourHealth Checkup",
       description:
         "Compare private fertility tests including AMH, FSH, LH and progesterone from accredited UK providers, with clear pricing.",
       path: "/fertility-tests",

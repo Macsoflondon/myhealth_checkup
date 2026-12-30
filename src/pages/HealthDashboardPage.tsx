@@ -31,10 +31,10 @@ const HealthDashboardPage = () => {
   return (
     <>
       <Helmet>
-        <title>My dashboard | myhealth checkup</title>
+        <title>My dashboard | YourHealth Checkup</title>
         <meta
           name="description"
-          content="Manage your saved tests, providers, orders and profile in one place on myhealth checkup."
+          content="Manage your saved tests, providers, orders and profile in one place on YourHealth Checkup."
         />
         <link
           rel="canonical"

@@ -13,13 +13,13 @@
     "server": {
       "name": "myhealth-checkup-mcp",
       "version": "0.3.0",
-      "title": "myhealth checkup"
+      "title": "YourHealth Checkup"
     },
     "tools": [
       {
         "name": "search_tests",
         "title": "Search diagnostic tests",
-        "description": "Search the myhealth checkup catalogue of UK private diagnostic tests. The keyword matches the test name or the provider's description. Filter by category slug (see list_categories), provider, maximum total expected cost, minimum biomarker count and collection method. Sorted only by the sort you choose (default price_asc, by total expected cost). Returns every listing field: name, biomarker count, price, collection and clinical review fees, total expected cost, turnaround, sample type, collection method, location options, home kit and clinic availability, provider URL, accreditation flags with accreditation_status and updated_at, plus total_matches.",
+        "description": "Search the YourHealth Checkup catalogue of UK private diagnostic tests. The keyword matches the test name or the provider's description. Filter by category slug (see list_categories), provider, maximum total expected cost, minimum biomarker count and collection method. Sorted only by the sort you choose (default price_asc, by total expected cost). Returns every listing field: name, biomarker count, price, collection and clinical review fees, total expected cost, turnaround, sample type, collection method, location options, home kit and clinic availability, provider URL, accreditation flags with accreditation_status and updated_at, plus total_matches.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -119,7 +119,7 @@
       {
         "name": "list_providers",
         "title": "List providers",
-        "description": "List every private diagnostic test provider compared on myhealth checkup. Each provider carries its accreditation flags (lab_ukas_accredited, lab_cqc_regulated, lab_iso15189; null means not yet recorded) and an accreditation_status: confirmed (UKAS and CQC both true), not_confirmed (a flag is not recorded) or failed (a flag is recorded as false). Only treat a provider as accredited when the status is confirmed. Also returns the number of active tests (add-ons excluded, counted exactly) and the latest updated_at date.",
+        "description": "List every private diagnostic test provider compared on YourHealth Checkup. Each provider carries its accreditation flags (lab_ukas_accredited, lab_cqc_regulated, lab_iso15189; null means not yet recorded) and an accreditation_status: confirmed (UKAS and CQC both true), not_confirmed (a flag is not recorded) or failed (a flag is recorded as false). Only treat a provider as accredited when the status is confirmed. Also returns the number of active tests (add-ons excluded, counted exactly) and the latest updated_at date.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -321,7 +321,7 @@
       {
         "name": "get_platform_health",
         "title": "Get platform health",
-        "description": "Operational scraper and scheduled-job health. Success, failure and in-progress counts are computed in the database; runs still in progress are reported separately and never counted as failures. Also lists overdue and failing jobs. No patient data; pseudonymous user IDs may be included. Free-text error fields are truncated to 200 characters.",
+        "description": "Platform health as Crux Control shows it: the score out of 100 with each reason it fell, health checks that are down, open incidents, and each provider's last price sync. Also run counts for the chosen window, computed in the database; runs still in progress are reported separately and never counted as failures. No patient data; pseudonymous user IDs may be included. Free-text fields are truncated to 200 characters.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,

@@ -370,17 +370,17 @@ const Auth = () => {
   return (
     <div className="min-h-screen flex flex-col">
       <Helmet>
-        <title>Sign in | myhealth checkup</title>
+        <title>Sign in | YourHealth Checkup</title>
         <meta
           name="description"
-          content="Sign in to your myhealth checkup account."
+          content="Sign in to your YourHealth Checkup account."
         />
         <link rel="canonical" href="https://myhealthcheckup.co.uk/auth" />
         <meta name="robots" content="noindex, follow" />
-        <meta property="og:title" content="Sign in | myhealth checkup" />
+        <meta property="og:title" content="Sign in | YourHealth Checkup" />
         <meta
           property="og:description"
-          content="Sign in to your myhealth checkup account."
+          content="Sign in to your YourHealth Checkup account."
         />
         <meta property="og:url" content="https://myhealthcheckup.co.uk/auth" />
         <meta property="og:type" content="website" />

@@ -12,7 +12,7 @@ import type { BloodTestsHub } from "@/services/blood-tests-hub";
 export const BLOOD_TESTS_HUB_PATH = "/tests/blood-tests";
 
 export const BLOOD_TESTS_HUB_META = {
-  title: "Compare private blood tests UK | myhealth checkup",
+  title: "Compare private blood tests UK | YourHealth Checkup",
   description:
     "Compare private blood tests and full body blood tests from UK providers: all-in prices, biomarkers, sample methods and result times side by side.",
   heading: "Compare private blood tests in the UK",
@@ -34,7 +34,7 @@ export const hubIntro = (
   `We list ${hub.totalTests} private blood tests from ${hub.providerCount} UK providers. The tables below compare the most-booked tests side by side: all-in price, biomarkers, sample type and result times. Each table ranks up to five providers by their cheapest all-in price, lowest first.`;
 
 export const HUB_NOTICE =
-  "myhealth checkup compares tests. We do not diagnose, give medical advice or take samples. If you have symptoms, speak to your GP first.";
+  "YourHealth Checkup compares tests. We do not diagnose, give medical advice or take samples. If you have symptoms, speak to your GP first.";
 
 /** Shown straight after the tables. */
 export const ALL_IN_PRICE_SECTION: HubSection = {

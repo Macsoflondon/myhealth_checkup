@@ -275,7 +275,7 @@ export default function OAuthConsent() {
     <main className="min-h-screen bg-[#081129] text-white flex items-center justify-center p-6">
       <div className="max-w-md w-full bg-white/5 border border-white/10 rounded-lg p-6 space-y-4">
         <h1 className="text-2xl font-semibold">
-          Connect {clientName} to your myhealth checkup account
+          Connect {clientName} to your YourHealth Checkup account
         </h1>
         <p className="text-white/90 text-sm">
           {clientName} is requesting access to act on your behalf. It will be

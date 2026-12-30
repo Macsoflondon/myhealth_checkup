@@ -77,7 +77,7 @@ export const buildCompareDetailStructuredData = ({
         inLanguage: "en-GB",
         isPartOf: {
           "@type": "WebSite",
-          name: "myhealth checkup",
+          name: "YourHealth Checkup",
           url: SITE_URL,
         },
         about:

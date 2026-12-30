@@ -5,6 +5,6 @@ import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
 const AdminAuth = lazy(() => import("@/pages/AdminAuth"));
 
 export const Route = createFileRoute("/admin/login")({
-  head: () => buildPrivateRouteHead("Login | Admin | myhealth checkup"),
+  head: () => buildPrivateRouteHead("Login | Admin | YourHealth Checkup"),
   component: AdminAuth,
 });

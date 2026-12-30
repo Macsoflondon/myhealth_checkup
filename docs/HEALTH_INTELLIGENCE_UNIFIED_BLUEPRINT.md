@@ -1,4 +1,4 @@
-# myhealth checkup Health Intelligence Platform
+# YourHealth Checkup Health Intelligence Platform
 
 ## Unified blueprint and programme roadmap
 
@@ -15,7 +15,7 @@ The purpose is simple: one architecture, one roadmap, one completion model, no l
 
 ## 1. Product we are building
 
-myhealth checkup remains a UK private diagnostics comparison and referral marketplace. Health Intelligence becomes the patient-owned longitudinal layer built around it.
+YourHealth Checkup remains a UK private diagnostics comparison and referral marketplace. Health Intelligence becomes the patient-owned longitudinal layer built around it.
 
 ### Core loop
 
@@ -1367,7 +1367,7 @@ FHIR, laboratory APIs, wearables, questionnaires and external AI agents plug int
 | Tohar              | Lab analysis connected to test ordering                                        | Build the full retest-to-marketplace loop                                               |
 | Forth Connect      | Integrated testing, controlled release, practitioner workflow, health plans    | Match workflow patterns while remaining provider-neutral                                |
 | Health Data Avatar | Patient-owned health memory, multimodal context, sharing, search, agent access | Build a stronger diagnostics-native memory layer tied directly to testing and retesting |
-| myhealth checkup   | UK provider comparison and referral marketplace                                | Connect the marketplace to the longitudinal patient record and make the loop continuous |
+| YourHealth Checkup   | UK provider comparison and referral marketplace                                | Connect the marketplace to the longitudinal patient record and make the loop continuous |
 
 The strategic moat is not one AI model. It is the combination of:
 

@@ -302,10 +302,10 @@ export function buildCapabilityStatement(baseUrl: string = FHIR_BASE_URL) {
     resourceType: "CapabilityStatement",
     status: "active",
     date: now,
-    publisher: "MYHEALTHCHECKUP LTD",
+    publisher: "YOURHEALTH CHECKUP LTD",
     kind: "instance",
     software: {
-      name: "myhealth checkup FHIR Export",
+      name: "YourHealth Checkup FHIR Export",
       version: "1.1.0",
     },
     implementation: {

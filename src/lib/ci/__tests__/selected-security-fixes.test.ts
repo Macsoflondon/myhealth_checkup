@@ -10,6 +10,7 @@ import {
   invalidJsonResponse,
   readJsonBody,
 } from "../../../../supabase/functions/_shared/request-body";
+import { isActiveAccount } from "../../../../supabase/functions/_shared/account-status";
 import { outputAccessError } from "../../../../supabase/functions/fhir-export/output-access";
 import {
   signExportOutput,
@@ -44,6 +45,7 @@ function loadHandler(name: string, createClient: () => unknown) {
       trustedClientIp: clientIp,
       readJsonBody,
       invalidJsonResponse,
+      isActiveAccount,
       outputAccessError,
       signExportOutput,
       verifyExportOutput,
@@ -239,6 +241,39 @@ describe("FHIR shared export consent", () => {
         ),
       ).toBe(false);
       expect(calls.some((call) => call.table === "user_consents")).toBe(false);
+    },
+  );
+
+  it.each([
+    [{ data: { account_status: "suspended" } }, 403],
+    [{ data: { account_status: "deleted" } }, 403],
+    [{ error: { message: "unavailable" } }, 500],
+  ])(
+    "blocks a shared link when the owner is not confirmed active",
+    async (profile, status) => {
+      const { client, calls } = mockClient({
+        data_sharing_grants: { data: grant },
+        clinical_consent_records: { data: { id: "c1", expires_at: null } },
+        user_profiles: profile,
+      });
+      const response = await loadHandler(
+        "fhir-export",
+        () => client,
+      )(await request());
+      expect(response.status).toBe(status);
+      expect(
+        calls.some(
+          (c) =>
+            c.table === "user_profiles" &&
+            c.args[0] === "user_id" &&
+            c.args[1] === "owner",
+        ),
+      ).toBe(true);
+      expect(
+        calls.some((c) =>
+          ["uploaded_test_results", "biomarker_readings"].includes(c.table),
+        ),
+      ).toBe(false);
     },
   );
 

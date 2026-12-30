@@ -25,7 +25,7 @@ export const Route = createFileRoute("/tests/diabetes")({
 
   head: () =>
     buildCollectionHead({
-      title: "Diabetes blood tests UK | myhealth checkup",
+      title: "Diabetes blood tests UK | YourHealth Checkup",
       description:
         "Compare private diabetes and blood sugar tests including HbA1c, fasting glucose and insulin, with clear UK pricing.",
       path: "/tests/diabetes",

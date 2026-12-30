@@ -51,7 +51,7 @@ export const Route = createFileRoute("/tests/$category")({
     if (!loaderData) return notFoundHead();
     const label = toLabel(loaderData.slug);
     return buildRouteHead({
-      title: `${label} blood tests compared | myhealth checkup`,
+      title: `${label} blood tests compared | YourHealth Checkup`,
       description: `Compare ${label.toLowerCase()} blood tests from UK providers: biomarkers included, sample methods, turnaround times and prices in GBP.`,
       path: loaderData.canonicalPath,
     });

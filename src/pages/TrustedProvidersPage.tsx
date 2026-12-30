@@ -31,7 +31,7 @@ const TrustedProvidersPage = () => {
             url: "https://myhealthcheckup.co.uk/trusted-providers",
             mainEntity: {
               "@type": "Organization",
-              name: "myhealth checkup",
+              name: "YourHealth Checkup",
               description:
                 "Independent comparison platform for private health tests in the UK",
             },

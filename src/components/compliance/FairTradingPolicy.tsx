@@ -16,10 +16,11 @@ const FairTradingPolicy = () => {
         </div>
         <div className="mt-4 p-4 bg-muted/50 rounded-lg">
           <p className="text-sm">
-            <strong>Company:</strong> MyHealthCheckup Ltd (Company No. 16589056)
+            <strong>Company:</strong> YOURHEALTH CHECKUP LTD (Company No.
+            16589056)
           </p>
           <p className="text-sm">
-            <strong>Trading Name:</strong> myhealth checkup
+            <strong>Trading Name:</strong> YourHealth Checkup
           </p>
           <p className="text-sm">
             <strong>Registered Office:</strong> Clapham, SW London, United
@@ -50,7 +51,7 @@ const FairTradingPolicy = () => {
           </CardHeader>
           <CardContent>
             <p>
-              At myhealth checkup, we are dedicated to upholding the highest
+              At YourHealth Checkup, we are dedicated to upholding the highest
               standards of transparency, honesty, and fairness in full alignment
               with the{" "}
               <strong>
@@ -141,11 +142,11 @@ const FairTradingPolicy = () => {
               >
                 support@myhealthcheckup.co.uk
               </a>{" "}
-              or write to Compliance Department, MyHealthCheckup Ltd, Clapham,
-              London, United Kingdom. Complaints are acknowledged within 10
-              working days and investigated thoroughly. If unresolved, consumers
-              may refer the matter to the Competition and Markets Authority
-              (CMA) or Trading Standards.
+              or write to Compliance Department, YOURHEALTH CHECKUP LTD,
+              Clapham, London, United Kingdom. Complaints are acknowledged
+              within 10 working days and investigated thoroughly. If unresolved,
+              consumers may refer the matter to the Competition and Markets
+              Authority (CMA) or Trading Standards.
             </p>
           </CardContent>
         </Card>
@@ -196,7 +197,7 @@ const FairTradingPolicy = () => {
             YOUR HEALTH. YOUR CHOICE.
           </p>
           <p className="text-sm text-muted-foreground italic">
-            At myhealth checkup, transparency isn't a feature — it's our
+            At YourHealth Checkup, transparency isn't a feature — it's our
             foundation.
           </p>
         </div>

@@ -80,7 +80,7 @@ export default function RevenueSection() {
       <p className="rounded-lg border bg-muted/20 p-3 text-xs text-muted-foreground">
         Commission is what the affiliate network reports, not cash received.
         Reversed conversions are listed but never count as revenue. Commission
-        never affects how providers rank on myhealth checkup.
+        never affects how providers rank on YourHealth Checkup.
       </p>
 
       {revenue.data ? (

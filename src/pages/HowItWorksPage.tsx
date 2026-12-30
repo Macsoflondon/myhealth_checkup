@@ -67,7 +67,7 @@ const HowItWorksPage = () => {
                   </h3>
                   <p className="text-muted-foreground">
                     Your provider gives you access to your results through its
-                    own secure service. Your myhealth checkup account does not
+                    own secure service. Your YourHealth Checkup account does not
                     store test results yet.
                   </p>
                 </div>

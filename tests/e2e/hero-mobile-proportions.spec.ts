@@ -54,7 +54,7 @@ for (const bp of BREAKPOINTS) {
       // The wordmark is an SVG logo (role="img"), 1em tall, so its rendered
       // height is the font size it inherits from the brand-bar link.
       const wordmark = page
-        .getByRole("img", { name: "myhealth checkup" })
+        .getByRole("img", { name: "YourHealth Checkup" })
         .first();
       const box = await wordmark.boundingBox();
       expect(box).not.toBeNull();

@@ -186,7 +186,7 @@ var SORTS = {
 var search_tests_default = defineTool({
   name: "search_tests",
   title: "Search diagnostic tests",
-  description: "Search the myhealth checkup catalogue of UK private diagnostic tests. The keyword matches the test name or the provider's description. Filter by category slug (see list_categories), provider, maximum total expected cost, minimum biomarker count and collection method. Sorted only by the sort you choose (default price_asc, by total expected cost). Returns every listing field: name, biomarker count, price, collection and clinical review fees, total expected cost, turnaround, sample type, collection method, location options, home kit and clinic availability, provider URL, accreditation flags with accreditation_status and updated_at, plus total_matches.",
+  description: "Search the YourHealth Checkup catalogue of UK private diagnostic tests. The keyword matches the test name or the provider's description. Filter by category slug (see list_categories), provider, maximum total expected cost, minimum biomarker count and collection method. Sorted only by the sort you choose (default price_asc, by total expected cost). Returns every listing field: name, biomarker count, price, collection and clinical review fees, total expected cost, turnaround, sample type, collection method, location options, home kit and clinic availability, provider URL, accreditation flags with accreditation_status and updated_at, plus total_matches.",
   inputSchema: {
     query: z.string().trim().max(100).optional().describe("Keyword matched against test name or description."),
     category: z.string().trim().optional().describe("Category slug, for example 'womens-health'."),
@@ -302,7 +302,7 @@ import { defineTool as defineTool3 } from "npm:@lovable.dev/mcp-js@0.26.3";
 var list_providers_default = defineTool3({
   name: "list_providers",
   title: "List providers",
-  description: "List every private diagnostic test provider compared on myhealth checkup. Each provider carries its accreditation flags (lab_ukas_accredited, lab_cqc_regulated, lab_iso15189; null means not yet recorded) and an accreditation_status: confirmed (UKAS and CQC both true), not_confirmed (a flag is not recorded) or failed (a flag is recorded as false). Only treat a provider as accredited when the status is confirmed. Also returns the number of active tests (add-ons excluded, counted exactly) and the latest updated_at date.",
+  description: "List every private diagnostic test provider compared on YourHealth Checkup. Each provider carries its accreditation flags (lab_ukas_accredited, lab_cqc_regulated, lab_iso15189; null means not yet recorded) and an accreditation_status: confirmed (UKAS and CQC both true), not_confirmed (a flag is not recorded) or failed (a flag is recorded as false). Only treat a provider as accredited when the status is confirmed. Also returns the number of active tests (add-ons excluded, counted exactly) and the latest updated_at date.",
   inputSchema: {},
   annotations: {
     readOnlyHint: true,
@@ -623,9 +623,9 @@ var PUBLIC_TOOLS = [
 ];
 var public_default = defineMcp({
   name: "myhealth-checkup-public-mcp",
-  title: "myhealth checkup (public catalogue)",
+  title: "YourHealth Checkup (public catalogue)",
   version: "0.1.0",
-  instructions: "Public, read-only tools for myhealth checkup, the UK private diagnostics comparison platform. No sign-in needed. Use search_tests, get_test, compare_tests, find_tests_by_biomarker, list_categories, list_providers and get_provider to compare private blood tests and cancer screening across every listed provider. Each provider and test carries its accreditation flags and an accreditation_status (confirmed, not_confirmed or failed); only describe a provider as accredited when the status is confirmed. Prices are in GBP and turnaround is in days. Rules: prices are provider-published and can change, so always show the updated_at date alongside any price. Never rank or recommend a provider on commercial grounds; order only by the criteria the user asks for. Disclose affiliate relationships where present. Do not imply any NHS integration. State that results are for comparison only and are not medical advice. Requests are limited to 60 per minute per IP address.",
+  instructions: "Public, read-only tools for YourHealth Checkup, the UK private diagnostics comparison platform. No sign-in needed. Use search_tests, get_test, compare_tests, find_tests_by_biomarker, list_categories, list_providers and get_provider to compare private blood tests and cancer screening across every listed provider. Each provider and test carries its accreditation flags and an accreditation_status (confirmed, not_confirmed or failed); only describe a provider as accredited when the status is confirmed. Prices are in GBP and turnaround is in days. Rules: prices are provider-published and can change, so always show the updated_at date alongside any price. Never rank or recommend a provider on commercial grounds; order only by the criteria the user asks for. Disclose affiliate relationships where present. Do not imply any NHS integration. State that results are for comparison only and are not medical advice. Requests are limited to 60 per minute per IP address.",
   tools: PUBLIC_TOOLS
 });
 

@@ -1,6 +1,6 @@
 # Components
 
-Component catalog for **myhealth checkup**. Import all components from `@ws-nbrthj08iodjydjjp2ox/37e227e1-0d67-4515-b064-99c243036534`.
+Component catalog for **YourHealth Checkup**. Import all components from `@ws-nbrthj08iodjydjjp2ox/37e227e1-0d67-4515-b064-99c243036534`.
 
 ### LiveCatalogueComparison
 

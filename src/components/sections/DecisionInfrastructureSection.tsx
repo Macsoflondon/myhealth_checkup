@@ -40,7 +40,7 @@ export const DecisionInfrastructureSection = () => (
         <div className="mb-4 flex items-center gap-3">
           <span className="h-px w-8 sm:w-12 bg-brand-pink" aria-hidden="true" />
           <span className="font-heading text-xs sm:text-sm font-bold uppercase tracking-[0.25em] text-brand-turquoise">
-            Why myhealth checkup
+            Why YourHealth Checkup
           </span>
           <span className="h-px w-8 sm:w-12 bg-brand-pink" aria-hidden="true" />
         </div>

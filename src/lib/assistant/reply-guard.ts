@@ -98,7 +98,7 @@ export const ADVICE_NOTE =
 export const PRICE_NOTE =
   "I left out a price that I could not match to our list. Please check the price on the test's own page.";
 export const EMPTY_NOTE =
-  "I can only help with myhealth checkup: the tests we compare, their prices, what they measure and how the site works.";
+  "I can only help with YourHealth Checkup: the tests we compare, their prices, what they measure and how the site works.";
 
 export function replyGuard(facts: ReplyFacts) {
   let held = "";

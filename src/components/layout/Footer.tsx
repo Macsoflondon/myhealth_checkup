@@ -151,7 +151,7 @@ const StayInformedSection = () => {
           {/* Copyright + Medical Disclaimer — pushed to bottom of column */}
           <div className="mt-6 sm:mt-auto w-full space-y-2 px-1">
             <p className="text-xs text-white/78 leading-snug text-center break-words">
-              © 2026 MYHEALTHCHECKUP LTD. Registered in England &amp; Wales,
+              © 2026 YOURHEALTH CHECKUP LTD. Registered in England &amp; Wales,
               Company No. 16589056. All rights reserved.
             </p>
           </div>
@@ -234,14 +234,10 @@ const StayInformedSection = () => {
         <div className="h-[2px] bg-brand-pink" />
         <div className="pt-4 text-center">
           <div className="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4">
-            <div className="flex items-center gap-1">
-              <span className="font-heading font-bold text-xl sm:text-2xl md:text-3xl text-white">
-                myhealth
-              </span>
-              <span className="font-heading font-bold text-xl sm:text-2xl md:text-3xl text-brand-turquoise">
-                checkup
-              </span>
-            </div>
+            <p className="font-heading font-bold text-xl sm:text-2xl md:text-3xl text-white">
+              Your<span className="text-brand-turquoise">Health</span> Check
+              <span className="text-brand-pink-on-dark">up</span>
+            </p>
             <p className="font-heading font-bold text-xs sm:text-sm md:text-base text-white">
               Your <span className="text-brand-turquoise">health.</span> Your{" "}
               <span className="text-brand-pink-on-dark">choice.</span>

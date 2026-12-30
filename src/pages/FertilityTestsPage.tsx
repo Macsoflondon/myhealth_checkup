@@ -4,7 +4,7 @@ import { Shield, Activity, Heart } from "lucide-react";
 const FertilityTestsPage = () => (
   <DbCategoryPage
     canonicalCategory="fertility"
-    seoTitle="Fertility tests | myhealth checkup"
+    seoTitle="Fertility tests | YourHealth Checkup"
     seoDescription="Non-invasive prenatal testing (NIPT), fertility screening, gender reveal, and paternity tests during pregnancy. Safe screening from 8 weeks."
     seoKeywords="NIPT, prenatal testing, gender reveal, fertility blood test, AMH test, pregnancy blood test"
     canonicalUrl="https://myhealthcheckup.co.uk/fertility-tests"

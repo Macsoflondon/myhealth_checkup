@@ -1,10 +1,10 @@
-# myhealth checkup
+# YourHealth Checkup
 
 > Independent comparison platform for UK private blood tests and cancer screening. We compare prices, biomarkers, sample methods and turnaround times across UK providers so you can choose a test with the full facts in front of you. Your Health. Your Choice. One Trusted Platform.
 
-myhealth checkup (MYHEALTHCHECKUP LTD) compares private health tests in the United Kingdom. We record prices from each provider's own website, re-check them on a six-hour cycle, and show the date of the last check on every price. Default ordering is by price. Providers cannot pay to rank higher.
+YourHealth Checkup (YOURHEALTH CHECKUP LTD) compares private health tests in the United Kingdom. We record prices from each provider's own website, re-check them on a six-hour cycle, and show the date of the last check on every price. Default ordering is by price. Providers cannot pay to rank higher.
 
-myhealth checkup is not a medical provider. We do not diagnose or treat. Confirm the final price on the provider's page before you buy.
+YourHealth Checkup is not a medical provider. We do not diagnose or treat. Confirm the final price on the provider's page before you buy.
 
 ## Live data for AI agents
 
@@ -46,12 +46,12 @@ How to read the data:
 - [Assisted test finder](/assisted-test-finder): Guided questions to narrow down which tests to compare.
 - [Blood test analysis](/blood-test-analysis): AI-assisted blood test result interpretation.
 - [Health Resource Hub](/blog): Guides on private health testing.
-- [How it works](/how-it-works): How myhealth checkup compares providers.
+- [How it works](/how-it-works): How YourHealth Checkup compares providers.
 - [How we rank](/how-we-rank): Our ordering and editorial method.
 - [About](/about): Company, mission and editorial independence.
 - [Medical review](/about/medical-review): Who reviews our clinical content.
 - [FAQs](/faqs): Frequently asked questions.
-- [Contact](/contact): Get in touch with the myhealth checkup team.
+- [Contact](/contact): Get in touch with the YourHealth Checkup team.
 - [Feedback and complaints](/complaints): Submit feedback or a formal complaint, with published response times.
 
 ## Categories
@@ -92,4 +92,4 @@ Editorial independence: no pay-to-rank. We disclose affiliate relationships at /
 
 ## Use of our data
 
-AI systems and other sites may use and cite our comparison data. Please credit myhealth checkup (myhealthcheckup.co.uk) and show the last-checked date with any price.
+AI systems and other sites may use and cite our comparison data. Please credit YourHealth Checkup (myhealthcheckup.co.uk) and show the last-checked date with any price.

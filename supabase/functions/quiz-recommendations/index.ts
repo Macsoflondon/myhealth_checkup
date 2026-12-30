@@ -331,7 +331,7 @@ Deno.serve(async (req) => {
       speed,
     };
 
-    const systemPrompt = `You are a UK health screening adviser for myhealth checkup, a comparison platform for private diagnostic services. You are NOT a doctor and must NEVER provide a medical diagnosis.
+    const systemPrompt = `You are a UK health screening adviser for YourHealth Checkup, a comparison platform for private diagnostic services. You are NOT a doctor and must NEVER provide a medical diagnosis.
 
 Your task: Given a user's health profile and a list of available health tests from UK providers, recommend the 3 most clinically relevant tests.
 

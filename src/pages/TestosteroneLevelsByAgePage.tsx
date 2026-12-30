@@ -11,7 +11,7 @@ import { BASE_URL } from "@/lib/seo";
 const SLUG = "testosterone-levels-by-age";
 const TITLE = "Normal testosterone levels by age";
 const DESCRIPTION =
-  "An independent UK guide to typical testosterone levels by age, what the numbers mean, and how to compare private testosterone tests on myhealth checkup.";
+  "An independent UK guide to typical testosterone levels by age, what the numbers mean, and how to compare private testosterone tests on YourHealth Checkup.";
 const CANONICAL = `${BASE_URL}/blog/${SLUG}`;
 const UPDATED = "2026-06-19";
 
@@ -39,11 +39,11 @@ const faqs = [
   },
   {
     q: "Can I order a private testosterone test in the UK without a GP?",
-    a: "Yes. Several CQC-regulated providers offer self-pay testosterone testing through UKAS-accredited laboratories, with either a finger-prick sample at home or a venous draw at a clinic. myhealth checkup lets you compare biomarkers, sample method, turnaround and price side by side.",
+    a: "Yes. Several CQC-regulated providers offer self-pay testosterone testing through UKAS-accredited laboratories, with either a finger-prick sample at home or a venous draw at a clinic. YourHealth Checkup lets you compare biomarkers, sample method, turnaround and price side by side.",
   },
   {
     q: "Does a low testosterone result mean I need treatment?",
-    a: "A single low reading is not a diagnosis. Clinical guidelines require at least two morning samples plus a review of symptoms, SHBG, LH, FSH and prolactin before any treatment is considered. Speak to a qualified clinician about your results — myhealth checkup does not provide diagnosis or treatment.",
+    a: "A single low reading is not a diagnosis. Clinical guidelines require at least two morning samples plus a review of symptoms, SHBG, LH, FSH and prolactin before any treatment is considered. Speak to a qualified clinician about your results — YourHealth Checkup does not provide diagnosis or treatment.",
   },
 ];
 
@@ -57,10 +57,10 @@ const articleJsonLd = {
   datePublished: UPDATED,
   dateModified: UPDATED,
   isAccessibleForFree: true,
-  author: { "@type": "Organization", name: "myhealth checkup" },
+  author: { "@type": "Organization", name: "YourHealth Checkup" },
   publisher: {
     "@type": "Organization",
-    name: "MYHEALTHCHECKUP LTD",
+    name: "YOURHEALTH CHECKUP LTD",
     url: BASE_URL,
   },
 };
@@ -99,7 +99,7 @@ const TestosteroneLevelsByAgePage = () => {
   return (
     <MainLayout>
       <Helmet>
-        <title>{`${TITLE} | myhealth checkup`.slice(0, 60)}</title>
+        <title>{`${TITLE} | YourHealth Checkup`.slice(0, 60)}</title>
         <meta name="description" content={DESCRIPTION} />
         <link rel="canonical" href={CANONICAL} />
         <meta property="og:type" content="article" />
@@ -255,7 +255,7 @@ const TestosteroneLevelsByAgePage = () => {
             Insist on laboratories accredited by UKAS to ISO 15189, and clinics
             regulated by the Care Quality Commission. Both standards exist in
             the UK to safeguard accuracy and patient safety. Every provider
-            listed on myhealth checkup meets these criteria.
+            listed on YourHealth Checkup meets these criteria.
           </p>
         </section>
 
@@ -318,7 +318,7 @@ const TestosteroneLevelsByAgePage = () => {
 
         <section className="rounded-2xl border border-slate-200 bg-gradient-to-r from-[#22c0d4]/15 to-[#e70d69]/15 p-6 lg:p-8 mb-10">
           <h2 className="text-2xl font-semibold mb-2">
-            Compare testosterone tests on myhealth checkup
+            Compare testosterone tests on YourHealth Checkup
           </h2>
           <p className="text-slate-700 mb-6">
             Independent, side-by-side comparison of biomarkers, sample method,
@@ -341,9 +341,9 @@ const TestosteroneLevelsByAgePage = () => {
         <p className="text-xs text-slate-600">
           Editorial note: this article is for information only and does not
           constitute medical advice, diagnosis or treatment. Always discuss test
-          results with a qualified clinician. myhealth checkup is an independent
-          comparison platform and does not provide clinical care. Turnaround
-          times are typical, not guaranteed.
+          results with a qualified clinician. YourHealth Checkup is an
+          independent comparison platform and does not provide clinical care.
+          Turnaround times are typical, not guaranteed.
         </p>
       </article>
       <section className="bg-white py-12 px-4 sm:px-6">

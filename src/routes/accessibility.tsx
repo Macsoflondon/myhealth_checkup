@@ -7,7 +7,7 @@ const AccessibilityPage = lazy(() => import("@/pages/AccessibilityPage"));
 export const Route = createFileRoute("/accessibility")({
   head: () =>
     buildRouteHead({
-      title: "Accessibility statement | myhealth checkup",
+      title: "Accessibility statement | YourHealth Checkup",
       description:
         "Our commitment to accessible design, the standards we follow and how to report an accessibility problem.",
       path: "/accessibility",

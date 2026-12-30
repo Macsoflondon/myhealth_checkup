@@ -97,7 +97,7 @@ const DEFERRED_SECTIONS = (
   </>
 );
 
-// "Why myhealth checkup" was moved below "Here to help" at the site owner's
+// "Why YourHealth Checkup" was moved below "Here to help" at the site owner's
 // request. It stays a module-level element for the same reason as
 // DEFERRED_SECTIONS: homepage re-renders must hand React the same element.
 const DECISION_SECTION = (
@@ -165,8 +165,8 @@ const Index = () => {
                     </h2>
 
                     <p className="text-white/85 text-sm sm:text-base leading-relaxed m-0 2xl:text-lg">
-                      Compare private blood tests in the UK with myhealth
-                      checkup. Compare provider-listed prices, biomarkers,
+                      Compare private blood tests in the UK with YourHealth
+                      Checkup. Compare provider-listed prices, biomarkers,
                       collection options, additional collection fees and typical
                       result times side by side. Book directly with your chosen
                       provider. Every provider we list uses a UKAS-accredited

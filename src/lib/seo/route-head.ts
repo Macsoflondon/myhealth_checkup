@@ -56,11 +56,11 @@ export const canonicalUrl = (path: string): string => {
  * and canonical) so every public page ships unique, crawlable metadata during
  * server rendering rather than relying on the site-wide defaults.
  */
-const BRAND = "myhealth checkup";
+const BRAND = "YourHealth Checkup";
 
 /** Ensures every page title carries the brand suffix exactly once. */
 export const withBrand = (title: string): string => {
-  if (title.toLowerCase().includes(BRAND)) return title;
+  if (title.toLowerCase().includes(BRAND.toLowerCase())) return title;
   const topic = title.split(" | ")[0]?.trim() || title;
   return `${topic} | ${BRAND}`;
 };
@@ -191,10 +191,10 @@ export const buildArticleHead = ({
           datePublished,
           dateModified: dateModified ?? datePublished,
           isAccessibleForFree: true,
-          author: { "@type": "Organization", name: "myhealth checkup" },
+          author: { "@type": "Organization", name: "YourHealth Checkup" },
           publisher: {
             "@type": "Organization",
-            name: "MYHEALTHCHECKUP LTD",
+            name: "YOURHEALTH CHECKUP LTD",
             url: SITE_URL,
           },
         }),
@@ -230,7 +230,7 @@ export const buildCollectionHead = ({
           inLanguage: "en-GB",
           isPartOf: {
             "@type": "WebSite",
-            name: "myhealth checkup",
+            name: "YourHealth Checkup",
             url: SITE_URL,
           },
           about: {
@@ -240,7 +240,7 @@ export const buildCollectionHead = ({
           breadcrumb: { "@id": `${url}#breadcrumb` },
           provider: {
             "@type": "Organization",
-            name: "MYHEALTHCHECKUP LTD",
+            name: "YOURHEALTH CHECKUP LTD",
             url: SITE_URL,
           },
         }),
@@ -279,7 +279,7 @@ export const buildProviderHead = ({
 }: ProviderHeadInput) => {
   const path = `/provider/${providerId}`;
   const url = canonicalUrl(path);
-  const title = `${providerName} reviews and tests | myhealth checkup`;
+  const title = `${providerName} reviews and tests | YourHealth Checkup`;
   const description = `${providerName} private health tests reviewed and compared. Browse the full test range, prices, accreditations and typical turnaround times.`;
   const base = buildRouteHead({ title, description, path });
 
@@ -324,14 +324,14 @@ export const buildTestHead = ({
   const path = `/provider/${providerId}/tests/${testId}`;
   const url = canonicalUrl(path);
   const displayName = getTestDisplayName(testName);
-  const fullTitle = `${displayName} | ${providerName} | myhealth checkup`;
-  const shortTitle = `${displayName} | myhealth checkup`;
+  const fullTitle = `${displayName} | ${providerName} | YourHealth Checkup`;
+  const shortTitle = `${displayName} | YourHealth Checkup`;
   const title =
     fullTitle.length < 60
       ? fullTitle
       : shortTitle.length < 60
         ? shortTitle
-        : `${displayName.slice(0, 38).trimEnd()}… | myhealth checkup`;
+        : `${displayName.slice(0, 38).trimEnd()}… | YourHealth Checkup`;
   const fullDescription = `Compare ${displayName} from ${providerName} with UK providers. Check prices, biomarkers, sample collection options and typical result times.`;
   // The content plan caps meta descriptions below 155 characters.
   const description =

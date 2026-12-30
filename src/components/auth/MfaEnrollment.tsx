@@ -241,7 +241,7 @@ export function MfaEnrollment() {
   const downloadCodes = () => {
     const blob = new Blob(
       [
-        `myhealth checkup — backup codes\n`,
+        `YourHealth Checkup — backup codes\n`,
         `Account: ${user?.email ?? ""}\n`,
         `Generated: ${new Date().toISOString()}\n\n`,
         `Each code can be used ONCE if you lose access to your authenticator app.\n`,
@@ -256,7 +256,7 @@ export function MfaEnrollment() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "myhealth-checkup-backup-codes.txt";
+    a.download = "yourhealth-checkup-backup-codes.txt";
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);

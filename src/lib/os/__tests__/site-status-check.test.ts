@@ -21,7 +21,7 @@ const SITE = "https://www.myhealthcheckup.co.uk/";
 const APEX = "https://myhealthcheckup.co.uk/";
 
 const REAL_PAGE =
-  '<!doctype html><html><head><title>Compare private blood tests | myhealth checkup</title></head><body><div id="root"></div></body></html>';
+  '<!doctype html><html><head><title>Compare private blood tests | YourHealth Checkup</title></head><body><div id="root"></div></body></html>';
 const LOVABLE_PLACEHOLDER =
   "<!doctype html><html><head><title>No published build</title></head><body><p>This project has no published build yet.</p></body></html>";
 

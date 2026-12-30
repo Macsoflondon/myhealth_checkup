@@ -76,7 +76,7 @@ export default function ControlPage() {
   return (
     <div className="os-root min-h-screen bg-background text-foreground">
       <Helmet>
-        <title>{`${current.title} | AI OS | myhealth checkup`}</title>
+        <title>{`${current.title} | AI OS | YourHealth Checkup`}</title>
         <meta name="robots" content="noindex,nofollow" />
       </Helmet>
 

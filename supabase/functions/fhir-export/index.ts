@@ -19,6 +19,7 @@ import {
   buildCapabilityStatement,
   validateBundle,
 } from "../_shared/fhir.ts";
+import { isActiveAccount } from "../_shared/account-status.ts";
 import { outputAccessError, type StoredExportJob } from "./output-access.ts";
 import { signExportOutput, verifyExportOutput } from "./output-proof.ts";
 import {
@@ -194,6 +195,11 @@ Deno.serve(async (req) => {
       return json(410, { error: "grant_expired" });
     }
     try {
+      // The service key bypasses row-level security, so a suspended owner's
+      // links stop here. The recipient is not told why.
+      if (!(await isActiveAccount(svc, grant.user_id as string))) {
+        return json(403, { error: "grant_unavailable" });
+      }
       if (!(await activeConsent(svc, grant.user_id as string))) {
         return json(403, { error: "consent_required" });
       }
@@ -441,7 +447,7 @@ Deno.serve(async (req) => {
     )
       return json(409, { error: "export_unverified" });
     const bundle = (job.output as StoredExportJob["output"])?.bundle;
-    const filename = `myhealthcheckup-fhir-${userId}-${new Date().toISOString().slice(0, 10)}.json`;
+    const filename = `yourhealth-checkup-fhir-${userId}-${new Date().toISOString().slice(0, 10)}.json`;
     return fhirJson(200, bundle, {
       "Content-Disposition": `attachment; filename="${filename}"`,
       "Cache-Control": "no-store",
@@ -554,7 +560,7 @@ Deno.serve(async (req) => {
         "FHIR_SELF_EXPORT",
         "Patient-initiated FHIR R4 export (Art.20 portability).",
       );
-      const filename = `myhealthcheckup-fhir-${userId}-${new Date().toISOString().slice(0, 10)}.json`;
+      const filename = `yourhealth-checkup-fhir-${userId}-${new Date().toISOString().slice(0, 10)}.json`;
       return fhirJson(200, bundle, {
         "Content-Disposition": `attachment; filename="${filename}"`,
         "Cache-Control": "no-store",

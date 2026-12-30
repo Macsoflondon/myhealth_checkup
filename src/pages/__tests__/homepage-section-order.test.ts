@@ -5,7 +5,7 @@ import { join } from "node:path";
 /**
  * The homepage section sequence is a standing product decision (project memory
  * "Homepage Order"). On 2026-10-24 the site owner swapped "Trusted by users"
- * and "Why myhealth checkup" and asked for "Featured Partner of the Month" to
+ * and "Why YourHealth Checkup" and asked for "Featured Partner of the Month" to
  * sit above the section that moved up. On 2026-12-23 the owner removed
  * "Trusted by users" (unsourced testimonials, DMCC Act 2024), so "Here to
  * help" now follows the featured partner. This guard fails if any of that

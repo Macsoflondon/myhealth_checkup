@@ -26,12 +26,12 @@ import {
 } from "../_shared/test-match.ts";
 
 export const FINDER = "ai-human-context";
-export const FINDER_PROMPT_VERSION = "2026-12-29";
+export const FINDER_PROMPT_VERSION = "2026-12-30";
 
 const MAX_PICKS = 3;
 const SHORTLIST = 24;
 
-export const FINDER_SYSTEM = `You help visitors to myhealth checkup, a UK website that compares private health tests sold by other companies. The site is not a medical provider. Choose the listed tests that fit what a visitor said, and explain the choice in plain words.
+export const FINDER_SYSTEM = `You help visitors to YourHealth Checkup, a UK website that compares private health tests sold by other companies. The site is not a medical provider. Choose the listed tests that fit what a visitor said, and explain the choice in plain words.
 
 The user message is JSON:
 - request: what the visitor chose and typed, with their age, sex and sample preference when they gave them. "[... removed]" marks a detail the site took out.

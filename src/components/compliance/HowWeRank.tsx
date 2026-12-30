@@ -155,10 +155,10 @@ const HowWeRank = () => {
       {/* Intro */}
       <div className="mx-auto max-w-3xl text-center">
         <p className="text-base sm:text-lg leading-relaxed text-muted-foreground">
-          myhealth checkup is an independent UK comparison platform for private
-          diagnostic tests. This page explains how we choose providers, how we
-          order results, and how our commercial relationships are kept separate
-          from editorial decisions.
+          YourHealth Checkup is an independent UK comparison platform for
+          private diagnostic tests. This page explains how we choose providers,
+          how we order results, and how our commercial relationships are kept
+          separate from editorial decisions.
         </p>
         <div className="mt-5 inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-full border border-slate-200 bg-slate-50 px-4 py-2 text-xs text-muted-foreground">
           <ShieldCheck
@@ -202,7 +202,7 @@ const HowWeRank = () => {
           <SectionHeading
             eyebrow="Standards"
             title="Which providers we list"
-            intro="We prioritise depth of vetting over breadth of listings. To appear on myhealth checkup, a provider must meet all four criteria below."
+            intro="We prioritise depth of vetting over breadth of listings. To appear on YourHealth Checkup, a provider must meet all four criteria below."
           />
           <ol className="space-y-3">
             {INCLUSION.map((item, index) => (

@@ -6,7 +6,7 @@ import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 const ClientPortal = lazy(() => import("@/pages/ClientPortal"));
 
 export const Route = createFileRoute("/portal")({
-  head: () => buildPrivateRouteHead("Client Portal | myhealth checkup"),
+  head: () => buildPrivateRouteHead("Client Portal | YourHealth Checkup"),
   component: () => (
     <ProtectedRoute>
       <ClientPortal />

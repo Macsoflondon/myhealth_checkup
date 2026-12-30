@@ -1,6 +1,6 @@
 # Design Tokens
 
-Token reference for **myhealth checkup**. Use utility classes and CSS variables — never raw values.
+Token reference for **YourHealth Checkup**. Use utility classes and CSS variables — never raw values.
 
 ## Colors
 

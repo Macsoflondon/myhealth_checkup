@@ -1,7 +1,7 @@
 1. Stage 2 Data Protection Impact Assessment (DPIA)
 
 Reference: DPIA-MHC-2026-STAGE2  
-Controller: myhealthcheckup Ltd (ICO: ZC202547, Company No: 16589056)  
+Controller: YOURHEALTH CHECKUP LTD (ICO: ZC202547, Company No: 16589056)  
 Lead Reviewer: Nathanial Smith (Founder / Caldicott & Privacy Lead)  
 Status: Approved by Nathanial Smith on 29/11/2026 (owner sign-off in chat). Technical claims still require verification before activation.
 
@@ -60,7 +60,7 @@ Status: Approved by Nathanial Smith on 29/11/2026 (owner sign-off in chat). Tech
 1. Article 9(2)(a) – Explicit Consent:
    - Primary condition for Stage 2. Must be freely given, specific, informed, and unambiguous.
    - Captured via dedicated, unticked checkboxes before the first upload or data entry:
-     `[ ]` I explicitly consent to myhealthcheckup storing my test results, biomarker values, and laboratory reports in my private account.*
+     `[ ]` I explicitly consent to YourHealth Checkup storing my test results, biomarker values, and laboratory reports in my private account.*
      `[ ]` I explicitly consent to automated extraction and trend analysis across my saved results.*
 2. Article 9(2)(h) & DPA 2018 Schedule 1, Part 1, Paragraph 2 – Health or Social Care:
    - Applies when registered healthcare practitioners (GMC/NMC registered clinicians) review verified records or prepare clinical follow-up notes for the user.

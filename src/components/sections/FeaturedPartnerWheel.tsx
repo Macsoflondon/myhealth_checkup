@@ -639,6 +639,7 @@ export default function FeaturedPartnerWheel({
 }`}</style>
 
       <section
+        className="isolate"
         style={{
           position: "relative",
           width: "100%",
@@ -650,7 +651,12 @@ export default function FeaturedPartnerWheel({
           backgroundColor: "#ffffff",
         }}
       >
-        <EyebrowBadge label={eyebrow} size="md" tone="onLight" />
+        <EyebrowBadge
+          label={eyebrow}
+          size="md"
+          tone="onLight"
+          className="[&>span[aria-hidden=true]]:block"
+        />
 
         <h2 className="type-section-title mt-[22px] text-center text-brand-navy tracking-normal">
           {partnerName}

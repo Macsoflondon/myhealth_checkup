@@ -5,6 +5,6 @@ import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
 const ResetPassword = lazy(() => import("@/pages/ResetPassword"));
 
 export const Route = createFileRoute("/reset-password")({
-  head: () => buildPrivateRouteHead("Reset password | myhealth checkup"),
+  head: () => buildPrivateRouteHead("Reset password | YourHealth Checkup"),
   component: ResetPassword,
 });

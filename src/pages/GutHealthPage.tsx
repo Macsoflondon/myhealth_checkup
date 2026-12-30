@@ -4,7 +4,7 @@ import { Shield, Activity, Heart } from "lucide-react";
 const GutHealthPage = () => (
   <DbCategoryPage
     canonicalCategory="gut"
-    seoTitle="Gut health tests | myhealth checkup"
+    seoTitle="Gut health tests | YourHealth Checkup"
     seoDescription="Compare gut health and microbiome tests from trusted UK providers — digestive markers, food intolerance and bacterial analysis."
     seoKeywords="gut health test, microbiome test, food intolerance, digestive health"
     canonicalUrl="https://myhealthcheckup.co.uk/tests/gut"

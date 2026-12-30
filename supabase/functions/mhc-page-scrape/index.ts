@@ -1,4 +1,4 @@
-// mhc-page-scrape — myhealth checkup
+// mhc-page-scrape — YourHealth Checkup
 // 2026-09-02: write descriptionScraped straight into the customer-facing description
 // field too (verbatim, no LLM rewrite) — description must always be the provider's own text.
 // 2026-09-21: this file was previously deployed straight from the Supabase dashboard and

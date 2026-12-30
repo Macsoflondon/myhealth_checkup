@@ -166,7 +166,7 @@ Deno.serve(
       // record of the submission, and Resend answers a refusal as a value, it
       // does not throw: a refused send must never read as "received".
       const { error: notifyError } = await resend.emails.send({
-        from: "myhealth checkup <support@myhealthcheckup.co.uk>",
+        from: "YourHealth Checkup <support@myhealthcheckup.co.uk>",
         to: ["support@myhealthcheckup.co.uk"],
         reply_to: email,
         subject: `[${reference}] ${category.toUpperCase()} from ${name}`,
@@ -196,12 +196,12 @@ Deno.serve(
         return json({ ok: true, reference });
       }
       const { error: ackError } = await resend.emails.send({
-        from: "myhealth checkup <support@myhealthcheckup.co.uk>",
+        from: "YourHealth Checkup <support@myhealthcheckup.co.uk>",
         to: [email],
         subject: `We've received your submission (ref ${reference})`,
         html: `
         <p>Hello,</p>
-        <p>Thank you for contacting myhealth checkup. Your reference is
+        <p>Thank you for contacting YourHealth Checkup. Your reference is
            <strong>${reference}</strong>.</p>
         <p>Under our published service level:</p>
         <ul>
@@ -214,7 +214,7 @@ Deno.serve(
            Competition and Markets Authority (CMA), the Advertising Standards
            Authority (ASA), or the Information Commissioner's Office (ICO)
            where applicable.</p>
-        <p>— Compliance Team, MYHEALTHCHECKUP LTD (Company No. 16589056)</p>
+        <p>— Compliance Team, YOURHEALTH CHECKUP LTD (Company No. 16589056)</p>
       `,
       });
       // The submission itself has reached the compliance inbox. Only the

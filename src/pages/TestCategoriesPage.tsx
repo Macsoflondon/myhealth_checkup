@@ -9,7 +9,7 @@ import {
 import { useAllTests } from "@/hooks/queries/useAllTests";
 
 const SEO = {
-  title: "Test categories | myhealth checkup",
+  title: "Test categories | YourHealth Checkup",
   description:
     "Browse every clinically validated private health test from trusted UK providers. Filter by category and compare prices, biomarkers, and turnaround times.",
   keywords:
@@ -47,7 +47,7 @@ const BENEFITS_TUPLE: [
 const PILL_LABEL = "All test categories";
 const SUBTITLE =
   "Every listed test from the UK providers we compare, with prices, biomarkers and result times.";
-const BENEFITS_TITLE = "Why Compare Through myhealth checkup?";
+const BENEFITS_TITLE = "Why Compare Through YourHealth Checkup?";
 
 const TestCategoriesPage = () => {
   const { data: tests, isLoading, isFetching, error, refetch } = useAllTests();

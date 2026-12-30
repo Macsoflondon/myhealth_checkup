@@ -43,7 +43,7 @@ export const Route = createFileRoute("/biomarker-database")({
   notFoundComponent: CatalogueRouteNotFound,
   head: () =>
     buildRouteHead({
-      title: "Complete biomarker reference library | myhealth checkup",
+      title: "Complete biomarker reference library | YourHealth Checkup",
       description:
         "A reference library of the biomarkers measured by UK private blood tests, what each one indicates and which panels include it.",
       path: "/biomarker-database",

@@ -32,13 +32,14 @@ const TrustCentrePage = () => {
         <div className="container mx-auto px-4 py-12">
           <div className="max-w-4xl mx-auto space-y-8">
             <p className="text-sm text-muted-foreground">
-              This page is maintained by MYHEALTHCHECKUP LTD to answer common
-              security and privacy questions about myhealth checkup. It
+              This page is maintained by YOURHEALTH CHECKUP LTD to answer common
+              security and privacy questions about YourHealth Checkup. It
               describes controls currently in place and is editable project
               content — it is not an independent certification or attestation.
               Lovable provides the underlying hosting platform; certain
               platform-level capabilities are noted below, but the controls
-              described here remain the responsibility of MYHEALTHCHECKUP LTD.
+              described here remain the responsibility of YOURHEALTH CHECKUP
+              LTD.
             </p>
 
             <div className="grid md:grid-cols-2 gap-6">
@@ -139,8 +140,8 @@ const TrustCentrePage = () => {
               <CardContent className="text-sm text-muted-foreground space-y-2">
                 <p>
                   If you believe you have discovered a security vulnerability
-                  affecting myhealth checkup, please report it privately. Do not
-                  publicly disclose details until we have had a reasonable
+                  affecting YourHealth Checkup, please report it privately. Do
+                  not publicly disclose details until we have had a reasonable
                   opportunity to investigate and remediate.
                 </p>
                 <p>

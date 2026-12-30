@@ -31,7 +31,7 @@ const COPY: Record<SponsoredBadgeVariant, { label: string; tooltip: string }> =
     promoted: {
       label: "Promoted",
       tooltip:
-        "This provider has a commercial relationship with myhealth checkup, but ranking and ordering are not influenced. Shown for transparency under CMA / DMCC 2024 guidance.",
+        "This provider has a commercial relationship with YourHealth Checkup, but ranking and ordering are not influenced. Shown for transparency under CMA / DMCC 2024 guidance.",
     },
     affiliate: {
       label: "Affiliate link",

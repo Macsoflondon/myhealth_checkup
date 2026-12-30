@@ -7,9 +7,9 @@ const ModernSlaveryPage = lazy(() => import("@/pages/ModernSlaveryPage"));
 export const Route = createFileRoute("/modern-slavery")({
   head: () =>
     buildRouteHead({
-      title: "Modern slavery statement | myhealth checkup",
+      title: "Modern slavery statement | YourHealth Checkup",
       description:
-        "MYHEALTHCHECKUP LTD's statement on modern slavery and ethical supply chain practices.",
+        "YOURHEALTH CHECKUP LTD's statement on modern slavery and ethical supply chain practices.",
       path: "/modern-slavery",
     }),
   component: ModernSlaveryPage,

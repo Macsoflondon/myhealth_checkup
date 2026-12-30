@@ -129,7 +129,7 @@ export default function ClientPortal() {
     return (
       <>
         <Helmet>
-          <title>Your account | myhealth checkup</title>
+          <title>Your account | YourHealth Checkup</title>
           <meta
             name="description"
             content="Manage your account and previously stored records"
@@ -186,7 +186,7 @@ export default function ClientPortal() {
   return (
     <>
       <Helmet>
-        <title>Health portal | myhealth checkup</title>
+        <title>Health portal | YourHealth Checkup</title>
         <meta
           name="description"
           content="Access your test results, appointments, and health insights"

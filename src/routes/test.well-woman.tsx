@@ -13,7 +13,7 @@ export const Route = createFileRoute("/test/well-woman")({
   },
   head: () =>
     buildRouteHead({
-      title: "Well woman blood tests compared | myhealth checkup",
+      title: "Well woman blood tests compared | YourHealth Checkup",
       description:
         "Compare well woman health panels from UK providers: biomarkers covered, sample methods, turnaround and prices in GBP.",
       path: "/test/well-woman",

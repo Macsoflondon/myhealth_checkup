@@ -1,4 +1,4 @@
-// Randox sample-type rules — myhealth checkup
+// Randox sample-type rules — YourHealth Checkup
 // 2026-10-26: the old rule was "Venous, unless the words finger-prick appear
 // anywhere on the page". Randox pages carry cross-sell cards for other
 // products, so clinic tests (ECG, Full Cardiac Risk, FH Risk) picked up

@@ -28,7 +28,7 @@ export const SEARCH_COLUMNS = `${CATALOGUE_COLUMNS}, turnaround_days_text`;
 export const SEARCH_TOOL: ClaudeTool = {
   name: "search_tests",
   description:
-    "Searches every test on myhealth checkup by test name, biomarker or health topic. Returns the cheapest tests of each kind, with each price, what it covers and the test's page. match says why a test was found: name (named for the search), includes (lists it among its biomarkers) or topic (lists biomarkers linked to the topic). Search for 'blood test' to see a provider's cheapest tests.",
+    "Searches every test on YourHealth Checkup by test name, biomarker or health topic. Returns the cheapest tests of each kind, with each price, what it covers and the test's page. match says why a test was found: name (named for the search), includes (lists it among its biomarkers) or topic (lists biomarkers linked to the topic). Search for 'blood test' to see a provider's cheapest tests.",
   input_schema: {
     type: "object",
     additionalProperties: false,

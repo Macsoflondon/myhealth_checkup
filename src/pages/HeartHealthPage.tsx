@@ -4,7 +4,7 @@ import { Heart, Shield, TrendingUp } from "lucide-react";
 const HeartHealthPage = () => (
   <DbCategoryPage
     canonicalCategory="heart"
-    seoTitle="Heart health blood tests UK | myhealth checkup"
+    seoTitle="Heart health blood tests UK | YourHealth Checkup"
     seoDescription="Compare cardiovascular tests — cholesterol, lipid profiles and cardiac risk assessment — from trusted UK providers."
     seoKeywords="heart health tests, cholesterol test, lipid profile, cardiac risk assessment, cardiovascular screening"
     canonicalUrl="https://myhealthcheckup.co.uk/tests/heart"

@@ -49,7 +49,7 @@ describe("canonicalUrl", () => {
 
 describe("homepage metadata", () => {
   const head = buildRouteHead({
-    title: "myhealth checkup | Private Blood Tests & Health Checks UK",
+    title: "YourHealth Checkup | Private Blood Tests & Health Checks UK",
     description:
       "Compare private blood tests, health checks and cancer screening from UKAS-accredited labs and CQC-regulated clinics.",
     path: "/",
@@ -149,7 +149,7 @@ describe("test detail metadata", () => {
 describe("metadata uniqueness across routes", () => {
   const heads = [
     buildRouteHead({
-      title: "Home | myhealth checkup",
+      title: "Home | YourHealth Checkup",
       description: "Home page.",
       path: "/",
     }),
