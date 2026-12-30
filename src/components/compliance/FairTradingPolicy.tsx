@@ -49,7 +49,7 @@ const FairTradingPolicy = () => {
               1. Our Commitment
             </CardTitle>
           </CardHeader>
-          <CardContent className="prose prose-sm max-w-none">
+          <CardContent>
             <p>
               At myhealth checkup, we are dedicated to upholding the highest
               standards of transparency, honesty, and fairness in full alignment
@@ -76,7 +76,7 @@ const FairTradingPolicy = () => {
               2. Scope
             </CardTitle>
           </CardHeader>
-          <CardContent className="prose prose-sm max-w-none">
+          <CardContent>
             <p>
               This policy governs: the operation of our comparison platform,
               including how we display, rank, and compare providers; all
@@ -97,7 +97,7 @@ const FairTradingPolicy = () => {
               Regulations 2008 (CPRs)
             </CardTitle>
           </CardHeader>
-          <CardContent className="prose prose-sm max-w-none">
+          <CardContent>
             <p>
               We ensure that all information displayed on our platform is
               accurate, transparent, and not misleading. Mandatory fees,
@@ -117,7 +117,7 @@ const FairTradingPolicy = () => {
               Act 2024 (DMCC)
             </CardTitle>
           </CardHeader>
-          <CardContent className="prose prose-sm max-w-none">
+          <CardContent>
             <p>
               We provide total price transparency, avoid manipulative design
               practices, and ensure fair competition. Our provider data is
@@ -133,7 +133,7 @@ const FairTradingPolicy = () => {
           <CardHeader>
             <CardTitle>5. Consumer Rights and Complaints</CardTitle>
           </CardHeader>
-          <CardContent className="prose prose-sm max-w-none">
+          <CardContent>
             <p>
               Consumers may contact our Compliance Team via{" "}
               <a
@@ -155,7 +155,7 @@ const FairTradingPolicy = () => {
           <CardHeader>
             <CardTitle>6. Ongoing Review</CardTitle>
           </CardHeader>
-          <CardContent className="prose prose-sm max-w-none">
+          <CardContent>
             <p>
               This policy is reviewed annually or whenever legislation or CMA
               guidance changes. We work with legal and regulatory advisers to
@@ -169,7 +169,7 @@ const FairTradingPolicy = () => {
           <CardHeader>
             <CardTitle>7. Contact</CardTitle>
           </CardHeader>
-          <CardContent className="prose prose-sm max-w-none">
+          <CardContent>
             <p>For any queries regarding this policy:</p>
             <ul className="list-none space-y-1 pl-0">
               <li>
