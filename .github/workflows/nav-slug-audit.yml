@@ -1,4 +1,5 @@
-name: Nav + Sitemap Slug Audit
+# Navigation links are checked by the unit tests (see the script header).
+name: Sitemap Slug Audit
 
 on:
   push:
