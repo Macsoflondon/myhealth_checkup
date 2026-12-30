@@ -8,6 +8,7 @@ import {
 } from "@/lib/resolve-test-fields";
 import { describeSampleType } from "@/lib/sampleType";
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
+import Footer from "@/components/layout/Footer";
 import Header from "@/components/layout/Header";
 import { Link, useNavigate } from "@/lib/router-compat";
 import { useEffect, useState } from "react";
@@ -662,7 +663,13 @@ export default function ProviderTestDetailTemplate({
   }
 
   if (!test) {
-    return <NotFoundState providerName={providerConfig.name} />;
+    return (
+      <>
+        <Header />
+        <NotFoundState providerName={providerConfig.name} />
+        <Footer />
+      </>
+    );
   }
 
   // Parse biomarkers from JSON if needed
@@ -1061,6 +1068,11 @@ export default function ProviderTestDetailTemplate({
         categorySlug={resolveCategorySlug(test.category)}
         providerId={providerConfig.id}
       />
+
+      {/* The footer carries the visible medical disclaimer and the legal,
+          complaints and company links. The 765 test pages, which hold the
+          booking link, rendered without it until 30/12/2026. */}
+      <Footer />
     </>
   );
 }
