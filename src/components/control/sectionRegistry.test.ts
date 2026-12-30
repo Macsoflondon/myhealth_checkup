@@ -24,6 +24,16 @@ describe("section registry", () => {
     }
   });
 
+  it("has no Test upload section: only a price sync adds a test", () => {
+    // Until 30/12/2026 it offered tests typed into the code, at typed prices.
+    expect(SECTION_ALIASES["test-upload"]).toBe("scrapers");
+    const typed = import.meta.glob([
+      "/src/lib/admin/test-upload*",
+      "/src/data/{medichecks,londonLaboratory}Tests.ts",
+    ]);
+    expect(Object.keys(typed)).toEqual([]);
+  });
+
   it("opens a page for every section", async () => {
     const source = readFileSync(
       "src/components/control/sectionRegistry.ts",

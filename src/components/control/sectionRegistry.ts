@@ -28,7 +28,6 @@ import {
   LayoutDashboard,
   RefreshCw,
   Map as MapIcon,
-  Upload,
   FlaskConical,
   ListChecks,
   Server,
@@ -167,18 +166,6 @@ export const CONTROL_SECTIONS: ControlSection[] = [
     group: "catalogue",
     usesRange: false,
     component: lazy(() => import("@/pages/AdminTestMapperPage")),
-  },
-  {
-    slug: "test-upload",
-    title: "Test upload",
-    short: "Test upload",
-    description:
-      "Compare the Medichecks and London Medical Laboratory tests written into the code with the live catalogue, and add any that are missing.",
-    icon: Upload,
-    status: "live",
-    group: "catalogue",
-    usesRange: false,
-    component: lazy(() => import("@/pages/AdminTestUploadPage")),
   },
   {
     slug: "biomarker-audit",
@@ -469,6 +456,7 @@ export const CONTROL_SECTIONS: ControlSection[] = [
 export const SECTION_ALIASES: Record<string, string> = {
   analytics: "clicks",
   "data-refresh": "scrapers",
+  "test-upload": "scrapers",
 };
 
 export const getSection = (slug: string) =>
