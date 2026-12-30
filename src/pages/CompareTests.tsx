@@ -1,4 +1,5 @@
 import { TURNAROUND_NOT_STATED } from "@/lib/resolve-test-fields";
+import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import { useState, useCallback, useEffect } from "react";
 import { useSearchParams, useNavigate, Link } from "@/lib/router-compat";
 import { compareResultsPath } from "@/lib/compareUrl";
@@ -325,6 +326,7 @@ const CompareTests = () => {
                 </p>
               ) : (
                 <>
+                  <AffiliateCommissionNote className="mb-4" />
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
                     {displayTests.slice(0, visibleCount).map(renderCard)}
                   </div>

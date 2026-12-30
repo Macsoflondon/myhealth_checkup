@@ -1,4 +1,5 @@
 import { withBrand } from "@/lib/seo/route-head";
+import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import React, { useMemo } from "react";
 import { labelMidSentence, withoutTestsSuffix } from "@/lib/display-label";
 import QuizCTABanner from "@/components/sections/QuizCTABanner";
@@ -246,6 +247,7 @@ const CategoryLandingPage: React.FC = () => {
             {/* Recommended Tests Carousel */}
             {!isLoadingRecommended && recommendedTests.length > 0 && (
               <section className="mb-12">
+                <AffiliateCommissionNote className="mb-4" />
                 <RecommendedTestsCarousel
                   tests={recommendedTests}
                   category={content.slug}

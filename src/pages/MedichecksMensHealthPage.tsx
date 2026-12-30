@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import QuizCTABanner from "@/components/sections/QuizCTABanner";
 import { useQuery } from "@tanstack/react-query";
 import { Helmet } from "react-helmet-async";
@@ -129,6 +130,7 @@ const MedichecksMensHealthPage = () => {
               </div>
             ) : (
               <>
+                <AffiliateCommissionNote className="mb-4" />
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
                   {paginatedTests.map((test) => (
                     <MedichecksTestCard

@@ -1,4 +1,5 @@
 import { useProviderRatings } from "@/hooks/queries/useProviderRatings";
+import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import { useState, useMemo } from "react";
 import { Helmet } from "react-helmet-async";
 import Header from "@/components/layout/Header";
@@ -246,6 +247,10 @@ export function CategoryPageLayout({
                 onSortChange={setSort}
                 resultCount={filtered.length}
               />
+
+              {/* Each card has a Book button, so the page says how we are
+                  paid before the first one. */}
+              <AffiliateCommissionNote className="mb-4" />
 
               {/* Cards grid */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 items-stretch">

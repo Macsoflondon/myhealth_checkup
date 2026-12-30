@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import type { User } from "@supabase/supabase-js";
 import {
   Brain,
@@ -86,6 +87,7 @@ const ResolvedRecommendationList = ({
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <AffiliateCommissionNote className="md:col-span-2" />
       {recs.map((rec, i) => {
         const test = resolved?.[i];
         if (!test) {

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
+import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import { Search, TrendingUp, X } from "lucide-react";
 import { useSearchParams } from "@/lib/router-compat";
 import { Input } from "@/components/ui/input";
@@ -202,6 +203,7 @@ const IntelligentSearch = () => {
             </div>
           </div>
 
+          <AffiliateCommissionNote className="mb-4" />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
             {results.map((row) => (
               <UniversalTestCard key={row.id} test={row} />
