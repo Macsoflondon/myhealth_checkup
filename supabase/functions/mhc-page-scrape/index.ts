@@ -27,7 +27,11 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { sameNameKey } from "../_shared/scrape/listing-rules.ts";
 import { normalisedProductPath } from "../_shared/scrape/product-url.ts";
 import { sitemapBatch } from "../_shared/scrape/sitemap-batch.ts";
-import { decodeEntities, htmlToText } from "../_shared/scrape/html.ts";
+import {
+  decodeEntities,
+  decodeProviderText,
+  htmlToText,
+} from "../_shared/scrape/html.ts";
 import { parseMedicalDiagnosisTestsIncluded } from "../_shared/scrape/biomarkerParsers.ts";
 import { checkMhcSyncSecret } from "../_shared/mhc-auth.ts";
 import { turnaroundColumns } from "../_shared/scrape/parseTurnaround.ts";
@@ -90,10 +94,11 @@ function extractJsonLdDescription(html: string): string | null {
   ];
   let best: string | null = null;
   for (const m of matches) {
-    const val = m[1]
-      .replace(/\\\//g, "/")
-      .replace(/\\n/g, " ")
-      .replace(/\\"/g, '"')
+    // The record can carry character references ("&amp;", "&#8217;"):
+    // stored as written, cards printed them as text.
+    const val = decodeProviderText(
+      m[1].replace(/\\\//g, "/").replace(/\\n/g, " ").replace(/\\"/g, '"'),
+    )
       .replace(/\s+/g, " ")
       .trim();
     if (GENERIC_COMPANY_BOILERPLATE.test(val)) continue;
@@ -115,7 +120,9 @@ function decodeAttr(s: string): string {
 function extractOgDescription(html: string): string | null {
   const m = html.match(/property="og:description"\s+content="([^"]+)"/i);
   if (!m) return null;
-  const val = decodeAttr(m[1])
+  // Medical Diagnosis encodes this tag twice ("&amp;#038;"), which left
+  // "&#038;", "&#47;" and "&#8217;" in 40 stored descriptions.
+  const val = decodeProviderText(m[1])
     .replace(/[ \t]+/g, " ")
     .trim();
   if (val.length < 40 || GENERIC_COMPANY_BOILERPLATE.test(val)) return null;

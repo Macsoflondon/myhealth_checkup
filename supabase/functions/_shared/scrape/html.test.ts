@@ -5,7 +5,12 @@
  *   deno test supabase/functions/_shared/scrape/html.test.ts
  */
 import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { decodeEntities, htmlToText, stripTags } from "./html.ts";
+import {
+  decodeEntities,
+  decodeProviderText,
+  htmlToText,
+  stripTags,
+} from "./html.ts";
 
 Deno.test("decodeEntities decodes named, decimal and hex references", () => {
   assertEquals(
@@ -67,4 +72,22 @@ Deno.test("preserveNewlines turns block elements into line breaks", () => {
 
 Deno.test("stripTags without decoding keeps entities for the caller", () => {
   assertEquals(stripTags("<b>&amp;</b>").trim(), "&amp;");
+});
+
+Deno.test("decodeProviderText reads a provider's twice-encoded words", () => {
+  assertEquals(
+    decodeProviderText(
+      "Vitamins &amp;#038; minerals, liver&amp;#47;kidney, it&amp;#8217;s&nbsp;here",
+    ),
+    "Vitamins & minerals, liver/kidney, it\u2019s here",
+  );
+  assertEquals(decodeProviderText("Iron &amp; ferritin"), "Iron & ferritin");
+  assertEquals(decodeProviderText("Plain words, 5 & 6"), "Plain words, 5 & 6");
+});
+
+Deno.test("decodeProviderText never turns encoded markup into markup", () => {
+  assertEquals(
+    decodeProviderText("&amp;lt;script&amp;gt; and &amp;#60;b&amp;#62;"),
+    "&lt;script&gt; and &#60;b&#62;",
+  );
 });

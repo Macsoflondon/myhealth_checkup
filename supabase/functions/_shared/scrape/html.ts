@@ -64,6 +64,19 @@ export function decodeEntities(input: string): string {
   );
 }
 
+/**
+ * A provider's own words, read from a place that still held character
+ * references (a meta tag, a product record). Some provider pages encode
+ * twice ("&amp;#038;"), so a second pass reads what the first left behind.
+ * That pass leaves references to < and > alone: encoded markup stays text.
+ */
+export function decodeProviderText(input: string): string {
+  return decodeEntities(input).replace(ENTITY, (raw) => {
+    const decoded = decodeEntities(raw);
+    return decoded === "<" || decoded === ">" ? raw : decoded;
+  });
+}
+
 /** Elements whose content is never visible text. */
 const RAW_TEXT_ELEMENTS = new Set([
   "script",
