@@ -40,3 +40,6 @@ supabase/.temp/
 # HTML a stylesheet hash the client build never emitted.
 .output/
 .wrangler/state/
+
+# The sitemap the checks in scripts/ read. The site serves its own.
+.cache/

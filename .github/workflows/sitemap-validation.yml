@@ -7,7 +7,7 @@ on:
       - "src/data/symptomPages.ts"
       - "src/data/goalPages.ts"
       - "src/data/biomarkerGuides.ts"
-      - "public/sitemap.xml"
+      - "src/lib/seo/sitemap.ts"
       - "scripts/generate-sitemap.ts"
       - "scripts/validate-sitemap.mjs"
       - ".github/workflows/sitemap-validation.yml"

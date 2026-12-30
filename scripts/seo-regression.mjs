@@ -22,7 +22,7 @@ const fail = [];
 const warn = [];
 
 // ---- 1. Read sitemap entries ----------------------------------------------
-const sitemap = readFileSync(resolve(ROOT, "public/sitemap.xml"), "utf8");
+const sitemap = readFileSync(resolve(ROOT, ".cache/sitemap.xml"), "utf8");
 const sitemapPaths = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) =>
   m[1].replace(APEX, ""),
 );

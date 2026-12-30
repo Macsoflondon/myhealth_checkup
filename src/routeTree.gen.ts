@@ -55,6 +55,7 @@ import { Route as ReviewsRouteImport } from './routes/reviews'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as SecurityRouteImport } from './routes/security'
 import { Route as SitemapRouteImport } from './routes/sitemap'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SportsPerformanceRouteImport } from './routes/sports-performance'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as TestCategoriesRouteImport } from './routes/test-categories'
@@ -377,6 +378,11 @@ const SecurityRoute = SecurityRouteImport.update({
 const SitemapRoute = SitemapRouteImport.update({
   id: '/sitemap',
   path: '/sitemap',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SportsPerformanceRoute = SportsPerformanceRouteImport.update({
@@ -903,6 +909,7 @@ export interface FileRoutesByFullPath {
   '/search': typeof SearchRoute
   '/security': typeof SecurityRoute
   '/sitemap': typeof SitemapRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/sports-performance': typeof SportsPerformanceRoute
   '/terms': typeof TermsRoute
   '/test-categories': typeof TestCategoriesRoute
@@ -1042,6 +1049,7 @@ export interface FileRoutesByTo {
   '/search': typeof SearchRoute
   '/security': typeof SecurityRoute
   '/sitemap': typeof SitemapRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/sports-performance': typeof SportsPerformanceRoute
   '/terms': typeof TermsRoute
   '/test-categories': typeof TestCategoriesRoute
@@ -1183,6 +1191,7 @@ export interface FileRoutesById {
   '/search': typeof SearchRoute
   '/security': typeof SecurityRoute
   '/sitemap': typeof SitemapRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/sports-performance': typeof SportsPerformanceRoute
   '/terms': typeof TermsRoute
   '/test-categories': typeof TestCategoriesRoute
@@ -1325,6 +1334,7 @@ export interface FileRouteTypes {
     | '/search'
     | '/security'
     | '/sitemap'
+    | '/sitemap.xml'
     | '/sports-performance'
     | '/terms'
     | '/test-categories'
@@ -1464,6 +1474,7 @@ export interface FileRouteTypes {
     | '/search'
     | '/security'
     | '/sitemap'
+    | '/sitemap.xml'
     | '/sports-performance'
     | '/terms'
     | '/test-categories'
@@ -1604,6 +1615,7 @@ export interface FileRouteTypes {
     | '/search'
     | '/security'
     | '/sitemap'
+    | '/sitemap.xml'
     | '/sports-performance'
     | '/terms'
     | '/test-categories'
@@ -1745,6 +1757,7 @@ export interface RootRouteChildren {
   SearchRoute: typeof SearchRoute
   SecurityRoute: typeof SecurityRoute
   SitemapRoute: typeof SitemapRoute
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   SportsPerformanceRoute: typeof SportsPerformanceRoute
   TermsRoute: typeof TermsRoute
   TestCategoriesRoute: typeof TestCategoriesRoute
@@ -2155,6 +2168,13 @@ declare module '@tanstack/react-router' {
       path: '/sitemap'
       fullPath: '/sitemap'
       preLoaderRoute: typeof SitemapRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sports-performance': {
@@ -2872,6 +2892,7 @@ const rootRouteChildren: RootRouteChildren = {
   SearchRoute: SearchRoute,
   SecurityRoute: SecurityRoute,
   SitemapRoute: SitemapRoute,
+  SitemapDotxmlRoute: SitemapDotxmlRoute,
   SportsPerformanceRoute: SportsPerformanceRoute,
   TermsRoute: TermsRoute,
   TestCategoriesRoute: TestCategoriesRoute,

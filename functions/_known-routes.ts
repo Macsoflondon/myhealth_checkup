@@ -28,7 +28,6 @@ export const STATIC_ROUTES: ReadonlySet<string> = new Set([
   "/admin",
   "/admin/login",
   "/admin/recovery",
-  "/typography-showcase",
   "/hidden-gap-detector",
 
   // Discovery / comparison

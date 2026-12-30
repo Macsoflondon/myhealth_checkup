@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   audit:
-    name: Regenerate sitemap and verify category URLs
+    name: Build the sitemap and verify category URLs
     timeout-minutes: 5
     runs-on: ubuntu-latest
     steps:
@@ -56,13 +56,11 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Regenerate sitemap
+      - name: Build the sitemap the checks read
         run: bunx tsx scripts/generate-sitemap.ts
 
-      # The sitemap lists every test a provider sells today, so the fresh copy
-      # differs from the committed one whenever a provider adds or drops a
-      # test. The build writes its own copy. What matters is that every
-      # address in the fresh copy works, which the next steps check.
+      # The site builds /sitemap.xml from the live catalogue on request. This is
+      # the same list, read now, and the next steps check its addresses.
       - name: Check the sitemap lists every public page
         run: node scripts/validate-sitemap.mjs
 

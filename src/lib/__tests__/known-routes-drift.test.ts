@@ -14,6 +14,7 @@ const IGNORED_PREFIXES = [
   "[.]lovable",
   "[.]well-known",
   "llms[.]txt",
+  "sitemap[.]xml",
 ];
 
 const toPath = (file: string): string => {
