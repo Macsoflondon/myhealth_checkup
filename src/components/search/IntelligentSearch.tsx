@@ -34,8 +34,10 @@ const IntelligentSearch = () => {
   const [activeQuery, setActiveQuery] = useState(initialQ);
   const [sortBy, setSortBy] = useState<SortKey>("relevance");
   const activeTestCount = useActiveTestCount();
+  // Rounded down to the ten, or null while the live count is not known.
   const roundedTestCount = useMemo(
-    () => Math.floor(activeTestCount / 10) * 10,
+    () =>
+      activeTestCount === null ? null : Math.floor(activeTestCount / 10) * 10,
     [activeTestCount],
   );
   const providerCount = useMemo(
@@ -107,8 +109,10 @@ const IntelligentSearch = () => {
           Find a health test to compare
         </h2>
         <p className="text-brand-navy">
-          Search across {roundedTestCount}+ tests from {providerCount} UK
-          providers — by name, biomarker, condition or category.
+          Search across{" "}
+          {roundedTestCount === null ? "tests" : `${roundedTestCount}+ tests`}{" "}
+          from {providerCount} UK providers by name, biomarker, condition or
+          category.
         </p>
       </div>
 

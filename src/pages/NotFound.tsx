@@ -76,7 +76,7 @@ const NotFound = () => {
               <Input
                 type="search"
                 inputMode="search"
-                placeholder="Search 200+ tests (e.g. thyroid, vitamin D)"
+                placeholder="Search tests (e.g. thyroid, vitamin D)"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 aria-label="Search health tests"
