@@ -1,0 +1,235 @@
+// The EDGE sync from its entry point, against made-up pages in the shape of
+// the live ones read on 29/12/2026. Needs no network once imports are cached.
+import { assertEquals } from "jsr:@std/assert@1.0.19";
+import { captureHandler } from "../_shared/testing/capture-handler.ts";
+import {
+  fakeDatabase,
+  type FakeRow,
+  SYNC_SECRET,
+  syncRequest,
+  withFakeNetwork,
+} from "../_shared/testing/fake-database.ts";
+
+const handler = await captureHandler(() => import("./index.ts"));
+const ORIGIN = "https://www.sportsbloodtests.co.uk";
+const PROVIDER = "sports-blood-tests";
+const RUNNER = "/blood-tests/runners/runner-male/";
+const REDS = "/blood-tests/hormones/myform-reds/";
+const NEW = "/blood-tests/cyclists/cyclist-new/";
+
+const productPage = (
+  name: string,
+  price: string,
+  time: { beside?: string; list?: string } = {},
+) => `<nav>Build your own from £35</nav><h1>${name}</h1>
+<p>${name}, in the provider's own words.</p><section>
+<p id="p-price-normal">${price} <span>per test</span></p>
+${time.beside ? `<p class="mb-0">${time.beside}</p>` : ""}</section>
+<ul>${time.list ? `<li><i></i>${time.list}, once your blood sample arrives at the lab</li>` : ""}</ul>
+<div class="biomarker-content"><ul><li>Ferritin</li><li>Vitamin D</li></ul></div>
+<div class="biomarker-pill"><span>2</span></div>
+<p class="mb-0">Results in 1 working day</p>`;
+
+const stored = (path: string, extra: FakeRow = {}): FakeRow => ({
+  id: path,
+  provider_id: PROVIDER,
+  provider_test_id: `${PROVIDER}-${path.split("/").at(-2)}`,
+  test_name: path,
+  url: ORIGIN + path,
+  price: 1,
+  is_active: true,
+  data_status: "complete",
+  sample_type: "Finger-prick",
+  turnaround_raw: "Results within 2 working days",
+  turnaround_days_text: "Results within 2 working days",
+  turnaround_days: 2,
+  turnaround_hours: 48,
+  turnaround_unit: "days",
+  turnaround_not_stated: false,
+  ...extra,
+});
+
+async function run(
+  pages: Record<string, string | number>,
+  tests: FakeRow[] = [stored(RUNNER), stored(REDS)],
+  query = `provider=${PROVIDER}`,
+) {
+  const database = fakeDatabase({ provider_tests: tests, scrape_runs: [] });
+  const asked: string[] = [];
+  const index = Object.keys(pages)
+    .filter((path) => typeof pages[path] === "string")
+    .map((path) => `<a href="${path}">Test</a>`)
+    .join("");
+  const response = await withFakeNetwork(
+    database,
+    (request) => {
+      const { pathname } = new URL(request.url);
+      asked.push(pathname);
+      const page = pathname === "/blood-tests/" ? index : pages[pathname];
+      if (typeof page === "number") return new Response("", { status: page });
+      return page === undefined ? null : new Response(page);
+    },
+    () => handler(syncRequest(query)),
+  );
+  return {
+    status: response.status,
+    body: await response.json(),
+    tests: database.tables["provider_tests"] ?? [],
+    runs: database.tables["scrape_runs"] ?? [],
+    writes: database.writes,
+    asked,
+  };
+}
+const time = (row: FakeRow | undefined) => [
+  row?.["turnaround_raw"],
+  row?.["turnaround_days_text"],
+  row?.["turnaround_days"],
+  row?.["turnaround_hours"],
+  row?.["turnaround_unit"],
+  row?.["turnaround_not_stated"],
+];
+
+Deno.test("a run stores each price and the result time stated", async () => {
+  const { status, body, tests, runs } = await run({
+    [RUNNER]: productPage("Male Runners", "£129", {
+      beside: "Results in 2 working days",
+      list: "Results within 2 working days",
+    }),
+    [REDS]: productPage("RED-S", "£1,129.50", {
+      beside: "Results in 3 working days",
+      list: "Results within 3-5 working days",
+    }),
+  });
+  assertEquals(status, 200);
+  assertEquals(body, {
+    ok: true,
+    provider: PROVIDER,
+    tests_seen: 2,
+    tests_new: 0,
+    tests_updated: 2,
+    tests_deactivated: 0,
+    errors: [],
+  });
+  assertEquals(
+    tests.map((row) => [row["price"], row["base_price"], row["is_active"]]),
+    [
+      [129, 129, true],
+      [1129.5, 1129.5, true],
+    ],
+  );
+  assertEquals(time(tests[0]), [
+    "Results within 2 working days",
+    "Results within 2 working days",
+    2,
+    48,
+    "days",
+    false,
+  ]);
+  assertEquals(time(tests[1]), [
+    "Results within 3-5 working days",
+    "Results within 3-5 working days",
+    5,
+    120,
+    "days",
+    false,
+  ]);
+  // Fields the page does not give stay as they are.
+  assertEquals(tests[0]?.["sample_type"], "Finger-prick");
+  assertEquals(
+    [runs[0]?.["scraper_function"], runs[0]?.["status"], runs.length],
+    ["mhc-edge-sync", "success", 1],
+  );
+});
+
+Deno.test(
+  "a page with no result time, or a new test, never empties a stored field",
+  async () => {
+    const { status, body, tests } = await run({
+      [RUNNER]: productPage("Male Runners", "£129"),
+      [REDS]: productPage("RED-S", "£129", {
+        list: "Results in 4 working days",
+      }),
+      [NEW]: productPage("New Cyclist", "£99"),
+    });
+    assertEquals([status, body.tests_new, body.tests_updated], [200, 1, 2]);
+    const [runner, reds, added] = tests;
+    assertEquals(time(runner), time(stored(RUNNER)));
+    assertEquals(runner?.["data_status"], "complete");
+    assertEquals(reds?.["turnaround_days"], 4);
+    assertEquals(reds?.["data_status"], "complete");
+    // Not stated stays not stated: no default, no other card's time.
+    assertEquals(added?.["turnaround_days_text"], undefined);
+    assertEquals(
+      [added?.["provider_test_id"], added?.["data_status"]],
+      [`${PROVIDER}-cyclist-new`, "partial"],
+    );
+  },
+);
+
+Deno.test("only a page that is gone switches a test off", async () => {
+  const pages = { [RUNNER]: productPage("Male Runners", "£129") };
+  for (const [answer, active] of [
+    [404, false],
+    [410, false],
+    [500, true],
+  ] as const) {
+    const { tests, body } = await run({ ...pages, [REDS]: answer });
+    assertEquals(tests[1]?.["is_active"], active);
+    assertEquals(body.tests_deactivated, active ? 0 : 1);
+  }
+});
+
+Deno.test(
+  "a page without its price stops the run with nothing written",
+  async () => {
+    const { status, body, writes, runs } = await run({
+      [RUNNER]: "<h1>Male Runners</h1><p>From £35</p>",
+    });
+    assertEquals([status, body.ok], [502, false]);
+    assertEquals(
+      writes.filter(({ table }) => table === "provider_tests"),
+      [],
+    );
+    assertEquals(runs[0]?.["status"], "error");
+  },
+);
+
+Deno.test("a dry run reads and writes nothing", async () => {
+  const { status, body, writes } = await run(
+    { [RUNNER]: productPage("Male Runners", "£129") },
+    undefined,
+    `provider=${PROVIDER}&dry=1`,
+  );
+  assertEquals(status, 200);
+  assertEquals(body, {
+    dry: true,
+    tests: [{ name: "Male Runners", price: 129, url: ORIGIN + RUNNER }],
+  });
+  assertEquals(writes, []);
+});
+
+Deno.test("only the sync secret header opens it", async () => {
+  const database = fakeDatabase({ provider_tests: [stored(RUNNER)] });
+  let asked = 0;
+  const ask = (request: Request) =>
+    withFakeNetwork(
+      database,
+      () => {
+        asked++;
+        return null;
+      },
+      () => handler(request),
+    );
+  const url = `https://test.local/?provider=${PROVIDER}`;
+  const wrong = [
+    new Request(url),
+    new Request(url, { headers: { "x-mhc-sync-secret": "wrong" } }),
+    new Request(url, { headers: { authorization: `Bearer ${SYNC_SECRET}` } }),
+    new Request(`${url}&secret=${SYNC_SECRET}`, {
+      headers: { "x-mhc-sync-secret": SYNC_SECRET },
+    }),
+  ];
+  for (const request of wrong) assertEquals((await ask(request)).status, 401);
+  assertEquals((await ask(syncRequest("provider=medichecks"))).status, 400);
+  assertEquals([asked, database.writes.length], [0, 0]);
+});

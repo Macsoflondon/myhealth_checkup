@@ -31,6 +31,34 @@ export function edgeLinks(
   ];
 }
 
+const RESULT_TIME =
+  /^results? (?:in|within) (\d+)(?:\s*(?:-|\u2013|to)\s*(\d+))? working days?\b/i;
+
+/**
+ * The result time a product page states, in EDGE's own words, or null. The
+ * page states it in the list of what you get and beside the price. When the
+ * two differ the later one counts, so the site never promises a result sooner
+ * than the provider does. The cards of other products further down carry
+ * their own times and are not read, nor is the shared answer in the FAQs.
+ */
+function edgeResultTime(html: string): string | null {
+  const from = html.search(/id=["']p-price-normal["']/i);
+  if (from < 0) return null;
+  const page = html.slice(from);
+  const priceBlock = page.split(/<\/section/i, 1)[0] ?? "";
+  const stated = [
+    ...[...page.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/gi)],
+    ...[...priceBlock.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)],
+  ].flatMap((element) => {
+    const found = RESULT_TIME.exec(htmlToText(element[1] ?? ""));
+    return found
+      ? [{ text: found[0], latest: Number(found[2] ?? found[1]) }]
+      : [];
+  });
+  const latest = Math.max(...stated.map((time) => time.latest));
+  return stated.find((time) => time.latest === latest)?.text ?? null;
+}
+
 export function parseEdgeProduct(html: string, url: string) {
   const name = htmlToText(
     html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1] ?? "",
@@ -67,6 +95,7 @@ export function parseEdgeProduct(html: string, url: string) {
     description,
     markers,
     biomarkerCount: advertised ? Number(advertised) : null,
+    resultTime: edgeResultTime(html),
   };
 }
 

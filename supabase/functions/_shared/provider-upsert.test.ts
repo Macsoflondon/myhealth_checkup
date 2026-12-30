@@ -376,3 +376,32 @@ Deno.test(
     assertEquals(result.errors.length, 0);
   },
 );
+
+Deno.test(
+  "rows with different columns are never written together",
+  async () => {
+    const fake = makeFakeSupabase();
+    const row = (id: string, extra: Record<string, unknown> = {}) => ({
+      provider_id: "p",
+      provider_test_id: id,
+      test_name: `Test ${id}`,
+      ...extra,
+    });
+    const result = await upsertProviderTests(
+      fake as unknown as SupabaseLike,
+      "p",
+      [
+        row("a", { turnaround_days: 2 }),
+        row("b"),
+        row("c", { turnaround_days: 5 }),
+        row("d", { data_status: "partial" }),
+      ],
+      "p-",
+    );
+    assertEquals(result.upsertedCount, 4);
+    assertEquals(
+      fake._upsertCalls.map((rows) => rows.map((r) => r.provider_test_id)),
+      [["a", "c"], ["b"], ["d"]],
+    );
+  },
+);

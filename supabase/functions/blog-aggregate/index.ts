@@ -16,7 +16,10 @@
 // for posts not already stored with an image and summary, and the backfill pass
 // is limited to recent posts, so a run no longer re-reads hundreds of pages and
 // meets Shopify rate limits.
-import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
+import {
+  createClient,
+  type SupabaseClient,
+} from "https://esm.sh/@supabase/supabase-js@2";
 import {
   BLOG_SOURCES,
   categoriseArticle,
@@ -30,8 +33,7 @@ import {
 import { repairStoredEntities } from "../_shared/blog/entity-repair.ts";
 
 declare const EdgeRuntime:
-  | { waitUntil(promise: Promise<unknown>): void }
-  | undefined;
+  { waitUntil(promise: Promise<unknown>): void } | undefined;
 
 const USER_AGENT =
   "Mozilla/5.0 (compatible; myhealthcheckup-aggregator/1.0; +https://myhealthcheckup.co.uk)";
@@ -517,9 +519,9 @@ async function backfillStoredPosts(
 
   if (error || !data || data.length === 0) return 0;
 
-  const posts = (data as Array<Omit<AggregatedPost, "excerpt"> & { excerpt: string | null }>).map(
-    (row) => ({ ...row, excerpt: row.excerpt ?? "" }),
-  );
+  const posts = (
+    data as Array<Omit<AggregatedPost, "excerpt"> & { excerpt: string | null }>
+  ).map((row) => ({ ...row, excerpt: row.excerpt ?? "" }));
   await enrichFromArticlePages(posts);
 
   const improved = posts.filter(
@@ -550,7 +552,10 @@ async function mergeStoredDetails(
   supabase: SupabaseClient,
   posts: AggregatedPost[],
 ): Promise<AggregatedPost[]> {
-  const stored = new Map<string, { image_url: string | null; excerpt: string | null; published_at: string }>();
+  const stored = new Map<
+    string,
+    { image_url: string | null; excerpt: string | null; published_at: string }
+  >();
   for (let i = 0; i < posts.length; i += 100) {
     const urls = posts.slice(i, i + 100).map((post) => post.url);
     const { data, error } = await supabase
@@ -558,7 +563,12 @@ async function mergeStoredDetails(
       .select("url, image_url, excerpt, published_at")
       .in("url", urls);
     if (error) throw new Error(error.message);
-    for (const row of (data ?? []) as Array<{ url: string; image_url: string | null; excerpt: string | null; published_at: string }>) {
+    for (const row of (data ?? []) as Array<{
+      url: string;
+      image_url: string | null;
+      excerpt: string | null;
+      published_at: string;
+    }>) {
       stored.set(row.url, row);
     }
   }
@@ -568,7 +578,10 @@ async function mergeStoredDetails(
     const row = stored.get(post.url);
     if (row) {
       if (!post.image_url && row.image_url) post.image_url = row.image_url;
-      if (post.excerpt.length < 60 && (row.excerpt ?? "").length > post.excerpt.length) {
+      if (
+        post.excerpt.length < 60 &&
+        (row.excerpt ?? "").length > post.excerpt.length
+      ) {
         post.excerpt = row.excerpt ?? post.excerpt;
       }
     }
@@ -678,7 +691,9 @@ Deno.serve(async (req) => {
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!supabaseUrl || !serviceKey) {
-    console.error("blog-aggregate: SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY not set");
+    console.error(
+      "blog-aggregate: SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY not set",
+    );
     return json({ error: "Server misconfigured" }, 500);
   }
 

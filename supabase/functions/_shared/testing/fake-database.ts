@@ -111,6 +111,21 @@ export function fakeDatabase(
         for (const body of bodies) {
           database.writes.push({ table, method: "POST", body, ids: [] });
           if (options.accept && !options.accept(table, body)) continue;
+          // An upsert sets every column the request names, and to null where
+          // this row does not state it, as the real endpoint does.
+          const keys = url.searchParams.get("on_conflict")?.split(",");
+          const held = keys
+            ? rows.find((row) => keys.every((key) => row[key] === body[key]))
+            : undefined;
+          if (held) {
+            const named = url.searchParams.get("columns")?.split(",");
+            for (const column of named ?? Object.keys(body)) {
+              const name = column.replace(/^"|"$/g, "");
+              held[name] = body[name] ?? null;
+            }
+            added.push(held);
+            continue;
+          }
           created++;
           const row = {
             id: `00000000-0000-4000-8000-${String(created).padStart(12, "0")}`,

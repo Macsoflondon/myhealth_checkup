@@ -6,15 +6,15 @@
 // runner addresses. Supabase edge functions are accepted. The logic follows
 // scripts/edge-price-sync.ts: discover products from /blood-tests/, parse each
 // page with the shared EDGE parser (a Deno copy of src/lib/edge-source.ts),
-// upsert through _shared/provider-upsert.ts, and deactivate a listing only
+// store the result time it states, upsert through _shared/provider-upsert.ts,
+// and deactivate a listing only
 // when the whole catalogue was read and written and its own page answers 404
 // or 410. Each run is logged to scrape_runs as "mhc-edge-sync".
 //
 // Auth: the x-mhc-sync-secret header, checked by _shared/mhc-auth.ts against
 // Vault mhc_sync_secret. Called by pg_cron job mhc-edge and by the admin
-// manual price sync. Deployed through the Supabase deploy tool, because
-// Lovable does not create new edge functions in this project. A reference
-// copy lives in docs/edge-functions-outside-repo/mhc-edge-sync/.
+// manual price sync. Until 30/12/2026 it was deployed by hand from outside the
+// repository.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { checkMhcSyncSecret } from "../_shared/mhc-auth.ts";
 import { getErrorMessage } from "../_shared/errors.ts";
@@ -28,6 +28,7 @@ import {
   edgeLinks,
   parseEdgeProduct,
 } from "../_shared/scrape/edge-source.ts";
+import { turnaroundColumns } from "../_shared/scrape/parseTurnaround.ts";
 
 const PROVIDER_ID = "sports-blood-tests";
 const USER_AGENT =
@@ -50,6 +51,21 @@ const json = (body: unknown, status = 200) =>
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/**
+ * The result time columns for the phrase a page states. A page that states
+ * none adds no column, so the stored time stays.
+ */
+const resultTimeColumns = (stated: string | null) => {
+  const columns = turnaroundColumns(stated);
+  return stated && columns
+    ? {
+        ...columns,
+        turnaround_days_text: stated,
+        turnaround_not_stated: false,
+      }
+    : {};
+};
+
 const productPath = (url: string): string | null => {
   try {
     const u = new URL(url);
@@ -66,7 +82,8 @@ Deno.serve(async (req: Request) => {
   const url = new URL(req.url);
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!supabaseUrl || !serviceKey) return json({ error: "Not configured" }, 503);
+  if (!supabaseUrl || !serviceKey)
+    return json({ error: "Not configured" }, 503);
   const supabase = createClient(supabaseUrl, serviceKey, {
     auth: { persistSession: false },
   });
@@ -113,18 +130,27 @@ Deno.serve(async (req: Request) => {
       .eq("provider_id", PROVIDER_ID);
     if (error) throw new Error("Cannot read EDGE catalogue");
     const stored = (existing ?? []) as ExistingRow[];
-    if (!stored.length) throw new Error("EDGE catalogue is empty; refresh not activated");
+    if (!stored.length)
+      throw new Error("EDGE catalogue is empty; refresh not activated");
 
-    const urls = edgeLinks(await fetchPage(`${EDGE_ORIGIN}/blood-tests/`), "blood-tests");
+    const urls = edgeLinks(
+      await fetchPage(`${EDGE_ORIGIN}/blood-tests/`),
+      "blood-tests",
+    );
     if (!urls.length || urls.length > 100) {
-      throw new Error("Invalid EDGE product discovery; keeping last good catalogue");
+      throw new Error(
+        "Invalid EDGE product discovery; keeping last good catalogue",
+      );
     }
     for (const sourceUrl of urls) {
       const product = parseEdgeProduct(await fetchPage(sourceUrl), sourceUrl);
       const match = stored.find(
         (row) => row.url && productPath(row.url) === productPath(sourceUrl),
       );
-      const slug = new URL(sourceUrl).pathname.split("/").filter(Boolean).at(-1);
+      const slug = new URL(sourceUrl).pathname
+        .split("/")
+        .filter(Boolean)
+        .at(-1);
       if (!slug) throw new Error("Missing stable EDGE product slug");
       if (!match) testsNew++;
       rows.push({
@@ -151,6 +177,7 @@ Deno.serve(async (req: Request) => {
         ...(product.biomarkerCount !== null
           ? { biomarker_count: product.biomarkerCount }
           : {}),
+        ...resultTimeColumns(product.resultTime),
         canonical_category: sourceUrl.includes("/hormones/")
           ? "hormones"
           : "sports-performance",
@@ -162,7 +189,11 @@ Deno.serve(async (req: Request) => {
     if (dry) {
       return json({
         dry: true,
-        tests: rows.map((r) => ({ name: r.test_name, price: r.price, url: r.url })),
+        tests: rows.map((r) => ({
+          name: r.test_name,
+          price: r.price,
+          url: r.url,
+        })),
       });
     }
 
@@ -180,7 +211,12 @@ Deno.serve(async (req: Request) => {
     if (!errors.length) {
       const sourceIds = new Set(rows.map((r) => r.provider_test_id));
       for (const row of stored) {
-        if (!row.is_active || !row.provider_test_id || sourceIds.has(row.provider_test_id)) continue;
+        if (
+          !row.is_active ||
+          !row.provider_test_id ||
+          sourceIds.has(row.provider_test_id)
+        )
+          continue;
         if (!row.url || !productPath(row.url)) continue;
         await sleep(PAGE_PAUSE_MS);
         const res = await fetch(row.url, {
@@ -194,7 +230,8 @@ Deno.serve(async (req: Request) => {
           .update({ is_active: false })
           .eq("provider_id", PROVIDER_ID)
           .eq("provider_test_id", row.provider_test_id);
-        if (deactivateError) errors.push("Could not deactivate removed EDGE test");
+        if (deactivateError)
+          errors.push("Could not deactivate removed EDGE test");
         else testsDeactivated++;
       }
     }
@@ -216,7 +253,8 @@ Deno.serve(async (req: Request) => {
     tests_deactivated: testsDeactivated,
     errors: errors.map((message) => ({ message })),
   });
-  if (logError) console.error("[mhc-edge-sync] run log failed", logError.message);
+  if (logError)
+    console.error("[mhc-edge-sync] run log failed", logError.message);
 
   return json(
     {

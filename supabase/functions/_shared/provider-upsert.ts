@@ -170,8 +170,21 @@ export async function upsertProviderTests(
     return false;
   }
 
-  for (let i = 0; i < finalRows.length; i += chunkSize) {
-    const chunk = finalRows.slice(i, i + chunkSize);
+  // One write sends one list of columns, and a row that lacks one of them has
+  // it set to null. Rows therefore share a write only with rows that carry the
+  // same columns, so a value a page did not state this time keeps its stored one.
+  const byColumns = new Map<string, ProviderTestRow[]>();
+  for (const row of finalRows) {
+    const columns = Object.keys(row).sort().join(",");
+    byColumns.set(columns, [...(byColumns.get(columns) ?? []), row]);
+  }
+  const chunks = [...byColumns.values()].flatMap((group) =>
+    Array.from({ length: Math.ceil(group.length / chunkSize) }, (_, at) =>
+      group.slice(at * chunkSize, (at + 1) * chunkSize),
+    ),
+  );
+
+  for (const [i, chunk] of chunks.entries()) {
     const { error } = await supabase
       .from("provider_tests")
       .upsert(chunk, { onConflict: "provider_id,provider_test_id" });
@@ -181,7 +194,7 @@ export async function upsertProviderTests(
     }
     // Chunk failed — retry row-by-row so we save what we can.
     console.warn(
-      `[provider-upsert] chunk ${i}-${i + chunk.length} failed (${getErrorMessage(error)}), falling back to per-row upsert`,
+      `[provider-upsert] chunk ${i + 1} of ${chunks.length} failed (${getErrorMessage(error)}), falling back to per-row upsert`,
     );
     for (const row of chunk) {
       if (await upsertOne(row)) upsertedCount += 1;
