@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "@/lib/router-compat";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -40,7 +39,6 @@ export const AdminMFAGuard = ({
   isLoading,
   onMFAComplete,
 }: AdminMFAGuardProps) => {
-  const { user } = useAuth();
   const navigate = useNavigate();
   const [setupStep, setSetupStep] = useState<"initial" | "qr" | "verify">(
     "initial",
@@ -263,7 +261,9 @@ export const AdminMFAGuard = ({
                     Scan this QR code with your authenticator app:
                   </p>
                   <div className="flex justify-center">
-                    <img width={192} height={192}
+                    <img
+                      width={192}
+                      height={192}
                       src={qrCode}
                       alt="MFA QR Code"
                       className="w-48 h-48 border rounded-lg"

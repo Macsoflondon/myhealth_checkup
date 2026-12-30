@@ -388,7 +388,7 @@ Deno.serve(
     if (provider !== LOLA) {
       const store = provider === CLINILABS ? STORES[CLINILABS] : undefined;
       if (!store) return json({ error: `unknown provider '${provider}'` }, 400);
-      const { body } = await runStoreSync({
+      const { body, httpStatus } = await runStoreSync({
         db: supabase,
         providerId: provider,
         store,
@@ -397,7 +397,7 @@ Deno.serve(
         page: null,
         dry,
       });
-      return json(body);
+      return json(body, httpStatus);
     }
 
     // Lola has no feed. ?dry=1 reads the pages and writes nothing.

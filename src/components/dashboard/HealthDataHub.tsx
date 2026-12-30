@@ -67,13 +67,11 @@ export const HealthDataHub = () => {
   const favoriteDrag = useDraggable({
     items: favorites,
     onReorder: reorderFavorites,
-    getId: (fav) => fav.id,
   });
 
   const orderDrag = useDraggable({
     items: orders,
     onReorder: reorderOrders,
-    getId: (order) => order.id,
   });
 
   const handleUploadComplete = () => {

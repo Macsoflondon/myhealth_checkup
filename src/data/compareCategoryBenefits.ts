@@ -6,7 +6,6 @@ import {
   Shield,
   FlaskConical,
   Droplet,
-  Brain,
   TrendingUp,
   Sparkles,
   Scale,
@@ -20,10 +19,14 @@ import {
   Flame,
   LucideIcon,
 } from "lucide-react";
-import { capitaliseFirst, labelMidSentence, withoutTestsSuffix } from "@/lib/display-label";
+import {
+  capitaliseFirst,
+  labelMidSentence,
+  withoutTestsSuffix,
+} from "@/lib/display-label";
 import { getCategoryDisplayName } from "@/utils/categoryTaglines";
 
-export interface CompareBenefit {
+interface CompareBenefit {
   icon: LucideIcon;
   title: string;
   description: string;

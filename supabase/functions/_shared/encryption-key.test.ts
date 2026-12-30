@@ -34,16 +34,22 @@ Deno.test("a VITE_ prefixed name is never read", async () => {
   assertEquals(names, ["ENCRYPTION_KEY"]);
 });
 
-Deno.test("no key anywhere, or a failing Vault call, resolves to null", async () => {
-  assertEquals(
-    await resolveEncryptionKey({ env: () => undefined, vault: () => Promise.resolve(null) }),
-    null,
-  );
-  assertEquals(
-    await resolveEncryptionKey({
-      env: () => undefined,
-      vault: () => Promise.reject(new Error("refused")),
-    }),
-    null,
-  );
-});
+Deno.test(
+  "no key anywhere, or a failing Vault call, resolves to null",
+  async () => {
+    assertEquals(
+      await resolveEncryptionKey({
+        env: () => undefined,
+        vault: () => Promise.resolve(null),
+      }),
+      null,
+    );
+    assertEquals(
+      await resolveEncryptionKey({
+        env: () => undefined,
+        vault: () => Promise.reject(new Error("refused")),
+      }),
+      null,
+    );
+  },
+);

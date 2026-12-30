@@ -11,7 +11,7 @@
  * before a provider is wired up. Never throws.
  */
 
-export type AnalyticsProps = Record<
+type AnalyticsProps = Record<
   string,
   string | number | boolean | null | undefined
 >;
@@ -29,7 +29,7 @@ import { isTrackingFreePath } from "@/lib/security-headers";
 
 const isBrowser = typeof window !== "undefined";
 
-export function trackEvent(event: string, props: AnalyticsProps = {}): void {
+function trackEvent(event: string, props: AnalyticsProps = {}): void {
   if (!isBrowser) return;
   // Account and admin pages never send analytics events.
   if (isTrackingFreePath(window.location.pathname)) return;
@@ -60,13 +60,6 @@ export function trackEvent(event: string, props: AnalyticsProps = {}): void {
 
 /** Convenience helpers for the events the kit-tile measurement plan uses. */
 export const analytics = {
-  kitTileClick: (props: {
-    tile_id: string;
-    tile_label: string;
-    destination: string;
-    surface: "goodbody_bento" | "accredited_providers_bar" | string;
-  }) => trackEvent("kit_tile_click", props),
-
   testPageView: (props: {
     path: string;
     test_slug?: string;

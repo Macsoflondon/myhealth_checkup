@@ -43,7 +43,7 @@ export async function fetchCronOverview(): Promise<CronJobOverview[]> {
   }));
 }
 
-export interface WebVitalRow {
+interface WebVitalRow {
   metric: string;
   route: string;
   samples: number;
@@ -61,7 +61,7 @@ const isObject = (value: unknown): value is Json =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 
 /** Flattens mcp_web_vitals_summary() into one row per route and metric. */
-export function flattenWebVitals(summary: unknown): WebVitalsSummary {
+function flattenWebVitals(summary: unknown): WebVitalsSummary {
   if (!isObject(summary)) return { totalSamples: 0, rows: [] };
   const rows: WebVitalRow[] = [];
   const routes = Array.isArray(summary["by_route"]) ? summary["by_route"] : [];

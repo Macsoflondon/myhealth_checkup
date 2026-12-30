@@ -1,0 +1,91 @@
+name: Static checks
+
+# Type errors and lint errors used to reach main unseen: no workflow ran either
+# check (found 30/12/2026, when `npm run lint` had 2,009 errors on main).
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  types-and-lint:
+    name: tsc + eslint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: "20" }
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: "1.4.4" }
+      - run: bun install --frozen-lockfile
+      - name: Type check
+        run: npx tsc --noEmit -p tsconfig.json
+      # Formatting is left out of the gate on purpose: Lovable commits straight
+      # to main without running Prettier, and layout is not a defect. Every
+      # other rule must pass. `npm run lint` still reports formatting locally.
+      - name: Lint (rules, not layout)
+        run: npx eslint . --rule 'prettier/prettier:off' --quiet
+
+  edge-function-tests:
+    name: deno test (edge functions)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: denoland/setup-deno@v2
+        with: { deno-version: "2.9.10" }
+      # Tests that call the deployed functions are ignored here: they run only
+      # with MHC_LIVE_FUNCTION_TESTS=1 (supabase/functions/_shared/testing/live-test.ts).
+      - name: Edge function unit tests
+        working-directory: supabase/functions
+        run: deno test --no-lock --allow-env --allow-net --allow-read --allow-sys --allow-import .
+
+  # The database functions behind Crux Control's figures, the price sync
+  # queue, the health alerts and the access rules each have a scenario suite.
+  # Until 30/12/2026 they ran only when someone ran them by hand.
+  database-scenarios:
+    name: SQL scenario suites
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v7
+      # Each suite builds and drops its own throwaway database on the service
+      # above. None of them reaches a real Supabase project.
+      - name: Run every suite
+        run: |
+          set -uo pipefail
+          failed=""
+          for suite in access-rules account-access ai-os categories \
+            collection-routes control-figures cron-overview edge-result-times \
+            feed-list price-sync security-scan sync-secret system-health; do
+            echo "::group::${suite}"
+            if bash "scripts/sql-tests/run-${suite}.sh"; then
+              echo "::endgroup::"
+            else
+              echo "::endgroup::"
+              echo "::error::The ${suite} suite failed."
+              failed="${failed} ${suite}"
+            fi
+          done
+          if [ -n "${failed}" ]; then
+            echo "Failed:${failed}"
+            exit 1
+          fi

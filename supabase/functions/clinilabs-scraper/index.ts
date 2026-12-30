@@ -117,7 +117,7 @@ async function fetchProductBiomarkers(
 function extractTurnaroundText(text: string): string | null {
   const patterns: RegExp[] = [
     /results?\s+(?:in|within|typically\s+in)\s+((?:up\s+to\s+)?\d+\s*(?:-|to|–)?\s*\d*\s*(?:working\s+)?(?:day|hour)s?)\b/i,
-    /turnaround(?:\s+time)?[:\-]?\s*((?:up\s+to\s+)?\d+\s*(?:-|to|–)?\s*\d*\s*(?:working\s+)?(?:day|hour)s?)\b/i,
+    /turnaround(?:\s+time)?[:-]?\s*((?:up\s+to\s+)?\d+\s*(?:-|to|–)?\s*\d*\s*(?:working\s+)?(?:day|hour)s?)\b/i,
     /(\d+\s*(?:-|to|–)\s*\d+\s*(?:working\s+)?(?:day|hour)s?)\b/i,
     /\b(\d+\s+working\s+days?)\b/i,
     /\b(\d+\s+(?:business\s+)?days?)\b(?=[^a-z]|$)/i,
@@ -218,7 +218,10 @@ Deno.serve(async (req) => {
         p.title,
       );
       if (countDecision.mismatch) {
-        counters.errors.push({ test: p.title, message: countDecision.mismatch });
+        counters.errors.push({
+          test: p.title,
+          message: countDecision.mismatch,
+        });
       }
       // With no list, never store a stated number on its own.
       const biomarkerCount = biomarkersList ? countDecision.count : null;

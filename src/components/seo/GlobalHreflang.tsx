@@ -22,5 +22,3 @@ export const GlobalHreflang = () => {
     </Helmet>
   );
 };
-
-export default GlobalHreflang;

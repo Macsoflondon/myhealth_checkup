@@ -57,7 +57,9 @@ export function testIncludesBiomarker(
     ...biomarker.name.toLowerCase().split(" "),
   ];
 
-  return searchTerms.some((term) => biomarkersList.some((b) => b.includes(term)));
+  return searchTerms.some((term) =>
+    biomarkersList.some((b) => b.includes(term)),
+  );
 }
 
 export function CancerBiomarkerGroup({

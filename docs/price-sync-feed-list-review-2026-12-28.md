@@ -3,11 +3,11 @@
 **Status: approved 28/12/2026 with the owner's corrections.** Committed as migration `20261228103300`. The
 Supabase GitHub integration applies it, and the live check follows separately.
 
-| File | Purpose |
-| --- | --- |
-| `supabase/migrations/20261228103300_price_sync_one_feed_page_list.sql` | The migration |
-| `docs/price-sync-feed-list-review-2026-12-28.sql` | The same SQL, kept as the reviewed text |
-| `scripts/sql-tests/run-feed-list.sh`, `feed-list.test.sql` | Throwaway-database test |
+| File                                                                   | Purpose                                 |
+| ---------------------------------------------------------------------- | --------------------------------------- |
+| `supabase/migrations/20261228103300_price_sync_one_feed_page_list.sql` | The migration                           |
+| `docs/price-sync-feed-list-review-2026-12-28.sql`                      | The same SQL, kept as the reviewed text |
+| `scripts/sql-tests/run-feed-list.sh`, `feed-list.test.sql`             | Throwaway-database test                 |
 
 ## Fault
 
@@ -43,12 +43,12 @@ Owners, grants, the cron job and the eight scheduled requests are unchanged.
 
 `md5(prosrc)` in `pg_proc`, checked on the throwaway database:
 
-| Function | md5 |
-| --- | --- |
-| `admin_request_price_sync` | `79aabec8118a1f4018cbbf9943bb4cef` |
-| `mhc_price_sync_jobs` | `9784a35fa27c45df19c47926fcf26696` |
+| Function                     | md5                                |
+| ---------------------------- | ---------------------------------- |
+| `admin_request_price_sync`   | `79aabec8118a1f4018cbbf9943bb4cef` |
+| `mhc_price_sync_jobs`        | `9784a35fa27c45df19c47926fcf26696` |
 | `mhc_prefetch_shopify_feeds` | `18e0515389c6f838e71aee2b7474d3de` |
-| `mhc_shopify_feed_urls` | `5e2a5730a28053f54920dd3be44ff022` |
+| `mhc_shopify_feed_urls`      | `5e2a5730a28053f54920dd3be44ff022` |
 
 ## Live check, after the integration has run
 

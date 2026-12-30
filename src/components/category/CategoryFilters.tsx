@@ -1,24 +1,14 @@
 interface CategoryFiltersProps {
-  filters: string[];
-  activeFilter: string;
-  onFilterChange: (filter: string) => void;
   sort: string;
   onSortChange: (sort: string) => void;
   resultCount: number;
-  searchTerm?: string;
-  /** Optional per-filter accent colors (hex). Falls back to turquoise. */
-  filterColors?: Record<string, string>;
 }
 
+/** The count of tests on the page and the order to show them in. */
 export function CategoryFilters({
-  filters,
-  activeFilter,
-  onFilterChange,
   sort,
   onSortChange,
   resultCount,
-  searchTerm,
-  filterColors = {},
 }: CategoryFiltersProps) {
   return (
     <div className="mb-5">
@@ -26,12 +16,6 @@ export function CategoryFilters({
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="min-w-0 text-xs font-semibold text-brand-turquoise-text">
           {resultCount} test{resultCount !== 1 ? "s" : ""} found
-          {searchTerm && (
-            <span>
-              {" "}
-              for "<strong>{searchTerm}</strong>"
-            </span>
-          )}
         </div>
 
         <select

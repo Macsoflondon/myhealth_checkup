@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { queryStub } from "@/test/query-stub";
@@ -210,6 +210,17 @@ describe("Incidents", () => {
     const before = q.queries.filter((x) => x.table === "soc_incidents").length;
     await act(async () => {
       fireEvent.click(button);
+    });
+    // The first press asks. Nothing is written yet.
+    expect(
+      q.callsOn("soc_incidents").filter(([method]) => method === "update"),
+    ).toHaveLength(0);
+    await act(async () => {
+      fireEvent.click(
+        within(screen.getByRole("alertdialog")).getByRole("button", {
+          name: "Acknowledge",
+        }),
+      );
     });
     const updates = q
       .callsOn("soc_incidents")

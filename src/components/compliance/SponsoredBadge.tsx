@@ -8,7 +8,7 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
-export type SponsoredBadgeVariant =
+type SponsoredBadgeVariant =
   | "sponsored" // paid placement, ranking influenced
   | "promoted" // commercial promotion, ranking NOT influenced
   | "affiliate"; // affiliate link present, no ranking influence

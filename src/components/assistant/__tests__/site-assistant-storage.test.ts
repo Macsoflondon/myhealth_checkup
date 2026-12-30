@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { UIMessage } from "ai";
-import { STORAGE_KEY, clearMessages, saveMessages } from "../site-assistant-panel";
+import {
+  STORAGE_KEY,
+  clearMessages,
+  saveMessages,
+} from "../site-assistant-panel";
 
 const messages: UIMessage[] = [
   { id: "1", role: "user", parts: [{ type: "text", text: "Hello" }] },
@@ -14,7 +18,9 @@ describe("assistant chat storage", () => {
 
   it("saveMessages writes the history to localStorage", () => {
     saveMessages(messages);
-    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "[]")).toEqual(messages);
+    expect(
+      JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "[]"),
+    ).toEqual(messages);
   });
 
   it("clearMessages removes the key", () => {

@@ -25,6 +25,7 @@ import {
   sectionsWithoutRule,
   testCount,
 } from "@/lib/admin/category-review";
+import { ConfirmButton } from "@/components/control/confirm-button";
 import { CategorySelect } from "./CategorySelect";
 
 const RULES_KEY = ["category-rules"];
@@ -41,6 +42,10 @@ interface RuleRowProps {
   confirmable?: boolean;
   onSave: (category: string) => void;
 }
+
+/** The page's name as cards show it, or the stored value when no page has it. */
+const pageName = (pages: CategoryPage[], slug: string): string =>
+  pages.find((page) => page.slug === slug)?.label ?? (slug || "no page");
 
 function RuleRow({
   provider,
@@ -69,13 +74,32 @@ function RuleRow({
           disabled={busy}
           label={`Page for ${getProviderName(provider)} section ${section}`}
         />
-        <Button
+        <ConfirmButton
           size="sm"
-          disabled={busy || !value || (value === current && !confirmable)}
-          onClick={() => onSave(value)}
+          title={`Save this rule for ${getProviderName(provider)}?`}
+          description={
+            value === current ? (
+              <p>
+                Section <code className="break-all">{section}</code> stays on{" "}
+                {pageName(pages, value)}. The review flag is cleared.
+              </p>
+            ) : (
+              <p>
+                Every {getProviderName(provider)} test in section{" "}
+                <code className="break-all">{section}</code> moves from{" "}
+                {pageName(pages, current)} to {pageName(pages, value)} on the
+                public site at once. A test with its own confirmed page stays
+                where it is.
+              </p>
+            )
+          }
+          confirmLabel="Save the rule"
+          pending={busy}
+          disabled={!value || (value === current && !confirmable)}
+          onConfirm={() => onSave(value)}
         >
           Save rule
-        </Button>
+        </ConfirmButton>
       </div>
     </li>
   );

@@ -1,14 +1,13 @@
 import { TURNAROUND_NOT_STATED } from "@/lib/resolve-test-fields";
-import React, { useState, useCallback, useEffect, useMemo } from "react";
+import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
+import { useState, useCallback, useEffect } from "react";
 import { useSearchParams, useNavigate, Link } from "@/lib/router-compat";
 import { compareResultsPath } from "@/lib/compareUrl";
-import { compareStore, useCompareItems } from "@/stores/compareStore";
+import { useCompareItems } from "@/stores/compareStore";
 import MainLayout from "@/layouts/MainLayout";
 
 import { UnifiedTestCard } from "@/components/cards/UnifiedTestCard";
-import ComparisonSectionHeading from "@/components/sections/ComparisonSectionHeading";
 import type { CompareTestData } from "@/services/CompareService";
-import { Button } from "@/components/ui/button";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import {
   useCompareTestsData,
@@ -91,18 +90,6 @@ const CompareTests = () => {
       setFilters((prev) => ({ ...prev, selectedCategory: next }));
     }
   }, [urlCategory, queryCategory, filters.selectedCategory]);
-
-  const handleToggleSelect = useCallback((test: CompareTestData) => {
-    compareStore.toggle(test);
-  }, []);
-
-  const handleRemoveTest = useCallback((testId: string) => {
-    compareStore.remove(testId);
-  }, []);
-
-  const handleClearAll = useCallback(() => {
-    compareStore.clear();
-  }, []);
 
   useEffect(() => {
     if (searchParams.get("openCompare") === "1") {
@@ -315,8 +302,12 @@ const CompareTests = () => {
 
               {searchFellBack && (
                 <p className="text-sm text-[#081129]/70 mb-6">
-                  No tests matched &ldquo;{filters.searchQuery.trim()}&rdquo;.
-                  Showing all tests instead.
+                  No tests matched &ldquo;
+                  {/* The visitor's own words: never sent for translation. */}
+                  <span data-no-translate="true">
+                    {filters.searchQuery.trim()}
+                  </span>
+                  &rdquo;. Showing all tests instead.
                 </p>
               )}
 
@@ -335,6 +326,7 @@ const CompareTests = () => {
                 </p>
               ) : (
                 <>
+                  <AffiliateCommissionNote className="mb-4" />
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
                     {displayTests.slice(0, visibleCount).map(renderCard)}
                   </div>

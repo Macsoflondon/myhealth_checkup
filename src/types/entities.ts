@@ -4,16 +4,7 @@
  */
 import type { RouteOffer } from "@/lib/collection-routes";
 
-export interface Provider {
-  id: string;
-  name: string;
-  logo: string;
-  website?: string;
-  description?: string;
-  accreditations?: string[];
-}
-
-export interface Test {
+interface Test {
   id: string;
   name: string;
   provider: string;
@@ -23,7 +14,7 @@ export interface Test {
   available: boolean;
 }
 
-export interface TestFeatures {
+interface TestFeatures {
   turnaround: string;
   collection: string;
   bioMarkers?: string;
@@ -89,46 +80,4 @@ export interface CompareTestData extends Test {
   image_url?: string | null;
   /** True when image_url is an on-brand generic stock photo, not a provider product photo. */
   image_is_stock?: boolean | null;
-}
-
-export interface UserProfile {
-  id: string;
-  user_id: string;
-  first_name?: string;
-  last_name?: string;
-  email?: string;
-  phone_number?: string;
-  date_of_birth?: string;
-  gender?: string;
-  address_line1?: string;
-  address_line2?: string;
-  city?: string;
-  postal_code?: string;
-  country?: string;
-  created_at?: string;
-  updated_at?: string;
-}
-
-export interface Order {
-  id: string;
-  user_id: string;
-  test_id: string;
-  provider: string;
-  status: string;
-  order_date: string;
-  price?: number;
-  name?: string;
-  result_date?: string;
-  result_url?: string;
-}
-
-export interface Favorite {
-  id: string;
-  user_id: string;
-  test_id: string;
-  provider: string;
-  category: string;
-  name?: string;
-  price?: number;
-  created_at: string;
 }

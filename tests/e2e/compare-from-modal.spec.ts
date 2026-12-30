@@ -8,7 +8,9 @@ import { test, expect } from "@playwright/test";
 
 test.beforeEach(async ({ page }) => {
   // Start from a clean compare selection so assertions are unambiguous.
-  await page.addInitScript(() => window.localStorage.removeItem("mhc:compare:v2"));
+  await page.addInitScript(() =>
+    window.localStorage.removeItem("mhc:compare:v2"),
+  );
 });
 
 test.setTimeout(90_000);
@@ -55,7 +57,9 @@ test("adding a test from the detail modal lands on /compare/results with the ite
   // The store backs persistence across pages — verify it holds exactly this test.
   const stored = await page.evaluate(
     () =>
-      JSON.parse(window.localStorage.getItem("mhc:compare:v2") ?? "[]") as Array<{
+      JSON.parse(
+        window.localStorage.getItem("mhc:compare:v2") ?? "[]",
+      ) as Array<{
         name: string;
       }>,
   );

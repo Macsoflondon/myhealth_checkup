@@ -5,3 +5,19 @@ bun.lock
 dist/
 .lovable/
 .workspace/
+.output/
+.wrangler/
+# Byte-exact reference copies of deployed functions, checked by md5.
+docs/edge-functions-outside-repo/
+# Written by the @lovable.dev/mcp-js Vite plugin on every build.
+supabase/functions/mcp/index.ts
+supabase/functions/mcp-public/index.ts
+# Byte-identical copy of the package's runtime files.
+supabase/functions/_vendor/
+# Captured provider pages used as parser test fixtures: keep byte for byte.
+**/fixtures/**
+# Skill files are tracked by skills-lock.json.
+.claude/
+# Kept character for character with src/lib/edge-source.ts apart from one import
+# (src/lib/edge-source-parity.test.ts), so its layout must not be reflowed.
+supabase/functions/_shared/scrape/edge-source.ts

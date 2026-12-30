@@ -6,7 +6,7 @@
  * back to the provider. No full-text article content is copied.
  */
 
-export type BlogSourceType = "atom" | "rss" | "sitemap-og" | "edge-index";
+type BlogSourceType = "atom" | "rss" | "sitemap-og" | "edge-index";
 
 export interface BlogSource {
   providerId: string;

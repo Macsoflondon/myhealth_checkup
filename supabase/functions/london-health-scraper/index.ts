@@ -90,7 +90,7 @@ const LHC_BIOMARKER_TERMS = [
 function extractBiomarkers(markdown: string): string[] {
   const out: string[] = [];
   for (const line of markdown.split("\n")) {
-    const clean = line.replace(/^[\s*•\-]+/, "").trim();
+    const clean = line.replace(/^[\s*•-]+/, "").trim();
     if (
       clean.length > 2 &&
       clean.length < 80 &&

@@ -10,13 +10,13 @@
  */
 
 const NOISE_PATTERNS: RegExp[] = [
-  /^biomarkers?\s*(included|tested|measured)?[:\-]?$/i,
+  /^biomarkers?\s*(included|tested|measured)?[:-]?$/i,
   /^what('?s| is) (tested|measured|included)/i,
-  /^includes?[:\-]?$/i,
+  /^includes?[:-]?$/i,
   // Count placeholders: "1 Biomarker", "35 Biomarkers", "10 markers",
   // "35 biomarkers included", "Biomarkers: 35", "12 tests".
   /^\d+\s*(?:bio)?\s*markers?(?:\s+(?:included|tested|measured|analysed))?$/i,
-  /^(?:bio)?markers?\s*[:\-]?\s*\d+$/i,
+  /^(?:bio)?markers?\s*[:-]?\s*\d+$/i,
   /^\d+\s*tests?(?:\s+included)?$/i,
   /^see (all|more)/i,
   /^and more$/i,
@@ -52,7 +52,7 @@ export function normaliseBiomarkers(input: unknown): string[] {
 
   for (const raw of input) {
     if (raw === null || raw === undefined) continue;
-    const s = collapseWhitespace(String(raw)).replace(/^[•·\-\*\u2022]\s*/, "");
+    const s = collapseWhitespace(String(raw)).replace(/^[•·\-*\u2022]\s*/, "");
     if (isNoise(s)) continue;
     const key = s.toLowerCase();
     if (seen.has(key)) continue;

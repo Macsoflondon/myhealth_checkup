@@ -208,6 +208,8 @@ Deno.test(
     assertEquals(result.row("clinic")["in_stock"], false);
     assertEquals(result.row("all")["in_stock"], true);
     assertEquals(result.log["status"], "success");
+    // A run that did its work answers 200 and carries no error sentence.
+    assertEquals([result.httpStatus, "error" in result.body], [200, false]);
     assertEquals(result.log["tests_seen"], 5);
     const check = result.metadata["biomarker_check"] as FakeRow;
     assertEquals(
@@ -408,6 +410,12 @@ Deno.test(
           "product feed: products.json gave no answer in 20 seconds; database copy: no successful fetch in the last two hours",
       },
     ]);
+    // The caller hears it too: an error status and the same sentence.
+    assertEquals(result.httpStatus, 502);
+    assertEquals(
+      result.body["error"],
+      "The run failed: product feed: products.json gave no answer in 20 seconds; database copy: no successful fetch in the last two hours.",
+    );
   },
 );
 

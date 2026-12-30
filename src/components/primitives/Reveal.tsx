@@ -22,8 +22,7 @@ import { cn } from "@/lib/utils";
  * Delay is applied via inline transition-delay so multiple children can be
  * staggered (e.g. map with index * 80).
  */
-export type RevealVariant =
-  "rise" | "fade" | "slide-left" | "slide-right" | "zoom";
+type RevealVariant = "rise" | "fade" | "slide-left" | "slide-right" | "zoom";
 
 export interface RevealProps {
   children: ReactNode;
@@ -95,34 +94,3 @@ export function Reveal({
     </Tag>
   );
 }
-
-/**
- * RevealGroup — auto-stagger children with a shared delay step.
- * Wraps each direct child in a Reveal with delay = index * step.
- */
-export function RevealGroup({
-  children,
-  step = 80,
-  variant = "rise",
-  className,
-  as: Tag = "div",
-}: {
-  children: ReactNode;
-  step?: number;
-  variant?: RevealVariant;
-  className?: string;
-  as?: ElementType;
-}) {
-  const arr = Array.isArray(children) ? children : [children];
-  return (
-    <Tag className={className}>
-      {arr.map((child, i) => (
-        <Reveal key={i} delay={i * step} variant={variant}>
-          {child}
-        </Reveal>
-      ))}
-    </Tag>
-  );
-}
-
-export default Reveal;

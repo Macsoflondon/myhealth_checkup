@@ -38,35 +38,6 @@ async function fetchMappedTestIds(
   return result;
 }
 
-/** Live test counts per mapped category slug, restricted to listable tests. */
-export function mappedCategoryCountsQueryOptions(slugs: string[]) {
-  const key = [...slugs].sort().join(",");
-  return queryOptions({
-    queryKey: ["mapped-category-counts", key],
-    queryFn: async (): Promise<Record<string, number>> => {
-      const idsBySlug = await fetchMappedTestIds(slugs);
-      const allIds = Array.from(new Set(Object.values(idsBySlug).flat()));
-      if (allIds.length === 0) return {};
-
-      const { data, error } = await supabase
-        .from("provider_tests")
-        .select("id")
-        .in("id", allIds)
-        .eq("is_active", true)
-        .not("url", "is", null);
-      if (error) throw error;
-
-      const listable = new Set((data ?? []).map((r) => r.id));
-      const counts: Record<string, number> = {};
-      for (const [slug, ids] of Object.entries(idsBySlug)) {
-        counts[slug] = ids.filter((id) => listable.has(id)).length;
-      }
-      return counts;
-    },
-    staleTime: 5 * 60 * 1000,
-  });
-}
-
 /** Full test list for one mapped category slug, as category card items. */
 export function mappedCategoryTestsQueryOptions(
   queryClient: QueryClient,

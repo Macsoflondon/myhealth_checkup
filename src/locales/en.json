@@ -240,12 +240,7 @@
         "category": "Fertility health",
         "price": "£69",
         "turnaround": "3-5 days",
-        "biomarkers": [
-          "AMH",
-          "FSH",
-          "LH",
-          "Oestradiol"
-        ],
+        "biomarkers": ["AMH", "FSH", "LH", "Oestradiol"],
         "suitableFor": [
           "Family planning",
           "Fertility assessment",
@@ -324,12 +319,7 @@
       "pcosSymptoms": {
         "name": "PCOS symptoms",
         "description": "Polycystic Ovary Syndrome related concerns",
-        "symptoms": [
-          "Weight gain",
-          "Acne",
-          "Hair loss",
-          "Irregular periods"
-        ],
+        "symptoms": ["Weight gain", "Acne", "Hair loss", "Irregular periods"],
         "recommendedTest": "PCOS blood test"
       },
       "fertilityPlanning": {

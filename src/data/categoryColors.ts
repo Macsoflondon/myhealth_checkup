@@ -1,7 +1,7 @@
 // Unified color system for test categories across all providers
 // This ensures consistent colors for each category across the entire platform
 
-export interface CategoryColor {
+interface CategoryColor {
   id: string;
   name: string;
   primary: string;
@@ -12,18 +12,7 @@ export interface CategoryColor {
   pinColor: string;
 }
 
-export const HormonesCategoryColor: CategoryColor = {
-  id: "hormones",
-  name: "Hormones",
-  primary: "#FFFFFF", // Card background
-  light: "#F8FAFC", // Hover or subtle highlight background
-  text: "#111827", // Main text on light backgrounds
-  icon: "#081129", // Icons, CTA outline, header stripe
-  border: "#E5E7EB", // Card border and dividers
-  pinColor: "#e70d69", // Map pin
-};
-
-export const categoryColors: CategoryColor[] = [
+const categoryColors: CategoryColor[] = [
   {
     id: "heart-health",
     name: "Heart Health / Cardiac",
@@ -177,7 +166,7 @@ export const categoryColors: CategoryColor[] = [
 ];
 
 // Helper functions to get colors by category ID
-export const getCategoryColor = (categoryId: string): CategoryColor | null => {
+const getCategoryColor = (categoryId: string): CategoryColor | null => {
   return categoryColors.find((color) => color.id === categoryId) || null;
 };
 
@@ -186,33 +175,4 @@ export const getCategoryPinColor = (categoryId: string): string => {
   return color ? color.pinColor : "#6b7280"; // default gray-500
 };
 
-export const getCategoryCSSClasses = (categoryId: string) => {
-  const color = getCategoryColor(categoryId);
-  if (!color) {
-    return {
-      primary: "bg-gray-600",
-      light: "bg-gray-100",
-      text: "text-gray-600",
-      icon: "text-white",
-      border: "border-gray-200",
-    };
-  }
-
-  return {
-    primary: color.primary,
-    light: color.light,
-    text: color.text,
-    icon: color.icon,
-    border: color.border,
-  };
-};
-
 // Export for dropdown menu usage
-export const getCategoryDropdownStyle = (categoryId: string) => {
-  const color = getCategoryColor(categoryId);
-  if (!color) return { backgroundColor: "#6b7280" }; // gray-500
-
-  return {
-    backgroundColor: color.pinColor,
-  };
-};

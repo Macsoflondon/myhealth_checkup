@@ -1,4 +1,3 @@
-import { TURNAROUND_NOT_STATED } from "@/lib/resolve-test-fields";
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import { useParams, Link } from "@/lib/router-compat";
 import { Helmet } from "react-helmet-async";
@@ -8,12 +7,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
-  MapPin,
   Phone,
-  Mail,
-  ExternalLink,
   Shield,
-  Award,
   Clock,
   Users,
   CheckCircle,
@@ -240,11 +235,9 @@ const ProviderProfilePage = () => {
                 }
               />
               <div>
-                <p className="text-sm font-medium">
-                  {provider.turnaroundTime || TURNAROUND_NOT_STATED}
-                </p>
+                <p className="text-sm font-medium">Depends on the test</p>
                 <p className="text-xs text-muted-foreground">
-                  Results turnaround
+                  Each test shows its own result time
                 </p>
               </div>
             </div>
@@ -346,16 +339,6 @@ const ProviderProfilePage = () => {
                     </p>
                     <p className="text-muted-foreground">
                       {provider.sampleCollection}
-                    </p>
-                  </div>
-                )}
-                {provider.turnaroundTime && (
-                  <div>
-                    <p className="font-medium text-foreground">
-                      Results Turnaround
-                    </p>
-                    <p className="text-muted-foreground">
-                      {provider.turnaroundTime}
                     </p>
                   </div>
                 )}

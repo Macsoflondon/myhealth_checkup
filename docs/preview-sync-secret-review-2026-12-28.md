@@ -13,12 +13,12 @@
 
 ## Draft
 
-| File | Purpose |
-| --- | --- |
-| `docs/preview-sync-secret-review-2026-12-28.sql` | New migration: the function raises when the secret is missing or blank |
+| File                                               | Purpose                                                                                         |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `docs/preview-sync-secret-review-2026-12-28.sql`   | New migration: the function raises when the secret is missing or blank                          |
 | `docs/preview-sync-secret-replay-2026-12-28.patch` | Same definition as a replay adaptation of `20260930151340`, where the function is first created |
-| `scripts/sql-tests/run-sync-secret.sh` | Throwaway-database test of both |
-| `src/lib/__tests__/mhc-auth.test.ts` | `mhc-auth.ts` refuses when the function raises. The helper needs no change |
+| `scripts/sql-tests/run-sync-secret.sh`             | Throwaway-database test of both                                                                 |
+| `src/lib/__tests__/mhc-auth.test.ts`               | `mhc-auth.ts` refuses when the function raises. The helper needs no change                      |
 
 ### Why two places
 

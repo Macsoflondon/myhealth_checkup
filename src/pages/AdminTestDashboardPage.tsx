@@ -35,7 +35,6 @@ import {
   Filter,
   Download,
 } from "lucide-react";
-import { logger } from "@/lib/logger";
 import { csvSafeRow } from "@/lib/csv-safe";
 
 type SortField =
@@ -46,14 +45,6 @@ type SortField =
   | "max_price"
   | "sample_type";
 type SortDir = "asc" | "desc";
-
-interface ProviderPricing {
-  provider_id: string;
-  test_name: string;
-  price: number | null;
-  category: string | null;
-  is_active: boolean;
-}
 
 const PAGE_SIZE = 25;
 

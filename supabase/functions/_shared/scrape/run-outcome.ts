@@ -112,6 +112,30 @@ export class RunOutcome {
   }
 }
 
+/**
+ * How a finished run answers its caller. A run that could not read its
+ * source ("error") answers 502 with its first problem as one sentence, so
+ * the function log, the manual sync panel and the health check all record a
+ * failed call. Until 30/12/2026 every run answered 200, and a run that read
+ * nothing counted as a successful call. A partial run did part of its work
+ * and still answers 200: scrape_runs carries what it missed.
+ */
+export function runAnswer(
+  status: RunStatus,
+  errors: readonly RunProblem[],
+): { httpStatus: 200 | 502; error?: string } {
+  if (status !== "error") return { httpStatus: 200 };
+  const first = errors[0];
+  if (!first)
+    return { httpStatus: 502, error: "The run failed and gave no reason." };
+  const where = first.url ?? first.test;
+  const more = errors.length > 1 ? `, and ${errors.length - 1} more` : "";
+  return {
+    httpStatus: 502,
+    error: `The run failed: ${first.message}${where ? ` (${where})` : ""}${more}.`,
+  };
+}
+
 /** Why a page counts as unread, in plain words. */
 export function unreadReason(status: number): string {
   return status === 0

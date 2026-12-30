@@ -44,17 +44,6 @@ export function StatusBadge({ status }: { status: "live" | "beta" | "stub" }) {
   );
 }
 
-export function ScaffoldNotice({ children }: { children?: ReactNode }) {
-  return (
-    <div className="rounded-lg border border-dashed border-border bg-muted/30 p-8 text-center">
-      <p className="text-sm text-muted-foreground">
-        {children ??
-          "This section is scaffolded. Live data wiring will be added in a follow-up turn."}
-      </p>
-    </div>
-  );
-}
-
 export function StatCard({
   label,
   value,

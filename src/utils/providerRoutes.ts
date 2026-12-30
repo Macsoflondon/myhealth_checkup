@@ -12,23 +12,8 @@ import { normalizeProviderId } from "@/constants/providers";
  * - randox
  */
 
-// Map database provider_id to URL route path (canonical routes)
-export const PROVIDER_ROUTE_MAP: Record<string, string> = {
-  "goodbody-clinic": "/goodbody-clinic",
-  goodbody: "/goodbody-clinic", // Alias
-  "lola-health": "/lola-health",
-  "london-medical-laboratory": "/london-medical-laboratory",
-  "london-health-company": "/london-health-company",
-  medichecks: "/medichecks",
-  randox: "/randox",
-  "randox-health": "/randox", // Alias
-  clinilabs: "/clinilabs",
-  "medical-diagnosis": "/medical-diagnosis",
-  "sports-blood-tests": "/provider/sports-blood-tests",
-};
-
 // Provider display names
-export const PROVIDER_DISPLAY_NAMES: Record<string, string> = {
+const PROVIDER_DISPLAY_NAMES: Record<string, string> = {
   "goodbody-clinic": "Goodbody Clinic",
   goodbody: "Goodbody Clinic",
   "lola-health": "Lola Health",
@@ -47,7 +32,7 @@ export const PROVIDER_DISPLAY_NAMES: Record<string, string> = {
  * Every provider renders the same /provider/:id layout (ProviderProfilePage)
  * to keep the experience identical across the catalogue.
  */
-export const PROVIDER_PROFILE_ROUTE_MAP: Record<string, string> = {
+const PROVIDER_PROFILE_ROUTE_MAP: Record<string, string> = {
   medichecks: "/provider/medichecks",
   goodbody: "/provider/goodbody-clinic",
   "goodbody-clinic": "/provider/goodbody-clinic",
@@ -69,16 +54,6 @@ export function getProviderProfileRoute(providerId: string): string {
 }
 
 /**
- * Get the canonical URL route for a provider
- * @param providerId - The provider_id from the database
- * @returns The URL path for the provider's test detail pages
- */
-export function getProviderRoute(providerId: string): string {
-  const normalizedId = normalizeProviderId(providerId);
-  return PROVIDER_ROUTE_MAP[normalizedId] || "/compare";
-}
-
-/**
  * Get the provider display name
  * @param providerId - The provider_id from the database
  * @returns The display name for the provider
@@ -89,14 +64,17 @@ export function getProviderDisplayName(providerId: string): string {
 }
 
 /**
- * Generate a full test URL for a provider test
- * @param providerId - The provider_id from the database
- * @param testSlug - The test slug or ID
- * @returns The full URL path for the test
+ * The canonical address of a test page: /provider/<providerId>/tests/<test>.
+ *
+ * It used to be built from a per-provider prefix ("/medichecks/<id>"), which
+ * answers with a redirect for eight providers and with "not found" for EDGE,
+ * whose prefix was never a route (found 30/12/2026).
+ *
+ * @param providerId - The provider_id from the database, or a known alias
+ * @param testSlug - The test id or slug
  */
 export function getTestDetailUrl(providerId: string, testSlug: string): string {
-  const route = getProviderRoute(providerId);
-  return `${route}/${testSlug}`;
+  return `/provider/${normalizeProviderId(providerId)}/tests/${encodeURIComponent(testSlug)}`;
 }
 
 /**
@@ -126,26 +104,4 @@ export function normalizeProviderFromName(providerName: string): string {
   if (name.includes("london")) return "london-medical-laboratory";
 
   return providerName;
-}
-
-/**
- * Generate test URL from provider name string (for MegaMenu compatibility)
- * @param providerName - The provider name from test data
- * @param testId - The test ID or slug
- * @param fallbackCategory - Category for fallback URL
- * @returns The URL path for the test
- */
-export function getTestUrlFromProviderName(
-  providerName: string | undefined,
-  testId: string,
-  fallbackCategory?: string,
-): string {
-  if (!providerName) {
-    return fallbackCategory
-      ? `/compare?category=${fallbackCategory}`
-      : "/compare";
-  }
-
-  const providerId = normalizeProviderFromName(providerName);
-  return getTestDetailUrl(providerId, testId);
 }

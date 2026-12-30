@@ -7,7 +7,7 @@ import {
 } from "@/services/EncryptionService";
 import type { Json, TablesInsert } from "@/integrations/supabase/types";
 
-export interface UserProfile {
+interface UserProfile {
   id: string;
   user_id: string;
   first_name?: string;
@@ -28,7 +28,26 @@ export interface UserProfile {
   updated_at: string;
 }
 
-export interface UserPreferences {
+/** The details a person can change. Null empties the stored value. */
+export type UserProfileUpdate = Partial<
+  Record<
+    | "first_name"
+    | "last_name"
+    | "date_of_birth"
+    | "gender"
+    | "phone_number"
+    | "address_line1"
+    | "address_line2"
+    | "city"
+    | "postal_code"
+    | "country"
+    | "emergency_contact_name"
+    | "emergency_contact_phone",
+    string | null
+  >
+>;
+
+interface UserPreferences {
   id: string;
   user_id: string;
   theme?: string;
@@ -74,12 +93,12 @@ class UsersApi {
    */
   async updateUserProfile(
     userId: string,
-    updates: Partial<UserProfile>,
+    updates: UserProfileUpdate,
   ): Promise<ApiResponse<UserProfile>> {
     try {
       // Encrypt sensitive fields before storing
       const encryptedUpdates = await encryptSensitiveFields(
-        updates as Record<string, unknown>,
+        updates,
         SENSITIVE_FIELDS,
       );
 

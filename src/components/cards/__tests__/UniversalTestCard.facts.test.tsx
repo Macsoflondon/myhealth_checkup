@@ -97,3 +97,47 @@ describe("the facts on a test card", () => {
     });
   });
 });
+
+describe("the link from a test card to the test's own page", () => {
+  const ID = "0b9f6a1e-5c0d-4d2e-9a43-0f2d0c7a9b11";
+  const open = (test: UniversalTestData) => {
+    cleanup();
+    return render(<UniversalTestCard test={test} />, {
+      wrapper: TestProviders,
+    });
+  };
+
+  it("is a real address on every card", () => {
+    const { container } = open(card({ id: ID, provider_id: "medichecks" }));
+    const link = container.querySelector<HTMLAnchorElement>(
+      `a[href="/provider/medichecks/tests/${ID}"]`,
+    );
+    expect(link).not.toBeNull();
+    expect(link).toHaveAccessibleName("View details of Amylase Blood Test");
+  });
+
+  it("uses the provider's canonical id and the listing's own id", () => {
+    // An alias of the provider, and a card for one collection route of a test.
+    const { container } = open(
+      card({ id: `${ID}::clinic`, provider_id: "randox-health" }),
+    );
+    const hrefs = [...container.querySelectorAll("a")].map((a) =>
+      a.getAttribute("href"),
+    );
+    expect(hrefs).toContain(`/provider/randox/tests/${ID}`);
+  });
+
+  it("is offered in the details too", () => {
+    cleanup();
+    const { baseElement } = render(
+      <UniversalTestDetailModal
+        test={card({ id: ID, provider_id: "medichecks" })}
+        onClose={() => undefined}
+      />,
+      { wrapper: TestProviders },
+    );
+    expect(
+      baseElement.querySelector(`a[href="/provider/medichecks/tests/${ID}"]`),
+    ).toHaveTextContent("Open the full page for this test");
+  });
+});

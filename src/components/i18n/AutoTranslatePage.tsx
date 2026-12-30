@@ -3,7 +3,8 @@ import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "@/lib/router-compat";
 import { supabase } from "@/integrations/supabase/client";
-import { FALLBACK_LABELS, getFallbackLabel } from "@/i18n/fallbackLabels";
+import { getFallbackLabel } from "@/i18n/fallbackLabels";
+import { isTrackingFreePath } from "@/lib/security-headers";
 
 /**
  * Global DOM auto-translator — tuned for zero-perceived-latency.
@@ -46,13 +47,21 @@ const SKIP_TAGS = new Set([
   "IFRAME",
 ]);
 
+/**
+ * Elements whose text is what a person typed or picked, not the page's own
+ * words. React keeps a controlled textarea's value as a text node inside it,
+ * so the walk used to collect health words while they were being typed
+ * (found 30/12/2026). Their placeholder and label attributes are still the
+ * page's words and stay translatable.
+ */
+const TYPED_TAGS = new Set(["TEXTAREA", "INPUT", "SELECT", "OPTION"]);
+
 const ATTR_KEYS = ["alt", "aria-label", "title", "placeholder"] as const;
 const FOLLOW_UP_SWEEPS_MS = [250, 900, 1800];
 
 // Sourced from a shared module (see `src/i18n/fallbackLabels.ts`) so
 // tests/audits and i18next's `parseMissingKeyHandler` share the same
 // dictionary. Do not inline additions here — add them in that module.
-const LOCAL_TRANSLATIONS = FALLBACK_LABELS;
 
 // ── Persistent cache ────────────────────────────────────────────────────────
 const cache = new Map<string, string>();
@@ -97,6 +106,19 @@ function shouldSkipNode(el: Element | null): boolean {
   return false;
 }
 
+/** Text inside a form control or an editable region is the person's own. */
+function holdsTypedText(el: Element | null): boolean {
+  let cur: Element | null = el;
+  while (cur) {
+    if (TYPED_TAGS.has(cur.tagName)) return true;
+    const editable = cur.getAttribute?.("contenteditable");
+    if (editable !== null && editable !== undefined && editable !== "false")
+      return true;
+    cur = cur.parentElement;
+  }
+  return false;
+}
+
 function isTranslatable(text: string): boolean {
   const trimmed = text.trim();
   if (trimmed.length < 2 || trimmed.length > MAX_LEN) return false;
@@ -130,7 +152,8 @@ function collectPending(root: Node, lang: string): Pending[] {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
     acceptNode: (n) => {
       const parent = n.parentElement;
-      if (!parent || shouldSkipNode(parent)) return NodeFilter.FILTER_REJECT;
+      if (!parent || shouldSkipNode(parent) || holdsTypedText(parent))
+        return NodeFilter.FILTER_REJECT;
       const text = n.nodeValue ?? "";
       if (!isTranslatable(text)) return NodeFilter.FILTER_REJECT;
       return NodeFilter.FILTER_ACCEPT;
@@ -232,14 +255,34 @@ function restoreEnglish(root: Node) {
   }
 }
 
+/**
+ * Strings already sent once in this page view, answered or not. The function
+ * refuses a caller who is not signed in, and a failed batch used to be sent
+ * again on every sweep and every change to the page: 178 refused calls from
+ * 21 addresses in six and a half hours on 29/12/2026.
+ */
+const asked = new Set<string>();
+
+/** The translate function answers 401 without a session, so do not ask. */
+async function hasSession(): Promise<boolean> {
+  try {
+    const { data } = await supabase.auth.getSession();
+    return Boolean(data.session);
+  } catch {
+    return false;
+  }
+}
+
 async function translateBatch(
   texts: string[],
   lang: string,
 ): Promise<Record<string, string>> {
-  if (texts.length === 0) return {};
+  const fresh = texts.filter((t) => !asked.has(`${lang}::${t}`));
+  if (fresh.length === 0) return {};
+  fresh.forEach((t) => asked.add(`${lang}::${t}`));
   try {
     const { data, error } = await supabase.functions.invoke("translate", {
-      body: { texts, language: lang },
+      body: { texts: fresh, language: lang },
     });
     if (error || !data?.translations) return {};
     return data.translations as Record<string, string>;
@@ -277,7 +320,9 @@ export function AutoTranslatePage() {
   useEffect(() => {
     loadCache();
 
-    if (lang === "en") {
+    // Admin and account pages are never sent anywhere: they show email
+    // addresses, incident notes and, later, a member's own record.
+    if (lang === "en" || isTrackingFreePath(location.pathname)) {
       observerRef.current?.disconnect();
       observerRef.current = null;
       restoreEnglish(document.body);
@@ -333,6 +378,13 @@ export function AutoTranslatePage() {
           const chunks: string[][] = [];
           for (let i = 0; i < unique.length; i += BATCH_SIZE) {
             chunks.push(unique.slice(i, i + BATCH_SIZE));
+          }
+
+          // Stored and built-in translations were applied above. New ones
+          // need the function, which serves signed-in callers only.
+          if (!(await hasSession())) {
+            unique.forEach((t) => inflight.delete(`${lang}::${t}`));
+            return;
           }
 
           await runChunks(

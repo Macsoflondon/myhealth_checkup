@@ -19,7 +19,7 @@ import { homeKitSampleLabel } from "@/lib/sampleType";
 export type CollectionRouteKey =
   "home_kit" | "clinic" | "home_visit" | "self_arranged";
 
-export type RouteCost =
+type RouteCost =
   /** The test price covers it. */
   | "included"
   /** A stated fee on top of the test price. */
@@ -101,7 +101,7 @@ const positive = (n: number | null | undefined): number | null =>
   typeof n === "number" && Number.isFinite(n) && n > 0 ? n : null;
 
 /** A clinician review every buyer pays for. */
-export function mandatoryReviewFee(
+function mandatoryReviewFee(
   type: string | null | undefined,
   fee: number | null | undefined,
 ): number {

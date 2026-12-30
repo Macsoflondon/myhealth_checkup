@@ -12,7 +12,7 @@ import {
   AnalysisResult,
 } from "@/components/analysis/BiomarkerAnalysisResult";
 import { BiomarkerTrendChart } from "@/components/analysis/BiomarkerTrendChart";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -368,9 +368,14 @@ export default function BloodTestAnalysisPage() {
                                         })}
                                       </p>
                                     </div>
-                                    <Button variant="ghost" size="sm">
+                                    <span
+                                      className={buttonVariants({
+                                        variant: "ghost",
+                                        size: "sm",
+                                      })}
+                                    >
                                       View
-                                    </Button>
+                                    </span>
                                   </div>
                                 </button>
                               ))}

@@ -8,7 +8,7 @@ import type { UnifiedTestCardProps } from "@/components/cards/UnifiedTestCard";
  * which would silently mangle legitimate names such as
  * "TruCheck™ - Early Cancer Screening Blood Test".
  */
-export const cleanTestName = (raw: string): string =>
+const cleanTestName = (raw: string): string =>
   normaliseMedicalAcronyms(raw)
     .replace(/\s*\|\s*Book Online today.*$/i, "")
     .replace(/\s*\|\s*Lola Health.*$/i, "")

@@ -9,7 +9,7 @@ import type { Database } from "@/integrations/supabase/types";
  * truth; the static files in src/components/biomarker-library are unused.
  */
 
-export type BiomarkerLibraryRow = Omit<
+type BiomarkerLibraryRow = Omit<
   Database["public"]["Views"]["biomarker_library_public"]["Row"],
   "related_articles" | "reviewed_by" | "updated_at"
 >;
@@ -38,7 +38,7 @@ export interface LibraryEntry {
   providerCount: number;
 }
 
-export const BIOMARKER_PAGE_SIZE = 48;
+const BIOMARKER_PAGE_SIZE = 48;
 
 const LIBRARY_COLUMNS =
   "id, slug, biomarker_name, category, abbreviation, description, what_it_measures, why_it_matters, what_affects_it, when_to_retest, clinical_significance, unit_of_measurement, normal_range_male, normal_range_female, reference_ranges, synonyms, biomaterial, body_system, last_reviewed_at, test_count, provider_count";
@@ -48,7 +48,7 @@ const clean = (value: string | null | undefined): string | null => {
   return trimmed ? trimmed : null;
 };
 
-export function toLibraryEntry(row: BiomarkerLibraryRow): LibraryEntry | null {
+function toLibraryEntry(row: BiomarkerLibraryRow): LibraryEntry | null {
   if (!row.id || !row.slug || !row.biomarker_name) return null;
   return {
     id: row.id,
@@ -110,7 +110,7 @@ export interface LibraryPage {
  * Categories holding allergen extracts and infection markers rather than
  * physiological biomarkers. They are listed after the biomarker library.
  */
-export const NON_BIOMARKER_CATEGORIES = [
+const NON_BIOMARKER_CATEGORIES = [
   "Allergy & Immunology",
   "Infectious Disease",
 ] as const;
@@ -118,7 +118,7 @@ export type LibraryScope = "biomarkers" | "other";
 
 const NON_BIOMARKER_FILTER = `(${NON_BIOMARKER_CATEGORIES.map((c) => `"${c}"`).join(",")})`;
 
-export async function fetchLibraryPage(params: {
+async function fetchLibraryPage(params: {
   search: string;
   category: string;
   offset: number;
@@ -150,7 +150,7 @@ export async function fetchLibraryPage(params: {
   return { entries, total, nextOffset: next < total ? next : null };
 }
 
-export async function fetchLibraryCategories(): Promise<string[]> {
+async function fetchLibraryCategories(): Promise<string[]> {
   const { data, error } = await supabase
     .from("biomarker_library_public")
     .select("category")
@@ -165,7 +165,7 @@ export async function fetchLibraryCategories(): Promise<string[]> {
   return Array.from(set).sort((a, b) => a.localeCompare(b));
 }
 
-export async function fetchLibraryEntryBySlug(
+async function fetchLibraryEntryBySlug(
   slug: string,
 ): Promise<LibraryEntry | null> {
   const { data, error } = await supabase
@@ -215,7 +215,7 @@ export interface TestBiomarkerChip {
   > | null;
 }
 
-export async function fetchTestBiomarkerChips(
+async function fetchTestBiomarkerChips(
   providerTestId: string,
 ): Promise<TestBiomarkerChip[]> {
   const { data: links, error } = await supabase
@@ -266,7 +266,7 @@ export interface BiomarkerProviderLink {
   testCount: number;
 }
 
-export async function fetchBiomarkerProviders(
+async function fetchBiomarkerProviders(
   biomarkerId: string,
 ): Promise<BiomarkerProviderLink[]> {
   const { data, error } = await supabase

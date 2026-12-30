@@ -1,6 +1,4 @@
 import type { RouteOffer } from "@/lib/collection-routes";
-import { UniversalTestCard } from "@/components/cards/UniversalTestCard";
-import { fromProviderTest } from "@/lib/universalTestAdapter";
 
 export interface ProviderTestCardData {
   id: string;
@@ -43,28 +41,4 @@ export interface ProviderTestCardData {
   what_is_tested?: string | null;
   preparation_notes?: string | null;
   test_limitations?: string | null;
-}
-
-interface ProviderTestCardProps {
-  test: ProviderTestCardData;
-  providerName?: string;
-  turnaroundTime?: string;
-  onClick?: () => void;
-}
-
-/**
- * ProviderTestCard — backwards-compatible wrapper that renders the universal
- * test card (matching the /at-home-tests design).
- */
-export default function ProviderTestCard({
-  test,
-  onClick,
-  turnaroundTime,
-}: ProviderTestCardProps) {
-  const data = fromProviderTest({
-    ...test,
-    turnaround_days_text: test.turnaround_days_text || turnaroundTime || null,
-  });
-
-  return <UniversalTestCard test={data} onOpenDetail={onClick} />;
 }

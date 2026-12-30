@@ -10,7 +10,7 @@ import type {
 import type { PriceSyncStatusRow } from "@/api/supabase/priceSync.api";
 import { formatAgo, formatDateTime, providerName } from "@/lib/os/format";
 
-export interface HealthReason {
+interface HealthReason {
   id: string;
   label: string;
   detail: string;
@@ -83,6 +83,29 @@ function pageFor(checkId: string, group: Group): string {
   if (checkId.startsWith("alert_")) return "/control/alert-routing";
   if (checkId === "catalogue_copy") return "/control/automations";
   return COST[group].to;
+}
+
+export interface SyncState {
+  tone: "ok" | "warn" | "error" | "idle";
+  label: string;
+}
+
+/**
+ * How a provider's last price sync went, judged by its age as well. Only a
+ * cycle the database reports as a success reads as Synced: a status this
+ * code does not know is shown as a failure, never as a success.
+ */
+export function syncState(row: PriceSyncStatusRow, now: number): SyncState {
+  if (row.active_tests === 0) return { tone: "idle", label: "No tests listed" };
+  const status = row.last_cycle?.status;
+  if (!row.last_cycle) return { tone: "error", label: "Never synced" };
+  if (status === "running") return { tone: "idle", label: "Running" };
+  if (status === "error" || status === "failed")
+    return { tone: "error", label: "Failed" };
+  if (staleSyncReason(row, now)) return { tone: "error", label: "Out of date" };
+  if (status === "partial") return { tone: "warn", label: "Partly synced" };
+  if (status === "success") return { tone: "ok", label: "Synced" };
+  return { tone: "error", label: "Failed" };
 }
 
 /** Why a provider's prices may be out of date, or null when they are not. */

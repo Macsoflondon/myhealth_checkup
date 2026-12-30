@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import { toReadError } from "@/lib/admin/read-error";
 
 // Manual runs of the live mhc-* price sync (migration 20261018130000). The
 // RPCs check admin + MFA themselves and queue the same requests pg_cron
@@ -8,7 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 // Not in the generated types until the migration is applied.
 const db = supabase as unknown as SupabaseClient;
 
-export interface PriceSyncCycle {
+interface PriceSyncCycle {
   status: string;
   started_at: string;
   finished_at: string | null;
@@ -45,7 +46,7 @@ export interface PriceSyncRequestResult {
 
 export async function fetchPriceSyncStatus(): Promise<PriceSyncStatusRow[]> {
   const { data, error } = await db.rpc("admin_price_sync_status");
-  if (error) throw new Error(error.message);
+  if (error) throw toReadError(error);
   return (data ?? []) as PriceSyncStatusRow[];
 }
 

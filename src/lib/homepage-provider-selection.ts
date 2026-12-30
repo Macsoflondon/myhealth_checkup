@@ -28,11 +28,11 @@ export interface ShowcaseCandidate {
 /** Reserve the upper selection before allocating distinct general listings. */
 export function selectHomepageTestSections<T extends ShowcaseCandidate>(
   tests: readonly T[],
-): { weekly: T[]; general: T[] } {
-  const weekly = selectHomepageProviderTests(tests);
-  const ids = new Set(weekly.map((test) => test.id));
+): { lead: T[]; general: T[] } {
+  const lead = selectHomepageProviderTests(tests);
+  const ids = new Set(lead.map((test) => test.id));
   const identities = new Set(
-    weekly.map(
+    lead.map(
       (test) => `${test.provider_id}:${test.test_name.trim().toLowerCase()}`,
     ),
   );
@@ -45,7 +45,7 @@ export function selectHomepageTestSections<T extends ShowcaseCandidate>(
         ),
     ),
   );
-  return { weekly, general };
+  return { lead, general };
 }
 
 export function selectHomepageProviderTests<T extends ShowcaseCandidate>(

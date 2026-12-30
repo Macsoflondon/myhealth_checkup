@@ -5,19 +5,11 @@ const DiabetesTestingPage = () => (
   <DbCategoryPage
     canonicalCategory="diabetes"
     seoTitle="Diabetes blood tests UK | YourHealth Checkup"
-    pillLabel="Diabetes"
     seoDescription="Compare diabetes screening and monitoring tests from UK providers — HbA1c, glucose tolerance and insulin resistance testing."
     seoKeywords="diabetes test, HbA1c test, glucose tolerance, insulin resistance"
     canonicalUrl="https://myhealthcheckup.co.uk/tests/diabetes"
     headline="Diabetes tests"
     subtitle="Comprehensive diabetes screening and monitoring tests to manage your metabolic health proactively."
-    searchPlaceholder="Search by test — e.g. 'HbA1c', 'glucose'"
-    trustStats={[
-      { value: "20,000+", label: "Tests compared" },
-      { value: "4.7★", label: "Average rating" },
-      { value: "6", label: "Trusted providers" },
-    ]}
-    filters={["All"]}
     benefitsTitle="Why test for diabetes?"
     benefits={[
       {

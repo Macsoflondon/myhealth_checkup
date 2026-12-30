@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { detailedProviders } from "@/data/compare/detailedProviders";
+import { PROVIDER_NAMES } from "@/constants/provider-names";
 import { getProviderName, normalizeProviderId } from "@/constants/providers";
 import {
   getProviderProfileRoute,
-  getProviderRoute,
   getTestDetailUrl,
   normalizeProviderFromName,
 } from "../providerRoutes";
@@ -40,10 +40,32 @@ describe("Provider navigation", () => {
       expect(
         detailedProviders.find((provider) => provider.id === id),
       ).toBeDefined();
-      expect(getProviderRoute(id)).toBe(`/${id}`);
-      expect(getTestDetailUrl(id, "test-id")).toBe(`/${id}/test-id`);
+      expect(getTestDetailUrl(id, "test-id")).toBe(
+        `/provider/${id}/tests/test-id`,
+      );
     },
   );
+
+  it("builds the canonical test address for every listed provider and alias", () => {
+    for (const id of Object.keys(PROVIDER_NAMES))
+      expect(getTestDetailUrl(id, "abc"), id).toBe(
+        `/provider/${normalizeProviderId(id)}/tests/abc`,
+      );
+    // EDGE's old prefix was not a route at all.
+    expect(getTestDetailUrl("sports-blood-tests", "12b3a589")).toBe(
+      "/provider/sports-blood-tests/tests/12b3a589",
+    );
+    expect(getTestDetailUrl("goodbody", "x")).toBe(
+      "/provider/goodbody-clinic/tests/x",
+    );
+    expect(getTestDetailUrl("randox-health", "x")).toBe(
+      "/provider/randox/tests/x",
+    );
+    // An id is used as given; a slug with a space or a slash cannot break out.
+    expect(getTestDetailUrl("medichecks", "a b/c")).toBe(
+      "/provider/medichecks/tests/a%20b%2Fc",
+    );
+  });
 
   it("routes both Randox IDs to the working Randox profile", () => {
     expect(getProviderProfileRoute("randox")).toBe("/provider/randox");

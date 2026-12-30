@@ -66,7 +66,6 @@ export default function ProviderTestDetailPage({
       test={test}
       providerConfig={providerConfig}
       isLoading={loading}
-      testId={testId || ""}
     />
   );
 }

@@ -1,4 +1,5 @@
-name: Nav + Sitemap Slug Audit
+# Navigation links are checked by the unit tests (see the script header).
+name: Sitemap Slug Audit
 
 on:
   push:
@@ -22,9 +23,6 @@ jobs:
     name: Regenerate sitemap and verify category URLs
     timeout-minutes: 5
     runs-on: ubuntu-latest
-    env:
-      VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
     steps:
       - uses: actions/checkout@v7
 
@@ -34,44 +32,47 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: "20"
+          # The taxonomy audit creates a Supabase client, which needs the
+          # WebSocket that Node has built in from version 22. Under 20 it
+          # threw at start, which nobody saw while this workflow skipped
+          # every step.
+          node-version: "22"
 
-      - name: Check Supabase secrets
-        id: secrets-check
+      # Both values are public: every page the site serves carries them, and
+      # they are committed in .env. Until 30/12/2026 this workflow read them
+      # from repository secrets that were never set, skipped every step and
+      # still showed a pass.
+      - name: Read the public Supabase address and key from .env
         run: |
-          if [ -z "$VITE_SUPABASE_URL" ] || [ -z "$VITE_SUPABASE_PUBLISHABLE_KEY" ]; then
-            echo "::warning::VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY not configured — skipping nav + sitemap audit"
-            echo "skip=true" >> $GITHUB_OUTPUT
-          else
-            echo "skip=false" >> $GITHUB_OUTPUT
-          fi
+          for name in VITE_SUPABASE_URL VITE_SUPABASE_PUBLISHABLE_KEY; do
+            value="$(grep -E "^${name}=" .env | head -n1 | sed -E 's/^[^=]+=//; s/^"//; s/"$//')"
+            if [ -z "$value" ]; then
+              echo "::error::${name} is not in .env, so nothing can be checked."
+              exit 1
+            fi
+            echo "${name}=${value}" >> "$GITHUB_ENV"
+          done
 
       - name: Install dependencies
-        if: steps.secrets-check.outputs.skip != 'true'
         run: bun install --frozen-lockfile
 
       - name: Regenerate sitemap
-        if: steps.secrets-check.outputs.skip != 'true'
         run: bunx tsx scripts/generate-sitemap.ts
 
-      - name: Fail if sitemap regeneration produced an uncommitted diff
-        if: steps.secrets-check.outputs.skip != 'true'
-        run: |
-          if ! git diff --quiet -- public/sitemap.xml; then
-            echo "::error::public/sitemap.xml is out of date — run 'bunx tsx scripts/generate-sitemap.ts' and commit the result."
-            git --no-pager diff -- public/sitemap.xml | head -100
-            exit 1
-          fi
+      # The sitemap lists every test a provider sells today, so the fresh copy
+      # differs from the committed one whenever a provider adds or drops a
+      # test. The build writes its own copy. What matters is that every
+      # address in the fresh copy works, which the next steps check.
+      - name: Check the sitemap lists every public page
+        run: node scripts/validate-sitemap.mjs
 
       - name: Audit nav + sitemap category URLs
-        if: steps.secrets-check.outputs.skip != 'true'
         run: node scripts/audit-nav-slugs.mjs
 
       - name: Check every listed test is on a category page
-        if: steps.secrets-check.outputs.skip != 'true'
         env:
-          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_URL: ${{ env.VITE_SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ env.VITE_SUPABASE_PUBLISHABLE_KEY }}
         run: node scripts/audit-provider-taxonomy.mjs
 
       - name: Summarise on failure

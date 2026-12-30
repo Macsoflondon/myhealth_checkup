@@ -2,20 +2,23 @@ import { z } from "zod";
 import { AFFILIATE_PROVIDERS } from "@/lib/affiliate/affiliate-config";
 import { isQuizNodeId } from "./quiz-node-ids";
 
-export const QUIZ_EVENT_NAMES = ["quiz_start", "quiz_complete", "provider_click"] as const;
-export type QuizEventName = (typeof QUIZ_EVENT_NAMES)[number];
+const QUIZ_EVENT_NAMES = [
+  "quiz_start",
+  "quiz_complete",
+  "provider_click",
+] as const;
+type QuizEventName = (typeof QUIZ_EVENT_NAMES)[number];
 
-export const QUIZ_EVENT_ENDPOINT = "/api/public/quiz-event";
-export const MAX_QUIZ_EVENT_BYTES = 4_096;
+const MAX_QUIZ_EVENT_BYTES = 4_096;
 /** Events allowed per visitor (hashed address) per 10-minute window. */
 export const QUIZ_EVENTS_PER_WINDOW = 60;
 /** Accepted clock difference between the browser timestamp and the server. */
-export const QUIZ_EVENT_CLOCK_SKEW_MS = 10 * 60_000;
+const QUIZ_EVENT_CLOCK_SKEW_MS = 10 * 60_000;
 
 const uuid = z.string().uuid();
 
 /** Strict shape: unknown keys (email, name, free text…) are rejected, not dropped. */
-export const quizEventSchema = z
+const quizEventSchema = z
   .object({
     event: z.enum(QUIZ_EVENT_NAMES),
     session_id: uuid,
@@ -23,7 +26,9 @@ export const quizEventSchema = z
     quiz_node_id: z.string().refine(isQuizNodeId).optional(),
     provider_id: z
       .string()
-      .refine((p) => Object.prototype.hasOwnProperty.call(AFFILIATE_PROVIDERS, p))
+      .refine((p) =>
+        Object.prototype.hasOwnProperty.call(AFFILIATE_PROVIDERS, p),
+      )
       .optional(),
     test_id: uuid.optional(),
   })
@@ -31,12 +36,17 @@ export const quizEventSchema = z
   .superRefine((v, ctx) => {
     const isClick = v.event === "provider_click";
     const ok = isClick
-      ? v.provider_id !== undefined && v.test_id !== undefined && v.quiz_node_id === undefined
-      : v.quiz_node_id !== undefined && v.provider_id === undefined && v.test_id === undefined;
-    if (!ok) ctx.addIssue({ code: "custom", message: "fields do not match event" });
+      ? v.provider_id !== undefined &&
+        v.test_id !== undefined &&
+        v.quiz_node_id === undefined
+      : v.quiz_node_id !== undefined &&
+        v.provider_id === undefined &&
+        v.test_id === undefined;
+    if (!ok)
+      ctx.addIssue({ code: "custom", message: "fields do not match event" });
   });
 
-export type QuizEvent = z.infer<typeof quizEventSchema>;
+type QuizEvent = z.infer<typeof quizEventSchema>;
 
 export type FunnelRow = {
   session_id: string;
@@ -48,7 +58,7 @@ export type FunnelRow = {
 };
 
 /** The only columns written. No user, name, email, IP or user agent. */
-export function toFunnelRow(e: QuizEvent): FunnelRow {
+function toFunnelRow(e: QuizEvent): FunnelRow {
   const isClick = e.event === "provider_click";
   return {
     session_id: e.session_id,
@@ -68,13 +78,18 @@ export type QuizEventDeps = {
   now?: () => number;
 };
 
-export async function handleQuizEvent(request: Request, deps: QuizEventDeps): Promise<Response> {
+export async function handleQuizEvent(
+  request: Request,
+  deps: QuizEventDeps,
+): Promise<Response> {
   const declared = Number(request.headers.get("content-length") ?? "0");
-  if (declared > MAX_QUIZ_EVENT_BYTES) return new Response(null, { status: 413 });
+  if (declared > MAX_QUIZ_EVENT_BYTES)
+    return new Response(null, { status: 413 });
   let body: unknown;
   try {
     const text = await request.text();
-    if (text.length > MAX_QUIZ_EVENT_BYTES) return new Response(null, { status: 413 });
+    if (text.length > MAX_QUIZ_EVENT_BYTES)
+      return new Response(null, { status: 413 });
     body = JSON.parse(text);
   } catch {
     return new Response(null, { status: 400 });
@@ -82,7 +97,10 @@ export async function handleQuizEvent(request: Request, deps: QuizEventDeps): Pr
   const parsed = quizEventSchema.safeParse(body);
   if (!parsed.success) return new Response(null, { status: 400 });
   const now = (deps.now ?? Date.now)();
-  if (Math.abs(new Date(parsed.data.occurred_at).getTime() - now) > QUIZ_EVENT_CLOCK_SKEW_MS) {
+  if (
+    Math.abs(new Date(parsed.data.occurred_at).getTime() - now) >
+    QUIZ_EVENT_CLOCK_SKEW_MS
+  ) {
     return new Response(null, { status: 400 });
   }
   const e = parsed.data;
@@ -92,7 +110,10 @@ export async function handleQuizEvent(request: Request, deps: QuizEventDeps): Pr
     }
   }
   if (!(await deps.withinLimit(request))) {
-    return new Response(null, { status: 429, headers: { "retry-after": "600" } });
+    return new Response(null, {
+      status: 429,
+      headers: { "retry-after": "600" },
+    });
   }
   const ok = await deps.insert(toFunnelRow(e));
   return new Response(null, { status: ok ? 204 : 502 });

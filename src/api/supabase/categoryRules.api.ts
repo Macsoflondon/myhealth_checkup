@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { edgeInvoke } from "@/lib/edgeInvoke";
 import { supabase } from "@/integrations/supabase/client";
+import { toReadError } from "@/lib/admin/read-error";
 
 // Category pages, rules and confirmed decisions (migrations *_category_pages_and_confirmed_tests
 // and *_category_rules_applied). The database decides; this only reads and asks.
@@ -105,7 +106,7 @@ export async function fetchCategoryRules(): Promise<CategoryRule[]> {
     .select("provider_id, source_section, canonical_category, needs_review")
     .order("provider_id")
     .order("source_section");
-  if (error) throw new Error(error.message);
+  if (error) throw toReadError(error);
   return (data ?? []) as CategoryRule[];
 }
 

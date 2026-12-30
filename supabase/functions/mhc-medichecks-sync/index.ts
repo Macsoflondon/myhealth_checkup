@@ -41,7 +41,7 @@ Deno.serve(
     const store = STORES[PROVIDER];
     if (!store || !Number.isSafeInteger(page) || page < 1)
       return json({ ok: false, error: "page must be 1 or more" }, 400);
-    const { body } = await runStoreSync({
+    const { body, httpStatus } = await runStoreSync({
       db,
       providerId: PROVIDER,
       store,
@@ -52,6 +52,6 @@ Deno.serve(
       // ?dry=1 writes nothing and returns what a run would do.
       dry: params.get("dry") === "1",
     });
-    return json(body);
+    return json(body, httpStatus);
   }),
 );

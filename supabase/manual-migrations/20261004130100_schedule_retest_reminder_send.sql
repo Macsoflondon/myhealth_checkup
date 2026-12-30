@@ -1,3 +1,10 @@
+-- DO NOT APPLY AS WRITTEN (noted by the platform audit, 30/12/2026).
+-- This draft was never applied: there is no retest_reminders table, no
+-- /api/public/retest-reminder/send route and no such scheduled job. As
+-- written it would post the service role key to a Lovable preview address.
+-- If the feature is built, call the production domain and give the route a
+-- secret of its own, never the service role key.
+
 -- Daily retest reminder dispatch at 08:00 Europe/London.
 -- pg_cron runs in UTC, so the job fires at 07:00 and 08:00 UTC and only makes
 -- the call when it is 08:00 in London (BST: 07:00 UTC, GMT: 08:00 UTC).

@@ -1,8 +1,5 @@
 import { clientIp as trustedClientIp } from "../_shared/client-ip.ts";
-import {
-  invalidJsonResponse,
-  readJsonBody,
-} from "../_shared/request-body.ts";
+import { invalidJsonResponse, readJsonBody } from "../_shared/request-body.ts";
 /* eslint-disable @typescript-eslint/no-explicit-any -- TODO: type properly; inherited from upstream merge 2026-07-10 */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -103,10 +100,13 @@ Deno.serve(async (req) => {
     function sanitize(val: unknown, maxLen = MAX_STR): string {
       if (typeof val !== "string") return "";
 
-      return val
-        .slice(0, maxLen)
-        .replace(/[\x00-\x1F\x7F]/g, "")
-        .trim();
+      return (
+        val
+          .slice(0, maxLen)
+          // eslint-disable-next-line no-control-regex -- control characters are what this strips
+          .replace(/[\x00-\x1F\x7F]/g, "")
+          .trim()
+      );
     }
     function validateEnum(val: unknown, allowed: string[]): string {
       const s = sanitize(val);

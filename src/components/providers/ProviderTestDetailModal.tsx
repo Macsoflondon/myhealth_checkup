@@ -17,10 +17,8 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { getBranding } from "@/data/providerBranding";
-import { detailedProviders } from "@/data/compare/detailedProviders";
-import { getGoodbodyTestByName } from "@/data/goodbodyTestDetails";
 import type { ProviderTestCardData } from "./ProviderTestCard";
-import { compareStore, useCompareItems } from "@/stores/compareStore";
+import { compareStore } from "@/stores/compareStore";
 import { compareResultsPath } from "@/lib/compareUrl";
 import type { CompareTestData } from "@/types";
 import { canBookDirect } from "@/lib/booking-link-state";
@@ -35,6 +33,7 @@ import {
   routePriceText,
   routeSummary,
 } from "@/lib/collection-routes";
+import { measurementNoun } from "@/lib/measured-label";
 
 interface ProviderTestDetailModalProps {
   test: ProviderTestCardData | null;
@@ -76,18 +75,6 @@ export const getAccreditations = (
   );
 };
 
-const getProviderTagline = (providerId: string): string => {
-  const provider = detailedProviders.find(
-    (p) =>
-      p.id.toLowerCase() === providerId.toLowerCase() ||
-      providerId.toLowerCase().startsWith(p.id.toLowerCase()),
-  );
-  if (provider?.keyDifferentiators) {
-    return provider.keyDifferentiators.split(",")[0].trim();
-  }
-  return "Trusted UK health testing provider";
-};
-
 const parseBiomarkersList = (biomarkersList: unknown): string[] => {
   if (!biomarkersList) return [];
   if (Array.isArray(biomarkersList)) {
@@ -119,19 +106,6 @@ const getCollectionDetail = (
   );
 };
 
-/** What the headline count actually measures, per provider data. */
-const measurementNoun = (
-  measurementType?: string | null,
-  category?: string | null,
-): string => {
-  const type = (measurementType || "").toLowerCase();
-  if (type === "cancers") return "cancer types";
-  if (type === "conditions") return "conditions";
-  if (type === "allergens" || /allerg/i.test(category || ""))
-    return "allergens";
-  return "biomarkers";
-};
-
 const getProviderInitial = (name: string) => name.charAt(0).toUpperCase();
 
 export default function ProviderTestDetailModal({
@@ -141,7 +115,6 @@ export default function ProviderTestDetailModal({
   onOpenChange,
 }: ProviderTestDetailModalProps) {
   const navigate = useNavigate();
-  const compareItems = useCompareItems();
   if (!test) return null;
   const providerDescription = test.description?.trim() ?? "";
   const aboutExcerpt = providerDescriptionExcerpt(providerDescription);
@@ -151,23 +124,12 @@ export default function ProviderTestDetailModal({
   const branding = getBranding(test.provider_id);
   const brandColor = branding?.primary || "#22c0d4";
   const accreditations = getAccreditations(test);
-  const tagline = getProviderTagline(test.provider_id);
 
-  const isGoodbody = test.provider_id.toLowerCase().includes("goodbody");
-  const goodbodyStatic = isGoodbody
-    ? getGoodbodyTestByName(test.test_name)
-    : undefined;
-
-  // The live row first. The hand-typed list only fills a gap.
-  const liveBiomarkers = parseBiomarkersList(test.biomarkers_list);
-  const biomarkers =
-    liveBiomarkers.length > 0
-      ? liveBiomarkers
-      : (goodbodyStatic?.biomarkers ?? []);
+  // The listed row only. A hand-typed Goodbody list used to fill a gap here:
+  // it showed two markers on a 295-allergen test.
+  const biomarkers = parseBiomarkersList(test.biomarkers_list);
   const turnaround =
-    sanitiseTurnaroundText(test.turnaround_days_text) ||
-    goodbodyStatic?.turnaround ||
-    TURNAROUND_NOT_STATED;
+    sanitiseTurnaroundText(test.turnaround_days_text) || TURNAROUND_NOT_STATED;
   const displayedBiomarkerCount =
     test.biomarker_count && test.biomarker_count > 0
       ? test.biomarker_count
@@ -177,7 +139,10 @@ export default function ProviderTestDetailModal({
   const headline = priceHeadline(priced);
   const others = otherRoutes(priced);
   const collectionDetail = getCollectionDetail(test, isAddon);
-  const countNoun = measurementNoun(test.measurement_type, test.category);
+  const countNoun = measurementNoun(
+    test.measurement_type,
+    test.category,
+  ).plural;
   const providerLogo = getProviderLogo(test.provider_id);
 
   const handleCompare = () => {

@@ -1,12 +1,8 @@
-import { SectionHeading } from "@/components/ui/section-heading";
-
 interface ComparisonSectionHeadingProps {
-  showDisclaimer?: boolean;
   className?: string;
 }
 
 const ComparisonSectionHeading = ({
-  showDisclaimer = true,
   className = "",
 }: ComparisonSectionHeadingProps) => (
   <div className={className}>

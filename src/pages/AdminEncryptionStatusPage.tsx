@@ -37,7 +37,6 @@ interface PiiAuditRow {
   encrypted_rows: number;
   plaintext_rows: number;
   null_rows: number;
-  note?: string;
 }
 
 interface EncryptionStatusResponse {
@@ -47,7 +46,6 @@ interface EncryptionStatusResponse {
     active_key_fingerprint: string | null;
   };
   pii_audit: PiiAuditRow[];
-  declared_but_missing_in_schema: string[];
   decryption_probe: {
     attempted: boolean;
     sample_table: string | null;
@@ -267,7 +265,6 @@ const AdminEncryptionStatusPage: React.FC = () => {
                     <TableHead className="text-right">Encrypted</TableHead>
                     <TableHead className="text-right">Plaintext</TableHead>
                     <TableHead className="text-right">Empty</TableHead>
-                    <TableHead>Notes</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -297,29 +294,10 @@ const AdminEncryptionStatusPage: React.FC = () => {
                       <TableCell className="text-right text-muted-foreground">
                         {row.null_rows}
                       </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">
-                        {row.note ?? "–"}
-                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
               </Table>
-
-              {data.declared_but_missing_in_schema.length > 0 && (
-                <Alert className="mt-4">
-                  <AlertTitle className="text-sm">
-                    Declared but not in schema
-                  </AlertTitle>
-                  <AlertDescription className="text-xs">
-                    These fields are listed as sensitive in the encryption
-                    function but no matching column exists. Informational only:
-                    no action needed unless you add them later:{" "}
-                    <code>
-                      {data.declared_but_missing_in_schema.join(", ")}
-                    </code>
-                  </AlertDescription>
-                </Alert>
-              )}
             </CardContent>
           </Card>
 

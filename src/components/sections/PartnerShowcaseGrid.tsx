@@ -15,20 +15,6 @@ const TestCategoriesSection = lazy(
 );
 const CallToAction = lazy(() => import("@/components/sections/CallToAction"));
 
-const BentoSkeleton = () => (
-  <div
-    className="min-h-[420px] sm:min-h-[480px] w-full rounded-2xl bg-white/5 border border-white/10 p-4 sm:p-6 space-y-4"
-    aria-hidden="true"
-  >
-    <Skeleton className="h-6 w-1/3 bg-white/10" />
-    <Skeleton className="h-48 sm:h-64 w-full bg-white/10" />
-    <div className="grid grid-cols-2 gap-3">
-      <Skeleton className="h-20 bg-white/10" />
-      <Skeleton className="h-20 bg-white/10" />
-    </div>
-  </div>
-);
-
 const BlockSkeleton = ({ height = "min-h-[360px]" }: { height?: string }) => (
   <div className={`container mx-auto px-4 ${height}`} aria-hidden="true">
     <div className="max-w-6xl mx-auto space-y-4 py-8">

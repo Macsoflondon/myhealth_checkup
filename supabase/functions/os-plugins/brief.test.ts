@@ -32,6 +32,8 @@ const good = {
 };
 
 interface Site {
+  /** The write of a new briefing is refused. */
+  writeDown?: boolean;
   admin?: boolean;
   enabled?: boolean;
   stored?: OsStoredBrief;
@@ -106,6 +108,7 @@ async function call(body: Record<string, unknown>, site: Site = {}) {
         return site.storeDown
           ? reply({ message: "down" }, 500)
           : reply(site.stored ? [{ payload: site.stored }] : []);
+      if (site.writeDown) return reply({ message: "refused" }, 500);
       seen.snapshots.push(sent);
     }
     if (table === "ai_operation_logs") seen.logs.push(sent);
@@ -257,5 +260,23 @@ Deno.test(
       { env: { LOVABLE_API_KEY: "" } },
     );
     assert.equal(none.answer.ai_available, false);
+  },
+);
+
+Deno.test(
+  "a briefing that could not be saved is not reported as written",
+  async () => {
+    const lost = await call(ask, { writeDown: true });
+    assert.equal(lost.status, 200);
+    assert.equal(lost.answer.brief.mode, "failed");
+    assert.equal(
+      lost.answer.brief.reason,
+      "Claude wrote a briefing but it could not be saved. Try again.",
+    );
+    assert.deepEqual(
+      [lost.answer.brief.headline, lost.answer.brief.points],
+      [null, []],
+    );
+    assert.equal(lost.snapshots.length, 0);
   },
 );

@@ -121,9 +121,11 @@ test.describe("Subcategory navigation", () => {
       // Taps before hydration are ignored, so retry opening the drawer and
       // expanding the parent row until the sub link shows.
       await expect(async () => {
-        if (!(await expander.isVisible().catch(() => false))) await hamburger.click();
+        if (!(await expander.isVisible().catch(() => false)))
+          await hamburger.click();
         await expander.waitFor({ state: "visible", timeout: 1_500 });
-        if (!(await subLink.isVisible().catch(() => false))) await expander.click();
+        if (!(await subLink.isVisible().catch(() => false)))
+          await expander.click();
         await subLink.waitFor({ state: "visible", timeout: 1_500 });
       }).toPass({ timeout: 30_000 });
       await subLink.click();

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Loader2, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
+import { ConfirmButton } from "@/components/control/confirm-button";
 import { LoadingRows, Panel, StatusPill } from "@/components/os/ui";
 import { Button } from "@/components/ui/button";
 import { formatDateTime, formatInt } from "@/lib/os/format";
@@ -73,24 +74,27 @@ export function BriefingPanel({
   const available = status?.ai_available === true;
   const recent = stored && isRecentBrief(stored, now) ? stored : null;
   const button = available && (
-    <Button
+    <ConfirmButton
       variant="outline"
       size="sm"
       className="h-10"
-      disabled={writing}
-      onClick={onWrite}
+      title={recent ? "Write a new briefing?" : "Write a briefing?"}
+      description={
+        recent
+          ? "This uses Lovable AI credits and replaces the briefing on screen. Inside 10 minutes of the last one you get that one back."
+          : "This uses Lovable AI credits. The briefing is written from the figures on this page."
+      }
+      confirmLabel={recent ? "Write a new one" : "Write the briefing"}
+      pending={writing}
+      icon={<Sparkles className="mr-2 h-4 w-4" aria-hidden />}
+      onConfirm={onWrite}
     >
-      {writing ? (
-        <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />
-      ) : (
-        <Sparkles className="mr-2 h-4 w-4" aria-hidden />
-      )}
       {writing
         ? "Writing the briefing"
         : recent
           ? "Write a new one"
           : "Write a briefing"}
-    </Button>
+    </ConfirmButton>
   );
   const failure = problem && (
     <p role="alert" className="text-xs text-destructive">

@@ -44,7 +44,7 @@ export interface HubTestRow {
   href: string;
 }
 
-export interface HubGroupLink {
+interface HubGroupLink {
   to: string;
   /** Anchor text, read mid-sentence. */
   label: string;
@@ -64,7 +64,7 @@ export interface HubGroup {
   leftOut: string[];
 }
 
-export interface ProviderFeeNote {
+interface ProviderFeeNote {
   provider: string;
   note: string;
 }
@@ -81,7 +81,7 @@ export interface BloodTestsHub {
 }
 
 /** Sample types taken from blood. Urine, stool, saliva and swab tests are left out. */
-export const BLOOD_SAMPLE_TYPES: readonly string[] = [
+const BLOOD_SAMPLE_TYPES: readonly string[] = [
   "venous",
   "finger_prick",
   "capillary",

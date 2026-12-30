@@ -4,6 +4,7 @@ import {
   assertExists,
   assertMatch,
 } from "https://deno.land/std@0.224.0/assert/mod.ts";
+import { liveTest } from "../_shared/testing/live-test.ts";
 
 const SUPABASE_URL = Deno.env.get("VITE_SUPABASE_URL")!;
 const SUPABASE_ANON_KEY = Deno.env.get("VITE_SUPABASE_PUBLISHABLE_KEY")!;
@@ -11,7 +12,7 @@ const FUNCTION_URL = `${SUPABASE_URL}/functions/v1/quiz-recommendations`;
 
 // ─── CORS ───────────────────────────────────────────────────────────
 
-Deno.test("quiz-recommendations: OPTIONS returns CORS headers", async () => {
+liveTest("quiz-recommendations: OPTIONS returns CORS headers", async () => {
   const res = await fetch(FUNCTION_URL, { method: "OPTIONS" });
   assertEquals(res.status, 200);
   assertExists(res.headers.get("access-control-allow-origin"));
@@ -20,7 +21,7 @@ Deno.test("quiz-recommendations: OPTIONS returns CORS headers", async () => {
 
 // ─── Public access (no auth required) ───────────────────────────────
 
-Deno.test(
+liveTest(
   "quiz-recommendations: accepts unauthenticated requests (public endpoint)",
   async () => {
     const res = await fetch(FUNCTION_URL, {
@@ -50,7 +51,7 @@ Deno.test(
 
 // ─── Input validation: missing required fields ──────────────────────
 
-Deno.test(
+liveTest(
   "quiz-recommendations: handles missing body fields gracefully",
   async () => {
     const res = await fetch(FUNCTION_URL, {
@@ -74,7 +75,7 @@ Deno.test(
 
 // ─── Valid quiz submission ──────────────────────────────────────────
 
-Deno.test(
+liveTest(
   "quiz-recommendations: returns JSON response for valid quiz input",
   async () => {
     const res = await fetch(FUNCTION_URL, {
@@ -102,7 +103,7 @@ Deno.test(
 
 // ─── CORS on all responses ──────────────────────────────────────────
 
-Deno.test(
+liveTest(
   "quiz-recommendations: includes CORS headers on all responses",
   async () => {
     const res = await fetch(FUNCTION_URL, {
@@ -130,7 +131,7 @@ Deno.test(
 
 // ─── Response structure validation ──────────────────────────────────
 
-Deno.test("quiz-recommendations: response body is parseable JSON", async () => {
+liveTest("quiz-recommendations: response body is parseable JSON", async () => {
   const res = await fetch(FUNCTION_URL, {
     method: "POST",
     headers: {
@@ -156,7 +157,7 @@ Deno.test("quiz-recommendations: response body is parseable JSON", async () => {
 
 // ─── GET method rejected ────────────────────────────────────────────
 
-Deno.test("quiz-recommendations: rejects GET requests gracefully", async () => {
+liveTest("quiz-recommendations: rejects GET requests gracefully", async () => {
   const res = await fetch(FUNCTION_URL, {
     method: "GET",
     headers: {

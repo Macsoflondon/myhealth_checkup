@@ -9,14 +9,7 @@ import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  FileText,
-  Heart,
-  Settings,
-  TrendingUp,
-  User,
-  Bell,
-} from "lucide-react";
+import { FileText, TrendingUp, User, Bell } from "lucide-react";
 import { toast } from "sonner";
 import { Helmet } from "react-helmet-async";
 import { logger } from "@/lib/logger";
@@ -101,21 +94,6 @@ export default function ClientPortal() {
 
     void fetchPortalData();
   }, [user, navigate, fetchPortalData]);
-
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "completed":
-        return "bg-green-500";
-      case "confirmed":
-        return "bg-blue-500";
-      case "pending":
-        return "bg-yellow-500";
-      case "cancelled":
-        return "bg-red-500";
-      default:
-        return "bg-muted";
-    }
-  };
 
   const getPriorityColor = (priority: string) => {
     switch (priority) {

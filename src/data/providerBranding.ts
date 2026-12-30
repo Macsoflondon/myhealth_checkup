@@ -6,7 +6,7 @@ export interface ProviderBrand {
   accentLight: string; // light tint for feature cards
 }
 
-export const providerBranding: Record<string, ProviderBrand> = {
+const providerBranding: Record<string, ProviderBrand> = {
   medichecks: {
     primary: "#E0005A",
     accent: "#1C1C3A",
@@ -145,7 +145,11 @@ export function getBranding(nameOrId: string): ProviderBrand | null {
   if (key.includes("randox")) return providerBranding.randox;
   if (key.includes("lola")) return providerBranding.lola;
   if (key.includes("clinilabs")) return providerBranding.clinilabs;
-  if (key === "edge" || key.includes("sports-blood-tests") || key.includes("sportsbloodtests"))
+  if (
+    key === "edge" ||
+    key.includes("sports-blood-tests") ||
+    key.includes("sportsbloodtests")
+  )
     return providerBranding.edge;
   if (key.includes("london health"))
     return providerBranding.londonhealthcompany;

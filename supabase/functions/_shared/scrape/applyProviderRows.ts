@@ -13,6 +13,7 @@
  */
 
 // deno-lint-ignore no-explicit-any
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- the Supabase client type cannot be imported in a file the app also compiles
 type SupabaseLike = any;
 
 import { looksTruncated } from "./biomarkerParsers.ts";
@@ -167,8 +168,7 @@ export async function applyProviderRows(
     const clinicFee = toNumber(item.clinic_fee ?? item.clinic_phlebotomy_cost);
     const homeFee = toNumber(item.home_nurse_fee ?? item.home_phlebotomy_cost);
 
-    // deno-lint-ignore no-explicit-any
-    const patch: Record<string, any> = {
+    const patch: Record<string, unknown> = {
       scraped_at: nowIso,
       last_validated_at: nowIso,
     };
@@ -184,7 +184,9 @@ export async function applyProviderRows(
       // External datasets have arrived clipped to a fixed character budget
       // (labels such as "High-Densi", "Uric ac", "Pancrea"). Refuse them and
       // keep the stored list rather than publish a cut-off name.
-      if (looksTruncated(item.biomarkers_list, toNumber(item.biomarker_count))) {
+      if (
+        looksTruncated(item.biomarkers_list, toNumber(item.biomarker_count))
+      ) {
         result.errors.push({
           test_name: name || null,
           message: `biomarkers_list rejected as truncated (${item.biomarkers_list.length} names, stated ${item.biomarker_count ?? "n/a"})`,

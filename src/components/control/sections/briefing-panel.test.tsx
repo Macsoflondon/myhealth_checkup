@@ -84,6 +84,14 @@ describe("BriefingPanel", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Write a briefing" }),
     );
+    // The first press asks and names the cost. Nothing is spent yet.
+    expect(onWrite).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("alertdialog", { name: "Write a briefing?" }),
+    ).toHaveTextContent(/uses Lovable AI credits/);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Write the briefing" }),
+    );
     expect(onWrite).toHaveBeenCalledTimes(1);
   });
 

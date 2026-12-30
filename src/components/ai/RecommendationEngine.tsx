@@ -1,10 +1,10 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
+import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import type { User } from "@supabase/supabase-js";
 import {
   Brain,
   Sparkles,
   Target,
-  Clock,
   TrendingUp,
   AlertTriangle,
   Stethoscope,
@@ -14,7 +14,6 @@ import {
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Separator } from "@/components/ui/separator";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { supabase } from "@/integrations/supabase/client";
 import { DATABASE_REGION } from "@/lib/function-region";
@@ -88,6 +87,7 @@ const ResolvedRecommendationList = ({
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <AffiliateCommissionNote className="md:col-span-2" />
       {recs.map((rec, i) => {
         const test = resolved?.[i];
         if (!test) {
@@ -278,7 +278,7 @@ const RecommendationEngine = ({
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, session) => {
+    } = supabase.auth.onAuthStateChange((_event, session) => {
       setUser(session?.user ?? null);
       if (PERSONAL_HEALTH_RECORDS_ENABLED && session?.user) {
         loadQueryHistory(session.user.id);

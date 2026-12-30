@@ -36,5 +36,3 @@ export function BrandWordmark({
     </svg>
   );
 }
-
-export default BrandWordmark;

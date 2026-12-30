@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/context/AuthContext";
 
-export interface MFAVerificationResult {
+interface MFAVerificationResult {
   isAdmin: boolean;
   hasMFA: boolean;
   mfaVerified: boolean;

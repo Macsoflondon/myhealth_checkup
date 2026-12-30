@@ -46,7 +46,7 @@ export interface UploadCatalogueRow {
   is_active: boolean;
 }
 
-export interface UploadExclusion {
+interface UploadExclusion {
   provider_id: string;
   product_path: string;
   reason: string;

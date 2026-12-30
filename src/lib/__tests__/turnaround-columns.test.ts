@@ -5,7 +5,9 @@ describe("turnaroundColumns", () => {
   it("drops Lola sentence fragments", () => {
     expect(turnaroundColumns("results")).toBeNull();
     expect(
-      turnaroundColumns("results, but do not provide consultations, medical advice, or diagnoses"),
+      turnaroundColumns(
+        "results, but do not provide consultations, medical advice, or diagnoses",
+      ),
     ).toBeNull();
   });
   it("writes raw, days, hours and unit together", () => {

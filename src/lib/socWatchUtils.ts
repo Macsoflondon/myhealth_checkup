@@ -1,6 +1,6 @@
 export type SocSeverity = "critical" | "high" | "medium" | "low" | "info";
 
-export const SOC_SEVERITY_ORDER: Record<SocSeverity, number> = {
+const SOC_SEVERITY_ORDER: Record<SocSeverity, number> = {
   critical: 5,
   high: 4,
   medium: 3,

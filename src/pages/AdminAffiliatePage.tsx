@@ -271,8 +271,11 @@ export default function AdminAffiliatePage() {
         <CardContent className="space-y-3">
           <p className="text-sm text-muted-foreground">
             Needs a reference and date column; click ID (subid, clickref),
-            status, order value and commission are optional. Dates may be
-            DD/MM/YYYY. Re-importing updates existing rows.
+            status, order value and commission are optional. Write dates as
+            DD/MM/YYYY or YYYY-MM-DD, with a time if you have one. A time is
+            read as UK time unless it names its zone. A date in any other form
+            is refused and the row is listed. Re-importing updates existing
+            rows.
           </p>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>

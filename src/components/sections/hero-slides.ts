@@ -3,7 +3,6 @@
 // candidate is generated.
 import {
   FIRST_SLIDE_AVIF_SRCSET,
-  FIRST_SLIDE_PRELOAD_HREF,
   HERO_POSTER_SRC,
   HERO_POSTER_WEBP_SRCSET,
 } from "./hero-first-slide";
@@ -86,12 +85,7 @@ export const HERO_COPY: HeroCopy = {
 };
 
 /** Hero photo shown from first paint and while the video loads. */
-export {
-  FIRST_SLIDE_AVIF_SRCSET,
-  FIRST_SLIDE_PRELOAD_HREF,
-  HERO_POSTER_SRC,
-  HERO_POSTER_WEBP_SRCSET,
-};
+export { FIRST_SLIDE_AVIF_SRCSET, HERO_POSTER_SRC, HERO_POSTER_WEBP_SRCSET };
 
 export const FIRST_SLIDE_LQIP =
   "data:image/webp;base64,UklGRr4AAABXRUJQVlA4ILIAAACQBQCdASogABIAPu1oq08ppiOiMBgIATAdiWcAADFw/x+iqfkBaAMQqMx6ScAJYwahBOfgAAD+1cZyaMXnnmixG/OkDLfX+3wwwh3p3r79Hv2D8m2WRvmnBoFR/goA1zkwvfGkT3NSwI8BWPyEyx5ivIExx2v8Yji1Alvi03e+VxF+PR87f6wH88/c+LSBT+uqqNGiaakpQuvpAl35NuGTXGvQnY9j9lQtZA3JeY7xIAAA";
@@ -109,10 +103,8 @@ export const HERO_CAPTION =
 export const HERO_STILL_HOLD_MS = 4_000;
 /** Crossfade between steps. */
 export const HERO_CROSSFADE_MS = 600;
-/** Slow zoom on the home test kit section: 100% to 108%. */
-export const HERO_ZOOM_SECONDS = 10;
 
-export type HeroStillImage = {
+type HeroStillImage = {
   src: string;
   avifSrcSet: string;
   webpSrcSet: string;
@@ -128,7 +120,7 @@ export type HeroStillCopy = {
   align: "left" | "right";
 };
 
-export type HeroVideoStep = {
+type HeroVideoStep = {
   kind: "video";
   id: string;
   /** What the scene shows, for maintainers. */
@@ -172,7 +164,7 @@ const HOME_KIT_COPY: HeroStillCopy = {
 };
 
 /** The kit photo with a slow CSS zoom: the still after the last scene. */
-export const HOME_KIT_STILL: HeroStillStep = {
+const HOME_KIT_STILL: HeroStillStep = {
   kind: "still",
   id: "home-test-kits",
   holdMs: HERO_STILL_HOLD_MS,

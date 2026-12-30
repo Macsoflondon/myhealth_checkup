@@ -232,17 +232,3 @@ export const CANCER_SEARCH_TERMS = [
 export function getCancerTypeById(id: string): CancerType | undefined {
   return CANCER_TYPES.find((type) => type.id === id);
 }
-
-export function getBiomarkerById(id: string): CancerBiomarker | undefined {
-  return CANCER_BIOMARKERS.find((biomarker) => biomarker.id === id);
-}
-
-export function getBiomarkersForCancerType(
-  cancerTypeId: string,
-): CancerBiomarker[] {
-  const cancerType = getCancerTypeById(cancerTypeId);
-  if (!cancerType) return [];
-  return CANCER_BIOMARKERS.filter((biomarker) =>
-    cancerType.biomarkers.includes(biomarker.id),
-  );
-}

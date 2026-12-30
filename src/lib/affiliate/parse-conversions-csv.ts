@@ -1,9 +1,10 @@
 import { AFFILIATE_PROVIDERS } from "./affiliate-config";
+import { londonTime } from "./london-day";
 
 /**
  * Parses an affiliate network CSV export into conversion rows.
  * Header names vary by network, so common aliases are accepted.
- * Dates accept ISO 8601 or UK DD/MM/YYYY (optionally with HH:MM[:SS]).
+ * Dates: see parseDate. A time with no zone is UK time.
  */
 
 export type ConversionStatus = "pending" | "confirmed" | "reversed";
@@ -112,30 +113,86 @@ export function parseMoney(raw: string): number | null {
   return Number.isFinite(n) ? Math.round(n * 100) / 100 : null;
 }
 
+const pad = (n: number): string => String(n).padStart(2, "0");
+
+/** A real calendar date and clock time in the UK, as a UTC instant. */
+function ukInstant(
+  year: number,
+  month: number,
+  day: number,
+  hours: number,
+  minutes: number,
+  seconds: number,
+): string | null {
+  const check = new Date(Date.UTC(year, month - 1, day));
+  if (
+    check.getUTCFullYear() !== year ||
+    check.getUTCMonth() !== month - 1 ||
+    check.getUTCDate() !== day ||
+    hours > 23 ||
+    minutes > 59 ||
+    seconds > 59
+  )
+    return null;
+  return londonTime(
+    `${year}-${pad(month)}-${pad(day)}`,
+    hours,
+    minutes,
+    seconds,
+  ).toISOString();
+}
+
+/**
+ * When a sale happened, from a network's report. Three forms are read, and
+ * anything else is refused so the row is reported instead of being stored on
+ * a guessed day:
+ *  - a UK date, DD/MM/YYYY or DD/MM/YY, with or without a time;
+ *  - an ISO date, YYYY-MM-DD, with or without a time;
+ *  - an ISO date and time that names its zone (Z or +01:00).
+ * A time with no zone is UK time, whatever the admin's own time zone. Text
+ * such as "01/07/26" used to go to the browser's own parser, which reads the
+ * month first: 7 January, not 1 July.
+ */
 export function parseDate(raw: string): string | null {
   const s = raw.trim();
-  const uk =
-    /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/.exec(
-      s,
-    );
+  const time = String.raw`(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?`;
+  const uk = new RegExp(
+    String.raw`^(\d{1,2})\/(\d{1,2})\/(\d{4}|\d{2})${time}$`,
+  ).exec(s);
   if (uk) {
     const [, d, m, y, hh = "0", mm = "0", ss = "0"] = uk;
-    const date = new Date(
-      Date.UTC(
-        Number(y),
-        Number(m) - 1,
-        Number(d),
-        Number(hh),
-        Number(mm),
-        Number(ss),
-      ),
+    const year = y.length === 2 ? 2000 + Number(y) : Number(y);
+    return ukInstant(
+      year,
+      Number(m),
+      Number(d),
+      Number(hh),
+      Number(mm),
+      Number(ss),
     );
-    if (date.getUTCDate() !== Number(d) || date.getUTCMonth() !== Number(m) - 1)
-      return null;
-    return date.toISOString();
   }
-  const t = Date.parse(s);
-  return Number.isNaN(t) ? null : new Date(t).toISOString();
+  const iso = new RegExp(String.raw`^(\d{4})-(\d{2})-(\d{2})${time}$`).exec(s);
+  if (iso) {
+    const [, y, m, d, hh = "0", mm = "0", ss = "0"] = iso;
+    return ukInstant(
+      Number(y),
+      Number(m),
+      Number(d),
+      Number(hh),
+      Number(mm),
+      Number(ss),
+    );
+  }
+  // An instant that names its own zone.
+  if (
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/.test(
+      s,
+    )
+  ) {
+    const t = Date.parse(s);
+    return Number.isNaN(t) ? null : new Date(t).toISOString();
+  }
+  return null;
 }
 
 export function parseConversionsCsv(

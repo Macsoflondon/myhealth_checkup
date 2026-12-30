@@ -1,4 +1,3 @@
-import React from "react";
 import QuizCTABanner from "@/components/sections/QuizCTABanner";
 import { Helmet } from "react-helmet-async";
 import Header from "@/components/layout/Header";

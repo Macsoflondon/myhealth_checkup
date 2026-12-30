@@ -4,7 +4,7 @@
  * renders placeholder content.
  */
 
-export const RANGE_KEYS = [
+const RANGE_KEYS = [
   "low",
   "borderline",
   "normal",
@@ -21,12 +21,12 @@ export interface RangeBand {
   range: string;
   meaning: string | null;
 }
-export interface LabelledRange {
+interface LabelledRange {
   title: string;
   range: string;
   meaning: string | null;
 }
-export interface AgeRangeRow {
+interface AgeRangeRow {
   range: string;
   normal: string;
   borderline: string;
@@ -38,7 +38,7 @@ export interface SexRanges {
   stages: LabelledRange[];
   ageRanges: AgeRangeRow[];
 }
-export type RangeSex = "both" | "male" | "female";
+type RangeSex = "both" | "male" | "female";
 export type NormalisedRanges = Partial<Record<RangeSex, SexRanges>>;
 
 const DEFAULT_LABELS: Record<RangeKey, string> = {

@@ -1,5 +1,8 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { educationalCatalogueQuery, selectEducationalProviders } from "@/services/educational-test-catalogue";
+import {
+  educationalCatalogueQuery,
+  selectEducationalProviders,
+} from "@/services/educational-test-catalogue";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -15,7 +18,10 @@ interface TestPageTemplateProps {
 
 const TestPageTemplate = ({ data }: TestPageTemplateProps) => {
   const { data: catalogue } = useSuspenseQuery(educationalCatalogueQuery);
-  const providersWithDetails = selectEducationalProviders(catalogue, data.panel);
+  const providersWithDetails = selectEducationalProviders(
+    catalogue,
+    data.panel,
+  );
 
   return (
     <div className="min-h-screen bg-white">

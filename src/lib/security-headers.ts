@@ -18,14 +18,14 @@
  * local hosts. It only logs, so preview traffic never reaches production
  * security telemetry.
  */
-export const CSP_REPORT_PATH = "/api/public/csp-report";
+const CSP_REPORT_PATH = "/api/public/csp-report";
 
 /**
  * Production report sink: the csp-report edge function stores each report in
  * public.csp_reports, which SOC Watch, soc-cluster (CSP burst detection) and
  * siem-export read. Reports sent to CSP_REPORT_PATH only reached server logs.
  */
-export const CSP_REPORT_URL =
+const CSP_REPORT_URL =
   "https://clvuioagsgfadynuvodj.supabase.co/functions/v1/csp-report";
 
 /** Hosts that always get the strict production policy, whatever headers say. */
@@ -68,11 +68,31 @@ const COOKIEBOT = [
 ];
 
 /**
+ * The path as the router reads it. The router matches a decoded path, so
+ * `/%61dmin/login` is the admin sign-in page: tested raw, it got the public
+ * policy and the consent script (found 30/12/2026). Escapes are decoded a few
+ * times over (a doubly encoded letter stays on the strict side), one by one
+ * so a malformed escape elsewhere cannot switch the decoding off, and
+ * backslashes and repeated slashes are folded.
+ */
+const surfacePath = (pathname: string): string => {
+  let path = pathname;
+  for (let pass = 0; pass < 3; pass++) {
+    const decoded = path.replace(/%([0-9a-f]{2})/gi, (_, hex: string) =>
+      String.fromCharCode(Number.parseInt(hex, 16)),
+    );
+    if (decoded === path) break;
+    path = decoded;
+  }
+  return path.replace(/\\/g, "/").replace(/\/{2,}/g, "/");
+};
+
+/**
  * Admin surfaces: sign-in, break-glass recovery and Crux Control. They load
  * no third-party script and get the admin policy below.
  */
 export const isAdminSurfacePath = (pathname: string): boolean =>
-  /^\/(admin|control)(\/|$)/i.test(pathname);
+  /^\/(admin|control)(\/|$)/i.test(surfacePath(pathname));
 
 /**
  * Signed-in account surfaces that may show personal or health information.
@@ -81,7 +101,7 @@ export const isAdminSurfacePath = (pathname: string): boolean =>
  */
 export const isAccountSurfacePath = (pathname: string): boolean =>
   /^\/(account|portal|dashboard|health-dashboard|profile)(\/|$)/i.test(
-    pathname,
+    surfacePath(pathname),
   );
 
 /** Admin or account surface: no third-party script and no tracking. */
@@ -93,8 +113,8 @@ export const isTrackingFreePath = (pathname: string): boolean =>
  * https host. An injected script can otherwise send stolen data out as an
  * image request, the route skimmers use when connect-src is locked down.
  * Sources (checked 19 Nov 2026): Supabase Storage (re-hosted test images),
- * provider_tests.image_url, provider_blog_posts.image_url,
- * popular_test_enrichment_cache.image_url and hardcoded images in src/.
+ * provider_tests.image_url, provider_blog_posts.image_url and hardcoded
+ * images in src/.
  * Shared hosts are narrowed to the path a provider uses. A new provider image
  * host shows up as an img-src report in SOC Watch; add it here.
  */
@@ -151,7 +171,7 @@ export const isEditorPreviewHost = (host: string): boolean => {
 };
 
 /** Where a host's CSP reports go: production telemetry, or local logs for previews. */
-export const cspReportEndpoint = (host: string): string =>
+const cspReportEndpoint = (host: string): string =>
   isEditorPreviewHost(host) ? CSP_REPORT_PATH : CSP_REPORT_URL;
 
 /** 128-bit random value, base64, for one HTML response. */
@@ -241,7 +261,7 @@ export const buildContentSecurityPolicy = (
   return parts.join("; ");
 };
 
-export const PERMISSIONS_POLICY = [
+const PERMISSIONS_POLICY = [
   "accelerometer=()",
   "autoplay=(self)",
   "camera=()",
@@ -289,7 +309,7 @@ export const buildSecurityHeaders = (
 };
 
 /** Returns the response with security headers set, copying it if immutable. */
-export const applySecurityHeaders = (
+const applySecurityHeaders = (
   response: Response,
   host: string,
   pathname = "/",

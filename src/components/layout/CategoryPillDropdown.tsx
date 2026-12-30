@@ -215,7 +215,10 @@ export function CategoryPillDropdown({
                         <span className="px-1.5 pt-2 font-[Montserrat] text-[15px] font-semibold leading-tight text-brand-navy">
                           {v.title}
                         </span>
-                        <span aria-hidden="true" className="flex flex-wrap gap-1 px-1 pb-1 pt-1.5">
+                        <span
+                          aria-hidden="true"
+                          className="flex flex-wrap gap-1 px-1 pb-1 pt-1.5"
+                        >
                           {v.biomarkers.map((b) => (
                             <span
                               key={b}
@@ -232,45 +235,47 @@ export function CategoryPillDropdown({
                 })}
               </ul>
             ) : (
-            <ul
-              className={`p-2.5 gap-0.5 ${twoColumn ? "grid grid-cols-2" : "flex flex-col"}`}
-            >
-              {subItems.map((sub) => {
-                const active = currentUrl === sub.path;
-                return (
-                  <li key={sub.path + sub.name}>
-                    <Link
-                      to={sub.path}
-                      role="menuitem"
-                      aria-current={active ? "page" : undefined}
-                      onClick={() => setOpen(false)}
-                      className={`flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-[13px] font-medium font-[Montserrat] no-underline transition-colors ${
-                        active
-                          ? "text-[#e70d69]"
-                          : "text-[#081129] hover:bg-white"
-                      }`}
-                      style={
-                        active ? { backgroundColor: `${PINK}14` } : undefined
-                      }
-                    >
-                      <span
-                        className="w-7 h-7 rounded-lg inline-flex items-center justify-center shrink-0"
-                        style={{
-                          background: active ? `${PINK}1f` : `${color}1f`,
-                        }}
+              <ul
+                className={`p-2.5 gap-0.5 ${twoColumn ? "grid grid-cols-2" : "flex flex-col"}`}
+              >
+                {subItems.map((sub) => {
+                  const active = currentUrl === sub.path;
+                  return (
+                    <li key={sub.path + sub.name}>
+                      <Link
+                        to={sub.path}
+                        role="menuitem"
+                        aria-current={active ? "page" : undefined}
+                        onClick={() => setOpen(false)}
+                        className={`flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-[13px] font-medium font-[Montserrat] no-underline transition-colors ${
+                          active
+                            ? "text-[#e70d69]"
+                            : "text-[#081129] hover:bg-white"
+                        }`}
+                        style={
+                          active ? { backgroundColor: `${PINK}14` } : undefined
+                        }
                       >
-                        <Icon
-                          className="w-3.5 h-3.5"
-                          style={{ color: active ? PINK : color }}
-                          strokeWidth={2}
-                        />
-                      </span>
-                      <span className="truncate">{displayLabel(sub.name)}</span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
+                        <span
+                          className="w-7 h-7 rounded-lg inline-flex items-center justify-center shrink-0"
+                          style={{
+                            background: active ? `${PINK}1f` : `${color}1f`,
+                          }}
+                        >
+                          <Icon
+                            className="w-3.5 h-3.5"
+                            style={{ color: active ? PINK : color }}
+                            strokeWidth={2}
+                          />
+                        </span>
+                        <span className="truncate">
+                          {displayLabel(sub.name)}
+                        </span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
             )}
 
             <div className="flex items-center justify-between gap-3 border-t border-[#081129]/[0.07] bg-white px-4 py-3">

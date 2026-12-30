@@ -494,7 +494,12 @@ const BiomarkerCard = ({
   isExpanded: boolean;
   onToggle: () => void;
 }) => {
-  const subtitle = [entry.category ? toSentenceCase(entry.category) : null, entry.unit].filter(Boolean).join(" · ");
+  const subtitle = [
+    entry.category ? toSentenceCase(entry.category) : null,
+    entry.unit,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const primaryText = entry.whatItMeasures ?? entry.description;
   const reviewed = formatUkDate(entry.lastReviewedAt);
   const facts = [
@@ -691,12 +696,6 @@ const BiomarkerCard = ({
     </div>
   );
 };
-
-export interface BiomarkerLibrarySearch {
-  search?: string;
-  category?: string;
-  biomarker?: string;
-}
 
 export default function BiomarkerLibraryUI() {
   const params = useSearch({ from: "/biomarker-database" });

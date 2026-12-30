@@ -43,6 +43,8 @@ run supabase/migrations/20261127213546_mhc_edge_price_sync_schedule.sql
 run supabase/migrations/20261228064245_d2dc3990-1c99-4689-a4d5-5be818691c22.sql
 # 28/12/2026: one list of eight feed pages for the fetch and the manual sync.
 run supabase/migrations/20261228103300_price_sync_one_feed_page_list.sql
+# 30/12/2026: a cycle that was cut off or is still running is not Synced.
+run supabase/migrations/20261230110000_price_sync_cycle_status.sql
 PGOPTIONS="-c client_min_messages=notice" \
   psql -d "${DB}" -q -v ON_ERROR_STOP=1 -f "${HERE}/price-sync.test.sql" 2>&1 \
   | grep -E "ok:|FAIL|ERROR|ALL PASSED"

@@ -37,12 +37,11 @@ function CycleBadge({ status }: { status: string | undefined }) {
           Partly synced
         </Badge>
       );
-    case "error":
-    case "failed":
+    case "running":
       return (
-        <Badge variant="destructive">
-          <XCircle className="mr-1 h-3 w-3" />
-          Failed
+        <Badge variant="secondary">
+          <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+          Running
         </Badge>
       );
     case undefined:
@@ -52,8 +51,14 @@ function CycleBadge({ status }: { status: string | undefined }) {
           No runs yet
         </Badge>
       );
+    // "error", "failed" and anything this panel does not know: never Synced.
     default:
-      return <Badge variant="outline">{status}</Badge>;
+      return (
+        <Badge variant="destructive">
+          <XCircle className="mr-1 h-3 w-3" />
+          Failed
+        </Badge>
+      );
   }
 }
 

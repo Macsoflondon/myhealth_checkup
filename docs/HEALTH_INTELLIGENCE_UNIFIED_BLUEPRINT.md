@@ -1367,7 +1367,7 @@ FHIR, laboratory APIs, wearables, questionnaires and external AI agents plug int
 | Tohar              | Lab analysis connected to test ordering                                        | Build the full retest-to-marketplace loop                                               |
 | Forth Connect      | Integrated testing, controlled release, practitioner workflow, health plans    | Match workflow patterns while remaining provider-neutral                                |
 | Health Data Avatar | Patient-owned health memory, multimodal context, sharing, search, agent access | Build a stronger diagnostics-native memory layer tied directly to testing and retesting |
-| YourHealth Checkup   | UK provider comparison and referral marketplace                                | Connect the marketplace to the longitudinal patient record and make the loop continuous |
+| YourHealth Checkup | UK provider comparison and referral marketplace                                | Connect the marketplace to the longitudinal patient record and make the loop continuous |
 
 The strategic moat is not one AI model. It is the combination of:
 

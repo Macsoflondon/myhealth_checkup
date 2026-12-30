@@ -4,7 +4,7 @@ import type { OsRangeKey } from "../../../supabase/functions/_shared/os/contract
 /** Date ranges the AI OS dashboard offers. Each one maps to a snapshot range. */
 export const OS_RANGES = ["7d", "28d", "90d"] as const;
 export type OsRange = (typeof OS_RANGES)[number];
-export const DEFAULT_OS_RANGE: OsRange = "28d";
+const DEFAULT_OS_RANGE: OsRange = "28d";
 
 const DAYS: Record<OsRange, number> = { "7d": 7, "28d": 28, "90d": 90 };
 

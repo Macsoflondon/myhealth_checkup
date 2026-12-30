@@ -1,13 +1,7 @@
 import { Link, useNavigate } from "@/lib/router-compat";
 import { useState } from "react";
 import { Helmet } from "react-helmet-async";
-import {
-  Search,
-  Home,
-  Compass,
-  MessageCircle,
-  FlaskConical,
-} from "lucide-react";
+import { Search, Home, MessageCircle, FlaskConical } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import Header from "@/components/layout/Header";
@@ -82,7 +76,7 @@ const NotFound = () => {
               <Input
                 type="search"
                 inputMode="search"
-                placeholder="Search 200+ tests (e.g. thyroid, vitamin D)"
+                placeholder="Search tests (e.g. thyroid, vitamin D)"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 aria-label="Search health tests"

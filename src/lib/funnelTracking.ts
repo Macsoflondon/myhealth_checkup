@@ -48,7 +48,11 @@ function warnInDev(message: string, detail: unknown): void {
 
 export async function trackFunnelEvent(
   funnel_stage: FunnelStage,
-  options: { quiz_node_id?: string; provider_id?: string; test_id?: string } = {},
+  options: {
+    quiz_node_id?: string;
+    provider_id?: string;
+    test_id?: string;
+  } = {},
 ): Promise<void> {
   if (typeof window === "undefined") return;
   dropLegacyAnonymousId();

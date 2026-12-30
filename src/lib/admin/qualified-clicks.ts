@@ -14,8 +14,8 @@ export interface ClickRow {
   traffic_flag: string | null;
 }
 
-export const SWEEP_WINDOW_MS = 120_000;
-export const SWEEP_MIN_CLICKS = 10;
+const SWEEP_WINDOW_MS = 120_000;
+const SWEEP_MIN_CLICKS = 10;
 
 export function qualifiedClicks<T extends ClickRow>(rows: readonly T[]): T[] {
   const byPage = new Map<string, Array<{ row: T; at: number }>>();
@@ -31,7 +31,10 @@ export function qualifiedClicks<T extends ClickRow>(rows: readonly T[]): T[] {
     for (let start = 0; start < list.length; start++) {
       const from = list[start]!.at;
       if (end < start) end = start;
-      while (end + 1 < list.length && list[end + 1]!.at <= from + SWEEP_WINDOW_MS)
+      while (
+        end + 1 < list.length &&
+        list[end + 1]!.at <= from + SWEEP_WINDOW_MS
+      )
         end++;
       if (end - start + 1 < SWEEP_MIN_CLICKS) continue;
       // Every click from this one to 120 seconds later is part of the sweep.

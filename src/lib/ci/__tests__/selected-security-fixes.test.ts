@@ -25,6 +25,9 @@ import {
 type Result = { data?: unknown; error?: unknown; count?: number };
 type Handler = (request: Request) => Promise<Response>;
 
+/** Each key the shared limiter was asked to count, as endpoint:key. */
+const rateLimitKeys: string[] = [];
+
 function loadHandler(name: string, createClient: () => unknown) {
   const source = readFileSync(
     resolve(`supabase/functions/${name}/index.ts`),
@@ -42,6 +45,8 @@ function loadHandler(name: string, createClient: () => unknown) {
         },
       },
       createClient,
+      // The call log wrapper is not under test here: the handler runs bare.
+      withInvocationLog: (_name: string, handler: Handler) => handler,
       trustedClientIp: clientIp,
       readJsonBody,
       invalidJsonResponse,
@@ -53,6 +58,12 @@ function loadHandler(name: string, createClient: () => unknown) {
       createShareToken,
       MAX_SHARE_DAYS,
       outboundEmailAllowed: async () => false,
+      // The shared limiter: a keyed hash of the address, never the address.
+      ipRateKey: async () => "hashed-address",
+      rateLimitHit: async (_client: unknown, endpoint: string, key: string) => {
+        rateLimitKeys.push(`${endpoint}:${key}`);
+        return true;
+      },
       Request,
       Response,
       URL,
@@ -451,6 +462,12 @@ describe("selected subscriber and export security fixes", () => {
           .filter((call) => call.table === "newsletter_subscribers")
           .map((call) => call.method),
       ).toEqual(["insert"]);
+      // The limiter counts a hash through the shared counter. The function
+      // writes no address of its own to api_rate_limits.
+      expect(rateLimitKeys.at(-1)).toBe("newsletter-subscribe:hashed-address");
+      expect(calls.filter((call) => call.table === "api_rate_limits")).toEqual(
+        [],
+      );
     },
   );
 

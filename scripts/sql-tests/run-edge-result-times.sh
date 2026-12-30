@@ -59,7 +59,7 @@ begin
   select string_agg(
       test_name || '=' || coalesce(turnaround_days_text, '-') || '|' || coalesce(turnaround_raw, '-')
         || '|' || coalesce(turnaround_days::text, '-') || '|' || coalesce(turnaround_hours::text, '-'),
-      E'\n' order by test_name)
+      E'\n' order by test_name collate "C")
     into got from public.provider_tests;
   want := concat_ws(E'\n',
     'in=Results in 3 working days|Results in 3 working days|3|72',

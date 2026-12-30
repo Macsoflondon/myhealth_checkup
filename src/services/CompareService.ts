@@ -12,7 +12,6 @@ import {
   type UnpricedTestRow,
 } from "./queryBuilders/testQueryBuilder";
 import { getComparePanel } from "@/lib/comparePanels";
-import { compareCategories } from "@/constants/categories";
 import { providers as coreProviders } from "@/constants/providers";
 
 /** unified_provider_tests columns read for URL-resolved comparisons. */
@@ -41,26 +40,6 @@ interface UnifiedCompareRow {
 
 // Re-export for backwards compatibility
 export type { CompareTestData };
-
-// ============================================================================
-// Type Definitions
-// ============================================================================
-
-export interface LiveTestData {
-  id: string;
-  test_name: string;
-  provider_id: string;
-  category: string;
-  price: number | null;
-  description: string | null;
-  is_active: boolean;
-  image_url: string | null;
-  url: string | null;
-  created_at: string;
-  updated_at: string;
-  dataSource?: "live" | "cache" | "database";
-  lastUpdated?: string;
-}
 
 export class CompareService {
   // ============================================================================

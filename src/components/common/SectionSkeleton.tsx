@@ -47,5 +47,3 @@ export const SectionSkeleton = ({
     </section>
   );
 };
-
-export default SectionSkeleton;

@@ -42,7 +42,7 @@ Deno.serve(
     const providerId = params.get("provider") ?? "";
     const store = PROVIDERS.has(providerId) ? STORES[providerId] : undefined;
     if (!store) return json({ ok: false, error: "unknown provider" }, 400);
-    const { body } = await runStoreSync({
+    const { body, httpStatus } = await runStoreSync({
       db,
       providerId,
       store,
@@ -52,6 +52,6 @@ Deno.serve(
       // ?dry=1 writes nothing and returns what a run would do.
       dry: params.get("dry") === "1",
     });
-    return json(body);
+    return json(body, httpStatus);
   }),
 );

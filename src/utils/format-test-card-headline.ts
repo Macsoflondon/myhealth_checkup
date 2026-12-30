@@ -4,4 +4,6 @@ import { normaliseMedicalAcronyms } from "@/lib/medical-acronyms";
  * Only a terminal "Blood Test" phrase is removed.
  */
 export const formatTestCardHeadline = (testName: string): string =>
-  normaliseMedicalAcronyms(testName).replace(/\s+blood\s+test\s*$/i, "").trim();
+  normaliseMedicalAcronyms(testName)
+    .replace(/\s+blood\s+test\s*$/i, "")
+    .trim();

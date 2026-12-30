@@ -1,4 +1,4 @@
-import { countLabel } from "@/lib/count-label";
+import { measuredLabel, measurementNoun } from "@/lib/measured-label";
 import { normaliseMedicalAcronyms } from "@/lib/medical-acronyms";
 import { isExcludedListing } from "@/lib/excluded-listings";
 import { isTestAddon } from "@/lib/test-addon-status";
@@ -20,22 +20,19 @@ import {
   Home,
   FlaskConical,
   CheckCircle,
-  Plus,
   X,
   Syringe,
   Scale,
   Building2,
 } from "lucide-react";
 import { getProviderMeta } from "@/constants/providerMeta";
+import { getTestDetailUrl } from "@/utils/providerRoutes";
 import { getProviderLogo } from "@/constants/providers";
 import { ProviderRatingBadge } from "@/components/providers/ProviderRatingBadge";
 import { compareStore, useCompareItems } from "@/stores/compareStore";
 import type { CompareTestData } from "@/types";
 import { normalizeBiomarkers } from "@/utils/normalize-biomarkers";
-import {
-  describeBiomarkers,
-  stripCollectionFeeText,
-} from "@/lib/resolve-test-fields";
+import { stripCollectionFeeText } from "@/lib/resolve-test-fields";
 import { BiomarkerChipList } from "@/components/tests/BiomarkerChipList";
 import { excerptTestDescription } from "@/lib/test-summary";
 import { displayTurnaround } from "@/lib/resolve-test-fields";
@@ -58,10 +55,10 @@ import {
 } from "@/components/header/menuIcons";
 
 // ─── Design tokens (kept inline to mirror AtHomeTestsPage exactly) ───────────
-export const UTC_NAVY = "#081129";
-export const UTC_TURQUOISE = "#22c0d4";
-export const UTC_PINK = "#e70d69";
-export const UTC_TINT = "#f0f4fa";
+const UTC_NAVY = "#081129";
+const UTC_TURQUOISE = "#22c0d4";
+const UTC_PINK = "#e70d69";
+const UTC_TINT = "#f0f4fa";
 
 // ─── Universal test data ─────────────────────────────────────────────────────
 export interface UniversalTestData {
@@ -167,43 +164,6 @@ function collectionDetail(t: UniversalTestData): string {
   return "Collection method not stated by this provider";
 }
 
-/** What the headline count actually measures, per provider data. */
-function measurementNoun(
-  t: UniversalTestData,
-  isAllergy: boolean,
-): { singular: string; plural: string; caption: string } {
-  const type = (t.measurement_type || "").toLowerCase();
-  if (type === "cancers")
-    return {
-      singular: "cancer type",
-      plural: "cancer types",
-      caption: "Screened for",
-    };
-  if (type === "conditions")
-    return {
-      singular: "condition",
-      plural: "conditions",
-      caption: "Screened for",
-    };
-  if (type === "allergens" || isAllergy)
-    return {
-      singular: "allergen",
-      plural: "allergens",
-      caption: "Allergens",
-    };
-  return {
-    singular: "biomarker",
-    plural: "biomarkers",
-    caption: "Measured",
-  };
-}
-
-/** "1 biomarker", "12 allergens". */
-const measuredCount = (
-  count: number,
-  { singular, plural }: { singular: string; plural: string },
-): string => countLabel(count, singular, plural);
-
 function toCompareData(t: UniversalTestData): CompareTestData {
   const meta = getProviderMeta(t.provider_id);
   const logo = getProviderLogo(t.provider_id) || meta.logo || "";
@@ -243,7 +203,7 @@ export const UniversalTestDetailModal: React.FC<{
   const compareItems = useCompareItems();
   const inCompare = compareItems.some((c) => c.id === baseTestId(test.id));
   const handleCompareToggle = () => compareStore.toggle(toCompareData(test));
-  const isAllergy = (test.category || "").toLowerCase().includes("allerg");
+  const noun = measurementNoun(test.measurement_type, test.category);
   const headline = priceHeadline(test);
   const others = otherRoutes(test);
 
@@ -426,19 +386,12 @@ export const UniversalTestDetailModal: React.FC<{
                     fontFamily: "Montserrat,sans-serif",
                   }}
                 >
-                  {describeBiomarkers(test).count === null &&
-                  normalizeBiomarkers(test.biomarkers_list).length > 0
-                    ? describeBiomarkers(test).label
-                    : test.biomarker_count != null && test.biomarker_count > 0
-                      ? measuredCount(
-                          test.biomarker_count,
-                          measurementNoun(test, isAllergy),
-                        )
-                      : `${measurementNoun(test, isAllergy).plural.charAt(0).toUpperCase()}${measurementNoun(test, isAllergy).plural.slice(1)} not published`}
+                  {measuredLabel(test) ??
+                    `${noun.plural.charAt(0).toUpperCase()}${noun.plural.slice(1)} not published`}
                 </div>
                 <div style={{ color: "rgba(255,255,255,0.5)", fontSize: 12 }}>
                   {test.biomarker_count != null && test.biomarker_count > 0
-                    ? measurementNoun(test, isAllergy).caption
+                    ? noun.caption
                     : "By this provider"}
                 </div>
               </div>
@@ -521,7 +474,7 @@ export const UniversalTestDetailModal: React.FC<{
           <BiomarkerChipList
             biomarkers={biomarkers}
             publishedCount={test.biomarker_count}
-            noun={measurementNoun(test, isAllergy).plural}
+            noun={noun.plural}
           />
 
           {(test.symptoms || []).length > 0 && (
@@ -560,75 +513,53 @@ export const UniversalTestDetailModal: React.FC<{
             </div>
           )}
 
-          <div>
-            <div
-              style={{
-                fontFamily: "'Montserrat',sans-serif",
-                fontWeight: 600,
-                fontSize: 13,
-                textTransform: "uppercase",
-                letterSpacing: "0.08em",
-                color: UTC_NAVY,
-                marginBottom: 8,
-              }}
-            >
-              Standards & Accreditation
-            </div>
-            <div className="flex flex-wrap gap-3">
-              {meta.ukas && (
-                <div className="flex items-center gap-1.5">
-                  <CheckCircle size={16} color={UTC_TURQUOISE} />
-                  <span
-                    style={{
-                      fontFamily: "Montserrat,sans-serif",
-                      fontSize: 13,
-                      color: "#475569",
-                    }}
-                  >
-                    UKAS accredited lab
-                  </span>
-                </div>
-              )}
-              {meta.cqc && (
-                <div className="flex items-center gap-1.5">
-                  <CheckCircle size={16} color={UTC_TURQUOISE} />
-                  <span
-                    style={{
-                      fontFamily: "Montserrat,sans-serif",
-                      fontSize: 13,
-                      color: "#475569",
-                    }}
-                  >
-                    CQC regulated
-                  </span>
-                </div>
-              )}
-              <div className="flex items-center gap-1.5">
-                <CheckCircle size={16} color={UTC_TURQUOISE} />
-                <span
-                  style={{
-                    fontFamily: "Montserrat,sans-serif",
-                    fontSize: 13,
-                    color: "#475569",
-                  }}
-                >
-                  Clinical review available
-                </span>
+          {(meta.ukas || meta.cqc) && (
+            <div>
+              <div
+                style={{
+                  fontFamily: "'Montserrat',sans-serif",
+                  fontWeight: 600,
+                  fontSize: 13,
+                  textTransform: "uppercase",
+                  letterSpacing: "0.08em",
+                  color: UTC_NAVY,
+                  marginBottom: 8,
+                }}
+              >
+                Standards & Accreditation
               </div>
-              <div className="flex items-center gap-1.5">
-                <CheckCircle size={16} color={UTC_TURQUOISE} />
-                <span
-                  style={{
-                    fontFamily: "Montserrat,sans-serif",
-                    fontSize: 13,
-                    color: "#475569",
-                  }}
-                >
-                  GDPR compliant
-                </span>
+              <div className="flex flex-wrap gap-3">
+                {meta.ukas && (
+                  <div className="flex items-center gap-1.5">
+                    <CheckCircle size={16} color={UTC_TURQUOISE} />
+                    <span
+                      style={{
+                        fontFamily: "Montserrat,sans-serif",
+                        fontSize: 13,
+                        color: "#475569",
+                      }}
+                    >
+                      UKAS accredited lab
+                    </span>
+                  </div>
+                )}
+                {meta.cqc && (
+                  <div className="flex items-center gap-1.5">
+                    <CheckCircle size={16} color={UTC_TURQUOISE} />
+                    <span
+                      style={{
+                        fontFamily: "Montserrat,sans-serif",
+                        fontSize: 13,
+                        color: "#475569",
+                      }}
+                    >
+                      CQC regulated
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
-          </div>
+          )}
 
           <div
             style={{
@@ -726,6 +657,15 @@ export const UniversalTestDetailModal: React.FC<{
           {canBookDirect(test.url, test.url_verified) && (
             <AffiliateCommissionNote className="mt-2 text-center" />
           )}
+          <p className="mt-3 text-center">
+            <a
+              href={getTestDetailUrl(test.provider_id, baseTestId(test.id))}
+              className="text-sm font-semibold underline underline-offset-2"
+              style={{ color: UTC_NAVY }}
+            >
+              Open the full page for this test
+            </a>
+          </p>
         </div>
       </div>
     </div>,
@@ -770,7 +710,6 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
   const biomarkers = normalizeBiomarkers(test.biomarkers_list);
   const compareItems = useCompareItems();
   const inCompare = compareItems.some((c) => c.id === baseTestId(test.id));
-  const isAllergy = (test.category || "").toLowerCase().includes("allerg");
   const categoryName = resolveCategoryMenuName(test.category);
   const categoryMeta = categoryMenuIconFor(categoryName);
   const categoryColor = test.category_color || categoryMeta.color;
@@ -801,6 +740,8 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
     if (onOpenDetail) onOpenDetail();
     else setInternalOpen(true);
   };
+  /** The test's own page: /provider/<provider>/tests/<id>. */
+  const detailUrl = getTestDetailUrl(test.provider_id, baseTestId(test.id));
 
   const handleCompare = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -977,19 +918,36 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
             </div>
           </div>
 
-          {/* "View details" affordance — the accessible route on touch devices */}
-          <button
-            type="button"
+          {/* "View details": the accessible route on touch devices, and a
+              real link to the test's own page. A plain click opens the
+              details here; a new-tab click, a search engine and a browser
+              without scripts follow the address. Until 30/12/2026 no card
+              held a link to any of the test pages. */}
+          <a
+            href={detailUrl}
+            aria-label={`View details of ${test.test_name}`}
             onClick={(e) => {
               e.stopPropagation();
+              if (
+                e.defaultPrevented ||
+                e.button !== 0 ||
+                e.metaKey ||
+                e.ctrlKey ||
+                e.shiftKey ||
+                e.altKey
+              )
+                return;
+              e.preventDefault();
               handleOpen();
             }}
+            onKeyDown={(e) => e.stopPropagation()}
             // Transparent 44px hit area around the small visual pill.
             className={`absolute right-1 top-1 z-20 flex min-h-11 min-w-11 items-center justify-center p-2 transition-opacity duration-[1500ms] ease-in-out motion-reduce:transition-none ${showDetails ? "opacity-0 pointer-events-none" : "opacity-100"}`}
             style={{
               background: "transparent",
               border: "none",
               cursor: "pointer",
+              textDecoration: "none",
             }}
           >
             <span
@@ -1005,7 +963,7 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
             >
               View details
             </span>
-          </button>
+          </a>
 
           {/* Body */}
           <div
@@ -1270,15 +1228,7 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
             >
               <span className="inline-flex min-w-0 max-w-full items-center gap-1 break-words [&_svg]:shrink-0">
                 <FlaskConical size={12} color={UTC_TURQUOISE} />
-                {describeBiomarkers(test).count === null &&
-                normalizeBiomarkers(test.biomarkers_list).length > 0
-                  ? describeBiomarkers(test).label
-                  : test.biomarker_count && test.biomarker_count > 0
-                    ? measuredCount(
-                        test.biomarker_count,
-                        measurementNoun(test, isAllergy),
-                      )
-                    : "Not stated"}
+                {measuredLabel(test) ?? "Not stated"}
               </span>
               <span className="inline-flex min-w-0 max-w-full items-center gap-1 break-words [&_svg]:shrink-0">
                 <Clock size={12} color={UTC_TURQUOISE} />
@@ -1459,5 +1409,3 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
     </>
   );
 };
-
-export default UniversalTestCard;

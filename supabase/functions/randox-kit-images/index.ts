@@ -218,6 +218,27 @@ Deno.serve(
       console.error(
         `[randox-kit-images] ${unmapped.length} active Randox tests have no kit box mapped: ${unmapped.map((x) => x.path).join(", ")}`,
       );
-    return json({ ok, active: rows.length, unmapped, results });
+    if (ok) return json({ ok, active: rows.length, unmapped, results });
+    // An error status, not 200: the job is judged by its answer, and a 200
+    // showed it as Working while a Randox test had no kit picture.
+    const notStored = results.filter(
+      (x) => x.error || x.updated !== x.expected,
+    ).length;
+    const problems = [
+      unmapped.length > 0 &&
+        `${unmapped.length} active Randox ${unmapped.length === 1 ? "test has" : "tests have"} no kit picture mapped`,
+      notStored > 0 &&
+        `${notStored} kit ${notStored === 1 ? "picture" : "pictures"} could not be stored on every test`,
+    ].filter(Boolean);
+    return json(
+      {
+        ok,
+        error: `${problems.join(" and ")}.`,
+        active: rows.length,
+        unmapped,
+        results,
+      },
+      502,
+    );
   }),
 );

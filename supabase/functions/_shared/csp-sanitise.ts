@@ -13,14 +13,61 @@ export const CSP_FIELD_MAX = 300;
 const EMAIL_PATTERN =
   /[A-Za-z0-9._%+-]+(?:@|%40)[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/gi;
 
+// eslint-disable-next-line no-control-regex -- control characters are what this strips
+const CONTROL_CHARACTERS = /[\x00-\x1F\x7F]/g;
+
 const redact = (value: string): string =>
   value.replace(EMAIL_PATTERN, "[email]").slice(0, CSP_FIELD_MAX);
 
 /** A plain text field (directive, disposition): emails removed, capped. */
 export function sanitiseCspText(value: unknown): string | null {
   if (typeof value !== "string" || value.trim() === "") return null;
-  // eslint-disable-next-line no-control-regex -- strip control characters
-  return redact(value.replace(/[\x00-\x1F\x7F]/g, " ").trim());
+  return redact(value.replace(CONTROL_CHARACTERS, " ").trim());
+}
+
+/** Every directive a browser can report. */
+const CSP_DIRECTIVES = new Set([
+  "base-uri",
+  "child-src",
+  "connect-src",
+  "default-src",
+  "fenced-frame-src",
+  "font-src",
+  "form-action",
+  "frame-ancestors",
+  "frame-src",
+  "img-src",
+  "manifest-src",
+  "media-src",
+  "navigate-to",
+  "object-src",
+  "prefetch-src",
+  "report-to",
+  "report-uri",
+  "require-trusted-types-for",
+  "sandbox",
+  "script-src",
+  "script-src-attr",
+  "script-src-elem",
+  "style-src",
+  "style-src-attr",
+  "style-src-elem",
+  "trusted-types",
+  "upgrade-insecure-requests",
+  "worker-src",
+]);
+
+/**
+ * The violated directive as its name alone, or "other". The text comes from
+ * the caller, and SOC watch opens one incident per directive, so an invented
+ * directive must not become a new incident of its own. Older browsers send
+ * the whole policy line ("script-src 'self' https://..."): the name is its
+ * first word.
+ */
+export function sanitiseCspDirective(value: unknown): string | null {
+  if (typeof value !== "string" || value.trim() === "") return null;
+  const name = value.trim().split(/\s+/)[0]!.toLowerCase();
+  return CSP_DIRECTIVES.has(name) ? name : "other";
 }
 
 /**
@@ -36,9 +83,8 @@ export function sanitiseCspUri(value: unknown): string | null {
     if (url.host === "") return redact(url.protocol);
     return redact(`${url.protocol}//${url.host}${url.pathname}`);
   } catch {
-    // eslint-disable-next-line no-control-regex -- strip control characters
     return redact(
-      (raw.split(/[?#]/)[0] ?? "").replace(/[\x00-\x1F\x7F]/g, " "),
+      (raw.split(/[?#]/)[0] ?? "").replace(CONTROL_CHARACTERS, " "),
     );
   }
 }
@@ -71,7 +117,7 @@ export function summariseCspReports(
     if (body === null || typeof body !== "object") continue;
     const fields = body as Record<string, unknown>;
     out.push({
-      directive: sanitiseCspText(
+      directive: sanitiseCspDirective(
         fields["violated-directive"] ??
           fields["effective-directive"] ??
           fields["effectiveDirective"],

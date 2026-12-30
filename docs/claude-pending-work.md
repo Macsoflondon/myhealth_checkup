@@ -30,17 +30,17 @@ Prepared 07/11/2026. Start with EDGE activation. This document is a repository h
 
 The root roadmap contains historical entries. Check code and deployment evidence before acting; a stale unchecked entry is not proof the work remains missing.
 
-| Pending item | Required next action / gate |
-|---|---|
-| Hero browser thresholds | Review current `tests/e2e` expectations and rerun with available Chromium; earlier missing-library notes may be stale. |
-| Human Context Engine secret-name repair | Confirm draft acceptance/deployed function version and test a real request; never expose credentials. |
-| URL verification false-positive fix | Read the latest 05:15 UTC run and SOC alerts; confirm 429 responses remain inconclusive, not broken links. |
-| London Health Company 7/16 needs-review tests | Inspect current feed/matcher; establish whether `provider_test_id` handles resolve drift without renaming source products. No blind backfill. |
-| Remaining provider page enrichment | Review what already exists, then extend source-backed parsers for uncovered providers only. Preserve verbatim text. |
-| Collection-route listings | Reconcile existing route-aware pricing/display against the open route-splitting entry; no TEC rule changes without current owner instruction. |
-| Assisted finder / hidden-gap security entry (duplicated) | Reconcile with current approved public rate-limited behaviour; do not force sign-in solely from an old roadmap entry. |
-| Phase 0 exit | Owner dashboard evidence for auth, backups/PITR, cron inventory, grants and private storage limits; migration-parity secret. Do not declare Phase 0 closed without evidence. |
-| Health Intelligence F.A / F.I / F.B / F.G | Hold release transitions, ingestion adapters, longitudinal charts and notification work until Phase 0 exit and explicit scope approval. No new Phase 1 production schema. |
+| Pending item                                             | Required next action / gate                                                                                                                                                  |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hero browser thresholds                                  | Review current `tests/e2e` expectations and rerun with available Chromium; earlier missing-library notes may be stale.                                                       |
+| Human Context Engine secret-name repair                  | Confirm draft acceptance/deployed function version and test a real request; never expose credentials.                                                                        |
+| URL verification false-positive fix                      | Read the latest 05:15 UTC run and SOC alerts; confirm 429 responses remain inconclusive, not broken links.                                                                   |
+| London Health Company 7/16 needs-review tests            | Inspect current feed/matcher; establish whether `provider_test_id` handles resolve drift without renaming source products. No blind backfill.                                |
+| Remaining provider page enrichment                       | Review what already exists, then extend source-backed parsers for uncovered providers only. Preserve verbatim text.                                                          |
+| Collection-route listings                                | Reconcile existing route-aware pricing/display against the open route-splitting entry; no TEC rule changes without current owner instruction.                                |
+| Assisted finder / hidden-gap security entry (duplicated) | Reconcile with current approved public rate-limited behaviour; do not force sign-in solely from an old roadmap entry.                                                        |
+| Phase 0 exit                                             | Owner dashboard evidence for auth, backups/PITR, cron inventory, grants and private storage limits; migration-parity secret. Do not declare Phase 0 closed without evidence. |
+| Health Intelligence F.A / F.I / F.B / F.G                | Hold release transitions, ingestion adapters, longitudinal charts and notification work until Phase 0 exit and explicit scope approval. No new Phase 1 production schema.    |
 
 ## Acceptance report
 

@@ -6,7 +6,9 @@ import { compareStore, useCompareItems } from "@/stores/compareStore";
 // The tray only appears once a test is selected, so its code stays out of the
 // first-paint bundle until then.
 const ComparisonBar = lazy(() =>
-  import("@/components/compare/ComparisonBar").then((m) => ({ default: m.ComparisonBar })),
+  import("@/components/compare/ComparisonBar").then((m) => ({
+    default: m.ComparisonBar,
+  })),
 );
 
 /**
@@ -23,7 +25,9 @@ export const GlobalComparisonBar = () => {
       <ComparisonBar
         selectedTests={compareItems}
         onRemoveTest={(id) => compareStore.remove(id)}
-        onCompare={() => navigate(compareResultsPath(compareItems.map((t) => t.id)))}
+        onCompare={() =>
+          navigate(compareResultsPath(compareItems.map((t) => t.id)))
+        }
         onClearAll={() => compareStore.clear()}
       />
     </Suspense>

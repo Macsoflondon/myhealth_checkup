@@ -62,5 +62,3 @@ export const LazyMount = ({
     </div>
   );
 };
-
-export default LazyMount;

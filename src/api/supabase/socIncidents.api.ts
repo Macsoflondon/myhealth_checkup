@@ -12,7 +12,7 @@ export type SocIncidentStatus =
 export type SocIncidentSeverity =
   "critical" | "high" | "medium" | "low" | "info";
 
-export interface SocIncidentListFilters {
+interface SocIncidentListFilters {
   status?: SocIncidentStatus[];
   severity?: SocIncidentSeverity[];
   source?: string[];
@@ -208,7 +208,7 @@ async function addNote(
   return { data: data ?? null, error };
 }
 
-export interface ClusterResult {
+interface ClusterResult {
   incidents_created: number;
   incidents_updated: number;
   incidents_auto_resolved?: number;
@@ -234,10 +234,7 @@ const executeAction = (
     action,
   });
 
-export type {
-  IncidentRow as SocIncident,
-  IncidentEventRow as SocIncidentEvent,
-};
+export type { IncidentRow as SocIncident };
 
 export const socIncidentsApi = {
   list,

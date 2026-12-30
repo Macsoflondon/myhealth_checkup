@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import QuizCTABanner from "@/components/sections/QuizCTABanner";
 import { useQuery } from "@tanstack/react-query";
 import { Helmet } from "react-helmet-async";
@@ -22,7 +23,7 @@ const shownPrice = (test: Parameters<typeof priceHeadline>[0]): number =>
   priceHeadline(test).amount ?? Infinity;
 
 const MedichecksMensHealthPage = () => {
-  const [sortBy, setSortBy] = useState<MedichecksSortOption>("best-selling");
+  const [sortBy, setSortBy] = useState<MedichecksSortOption>("most-biomarkers");
   const [currentPage, setCurrentPage] = useState(1);
 
   const { data: tests, isLoading } = useQuery({
@@ -55,9 +56,8 @@ const MedichecksMensHealthPage = () => {
           return shownPrice(a) - shownPrice(b);
         case "price-desc":
           return shownPrice(b) - shownPrice(a);
-        case "best-selling":
+        case "most-biomarkers":
         default:
-          // Default sort by biomarker count as proxy for popularity
           return (b.biomarker_count || 0) - (a.biomarker_count || 0);
       }
     });
@@ -130,6 +130,7 @@ const MedichecksMensHealthPage = () => {
               </div>
             ) : (
               <>
+                <AffiliateCommissionNote className="mb-4" />
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
                   {paginatedTests.map((test) => (
                     <MedichecksTestCard

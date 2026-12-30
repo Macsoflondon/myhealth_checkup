@@ -12,18 +12,29 @@ describe("booking click redirect rules", () => {
     expect(AFFILIATE_CLICKS_PER_WINDOW).toBe(20);
   });
   it("hashes the address so the raw IP is never stored", async () => {
-    const h = await hashVisitor("203.0.113.9", "secret", new Date("2026-11-06T12:00:00Z"));
+    const h = await hashVisitor(
+      "203.0.113.9",
+      "secret",
+      new Date("2026-11-06T12:00:00Z"),
+    );
     expect(h).toMatch(/^[0-9a-f]{64}$/);
     expect(h).not.toContain("203.0.113.9");
   });
   it("only accepts catalogue UUIDs as test ids", () => {
-    expect(isCatalogueTestId("90261ac9-1111-4222-8333-444455556666")).toBe(true);
+    expect(isCatalogueTestId("90261ac9-1111-4222-8333-444455556666")).toBe(
+      true,
+    );
     expect(isCatalogueTestId("https://evil.example")).toBe(false);
   });
   it("rejects a catalogue URL on another provider's host", () => {
-    expect(verifiedProviderUrl("https://www.randoxhealth.com/x", "medichecks")).toBeNull();
+    expect(
+      verifiedProviderUrl("https://www.randoxhealth.com/x", "medichecks"),
+    ).toBeNull();
     expect(verifiedProviderUrl("javascript:alert(1)", "medichecks")).toBeNull();
-    expect(verifiedProviderUrl("https://www.medichecks.com/t", "medichecks")?.hostname).toBe("www.medichecks.com");
+    expect(
+      verifiedProviderUrl("https://www.medichecks.com/t", "medichecks")
+        ?.hostname,
+    ).toBe("www.medichecks.com");
   });
   it("rejects a catalogue URL on a host no provider owns", () => {
     expect(

@@ -19,22 +19,22 @@ Public MCP is generated from the site helper, so its bundle contains the same va
 
 Verified from post-deployment OPTIONS invocation records in `function_edge_logs`, not inferred from deployment submission hashes.
 
-| Function | Version |
-| --- | ---: |
-| `newsletter-subscribe` | 230 |
-| `submit-complaint` | 219 |
-| `quiz-recommendations` | 254 |
-| `public-api` | 155 |
-| `fhir-export` | 135 |
-| `admin-recovery` | 194 |
-| `auth-throttle` | 176 |
-| `csp-report` | 175 |
-| `ai-human-context` | 235 |
-| `mcp-public` | 99 |
-| `popular-test-website-data` | 183 |
-| `test-recommendations` | 309 |
-| `gsc-resubmit-sitemap` | 205 |
-| `os-plugins` | 115 |
+| Function                    | Version |
+| --------------------------- | ------: |
+| `newsletter-subscribe`      |     230 |
+| `submit-complaint`          |     219 |
+| `quiz-recommendations`      |     254 |
+| `public-api`                |     155 |
+| `fhir-export`               |     135 |
+| `admin-recovery`            |     194 |
+| `auth-throttle`             |     176 |
+| `csp-report`                |     175 |
+| `ai-human-context`          |     235 |
+| `mcp-public`                |      99 |
+| `popular-test-website-data` |     183 |
+| `test-recommendations`      |     309 |
+| `gsc-resubmit-sitemap`      |     205 |
+| `os-plugins`                |     115 |
 
 The last two functions were redeployed to include the shared audit dependency. The retired `medichecks-scraper` was deliberately not redeployed despite stale repository source importing that helper.
 

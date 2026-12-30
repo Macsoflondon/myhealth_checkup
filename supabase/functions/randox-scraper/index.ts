@@ -276,7 +276,6 @@ function extractPrice(html: string): {
   return { current, original };
 }
 
-
 function extractBiomarkersList(html: string): string[] | null {
   const biomarkers: string[] = [];
   const sectionPatterns = [
@@ -331,7 +330,7 @@ function extractBiomarkerCount(
 function extractTurnaround(html: string): string | null {
   const patterns: RegExp[] = [
     /results?\s+(?:in|within|typically\s+in)\s+((?:up\s+to\s+)?\d+\s*(?:-|to|–)?\s*\d*\s*(?:working\s+)?(?:day|hour)s?)\b/i,
-    /turnaround(?:\s+time)?[:\-]?\s*((?:up\s+to\s+)?\d+\s*(?:-|to|–)?\s*\d*\s*(?:working\s+)?(?:day|hour)s?)\b/i,
+    /turnaround(?:\s+time)?[:-]?\s*((?:up\s+to\s+)?\d+\s*(?:-|to|–)?\s*\d*\s*(?:working\s+)?(?:day|hour)s?)\b/i,
     /(\d+\s*(?:-|to|–)\s*\d+\s*(?:working\s+)?(?:day|hour)s?)\b/i,
     /\b(\d+\s+working\s+days?)\b/i,
     /(next\s+working\s+day)/i,

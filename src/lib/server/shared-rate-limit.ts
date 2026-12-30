@@ -23,7 +23,7 @@ type ResolvedRateOptions = Required<
 >;
 
 /** One hit on the shared counter. Resolves true while within the limit; throws on failure. */
-export type SharedRateHit = (
+type SharedRateHit = (
   clientKey: string,
   options: ResolvedRateOptions,
 ) => Promise<boolean>;

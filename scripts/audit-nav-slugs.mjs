@@ -1,34 +1,38 @@
 #!/usr/bin/env node
 /**
- * Nav + sitemap slug resolver audit.
+ * Sitemap category slug audit.
  *
- * Sources audited:
- *   1. Navigation links: `/compare?category=<slug>` in src/components/header/NavigationItems.*
- *   2. Sitemap URLs: `/tests/<slug>` and any `?category=<slug>` in public/sitemap.xml
+ * Audits the `/tests/<slug>` and `?category=<slug>` addresses in
+ * public/sitemap.xml against the category tables in the database. A sitemap
+ * address must hit a category directly: a sitemap must not list an address
+ * that redirects.
  *
- * Resolution rules:
- *   - A nav slug must hit a category OR a redirect whose target is a category.
- *   - A sitemap URL must hit a category DIRECTLY (sitemaps must not list 30x URLs).
+ * It used to audit navigation links too, by looking for
+ * `/compare?category=<slug>` in the header's NavigationItems file. The menu
+ * stopped writing links that way, so that half found nothing and still
+ * printed a pass. Navigation is now checked where it is defined:
+ *   - src/components/header/navigation-links.test.ts (every menu link names
+ *     a subcategory its page knows, and every compare link a known category)
+ *   - src/lib/ci/__tests__/internal-links-resolve.test.ts (every internal
+ *     link resolves to a route)
  *
  * For ambiguous slugs (multiple resolution targets, or aliases that resolve to
  * conflicting categories) the audit prints the matched aliases / patterns and
  * the conflicting destination categories so the taxonomy can be fixed.
  *
  * Required env: VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY
- * Exit 0 only when every audited URL resolves cleanly. Exit 1 on any failure.
+ * Exit 0 only when every audited URL resolves cleanly. Exit 1 on any failure,
+ * and when the sitemap holds no address to audit.
  */
 
 import { readFileSync, readdirSync, existsSync } from "node:fs";
-import { join } from "node:path";
 
-const NAV_DIR = "src/components/header";
-const NAV_FILE_PREFIX = "NavigationItems";
 const SITEMAP_PATH = "public/sitemap.xml";
 
-const COMPARE_SLUG_RE = /\/compare\?category=([a-z0-9-]+)/g;
 // Anchored to the path root: /provider/<id>/tests/<uuid> test detail URLs are
 // not category slugs and must not be audited as such.
-const TESTS_PATH_RE = /^(?:https?:\/\/[^/]+)?\/tests\/([a-z0-9-]+)\/?(?:[?#].*)?$/g;
+const TESTS_PATH_RE =
+  /^(?:https?:\/\/[^/]+)?\/tests\/([a-z0-9-]+)\/?(?:[?#].*)?$/g;
 
 // /tests/<slug> pages with their own route file (e.g. tests.cancer.tsx) are
 // canonical pages in their own right; the DB slug redirect only applies to the
@@ -45,18 +49,6 @@ const key = process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 if (!url || !key) {
   console.error("✖ Missing VITE_SUPABASE_URL or VITE_SUPABASE_PUBLISHABLE_KEY");
   process.exit(2);
-}
-
-function collectNavSlugs() {
-  const slugs = new Set();
-  const files = readdirSync(NAV_DIR).filter((f) =>
-    f.startsWith(NAV_FILE_PREFIX),
-  );
-  for (const f of files) {
-    const src = readFileSync(join(NAV_DIR, f), "utf8");
-    for (const m of src.matchAll(COMPARE_SLUG_RE)) slugs.add(m[1]);
-  }
-  return [...slugs].sort();
 }
 
 function collectSitemapSlugs() {
@@ -110,10 +102,8 @@ for (const a of aliases) {
   aliasByCat.get(slug).push(`${a.match_type}:${a.alias}`);
 }
 
-// Resolve a slug under the chosen policy.
-//  - "nav":     direct category OR redirect-to-category is OK.
-//  - "sitemap": direct category ONLY (redirected URLs in a sitemap = fail).
-function resolveSlug(slug, policy) {
+// A sitemap address must be a category itself: one that redirects fails.
+function resolveSlug(slug) {
   const inCat = catSet.has(slug);
   const inRed = redMap.has(slug);
   const redTarget = redMap.get(slug);
@@ -141,41 +131,37 @@ function resolveSlug(slug, policy) {
   }
   if (inCat) return { status: "OK", detail: `category "${slug}"` };
   if (inRed) {
-    if (policy === "sitemap") {
-      return {
-        status: "BROKEN",
-        detail: `sitemap URL points at redirect→${redTarget} (sitemaps must list canonical URLs only)`,
-      };
-    }
-    if (!redTargetExists) {
-      return {
-        status: "BROKEN",
-        detail: `redirect→${redTarget} but target category missing`,
-      };
-    }
-    return { status: "OK", detail: `redirect→${redTarget}` };
+    return {
+      status: "BROKEN",
+      detail: `sitemap URL points at redirect→${redTarget} (sitemaps must list canonical URLs only)`,
+    };
   }
   return { status: "BROKEN", detail: "no category and no redirect" };
 }
 
-function audit(source, slugs, policy) {
-  return slugs.map((slug) => ({ source, slug, ...resolveSlug(slug, policy) }));
+function audit(source, slugs) {
+  return slugs.map((slug) => ({ source, slug, ...resolveSlug(slug) }));
 }
 
-const navSlugs = collectNavSlugs();
 const { testsSlugs, querySlugs } = collectSitemapSlugs();
 
 const results = [
-  ...audit("nav     ", navSlugs, "nav"),
-  ...audit("sitemap ", testsSlugs, "sitemap"),
-  ...audit("sitemap?", querySlugs, "sitemap"),
+  ...audit("sitemap ", testsSlugs),
+  ...audit("sitemap?", querySlugs),
 ];
+
+if (results.length === 0) {
+  console.error(
+    "✖ The sitemap holds no /tests/<slug> or ?category= address, so nothing was audited.",
+  );
+  process.exit(1);
+}
 
 const w = Math.max(...results.map((r) => r.slug.length), 4);
 const pad = (s, n) => s + " ".repeat(Math.max(0, n - s.length));
 
 console.log(
-  `Audited ${results.length} URLs (nav: ${navSlugs.length} · sitemap /tests/: ${testsSlugs.length} · sitemap ?category=: ${querySlugs.length})\n`,
+  `Audited ${results.length} URLs (sitemap /tests/: ${testsSlugs.length} · sitemap ?category=: ${querySlugs.length})\n`,
 );
 for (const r of results) {
   const tag = r.status === "OK" ? "✓" : r.status === "AMBIGUOUS" ? "≈" : "✖";
@@ -204,9 +190,9 @@ console.log(
 
 if (broken.length || ambiguous.length) {
   console.error(
-    "\n✖ Audit failed. Fix the taxonomy, the sitemap entries, or the nav links before deploying.",
+    "\n✖ Audit failed. Fix the taxonomy or the sitemap entries before deploying.",
   );
   process.exit(1);
 }
 
-console.log("\n✓ All nav + sitemap category URLs resolve cleanly.");
+console.log("\n✓ All sitemap category URLs resolve cleanly.");

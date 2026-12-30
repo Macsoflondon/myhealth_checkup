@@ -1,6 +1,5 @@
 import { describe, it, expect } from "vitest";
 import {
-  CRITICAL_LABEL_KEYS,
   FALLBACK_LABELS,
   NON_ENGLISH_LANGUAGES,
   findMissingCriticalKeys,

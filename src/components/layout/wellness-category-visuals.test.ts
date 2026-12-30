@@ -27,7 +27,9 @@ describe("General Wellness picture cards", () => {
       const slug = new URL(path, "https://x").searchParams.get("subcategory");
       if (!slug) continue;
       const sub = findSubcategory("wellness", slug);
-      expect(sub?.label.toLowerCase().startsWith(v.title.toLowerCase())).toBe(true);
+      expect(sub?.label.toLowerCase().startsWith(v.title.toLowerCase())).toBe(
+        true,
+      );
     }
   });
 
@@ -41,11 +43,13 @@ describe("General Wellness picture cards", () => {
   });
 
   it("show the real iron and general-health markers", () => {
-    expect(wellnessCategoryVisuals["/wellness"]?.biomarkers).toEqual(["Full blood count", "ALT", "eGFR"]);
-    expect(wellnessCategoryVisuals["/wellness?subcategory=iron-anaemia"]?.biomarkers).toEqual([
-      "Ferritin",
-      "Serum iron",
-      "Transferrin saturation",
+    expect(wellnessCategoryVisuals["/wellness"]?.biomarkers).toEqual([
+      "Full blood count",
+      "ALT",
+      "eGFR",
     ]);
+    expect(
+      wellnessCategoryVisuals["/wellness?subcategory=iron-anaemia"]?.biomarkers,
+    ).toEqual(["Ferritin", "Serum iron", "Transferrin saturation"]);
   });
 });

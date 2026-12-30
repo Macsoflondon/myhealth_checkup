@@ -6,7 +6,7 @@
 // stored against the wrong test (AMH Test carried Everywoman Complete's text
 // until 19/12/2026). Pure: no Deno or network APIs, shared with the app tests.
 
-import { decodeEntities } from "./html.ts";
+import { decodeEntities, decodeProviderText } from "./html.ts";
 
 const STATE_RE = /<script[^>]*\bid="ng-state"[^>]*>([\s\S]*?)<\/script>/i;
 const PRODUCT_KEYS = ["service-details", "htk-details"] as const;
@@ -46,7 +46,8 @@ export function parseRandoxOwnDescription(html: string): string | null {
   const record = parseRandoxProductRecord(html);
   const raw = record?.["description"];
   if (typeof raw !== "string") return null;
-  const text = raw.replace(/\s+/g, " ").trim();
+  // The record is JSON, yet Randox writes "&amp;" in three of its texts.
+  const text = decodeProviderText(raw).replace(/\s+/g, " ").trim();
   return text.length > MIN_LENGTH ? text.slice(0, MAX_LENGTH) : null;
 }
 

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
+import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import { Search, TrendingUp, X } from "lucide-react";
 import { useSearchParams } from "@/lib/router-compat";
 import { Input } from "@/components/ui/input";
@@ -34,8 +35,10 @@ const IntelligentSearch = () => {
   const [activeQuery, setActiveQuery] = useState(initialQ);
   const [sortBy, setSortBy] = useState<SortKey>("relevance");
   const activeTestCount = useActiveTestCount();
+  // Rounded down to the ten, or null while the live count is not known.
   const roundedTestCount = useMemo(
-    () => Math.floor(activeTestCount / 10) * 10,
+    () =>
+      activeTestCount === null ? null : Math.floor(activeTestCount / 10) * 10,
     [activeTestCount],
   );
   const providerCount = useMemo(
@@ -107,8 +110,10 @@ const IntelligentSearch = () => {
           Find a health test to compare
         </h2>
         <p className="text-brand-navy">
-          Search across {roundedTestCount}+ tests from {providerCount} UK
-          providers — by name, biomarker, condition or category.
+          Search across{" "}
+          {roundedTestCount === null ? "tests" : `${roundedTestCount}+ tests`}{" "}
+          from {providerCount} UK providers by name, biomarker, condition or
+          category.
         </p>
       </div>
 
@@ -198,6 +203,7 @@ const IntelligentSearch = () => {
             </div>
           </div>
 
+          <AffiliateCommissionNote className="mb-4" />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
             {results.map((row) => (
               <UniversalTestCard key={row.id} test={row} />

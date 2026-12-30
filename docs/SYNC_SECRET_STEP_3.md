@@ -23,15 +23,15 @@ This follow-up returns `{ ok: false, reason: "mismatch" }` for URL-secret reques
 
 The seven functions were submitted together successfully. Numeric deployment versions were not returned; source SHA-256 values:
 
-| Function | Source SHA-256 |
-|---|---|
-| mhc-lml-scrape | c21a56bf054bcbe870e10ee8fa8e4879d12b1529f603d1daf9e79ad8d6911ba1 |
-| mhc-medichecks-sync | afaa06726a03638b1f516fb7a448dd98ed2966f2b2c3a39b06168e11fa9fccfa |
-| mhc-page-scrape | 5faf449607bc866e1103a3e0a3893b6974c45a54717e3b79a04eafbbf98d4713 |
-| mhc-randox-scrape | 7a7943cfc528aa1253b291fb910a3e01d76482a614cea82ea779f86ec23ecead |
+| Function              | Source SHA-256                                                   |
+| --------------------- | ---------------------------------------------------------------- |
+| mhc-lml-scrape        | c21a56bf054bcbe870e10ee8fa8e4879d12b1529f603d1daf9e79ad8d6911ba1 |
+| mhc-medichecks-sync   | afaa06726a03638b1f516fb7a448dd98ed2966f2b2c3a39b06168e11fa9fccfa |
+| mhc-page-scrape       | 5faf449607bc866e1103a3e0a3893b6974c45a54717e3b79a04eafbbf98d4713 |
+| mhc-randox-scrape     | 7a7943cfc528aa1253b291fb910a3e01d76482a614cea82ea779f86ec23ecead |
 | mhc-shopify-rich-sync | f2d987f33d6499ef864ea9e9bdb40b7f5b8ab22b1f84de12ffd0998e1c5c87f5 |
-| mhc-shopify-sync | b8686d1e12b885af21ff1e5728c36b7f938ea6aa1e56d9252fdf6210b67d2a11 |
-| randox-kit-images | 2e2775343cc5d95e45ee49cfba2d8701685c84a9eb82ff9a69285bd2e9508891 |
+| mhc-shopify-sync      | b8686d1e12b885af21ff1e5728c36b7f938ea6aa1e56d9252fdf6210b67d2a11 |
+| randox-kit-images     | 2e2775343cc5d95e45ee49cfba2d8701685c84a9eb82ff9a69285bd2e9508891 |
 
 Function logs confirm value-free query-rejection warnings.
 

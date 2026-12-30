@@ -25,7 +25,7 @@ export function toHttpsUrl(hostOrUrl: string): string {
   return `https://${stripped}`;
 }
 
-export function buildTrackedUrl(baseUrl: string, params?: UTMParams): string {
+function buildTrackedUrl(baseUrl: string, params?: UTMParams): string {
   const mergedParams = { ...DEFAULT_UTM, ...params };
 
   try {

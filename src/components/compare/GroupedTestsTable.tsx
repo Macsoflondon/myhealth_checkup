@@ -1,4 +1,5 @@
 import { TURNAROUND_NOT_STATED } from "@/lib/resolve-test-fields";
+import { getTestDetailUrl } from "@/utils/providerRoutes";
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import React, { useState, useMemo } from "react";
 import {
@@ -9,12 +10,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import {
   Heart,
-  ExternalLink,
   Check,
   X as XIcon,
   Clock,
@@ -30,7 +30,7 @@ import {
 import { cn } from "@/lib/utils";
 import { canBookDirect } from "@/lib/booking-link-state";
 import { ProviderTestRow } from "@/hooks/queries/useProvidersByTestType";
-import { getProviderLogo, getProviderDisplayName } from "@/utils/providerUtils";
+import { getProviderLogo, getProviderName } from "@/constants/providers";
 import { priceHeadline, wholePrice } from "@/lib/collection-routes";
 import { RoutePrices } from "./route-prices";
 
@@ -366,21 +366,28 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
                       </TableCell>
 
                       <TableCell className="text-right">
-                        <Button size="sm" variant="outline" className="gap-1">
+                        {/* The row is the control. This is its label, not a second button. */}
+                        <span
+                          className={cn(
+                            buttonVariants({ size: "sm", variant: "outline" }),
+                            "gap-1",
+                          )}
+                        >
                           Compare
                           <ChevronDown
+                            aria-hidden="true"
                             className={cn(
                               "h-3 w-3 transition-transform",
                               isExpanded && "rotate-180",
                             )}
                           />
-                        </Button>
+                        </span>
                       </TableCell>
                     </TableRow>
 
                     {/* Expanded Provider Rows */}
                     {isExpanded &&
-                      group.providers.map((test, idx) => {
+                      group.providers.map((test) => {
                         const whole = wholePrice(test);
                         const isCheapest =
                           whole != null && whole === group.bestWholePrice;
@@ -399,14 +406,14 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
                                   width={160}
                                   height={64}
                                   src={getProviderLogo(test.provider)}
-                                  alt={test.provider}
+                                  alt=""
                                   className="h-6 w-auto object-contain"
                                   onError={(e) => {
                                     e.currentTarget.style.display = "none";
                                   }}
                                 />
                                 <span className="font-medium">
-                                  {getProviderDisplayName(test.provider)}
+                                  {getProviderName(test.provider)}
                                 </span>
                                 {isCheapest && group.providers.length > 1 && (
                                   <Badge className="bg-green-600 text-xs py-0 h-5">
@@ -520,7 +527,10 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
                                     asChild
                                   >
                                     <a
-                                      href={`/${test.provider}/${encodeURIComponent(test.testName)}`}
+                                      href={getTestDetailUrl(
+                                        test.provider,
+                                        test.id,
+                                      )}
                                     >
                                       View
                                     </a>
@@ -545,4 +555,3 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
 
 // Memoise the whole table — large grid that re-renders unnecessarily when
 // parent re-renders with the same props (filter chips, scroll state, etc).
-export default React.memo(GroupedTestsTable);

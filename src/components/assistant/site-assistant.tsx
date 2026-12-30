@@ -40,7 +40,9 @@ export const SiteAssistant = () => {
         className={cn(
           "fixed z-[60] flex items-center gap-2 transition-all duration-200",
           LAUNCHER_POSITION,
-          scrollingDown && !open && "pointer-events-none translate-y-4 opacity-0",
+          scrollingDown &&
+            !open &&
+            "pointer-events-none translate-y-4 opacity-0",
           open && "hidden sm:flex",
         )}
       >

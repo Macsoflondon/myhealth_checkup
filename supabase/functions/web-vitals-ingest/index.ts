@@ -85,10 +85,13 @@ Deno.serve(async (req) => {
     .insert(parsed.data.samples);
   if (error) {
     console.error("web-vitals-ingest insert failed", { code: error.code });
-    return new Response(JSON.stringify({ error: "Unable to record measurement." }), {
-      status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return new Response(
+      JSON.stringify({ error: "Unable to record measurement." }),
+      {
+        status: 500,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      },
+    );
   }
   return new Response(
     JSON.stringify({ ok: true, count: parsed.data.samples.length }),

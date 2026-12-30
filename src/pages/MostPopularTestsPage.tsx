@@ -19,7 +19,8 @@ import { CategoryStandardHero } from "@/components/category/CategoryStandardHero
 import CategoryPageBottom from "@/components/sections/CategoryPageBottom";
 import {
   CategoryPageLayout,
-  CategoryTestItem,
+  type BenefitItem,
+  type CategoryTestItem,
 } from "@/components/category/CategoryPageLayout";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
@@ -30,29 +31,31 @@ import { priceHeadline } from "@/lib/collection-routes";
 const SEO = {
   title: "Most popular tests | YourHealth Checkup",
   description:
-    "Discover our most popular health tests, trusted by thousands of customers. Compare the best-selling blood tests from UK providers.",
+    "Provider best sellers first, then other listed blood tests, with prices, biomarkers and result times.",
   keywords:
     "popular health tests, blood tests, health screening, comprehensive health check",
   canonical: "https://myhealthcheckup.co.uk/popular-tests",
 };
 
-const HERO_BENEFITS = [
+/** What this page does. Each line is true of the code and the data. */
+const HERO_BENEFITS: [BenefitItem, BenefitItem, BenefitItem] = [
   {
     icon: Star,
-    title: "Trusted by thousands",
-    description: "Our highest-rated tests chosen by customers across the UK",
+    title: "Provider best sellers first",
+    description:
+      "Tests that a provider lists among its best sellers lead the page",
   },
   {
     icon: TrendingUp,
-    title: "Comprehensive insights",
-    description: "Thorough biomarker panels for a complete health picture",
+    title: "What each test measures",
+    description: "Cards list the biomarkers the provider publishes",
   },
   {
     icon: Shield,
-    title: "Accredited labs",
-    description: "All tests processed by UKAS-accredited laboratories",
+    title: "Prices read four times a day",
+    description: "We read each provider's price every six hours",
   },
-] as const;
+];
 
 const cleanName = (name: string) =>
   name
@@ -73,8 +76,8 @@ const StatusShell: React.FC<{ children: React.ReactNode }> = ({ children }) => (
           <div className="max-w-6xl mx-auto">{children}</div>
         </section>
         <CategoryPageBottom
-          benefitsTitle="Why choose our most popular tests?"
-          benefits={[HERO_BENEFITS[0], HERO_BENEFITS[1], HERO_BENEFITS[2]]}
+          benefitsTitle="How this page works"
+          benefits={HERO_BENEFITS}
         />
       </main>
       <Footer />
@@ -152,13 +155,13 @@ const MostPopularTestsPage = () => {
 
   const tests: CategoryTestItem[] = useMemo(() => {
     if (!popularTests) return [];
-    return popularTests.map((t, idx) => {
+    return popularTests.map((t) => {
       const tag = t.category || "General Health";
       const headline = priceHeadline(t);
       return {
         id: t.id,
         providerId: t.provider_id,
-        popular: idx < 3,
+        popular: t.is_popular === true,
         badge: tag,
         badgeColor: categoryMenuIconFor("Most popular tests").color,
         provider: t.provider_name,
@@ -170,12 +173,10 @@ const MostPopularTestsPage = () => {
         turnaroundDays: turnaroundSortDays(t.turnaround_time),
         biomarkerCount: t.biomarker_count || 0,
         title: cleanName(t.test_name),
-        desc:
-          t.description ||
-          `Comprehensive health screening covering essential markers. ${t.sample_type || "Blood sample"} collection.`,
+        desc: t.description || "",
         biomarkers: t.markers || [],
         tag,
-        collection: t.sample_type || "Blood sample",
+        collection: t.sample_type || "",
         url: t.url || undefined,
         url_verified: t.url_verified ?? null,
         imageUrl: t.image_url,
@@ -183,11 +184,6 @@ const MostPopularTestsPage = () => {
       } satisfies CategoryTestItem;
     });
   }, [popularTests]);
-
-  const filters = useMemo(() => {
-    const unique = Array.from(new Set(tests.map((t) => t.tag))).filter(Boolean);
-    return ["All", ...unique];
-  }, [tests]);
 
   if (isLoading || (isFetching && !popularTests)) {
     return (
@@ -219,38 +215,12 @@ const MostPopularTestsPage = () => {
       seoDescription={SEO.description}
       seoKeywords={SEO.keywords}
       canonicalUrl={SEO.canonical}
-      pillLabel="Most popular"
       headline="Most popular tests"
-      subtitle="Compare the best-selling health tests from trusted UK providers, chosen by thousands of customers."
-      searchPlaceholder="Search popular tests..."
-      trustStats={[
-        { value: "50,000+", label: "Customers served" },
-        { value: "4.8★", label: "Average rating" },
-        { value: "9+", label: "Trusted providers" },
-      ]}
-      filters={filters}
+      subtitle="Tests that providers list among their best sellers come first, followed by other listed tests."
       tests={tests}
       categoryAccent="Most popular tests"
-      benefitsTitle="Why choose our most popular tests?"
-      benefits={[
-        {
-          icon: Star,
-          title: "Trusted by thousands",
-          description:
-            "Our highest-rated tests chosen by customers across the UK",
-        },
-        {
-          icon: TrendingUp,
-          title: "Comprehensive insights",
-          description:
-            "Thorough biomarker panels for a complete health picture",
-        },
-        {
-          icon: Shield,
-          title: "Accredited labs",
-          description: "All tests processed by UKAS-accredited laboratories",
-        },
-      ]}
+      benefitsTitle="How this page works"
+      benefits={HERO_BENEFITS}
       breadcrumbs={[{ label: "Home", href: "/" }, { label: "Popular tests" }]}
     />
   );

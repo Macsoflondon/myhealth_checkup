@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { getProviderWebsite } from "@/constants/providers";
 
 interface UrlValidationResult {
   isValid: boolean | null; // null = still checking, true = valid, false = invalid
@@ -68,18 +69,11 @@ export function useUrlValidation(url: string | undefined): UrlValidationResult {
 }
 
 /**
- * Get a fallback URL for a provider based on their collection page
+ * The provider's own website, for when a test's booking link cannot be
+ * used, or null when we hold none. One record (`PROVIDER_WEBSITES`) serves
+ * every provider: a second typed list here covered five of nine, sent the
+ * other four to "#", and named a different domain for one.
  */
-export function getProviderFallbackUrl(providerId: string): string {
-  const fallbackUrls: Record<string, string> = {
-    "lola-health": "https://lolahealth.com/collections/blood-tests",
-    medichecks: "https://medichecks.com/collections/all-tests",
-    "goodbody-clinic": "https://goodbody.co.uk/blood-tests",
-
-    randox: "https://randoxhealth.com/en-GB",
-    "london-medical-laboratory":
-      "https://www.londonmedicallaboratory.com/tests",
-  };
-
-  return fallbackUrls[providerId] || "#";
+export function getProviderFallbackUrl(providerId: string): string | null {
+  return getProviderWebsite(providerId) || null;
 }

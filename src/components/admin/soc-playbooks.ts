@@ -1,6 +1,6 @@
 import type { SocReversibleAction } from "@/api/supabase/socIncidents.api";
 
-export interface SocPlaybookAction {
+interface SocPlaybookAction {
   key: SocReversibleAction;
   label: string;
   destructive?: boolean;
@@ -15,7 +15,7 @@ export interface SocPlaybook {
 }
 
 // Static, hand-curated playbooks. All actions are reversible or idempotent.
-export const socPlaybooks: Record<string, SocPlaybook> = {
+const socPlaybooks: Record<string, SocPlaybook> = {
   "protected-call": {
     source: "protected-call",
     title: "Denied protected call playbook",
@@ -48,7 +48,8 @@ export const socPlaybooks: Record<string, SocPlaybook> = {
         key: "reverse_acknowledge_scraper_alerts_for_entity",
         label: "Undo: reopen those alerts",
         destructive: true,
-        description: "Reverses the acknowledge action for the same entity.",
+        description:
+          "Reopens only the alerts that the last acknowledge action on this incident closed.",
       },
     ],
   },
@@ -71,7 +72,8 @@ export const socPlaybooks: Record<string, SocPlaybook> = {
         key: "reverse_resolve_operational_alerts_for_entity",
         label: "Undo: reopen those alerts",
         destructive: true,
-        description: "Reverses the resolve action for the same entity.",
+        description:
+          "Reopens only the alerts that the last resolve action on this incident closed.",
       },
     ],
   },

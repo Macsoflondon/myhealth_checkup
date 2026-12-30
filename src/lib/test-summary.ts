@@ -46,7 +46,8 @@ const softLower = (value: string): string =>
 
 const describeCollection = (raw: string): string => {
   if (!raw) return "";
-  if (/sample|swab|kit|visit|draw|appointment/i.test(raw)) return softLower(raw);
+  if (/sample|swab|kit|visit|draw|appointment/i.test(raw))
+    return softLower(raw);
   const info = describeSampleType(raw);
   if (info.token === "finger_prick") return "a finger-prick blood sample";
   if (info.token === "multiple") return softLower(info.label ?? raw);
@@ -58,7 +59,6 @@ const describeCollection = (raw: string): string => {
   }
   return `a ${softLower(raw)} sample`;
 };
-
 
 const lowerFirst = (value: string): string =>
   value.length > 1 && value.slice(1) === value.slice(1).toLowerCase()
@@ -147,7 +147,7 @@ const GENERIC_DESCRIPTION_PATTERNS: readonly RegExp[] = [
   /^price includes the premium report\.?$/i,
 ];
 
-export const isGenericDescription = (description?: string | null): boolean => {
+const isGenericDescription = (description?: string | null): boolean => {
   const value = tidy(description);
   if (!value) return true;
   return GENERIC_DESCRIPTION_PATTERNS.some((re) => re.test(value));
@@ -169,7 +169,7 @@ export const resolveTestSummary = (
  * (or a word boundary with an ellipsis when no sentence fits). Falls back to
  * the factual generated summary when there is no usable provider text.
  */
-export const CARD_SUMMARY_MAX_LENGTH = 200;
+const CARD_SUMMARY_MAX_LENGTH = 200;
 
 export const excerptTestDescription = (
   description: string | null | undefined,

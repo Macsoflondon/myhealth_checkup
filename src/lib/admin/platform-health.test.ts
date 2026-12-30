@@ -4,7 +4,7 @@ import type {
   PlatformHealthFigures,
 } from "@/api/supabase/control-figures.api";
 import type { PriceSyncStatusRow } from "@/api/supabase/priceSync.api";
-import { platformHealth, staleSyncReason } from "./platform-health";
+import { platformHealth, staleSyncReason, syncState } from "./platform-health";
 
 const NOW = Date.parse("2026-12-29T13:00:00Z");
 
@@ -227,5 +227,45 @@ describe("staleSyncReason", () => {
     expect(
       staleSyncReason(sync({ active_tests: 0, last_cycle: null }), NOW),
     ).toBeNull();
+  });
+});
+
+describe("syncState", () => {
+  const at = "2026-12-29T12:58:00Z";
+
+  it("reads only a reported success as Synced", () => {
+    expect(syncState(sync(), NOW)).toEqual({ tone: "ok", label: "Synced" });
+    expect(
+      syncState(sync({ last_cycle: cycleAt(at, "partial") }), NOW),
+    ).toEqual({ tone: "warn", label: "Partly synced" });
+  });
+
+  it("shows a sync in progress as Running, not as Synced", () => {
+    expect(
+      syncState(sync({ last_cycle: cycleAt(at, "running") }), NOW),
+    ).toEqual({ tone: "idle", label: "Running" });
+  });
+
+  it("shows a failure, a cut-off run and an unknown status as Failed", () => {
+    for (const status of ["error", "failed", "skipped", ""])
+      expect(syncState(sync({ last_cycle: cycleAt(at, status) }), NOW)).toEqual(
+        { tone: "error", label: "Failed" },
+      );
+  });
+
+  it("shows an old success as Out of date", () => {
+    expect(
+      syncState(sync({ last_cycle: cycleAt("2026-12-28T23:00:00Z") }), NOW),
+    ).toEqual({ tone: "error", label: "Out of date" });
+  });
+
+  it("covers a provider with no sync and one with no tests", () => {
+    expect(syncState(sync({ last_cycle: null }), NOW)).toEqual({
+      tone: "error",
+      label: "Never synced",
+    });
+    expect(syncState(sync({ active_tests: 0, last_cycle: null }), NOW)).toEqual(
+      { tone: "idle", label: "No tests listed" },
+    );
   });
 });

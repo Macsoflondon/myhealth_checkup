@@ -133,7 +133,7 @@ export function newClickId(): string {
 }
 
 /** Sends the click without blocking navigation. Never throws. */
-export function sendAffiliateClick(payload: AffiliateClickPayload): void {
+function sendAffiliateClick(payload: AffiliateClickPayload): void {
   try {
     const body = JSON.stringify(payload);
     if (typeof navigator !== "undefined" && navigator.sendBeacon) {

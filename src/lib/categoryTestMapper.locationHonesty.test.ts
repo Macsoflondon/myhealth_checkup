@@ -27,7 +27,6 @@ const BASE_ROW: ProviderTestRow = {
   test_name: "Example Test",
   description: null,
   price: 49,
-  base_price: null,
   url: "https://example.com/test",
   image_url: null,
   biomarker_count: 5,

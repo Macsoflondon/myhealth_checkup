@@ -1,5 +1,4 @@
-import React from "react";
-import { Shield, Mail, Phone, MapPin, Clock, FileText } from "lucide-react";
+import { Mail, FileText } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 
@@ -270,8 +269,8 @@ const PrivacyPolicy = () => {
           </li>
           <li>
             <strong>Page translation</strong>, for signed-in accounts: the text
-            of the page you are reading. We leave out your chat and the answers
-            the AI wrote for you.
+            of the page you are reading. We leave out what you type into forms,
+            your account pages, your chat and the answers the AI wrote for you.
           </li>
         </ul>
         <h3 className="font-medium mb-2">How we handle your words</h3>
@@ -382,11 +381,10 @@ const PrivacyPolicy = () => {
         <Button
           onClick={() => window.print()}
           variant="outline"
-          className="mr-4 bg-[#e70d69] text-white"
+          className="bg-[#e70d69] text-white"
         >
-          Print policy
+          Print or save as PDF
         </Button>
-        <Button className="bg-[#e70d69]">Download PDF</Button>
       </div>
     </div>
   );

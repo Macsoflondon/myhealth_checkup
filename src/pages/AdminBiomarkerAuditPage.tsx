@@ -39,7 +39,7 @@ import {
   providerName,
 } from "@/lib/os/format";
 
-const AUDIT_KEY = ["biomarker-audit"] as const;
+const AUDIT_KEY = ["control", "biomarker-audit"] as const;
 const ALL = "all";
 
 const plural = (n: number, one: string, many = `${one}s`): string =>

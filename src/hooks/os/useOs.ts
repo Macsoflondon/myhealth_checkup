@@ -1,10 +1,5 @@
 import { useCallback, useMemo } from "react";
-import {
-  keepPreviousData,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "@/lib/router-compat";
 import {
   fetchClicksSummary,
@@ -30,7 +25,7 @@ import type { OsFact, OsInsightInput, PluginSnapshotRow } from "@/lib/os/types";
 
 const MIN = 60_000;
 
-export const osKeys = {
+const osKeys = {
   all: ["os"] as const,
   clicks: (from: string, to: string) => ["os", "clicks", from, to] as const,
   revenue: (from: string, to: string) => ["os", "revenue", from, to] as const,

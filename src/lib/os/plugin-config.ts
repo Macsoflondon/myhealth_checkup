@@ -36,11 +36,11 @@ function scalarText(v: unknown): string | null {
 }
 
 /** Text field: the trimmed string. */
-export function parseText(text: string): string {
+function parseText(text: string): string {
   return text.trim();
 }
 
-export function formatText(value: unknown): string {
+function formatText(value: unknown): string {
   return scalarText(value) ?? "";
 }
 
@@ -251,7 +251,7 @@ export function sameFormValues(
 // ---------------------------------------------------------------------------
 
 /** Vault rejects longer values (os_set_plugin_secret). */
-export const SECRET_MAX_CHARS = 16384;
+const SECRET_MAX_CHARS = 16384;
 
 /**
  * Checks a credential before it goes to Vault. Returns a plain error, or
@@ -323,9 +323,9 @@ export function secretState(
 // Plugin status
 // ---------------------------------------------------------------------------
 
-export type PluginTone = "ok" | "warn" | "error" | "idle";
+type PluginTone = "ok" | "warn" | "error" | "idle";
 
-export type PluginStateLabel =
+type PluginStateLabel =
   | "Live"
   | "Connected"
   | "Needs credentials"

@@ -11,10 +11,14 @@ const main = async (): Promise<void> => {
   const failed: string[] = [];
 
   for (const source of BLOG_SOURCES) {
-    const run = result.providers.find((p) => p.providerId === source.providerId);
+    const run = result.providers.find(
+      (p) => p.providerId === source.providerId,
+    );
     const found = run?.found ?? 0;
     const error = run ? (run.error ?? "") : "not run";
-    console.log(`${source.providerId}\tfound=${found}\terror=${error || "none"}`);
+    console.log(
+      `${source.providerId}\tfound=${found}\terror=${error || "none"}`,
+    );
     if (found === 0 || error) failed.push(source.providerId);
   }
 

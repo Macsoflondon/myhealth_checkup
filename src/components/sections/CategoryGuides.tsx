@@ -27,7 +27,7 @@ const formatDate = (value: string): string => {
  * Topic-matched provider articles, shown between a category page's benefits
  * grid and its quiz banner. Aggregator pattern: links out to the provider.
  */
-export const CategoryGuides: React.FC<CategoryGuidesProps> = ({
+const CategoryGuides: React.FC<CategoryGuidesProps> = ({
   heading,
   topic,
   limit = 3,

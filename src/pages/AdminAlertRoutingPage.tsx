@@ -57,6 +57,7 @@ import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { Bell, Pencil, Plus, Send, Trash2, TriangleAlert } from "lucide-react";
 import { formatDateTimeYear } from "@/lib/os/format";
+import { ConfirmButton } from "@/components/control/confirm-button";
 
 const formSchema = z.object({
   email: z.string().trim().email().max(255),
@@ -182,7 +183,7 @@ const AdminAlertRoutingPage = () => {
     } finally {
       setTestingId(null);
       await queryClient.invalidateQueries({
-        queryKey: ["admin", "alert-deliveries"],
+        queryKey: ["control", "alert-deliveries"],
       });
     }
   };
@@ -413,21 +414,24 @@ const AdminAlertRoutingPage = () => {
                       {formatDateTimeYear(r.updated_at)}
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-right">
-                      <Button
+                      <ConfirmButton
                         variant="outline"
                         size="sm"
                         className="mr-1"
-                        onClick={() => sendTestAlert(r)}
-                        disabled={!r.enabled || testingId !== null}
-                        title={
+                        title={`Send a test alert to ${r.email}?`}
+                        description={
                           r.enabled
-                            ? `Send a test alert to ${r.email}`
-                            : "Enable this recipient to send a test"
+                            ? "One real email goes to this address now. It says that it is a test."
+                            : "Enable this recipient to send a test."
                         }
+                        confirmLabel="Send the test email"
+                        pending={testingId === r.id}
+                        disabled={!r.enabled || testingId !== null}
+                        icon={<Send className="mr-1 h-4 w-4" />}
+                        onConfirm={() => void sendTestAlert(r)}
                       >
-                        <Send className="mr-1 h-4 w-4" />
                         {testingId === r.id ? "Sending" : "Send test"}
-                      </Button>
+                      </ConfirmButton>
                       <Button
                         variant="ghost"
                         size="icon"

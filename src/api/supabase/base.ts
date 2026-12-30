@@ -5,12 +5,3 @@ export interface ApiResponse<T> {
   error: PostgrestError | Error | null;
   count?: number | null;
 }
-
-export interface PaginationParams {
-  page?: number;
-  pageSize?: number;
-}
-
-export interface FilterParams {
-  [key: string]: unknown;
-}

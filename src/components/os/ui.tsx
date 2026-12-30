@@ -107,7 +107,7 @@ export function Panel({
 // KPI tile
 // ---------------------------------------------------------------------------
 
-export function DeltaText({
+function DeltaText({
   delta,
   goodWhen = "up",
 }: {
@@ -368,7 +368,7 @@ export function BarList({
 // Daily columns (stacked, with tooltip, legend and a table view)
 // ---------------------------------------------------------------------------
 
-export type ChartColor = "series1" | "series1Soft" | "series2" | "neutral";
+type ChartColor = "series1" | "series1Soft" | "series2" | "neutral";
 
 const COLOR_VAR: Record<ChartColor, string> = {
   series1: "var(--os-series-1)",

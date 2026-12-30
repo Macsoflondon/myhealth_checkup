@@ -17,11 +17,11 @@ import {
   type RouteOffer,
 } from "@/lib/collection-routes";
 
-export const VIEW_PRICING_COLUMNS =
+const VIEW_PRICING_COLUMNS =
   "id, provider_id, is_addon, sample_type, sample_type_raw, home_kit_available, clinic_visit_available, price, collection_fee_type, collection_fee_amount, collection_fee_note, clinical_review_type, clinical_review_fee, total_expected_cost, price_checked_at";
 
 /** What the test's own row says about each route. */
-export const ROUTE_COST_COLUMNS =
+const ROUTE_COST_COLUMNS =
   "id, collection_fee_type, collection_fee, clinic_phlebotomy_cost, home_phlebotomy_option, home_phlebotomy_cost";
 
 const IN_CHUNK = 200;
@@ -188,7 +188,7 @@ export async function fetchViewPricing(
 }
 
 /** Stable React Query key fragment for a set of ids. */
-export function viewPricingKey(ids: readonly string[]): string {
+function viewPricingKey(ids: readonly string[]): string {
   return Array.from(new Set(ids)).sort().join(",");
 }
 

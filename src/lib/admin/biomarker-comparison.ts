@@ -44,7 +44,7 @@ export interface BiomarkerDifference {
   providerCount: number | null;
 }
 
-export interface UnreadableTest {
+interface UnreadableTest {
   providerId: string;
   testId: string;
   testName: string;

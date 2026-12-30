@@ -2,7 +2,7 @@ import { UniversalTestCard } from "@/components/cards/UniversalTestCard";
 import type { RouteOffer } from "@/lib/collection-routes";
 import { fromMedichecksTest } from "@/lib/universalTestAdapter";
 
-export interface MedichecksTestCardProps {
+interface MedichecksTestCardProps {
   id: string;
   testName: string;
   description: string | null;

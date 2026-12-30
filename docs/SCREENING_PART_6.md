@@ -14,15 +14,15 @@
 
 Same localhost preview, fresh browser contexts, 390px width/DPR 3 and identical scrolling. Numbers below are **decoded response bytes and gzip-equivalent bytes**, not a production-build compressed transfer claim. The supplied 326KB production baseline cannot be compared directly to these development measurements.
 
-| Resource | Before | After |
-| --- | ---: | ---: |
-| `/compare` client catalogue responses, decoded | 1,213,953 | 616,326 |
-| `/compare` client catalogue responses, gzip equivalent | 245,988 | 61,455 |
-| `/tests/heart` 45-row pool, decoded | 75,513 | 33,344 |
-| `/tests/heart` pool, gzip equivalent | 17,603 | 3,888 |
-| `/tests/heart` client catalogue transfer on initial SSR navigation | 0 | 0 |
-| Heart-page hosted kit images encountered by the same scroll | 1,545,702 | 51,412 |
-| Homepage hosted images encountered, excluding video | 563,089 | 198,456 |
+| Resource                                                           |    Before |   After |
+| ------------------------------------------------------------------ | --------: | ------: |
+| `/compare` client catalogue responses, decoded                     | 1,213,953 | 616,326 |
+| `/compare` client catalogue responses, gzip equivalent             |   245,988 |  61,455 |
+| `/tests/heart` 45-row pool, decoded                                |    75,513 |  33,344 |
+| `/tests/heart` pool, gzip equivalent                               |    17,603 |   3,888 |
+| `/tests/heart` client catalogue transfer on initial SSR navigation |         0 |       0 |
+| Heart-page hosted kit images encountered by the same scroll        | 1,545,702 |  51,412 |
+| Homepage hosted images encountered, excluding video                |   563,089 | 198,456 |
 
 Heart-page full HTML **did not shrink**: 876,615 → 889,652 decoded bytes (gzip equivalent 52,345 → 54,142). Complete card details remain in SSR, and the separate details cache adds serialisation overhead. Pool reduction must not be described as an overall heart-page data-transfer reduction. No pagination or visual hiding was introduced to manufacture one.
 

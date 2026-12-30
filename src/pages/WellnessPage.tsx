@@ -17,16 +17,8 @@ const WellnessPage = () => {
         seoDescription={mapped.subtitle}
         seoKeywords={`${mapped.label.toLowerCase()}, private blood tests uk, health screening`}
         canonicalUrl={`https://myhealthcheckup.co.uk/wellness?subcategory=${mapped.slug}`}
-        pillLabel={mapped.label}
         headline={mapped.label}
         subtitle={mapped.subtitle}
-        searchPlaceholder="Search by symptom or test — e.g. 'cholesterol', 'vitamin D'"
-        trustStats={[
-          { value: "50,000+", label: "Tests compared" },
-          { value: "4.8\u2605", label: "Average rating" },
-          { value: "6", label: "Trusted providers" },
-        ]}
-        filters={["All"]}
         benefitsTitle="Why choose wellness testing?"
         benefits={[
           {
@@ -59,19 +51,11 @@ const WellnessPage = () => {
     <DbCategoryPage
       canonicalCategory="wellness"
       seoTitle="General health tests | YourHealth Checkup"
-      pillLabel="General health"
       seoDescription="Compare wellness blood tests from UKAS-accredited UK providers, with clear pricing, biomarker lists and typical turnaround times."
       seoKeywords="wellness blood tests, health screening, liver test, kidney test, cholesterol test, vitamin test"
       canonicalUrl="https://myhealthcheckup.co.uk/wellness"
       headline="General health tests"
       subtitle="Compare wellness and preventative blood tests from accredited UK providers — full biomarker lists, transparent pricing and typical turnaround times."
-      searchPlaceholder="Search by symptom or test — e.g. 'cholesterol', 'vitamin D'"
-      trustStats={[
-        { value: "50,000+", label: "Tests compared" },
-        { value: "4.8\u2605", label: "Average rating" },
-        { value: "6", label: "Trusted providers" },
-      ]}
-      filters={["All"]}
       benefitsTitle="Why choose wellness testing?"
       benefits={[
         {

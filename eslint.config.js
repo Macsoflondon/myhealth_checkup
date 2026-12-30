@@ -7,13 +7,19 @@ import tseslint from "typescript-eslint";
 
 export default tseslint.config(
   {
-    // Byte-exact reference copies of deployed functions, checked by md5.
     ignores: [
       "dist",
       ".output",
       ".vinxi",
       ".oj-cache",
+      // Byte-exact reference copies of deployed functions, checked by md5.
       "docs/edge-functions-outside-repo/**",
+      // Written by the @lovable.dev/mcp-js Vite plugin on every build from
+      // src/lib/mcp. Lint the source, not the bundle.
+      "supabase/functions/mcp/index.ts",
+      "supabase/functions/mcp-public/index.ts",
+      // Byte-identical copy of the package's runtime files.
+      "supabase/functions/_vendor/**",
     ],
   },
   {

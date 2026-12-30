@@ -19,7 +19,7 @@ import {
 import { describeSampleType } from "@/lib/sampleType";
 
 // Query keys
-export const compareQueryKeys = {
+const compareQueryKeys = {
   tests: (category: string, provider: string, search: string) =>
     ["compare", "tests", category, provider, search] as const,
   categories: () => ["compare", "categories"] as const,

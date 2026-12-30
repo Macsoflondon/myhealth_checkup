@@ -7,8 +7,7 @@ const FORMULA_START = /^[=+\-@\t\r]/;
 
 function cell(value: unknown): string {
   if (value === null || value === undefined) return "";
-  let text =
-    typeof value === "object" ? JSON.stringify(value) : String(value);
+  let text = typeof value === "object" ? JSON.stringify(value) : String(value);
   if (typeof value === "string" && FORMULA_START.test(text)) text = `'${text}`;
   return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
@@ -18,6 +17,7 @@ export function toCsv(
   columns: readonly string[],
 ): string {
   const lines = [columns.map(cell).join(",")];
-  for (const row of rows) lines.push(columns.map((c) => cell(row[c])).join(","));
+  for (const row of rows)
+    lines.push(columns.map((c) => cell(row[c])).join(","));
   return `${lines.join("\r\n")}\r\n`;
 }

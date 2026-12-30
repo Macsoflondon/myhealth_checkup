@@ -26,11 +26,11 @@ export const HTML_FRESH_SECONDS = 300;
 /** After that it is served while a fresh copy renders, for up to six hours. */
 export const HTML_STALE_SECONDS = 6 * 60 * 60;
 /** Larger pages are rendered every time. */
-export const HTML_MAX_CHARS = 4_000_000;
+const HTML_MAX_CHARS = 4_000_000;
 
 const RENDERED_AT = "x-mhc-rendered-at";
 /** Set by the router when a catalogue read failed during the render. */
-export const DEGRADED_HEADER = "x-mhc-degraded";
+const DEGRADED_HEADER = "x-mhc-degraded";
 export const CACHE_STATUS_HEADER = "x-mhc-cache";
 const KEY_ORIGIN = "https://public-html.invalid/";
 const PRIVATE_HTML = "private, no-cache, max-age=0";
@@ -93,7 +93,12 @@ export const htmlCacheKey = (
   }`;
 };
 
-const SCRIPT_RE = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;
+// A browser ends a script at "</script" followed by white space, "/" or ">",
+// and ignores whatever else the end tag holds ("</script\t\n bar>"). The
+// pattern ends it at the same place, so the text hashed here is the text a
+// browser would run. It used to accept only white space before the ">".
+const SCRIPT_RE =
+  /<script\b([^>]*)>([\s\S]*?)<\/script(?:[\t\n\f\r /][^>]*)?>/gi;
 const DATA_TYPE_RE =
   /\btype\s*=\s*["']?application\/(?:ld\+)?json["']?(?:\s|$)/i;
 const NONCE_ATTRIBUTE_RE =
@@ -138,7 +143,7 @@ const sha256Base64 = async (text: string): Promise<string> => {
 };
 
 /** CSP hash sources (without quotes), optionally limited to a response nonce. */
-export const inlineScriptHashes = async (
+const inlineScriptHashes = async (
   html: string,
   nonce?: string,
 ): Promise<string[]> => {
@@ -156,7 +161,7 @@ const nonceOf = (response: Response): string | null =>
   )?.[1] ?? null;
 
 /** Only a complete, anonymous, successful HTML page may be stored. */
-export const isStorableResponse = (response: Response): boolean =>
+const isStorableResponse = (response: Response): boolean =>
   response.status === 200 &&
   response.body != null &&
   (response.headers.get("content-type") ?? "").includes("text/html") &&
@@ -180,7 +185,7 @@ const DROPPED_FROM_COPY = [
  * Turns a rendered page into the copy that is stored: nonce attributes
  * removed and the policy rebuilt around the hashes of its inline scripts.
  */
-export const buildCacheEntry = async (
+const buildCacheEntry = async (
   html: string,
   rendered: Response,
   request: Request,

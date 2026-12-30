@@ -11,7 +11,7 @@ export interface MappedCategoryDef {
   subtitle: string;
 }
 
-export const MAPPED_WELLNESS_CATEGORIES: Record<string, MappedCategoryDef> = {
+const MAPPED_WELLNESS_CATEGORIES: Record<string, MappedCategoryDef> = {
   "longevity-tests": {
     slug: "longevity",
     label: "Longevity tests",
@@ -60,10 +60,6 @@ export const MAPPED_WELLNESS_CATEGORIES: Record<string, MappedCategoryDef> = {
       "Compare autoimmune screening and monitoring tests from accredited UK providers.",
   },
 };
-
-export const MAPPED_WELLNESS_SLUGS = Object.values(
-  MAPPED_WELLNESS_CATEGORIES,
-).map((c) => c.slug);
 
 export function findMappedWellnessCategory(slug: string | null | undefined) {
   if (!slug) return null;

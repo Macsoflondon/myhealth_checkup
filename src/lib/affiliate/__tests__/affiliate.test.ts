@@ -106,6 +106,44 @@ describe("conversion CSV parsing", () => {
     expect(parseDate("31/01/2026")).toBe("2026-01-31T00:00:00.000Z");
     expect(parseDate("31/02/2026")).toBeNull();
   });
+  it("reads a sale's date as UK time, whatever the admin's own time zone", () => {
+    // Winter and summer dates with no time are that day's start in London.
+    expect(parseDate("31/01/2026")).toBe("2026-01-31T00:00:00.000Z");
+    expect(parseDate("30/06/2026")).toBe("2026-06-29T23:00:00.000Z");
+    expect(parseDate("2026-06-30")).toBe("2026-06-29T23:00:00.000Z");
+    // A late evening sale in summer stays on its own day.
+    expect(parseDate("30/06/2026 23:30")).toBe("2026-06-30T22:30:00.000Z");
+    expect(parseDate("2026-06-30 23:30")).toBe("2026-06-30T22:30:00.000Z");
+    expect(parseDate("2026-06-30T23:30:15")).toBe("2026-06-30T22:30:15.000Z");
+    // The hour after the clocks go forward (29 March 2026, 01:00 GMT).
+    expect(parseDate("29/03/2026 03:00")).toBe("2026-03-29T02:00:00.000Z");
+    // A two-digit year is day first too. The browser's parser read this as
+    // 7 January.
+    expect(parseDate("01/07/26")).toBe("2026-06-30T23:00:00.000Z");
+    expect(parseDate(" 1/7/2026 ")).toBe("2026-06-30T23:00:00.000Z");
+  });
+  it("keeps an instant that names its zone", () => {
+    expect(parseDate("2026-06-30T23:30:00Z")).toBe("2026-06-30T23:30:00.000Z");
+    expect(parseDate("2026-06-30T23:30:00+02:00")).toBe(
+      "2026-06-30T21:30:00.000Z",
+    );
+  });
+  it("refuses a date it cannot read for certain", () => {
+    for (const text of [
+      "31/02/2026",
+      "13/13/2026",
+      "30/06/2026 24:00",
+      "30/06/2026 10:61",
+      "June 30, 2026",
+      "30 Jun 2026",
+      "06-30-2026",
+      "2026/06/30",
+      "1751327400",
+      "yesterday",
+      "",
+    ])
+      expect(parseDate(text), text).toBeNull();
+  });
   it("maps network aliases and uses the chosen provider", () => {
     const csv = `Order ID,SubID,Status,Sale Amount,Commission,Date\nR1,${CID},approved,100,10,01/02/2026\nR2,,pending,50,5,02/02/2026`;
     const { rows, errors } = parseConversionsCsv(csv, "medichecks");

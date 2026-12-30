@@ -10,7 +10,6 @@ import heroStill480Webp from "@/assets/hero/generated/hero-video-still-480.webp"
 import heroStill768Webp from "@/assets/hero/generated/hero-video-still-768.webp";
 import heroStill1280Webp from "@/assets/hero/generated/hero-video-still-1280.webp";
 
-
 const srcSet = (
   ...candidates: ReadonlyArray<readonly [string, number]>
 ): string => candidates.map(([url, width]) => `${url} ${width}w`).join(", ");

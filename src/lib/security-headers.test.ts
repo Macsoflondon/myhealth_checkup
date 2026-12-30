@@ -297,3 +297,47 @@ describe("Lola Health image hosts", () => {
       expect(IMAGE_SOURCES).toContain(host);
   });
 });
+
+describe("an encoded address is still an admin or account surface", () => {
+  it("reads the path the way the router does", async () => {
+    const {
+      buildContentSecurityPolicy,
+      isAccountSurfacePath,
+      isAdminSurfacePath,
+      isTrackingFreePath,
+    } = await import("./security-headers");
+    for (const path of [
+      "/%61dmin/login",
+      "/%41DMIN",
+      "/%63ontrol",
+      "/%43ontrol/soc-watch",
+      "/a%64min/recovery",
+      "/%2561dmin/login", // encoded twice
+      "//admin/login",
+      "/\\admin/login",
+      "/%61dmin/%zz", // a malformed escape elsewhere must not switch decoding off
+    ])
+      expect(isAdminSurfacePath(path), path).toBe(true);
+    for (const path of ["/%70ortal", "/health-%64ashboard", "/%64ashboard/x"])
+      expect(isAccountSurfacePath(path), path).toBe(true);
+
+    // The public pages are untouched.
+    for (const path of [
+      "/",
+      "/compare",
+      "/administration-guide",
+      "/controls",
+      "/tests/thyroid",
+      "/provider/medichecks/tests/%61dmin",
+      "/search?q=%61dmin",
+    ])
+      expect(isTrackingFreePath(path), path).toBe(false);
+
+    // The encoded sign-in page gets the admin policy: no consent script.
+    const policy = buildContentSecurityPolicy(
+      "myhealthcheckup.co.uk",
+      "/%61dmin/login",
+    );
+    expect(policy).not.toContain("cookiebot");
+  });
+});

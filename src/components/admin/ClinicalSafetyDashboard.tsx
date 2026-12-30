@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { createAlertTone, type AlertTone } from "@/lib/admin/alert-tone";
+import { unannouncedCritical } from "@/lib/admin/critical-announcer";
 import {
   countBySeverity,
   SAFETY_SEVERITIES,
@@ -44,11 +45,15 @@ const severityStyle: Record<SafetySeverity, string> = {
 const REFRESH_MS = 30_000;
 
 export function ClinicalSafetyDashboard() {
+  const [soundOn, setSoundOn] = useState(false);
   const safety = useQuery({
     queryKey: ["control", "clinical-safety"],
     queryFn: () => fetchClinicalSafety(),
     staleTime: REFRESH_MS / 2,
     refetchInterval: REFRESH_MS,
+    // With the sound on the list is also read while this tab is in the
+    // background: a sound nobody can hear until they come back is no alert.
+    refetchIntervalInBackground: soundOn,
     refetchOnWindowFocus: true,
   });
   return (
@@ -58,6 +63,8 @@ export function ClinicalSafetyDashboard() {
           data={data}
           updatedAt={safety.dataUpdatedAt}
           onChanged={() => void safety.refetch()}
+          soundOn={soundOn}
+          onSoundChange={setSoundOn}
         />
       )}
     </ReadState>
@@ -68,35 +75,48 @@ function Dashboard({
   data: { events, matching, freezes },
   updatedAt,
   onChanged,
+  soundOn,
+  onSoundChange,
 }: {
   data: ClinicalSafety;
   updatedAt: number;
   onChanged: () => void;
+  soundOn: boolean;
+  onSoundChange: (on: boolean) => void;
 }) {
   const { user } = useAuth();
   const [filter, setFilter] = useState<Set<SafetySeverity>>(
     new Set(SAFETY_SEVERITIES),
   );
-  const [soundOn, setSoundOn] = useState(false);
   const [emergencyReason, setEmergencyReason] = useState("");
   const [unfreezeReason, setUnfreezeReason] = useState("");
   const [confirmText, setConfirmText] = useState("");
   const [loading, setLoading] = useState(false);
-  const lastCriticalId = useRef<string | null>(null);
+  const announced = useRef<Set<string>>(new Set());
   const tone = useRef<AlertTone | null>(null);
 
-  const topCritical = events.find((e) => e.severity === "critical")?.id;
+  // One string for the set of critical ids, so the effect runs when an
+  // incident arrives or leaves and not when two of them swap places.
+  const criticalKey = events
+    .filter((e) => e.severity === "critical")
+    .map((e) => e.id)
+    .sort()
+    .join("\n");
   useEffect(() => {
-    if (!soundOn || !topCritical || topCritical === lastCriticalId.current)
-      return;
-    lastCriticalId.current = topCritical;
+    if (!soundOn) return;
+    const fresh = unannouncedCritical(
+      criticalKey ? criticalKey.split("\n") : [],
+      announced.current,
+    );
+    if (fresh.length === 0) return;
+    for (const id of fresh) announced.current.add(id);
     tone.current?.play();
-  }, [soundOn, topCritical]);
+  }, [soundOn, criticalKey]);
   useEffect(() => () => tone.current?.close(), []);
 
   const toggleSound = () => {
     if (soundOn) {
-      setSoundOn(false);
+      onSoundChange(false);
       return;
     }
     tone.current ??= createAlertTone();
@@ -108,10 +128,11 @@ function Dashboard({
       return;
     }
     // It plays once now, so you hear what a critical alert sounds like. The
-    // alert already on screen is not announced a second time.
+    // alerts already on screen are not announced a second time.
     tone.current.play();
-    lastCriticalId.current = topCritical ?? lastCriticalId.current;
-    setSoundOn(true);
+    if (criticalKey)
+      for (const id of criticalKey.split("\n")) announced.current.add(id);
+    onSoundChange(true);
   };
 
   const filtered = events.filter((e) => filter.has(e.severity));
@@ -244,6 +265,9 @@ function Dashboard({
           {formatTime(new Date(updatedAt).toISOString(), { seconds: true })}.
           {matching > events.length
             ? ` The newest ${events.length} of ${matching} are counted.`
+            : ""}
+          {soundOn
+            ? " The sound plays once for each new critical incident, also while this tab is in the background. A browser can delay it there by a minute or more."
             : ""}
         </p>
         <Button

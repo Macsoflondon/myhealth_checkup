@@ -40,7 +40,7 @@ export function ServerFunctions({
               <StatCard
                 label={`Calls, ${period}`}
                 value={formatInt(total("calls"))}
-                hint={`${functions.length} functions`}
+                hint={`${functions.length} functions called. A function with no call log is not counted`}
               />
               <StatCard
                 label={`Failures, ${period}`}

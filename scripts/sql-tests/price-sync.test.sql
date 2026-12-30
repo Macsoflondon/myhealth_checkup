@@ -132,5 +132,33 @@ select pg_temp.check((select (x ->> 'next_scheduled_at')::timestamptz > now() an
 select pg_temp.check((select extract(minute from (x ->> 'next_scheduled_at')::timestamptz) = 14 and extract(hour from (x ->> 'next_scheduled_at')::timestamptz at time zone 'UTC')::int % 6 = 0
   from jsonb_array_elements(:'s'::jsonb) x where x ->> 'provider_id' = 'randox'), 'randox next run lands on its cron slot (:14 of a six-hour hour)');
 
+-- A cycle is only Synced when every run in it finished and succeeded.
+create function pg_temp.cycle_status(p text) returns text language sql as $$
+  select x -> 'last_cycle' ->> 'status'
+  from jsonb_array_elements(public.admin_price_sync_status()) x
+  where x ->> 'provider_id' = p
+$$;
+insert into public.scrape_runs (provider_id, scraper_function, status, started_at, finished_at) values
+  -- One page of three still running, two minutes in.
+  ('lola-health', 'mhc-shopify-sync', 'success', now() - interval '3 minutes', now() - interval '2 minutes'),
+  ('lola-health', 'mhc-shopify-sync', 'running', now() - interval '2 minutes', null),
+  -- One page cut off: it has been running for half an hour.
+  ('goodbody-clinic', 'mhc-shopify-sync', 'running', now() - interval '30 minutes', null),
+  ('goodbody-clinic', 'mhc-shopify-sync', 'success', now() - interval '29 minutes', now() - interval '28 minutes'),
+  -- A provider read in one run that never finished.
+  ('randox', 'mhc-randox-scrape', 'running', now() - interval '5 hours', null),
+  -- A status this function does not know.
+  ('clinilabs', 'mhc-page-scrape', 'success', now() - interval '4 minutes', now() - interval '3 minutes'),
+  ('clinilabs', 'mhc-page-scrape', 'skipped', now() - interval '3 minutes', now() - interval '3 minutes'),
+  -- Every run finished and succeeded.
+  ('london-medical-laboratory', 'mhc-lml-scrape', 'success', now() - interval '4 minutes', now() - interval '3 minutes'),
+  ('london-medical-laboratory', 'mhc-lml-scrape', 'success', now() - interval '3 minutes', now() - interval '2 minutes');
+select pg_temp.check(pg_temp.cycle_status('lola-health') = 'running', 'a cycle with a run in progress is running, not synced');
+select pg_temp.check(pg_temp.cycle_status('goodbody-clinic') = 'error', 'a cycle with a run cut off is an error, not synced');
+select pg_temp.check(pg_temp.cycle_status('randox') = 'error', 'a single run that never finished is an error');
+select pg_temp.check(pg_temp.cycle_status('clinilabs') = 'error', 'an unknown run status is never a success');
+select pg_temp.check(pg_temp.cycle_status('london-medical-laboratory') = 'success', 'a cycle of finished, successful runs is a success');
+select pg_temp.check(pg_temp.cycle_status('medichecks') = 'partial', 'a partial run still makes the cycle partial');
+
 select pg_temp.check((select count(*) from cron.job where jobname = 'mhc-manual-runs' and schedule = '* * * * *') = 1, 'queue processor scheduled every minute');
 \echo ALL PASSED

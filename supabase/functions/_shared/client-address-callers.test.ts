@@ -1,5 +1,6 @@
 import { assertEquals } from "jsr:@std/assert@1.0.19";
 import { captureHandler } from "./testing/capture-handler.ts";
+import { hmacHex } from "./rate-limit.ts";
 
 const callers = [
   {
@@ -42,20 +43,22 @@ for (const caller of callers) {
       Deno.env.set("SUPABASE_URL", "https://database.test");
       Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "test-only-key");
       const keys: string[] = [];
+      // The limiter is the shared counter. Here it answers "over the limit".
       globalThis.fetch = async (input, init) => {
         const url = new URL(
           input instanceof Request ? input.url : String(input),
         );
+        const counter = url.pathname.endsWith("/rpc/rate_limit_hit");
         assertEquals(
-          init?.method === "POST",
+          init?.method === "POST" && !counter,
           false,
           "exhausted rate limit must not write",
         );
-        keys.push(url.searchParams.get("client_key") ?? "");
-        return new Response(null, {
-          status: 200,
-          headers: { "content-range": "0-0/10000" },
-        });
+        if (counter) {
+          keys.push(JSON.parse(String(init?.body)).p_client_key);
+          return Response.json(false);
+        }
+        return new Response(null, { status: 200 });
       };
       try {
         for (const headers of <Record<string, string>[]>[
@@ -76,12 +79,17 @@ for (const caller of callers) {
           assertEquals(response.status, 429);
           await response.text();
         }
-        const prefix = caller.name === "csp-report" ? "csp:" : "";
+        // The key is a keyed hash of the address the infrastructure gave,
+        // never the forwarded one a caller can write, and never the address
+        // itself. With no trusted address every caller shares one bucket.
+        assertEquals(keys, [
+          await hmacHex("test-only-key", "192.0.2.1"),
+          await hmacHex("test-only-key", "192.0.2.2"),
+          "unknown",
+        ]);
         assertEquals(
-          keys,
-          ["192.0.2.1", "192.0.2.2", "unknown"].map(
-            (ip) => `eq.${prefix}${ip}`,
-          ),
+          keys.some((key) => /192\.0\.2|203\.0\.113/.test(key)),
+          false,
         );
       } finally {
         globalThis.fetch = originalFetch;

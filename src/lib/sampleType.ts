@@ -7,7 +7,7 @@
  * "blood" never implies a clinic or venous draw on its own, and capillary
  * (QuickDraw) is a home blood route.
  */
-export type SampleToken =
+type SampleToken =
   | "venous"
   | "finger_prick"
   | "capillary"

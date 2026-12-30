@@ -3,7 +3,10 @@ import { describeSampleType, homeKitSampleLabel } from "./sampleType";
 
 describe("describeSampleType", () => {
   it("capillary is a home blood route, never venous", () => {
-    for (const raw of ["capillary", "Capillary blood (QuickDraw upper-arm device)"]) {
+    for (const raw of [
+      "capillary",
+      "Capillary blood (QuickDraw upper-arm device)",
+    ]) {
       const info = describeSampleType(raw);
       expect(info.token).toBe("capillary");
       expect(info.label).toBe("QuickDraw upper-arm device (no finger-prick)");

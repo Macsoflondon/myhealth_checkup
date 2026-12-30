@@ -11,7 +11,7 @@ import { baseTestId } from "@/lib/collectionVariants";
 const STORAGE_KEY = "mhc:compare:v3";
 
 /** Placeholder "not listed" columns are view-only and never selectable. */
-export const isPlaceholderTest = (t: CompareTestData): boolean =>
+const isPlaceholderTest = (t: CompareTestData): boolean =>
   t.available === false || t.id.startsWith("unlisted-");
 
 let items: CompareTestData[] = load();

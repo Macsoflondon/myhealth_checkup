@@ -1,4 +1,5 @@
 import { withBrand } from "@/lib/seo/route-head";
+import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import React, { useMemo } from "react";
 import { labelMidSentence, withoutTestsSuffix } from "@/lib/display-label";
 import QuizCTABanner from "@/components/sections/QuizCTABanner";
@@ -20,7 +21,6 @@ import {
   CheckCircle,
   ArrowRight,
   Shield,
-  Clock,
   Sparkles,
   TrendingUp,
   Users,
@@ -36,19 +36,13 @@ import {
   Zap,
   Pill,
 } from "lucide-react";
-import {
-  getCategoryContent,
-  type CategoryContent,
-} from "@/data/categoryContent";
+import { getCategoryContent } from "@/data/categoryContent";
 import RelatedLinks from "@/components/seo/RelatedLinks";
 import {
   categoryCanonicalPath,
   getCategoryGuideLinks,
 } from "@/lib/internal-links";
-import {
-  useProvidersByCategory,
-  type ProviderTestRow,
-} from "@/hooks/queries/useProvidersByTestType";
+import { useProvidersByCategory } from "@/hooks/queries/useProvidersByTestType";
 import { useRecommendedTests } from "@/hooks/queries/useRecommendedTests";
 import { Loader2 } from "lucide-react";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
@@ -96,7 +90,7 @@ const CategoryLandingPage: React.FC = () => {
     useRecommendedTests(content?.slug ?? "", 8);
 
   // Handle test selection for carousel
-  const handleSelectTest = (test: unknown) => {
+  const handleSelectTest = () => {
     navigate(`/compare?category=${content?.slug ?? ""}`);
   };
 
@@ -253,6 +247,7 @@ const CategoryLandingPage: React.FC = () => {
             {/* Recommended Tests Carousel */}
             {!isLoadingRecommended && recommendedTests.length > 0 && (
               <section className="mb-12">
+                <AffiliateCommissionNote className="mb-4" />
                 <RecommendedTestsCarousel
                   tests={recommendedTests}
                   category={content.slug}

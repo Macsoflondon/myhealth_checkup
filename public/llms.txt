@@ -43,7 +43,7 @@ How to read the data:
 - [Biomarker database](/biomarker-database): Reference library of the biomarkers we cover.
 - [Cancer biomarkers reference](/cancer-biomarkers-reference): Tumour markers and screening biomarkers.
 - [Cancer screening compare](/cancer-screening-compare): Compare private cancer screening panels.
-- [Assisted test finder](/assisted-test-finder): Guided questions to narrow down which tests to compare.
+- [Test finder](/find-test): Guided questions to narrow down which tests to compare.
 - [Blood test analysis](/blood-test-analysis): AI-assisted blood test result interpretation.
 - [Health Resource Hub](/blog): Guides on private health testing.
 - [How it works](/how-it-works): How YourHealth Checkup compares providers.

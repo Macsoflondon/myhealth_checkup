@@ -14,6 +14,7 @@ import {
 } from "@/services/homepage-test-showcase";
 import { testDetailsQueryOptions } from "@/hooks/queries/useTestDetailsByIds";
 import { selectHomepageTestSections } from "@/lib/homepage-provider-selection";
+import { activeTestCountQuery } from "@/hooks/queries/useActiveTestCount";
 
 export const Route = createFileRoute("/")({
   // Seed the same cache read by all three comparison slots before rendering.
@@ -22,6 +23,9 @@ export const Route = createFileRoute("/")({
     await Promise.all([
       context.queryClient.prefetchQuery(homepageComparisonQuery),
       context.queryClient.prefetchQuery(homepageShowcaseQueryOptions),
+      // The page prints the number of listed tests: read it here so the
+      // server HTML carries the live figure, or none when the read fails.
+      context.queryClient.prefetchQuery(activeTestCountQuery),
     ]);
     const showcase = context.queryClient.getQueryData<HomepageShowcaseTest[]>(
       homepageShowcaseQueryOptions.queryKey,
@@ -29,7 +33,7 @@ export const Route = createFileRoute("/")({
     // Details for the hero strip only, under the key the hero reads. The
     // lower showcase loads its own after hydration.
     const hero = showcase?.length
-      ? selectHomepageTestSections(showcase).weekly.map((test) => test.id)
+      ? selectHomepageTestSections(showcase).lead.map((test) => test.id)
       : [];
     if (hero.length)
       await context.queryClient.prefetchQuery(testDetailsQueryOptions(hero));

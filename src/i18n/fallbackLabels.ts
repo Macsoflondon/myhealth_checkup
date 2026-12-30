@@ -12,7 +12,7 @@
  * `CRITICAL_LABEL_KEYS`. Enforced by `fallbackLabels.test.ts`.
  */
 
-export const SUPPORTED_LANGUAGES = [
+const SUPPORTED_LANGUAGES = [
   "en",
   "fr",
   "es",
@@ -26,7 +26,7 @@ export const SUPPORTED_LANGUAGES = [
   "ja",
 ] as const;
 
-export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number];
+type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number];
 export type NonEnglishLanguage = Exclude<SupportedLanguage, "en">;
 
 export const NON_ENGLISH_LANGUAGES: NonEnglishLanguage[] =
@@ -37,7 +37,7 @@ export const NON_ENGLISH_LANGUAGES: NonEnglishLanguage[] =
  * the CTAs and metadata labels that appear on provider pages and every
  * test-detail page. Missing an entry is a build/test failure.
  */
-export const CRITICAL_LABEL_KEYS = [
+const CRITICAL_LABEL_KEYS = [
   "Compare",
   "Book",
   "Enquire",
@@ -68,8 +68,6 @@ export const CRITICAL_LABEL_KEYS = [
   "Read more",
   "Loading",
 ] as const;
-
-export type FallbackKey = (typeof CRITICAL_LABEL_KEYS)[number];
 
 type LabelMap = Record<string, string>;
 

@@ -1,15 +1,6 @@
 import { useEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
 import { ChevronDown } from "lucide-react";
 import i18nInstance from "@/i18n/config";
-import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  DropdownMenuSeparator,
-} from "@/components/ui/dropdown-menu";
 
 // All languages with GB English as the base
 const languages = [
@@ -36,7 +27,7 @@ const resolveLanguage = (code: string | undefined): Language =>
   languages[0];
 
 /** Subscribes to the singleton so every chunk stays in sync after a change. */
-export const useActiveLanguage = (): Language => {
+const useActiveLanguage = (): Language => {
   const [code, setCode] = useState<string>(i18nInstance.language ?? "en");
 
   useEffect(() => {
@@ -51,14 +42,14 @@ export const useActiveLanguage = (): Language => {
   return resolveLanguage(code);
 };
 
-export const changeAppLanguage = (languageCode: string) => {
+const changeAppLanguage = (languageCode: string) => {
   void i18nInstance.changeLanguage(languageCode);
   document.documentElement.lang =
     languageCode === "en" ? "en-GB" : languageCode;
   document.documentElement.dir = languageCode === "ar" ? "rtl" : "ltr";
 };
 
-export const LanguageList = ({ onSelect }: { onSelect?: () => void } = {}) => {
+const LanguageList = ({ onSelect }: { onSelect?: () => void } = {}) => {
   const currentLanguage = useActiveLanguage();
 
   const handleLanguageChange = (languageCode: string) => {
@@ -132,57 +123,5 @@ export const LanguageAccordion = ({
         </div>
       )}
     </div>
-  );
-};
-
-export const LanguageSwitcher = ({
-  variant = "chip",
-  onDark = false,
-}: { variant?: "chip" | "glass"; onDark?: boolean } = {}) => {
-  const { t } = useTranslation();
-  const [isOpen, setIsOpen] = useState(false);
-  const currentLanguage = useActiveLanguage();
-
-  return (
-    <DropdownMenu open={isOpen} onOpenChange={setIsOpen}>
-      <DropdownMenuTrigger asChild>
-        {variant === "glass" ? (
-          <button
-            type="button"
-            aria-label={t("language.selectLanguage", "Select language")}
-            className={`h-9 w-9 rounded-full transition-colors flex items-center justify-center flex-shrink-0 ${onDark ? "hover:bg-white/15" : "hover:bg-[#081129]/10"}`}
-          >
-            <span className="inline-flex items-center justify-center min-w-[22px] h-[22px] px-1 bg-white/70 rounded-[3px] shadow-xs text-[16px] leading-none">
-              {currentLanguage.flag}
-            </span>
-          </button>
-        ) : (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="!h-9 !w-9 !min-h-0 !p-0 text-secondary hover:text-secondary-foreground hover:bg-secondary border-2 border-secondary rounded-lg transition-colors flex-shrink-0"
-            aria-label={t("language.selectLanguage", "Select language")}
-          >
-            <span className="text-sm leading-none">{currentLanguage.flag}</span>
-          </Button>
-        )}
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="end"
-        className="w-56 bg-background z-[100] shadow-xl border-2"
-      >
-        <div className="px-3 py-2">
-          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-            Select Language
-          </p>
-        </div>
-        <DropdownMenuSeparator />
-        <LanguageList onSelect={() => setIsOpen(false)} />
-        <DropdownMenuSeparator />
-        <div className="px-3 py-2 text-xs text-muted-foreground">
-          Base language: British English (GB)
-        </div>
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 };

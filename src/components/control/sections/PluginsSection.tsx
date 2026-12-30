@@ -5,9 +5,9 @@
  * os_plugin_sync_log. The catalogue drives the page, so it still renders
  * when the os-plugins edge function does not answer.
  */
-import { Loader2, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { ConfirmButton } from "@/components/control/confirm-button";
 import {
   LogStatusPill,
   PluginCard,
@@ -83,19 +83,17 @@ export default function PluginsSection() {
             them encrypted, and this page cannot read them back. Nothing on this
             page changes what visitors see on the public site.
           </p>
-          <Button
-            type="button"
+          <ConfirmButton
             className="h-10 w-full shrink-0 sm:w-auto"
-            onClick={() => void onSyncAll()}
-            disabled={syncAll.isPending}
+            title="Sync every plugin now?"
+            description="Each connected service is asked for fresh figures, and the stored ones are replaced. The hourly sync does the same."
+            confirmLabel="Sync all now"
+            pending={syncAll.isPending}
+            icon={<RefreshCw aria-hidden />}
+            onConfirm={() => void onSyncAll()}
           >
-            {syncAll.isPending ? (
-              <Loader2 className="animate-spin" aria-hidden />
-            ) : (
-              <RefreshCw aria-hidden />
-            )}
             {syncAll.isPending ? "Syncing" : "Sync all now"}
-          </Button>
+          </ConfirmButton>
         </div>
 
         {status.error ? (

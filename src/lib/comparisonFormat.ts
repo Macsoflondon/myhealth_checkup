@@ -33,16 +33,6 @@ export type ClinicalReviewType =
   | "not_included"
   | "not_available";
 
-export const SAMPLE_TYPE_LABELS: Record<SampleType, string> = {
-  finger_prick: "Finger-prick blood sample",
-  venous: "Venous blood draw",
-  saliva: "Saliva sample",
-  urine: "Urine sample",
-  stool: "Stool sample",
-  buccal_swab: "Buccal swab",
-  multiple: "Multiple sample types",
-};
-
 export const COLLECTION_METHOD_LABELS: Record<CollectionMethod, string> = {
   home_kit: "Home kit included",
   clinic: "Clinic appointment included",
@@ -53,7 +43,7 @@ export const COLLECTION_METHOD_LABELS: Record<CollectionMethod, string> = {
   multiple: "Multiple options available",
 };
 
-export const REVIEW_LABELS: Record<ClinicalReviewType, string> = {
+const REVIEW_LABELS: Record<ClinicalReviewType, string> = {
   included: "Included",
   optional: "Optional",
   gp_included: "GP review included",
@@ -64,7 +54,7 @@ export const REVIEW_LABELS: Record<ClinicalReviewType, string> = {
 };
 
 /** True for review types that come baked into the test price. */
-export const REVIEW_INCLUDED_TYPES: ClinicalReviewType[] = [
+const REVIEW_INCLUDED_TYPES: ClinicalReviewType[] = [
   "included",
   "gp_included",
   "consultant_included",

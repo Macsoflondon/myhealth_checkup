@@ -42,20 +42,12 @@ const AccreditedProvidersBar = lazy(
   () => import("@/components/sections/AccreditedProvidersBar"),
 );
 
-const DreamHealthShowcase = lazy(
-  () => import("@/components/sections/DreamHealthShowcase"),
-);
 const ClinicAndHelpSection = lazy(
   () => import("@/components/sections/ClinicAndHelpSection"),
 );
-const CallToAction = lazy(() => import("@/components/sections/CallToAction"));
 
 const StartJourneySection = lazyPreloadable(
   () => import("@/components/sections/StartJourneySection"),
-);
-
-const NewsletterSection = lazy(
-  () => import("@/components/sections/NewsletterSection"),
 );
 
 const HeroPopularTests = lazyPreloadable(() =>
@@ -194,9 +186,11 @@ const Index = () => {
                       <p className="text-white/85 text-sm sm:text-base leading-relaxed m-0 text-center 2xl:text-lg">
                         Answer a few quick questions and our AI will match you
                         with the best-fit tests from{" "}
-                        {activeTestCount.toLocaleString("en-GB")} accredited
-                        options. The more you tell us, the more closely we can
-                        match your test options.
+                        {activeTestCount === null
+                          ? "the tests we list"
+                          : `${activeTestCount.toLocaleString("en-GB")} listed tests`}
+                        . The more you tell us, the more closely we can match
+                        your test options.
                       </p>
 
                       <div className="flex flex-col items-center gap-4">

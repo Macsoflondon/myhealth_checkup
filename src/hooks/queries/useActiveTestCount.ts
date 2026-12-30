@@ -1,37 +1,29 @@
 /**
- * Live count of active tests in the catalogue.
- * Used for public-facing claims so the figure is never stale.
+ * The number of tests the catalogue lists now. Public pages print it, so it
+ * is read from the database every time and never typed in: a figure that
+ * could not be read is shown as no figure.
  */
 
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { logger } from "@/lib/logger";
 
-/** Last verified catalogue size, used until the live count resolves. */
-export const ACTIVE_TEST_COUNT_FALLBACK = 714;
+export const activeTestCountQuery = queryOptions({
+  queryKey: ["catalogue", "active-test-count"] as const,
+  queryFn: async (): Promise<number> => {
+    const { count, error } = await supabase
+      .from("provider_tests")
+      .select("id", { count: "exact", head: true })
+      .eq("is_active", true);
 
-export const activeTestCountQueryKey = [
-  "catalogue",
-  "active-test-count",
-] as const;
+    if (error) throw error;
+    if (!count || count <= 0) throw new Error("The catalogue gave no count");
+    return count;
+  },
+  staleTime: 60 * 60 * 1000,
+});
 
-export function useActiveTestCount(): number {
-  const { data } = useQuery({
-    queryKey: activeTestCountQueryKey,
-    queryFn: async (): Promise<number> => {
-      const { count, error } = await supabase
-        .from("provider_tests")
-        .select("id", { count: "exact", head: true })
-        .eq("is_active", true);
-
-      if (error) {
-        logger.error("Error fetching active test count:", error);
-        return ACTIVE_TEST_COUNT_FALLBACK;
-      }
-      return count && count > 0 ? count : ACTIVE_TEST_COUNT_FALLBACK;
-    },
-    staleTime: 60 * 60 * 1000,
-  });
-
-  return data ?? ACTIVE_TEST_COUNT_FALLBACK;
+/** The live count, or null while it is loading or when the read failed. */
+export function useActiveTestCount(): number | null {
+  const { data } = useQuery(activeTestCountQuery);
+  return data ?? null;
 }

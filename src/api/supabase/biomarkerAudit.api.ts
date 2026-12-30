@@ -36,7 +36,7 @@ async function fetchCurrentLists(
       .from("provider_tests")
       .select("id, biomarkers_list")
       .in("id", testIds.slice(at, at + IDS_PER_REQUEST));
-    if (error) throw new Error(error.message);
+    if (error) throw toReadError(error);
     for (const row of data ?? [])
       lists.set(row.id, strings(row.biomarkers_list));
   }
@@ -56,7 +56,7 @@ export async function fetchBiomarkerAudit(
     .gte("started_at", new Date(now - DAY_MS).toISOString())
     .order("started_at", { ascending: false })
     .limit(1000);
-  if (error) throw new Error(error.message);
+  if (error) throw toReadError(error);
 
   const chosen = newestRunPerPart((runs ?? []) as unknown as SyncRunRow[]);
   let details: SyncRunDetail[] = [];
@@ -70,7 +70,7 @@ export async function fetchBiomarkerAudit(
         "id",
         chosen.map((run) => run.id),
       );
-    if (detailError) throw new Error(detailError.message);
+    if (detailError) throw toReadError(detailError);
     details = (data ?? []) as unknown as SyncRunDetail[];
   }
 
@@ -104,7 +104,7 @@ export async function fetchArchivedAudit(): Promise<ArchivedAuditRow[]> {
     )
     .order("created_at", { ascending: false })
     .limit(1000);
-  if (error) throw new Error(error.message);
+  if (error) throw toReadError(error);
   return data ?? [];
 }
 

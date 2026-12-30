@@ -15,7 +15,6 @@ import {
   newCounters,
 } from "../_shared/scrape/index.ts";
 
-
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":

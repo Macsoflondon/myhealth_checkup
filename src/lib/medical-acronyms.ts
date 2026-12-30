@@ -7,12 +7,44 @@
  * any casing, and other abbreviations only when their casing is mixed (e.g.
  * "tSH", "Ldl"). All-lowercase English words such as "alt" are left alone.
  */
-const ALWAYS: readonly string[] = ["IgA", "IgG", "IgM", "IgE", "IgG4", "HbA1c", "eGFR", "SHBG", "DHEA", "DHEAS", "PSA", "TSH", "CRP", "hsCRP", "AMH", "FSH"];
-const MIXED_ONLY: readonly string[] = ["LDL", "HDL", "ALT", "AST", "GGT", "LH", "B12", "T3", "T4", "FT3", "FT4", "ALP"];
+const ALWAYS: readonly string[] = [
+  "IgA",
+  "IgG",
+  "IgM",
+  "IgE",
+  "IgG4",
+  "HbA1c",
+  "eGFR",
+  "SHBG",
+  "DHEA",
+  "DHEAS",
+  "PSA",
+  "TSH",
+  "CRP",
+  "hsCRP",
+  "AMH",
+  "FSH",
+];
+const MIXED_ONLY: readonly string[] = [
+  "LDL",
+  "HDL",
+  "ALT",
+  "AST",
+  "GGT",
+  "LH",
+  "B12",
+  "T3",
+  "T4",
+  "FT3",
+  "FT4",
+  "ALP",
+];
 
 const byLower = new Map<string, { canonical: string; always: boolean }>();
-for (const a of ALWAYS) byLower.set(a.toLowerCase(), { canonical: a, always: true });
-for (const a of MIXED_ONLY) byLower.set(a.toLowerCase(), { canonical: a, always: false });
+for (const a of ALWAYS)
+  byLower.set(a.toLowerCase(), { canonical: a, always: true });
+for (const a of MIXED_ONLY)
+  byLower.set(a.toLowerCase(), { canonical: a, always: false });
 
 const isMixedCase = (w: string): boolean => /[a-z]/.test(w) && /[A-Z]/.test(w);
 

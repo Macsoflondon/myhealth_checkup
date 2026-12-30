@@ -178,7 +178,7 @@ const breadcrumbJsonLd = {
   ],
 };
 
-export const PrivateBloodTestCostGuidePage = () => {
+const PrivateBloodTestCostGuidePage = () => {
   return (
     <MainLayout>
       <Helmet>

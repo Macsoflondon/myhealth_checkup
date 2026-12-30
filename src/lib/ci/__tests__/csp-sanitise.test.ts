@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CSP_FIELD_MAX,
+  sanitiseCspDirective,
   sanitiseCspText,
   sanitiseCspUri,
   summariseCspReports,
@@ -27,6 +28,30 @@ describe("CSP report sanitising", () => {
     );
     expect(sanitiseCspText("img-src jane@example.com")).toBe("img-src [email]");
     expect(sanitiseCspUri("jane@example.com?x=1")).toBe("[email]");
+  });
+
+  it("keeps a directive's name and turns invented text into one value", () => {
+    expect(sanitiseCspDirective("script-src-elem")).toBe("script-src-elem");
+    expect(sanitiseCspDirective("  IMG-SRC  ")).toBe("img-src");
+    // Older browsers send the whole policy line.
+    expect(
+      sanitiseCspDirective("script-src 'self' https://consent.cookiebot.com"),
+    ).toBe("script-src");
+    // Each invented directive used to open an incident of its own.
+    for (const text of [
+      "made-up-1",
+      "made-up-2",
+      "jane@example.com",
+      "x".repeat(900),
+    ])
+      expect(sanitiseCspDirective(text)).toBe("other");
+    expect(sanitiseCspDirective("")).toBeNull();
+    expect(sanitiseCspDirective(undefined)).toBeNull();
+    expect(
+      summariseCspReports({
+        "csp-report": { "violated-directive": "anything-goes" },
+      })[0]?.directive,
+    ).toBe("other");
   });
 
   it("caps every field at 300 characters", () => {
