@@ -38,7 +38,7 @@ export function PriceSyncRuns() {
   return (
     <Panel
       title="Latest price sync runs"
-      subtitle="The newest 20 runs of any provider. A large provider is read in several runs."
+      subtitle="The newest 20 runs of any provider. A large provider is read in several runs. Provider monitoring lists the prices that changed."
     >
       <ReadState query={runs} what="The price sync runs" rows={6}>
         {(rows) => (
@@ -48,8 +48,7 @@ export function PriceSyncRuns() {
               { key: "started", label: "Started" },
               { key: "provider", label: "Provider" },
               { key: "result", label: "Result" },
-              { key: "seen", label: "Seen", align: "right" },
-              { key: "updated", label: "Updated", align: "right" },
+              { key: "seen", label: "Tests read", align: "right" },
               { key: "new", label: "New", align: "right" },
               { key: "off", label: "Taken off", align: "right" },
             ]}
@@ -79,7 +78,6 @@ export function PriceSyncRuns() {
                     </div>
                   ),
                   seen: formatInt(run.tests_seen),
-                  updated: formatInt(run.tests_updated),
                   new: formatInt(run.tests_new),
                   off: formatInt(run.tests_deactivated),
                 },

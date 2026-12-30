@@ -3629,6 +3629,7 @@ export type Database = {
       }
       mhc_manual_runs: {
         Row: {
+          answered_at: string | null
           error: string | null
           id: number
           job_name: string
@@ -3638,9 +3639,12 @@ export type Database = {
           requested_by: string | null
           run_after: string
           sent_at: string | null
+          status_code: number | null
+          timed_out: boolean | null
         }
         ComputedFields: never
         Insert: {
+          answered_at?: string | null
           error?: string | null
           id?: never
           job_name: string
@@ -3650,8 +3654,12 @@ export type Database = {
           requested_by?: string | null
           run_after: string
           sent_at?: string | null
+          status_code?: number | null
+          timed_out?: boolean | null
         }
         Update: {
+          answered_at?: string | null
+
           error?: string | null
           id?: never
           job_name?: string
@@ -3661,6 +3669,8 @@ export type Database = {
           requested_by?: string | null
           run_after?: string
           sent_at?: string | null
+          status_code?: number | null
+          timed_out?: boolean | null
         }
         Relationships: []
       }

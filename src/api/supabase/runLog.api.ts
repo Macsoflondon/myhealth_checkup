@@ -14,7 +14,6 @@ export interface PriceSyncRun {
   status: string;
   started_at: string;
   tests_seen: number | null;
-  tests_updated: number | null;
   tests_new: number | null;
   tests_deactivated: number | null;
   errors: unknown;
@@ -27,7 +26,7 @@ export async function fetchPriceSyncRuns(limit = 20): Promise<PriceSyncRun[]> {
   const { data, error } = await supabase
     .from("scrape_runs")
     .select(
-      "id, provider_id, status, started_at, tests_seen, tests_updated, tests_new, tests_deactivated, errors",
+      "id, provider_id, status, started_at, tests_seen, tests_new, tests_deactivated, errors",
     )
     .like("scraper_function", PRICE_SYNCS)
     .order("started_at", { ascending: false })

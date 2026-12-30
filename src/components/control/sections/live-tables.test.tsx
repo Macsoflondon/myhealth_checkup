@@ -243,6 +243,20 @@ describe("Providers tab", () => {
     expect(screen.getByText("176")).toBeInTheDocument();
   });
 
+  it("shows prices changed, not the rows each sync wrote", async () => {
+    rpcs["admin_price_sync_status"] = {
+      data: [
+        syncRow("randox", {}, { prices_changed: 3 }),
+        syncRow("clinilabs"),
+      ],
+      error: null,
+    };
+    renderControl(<ProvidersSection />);
+    expect(await screen.findByText("3, 1, 2")).toBeInTheDocument();
+    // The database did not count them for this one: a dash, never the rows written.
+    expect(screen.getByText("–, 1, 2")).toBeInTheDocument();
+  });
+
   it("lists price changes, and pages a sync could not read with the reason", async () => {
     tables["provider_price_changes"] = {
       data: [
