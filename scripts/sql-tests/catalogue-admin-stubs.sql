@@ -84,3 +84,5 @@ create table public.provider_test_mapping (
 );
 create unique index uq_provider_test_mapping_provider_master
   on public.provider_test_mapping (provider_id, test_master_id);
+create index idx_provider_tests_provider_id on public.provider_tests (provider_id);
+create index idx_provider_tests_goodbody on public.provider_tests (provider_id) where provider_id = 'goodbody-clinic';

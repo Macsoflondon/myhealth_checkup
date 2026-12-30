@@ -130,4 +130,5 @@ select pg_temp.check(to_regclass('public.uq_provider_test_mapping_provider_maste
 insert into public.provider_test_mapping (provider_id, test_master_id, provider_test_id, provider_test_name)
   values ('randox', pg_temp.u(101), 'rx2', 'x') on conflict (provider_id, test_master_id) do update set provider_test_id = excluded.provider_test_id;
 select pg_temp.check((select count(*) = 1 from public.provider_test_mapping where provider_id = 'randox' and test_master_id = pg_temp.u(101)), 'the promotion job''s upsert still finds the pair');
+select pg_temp.check(to_regclass('public.idx_provider_tests_goodbody') is null and to_regclass('public.idx_provider_tests_provider_id') is not null, 'the index that repeats another is gone, the other stays');
 \echo ALL PASSED
