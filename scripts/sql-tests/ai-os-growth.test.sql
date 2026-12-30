@@ -118,5 +118,44 @@ select pg_temp.as_user('00000000-0000-0000-0000-00000000000b', 'aal2');
 select pg_temp.eq('a member sees no runs', (select count(*) from public.os_plugin_last_runs()), 0::bigint);
 reset role;
 
+-- ---------- change log (cc-growth-10) ----------
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a', 'aal2');
+insert into public.os_plugin_settings (plugin_id, config) values ('search_console', '{"site_url":"https://a.test/"}');
+insert into public.os_plugin_settings (plugin_id, enabled, config) values ('search_console', false, '{"site_url":"https://a.test/"}')
+  on conflict (plugin_id) do update set enabled = excluded.enabled, config = excluded.config;
+-- Saving the same values again is not a change.
+update public.os_plugin_settings set enabled = false where plugin_id = 'search_console';
+select public.import_affiliate_conversions('[
+  {"provider_id":"medichecks","network_reference":"L1","converted_at":"2026-10-05T11:00:00Z","commission_gbp":"4"},
+  {"provider_id":"randox","network_reference":"L2","converted_at":"2026-10-05T11:00:00Z"}]');
+select public.import_affiliate_conversions('[
+  {"provider_id":"medichecks","network_reference":"L1","status":"confirmed","converted_at":"2026-10-05T11:00:00Z","commission_gbp":"4"}]');
+select public.import_affiliate_conversions('[]');
+select public.os_set_plugin_secret('ga4', 'TEST_KEY', 'value-123456');
+reset role;
+select pg_temp.eq('each settings change has one row',
+  (select string_agg(action, ',' order by action) from public.admin_activity_log where resource_type = 'os_plugin' and resource_id = 'search_console'),
+  'os_plugin_settings_saved,os_plugin_turned_off');
+select pg_temp.eq('with who did it, and the value before',
+  (select admin_user_id || ' ' || (old_value->>'enabled') from public.admin_activity_log where action = 'os_plugin_turned_off'),
+  '00000000-0000-0000-0000-00000000000a true');
+select pg_temp.eq('an import says how many rows for whom',
+  (select new_value from public.admin_activity_log where action = 'conversions_added'),
+  '{"rows": 2, "by_provider": {"randox": 1, "medichecks": 1}}'::jsonb);
+select pg_temp.eq('a second import of a row is an update, an empty one is nothing',
+  (select string_agg(action || ' ' || resource_name, ',' order by action) from public.admin_activity_log where resource_type = 'affiliate_conversions'),
+  'conversions_added 2 conversions,conversions_updated 1 conversion');
+select pg_temp.eq('a credential change is logged without its value',
+  (select count(*) from public.admin_activity_log where action = 'os_plugin_secret_set' and new_value = '{"key": "TEST_KEY"}'), 1::bigint);
+select pg_temp.eq('no credential value anywhere', (select count(*) from public.admin_activity_log a where a::text like '%123456%'), 0::bigint);
+-- Click retention empties click_id on old conversions: not an admin's change.
+insert into public.affiliate_clicks (click_id, clicked_at, provider_id, source_page, placement, destination_host)
+values ('2a000000-0000-4000-8000-000000000001', '2024-01-01Z', 'medichecks', '/compare', 'card', 'medichecks.com');
+update public.affiliate_conversions set click_id = '2a000000-0000-4000-8000-000000000001' where network_reference = 'L1';
+delete from public.affiliate_clicks where click_id = '2a000000-0000-4000-8000-000000000001';
+select pg_temp.eq('click retention leaves no row',
+  (select count(*) from public.admin_activity_log where action = 'conversions_updated'), 2::bigint);
+
 rollback;
 do $$ begin raise notice 'ALL TESTS PASSED'; end $$;
