@@ -43,6 +43,10 @@ import { ctr, daySpan, ratio, sumBy, weightedPosition } from "@/lib/os/series";
 import type { OsStatusResponse } from "@/lib/os/types";
 import { Link } from "@/lib/router-compat";
 import { getOsPlugin } from "../../../../supabase/functions/_shared/os/catalog";
+import {
+  GA4_CHANNEL_ROWS,
+  GA4_OUTBOUND_DOMAIN_ROWS,
+} from "../../../../supabase/functions/_shared/os/contract";
 import type {
   Ga4Channels,
   Ga4Daily,
@@ -440,7 +444,7 @@ function Ga4Body({
 
         <Panel
           title="Channels"
-          subtitle="How visitors arrived, grouped by GA4's default channels such as Organic Search, Direct and Referral."
+          subtitle={`How visitors arrived, grouped by GA4's default channels such as Organic Search, Direct and Referral. The ${GA4_CHANNEL_ROWS} with the most sessions.`}
           source={rangedSource(channels.fetchedAt)}
         >
           <Ga4ChannelsTable data={channels.data} rangeKey={rangeKey} />
@@ -456,8 +460,10 @@ function Ga4Body({
           <div className="space-y-2">
             <OutboundList data={outbound.data} rangeKey={rangeKey} />
             <p className="text-xs text-muted-foreground">
-              Our own click log is the main record of provider clicks. GA4
-              counts only visitors who accept analytics cookies.
+              Built from the {GA4_OUTBOUND_DOMAIN_ROWS} sites with the most
+              clicks, so Other sites leaves out the rest. Our own click log is
+              the main record of provider clicks. GA4 counts only visitors who
+              accept analytics cookies.
             </p>
             <Link
               to="/control/clicks"

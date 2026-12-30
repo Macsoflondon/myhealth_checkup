@@ -1,7 +1,12 @@
 // Pure request builders and response parsers for the GA4 adapter (Google
 // Analytics Data API v1beta). No runtime APIs and only relative pure imports,
 // so vitest and the Deno edge function load the same code.
-import { OS_RANGE_DAYS } from "../../_shared/os/contract.ts";
+import {
+  GA4_CHANNEL_ROWS,
+  GA4_OUTBOUND_DOMAIN_ROWS,
+  OS_DAILY_HISTORY_DAYS,
+  OS_RANGE_DAYS,
+} from "../../_shared/os/contract.ts";
 import type {
   Ga4Channels,
   Ga4Daily,
@@ -92,10 +97,10 @@ function byMetricDesc(metricName: string): Ga4OrderBy[] {
   return [{ metric: { metricName }, desc: true }];
 }
 
-/** 90 complete days to yesterday, one row per day. */
+/** OS_DAILY_HISTORY_DAYS complete days to yesterday, one row per day. */
 export function ga4DailyRequest(): Ga4ReportRequest {
   return {
-    dateRanges: lastNDays(90),
+    dateRanges: lastNDays(OS_DAILY_HISTORY_DAYS),
     dimensions: [{ name: "date" }],
     metrics: DAY_FIELDS.map((field) => ({ name: DAILY_METRICS[field] })),
     orderBys: [{ dimension: { dimensionName: "date" } }],
@@ -120,7 +125,7 @@ export function ga4ChannelsRequest(days: OsRangeDays): Ga4ReportRequest {
     dimensions: [{ name: "sessionDefaultChannelGroup" }],
     metrics: [{ name: "sessions" }, { name: "keyEvents" }],
     orderBys: byMetricDesc("sessions"),
-    limit: 10,
+    limit: GA4_CHANNEL_ROWS,
   };
 }
 
@@ -137,7 +142,7 @@ export function ga4OutboundRequest(days: OsRangeDays): Ga4ReportRequest {
       },
     },
     orderBys: byMetricDesc("eventCount"),
-    limit: 25,
+    limit: GA4_OUTBOUND_DOMAIN_ROWS,
   };
 }
 
@@ -265,7 +270,7 @@ export function readGa4Rows(
   });
 }
 
-function addDays(isoDate: string, days: number): string {
+export function addDays(isoDate: string, days: number): string {
   const [y, m, d] = isoDate.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
 }
@@ -293,7 +298,7 @@ function emptyDay(date: string): Ga4Day {
 }
 
 /**
- * The days ga4DailyRequest asks for (90daysAgo to yesterday) in the
+ * The days ga4DailyRequest asks for, ending yesterday in the
  * property's time zone, taken from the report metadata. Europe/London when
  * the report does not say or names a zone this runtime does not know.
  */
@@ -312,7 +317,10 @@ export function ga4RequestedDays(
       timeZone: "Europe/London",
     }).format(now);
   }
-  return { from: addDays(today, -90), to: addDays(today, -1) };
+  return {
+    from: addDays(today, -OS_DAILY_HISTORY_DAYS),
+    to: addDays(today, -1),
+  };
 }
 
 /**

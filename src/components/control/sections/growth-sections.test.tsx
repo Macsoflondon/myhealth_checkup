@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { queryStub } from "@/test/query-stub";
 import { renderControl } from "@/test/render-control";
 
+const address = vi.hoisted(() => ({ range: "28d" }));
 const db = vi.hoisted(() => ({
   rpc: vi.fn(),
   from: vi.fn(),
@@ -18,7 +19,10 @@ vi.mock("@/lib/edgeInvoke", async (original) => ({
 }));
 vi.mock("@/lib/router-compat", async () => ({
   ...(await import("@/test/render-control")).routerStub,
-  useSearchParams: () => [new URLSearchParams("range=28d"), vi.fn()],
+  useSearchParams: () => [
+    new URLSearchParams({ range: address.range }),
+    vi.fn(),
+  ],
 }));
 vi.mock("../health-line", () => ({ HealthLine: () => null }));
 
@@ -89,6 +93,7 @@ let tables: Record<string, unknown>;
 const down = { data: null, error: { message: "connection reset by peer" } };
 
 beforeEach(() => {
+  address.range = "28d";
   for (const fn of Object.values(db)) fn.mockReset();
   rpcs = {
     os_clicks_summary: { data: clicksSummary(), error: null },
@@ -203,5 +208,43 @@ describe("a refresh that fails", () => {
       await screen.findByText(/could not be loaded.*connection reset/),
     ).toBeTruthy();
     expect(screen.queryByText("Google Search Console")).toBeNull();
+  });
+});
+
+describe("Traffic comparisons", () => {
+  const history = (days: number) => [
+    {
+      plugin_id: "search_console",
+      dataset: "daily",
+      payload: {
+        days: Array.from({ length: days }, (_, i) => ({
+          date: new Date(Date.UTC(2026, 11, 28) - (days - 1 - i) * 86_400_000)
+            .toISOString()
+            .slice(0, 10),
+          clicks: 1,
+          impressions: 20,
+          ctr: 0.05,
+          position: 9,
+        })),
+      },
+      period_start: null,
+      period_end: null,
+      fetched_at: now(),
+    },
+  ];
+
+  it("90 days has a previous period once 180 days are stored", async () => {
+    address.range = "90d";
+    tables.os_plugin_snapshots = { data: history(180), error: null };
+    renderControl(<TrafficSection />);
+    expect(await screen.findByText("Previous 90 days: 90")).toBeTruthy();
+    expect(screen.queryByText(/Changes need/)).toBeNull();
+  });
+
+  it("says what is missing while the history is short", async () => {
+    address.range = "90d";
+    tables.os_plugin_snapshots = { data: history(120), error: null };
+    renderControl(<TrafficSection />);
+    expect(await screen.findByText(/Changes need 180 days/)).toBeTruthy();
   });
 });

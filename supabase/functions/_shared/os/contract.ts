@@ -10,6 +10,14 @@
 
 /** Day counts every ranged snapshot carries. The dashboard offers the same three. */
 export const OS_RANGE_DAYS = [7, 28, 90] as const;
+/**
+ * Days of daily figures the syncs keep: the longest range and the same length
+ * before it, so every range can show a change.
+ */
+export const OS_DAILY_HISTORY_DAYS = 180;
+/** Rows GA4 is asked for. The page says so beside each list. */
+export const GA4_CHANNEL_ROWS = 10;
+export const GA4_OUTBOUND_DOMAIN_ROWS = 25;
 export type OsRangeDays = (typeof OS_RANGE_DAYS)[number];
 export type OsRangeKey = "7" | "28" | "90";
 export type OsRanged<T> = Record<OsRangeKey, T>;
@@ -175,7 +183,7 @@ export type Ga4Day = {
   key_events: number;
 };
 
-/** ga4 / daily: up to 90 complete days, oldest first. */
+/** ga4 / daily: up to OS_DAILY_HISTORY_DAYS complete days, oldest first. */
 export type Ga4Daily = { property_id: string; days: Ga4Day[] };
 
 /** ga4 / top_pages */

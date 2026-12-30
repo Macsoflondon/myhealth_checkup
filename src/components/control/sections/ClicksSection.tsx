@@ -53,6 +53,7 @@ import {
 import type { ClickExclusionReason, ClicksSummary } from "@/lib/os/types";
 import { Link } from "@/lib/router-compat";
 import { getOsPlugin } from "../../../../supabase/functions/_shared/os/catalog";
+import { GA4_OUTBOUND_DOMAIN_ROWS } from "../../../../supabase/functions/_shared/os/contract";
 import type { Ga4OutboundClicks } from "../../../../supabase/functions/_shared/os/contract";
 
 const SOURCE_LABEL = "First-party click log";
@@ -557,8 +558,9 @@ function Ga4CrossCheck({
         <p className="text-xs text-muted-foreground">
           GA4 counts only visitors who accepted analytics cookies, and its
           window ends yesterday while ours includes today, so the two will
-          differ. None listed means GA4 returned no row for that provider's
-          site. Links to sites other than providers are left out.
+          differ. None listed means that provider's site is not among the{" "}
+          {GA4_OUTBOUND_DOMAIN_ROWS} sites with the most clicks in GA4. Links to
+          sites other than providers are left out.
         </p>
       </div>
     </Panel>

@@ -198,8 +198,8 @@ async function sync(ctx: AdapterContext): Promise<AdapterResult> {
 
   // Daily first, on its own: it settles which credential route works before
   // the six ranged requests run in parallel.
-  // The request reaches back past 90 days so that, after Google's
-  // publishing delay, the series still holds 90 days of data.
+  // The request reaches back a week further than GSC_DAILY_DAYS so that, after
+  // Google's publishing delay, the series still holds that many days.
   const dailyWindow = gscDailyWindow(ctx.now);
   const daily = trimGscDaily(
     parseGscDaily(

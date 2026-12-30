@@ -332,6 +332,6 @@ describe("site_status adapter", () => {
 
   it("stops at a redirect loop", async () => {
     const out = await siteStatus.sync(fakeContext([SITE], { [SITE]: MOVED }));
-    expect(out.warnings[0]).toMatch(/redirects more than 5 times/);
+    expect(out.warnings?.[0]).toMatch(/redirects more than 5 times/);
   });
 });

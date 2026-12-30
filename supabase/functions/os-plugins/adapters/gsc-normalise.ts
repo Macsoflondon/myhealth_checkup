@@ -1,7 +1,10 @@
 // Pure request builders and response parsers for the Search Console adapter
 // (Search Analytics API). No runtime APIs and only relative pure imports, so
 // vitest and the Deno edge function load the same code.
-import { OS_RANGE_DAYS } from "../../_shared/os/contract.ts";
+import {
+  OS_DAILY_HISTORY_DAYS,
+  OS_RANGE_DAYS,
+} from "../../_shared/os/contract.ts";
 import type {
   GscDaily,
   GscRow,
@@ -16,7 +19,7 @@ export const GSC_GATEWAY_BASE =
   "https://connector-gateway.lovable.dev/google_search_console";
 export const GSC_GOOGLE_BASE = "https://searchconsole.googleapis.com";
 /** Length of the daily series, in days ending yesterday. */
-export const GSC_DAILY_DAYS = 90;
+export const GSC_DAILY_DAYS = OS_DAILY_HISTORY_DAYS;
 /** Rows kept for each top queries and top pages range. */
 export const GSC_TOP_ROWS = 25;
 /**
@@ -107,12 +110,12 @@ export function gscWindowEnding(endDate: string, days: number): GscWindow {
 
 /**
  * Google publishes final data two or three days late, so the daily request
- * reaches this many days further back. trimGscDaily then keeps the 90 days
+ * reaches this many days further back. trimGscDaily then keeps GSC_DAILY_DAYS,
  * ending on the newest published day.
  */
 export const GSC_PUBLISH_LAG_DAYS = 7;
 
-/** The daily request: 97 days ending yesterday in London. */
+/** The daily request, ending yesterday in London. */
 export function gscDailyWindow(now: Date): GscWindow {
   return gscWindowEnding(
     gscYesterday(now),

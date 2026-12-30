@@ -10,6 +10,7 @@ import type {
 import { errorText, HttpError } from "../lib/http.ts";
 import { describeGoogleError, googleAccessToken } from "./google-auth.ts";
 import {
+  addDays,
   asGa4Report,
   GA4_BATCH_LIMIT,
   GA4_SCOPE,
@@ -214,15 +215,22 @@ async function sync(ctx: AdapterContext): Promise<AdapterResult> {
   const periodStart = daily.days.length > 0 ? daily.days[0].date : null;
   const periodEnd =
     daily.days.length > 0 ? daily.days[daily.days.length - 1].date : null;
-  // The ranged reports cover 90daysAgo to yesterday, the same days as daily.
   const period = { period_start: periodStart, period_end: periodEnd };
+  // The ranged lists reach back as far as the longest range, not as far as
+  // the daily figures.
+  const rangedPeriod = {
+    period_start: periodEnd
+      ? addDays(periodEnd, -(Math.max(...OS_RANGE_DAYS) - 1))
+      : null,
+    period_end: periodEnd,
+  };
 
   return {
     datasets: [
       { dataset: "daily", payload: daily, ...period },
-      { dataset: "top_pages", payload: topPages, ...period },
-      { dataset: "channels", payload: channels, ...period },
-      { dataset: "outbound_clicks", payload: outboundClicks, ...period },
+      { dataset: "top_pages", payload: topPages, ...rangedPeriod },
+      { dataset: "channels", payload: channels, ...rangedPeriod },
+      { dataset: "outbound_clicks", payload: outboundClicks, ...rangedPeriod },
     ],
     records: daily.days.length,
     warnings,
