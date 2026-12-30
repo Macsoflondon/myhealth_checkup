@@ -403,5 +403,37 @@ select t.as_owner();
 select t.ok((select count(*) = 2 from public.admin_activity_log where resource_type = 'scraper_alerts'),
   'only an admin''s own acknowledgement is written to the change log');
 
+-- ---------------------------------------------------------------------------
+\echo == has_role answers for the caller (20261231110600)
+-- ---------------------------------------------------------------------------
+-- More cases, with a suspended admin, are in access-rules.test.sql.
+select t.sign_in(:'admin');
+select t.ok(public.has_role(:'admin', 'admin') and public.has_role((select auth.uid()), 'admin'),
+  'an admin with two-step sign-in is an admin');
+select t.ok(not public.has_role(:'admin2', 'admin') and not public.has_role(:'member', 'user'),
+  'an admin cannot ask which role another account holds');
+select t.sign_in(:'member');
+select t.ok(public.has_role(:'member', 'user') and not public.has_role(:'member', 'admin'), 'a member is answered about their own roles');
+select t.ok(not public.has_role(:'admin', 'admin') and not public.has_role(:'admin2', 'admin'), 'a member cannot ask who is an admin');
+select t.as_server();
+select t.ok(public.has_role(:'member', 'user') and not public.has_role(:'admin', 'admin'),
+  'a server function is answered as before: any account''s role, and never admin without a two-step session');
+select t.as_visitor();
+select t.ok(t.refused(format($$select public.has_role(%L, 'user')$$, :'member')), 'a visitor cannot reach the role check');
+\if :real_schema
+-- The admin functions behind Crux Control check the role the same way.
+select t.sign_in(:'admin');
+select t.ok(coalesce(t.error_of('select public.admin_platform_health()'), '') not like '%required%'
+  and coalesce(t.error_of('select public.admin_price_sync_status()'), '') not like '%required%'
+  and coalesce(t.error_of('select public.admin_live_metrics()'), '') not like '%required%'
+  and coalesce(t.error_of('select public.admin_function_stats(24)'), '') not like '%required%'
+  and coalesce(t.error_of('select public.admin_soc_summary(7)'), '') not like '%required%'
+  and coalesce(t.error_of('select * from public.admin_cron_overview()'), '') not like '%required%',
+  'Crux Control''s figures still open for an admin with two-step sign-in');
+select t.sign_in(:'member');
+select t.ok(t.error_of('select public.admin_platform_health()') like '%Admin role required%'
+  and t.error_of('select public.admin_live_metrics()') like '%Admin role required%', 'and stay closed to a member');
+\endif
+
 rollback;
 \echo ALL PASSED
