@@ -287,7 +287,7 @@ export default function BrowseByCategoryBar({
           </div>
 
           <div
-            className="absolute right-4 sm:right-6 md:right-9 lg:right-9 top-1/2 -translate-y-1/2 z-50"
+            className="absolute right-2 sm:right-4 md:right-7 top-1/2 -translate-y-1/2 z-50"
             data-testid="menu-trigger"
           >
             {menuDrawer}
