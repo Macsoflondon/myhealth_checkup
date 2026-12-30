@@ -1,4 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  crawlPaths,
+  type CheckState,
+  type RouteCheck,
+} from "@/lib/admin/seo-crawl";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmButton } from "@/components/control/confirm-button";
 import { Button } from "@/components/ui/button";
@@ -10,15 +15,6 @@ import {
   Loader2,
   RefreshCw,
 } from "lucide-react";
-
-type CheckState = "pending" | "ok" | "fail" | "warn";
-
-interface RouteCheck {
-  path: string;
-  status: CheckState;
-  httpStatus?: number;
-  note?: string;
-}
 
 /** Sitemap hosts that are this site; their URLs are fetched as same-origin paths. */
 const SITE_HOSTS = new Set([
@@ -140,38 +136,30 @@ export function SeoStatusDashboard() {
     [robotsText],
   );
 
+  // A crawl that is still running when the admin leaves the section must not
+  // keep requesting pages or write to a screen that is gone.
+  const leftSection = useRef(false);
+  useEffect(() => {
+    leftSection.current = false;
+    return () => {
+      leftSection.current = true;
+    };
+  }, []);
+
   const runCrawlChecks = async () => {
     if (!sitemapPaths || sitemapPaths.length === 0) return;
     setRunning(true);
-    const initial: RouteCheck[] = sitemapPaths.map((p) => ({
-      path: p,
-      status: "pending",
-    }));
-    setChecks(initial);
-    const results: RouteCheck[] = [];
-    const concurrency = 6;
-    let idx = 0;
-    async function worker() {
-      while (sitemapPaths && idx < sitemapPaths.length) {
-        const my = idx++;
-        const path = sitemapPaths[my];
-        const r = await fetchText(path);
-        const status: CheckState = r.ok
-          ? "ok"
-          : r.status === 0
-            ? "warn"
-            : "fail";
-        results[my] = {
-          path,
-          status,
-          httpStatus: r.status || undefined,
-          note: r.ok ? undefined : r.text.slice(0, 140),
-        };
-        setChecks([...results, ...initial.slice(results.length)]);
-      }
-    }
-    await Promise.all(Array.from({ length: concurrency }, worker));
-    setChecks(results);
+    const stopped = () => leftSection.current;
+    const final = await crawlPaths(
+      sitemapPaths,
+      fetchText,
+      (progress) => {
+        if (!stopped()) setChecks(progress);
+      },
+      { shouldStop: stopped },
+    );
+    if (stopped()) return;
+    setChecks(final);
     setRunning(false);
   };
 
