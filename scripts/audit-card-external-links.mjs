@@ -55,7 +55,6 @@ const CARD_SURFACES = [
   "src/components/compare/EnhancedComparisonTable.tsx",
   "src/pages/CancerComparisonPage.tsx",
   "src/components/search/IntelligentSearch.tsx",
-  "src/components/header/MegaMenuDropdown.tsx",
   "src/components/ai/RecommendationEngine.tsx",
   "src/components/tests/SimilarTestsSection.tsx",
   "src/pages/CompareTests.tsx",
