@@ -15,7 +15,12 @@ import {
 } from "../_shared/service-role-auth.ts";
 import type { MasterRow } from "./match.ts";
 import { DETAIL_COLUMNS, type Listing, type StoredMapping } from "./plan.ts";
-import { runPromotion, type PromotionStore } from "./run.ts";
+import {
+  runAlone,
+  runPromotion,
+  type PromotionRunRow,
+  type PromotionStore,
+} from "./run.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -34,7 +39,7 @@ interface StoredMaster extends Omit<MasterRow, "biomarker_count"> {
   biomarkers: unknown;
 }
 
-function databaseStore(db: SupabaseClient): PromotionStore {
+function databaseStore(db: SupabaseClient): PromotionStore & PromotionRunRow {
   const readAll = async <T>(
     table: string,
     columns: string,
@@ -54,7 +59,14 @@ function databaseStore(db: SupabaseClient): PromotionStore {
       if (!data || data.length < PAGE) return rows;
     }
   };
-  const startedAt = new Date().toISOString();
+  let runId: string | null = null;
+  const finish = async (columns: Record<string, unknown>) => {
+    const { error } = await db
+      .from("scrape_run_log")
+      .update({ ...columns, completed_at: new Date().toISOString() })
+      .eq("id", runId);
+    if (error) console.error("promotion run log failed:", error.message);
+  };
 
   return {
     listings: () =>
@@ -80,7 +92,7 @@ function databaseStore(db: SupabaseClient): PromotionStore {
     mappings: () =>
       readAll<StoredMapping>(
         "provider_test_mapping",
-        `id,provider_id,test_master_id,provider_test_uuid,provider_test_id,provider_test_name,current_price,provider_url,sample_collection_method,turnaround_time_days,availability_status,${DETAIL_COLUMNS.join(",")}`,
+        `id,provider_id,test_master_id,provider_test_uuid,provider_test_id,provider_test_name,current_price,provider_url,sample_collection_method,turnaround_time_days,availability_status,confirmed_test_id,${DETAIL_COLUMNS.join(",")}`,
         false,
       ),
     insertMasters: async (rows) =>
@@ -113,19 +125,27 @@ function databaseStore(db: SupabaseClient): PromotionStore {
     setMasterCategory: async (ids, category) =>
       (await db.from("tests_master").update({ category }).in("id", ids)).error
         ?.message ?? null,
-    log: async (outcome) => {
-      const { error } = await db.from("scrape_run_log").insert({
-        started_at: startedAt,
-        completed_at: new Date().toISOString(),
+    begin: async () => {
+      const { data, error } = await db.rpc("begin_promotion_run");
+      if (error) throw new Error(`run could not begin: ${error.message}`);
+      runId = typeof data === "string" ? data : null;
+      return runId !== null;
+    },
+    fail: () =>
+      finish({
+        status: "failed",
+        details: {
+          error: "The run stopped because of an error before it finished.",
+        },
+      }),
+    log: (outcome) =>
+      finish({
         status: outcome.success ? "completed" : "partial",
         tests_scraped: outcome.processed,
         tests_promoted: outcome.mapped,
         mappings_upserted: outcome.mappings_upserted,
         details: outcome,
-        trigger_source: "promote-provider-tests",
-      });
-      if (error) console.error("promotion run log failed:", error.message);
-    },
+      }),
   };
 }
 
@@ -150,12 +170,16 @@ Deno.serve(
         ? body.provider_id
         : undefined;
     try {
-      const outcome = await runPromotion(
-        databaseStore(
-          createClient(url, serviceKey, { auth: { persistSession: false } }),
-        ),
-        { provider: typeof provider === "string" ? provider : undefined },
+      const store = databaseStore(
+        createClient(url, serviceKey, { auth: { persistSession: false } }),
       );
+      const outcome = await runAlone(store, () =>
+        runPromotion(store, {
+          provider: typeof provider === "string" ? provider : undefined,
+        }),
+      );
+      // The run that is working does this one's job too.
+      if (outcome === null) return json({ already_running: true });
       // A run that left a test out has not succeeded, and says so in its status
       // too: that is what the function log and the health check read.
       return json(outcome, outcome.success ? 200 : 500);

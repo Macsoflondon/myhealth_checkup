@@ -435,3 +435,85 @@ Deno.test("a price the database returns as text is not a change", () => {
   (w.mappings[0] as unknown as Record<string, unknown>).current_price = "12.00";
   assertEquals(w.run().unchanged, 1);
 });
+
+Deno.test(
+  "a master an admin chose is kept, whatever the older mapping says",
+  () => {
+    const iron = listing({
+      id: "a",
+      test_name: "Iron Status",
+      biomarker_count: 3,
+    });
+    const shared = listing({
+      id: "b",
+      provider_id: "medichecks",
+      test_name: "Iron Profile",
+      biomarker_count: 3,
+    });
+    // Keeps the provider in the run while its iron test is off sale.
+    const zinc = listing({ id: "z", test_name: "Zinc" });
+    const masters = [
+      { ...master("old", "Iron Status"), created_at: "2025-01-01T00:00:00Z" },
+      master("new", "Iron Profile"),
+    ];
+    const mappings: StoredMapping[] = [];
+    const run = (listings: Listing[]) => {
+      const plan = planPromotion({
+        listings,
+        masters,
+        mappings,
+        newId: () => "made",
+      });
+      apply(plan, masters, mappings);
+      return plan;
+    };
+    const linkOf = (id: string) =>
+      mappings
+        .filter(
+          (m) =>
+            m.provider_test_uuid === id &&
+            m.availability_status === "available",
+        )
+        .map((m) => m.test_master_id);
+    run([iron, shared, zinc]);
+    assertEquals(linkOf("a"), ["old"]);
+
+    // What admin_set_test_master() leaves behind.
+    const before = mappings.find((m) => m.test_master_id === "old")!;
+    before.availability_status = "discontinued";
+    mappings.push({
+      ...before,
+      id: "chosen",
+      test_master_id: "new",
+      availability_status: "available",
+      confirmed_test_id: "a",
+    });
+    for (let i = 0; i < 2; i++) {
+      const plan = run([iron, shared, zinc]);
+      assertEquals(
+        [plan.added, plan.changed, plan.newMasters.length],
+        [0, 0, 0],
+      );
+      assertEquals(linkOf("a"), ["new"]);
+    }
+
+    // Taken off sale and listed again: the choice still holds.
+    run([shared, zinc]);
+    assertEquals(linkOf("a"), []);
+    run([iron, shared, zinc]);
+    assertEquals(linkOf("a"), ["new"]);
+
+    // While it was off sale the provider listed another test under that master:
+    // two tests of one provider never share one.
+    run([shared, zinc]);
+    const other = listing({
+      id: "c",
+      test_name: "Iron Profile",
+      biomarker_count: 3,
+    });
+    run([other, shared, zinc]);
+    assertEquals(linkOf("c"), ["new"]);
+    run([iron, other, shared, zinc]);
+    assertEquals([linkOf("a"), linkOf("c")], [["old"], ["new"]]);
+  },
+);
