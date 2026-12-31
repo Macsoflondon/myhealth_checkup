@@ -55,9 +55,12 @@ verify_jwt = false
 verify_jwt = false
 
 
+# Price alert emails, run four times a day by pg_cron. Service role key only,
+# checked at the gateway and in code.
 [functions.price-alert-checker]
 verify_jwt = true
 
+# Retired, answers HTTP 410
 [functions.update-provider-tests]
 verify_jwt = false
 
