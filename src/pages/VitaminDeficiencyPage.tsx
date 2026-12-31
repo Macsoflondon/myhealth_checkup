@@ -5,7 +5,7 @@ const VitaminDeficiencyPage = () => (
   <DbCategoryPage
     canonicalCategory="vitamins"
     seoTitle="Vitamin deficiency tests | YourHealth Checkup"
-    seoDescription="Compare vitamin and mineral deficiency tests from UK providers — vitamin D, B12, iron and folate testing."
+    seoDescription="Compare vitamin and mineral deficiency tests from UK providers: vitamin D, B12, iron and folate."
     seoKeywords="vitamin deficiency test, vitamin D test, B12 test, iron studies, folate test"
     canonicalUrl="https://myhealthcheckup.co.uk/tests/vitamins"
     headline="Vitamin and mineral tests"

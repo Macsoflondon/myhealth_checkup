@@ -34,12 +34,11 @@ const TrustCentrePage = () => {
             <p className="text-sm text-muted-foreground">
               This page is maintained by YOURHEALTH CHECKUP LTD to answer common
               security and privacy questions about YourHealth Checkup. It
-              describes controls currently in place and is editable project
-              content — it is not an independent certification or attestation.
-              Lovable provides the underlying hosting platform; certain
-              platform-level capabilities are noted below, but the controls
-              described here remain the responsibility of YOURHEALTH CHECKUP
-              LTD.
+              describes controls currently in place. It is our own account, not
+              an independent certification or attestation. Lovable provides the
+              underlying hosting platform; certain platform-level capabilities
+              are noted below, but the controls described here remain the
+              responsibility of YOURHEALTH CHECKUP LTD.
             </p>
 
             <div className="grid md:grid-cols-2 gap-6">

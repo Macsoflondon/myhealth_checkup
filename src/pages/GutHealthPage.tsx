@@ -5,7 +5,7 @@ const GutHealthPage = () => (
   <DbCategoryPage
     canonicalCategory="gut"
     seoTitle="Gut health tests | YourHealth Checkup"
-    seoDescription="Compare gut health and microbiome tests from trusted UK providers — digestive markers, food intolerance and bacterial analysis."
+    seoDescription="Compare gut health and microbiome tests from UK providers: digestive markers, food intolerance and bacterial analysis."
     seoKeywords="gut health test, microbiome test, food intolerance, digestive health"
     canonicalUrl="https://myhealthcheckup.co.uk/tests/gut"
     headline="Gut health tests"

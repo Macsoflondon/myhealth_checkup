@@ -15,7 +15,7 @@ import { Link } from "@/lib/router-compat";
  */
 const REVIEWER = {
   name: "Nathanial Smith",
-  role: "Clinical Reviewer — Registered Healthcare Professional",
+  role: "Clinical Reviewer, Registered Healthcare Professional",
   registration: {
     body: "Health and Care Professions Council (HCPC)",
     number: "PA43353",
@@ -160,10 +160,9 @@ const MedicalReviewPage = () => {
                 sooner when UK regulatory guidance changes.
               </p>
               <p>
-                Commercial information — pricing, turnaround times, sample
-                methods — is sourced directly from each provider's published
-                catalogue and refreshed daily by automated feeds. Commercial
-                data is not part of clinical review.
+                Prices, result times and sample methods come from each
+                provider's published catalogue. Automated feeds read them every
+                day. Commercial data is not part of clinical review.
               </p>
               <p>
                 For our full ranking methodology, update cadence and

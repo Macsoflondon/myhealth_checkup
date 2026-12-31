@@ -9,7 +9,7 @@ const SportsPerformancePage = () => (
     seoKeywords="fitness health tests, bodybuilding blood tests, athletic blood tests, sports nutrition testing, recovery markers"
     canonicalUrl="https://myhealthcheckup.co.uk/sports-performance"
     headline="Sports and fitness tests"
-    subtitle="Optimise athletic performance with comprehensive biomarker analysis — nutrition, recovery and fitness markers."
+    subtitle="Compare blood tests for active people: nutrition, recovery and fitness markers."
     benefitsTitle="Why choose sports-fitness health testing?"
     benefits={[
       {

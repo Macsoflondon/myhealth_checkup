@@ -34,8 +34,8 @@ const BiomarkerGuidesIndexPage = () => {
           </h1>
           <p className="text-lg text-slate-600">
             Plain-English explainers of the biomarkers behind UK private blood
-            tests — what each one measures, why it matters, and how to compare
-            providers with confidence.
+            tests: what each one measures, why it matters and how to compare
+            providers.
           </p>
         </header>
 

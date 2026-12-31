@@ -20,12 +20,9 @@ const ComparisonSectionHeading = ({
           />
         </span>
         <h1 className="mt-2 text-2xl sm:text-3xl md:text-4xl font-heading font-bold leading-tight text-[#081129]">
-          Provider comparison — full picture.
+          Provider comparison
         </h1>
       </div>
-      <p className="mt-6 text-base sm:text-lg text-[#081129]/70 leading-relaxed">
-        {"\n"}
-      </p>
     </div>
   </div>
 );

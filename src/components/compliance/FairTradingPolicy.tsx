@@ -199,10 +199,6 @@ const FairTradingPolicy = () => {
           <p className="text-lg font-semibold text-foreground mb-2 uppercase tracking-wide">
             YOUR HEALTH. YOUR CHOICE.
           </p>
-          <p className="text-sm text-muted-foreground italic">
-            At YourHealth Checkup, transparency isn't a feature — it's our
-            foundation.
-          </p>
         </div>
       </div>
     </div>
