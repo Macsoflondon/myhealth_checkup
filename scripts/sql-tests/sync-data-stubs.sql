@@ -1,4 +1,4 @@
--- What the sync-data migrations (20261231190000 onwards) touch, for a throwaway
+-- What the sync-data migrations (20261231224537 onwards) touch, for a throwaway
 -- database: provider_tests with the columns they read, the three tables a noisy
 -- correction would write, and the two row triggers that make a plain update of
 -- a test noisy on production. Used by run-sync-data.sh only.

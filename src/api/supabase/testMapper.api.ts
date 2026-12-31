@@ -18,7 +18,7 @@ import {
  */
 const NOT_THE_OLD_MAPPER = { batchSize: 0, shape: MAPPER_ANSWER_SHAPE };
 
-/** Counted by the database (migration 20261231180300). */
+/** Counted by the database (migration 20261231224534). */
 export async function fetchMapperCounts(): Promise<MapperCounts> {
   const { data, error } = await supabase.rpc("admin_test_mapper_counts");
   if (error) throw toReadError(error);

@@ -16,7 +16,7 @@
 -- file has to run before they are deployed: a sync reads the columns back.
 -- Safe to run twice.
 --
--- Undo, after 20261231195100 is undone:
+-- Undo, after 20261231224541 is undone:
 --   update public.provider_tests set measurement_type = 'biomarkers'
 --     where measurement_type in ('foods', 'foods_and_drinks');
 --   alter table public.provider_tests drop column biomarker_count_qualifier, drop column food_count;

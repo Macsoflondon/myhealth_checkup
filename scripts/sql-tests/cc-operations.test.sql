@@ -1,4 +1,4 @@
--- Scenarios for migrations 20270101140100 and 20270101140200. Raises on the
+-- Scenarios for migrations 20261231224545 and 20261231224546. Raises on the
 -- first wrong answer.
 create function public.check_that(p_ok boolean, p_label text) returns void
 language plpgsql as $$

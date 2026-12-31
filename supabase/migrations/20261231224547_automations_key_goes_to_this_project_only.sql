@@ -7,7 +7,7 @@
 -- x-cron-key, x-cron-secret) to the URL it is given. Its check accepted any
 -- project on supabase.co, so one wrong project name in a scheduled job would
 -- have handed the key to a project that is not ours. Migration
--- 20261231110800 closed the same gap for call_edge_with_service_role().
+-- 20261231224512 closed the same gap for call_edge_with_service_role().
 --
 -- Who calls it, read on 31/12/2026 (cron.job, and every function body in the
 -- database): one scheduled job and no database function.

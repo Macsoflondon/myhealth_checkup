@@ -4,7 +4,7 @@
 # scraper alerts, has_role, the two helpers that hold the service key, and views
 # a visitor may select.
 #
-# Replays migrations 20261231110000 to 20261231111000 and 20270101180000 (twice,
+# Replays migrations 20261231224504 to 20261231224514 and 20261231224557 (twice,
 # to prove they re-run cleanly) on a throwaway database that holds what production held on
 # 30/12/2026, then runs the scenario checks in security-records.test.sql.
 #

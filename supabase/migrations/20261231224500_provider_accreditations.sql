@@ -68,7 +68,7 @@
 --         lab_cqc_regulated = s.lab_cqc_regulated, lab_iso15189 = s.lab_iso15189
 --     from private.accreditation_flags_before_20261231 s where s.provider_test_id = t.id;
 --   drop function public.admin_provider_accreditations();
---   drop table public.provider_accreditations;   -- after 20261231100200 is undone
+--   drop table public.provider_accreditations;   -- after 20261231224502 is undone
 --   drop function private.provider_tests_set_accreditation_flags(),
 --     private.provider_accreditations_changed(),
 --     private.provider_tests_follow_accreditations(text),
@@ -375,7 +375,7 @@ create table if not exists private.accreditation_flags_before_20261231 (
 alter table private.accreditation_flags_before_20261231 enable row level security;
 revoke all on private.accreditation_flags_before_20261231 from public, anon, authenticated;
 comment on table private.accreditation_flags_before_20261231 is
-  'The three accreditation columns of provider_tests as they stood before migration 20261231100000 wrote them from provider_accreditations. Kept so the change can be undone.';
+  'The three accreditation columns of provider_tests as they stood before migration 20261231224500 wrote them from provider_accreditations. Kept so the change can be undone.';
 
 insert into private.accreditation_flags_before_20261231
   (provider_test_id, lab_ukas_accredited, lab_cqc_regulated, lab_iso15189)

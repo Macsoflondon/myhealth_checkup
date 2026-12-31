@@ -7,7 +7,7 @@
 -- record, are kept 400 days.
 --
 -- What it does: adds one row to public.audit_retention_policy. The daily job
--- (apply_audit_retention, 20261231120000) then deletes a token row 400 days
+-- (apply_audit_retention, 20261231224515) then deletes a token row 400 days
 -- after it was made. No table points at this one, so no other row is reached.
 --
 -- A token that still works is never deleted: it lives 15 minutes

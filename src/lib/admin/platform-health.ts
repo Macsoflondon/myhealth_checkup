@@ -107,7 +107,7 @@ function pageFor(checkId: string, group: Group): string {
 
 /**
  * The database names a plugin by its id, and a provider too in a row written
- * before migration 20270101170100. An admin reads the name.
+ * before migration 20261231224556. An admin reads the name.
  */
 export function inWords(check: HealthCheck): HealthCheck {
   const [kind, id] = check.check_id.split(/:(.*)/s);

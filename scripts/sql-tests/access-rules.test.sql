@@ -1,5 +1,5 @@
 -- Stand-ins plus scenario checks for docs/access-rules-review-2026-12-28.sql,
--- and for migration 20261231110600, which changes has_role() once more.
+-- and for migration 20261231224510, which changes has_role() once more.
 -- Run through run-access-rules.sh only. Never load into a real project.
 \set ON_ERROR_STOP 1
 do $$ begin create role anon nologin; exception when duplicate_object then null; end $$;
@@ -130,7 +130,7 @@ update user_profiles set account_status = 'active' where first_name = 'A';
 set role authenticated;
 select check_is(has_role(auth.uid(), 'admin'), 'reinstated admin regains the role');
 
--- A signed-in caller is answered about their own account only (20261231110600).
+-- A signed-in caller is answered about their own account only (20261231224510).
 reset role;
 insert into user_roles values ('00000000-0000-0000-0000-00000000000b', 'user'),
   ('00000000-0000-0000-0000-00000000000c', 'admin'), ('00000000-0000-0000-0000-00000000000c', 'moderator');

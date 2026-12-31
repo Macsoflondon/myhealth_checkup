@@ -1,4 +1,4 @@
--- Assertions for the provider record migrations (20261231100000 to 20261231100200).
+-- Assertions for the provider record migrations (20261231224500 to 20261231224502).
 -- Each check raises on failure. run-provider-record.sh builds the database:
 -- listing_before, listing_columns_before and tests_before hold the listing and
 -- the stored rows as they stood before the three migrations ran.

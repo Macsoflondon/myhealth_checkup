@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Yearly partitions that make themselves (migration 20270101140100) and the
-# emergency freeze the price syncs read (20270101140200).
+# Yearly partitions that make themselves (migration 20261231224545) and the
+# emergency freeze the price syncs read (20261231224546).
 #
 # Runs both migrations twice, to prove they re-run cleanly, on a throwaway
 # database with stubbed tables, then cc-operations.test.sql.

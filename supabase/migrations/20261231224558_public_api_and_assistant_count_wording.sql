@@ -1,12 +1,12 @@
 -- The public API and the assistant tools say how a provider words its count.
 --
--- Since 20261231195000 a test holds the word its provider puts before a count
+-- Since 20261231224540 a test holds the word its provider puts before a count
 -- ("up to", "over", "at least"), what the count counts (measurement_type) and a
 -- number of foods (food_count). The site's cards use them. The public API and
 -- find_tests_by_biomarker gave the bare number, so "up to 150" read as 150.
 --
 --   api_v1_tests, api_v1_biomarker_offers: the new columns, last.
---     The text is 20270101160100 with these columns and no other change.
+--     The text is 20261231224553 with these columns and no other change.
 --   mcp_find_tests_by_biomarker(): the same three beside each test.
 --     The text is 20261001090000, which is what live runs on 31/12/2026, with
 --     these columns and no other change.

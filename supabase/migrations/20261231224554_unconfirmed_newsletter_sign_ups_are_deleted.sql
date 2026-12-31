@@ -1,10 +1,10 @@
 -- A newsletter sign-up nobody confirmed is deleted (LEAD-19).
 --
--- Since 20261231131000 a sign-up is stored as pending until the link in the
+-- Since 20261231224521 a sign-up is stored as pending until the link in the
 -- email is pressed. The link works for 7 days. Nothing removed the row after
 -- that, so an address someone typed, perhaps not their own, stayed for good.
 --
--- The daily retention job (apply_audit_retention, 20261231120000) deletes by
+-- The daily retention job (apply_audit_retention, 20261231224515) deletes by
 -- the age of one date column and knows nothing of a row's status. So the
 -- table gains a date that only a pending row has: pending_expired_at is the
 -- end of its newest link while the status is pending, and empty for an active

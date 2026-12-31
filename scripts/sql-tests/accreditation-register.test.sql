@@ -1,4 +1,4 @@
--- What the register check of 31/12/2026 left (migration 20261231104000).
+-- What the register check of 31/12/2026 left (migration 20261231224503).
 -- Run by run-provider-record.sh, which runs the migration twice first and keeps
 -- the dates of every test in register_before. Raises on the first wrong answer.
 do $$

@@ -219,7 +219,7 @@ describe("AdminAlertRoutingPage", () => {
 });
 
 // The database refuses an address that is not on its allow list (migration
-// 20261231110200), so the form offers the allowed addresses and nothing else.
+// 20261231224506), so the form offers the allowed addresses and nothing else.
 describe("AdminAlertRoutingPage: who can be a recipient", () => {
   const openAdd = async () => {
     show();

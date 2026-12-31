@@ -1,4 +1,4 @@
--- Scenario checks for migrations 20270101150000 to 20270101150400.
+-- Scenario checks for migrations 20261231224547 to 20261231224551.
 -- Run through run-cc-security.sh only. Never load into a real project.
 -- Everything happens in one transaction that is rolled back at the end.
 \set ON_ERROR_STOP 1
@@ -51,7 +51,7 @@ insert into public.user_roles (user_id, role) values (:'admin', 'admin');
 \set net2 'b7e1000000000000000000000000000000000000000000000000000000000002'
 
 -- ---------------------------------------------------------------------------
-\echo == The automations key goes to this project only (20270101150000)
+\echo == The automations key goes to this project only (20261231224547)
 -- ---------------------------------------------------------------------------
 \set fn 'https://clvuioagsgfadynuvodj.supabase.co/functions/v1/'
 \set refusal 'Refusing to send the automations key to a URL that is not a function of this project'
@@ -118,7 +118,7 @@ select t.ok(t.refused(format('select public.call_edge_with_automations(%L)', :'f
 select t.as_owner();
 
 -- ---------------------------------------------------------------------------
-\echo == The refused call log keeps no address (20270101150300)
+\echo == The refused call log keeps no address (20261231224550)
 -- ---------------------------------------------------------------------------
 -- A row written before this release, with the address the old function sent.
 alter table public.protected_call_log disable trigger user;
@@ -188,7 +188,7 @@ select t.ok((select count(*) = 6 and count(ip_address) = 0 from public.protected
 delete from public.protected_call_log;
 
 -- ---------------------------------------------------------------------------
-\echo == Signals are counted in the database (20270101150100)
+\echo == Signals are counted in the database (20261231224548)
 -- ---------------------------------------------------------------------------
 \set caller '00000000-0000-4000-8000-0000000000c1'
 alter table public.protected_call_log disable trigger user;
@@ -264,7 +264,7 @@ select t.ok(t.refused($$select * from public.soc_signal_counts(now() - interval 
 select t.as_owner();
 
 -- ---------------------------------------------------------------------------
-\echo == The limiter counts rows (20270101150200)
+\echo == The limiter counts rows (20261231224549)
 -- ---------------------------------------------------------------------------
 select t.as_server();
 select t.ok(public.rate_limit_add('csp-report', :'net1', 200, 3600, 20), 'twenty rows are within a limit of 200');
@@ -293,7 +293,7 @@ select t.ok(t.refused($$select public.rate_limit_add('csp-report', 'k', 200, 360
 select t.as_owner();
 
 -- ---------------------------------------------------------------------------
-\echo == The heat map's figures (20270101150400)
+\echo == The heat map's figures (20261231224551)
 -- ---------------------------------------------------------------------------
 select t.sign_in(:'admin');
 select t.ok((select count(*) = 0 from public.admin_soc_incident_counts()), 'no active incident gives no row');

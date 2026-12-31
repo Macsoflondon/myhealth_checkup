@@ -1,4 +1,4 @@
--- Scenarios for 20261231195000 to 20261231195200, run by run-sync-listing.sh
+-- Scenarios for 20261231224540 to 20261231224542, run by run-sync-listing.sh
 -- after the three files have run twice on the listing it built.
 \set ON_ERROR_STOP on
 

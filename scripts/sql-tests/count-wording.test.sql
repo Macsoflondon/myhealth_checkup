@@ -1,5 +1,5 @@
 -- The word beside a count, what it counts and a number of foods reach the public
--- API's views and the assistant's search (migration 20270101180100). Run by
+-- API's views and the assistant's search (migration 20261231224558). Run by
 -- run-sync-listing.sh after its own checks. Raises on the first wrong answer.
 create function public.word_check(p_ok boolean, p_label text) returns void
 language plpgsql as $$

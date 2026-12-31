@@ -3,7 +3,7 @@
 # the limiter that counts rows, the refused call log and the heat map's
 # figures.
 #
-# Replays migrations 20270101150000 to 20270101155959 (twice, to prove they
+# Replays migrations 20261231224547 to 20270101155959 (twice, to prove they
 # re-run cleanly) on a throwaway database that holds what production held on
 # 31/12/2026, then runs the scenario checks in cc-security.test.sql.
 #

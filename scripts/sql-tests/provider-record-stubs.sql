@@ -1,4 +1,4 @@
--- What the provider record migrations (20261231100000 to 20261231100200) touch
+-- What the provider record migrations (20261231224500 to 20261231224502) touch
 -- beyond collection-routes-stubs.sql, for a throwaway database. Run after
 -- 20261229130000, on the real tests of src/lib/__tests__/fixtures/collection-routes.json.
 -- Used by run-provider-record.sh only.

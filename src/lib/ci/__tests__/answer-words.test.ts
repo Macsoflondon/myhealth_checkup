@@ -8,7 +8,7 @@ import { answerInWords } from "../../../../supabase/functions/_shared/answer-wor
 const sql = readFileSync(
   resolve(
     import.meta.dirname,
-    "../../../../supabase/migrations/20261231180000_price_sync_queue_and_status.sql",
+    "../../../../supabase/migrations/20261231224531_price_sync_queue_and_status.sql",
   ),
   "utf8",
 );
