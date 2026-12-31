@@ -8,6 +8,7 @@ import {
   render,
   screen,
 } from "@testing-library/react";
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const invoke = vi.hoisted(() => vi.fn());
@@ -17,7 +18,6 @@ vi.mock("@/integrations/supabase/client", () => ({
 vi.mock("@/components/layout/Header", () => ({ default: () => null }));
 vi.mock("@/components/layout/Footer", () => ({ default: () => null }));
 vi.mock("@/components/sections/PageBanner", () => ({ default: () => null }));
-vi.mock("@/components/compliance/SupportSLA", () => ({ default: () => null }));
 vi.mock("react-helmet-async", () => ({ Helmet: () => null }));
 // The real control opens a popover, which this test has no need of.
 vi.mock("@/components/ui/select", () => ({
@@ -138,5 +138,32 @@ describe("ComplaintsPage", () => {
       ),
     ).toBeTruthy();
     expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("states one set of response times, the set the emails state", () => {
+    render(<ComplaintsPage />);
+    const page = document.body.textContent ?? "";
+    // Each time appears once. A second block used to say 1, 5 and 20 days.
+    const times = [
+      ...page.matchAll(/\d+ (?:business|working|calendar) days?/g),
+    ].map((found) => found[0]);
+    expect(times.sort()).toEqual([
+      "10 business days",
+      "2 business days",
+      "30 calendar days",
+    ]);
+    // The acknowledgement and the email to support promise the same.
+    const emails = readFileSync(
+      "supabase/functions/submit-complaint/index.ts",
+      "utf8",
+    );
+    const promised = [
+      ...new Set(
+        [...emails.matchAll(/\d+ (?:business|working|calendar) days?/g)].map(
+          (found) => found[0],
+        ),
+      ),
+    ];
+    expect(promised.sort()).toEqual(times);
   });
 });
