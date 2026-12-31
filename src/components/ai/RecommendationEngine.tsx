@@ -370,7 +370,7 @@ const RecommendationEngine = ({
         authenticated,
       });
       if (PERSONAL_HEALTH_RECORDS_ENABLED && user) {
-        toast.success("Recommendation saved to your account");
+        toast.success("Saved to your account");
         loadQueryHistory(user.id);
       }
     } catch (error) {
@@ -454,9 +454,8 @@ const RecommendationEngine = ({
         <Alert className="mb-6 border-primary/20 bg-primary/5">
           <Shield className="h-4 w-4 text-primary" />
           <AlertDescription>
-            <strong>Your data is protected:</strong> All health queries are
-            securely stored and encrypted. Only you can access your data. You
-            can delete your queries anytime.
+            <strong>Saved to your account:</strong> we keep each question you
+            ask here so you can open it again.
           </AlertDescription>
         </Alert>
       )}
@@ -474,14 +473,13 @@ const RecommendationEngine = ({
         <Alert className="mb-6 border-primary/20 bg-primary/5">
           <Shield className="h-4 w-4 text-primary" />
           <AlertDescription className="text-foreground">
-            <strong>Sign in to save your recommendations:</strong> Create an
-            account to securely store your health queries and access them
-            anytime.{" "}
+            <strong>Keep your questions:</strong> with an account you can open
+            the questions you asked here again.{" "}
             <a
               href="/auth"
               className="underline font-medium text-primary hover:text-primary/80"
             >
-              Sign in now
+              Sign in
             </a>
           </AlertDescription>
         </Alert>
@@ -492,7 +490,7 @@ const RecommendationEngine = ({
           <div className="flex items-center justify-between mb-4">
             <h3 className="font-semibold flex items-center gap-2">
               <History className="h-5 w-5 text-primary" />
-              Your Recent Queries
+              Your recent questions
             </h3>
             <Button
               variant="ghost"
@@ -520,7 +518,9 @@ const RecommendationEngine = ({
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {query.created_at &&
-                        new Date(query.created_at).toLocaleDateString()}{" "}
+                        new Date(query.created_at).toLocaleDateString("en-GB", {
+                          timeZone: "Europe/London",
+                        })}{" "}
                       •{query.age && ` Age: ${query.age}`}
                       {query.gender && ` • ${query.gender}`}
                     </p>

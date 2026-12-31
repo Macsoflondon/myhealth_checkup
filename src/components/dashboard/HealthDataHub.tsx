@@ -40,6 +40,41 @@ import { cn } from "@/lib/utils";
 import { ProviderLogo } from "@/components/providers/ProviderLogo";
 import { PERSONAL_HEALTH_RECORDS_ENABLED } from "@/lib/personal-health-records";
 import { StageOneHealthRecords } from "./StageOneHealthRecords";
+import { ReadFailed } from "@/components/common/ReadFailed";
+import { categoryLabel } from "@/lib/category-label";
+import { isWebAddress } from "@/lib/web-address";
+import { getTestDetailUrl } from "@/utils/providerRoutes";
+import type { SavedTestNow } from "@/lib/saved-tests";
+
+/**
+ * The price the listing gives now, or words that say why there is none. Never
+ * the price kept with the saved test, which is the price of the day it was
+ * saved.
+ */
+const SavedTestPrice = ({
+  now,
+  failed,
+  settled,
+}: {
+  now: SavedTestNow | undefined;
+  failed: boolean;
+  /** True once the listing read covers this test. */
+  settled: boolean;
+}) =>
+  now ? (
+    <div className="flex flex-wrap items-baseline gap-x-1.5">
+      <span className="font-semibold text-brand-navy">{now.headline.text}</span>
+      <span className="text-xs">{now.headline.shortLabel}</span>
+    </div>
+  ) : (
+    <span>
+      {failed
+        ? "Price not loaded"
+        : settled
+          ? "No longer listed"
+          : "Checking price"}
+    </span>
+  );
 
 export const HealthDataHub = () => {
   const navigate = useNavigate();
@@ -57,7 +92,21 @@ export const HealthDataHub = () => {
     favorites,
     orders,
     savedProviders,
-    isLoading,
+    savedTestsNow,
+    savedTestsNowFailed,
+    savedTestsNowSettled,
+    isFavoritesLoading,
+    isOrdersLoading,
+    isSavedProvidersLoading,
+    favoritesFailed,
+    ordersFailed,
+    savedProvidersFailed,
+    isFavoritesFetching,
+    isOrdersFetching,
+    isSavedProvidersFetching,
+    retryFavorites,
+    retryOrders,
+    retrySavedProviders,
     removeFavorite,
     removeSavedProvider,
     reorderFavorites,
@@ -313,10 +362,16 @@ export const HealthDataHub = () => {
           <h2 className="type-section-title mb-3 sm:mb-4">
             Saved tests & services
           </h2>
-          {isLoading ? (
+          {isFavoritesLoading ? (
             <div className="flex justify-center p-8">
               <Loader2 className="h-6 w-6 animate-spin text-primary" />
             </div>
+          ) : favoritesFailed ? (
+            <ReadFailed
+              message="We could not load your saved tests just now."
+              busy={isFavoritesFetching}
+              onRetry={retryFavorites}
+            />
           ) : favorites.length === 0 ? (
             <Card>
               <CardContent className="pt-6 text-center">
@@ -367,27 +422,35 @@ export const HealthDataHub = () => {
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="p-4 sm:p-6 pt-0">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                        {favorite.price && (
-                          <div className="flex items-center gap-1">
-                            <PoundSterling className="h-3 w-3" />
-                            <span>{favorite.price}</span>
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
+                        <SavedTestPrice
+                          now={savedTestsNow?.get(favorite.test_id)}
+                          failed={savedTestsNowFailed}
+                          settled={savedTestsNowSettled}
+                        />
+                        {categoryLabel(favorite.category) && (
+                          <div className="px-2 py-1 bg-muted rounded text-xs">
+                            {categoryLabel(favorite.category)}
                           </div>
                         )}
-                        <div className="px-2 py-1 bg-muted rounded text-xs">
-                          {favorite.category}
-                        </div>
                       </div>
-                      <Button
-                        size="sm"
-                        onClick={() =>
-                          navigate(`/compare?category=${favorite.category}`)
-                        }
-                        className="text-xs sm:text-sm"
-                      >
-                        View details
-                      </Button>
+                      {savedTestsNow?.get(favorite.test_id) && (
+                        <Button
+                          size="sm"
+                          asChild
+                          className="shrink-0 text-xs sm:text-sm"
+                        >
+                          <Link
+                            to={getTestDetailUrl(
+                              savedTestsNow.get(favorite.test_id)!.providerId,
+                              favorite.test_id,
+                            )}
+                          >
+                            View details
+                          </Link>
+                        </Button>
+                      )}
                     </div>
                   </CardContent>
                 </Card>
@@ -398,10 +461,16 @@ export const HealthDataHub = () => {
 
         <TabsContent value="providers">
           <h2 className="type-section-title mb-3 sm:mb-4">Saved providers</h2>
-          {isLoading ? (
+          {isSavedProvidersLoading ? (
             <div className="flex justify-center p-8">
               <Loader2 className="h-6 w-6 animate-spin text-primary" />
             </div>
+          ) : savedProvidersFailed ? (
+            <ReadFailed
+              message="We could not load your saved providers just now."
+              busy={isSavedProvidersFetching}
+              onRetry={retrySavedProviders}
+            />
           ) : savedProviders.length === 0 ? (
             <Card>
               <CardContent className="pt-6 text-center">
@@ -437,6 +506,7 @@ export const HealthDataHub = () => {
                       <Button
                         variant="ghost"
                         size="sm"
+                        aria-label={`Remove ${provider.provider_name} from saved providers`}
                         onClick={() =>
                           removeSavedProvider(provider.provider_id)
                         }
@@ -489,10 +559,16 @@ export const HealthDataHub = () => {
               ? "My orders & results"
               : "My orders"}
           </h2>
-          {isLoading ? (
+          {isOrdersLoading ? (
             <div className="flex justify-center p-8">
               <Loader2 className="h-6 w-6 animate-spin text-primary" />
             </div>
+          ) : ordersFailed ? (
+            <ReadFailed
+              message="We could not load your orders just now."
+              busy={isOrdersFetching}
+              onRetry={retryOrders}
+            />
           ) : orders.length === 0 ? (
             <Card>
               <CardContent className="pt-6 text-center">
@@ -577,19 +653,26 @@ export const HealthDataHub = () => {
                           </div>
                         )}
                       </div>
-                      {order.result_url && (
+                      {isWebAddress(order.result_url) && (
                         <Button
+                          asChild
                           className="flex items-center gap-2 text-xs sm:text-sm w-full sm:w-auto"
-                          onClick={() =>
-                            window.open(
-                              order.result_url || "#",
-                              "_blank",
-                              "noopener,noreferrer",
-                            )
-                          }
                         >
-                          <ExternalLink className="h-3 w-3 sm:h-4 sm:w-4" />
-                          View Results
+                          <a
+                            href={order.result_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <ExternalLink
+                              aria-hidden="true"
+                              className="h-3 w-3 sm:h-4 sm:w-4"
+                            />
+                            View results
+                            <span className="sr-only">
+                              {" "}
+                              (opens in a new tab)
+                            </span>
+                          </a>
                         </Button>
                       )}
                     </div>

@@ -16,6 +16,8 @@ const FOLDERS = [
   "src/components/analysis",
 ];
 const FILES = [
+  // Its account lines show only once the health record is switched on.
+  "src/components/ai/RecommendationEngine.tsx",
   "src/pages/Auth.tsx",
   "src/pages/BloodTestAnalysisPage.tsx",
   "src/pages/ClientPortal.tsx",
@@ -100,6 +102,17 @@ describe("copy on member pages", () => {
     expect(files.length).toBeGreaterThan(25);
     expect(
       files.flatMap((file) => faults(file, readFileSync(file, "utf8"))),
+    ).toEqual([]);
+  });
+
+  // The page once said saved questions were encrypted and could be deleted
+  // at any time. It offers no delete, and nothing here can show encryption.
+  it("the recommendations page promises nothing about how questions are kept", () => {
+    const file = "src/components/ai/RecommendationEngine.tsx";
+    expect(
+      shownWords(file, readFileSync(file, "utf8")).filter((words) =>
+        /encrypt|secure|delet|any ?time|only you/i.test(words),
+      ),
     ).toEqual([]);
   });
 
