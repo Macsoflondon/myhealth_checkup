@@ -39,7 +39,8 @@
  * file:line and the surrounding context that failed to justify it.
  */
 
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 
 const CARD_SURFACES = [
   "src/components/cards/UniversalTestCard.tsx",
@@ -52,6 +53,8 @@ const CARD_SURFACES = [
   "src/components/sections/DreamHealthShowcase.tsx",
   "src/components/compare/RecommendedTestsCarousel.tsx",
   "src/components/compare/EnhancedComparisonTable.tsx",
+  "src/components/compare/GroupedTestsTable.tsx",
+  "src/components/compare/ProviderComparisonTable.tsx",
   "src/pages/CancerComparisonPage.tsx",
   "src/components/search/IntelligentSearch.tsx",
   "src/components/ai/RecommendationEngine.tsx",
@@ -68,6 +71,31 @@ const EXTERNAL_NAV_PATTERNS = [
   /openAffiliateUrl\(/, // src/lib/affiliate/affiliate-tracking.ts — wraps window.open() for button-triggered bookings
 ];
 const BOOK_WORD_RE = /book/i;
+
+// The booking link of the test page and its price table. Its own name holds
+// "Booking", so the word near it proves nothing: read what the link says. It is
+// looked for in every page and component, not only in the list above.
+const BOOKING_LINK_RE =
+  /<ProviderBookingLink\b([\s\S]*?)(?:\/>|<\/ProviderBookingLink>)/g;
+
+/** What a visitor reads or hears: the text inside, or an aria-label. */
+function linkWords(element) {
+  const label = /aria-label=(?:"([^"]*)"|\{`([^`]*)`\})/.exec(element);
+  if (label) return label[1] ?? label[2];
+  // The children start after the first line that holds only ">".
+  const children = element.split(/^\s*>\s*$/m)[1] ?? element.split(">")[1];
+  return (children ?? "").replace(/<[^>]*>/g, " ").replace(/\{[^}]*\}/g, " ");
+}
+
+function componentFiles(dir) {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) return componentFiles(path);
+    return /\.tsx$/.test(entry.name) && !/\.(test|spec)\./.test(entry.name)
+      ? [path]
+      : [];
+  });
+}
 
 // Known limitation: the "book" check is a best-effort static proxy. A helper
 // name like `buildProviderBookingUrl` contains "book" too, so this can pass
@@ -88,10 +116,10 @@ for (const relPath of CARD_SURFACES) {
   try {
     text = readFileSync(relPath, "utf8");
   } catch {
-    // A surface that's been renamed/removed is a card-contract inventory
-    // problem, not this script's — but don't silently skip it either.
+    // A renamed card would go unread for good, so this is a failure.
+    failures++;
     console.error(
-      `SKIP (not found): ${relPath} — update CARD_SURFACES in this script`,
+      `FAIL ${relPath} is not there: name the file it became in CARD_SURFACES, or take it out.`,
     );
     continue;
   }
@@ -117,13 +145,34 @@ for (const relPath of CARD_SURFACES) {
   });
 }
 
+let bookingLinks = 0;
+for (const path of componentFiles("src")) {
+  const text = readFileSync(path, "utf8");
+  for (const match of text.matchAll(BOOKING_LINK_RE)) {
+    bookingLinks++;
+    if (/\bbook\b/i.test(linkWords(match[1]))) continue;
+    failures++;
+    const line = text.slice(0, match.index).split("\n").length;
+    console.error(
+      `FAIL ${path}:${line} a booking link that does not say "Book".`,
+    );
+  }
+}
+checked += bookingLinks;
+if (checked === 0 || bookingLinks === 0) {
+  failures++;
+  console.error(
+    "FAIL no booking link was found, so nothing was checked. Bring the patterns in this script up to date.",
+  );
+}
+
 console.log(
-  `\nCard external-link audit: ${checked} external navigation(s) checked, ${failures} unlabelled.`,
+  `\nCard external-link audit: ${checked} external navigation(s) checked, ${failures} fault(s).`,
 );
 
 if (failures > 0) {
   console.error(
-    '\nAn external navigation on a test-card surface has no nearby "book" label. ' +
+    '\nAn external navigation on a test-card surface needs a "book" label. ' +
       "Per the card contract, the provider's URL may only appear on an explicit, " +
       "separately labelled booking action — never as an unlabelled or mislabelled " +
       "primary link. See .claude/skills/mhc-audit-loop/references/card-contract.md.",
