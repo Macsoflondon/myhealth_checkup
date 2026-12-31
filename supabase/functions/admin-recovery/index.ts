@@ -316,13 +316,17 @@ const handleIssue = async (
     );
   }
 
-  // The new token has left. Only it may work from now on.
+  // The new token has left. The ones asked for before it end now. A token's
+  // end tells which came first: each lives equally long. One asked for after
+  // this one is left alone, or two requests at once would end each other's
+  // token and leave the admin two emails and no way in. A token someone is
+  // using at this moment ends too, so a refused password cannot give it back.
   const { error: retireErr } = await admin
     .from("admin_recovery_tokens")
-    .update({ used_at: new Date().toISOString() })
+    .update({ expires_at: new Date().toISOString() })
     .eq("target_user_id", target.id)
-    .is("used_at", null)
-    .neq("token_hash", tokenHash);
+    .gt("expires_at", new Date().toISOString())
+    .lt("expires_at", expiresAt);
   if (retireErr)
     console.error("admin-recovery: an earlier token could not be retired");
 
@@ -484,6 +488,8 @@ const handleRedeem = async (
         .update({ used_at: null, redeemed_ip: null })
         .eq("id", record.id)
         .eq("used_at", nowIso)
+        // Not one that ran out, or that a newer token replaced, meanwhile.
+        .gt("expires_at", new Date().toISOString())
         .select("id")
         .maybeSingle();
       kept = !restoreErr && Boolean(restored);

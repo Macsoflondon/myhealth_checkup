@@ -112,6 +112,10 @@ async function issue(
     burned: tokens
       .filter((w) => w.method === "PATCH" && "used_at" in w.body)
       .map((w) => w.filter),
+    /** Tokens ended early because a newer one replaced them. */
+    replaced: tokens
+      .filter((w) => w.method === "PATCH" && "expires_at" in w.body)
+      .map((w) => w.filter),
     deliveries: writes
       .filter((w) => w.table === "alert_deliveries")
       .map((w) => w.body),
@@ -146,6 +150,7 @@ Deno.test(
     assertEquals(result.burned, [
       `?token_hash=eq.${result.created?.["token_hash"]}`,
     ]);
+    assertEquals(result.replaced, []);
     assertEquals(result.deliveries, [
       {
         alert_type: "admin_recovery",
@@ -177,10 +182,16 @@ Deno.test(
     assertEquals(result.mails.length, 1);
     assertEquals(result.mails[0]?.["to"], [TARGET.email]);
     assertEquals(await sha256Hex(emailedToken(result.mails[0])), hash);
-    // Every other open token of that account is retired, never the new one.
-    assertEquals(result.burned, [
-      `?target_user_id=eq.${TARGET.id}&used_at=is.null&token_hash=neq.${hash}`,
-    ]);
+    // The tokens of that account that end before the new one end now. Never
+    // the new one, nor one asked for after it (races.test.ts).
+    assertEquals(result.burned, []);
+    assertEquals(result.replaced.length, 1);
+    const chosen = new URLSearchParams(result.replaced[0]);
+    assertEquals(chosen.get("target_user_id"), `eq.${TARGET.id}`);
+    assertEquals(
+      chosen.getAll("expires_at").at(-1),
+      `lt.${result.created?.["expires_at"]}`,
+    );
     assertEquals(result.deliveries, [
       {
         alert_type: "admin_recovery",

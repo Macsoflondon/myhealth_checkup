@@ -26,6 +26,10 @@ const passes = (row: Row, params: URLSearchParams): boolean =>
     if (operator === "eq") return String(row[column]) === value;
     if (operator === "neq") return String(row[column]) !== value;
     if (operator === "is") return row[column] === null;
+    if (operator === "lt")
+      return Date.parse(String(row[column])) < Date.parse(value);
+    if (operator === "gt")
+      return Date.parse(String(row[column])) > Date.parse(value);
     throw new Error(`filter not known here: ${column}=${filter}`);
   });
 
@@ -100,8 +104,13 @@ Deno.test(
           /Token: ([0-9a-f]{64})/.exec(String(mails.at(-1)?.["text"]))?.[1] ??
           "";
         try {
-          const issue = () =>
-            ask({ action: "issue", email: LOCKED_OUT.email }, true);
+          const issue = async () => {
+            // A token's end says which came first: never two in one millisecond.
+            const before = Date.now();
+            while (Date.now() === before)
+              await new Promise((next) => setTimeout(next, 1));
+            return ask({ action: "issue", email: LOCKED_OUT.email }, true);
+          };
           assertEquals((await issue()).status, 200);
           const first = emailed();
           assertMatch(first, /^[0-9a-f]{64}$/);
