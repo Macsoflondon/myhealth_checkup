@@ -185,7 +185,7 @@ create function pg_temp.ai(p_success boolean, p_cause text, p_model text default
   values ('ai-human-context', p_model, p_success, p_type, case when p_cause is null then '{}' else jsonb_build_object('failure', p_cause) end, clock_timestamp()) $$;
 create function pg_temp.ai_state() returns text language sql as $$
   select status || ' ' || consecutive_failures from public.system_health_state where check_id = 'ai:ai-human-context' $$;
-select pg_temp.ai(false, null, 'gpt-4o-mini', 'ai_fallback_used');
+select pg_temp.ai(false, null, 'gpt-4o-mini', 'ai_fallback_used'), pg_temp.ai(false, null, 'google/gemini-3-flash-preview'), pg_temp.ai(false, null, 'openai/gpt-6-astra');
 select public.system_health_check();
 select public.check_that(pg_temp.ai_state() is null, 'rows of the engine Claude replaced give no verdict');
 select pg_temp.ai(true, null);

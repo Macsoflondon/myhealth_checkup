@@ -177,6 +177,10 @@ select public.check_that(pg_temp.map_tick(200, '101') = 1 and pg_temp.last_mail(
 -- 8. A provider that stays blocked: one row for it, not one for each test.
 update public.provider_tests set last_validated_at = now() - interval '4 days 23 hours', scraped_at = now() - interval '60 days' where true;
 select public.check_that(pg_temp.tick() = 0 and pg_temp.st('listing_age:randox') = 'ok 0', 'under five days, by the newer check, is fine');
+update public.provider_tests set last_validated_at = now() - interval '5 days 1 hour' where true;
+select public.check_that(pg_temp.tick() = 0 and pg_temp.st('listing_age:randox') = 'ok 1', 'just over five days counts');
+update public.provider_tests set last_validated_at = now() where true;
+select pg_temp.tick();
 update public.provider_tests set last_validated_at = null, scraped_at = '2026-12-01 06:14+00' where id in (select id from public.provider_tests limit 40);
 insert into public.provider_tests (provider_id, is_active, price, total_expected_cost, scraped_at) values ('goodbody-clinic', false, 1, 1, now() - interval '90 days');
 select public.check_that(pg_temp.tick() = 0 and pg_temp.st('listing_age:randox') = 'ok 1', 'one run says nothing');
@@ -186,6 +190,10 @@ select pg_temp.day();
 select public.check_that(pg_temp.tick() = 1, 'with a reminder');
 update public.provider_tests set scraped_at = now(), last_validated_at = now() where true;
 select public.check_that(pg_temp.tick() = 1 and pg_temp.st('listing_age:randox') = 'ok 0', 'read again, it is over');
+
+update public.provider_tests set is_active = false where true;
+select public.check_that(pg_temp.tick() = 0 and pg_temp.st('listing_age:randox') = 'no row', 'a provider with no listed test leaves the list');
+update public.provider_tests set is_active = true where provider_id = 'randox';
 
 -- 9. Totals and accreditation flags.
 update public.provider_tests set total_expected_cost = 60 where id in (select id from public.provider_tests where is_active limit 3);
@@ -197,6 +205,9 @@ update public.provider_tests set last_validated_at = now() where true;
 select public.check_that(pg_temp.tick() = 1, 'with a reminder');
 update public.provider_tests set total_expected_cost = price, lab_cqc_regulated = null where true;
 select public.check_that(pg_temp.tick() = 1 and pg_temp.st('catalogue_totals') = 'ok 0' and pg_temp.st('accreditation_flags') = 'ok 0', 'corrected, both work again');
+update public.provider_tests set lab_iso15189 = true where id in (select id from public.provider_tests where is_active limit 1);
+select public.check_that(pg_temp.tick() = 0 and pg_temp.st('accreditation_flags') = 'ok 1', 'the laboratory standard is compared too');
+update public.provider_tests set lab_iso15189 = null where true;
 update public.provider_tests set price = null, total_expected_cost = null where is_active;
 select public.check_that(pg_temp.tick() = 0 and pg_temp.st('catalogue_totals') = 'ok 0', 'a test with no price has no total, which is right');
 
@@ -229,6 +240,8 @@ select pg_temp.day(), pg_temp.frozen_run();
 select public.check_that(pg_temp.frozen_tick() = 1 and (select jsonb_array_length(body -> 'lines') from public.sent_alerts order by id desc limit 1) = 1, 'one reminder, for the freeze alone');
 update public.engine_freezes set active = false, unfrozen_at = now();
 select public.check_that(pg_temp.frozen_tick() = 1 and pg_temp.last_mail() = '[MHC] Working again: Price syncs (emergency freeze)', 'the release sends the recovery, and no failure of what has not run yet');
+update public.engine_freezes set unfrozen_at = now() - interval '6 hours 59 minutes';
+select public.check_that(pg_temp.frozen_tick() = 0, 'nor of what still waits for its next sync');
 update public.engine_freezes set unfrozen_at = now() - interval '7 hours 1 minute';
 select public.check_that(pg_temp.frozen_tick() = 1 and pg_temp.last_mail() like '[MHC] Down: %', 'prices still old seven hours after it are a fault again');
 insert into public.scrape_runs (provider_id, status, started_at) select distinct provider_id, 'success', now() from public.mhc_price_sync_jobs();

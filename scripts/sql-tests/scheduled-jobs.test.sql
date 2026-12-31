@@ -155,6 +155,8 @@ select public.check_that(pg_temp.job('mhc-lola') like 'false%', 'nor does the pi
 -- Refused calls: the log files them under "public".
 select pg_temp.fresh(), pg_temp.ran('promote-provider-tests-6h', '1 hour'), pg_temp.logged('promote-provider-tests', '1 hour', 401, 0, null, 'public');
 select public.check_that(pg_temp.job('promote-provider-tests-6h') like 'false true 1 |%The function promote-provider-tests refused the request.', 'a refused job says so');
+update public.edge_function_logs set http_status = 403 where true;
+select public.check_that(pg_temp.job('promote-provider-tests-6h') like 'false true 1 |%The function promote-provider-tests refused the request.', 'a 403 is a refusal too');
 select pg_temp.logged('promote-provider-tests', '1 hour', 200, 16);
 select public.check_that(pg_temp.job('promote-provider-tests-6h') like 'true%', 'a stranger''s refused call beside a good one is not the job''s');
 select pg_temp.fresh(), pg_temp.ran('promote-provider-tests-6h', '1 hour'), pg_temp.logged('promote-provider-tests', '3 hours', 403, 0, null, 'public'), pg_temp.logged('promote-provider-tests', '1 hour', 500, 0, null, 'public');
