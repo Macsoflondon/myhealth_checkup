@@ -356,7 +356,7 @@ export const CONTROL_SECTIONS: ControlSection[] = [
     slug: "change-log",
     title: "Change log",
     short: "Change log",
-    description: "Every admin action in admin_activity_log, newest first.",
+    description: "Every action an admin took, newest first.",
     icon: History,
     status: "live",
     group: "operations",

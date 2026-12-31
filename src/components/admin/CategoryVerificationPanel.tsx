@@ -307,9 +307,8 @@ export const CategoryVerificationPanel = () => {
           </div>
         </div>
         <p className="text-sm text-muted-foreground">
-          Confirms every active provider_tests row resolves to a canonical
-          category and has a real URL + image so the CTA, card and link render
-          on the matching category page.
+          Checks that every listed test has a category page, a web address and a
+          picture, so its card and link show on that page.
         </p>
       </CardHeader>
       {error && (
