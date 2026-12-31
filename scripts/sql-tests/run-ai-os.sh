@@ -32,7 +32,8 @@ run supabase/migrations/20261011150000_os_conversions_keep_click_on_move.sql
 run supabase/migrations/20261011150000_os_conversions_keep_click_on_move.sql
 run "${HERE}/ai-os-growth-stubs.sql"
 run supabase/migrations/20261212061707_rate_limit_hit_shared_counter.sql
-for migration in supabase/migrations/2026123117*.sql; do
+for migration in supabase/migrations/2026123117*.sql \
+  supabase/migrations/20270101193000_live_metrics_counts_qualified_clicks.sql; do
   run "${migration}"
   run "${migration}"
 done
