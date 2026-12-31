@@ -12,7 +12,7 @@ begin
 end $$;
 
 select public.expect(
-  (select array_agg(biomarker_count order by test_name) = array[3, null, 74]
+  (select array_agg(biomarker_count order by test_name collate "C") = array[3, null, 74]
      from public.provider_tests where url like '%/products/guardant%'),
   'Guardant Reveal loses the number of cancers, and no other test changes');
 select public.expect(

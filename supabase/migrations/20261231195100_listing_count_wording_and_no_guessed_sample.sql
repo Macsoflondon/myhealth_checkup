@@ -31,7 +31,13 @@
 -- First, or a refresh that starts half way waits for provider_tests while this file waits for its lock.
 select pg_advisory_xact_lock(hashtextextended('cache.refresh_unified_provider_tests', 0));
 -- No test is written while the copy is built and checked. Readers are not held.
-lock table public.provider_tests in share row exclusive mode;
+-- Inside a block, because Supabase runs a migration as one batch in an implicit
+-- transaction, where a top-level LOCK TABLE is refused. The lock is held to the
+-- end of that transaction, which is the end of this file.
+do $$
+begin
+  lock table public.provider_tests in share row exclusive mode;
+end $$;
 
 -- 2. The copy --------------------------------------------------------------------
 drop materialized view if exists cache.unified_provider_tests_mv_next;
