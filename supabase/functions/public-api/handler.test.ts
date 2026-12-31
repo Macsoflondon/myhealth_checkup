@@ -11,10 +11,15 @@ type Tables = Record<string, Row[]>;
 /** Answers like PostgREST: filters and ranges apply, 1,000 rows at most. */
 function database(tables: Tables) {
   const reads: string[] = [];
-  const answer = (input: string | URL | Request) => {
+  let hits = 0;
+  const answer = (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
     const table = url.pathname.split("/").pop() ?? "";
-    if (table === "rate_limit_hit") return Response.json(true);
+    if (table === "rate_limit_hit" || table === "rate_limit_add") {
+      const body = JSON.parse(String(init?.body));
+      hits += body.p_amount ?? 1;
+      return Response.json(hits <= body.p_limit);
+    }
     reads.push(table);
     let rows = tables[table] ?? [];
     for (const [key, value] of url.searchParams) {
@@ -29,24 +34,37 @@ function database(tables: Tables) {
       1_000,
       Number(url.searchParams.get("limit") ?? 1_000),
     );
-    return Response.json(rows.slice(offset, offset + limit));
+    const range = { "content-range": `*/${rows.length}` };
+    if (init?.method === "HEAD") return new Response(null, { headers: range });
+    // A range that starts past the last row, when the count is asked for.
+    if (
+      offset > rows.length &&
+      new Headers(init?.headers).get("prefer")?.includes("count=")
+    )
+      return Response.json(
+        { code: "PGRST103", message: "Requested range not satisfiable" },
+        { status: 416, headers: range },
+      );
+    return Response.json(rows.slice(offset, offset + limit), {
+      headers: range,
+    });
   };
   return { reads, answer };
 }
 
 let copies = 0;
 /** A fresh copy of the function: it holds answers and the biomarker list. */
-async function api(tables: Tables, path: string) {
+async function api(tables: Tables, path: string, init?: RequestInit) {
   const handler = await captureHandler(
     () => import(`./index.ts?copy=${copies++}`),
   );
   const { answer, reads } = database(tables);
   const original = { fetch: globalThis.fetch, log: console.log };
-  globalThis.fetch = (input) => Promise.resolve(answer(input));
+  globalThis.fetch = (input, init) => Promise.resolve(answer(input, init));
   console.log = () => {};
   try {
     const response = await handler(
-      new Request(`https://test.local/public-api${path}`),
+      new Request(`https://test.local/public-api${path}`, init),
     );
     const text = await response.text();
     return { status: response.status, text, body: JSON.parse(text), reads };
@@ -344,3 +362,94 @@ Deno.test(
     );
   },
 );
+
+const listing = (
+  id: string,
+  provider: string,
+  cost: number,
+  over: Row = {},
+) => ({
+  id,
+  test_name: "Iron",
+  provider_id: provider,
+  provider_name: provider,
+  is_addon: false,
+  total_expected_cost_gbp: cost,
+  price_gbp: cost,
+  in_stock: true,
+  ...over,
+});
+
+Deno.test(
+  "compare/tests: the cheapest is on sale, though a sold-out provider costs less",
+  async () => {
+    const { body } = await api(
+      {
+        api_v1_tests: [
+          listing("gone", "alpha", 10, { in_stock: false }),
+          listing("stale", "beta", 20, { price_check_stale: true }),
+          listing("here", "gamma", 30),
+        ],
+      },
+      "/compare/tests?q=iron",
+    );
+    assert.equal(body.cheapest.id, "here");
+    assert.equal(body.provider_count, 3);
+  },
+);
+
+Deno.test(
+  "a page past the end keeps the total of the same search",
+  async () => {
+    const { status, body } = await api(
+      {
+        api_v1_tests: [
+          listing("kit", "alpha", 10, { home_kit_available: true }),
+          listing("clinic", "beta", 10, { home_kit_available: false }),
+        ],
+      },
+      "/tests?collection=home_kit&offset=50",
+    );
+    assert.deepEqual([status, body.total, body.results], [200, 1, []]);
+  },
+);
+
+Deno.test("each request in a batch counts against the limit", async () => {
+  const batch = (count: number) => ({
+    method: "POST",
+    body: JSON.stringify(
+      Array.from({ length: count }, (_, id) => ({
+        jsonrpc: "2.0",
+        id,
+        method: "ping",
+      })),
+    ),
+  });
+  assert.equal((await api({}, "/mcp", batch(20))).body.length, 20);
+  // More than a batch may hold: said, not cut short.
+  const tooLong = await api({}, "/mcp", batch(21));
+  assert.deepEqual([tooLong.status, tooLong.body.error.code], [400, -32600]);
+
+  const handler = await captureHandler(
+    () => import(`./index.ts?copy=${copies++}`),
+  );
+  const { answer } = database({});
+  const original = { fetch: globalThis.fetch, log: console.log };
+  globalThis.fetch = (input, init) => Promise.resolve(answer(input, init));
+  console.log = () => {};
+  try {
+    const statuses: number[] = [];
+    for (let i = 0; i < 7; i++) {
+      const response = await handler(
+        new Request("https://test.local/public-api/mcp", batch(20)),
+      );
+      await response.body?.cancel();
+      statuses.push(response.status);
+    }
+    // 120 a minute is six batches of twenty.
+    assert.deepEqual(statuses, [200, 200, 200, 200, 200, 200, 429]);
+  } finally {
+    globalThis.fetch = original.fetch;
+    console.log = original.log;
+  }
+});
