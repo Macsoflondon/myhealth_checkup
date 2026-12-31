@@ -5,17 +5,18 @@ import { canBookDirect } from "@/lib/booking-link-state";
 import { SoldOutNotice } from "@/components/tests/SoldOutNotice";
 import { useSoldOutTests } from "@/hooks/queries/useSoldOutTests";
 import { PROVIDER_LOGOS } from "@/constants/providers";
-import {
-  COLLECTION_METHOD_LABELS,
-  formatFeeAmount,
-} from "@/lib/comparisonFormat";
+import { formatFeeAmount } from "@/lib/comparisonFormat";
 import {
   otherRoutes,
   priceHeadline,
   routePriceText,
   routeSummary,
 } from "@/lib/collection-routes";
-import { describeBiomarkers, parseCollection } from "@/lib/resolve-test-fields";
+import {
+  describeBiomarkers,
+  parseCollection,
+  turnaroundInDays,
+} from "@/lib/resolve-test-fields";
 import {
   Tooltip,
   TooltipContent,
@@ -70,7 +71,12 @@ const SORT_OPTIONS: ReadonlyArray<{
 const formatPrice = (price: number): string =>
   price == null || Number.isNaN(price) ? "—" : `£${price.toFixed(2)}`;
 
-const Dash = () => <span className="text-[#94a3b8]">—</span>;
+const Dash = () => (
+  <span className="text-[#64748b]">
+    <span aria-hidden="true">—</span>
+    <span className="sr-only">Not stated</span>
+  </span>
+);
 
 /** The price of the cheapest collection route, which is the one shown first. */
 const lowestPrice = (t: CompareTestData): number =>
@@ -90,21 +96,15 @@ const sampleLabel = (t: CompareTestData): string | null => {
   if (t.is_addon) return "Same sample as the main test";
   const routes = routeSummary(t.collection_routes);
   if (routes) return routes;
-  if (t.collectionMethod) return COLLECTION_METHOD_LABELS[t.collectionMethod];
   const parsed = parseCollection(t.features?.collection || "");
   return parsed.label && parsed.label !== "—" ? parsed.label : null;
 };
 
-/** Typical turnaround in days, from the stored figure or the first number in the listing text. */
-const turnaroundValue = (t: CompareTestData): number | null => {
-  if (typeof t.turnaroundDays === "number" && Number.isFinite(t.turnaroundDays))
-    return t.turnaroundDays;
-  const text = t.features?.turnaround ?? "";
-  const match = /\d+(?:\.\d+)?/.exec(text);
-  if (!match) return null;
-  const value = Number(match[0]);
-  return /hour|hr/i.test(text) ? value / 24 : value;
-};
+/** The longest time the listing states, in days, for the order alone. */
+const turnaroundValue = (t: CompareTestData): number | null =>
+  typeof t.turnaroundDays === "number" && Number.isFinite(t.turnaroundDays)
+    ? t.turnaroundDays
+    : turnaroundInDays(t.features?.turnaround);
 
 const missingLast = (
   a: number | null,
@@ -256,6 +256,8 @@ const BookCell = ({ test }: { test: CompareTestData }) => {
     <a
       href={test.url}
       {...externalLinkProps}
+      data-affiliate-placement="comparison"
+      data-affiliate-test-id={test.id}
       className="inline-block whitespace-nowrap rounded-full bg-brand-pink px-4 py-2.5 text-center font-heading text-[13px] font-bold text-white transition-colors hover:bg-[#c40a5a]"
     >
       Book now

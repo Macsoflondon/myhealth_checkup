@@ -33,16 +33,6 @@ export type ClinicalReviewType =
   | "not_included"
   | "not_available";
 
-export const COLLECTION_METHOD_LABELS: Record<CollectionMethod, string> = {
-  home_kit: "Home kit included",
-  clinic: "Clinic appointment included",
-  home_visit: "Home visit available",
-  mobile_phleb: "Mobile phlebotomy available",
-  third_party_phleb: "Third-party phlebotomy accepted",
-  self_arranged: "Self-arranged blood draw",
-  multiple: "Multiple options available",
-};
-
 export const formatPrice = (n: number | null | undefined): string =>
   n == null || Number.isNaN(n) ? "—" : `£${n.toFixed(2)}`;
 
