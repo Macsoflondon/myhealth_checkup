@@ -7,6 +7,7 @@ import {
   actionPattern,
   RESOURCE_LABELS,
   resourceLabel,
+  RUN_LABELS,
 } from "@/lib/admin/change-log-labels";
 
 /**
@@ -37,6 +38,13 @@ const BUILT: Record<string, string[]> = {
   v_action: ["os_plugin_secret_removed", "os_plugin_secret_set"],
   // logFreeze() in clinicalSafety.api.ts, typed as one of the two.
   action: ["emergency_freeze", "emergency_unfreeze"],
+  // recorded() in auditTrail.api.ts, typed by the list of its names.
+  run: Object.keys(RUN_LABELS),
+  'RUN_TYPES[run] ?? "edge_function"': [
+    "price_sync",
+    "admin_account",
+    "edge_function",
+  ],
   // The tool names of the AI assistant connection, worded by their prefix.
   "`mcp.${toolName}`": ["mcp.get_platform_health"],
 };

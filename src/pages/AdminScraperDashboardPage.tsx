@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Clock, Sparkles } from "lucide-react";
+import { recorded } from "@/api/supabase/auditTrail.api";
 import { edgeInvoke } from "@/lib/edgeInvoke";
 import {
   describePopularRefresh,
@@ -34,9 +35,10 @@ const AdminScraperDashboardPage: React.FC = () => {
     setIsRefreshingPopular(true);
     setPopularResult(null);
     try {
-      const data = await edgeInvoke<PopularRefreshResponse>(
-        "scrape-popular-tests",
-        {},
+      const data = await recorded(
+        "popular_tests_refreshed",
+        "Medichecks, Goodbody Clinic and Lola Health",
+        () => edgeInvoke<PopularRefreshResponse>("scrape-popular-tests", {}),
       );
       const summary = describePopularRefresh(data);
       setPopularResult(summary);

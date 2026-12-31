@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { recorded } from "@/api/supabase/auditTrail.api";
+import { errorText } from "@/lib/admin/read-error";
+import { edgeInvoke } from "@/lib/edgeInvoke";
 import { ConfirmButton } from "@/components/control/confirm-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -21,22 +23,6 @@ type IssueResponse = {
   expiresInMinutes?: number;
 };
 
-const readError = async (error: unknown): Promise<string> => {
-  const response = (error as { context?: unknown })?.context;
-  if (response instanceof Response) {
-    try {
-      const body = (await response.clone().json()) as { error?: string };
-      if (typeof body?.error === "string") return body.error;
-    } catch {
-      /* fall through to generic message */
-    }
-  }
-  return (
-    (error as { message?: string })?.message ||
-    "Could not issue a recovery token."
-  );
-};
-
 /**
  * Lets a signed-in administrator mint a short-lived, single-use recovery token
  * for another existing administrator who has lost access to their account.
@@ -52,23 +38,28 @@ export const AdminRecoveryTokenPanel = () => {
     setLoading(true);
     setIssuedToken(null);
     try {
-      const { data, error } = await supabase.functions.invoke<IssueResponse>(
-        "admin-recovery",
-        {
-          body: { action: "issue", email },
+      const data = await recorded(
+        // The token's row names no address: whose account it was for is in
+        // the protected call log, by id.
+        "recovery_token_sent",
+        "Another admin's account",
+        async () => {
+          const answer = await edgeInvoke<IssueResponse>("admin-recovery", {
+            action: "issue",
+            email,
+          });
+          if (!answer?.success)
+            throw new Error(answer?.error ?? "The server gave no reason.");
+          return answer;
         },
       );
-      if (error) {
-        toast.error(await readError(error));
-        return;
-      }
-      if (data?.success) {
-        setIssuedToken(email);
-        setExpiresInMinutes(data.expiresInMinutes ?? 15);
-        toast.success("Recovery token emailed to the administrator.");
-      } else {
-        toast.error(data?.error || "Could not issue a recovery token.");
-      }
+      setIssuedToken(email);
+      setExpiresInMinutes(data.expiresInMinutes ?? 15);
+      toast.success("Recovery token emailed to the administrator.");
+    } catch (error) {
+      toast.error("No recovery token was sent", {
+        description: errorText(error),
+      });
     } finally {
       setLoading(false);
     }

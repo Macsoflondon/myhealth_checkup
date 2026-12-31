@@ -134,7 +134,6 @@ describe("Crux Control reads", () => {
       "src/components/admin/AdminMFAGuard.tsx",
       // A failed fetch of the site's own files, not of a function.
       "src/components/admin/SeoStatusDashboard.tsx",
-      "src/components/admin/AdminRecoveryTokenPanel.tsx",
     ];
     expect(
       FILES.filter(
@@ -189,7 +188,7 @@ const READING_FUNCTIONS = [
   "os_revenue_summary",
 ];
 /** A line of history that failed to be written goes to the console only. */
-const HISTORY_LINES = ["logEvent", "logFreeze", "logRefusedChange"];
+const HISTORY_LINES = ["logEvent", "logFreeze", "logRefusedChange", "logRun"];
 
 const functionName = (node: ts.Node): string => {
   const parent = node.parent;

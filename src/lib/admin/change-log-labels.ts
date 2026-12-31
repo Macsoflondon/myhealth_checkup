@@ -1,10 +1,26 @@
 /**
+ * Work an admin starts by hand and no other record names. recorded() in
+ * auditTrail.api.ts writes the row.
+ */
+export const RUN_LABELS = {
+  leaked_password_tested: "Leaked password test run",
+  link_check_started: "Link check started",
+  popular_tests_refreshed: "Most popular labels refreshed",
+  price_sync_requested: "Price sync asked for by hand",
+  recovery_token_sent: "Recovery token emailed",
+  sitemap_sent: "Sitemap sent to Google",
+  test_counts_checked: "Test counts checked",
+} as const;
+export type AdminRun = keyof typeof RUN_LABELS;
+
+/**
  * Plain words for what the change log stores. A migration or a function that
  * writes a new action or resource type to admin_activity_log adds its words
  * here: src/lib/ci/__tests__/change-log-labels.test.ts reads every place that
  * writes one and fails when a name has none.
  */
 export const ACTION_LABELS: Record<string, string> = {
+  ...RUN_LABELS,
   alert_acknowledged: "Alert acknowledged",
   alert_recipient_delete: "Alert recipient removed",
   alert_recipient_insert: "Alert recipient added",
@@ -43,6 +59,7 @@ export const ACTION_LABELS: Record<string, string> = {
 };
 
 export const RESOURCE_LABELS: Record<string, string> = {
+  admin_account: "Admin account",
   affiliate_conversions: "Affiliate conversions",
   audit_logs: "Audit trail",
   category_rule: "Category rule",
@@ -53,6 +70,7 @@ export const RESOURCE_LABELS: Record<string, string> = {
   encryption_keys: "Encryption key",
   mcp_tool: "AI assistant tool",
   os_plugin: "Plugin",
+  price_sync: "Price sync",
   provider_test: "Test category",
   provider_test_mapping: "Test links",
   provider_tests: "Provider test",
