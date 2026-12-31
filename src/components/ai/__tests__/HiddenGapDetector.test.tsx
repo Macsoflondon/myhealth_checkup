@@ -67,9 +67,13 @@ const RESULT: GapDetectorResult = {
   medicalDisclaimer: "Not medical advice.",
 };
 
-function submit() {
+function submit(soldOut: string[] = []) {
   window.scrollTo = vi.fn();
-  render(<HiddenGapDetector />, { wrapper: TestProviders });
+  render(
+    <TestProviders soldOut={soldOut}>
+      <HiddenGapDetector />
+    </TestProviders>,
+  );
   fireEvent.change(screen.getByLabelText("Age"), { target: { value: "42" } });
   fireEvent.change(screen.getByLabelText("Gender"), {
     target: { value: "female" },
@@ -84,6 +88,21 @@ function submit() {
 
 describe("HiddenGapDetector", () => {
   beforeEach(() => invoke.mockReset());
+
+  it.each(["thyroid-test", "liver-test"])(
+    "marks %s when its provider has sold it out, priced or not",
+    async (id) => {
+      const area = id === "liver-test" ? RESULT.others : RESULT.first;
+      invoke.mockResolvedValue({
+        data: { ...RESULT, first: area, others: [] },
+        error: null,
+      });
+      submit([id]);
+      expect(
+        await screen.findByText("Sold out at the provider"),
+      ).toBeInTheDocument();
+    },
+  );
 
   it("needs no account and shows areas, NHS checks and listed tests", async () => {
     invoke.mockResolvedValue({ data: RESULT, error: null });

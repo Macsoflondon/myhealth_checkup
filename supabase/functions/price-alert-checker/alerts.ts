@@ -29,6 +29,8 @@ export interface ListedTest {
   provider_id: string;
   provider_name: string | null;
   price: number | null;
+  /** False: sold out. Null or absent: not known, which counts as on sale. */
+  in_stock?: boolean | null;
 }
 
 export interface PriceDrop {
@@ -60,6 +62,9 @@ export function dueDrop(
   const first = unseen[0];
   const last = unseen[unseen.length - 1];
   if (!first || !last || !listed) return null;
+  // Nobody can buy a sold-out test at its new price. The alert is not marked,
+  // so the drop is told once the test is back on sale.
+  if (listed.in_stock === false) return null;
   const from = Number(first.old_price);
   const to = Number(listed.price);
   const threshold = Number(alert.threshold_percentage);

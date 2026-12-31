@@ -314,3 +314,41 @@ Deno.test(
     );
   },
 );
+
+Deno.test(
+  "a sold-out test is never suggested or offered to Claude, even as the best and cheapest match",
+  async () => {
+    // A copy of the handler of its own: the catalogue is held for minutes.
+    const fresh = await captureHandler(() => import("./index.ts?stock"));
+    const stock = (in_stock: boolean | null) => ({ in_stock });
+    await withFakeSite(
+      {
+        catalogue: [
+          catalogueRow(
+            "alpha",
+            "Tiredness Blood Test",
+            5,
+            ["Ferritin", "Vitamin B12", "TSH", "Vitamin D", "Haemoglobin"],
+            stock(false),
+          ),
+          catalogueRow("beta", "Fatigue Check", 60, ["Ferritin"], stock(null)),
+          catalogueRow("gamma", "Energy Check", 70, ["Ferritin"], stock(true)),
+        ],
+        gateway: () => claudeReply(good),
+      },
+      async ({ gateway }) => {
+        const response = await fresh(post("x", { query_text: words }));
+        const answer = (await response.json()) as Answer;
+        await settle();
+        assert.equal(response.status, 200);
+        const names = answer.recommendedTests.map(({ testName }) => testName);
+        assert.equal(names.length > 0, true);
+        assert.equal(names.includes("Tiredness Blood Test"), false);
+        const offered = gateway[0].messages[0].content;
+        assert.equal(offered.includes("Tiredness Blood Test"), false);
+        assert.equal(offered.includes("Fatigue Check"), true);
+        assert.equal(offered.includes("Energy Check"), true);
+      },
+    );
+  },
+);

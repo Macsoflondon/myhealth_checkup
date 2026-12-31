@@ -9,7 +9,7 @@
 //   4. Suggest at most one test from each provider while others match.
 // Provider, commission, popularity and stock of markers unrelated to the
 // request never count. Tests for the other sex, add-ons that cannot be bought
-// alone and tests with no price are left out.
+// alone, sold-out tests and tests with no price are left out.
 //
 // The test finder shows this result when Claude does not answer in time, and
 // gives Claude the best matches to choose from when it does.
@@ -36,11 +36,16 @@ export interface CatalogueTest {
   clinic_visit_available: boolean | null;
   biomarkers_list: unknown;
   is_addon: boolean | null;
+  /** False: the provider has sold it out. Null or absent: not known. */
+  in_stock?: boolean | null;
 }
 
 /** The view columns a CatalogueTest needs. */
 export const CATALOGUE_COLUMNS =
   "id, test_name, provider_id, provider_name, price, total_expected_cost, collection_fee_type, collection_fee_amount, collection_fee_note, category_primary, biomarker_count, sample_type, home_kit_available, clinic_visit_available, biomarkers_list, is_addon";
+
+/** The columns with the stock, for a feature that suggests tests. */
+export const SUGGESTION_COLUMNS = `${CATALOGUE_COLUMNS}, in_stock`;
 
 /** Lower case, accents off, punctuation to spaces: "Müllerian (AMH)" to "mullerian amh". */
 export function normaliseText(value: string): string {
@@ -813,9 +818,14 @@ const MIN_SCORE = 0.3;
 const listedPrice = (test: CatalogueTest): number | null =>
   test.total_expected_cost ?? test.price;
 
-/** False for an add-on that needs another test, and for a test with no price. */
+/**
+ * False for an add-on that needs another test, for a test with no price and
+ * for one its provider has sold out. Stock that is not known counts as on sale.
+ */
 export const canBeBoughtAlone = (test: CatalogueTest): boolean =>
-  test.is_addon !== true && (listedPrice(test) ?? 0) > 0;
+  test.is_addon !== true &&
+  test.in_stock !== false &&
+  (listedPrice(test) ?? 0) > 0;
 
 /**
  * What a test costs with the sample taken, so that two tests compare fairly.
