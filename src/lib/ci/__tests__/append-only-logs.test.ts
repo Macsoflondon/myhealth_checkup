@@ -81,6 +81,14 @@ describe("the append-only rule for the change log and the function log", () => {
     ).toHaveLength(1);
   });
 
+  it.each([
+    'create policy "x" on "public"."admin_activity_log" for delete to authenticated using (true);',
+    'create policy "Admins on duty" on public.admin_activity_log for delete to authenticated using (true);',
+    "alter table public.admin_activity_log disable row level security;",
+    "do $$ begin execute 'grant delete on public.admin_activity_log to authenticated'; end $$;",
+    "select '--'; grant delete on public.edge_function_logs to authenticated;",
+  ])("is not deceived by %j", (sql) => expect(found(sql)).toHaveLength(1));
+
   it("allows what the logs need", () => {
     expect(
       found(
