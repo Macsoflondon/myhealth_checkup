@@ -32,7 +32,7 @@ const FOLDERS = [
 
 /** The arguments of each fetch() call in a source file. */
 function requests(source: string): string[] {
-  return [...source.matchAll(/\bfetch(?:Fn)?\(/g)].map((match) => {
+  return [...source.matchAll(/\bfetch(?:Fn|Impl|er)?\(/g)].map((match) => {
     const start = match.index + match[0].length;
     let depth = 1;
     let end = start;

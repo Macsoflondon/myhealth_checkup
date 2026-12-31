@@ -33,10 +33,9 @@ const categoryContent: Record<string, CategoryContent> = {
     metaDescription:
       "Compare hormone blood tests from UK private providers. Check testosterone, oestrogen, cortisol and more.",
     heroTitle: "Hormone tests",
-    heroSubtitle:
-      "Understand your hormonal balance with comprehensive hormone testing from trusted UK providers",
+    heroSubtitle: "Compare hormone tests from UK providers",
     introduction:
-      "Hormones are chemical messengers that regulate virtually every function in your body, from metabolism and mood to sleep and reproduction. A hormone blood test can reveal imbalances that may be causing symptoms like fatigue, weight changes, mood swings, or fertility issues. Our platform compares hormone tests from UK providers, helping you find the right test at the best price.",
+      "Hormones are chemical messengers that regulate virtually every function in your body, from metabolism and mood to sleep and reproduction. A hormone blood test can reveal imbalances that may be causing symptoms like fatigue, weight changes, mood swings, or fertility issues. Our platform compares hormone tests from UK providers by price, biomarkers, sample and result time.",
     benefits: [
       {
         title: "Understand your balance",
@@ -203,7 +202,7 @@ const categoryContent: Record<string, CategoryContent> = {
     title:
       "General health blood tests UK | Full health checks | YourHealth Checkup",
     metaDescription:
-      "Compare comprehensive health check blood tests from UK's top private providers. Cholesterol, liver, kidney function and more.",
+      "Compare comprehensive health check blood tests from UK private providers. Cholesterol, liver, kidney function and more.",
     heroTitle: "General health tests",
     heroSubtitle:
       "Compare panels that measure several body systems in one test",
@@ -283,7 +282,7 @@ const categoryContent: Record<string, CategoryContent> = {
     title:
       "Women's health blood tests UK | hormone and fertility tests | YourHealth Checkup",
     metaDescription:
-      "Compare women's health blood tests from trusted UK providers. Check hormones, fertility, menopause markers & more. Discreet home testing with fast results.",
+      "Compare women's health blood tests from UK providers. Check hormones, fertility and menopause markers.",
     heroTitle: "Women's health tests",
     heroSubtitle:
       "Comprehensive testing designed for women's unique health needs at every life stage",
@@ -514,7 +513,7 @@ const categoryContent: Record<string, CategoryContent> = {
       {
         question: "Do fertility tests tell me if I can get pregnant?",
         answer:
-          "Fertility tests indicate your hormonal profile and ovarian reserve, but many factors affect conception. Normal results are encouraging but don't guarantee pregnancy; abnormal results don't mean you can't conceive. Results should be discussed with a fertility specialist.",
+          "Fertility tests indicate your hormonal profile and ovarian reserve, but many factors affect conception. Normal results are encouraging but don't guarantee pregnancy. Abnormal results don't mean you can't conceive. Results should be discussed with a fertility specialist.",
       },
       {
         question: "Should my partner also be tested?",
@@ -540,7 +539,7 @@ const categoryContent: Record<string, CategoryContent> = {
     title:
       "Heart health blood tests UK | Cholesterol & cardiac tests | YourHealth Checkup",
     metaDescription:
-      "Compare heart health blood tests from trusted UK providers. Check cholesterol, triglycerides, inflammation markers & cardiac risk.",
+      "Compare heart health blood tests from UK providers. Check cholesterol, triglycerides, inflammation markers & cardiac risk.",
     heroTitle: "Heart health tests",
     heroSubtitle:
       "Comprehensive cardiac screening to assess your cardiovascular risk and heart health",
@@ -801,7 +800,7 @@ const categoryContent: Record<string, CategoryContent> = {
     title:
       "Cancer marker blood tests UK | PSA, CEA & CA125 | YourHealth Checkup",
     metaDescription:
-      "Compare cancer screening blood tests from UK's trusted providers. Check PSA, CEA, CA125 & other tumour markers.",
+      "Compare cancer screening blood tests from UK providers. Check PSA, CEA, CA125 & other tumour markers.",
     heroTitle: "Cancer screening tests",
     heroSubtitle: "Compare blood tests that measure tumour markers",
     introduction:

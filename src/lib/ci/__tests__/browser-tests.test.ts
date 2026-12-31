@@ -82,14 +82,32 @@ describe("browser tests", () => {
   it("open only addresses the site has", () => {
     const missing = specs.flatMap(({ file, text }) =>
       // Quoted paths on a line of their own, in a list, or passed to goto.
-      [...text.matchAll(/(?<=[[(\s:])"(\/[a-z0-9/-]*)"(?=[\],);\s])/g)]
-        .map((match) => match[1]!.replace(/(.)\/$/, "$1"))
-        .filter((path) => path !== "/")
+      [
+        ...text.matchAll(
+          /(?<=[[(\s:])(?:"(\/[^"\s]*)"|`(\/[^`\s]*)`)(?=[\],);\s])/g,
+        ),
+      ]
+        // A gap filled at run time stands for one part of the address, and
+        // what follows "?" or "#" is not part of it.
+        .map((match) => (match[1] ?? match[2]!).replace(/\$\{[^}]*\}/g, "x"))
+        .map((path) => path.replace(/[?#].*$/, "").replace(/(.)\/$/, "$1"))
+        .filter((path) => path !== "/" && !path.startsWith("/x"))
         .filter((path) => !routes.some((route) => route.test(path)))
         .map((path) => `${file}: ${path}`),
     );
     expect(missing).toEqual([]);
     expect(existsSync("src/routes/index.tsx")).toBe(true);
+  });
+
+  it("none is switched off, and none runs alone", () => {
+    // A skip that names a screen is a choice. A bare one hides a stale test.
+    const OFF =
+      /\b(?:test|describe)\.(?:only|fixme|fail)\b|\b(?:test|describe)\.skip\(\s*(?:["'`)]|true\b)/;
+    for (const off of ['test.skip("x", f)', "test.skip()", "test.only("])
+      expect(OFF.test(off), off).toBe(true);
+    expect(
+      specs.filter(({ text }) => OFF.test(text)).map(({ file }) => file),
+    ).toEqual([]);
   });
 
   it("never let a call reach a function on the live project", () => {

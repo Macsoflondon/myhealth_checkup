@@ -11,7 +11,15 @@ import { expect, it } from "vitest";
  */
 const typed = (digits: string | undefined) =>
   Number((digits ?? "").replaceAll("_", ""));
-const asksTooMuch = (source: string) =>
+/** `const MANY = 5000;` in the same file, as .limit(MANY) reads it. */
+const withNumbers = (source: string) =>
+  source.replace(/\.limit\(\s*([A-Z][A-Z0-9_]*)\s*\)/g, (call, name) => {
+    const value = new RegExp(`\\bconst ${name}\\s*=\\s*([\\d_]+)\\s*;`).exec(
+      source,
+    )?.[1];
+    return value ? `.limit(${value})` : call;
+  });
+const asksTooMuch = (written: string, source = withNumbers(written)) =>
   [...source.matchAll(/\.limit\(\s*([\d_]+)\s*\)/g)].some(
     (match) => typed(match[1]) > 1_000,
   ) ||
@@ -32,6 +40,7 @@ const files = (dir: string): string[] =>
 it("guard recognises a limit over 1,000", () => {
   expect(asksTooMuch(".limit(5000)")).toBe(true);
   expect(asksTooMuch(".limit(20_000)")).toBe(true);
+  expect(asksTooMuch("const MANY = 5_000;\nq.limit(MANY)")).toBe(true);
   expect(asksTooMuch(".limit(1000)")).toBe(false);
   expect(asksTooMuch(".range(0, 4999)")).toBe(true);
   expect(asksTooMuch(".range(0, 999)")).toBe(false);

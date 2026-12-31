@@ -50,10 +50,10 @@ describe("provider articles the site shows", () => {
     expect(shown[0]).toMatchObject({ excerpt: "Tom & Jerry", image: "" });
   });
 
-  it("shows nothing when the read fails or finds nothing", async () => {
+  it("shows nothing when there is nothing, and fails when the read fails", async () => {
     expect(await readListedArticles(database([]), NOW)).toEqual([]);
-    expect(
-      await readListedArticles(database([post("a", 0)], 400), NOW),
-    ).toEqual([]);
+    await expect(
+      readListedArticles(database([post("a", 0)], 400), NOW),
+    ).rejects.toBeTruthy();
   });
 });

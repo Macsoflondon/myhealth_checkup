@@ -6,7 +6,9 @@ import { providerArticlesQuery } from "@/lib/blog/article-query";
 export const Route = createFileRoute("/blog/")({
   // Nothing is returned: the query cache already carries the articles in the HTML.
   loader: async ({ context }) => {
-    await context.queryClient.ensureQueryData(providerArticlesQuery);
+    // Does not throw: the page says so when the articles could not be read,
+    // and the router keeps such a render out of the page cache.
+    await context.queryClient.prefetchQuery(providerArticlesQuery);
   },
   head: () =>
     buildRouteHead({

@@ -23,9 +23,12 @@ const files = (directory: string): string[] =>
 
 /** A logProtectedCall whose status is anything but the word "allowed". */
 const logsRefusalsUnbounded = (source: string): boolean =>
-  [...source.matchAll(/\blogProtectedCall\(\{([\s\S]*?)\}\s*\)/g)].some(
-    ([, body = ""]) => !/status:\s*"allowed"/.test(body),
-  );
+  // A body handed over in a variable cannot be read, so it counts too.
+  [
+    ...source.matchAll(
+      /(?<!function )\blogProtectedCall\((?:\{([\s\S]*?)\}\s*\)|\s*\w)/g,
+    ),
+  ].some(([, body = ""]) => !/status:\s*"allowed"/.test(body));
 
 it("the guard sees a refusal logged for every call", () => {
   expect(
@@ -33,6 +36,7 @@ it("the guard sees a refusal logged for every call", () => {
       'await logProtectedCall({ functionName: "x", status: ok ? "allowed" : "denied" });',
     ),
   ).toBe(true);
+  expect(logsRefusalsUnbounded("await logProtectedCall(entry);")).toBe(true);
   expect(
     logsRefusalsUnbounded(
       'await logProtectedCall({ functionName: "x", status: "allowed", req });',

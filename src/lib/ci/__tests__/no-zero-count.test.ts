@@ -32,7 +32,7 @@ const ZERO_LABEL =
   /countLabel\(\s*[^,()]*(?:biomarker|marker|count)[^,()]*(?:\|\||\?\?)\s*0\s*,/i;
 /** A number written straight before the noun, with 0 as its fallback. */
 const ZERO_TEXT =
-  /\{\s*[^{}]*(?:biomarker_?count)[^{}]*(?:\|\||\?\?)\s*0\s*\}\s*(?:bio)?markers?\b/i;
+  /\{\s*[^{}]*(?:biomarker_?count|biomarkers(?:_list|List)?\??\.length)[^{}]*(?:\|\||\?\?)\s*0\s*\}\s*(?:bio)?markers?\b/i;
 
 describe("a missing biomarker count is never 0", () => {
   it.each(MISSING)("the shared formatters say nothing for %j", (row) => {
@@ -69,6 +69,9 @@ describe("a missing biomarker count is never 0", () => {
       ),
     ).toBe(true);
     expect(ZERO_TEXT.test("{test.biomarkerCount ?? 0} biomarkers")).toBe(true);
+    expect(ZERO_TEXT.test("{test.biomarkers?.length ?? 0} biomarkers")).toBe(
+      true,
+    );
     expect(ZERO_LABEL.test('countLabel(providers.length, "provider")')).toBe(
       false,
     );

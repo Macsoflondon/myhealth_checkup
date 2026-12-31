@@ -61,12 +61,13 @@ describe("files the host serves", () => {
       /^\/(?:og-image\.png|favicon\.png|icon-\d+\.png|placeholder\.svg)$/;
     const used = walk("src")
       .filter(
-        (file) => /\.tsx?$/.test(file) && !/\.test\.|__tests__/.test(file),
+        (file) =>
+          /\.(?:tsx?|css)$/.test(file) && !/\.test\.|__tests__/.test(file),
       )
       .flatMap((file) =>
         [
           ...readFileSync(file, "utf8").matchAll(
-            /["'`](\/[\w@./-]+\.(?:png|jpe?g|webp|avif|svg|gif|mp4|webm))["'`]/g,
+            /["'`(](\/[\w@./-]+\.(?:png|jpe?g|webp|avif|svg|gif|mp4|webm))["'`)]/g,
           ),
         ]
           .map((match) => match[1]!)
