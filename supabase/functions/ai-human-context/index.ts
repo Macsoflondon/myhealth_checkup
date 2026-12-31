@@ -179,7 +179,7 @@ Deno.serve(
                   // request takes 2 to 3 s. readFinderAnswer checks every pick and text.
                   thinking: "off",
                   maxTokens: 2_000,
-                  parse: readFinderAnswer(shortlist),
+                  parse: readFinderAnswer(shortlist, tests),
                 },
                 describe: ({ picks, dropped, replaced }) => ({
                   recommendations_count: picks.length,

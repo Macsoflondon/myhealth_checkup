@@ -735,7 +735,70 @@ export function namesOnlyListedMarkers(
   );
 }
 
-type NamedTest = Pick<CatalogueTest, "test_name" | "biomarkers_list">;
+type NamedTest = Pick<CatalogueTest, "test_name" | "biomarkers_list"> &
+  Partial<Pick<CatalogueTest, "provider_name">>;
+
+/**
+ * The listed providers, as a sentence can open with one. A name further into
+ * a sentence is caught by its capital letter.
+ */
+const PROVIDER =
+  /\b(?:Medichecks|Randox|Goodbody|Lola|London (?:Medical|Health)|Clinilabs|Medical Diagnosis|EDGE)\b/g;
+const CAPITALISED = /^[A-Z][a-z\u2019']+$/;
+
+/** Everyday words that some listing also gives as a marker's whole name. */
+const EVERYDAY = new Set(
+  (
+    "appearance bacteria casts colour concentration crystals morphology nodal orange organisms " +
+    "protein thyroid turkey vitality volume"
+  ).split(" "),
+);
+const singleWordMarkers = new WeakMap<object, ReadonlySet<string>>();
+
+/**
+ * Markers the catalogue lists under one plain word, such as "zonulin", that
+ * MARKERS does not hold. namesOnlyListedMarkers looks after the ones it does.
+ */
+function rarerMarkers(catalogue: readonly NamedTest[]): ReadonlySet<string> {
+  const held = singleWordMarkers.get(catalogue);
+  if (held) return held;
+  const words = new Set<string>();
+  for (const { biomarkers_list: list } of catalogue)
+    for (const item of Array.isArray(list) ? (list as unknown[]) : []) {
+      const word = typeof item === "string" ? normaliseText(item) : "";
+      if (
+        /^[a-z]{5,}$/.test(word) &&
+        !EVERYDAY.has(word) &&
+        !MARKER_IDS.some((id) => MARKERS[id].match.test(word))
+      )
+        words.add(singular(word));
+    }
+  singleWordMarkers.set(catalogue, words);
+  return words;
+}
+
+/** True when no provider is named but these tests' own. */
+export function namesNoOtherProvider(
+  text: string,
+  tests: readonly NamedTest[] = [],
+): boolean {
+  const own = tests
+    .map(({ test_name, provider_name }) => `${test_name} ${provider_name}`)
+    .join(" ")
+    .toLowerCase();
+  return (text.match(PROVIDER) ?? []).every((name) =>
+    own.includes(name.toLowerCase()),
+  );
+}
+
+/** The names of tests a text holds, normalised, with no "the" or "this". */
+export const testNamesIn = (text: string): string[] =>
+  (text.match(TEST_NAME) ?? [])
+    .map((name) =>
+      normaliseText(name).replace(/^(?:the|this|that|your|our|a|an|each) /, ""),
+    )
+    // "This Test" on its own is no name.
+    .filter((name) => name.includes(" "));
 
 /** "The Advanced Thyroid Blood Test": a run of capitalised words that ends as test names do. */
 const TEST_NAME =
@@ -747,28 +810,30 @@ const PLAIN_ABBREVIATIONS = new Set(["uk", "dna", "id"]);
 
 /**
  * True when a text names only what it was given: no test but these, and no
- * abbreviation that is in none of their names, lists or our own labels for
- * their markers. namesOnlyListedMarkers knows the common markers in full
- * words. This catches a made-up test and a rarer marker.
+ * abbreviation or proper name that is in none of their names, lists or our own
+ * labels for their markers. namesOnlyListedMarkers knows the common markers in
+ * full words. This catches a made-up test, another provider and a rarer
+ * marker: with the whole catalogue it also knows those in lower case.
  */
 export function namesOnlyGivenTests(
   text: string,
   tests: readonly NamedTest[],
   also: readonly MarkerId[] = [],
+  catalogue: readonly NamedTest[] = [],
 ): boolean {
+  if (!namesNoOtherProvider(text, tests)) return false;
   const names = tests.map(({ test_name }) => normaliseText(test_name));
-  const named = (text.match(TEST_NAME) ?? [])
-    .map((name) =>
-      normaliseText(name).replace(/^(?:the|this|that|your|our|a|an|each) /, ""),
+  if (
+    !testNamesIn(text).every((name) =>
+      names.some((given) => given.includes(name)),
     )
-    // "This Test" on its own is no name.
-    .filter((name) => name.includes(" "));
-  if (!named.every((name) => names.some((given) => given.includes(name))))
+  )
     return false;
   const known = new Set(
     normaliseText(
       [
         ...names,
+        ...tests.map(({ provider_name }) => provider_name ?? ""),
         ...tests.flatMap(({ biomarkers_list: list }) =>
           Array.isArray(list)
             ? list.filter((item): item is string => typeof item === "string")
@@ -778,8 +843,29 @@ export function namesOnlyGivenTests(
           markerLabel,
         ),
       ].join(" "),
-    ).split(" "),
+    )
+      .split(" ")
+      .flatMap((word) => [word, singular(word)]),
   );
+  const rarer = rarerMarkers(catalogue);
+  if (
+    normaliseText(text)
+      .split(" ")
+      .map(singular)
+      .some((word) => rarer.has(word) && !known.has(word))
+  )
+    return false;
+  // A capital letter inside a sentence is a name: a provider or a product.
+  const inside = text
+    .split(/[.!?:]\s+/)
+    .flatMap((sentence) => sentence.split(/\s+/).slice(1))
+    .map((word) => word.replace(/^\W+|\W+$/g, "").replace(/['\u2019]s$/, ""));
+  if (
+    inside.some(
+      (word) => CAPITALISED.test(word) && !known.has(normaliseText(word)),
+    )
+  )
+    return false;
   return (text.match(ABBREVIATION) ?? []).every((word) =>
     normaliseText(word)
       .split(" ")

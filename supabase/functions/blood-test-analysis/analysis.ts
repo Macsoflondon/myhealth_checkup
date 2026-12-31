@@ -15,6 +15,7 @@ import {
   MEDICAL_DISCLAIMER,
   usableText,
 } from "../_shared/health-text.ts";
+import { namesNoOtherProvider, testNamesIn } from "../_shared/test-match.ts";
 
 export const AGE_MIN = ADULT_AGE;
 export const AGE_MAX = 120;
@@ -218,6 +219,14 @@ function rangeNote(
     : " Read your result against the range on your own report.";
 }
 
+/** Checked words that name no provider and no test: the model was given none. */
+function markerText(value: unknown): string | null {
+  const text = usableText(value, { max: 500 });
+  return text && namesNoOtherProvider(text) && testNamesIn(text).length === 0
+    ? text
+    : null;
+}
+
 /**
  * The answer: the model's words where they pass the rules, ours otherwise.
  * `answer` is unchecked. A ref it was not given is ignored.
@@ -232,12 +241,10 @@ export function analysisResponse(
   if (isRecord(answer) && Array.isArray(answer["markers"]))
     for (const item of answer["markers"] as unknown[]) {
       if (!isRecord(item) || typeof item["ref"] !== "string") continue;
-      const text = usableText(item["explanation"], { max: 500 });
+      const text = markerText(item["explanation"]);
       if (text) words.set(item["ref"].trim(), text);
     }
-  const summary = isRecord(answer)
-    ? usableText(answer["summary"], { max: 500 })
-    : null;
+  const summary = isRecord(answer) ? markerText(answer["summary"]) : null;
   return {
     medicalDisclaimer: MEDICAL_DISCLAIMER,
     overallSummary: `${

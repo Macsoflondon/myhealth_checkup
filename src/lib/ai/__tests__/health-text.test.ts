@@ -226,6 +226,14 @@ describe("generated text", () => {
     ["It is the cheapest of the three.", "praise"],
     ["It costs forty nine pounds.", "figures"],
     ["Only 49.99 for the kit.", "figures"],
+    ["It costs forty nine quid.", "figures"],
+    ["Order it from shop.co.uk today.", "markup"],
+    ["Bupa sells a similar one.", "unlisted"],
+    ["Your results arrive in two days.", "turnaround"],
+    ["A tired person is usually anaemic.", "hint"],
+    ["It will find out why you feel tired.", "certainty"],
+    ["Your iron stores have probably run down.", "state"],
+    ["People like you often have low iron.", "state"],
   ])("refuses %j", (text, problem) => {
     expect(textProblems(text)).toContain(problem);
     expect(usableText(text, { min: 1, max: 400 })).toBeNull();
@@ -240,6 +248,7 @@ describe("generated text", () => {
     "It lists 40 markers, so it covers more than you asked for.",
     "You often feel cold, and this test measures the hormones your thyroid makes.",
     "This test fits because it measures both cholesterol types you asked about.",
+    "You want to find out why you feel tired, so this test looks at iron stores.",
   ])("allows %j", (text) => {
     expect(usableText(text, { max: 400 })).toBe(text);
   });

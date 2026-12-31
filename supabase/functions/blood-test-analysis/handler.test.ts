@@ -97,6 +97,8 @@ Deno.test(
       "Take an iron supplement every day.",
       "This confirms you have nothing to worry about.",
       "Costs £20 from Thriva.",
+      "Ferritin stores iron. Randox sells a home kit for it.",
+      "The Advanced Iron Blood Test measures ferritin.",
     ])
       await ask(
         {
