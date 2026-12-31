@@ -2,7 +2,6 @@ import { useState, useMemo } from "react";
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import QuizCTABanner from "@/components/sections/QuizCTABanner";
 import { useQuery } from "@tanstack/react-query";
-import { Helmet } from "react-helmet-async";
 import { supabase } from "@/integrations/supabase/client";
 import { priceHeadline } from "@/lib/collection-routes";
 import { priceRows } from "@/lib/viewPricing";
@@ -79,14 +78,6 @@ const MedichecksMensHealthPage = () => {
 
   return (
     <MainLayout>
-      <Helmet>
-        <title>Medichecks men's health tests | YourHealth Checkup</title>
-        <meta
-          name="description"
-          content="Support your wellbeing with our Men's Health blood test collection. Check testosterone, prostate health, fertility and more with home test kits or clinic appointments."
-        />
-      </Helmet>
-
       <div className="min-h-screen bg-background">
         <CollectionHeader
           title="Men's Health Checks and Blood Tests"

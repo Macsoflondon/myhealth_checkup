@@ -11,7 +11,8 @@ vi.mock("@/lib/server/shared-rate-limit", () => ({
   sharedRateLimit: () => Promise.resolve(world.limits.shift() ?? "allowed"),
 }));
 
-import { handleContactMessage, readContactInput } from "./contact.functions";
+import { handleContactMessage } from "./contact-handler.server";
+import { readContactInput } from "./contact.functions";
 import { deliverContactMessage } from "./contact.server";
 import {
   CONTACT_LIMITED,

@@ -1,8 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { buildRouteHead } from "@/lib/seo/route-head";
-import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
-
-const PrivacyPolicyPage = lazy(() => import("@/pages/PrivacyPolicyPage"));
+import PrivacyPolicyPage from "@/pages/PrivacyPolicyPage";
 
 export const Route = createFileRoute("/privacy-policy")({
   head: () =>

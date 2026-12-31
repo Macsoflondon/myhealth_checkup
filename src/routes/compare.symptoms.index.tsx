@@ -1,8 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { buildRouteHead, DEFAULT_SHARE_IMAGE_URL } from "@/lib/seo/route-head";
-import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
-
-const CompareBySymptomPage = lazy(() => import("@/pages/CompareBySymptomPage"));
+import CompareBySymptomPage from "@/pages/CompareBySymptomPage";
 
 export const Route = createFileRoute("/compare/symptoms/")({
   head: () =>

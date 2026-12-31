@@ -1,8 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { buildRouteHead } from "@/lib/seo/route-head";
-import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
-
-const AccessibilityPage = lazy(() => import("@/pages/AccessibilityPage"));
+import AccessibilityPage from "@/pages/AccessibilityPage";
 
 export const Route = createFileRoute("/accessibility")({
   head: () =>

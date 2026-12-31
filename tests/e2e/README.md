@@ -14,7 +14,10 @@ bunx playwright test
 - Put a new spec in this folder. `src/lib/ci/__tests__/browser-tests.test.ts`
   fails for a spec anywhere else, and for one that names a test id or an address
   the site no longer has.
-- Answer every edge function a test calls with `page.route`, so no test spends
-  AI credits or writes to the live project.
+- Take `test` and `expect` from `./helpers/test`. It answers every edge function
+  with "not available", so no test spends AI credits or writes to the live
+  project, and gives a grey pixel for each picture on Lovable's asset host.
+- When a test needs a function's answer, give it with `page.route` and end the
+  pattern with `*`: the site adds the region to the address.
 - The hero video is not in this repository and Playwright's Chromium cannot
   decode MP4. `helpers/fake-video.ts` gives the video a clock instead.

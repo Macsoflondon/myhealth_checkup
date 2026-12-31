@@ -1,10 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { buildRouteHead } from "@/lib/seo/route-head";
-import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
-
-const AssistedTestFinderPage = lazy(
-  () => import("@/pages/AssistedTestFinderPage"),
-);
+import AssistedTestFinderPage from "@/pages/AssistedTestFinderPage";
 
 export const Route = createFileRoute("/find-test/")({
   head: () =>

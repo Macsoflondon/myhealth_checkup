@@ -1,8 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { buildRouteHead } from "@/lib/seo/route-head";
-import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
-
-const TrustedProvidersPage = lazy(() => import("@/pages/TrustedProvidersPage"));
+import TrustedProvidersPage from "@/pages/TrustedProvidersPage";
 
 export const Route = createFileRoute("/trusted-providers")({
   head: () =>

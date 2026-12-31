@@ -159,7 +159,7 @@ const ContactPage = () => {
                                   <Input
                                     placeholder="Enter your first name"
                                     maxLength={100}
-                                    className="placeholder:text-[#22c0d4]"
+                                    className="placeholder:text-brand-turquoise-text"
                                     {...field}
                                   />
                                 </FormControl>
@@ -177,7 +177,7 @@ const ContactPage = () => {
                                   <Input
                                     placeholder="Enter your last name"
                                     maxLength={100}
-                                    className="placeholder:text-[#22c0d4]"
+                                    className="placeholder:text-brand-turquoise-text"
                                     {...field}
                                   />
                                 </FormControl>
@@ -197,7 +197,7 @@ const ContactPage = () => {
                                   type="email"
                                   placeholder="Enter your email"
                                   maxLength={255}
-                                  className="placeholder:text-[#22c0d4]"
+                                  className="placeholder:text-brand-turquoise-text"
                                   {...field}
                                 />
                               </FormControl>
@@ -216,7 +216,7 @@ const ContactPage = () => {
                                   type="tel"
                                   placeholder="Enter your phone number"
                                   maxLength={20}
-                                  className="placeholder:text-[#22c0d4]"
+                                  className="placeholder:text-brand-turquoise-text"
                                   {...field}
                                 />
                               </FormControl>
@@ -234,7 +234,7 @@ const ContactPage = () => {
                                 <Input
                                   placeholder="What's this about?"
                                   maxLength={200}
-                                  className="placeholder:text-[#22c0d4]"
+                                  className="placeholder:text-brand-turquoise-text"
                                   {...field}
                                 />
                               </FormControl>
@@ -251,7 +251,7 @@ const ContactPage = () => {
                               <FormControl>
                                 <Textarea
                                   placeholder="Tell us how we can help you..."
-                                  className="min-h-[120px] text-base bg-white placeholder:text-[#22c0d4]"
+                                  className="min-h-[120px] text-base bg-white placeholder:text-brand-turquoise-text"
                                   maxLength={2000}
                                   {...field}
                                 />
@@ -396,11 +396,9 @@ const ContactPage = () => {
                   <CardTitle>Emergency medical situations</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <div className="border border-destructive/30 rounded-lg p-4 bg-destructive">
-                    <p className="font-medium mb-2 text-destructive-foreground">
-                      Important Notice
-                    </p>
-                    <p className="text-sm text-destructive-foreground">
+                  <div className="rounded-lg bg-error p-4 text-error-foreground">
+                    <p className="font-medium mb-2">Important Notice</p>
+                    <p className="text-sm">
                       If you have a medical emergency, please call 999 or visit
                       your nearest A&E department immediately. Our service is
                       not suitable for urgent medical situations.

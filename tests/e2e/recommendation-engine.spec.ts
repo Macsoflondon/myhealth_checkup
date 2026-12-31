@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./helpers/test";
 
 /**
  * The AI wellness recommendations on /recommendations, for a signed-out
@@ -18,7 +18,7 @@ const WISH = "More energy for early morning runs";
 
 async function answerFunction(page: Page, status: number, body: unknown) {
   const sent: Record<string, unknown>[] = [];
-  await page.route("**/functions/v1/ai-human-context", async (route) => {
+  await page.route("**/functions/v1/ai-human-context*", async (route) => {
     if (route.request().method() === "POST")
       sent.push(route.request().postDataJSON() as Record<string, unknown>);
     await route.fulfill({

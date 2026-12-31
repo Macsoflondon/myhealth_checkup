@@ -14,9 +14,7 @@
  *
  * Run with:  bunx playwright test tests/e2e/accredited-providers-bar.spec.ts
  */
-import { test, expect } from "@playwright/test";
-
-const BASE_URL = process.env.E2E_BASE_URL ?? "http://localhost:8080";
+import { test, expect } from "./helpers/test";
 
 const VIEWPORTS = [
   { name: "iPhone SE (320)", width: 320, height: 568 },
@@ -35,13 +33,10 @@ const COUNTED =
 
 for (const vp of VIEWPORTS) {
   test(`AccreditedProvidersBar @ ${vp.name}: counted lines only, no overflow`, async ({
-    browser,
+    page,
   }) => {
-    const ctx = await browser.newContext({
-      viewport: { width: vp.width, height: vp.height },
-    });
-    const page = await ctx.newPage();
-    await page.goto(BASE_URL + "/");
+    await page.setViewportSize({ width: vp.width, height: vp.height });
+    await page.goto("/");
     await page.waitForSelector(ROW, { timeout: 10_000 });
 
     // 1. The row holds its lines.
@@ -73,7 +68,5 @@ for (const vp of VIEWPORTS) {
       bodyOverflow.scrollW,
       `${vp.name}: page has horizontal scroll`,
     ).toBeLessThanOrEqual(bodyOverflow.clientW + 1);
-
-    await ctx.close();
   });
 }

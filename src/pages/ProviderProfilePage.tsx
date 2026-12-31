@@ -1,6 +1,5 @@
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import { useParams, Link } from "@/lib/router-compat";
-import { Helmet } from "react-helmet-async";
 import { useQuery } from "@tanstack/react-query";
 import MainLayout from "@/layouts/MainLayout";
 import PageHeading from "@/components/ui/page-heading";
@@ -15,12 +14,6 @@ import {
 import { getBranding } from "@/data/providerBranding";
 import QuizCTABanner from "@/components/sections/QuizCTABanner";
 import { ProviderRatingBadge } from "@/components/providers/ProviderRatingBadge";
-import { useProviderRatings } from "@/hooks/queries/useProviderRatings";
-import {
-  providerPageDescription,
-  providerPageTitle,
-} from "@/lib/seo/provider-page-description";
-import { withBrand } from "@/lib/seo/route-head";
 import { ProviderTestsGrid } from "@/components/providers/ProviderTestsGrid";
 import { getProviderDetails, normalizeProviderId } from "@/constants/providers";
 import { getProviderContact } from "@/constants/providerContacts";
@@ -41,7 +34,6 @@ import {
  */
 const ProviderProfilePage = () => {
   const { providerId } = useParams();
-  const { getRating } = useProviderRatings();
 
   const canonicalProviderId = normalizeProviderId(providerId ?? "");
   const provider = getProviderDetails(canonicalProviderId);
@@ -73,42 +65,15 @@ const ProviderProfilePage = () => {
   const contact = getProviderContact(provider.id);
   const listing = providerListingLines(listingFacts);
 
-  const providerRatingData = getRating(provider.id) ?? getRating(provider.name);
   const websiteUrl = provider.website
     ? buildProviderWebsiteUrl(provider.website, provider.id)
     : null;
-  const title = withBrand(providerPageTitle(provider.name));
-  const description = providerPageDescription(
-    provider.name,
-    providerRatingData,
-  );
   const iconColour = brand
     ? { color: brand.primary }
     : { color: "hsl(var(--primary))" };
 
   return (
     <MainLayout>
-      <Helmet>
-        <title>{title}</title>
-        <meta name="description" content={description} />
-        <link
-          rel="canonical"
-          href={`https://myhealthcheckup.co.uk/provider/${provider.id}`}
-        />
-        <meta property="og:type" content="website" />
-        <meta property="og:site_name" content="YourHealth Checkup" />
-        <meta property="og:title" content={title} />
-        <meta
-          property="og:description"
-          content={providerPageDescription(provider.name, null)}
-        />
-        <meta
-          property="og:url"
-          content={`https://myhealthcheckup.co.uk/provider/${provider.id}`}
-        />
-        <meta property="og:locale" content="en_GB" />
-      </Helmet>
-
       <main className="container mx-auto px-4 py-4 md:py-8">
         {/* Hero Section — branded gradient when available */}
         <div

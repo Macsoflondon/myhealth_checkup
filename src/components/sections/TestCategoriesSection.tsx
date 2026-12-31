@@ -82,7 +82,7 @@ const TestCategoriesSection = () => {
             <Link
               key={cat.title}
               to={cat.link}
-              className="group relative flex flex-col justify-end min-h-[285px] sm:min-h-[352px] lg:min-h-[390px] rounded-2xl overflow-hidden"
+              className="group relative flex flex-col justify-end bg-brand-navy min-h-[285px] sm:min-h-[352px] lg:min-h-[390px] rounded-2xl overflow-hidden"
             >
               {/* Background image */}
               <img

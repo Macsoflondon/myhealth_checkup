@@ -1,4 +1,3 @@
-import { Helmet } from "react-helmet-async";
 import { useNavigate } from "@/lib/router-compat";
 import MainLayout from "@/layouts/MainLayout";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
@@ -17,10 +16,6 @@ const ComparisonResultsPage = () => {
 
   return (
     <ErrorBoundary>
-      <Helmet>
-        <meta name="robots" content="noindex,follow" />
-      </Helmet>
-
       <MainLayout mainClassName="flex-1 bg-[#f5f8fc]">
         <section className="py-12 sm:py-16 md:py-20">
           <div className="container mx-auto px-4 sm:px-6 lg:px-12">

@@ -1,7 +1,5 @@
-import { withBrand } from "@/lib/seo/route-head";
 import React from "react";
 import { Link } from "@/lib/router-compat";
-import { Helmet } from "react-helmet-async";
 import { AlertCircle, Inbox, RotateCw } from "lucide-react";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
@@ -18,9 +16,6 @@ interface Benefit {
 }
 
 interface ShellProps {
-  seoTitle: string;
-  seoDescription: string;
-  canonicalUrl: string;
   pillLabel: string;
   /** Descriptive intro shown beneath the category heading, as on the loaded page. */
   subtitle?: string;
@@ -30,9 +25,6 @@ interface ShellProps {
 }
 
 export const CategoryStatusShell: React.FC<ShellProps> = ({
-  seoTitle,
-  seoDescription,
-  canonicalUrl,
   pillLabel,
   subtitle,
   benefits,
@@ -40,11 +32,6 @@ export const CategoryStatusShell: React.FC<ShellProps> = ({
   children,
 }) => (
   <>
-    <Helmet>
-      <title>{withBrand(seoTitle)}</title>
-      <meta name="description" content={seoDescription} />
-      <link rel="canonical" href={canonicalUrl} />
-    </Helmet>
     <div className="min-h-screen flex flex-col">
       <Header />
       <main className="flex-1">

@@ -55,9 +55,6 @@ const TestCategoriesPage = () => {
   if (isLoading || (isFetching && !tests)) {
     return (
       <CategoryStatusShell
-        seoTitle={SEO.title}
-        seoDescription={SEO.description}
-        canonicalUrl={SEO.canonical}
         pillLabel={PILL_LABEL}
         subtitle={SUBTITLE}
         benefits={BENEFITS_TUPLE}
@@ -71,9 +68,6 @@ const TestCategoriesPage = () => {
   if (error) {
     return (
       <CategoryStatusShell
-        seoTitle={SEO.title}
-        seoDescription={SEO.description}
-        canonicalUrl={SEO.canonical}
         pillLabel={PILL_LABEL}
         subtitle={SUBTITLE}
         benefits={BENEFITS_TUPLE}
@@ -90,9 +84,6 @@ const TestCategoriesPage = () => {
   if (!tests || tests.length === 0) {
     return (
       <CategoryStatusShell
-        seoTitle={SEO.title}
-        seoDescription={SEO.description}
-        canonicalUrl={SEO.canonical}
         pillLabel={PILL_LABEL}
         subtitle={SUBTITLE}
         benefits={BENEFITS_TUPLE}
@@ -107,8 +98,8 @@ const TestCategoriesPage = () => {
     <CategoryPageLayout
       seoTitle={SEO.title}
       seoDescription={SEO.description}
-      seoKeywords={SEO.keywords}
       canonicalUrl={SEO.canonical}
+      seoKeywords={SEO.keywords}
       headline="Browse tests by category"
       subtitle={SUBTITLE}
       tests={tests}

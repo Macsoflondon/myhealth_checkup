@@ -4,11 +4,7 @@ import {
   CatalogueRouteNotFound,
 } from "@/components/common/catalogue-route-status";
 import { buildRouteHead } from "@/lib/seo/route-head";
-import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
-
-const BiomarkerDatabasePage = lazy(
-  () => import("@/pages/BiomarkerDatabasePage"),
-);
+import BiomarkerDatabasePage from "@/pages/BiomarkerDatabasePage";
 
 const optionalString = (v: unknown): string | undefined =>
   typeof v === "string" && v.trim() ? v.trim().slice(0, 120) : undefined;

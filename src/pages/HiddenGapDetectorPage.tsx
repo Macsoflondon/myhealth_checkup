@@ -7,42 +7,11 @@ const HiddenGapDetectorPage = () => {
   return (
     <>
       <Helmet>
-        <title>Hidden gap detector | YourHealth Checkup</title>
-        <meta
-          name="description"
-          content="See which free checks the NHS offers at your age, which areas a usual health check often leaves out, and which UK private tests cover them."
-        />
+        {/* The route's head() owns the title, description, canonical address
+            and share tags, so the server's HTML carries them once. */}
         <meta
           name="keywords"
           content="preventive health screening, health gap detector, missing health tests, NHS screening guidelines, UK health checks, preventive healthcare"
-        />
-        <link
-          rel="canonical"
-          href="https://myhealthcheckup.co.uk/hidden-gap-detector"
-        />
-
-        <meta
-          property="og:title"
-          content="Hidden gap detector | YourHealth Checkup"
-        />
-        <meta
-          property="og:description"
-          content="See which free checks the NHS offers at your age, and which areas a usual health check often leaves out."
-        />
-        <meta property="og:type" content="website" />
-        <meta
-          property="og:url"
-          content="https://myhealthcheckup.co.uk/hidden-gap-detector"
-        />
-
-        <meta name="twitter:card" content="summary_large_image" />
-        <meta
-          name="twitter:title"
-          content="Hidden gap detector | YourHealth Checkup"
-        />
-        <meta
-          name="twitter:description"
-          content="See which free checks the NHS offers at your age, and which areas a usual health check often leaves out."
         />
 
         <script type="application/ld+json">

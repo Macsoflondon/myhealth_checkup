@@ -381,7 +381,9 @@ const BiomarkersSection = ({
                 return (
                   <div key={index} className={chipClass}>
                     <CheckCircle2 className="h-4 w-4 text-primary shrink-0" />
-                    <span className="text-sm truncate">{chip.label}</span>
+                    <span className="min-w-0 break-words text-sm">
+                      {chip.label}
+                    </span>
                   </div>
                 );
               }
@@ -394,7 +396,9 @@ const BiomarkersSection = ({
                       className={`${chipClass} hover:border-primary`}
                     >
                       <CheckCircle2 className="h-4 w-4 text-primary shrink-0" />
-                      <span className="text-sm truncate">{chip.label}</span>
+                      <span className="min-w-0 break-words text-sm">
+                        {chip.label}
+                      </span>
                       <Info className="h-3 w-3 text-muted-foreground shrink-0 ml-auto" />
                     </a>
                   </TooltipTrigger>
@@ -752,7 +756,7 @@ export default function ProviderTestDetailTemplate({
     <>
       <Header />
 
-      <div className="min-h-screen bg-white py-12">
+      <main className="min-h-screen bg-white py-12">
         <div className="container mx-auto px-4 max-w-5xl">
           {/* Provider Badge */}
           <div className="mb-6">
@@ -763,7 +767,7 @@ export default function ProviderTestDetailTemplate({
               alt={providerConfig.name}
               loading="lazy"
               decoding="async"
-              className="h-12 mb-4"
+              className="mb-4 h-12 w-auto max-w-[160px] object-contain"
               onError={(event) => {
                 const fallback = getProviderLogo(providerConfig.id);
                 if (event.currentTarget.src !== fallback)
@@ -960,7 +964,7 @@ export default function ProviderTestDetailTemplate({
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="text-center py-2">
-                    <span className="text-3xl font-bold text-primary">
+                    <span className="text-3xl font-bold text-brand-turquoise-text">
                       {headline.text}
                     </span>
                     {headline.amount !== null && (
@@ -998,12 +1002,12 @@ export default function ProviderTestDetailTemplate({
                   </div>
                   <Separator />
 
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-3">
                     <span className="text-sm text-muted-foreground">
                       Turnaround Time
                     </span>
                     <div className="flex items-center">
-                      <Clock className="h-4 w-4 mr-2 text-primary" />
+                      <Clock className="mr-2 h-4 w-4 shrink-0 text-primary" />
                       <span className="font-semibold">
                         {resolveTurnaround(test)}
                       </span>
@@ -1139,7 +1143,7 @@ export default function ProviderTestDetailTemplate({
             </CardContent>
           </Card>
         </div>
-      </div>
+      </main>
 
       {relatedTestLinks.length > 0 && (
         <nav

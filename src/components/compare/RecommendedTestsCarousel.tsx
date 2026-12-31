@@ -116,7 +116,12 @@ export const RecommendedTestsCarousel: React.FC<
             const accentColor = brandColor || catColor;
 
             return (
-              <CarouselItem key={test.id} className="pl-4 basis-auto">
+              <CarouselItem
+                key={test.id}
+                // A set width: with "auto" the size of the provider's picture
+                // set it, and on a phone the price was off the screen.
+                className="basis-[85%] pl-4 sm:basis-1/2 lg:basis-1/3"
+              >
                 <UnifiedTestCard
                   category={test.category || category || null}
                   categoryColor={accentColor}

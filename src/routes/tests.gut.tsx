@@ -8,9 +8,7 @@ import {
   CatalogueRouteNotFound,
 } from "@/components/common/catalogue-route-status";
 import { buildCollectionHead } from "@/lib/seo/route-head";
-import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
-
-const GutHealthPage = lazy(() => import("@/pages/GutHealthPage"));
+import GutHealthPage from "@/pages/GutHealthPage";
 
 export const Route = createFileRoute("/tests/gut")({
   loaderDeps: ({ search }) => ({ subcategory: listingSubcategory(search) }),

@@ -1,10 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { buildRouteHead } from "@/lib/seo/route-head";
-import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
-
-const NewsletterConfirmPage = lazy(
-  () => import("@/pages/NewsletterConfirmPage"),
-);
+import NewsletterConfirmPage from "@/pages/NewsletterConfirmPage";
 
 // Reached only from the link in a confirmation email. The token rides after
 // "#" and never reaches the server, so every visitor gets the same page. Not

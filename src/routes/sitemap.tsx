@@ -1,8 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { buildRouteHead } from "@/lib/seo/route-head";
-import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
-
-const SitemapPage = lazy(() => import("@/pages/SitemapPage"));
+import SitemapPage from "@/pages/SitemapPage";
 
 export const Route = createFileRoute("/sitemap")({
   head: () =>

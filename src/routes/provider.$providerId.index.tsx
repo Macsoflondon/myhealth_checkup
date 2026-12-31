@@ -1,14 +1,12 @@
 import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { CatalogueRouteNotFound } from "@/components/common/catalogue-route-status";
-import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
+import ProviderProfilePage from "@/pages/ProviderProfilePage";
 import {
   getProviderName,
   normalizeProviderId,
   PROVIDER_NAMES,
 } from "@/constants/providers";
 import { buildProviderHead, notFoundHead } from "@/lib/seo/route-head";
-
-const ProviderProfilePage = lazy(() => import("@/pages/ProviderProfilePage"));
 
 export const Route = createFileRoute("/provider/$providerId/")({
   beforeLoad: ({ params }) => {

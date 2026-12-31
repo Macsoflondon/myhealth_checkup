@@ -84,7 +84,8 @@ const CardTitle = React.forwardRef<
   <h3
     ref={ref}
     className={cn(
-      "text-lg font-semibold leading-none tracking-tight",
+      // An icon beside a long title keeps its size.
+      "text-lg font-semibold leading-none tracking-tight [&>svg]:shrink-0",
       className,
     )}
     {...props}

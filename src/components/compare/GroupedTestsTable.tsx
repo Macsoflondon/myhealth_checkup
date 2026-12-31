@@ -399,7 +399,7 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
 
                       <TableCell>
                         <div className="flex items-center gap-2">
-                          <span className="font-bold text-green-600 dark:text-green-400">
+                          <span className="font-bold text-green-700 dark:text-green-400">
                             {group.allSoldOut
                               ? SOLD_OUT_LABEL
                               : group.lowestPrice == null

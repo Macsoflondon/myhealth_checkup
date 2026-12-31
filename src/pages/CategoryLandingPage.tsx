@@ -1,4 +1,3 @@
-import { withBrand } from "@/lib/seo/route-head";
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import React, { useMemo } from "react";
 import { labelMidSentence, withoutTestsSuffix } from "@/lib/display-label";
@@ -121,33 +120,9 @@ const CategoryLandingPage: React.FC = () => {
     <ErrorBoundary>
       <div className="min-h-screen flex flex-col bg-background">
         <Helmet>
-          <title>{withBrand(content.title)}</title>
-          <meta name="description" content={content.metaDescription} />
+          {/* The route's head() owns the title, description, canonical address
+            and share tags, so the server's HTML carries them once. */}
           <meta name="keywords" content={content.keywords.join(", ")} />
-          <link rel="canonical" href={canonicalUrl} />
-          <meta name="robots" content="index, follow" />
-
-          {/* Open Graph */}
-          <meta property="og:type" content="website" />
-          <meta property="og:site_name" content="YourHealth Checkup" />
-          <meta property="og:title" content={content.title} />
-          <meta property="og:description" content={content.metaDescription} />
-          <meta property="og:url" content={canonicalUrl} />
-          <meta
-            property="og:image"
-            content="https://myhealthcheckup.co.uk/og-image.png"
-          />
-          <meta property="og:locale" content="en_GB" />
-
-          {/* Twitter Card */}
-          <meta name="twitter:card" content="summary_large_image" />
-          <meta name="twitter:site" content="@myhealthcheckup" />
-          <meta name="twitter:title" content={content.title} />
-          <meta name="twitter:description" content={content.metaDescription} />
-          <meta
-            name="twitter:image"
-            content="https://myhealthcheckup.co.uk/og-image.png"
-          />
 
           {/* JSON-LD Structured Data */}
           <script type="application/ld+json">
@@ -363,11 +338,11 @@ const CategoryLandingPage: React.FC = () => {
             </section>
 
             {/* CTA Section */}
-            <section className="bg-gradient-to-r from-primary to-primary/80 rounded-2xl p-8 text-center text-white">
+            <section className="bg-gradient-to-r from-primary to-primary/80 rounded-2xl p-8 text-center text-brand-navy">
               <h2 className="text-2xl font-bold mb-4">
                 Compare {content.name.toLowerCase()}
               </h2>
-              <p className="text-white/90 mb-6 max-w-2xl mx-auto">
+              <p className="mb-6 max-w-2xl mx-auto">
                 Each test shows its price with collection fees, its sample
                 options and its result time.
               </p>
@@ -388,7 +363,7 @@ const CategoryLandingPage: React.FC = () => {
                 <Button
                   size="lg"
                   variant="outline"
-                  className="w-full sm:w-auto bg-white/10 border-white/30 text-white hover:bg-white/20 whitespace-nowrap"
+                  className="w-full sm:w-auto border-brand-navy bg-white text-brand-navy hover:bg-white/90 whitespace-nowrap"
                   asChild
                 >
                   <Link to="/how-it-works">How it works</Link>

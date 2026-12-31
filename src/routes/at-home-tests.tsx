@@ -12,9 +12,7 @@ import {
   buildSubcategoryHead,
   validateSubcategorySearch,
 } from "@/lib/seo/subcategory-head";
-import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
-
-const AtHomeTestsPage = lazy(() => import("@/pages/AtHomeTestsPage"));
+import AtHomeTestsPage from "@/pages/AtHomeTestsPage";
 
 export const Route = createFileRoute("/at-home-tests")({
   loaderDeps: ({ search }) => ({ subcategory: listingSubcategory(search) }),
