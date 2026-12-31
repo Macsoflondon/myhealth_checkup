@@ -58,3 +58,14 @@ it("no function or server file calls the email service itself, apart from the li
     [],
   );
 });
+
+it("every email carries the platform's name from the one shared constant", () => {
+  const typed = [...files("src"), ...files("supabase/functions")].flatMap(
+    (path) =>
+      [...readFileSync(path, "utf8").matchAll(/fromName: ([^,}\n]+)/g)]
+        .map((match) => match[1]!.trim())
+        .filter((name) => !/^(string;|(BRAND|ALERT)_SENDER_NAME)$/.test(name))
+        .map((name) => `${path}: ${name}`),
+  );
+  expect(typed).toEqual([]);
+});
