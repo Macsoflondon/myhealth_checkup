@@ -160,7 +160,7 @@ const StayInformedSection = () => {
           <SectionHeading title="Stay informed" />
           <p className="text-white/90 text-xs sm:text-sm leading-relaxed mb-4">
             New tests, new providers, straight to your inbox. Provider updates
-            and platform improvements — when they matter.
+            and platform improvements, when they matter.
           </p>
           {submitted ? (
             // Nobody is subscribed yet: the link in the email does that.

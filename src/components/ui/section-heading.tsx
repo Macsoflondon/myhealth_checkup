@@ -37,7 +37,7 @@ const SectionHeading = ({
           titleClassName,
         )}
       >
-        <span>{title}</span>
+        <span>{title}</span>{" "}
         <span className={cn(gradientClassName)}>{gradientText}</span>
       </h2>
     </div>
