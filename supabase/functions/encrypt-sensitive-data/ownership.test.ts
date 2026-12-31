@@ -147,3 +147,36 @@ Deno.test("encrypting needs no ownership read", async () => {
   assertEquals(status, 200);
   assertEquals(profileSelects, []);
 });
+
+Deno.test("nobody is served without a signed-in account", async () => {
+  for (const headers of [{}, { Authorization: "Bearer not-a-token" }] as Record<
+    string,
+    string
+  >[]) {
+    let reads = 0;
+    await withFakeSupabase(
+      {},
+      async () => {
+        for (const action of ["encrypt", "decrypt"]) {
+          const response = await handler(
+            new Request("https://test.local/encrypt-sensitive-data", {
+              method: "POST",
+              headers,
+              body: JSON.stringify({ action, data: "07700 900123" }),
+            }),
+          );
+          assertEquals(response.status, 401);
+          assertEquals((await response.json()).data, undefined);
+        }
+      },
+      {},
+      (url) => {
+        if (url.pathname.startsWith("/auth/v1/user"))
+          return Response.json({ msg: "invalid JWT" }, { status: 401 });
+        if (url.pathname.endsWith("/user_profiles")) reads++;
+        return null;
+      },
+    );
+    assertEquals(reads, 0);
+  }
+});
