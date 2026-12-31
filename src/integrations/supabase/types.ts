@@ -8661,13 +8661,16 @@ export type Database = {
           biomarker_abbreviation: string | null
           biomarker_category: string | null
           biomarker_count: number | null
+          biomarker_count_qualifier: string | null
           biomarker_id: string | null
           biomarker_name: string | null
           clinic_visit_available: boolean | null
+          food_count: number | null
           home_kit_available: boolean | null
           in_stock: boolean | null
           is_addon: boolean | null
           last_checked_at: string | null
+          measurement_type: string | null
           price_check_stale: boolean | null
           price_gbp: number | null
           provider_id: string | null
@@ -8741,6 +8744,7 @@ export type Database = {
       api_v1_tests: {
         Row: {
           biomarker_count: number | null
+          biomarker_count_qualifier: string | null
           biomarkers: Json | null
           category: string | null
           clinic_phlebotomy_cost_gbp: number | null
@@ -8750,6 +8754,7 @@ export type Database = {
           collection_fee_gbp: number | null
           collection_fee_type: string | null
           collection_method: string | null
+          food_count: number | null
           gender_specific: string | null
           home_kit_available: boolean | null
           home_phlebotomy_cost_gbp: number | null
@@ -8758,6 +8763,7 @@ export type Database = {
           is_addon: boolean | null
           last_checked_at: string | null
           location_options: Json | null
+          measurement_type: string | null
           price_check_stale: boolean | null
           price_gbp: number | null
           provider_id: string | null

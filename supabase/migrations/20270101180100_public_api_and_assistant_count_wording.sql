@@ -1,0 +1,130 @@
+-- The public API and the assistant tools say how a provider words its count.
+--
+-- Since 20261231195000 a test holds the word its provider puts before a count
+-- ("up to", "over", "at least"), what the count counts (measurement_type) and a
+-- number of foods (food_count). The site's cards use them. The public API and
+-- find_tests_by_biomarker gave the bare number, so "up to 150" read as 150.
+--
+--   api_v1_tests, api_v1_biomarker_offers: three new columns, last.
+--     The text is 20270101160100 with these columns and no other change.
+--   mcp_find_tests_by_biomarker(): the same three beside each test.
+--     The text is 20261001090000, which is what live runs on 31/12/2026, with
+--     these columns and no other change.
+--
+-- Changes no data and no existing column or field. create or replace keeps the
+-- access of all three. public-api asks for the columns, so this runs first.
+--
+-- To undo: put public-api back first, then run the function's text from
+-- 20261001090000 again. The columns can stay: a view cannot lose one without
+-- being dropped, and an extra column harms no reader.
+
+create or replace view public.api_v1_tests
+with (security_invoker = on) as
+select
+  pt.id,
+  pt.provider_id,
+  coalesce(pm.provider_name, initcap(replace(pt.provider_id, '-', ' '))) as provider_name,
+  pt.test_name,
+  nullif(lower(pt.canonical_category), '') as category,
+  coalesce(pt.is_addon, false) as is_addon,
+  pt.price as price_gbp,
+  coalesce(u.total_expected_cost, pt.price) as total_expected_cost_gbp,
+  coalesce(u.collection_fee_type in ('fixed', 'from'), false) as total_includes_collection_fee,
+  pt.collection_method,
+  u.collection_fee_type,
+  u.collection_fee_amount as collection_fee_gbp,
+  pt.home_phlebotomy_cost as home_phlebotomy_cost_gbp,
+  pt.clinic_phlebotomy_cost as clinic_phlebotomy_cost_gbp,
+  u.clinical_review_type,
+  u.clinical_review_fee as clinical_review_fee_gbp,
+  pt.sample_type,
+  coalesce(pt.home_kit_available, false) as home_kit_available,
+  coalesce(pt.clinic_visit_available, false) as clinic_visit_available,
+  to_jsonb(array_remove(array[
+    case when pt.home_kit_available then 'home_kit' end,
+    case when pt.clinic_visit_available then 'clinic_visit' end
+  ], null)) as location_options,
+  pt.turnaround_days,
+  pt.turnaround_days_text as turnaround_text,
+  pt.biomarker_count,
+  case when jsonb_typeof(pt.biomarkers_list) = 'array' then pt.biomarkers_list else '[]'::jsonb end as biomarkers,
+  pt.gender_specific,
+  pt.url as provider_url,
+  coalesce(pt.url_verified, false) as provider_url_verified,
+  coalesce(pt.last_validated_at, pt.scraped_at) as last_checked_at,
+  coalesce(pt.last_validated_at, pt.scraped_at) < now() - interval '7 days' as price_check_stale,
+  u.in_stock,
+  pt.biomarker_count_qualifier,
+  pt.measurement_type,
+  pt.food_count
+from public.provider_tests pt
+left join public.unified_provider_tests u on u.id = pt.id
+left join public.provider_metadata pm on pm.slug = pt.provider_id
+where pt.is_active = true
+  and pt.price > 0
+  and pt.test_name !~* '(\[collection method\]|^collection method|phlebotomy course|award in)';
+
+create or replace view public.api_v1_biomarker_offers
+with (security_invoker = on) as
+select distinct on (c.id, t.id)
+  c.id as biomarker_id,
+  c.name as biomarker_name,
+  c.abbreviation as biomarker_abbreviation,
+  c.category_consumer as biomarker_category,
+  t.id as test_id,
+  t.provider_id,
+  t.provider_name,
+  t.test_name,
+  t.is_addon,
+  t.price_gbp,
+  t.total_expected_cost_gbp,
+  t.biomarker_count,
+  t.sample_type,
+  t.home_kit_available,
+  t.clinic_visit_available,
+  t.turnaround_days,
+  t.turnaround_text,
+  t.provider_url,
+  t.last_checked_at,
+  t.price_check_stale,
+  t.in_stock,
+  t.biomarker_count_qualifier,
+  t.measurement_type,
+  t.food_count
+from public.provider_test_biomarkers ptb
+join public.biomarker_hub h on h.id = ptb.biomarker_id
+join public.biomarker_hub c on c.id = coalesce(h.canonical_id, h.id) and c.status <> 'duplicate'
+join public.api_v1_tests t on t.id = ptb.provider_test_id
+order by c.id, t.id;
+
+CREATE OR REPLACE FUNCTION public.mcp_find_tests_by_biomarker(
+  p_name text, p_max_price numeric DEFAULT NULL, p_limit int DEFAULT 25
+)
+RETURNS jsonb
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path = public
+AS $$
+  WITH pattern AS (
+    SELECT '%' || replace(replace(replace(lower(trim(p_name)), '\', '\\'), '%', '\%'), '_', '\_') || '%' AS p
+  ),
+  hits AS (
+    SELECT u.id, u.test_name, u.provider_id, u.provider_name, u.price,
+           u.total_expected_cost, u.biomarker_count, u.turnaround_days_text,
+           u.sample_type, u.url, u.updated_at,
+           u.biomarker_count_qualifier, u.measurement_type, u.food_count,
+           (SELECT jsonb_agg(e) FROM jsonb_array_elements_text(u.biomarkers_list) e, pattern
+             WHERE lower(e) LIKE pattern.p ESCAPE '\') AS matched_biomarkers
+    FROM public.unified_provider_tests u
+    WHERE coalesce(u.is_addon, false) = false
+      AND jsonb_typeof(u.biomarkers_list) = 'array'
+      AND (p_max_price IS NULL OR u.total_expected_cost <= p_max_price)
+  ),
+  matched AS (SELECT * FROM hits WHERE matched_biomarkers IS NOT NULL)
+  SELECT jsonb_build_object(
+    'total_matches', (SELECT count(*) FROM matched),
+    'tests', coalesce((
+      SELECT jsonb_agg(to_jsonb(m) ORDER BY m.total_expected_cost ASC NULLS LAST, m.id)
+      FROM (SELECT * FROM matched ORDER BY total_expected_cost ASC NULLS LAST, id
+            LIMIT least(greatest(coalesce(p_limit, 25), 1), 100)) m
+    ), '[]'::jsonb)
+  )
+$$;

@@ -6,6 +6,7 @@ import {
   USER_ID,
   withFakeSupabase,
 } from "../_shared/testing/admin-scenarios.ts";
+import { signExportOutput } from "./output-proof.ts";
 import { createShareToken } from "./share-token.ts";
 
 const handler = await captureHandler(() => import("./index.ts"));
@@ -36,6 +37,27 @@ const TOKEN = `${part({ alg: "HS256", typ: "JWT" })}.${part({
   exp: Math.floor(Date.now() / 1000) + 3600,
 })}.${btoa("signature").replace(/=+$/, "")}`;
 
+/** A finished export, signed as the export job signs it. */
+async function finishedJob() {
+  const expires_at = new Date(Date.now() + 86_400_000).toISOString();
+  const output = {
+    bundle: { resourceType: "Bundle", entry: [{ id: "Ferritin-marker" }] },
+  };
+  const proof = await signExportOutput(
+    JOB,
+    USER_ID,
+    expires_at,
+    output,
+    SERVICE_KEY,
+  );
+  return {
+    user_id: USER_ID,
+    status: "completed",
+    expires_at,
+    output: { ...output, proof },
+  };
+}
+
 async function call(
   path: string,
   recorded: "yes" | "refused" | "no answer",
@@ -43,6 +65,7 @@ async function call(
 ) {
   const jobs: Array<Record<string, unknown>> = [];
   const order: string[] = [];
+  const records: Array<Record<string, unknown>> = [];
   let result: { status: number; text: string } | undefined;
   await withFakeSupabase({}, async () => {
     const inner = globalThis.fetch;
@@ -54,6 +77,7 @@ async function call(
         typeof options?.body === "string" ? JSON.parse(options.body) : null;
       if (name === "log_data_access_with_reason") {
         order.push("recorded");
+        records.push(body);
         if (recorded === "no answer") throw new TypeError("connection reset");
         return recorded === "yes"
           ? Response.json(null)
@@ -83,6 +107,8 @@ async function call(
         order.push("counted");
         return new Response(null, { status: 204 });
       }
+      if (name === "fhir_export_jobs" && method === "GET")
+        return Response.json([await finishedJob()]);
       if (name === "fhir_export_jobs" && method === "POST")
         return Response.json({ id: JOB }, { status: 201 });
       if (name === "fhir_export_jobs" && method === "PATCH") {
@@ -103,7 +129,7 @@ async function call(
       globalThis.fetch = inner;
     }
   });
-  return { ...result!, jobs, order };
+  return { ...result!, jobs, order, records };
 }
 
 Deno.test("a download is refused when the read was not recorded", async () => {
@@ -116,7 +142,7 @@ Deno.test("a download is refused when the read was not recorded", async () => {
     const refused = await call("/", recorded);
     assertEquals(
       [refused.status, JSON.parse(refused.text).error],
-      [500, "read_not_recorded"],
+      [503, "read_not_recorded"],
       recorded,
     );
     assertEquals(refused.text.includes("Ferritin-marker"), false);
@@ -134,7 +160,7 @@ Deno.test(
     const good = await call(`/shared/${token}`, "yes", {});
     assertEquals([good.status, good.order], [200, ["recorded", "counted"]]);
     const refused = await call(`/shared/${token}`, "refused", {});
-    assertEquals([refused.status, refused.order], [500, ["recorded"]]);
+    assertEquals([refused.status, refused.order], [503, ["recorded"]]);
     assertEquals(refused.text.includes("Ferritin-marker"), false);
   },
 );
@@ -158,3 +184,27 @@ Deno.test(
     );
   },
 );
+
+Deno.test("each download of a finished export is recorded first", async () => {
+  const path = `/output/${JOB}`;
+  for (let i = 0; i < 2; i++) {
+    const good = await call(path, "yes");
+    assertEquals(
+      [good.status, good.text.includes("Ferritin-marker")],
+      [200, true],
+    );
+    assertEquals(
+      good.records.map((r) => [r._table_name, r._record_id, r._reason_code]),
+      [["fhir_export_jobs", JOB, "FHIR_ASYNC_DOWNLOAD"]],
+    );
+  }
+  for (const recorded of ["refused", "no answer"] as const) {
+    const refused = await call(path, recorded);
+    assertEquals(
+      [refused.status, JSON.parse(refused.text).error, refused.order],
+      [503, "read_not_recorded", ["recorded"]],
+      recorded,
+    );
+    assertEquals(refused.text.includes("Ferritin-marker"), false);
+  }
+});

@@ -588,3 +588,20 @@ create table public.biomarker_hub (id uuid primary key default gen_random_uuid()
 alter table public.biomarker_hub enable row level security;
 grant select, references, trigger, truncate on public.biomarker_hub to authenticated;
 grant select, references, trigger on public.biomarker_hub to anon;
+
+-- The picture check and its summary, with the rights live had on 31/12/2026.
+create table public.provider_image_audit (id uuid primary key default gen_random_uuid(), run_id uuid not null,
+  provider_id text, status text, checked_at timestamptz not null default now());
+alter table public.provider_image_audit enable row level security;
+create policy "Admins can view image audit" on public.provider_image_audit for select to authenticated
+  using (public.has_role((select auth.uid()), 'admin'::public.app_role));
+create view public.provider_image_audit_latest with (security_invoker = true) as
+  select a.provider_id, count(*) as total, count(*) filter (where a.status = 'ok') as ok
+  from public.provider_image_audit a
+  where a.run_id = (select l.run_id from public.provider_image_audit l order by l.checked_at desc limit 1)
+  group by a.provider_id;
+grant select on public.provider_image_audit to authenticated;
+grant select on public.provider_image_audit_latest to anon, authenticated;
+-- A view a visitor may read, so the general rule has one that answers.
+create view public.biomarkers_canonical with (security_invoker = on) as select id from public.biomarker_hub;
+grant select on public.biomarkers_canonical to anon, authenticated;

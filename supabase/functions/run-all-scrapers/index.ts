@@ -3,7 +3,11 @@ import {
   createClient,
   type SupabaseClient,
 } from "https://esm.sh/@supabase/supabase-js@2";
-import { Resend } from "https://esm.sh/resend@2.0.0";
+import {
+  BRAND_SENDER_NAME,
+  sendEmail,
+  SUPPORT_ADDRESS,
+} from "../_shared/email.ts";
 import { getErrorMessage } from "../_shared/errors.ts";
 import { legacyGate } from "../_shared/legacy-gate.ts";
 
@@ -158,20 +162,20 @@ async function sendAdminNotification(
 
     console.log(`Sending notification to ${adminEmails.length} admin(s)`);
 
-    const resend = new Resend(resendApiKey);
+    const result = await sendEmail(
+      { to: adminEmails, subject, html: htmlContent },
+      {
+        apiKey: resendApiKey,
+        from: SUPPORT_ADDRESS,
+        fromName: BRAND_SENDER_NAME,
+      },
+    );
 
-    const { error: emailError } = await resend.emails.send({
-      from: "YourHealth Checkup <notifications@resend.dev>",
-      to: adminEmails,
-      subject: subject,
-      html: htmlContent,
-    });
-
-    if (emailError) {
-      console.error("Error sending email:", emailError);
-    } else {
-      console.log("Admin notification sent successfully");
-    }
+    if (result.error) console.error("Error sending email:", result.error);
+    if (result.outcome === "sent")
+      console.log(
+        `Admin notification sent to ${result.accepted} of ${adminEmails.length}`,
+      );
   } catch (error) {
     console.error("Error in sendAdminNotification:", getErrorMessage(error));
   }

@@ -80,12 +80,20 @@ case "$CMD" in
     REPORT="${EVIDENCE_DIR}/restore-test-${QUARTER}.json"
     START=$(date -u +%s)
 
+    # Whether the restore ran to its end. psql goes on after an error and answers 0.
+    # pg_restore goes on too and answers 1, after a line that counts the errors it
+    # passed over: often a policy or a grant for a role the new project lacks.
+    # Without that line it stopped early.
+    RESTORE_STATUS=0
     echo "→ Restoring $BACKUP_FILE into disposable project..."
     if [[ "$BACKUP_FILE" == *.gz ]]; then
-      gunzip -c "$BACKUP_FILE" | psql "$RESTORE_DB_URL" -v ON_ERROR_STOP=0 > "$LOG" 2>&1 || true
+      gunzip -c "$BACKUP_FILE" | psql "$RESTORE_DB_URL" -v ON_ERROR_STOP=0 > "$LOG" 2>&1 || RESTORE_STATUS=$?
+      BACKUP_TABLES=$(gunzip -c "$BACKUP_FILE" 2>/dev/null | sed -nE 's/^CREATE (UNLOGGED )?TABLE public\."?([^" (]+)"? .*/\2/p' || true)
     else
       pg_restore --no-owner --no-privileges --clean --if-exists \
-        -d "$RESTORE_DB_URL" "$BACKUP_FILE" > "$LOG" 2>&1 || true
+        -d "$RESTORE_DB_URL" "$BACKUP_FILE" > "$LOG" 2>&1 || RESTORE_STATUS=$?
+      BACKUP_TABLES=$(pg_restore -l "$BACKUP_FILE" 2>/dev/null | sed -nE 's/^[0-9]+; [0-9]+ [0-9]+ TABLE public ([^ ]+) .*/\1/p' || true)
+      if [ "$RESTORE_STATUS" -eq 1 ] && grep -q 'errors ignored on restore' "$LOG"; then RESTORE_STATUS=0; fi
     fi
     RESTORE_END=$(date -u +%s)
 
@@ -145,6 +153,15 @@ case "$CMD" in
       [ "$exists" -gt 0 ] || MISSING_FNS+=("$fn")
     done
 
+    echo "→ Looking for tables and rows the restore lost..."
+    RESTORED_TABLES=$(psql "$RESTORE_DB_URL" -At -c "SELECT tablename FROM pg_tables WHERE schemaname = 'public';")
+    LOST_TABLES=$(comm -23 <(echo "$BACKUP_TABLES" | sed '/^$/d' | sort -u) <(echo "$RESTORED_TABLES" | sort -u) | paste -sd, -)
+    [ -n "$LOST_TABLES" ] && echo "   Tables in the backup that were not restored: $LOST_TABLES"
+    # Log lines that mean data was lost. "could not" alone also starts harmless errors.
+    LOSS_LINES=$(grep -cE 'FATAL|PANIC|could not open file|could not read|No space left on device|COPY failed for table|^CONTEXT: +COPY ' "$LOG" || true)
+    [ "$RESTORE_STATUS" -eq 0 ] || echo "   The restore stopped before its end (status ${RESTORE_STATUS})."
+    [ "$LOSS_LINES" -eq 0 ] || echo "   ${LOSS_LINES} log lines say data was lost. Read ${LOG}."
+
     echo "→ Computing drift..."
     UNCOUNTED=$(printf '%s,%s' "$(uncounted "${EVIDENCE_DIR}/source-counts.json")" "$(uncounted "${EVIDENCE_DIR}/restored-counts.json")" | tr ',' '\n' | sort -u | sed '/^$/d' | paste -sd, -)
     [ -n "$UNCOUNTED" ] && echo "   Tables that could not be counted: $UNCOUNTED"
@@ -175,7 +192,9 @@ PY
     [ "$TOTAL_TABLES" -gt 0 ]   || PASS=false
     [ -z "$UNCOUNTED" ]         || PASS=false
     [ ${#MISSING_FNS[@]} -eq 0 ]|| PASS=false
-    grep -qE 'FATAL|could not' "$LOG" && PASS=false || true
+    [ "$RESTORE_STATUS" -eq 0 ] || PASS=false
+    [ -z "$LOST_TABLES" ]       || PASS=false
+    [ "$LOSS_LINES" -eq 0 ]     || PASS=false
     echo "$DRIFT" | python3 -c "import json,sys; d=json.loads(sys.stdin.read()); sys.exit(0 if all((v['drift_pct'] or 0) <= 0.5 for v in d.values() if v['drift_pct'] is not None) else 1)" || PASS=false
 
     cat > "$REPORT" <<EOF
@@ -195,6 +214,9 @@ PY
   },
   "missing_functions": $(printf '%s\n' "${MISSING_FNS[@]:-}" | python3 -c 'import sys,json;print(json.dumps([l for l in sys.stdin.read().split() if l]))'),
   "tables_not_counted": "${UNCOUNTED}",
+  "restore_finished": $([ "$RESTORE_STATUS" -eq 0 ] && echo true || echo false),
+  "tables_lost": "${LOST_TABLES}",
+  "log_lines_of_lost_data": ${LOSS_LINES},
   "drift": ${DRIFT},
   "result": "$([ "$PASS" = true ] && echo PASS || echo FAIL)"
 }
@@ -218,7 +240,7 @@ print(json.dumps({
   'subject':    '[MHC] Backup restore ${QUARTER}: FAIL',
   'job_name':   'backup-restore-test',
   'duration_ms': ${RTO_MIN}*60000,
-  'error_message': 'RLS off: ${RLS_OFF}, missing fns: ${#MISSING_FNS[@]}, fail tables: ${RLS_FAIL_TABLES}, not counted: ${UNCOUNTED}',
+  'error_message': 'RLS off: ${RLS_OFF}, missing fns: ${#MISSING_FNS[@]}, fail tables: ${RLS_FAIL_TABLES}, not counted: ${UNCOUNTED}, lost: ${LOST_TABLES}, restore status: ${RESTORE_STATUS}, lost data lines: ${LOSS_LINES}',
   'evidence_path': '${EVIDENCE_DIR}',
   'details': json.loads(open('${REPORT}').read()),
 })) ")" > /dev/null || echo "⚠ The alert email was refused. Tell the security lead yourself."

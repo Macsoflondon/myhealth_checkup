@@ -303,6 +303,50 @@ describe("public tools", () => {
     ).toEqual([]);
   });
 
+  it("words an incomplete list's count as the provider does", () => {
+    const only = (over: Record<string, unknown>) =>
+      testLimitations({
+        price: 50,
+        total_expected_cost: 50,
+        biomarker_count: 150,
+        biomarkers_listed: 40,
+        url_verified: true,
+        collection_fee_type: "none",
+        turnaround_days_text: "2 days",
+        ...over,
+      });
+    expect(only({ biomarker_count_qualifier: "up to" })).toEqual([
+      "Only 40 of up to 150 biomarkers are listed by name; the list is incomplete.",
+    ]);
+    expect(only({ measurement_type: "allergens" })).toEqual([
+      "Only 40 of 150 allergens are listed by name; the list is incomplete.",
+    ]);
+    expect(only({})).toEqual([
+      "Only 40 of 150 biomarkers are listed by name; the list is incomplete.",
+    ]);
+  });
+
+  it("every tool that gives a count asks for its word, unit and foods", async () => {
+    const row = { id: T1, biomarker_count: 150, biomarkers_list: [] };
+    state.tables.unified_provider_tests = [
+      { data: row },
+      { data: [row] },
+      { data: [row, { ...row, id: T2 }] },
+    ];
+    await run(getTest, { id: T1 });
+    await run(searchTests, { sort: "price_asc", limit: 5, offset: 0 });
+    await run(compareTests, { test_ids: [T1, T2] });
+    const selects = state.calls.filter((c) => c.method === "select");
+    expect(selects).toHaveLength(3);
+    for (const { args } of selects)
+      for (const column of [
+        "biomarker_count_qualifier",
+        "measurement_type",
+        "food_count",
+      ])
+        expect(String(args[0])).toContain(column);
+  });
+
   it("list_categories returns slugs", async () => {
     state.rpc.mcp_list_categories = {
       data: [

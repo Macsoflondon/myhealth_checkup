@@ -239,7 +239,7 @@ const AdminEncryptionStatusPage: React.FC = () => {
                 <CardTitle>PII audit</CardTitle>
               </div>
               <CardDescription>
-                Per-column scan of <code>user_profiles</code>. Encrypted values
+                A check of each field of the member profiles. Encrypted values
                 start with <code>enc:</code>. Plaintext in a sensitive column
                 means the encrypt step was skipped.
               </CardDescription>

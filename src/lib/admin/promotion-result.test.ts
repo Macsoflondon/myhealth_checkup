@@ -40,6 +40,21 @@ describe("toPromotionResult", () => {
     );
   });
 
+  it("passes on the job's reason when no test and no write explains it", () => {
+    expect(
+      toPromotionResult(500, {
+        success: false,
+        processed: 2,
+        mappings_upserted: 2,
+        error: "The biomarker library could not be read.",
+      }),
+    ).toMatchObject({
+      ok: false,
+      message:
+        "2 listings read, 2 mappings written, 0 new master tests. The biomarker library could not be read.",
+    });
+  });
+
   it("is not ok when rows failed", () => {
     const result = toPromotionResult(500, {
       success: false,

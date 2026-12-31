@@ -10,12 +10,19 @@
  * genuinely gone (404/410/5xx on a cache-bypassing re-fetch), and reloads the
  * page once with a cache-busting marker so the document — and with it a fresh
  * asset map — is fetched from the network instead of the bfcache/HTTP cache.
+ *
+ * An asset that already caused a reload in this tab never causes another: a
+ * file that is missing for good (a deleted image, say) is still missing on
+ * the fresh page, and reloading for it again would bounce the visitor every
+ * few seconds, dropping their focus and scroll position each time.
  */
 
 const RETRY_KEY = "mhc:stale-asset-retry";
 const RETRY_PARAM = "__assets";
 const MAX_RETRIES = 1;
 const RETRY_WINDOW_MS = 60_000;
+const TRIED_KEY = "mhc:stale-asset-tried";
+const MAX_TRIED = 50;
 
 const ASSET_PATH_PATTERN =
   /(\/@imagetools|\/@fs\/|\/@vite\/|\/_build\/|\/assets\/|\/node_modules\/\.vite\/)/;
@@ -79,7 +86,46 @@ const writeRetryRecord = (record: RetryRecord): void => {
   }
 };
 
-/** Clears the retry budget — call once the page has rendered successfully. */
+/** Asset addresses, without their query, that already caused a reload. */
+const readTried = (): string[] => {
+  try {
+    const parsed: unknown = JSON.parse(
+      window.sessionStorage.getItem(TRIED_KEY) ?? "[]",
+    );
+    return Array.isArray(parsed)
+      ? parsed.filter((entry): entry is string => typeof entry === "string")
+      : [];
+  } catch {
+    return [];
+  }
+};
+
+const assetKey = (rawUrl: string): string => {
+  try {
+    const url = new URL(rawUrl, window.location.href);
+    return url.origin + url.pathname;
+  } catch {
+    return rawUrl;
+  }
+};
+
+const rememberTried = (rawUrl: string): void => {
+  try {
+    const tried = readTried().filter((entry) => entry !== assetKey(rawUrl));
+    tried.push(assetKey(rawUrl));
+    window.sessionStorage.setItem(
+      TRIED_KEY,
+      JSON.stringify(tried.slice(-MAX_TRIED)),
+    );
+  } catch {
+    // Without storage the retry budget below is the only limit.
+  }
+};
+
+/**
+ * Clears the retry budget — call once the page has rendered successfully.
+ * The list of assets already reloaded for stays: see the file header.
+ */
 export const clearStaleAssetRetries = (): void => {
   if (!isBrowser()) return;
   try {
@@ -122,13 +168,14 @@ const isAssetStale = async (url: string): Promise<boolean> => {
   }
 };
 
-const reloadWithFreshAssetMap = (): void => {
+const reloadWithFreshAssetMap = (staleUrl: string): void => {
   const record = readRetryRecord();
   if (record.count >= MAX_RETRIES) return;
   // Never wipe in-progress form input (e.g. a half-written contact message);
   // the visitor can retry manually once they've submitted or abandoned it.
   if (hasDirtyFormInput()) return;
   reloadTriggeredThisLoad = true;
+  rememberTried(staleUrl);
   writeRetryRecord({ count: record.count + 1, at: Date.now() });
 
   const target = new URL(window.location.href);
@@ -139,9 +186,10 @@ const reloadWithFreshAssetMap = (): void => {
 const handleStaleCandidate = async (url: string): Promise<void> => {
   if (checking || !isAssetUrl(url)) return;
   if (readRetryRecord().count >= MAX_RETRIES) return;
+  if (readTried().includes(assetKey(url))) return;
   checking = true;
   try {
-    if (await isAssetStale(url)) reloadWithFreshAssetMap();
+    if (await isAssetStale(url)) reloadWithFreshAssetMap(url);
   } finally {
     checking = false;
   }
