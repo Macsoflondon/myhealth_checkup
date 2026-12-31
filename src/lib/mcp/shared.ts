@@ -10,7 +10,7 @@ export type ToolTextResult = {
 };
 
 export const PRICE_NOTE =
-  "Prices are the provider's own published prices on the date shown in updated_at and can change. Confirm the final price on the provider's page. For comparison only; not medical advice.";
+  "Prices are the provider's own published prices on the date shown in updated_at and can change. When collection_fee_type is self_arranged or varies, total_expected_cost leaves out the blood draw: add collection_fee_amount, the provider's lowest fee for one, or say the fee is not stated when it is null. Confirm the final price on the provider's page. For comparison only; not medical advice.";
 
 /**
  * The public key. Lovable hosting sets SUPABASE_PUBLISHABLE_KEY; the Supabase

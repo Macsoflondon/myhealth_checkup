@@ -3,6 +3,7 @@ import {
   DOCTOR_ADVICE,
   MEDICAL_DISCLAIMER,
   removeIdentifiers,
+  saysUnderAge,
   textProblems,
   tidyText,
   urgentAdvice,
@@ -149,6 +150,33 @@ describe("urgentAdvice", () => {
     expect(advice?.text).toMatch(/GP.*111.*999.*age limit/);
   });
 
+  it.each([
+    "I am 15 and tired",
+    "im 16 years old and tired",
+    "I'm a 14 year old girl with no energy",
+    "I'm 17",
+    "I am only fifteen years old",
+    "age 15, tired",
+    "Path: Female \u2192 Energy | User Context: 16 years old",
+  ])("sees that the writer of %j is under 18", (words) => {
+    expect(saysUnderAge(words)).toBe(true);
+  });
+
+  it.each([
+    "I am 45 years old",
+    "I am 18 and tired",
+    "I am 12 weeks pregnant",
+    "I am 17 stone",
+    "I'm 10 and a half stone",
+    "I have been tired since I was aged 15",
+    "my periods started at age 12",
+    "tests for people aged 16 to 60",
+    "my dad aged 70 had a stroke",
+    "I am 6 feet tall",
+  ])("does not take %j for someone under 18", (words) => {
+    expect(saysUnderAge(words)).toBe(false);
+  });
+
   it("puts the most serious advice first", () => {
     expect(urgentAdvice("my baby has a lump and can't breathe")?.level).toBe(
       "emergency",
@@ -226,6 +254,14 @@ describe("generated text", () => {
     ["It is the cheapest of the three.", "praise"],
     ["It costs forty nine pounds.", "figures"],
     ["Only 49.99 for the kit.", "figures"],
+    ["It costs forty nine quid.", "figures"],
+    ["Order it from shop.co.uk today.", "markup"],
+    ["Bupa sells a similar one.", "unlisted"],
+    ["Your results arrive in two days.", "turnaround"],
+    ["A tired person is usually anaemic.", "hint"],
+    ["It will find out why you feel tired.", "certainty"],
+    ["Your iron stores have probably run down.", "state"],
+    ["People like you often have low iron.", "state"],
   ])("refuses %j", (text, problem) => {
     expect(textProblems(text)).toContain(problem);
     expect(usableText(text, { min: 1, max: 400 })).toBeNull();
@@ -240,6 +276,7 @@ describe("generated text", () => {
     "It lists 40 markers, so it covers more than you asked for.",
     "You often feel cold, and this test measures the hormones your thyroid makes.",
     "This test fits because it measures both cholesterol types you asked about.",
+    "You want to find out why you feel tired, so this test looks at iron stores.",
   ])("allows %j", (text) => {
     expect(usableText(text, { max: 400 })).toBe(text);
   });

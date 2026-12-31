@@ -8668,6 +8668,8 @@ export type Database = {
           biomarker_id: string | null
           biomarker_name: string | null
           clinic_visit_available: boolean | null
+          collection_fee_gbp: number | null
+          collection_fee_type: string | null
           food_count: number | null
           home_kit_available: boolean | null
           in_stock: boolean | null

@@ -289,6 +289,16 @@ Deno.test(
         assert.match(answer.analysis, /aged 18 and over.*GP/);
         assert.deepEqual([seen.gateway.length, seen.logs.length], [0, 0]);
       });
+    // The guided quiz sends no age, only the visitor's own words.
+    await ask(
+      {},
+      { query_text: "Path: Female | User Context: I am 15 and tired" },
+      (answer, _, seen) => {
+        assert.deepEqual(answer.recommendedTests, []);
+        assert.match(answer.analysis, /aged 18 and over.*GP/);
+        assert.equal(seen.gateway.length, 0);
+      },
+    );
     await ask(
       { gateway: () => claudeReply(good) },
       { query_text: words, age: 18 },

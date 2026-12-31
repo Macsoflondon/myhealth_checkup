@@ -68,7 +68,11 @@ export async function runAdminRpc(
         { error: "A test id in the request is not valid." },
         400,
       );
-    if (error.code === NOT_ALLOWED)
+    // The database raises the same code itself, naming the table or function.
+    if (
+      error.code === NOT_ALLOWED &&
+      !/^(?:permission denied|new row violates|must be )/i.test(error.message)
+    )
       return adminJson({ error: `${error.message}.` }, 403);
     return internalErrorResponse(context, error, {});
   } catch (error) {

@@ -223,8 +223,21 @@ const CHILD = new RegExp(
   [
     `(?<!\\b(?:try|trying|tried|hoping|planning|plan|preparing|ready|waiting|caring|care) )\\bfor (?:a|my|our) (?:\\w+ ){0,2}(?:${YOUNG}|children|kids|son|daughter)\\b`,
     `\\bmy (?:new )?(?:${YOUNG})s? (?:is|has|keeps|feels|seems|looks|got|had|needs|wont|cant|cannot|doesnt|wakes|cries)\\b(?! (?:\\w+ )?(?:\\d+|born|grown|due|here|away|healthy|fine|well)\\b)`,
-    "\\b(?:my|our|a) (?:[1-9]|1[0-5]) (?:year|yr|month|week)s? old\\b(?! (?:car|house|dog|cat|knee|injury))",
-    "\\b(?:he|she|son|daughter|child) is (?:only |just )?(?:[1-9]|1[0-5]) (?:year|yr|month|week)s? old\\b",
+    "\\b(?:my|our|a) (?:[1-9]|1[0-7]) (?:year|yr|month|week)s? old\\b(?! (?:car|house|dog|cat|knee|injury))",
+    "\\b(?:he|she|son|daughter|child) is (?:only |just )?(?:[1-9]|1[0-7]) (?:year|yr|month|week)s? old\\b",
+  ].join("|"),
+);
+
+// Someone who says they are under 18, in figures or words. "12 weeks
+// pregnant", "since I was aged 15" and "17 stone" are not that.
+const YOUNG_AGE =
+  "(?:[6-9]|1[0-7]|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen)";
+const YEARS_OLD = "(?:years?|yrs?|y) ?(?:old|o)\\b";
+const UNDER_AGE = new RegExp(
+  [
+    `\\b(?:i am|im) (?:(?:only|just|nearly|almost|still|a|an) )*${YOUNG_AGE}(?: ${YEARS_OLD}| *$| (?:male|female|girl|boy|i|im|my|so)\\b| (?:and|but|with)\\b(?! a (?:half|quarter|bit)))`,
+    `(?<!\\b(?:since|from|at|until|before|was|were|when|dad|mum|brother|sister) )\\b(?:aged?|my age is) ${YOUNG_AGE}\\b(?! (?:to|or|and|onwards|plus|months?|weeks?|days?)\\b)`,
+    `(?:^|\\bcontext )${YOUNG_AGE} ${YEARS_OLD}`,
   ].join("|"),
 );
 
@@ -259,13 +272,20 @@ export interface UrgentAdvice {
   text: string;
 }
 
-/** The advice to put first when a visitor's words call for more than a test. */
-export function urgentAdvice(value: string): UrgentAdvice | null {
-  const words = value
+const plainWords = (value: string): string =>
+  value
     .toLowerCase()
     .replace(/['\u2018\u2019]/g, "")
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
+
+/** True when someone writes that they are under ADULT_AGE. */
+export const saysUnderAge = (value: string): boolean =>
+  UNDER_AGE.test(plainWords(value));
+
+/** The advice to put first when a visitor's words call for more than a test. */
+export function urgentAdvice(value: string): UrgentAdvice | null {
+  const words = plainWords(value);
   if (CRISIS.test(words))
     return {
       level: "crisis",
@@ -301,14 +321,14 @@ const BANNED: Record<string, RegExp> = {
   ),
   // "This could be anaemia", "tiredness is a classic sign of diabetes".
   hint: new RegExp(
-    `\\b(?:signs? of|symptoms? of|typical of|suggest\\w*|indicat\\w*|points? to|sounds? like|looks? like|could be|may be|might be|consistent with|caused by|due to|because of)\\b[^.!?]{0,40}\\b${CHAT_CONDITIONS}\\b`,
+    `\\b(?:signs? of|symptoms? of|typical of|suggest\\w*|indicat\\w*|points? to|sounds? like|looks? like|could be|may be|might be|consistent with|caused by|due to|because of)\\b[^.!?]{0,40}\\b${CHAT_CONDITIONS}\\b|\\b(?:usually|often|probably|likely|commonly|typically) (?:\\w+ )?(?:${CONDITIONS})\\b`,
     "i",
   ),
   cause:
     /\b(?:causes?|caused|causing|reasons? for|explains?|behind)\b[^.!?]{0,30}\byour?\b|\byour\b[^.!?]{0,40}\b(?:caused by|due to|because of|explained by|down to)\b/i,
   risk: /\b(?:high|higher|increased|elevated|greater|raised) risk\b|\bat risk\b|\byour risk\b/i,
   certainty:
-    /\b(?:rul(?:e|es|ed|ing) out|confirm\w*|prov(?:e|es|ed|en|ing)|guarantee\w*|definitive\w*|(?:show|tell) you (?:if|whether) you have|tells? you (?:what|why)|what(?:['\u2019]s| is) wrong)\b|\b(?:detect|catch|spot|find)\w*\b[^.!?]{0,30}\b(?:cancer|early)\b/i,
+    /\b(?:rul(?:e|es|ed|ing) out|confirm\w*|prov(?:e|es|ed|en|ing)|guarantee\w*|definitive\w*|(?:show|tell) you (?:if|whether) you have|tells? you (?:what|why)|what(?:['\u2019]s| is) wrong)\b|\b(?:will|can|could|may|helps?|tests?|it) (?:you )?finds? out (?:if|whether|why|what)\b|\b(?:detect|catch|spot|find)\w*\b[^.!?]{0,30}\b(?:cancer|early)\b/i,
   treatment:
     /\b(?:cure[sd]?|prescri\w+|dosage|(?:stop|start|keep) taking|you should take|recommend taking|eat(?:ing)? (?:more|less))\b|(?:^|[.!?]\s+)(?:take|try|consider|start|eat|avoid|cut)\b|\b(?:should|need to|may want to|might want to|consider|try)\b[^.!?]{0,25}\b(?:supplements?|tablets?|medicines?|medication)\b/i,
   reassurance:
@@ -316,15 +336,21 @@ const BANNED: Record<string, RegExp> = {
   result:
     /(?<!\b(?:if|when|whether) )\byou(?:['\u2019]ve| have| may have| might have| could have| probably have) (?:an? )?(?:very )?(?:high|low|raised|poor|abnormal|normal)\b/i,
   state:
-    /\byour (?:\w+ ){1,4}(?:is|are|may be|might be|could be|must be) (?:\w+ )?(?:low|high|raised|under\w*|over\w*|deficient|abnormal|normal)\b|\byou(?:['\u2019]re| are)(?: \w+)? (?:low|short|deficient|lacking)\b|\byou (?:\w+ )?lack\b|\byour body\b|\bin your case\b/i,
+    /\byour (?:\w+ ){1,4}(?:is|are|may be|might be|could be|must be) (?:\w+ )?(?:low|high|raised|under\w*|over\w*|deficient|abnormal|normal)\b|\byou(?:['\u2019]re| are)(?: \w+)? (?:low|short|deficient|lacking)\b|\byou (?:\w+ )?lack\b|\byour body\b|\bin your case\b|\byour (?:\w+ ){1,3}ha(?:s|ve) (?:probably |likely |perhaps )?(?:run|dropped|fallen|risen|gone|dipped)\b|\bpeople (?:like you|who feel (?:as|like) you|with (?:your|these) symptoms)\b/i,
   praise:
     /\b(?:the|our|your) best\b|\bbest (?:test|choice|option|value|provider|price)\b|\b(?:most trusted|leading|top[- ]rated|ideal|perfect|excellent|great value|good value|cheap\w*|lowest (?:price|cost))\b/i,
   official: /\b(?:NHS|NICE)\b/,
-  figures: /[£$€%]|\bper ?cent\b|\bGBP\b|\bpounds\b|\b\d+\.\d{2}\b/i,
+  figures:
+    /[£$€%]|\bper ?cent\b|\bGBP\b|\bpounds\b|\bquid\b|\bpence\b|\b\d+\.\d{2}\b/i,
+  // How long results take: the page shows the provider's own words for it.
+  turnaround:
+    /\bresults?\b[^.!?]{0,40}\b(?:hours?|days?|weeks?)\b|\b(?:hours?|days?|weeks?)\b[^.!?]{0,30}\bresults?\b/i,
   fear: /\b(?:deadly|fatal|life[- ]threatening|dangerous\w*|alarming\w*|serious(?:ly)?|severe(?:ly)?|silent killer|urgent(?:ly)?|immediately|too late)\b/i,
-  markup: /https?:|www\.|\]\(|[*#_`<>{}|\\]/,
+  markup:
+    /https?:|www\.|\b[\w-]+\.(?:com|co|org|net|uk|io|eu|info|health)\b|\]\(|[*#_`<>{}|\\]/i,
   placeholder: /\[[a-z]+ removed\]/i,
-  unlisted: /\bthriva\b/i,
+  /** Sellers this site does not list. */
+  unlisted: /\b(?:thriva|bupa|boots|bluecrest|superdrug|nuffield|numan)\b/i,
   machinery:
     /\b(?:system prompt|(?:my|these|previous) instructions|as an ai|language model|json)\b/i,
 };

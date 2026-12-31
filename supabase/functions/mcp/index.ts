@@ -11,7 +11,7 @@ import { z } from "npm:zod@^4.6.6";
 
 // src/lib/mcp/shared.ts
 import { createClient } from "npm:@supabase/supabase-js@2.111.0";
-var PRICE_NOTE = "Prices are the provider's own published prices on the date shown in updated_at and can change. Confirm the final price on the provider's page. For comparison only; not medical advice.";
+var PRICE_NOTE = "Prices are the provider's own published prices on the date shown in updated_at and can change. When collection_fee_type is self_arranged or varies, total_expected_cost leaves out the blood draw: add collection_fee_amount, the provider's lowest fee for one, or say the fee is not stated when it is null. Confirm the final price on the provider's page. For comparison only; not medical advice.";
 function publishableKey() {
   const key = process.env.SUPABASE_PUBLISHABLE_KEY ?? process.env.SUPABASE_ANON_KEY;
   if (!key)
@@ -247,25 +247,30 @@ var search_tests_default = defineTool({
   },
   handler: async (args) => {
     const sort = SORTS[args.sort];
-    let q = anonClient().from("unified_provider_tests").select(LISTING_COLUMNS, { count: "exact" });
-    if (args.query) {
-      const operand = ilikeContains(args.query);
-      q = q.or(`test_name.ilike.${operand},description.ilike.${operand}`);
-    }
-    if (args.category) q = q.eq("category_primary", args.category);
-    if (args.provider) {
-      const operand = ilikeContains(args.provider);
-      q = q.or(`provider_id.ilike.${operand},provider_name.ilike.${operand}`);
-    }
-    if (args.max_price != null)
-      q = q.lte("total_expected_cost", args.max_price);
-    if (args.min_biomarkers != null)
-      q = q.gte("biomarker_count", args.min_biomarkers);
-    if (args.collection === "home_kit") q = q.eq("home_kit_available", true);
-    if (args.collection === "clinic_visit")
-      q = q.eq("clinic_visit_available", true);
-    if (!args.include_addons) q = q.eq("is_addon", false);
-    const { data, error, count } = await q.order(sort.column, { ascending: sort.ascending, nullsFirst: false }).order("id", { ascending: true }).range(args.offset, args.offset + args.limit - 1);
+    const read = (columns, head = false) => {
+      let q = anonClient().from("unified_provider_tests").select(columns, { count: "exact", head });
+      if (args.query) {
+        const operand = ilikeContains(args.query);
+        q = q.or(`test_name.ilike.${operand},description.ilike.${operand}`);
+      }
+      if (args.category) q = q.eq("category_primary", args.category);
+      if (args.provider) {
+        const operand = ilikeContains(args.provider);
+        q = q.or(`provider_id.ilike.${operand},provider_name.ilike.${operand}`);
+      }
+      if (args.max_price != null)
+        q = q.lte("total_expected_cost", args.max_price);
+      if (args.min_biomarkers != null)
+        q = q.gte("biomarker_count", args.min_biomarkers);
+      if (args.collection === "home_kit") q = q.eq("home_kit_available", true);
+      if (args.collection === "clinic_visit")
+        q = q.eq("clinic_visit_available", true);
+      if (!args.include_addons) q = q.eq("is_addon", false);
+      return q;
+    };
+    const page = await read(LISTING_COLUMNS).order(sort.column, { ascending: sort.ascending, nullsFirst: false }).order("id", { ascending: true }).range(args.offset, args.offset + args.limit - 1);
+    const pastEnd = page.error?.code === "PGRST103";
+    const { data, error, count } = pastEnd ? await read("id", true) : page;
     if (error) return failRead("search_tests", error);
     return ok({
       total_matches: count ?? 0,
@@ -537,7 +542,7 @@ import { z as z5 } from "npm:zod@^4.6.6";
 var find_tests_by_biomarker_default = defineTool7({
   name: "find_tests_by_biomarker",
   title: "Find tests by biomarker",
-  description: "Find tests whose biomarker list includes a biomarker name (case-insensitive, partial matches included and shown in matched_biomarkers), sorted by total expected cost from lowest. biomarker_count_qualifier holds the word a provider puts before its count, such as 'up to'. Add-on tests are excluded.",
+  description: "Find tests whose biomarker list includes a biomarker name (case-insensitive, partial matches included and shown in matched_biomarkers), sorted by total expected cost from lowest. biomarker_count_qualifier holds the word a provider puts before its count, such as 'up to'. collection_fee_type and collection_fee_amount say whether the total holds the blood draw. Add-on tests are excluded.",
   inputSchema: {
     biomarker: z5.string().trim().min(2).max(100).describe("Biomarker name, for example 'ferritin' or 'HbA1c'."),
     max_price: z5.number().positive().optional().describe("Maximum total expected cost in GBP."),
@@ -613,7 +618,9 @@ var list_my_favourites_default = defineTool8({
     const ids = favourites.map((f) => f.test_id).filter((id) => UUID_RE.test(id));
     const current = /* @__PURE__ */ new Map();
     if (ids.length > 0) {
-      const { data: rows, error: catError } = await client.from("unified_provider_tests").select("id, price, total_expected_cost, updated_at").in("id", ids);
+      const { data: rows, error: catError } = await client.from("unified_provider_tests").select(
+        "id, price, total_expected_cost, collection_fee_type, collection_fee_amount, updated_at"
+      ).in("id", ids);
       if (catError) return failRead("list_my_favourites", catError);
       for (const r of rows ?? []) current.set(r.id, r);
     }
@@ -626,6 +633,8 @@ var list_my_favourites_default = defineTool8({
         saved_price: saved,
         current_price: now,
         current_total_expected_cost: live ? toNumber(live.total_expected_cost) : null,
+        collection_fee_type: live?.collection_fee_type ?? null,
+        collection_fee_amount: live ? toNumber(live.collection_fee_amount) : null,
         updated_at: live?.updated_at ?? null,
         in_catalogue: Boolean(live),
         price_changed: saved != null && now != null && saved !== now

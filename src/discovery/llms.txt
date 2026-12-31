@@ -25,6 +25,7 @@ Use these instead of scraping our pages. Every data response is JSON, carries a 
 How to read the data:
 
 - total_expected_cost_gbp is the all-in figure. For clinic-only tests it adds the collection fee the provider publishes, and total_includes_collection_fee says when it has. price_gbp is the headline price alone.
+- When collection_fee_type is self_arranged or varies, the total leaves out the blood draw you need. Add collection_fee_gbp, the provider's lowest fee for one. When it is null, the provider does not state a fee.
 - is_addon: true marks a test you add to a base test. You cannot buy it on its own.
 - price_check_stale: true means we have not re-checked that price for seven days or more. The API lists these prices but never picks them as the cheapest option.
 - in_stock: false means the provider showed the test as sold out when we last checked. null means we do not know.
@@ -46,7 +47,7 @@ How to read the data:
 - [Cancer biomarkers reference](/cancer-biomarkers-reference): Tumour markers and screening biomarkers.
 - [Cancer screening compare](/cancer-screening-compare): Compare private cancer screening panels.
 - [Test finder](/find-test): Guided questions to narrow down which tests to compare.
-- [Blood test analysis](/blood-test-analysis): AI-assisted blood test result interpretation.
+- [Blood test analysis](/blood-test-analysis): What each marker on a blood test report measures. It does not judge a result.
 - [Health Resource Hub](/blog): Guides on private health testing.
 - [How it works](/how-it-works): How YourHealth Checkup compares providers.
 - [How we rank](/how-we-rank): Our ordering and editorial method.

@@ -66,6 +66,8 @@ interface Write {
 
 async function run(
   pages: Partial<Record<"medichecks" | "goodbody" | "lola", Response>>,
+  /** A provider whose listed tests cannot be read. */
+  unreadable = "",
 ) {
   const writes: Write[] = [];
   const fetched: string[] = [];
@@ -104,6 +106,11 @@ async function run(
             const provider = (
               url.searchParams.get("provider_id") ?? ""
             ).replace("eq.", "");
+            if (unreadable !== "" && provider === unreadable)
+              return Response.json(
+                { message: 'relation "secret_table" is gone', code: "42P01" },
+                { status: 400 },
+              );
             return Response.json(CATALOGUE[provider] ?? []);
           }
           writes.push({
@@ -241,3 +248,36 @@ Deno.test("a provider that marks no best seller loses its labels", async () => {
     false,
   );
 });
+
+Deno.test("a database fault is told in our words, not its own", async () => {
+  const { status, body } = await run(
+    {
+      medichecks: html(MEDICHECKS),
+      goodbody: html(GOODBODY),
+      lola: html(LOLA),
+    },
+    "lola-health",
+  );
+  assertEquals(status, 502);
+  assert(body.error?.includes("its listed tests could not be read"));
+  assertEquals(JSON.stringify(body).includes("secret_table"), false);
+});
+
+Deno.test(
+  "a failed fetch is told in our words, not the runtime's",
+  async () => {
+    const { status, body } = await run({
+      medichecks: html(MEDICHECKS),
+      goodbody: html(GOODBODY),
+      lola: new Response(
+        new ReadableStream({
+          start: (stream) =>
+            stream.error(new TypeError("connect to 10.0.0.1 refused")),
+        }),
+      ),
+    });
+    assertEquals(status, 502);
+    assert(body.error?.includes("lola-health (its page could not be read)"));
+    assertEquals(JSON.stringify(body).includes("10.0.0.1"), false);
+  },
+);

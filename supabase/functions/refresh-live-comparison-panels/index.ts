@@ -11,6 +11,8 @@ import { withInvocationLog } from "../_shared/invocation-log.ts";
 import { constantTimeEqual } from "../_shared/mhc-auth.ts";
 
 const PAGE_SIZE = 1000;
+const NOT_READ =
+  "The panels or the listed tests could not be read, so no panel was changed.";
 
 type Row = {
   name: string;
@@ -220,7 +222,8 @@ Deno.serve(
         .select("id, slug, rows");
 
       if (error) {
-        return new Response(JSON.stringify({ error: error.message }), {
+        console.error("panels could not be read", error.code);
+        return new Response(JSON.stringify({ error: NOT_READ }), {
           status: 500,
           headers: { "Content-Type": "application/json" },
         });
@@ -239,7 +242,8 @@ Deno.serve(
           .order("id")
           .range(from, from + PAGE_SIZE - 1);
         if (testsError) {
-          return new Response(JSON.stringify({ error: testsError.message }), {
+          console.error("listed tests could not be read", testsError.code);
+          return new Response(JSON.stringify({ error: NOT_READ }), {
             status: 500,
             headers: { "Content-Type": "application/json" },
           });

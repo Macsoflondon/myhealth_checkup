@@ -153,17 +153,24 @@ function wordsAbout(
   value: unknown,
   max: number,
   tests: readonly CatalogueTest[],
+  catalogue: readonly CatalogueTest[],
 ): string | null {
   const text = usableText(value, { max });
   return text &&
     namesOnlyListedMarkers(text, tests) &&
-    namesOnlyGivenTests(text, tests)
+    namesOnlyGivenTests(text, tests, [], catalogue)
     ? text
     : null;
 }
 
-/** Checks an answer against the shortlist. Null when no valid test is left. */
-export function readFinderAnswer(shortlist: readonly MatchedTest[]) {
+/**
+ * Checks an answer against the shortlist. Null when no valid test is left.
+ * The catalogue is where the names of the rarer markers come from.
+ */
+export function readFinderAnswer(
+  shortlist: readonly MatchedTest[],
+  catalogue: readonly CatalogueTest[] = [],
+) {
   const byRef = new Map(
     shortlist.map((match, index) => [refOf(index), match] as const),
   );
@@ -178,7 +185,10 @@ export function readFinderAnswer(shortlist: readonly MatchedTest[]) {
         dropped++;
         continue;
       }
-      reasons.set(match, wordsAbout(item["reason"], 400, [match.test]));
+      reasons.set(
+        match,
+        wordsAbout(item["reason"], 400, [match.test], catalogue),
+      );
     }
     if (reasons.size === 0) return null;
     const picks = [...reasons].slice(0, MAX_PICKS);
@@ -186,6 +196,7 @@ export function readFinderAnswer(shortlist: readonly MatchedTest[]) {
       value["summary"],
       700,
       picks.map(([{ test }]) => test),
+      catalogue,
     );
     return {
       summary,
