@@ -1,32 +1,13 @@
 import { Link } from "@/lib/router-compat";
 import QuizCTABanner from "@/components/sections/QuizCTABanner";
-import { Helmet } from "react-helmet-async";
 import { ArrowRight, PoundSterling, ShieldCheck, Beaker } from "lucide-react";
 import { MainLayout } from "@/layouts/MainLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { BASE_URL } from "@/lib/seo";
-
-const SLUG = "private-blood-test-cost-guide";
-const TITLE = "Private blood test cost in the UK";
-const DESCRIPTION =
-  "What a private blood test price covers in the UK, what it can leave out, and where to compare what each provider charges.";
-const CANONICAL = `${BASE_URL}/blog/${SLUG}`;
-const PUBLISHED = "2026-07-19";
-const UPDATED = "2026-12-31";
-
-/** Where the prices are, read from the catalogue. None is typed here. */
-const PRICE_PAGES = [
-  {
-    to: "/tests/blood-tests",
-    label: "The lowest prices for seven kinds of blood test",
-  },
-  { to: "/tests/general-health", label: "General health panels" },
-  { to: "/tests/hormones", label: "Hormone tests" },
-  { to: "/tests/thyroid", label: "Thyroid tests" },
-  { to: "/tests/vitamins", label: "Vitamin and mineral tests" },
-];
+import { GuidePrices, useGuidePrices } from "@/components/compare/guide-prices";
+import { costGuideFaqs } from "@/data/priceGuideContent";
+import { bloodTestsHubQueryOptions } from "@/services/blood-tests-hub";
 
 const hiddenCosts = [
   {
@@ -51,102 +32,12 @@ const hiddenCosts = [
   },
 ];
 
-const faqs = [
-  {
-    q: "How much does a private blood test cost in the UK?",
-    a: "It depends on the number of biomarkers, how your sample is taken and whether a clinician reviews the results. Prices change, so this guide types none. Our blood tests page shows the lowest prices for seven kinds of test, read from each provider's own website.",
-  },
-  {
-    q: "How much is a private blood test in the UK for hormones?",
-    a: "A test of one hormone costs less than a panel. Our hormone and thyroid pages list the price of each test, with the way of giving your sample that it covers.",
-  },
-  {
-    q: "Why do private blood test prices vary so much?",
-    a: "Prices reflect the number of biomarkers, the assay method (LC-MS/MS versus immunoassay), whether a phlebotomist or clinic visit is included, and whether a doctor reviews the results. Larger panels use more reagents and clinician time, which is where most of the cost sits.",
-  },
-  {
-    q: "Are cheaper private blood tests less accurate?",
-    a: "Not necessarily. Cheaper tests usually cover fewer markers. To judge the laboratory, look for a UKAS badge on the test: it shows where we hold the register reference for the laboratory that analyses it.",
-  },
-  {
-    q: "Can I claim a private blood test on health insurance?",
-    a: "Most UK private medical insurance policies only cover diagnostic tests requested by a specialist as part of active treatment. Self-referred wellness testing is generally paid out of pocket. Check your policy wording before assuming reimbursement.",
-  },
-  {
-    q: "Is a home finger-prick test the same as a clinic blood draw?",
-    a: "For common markers such as cholesterol, HbA1c, vitamin D, thyroid and ferritin, a finger-prick sample is analytically equivalent to venous blood when collected correctly. A small number of tests (for example insulin, some hormones and full haematology) require a venous draw.",
-  },
-];
-
-const articleJsonLd = {
-  "@context": "https://schema.org",
-  "@type": "Article",
-  headline: TITLE,
-  description: DESCRIPTION,
-  url: CANONICAL,
-  inLanguage: "en-GB",
-  datePublished: PUBLISHED,
-  dateModified: UPDATED,
-  isAccessibleForFree: true,
-  author: { "@type": "Organization", name: "YourHealth Checkup" },
-  publisher: {
-    "@type": "Organization",
-    name: "YOURHEALTH CHECKUP LTD",
-    url: BASE_URL,
-  },
-};
-
-const faqJsonLd = {
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  mainEntity: faqs.map((f) => ({
-    "@type": "Question",
-    name: f.q,
-    acceptedAnswer: { "@type": "Answer", text: f.a },
-  })),
-};
-
-const breadcrumbJsonLd = {
-  "@context": "https://schema.org",
-  "@type": "BreadcrumbList",
-  itemListElement: [
-    { "@type": "ListItem", position: 1, name: "Home", item: BASE_URL },
-    {
-      "@type": "ListItem",
-      position: 2,
-      name: "Health Resource Hub",
-      item: `${BASE_URL}/blog`,
-    },
-    {
-      "@type": "ListItem",
-      position: 3,
-      name: "Private Blood Test Cost Guide",
-      item: CANONICAL,
-    },
-  ],
-};
-
 const PrivateBloodTestCostGuidePage = () => {
+  // The blood tests hub's own tables: the route reads them before it renders.
+  const prices = useGuidePrices(bloodTestsHubQueryOptions);
+  const faqs = costGuideFaqs(prices);
   return (
     <MainLayout>
-      <Helmet>
-        <title>{`${TITLE} | YourHealth Checkup`.slice(0, 60)}</title>
-        <meta name="description" content={DESCRIPTION} />
-        <link rel="canonical" href={CANONICAL} />
-        <meta property="og:type" content="article" />
-        <meta property="og:title" content={TITLE} />
-        <meta property="og:description" content={DESCRIPTION} />
-        <meta property="og:url" content={CANONICAL} />
-        <meta property="og:locale" content="en_GB" />
-        <script type="application/ld+json">
-          {JSON.stringify(articleJsonLd)}
-        </script>
-        <script type="application/ld+json">{JSON.stringify(faqJsonLd)}</script>
-        <script type="application/ld+json">
-          {JSON.stringify(breadcrumbJsonLd)}
-        </script>
-      </Helmet>
-
       <article className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10 lg:py-16 text-[#081129]">
         <nav className="text-sm text-slate-600 mb-6" aria-label="Breadcrumb">
           <Link
@@ -186,22 +77,9 @@ const PrivateBloodTestCostGuidePage = () => {
 
         <section className="mb-10 space-y-4">
           <h2 className="text-2xl font-semibold">
-            Where to see what each provider charges
+            The lowest price from each provider
           </h2>
-          <p>
-            Providers change their prices, so this guide types none. We read
-            each price from the provider's own website every six hours and show
-            it with the way of giving your sample that it covers.
-          </p>
-          <ul className="list-disc space-y-2 pl-6">
-            {PRICE_PAGES.map((page) => (
-              <li key={page.to}>
-                <Link to={page.to} className="underline underline-offset-4">
-                  {page.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <GuidePrices tables={prices} />
         </section>
 
         <section className="mb-10 space-y-4">

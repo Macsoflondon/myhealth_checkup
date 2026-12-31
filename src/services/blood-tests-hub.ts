@@ -1,4 +1,5 @@
 import { allRows } from "../../supabase/functions/_shared/all-rows";
+import { FERRITIN_GROUPS } from "@/data/priceGuideContent";
 import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { publicCatalogueRead } from "./public-catalogue-memo";
@@ -94,7 +95,7 @@ const BLOOD_SAMPLE_TYPES: readonly string[] = [
 
 const ROWS_PER_GROUP = 5;
 
-interface GroupSpec {
+export interface GroupSpec {
   key: string;
   title: string;
   rule: string;
@@ -335,13 +336,14 @@ const matchesGroup = (spec: GroupSpec, row: ListedTest): boolean => {
 export function summariseHub(
   candidates: readonly HubViewRow[],
   allProviderIds: readonly (string | null)[],
+  specs: readonly GroupSpec[] = HUB_GROUPS,
 ): BloodTestsHub {
   const rows = candidates
     .map(toListedTest)
     .filter((row): row is ListedTest => row !== null);
 
   const shown: Candidate[] = [];
-  const groups = HUB_GROUPS.flatMap((spec): HubGroup[] => {
+  const groups = specs.flatMap((spec): HubGroup[] => {
     const cheapestPerProvider = new Map<string, Candidate>();
     // Providers with a matching test but no price that covers the blood draw.
     const notAllIn = new Map<string, string>();
@@ -409,12 +411,50 @@ export function summariseHub(
   };
 }
 
-const NAME_FILTER = [...new Set(HUB_GROUPS.flatMap((spec) => spec.fragments))]
-  .map((fragment) => `test_name.ilike.%${fragment}%`)
-  .join(",");
+const nameFilter = (specs: readonly GroupSpec[]) =>
+  [...new Set(specs.flatMap((spec) => spec.fragments))]
+    .map((fragment) => `test_name.ilike.%${fragment}%`)
+    .join(",");
+
+/** Live, priced, standalone blood tests whose name can match a table. */
+async function readCandidates(
+  specs: readonly GroupSpec[],
+): Promise<HubViewRow[]> {
+  const rows = await allRows<HubListingRow>((from, to) =>
+    supabase
+      .from("unified_provider_tests")
+      .select(ROW_COLUMNS)
+      .not("url", "is", null)
+      .not("is_addon", "is", true)
+      .in("sample_type", [...BLOOD_SAMPLE_TYPES])
+      .gt("total_expected_cost", 0)
+      .or(nameFilter(specs))
+      .order("id", { ascending: true })
+      .range(from, to),
+  );
+  // A sold-out test is never a provider's cheapest: nobody can buy it today.
+  return withoutSoldOut(await priceRows(rows));
+}
+
+/** The tables of a guide, by the hub's own rules. */
+export type PriceTables = Pick<
+  BloodTestsHub,
+  "groups" | "checkedFrom" | "checkedTo"
+>;
+
+async function loadPriceTables(
+  specs: readonly GroupSpec[],
+): Promise<PriceTables> {
+  const { groups, checkedFrom, checkedTo } = summariseHub(
+    await readCandidates(specs),
+    [],
+    specs,
+  );
+  return { groups, checkedFrom, checkedTo };
+}
 
 async function loadHub(): Promise<BloodTestsHub> {
-  // Both reads use the same filters: live, priced, standalone blood tests.
+  // Both reads use the same filters.
   const [counted, candidates] = await Promise.all([
     allRows<{ provider_id: string | null }>((from, to) =>
       supabase
@@ -427,22 +467,10 @@ async function loadHub(): Promise<BloodTestsHub> {
         .order("id", { ascending: true })
         .range(from, to),
     ),
-    allRows<HubListingRow>((from, to) =>
-      supabase
-        .from("unified_provider_tests")
-        .select(ROW_COLUMNS)
-        .not("url", "is", null)
-        .not("is_addon", "is", true)
-        .in("sample_type", [...BLOOD_SAMPLE_TYPES])
-        .gt("total_expected_cost", 0)
-        .or(NAME_FILTER)
-        .order("id", { ascending: true })
-        .range(from, to),
-    ),
+    readCandidates(HUB_GROUPS),
   ]);
-  // A sold-out test is never a provider's cheapest: nobody can buy it today.
   const hub = summariseHub(
-    await withoutSoldOut(await priceRows(candidates)),
+    candidates,
     counted.map((row) => row.provider_id),
   );
   // An empty catalogue is an outage, not a result: fail so the page is not
@@ -455,5 +483,23 @@ export const bloodTestsHubQueryOptions = queryOptions({
   queryKey: ["blood-tests-hub"],
   queryFn: () =>
     publicCatalogueRead("blood-tests-hub-v3", loadHub, { shared: true }),
+  staleTime: 5 * 60 * 1000,
+});
+
+/** The ferritin guide's two tables. */
+export const ferritinPricesQueryOptions = queryOptions({
+  queryKey: ["price-tables", "ferritin"],
+  queryFn: () =>
+    publicCatalogueRead(
+      "price-tables-ferritin-v1",
+      async () => {
+        const tables = await loadPriceTables(FERRITIN_GROUPS);
+        // No table at all is an outage, as it is on the hub.
+        if (tables.groups.length === 0)
+          throw new Error("No ferritin or iron test is listed");
+        return tables;
+      },
+      { shared: true },
+    ),
   staleTime: 5 * 60 * 1000,
 });

@@ -238,6 +238,32 @@ export const buildArticleHead = ({
   };
 };
 
+/** An article's head with the FAQ data of the questions the page shows. */
+export const withFaqData = (
+  head: ReturnType<typeof buildArticleHead>,
+  faqs: readonly { readonly q: string; readonly a: string }[],
+) =>
+  faqs.length === 0
+    ? head
+    : {
+        ...head,
+        scripts: [
+          ...head.scripts,
+          {
+            type: "application/ld+json",
+            children: serializeJsonLd({
+              "@context": "https://schema.org",
+              "@type": "FAQPage",
+              mainEntity: faqs.map((faq) => ({
+                "@type": "Question",
+                name: faq.q,
+                acceptedAnswer: { "@type": "Answer", text: faq.a },
+              })),
+            }),
+          },
+        ],
+      };
+
 /**
  * Head metadata for test category pages: adds CollectionPage JSON-LD so search
  * engines understand the page lists comparable diagnostic products.
