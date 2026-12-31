@@ -1,5 +1,6 @@
 import { assertEquals } from "jsr:@std/assert@1.0.19";
 import {
+  buildLolaNewRow,
   lolaHandle,
   lolaProductUrlsFromSitemap,
   parseLolaProductPage,
@@ -423,6 +424,7 @@ const productPage = (o: {
   title: string;
   type?: string;
   giftCard?: boolean;
+  description?: string;
   section?: [string, string];
   markers?: string[];
   total?: number;
@@ -439,7 +441,7 @@ const productPage = (o: {
           id: "prod_ABC123",
           title: o.title,
           subtitle: null,
-          description: `About "${o.title}".`,
+          description: o.description ?? `About "${o.title}".`,
           handle: o.handle,
           is_giftcard: o.giftCard ?? false,
           discountable: true,
@@ -754,9 +756,13 @@ Deno.test("a new row carries only what the page states", async () => {
       status: "complete",
     },
   );
-  for (const r of d.inserted)
-    for (const key of ["lab_ukas_accredited", "category", "gp_review_included"])
+  for (const r of d.inserted) {
+    for (const key of ["lab_ukas_accredited", "category"])
       assertEquals(key in r, false, key);
+    // These pages say nothing about a review: stored as not stated, never
+    // left to a column default.
+    assertEquals(r["gp_review_included"], null);
+  }
   // A single-option add-on states no collection options: no fee type.
   assertEquals("collection_fee_type" in (addOn ?? {}), false);
 });
@@ -1099,6 +1105,88 @@ Deno.test(
     assertEquals(
       report.failed_pages.find((entry) => entry.handle === "beta")?.reason,
       "no one-off price found",
+    );
+  },
+);
+
+Deno.test(
+  "a clinician review is what Lola's product record states, for this run's quarter",
+  async () => {
+    const page = (handle: string, description: string) =>
+      productPage({ handle, title: handle, description });
+    const d = deps(true, {
+      "https://lolahealth.com/sitemap.xml": ["kept", "no", "silent", "later"]
+        .map((handle) => `<loc>${u(handle)}</loc>`)
+        .join(""),
+      [u("kept")]: page(
+        "kept",
+        "Your doctor's review accompanies your result with the clinical interpretation.",
+      ),
+      // Lola's own words on its TruAge tests.
+      [u("no")]: page(
+        "no",
+        "The report is a wellness readout, and it does not include a doctor review.",
+      ),
+      [u("silent")]: page("silent", "Measures 12 markers of heart health."),
+      [u("later")]: page("later", "Measures 12 markers of heart health."),
+    });
+    d.value.rows = ["kept", "no", "silent", "later"].map((handle) =>
+      row(handle, handle, 49, { gp_review_included: true }),
+    );
+    // "later" belongs to another quarter: its record is not read in this run.
+    Object.assign(d.value, {
+      compare: {
+        wants: (handle: string) => handle !== "later",
+        run: () => ({}),
+      },
+    });
+    const report = await runLolaPageSync(d.value);
+    assertEquals(
+      d.updates.map(({ id, patch }) => [id, patch["gp_review_included"]]),
+      [
+        ["no", false],
+        ["silent", null],
+      ],
+    );
+    assertEquals(d.checked, [["kept", "later"]]);
+    assertEquals([report.updated, report.unchanged], [2, 2]);
+  },
+);
+
+Deno.test(
+  "a new Lola test states its review, or that none is stated",
+  async () => {
+    const facts = (description: string | null) => ({
+      title: "T",
+      description,
+      isGiftCard: false,
+      type: "test",
+      section: null,
+      imageUrl: null,
+      markerTotal: null,
+      markers: [],
+      turnaround: null,
+    });
+    const price = {
+      name: "T",
+      price: 49,
+      inStock: true,
+      offers: 1,
+      variants: [],
+      source: "json-ld" as const,
+    };
+    const built = (description: string | null) =>
+      buildLolaNewRow("t", facts(description), price, "2026-12-31T00:00:00Z")[
+        "gp_review_included"
+      ];
+    assertEquals(
+      [
+        built("Your doctor's review accompanies your result."),
+        built("It does not include a doctor review."),
+        built("Measures 12 markers."),
+        built(null),
+      ],
+      [true, false, null, null],
     );
   },
 );

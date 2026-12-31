@@ -103,8 +103,7 @@ const STORED_COLUMNS = [
   "measurement_type",
   "image_url",
   "source_section",
-  // Only Medichecks' tags state these three.
-  "gp_review_included",
+  // Only Medichecks' tags state these two.
   "phlebotomy_included",
   "collection_fee",
   ...REFRESHED_COLUMNS,

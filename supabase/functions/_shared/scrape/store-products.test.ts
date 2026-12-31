@@ -137,9 +137,45 @@ Deno.test(
       read(facts({ Results: "emailed with a GP report" })).reviewed,
       true,
     );
+    // A page that says nothing about a review states none: null, not false.
     assertEquals(
       read(facts({ Results: "see your GP if you are worried" })).reviewed,
+      null,
+    );
+    assertEquals(
+      read(
+        facts({ Results: "emailed to you. It does not include a GP report" }),
+      ).reviewed,
       false,
+    );
+  },
+);
+
+Deno.test(
+  "Medichecks and Clinilabs: no review is claimed for the provider",
+  () => {
+    // Until 31/12/2026 every Medichecks test was stored as reviewed.
+    const product = {
+      title: "Thyroid Function Blood Test",
+      handle: "thyroid-function-blood-test",
+      product_type: "Tests",
+      tags: ["collection_method_blood_delivery", "info_biomarkers_3"],
+      body_html: "<p>Check your thyroid hormones.</p>",
+      variants: [{ title: "Default Title", price: "39.00", available: true }],
+    };
+    const medichecks = STORES["medichecks"]!.read(product, null);
+    assertEquals(medichecks.reviewed, null);
+    assertEquals("gp_review_included" in (medichecks.extra?.(3) ?? {}), false);
+    assertEquals(STORES["clinilabs"]!.read(product, null).reviewed, null);
+    assertEquals(
+      STORES["medichecks"]!.read(
+        {
+          ...product,
+          body_html: "<p>Every result is reviewed by a doctor.</p>",
+        },
+        null,
+      ).reviewed,
+      true,
     );
   },
 );

@@ -834,3 +834,63 @@ Deno.test(
     );
   },
 );
+
+Deno.test(
+  "a clinician review is stored as the feed states it: stated, denied or not stated",
+  async () => {
+    const product = (handle: string, words: string) => ({
+      handle,
+      title: handle,
+      product_type: "Blood Test",
+      tags: [],
+      body_html: `<p>${words}</p>`,
+      variants: [{ title: "Default Title", price: "49.00", available: true }],
+      images: [],
+    });
+    const rows = [
+      // Claimed by the old column default; this feed states nothing.
+      stored("silent", "clinilabs", { gp_review_included: true }),
+      stored("stated", "clinilabs", { gp_review_included: null }),
+      stored("denied", "clinilabs", { gp_review_included: true }),
+      stored("kept", "clinilabs", { gp_review_included: true }),
+    ];
+    const products = [
+      product("silent", "Checks your iron. No GP referral is needed."),
+      product("stated", "Every result is reviewed by a doctor."),
+      product(
+        "denied",
+        "A wellness readout. It does not include a doctor review.",
+      ),
+      product("kept", "Results come with a GP report."),
+    ];
+    const first = await run("clinilabs", products, rows);
+    assertEquals(
+      ["silent", "stated", "denied", "kept"].map(
+        (id) => first.row(id)["gp_review_included"],
+      ),
+      [null, true, false, true],
+    );
+    // What was read is what is stored, so the next run writes no test.
+    const again = await run("clinilabs", products, rows);
+    assertEquals(
+      [again.log["tests_updated"], again.log["tests_unchanged"]],
+      [0, 4],
+    );
+  },
+);
+
+Deno.test(
+  "Medichecks: a stored review claim is cleared, since its feed states none",
+  async () => {
+    const rows = [
+      stored("thyroid", "medichecks", { gp_review_included: true }),
+    ];
+    const result = await run(
+      "medichecks",
+      [medichecks("thyroid", [KIT, BLOOD, "info_biomarkers_2"])],
+      rows,
+      { page: 1 },
+    );
+    assertEquals(result.row("thyroid")["gp_review_included"], null);
+  },
+);

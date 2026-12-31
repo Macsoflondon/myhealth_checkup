@@ -28,6 +28,7 @@
 // else is listed with its reason and never inserted.
 //
 // Imports nothing from Deno, npm or esm.sh, so Vitest can load it too.
+import { clinicianReview } from "./clinician-review.ts";
 import type { CollectionColumns, FeeColumns } from "./collection-routes.ts";
 import {
   lolaCollectionColumns,
@@ -505,6 +506,20 @@ export function lolaCategoryFor(
     : null;
 }
 
+/** What Lola's product record states beyond the price, as stored columns. */
+export interface LolaStatedColumns {
+  /** True, false or not stated: see clinician-review.ts. */
+  gp_review_included: boolean | null;
+}
+
+/**
+ * The columns a product record states, for a new row and for a stored one.
+ * A stored row is compared with them once a day, with its marker list.
+ */
+export function lolaStatedColumns(facts: LolaProductFacts): LolaStatedColumns {
+  return { gp_review_included: clinicianReview(facts.description) };
+}
+
 /**
  * Builds the catalogue row for a new product from what its page states.
  * Fees come from the page's collection variants, as on the old feed path.
@@ -558,6 +573,7 @@ export function buildLolaNewRow(
     updated_at: stamp,
   };
   if (page.inStock !== null) row["in_stock"] = page.inStock;
+  Object.assign(row, lolaStatedColumns(facts));
   if (facts.imageUrl) row["image_url"] = facts.imageUrl;
   // The section is stored as Lola states it. The category is set only from a
   // confirmed section mapping, never guessed from the name.
@@ -627,6 +643,7 @@ export interface LolaStoredRow {
   home_phlebotomy_option?: boolean | null;
   biomarkers_list?: unknown;
   biomarker_count?: number | null;
+  gp_review_included?: boolean | null;
 }
 
 /**
@@ -635,7 +652,10 @@ export interface LolaStoredRow {
  * list was empty.
  */
 export interface LolaRowPatch
-  extends Partial<CollectionColumns>, Partial<FeeColumns> {
+  extends
+    Partial<CollectionColumns>,
+    Partial<FeeColumns>,
+    Partial<LolaStatedColumns> {
   price: number;
   base_price: number;
   policy_source_url?: string;
@@ -1032,14 +1052,28 @@ export async function runLolaPageSync(
         test_id: row.id,
         ...(row.test_name ? { test_name: row.test_name } : {}),
       });
+    // The product record is read for this run's quarter only: it costs far
+    // more than the price.
+    const facts = deps.compare?.wants(handle)
+      ? parseLolaProductFacts(page.text, handle)
+      : null;
     const markers = deps.compare?.wants(handle)
-      ? deps.compare.run(
-          row,
-          lolaPublishedMarkers(parseLolaProductFacts(page.text, handle)),
-        )
+      ? deps.compare.run(row, lolaPublishedMarkers(facts))
       : {};
+    // What the record states is written where it differs from the stored row,
+    // "not stated" included. A page with no record states nothing.
+    const stated: Partial<LolaStatedColumns> = {};
+    if (facts) {
+      const now = lolaStatedColumns(facts);
+      if ((row.gp_review_included ?? null) !== now.gp_review_included)
+        stated.gp_review_included = now.gp_review_included;
+    }
     const changed =
-      priceMoved || stockMoved || feeMoved || Object.keys(markers).length > 0;
+      priceMoved ||
+      stockMoved ||
+      feeMoved ||
+      Object.keys(markers).length > 0 ||
+      Object.keys(stated).length > 0;
     if (changed) report.updated++;
     else report.unchanged++;
     if (!deps.writes) continue;
@@ -1055,6 +1089,7 @@ export async function runLolaPageSync(
       last_validated_at: stamp,
       scraped_at: stamp,
       ...markers,
+      ...stated,
       ...fee,
     };
     // The page the fee was read from.

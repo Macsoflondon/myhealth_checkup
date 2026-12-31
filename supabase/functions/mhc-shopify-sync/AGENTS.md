@@ -8,6 +8,7 @@
 - The Lola price is the lowest one-off variant, never a subscription, and a page with collection variants never falls back to the visible price. Why: the visible price is the selected variant, not the kit price.
 - A Lola row is deactivated only when the sitemap no longer lists it and its page answers 404 or 410 or lands on a listing page, on two consecutive runs; 403, 429, 5xx and timeouts never deactivate. Why: an outage must not delist a provider's catalogue.
 - Biomarker lists are filled only where the stored list is empty, and a provider's advertised biomarker_count is never overwritten. Why: hand corrections and advertised counts are the source of truth.
+- What Lola's product record states beyond the price (`lolaStatedColumns`: whether a clinician reviews the results) is compared with the stored row in the same quarter as its marker list, and written where it differs, "not stated" included. A page with no product record states nothing and changes nothing. Why: the record costs as much to read as the list, and a new Lola test used to take the column's default of true.
 - Lola's lists are compared a quarter at a time (`lolaComparePart`), so every test is compared once a day. Why: reading a list out of a page of up to 1 MB costs far more processor time than reading its price, and a run may use two seconds.
 - A Lola run stops asking for pages after 300 seconds and starts the next run with the pages it missed. Why: the platform ends a function after 400 seconds, and at 1.5 seconds a page that is about 195 tests (95 in December 2026).
 

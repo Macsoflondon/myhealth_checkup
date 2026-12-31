@@ -444,3 +444,31 @@ Deno.test(
     );
   },
 );
+
+Deno.test(
+  "a clinician review is what the page states: stated, denied or not stated",
+  async () => {
+    const withLine = (name: string, line: string) =>
+      productPage(name, "39.00").replace("<h1>", `<p>${line}</p><h1>`);
+    const rows = [
+      storedTest("silent", "silent", "Silent", { gp_review_included: true }),
+      storedTest("stated", "stated", "Stated", { gp_review_included: null }),
+      storedTest("denied", "denied", "Denied", { gp_review_included: true }),
+    ];
+    const result = await run(rows, {
+      "/product-category/all": listing("silent", "stated", "denied"),
+      "/product/silent": productPage("Silent", "39.00"),
+      "/product/stated": withLine("Stated", "Includes doctors analysis"),
+      "/product/denied": withLine(
+        "Denied",
+        "Results are not reviewed by a doctor.",
+      ),
+    });
+    assertEquals(
+      ["silent", "stated", "denied"].map(
+        (id) => result.row(id)["gp_review_included"],
+      ),
+      [null, true, false],
+    );
+  },
+);

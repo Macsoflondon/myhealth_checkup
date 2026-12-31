@@ -49,6 +49,7 @@ import {
 } from "../_shared/scrape/listing-writes.ts";
 import { normalisedProductPath } from "../_shared/scrape/product-url.ts";
 import { sitemapBatch } from "../_shared/scrape/sitemap-batch.ts";
+import { clinicianReview } from "../_shared/scrape/clinician-review.ts";
 import {
   decodeEntities,
   decodeProviderText,
@@ -782,6 +783,8 @@ Deno.serve(
           Object.assign(upd, turnaroundColumns(p.taText) ?? {});
         }
         if (p.sample) upd.sample_type = p.sample;
+        // What the product's own text says about a clinician review, or null.
+        upd.gp_review_included = clinicianReview(p.descriptionScraped);
         // The provider's og:image is often a dead link; store it only if it loads.
         if (p.imageUrl && !row.image_url) {
           try {
@@ -905,7 +908,7 @@ Deno.serve(
           reason: "the page does not itemise what is measured",
         },
         measures: "biomarkers",
-        reviewed: false,
+        reviewed: clinicianReview(p.descriptionScraped),
         sections: medicalDiagnosisSection(url),
         // Pages without a picture of their own name the provider's logo.
         imageUrl: /logo/i.test(p.imageUrl ?? "") ? null : p.imageUrl,

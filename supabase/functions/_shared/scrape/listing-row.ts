@@ -40,8 +40,11 @@ export interface ListingFacts {
   description: string | null;
   markers: PublishedMarkers;
   measures: MeasurementType;
-  /** True when the page says a clinician reviews the results. */
-  reviewed: boolean;
+  /**
+   * What the page says about a clinician reviewing the results: true when it
+   * states one, false when it states there is none (clinician-review.ts).
+   */
+  reviewed: boolean | null;
   /** The provider's own shop sections, first the one it files the test under. */
   sections: readonly ShopSection[];
   imageUrl: string | null;
@@ -80,6 +83,7 @@ export const REFRESHED_COLUMNS = [
   "description",
   "description_source",
   "biomarkers_not_stated",
+  "gp_review_included",
 ] as const;
 
 /**
@@ -100,6 +104,9 @@ export function refreshedColumns(
     last_validated_at: stamp,
     ...collectionColumns(facts.routes),
     ...facts.fee,
+    // Written on every read, as stated or not stated: a review the page no
+    // longer states must not stay claimed.
+    gp_review_included: facts.reviewed,
   };
   if (facts.inStock !== null) columns["in_stock"] = facts.inStock;
   const sample = sampleTypeChange(stored.sample_type, facts.sample);
@@ -165,8 +172,6 @@ export function newListing(
     ...(timed
       ? {}
       : { turnaround_unit: "not_stated", turnaround_not_stated: true }),
-    // The column defaults to true, so a page that says nothing needs a null.
-    gp_review_included: facts.reviewed ? true : null,
     ...(section
       ? {
           source_section: section.key,

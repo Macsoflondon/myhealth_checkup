@@ -3,6 +3,7 @@
 // page's own product record (schema.org JSON-LD).
 //
 // Nothing is guessed. What a page does not state stays null.
+import { clinicianReview } from "./clinician-review.ts";
 import {
   bloodSampleType,
   type CollectionRoutes,
@@ -81,7 +82,8 @@ export interface LmlProduct {
   turnaround: string | null;
   description: string | null;
   markers: PublishedMarkers;
-  reviewed: boolean;
+  /** What the page says about a clinician reviewing the results. */
+  reviewed: boolean | null;
   imageUrl: string | null;
 }
 
@@ -220,7 +222,8 @@ export function readLmlProduct(html: string): LmlProduct | null {
     turnaround: lmlTurnaround(text),
     description: own.length > 20 ? own.slice(0, DESCRIPTION_LENGTH) : null,
     markers: lmlMarkers(html, text),
-    reviewed: /\bincludes doctors? analysis\b/i.test(text),
+    // The page's own line, such as "Includes doctors analysis".
+    reviewed: clinicianReview(text),
     imageUrl: image ? decodeEntities(image) : null,
   };
 }

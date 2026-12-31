@@ -404,3 +404,39 @@ Deno.test(
     assertEquals("last_validated_at" in result.row("home/b"), false);
   },
 );
+
+Deno.test(
+  "a clinician review comes from the product's own description: stated, denied or not stated",
+  async () => {
+    const rows = [
+      storedTest("home/silent", "Silent", { gp_review_included: true }),
+      storedTest("home/stated", "Stated", { gp_review_included: null }),
+      storedTest("home/denied", "Denied", { gp_review_included: true }),
+    ];
+    const result = await run(
+      rows,
+      ["home/silent", "home/stated", "home/denied"],
+      {
+        // A cross-sell elsewhere on the page says nothing about this product.
+        "home/silent": page("Silent").replace(
+          "<body>",
+          "<body><p>Everyman: every result is reviewed by a doctor.</p>",
+        ),
+        "home/stated": page("Stated", {
+          description:
+            "A full check of your iron stores. Every result is reviewed by a doctor.",
+        }),
+        "home/denied": page("Denied", {
+          description:
+            "A wellness readout of your iron stores. It does not include a doctor review.",
+        }),
+      },
+    );
+    assertEquals(
+      ["home/silent", "home/stated", "home/denied"].map(
+        (id) => result.row(id)["gp_review_included"],
+      ),
+      [null, true, false],
+    );
+  },
+);

@@ -17,6 +17,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
 import { checkMhcSyncSecret, syncRefusal } from "../_shared/mhc-auth.ts";
 import { loadBiomarkerNames } from "../_shared/scrape/biomarker-names.ts";
+import { clinicianReview } from "../_shared/scrape/clinician-review.ts";
 import {
   collectionColumns,
   collectionMethod,
@@ -404,7 +405,7 @@ Deno.serve(
             description,
             markers,
             measures: "biomarkers",
-            reviewed: false,
+            reviewed: clinicianReview(description),
             sections: [
               isHomeKit(url)
                 ? { key: "home", label: "Home tests" }
@@ -490,6 +491,8 @@ Deno.serve(
         price_not_stated: false,
         last_validated_at: stamp,
         ...collectionColumns(routesOf(url)),
+        // From the product's own record, never from a cross-sell on the page.
+        gp_review_included: clinicianReview(description),
       };
       if (isHomeKit(row.url) !== isHomeKit(url)) {
         // The test went from the clinic to a home kit, or back. A sample the

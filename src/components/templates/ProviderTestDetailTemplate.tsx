@@ -1,3 +1,4 @@
+import { clinicalReviewNote } from "@/lib/clinical-review";
 import { normaliseMedicalAcronyms } from "@/lib/medical-acronyms";
 import { priceRows } from "@/lib/viewPricing";
 import type { CollectionFeeType } from "@/lib/comparisonFormat";
@@ -494,11 +495,6 @@ const AddonWarning = ({ providerName }: { providerName: string }) => (
   </div>
 );
 
-function formatCurrency(value: number | null | undefined): string {
-  if (value == null || Number.isNaN(value)) return "—";
-  return `£${value.toFixed(2)}`;
-}
-
 const ROUTE_ICONS = {
   home_kit: Home,
   clinic: Building2,
@@ -550,21 +546,17 @@ function CollectionOptionsSection({ test }: { test: ProviderTestData }) {
   );
 }
 
-function ClinicalReviewSection({ test }: { test: ProviderTestData }) {
-  const reviewType = test.clinical_review_type;
-  const fee = test.clinical_review_fee;
-  const included = reviewType === "included" || test.gp_review_included;
-
-  if (!reviewType && !included && (fee == null || fee <= 0)) return null;
-
-  const label = included
-    ? "Clinical review included"
-    : "Clinical review available";
-  const description = included
-    ? "A clinician reviews your results and provides commentary at no extra cost."
-    : fee && fee > 0
-      ? `Clinical review is available for an additional ${formatCurrency(fee)}.`
-      : "Check with the provider for clinical review options.";
+function ClinicalReviewSection({
+  test,
+  providerName,
+}: {
+  test: ProviderTestData;
+  providerName: string;
+}) {
+  // Shown only when the listed row states a review (src/lib/clinical-review.ts).
+  const note = clinicalReviewNote(test, providerName);
+  if (!note) return null;
+  const { label, description } = note;
 
   return (
     <Card>
@@ -828,7 +820,10 @@ export default function ProviderTestDetailTemplate({
               <ConditionsSection conditions={test.conditions} />
 
               {/* Clinical review */}
-              <ClinicalReviewSection test={test} />
+              <ClinicalReviewSection
+                test={test}
+                providerName={providerConfig.name}
+              />
 
               {/* Compare Across Providers */}
               {otherProviders.length > 0 && (

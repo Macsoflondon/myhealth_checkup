@@ -6,6 +6,7 @@
 // Nothing is guessed. What a page does not state stays null, and the listing
 // then says so.
 import type { BiomarkerNames } from "./biomarker-names.ts";
+import { clinicianReview } from "./clinician-review.ts";
 import {
   bloodSampleType,
   type CollectionRoutes,
@@ -60,8 +61,8 @@ export interface StoreTest {
   description: string | null;
   markers: PublishedMarkers;
   measures: MeasurementType;
-  /** True when the page says a clinician reviews the results. */
-  reviewed: boolean;
+  /** What the page says about a clinician reviewing the results. */
+  reviewed: boolean | null;
   /** The shop sections the provider files the test under. */
   sections: ShopSection[];
   imageUrl: string | null;
@@ -88,8 +89,6 @@ export interface StoreRules {
 }
 
 const DESCRIPTION_LENGTH = 4000;
-const REVIEWED =
-  /\breviewed by (?:a|our) (?:doctor|GP|clinician)\b|\bGP report\b|\bdoctor['’]s report\b|\bclinician consultation, results review\b|\bexplained by a (?:Goodbody )?clinician\b/i;
 
 const plain = (html: string | null | undefined): string =>
   html ? htmlToText(html) : "";
@@ -117,7 +116,7 @@ function common(product: StoreProduct, domain: string) {
         ? stated.some((variant) => variant.available === true)
         : null,
     description: text ? text.slice(0, DESCRIPTION_LENGTH) : null,
-    reviewed: REVIEWED.test(text),
+    reviewed: clinicianReview(text),
     imageUrl: (product.images ?? [])[0]?.src ?? null,
   };
 }
@@ -346,10 +345,8 @@ const medichecks: StoreRules = {
             : "the feed states a number only",
       },
       measures: "biomarkers",
-      reviewed: true,
       sections: sectionsNamed([(product.product_type ?? "").trim()]),
       extra: (listed) => ({
-        gp_review_included: true,
         // The stored count follows our list. The feed's number is used only
         // while we hold no list.
         ...(listed > 0

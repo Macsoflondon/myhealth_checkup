@@ -1198,3 +1198,39 @@ Deno.test("the section of the shop comes from the address", () => {
   ]);
   assertEquals(medicalDiagnosisSection(`${PROFILES}/lone-page/`), []);
 });
+
+Deno.test(
+  "a clinician review comes from the product's own description: stated, denied or not stated",
+  async () => {
+    const described = (name: string, words: string) =>
+      `<head><meta property="og:description" content="${words}"></head>${productPage(name, ["Ferritin"])}`;
+    const listed = (slug: string, review: boolean | null) => ({
+      slug,
+      markers: ["Ferritin"],
+      extra: { gp_review_included: review },
+    });
+    const result = await run(
+      [listed("stated", null), listed("denied", true), listed("silent", true)],
+      {
+        stated: described(
+          "stated",
+          "A profile of forty markers. Every result is reviewed by a doctor before it is sent to you.",
+        ),
+        denied: described(
+          "denied",
+          "A profile of forty markers for a wellness readout. It does not include a doctor review.",
+        ),
+        silent: described(
+          "silent",
+          "A profile of forty markers that checks the liver, the kidneys and the thyroid.",
+        ),
+      },
+    );
+    assertEquals(
+      ["stated", "denied", "silent"].map(
+        (id) => result.row(id)["gp_review_included"],
+      ),
+      [true, false, null],
+    );
+  },
+);
