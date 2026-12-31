@@ -47,7 +47,6 @@ const summary = {
   cron: { runs: 26284, not_started: 0, failing_now: 0 },
   csp_reports: 1,
   scraper_alerts: { raised: 0, open: 0 },
-  operational_alerts: { raised: 0, open: 0 },
   security_scans: { total: 800, unreviewed_changes: 18 },
   latest_scan: {
     total: 6,
@@ -181,6 +180,19 @@ describe("SOC watch tab", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText("Jobs failing now")).toBeNull();
     expect(await screen.findByText("1 of 1 shown")).toBeInTheDocument();
+  });
+
+  it("shows no alert figure that nothing can raise", async () => {
+    // No function writes to operational_alerts, so its 0 read as all clear.
+    // The database still sends the figure for pages published before this.
+    db.rpc.mockResolvedValue({
+      data: { ...summary, operational_alerts: { raised: 0, open: 0 } },
+      error: null,
+    });
+    stub({});
+    renderControl(<SocWatchDashboard />);
+    expect(await screen.findByText("Price sync alerts")).toBeTruthy();
+    expect(screen.queryByText("Operational alerts")).toBeNull();
   });
 
   it("says when the log is shorter than the period", async () => {

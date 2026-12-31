@@ -36,7 +36,7 @@
    - Re-query row counts on the canary tables
    - Diff against the pre-flight capture
    - Verify RLS is enabled on every `public.*` table
-   - Verify critical functions exist (`has_role`, `cleanup_csp_reports`, `cleanup_old_rate_limits`)
+   - Verify critical functions exist (`has_role`, `apply_audit_retention`, `cleanup_old_rate_limits`)
    - Emit `evidence/restore-test-YYYY-QX.json`
 
 ## 4. Acceptance criteria

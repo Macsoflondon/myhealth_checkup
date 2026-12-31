@@ -132,7 +132,10 @@ requirements · Op = operational control, outside the repo · Gap = open work.
   keys its rows by a keyed hash of the IP. Its daily windows are kept for 25
   hours and its per-minute rows for one hour. Signed-in
   AI endpoints are limited per user.
-- Audit log retention: 90 days for protected calls, 365 days for role changes.
+- Log retention: one row for each table in `audit_retention_policy`, applied
+  daily by `apply_audit_retention()`. 30 days for function logs and browser
+  security reports, 90 days for protected calls, 365 days for role changes, 400
+  days for admin actions and data access. Only a migration can change a period.
 - Trust Centre at `/trust` and a published `/.well-known/security.txt`.
 - Automatic burst-denial alerts via `detect_protected_call_abuse()` trigger.
 - Sanitisation triggers that scrub bearer tokens / API keys from any error

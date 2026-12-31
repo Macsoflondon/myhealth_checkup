@@ -1,0 +1,11 @@
+{
+  "accepted": {
+    "rls_no_policy:public.biomarker_lock_state": "Holds the hash of the biomarker lock key. No session reads it.",
+    "rls_no_policy:public.consumer_complaints": "Personal data. Admins read it through admin_consumer_complaints() only.",
+    "rls_no_policy:public.mhc_feed_requests": "Written and read by the price sync functions only.",
+    "rls_no_policy:public.mhc_manual_runs": "Admins read it through admin_price_sync_status() only.",
+    "rls_no_policy:public.system_health_probes": "Used by system_health_check() only.",
+    "rls_no_policy:public.system_health_state": "Admins read it through database functions only.",
+    "rls_no_policy:public.translations_cache": "Read and written by the translate function only."
+  }
+}

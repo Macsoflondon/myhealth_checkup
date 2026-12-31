@@ -92,8 +92,9 @@ results and one indexed snapshots query, which keeps them fast.
 - **Ingest labels.** `/api/public/affiliate-click` reads the user agent, the
   page path and the browser's origin headers to set `traffic_flag`, and the
   client address to count against the limits. It keeps the page path and a
-  keyed hash of the address (in `affiliate_click_rate_limits`, deleted by the
-  next counted click after an hour), and discards the rest.
+  keyed hash of the address (in `affiliate_click_rate_limits`, deleted after an
+  hour by the next counted click or by the hourly clean-up), and discards the
+  rest.
 - **Syncs.** `os_begin_plugin_sync` opens a `running` row in
   `os_plugin_sync_log` before a sync starts, and refuses a second one for the
   same plugin until the first ends. The hourly job gets 502 with one sentence
@@ -196,7 +197,8 @@ The Plugins page and the hourly sync pick it up from the catalogue.
 - No visitor IP address, user agent or account id is stored anywhere in this
   feature. To hold the click limits, a keyed hash of the address is counted in
   `affiliate_click_rate_limits`, apart from the clicks. It changes each day,
-  and the next counted click deletes hashes over an hour old.
+  and hashes over an hour old are deleted by the next counted click or by the
+  `cleanup-rate-limits-hourly` job.
 - Turning a plugin on or off, saving its settings, setting a credential and
   importing or changing conversions each write a row to `admin_activity_log`,
   which the Change log shows.

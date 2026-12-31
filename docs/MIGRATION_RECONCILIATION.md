@@ -429,6 +429,25 @@ Phase 3 starts further along than the plan assumes.
    taken first. All 12 postdate that reconciliation, so the cause was never removed,
    only cleared once.
 
+## Correction, 31 December 2026: a header that says "NOT APPLIED"
+
+`20261206073000_mfa_read_gates_and_retention_lockdown.sql` opens with "NOT APPLIED.
+Drafted by Lovable on 06/12/2026 for Claude to review and apply." It was applied:
+`supabase_migrations.schema_migrations` holds the version, the four MFA read policies
+exist, and `authenticated` has no INSERT, UPDATE or DELETE on `audit_retention_policy`.
+The file stays as it is, because an applied migration is kept verbatim.
+
+Copies kept on purpose, read on 31 December 2026:
+
+| Copy                                                                                                                                        | Rows            | Why it stays                                                                                                               |
+| ------------------------------------------------------------------------------------------------------------------------------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `supabase_migrations.schema_migrations_backup_20260705`, `_v2`, `_v3`                                                                       | 248, 250, 252   | They hold 182, 2 and 1 versions that `schema_migrations` no longer has. Dropping them would lose the only record of those. |
+| `private.tests_master_dupes_backup_20261216`, `provider_test_mapping_dupes_backup_20261216`, `tests_master_dupes_plan_20261216`             | 167, 172, 136   | The way back from the merge of duplicate tests of 16 December.                                                             |
+| `private.collection_data_before_20261229`, `master_categories_20261229`, `duplicate_masters_20261229`, `duplicate_master_mappings_20261229` | 694, 62, 29, 12 | The way back from the catalogue changes of 29 December.                                                                    |
+
+They are not in `audit_retention_policy`, so no job deletes them. Drop one only by a
+migration, after the owner has signed off the change it can undo.
+
 ## Enforcement (implemented 14 September 2026)
 
 The previous CI could not detect drift at all. Two independent holes:
