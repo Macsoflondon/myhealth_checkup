@@ -208,6 +208,29 @@ Deno.test(
   },
 );
 
+Deno.test("the count is never below the names shown", async () => {
+  const page = productPage("Male Runners", "£129");
+  const listOf = async (html: string) => {
+    const { tests } = await run({ [RUNNER]: html }, [
+      stored(RUNNER, { biomarkers_list: ["Ferritin"], biomarker_count: 1 }),
+    ]);
+    return [tests[0]?.["biomarkers_list"], tests[0]?.["biomarker_count"]];
+  };
+  const named = ["Ferritin", "Vitamin D"];
+  assertEquals(await listOf(page), [named, 2]);
+  assertEquals(await listOf(page.replace("<span>2<", "<span>1<")), [named, 2]);
+  assertEquals(await listOf(page.replace("<span>2<", "<span>5<")), [named, 5]);
+  // The page's number is gone and its list has grown.
+  assertEquals(await listOf(page.replace("biomarker-pill", "x")), [named, 2]);
+  // The database takes a menu word out of a stored list, so none is sent.
+  assertEquals(
+    await listOf(
+      page.replace("<li>Ferritin<", "<li>Thyroid</li><li>Ferritin<"),
+    ),
+    [named, 2],
+  );
+});
+
 Deno.test("only a page that is gone switches a test off", async () => {
   const pages = { [RUNNER]: productPage("Male Runners", "£129") };
   for (const [answer, active] of [

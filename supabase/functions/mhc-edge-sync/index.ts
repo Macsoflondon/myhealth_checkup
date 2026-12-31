@@ -30,6 +30,7 @@ import {
   parseEdgeProduct,
 } from "../_shared/scrape/edge-source.ts";
 import { readRetired } from "../_shared/scrape/listing-writes.ts";
+import { readMarkerEntries } from "../_shared/scrape/normaliseBiomarkers.ts";
 import { ReviewItems } from "../_shared/scrape/review-items.ts";
 import { robotsGate } from "../_shared/scrape/robots.ts";
 import { ROBOTS_REFUSED, unreadReason } from "../_shared/scrape/run-outcome.ts";
@@ -263,6 +264,8 @@ Deno.serve(
           comingBack.push(match);
         }
         if (!match) testsNew++;
+        // The filter every sync's list passes: headings are no biomarkers.
+        const { names: markers } = readMarkerEntries(product.markers);
         const row: ProviderTestRow = {
           provider_id: PROVIDER_ID,
           provider_test_id: match?.provider_test_id ?? `${PROVIDER_ID}-${slug}`,
@@ -281,11 +284,17 @@ Deno.serve(
                 description_source: "scraped_verbatim",
               }
             : {}),
-          ...(product.markers.length
-            ? { biomarkers_list: product.markers, biomarkers_not_stated: false }
+          ...(markers.length
+            ? { biomarkers_list: markers, biomarkers_not_stated: false }
             : {}),
-          ...(product.biomarkerCount !== null
-            ? { biomarker_count: product.biomarkerCount }
+          // The number the page states, and never below the names we show.
+          ...(product.biomarkerCount !== null || markers.length
+            ? {
+                biomarker_count: Math.max(
+                  product.biomarkerCount ?? 0,
+                  markers.length,
+                ),
+              }
             : {}),
           ...resultTimeColumns(product.resultTime),
           // Written on every page that has the list, so a review it no longer
