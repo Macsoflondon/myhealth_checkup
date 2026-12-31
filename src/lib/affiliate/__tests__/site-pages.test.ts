@@ -8,7 +8,9 @@ describe("site pages", () => {
     encoding: "utf8",
   })
     .filter((file) => /\.tsx?$/.test(file))
-    .filter((file) => !/^(__root|api\b|\[\.\])/.test(file))
+    // A route with a literal dot in its address serves a file (the sitemap,
+    // llms.txt), not a page a visitor can click from.
+    .filter((file) => !/^(__root|api\b)|\[\.\]/.test(file))
     .map((file) =>
       file
         .replace(/\.tsx?$/, "")
