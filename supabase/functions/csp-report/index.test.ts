@@ -23,7 +23,8 @@ interface Options {
 }
 
 async function post(
-  limiter: "within" | "over" | "down",
+  /** "all over": this network is within its limit, all together are not. */
+  limiter: "within" | "over" | "all over" | "down",
   { body = REPORT, headers = {}, tableDown = false }: Options = {},
 ) {
   const seen: Array<{ path: string; body: string }> = [];
@@ -42,7 +43,11 @@ async function post(
     if (url.pathname.endsWith("/rpc/rate_limit_add"))
       return limiter === "down"
         ? Response.json({ message: "down" }, { status: 500 })
-        : Response.json(limiter === "within");
+        : Response.json(
+            limiter === "within" ||
+              (limiter === "all over" &&
+                JSON.parse(sent).p_endpoint === "csp-report"),
+          );
     if (url.pathname.endsWith("/csp_reports") && tableDown)
       return Response.json({ message: "disk full" }, { status: 500 });
     return new Response(null, { status: 201 });
@@ -82,7 +87,7 @@ async function post(
 
 Deno.test("a report is stored with no address and no email", async () => {
   const { status, seen, stored, counted } = await post("within");
-  assertEquals([status, stored.length, counted.length], [204, 1, 1]);
+  assertEquals([status, stored.length, counted.length], [204, 1, 2]);
   assertEquals(
     [counted[0].p_endpoint, counted[0].p_limit, counted[0].p_window_seconds],
     ["csp-report", 200, 3600],
@@ -124,8 +129,9 @@ Deno.test("the limit counts rows, not requests", async () => {
 Deno.test(
   "a caller over the limit is refused and nothing is stored",
   async () => {
-    const { status, stored } = await post("over");
-    assertEquals([status, stored], [429, []]);
+    const { status, stored, counted } = await post("over");
+    // The shared limit is not touched: one caller cannot use it up.
+    assertEquals([status, stored, counted.length], [429, [], 1]);
   },
 );
 
@@ -178,4 +184,19 @@ Deno.test("a body over 16 KB is refused, stated or not", async () => {
   // Measured in bytes: 6,000 characters of three bytes each are too long.
   const wide = JSON.stringify({ x: "€".repeat(6000) });
   assertEquals((await post("within", { body: wide })).status, 413);
+});
+
+Deno.test("all networks together have a limit of their own", async () => {
+  const within = await post("within");
+  assertEquals(
+    [
+      within.counted[1].p_endpoint,
+      within.counted[1].p_client_key,
+      within.counted[1].p_limit,
+      within.counted[1].p_amount,
+    ],
+    ["csp-report-all", "all-callers", 2000, 1],
+  );
+  const over = await post("all over");
+  assertEquals([over.status, over.stored], [429, []]);
 });
