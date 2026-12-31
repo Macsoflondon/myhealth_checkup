@@ -22,6 +22,7 @@ import {
   MAX_URLS_PER_REQUEST,
   toBatches,
 } from "./urls.ts";
+import { withInvocationLog } from "../_shared/invocation-log.ts";
 
 const KEY = "7401dcec289a56ae576163fbf0313388";
 const KEY_LOCATION = `https://${HOST}/${KEY}.txt`;
@@ -86,114 +87,131 @@ async function fetchSitemapUrls(): Promise<string[]> {
 }
 
 Deno.serve(
-  withAdminCors(async (req) => {
-    if (req.method !== "POST")
-      return json({ error: "Method not allowed" }, 405);
+  withAdminCors(
+    withInvocationLog(
+      "indexnow-submit",
+      async (req) => {
+        if (req.method !== "POST")
+          return json({ error: "Method not allowed" }, 405);
 
-    // 1. Auth, before the body is read or validated.
-    const refusal = await authorise(req);
-    if (refusal) return refusal;
+        // 1. Auth, before the body is read or validated.
+        const refusal = await authorise(req);
+        if (refusal) return refusal;
 
-    // 2. Body. An empty body means "submit the sitemap".
-    const raw = await req.text();
-    if (raw.length > MAX_BODY_BYTES) {
-      return json({ error: "Request body too large" }, 413);
-    }
-    let supplied: unknown[] = [];
-    if (raw.trim().length > 0) {
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(raw);
-      } catch {
-        return json({ error: "Invalid JSON" }, 400);
-      }
-      const urls =
-        parsed && typeof parsed === "object"
-          ? (parsed as Record<string, unknown>)["urls"]
-          : undefined;
-      if (urls !== undefined && urls !== null && !Array.isArray(urls)) {
-        return json({ error: "urls must be an array" }, 400);
-      }
-      supplied = Array.isArray(urls) ? urls : [];
-    }
+        // 2. Body. An empty body means "submit the sitemap".
+        const raw = await req.text();
+        if (raw.length > MAX_BODY_BYTES) {
+          return json({ error: "Request body too large" }, 413);
+        }
+        let supplied: unknown[] = [];
+        if (raw.trim().length > 0) {
+          let parsed: unknown;
+          try {
+            parsed = JSON.parse(raw);
+          } catch {
+            return json({ error: "Invalid JSON" }, 400);
+          }
+          const urls =
+            parsed && typeof parsed === "object"
+              ? (parsed as Record<string, unknown>)["urls"]
+              : undefined;
+          if (urls !== undefined && urls !== null && !Array.isArray(urls)) {
+            return json({ error: "urls must be an array" }, 400);
+          }
+          supplied = Array.isArray(urls) ? urls : [];
+        }
 
-    // 3. Work out what to submit.
-    let urlList: string[];
-    let source: "request" | "sitemap";
-    if (supplied.length > 0) {
-      source = "request";
-      urlList = cleanUrls(supplied);
-      if (urlList.length === 0) {
+        // 3. Work out what to submit.
+        let urlList: string[];
+        let source: "request" | "sitemap";
+        if (supplied.length > 0) {
+          source = "request";
+          urlList = cleanUrls(supplied);
+          if (urlList.length === 0) {
+            return json(
+              { error: `No valid URLs. Must be https://${HOST}/...` },
+              400,
+            );
+          }
+        } else {
+          source = "sitemap";
+          try {
+            urlList = await fetchSitemapUrls();
+          } catch (err) {
+            console.error(
+              "indexnow-submit: sitemap fetch failed",
+              err instanceof Error ? err.message : "unknown error",
+            );
+            return json({ error: "Could not read the sitemap" }, 502);
+          }
+          if (urlList.length === 0) {
+            return json(
+              { error: "The sitemap lists no URLs on this host" },
+              502,
+            );
+          }
+        }
+
+        // 4. Submit in batches.
+        // 200 = OK, 202 = accepted (async), 422 = invalid URLs, 429 = rate limit
+        const batches: {
+          submitted: number;
+          status: number;
+          response: string | null;
+        }[] = [];
+        for (const batch of toBatches(urlList, MAX_URLS_PER_REQUEST)) {
+          try {
+            const res = await fetch(ENDPOINT, {
+              method: "POST",
+              headers: { "Content-Type": "application/json; charset=utf-8" },
+              body: JSON.stringify({
+                host: HOST,
+                key: KEY,
+                keyLocation: KEY_LOCATION,
+                urlList: batch,
+              }),
+              signal: AbortSignal.timeout(20_000),
+            });
+            const text = await res.text();
+            batches.push({
+              submitted: batch.length,
+              status: res.status,
+              response: text ? text.slice(0, 500) : null,
+            });
+          } catch {
+            batches.push({
+              submitted: batch.length,
+              status: 0,
+              response: null,
+            });
+          }
+        }
+
+        const accepted = batches.filter(
+          (b) => b.status >= 200 && b.status < 300,
+        );
+        const firstFailure = batches.find(
+          (b) => b.status < 200 || b.status >= 300,
+        );
+        const first = batches[0];
         return json(
-          { error: `No valid URLs. Must be https://${HOST}/...` },
-          400,
+          {
+            source,
+            submitted: accepted.reduce((n, b) => n + b.submitted, 0),
+            total: urlList.length,
+            // Kept for existing callers: the first batch's IndexNow answer.
+            status: first?.status ?? 0,
+            indexNowResponse: first?.response ?? null,
+            batches,
+          },
+          firstFailure
+            ? firstFailure.status >= 400 && firstFailure.status < 600
+              ? firstFailure.status
+              : 502
+            : 200,
         );
-      }
-    } else {
-      source = "sitemap";
-      try {
-        urlList = await fetchSitemapUrls();
-      } catch (err) {
-        console.error(
-          "indexnow-submit: sitemap fetch failed",
-          err instanceof Error ? err.message : "unknown error",
-        );
-        return json({ error: "Could not read the sitemap" }, 502);
-      }
-      if (urlList.length === 0) {
-        return json({ error: "The sitemap lists no URLs on this host" }, 502);
-      }
-    }
-
-    // 4. Submit in batches.
-    // 200 = OK, 202 = accepted (async), 422 = invalid URLs, 429 = rate limit
-    const batches: {
-      submitted: number;
-      status: number;
-      response: string | null;
-    }[] = [];
-    for (const batch of toBatches(urlList, MAX_URLS_PER_REQUEST)) {
-      try {
-        const res = await fetch(ENDPOINT, {
-          method: "POST",
-          headers: { "Content-Type": "application/json; charset=utf-8" },
-          body: JSON.stringify({
-            host: HOST,
-            key: KEY,
-            keyLocation: KEY_LOCATION,
-            urlList: batch,
-          }),
-          signal: AbortSignal.timeout(20_000),
-        });
-        const text = await res.text();
-        batches.push({
-          submitted: batch.length,
-          status: res.status,
-          response: text ? text.slice(0, 500) : null,
-        });
-      } catch {
-        batches.push({ submitted: batch.length, status: 0, response: null });
-      }
-    }
-
-    const accepted = batches.filter((b) => b.status >= 200 && b.status < 300);
-    const firstFailure = batches.find((b) => b.status < 200 || b.status >= 300);
-    const first = batches[0];
-    return json(
-      {
-        source,
-        submitted: accepted.reduce((n, b) => n + b.submitted, 0),
-        total: urlList.length,
-        // Kept for existing callers: the first batch's IndexNow answer.
-        status: first?.status ?? 0,
-        indexNowResponse: first?.response ?? null,
-        batches,
       },
-      firstFailure
-        ? firstFailure.status >= 400 && firstFailure.status < 600
-          ? firstFailure.status
-          : 502
-        : 200,
-    );
-  }),
+      "admins",
+    ),
+  ),
 );

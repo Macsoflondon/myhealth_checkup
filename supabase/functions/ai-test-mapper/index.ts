@@ -17,6 +17,7 @@ import {
   type MapperLink,
   type Master,
 } from "./mapper.ts";
+import { withInvocationLog } from "../_shared/invocation-log.ts";
 
 const url = Deno.env.get("SUPABASE_URL") ?? "";
 const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -52,44 +53,48 @@ async function readAll<T>(
 
 Deno.serve(
   withAdminCors(
-    createHandler({
-      ...liveAdminRpc,
-      userId: (req) =>
-        signedInUserId(url, Deno.env.get("SUPABASE_ANON_KEY") ?? "", req),
-      catalogue: async () => {
-        const [listings, masters, mappings] = await Promise.all([
-          readAll<Listing>(
-            "provider_tests",
-            "id,provider_id,provider_test_id,test_name,description,price,base_price,url,canonical_category,biomarker_count,biomarkers_list,sample_type,turnaround_days_text,home_kit_available,clinic_visit_available",
-            true,
-          ),
-          readAll<Master>(
-            "tests_master",
-            "id,test_name,category,created_at",
-            true,
-          ),
-          readAll<MapperLink>(
-            "provider_test_mapping",
-            "id,provider_id,test_master_id,provider_test_uuid,provider_test_id,availability_status",
-            false,
-          ),
-        ]);
-        return { listings, masters, mappings };
-      },
-      ask: (request) => {
-        const access = resolveClaudeAccess((name) => Deno.env.get(name));
-        if (access)
-          afterResponse(
-            registerPromptVersion(store, {
-              promptKey: MAPPER,
-              version: MAPPER_PROMPT_VERSION,
-              jobType: MAPPER,
-              content: MAPPER_SYSTEM,
-            }),
-          );
-        return askClaudeForJson(request, access);
-      },
-      log: (row) => writeAiLog(store, row),
-    }),
+    withInvocationLog(
+      "ai-test-mapper",
+      createHandler({
+        ...liveAdminRpc,
+        userId: (req) =>
+          signedInUserId(url, Deno.env.get("SUPABASE_ANON_KEY") ?? "", req),
+        catalogue: async () => {
+          const [listings, masters, mappings] = await Promise.all([
+            readAll<Listing>(
+              "provider_tests",
+              "id,provider_id,provider_test_id,test_name,description,price,base_price,url,canonical_category,biomarker_count,biomarkers_list,sample_type,turnaround_days_text,home_kit_available,clinic_visit_available",
+              true,
+            ),
+            readAll<Master>(
+              "tests_master",
+              "id,test_name,category,created_at",
+              true,
+            ),
+            readAll<MapperLink>(
+              "provider_test_mapping",
+              "id,provider_id,test_master_id,provider_test_uuid,provider_test_id,availability_status",
+              false,
+            ),
+          ]);
+          return { listings, masters, mappings };
+        },
+        ask: (request) => {
+          const access = resolveClaudeAccess((name) => Deno.env.get(name));
+          if (access)
+            afterResponse(
+              registerPromptVersion(store, {
+                promptKey: MAPPER,
+                version: MAPPER_PROMPT_VERSION,
+                jobType: MAPPER,
+                content: MAPPER_SYSTEM,
+              }),
+            );
+          return askClaudeForJson(request, access);
+        },
+        log: (row) => writeAiLog(store, row),
+      }),
+      "admins",
+    ),
   ),
 );

@@ -4,6 +4,7 @@ import {
   outcome,
   safeErrorMessage,
   triggeredBy,
+  visitorRowBudget,
   withInvocationLog,
 } from "./invocation-log.ts";
 
@@ -307,7 +308,7 @@ Deno.test(
         { authorization: forged },
       ];
       for (const headers of claims)
-        for (const status of [401, 403])
+        for (const status of [401, 403, 405])
           assertEquals(await run(headers, status), [
             "public",
             "success",
@@ -328,3 +329,45 @@ Deno.test(
     }
   },
 );
+
+Deno.test("a function with no schedule never logs a scheduled run", () => {
+  const member = {
+    authorization: `Bearer ${jwt({ role: "authenticated" })}`,
+  };
+  const claims: Record<string, string>[] = [
+    { "user-agent": "pg_net/0.20.3" },
+    { "x-mhc-sync-secret": "anything" },
+    { "x-cron-secret": "anything" },
+    { authorization: `Bearer ${jwt({ role: "service_role" })}` },
+  ];
+  for (const audience of ["visitors", "admins"] as const) {
+    for (const headers of claims)
+      assertEquals(triggeredBy(req(headers), SERVICE, audience), "public");
+    assertEquals(
+      triggeredBy(
+        req({ authorization: `Bearer ${SERVICE}` }),
+        SERVICE,
+        audience,
+      ),
+      "service",
+    );
+    assertEquals(triggeredBy(req(), "", audience), "public");
+  }
+  // A member of the site is not an admin.
+  assertEquals(triggeredBy(req(member), SERVICE, "visitors"), "public");
+  assertEquals(triggeredBy(req(member), SERVICE, "admins"), "admin");
+});
+
+Deno.test("a flood of visitors fills one minute's budget, not the log", () => {
+  let now = 0;
+  const mayWrite = visitorRowBudget(3, () => now);
+  const wave = () => Array.from({ length: 5 }, () => mayWrite("public"));
+  assertEquals(wave(), [true, true, true, false, false]);
+  // The runs the health check judges are always written.
+  assertEquals(
+    [mayWrite("cron"), mayWrite("service"), mayWrite("admin")],
+    [true, true, true],
+  );
+  now = 60_000;
+  assertEquals(wave(), [true, true, true, false, false]);
+});

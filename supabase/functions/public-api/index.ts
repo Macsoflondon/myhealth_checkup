@@ -31,6 +31,7 @@ import { clientRateAddress } from "../_shared/client-ip.ts";
 //   * Links go straight to the provider's own page.
 
 import { createClient } from "npm:@supabase/supabase-js@2.111.0";
+import { withInvocationLog } from "../_shared/invocation-log.ts";
 
 const API_VERSION = "1.0";
 const SITE = "https://myhealthcheckup.co.uk";
@@ -1878,55 +1879,61 @@ function logLine(
   );
 }
 
-Deno.serve(async (req) => {
-  const started = Date.now();
-  const url = new URL(req.url);
-  const path = normalisePath(url.pathname);
+Deno.serve(
+  withInvocationLog(
+    "public-api",
+    async (req) => {
+      const started = Date.now();
+      const url = new URL(req.url);
+      const path = normalisePath(url.pathname);
 
-  if (req.method !== "OPTIONS" && (await rateLimited(req))) {
-    return respond(
-      req,
-      429,
-      JSON.stringify({
-        error: {
-          code: "rate_limited",
-          message: `Limit is ${RATE_LIMIT_PER_MINUTE} requests a minute. Try again shortly.`,
-        },
-      }),
-      { "Retry-After": String(retryAfterSeconds()) },
-    );
-  }
+      if (req.method !== "OPTIONS" && (await rateLimited(req))) {
+        return respond(
+          req,
+          429,
+          JSON.stringify({
+            error: {
+              code: "rate_limited",
+              message: `Limit is ${RATE_LIMIT_PER_MINUTE} requests a minute. Try again shortly.`,
+            },
+          }),
+          { "Retry-After": String(retryAfterSeconds()) },
+        );
+      }
 
-  if (path === "/mcp") {
-    const res = await handleMcp(req);
-    logLine(req, path, res.status, "-", started);
-    return res;
-  }
+      if (path === "/mcp") {
+        const res = await handleMcp(req);
+        logLine(req, path, res.status, "-", started);
+        return res;
+      }
 
-  if (req.method === "OPTIONS")
-    return new Response(null, { status: 204, headers: BASE_HEADERS });
-  if (req.method !== "GET" && req.method !== "HEAD") {
-    return respond(
-      req,
-      405,
-      JSON.stringify({
-        error: {
-          code: "method_not_allowed",
-          message: "Read-only API. Use GET.",
-        },
-      }),
-      {
-        Allow: "GET, HEAD, OPTIONS",
-      },
-    );
-  }
+      if (req.method === "OPTIONS")
+        return new Response(null, { status: 204, headers: BASE_HEADERS });
+      if (req.method !== "GET" && req.method !== "HEAD") {
+        return respond(
+          req,
+          405,
+          JSON.stringify({
+            error: {
+              code: "method_not_allowed",
+              message: "Read-only API. Use GET.",
+            },
+          }),
+          {
+            Allow: "GET, HEAD, OPTIONS",
+          },
+        );
+      }
 
-  if (path === "/.well-known/web-mcp")
-    return respond(req, 200, JSON.stringify(webMcpManifest(), null, 2));
-  if (path === "/.well-known/mcp")
-    return respond(req, 200, JSON.stringify(mcpServerCard(), null, 2));
+      if (path === "/.well-known/web-mcp")
+        return respond(req, 200, JSON.stringify(webMcpManifest(), null, 2));
+      if (path === "/.well-known/mcp")
+        return respond(req, 200, JSON.stringify(mcpServerCard(), null, 2));
 
-  const out = await runRoute(path, url.searchParams);
-  logLine(req, path, out.status, out.cache, started);
-  return respond(req, out.status, out.text, { "X-Cache": out.cache });
-});
+      const out = await runRoute(path, url.searchParams);
+      logLine(req, path, out.status, out.cache, started);
+      return respond(req, out.status, out.text, { "X-Cache": out.cache });
+    },
+    "visitors",
+  ),
+);

@@ -39,6 +39,7 @@ import {
 } from "../_shared/blog/sitemap-articles.ts";
 import { repairStoredEntities } from "../_shared/blog/entity-repair.ts";
 import { limitedText } from "../_shared/limited-body.ts";
+import { withInvocationLog } from "../_shared/invocation-log.ts";
 
 declare const EdgeRuntime:
   { waitUntil(promise: Promise<unknown>): void } | undefined;
@@ -769,51 +770,54 @@ const json = (body: unknown, status = 200): Response =>
     headers: { "Content-Type": "application/json" },
   });
 
-Deno.serve(async (req) => {
-  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+Deno.serve(
+  withInvocationLog("blog-aggregate", async (req) => {
+    if (req.method !== "POST")
+      return json({ error: "Method not allowed" }, 405);
 
-  const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!supabaseUrl || !serviceKey) {
-    console.error(
-      "blog-aggregate: SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY not set",
-    );
-    return json({ error: "Server misconfigured" }, 500);
-  }
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!supabaseUrl || !serviceKey) {
+      console.error(
+        "blog-aggregate: SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY not set",
+      );
+      return json({ error: "Server misconfigured" }, 500);
+    }
 
-  const authHeader = req.headers.get("Authorization") ?? "";
-  const token = authHeader.replace(/^Bearer /, "");
-  const allowed =
-    timingSafeEqualStr(authHeader, `Bearer ${serviceKey}`) ||
-    (await isServiceRoleToken(supabaseUrl, token));
-  if (!allowed) {
-    return json({ error: "Unauthorized" }, 401);
-  }
+    const authHeader = req.headers.get("Authorization") ?? "";
+    const token = authHeader.replace(/^Bearer /, "");
+    const allowed =
+      timingSafeEqualStr(authHeader, `Bearer ${serviceKey}`) ||
+      (await isServiceRoleToken(supabaseUrl, token));
+    if (!allowed) {
+      return json({ error: "Unauthorized" }, 401);
+    }
 
-  const supabase = createClient(supabaseUrl, serviceKey, {
-    auth: { persistSession: false },
-  });
-
-  const job = runBlogAggregation(supabase)
-    .then((result) => {
-      console.log("blog-aggregate: done", JSON.stringify(result));
-      if (result.providers.every((p) => p.found === 0)) {
-        console.error(
-          "blog-aggregate: every provider returned zero posts",
-          JSON.stringify(result.providers),
-        );
-      }
-      return result;
-    })
-    .catch((error) => {
-      console.error("blog-aggregate: run failed", String(error));
+    const supabase = createClient(supabaseUrl, serviceKey, {
+      auth: { persistSession: false },
     });
 
-  if (typeof EdgeRuntime !== "undefined") {
-    EdgeRuntime.waitUntil(job);
-    return json({ ok: true, status: "started" }, 202);
-  }
+    const job = runBlogAggregation(supabase)
+      .then((result) => {
+        console.log("blog-aggregate: done", JSON.stringify(result));
+        if (result.providers.every((p) => p.found === 0)) {
+          console.error(
+            "blog-aggregate: every provider returned zero posts",
+            JSON.stringify(result.providers),
+          );
+        }
+        return result;
+      })
+      .catch((error) => {
+        console.error("blog-aggregate: run failed", String(error));
+      });
 
-  const result = await job;
-  return json({ ok: true, ...(result ?? {}) });
-});
+    if (typeof EdgeRuntime !== "undefined") {
+      EdgeRuntime.waitUntil(job);
+      return json({ ok: true, status: "started" }, 202);
+    }
+
+    const result = await job;
+    return json({ ok: true, ...(result ?? {}) });
+  }),
+);

@@ -376,5 +376,6 @@ Deno.serve(
         return json({ error: FAILED }, 500);
       }
     },
+    "visitors",
   ),
 );
