@@ -4921,6 +4921,63 @@ export type Database = {
         }
         Relationships: []
       }
+      provider_accreditations: {
+        Row: {
+          checked_on: string | null
+          covers_testing: boolean | null
+          evidence_url: string | null
+          holder_is_partner: boolean | null
+          holder_name: string | null
+          is_shown: boolean
+          note: string | null
+          provider_id: string
+          reference: string | null
+          register_url: string | null
+          scheme: string
+          scope_note: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          checked_on?: string | null
+          covers_testing?: boolean | null
+          evidence_url?: string | null
+          holder_is_partner?: boolean | null
+          holder_name?: string | null
+          is_shown?: never
+          note?: string | null
+          provider_id: string
+          reference?: string | null
+          register_url?: string | null
+          scheme: string
+          scope_note?: string | null
+          status: string
+        }
+        Update: {
+          checked_on?: string | null
+          covers_testing?: boolean | null
+          evidence_url?: string | null
+          holder_is_partner?: boolean | null
+          holder_name?: string | null
+          is_shown?: never
+          note?: string | null
+          provider_id?: string
+          reference?: string | null
+          register_url?: string | null
+          scheme?: string
+          scope_note?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "provider_accreditations_provider_id_fkey"
+            columns: ["provider_id"]
+            isOneToOne: false
+            referencedRelation: "provider_metadata"
+            referencedColumns: ["slug"]
+          },
+        ]
+      }
       provider_biomarker_products: {
         Row: {
           biomarker_name: string
@@ -9083,6 +9140,7 @@ export type Database = {
           home_kit_available: boolean | null
           id: string | null
           image_url: string | null
+          in_stock: boolean | null
           is_addon: boolean | null
           is_popular: boolean | null
           lab_cqc_regulated: boolean | null
@@ -9337,6 +9395,27 @@ export type Database = {
       admin_price_sync_status: {
         Args: Record<PropertyKey, never>
         Returns: Json
+      }
+      admin_provider_accreditations: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          checked_on: string
+          covers_testing: boolean
+          evidence_url: string
+          holder_is_partner: boolean
+          holder_name: string
+          is_shown: boolean
+          listed_tests: number
+          note: string
+          provider_id: string
+          provider_name: string
+          reference: string
+          register_url: string
+          research_source: string
+          scheme: string
+          scope_note: string
+          status: string
+        }[]
       }
       admin_request_price_sync: { Args: { p_provider?: string }; Returns: Json }
       admin_set_category_rule: {

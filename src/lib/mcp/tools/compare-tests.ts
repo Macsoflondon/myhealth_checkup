@@ -24,6 +24,7 @@ type CompareRow = {
   sample_type: string | null;
   collection_method: string | null;
   location_options: unknown;
+  in_stock: boolean | null;
   biomarker_count: number | null;
   biomarkers_list: unknown;
   updated_at: string | null;
@@ -70,7 +71,7 @@ export default defineTool({
     const { data, error } = await anonClient()
       .from("unified_provider_tests")
       .select(
-        "id, test_name, provider_name, price, collection_fee_type, collection_fee_amount, clinical_review_type, clinical_review_fee, total_expected_cost, turnaround_days_text, sample_type, collection_method, location_options, biomarker_count, biomarkers_list, lab_ukas_accredited, lab_cqc_regulated, lab_iso15189, updated_at",
+        "id, test_name, provider_name, price, collection_fee_type, collection_fee_amount, clinical_review_type, clinical_review_fee, total_expected_cost, turnaround_days_text, sample_type, collection_method, location_options, in_stock, biomarker_count, biomarkers_list, lab_ukas_accredited, lab_cqc_regulated, lab_iso15189, updated_at",
       )
       .in("id", ids);
     if (error) return fail(error.message);

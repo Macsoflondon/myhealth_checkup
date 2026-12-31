@@ -10,7 +10,6 @@ import {
   collectionMethod,
   type CollectionRoutes,
   type FeeColumns,
-  listingTotal,
   sampleTypeChange,
 } from "./collection-routes.ts";
 import { turnaroundColumns } from "./parseTurnaround.ts";
@@ -51,13 +50,14 @@ export interface ListingFacts {
 /** The stored values a refresh has to respect. */
 export interface StoredListing {
   sample_type?: string | null;
-  clinical_review_type?: string | null;
-  clinical_review_fee?: number | string | null;
 }
 
 type Columns = Record<string, unknown>;
 
-/** The columns every run refreshes from the provider's page. */
+/**
+ * The columns every run refreshes from the provider's page. The total is not
+ * among them: the database works it out when it stores the row.
+ */
 export function refreshedColumns(
   facts: ListingFacts,
   stored: StoredListing,
@@ -72,13 +72,6 @@ export function refreshedColumns(
     last_validated_at: stamp,
     ...collectionColumns(facts.routes),
     ...facts.fee,
-    total_expected_cost: listingTotal(facts.price, facts.fee, {
-      type: stored.clinical_review_type ?? null,
-      fee:
-        stored.clinical_review_fee == null
-          ? null
-          : Number(stored.clinical_review_fee),
-    }),
   };
   if (facts.inStock !== null) columns["in_stock"] = facts.inStock;
   const sample = sampleTypeChange(stored.sample_type, facts.sample);

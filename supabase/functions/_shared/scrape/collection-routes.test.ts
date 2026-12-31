@@ -4,7 +4,6 @@ import {
   collectionColumns,
   collectionFee,
   collectionMethod,
-  listingTotal,
   ownDrawFee,
   sampleTypeChange,
 } from "./collection-routes.ts";
@@ -57,13 +56,6 @@ Deno.test(
     assertEquals(fee(collectionFee({ clinic: 35 })), ["fixed", 35]);
   },
 );
-
-Deno.test("the total adds only a fee nobody can avoid", () => {
-  assertEquals(listingTotal(100, collectionFee(LOLA_PANEL)), 100);
-  assertEquals(listingTotal(100, collectionFee({ clinic: 35 })), 135);
-  assertEquals(listingTotal(100, null), 100);
-  assertEquals(listingTotal(100, null, { type: "mandatory", fee: 20 }), 120);
-});
 
 Deno.test(
   "the sample type is changed only when it names other blood samples",

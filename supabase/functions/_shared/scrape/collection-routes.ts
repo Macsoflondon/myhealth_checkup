@@ -9,7 +9,6 @@
 //    listed price buys the test without a blood draw, and you arrange your own.
 //
 // Pure TypeScript, so Deno and Vitest both load it.
-import { expectedTotal } from "./expected-total.ts";
 
 /** What each route adds to the listed price, in pounds. Absent = not sold. */
 export interface CollectionRoutes {
@@ -97,23 +96,6 @@ export function collectionFee(routes: CollectionRoutes): FeeColumns {
         collection_fee_amount: cheapestExtra(routes),
       }
     : ownDrawFee(routes);
-}
-
-/** The stored total: the price plus only a fee nobody can avoid. */
-export function listingTotal(
-  price: number,
-  fee: FeeColumns | null,
-  review: { type?: string | null; fee?: number | null } = {},
-): number {
-  return round2(
-    expectedTotal(
-      price,
-      fee?.collection_fee_type,
-      fee?.collection_fee_amount,
-      review.type,
-      review.fee,
-    ) ?? price,
-  );
 }
 
 /** The blood sample a set of routes takes, in the catalogue's wording. */

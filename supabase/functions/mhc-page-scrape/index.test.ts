@@ -708,7 +708,8 @@ Deno.test(
         back.row("a")["price"],
         back.row("a")["total_expected_cost"],
       ],
-      [true, 156, 180],
+      // No total is sent: the database works it out from the price and the fee rules.
+      [true, 156, undefined],
     );
     const stillOut = await run(soldOut, {
       a: productPage("A", ["Ferritin"], "outofstock"),

@@ -457,7 +457,6 @@ Deno.serve(
         url_verified: true,
         price,
         base_price: price,
-        total_expected_cost: price,
         price_not_stated: false,
         last_validated_at: stamp,
         ...collectionColumns(routesOf(url)),

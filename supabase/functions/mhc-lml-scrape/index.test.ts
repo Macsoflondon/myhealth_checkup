@@ -148,7 +148,8 @@ Deno.test(
       ],
       [
         45,
-        45,
+        // No total is sent: the database works it out when it stores the row.
+        undefined,
         true,
         true,
         true,
@@ -262,7 +263,7 @@ Deno.test(
       result.row("auto")["url"],
       `${ORIGIN}/product/hair-loss-profile`,
     );
-    assertEquals(result.row("auto")["total_expected_cost"], 185);
+    assertEquals("total_expected_cost" in result.row("auto"), false);
     assertEquals(result.row("person")["is_active"], false);
     assertEquals(result.database.tables["provider_tests"]?.length, 3);
   },
@@ -296,7 +297,7 @@ Deno.test(
       [
         `${ORIGIN}/product/PGx`,
         199,
-        199,
+        undefined,
         ["Ferritin", "Iron"],
         "womens-health",
         "Women's Health",

@@ -78,8 +78,6 @@ interface StoredTest {
   sample_type?: string | null;
   image_url?: string | null;
   source_section?: string | null;
-  clinical_review_type?: string | null;
-  clinical_review_fee?: number | string | null;
   [column: string]: unknown;
 }
 
@@ -96,8 +94,6 @@ const STORED_COLUMNS = [
   "sample_type",
   "image_url",
   "source_section",
-  "clinical_review_type",
-  "clinical_review_fee",
   ...LAB_COLUMNS,
 ].join(", ");
 
@@ -439,10 +435,12 @@ export async function runStoreSync(run: StoreRun): Promise<{
         test_name: row.test_name,
       });
     if (dry) continue;
-    const { error } = await db
+    // The database works the total out when it stores the row, so it is read back.
+    const { data: saved, error } = await db
       .from("provider_tests")
       .update(columns)
-      .eq("id", row.id);
+      .eq("id", row.id)
+      .select("total_expected_cost");
     if (error) {
       outcome.problem({
         test: row.test_name,
@@ -452,17 +450,21 @@ export async function runStoreSync(run: StoreRun): Promise<{
       continue;
     }
     written++;
+    const [stored] = (saved ?? []) as Array<{
+      total_expected_cost?: number | string | null;
+    }>;
     if (
       store.snapshots ||
       moved(row.price, columns["price"]) ||
-      moved(row.total_expected_cost, columns["total_expected_cost"])
+      (stored !== undefined &&
+        moved(row.total_expected_cost, stored.total_expected_cost))
     ) {
+      // The history row takes its total from the stored test, in the database.
       const history = await db.from("provider_test_history").insert({
         provider_test_id: row.id,
         provider_id: providerId,
         test_name: row.test_name,
         price: columns["price"],
-        total_expected_cost: columns["total_expected_cost"],
         scrape_source_url: test.url,
       });
       if (history.error)

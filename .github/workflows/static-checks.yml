@@ -84,10 +84,14 @@ jobs:
         run: |
           set -uo pipefail
           failed=""
-          for suite in access-rules account-access ai-os backup-restore \
-            catalogue-admin categories collection-routes control-figures \
-            cron-evidence cron-overview edge-result-times \
-            feed-list price-sync security-scan sync-secret system-health; do
+          ran=0
+          # Every suite in the folder runs, so a new one needs no line here.
+          # preview-replay needs nix, and the Supabase Preview check does its job.
+          for script in scripts/sql-tests/run-*.sh; do
+            suite="$(basename "${script}" .sh)"
+            suite="${suite#run-}"
+            if [ "${suite}" = "preview-replay" ]; then continue; fi
+            ran=$((ran + 1))
             echo "::group::${suite}"
             if bash "scripts/sql-tests/run-${suite}.sh"; then
               echo "::endgroup::"
@@ -101,3 +105,8 @@ jobs:
             echo "Failed:${failed}"
             exit 1
           fi
+          if [ "${ran}" -lt 17 ]; then
+            echo "::error::Only ${ran} suites ran. The folder holds at least 17."
+            exit 1
+          fi
+          echo "${ran} suites passed."

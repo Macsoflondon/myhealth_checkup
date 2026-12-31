@@ -147,6 +147,7 @@ Deno.test(
       ];
     };
     // Medichecks' fee rules carry the fee type, so none is stored on a test.
+    // No total is sent either: the database works it out when it stores the row.
     assertEquals(summary("all"), [
       true,
       true,
@@ -157,7 +158,7 @@ Deno.test(
       undefined,
       0,
       true,
-      49,
+      undefined,
       "Blood",
     ]);
     assertEquals(summary("own"), [
@@ -170,7 +171,7 @@ Deno.test(
       undefined,
       0,
       true,
-      49,
+      undefined,
       "Blood",
     ]);
     assertEquals(summary("clinic"), [
@@ -183,7 +184,7 @@ Deno.test(
       undefined,
       35,
       false,
-      65,
+      undefined,
       "Urine",
     ]);
     assertEquals(summary("saliva").slice(0, 5), [
@@ -587,6 +588,41 @@ Deno.test(
         ),
       ),
       true,
+    );
+  },
+);
+
+Deno.test(
+  "no total is sent: the database works it out for the test and for its history row",
+  async () => {
+    const result = await run(
+      "medichecks",
+      [
+        medichecks("moved", [KIT, BLOOD], {
+          variants: [
+            { title: "Default Title", price: "59.00", available: true },
+          ],
+        }),
+      ],
+      [stored("moved", "medichecks", { total_expected_cost: 49 })],
+    );
+    const tests = result.database.writes.filter(
+      (write) => write.table === "provider_tests",
+    );
+    const history = result.database.writes.filter(
+      (write) => write.table === "provider_test_history",
+    );
+    assertEquals(tests.length > 0, true);
+    for (const write of [...tests, ...history])
+      assertEquals("total_expected_cost" in write.body, false, write.table);
+    // The stored total is left for the database to replace.
+    assertEquals(result.row("moved")["total_expected_cost"], 49);
+    assertEquals(
+      history.map((write) => [
+        write.body["provider_test_id"],
+        write.body["price"],
+      ]),
+      [["moved", 59]],
     );
   },
 );
