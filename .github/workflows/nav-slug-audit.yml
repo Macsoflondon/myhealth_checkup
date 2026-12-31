@@ -10,7 +10,7 @@ on:
     - cron: "45 6 * * *"
     - cron: "45 18 * * *"
 
-# Block deployment workflows from starting until this passes.
+# One run at a time for each branch or pull request. A newer run waits.
 concurrency:
   group: nav-slug-audit-${{ github.ref }}
   cancel-in-progress: false
@@ -67,6 +67,9 @@ jobs:
       - name: Audit nav + sitemap category URLs
         run: node scripts/audit-nav-slugs.mjs
 
+      - name: Check the structured data of listed tests and their providers
+        run: npx tsx scripts/validate-structured-data.mjs
+
       - name: Check every listed test is on a category page
         env:
           SUPABASE_URL: ${{ env.VITE_SUPABASE_URL }}
@@ -76,4 +79,4 @@ jobs:
       - name: Summarise on failure
         if: failure()
         run: |
-          echo "::error::Audit failed — at least one URL points to a broken/redirected/ambiguous category, or a listed test has no category. Fix the category, sitemap entries or links before merging."
+          echo "::error::Audit failed — at least one URL points to a broken/redirected/ambiguous category, a listed test has no category, or a page's structured data is wrong. Fix the category, sitemap entries or links before merging."
