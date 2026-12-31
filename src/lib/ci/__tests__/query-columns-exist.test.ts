@@ -110,6 +110,29 @@ describe("columns the code names", () => {
     expect(missingColumns(uses)).toEqual([]);
   });
 
+  // A visitor may not read every column of provider_tests, so a request for
+  // all of them is refused. public-score-columns.test.ts reads the star where
+  // it is written in the query. This reads it through a named list as well.
+  it("no page asks for every column of provider_tests, by a constant either", () => {
+    const asks = (file: string, source: string) =>
+      databaseUses(file, source, shared).stars.filter(
+        ({ table }) => table === "provider_tests",
+      );
+    expect(
+      asks(
+        "src/x.ts",
+        'const CARD = "id, *"; supabase.from("provider_tests").select(CARD);',
+      ),
+    ).toHaveLength(1);
+    expect(
+      sources
+        .filter(([file]) => file.startsWith("src/"))
+        .flatMap(([file, source]) =>
+          asks(file, source).map(({ line }) => `${file}:${line}`),
+        ),
+    ).toEqual([]);
+  });
+
   it("saved providers are ordered by a column the table has", () => {
     expect(
       uses.some(([, { columns }]) =>

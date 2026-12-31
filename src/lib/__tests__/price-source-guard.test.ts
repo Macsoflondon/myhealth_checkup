@@ -86,10 +86,32 @@ describe("price source guard", () => {
       "the test price before and after a discount, and the review fee",
     "components/providers/ProviderRatingBadge.tsx": "a rating, not a price",
     "components/ai/RecommendationEngine.tsx": "lowest headline price",
+    "services/educational-test-catalogue.ts":
+      "the test price, which the guide labels as such",
     "components/dashboard/TestResultUploader.tsx": "a file size",
     "pages/ProviderComparisonPage.tsx":
       "range and average, labelled as each test with its cheapest collection",
   };
+
+  // `£${price}`, £{price}, a pound sign joined to a value or in a tag of its
+  // own, and the browser's own money format.
+  const printsAnAmount = (src: string): boolean =>
+    /(?:£|&pound;|\\u00a3)(?:\$\{|\{|<)|["'`]£["'`] ?\+/.test(src) ||
+    /\bprice\w*\.toFixed\(/.test(src) ||
+    /\bcurrency:\s*["']GBP["']/.test(src);
+
+  it("knows an amount however it is printed", () => {
+    for (const src of [
+      "`£${price}`",
+      "<b>£{price}</b>",
+      "<b>£<span>{price}</span></b>",
+      "&pound;{price}",
+      "price.toFixed(2)",
+      'new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" })',
+    ])
+      expect(printsAnAmount(src), src).toBe(true);
+    expect(printsAnAmount("priceHeadline(test).text")).toBe(false);
+  });
 
   it("no other file prints a price without its collection route", () => {
     const hits = files(ROOT)
@@ -100,8 +122,7 @@ describe("price source guard", () => {
           !/^(components\/(control|admin)|pages\/Admin|lib\/(admin|mcp|testFinder)|data\/)/.test(
             rel,
           ) &&
-          // `£${price}`, £{price} or a pound sign joined to a value.
-          (/£\$\{|£\{|"£" ?\+/.test(src) || /\bprice\w*\.toFixed\(/.test(src)),
+          printsAnAmount(src),
       )
       .map(([rel]) => rel);
     expect(hits).toEqual([]);
@@ -111,7 +132,8 @@ describe("price source guard", () => {
     const stale = Object.keys(OWN_AMOUNTS).filter((rel) => {
       const path = join(ROOT, rel);
       return (
-        !existsSync(path) || !/£|toFixed\(/.test(readFileSync(path, "utf8"))
+        !existsSync(path) ||
+        !/£|toFixed\(|"GBP"/.test(readFileSync(path, "utf8"))
       );
     });
     expect(stale).toEqual([]);

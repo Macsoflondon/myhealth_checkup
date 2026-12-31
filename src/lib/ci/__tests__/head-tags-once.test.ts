@@ -9,8 +9,18 @@ import { describe, expect, it } from "vitest";
  * category and guide pages. Pages kept out of search engines may set them.
  */
 const TAG =
-  /<title>|name="description"|rel="canonical"|property="og:(?:title|description|url)"/;
-const files = ["src/pages", "src/components"].flatMap((dir) =>
+  /<title\b|name=\{?["']description|rel=\{?["']canonical|property=\{?["']og:(?:title|description|url)/;
+const BLOCK = /<Helmet\b[^>]*>[\s\S]*?<\/Helmet>/g;
+const writesHeadTags = (source: string) =>
+  (source.match(BLOCK) ?? []).some(
+    (block) => TAG.test(block) && !/content="noindex/.test(block),
+  );
+const files = [
+  "src/pages",
+  "src/components",
+  "src/layouts",
+  "src/routes",
+].flatMap((dir) =>
   (readdirSync(dir, { recursive: true }) as string[])
     .filter((name) => name.endsWith(".tsx") && !name.includes("__tests__"))
     .map((name) => `${dir}/${name}`),
@@ -18,14 +28,24 @@ const files = ["src/pages", "src/components"].flatMap((dir) =>
 
 describe("head tags", () => {
   it("are written once, by the route", () => {
-    const twice = files.filter((file) => {
-      const blocks =
-        readFileSync(file, "utf8").match(/<Helmet>[\s\S]*?<\/Helmet>/g) ?? [];
-      return blocks.some(
-        (block) => TAG.test(block) && !/content="noindex/.test(block),
-      );
-    });
+    const twice = files.filter((file) =>
+      writesHeadTags(readFileSync(file, "utf8")),
+    );
     expect(files.length).toBeGreaterThan(200);
     expect(twice).toEqual([]);
+  });
+
+  it("knows them however they are written", () => {
+    for (const block of [
+      "<Helmet><title>{name}</title></Helmet>",
+      "<Helmet defer={false}><title>{name}</title></Helmet>",
+      '<Helmet><meta name={"description"} content={words} /></Helmet>',
+    ])
+      expect(writesHeadTags(block), block).toBe(true);
+    for (const block of [
+      '<Helmet><meta name="keywords" content="a" /></Helmet>',
+      '<Helmet><title>a</title><meta name="robots" content="noindex" /></Helmet>',
+    ])
+      expect(writesHeadTags(block), block).toBe(false);
   });
 });
