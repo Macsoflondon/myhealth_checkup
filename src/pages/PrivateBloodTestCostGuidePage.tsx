@@ -11,106 +11,54 @@ import { BASE_URL } from "@/lib/seo";
 const SLUG = "private-blood-test-cost-guide";
 const TITLE = "Private blood test cost in the UK";
 const DESCRIPTION =
-  "Independent 2026 UK price guide to private blood tests. Compare entry-level, standard and comprehensive panel costs across Medichecks, Randox, Goodbody and more.";
+  "What a private blood test price covers in the UK, what it can leave out, and where to compare what each provider charges.";
 const CANONICAL = `${BASE_URL}/blog/${SLUG}`;
-const UPDATED = "2026-07-19";
+const PUBLISHED = "2026-07-19";
+const UPDATED = "2026-12-31";
 
-const priceBands = [
+/** Where the prices are, read from the catalogue. None is typed here. */
+const PRICE_PAGES = [
   {
-    tier: "Entry-level single markers",
-    range: "£19 – £45",
-    examples: "Vitamin D, ferritin, TSH, HbA1c, PSA (finger-prick, at-home)",
+    to: "/tests/blood-tests",
+    label: "The lowest prices for seven kinds of blood test",
   },
-  {
-    tier: "Focused panels",
-    range: "£45 – £99",
-    examples:
-      "Thyroid, iron status, cholesterol, female or male hormone screens",
-  },
-  {
-    tier: "General wellness panels",
-    range: "£99 – £199",
-    examples:
-      "20–40 markers covering thyroid, liver, kidney, cholesterol, vitamins",
-  },
-  {
-    tier: "Advanced / premium panels",
-    range: "£199 – £399",
-    examples:
-      "60+ markers, advanced lipids, hormones, inflammation, tumour markers",
-  },
-  {
-    tier: "Executive / longevity panels",
-    range: "£399 – £900+",
-    examples:
-      "80–100+ markers, clinician review, sometimes imaging or genetics",
-  },
-];
-
-const providerSnapshot = [
-  {
-    provider: "Medichecks",
-    entry: "£29",
-    panel: "£99 (Ultimate Performance)",
-    venous: "+£35",
-  },
-  {
-    provider: "Randox Health",
-    entry: "£45",
-    panel: "£295 (Everyman/Everywoman)",
-    venous: "Included in-clinic",
-  },
-  {
-    provider: "Goodbody Clinic",
-    entry: "£45",
-    panel: "£179 (Advanced Wellness)",
-    venous: "Included",
-  },
-  {
-    provider: "London Medical Lab",
-    entry: "£39",
-    panel: "£189 (General Health)",
-    venous: "+£30",
-  },
-  {
-    provider: "Bluecrest Wellness",
-    entry: "£129",
-    panel: "£249 (Ultimate)",
-    venous: "Included",
-  },
+  { to: "/tests/general-health", label: "General health panels" },
+  { to: "/tests/hormones", label: "Hormone tests" },
+  { to: "/tests/thyroid", label: "Thyroid tests" },
+  { to: "/tests/vitamins", label: "Vitamin and mineral tests" },
 ];
 
 const hiddenCosts = [
   {
-    label: "Phlebotomy / venous draw",
+    label: "Taking the blood sample",
     detail:
-      "£25 – £45 on top of the kit price when a finger-prick sample is not enough. Some clinics bundle this in; most home-kit providers charge separately.",
+      "Some prices cover a home kit or a clinic visit. Others leave the blood draw out. Our prices name the way of giving your sample that they cover.",
   },
   {
-    label: "Clinician review or GP consultation",
+    label: "A clinician's review",
     detail:
-      "£20 – £75 for a written doctor review. Many panels include a basic comment; a full telephone or video consultation costs extra.",
+      "Some providers include a written review of your results. Others charge for one, or offer none. A test's page says so when the provider states it.",
   },
   {
-    label: "Postage and return shipping",
+    label: "Postage",
     detail:
-      "Typically £0 – £6.99. Tracked return postage is worth paying for on hormone-sensitive samples.",
+      "Check whether the provider pays for the return of your sample, and whether the parcel is tracked.",
   },
   {
-    label: "Repeat or confirmatory testing",
+    label: "A second test",
     detail:
-      "Testosterone, cortisol and thyroid results are commonly repeated on a second morning sample. Budget for one repeat when interpreting borderline results.",
+      "Testosterone and thyroid results can need a second sample. Ask your GP before you pay for a repeat.",
   },
 ];
 
 const faqs = [
   {
     q: "How much does a private blood test cost in the UK?",
-    a: "Prices in 2026 start at around £19 for a single-marker finger-prick test and rise to £900+ for premium executive panels with clinician review. A typical general wellness panel covering 20–40 markers sits between £99 and £199 across the major UK providers.",
+    a: "It depends on the number of biomarkers, how your sample is taken and whether a clinician reviews the results. Prices change, so this guide types none. Our blood tests page shows the lowest prices for seven kinds of test, read from each provider's own website.",
   },
   {
     q: "How much is a private blood test in the UK for hormones?",
-    a: "Focused hormone panels — such as thyroid, female hormone or male hormone screens — typically cost £45 to £99 at home and £75 to £149 in-clinic. Comprehensive panels adding SHBG, oestradiol, prolactin, LH and FSH usually sit between £99 and £199.",
+    a: "A test of one hormone costs less than a panel. Our hormone and thyroid pages list the price of each test, with the way of giving your sample that it covers.",
   },
   {
     q: "Why do private blood test prices vary so much?",
@@ -126,7 +74,7 @@ const faqs = [
   },
   {
     q: "Is a home finger-prick test the same as a clinic blood draw?",
-    a: "For most common markers — cholesterol, HbA1c, vitamin D, thyroid, ferritin — finger-prick capillary sampling is analytically equivalent to venous blood when collected correctly. A small number of tests (for example insulin, some hormones and full haematology) require a venous draw.",
+    a: "For common markers such as cholesterol, HbA1c, vitamin D, thyroid and ferritin, a finger-prick sample is analytically equivalent to venous blood when collected correctly. A small number of tests (for example insulin, some hormones and full haematology) require a venous draw.",
   },
 ];
 
@@ -137,7 +85,7 @@ const articleJsonLd = {
   description: DESCRIPTION,
   url: CANONICAL,
   inLanguage: "en-GB",
-  datePublished: UPDATED,
+  datePublished: PUBLISHED,
   dateModified: UPDATED,
   isAccessibleForFree: true,
   author: { "@type": "Organization", name: "YourHealth Checkup" },
@@ -226,95 +174,34 @@ const PrivateBloodTestCostGuidePage = () => {
             How much does a private blood test cost in the UK?
           </h1>
           <p className="text-lg text-slate-700 leading-relaxed">
-            Private blood tests in the UK range from £19 for a single marker to
-            over £900 for premium executive panels. This independent 2026 guide
-            breaks down what you actually pay across the major UK providers,
-            where hidden fees appear, and how to match panel depth to what you
-            want to learn.
+            The price of a private blood test depends on what it measures, how
+            your sample is taken and who reads the results. This guide explains
+            what a price covers, what it can leave out, and how to choose a test
+            that answers your question.
           </p>
           <p className="text-sm text-slate-600 mt-4">
-            Last reviewed: 19 July 2026 · Editorially independent · Prices are
-            typical retail rates and change frequently
+            Last updated: 31 December 2026
           </p>
         </header>
 
         <section className="mb-10 space-y-4">
-          <h2 className="text-2xl font-semibold">Typical UK price bands</h2>
-          <p>
-            Private testing in the UK is competitive, so pricing clusters into
-            predictable tiers. Most consumers pay between £99 and £199 for a
-            general wellness panel, with entry-level single markers available
-            from £19 for basic finger-prick tests.
-          </p>
-          <div className="overflow-x-auto rounded-xl border border-slate-200">
-            <table className="w-full text-sm">
-              <thead className="bg-slate-50 text-slate-700">
-                <tr>
-                  <th className="text-left px-4 py-3 font-medium">Tier</th>
-                  <th className="text-left px-4 py-3 font-medium">
-                    Typical price
-                  </th>
-                  <th className="text-left px-4 py-3 font-medium">
-                    What you get
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200">
-                {priceBands.map((b) => (
-                  <tr key={b.tier}>
-                    <td className="px-4 py-3 font-medium">{b.tier}</td>
-                    <td className="px-4 py-3 whitespace-nowrap">{b.range}</td>
-                    <td className="px-4 py-3">{b.examples}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        <section className="mb-10">
-          <h2 className="text-2xl font-semibold mb-4">
-            Provider price snapshot (2026)
+          <h2 className="text-2xl font-semibold">
+            Where to see what each provider charges
           </h2>
-          <p className="mb-4">
-            Indicative pricing for a comparable entry-level test and a
-            comprehensive wellness panel across the largest UK
-            direct-to-consumer providers. Actual prices update frequently —
-            always check the live comparison on the panel page.
+          <p>
+            Providers change their prices, so this guide types none. We read
+            each price from the provider's own website every six hours and show
+            it with the way of giving your sample that it covers.
           </p>
-          <div className="overflow-x-auto rounded-xl border border-slate-200">
-            <table className="w-full text-sm">
-              <thead className="bg-slate-50 text-slate-700">
-                <tr>
-                  <th className="text-left px-4 py-3 font-medium">Provider</th>
-                  <th className="text-left px-4 py-3 font-medium">
-                    Entry-level
-                  </th>
-                  <th className="text-left px-4 py-3 font-medium">
-                    General wellness panel
-                  </th>
-                  <th className="text-left px-4 py-3 font-medium">
-                    Clinic draw
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200">
-                {providerSnapshot.map((p) => (
-                  <tr key={p.provider}>
-                    <td className="px-4 py-3 font-medium">{p.provider}</td>
-                    <td className="px-4 py-3">{p.entry}</td>
-                    <td className="px-4 py-3">{p.panel}</td>
-                    <td className="px-4 py-3">{p.venous}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p className="text-xs text-slate-600 mt-3">
-            Prices sourced from each provider's public UK website, July 2026.
-            Includes VAT where applicable. Excludes optional add-ons such as
-            consultant review or expedited turnaround.
-          </p>
+          <ul className="list-disc space-y-2 pl-6">
+            {PRICE_PAGES.map((page) => (
+              <li key={page.to}>
+                <Link to={page.to} className="underline underline-offset-4">
+                  {page.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
         </section>
 
         <section className="mb-10 space-y-4">
@@ -322,9 +209,8 @@ const PrivateBloodTestCostGuidePage = () => {
             Hidden costs to check before you buy
           </h2>
           <p>
-            The headline price on a private blood test rarely tells the full
-            story. These extras are the most common source of surprise on
-            invoices.
+            A price can leave part of the test out. Check these four before you
+            book.
           </p>
           <div className="grid sm:grid-cols-2 gap-4">
             {hiddenCosts.map((h) => (
@@ -353,9 +239,8 @@ const PrivateBloodTestCostGuidePage = () => {
                 </CardTitle>
               </CardHeader>
               <CardContent className="text-sm text-slate-700">
-                A single-marker test (vitamin D, TSH, ferritin, PSA) at £19–£45
-                is usually enough when you already know what you want to
-                measure.
+                A test of one marker, such as vitamin D, TSH, ferritin or PSA,
+                is enough when you know what you want to measure.
               </CardContent>
             </Card>
             <Card>
@@ -366,9 +251,8 @@ const PrivateBloodTestCostGuidePage = () => {
                 </CardTitle>
               </CardHeader>
               <CardContent className="text-sm text-slate-700">
-                A general wellness panel at £99–£199 covers thyroid, liver,
-                kidney, cholesterol, iron and key vitamins — the standard MOT
-                for most adults.
+                A general health panel covers several areas, such as thyroid,
+                liver, kidney, cholesterol, iron and vitamins.
               </CardContent>
             </Card>
             <Card>
@@ -379,9 +263,8 @@ const PrivateBloodTestCostGuidePage = () => {
                 </CardTitle>
               </CardHeader>
               <CardContent className="text-sm text-slate-700">
-                An advanced panel at £199–£399 adds hormones, inflammation and
-                advanced lipids — worth it when symptoms don't fit a single
-                system.
+                See your GP first if you have symptoms. A larger panel can add
+                hormones and inflammation markers.
               </CardContent>
             </Card>
           </div>
@@ -392,19 +275,14 @@ const PrivateBloodTestCostGuidePage = () => {
             Are private blood tests worth the cost?
           </h2>
           <p>
-            Value depends on what a result changes. A £39 vitamin D or ferritin
-            test that prompts a course of supplementation and resolves fatigue
-            represents strong value. A £399 premium panel that duplicates
-            markers your GP would run for free on the NHS is harder to justify
-            unless you specifically want the speed or the extras.
+            It depends on what the result would change. Your GP can order many
+            of the same markers free of charge on the NHS when you need them. A
+            private test costs money and can bring the result sooner.
           </p>
           <p>
-            Before you buy, ask two questions. First, what decision will the
-            result change? Second, is the same marker available on the NHS
-            without a wait that materially affects you? Where the answer is
-            "nothing" or "yes", spend less. Where a fast, broader result would
-            genuinely inform a lifestyle or medical decision, the premium is
-            usually money well spent.
+            Ask two questions before you buy. What will you do with the result?
+            Can your GP order the same test? If the result would change nothing,
+            you do not need the test.
           </p>
         </section>
 
@@ -441,12 +319,11 @@ const PrivateBloodTestCostGuidePage = () => {
 
         <section className="rounded-2xl border border-slate-200 bg-gradient-to-r from-[#22c0d4]/15 to-[#e70d69]/15 p-6 lg:p-8 mb-10">
           <h2 className="text-2xl font-semibold mb-2">
-            Compare live prices across UK providers
+            Compare prices across UK providers
           </h2>
           <p className="text-slate-700 mb-6">
-            Independent, side-by-side price comparison across UK providers. No
-            pay-to-rank, no upselling — just what each test actually costs
-            delivered.
+            See the tests side by side. No provider pays for a place in the
+            order.
           </p>
           <div className="flex flex-wrap gap-3">
             <Button asChild size="lg">
@@ -462,11 +339,9 @@ const PrivateBloodTestCostGuidePage = () => {
         </section>
 
         <p className="text-xs text-slate-600">
-          Editorial note: prices in this guide are typical retail rates from
-          public provider websites in July 2026 and change frequently. This
-          article is for information only and does not constitute medical
-          advice. YourHealth Checkup is an independent comparison platform and
-          does not provide clinical care.
+          This article is for information only and is not medical advice.
+          YourHealth Checkup is an independent comparison platform and does not
+          provide clinical care.
         </p>
       </article>
       <section className="bg-white py-12 px-4 sm:px-6">

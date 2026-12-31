@@ -11,7 +11,7 @@ export const Route = createFileRoute("/blog/private-blood-test-cost-guide")({
     buildArticleHead({
       title: "Private blood test cost in the UK",
       description:
-        "Independent UK price guide to private blood tests, comparing entry-level, standard and comprehensive panel costs across major providers.",
+        "What a private blood test price covers in the UK, what it can leave out, and where to compare what each provider charges.",
       path: "/blog/private-blood-test-cost-guide",
       datePublished: "2026-07-19",
     }),

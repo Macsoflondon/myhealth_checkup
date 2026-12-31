@@ -77,29 +77,6 @@ const whenToTest = [
   },
 ];
 
-const providerSnapshot = [
-  {
-    provider: "Medichecks",
-    ferritin: "£29 (finger-prick)",
-    ironStudies: "£49 (Iron Status)",
-  },
-  {
-    provider: "Randox Health",
-    ferritin: "£45 (in-clinic)",
-    ironStudies: "£95 (Iron Profile)",
-  },
-  {
-    provider: "Goodbody Clinic",
-    ferritin: "£45 (in-clinic)",
-    ironStudies: "£89 (Iron Studies)",
-  },
-  {
-    provider: "London Medical Lab",
-    ferritin: "£39 (finger-prick)",
-    ironStudies: "£69 (Iron Profile)",
-  },
-];
-
 const faqs = [
   {
     q: "What is the difference between ferritin and iron?",
@@ -311,48 +288,31 @@ export default function FerritinVsIronComparisonGuidePage() {
               className="text-2xl sm:text-3xl font-bold text-[#081129] mb-8"
               style={{ fontFamily: "'Montserrat', sans-serif" }}
             >
-              Typical UK prices (2026)
+              What each provider charges
             </h2>
-            <div className="overflow-x-auto rounded-2xl border border-[#081129]/10 bg-white">
-              <table className="w-full text-sm sm:text-base">
-                <thead className="bg-[#081129] text-white">
-                  <tr>
-                    <th className="text-left px-4 py-3 font-semibold">
-                      Provider
-                    </th>
-                    <th className="text-left px-4 py-3 font-semibold">
-                      Ferritin only
-                    </th>
-                    <th className="text-left px-4 py-3 font-semibold">
-                      Full iron studies panel
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {providerSnapshot.map((row) => (
-                    <tr
-                      key={row.provider}
-                      className="border-t border-[#081129]/10"
-                    >
-                      <td className="px-4 py-3 font-semibold text-[#081129]">
-                        {row.provider}
-                      </td>
-                      <td className="px-4 py-3 text-[#081129]/80">
-                        {row.ferritin}
-                      </td>
-                      <td className="px-4 py-3 text-[#081129]/80">
-                        {row.ironStudies}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <p className="text-xs text-[#081129]/60 mt-4">
-              Typical published prices from UK providers. Phlebotomy or
-              clinician review fees may apply — check each provider's listing
-              before booking.
+            <p className="text-[#081129]/80 leading-relaxed">
+              Providers change their prices, so this guide types none. We read
+              each price from the provider's own website every six hours and
+              show it with the way of giving your sample that it covers.
             </p>
+            <ul className="mt-4 list-disc space-y-2 pl-6 text-[#081129]">
+              <li>
+                <Link
+                  to="/test/iron-profile"
+                  className="underline underline-offset-4"
+                >
+                  Tests that measure both iron and ferritin
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/search?q=ferritin"
+                  className="underline underline-offset-4"
+                >
+                  Every test that names ferritin
+                </Link>
+              </li>
+            </ul>
           </div>
         </section>
 
