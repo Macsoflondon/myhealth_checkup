@@ -22,6 +22,9 @@ const MUST_NAME_IT = new Set([
   "scripts/check-secrets.sh",
   // Proves the health check ignores rows logged before the change.
   "scripts/sql-tests/system-health.test.sql",
+  // The health check itself: it leaves out the rows the old models logged,
+  // by the line production already holds from 20261229150200.
+  "supabase/migrations/20270101170100_health_check_every_requested_rule.sql",
   // Names the crawlers of that company, which may read the site.
   "public/robots.txt",
 ]);
