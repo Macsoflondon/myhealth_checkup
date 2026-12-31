@@ -9,7 +9,7 @@ export const Route = createFileRoute("/compare/goals/")({
     buildRouteHead({
       title: "Compare blood tests by goal | YourHealth Checkup",
       description:
-        "Compare private blood tests by health goal — energy, fertility, heart health, hormones, longevity and performance — on price, biomarkers and turnaround.",
+        "Compare private blood tests by health goal: energy, fertility, heart health, hormones, longevity and performance. See prices, biomarkers and result times.",
       path: "/compare/goals",
     }),
   component: CompareByGoalPage,

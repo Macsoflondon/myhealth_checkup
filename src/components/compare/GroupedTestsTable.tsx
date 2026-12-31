@@ -531,7 +531,7 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
                                       <a
                                         href={test.url}
                                         target="_blank"
-                                        rel="noopener noreferrer"
+                                        rel="noopener noreferrer sponsored"
                                         data-affiliate-placement="comparison"
                                         data-affiliate-test-id={test.id}
                                       >

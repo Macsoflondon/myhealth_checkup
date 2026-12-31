@@ -1,9 +1,12 @@
+import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  buildCollectionHead,
   buildProviderHead,
   buildRouteHead,
   buildTestHead,
   canonicalUrl,
+  notFoundHead,
 } from "@/lib/seo/route-head";
 import { validateJsonLd } from "@/lib/seo/structured-data";
 
@@ -208,5 +211,61 @@ describe("validateJsonLd", () => {
     expect(issues.some((i) => i.message.includes("duplicate root @type"))).toBe(
       true,
     );
+  });
+});
+
+describe("the language alternates of a page", () => {
+  const alternates = (head: HeadLike) =>
+    (head.links ?? [])
+      .filter((link) => link["rel"] === "alternate")
+      .map((link) => [link["hrefLang"], link["href"]]);
+  const page = { title: "Page", description: "A page." };
+
+  it("name the page itself, at its canonical address", () => {
+    for (const head of [
+      buildRouteHead({ ...page, path: "/" }),
+      buildRouteHead({ ...page, path: "/compare?x=1" }),
+      buildCollectionHead({ ...page, path: "/tests/thyroid" }),
+      buildProviderHead({ providerId: "randox", providerName: "Randox" }),
+      buildTestHead({
+        providerId: "randox",
+        providerName: "Randox",
+        testId: "a",
+        testName: "A",
+      }),
+    ])
+      expect(alternates(head)).toEqual([
+        ["en-gb", canonicalOf(head)],
+        ["x-default", canonicalOf(head)],
+      ]);
+  });
+
+  it("are left out of a page search engines may not list", () => {
+    expect(
+      alternates(buildRouteHead({ ...page, path: "/q", indexable: false })),
+    ).toEqual([]);
+    expect(alternates(notFoundHead())).toEqual([]);
+  });
+
+  it("never come from the root route, whose links reach every page", () => {
+    expect(readFileSync("src/routes/__root.tsx", "utf8")).not.toMatch(
+      /hrefLang|hreflang/,
+    );
+  });
+});
+
+describe("the words of a page's head", () => {
+  it("hold no em dash", () => {
+    const files = [
+      ...readdirSync("src/routes").map((file) => `src/routes/${file}`),
+      ...readdirSync("src/lib/seo").map((file) => `src/lib/seo/${file}`),
+    ].filter((file) => /\.tsx?$/.test(file) && !/\.test\./.test(file));
+    expect(files.length).toBeGreaterThan(100);
+    const found = files.filter((file) =>
+      readFileSync(file, "utf8")
+        .replace(/\/\*[\s\S]*?\*\/|(?<!:)\/\/.*$/gm, "")
+        .includes("\u2014"),
+    );
+    expect(found).toEqual([]);
   });
 });
