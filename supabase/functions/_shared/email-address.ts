@@ -15,10 +15,18 @@ const LONGEST = 254;
  * store a NUL.
  */
 export function isEmailAddress(value: string): boolean {
-  if (value.length > LONGEST || !value.isWellFormed()) return false;
+  if (value.length > LONGEST) return false;
   for (let i = 0; i < value.length; i++) {
     const code = value.charCodeAt(i);
     if (code < 0x20 || code === 0x7f) return false;
+    // Half a character: one of a pair of code units without the other. (The
+    // site's type check also reads this file, and its library has no
+    // isWellFormed.)
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = value.charCodeAt(i + 1);
+      if (!(next >= 0xdc00 && next <= 0xdfff)) return false;
+      i++;
+    } else if (code >= 0xdc00 && code <= 0xdfff) return false;
   }
   return ONE_ADDRESS.test(value);
 }

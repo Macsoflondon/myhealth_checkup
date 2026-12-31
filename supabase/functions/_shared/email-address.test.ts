@@ -7,6 +7,8 @@ Deno.test("one address passes, whatever letters it uses", () => {
     "first.last+tag@sub.example.co.uk",
     "o'neil@example.test",
     "zoë@exämple.test",
+    // A whole character made of two code units.
+    "a😀@example.test",
     `${"a".repeat(240)}@example.test`,
   ])
     assertEquals(isEmailAddress(address), true, address);
@@ -37,8 +39,10 @@ Deno.test("anything that is not one address is refused", () => {
     "a@example.test\u0000",
     "a\u0007@example.test",
     "a\u007f@example.test",
-    // Half a character.
+    // Half a character: the first half alone, the second alone, the first last.
     "a\ud83d@example.test",
+    "a\ude00@example.test",
+    "a@example.test\ud83d",
     // Too long for a mailbox: refused, not cut to someone else's address.
     `${"a".repeat(245)}@example.community`,
   ])
