@@ -246,7 +246,7 @@ beforeEach(() => {
     vi.fn<typeof fetch>((input, init) => {
       const url = String(input);
       const body = JSON.parse(String(init?.body ?? "null")) as unknown;
-      if (url.startsWith("https://ai.gateway.lovable.dev/")) {
+      if (new URL(url).hostname === "ai.gateway.lovable.dev") {
         gateway.push(body as Sent);
         const next = replies.shift();
         return Promise.resolve(next ? next() : says("Done.")());

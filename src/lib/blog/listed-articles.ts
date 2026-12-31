@@ -11,7 +11,10 @@ import { decodeEntities } from "./decode-entities";
  */
 export const LISTED_WITHIN_DAYS = 7;
 
-/** The provider articles the site shows, newest first. */
+/**
+ * The provider articles the site shows, newest first. A failed read throws:
+ * an empty list would read as "no articles" and be kept for half an hour.
+ */
 export async function readListedArticles(
   db: SupabaseClient<Database>,
   now = Date.now(),
@@ -27,9 +30,9 @@ export async function readListedArticles(
     // The most one answer holds. About 560 are listed (31/12/2026).
     .limit(1000);
 
-  if (error || !data) return [];
+  if (error) throw error;
 
-  return data.map((row) => ({
+  return (data ?? []).map((row) => ({
     title: decodeEntities(row.title),
     excerpt: decodeEntities(row.excerpt),
     url: row.url,

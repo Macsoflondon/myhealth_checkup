@@ -119,7 +119,11 @@ describe("GitHub workflows", () => {
     const hidden = workflows.flatMap(({ file, code }) =>
       code
         .split("\n")
-        .filter((line) => /\|\| *(?:ls|echo|true|:)\b/.test(line))
+        .filter((line) =>
+          /\|\| *(?:ls|echo|true|exit 0)\b|\|\| *:(?=\s|$)|\bset \+e\b|continue-on-error: *(?!false)/.test(
+            line,
+          ),
+        )
         .filter((line) => !/=\$\(|bun audit --json/.test(line))
         .map((line) => `${file}: ${line.trim()}`),
     );
