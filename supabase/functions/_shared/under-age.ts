@@ -30,11 +30,11 @@ const A_THING =
   "(?! (?:(?!(?:has|had|have|is|with|and|who|needs?|hurts?|gets?|keeps?|for|in|on|his|her|whose)\\b)\\w+ )?(?:cars?|house|flat|dogs?|cats?|puppy|kitten|horse|pets?|knees?|hips?|back|injur\\w+|scars?|tattoos?|wounds?|bruises?|rash(?:es)?|coughs?|colds?|cuts?|burns?|blisters?|infections?|symptoms?|fractures?|results?|reports?|readings?|bloods?|problems?|habits?|relationship|marriage|business|company|jobs?|phone|laptop|prescription|diagnosis|self)\\b)";
 
 const YOUNG =
-  "(?:new ?borns?|infants?|toddlers?|bab(?:y|ies)|child|children|kids?|teen ?agers?|teens?|adolescents?|school ?(?:child|children|boys?|girls?|kids?)|pre ?schoolers?)";
+  "(?:new ?borns?|infants?|toddlers?|bab(?:y|ies)|child|children|kids?|teen ?agers?|teens?|adolescents?|little ones?|school ?(?:child|children|boys?|girls?|kids?)|pre ?schoolers?)";
 const YOUNG_KIND =
   "(?:teen ?aged?|teen|adolescent|school ?aged?|pre ?school|primary school|secondary school|little|young|new ?born|under ?age)";
 const RELATIVE =
-  "(?:sons?|daughters?|boys?|girls?|nephews?|nieces?|grand ?(?:sons?|daughters?|child|children)|step ?(?:sons?|daughters?)|god ?(?:sons?|daughters?)|brothers?|sisters?|cousins?|twins?|lad|lass)";
+  "(?:sons?|daughters?|boys?|girls?|nephews?|nieces?|grand ?(?:sons?|daughters?|child|children)|step ?(?:sons?|daughters?)|god ?(?:sons?|daughters?)|brothers?|sisters?|cousins?|twins?|lad|lass|dd|ds)";
 const ADULT_AGE_WORDS = "(?:1[89]|[2-9]\\d)";
 
 /** "I want a child blood test" is about the test, not about having a child. */
@@ -76,7 +76,17 @@ const SOMEONE_ELSE: readonly RegExp[] = [
   ),
   // Looking after one: "mum of a 3 year old", "I have two kids and feel tired".
   new RegExp(
-    `\\b(?:car(?:e|ing) for|look\\w* after|chas\\w+|running (?:around )?after|rais\\w+|feeding|nursing|(?:mum|mother|dad|father|parent|carer) (?:of|to)|i have|ive got|have|got|we have)(?: (?:a|an|my|our|the|two|three|four|five|\\d|young|small|little|lovely|and|${AGED}|${YOUNG}|${RELATIVE}))* (?:${AGED}|${YOUNG}|${RELATIVE})\\b(?! (?:\\w+ )?(?:who|whos|that|with|he|she|they|hes|shes|is|has|are|have|needs?|keeps)\\b)${NOT_A_TEST}`,
+    `\\b(?:car(?:e|ing) for|look\\w* after|chas\\w+|running (?:around )?after|rais\\w+|(?:breast ?)?feeding|nursing|(?:mum|mother|dad|father|parent|carer) (?:of|to)|i have|ive got|have|got|we have)(?: (?:a|an|my|our|the|two|three|four|five|\\d|young|small|little|lovely|and|${AGED}|${YOUNG}|${RELATIVE}))* (?:${AGED}|${YOUNG}|${RELATIVE})\\b(?! (?!and (?:need|have)\\b)(?:\\w+ )?(?:who|whos|that|with|he|she|they|hes|shes|is|has|are|have|needs?|keeps)\\b)${NOT_A_TEST}`,
+    "g",
+  ),
+  // "Mother of two aged 5 and 7".
+  new RegExp(
+    `\\b(?:mum|mother|dad|father|parent|carer) (?:of|to) (?:one|two|three|four|five|\\d)(?: (?:aged?|both|and|${AGED}|${UNDER_18}))+\\b`,
+    "g",
+  ),
+  // "My baby is 6 months old and I am exhausted": the parent is the tired one.
+  new RegExp(
+    `\\b(?:my|our) (?:\\w+ )?(?:${YOUNG}|${RELATIVE}) (?:is|are) (?:\\w+ )?(?:${AGED}|${UNDER_18}) and (?:i am|im|i feel|ive been|i have been) (?:\\w+ )?(?:tired|exhausted|shattered|drained|fatigued|worn out|run down|breastfeeding)\\b(?! (?:of|about|that|because|with|from))`,
     "g",
   ),
   // A child as the cause: "my kids gave me a cold".
@@ -128,6 +138,19 @@ const PLAINLY_UNDER_18: readonly RegExp[] = [
   new RegExp(
     `\\b(?:i am|im) (?:only |just |still )?a (?:${YOUNG_KIND} )?(?:${YOUNG}|minor|school ?(?:boy|girl)|teenage (?:boy|girl))\\b`,
   ),
+  // "I turn 17 next month", "is 15 too young", "14F" as people write it online.
+  new RegExp(
+    `\\b(?:i turn|i am turning|im turning|i will be|ill be|i just turned) ${OWN_AGE}\\b${NOT_AN_AGE}|\\b${OWN_AGE} too young\\b`,
+  ),
+  /(?:^|\b(?:i am|im) )1[0-7] ?[fm]\b(?! (?:ago|old|run|swim))/,
+  // "Year 9 pupil", "I am in secondary school".
+  /\b(?:year|yr) (?:1[0-3]|\d) (?:pupil|student|girl|boy)s?\b|\b(?:i am|im) (?:still )?(?:in|at) (?:primary|secondary|high|middle) school\b/,
+  // "A girl of 12", "iron test, daughter 12".
+  new RegExp(
+    `\\b${RELATIVE} (?:of )?${UNDER_18}(?=$| (?:and|who|has|is|with|needs?)\\b)`,
+  ),
+  // "My infant son".
+  new RegExp(`\\b(?:infant|toddler|baby) ${RELATIVE}\\b`),
   // "A test for my toddler", "tests for teenagers", "a blood test for children".
   new RegExp(`\\bfor (?:\\w+ ){0,3}?${YOUNG}\\b`),
   // "Child blood test", "baby allergy test", "toddler iron levels".
