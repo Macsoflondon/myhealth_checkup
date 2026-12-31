@@ -158,6 +158,7 @@ Deno.test(
     const cases: [Partial<FakeSite>, string, boolean | null][] = [
       [{ recentLogs: [pause] }, "ai_paused", null],
       [{ paidCallsToday: 1000 }, "global_daily_limit_reached", null],
+      [{ paidCallsUnreadable: true }, "global_daily_limit_unread", false],
       [{ gatewayKey: null }, "ai_fallback_used", false],
     ];
     for (const [site, type, success] of cases)
@@ -236,6 +237,14 @@ Deno.test(
       (answer, response) => {
         assert.equal(response.status, 429);
         assert.match(answer.error ?? "", /wait a minute/);
+      },
+    );
+    await ask(
+      { dailyLimitReached: true },
+      { query_text: words },
+      (answer, response) => {
+        assert.equal(response.status, 429);
+        assert.match(answer.error ?? "", /tomorrow/);
       },
     );
     const preflight = await handler(

@@ -1,155 +1,105 @@
 import { strict as assert } from "node:assert";
-import { createClient } from "npm:@supabase/supabase-js@2.51.0";
 import {
   AI_DAILY_GLOBAL_LIMIT,
   DAILY_LIMIT,
-  DAILY_WINDOW_MS,
-  decideDailyWindow,
+  dailyLimitHit,
   GLOBAL_DAILY_CLIENT_KEY,
   GLOBAL_DAILY_ENDPOINT,
   reservePaidCall,
   visitorLimitReached,
 } from "./public-ai-limits.ts";
 
-const now = Date.parse("2026-10-19T12:00:00Z");
-const at = (msAgo: number) => new Date(now - msAgo).toISOString();
-
-Deno.test("a visitor gets 30 requests in a rolling 24 hours", () => {
-  assert.equal(DAILY_LIMIT, 30);
-  const decide = (count: number, msAgo = 1000) =>
-    decideDailyWindow(
-      { request_count: count, window_start: at(msAgo) },
-      DAILY_LIMIT,
-      now,
-    );
-  assert.deepEqual(decideDailyWindow(null, DAILY_LIMIT, now), {
-    allowed: true,
-    action: "start",
-  });
-  assert.deepEqual(decide(29), {
-    allowed: true,
-    action: "increment",
-    nextCount: 30,
-  });
-  assert.deepEqual(decide(30), { allowed: false });
-  assert.deepEqual(decide(30, DAILY_WINDOW_MS), {
-    allowed: true,
-    action: "start",
-  });
-});
-
-interface Row {
-  id: string;
-  endpoint: string;
-  client_key: string;
-  request_count: number;
-  window_start: string;
-}
-
-/** A database holding these counter rows, and what was written to it. */
+/** A database that counts as daily_limit_hit does, one call at a time. */
 function database(
-  rows: Row[],
+  counts: Record<string, number> = {},
   options: { down?: boolean; minute?: boolean } = {},
 ) {
-  const writes: { method: string; body: Record<string, unknown> }[] = [];
-  const db = createClient("https://database.test", "key", {
-    auth: { persistSession: false, autoRefreshToken: false },
-    global: {
-      fetch: async (input, init) => {
-        const url = new URL(String(input));
-        const method = init?.method ?? "GET";
-        if (options.down)
-          return Response.json({ message: "x" }, { status: 500 });
-        if (url.pathname.endsWith("/rpc/rate_limit_hit"))
-          return Response.json(options.minute ?? true);
-        const eq = (name: string) =>
-          url.searchParams.get(name)?.replace(/^eq\./, "");
-        if (method === "GET")
-          return Response.json(
-            rows.filter(
-              (row) =>
-                row.endpoint === eq("endpoint") &&
-                row.client_key === eq("client_key"),
-            ),
-          );
-        const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
-        writes.push({ method, body });
-        if (method === "PATCH") {
-          const hit = rows.find(
-            (row) =>
-              row.id === eq("id") &&
-              String(row.request_count) === eq("request_count"),
-          );
-          return Response.json(hit ? [{ id: hit.id }] : []);
-        }
-        return new Response(null, { status: 201 });
-      },
+  const calls: string[] = [];
+  return {
+    calls,
+    counts,
+    rpc: async (name: string, args: Record<string, unknown>) => {
+      await Promise.resolve();
+      calls.push(`${name} ${args["p_endpoint"]}`);
+      if (options.down) return { data: null, error: { message: "down" } };
+      if (name === "rate_limit_hit")
+        return { data: options.minute ?? true, error: null };
+      const key = `${args["p_endpoint"]}|${args["p_client_key"]}`;
+      const used = counts[key] ?? 0;
+      if (used >= Number(args["p_limit"])) return { data: 0, error: null };
+      counts[key] = used + 1;
+      return { data: used + 1, error: null };
     },
-  });
-  return { db, writes };
+  };
 }
 
-const counter = (endpoint: string, key: string, count: number): Row => ({
-  id: "row-1",
-  endpoint,
-  client_key: key,
-  request_count: count,
-  window_start: new Date(Date.now() - 1000).toISOString(),
-});
+const CEILING = `${GLOBAL_DAILY_ENDPOINT}|${GLOBAL_DAILY_CLIENT_KEY}`;
+
+async function quietly(run: (warnings: unknown[][]) => Promise<void>) {
+  const original = console.warn;
+  const warnings: unknown[][] = [];
+  console.warn = (...args: unknown[]) => warnings.push(args);
+  try {
+    await run(warnings);
+  } finally {
+    console.warn = original;
+  }
+}
 
 Deno.test(
   "each tool counts its own visitors by minute and by day",
   async () => {
-    const first = database([]);
-    assert.equal(await visitorLimitReached(first.db, "tool", "abc"), null);
-    assert.equal(first.writes[0]?.body["endpoint"], "tool-daily");
+    assert.equal(DAILY_LIMIT, 30);
+    const first = database();
+    assert.equal(await visitorLimitReached(first, "tool", "abc"), null);
+    assert.deepEqual(first.calls, [
+      "rate_limit_hit tool",
+      "daily_limit_hit tool-daily",
+    ]);
 
-    const full = database([counter("tool-daily", "abc", DAILY_LIMIT)]);
-    assert.equal(await visitorLimitReached(full.db, "tool", "abc"), "day");
-    assert.equal(await visitorLimitReached(full.db, "other", "abc"), null);
+    const full = database({ "tool-daily|abc": DAILY_LIMIT });
+    assert.equal(await visitorLimitReached(full, "tool", "abc"), "day");
+    assert.equal(await visitorLimitReached(full, "other", "abc"), null);
 
-    const fast = database([], { minute: false });
-    assert.equal(await visitorLimitReached(fast.db, "tool", "abc"), "minute");
-    assert.equal(fast.writes.length, 0);
+    const fast = database({}, { minute: false });
+    assert.equal(await visitorLimitReached(fast, "tool", "abc"), "minute");
+    assert.deepEqual(fast.counts, {});
   },
 );
 
 Deno.test(
-  "a counter that is down never blocks a visitor and never spends",
+  "a counter that is down never blocks a visitor, never spends, and is not called a full ceiling",
   async () => {
-    const original = console.warn;
-    console.warn = () => {};
-    try {
-      const { db } = database([], { down: true });
+    await quietly(async () => {
+      const db = database({}, { down: true });
       assert.equal(await visitorLimitReached(db, "tool", "abc"), null);
-      assert.equal(await reservePaidCall(db), false);
-    } finally {
-      console.warn = original;
-    }
+      assert.equal(await reservePaidCall(db), "unavailable");
+      await assert.rejects(dailyLimitHit(db, "account-daily", "abc", 5));
+    });
   },
 );
+
+Deno.test("two requests in the same moment both get a paid call", async () => {
+  const db = database({ [CEILING]: 9 });
+  assert.deepEqual(
+    await Promise.all([reservePaidCall(db), reservePaidCall(db)]),
+    ["reserved", "reserved"],
+  );
+  assert.equal(db.counts[CEILING], 11);
+  // One statement each: nothing is read first and written after.
+  assert.equal(db.calls.length, 2);
+});
 
 Deno.test(
   "the shared ceiling stops at 1,000 paid calls in 24 hours",
   async () => {
     assert.equal(AI_DAILY_GLOBAL_LIMIT, 1000);
-    const at999 = database([
-      counter(GLOBAL_DAILY_ENDPOINT, GLOBAL_DAILY_CLIENT_KEY, 999),
-    ]);
-    const original = console.warn;
-    const warnings: unknown[] = [];
-    console.warn = (...args: unknown[]) => warnings.push(args);
-    try {
-      assert.equal(await reservePaidCall(at999.db), true);
-      assert.equal(at999.writes[0]?.body["request_count"], 1000);
+    await quietly(async (warnings) => {
+      const db = database({ [CEILING]: 999 });
+      assert.equal(await reservePaidCall(db), "reserved");
       assert.equal(warnings.length, 1);
-    } finally {
-      console.warn = original;
-    }
-    const at1000 = database([
-      counter(GLOBAL_DAILY_ENDPOINT, GLOBAL_DAILY_CLIENT_KEY, 1000),
-    ]);
-    assert.equal(await reservePaidCall(at1000.db), false);
-    assert.equal(at1000.writes.length, 0);
+      assert.equal(await reservePaidCall(db), "full");
+      assert.equal(db.counts[CEILING], 1000);
+    });
   },
 );

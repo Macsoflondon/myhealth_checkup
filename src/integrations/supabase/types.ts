@@ -9587,6 +9587,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      daily_limit_hit: {
+        Args: { p_client_key: string; p_endpoint: string; p_limit: number }
+        Returns: number
+      }
       get_apify_token: { Args: Record<PropertyKey, never>; Returns: string }
       get_biomarker_validation_issues: {
         Args: Record<PropertyKey, never>
