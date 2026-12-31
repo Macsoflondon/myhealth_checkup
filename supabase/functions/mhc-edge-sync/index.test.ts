@@ -334,7 +334,8 @@ Deno.test(
           "mhc-edge-sync",
           "cron",
           "error",
-          "HTTP 423: An admin has frozen the price syncs in Crux Control, Clinical safety. Nothing was read or written.",
+          // The sentence alone: the call log no longer puts a status code before it.
+          "An admin has frozen the price syncs in Crux Control, Clinical safety. Nothing was read or written.",
         ],
       ],
     );

@@ -1088,7 +1088,7 @@ function inWords(check) {
     return {
       ...check,
       detail: check.detail?.replace(
-        /[a-z][a-z-]*(?= \((?:last|never) read)/g,
+        /(?<![A-Za-z])[a-z][a-z-]*(?= \((?:last|never) read)/g,
         providerName
       ) ?? null
     };
