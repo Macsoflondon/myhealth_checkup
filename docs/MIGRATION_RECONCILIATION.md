@@ -376,6 +376,8 @@ Before this commit the repository and production held the same 536 versions (md5
   only active rows while admins with two-step sign-in retain read access to all categories.
 - **Handoff only:** the agent has not applied this migration to live. The Supabase GitHub
   integration applies it after the commit reaches GitHub; live verification follows separately.
+- **Live check, 31 December 2026:** the integration applied it. The three policies on live match the
+  migration, and signed-out reads return no hidden rating and no inactive category (read-only check).
   No existing migration, existing row or biomarker key is changed.
 - **Test input:** `scripts/sql-tests/public-reads.test.sql` now loads the final migration,
   through `scripts/sql-tests/run-public-reads.sh`, on a throwaway database.
