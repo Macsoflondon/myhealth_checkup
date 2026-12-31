@@ -10,7 +10,7 @@ Inventory reconciled with owner-supplied deployment evidence on 27/11/2026. Upda
 | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------- | ----------------------------------------------------------------------------------------- | ---------------- | -------------------- |
 | `provider-test-image-sync` | Copies provider product images into the `provider-test-images` bucket and links them on `provider_tests` (modes `pair`, `rehost`, `og`) | Manual      | `x-mhc-sync-secret` header against Vault `mhc_sync_secret`, through `_shared/mhc-auth.ts` | 8                | 27/11/2026 21:01 UTC |
 | `landing-signup`           | Public signup form and confirmation email; writes `landing_signups`                                                                     | Public form | Anonymous; `verify_jwt = false`; per-address rate limit                                   | 7                | 17/12/2026           |
-| `mhc-biomarker-extract`    | Biomarker extraction helper                                                                                                             | Manual      | Service-role bearer                                                                       | 16               | 15/08/2026           |
+| `mhc-biomarker-extract`    | Biomarker extraction helper                                                                                                             | Manual      | Service-role bearer                                                                       | 18               | 15/08/2026           |
 
 Reference copies (MD5 of `index.ts`):
 
@@ -19,7 +19,9 @@ Reference copies (MD5 of `index.ts`):
 
 `landing-signup` has no entry in `supabase/config.toml`. A `[functions.*]` entry with no source folder makes every Supabase Preview fail with "failed to bundle function", so the entry added on 29/11/2026 was removed the same day. The deployed function keeps `verify_jwt = false`; that setting is held by the deployment, not by this file. Add the entry back only in the same change that adds `supabase/functions/landing-signup/`.
 
-There is no copy of `mhc-biomarker-extract`.
+- `mhc-biomarker-extract/index.ts` `b00faac15cb7b2fca7355c5b2bfe1d42` (deployed version 18, read on 31/12/2026)
+
+`mhc-biomarker-extract` calls no AI service. It reads provider pages through Firecrawl and fills an empty `provider_tests.biomarkers_list` from their markup. No cron job, database function or code in this repository calls it, and `edge_function_logs` holds no call.
 
 Owner-applied migration `20261127213546_mhc_edge_price_sync_schedule.sql` is copied unchanged (MD5 `b71324f554199b745ddbc78241784026`), not executed. It schedules `mhc-edge` with header auth and adds `sports-blood-tests` to `mhc_price_sync_jobs`. `src/lib/edge-source-parity.test.ts` keeps the Deno parser the same as the app parser apart from its import.
 
