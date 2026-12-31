@@ -12,7 +12,6 @@ import { ReadState } from "@/components/control/read-state";
 import { describeSecurityScan } from "@/lib/admin/audit-results";
 import { errorText } from "@/lib/admin/read-error";
 import { edgeInvoke } from "@/lib/edgeInvoke";
-import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -207,14 +206,18 @@ function Scans({
                     <Badge variant="secondary">No change</Badge>
                   )}
                   {snap.has_diff && !snap.acknowledged_at && (
-                    <Button
+                    <ConfirmButton
                       size="sm"
                       variant="outline"
+                      pending={reviewing === snap.id}
                       disabled={reviewing !== null}
-                      onClick={() => onReview(snap.id)}
+                      title="Mark this change as reviewed?"
+                      description="It leaves the list of changes to review, with your account and the time beside it. This cannot be undone here. It changes no setting."
+                      confirmLabel="I have reviewed it"
+                      onConfirm={() => onReview(snap.id)}
                     >
                       Mark as reviewed
-                    </Button>
+                    </ConfirmButton>
                   )}
                   {snap.acknowledged_at && (
                     <Badge variant="outline">

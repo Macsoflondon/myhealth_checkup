@@ -1,3 +1,5 @@
+import { providerName } from "@/lib/os/format";
+
 /** Answer of the scrape-popular-tests function. */
 export interface PopularRefreshResponse {
   success?: boolean;
@@ -13,8 +15,8 @@ export function describePopularRefresh(
   return providers
     .map(({ provider, matched, tests }) =>
       tests?.length
-        ? `${provider}: ${tests.join(", ")}`
-        : `${provider}: ${matched} labelled`,
+        ? `${providerName(provider)}: ${tests.join(", ")}`
+        : `${providerName(provider)}: ${matched} labelled`,
     )
     .join(" • ");
 }

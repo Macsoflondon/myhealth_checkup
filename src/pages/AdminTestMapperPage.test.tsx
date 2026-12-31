@@ -65,6 +65,16 @@ const show = () => {
 };
 const press = (user: ReturnType<typeof show>, name: string) =>
   screen.findByRole("button", { name }).then((button) => user.click(button));
+/** A comparison uses AI credits, so it starts only after a yes. */
+const compare = async (user: ReturnType<typeof show>, name: string) => {
+  const before = api.edgeInvoke.mock.calls.length;
+  await press(user, name);
+  expect(await screen.findByRole("alertdialog")).toHaveTextContent(
+    "uses Lovable AI credits",
+  );
+  expect(api.edgeInvoke).toHaveBeenCalledTimes(before);
+  await press(user, "Compare them");
+};
 
 describe("test mapper page", () => {
   beforeEach(() => {
@@ -86,7 +96,7 @@ describe("test mapper page", () => {
     ).toBeInTheDocument();
     expect(api.rpc).toHaveBeenCalledWith("admin_test_mapper_counts");
 
-    await press(user, "Suggest matches");
+    await compare(user, "Suggest matches");
     expect(api.edgeInvoke).toHaveBeenLastCalledWith("ai-test-mapper", {
       action: "suggest",
       limit: 10,
@@ -137,7 +147,7 @@ describe("test mapper page", () => {
       .mockResolvedValueOnce(moved("own-a", "m-a"))
       .mockResolvedValueOnce(moved("m-a", "own-a"));
     const user = show();
-    await press(user, "Suggest matches");
+    await compare(user, "Suggest matches");
     await press(user, "Group these tests");
     await press(user, "Yes, group them");
     await press(user, "Put it back");
@@ -160,7 +170,7 @@ describe("test mapper page", () => {
       .mockResolvedValueOnce(ANSWER)
       .mockRejectedValueOnce(new Error("The promotion job is linking tests."));
     const user = show();
-    await press(user, "Suggest matches");
+    await compare(user, "Suggest matches");
     await press(user, "Group these tests");
     await press(user, "Yes, group them");
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -183,14 +193,14 @@ describe("test mapper page", () => {
     const user = show();
     expect(await screen.findByText(/Not available yet/)).toBeInTheDocument();
     expect(screen.queryByText(/sit alone on their/)).toBeNull();
-    await press(user, "Suggest matches");
-    await press(user, "Next 10 tests");
+    await compare(user, "Suggest matches");
+    await compare(user, "Next 10 tests");
     expect(api.edgeInvoke).toHaveBeenLastCalledWith(
       "ai-test-mapper",
       expect.objectContaining({ after: "c" }),
     );
     expect(await screen.findByText(/out of credits/)).toBeInTheDocument();
-    await press(user, "Suggest matches");
+    await compare(user, "Suggest matches");
     expect(await screen.findByText(/still being updated/)).toBeInTheDocument();
   });
 });

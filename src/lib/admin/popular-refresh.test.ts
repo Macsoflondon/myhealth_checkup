@@ -11,7 +11,7 @@ describe("describePopularRefresh", () => {
           { provider: "medichecks", matched: 0, tests: [] },
         ],
       }),
-    ).toBe("lola-health: Peak Insights 70 • medichecks: 0 labelled");
+    ).toBe("Lola Health: Peak Insights 70 • Medichecks: 0 labelled");
   });
 
   it("does not claim success for an empty answer", () => {

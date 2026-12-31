@@ -66,7 +66,7 @@ const TOP_ROWS = 10;
 const STALE_AFTER_MS = 6 * 60 * 60 * 1000;
 
 const GA4_TAG_NOTE =
-  "This codebase does not load a GA4 tag. src/lib/analytics.ts forwards events to gtag only if a tag is already on the page, so GA4 holds data only if the tag is added another way, for example through Google Tag Manager, and only for visitors who accept analytics cookies.";
+  "The site does not load a GA4 tag. GA4 holds data only if a tag is added another way, for example through Google Tag Manager, and only for visitors who accept analytics cookies.";
 
 function limitationsOf(pluginId: string): string[] {
   return getOsPlugin(pluginId)?.limitations ?? [];
@@ -337,7 +337,7 @@ function Ga4Body({
           <EmptyState title="GA4 has no visits on record">
             The last sync worked, but GA4 returned no sessions for this
             property. GA4 holds data only when a GA4 tag on the site sends it,
-            and this codebase does not load one. See Known limitations below.
+            and the site does not load one. See Known limitations below.
           </EmptyState>
         </Panel>
       </>

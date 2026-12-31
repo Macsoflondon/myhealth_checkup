@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -9,13 +10,12 @@ import {
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const edgeInvoke = vi.hoisted(() => vi.fn());
+const table = vi.hoisted(() => ({
+  answer: { data: [] as unknown[] | null, error: null as unknown, count: 0 },
+}));
 vi.mock("@/lib/edgeInvoke", () => ({ edgeInvoke }));
 vi.mock("@/integrations/supabase/client", async () => ({
-  supabase: (await import("@/test/query-stub")).queryStub(() => ({
-    data: [],
-    error: null,
-    count: 0,
-  })),
+  supabase: (await import("@/test/query-stub")).queryStub(() => table.answer),
 }));
 
 import type { CategoryReviewTest } from "@/api/supabase/categoryRules.api";
@@ -58,7 +58,10 @@ const show = () =>
 const applied = () =>
   edgeInvoke.mock.calls.filter(([, body]) => body.action === "apply");
 
-beforeEach(() => edgeInvoke.mockReset());
+beforeEach(() => {
+  edgeInvoke.mockReset();
+  table.answer = { data: [], error: null, count: 0 };
+});
 
 describe("category normaliser", () => {
   it("shows what needs a look as soon as it opens, and changes nothing", async () => {
@@ -240,5 +243,23 @@ describe("category rules", () => {
       screen.getByText("2 tests, for example New HbA1c Test"),
     ).toBeTruthy();
     expect(screen.queryByText(/has a checked rule/)).toBeNull();
+  });
+
+  it("claims no rules when they could not be read, and names no function", async () => {
+    table.answer = { data: null, error: { message: "timeout" }, count: 0 };
+    edgeInvoke.mockRejectedValue(
+      new Error("normalize-test-categories [500]: The check did not finish."),
+    );
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <SectionMappingAuditPanel />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText("timeout")).toBeTruthy();
+    expect(screen.queryByText(/0 rules/)).toBeNull();
+    cleanup();
+    show();
+    expect(await screen.findByText("The check did not finish.")).toBeTruthy();
+    expect(screen.queryByText(/normalize-test-categories/)).toBeNull();
   });
 });

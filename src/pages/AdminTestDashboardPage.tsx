@@ -292,6 +292,7 @@ function AdminTestDashboardContent({ catalogue }: { catalogue: Catalogue }) {
           <div className="relative flex-1 min-w-0">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
+              aria-label="Search tests, categories and providers"
               placeholder="Search tests, categories, providers..."
               value={search}
               onChange={(e) => {
@@ -308,7 +309,10 @@ function AdminTestDashboardContent({ catalogue }: { catalogue: Catalogue }) {
               setPage(0);
             }}
           >
-            <SelectTrigger className="w-full sm:w-48 bg-background border-border text-foreground">
+            <SelectTrigger
+              aria-label="Category"
+              className="w-full sm:w-48 bg-background border-border text-foreground"
+            >
               <SelectValue placeholder="Category" />
             </SelectTrigger>
             <SelectContent>
@@ -327,7 +331,10 @@ function AdminTestDashboardContent({ catalogue }: { catalogue: Catalogue }) {
               setPage(0);
             }}
           >
-            <SelectTrigger className="w-full sm:w-48 bg-background border-border text-foreground">
+            <SelectTrigger
+              aria-label="Provider"
+              className="w-full sm:w-48 bg-background border-border text-foreground"
+            >
               <SelectValue placeholder="Provider" />
             </SelectTrigger>
             <SelectContent>
@@ -496,6 +503,8 @@ function AdminTestDashboardContent({ catalogue }: { catalogue: Catalogue }) {
               return (
                 <Button
                   key={pageNum}
+                  aria-label={`Page ${pageNum + 1}`}
+                  aria-current={page === pageNum ? "page" : undefined}
                   variant={page === pageNum ? "default" : "outline"}
                   size="sm"
                   onClick={() => setPage(pageNum)}

@@ -2,7 +2,8 @@ import type { AlertRow } from "@/api/supabase/alerts.api";
 import { EmptyState, StatusPill, type StatusTone } from "@/components/os/ui";
 import { ConfirmButton } from "@/components/control/confirm-button";
 import { useAcknowledgeAlert, useReopenAlert } from "@/hooks/os/use-alerts";
-import { formatDateTimeYear, providerName } from "@/lib/os/format";
+import { alertSubject, alertWords, countsTests } from "@/lib/admin/alert-words";
+import { formatDateTimeYear } from "@/lib/os/format";
 
 const TONE: Record<string, StatusTone> = {
   critical: "error",
@@ -38,15 +39,15 @@ export function AlertList({
                 {alert.severity}
               </StatusPill>
               <span className="text-sm font-medium">
-                {alert.alert_type.replace(/_/g, " ")}
+                {alertWords(alert.alert_type)}
               </span>
               <span className="text-xs text-muted-foreground">
-                {providerName(alert.provider_id)},{" "}
+                {alertSubject(alert.provider_id)},{" "}
                 {formatDateTimeYear(alert.created_at)}
               </span>
             </div>
             <p className="break-words text-sm">{alert.message}</p>
-            {alert.expected_min !== null && (
+            {countsTests(alert.alert_type) && alert.expected_min !== null && (
               <p className="text-xs text-muted-foreground">
                 {alert.current_count ?? "–"} listed now,{" "}
                 {alert.previous_count ?? "–"} before, at least{" "}

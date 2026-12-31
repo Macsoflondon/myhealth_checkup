@@ -10,13 +10,12 @@ import {
 } from "@/api/supabase/biomarkerAudit.api";
 import type { PriceSyncStatusRow } from "@/api/supabase/priceSync.api";
 import { ConfirmButton } from "@/components/control/confirm-button";
+import { ReadState } from "@/components/control/read-state";
 import {
   DataTable,
   EmptyState,
-  ErrorNote,
   KpiGrid,
   KpiTile,
-  LoadingRows,
   Panel,
   StatusPill,
 } from "@/components/os/ui";
@@ -62,7 +61,6 @@ export default function AdminBiomarkerAuditPage() {
     refetchInterval: queued ? 30_000 : 5 * 60_000,
   });
 
-  const error = sync.error ?? audit.error;
   return (
     <div className="space-y-6">
       <p className="max-w-prose text-sm text-muted-foreground">
@@ -71,13 +69,17 @@ export default function AdminBiomarkerAuditPage() {
         the sync stores the page's list and the change log keeps ours. A
         difference it cannot settle is shown here for you to decide.
       </p>
-      {error ? (
-        <ErrorNote error={error} />
-      ) : sync.data && audit.data ? (
-        <AuditBody sync={sync.data} audit={audit.data} />
-      ) : (
-        <LoadingRows rows={8} />
-      )}
+      <ReadState query={sync} what="The price sync status" rows={8}>
+        {(rows) =>
+          rows.length === 0 ? (
+            <EmptyState title="No provider has a price sync on this copy of the database" />
+          ) : (
+            <ReadState query={audit} what="The comparison" rows={8}>
+              {(data) => <AuditBody sync={rows} audit={data} />}
+            </ReadState>
+          )
+        }
+      </ReadState>
       <ArchivedAudits />
     </div>
   );
@@ -498,7 +500,7 @@ function Unreadable({ audit }: { audit: BiomarkerAudit }) {
 function ArchivedAudits() {
   const [open, setOpen] = useState(false);
   const archive = useQuery({
-    queryKey: ["biomarker-audit-archive"],
+    queryKey: ["control", "biomarker-audit-archive"],
     queryFn: fetchArchivedAudit,
     enabled: open,
     staleTime: Infinity,
@@ -517,33 +519,31 @@ function ArchivedAudits() {
           which also matched "health". Do not rely on them. No result was ever
           applied.
         </p>
-        {archive.isLoading ? (
-          <LoadingRows rows={4} />
-        ) : archive.error ? (
-          <ErrorNote error={archive.error} />
-        ) : (
-          <DataTable
-            columns={[
-              { key: "date", label: "Date" },
-              { key: "test", label: "Test" },
-              { key: "provider", label: "Provider" },
-              { key: "result", label: "Result" },
-              { key: "ours", label: "Ours", align: "right" },
-              { key: "found", label: "Found", align: "right" },
-            ]}
-            rows={(archive.data ?? []).map((row) => ({
-              key: row.id,
-              cells: {
-                date: formatDate(row.created_at),
-                test: row.test_name,
-                provider: providerName(row.provider_id),
-                result: row.delta.replace(/-/g, " "),
-                ours: formatInt(row.stored_count),
-                found: formatInt(row.scraped_count),
-              },
-            }))}
-          />
-        )}
+        <ReadState query={archive} what="The older runs">
+          {(older) => (
+            <DataTable
+              columns={[
+                { key: "date", label: "Date" },
+                { key: "test", label: "Test" },
+                { key: "provider", label: "Provider" },
+                { key: "result", label: "Result" },
+                { key: "ours", label: "Ours", align: "right" },
+                { key: "found", label: "Found", align: "right" },
+              ]}
+              rows={older.map((row) => ({
+                key: row.id,
+                cells: {
+                  date: formatDate(row.created_at),
+                  test: row.test_name,
+                  provider: providerName(row.provider_id),
+                  result: row.delta.replace(/-/g, " "),
+                  ours: formatInt(row.stored_count),
+                  found: formatInt(row.scraped_count),
+                },
+              }))}
+            />
+          )}
+        </ReadState>
       </div>
     </details>
   );

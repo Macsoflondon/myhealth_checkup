@@ -361,7 +361,7 @@ export const CONTROL_SECTIONS: ControlSection[] = [
     title: "Change log",
     short: "Change log",
     description:
-      "What admins changed, sent or opened, newest first. Security scans and picture checks keep their own records.",
+      "What admins changed, sent or opened, newest first. Security scans, security incidents, picture checks and plugin syncs keep their own records.",
     icon: History,
     status: "live",
     group: "operations",

@@ -6,9 +6,9 @@ import {
   type Cursor,
   type Page,
 } from "@/api/supabase/older-rows";
-import { actionsMatching } from "@/lib/admin/change-log-labels";
+import { actionPattern, type AdminRun } from "@/lib/admin/change-log-labels";
 import { likeLiteral, UUID_PATTERN } from "@/lib/admin/control-data";
-import { toReadError, toWriteError } from "@/lib/admin/read-error";
+import { errorText, toReadError, toWriteError } from "@/lib/admin/read-error";
 
 /** What unified_audit_log joins together. */
 export const LOG_SOURCES = [
@@ -64,7 +64,7 @@ export async function fetchLog(options: {
 }
 
 /** Where a search in System logs looks. */
-export type LogColumn = "action" | "target_table";
+export type LogColumn = "action" | "target_table" | "target_id";
 
 /**
  * One page of the log. The source, the dates and the search are asked of the
@@ -88,7 +88,10 @@ export async function fetchLogPage(options: {
   if (options.until) query = query.lt("event_time", options.until);
   const text = options.find?.text.trim();
   if (options.find && text)
-    query = query.ilike(options.find.column, `%${likeLiteral(text)}%`);
+    query =
+      options.find.column === "action"
+        ? query.filter("action", "imatch", actionPattern(text))
+        : query.ilike(options.find.column, `%${likeLiteral(text)}%`);
   const { data, error, count } = await olderRows(
     query,
     "event_time",
@@ -162,6 +165,52 @@ export async function logAuditExport(
   if (error) throw toWriteError(error);
 }
 
+const RUN_TYPES: Partial<Record<AdminRun, string>> = {
+  price_sync_requested: "price_sync",
+  recovery_token_sent: "admin_account",
+};
+
+/** The change log row of a run. A row that fails to be written stops nothing. */
+async function logRun(
+  run: AdminRun,
+  about: string,
+  failure: string | null,
+): Promise<void> {
+  try {
+    const { data } = await supabase.auth.getUser();
+    const { error } = await supabase.from("admin_activity_log").insert({
+      admin_user_id: data.user?.id ?? null,
+      action: run,
+      resource_type: RUN_TYPES[run] ?? "edge_function",
+      resource_name: about,
+      success: failure === null,
+      error_message: failure,
+    });
+    if (error) console.error("change log not written:", error.message);
+  } catch (error) {
+    console.error("change log not written:", error);
+  }
+}
+
+/**
+ * Runs what an admin pressed and writes who pressed it, and whether it
+ * worked, to the change log. The answer or the error passes through.
+ */
+export async function recorded<T>(
+  run: AdminRun,
+  about: string,
+  work: () => Promise<T>,
+): Promise<T> {
+  try {
+    const answer = await work();
+    await logRun(run, about, null);
+    return answer;
+  } catch (error) {
+    await logRun(run, about, errorText(error));
+    throw error;
+  }
+}
+
 export interface ActivityRow {
   id: string;
   action: string;
@@ -209,10 +258,9 @@ export async function fetchActivity(options: {
       query = query.eq(column, text);
     } else {
       // An action is found by its words on this page as well as by its name.
-      const known = column === "action" ? actionsMatching(text) : [];
       query =
-        known.length > 0
-          ? query.in("action", known)
+        column === "action"
+          ? query.filter("action", "imatch", actionPattern(text))
           : query.ilike(column, pattern);
     }
   }

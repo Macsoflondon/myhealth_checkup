@@ -144,6 +144,20 @@ describe("conversion CSV parsing", () => {
     ])
       expect(parseDate(text), text).toBeNull();
   });
+  it("names an amount it cannot read, and never stores it as unknown", () => {
+    const csv =
+      "reference,date,order value,commission\n" +
+      "R1,01/02/2026,€100.00,5\nR2,01/02/2026,100,5 USD\nR3,01/02/2026,,\nR4,01/02/2026,£100,£5.50";
+    const { rows, errors } = parseConversionsCsv(csv, "medichecks");
+    expect(errors).toEqual([
+      'Row 2: order value "€100.00" is not an amount in pounds.',
+      'Row 3: commission "5 USD" is not an amount in pounds.',
+    ]);
+    expect(rows.map((r) => [r.network_reference, r.commission_gbp])).toEqual([
+      ["R3", null],
+      ["R4", 5.5],
+    ]);
+  });
   it("maps network aliases and uses the chosen provider", () => {
     const csv = `Order ID,SubID,Status,Sale Amount,Commission,Date\nR1,${CID},approved,100,10,01/02/2026\nR2,,pending,50,5,02/02/2026`;
     const { rows, errors } = parseConversionsCsv(csv, "medichecks");

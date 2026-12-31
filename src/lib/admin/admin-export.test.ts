@@ -5,7 +5,8 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: { from: db.from },
 }));
 
-import { readExport } from "./control-data.server";
+import { readExport, runAdminSearch } from "./control-data.server";
+import { queryStub } from "@/test/query-stub";
 import {
   pagePathOnly,
   qualifiedClicks,
@@ -152,4 +153,33 @@ describe("reading an export in pages", () => {
       expect(new Set(read.map((r) => r[id])).size).toBe(1_500);
     },
   );
+});
+
+describe("search results", () => {
+  it("name the provider and the kind of alert, not what is stored", async () => {
+    const rows: Record<string, unknown[]> = {
+      provider_tests: [
+        { id: "t", provider_id: "lola-health", test_name: "Iron", price: 39 },
+      ],
+      scraper_alerts: [
+        {
+          id: "a",
+          provider_id: "network:3fa9c2d4e1b0",
+          alert_type: "denied_call_burst",
+          severity: "warning",
+          message: "7 refused calls",
+          acknowledged: false,
+        },
+      ],
+    };
+    db.from.mockImplementation((table: string) =>
+      queryStub(() => ({ data: rows[table] ?? [], error: null })).from(table),
+    );
+    const groups = await runAdminSearch("iron");
+    const details = groups.flatMap((g) => g.hits.map((hit) => hit.detail));
+    expect(details).toEqual([
+      "Lola Health, £39.00",
+      "Network 3fa9c2d4e1b0, Many refused calls, warning, open",
+    ]);
+  });
 });

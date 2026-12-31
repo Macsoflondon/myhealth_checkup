@@ -4,8 +4,10 @@ import { describe, expect, it } from "vitest";
 import {
   ACTION_LABELS,
   actionLabel,
-  actionsMatching,
+  actionPattern,
   RESOURCE_LABELS,
+  resourceLabel,
+  RUN_LABELS,
 } from "@/lib/admin/change-log-labels";
 
 /**
@@ -36,6 +38,13 @@ const BUILT: Record<string, string[]> = {
   v_action: ["os_plugin_secret_removed", "os_plugin_secret_set"],
   // logFreeze() in clinicalSafety.api.ts, typed as one of the two.
   action: ["emergency_freeze", "emergency_unfreeze"],
+  // recorded() in auditTrail.api.ts, typed by the list of its names.
+  run: Object.keys(RUN_LABELS),
+  'RUN_TYPES[run] ?? "edge_function"': [
+    "price_sync",
+    "admin_account",
+    "edge_function",
+  ],
   // The tool names of the AI assistant connection, worded by their prefix.
   "`mcp.${toolName}`": ["mcp.get_platform_health"],
 };
@@ -177,8 +186,41 @@ describe("words for the change log", () => {
   });
 
   it("finds an action by its words and by its name", () => {
-    expect(actionsMatching("Turned OFF")).toEqual(["os_plugin_turned_off"]);
-    expect(actionsMatching("alert_re")).toContain("alert_reopened");
-    expect(actionsMatching("  ")).toEqual([]);
+    const STORED = [
+      ...Object.keys(ACTION_LABELS),
+      "mcp.get_platform_health",
+      "an_old_name",
+    ];
+    // The pattern goes to Postgres, whose "~*" reads these the same way.
+    const finds = (text: string) =>
+      STORED.filter((name) => new RegExp(actionPattern(text), "i").test(name));
+    expect(finds("Turned OFF")).toEqual(["os_plugin_turned_off"]);
+    expect(finds("alert_re")).toContain("alert_reopened");
+    expect(finds("old_name")).toEqual(["an_old_name"]);
+    // Every row the page words as the AI assistant, not the refusals alone.
+    expect(finds("AI assistant")).toEqual([
+      "mcp.denied",
+      "mcp.get_platform_health",
+    ]);
+    expect(finds("mcp.")).toEqual(["mcp.denied", "mcp.get_platform_health"]);
+    expect(finds("AI assistant read: get platform")).toEqual([
+      "mcp.get_platform_health",
+    ]);
+    expect(finds("platform health")).toEqual(["mcp.get_platform_health"]);
+    // Typed text is text, never a pattern of its own.
+    expect(finds(".*")).toEqual([]);
+    expect(finds("(")).toEqual([]);
+  });
+
+  // Read from the live table on 31/12/2026: nothing in the code writes these.
+  it("has words for the types that older rows hold", () => {
+    for (const type of [
+      "cron_job",
+      "encryption_keys",
+      "provider_test_mapping",
+      "soc_incident",
+      "soc_incidents",
+    ])
+      expect(resourceLabel(type), type).not.toBe(type);
   });
 });
