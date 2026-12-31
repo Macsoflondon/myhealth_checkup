@@ -18,6 +18,10 @@ const ROUTES = [
   "/privacy-policy",
   "/terms",
   "/cookies",
+  "/test-categories",
+  "/tests/thyroid",
+  "/provider/medichecks",
+  "/blog/private-blood-test-cost-guide",
 ] as const;
 
 for (const path of ROUTES) {
@@ -35,6 +39,9 @@ for (const path of ROUTES) {
     await expect(page).toHaveTitle(/YourHealth Checkup/);
     expect((await page.title()).toLowerCase()).not.toContain("lovable");
     await expect(page.locator("h1")).not.toHaveCount(0);
+    // A page once added its own second copy of these to the server's.
+    await expect(page.locator('meta[name="description"]')).toHaveCount(1);
+    await expect(page.locator('link[rel="canonical"]')).toHaveCount(1);
     expect(errors, `runtime errors on ${path}`).toEqual([]);
   });
 }

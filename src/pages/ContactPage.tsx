@@ -396,11 +396,9 @@ const ContactPage = () => {
                   <CardTitle>Emergency medical situations</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <div className="border border-destructive/30 rounded-lg p-4 bg-destructive">
-                    <p className="font-medium mb-2 text-destructive-foreground">
-                      Important Notice
-                    </p>
-                    <p className="text-sm text-destructive-foreground">
+                  <div className="rounded-lg bg-error p-4 text-error-foreground">
+                    <p className="font-medium mb-2">Important Notice</p>
+                    <p className="text-sm">
                       If you have a medical emergency, please call 999 or visit
                       your nearest A&E department immediately. Our service is
                       not suitable for urgent medical situations.

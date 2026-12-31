@@ -1700,7 +1700,7 @@ html {
 }
 .public-accessibility
   :where(main, footer, [role="dialog"])
-  :is(p, span, a, summary, div, h3, h4):is(
+  :is(p, span, a, button, summary, div, h3, h4):is(
     [class~="text-primary"],
     [class~="text-brand-turquoise"],
     [class~="text-[#22c0d4]"],

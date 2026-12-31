@@ -99,14 +99,8 @@ const TestosteroneLevelsByAgePage = () => {
   return (
     <MainLayout>
       <Helmet>
-        <title>{`${TITLE} | YourHealth Checkup`.slice(0, 60)}</title>
-        <meta name="description" content={DESCRIPTION} />
-        <link rel="canonical" href={CANONICAL} />
-        <meta property="og:type" content="article" />
-        <meta property="og:title" content={TITLE} />
-        <meta property="og:description" content={DESCRIPTION} />
-        <meta property="og:url" content={CANONICAL} />
-        <meta property="og:locale" content="en_GB" />
+        {/* The route's head() owns the title, description, canonical address
+            and share tags, so the server's HTML carries them once. */}
         <script type="application/ld+json">
           {JSON.stringify(articleJsonLd)}
         </script>

@@ -58,7 +58,7 @@ const QuizCTABanner = ({
           to={quizLink}
           className="inline-block w-full sm:w-auto shrink-0 whitespace-nowrap text-center px-6 py-3.5 sm:px-9 sm:py-4 transition-transform hover:-translate-y-0.5"
           style={{
-            background: "linear-gradient(135deg, #e70d69 0%, #ff4d6d 100%)",
+            background: "linear-gradient(135deg, #e70d69 0%, #c40a5a 100%)",
             color: "#ffffff",
             border: "none",
             fontSize: "16px",

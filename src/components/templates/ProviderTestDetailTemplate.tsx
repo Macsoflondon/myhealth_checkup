@@ -734,7 +734,7 @@ export default function ProviderTestDetailTemplate({
     <>
       <Header />
 
-      <div className="min-h-screen bg-white py-12">
+      <main className="min-h-screen bg-white py-12">
         <div className="container mx-auto px-4 max-w-5xl">
           {/* Provider Badge */}
           <div className="mb-6">
@@ -939,7 +939,7 @@ export default function ProviderTestDetailTemplate({
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="text-center py-2">
-                    <span className="text-3xl font-bold text-primary">
+                    <span className="text-3xl font-bold text-brand-turquoise-text">
                       {headline.text}
                     </span>
                     {headline.amount !== null && (
@@ -1113,7 +1113,7 @@ export default function ProviderTestDetailTemplate({
             </CardContent>
           </Card>
         </div>
-      </div>
+      </main>
 
       {relatedTestLinks.length > 0 && (
         <nav

@@ -1,4 +1,3 @@
-import { withBrand } from "@/lib/seo/route-head";
 import { Link } from "@/lib/router-compat";
 import { Helmet } from "react-helmet-async";
 import { ArrowRight } from "lucide-react";
@@ -173,13 +172,8 @@ export default function FerritinVsIronComparisonGuidePage() {
   return (
     <MainLayout>
       <Helmet>
-        <title>{withBrand(TITLE)}</title>
-        <meta name="description" content={DESCRIPTION} />
-        <link rel="canonical" href={CANONICAL} />
-        <meta property="og:title" content={TITLE} />
-        <meta property="og:description" content={DESCRIPTION} />
-        <meta property="og:url" content={CANONICAL} />
-        <meta property="og:type" content="article" />
+        {/* The route's head() owns the title, description, canonical address
+            and share tags, so the server's HTML carries them once. */}
         <script type="application/ld+json">
           {JSON.stringify(articleSchema)}
         </script>
