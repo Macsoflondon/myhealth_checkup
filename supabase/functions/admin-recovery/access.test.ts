@@ -316,7 +316,7 @@ Deno.test(
         "test-token",
         "test-password-long",
         "tiny-pw",
-        "example.com",
+        "@",
         "nonsense",
       ])
         assertEquals(kept.includes(typed), false, `${reason}: ${typed}`);
@@ -402,7 +402,8 @@ Deno.test(
       limit: 10,
       seconds: 3600,
     });
-    assertEquals(JSON.stringify(wrong.counted).includes("example.com"), false);
+    // The keys hold a hash, never an email address.
+    assertEquals(JSON.stringify(wrong.counted).includes("@"), false);
 
     // The eleventh failure in the hour is refused, and so is each one after
     // it. Each is logged: the address limit has already let it through, so
