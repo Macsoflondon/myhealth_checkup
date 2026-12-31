@@ -73,6 +73,11 @@ const MAX_NAMED = 50;
 const MISSING_LIMIT = 0.25;
 /** A larger price move is written, and listed for a person to look at. */
 const LARGE_PRICE_MOVE = 0.4;
+/**
+ * No sale moves a price this many times over, up or down. One test can be sold
+ * in another form. Most of them at once are in another unit, such as pence.
+ */
+const OTHER_UNIT = 3;
 /** How long a page's last good run is what the next one is measured by. */
 const GOOD_RUN_DAYS = 7;
 /** Product pages read for their result time in one run. */
@@ -757,6 +762,25 @@ export async function runStoreSync(run: StoreRun): Promise<{
     return held === null || reviewGone.has(row.id) ? null : undefined;
   };
 
+  // Most prices in another unit are a fault of the feed: none is then written.
+  const priced = inFeed.flatMap((row) => {
+    const next = store.read(matches.get(row.id)!.product, names).price;
+    const held = Number(row.price);
+    return next !== null && held > 0
+      ? [{ id: row.id, times: Math.max(next / held, held / next) }]
+      : [];
+  });
+  const otherUnit = priced.filter(({ times }) => times > OTHER_UNIT);
+  const doubtedPrices = new Set(
+    otherUnit.length > FEW_TESTS && otherUnit.length > priced.length / 2
+      ? otherUnit.map(({ id }) => id)
+      : [],
+  );
+  if (doubtedPrices.size > 0)
+    outcome.problem({
+      message: `${doubtedPrices.size} of ${priced.length} prices in the feed are over ${OTHER_UNIT} times higher or lower than the ones we hold: its format may have changed, so these tests were left as they are`,
+    });
+
   /** The columns to write for a stored test, its list included when empty. */
   const columnsFor = (
     row: StoredTest,
@@ -863,6 +887,10 @@ export async function runStoreSync(run: StoreRun): Promise<{
       continue;
     }
     outcome.read();
+    if (doubtedPrices.has(row.id)) {
+      check.notCompared(row, "the price in the feed is in doubt");
+      continue;
+    }
     const columns = columnsFor(row, test, test.price);
     const before = Number(row.price);
     if (before > 0 && Math.abs(test.price - before) / before > LARGE_PRICE_MOVE)
@@ -980,8 +1008,14 @@ export async function runStoreSync(run: StoreRun): Promise<{
     });
 
   // 2. Tests on sale that we do not list. Nothing is added when either side
-  //    was not read whole, or when a person's decision cannot be checked.
-  const canAdd = !readError && !cut && feed.complete && stored.length > 0;
+  //    was not read whole, when the feed's prices are in doubt, or when a
+  //    person's decision cannot be checked.
+  const canAdd =
+    !readError &&
+    !cut &&
+    feed.complete &&
+    doubtedPrices.size === 0 &&
+    stored.length > 0;
   if (!readError && stored.length === 0)
     outcome.problem({
       message: "the stored catalogue is empty, so nothing was added",

@@ -453,6 +453,49 @@ Deno.test(
   },
 );
 
+Deno.test(
+  "a feed whose prices are in another unit writes none and adds nothing",
+  async () => {
+    const ids = ["a", "b", "c", "d", "e"];
+    const tags = [KIT, BLOOD, "info_biomarkers_2"];
+    const at = (id: string, price: string) =>
+      medichecks(id, tags, {
+        variants: [{ title: "Default Title", price, available: true }],
+      });
+    const rows = () => ids.map((id) => stored(id, "medichecks"));
+    const pence = await run(
+      "medichecks",
+      [...ids, "new"].map((id) => at(id, "4900.00")),
+      rows(),
+      { page: 1 },
+    );
+    assertEquals(
+      ids.map((id) => pence.row(id)["price"]),
+      [49, 49, 49, 49, 49],
+    );
+    assertEquals([pence.status, pence.named("new")], ["partial", undefined]);
+    assertEquals(
+      (pence.log["errors"] as FakeRow[]).map((error) => error["message"]),
+      [
+        "5 of 5 prices in the feed are over 3 times higher or lower than the ones we hold: its format may have changed, so these tests were left as they are",
+      ],
+    );
+    // Not read, so not marked as checked either.
+    assertEquals("last_validated_at" in pence.row("a"), false);
+    // Half price on everything is a sale, and one test can change its form.
+    const sale = await run(
+      "medichecks",
+      ids.map((id) => at(id, id === "a" ? "4.90" : "24.50")),
+      rows(),
+      { page: 1 },
+    );
+    assertEquals(
+      [sale.status, sale.row("a")["price"], sale.row("b")["price"]],
+      ["success", 4.9, 24.5],
+    );
+  },
+);
+
 const clinilabs = (handle: string, type: string, extra: FakeRow = {}) => ({
   handle,
   title: `${handle} Blood Test`,
