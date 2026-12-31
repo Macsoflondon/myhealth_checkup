@@ -88,10 +88,7 @@ async function run(
     status: response.status,
     body: await response.json(),
     posts: database.tables["provider_blog_posts"] ?? [],
-    // The call log is written after the answer: not a write of the job.
-    writes: database.writes.filter(
-      (write) => !JSON.stringify(write).includes("edge_function_logs"),
-    ),
+    writes: database.writes,
     callLog: database.tables["edge_function_logs"] ?? [],
     asked,
   };

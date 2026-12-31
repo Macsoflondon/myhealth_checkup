@@ -21,6 +21,7 @@ export const LOGGED_FUNCTIONS: readonly string[] = [
   "hidden-gap-detector",
   "indexnow-submit",
   "mfa-recovery",
+  "mhc-edge-sync",
   "mhc-lml-scrape",
   "mhc-medichecks-sync",
   "mhc-page-scrape",
@@ -92,8 +93,6 @@ export const UNLOGGED_FUNCTIONS = {
   ],
   /** Written by Lovable's plugin on each build, so a wrapper would be lost. */
   generated: ["mcp"],
-  /** Being changed by another package: its wrapper comes with the merge. */
-  waiting: ["mhc-edge-sync"],
 } as const satisfies Record<string, readonly string[]>;
 
 const unlogged = Object.values(UNLOGGED_FUNCTIONS).reduce(

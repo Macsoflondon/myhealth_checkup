@@ -234,6 +234,48 @@ Deno.test("only the sync secret header opens it", async () => {
   assertEquals([asked, database.writes.length], [0, 0]);
 });
 
+Deno.test(
+  "a frozen sync reads no page, writes nothing and is logged with why",
+  async () => {
+    const database = fakeDatabase(
+      { provider_tests: [stored(RUNNER)], edge_function_logs: [] },
+      { frozen: true },
+    );
+    let asked = 0;
+    const response = await withFakeNetwork(
+      database,
+      () => {
+        asked++;
+        return null;
+      },
+      async () => {
+        const answer = await handler(syncRequest(`provider=${PROVIDER}`));
+        // The log row is written after the answer.
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        return answer;
+      },
+    );
+    assertEquals(response.status, 423);
+    assertEquals([asked, database.writes.length], [0, 0]);
+    assertEquals(
+      (database.tables["edge_function_logs"] ?? []).map((row) => [
+        row["function_name"],
+        row["triggered_by"],
+        row["status"],
+        row["error_message"],
+      ]),
+      [
+        [
+          "mhc-edge-sync",
+          "cron",
+          "error",
+          "HTTP 423: An admin has frozen the price syncs in Crux Control, Clinical safety. Nothing was read or written.",
+        ],
+      ],
+    );
+  },
+);
+
 Deno.test("a second run with the same pages writes no test", async () => {
   const pages = {
     [RUNNER]: productPage("Male Runners", "£129", {

@@ -17,7 +17,7 @@
 // manual price sync. Until 30/12/2026 it was deployed by hand from outside the
 // repository.
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { checkMhcSyncSecret } from "../_shared/mhc-auth.ts";
+import { checkMhcSyncSecret, syncRefusal } from "../_shared/mhc-auth.ts";
 import { getErrorMessage } from "../_shared/errors.ts";
 import {
   upsertProviderTests,
@@ -35,6 +35,7 @@ import {
   stampChecked,
 } from "../_shared/scrape/stored-changes.ts";
 import { limitedText } from "../_shared/limited-body.ts";
+import { withInvocationLog } from "../_shared/invocation-log.ts";
 
 const PROVIDER_ID = "sports-blood-tests";
 const USER_AGENT =
@@ -110,212 +111,213 @@ const productPath = (url: string): string | null => {
   }
 };
 
-Deno.serve(async (req: Request) => {
-  const url = new URL(req.url);
-  const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!supabaseUrl || !serviceKey)
-    return json({ error: "Not configured" }, 503);
-  const supabase = createClient(supabaseUrl, serviceKey, {
-    auth: { persistSession: false },
-  });
-
-  const auth = await checkMhcSyncSecret(req, supabase, "mhc-edge-sync");
-  if (!auth.ok) {
-    return auth.reason === "not_configured"
-      ? json({ error: "Not configured" }, 503)
-      : json({ error: "Unauthorized" }, 401);
-  }
-  if (url.searchParams.get("provider") !== PROVIDER_ID) {
-    return json({ error: "Unknown provider" }, 400);
-  }
-  const dry = url.searchParams.get("dry") === "1";
-
-  const started = Date.now();
-  const startedAt = new Date(started).toISOString();
-  const errors: string[] = [];
-  const rows: ProviderTestRow[] = [];
-  /** The tests that are new, or whose page says something else than we hold. */
-  const changed: ProviderTestRow[] = [];
-  /** Read, and found exactly as stored. */
-  const unchanged: string[] = [];
-  let testsNew = 0;
-  let testsUpdated = 0;
-  let testsDeactivated = 0;
-
-  const fetchPage = async (pageUrl: string): Promise<string> => {
-    if (Date.now() - started > RUN_BUDGET_MS) {
-      throw new Error("EDGE run time budget exceeded");
-    }
-    await sleep(PAGE_PAUSE_MS);
-    const res = await fetch(pageUrl, {
-      signal: AbortSignal.timeout(20_000),
-      headers: { "User-Agent": USER_AGENT, Accept: "text/html" },
+Deno.serve(
+  withInvocationLog("mhc-edge-sync", async (req: Request) => {
+    const url = new URL(req.url);
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!supabaseUrl || !serviceKey)
+      return json({ error: "Not configured" }, 503);
+    const supabase = createClient(supabaseUrl, serviceKey, {
+      auth: { persistSession: false },
     });
-    if (!res.ok) {
-      await res.body?.cancel();
-      throw new Error(`EDGE source HTTP ${res.status}`);
+
+    const auth = await checkMhcSyncSecret(req, supabase, "mhc-edge-sync");
+    const refused = syncRefusal(auth);
+    if (refused) return refused;
+    if (url.searchParams.get("provider") !== PROVIDER_ID) {
+      return json({ error: "Unknown provider" }, 400);
     }
-    return await limitedText(res);
-  };
+    const dry = url.searchParams.get("dry") === "1";
 
-  try {
-    const { data: existing, error } = await supabase
-      .from("provider_tests")
-      .select(STORED_COLUMNS)
-      .eq("provider_id", PROVIDER_ID);
-    if (error) throw new Error("Cannot read EDGE catalogue");
-    const stored = (existing ?? []) as unknown as ExistingRow[];
-    if (!stored.length)
-      throw new Error("EDGE catalogue is empty; refresh not activated");
+    const started = Date.now();
+    const startedAt = new Date(started).toISOString();
+    const errors: string[] = [];
+    const rows: ProviderTestRow[] = [];
+    /** The tests that are new, or whose page says something else than we hold. */
+    const changed: ProviderTestRow[] = [];
+    /** Read, and found exactly as stored. */
+    const unchanged: string[] = [];
+    let testsNew = 0;
+    let testsUpdated = 0;
+    let testsDeactivated = 0;
 
-    const urls = edgeLinks(
-      await fetchPage(`${EDGE_ORIGIN}/blood-tests/`),
-      "blood-tests",
-    );
-    if (!urls.length || urls.length > 100) {
-      throw new Error(
-        "Invalid EDGE product discovery; keeping last good catalogue",
-      );
-    }
-    for (const sourceUrl of urls) {
-      const product = parseEdgeProduct(await fetchPage(sourceUrl), sourceUrl);
-      const match = stored.find(
-        (row) => row.url && productPath(row.url) === productPath(sourceUrl),
-      );
-      const slug = new URL(sourceUrl).pathname
-        .split("/")
-        .filter(Boolean)
-        .at(-1);
-      if (!slug) throw new Error("Missing stable EDGE product slug");
-      if (!match) testsNew++;
-      const row: ProviderTestRow = {
-        provider_id: PROVIDER_ID,
-        provider_test_id: match?.provider_test_id ?? `${PROVIDER_ID}-${slug}`,
-        test_name: product.name,
-        price: product.price,
-        base_price: product.price,
-        url: sourceUrl,
-        scrape_source_url: sourceUrl,
-        scraped_at: new Date().toISOString(),
-        is_active: true,
-        price_not_stated: false,
-        ...(product.description
-          ? {
-              description: product.description,
-              description_scraped: product.description,
-              description_source: "scraped_verbatim",
-            }
-          : {}),
-        ...(product.markers.length
-          ? { biomarkers_list: product.markers, biomarkers_not_stated: false }
-          : {}),
-        ...(product.biomarkerCount !== null
-          ? { biomarker_count: product.biomarkerCount }
-          : {}),
-        ...resultTimeColumns(product.resultTime),
-        // Collection, cost and accreditation fields are kept, not inferred.
-        // The database rules own the category of a test we already hold.
-        ...(match
-          ? {}
-          : {
-              canonical_category: sourceUrl.includes("/hormones/")
-                ? "hormones"
-                : "sports-performance",
-              data_status: "partial",
-            }),
-      };
-      rows.push(row);
-      const { provider_id: _provider, ...columns } = row;
-      if (match && !changedColumns(match, columns)) unchanged.push(match.id);
-      else changed.push(row);
-    }
-
-    if (dry) {
-      return json({
-        dry: true,
-        tests: rows.map((r) => ({
-          name: r.test_name,
-          price: r.price,
-          url: r.url,
-        })),
-      });
-    }
-
-    const applied = await upsertProviderTests(
-      supabase as unknown as SupabaseLike,
-      PROVIDER_ID,
-      changed,
-      `${PROVIDER_ID}-`,
-    );
-    errors.push(...applied.errors);
-    testsUpdated = Math.max(0, applied.upsertedCount - testsNew);
-    const unmarked = await stampChecked(supabase, PROVIDER_ID, unchanged, {
-      scraped_at: new Date().toISOString(),
-    });
-    if (unmarked) errors.push(unmarked);
-
-    // Only a fully read and written catalogue may remove a listing, and only
-    // when its own page confirms removal. A missing index link is not proof.
-    if (!errors.length) {
-      const sourceIds = new Set(rows.map((r) => r.provider_test_id));
-      for (const row of stored) {
-        if (
-          !row.is_active ||
-          !row.provider_test_id ||
-          sourceIds.has(row.provider_test_id)
-        )
-          continue;
-        if (!row.url || !productPath(row.url)) continue;
-        await sleep(PAGE_PAUSE_MS);
-        const res = await fetch(row.url, {
-          signal: AbortSignal.timeout(20_000),
-          headers: { "User-Agent": USER_AGENT },
-        });
-        await res.body?.cancel();
-        if (![404, 410].includes(res.status)) continue;
-        const { error: deactivateError } = await supabase
-          .from("provider_tests")
-          .update({ is_active: false })
-          .eq("provider_id", PROVIDER_ID)
-          .eq("provider_test_id", row.provider_test_id);
-        if (deactivateError)
-          errors.push("Could not deactivate removed EDGE test");
-        else testsDeactivated++;
+    const fetchPage = async (pageUrl: string): Promise<string> => {
+      if (Date.now() - started > RUN_BUDGET_MS) {
+        throw new Error("EDGE run time budget exceeded");
       }
+      await sleep(PAGE_PAUSE_MS);
+      const res = await fetch(pageUrl, {
+        signal: AbortSignal.timeout(20_000),
+        headers: { "User-Agent": USER_AGENT, Accept: "text/html" },
+      });
+      if (!res.ok) {
+        await res.body?.cancel();
+        throw new Error(`EDGE source HTTP ${res.status}`);
+      }
+      return await limitedText(res);
+    };
+
+    try {
+      const { data: existing, error } = await supabase
+        .from("provider_tests")
+        .select(STORED_COLUMNS)
+        .eq("provider_id", PROVIDER_ID);
+      if (error) throw new Error("Cannot read EDGE catalogue");
+      const stored = (existing ?? []) as unknown as ExistingRow[];
+      if (!stored.length)
+        throw new Error("EDGE catalogue is empty; refresh not activated");
+
+      const urls = edgeLinks(
+        await fetchPage(`${EDGE_ORIGIN}/blood-tests/`),
+        "blood-tests",
+      );
+      if (!urls.length || urls.length > 100) {
+        throw new Error(
+          "Invalid EDGE product discovery; keeping last good catalogue",
+        );
+      }
+      for (const sourceUrl of urls) {
+        const product = parseEdgeProduct(await fetchPage(sourceUrl), sourceUrl);
+        const match = stored.find(
+          (row) => row.url && productPath(row.url) === productPath(sourceUrl),
+        );
+        const slug = new URL(sourceUrl).pathname
+          .split("/")
+          .filter(Boolean)
+          .at(-1);
+        if (!slug) throw new Error("Missing stable EDGE product slug");
+        if (!match) testsNew++;
+        const row: ProviderTestRow = {
+          provider_id: PROVIDER_ID,
+          provider_test_id: match?.provider_test_id ?? `${PROVIDER_ID}-${slug}`,
+          test_name: product.name,
+          price: product.price,
+          base_price: product.price,
+          url: sourceUrl,
+          scrape_source_url: sourceUrl,
+          scraped_at: new Date().toISOString(),
+          is_active: true,
+          price_not_stated: false,
+          ...(product.description
+            ? {
+                description: product.description,
+                description_scraped: product.description,
+                description_source: "scraped_verbatim",
+              }
+            : {}),
+          ...(product.markers.length
+            ? { biomarkers_list: product.markers, biomarkers_not_stated: false }
+            : {}),
+          ...(product.biomarkerCount !== null
+            ? { biomarker_count: product.biomarkerCount }
+            : {}),
+          ...resultTimeColumns(product.resultTime),
+          // Collection, cost and accreditation fields are kept, not inferred.
+          // The database rules own the category of a test we already hold.
+          ...(match
+            ? {}
+            : {
+                canonical_category: sourceUrl.includes("/hormones/")
+                  ? "hormones"
+                  : "sports-performance",
+                data_status: "partial",
+              }),
+        };
+        rows.push(row);
+        const { provider_id: _provider, ...columns } = row;
+        if (match && !changedColumns(match, columns)) unchanged.push(match.id);
+        else changed.push(row);
+      }
+
+      if (dry) {
+        return json({
+          dry: true,
+          tests: rows.map((r) => ({
+            name: r.test_name,
+            price: r.price,
+            url: r.url,
+          })),
+        });
+      }
+
+      const applied = await upsertProviderTests(
+        supabase as unknown as SupabaseLike,
+        PROVIDER_ID,
+        changed,
+        `${PROVIDER_ID}-`,
+      );
+      errors.push(...applied.errors);
+      testsUpdated = Math.max(0, applied.upsertedCount - testsNew);
+      const unmarked = await stampChecked(supabase, PROVIDER_ID, unchanged, {
+        scraped_at: new Date().toISOString(),
+      });
+      if (unmarked) errors.push(unmarked);
+
+      // Only a fully read and written catalogue may remove a listing, and only
+      // when its own page confirms removal. A missing index link is not proof.
+      if (!errors.length) {
+        const sourceIds = new Set(rows.map((r) => r.provider_test_id));
+        for (const row of stored) {
+          if (
+            !row.is_active ||
+            !row.provider_test_id ||
+            sourceIds.has(row.provider_test_id)
+          )
+            continue;
+          if (!row.url || !productPath(row.url)) continue;
+          await sleep(PAGE_PAUSE_MS);
+          const res = await fetch(row.url, {
+            signal: AbortSignal.timeout(20_000),
+            headers: { "User-Agent": USER_AGENT },
+          });
+          await res.body?.cancel();
+          if (![404, 410].includes(res.status)) continue;
+          const { error: deactivateError } = await supabase
+            .from("provider_tests")
+            .update({ is_active: false })
+            .eq("provider_id", PROVIDER_ID)
+            .eq("provider_test_id", row.provider_test_id);
+          if (deactivateError)
+            errors.push("Could not deactivate removed EDGE test");
+          else testsDeactivated++;
+        }
+      }
+    } catch (e) {
+      errors.push(getErrorMessage(e).slice(0, 300));
     }
-  } catch (e) {
-    errors.push(getErrorMessage(e).slice(0, 300));
-  }
 
-  if (dry) return json({ dry: true, errors }, errors.length ? 502 : 200);
+    if (dry) return json({ dry: true, errors }, errors.length ? 502 : 200);
 
-  const { error: logError } = await supabase.from("scrape_runs").insert({
-    provider_id: PROVIDER_ID,
-    scraper_function: "mhc-edge-sync",
-    started_at: startedAt,
-    finished_at: new Date().toISOString(),
-    status: errors.length ? "error" : "success",
-    tests_seen: rows.length,
-    tests_new: errors.length ? 0 : testsNew,
-    tests_updated: testsUpdated,
-    tests_deactivated: testsDeactivated,
-    tests_unchanged: unchanged.length,
-    errors: errors.map((message) => ({ message })),
-  });
-  if (logError)
-    console.error("[mhc-edge-sync] run log failed", logError.message);
-
-  return json(
-    {
-      ok: errors.length === 0,
-      provider: PROVIDER_ID,
+    const { error: logError } = await supabase.from("scrape_runs").insert({
+      provider_id: PROVIDER_ID,
+      scraper_function: "mhc-edge-sync",
+      started_at: startedAt,
+      finished_at: new Date().toISOString(),
+      status: errors.length ? "error" : "success",
       tests_seen: rows.length,
       tests_new: errors.length ? 0 : testsNew,
       tests_updated: testsUpdated,
       tests_deactivated: testsDeactivated,
-      errors,
-    },
-    errors.length ? 502 : 200,
-  );
-});
+      tests_unchanged: unchanged.length,
+      errors: errors.map((message) => ({ message })),
+    });
+    if (logError)
+      console.error("[mhc-edge-sync] run log failed", logError.message);
+
+    return json(
+      {
+        ok: errors.length === 0,
+        provider: PROVIDER_ID,
+        tests_seen: rows.length,
+        tests_new: errors.length ? 0 : testsNew,
+        tests_updated: testsUpdated,
+        tests_deactivated: testsDeactivated,
+        errors,
+        // The call log keeps this one sentence, and the health check emails it.
+        ...(errors[0] ? { error: errors[0] } : {}),
+      },
+      errors.length ? 502 : 200,
+    );
+  }),
+);

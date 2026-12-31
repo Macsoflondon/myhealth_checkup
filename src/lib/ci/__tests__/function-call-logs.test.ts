@@ -40,15 +40,9 @@ describe("server functions that keep a call log", () => {
   });
 
   it("gives a reason for every other function", () => {
-    const { retired, switchedOff, generated, waiting } = UNLOGGED_FUNCTIONS;
+    const { retired, switchedOff, generated } = UNLOGGED_FUNCTIONS;
     expect(
-      [
-        ...LOGGED_FUNCTIONS,
-        ...retired,
-        ...switchedOff,
-        ...generated,
-        ...waiting,
-      ].sort(),
+      [...LOGGED_FUNCTIONS, ...retired, ...switchedOff, ...generated].sort(),
     ).toEqual(folders);
     for (const name of retired) {
       expect(source(name), name).toMatch(/\b410\b/);

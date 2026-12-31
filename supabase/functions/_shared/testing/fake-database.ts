@@ -60,6 +60,8 @@ export function fakeDatabase(
     accept?: (table: string, row: FakeRow) => boolean;
     /** Called on update: the database's error code for a change it refuses. */
     refuse?: (table: string, patch: FakeRow) => string | null;
+    /** An admin has frozen the price syncs. */
+    frozen?: boolean;
   } = {},
 ): FakeDatabase {
   let created = 0;
@@ -73,6 +75,8 @@ export function fakeDatabase(
       const path = url.pathname;
       if (path.endsWith("/rpc/mhc_sync_secret"))
         return Response.json(SYNC_SECRET);
+      if (path.endsWith("/rpc/price_syncs_frozen"))
+        return Response.json(options.frozen ?? false);
       if (path.includes("/rpc/")) return Response.json(null);
       if (path.includes("/storage/v1/object/")) {
         await request.arrayBuffer();
@@ -112,7 +116,10 @@ export function fakeDatabase(
       if (request.method === "POST") {
         const added: FakeRow[] = [];
         for (const body of bodies) {
-          database.writes.push({ table, method: "POST", body, ids: [] });
+          // The call log is written after the answer: not a write of the work.
+          // Its rows are in tables["edge_function_logs"].
+          if (table !== "edge_function_logs")
+            database.writes.push({ table, method: "POST", body, ids: [] });
           if (options.accept && !options.accept(table, body)) continue;
           // An upsert sets every column the request names, and to null where
           // this row does not state it, as the real endpoint does.
