@@ -1,10 +1,12 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { queryStub, type StubCall } from "@/test/query-stub";
 
+const idOf = (i: number) =>
+  `ef460159-82b6-4407-bca1-${String(i).padStart(12, "0")}`;
 const state = vi.hoisted(() => ({ fails: false, size: 3 }));
 const listed = () =>
   Array.from({ length: state.size }, (_, i) => ({
-    id: `t-${i}`,
+    id: idOf(i),
     test_name: "Cholesterol test",
     is_addon: false,
     clinical_review_fee: 0,
@@ -17,10 +19,10 @@ const stub = queryStub((table, calls: StubCall[]) => {
   // t-0 states a review, t-1 states there is none, t-2 has no row.
   return {
     data: ids
-      .filter((id) => id !== "t-2")
+      .filter((id) => id !== idOf(2))
       .map((id) => ({
         id,
-        gp_review_included: id !== "t-1",
+        gp_review_included: id !== idOf(1),
         clinical_review_type: "included",
       })),
     error: null,

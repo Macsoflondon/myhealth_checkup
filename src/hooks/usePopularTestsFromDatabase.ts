@@ -78,6 +78,7 @@ export interface PopularTest {
   collection_routes: readonly RouteOffer[];
   is_popular?: boolean;
   is_addon?: boolean;
+  in_stock?: boolean | null;
   collection_method?: string;
   measurement_type?: string;
 }
@@ -110,10 +111,10 @@ function parseMarkers(raw: unknown): string[] {
  */
 /** Columns needed to rank and render a card, minus the heavy prose fields. */
 const LEAN_POOL_COLUMNS =
-  "id, test_name, provider_id, price, category, sample_type, collection_method, measurement_type, url, url_verified, biomarker_count, popularity_rank, image_url, turnaround_days_text, is_popular, is_addon";
+  "id, test_name, provider_id, price, category, sample_type, collection_method, measurement_type, url, url_verified, biomarker_count, popularity_rank, image_url, turnaround_days_text, is_popular, is_addon, in_stock";
 
 const FULL_POOL_COLUMNS =
-  "id, test_name, provider_id, price, category, sample_type, collection_method, measurement_type, url, url_verified, biomarker_count, popularity_rank, biomarkers_list, description, image_url, turnaround_days_text, is_popular, is_addon";
+  "id, test_name, provider_id, price, category, sample_type, collection_method, measurement_type, url, url_verified, biomarker_count, popularity_rank, biomarkers_list, description, image_url, turnaround_days_text, is_popular, is_addon, in_stock";
 
 interface PoolRow {
   id: string;
@@ -134,6 +135,7 @@ interface PoolRow {
   turnaround_days_text: string | null;
   is_popular: boolean | null;
   is_addon: boolean | null;
+  in_stock?: boolean | null;
 }
 
 interface PopularTestsOptions {
@@ -204,6 +206,7 @@ export const popularTestsQueryOptions = (
           collection_routes: test.collection_routes,
           is_popular: (test as any).is_popular ?? undefined,
           is_addon: test.is_addon ?? undefined,
+          in_stock: test.in_stock ?? null,
         }));
 
         return mappedTests.map(normalizeTestRecord);

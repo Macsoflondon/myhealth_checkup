@@ -170,6 +170,7 @@ const MostPopularTestsPage = () => {
         url_verified: t.url_verified ?? null,
         imageUrl: t.image_url,
         isAddon: t.is_addon,
+        inStock: t.in_stock,
       } satisfies CategoryTestItem;
     });
   }, [popularTests]);

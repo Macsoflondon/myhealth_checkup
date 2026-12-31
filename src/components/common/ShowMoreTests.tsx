@@ -26,6 +26,7 @@ export function ShowMoreTests({
   controls,
   onMore,
   className = "text-slate-600",
+  noun = "test",
 }: {
   shown: number;
   total: number;
@@ -33,13 +34,15 @@ export function ShowMoreTests({
   controls: string;
   onMore: () => void;
   className?: string;
+  /** What one entry is called. */
+  noun?: string;
 }) {
   if (total <= shown) return null;
   const more = Math.min(MORE_TESTS, total - shown);
   return (
     <div className="mt-8 flex flex-col items-center gap-3">
       <p className={`text-sm ${className}`} aria-live="polite">
-        Showing {shown} of {total} tests
+        Showing {shown} of {total} {noun}s
       </p>
       <Button
         type="button"
@@ -47,7 +50,7 @@ export function ShowMoreTests({
         aria-controls={controls}
         onClick={onMore}
       >
-        Show {more} more {more === 1 ? "test" : "tests"}
+        Show {more} more {more === 1 ? noun : `${noun}s`}
       </Button>
     </div>
   );

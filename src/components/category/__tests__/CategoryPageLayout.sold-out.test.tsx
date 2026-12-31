@@ -36,7 +36,12 @@ import {
   type CategoryTestItem,
 } from "../CategoryPageLayout";
 
-const item = (id: string, price: number): CategoryTestItem => ({
+const item = (
+  id: string,
+  price: number,
+  inStock?: boolean | null,
+): CategoryTestItem => ({
+  inStock,
   id,
   providerId: "medichecks",
   provider: "Medichecks",
@@ -55,7 +60,10 @@ const item = (id: string, price: number): CategoryTestItem => ({
 });
 const benefit = { icon: Shield, title: "t", description: "d" };
 
-const page = (soldOut: string[]) => {
+const page = (
+  soldOut: string[],
+  tests = [item("a::home_kit", 10, true), item("b", 20, true)],
+) => {
   render(
     <TestProviders soldOut={soldOut}>
       <CategoryPageLayout
@@ -64,7 +72,7 @@ const page = (soldOut: string[]) => {
         canonicalUrl="https://myhealthcheckup.co.uk/tests/thyroid"
         headline="h"
         subtitle="s"
-        tests={[item("a::home_kit", 10), item("b", 20)]}
+        tests={tests}
         benefitsTitle="b"
         benefits={[benefit, benefit, benefit]}
         breadcrumbs={[]}
@@ -77,10 +85,9 @@ const page = (soldOut: string[]) => {
   return {
     order: screen.getAllByTestId("card").map((card) => card.textContent),
     offers: data.mainEntity.itemListElement.map(
-      (entry: { item: { name: string; offers: { availability: string } } }) => [
-        entry.item.name,
-        entry.item.offers.availability,
-      ],
+      (entry: {
+        item: { name: string; offers: { availability?: string } };
+      }) => [entry.item.name, entry.item.offers.availability],
     ),
   };
 };
@@ -99,5 +106,23 @@ describe("a sold-out test on a category page", () => {
     const { order, offers } = page([]);
     expect(order).toEqual(["a::home_kit", "b"]);
     expect(offers.flat()).not.toContain("https://schema.org/SoldOut");
+  });
+
+  it("says nothing about stock that is not known, and never calls it in stock", () => {
+    const { offers } = page(
+      [],
+      [
+        item("on sale", 10, true),
+        item("empty", 20, null),
+        item("absent", 30),
+        item("sold out on its own row", 40, false),
+      ],
+    );
+    expect(offers).toEqual([
+      ["on sale", "https://schema.org/InStock"],
+      ["empty", undefined],
+      ["absent", undefined],
+      ["sold out on its own row", "https://schema.org/SoldOut"],
+    ]);
   });
 });

@@ -20,8 +20,9 @@ import { categoryMenuIconFor } from "@/components/header/menuIcons";
 import type { RouteOffer } from "@/lib/collection-routes";
 import { categoryLabel } from "@/lib/category-label";
 import { fromCategoryTestItem } from "@/lib/universalTestAdapter";
+import { TestLinksWithoutScript } from "@/components/common/TestLinksWithoutScript";
 import { baseTestId } from "@/lib/collectionVariants";
-import { soldOutLast } from "@/lib/stock";
+import { offerAvailability, soldOutLast } from "@/lib/stock";
 import { useSoldOutTests } from "@/hooks/queries/useSoldOutTests";
 import { useTestDetailsByIds } from "@/hooks/queries/useTestDetailsByIds";
 import { firstScreenDetailIds } from "@/lib/first-screen-details";
@@ -72,6 +73,8 @@ export interface CategoryTestItem {
   /** Real provider flags; text heuristics are only used when these are absent. */
   homeKitAvailable?: boolean | null;
   clinicVisitAvailable?: boolean | null;
+  /** provider_tests.in_stock. Null or absent when the provider states neither. */
+  inStock?: boolean | null;
 }
 
 export interface BenefitItem {
@@ -255,9 +258,9 @@ export function CategoryPageLayout({
                           priceCurrency: "GBP",
                           // The collection route this price buys.
                           description: t.price,
-                          availability: isSoldOut(String(t.id))
-                            ? "https://schema.org/SoldOut"
-                            : "https://schema.org/InStock",
+                          ...offerAvailability(
+                            isSoldOut(String(t.id)) ? false : t.inStock,
+                          ),
                           seller: { "@type": "Organization", name: t.provider },
                           ...(t.url ? { url: t.url } : {}),
                         },
@@ -319,6 +322,13 @@ export function CategoryPageLayout({
                 total={filtered.length}
                 controls={gridId}
                 onMore={showMore}
+              />
+              <TestLinksWithoutScript
+                tests={filtered.slice(shown).map((test) => ({
+                  id: test.id,
+                  providerId: test.providerId ?? test.provider,
+                  name: test.title,
+                }))}
               />
 
               {filtered.length === 0 && (

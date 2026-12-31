@@ -20,6 +20,7 @@ import { DATABASE_REGION } from "@/lib/function-region";
 import { toast } from "sonner";
 import { logger } from "@/lib/logger";
 import { analytics } from "@/lib/analytics";
+import { useSoldOutTests } from "@/hooks/queries/useSoldOutTests";
 import { UniversalTestCard } from "@/components/cards/UniversalTestCard";
 import { useResolvedRecommendations } from "@/hooks/queries/useResolvedRecommendations";
 import { priceHeadline } from "@/lib/collection-routes";
@@ -133,7 +134,10 @@ export const RecommendationResults = ({
   const { data: resolved } = useResolvedRecommendations(
     result.recommendedTests,
   );
+  const { isSoldOut } = useSoldOutTests();
   const [lowest] = (resolved ?? [])
+    // "From" is a price someone can pay today.
+    .filter((test) => !isSoldOut(test?.id))
     .flatMap((test) => {
       const { amount, label } = test ? priceHeadline(test) : { amount: null };
       return amount == null ? [] : [{ amount, label }];

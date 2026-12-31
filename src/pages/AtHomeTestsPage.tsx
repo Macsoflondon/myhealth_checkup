@@ -1,4 +1,3 @@
-import { turnaroundSortDays } from "@/lib/resolve-test-fields";
 import React, { useMemo } from "react";
 import { Helmet } from "react-helmet-async";
 import { Link, useSearchParams } from "@/lib/router-compat";
@@ -20,16 +19,10 @@ import {
 } from "@/components/category/CategoryPageLayout";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import {
-  useAtHomeTests,
-  type AtHomeTest,
-} from "@/hooks/queries/useAtHomeTests";
+import { useAtHomeTests } from "@/hooks/queries/useAtHomeTests";
 import { AT_HOME_SECTIONS, findAtHomeSection } from "@/config/atHomeSections";
+import { atHomeCards } from "@/lib/at-home-cards";
 import { SubcategoryChips } from "@/components/category/SubcategoryChips";
-import { normalizeBiomarkers } from "@/utils/normalize-biomarkers";
-import { categoryMenuIconFor } from "@/components/header/menuIcons";
-import { priceHeadline } from "@/lib/collection-routes";
-import { homeKitFirst } from "@/lib/collectionVariants";
 
 const SEO = {
   title: "Compare UK at-home health test kits | YourHealth Checkup",
@@ -59,38 +52,6 @@ const HERO_BENEFITS = [
     description: "Typical turnaround in a few days, delivered securely online",
   },
 ] as const;
-
-const toCategoryTestItem = (test: AtHomeTest): CategoryTestItem => {
-  // This page is about home kits, so the kit price leads.
-  const routes = homeKitFirst(test.collection_routes);
-  const headline = priceHeadline({ ...test, collection_routes: routes });
-  const biomarkers = normalizeBiomarkers(test.biomarkers_list);
-  return {
-    id: test.id,
-    providerId: test.provider_id,
-    popular: test.is_popular,
-    badgeColor: categoryMenuIconFor("At Home Test Kits").color,
-    provider: test.provider_id,
-    testPrice: test.price,
-    routes,
-    priceNum: headline.amount,
-    price: `${headline.text} (${headline.shortLabel})`,
-    turnaround: test.turnaround_days_text || null,
-    turnaroundDays: turnaroundSortDays(test.turnaround_days_text),
-    biomarkerCount: test.biomarker_count || null,
-    countLabel: test.count_label ?? null,
-    title: test.test_name,
-    desc: test.description || null,
-    biomarkers,
-    category: test.category || test.canonical_category || null,
-    collection: test.sample_type || null,
-    url_verified: test.url_verified,
-    url: test.url || undefined,
-    imageUrl: test.image_url || undefined,
-    homeKitAvailable: test.home_kit_available,
-    clinicVisitAvailable: test.clinic_visit_available,
-  } satisfies CategoryTestItem;
-};
 
 const StatusShell: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <>
@@ -188,15 +149,10 @@ const AtHomeTestsPage: React.FC = () => {
     [atHomeTests],
   );
 
-  const tests: CategoryTestItem[] = useMemo(() => {
-    if (!atHomeTests) return [];
-    if (section) {
-      return atHomeTests
-        .filter((t) => section.categories.includes(t.canonical_category ?? ""))
-        .map(toCategoryTestItem);
-    }
-    return atHomeTests.map(toCategoryTestItem);
-  }, [atHomeTests, section]);
+  const tests: CategoryTestItem[] = useMemo(
+    () => atHomeCards(atHomeTests ?? [], section?.slug ?? null),
+    [atHomeTests, section],
+  );
 
   if (isLoading || (isFetching && !atHomeTests)) {
     return (

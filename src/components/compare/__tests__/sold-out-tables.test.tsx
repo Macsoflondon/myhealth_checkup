@@ -104,7 +104,6 @@ describe("a sold-out test in the grouped table on a category page", () => {
     collection_routes: kit(price),
     homeKitAvailable: true,
     clinicVisitAvailable: false,
-    gpReviewIncluded: false,
     url: `https://provider.example/${id}`,
   });
   const tests = [row("cheap", "clinilabs", 20), row("dear", "randox", 60)];

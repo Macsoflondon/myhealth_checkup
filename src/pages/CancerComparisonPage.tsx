@@ -41,6 +41,9 @@ import { CancerScreeningDisclaimer } from "@/components/compliance/CancerScreeni
 import { CancerBiomarkerGroup } from "@/components/compare/CancerBiomarkerGroup";
 import { EnhancedComparisonTable } from "@/components/compare/EnhancedComparisonTable";
 import { SaveComparisonDialog } from "@/components/compare/SaveComparisonDialog";
+import { clinicalReviewCell } from "@/lib/clinical-review";
+import { useReviewFacts } from "@/hooks/queries/useReviewFacts";
+import { useAuth } from "@/context/AuthContext";
 import { useEnhancedComparison } from "@/hooks/useEnhancedComparison";
 import {
   CANCER_TYPES,
@@ -90,6 +93,7 @@ export default function CancerComparisonPage() {
     saveComparison,
     transformToEnhanced,
   } = useEnhancedComparison();
+  const { user } = useAuth();
   const { isSoldOut } = useSoldOutTests();
 
   const { data: cancerTests = [], isLoading } = useQuery({
@@ -97,6 +101,8 @@ export default function CancerComparisonPage() {
     queryFn: getCancerTests,
     select: (rows) => rows.map(transformToEnhanced),
   });
+
+  const { reviewOf } = useReviewFacts(cancerTests.map((test) => test.id));
 
   // Filter tests by cancer type
   const filteredTests = useMemo(() => {
@@ -324,9 +330,10 @@ export default function CancerComparisonPage() {
                             <Badge variant="outline">
                               {test.turnaround || "Turnaround not stated"}
                             </Badge>
-                            {test.gpConsultationIncluded && (
+                            {clinicalReviewCell(reviewOf(test.id))
+                              ?.included && (
                               <Badge className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300">
-                                GP included
+                                Clinical review included
                               </Badge>
                             )}
                           </div>
@@ -395,10 +402,12 @@ export default function CancerComparisonPage() {
                     <h2 className="text-xl font-semibold">
                       Side-by-side comparison
                     </h2>
-                    <SaveComparisonDialog
-                      onSave={saveComparison}
-                      testCount={selectedTests.length}
-                    />
+                    {user && (
+                      <SaveComparisonDialog
+                        onSave={saveComparison}
+                        testCount={selectedTests.length}
+                      />
+                    )}
                   </div>
 
                   <EnhancedComparisonTable

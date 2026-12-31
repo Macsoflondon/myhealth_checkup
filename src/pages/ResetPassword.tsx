@@ -99,7 +99,7 @@ const ResetPassword = () => {
       }
 
       toast.success(
-        "Password reset successfully! You can now sign in with your new password.",
+        "Password reset. You can now sign in with your new password.",
       );
 
       // Sign out and redirect to auth page
@@ -122,7 +122,7 @@ const ResetPassword = () => {
         return;
       }
       toast.success(
-        "Password reset successfully! You can now sign in with your new password.",
+        "Password reset. You can now sign in with your new password.",
       );
       await supabase.auth.signOut();
       navigate("/auth");

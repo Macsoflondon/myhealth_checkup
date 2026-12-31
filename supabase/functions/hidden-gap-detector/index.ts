@@ -25,7 +25,7 @@ import { ipRateKey } from "../_shared/rate-limit.ts";
 import { invalidJsonResponse, readJsonBody } from "../_shared/request-body.ts";
 import { signedInUserId } from "../_shared/signed-in-user.ts";
 import {
-  CATALOGUE_COLUMNS,
+  SUGGESTION_COLUMNS,
   type CatalogueTest,
 } from "../_shared/test-match.ts";
 import {
@@ -47,7 +47,7 @@ const LIMIT_MESSAGES = {
   day: "You have reached today's limit for this tool. Please try again tomorrow.",
 };
 
-const readCatalogue = catalogueReader<CatalogueTest>(CATALOGUE_COLUMNS);
+const readCatalogue = catalogueReader<CatalogueTest>(SUGGESTION_COLUMNS);
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {

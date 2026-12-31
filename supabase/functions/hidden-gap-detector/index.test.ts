@@ -158,3 +158,34 @@ Deno.test(
     );
   },
 );
+
+Deno.test(
+  "a sold-out test is never listed under an area, even as the cheapest",
+  async () => {
+    const fresh = await captureHandler(() => import("./index.ts?stock"));
+    await withFakeSite(
+      {
+        catalogue: [
+          catalogueRow("alpha", "Thyroid Blood Test", 5, ["TSH", "Free T4"], {
+            in_stock: false,
+          }),
+          catalogueRow("beta", "Thyroid Check", 40, ["TSH", "Free T4"], {
+            in_stock: null,
+          }),
+          ...catalogue.slice(2),
+        ],
+        gatewayKey: null,
+      },
+      async () => {
+        const response = await fresh(post("x", person));
+        const answer = (await response.json()) as GapResponse;
+        await settle();
+        const providers = [...answer.first, ...answer.others].flatMap(
+          ({ tests }) => tests.map(({ provider }) => provider),
+        );
+        assert.equal(providers.includes("beta Ltd"), true);
+        assert.equal(providers.includes("alpha Ltd"), false);
+      },
+    );
+  },
+);

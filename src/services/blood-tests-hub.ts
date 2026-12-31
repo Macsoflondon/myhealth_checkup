@@ -1,3 +1,4 @@
+import { allRows } from "../../supabase/functions/_shared/all-rows";
 import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { publicCatalogueRead } from "./public-catalogue-memo";
@@ -405,32 +406,34 @@ const NAME_FILTER = [...new Set(HUB_GROUPS.flatMap((spec) => spec.fragments))]
 async function loadHub(): Promise<BloodTestsHub> {
   // Both reads use the same filters: live, priced, standalone blood tests.
   const [counted, candidates] = await Promise.all([
-    supabase
-      .from("unified_provider_tests")
-      .select("provider_id")
-      .not("url", "is", null)
-      .not("is_addon", "is", true)
-      .in("sample_type", [...BLOOD_SAMPLE_TYPES])
-      .gt("total_expected_cost", 0)
-      .range(0, 4999),
-    supabase
-      .from("unified_provider_tests")
-      .select(ROW_COLUMNS)
-      .not("url", "is", null)
-      .not("is_addon", "is", true)
-      .in("sample_type", [...BLOOD_SAMPLE_TYPES])
-      .gt("total_expected_cost", 0)
-      .or(NAME_FILTER)
-      .range(0, 1999),
+    allRows<{ provider_id: string | null }>((from, to) =>
+      supabase
+        .from("unified_provider_tests")
+        .select("provider_id")
+        .not("url", "is", null)
+        .not("is_addon", "is", true)
+        .in("sample_type", [...BLOOD_SAMPLE_TYPES])
+        .gt("total_expected_cost", 0)
+        .order("id", { ascending: true })
+        .range(from, to),
+    ),
+    allRows<HubListingRow>((from, to) =>
+      supabase
+        .from("unified_provider_tests")
+        .select(ROW_COLUMNS)
+        .not("url", "is", null)
+        .not("is_addon", "is", true)
+        .in("sample_type", [...BLOOD_SAMPLE_TYPES])
+        .gt("total_expected_cost", 0)
+        .or(NAME_FILTER)
+        .order("id", { ascending: true })
+        .range(from, to),
+    ),
   ]);
-  if (counted.error) throw counted.error;
-  if (candidates.error) throw candidates.error;
   // A sold-out test is never a provider's cheapest: nobody can buy it today.
   const hub = summariseHub(
-    await withoutSoldOut(
-      await priceRows((candidates.data ?? []) as unknown as HubListingRow[]),
-    ),
-    (counted.data ?? []).map((row) => row.provider_id),
+    await withoutSoldOut(await priceRows(candidates)),
+    counted.map((row) => row.provider_id),
   );
   // An empty catalogue is an outage, not a result: fail so the page is not
   // cached and the route shows its "temporarily unavailable" state.

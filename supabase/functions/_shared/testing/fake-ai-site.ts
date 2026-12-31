@@ -118,10 +118,18 @@ export async function withFakeSite(
       recorded.gateway.push(body as GatewayRequest);
       return await site.gateway(body as GatewayRequest);
     }
-    if (table === "unified_provider_tests")
-      return site.catalogueDown
-        ? new Response("down", { status: 500 })
-        : Response.json(site.catalogue);
+    if (table === "unified_provider_tests") {
+      if (site.catalogueDown) return new Response("down", { status: 500 });
+      // Only the columns asked for, as the database answers.
+      const asked = (url.searchParams.get("select") ?? "").split(",");
+      return Response.json(
+        site.catalogue.map((row) =>
+          Object.fromEntries(
+            Object.entries(row).filter(([column]) => asked.includes(column)),
+          ),
+        ),
+      );
+    }
     if (table === "rate_limit_hit" || table === "daily_limit_hit")
       recorded.limits.push(String(body?.p_endpoint));
     if (table === "rate_limit_hit")

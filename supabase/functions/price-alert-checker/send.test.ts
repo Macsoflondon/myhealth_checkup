@@ -67,6 +67,21 @@ Deno.test(
   },
 );
 
+Deno.test("a sold-out test is not due until it is back on sale", async () => {
+  const stocked = (in_stock: boolean | null) =>
+    dueDrop(alert, [drop], { ...listed(80), in_stock });
+  assert.equal(stocked(false), null);
+  assert.equal(stocked(true)?.to, 80);
+  assert.equal(stocked(null)?.to, 80);
+  // No email, and no mark that would hide the drop later.
+  const run = await check({ inStock: false });
+  assert.deepEqual(
+    [run.status, run.body["due"], run.mails, run.marks],
+    [200, 0, 0, []],
+  );
+  assert.match(run.columns, /\bin_stock\b/);
+});
+
 Deno.test("small drops add up, a price that went back up is no drop", () => {
   const steps = [
     change(1, 100, 94, "2026-12-10T06:00:00+00:00"),
@@ -144,11 +159,13 @@ async function check(
     takenByAnotherRun?: boolean;
     status?: "active" | "suspended";
     readFails?: boolean;
+    inStock?: boolean | null;
   } = {},
 ) {
   const marks: string[] = [];
   const reads: string[] = [];
   let mails = 0;
+  let columns = "";
   let result: { status: number; body: Record<string, unknown> } | undefined;
   await withFakeSupabase(
     { status: options.status ?? "active" },
@@ -188,14 +205,17 @@ async function check(
       }
       if (table === "unified_provider_tests") {
         reads.push(table);
-        return Response.json([listed(80)]);
+        columns = url.searchParams.get("select") ?? "";
+        return Response.json([
+          { ...listed(80), in_stock: options.inStock ?? null },
+        ]);
       }
       if (url.pathname.includes("/auth/v1/admin/users/"))
         return Response.json({ id: "user", email: "member@example.test" });
       return null;
     },
   );
-  return { ...result!, marks, mails, reads };
+  return { ...result!, marks, mails, reads, columns };
 }
 
 Deno.test(

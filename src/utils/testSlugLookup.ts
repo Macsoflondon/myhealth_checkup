@@ -38,6 +38,8 @@ interface TestData {
   clinical_review_type?: string | null;
   clinical_review_fee?: number | null;
   gp_review_included?: boolean | null;
+  /** True on sale, false sold out, null when the provider states neither. */
+  in_stock?: boolean | null;
 }
 
 /** A test with every price field from unified_provider_tests. */
@@ -73,7 +75,7 @@ const SELECT_FIELDS = `
   original_price, discount_percentage, symptoms, conditions, who_should_test,
   sample_type, collection_method, home_kit_available,
   clinic_visit_available, turnaround_days_text,
-  turnaround_raw, clinical_review_type, clinical_review_fee, gp_review_included,
+  turnaround_raw, clinical_review_type, clinical_review_fee, gp_review_included, in_stock,
   what_is_tested, preparation_notes, test_limitations
 `;
 

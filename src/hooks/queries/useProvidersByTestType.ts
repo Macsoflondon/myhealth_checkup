@@ -19,11 +19,9 @@ export interface ProviderTestRow extends PricedTest {
   sampleType?: string;
   homeKitAvailable: boolean;
   clinicVisitAvailable: boolean;
-  gpReviewIncluded: boolean;
   url?: string;
   /** provider_tests.url_verified: null = never checked, true = passed, false = last check failed. */
   urlVerified?: boolean | null;
-  description?: string;
   category?: string;
 }
 
@@ -43,7 +41,7 @@ export const providersByCategoryQueryOptions = (
     const { data, error } = await supabase
       .from("provider_tests")
       .select(
-        "id, test_name, provider_id, price, original_price, biomarker_count, sample_type, home_kit_available, clinic_visit_available, gp_consultation_included, url, url_verified, description, category, is_addon, turnaround_days_text, turnaround_raw",
+        "id, test_name, provider_id, price, original_price, biomarker_count, sample_type, home_kit_available, clinic_visit_available, url, url_verified, category, is_addon, turnaround_days_text, turnaround_raw",
       )
       .eq("is_active", true)
       .or(listed)
@@ -75,10 +73,8 @@ export const providersByCategoryQueryOptions = (
       sampleType: row.sample_type || undefined,
       homeKitAvailable: row.home_kit_available || false,
       clinicVisitAvailable: row.clinic_visit_available || false,
-      gpReviewIncluded: row.gp_consultation_included || false,
       url: row.url || undefined,
       urlVerified: row.url_verified ?? null,
-      description: row.description || undefined,
       category: row.category || undefined,
     }));
   },

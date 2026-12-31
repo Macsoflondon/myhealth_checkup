@@ -19,6 +19,13 @@ export interface ClinicalReviewNote {
   description: string;
 }
 
+/** Review types that say a review comes with the test. */
+const REVIEW_INCLUDED = new Set([
+  "included",
+  "gp_included",
+  "consultant_included",
+  "clinician_included",
+]);
 /** Review types that say the test comes with no review. */
 const NO_REVIEW = new Set(["not_included", "not_available"]);
 
@@ -37,14 +44,39 @@ export function clinicalReviewFact(
       ? stored
       : null;
   const none = type !== null && NO_REVIEW.has(type);
-  const stated = type === "included" || test.gp_review_included === true;
+  const typed = type !== null && REVIEW_INCLUDED.has(type);
+  const stated = typed || test.gp_review_included === true;
   // The provider's own "no review" wins over an older record that says yes.
   if (stated && !none && test.gp_review_included !== false)
     return { included: true };
   if (none) return null;
-  return fee !== null || (type !== null && type !== "included")
+  return fee !== null || (type !== null && !typed)
     ? { included: false, fee }
     : null;
+}
+
+/**
+ * A table's cell: "Included", "Not included" when the provider says so, or
+ * the review on offer with its fee. Null when the page states neither.
+ */
+export function clinicalReviewCell(
+  test: ClinicalReviewFacts | null,
+): { label: string; included: boolean } | null {
+  if (!test) return null;
+  const fact = clinicalReviewFact(test);
+  if (fact?.included) return { label: "Included", included: true };
+  if (fact)
+    return {
+      label:
+        fact.fee === null
+          ? "Optional"
+          : `Optional (+${formatFeeAmount(fact.fee)})`,
+      included: false,
+    };
+  const refused =
+    test.gp_review_included === false ||
+    NO_REVIEW.has(test.clinical_review_type ?? "");
+  return refused ? { label: "Not included", included: false } : null;
 }
 
 export function clinicalReviewNote(

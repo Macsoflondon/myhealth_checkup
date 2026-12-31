@@ -1,10 +1,9 @@
-import { logger } from "@/lib/logger";
 import { supabase } from "@/integrations/supabase/client";
 import type { CompareTestData } from "@/types";
 import { baseTestId } from "@/lib/collectionVariants";
+import { isUuid } from "@/lib/is-uuid";
 import { priceHeadline, wholePrice } from "@/lib/collection-routes";
 import { priceRows } from "@/lib/viewPricing";
-import { cacheService } from "./CacheService";
 import { soldOutTestIdSet } from "./sold-out-tests";
 import { TestDataTransformer } from "./transformers/testDataTransformer";
 
@@ -44,42 +43,27 @@ export class CompareService {
   // Core Query Methods
   // ============================================================================
 
+  // A failed read throws, so React Query tries again and the page can say so.
+  // It once answered an empty list, and visitors read "0 tests in this
+  // category" during an outage.
   static async getTestsByCategory(
     category: string,
     providers: string[] = ["all"],
   ): Promise<CompareTestData[]> {
-    const cacheKey = cacheService.generateKey("getTestsByCategory", {
-      category,
-      providers,
-    });
-    const cached = cacheService.get<CompareTestData[]>(cacheKey);
-    if (cached) return cached;
+    // provider_tests is kept current by the six-hourly mhc-* price sync, so
+    // comparisons always read it rather than scraping on page load.
+    const query = TestQueryBuilder.buildCategoryQuery(category, providers);
+    if (!query) return [];
+    const { data, error } = await query;
+    if (error) throw error;
 
-    try {
-      // provider_tests is kept current by the six-hourly mhc-* price sync, so
-      // comparisons always read it rather than scraping on page load.
-      const query = TestQueryBuilder.buildCategoryQuery(category, providers);
-      if (!query) return [];
-      const { data, error } = await query;
-
-      if (error) {
-        logger.error("Error fetching tests:", error);
-        return [];
-      }
-
-      const result = TestDataTransformer.transformMultiple(
-        await priceRows(data ?? []),
-      ).map((test) => ({
-        ...test,
-        dataSource: "database" as const,
-        lastUpdated: new Date().toISOString(),
-      }));
-      cacheService.set(cacheKey, result);
-      return result;
-    } catch (error) {
-      logger.error("Error in getTestsByCategory:", error);
-      return [];
-    }
+    return TestDataTransformer.transformMultiple(
+      await priceRows(data ?? []),
+    ).map((test) => ({
+      ...test,
+      dataSource: "database" as const,
+      lastUpdated: new Date().toISOString(),
+    }));
   }
 
   /**
@@ -87,62 +71,48 @@ export class CompareService {
    * Results are returned in the order the ids were requested; unknown ids are dropped.
    */
   static async getTestsByIds(ids: string[]): Promise<CompareTestData[]> {
-    const unique = Array.from(new Set(ids.filter(Boolean).map(baseTestId)));
+    // The ids come from an address. The database refuses the whole read when
+    // one of them is not a UUID, so such an id counts as one we do not list.
+    const unique = Array.from(new Set(ids.map(baseTestId))).filter(isUuid);
     if (unique.length === 0) return [];
 
-    const cacheKey = cacheService.generateKey("getTestsByIds", {
-      ids: [...unique].sort(),
-    });
-    const cached = cacheService.get<CompareTestData[]>(cacheKey);
-    if (cached) return this.orderByIds(cached, unique);
+    const { data, error } = await supabase
+      .from("unified_provider_tests")
+      .select(
+        "id, test_name, provider_id, category_primary, price, description, url, url_verified, image_url, biomarker_count, biomarkers_list, turnaround_days_text, sample_type, collection_method, is_addon, clinical_review_type, clinical_review_fee",
+      )
+      .in("id", unique)
+      .returns<UnifiedCompareRow[]>();
 
-    try {
-      const { data, error } = await supabase
-        .from("unified_provider_tests")
-        .select(
-          "id, test_name, provider_id, category_primary, price, description, url, url_verified, image_url, biomarker_count, biomarkers_list, turnaround_days_text, sample_type, collection_method, is_addon, clinical_review_type, clinical_review_fee",
-        )
-        .in("id", unique)
-        .returns<UnifiedCompareRow[]>();
+    if (error) throw error;
 
-      if (error) {
-        logger.error("Error fetching tests by id:", error);
-        return [];
-      }
+    const rows: UnpricedTestRow[] = (data ?? [])
+      .filter((row) => Boolean(row.id) && Boolean(row.test_name))
+      .map((row) => ({
+        id: row.id as string,
+        test_name: row.test_name as string,
+        provider_id: row.provider_id ?? "",
+        category: row.category_primary ?? null,
+        price: row.price ?? null,
+        description: row.description ?? null,
+        is_active: true,
+        url: row.url ?? null,
+        url_verified: row.url_verified ?? null,
+        image_url: row.image_url ?? null,
+        biomarker_count: row.biomarker_count ?? null,
+        biomarkers_list: row.biomarkers_list ?? null,
+        turnaround_days_text: row.turnaround_days_text ?? null,
+        sample_type: row.sample_type ?? null,
+        collection_method: row.collection_method ?? null,
+        is_addon: row.is_addon ?? null,
+        clinical_review_type: row.clinical_review_type ?? null,
+        clinical_review_fee: row.clinical_review_fee ?? null,
+      }));
 
-      const rows: UnpricedTestRow[] = (data ?? [])
-        .filter((row) => Boolean(row.id) && Boolean(row.test_name))
-        .map((row) => ({
-          id: row.id as string,
-          test_name: row.test_name as string,
-          provider_id: row.provider_id ?? "",
-          category: row.category_primary ?? null,
-          price: row.price ?? null,
-          description: row.description ?? null,
-          is_active: true,
-          url: row.url ?? null,
-          url_verified: row.url_verified ?? null,
-          image_url: row.image_url ?? null,
-          biomarker_count: row.biomarker_count ?? null,
-          biomarkers_list: row.biomarkers_list ?? null,
-          turnaround_days_text: row.turnaround_days_text ?? null,
-          sample_type: row.sample_type ?? null,
-          collection_method: row.collection_method ?? null,
-          is_addon: row.is_addon ?? null,
-          clinical_review_type: row.clinical_review_type ?? null,
-          clinical_review_fee: row.clinical_review_fee ?? null,
-        }));
-
-      const result = TestDataTransformer.transformMultiple(
-        await priceRows(rows),
-      );
-      cacheService.set(cacheKey, result);
-
-      return this.orderByIds(result, unique);
-    } catch (error) {
-      logger.error("Error in getTestsByIds:", error);
-      return [];
-    }
+    return this.orderByIds(
+      TestDataTransformer.transformMultiple(await priceRows(rows)),
+      unique,
+    );
   }
 
   private static orderByIds(
@@ -169,10 +139,7 @@ export class CompareService {
     if (!panel) return [];
 
     const { data, error } = await TestQueryBuilder.buildPanelQuery(panel);
-    if (error) {
-      logger.error("Error fetching panel tests:", error);
-      return [];
-    }
+    if (error) throw error;
     const [tests, soldOut] = await Promise.all([
       priceRows(data ?? []).then((rows) =>
         TestDataTransformer.transformMultiple(rows),
@@ -227,90 +194,14 @@ export class CompareService {
     providers: string[] = ["all"],
     category?: string,
   ): Promise<CompareTestData[]> {
-    if (!searchTerm.trim()) return [];
-
-    const cacheKey = cacheService.generateKey("searchTests", {
+    const query = TestQueryBuilder.buildSearchQuery(
       searchTerm,
       providers,
       category,
-    });
-    const cached = cacheService.get<CompareTestData[]>(cacheKey);
-    if (cached) return cached;
-
-    try {
-      const query = TestQueryBuilder.buildSearchQuery(
-        searchTerm,
-        providers,
-        category,
-      );
-      const { data, error } = await query;
-
-      if (error) {
-        logger.error("Error searching tests:", error);
-        return [];
-      }
-
-      const result = TestDataTransformer.transformMultiple(
-        await priceRows(data ?? []),
-      );
-      cacheService.set(cacheKey, result);
-      return result;
-    } catch (error) {
-      logger.error("Error in searchTests:", error);
-      return [];
-    }
-  }
-
-  static async getCategories(): Promise<
-    Array<{ id: string; name: string; count: number }>
-  > {
-    const cacheKey = cacheService.generateKey("getCategories", {});
-    const cached =
-      cacheService.get<Array<{ id: string; name: string; count: number }>>(
-        cacheKey,
-      );
-    if (cached) return cached;
-
-    try {
-      const query = TestQueryBuilder.buildCategoriesQuery();
-      const { data, error } = await query;
-
-      if (error) {
-        logger.error("Error fetching categories:", error);
-        return [];
-      }
-
-      // Count tests per category
-      const categoryMap = new Map<string, number>();
-      data?.forEach((item) => {
-        if (item.category) {
-          const count = categoryMap.get(item.category) || 0;
-          categoryMap.set(item.category, count + 1);
-        }
-      });
-
-      // Convert to array and sort by count
-      const result = Array.from(categoryMap.entries())
-        .map(([category, count]) => ({
-          id: category.toLowerCase().replace(/[^a-z0-9]/g, "-"),
-          name: category,
-          count,
-        }))
-        .sort((a, b) => b.count - a.count);
-
-      cacheService.set(cacheKey, result);
-      return result;
-    } catch (error) {
-      logger.error("Error in getCategories:", error);
-      return [];
-    }
-  }
-
-  // ============================================================================
-  // Utility Methods (Delegated to other services)
-  // ============================================================================
-
-  public static clearCache(): void {
-    cacheService.clear();
+    );
+    if (!query) return [];
+    const { data, error } = await query;
+    if (error) throw error;
+    return TestDataTransformer.transformMultiple(await priceRows(data ?? []));
   }
 }

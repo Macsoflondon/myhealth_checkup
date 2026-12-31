@@ -76,13 +76,19 @@ describe("sold-out tests", () => {
       "src/components/category/CategoryPageLayout.tsx",
     ])
       expect(read(file), file).toMatch(/soldOutLast\(/);
-    const inStock = files.filter((file) =>
-      /schema\.org\/InStock/.test(read(file)),
-    );
-    for (const file of inStock)
-      // The hidden gap detector's own free tool is not a listed test.
+    // One place words an offer's stock, from true, false or not known
+    // (offerAvailability). The hidden gap detector's offer is its own free
+    // tool, and it states no stock.
+    expect(
+      files.filter((file) =>
+        /schema\.org\/(?:InStock|SoldOut)/.test(read(file)),
+      ),
+    ).toEqual([]);
+    for (const file of files.filter((name) =>
+      /"@type": "Offer"/.test(read(name)),
+    ))
       if (file !== "src/pages/HiddenGapDetectorPage.tsx")
-        expect(read(file), file).toMatch(/schema\.org\/SoldOut/);
+        expect(read(file), file).toMatch(/offerAvailability\(/);
   });
 
   it("the stock list is read apart from the prices, so a missing column cannot take the prices down", () => {

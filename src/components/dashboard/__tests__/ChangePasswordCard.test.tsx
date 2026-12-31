@@ -82,9 +82,7 @@ describe("ChangePasswordCard", () => {
       "OldPass123!",
     );
     await waitFor(() =>
-      expect(toastSuccess).toHaveBeenCalledWith(
-        "Password updated successfully.",
-      ),
+      expect(toastSuccess).toHaveBeenCalledWith("Password updated."),
     );
   });
 

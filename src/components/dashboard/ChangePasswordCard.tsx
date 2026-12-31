@@ -62,7 +62,7 @@ const ChangePasswordCard = () => {
       setError(updateError.message || "Failed to update password.");
       return { retryNeeded: false, failed: true };
     }
-    toast.success("Password updated successfully.");
+    toast.success("Password updated.");
     setCurrentPassword("");
     setNewPassword("");
     setConfirmPassword("");

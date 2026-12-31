@@ -40,7 +40,7 @@ export const BADGE_COLOR_BY_CATEGORY: Record<string, string> = {
 
 /** Columns required to build a CategoryTestItem from provider_tests. */
 export const CATEGORY_TEST_COLUMNS =
-  "id,provider_id,test_name,price,url,url_verified,image_url,biomarker_count,turnaround_days_text,is_popular,popularity_rank,sample_type,home_kit_available,clinic_visit_available,category,source_section_label,canonical_category,is_addon,purchase_notes";
+  "id,provider_id,test_name,price,url,url_verified,image_url,biomarker_count,turnaround_days_text,is_popular,popularity_rank,sample_type,home_kit_available,clinic_visit_available,category,source_section_label,canonical_category,is_addon,purchase_notes,in_stock";
 
 export interface ProviderTestRow {
   id: string;
@@ -68,6 +68,7 @@ export interface ProviderTestRow {
   canonical_category: string | null;
   is_addon?: boolean | null;
   purchase_notes?: string | null;
+  in_stock?: boolean | null;
 }
 
 /** Maps a priced provider_tests row into the shared category card shape. */
@@ -129,6 +130,7 @@ export function mapProviderTestRow(
     purchaseNotes: row.purchase_notes ?? null,
     homeKitAvailable: row.home_kit_available,
     clinicVisitAvailable: row.clinic_visit_available,
+    inStock: row.in_stock ?? null,
   };
 }
 

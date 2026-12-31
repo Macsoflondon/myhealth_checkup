@@ -13,6 +13,17 @@ export interface StockRow {
 export const isSoldOut = (row: StockRow | null | undefined): boolean =>
   row?.in_stock === false;
 
+/**
+ * What an offer in a page's structured data may say about stock: something
+ * only when it is known. Spread the answer into the offer.
+ */
+export const offerAvailability = (
+  inStock: boolean | null | undefined,
+): { availability?: string } =>
+  typeof inStock === "boolean"
+    ? { availability: `https://schema.org/${inStock ? "InStock" : "SoldOut"}` }
+    : {};
+
 /** The tests a ranking may use: every row the listing does not mark sold out. */
 export function inStockOnly<T extends StockRow>(rows: readonly T[]): T[] {
   return rows.filter((row) => !isSoldOut(row));

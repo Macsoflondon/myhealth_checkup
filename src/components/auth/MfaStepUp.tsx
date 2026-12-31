@@ -199,8 +199,8 @@ export function MfaStepUp({
             />
             <p className="text-xs text-white/78">
               Enter one of the single-use backup codes you saved when you set up
-              two-step verification. Each code works only once — you'll be asked
-              to re-enrol your authenticator afterwards.
+              two-step verification. Each code works once. We then ask you to
+              set up your authenticator app again.
             </p>
           </div>
 

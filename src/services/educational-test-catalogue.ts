@@ -12,6 +12,7 @@ import {
 } from "@/lib/affiliate/click-redirect";
 import { getProviderDisplayName } from "@/utils/providerRoutes";
 import { allRows } from "../../supabase/functions/_shared/all-rows";
+import { fetchReviewFacts } from "@/services/review-facts";
 import { withoutSoldOut } from "@/services/sold-out-tests";
 import {
   otherRoutes,
@@ -157,34 +158,19 @@ function reviewText(row: PricedCatalogueRow): string | null {
     : `Clinical review: ${formatCatalogueMoney(fact.fee)} more`;
 }
 
-const REVIEW_CHUNK = 200;
-
 /**
- * Rows with what each provider's page states about a review. The listing view
- * does not carry it. When it cannot be read, the rows keep no review facts at
- * all: a stored type could then hide a provider's own "no review".
+ * Rows with what each provider's page states about a review. When it cannot
+ * be read, the rows keep no review facts at all: a stored type could then
+ * hide a provider's own "no review".
  */
 async function withReviewFacts(
   rows: readonly PricedCatalogueRow[],
 ): Promise<PricedCatalogueRow[]> {
-  const ids = rows.flatMap((row) => row.id ?? []);
-  const chunks: string[][] = [];
-  for (let i = 0; i < ids.length; i += REVIEW_CHUNK)
-    chunks.push(ids.slice(i, i + REVIEW_CHUNK));
-  const answers = await Promise.all(
-    chunks.map((chunk) =>
-      supabase
-        .from("provider_tests")
-        .select("id, gp_review_included, clinical_review_type")
-        .in("id", chunk),
-    ),
-  );
-  const unread = answers.some(({ error }) => error);
-  const stated = new Map(
-    answers.flatMap(({ data }) => (data ?? []).map((row) => [row.id, row])),
+  const stated = await fetchReviewFacts(rows.map((row) => row.id)).catch(
+    () => null,
   );
   return rows.map((row) => {
-    const facts = unread ? undefined : stated.get(row.id ?? "");
+    const facts = stated?.[row.id ?? ""];
     return {
       ...row,
       gp_review_included: facts?.gp_review_included ?? null,
@@ -286,28 +272,32 @@ export function resolveSimilarCategory(
   );
 }
 
+/** What a similar test's line shows. Its prices come from priceRows. */
+const SIMILAR_COLUMNS =
+  "id,provider_id,test_name,biomarker_count,biomarkers_list,is_addon,price";
+/** Room for tests of the same name and sold-out ones among the cheapest. */
+const SIMILAR_READ = 24;
+
 export async function getSimilarCatalogueTests(
   category: string | null,
   currentName?: string,
   currentProvider?: string,
 ): Promise<PricedCatalogueRow[]> {
   if (!category) return [];
-  const { data, error } = await supabase
+  let query = supabase
     .from("unified_provider_tests")
-    .select("*")
-    .eq("category_primary", viewCategory(category))
+    .select(SIMILAR_COLUMNS)
+    .eq("category_primary", viewCategory(category));
+  if (currentProvider) query = query.neq("provider_id", currentProvider);
+  const { data, error } = await query
     .order("total_expected_cost", { ascending: true })
-    .limit(100);
+    .order("id", { ascending: true })
+    .limit(SIMILAR_READ);
   if (error) throw error;
-  const similar = [
-    ...new Map((data ?? []).map((row) => [row.id, row])).values(),
-  ]
-    .filter(
-      (row) =>
-        row.id &&
-        row.provider_id !== currentProvider &&
-        row.test_name?.toLowerCase() !== currentName?.toLowerCase(),
-    )
-    .slice(0, 3);
-  return priceRows(similar);
+  const others = ((data ?? []) as CatalogueRow[]).filter(
+    (row) =>
+      row.id && row.test_name?.toLowerCase() !== currentName?.toLowerCase(),
+  );
+  // A test its provider has sold out is not suggested in place of another.
+  return priceRows((await withoutSoldOut(others)).slice(0, 3));
 }

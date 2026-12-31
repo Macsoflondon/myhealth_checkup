@@ -57,9 +57,12 @@ function TestPrice({ id, prices }: { id: string; prices: Prices }) {
   const pricing = prices?.get(id);
   if (!pricing)
     return (
-      <span className="block max-w-32 text-xs text-brand-navy/70">
-        {prices ? "See the test page for the price" : "Loading the price"}
-      </span>
+      <>
+        <span className="block max-w-32 text-xs text-brand-navy/70">
+          {prices ? "See the test page for the price" : "Loading the price"}
+        </span>
+        {soldOut && <SoldOutNotice className="mt-1" />}
+      </>
     );
   const { text, label, note } = priceHeadline(pricing);
   return (

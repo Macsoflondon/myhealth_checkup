@@ -163,7 +163,9 @@ Deno.serve(
             allRows<ListedTest>((from, to) =>
               db
                 .from("unified_provider_tests")
-                .select("id, test_name, provider_id, provider_name, price")
+                .select(
+                  "id, test_name, provider_id, provider_name, price, in_stock",
+                )
                 .in("id", some)
                 .order("id")
                 .range(from, to),

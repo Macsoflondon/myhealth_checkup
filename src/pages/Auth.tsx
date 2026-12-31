@@ -222,7 +222,7 @@ const Auth = () => {
           return;
         }
 
-        toast.success("Logged in successfully!");
+        toast.success("You are signed in.");
         navigate(afterAuthTarget);
       }
     } catch (error) {
@@ -243,7 +243,7 @@ const Auth = () => {
               description="Two-step verification is switched on for this account. Enter the 6-digit code from your authenticator app to finish signing in."
               onVerified={() => {
                 setPendingStepUp(false);
-                toast.success("Logged in successfully!");
+                toast.success("You are signed in.");
                 navigate(afterAuthTarget);
               }}
               onCancel={async () => {

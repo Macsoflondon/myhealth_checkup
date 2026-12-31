@@ -251,7 +251,7 @@ export function MfaEnrollment() {
   const downloadCodes = () => {
     const blob = new Blob(
       [
-        `YourHealth Checkup — backup codes\n`,
+        `YourHealth Checkup backup codes\n`,
         `Account: ${user?.email ?? ""}\n`,
         `Generated: ${new Date().toISOString()}\n\n`,
         `Each code can be used ONCE if you lose access to your authenticator app.\n`,

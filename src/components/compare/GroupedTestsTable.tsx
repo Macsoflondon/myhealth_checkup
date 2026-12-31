@@ -2,7 +2,7 @@ import { TURNAROUND_NOT_STATED } from "@/lib/resolve-test-fields";
 import { getTestDetailUrl } from "@/utils/providerRoutes";
 import { externalLinkProps } from "@/utils/urlTracking";
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
-import React, { useState, useMemo } from "react";
+import React, { useId, useState, useMemo } from "react";
 import {
   Table,
   TableBody,
@@ -28,6 +28,11 @@ import {
   ArrowUpDown,
   Users,
 } from "lucide-react";
+import {
+  ShowMoreTests,
+  useShownTests,
+} from "@/components/common/ShowMoreTests";
+import { TestLinksWithoutScript } from "@/components/common/TestLinksWithoutScript";
 import { cn } from "@/lib/utils";
 import { canBookDirect } from "@/lib/booking-link-state";
 import { SoldOutNotice } from "@/components/tests/SoldOutNotice";
@@ -36,6 +41,8 @@ import { useSoldOutTests } from "@/hooks/queries/useSoldOutTests";
 import { ProviderTestRow } from "@/hooks/queries/useProvidersByTestType";
 import { getProviderLogo, getProviderName } from "@/constants/providers";
 import { priceHeadline, wholePrice } from "@/lib/collection-routes";
+import { clinicalReviewCell } from "@/lib/clinical-review";
+import { useReviewFacts } from "@/hooks/queries/useReviewFacts";
 import { RoutePrices } from "./route-prices";
 
 interface GroupedTestsTableProps {
@@ -80,6 +87,12 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
   const { isSoldOut } = useSoldOutTests();
+  // The rows of an open group are the only ones that show a review.
+  const { reviewOf } = useReviewFacts(
+    expandedGroups.size > 0 ? tests.map((test) => test.id) : [],
+  );
+  const tableId = useId();
+  const { shown, showMore } = useShownTests(title);
 
   // Group tests by normalised name
   const groupedTests = useMemo((): TestGroup[] => {
@@ -230,7 +243,10 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
       </div>
 
       {/* Grouped Table */}
-      <div className="border border-border rounded-lg overflow-hidden bg-card">
+      <div
+        id={tableId}
+        className="border border-border rounded-lg overflow-hidden bg-card"
+      >
         <ScrollArea className="w-full">
           <Table>
             <TableHeader>
@@ -279,7 +295,7 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {groupedTests.map((group) => {
+              {groupedTests.slice(0, shown).map((group) => {
                 const isExpanded = expandedGroups.has(group.normalisedName);
 
                 return (
@@ -403,6 +419,7 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
                     {isExpanded &&
                       group.providers.map((test) => {
                         const whole = wholePrice(test);
+                        const review = clinicalReviewCell(reviewOf(test.id));
                         const soldOut = isSoldOut(test.id);
                         const isCheapest =
                           !soldOut &&
@@ -458,14 +475,15 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
                                     <XIcon className="h-3 w-3 text-muted-foreground/50" />
                                   )}
                                 </span>
-                                <span className="flex items-center gap-1">
-                                  <Stethoscope className="h-3 w-3" />
-                                  {test.gpReviewIncluded ? (
-                                    <Check className="h-3 w-3 text-green-600" />
-                                  ) : (
-                                    <XIcon className="h-3 w-3 text-muted-foreground/50" />
-                                  )}
-                                </span>
+                                {review && (
+                                  <span className="flex items-center gap-1">
+                                    <Stethoscope
+                                      className="h-3 w-3"
+                                      aria-hidden="true"
+                                    />
+                                    Clinical review: {review.label}
+                                  </span>
+                                )}
                               </div>
                             </TableCell>
 
@@ -498,25 +516,32 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
 
                             <TableCell className="text-right">
                               <div className="flex items-center justify-end gap-2">
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    onFavorite?.(test.id);
-                                  }}
-                                  className={cn(
-                                    "h-8 w-8",
-                                    isFavorite && "text-red-500",
-                                  )}
-                                >
-                                  <Heart
+                                {onFavorite && (
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    aria-label={
+                                      isFavorite
+                                        ? "Remove from saved tests"
+                                        : "Save this test"
+                                    }
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      onFavorite(test.id);
+                                    }}
                                     className={cn(
-                                      "h-4 w-4",
-                                      isFavorite && "fill-current",
+                                      "h-8 w-8",
+                                      isFavorite && "text-red-500",
                                     )}
-                                  />
-                                </Button>
+                                  >
+                                    <Heart
+                                      className={cn(
+                                        "h-4 w-4",
+                                        isFavorite && "fill-current",
+                                      )}
+                                    />
+                                  </Button>
+                                )}
 
                                 {soldOut ? (
                                   <SoldOutNotice />
@@ -572,6 +597,21 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
           <ScrollBar orientation="horizontal" />
         </ScrollArea>
       </div>
+      <ShowMoreTests
+        shown={shown}
+        total={groupedTests.length}
+        controls={tableId}
+        onMore={showMore}
+        noun="test type"
+      />
+      {/* A row opens with a script, so without one no row leads anywhere. */}
+      <TestLinksWithoutScript
+        tests={tests.map((test) => ({
+          id: test.id,
+          providerId: test.provider,
+          name: `${test.testName}, ${getProviderName(test.provider)}`,
+        }))}
+      />
     </div>
   );
 };

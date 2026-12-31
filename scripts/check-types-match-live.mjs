@@ -1,0 +1,62 @@
+#!/usr/bin/env node
+/**
+ * Compares the tables, views and columns in src/integrations/supabase/types.ts
+ * with the live database. The other guards check the code against that file, so
+ * a column dropped outside a migration (saved_providers.created_at was) passes
+ * them all while visitors see an empty list.
+ *
+ * Requires SUPABASE_DB_URL and psql. Read-only: one SELECT. Run it on main
+ * after the migrations have been applied (.github/workflows/migration-parity.yml);
+ * a pull request's own new columns are not in the database yet.
+ */
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import {
+  columnsInTypes,
+  compareColumns,
+  parseLiveColumns,
+} from "./lib/schema-types.mjs";
+
+const dbUrl = process.env["SUPABASE_DB_URL"];
+if (!dbUrl) {
+  console.error("✗ SUPABASE_DB_URL is not set. The check cannot run.");
+  process.exit(1);
+}
+
+const output = execFileSync(
+  "psql",
+  [
+    dbUrl,
+    "-X",
+    "-At",
+    "-F",
+    "\t",
+    "-c",
+    `select c.relname, a.attname
+     from pg_catalog.pg_class c
+     join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+     join pg_catalog.pg_attribute a on a.attrelid = c.oid
+     where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm', 'f')
+       and a.attnum > 0 and not a.attisdropped
+       and not c.relispartition
+     order by 1, 2`,
+  ],
+  { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 },
+);
+const live = parseLiveColumns(output);
+if (live.size === 0) {
+  console.error("✗ The database listed no table, so nothing was compared.");
+  process.exit(1);
+}
+const differences = compareColumns(
+  columnsInTypes(readFileSync("src/integrations/supabase/types.ts", "utf8")),
+  live,
+);
+if (differences.length > 0) {
+  console.error(
+    `✗ The generated types and the database differ in ${differences.length} places:`,
+  );
+  for (const line of differences) console.error(`  ${line}`);
+  process.exit(1);
+}
+console.log(`✓ The types match all ${live.size} tables and views.`);

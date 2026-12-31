@@ -1,3 +1,4 @@
+import { offerAvailability } from "@/lib/stock";
 import { countLabel } from "@/lib/count-label";
 
 /**
@@ -176,10 +177,10 @@ interface TestSchemaInput {
   /** The collection route that price buys, e.g. "Clinic blood draw". */
   readonly priceRoute?: string | null;
   readonly biomarkerCount?: number | null;
+  /** True on sale, false sold out, null or absent when it is not known. */
+  readonly inStock?: boolean | null;
   /** The provider's own words for it, such as "Up to 150 biomarkers". */
   readonly biomarkerLabel?: string | null;
-  /** The listing says the provider has sold the test out. */
-  readonly soldOut?: boolean;
 }
 
 /** MedicalTest, source-priced Product and BreadcrumbList for a test page. */
@@ -192,8 +193,8 @@ export const buildTestSchema = ({
   priceGbp,
   priceRoute,
   biomarkerCount,
+  inStock,
   biomarkerLabel,
-  soldOut = false,
 }: TestSchemaInput): readonly JsonLdNode[] => {
   const test: JsonLdNode = {
     "@context": "https://schema.org",
@@ -235,7 +236,7 @@ export const buildTestSchema = ({
       price: priceGbp.toFixed(2),
       priceCurrency: "GBP",
       ...(priceRoute ? { description: priceRoute } : {}),
-      ...(soldOut ? { availability: "https://schema.org/SoldOut" } : {}),
+      ...offerAvailability(inStock),
       url,
       seller: { "@type": "Organization", name: providerName },
     };

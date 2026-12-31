@@ -1,5 +1,5 @@
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { useSearchParams, useNavigate, Link } from "@/lib/router-compat";
 import { compareResultsPath } from "@/lib/compareUrl";
 import { useCompareItems } from "@/stores/compareStore";
@@ -7,6 +7,7 @@ import MainLayout from "@/layouts/MainLayout";
 
 import { UnifiedTestCard } from "@/components/cards/UnifiedTestCard";
 import type { CompareTestData } from "@/services/CompareService";
+import { ReadFailed } from "@/components/common/ReadFailed";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import {
   useCompareTestsData,
@@ -52,6 +53,8 @@ const resolveCategoryColor = (test: CompareTestData): string => {
 };
 
 const PAGE_SIZE = 24;
+/** How long the typing must stop before a search is sent. */
+const SEARCH_DELAY_MS = 300;
 
 const CompareTests = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -71,7 +74,8 @@ const CompareTests = () => {
 
   const selectedTests = useCompareItems();
 
-  const { tests, isLoading, urlCategory } = useCompareTestsData(filters);
+  const { tests, isLoading, isError, isFetching, refetch, urlCategory } =
+    useCompareTestsData(filters);
 
   // The ?category= slug drives the whole browse view; read it directly so the
   // first render is already scoped to the category.
@@ -81,8 +85,9 @@ const CompareTests = () => {
     urlCategory ||
     queryCategory ||
     "general-health";
-  const { data: recommendedTests = [], isLoading: isLoadingRecommended } =
-    useRecommendedTests(effectiveCategory, 8);
+  const recommended = useRecommendedTests(effectiveCategory, 8);
+  const recommendedTests = recommended.data ?? [];
+  const isLoadingRecommended = recommended.isLoading;
 
   useEffect(() => {
     const next = urlCategory || queryCategory;
@@ -108,8 +113,16 @@ const CompareTests = () => {
 
   const hasSearch = filters.searchQuery.trim().length > 0;
 
-  // Keep the search field and the ?search= param in step, so the view stays shareable.
-  const updateSearchQuery = useCallback(
+  // What the box holds. The tests are read once the typing stops, not for
+  // every letter: each search is four or more reads.
+  const [searchText, setSearchText] = useState(filters.searchQuery);
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
+  useEffect(() => () => clearTimeout(searchTimer.current), []);
+
+  // Keep the search and the ?search= param in step, so the view stays shareable.
+  const applySearch = useCallback(
     (value: string) => {
       setFilters((prev) => ({ ...prev, searchQuery: value }));
       setSearchParams(
@@ -124,6 +137,17 @@ const CompareTests = () => {
     },
     [setSearchParams],
   );
+  const updateSearchText = useCallback(
+    (value: string) => {
+      setSearchText(value);
+      clearTimeout(searchTimer.current);
+      searchTimer.current = setTimeout(
+        () => applySearch(value),
+        SEARCH_DELAY_MS,
+      );
+    },
+    [applySearch],
+  );
   // A category page browses the full category; the bare /compare hub shows a curated row.
   const isCategoryView = Boolean(
     filters.selectedCategory || urlCategory || searchParams.get("category"),
@@ -136,7 +160,8 @@ const CompareTests = () => {
 
   // A search that matches nothing falls back to the unfiltered list rather than
   // stranding the user on an empty page.
-  const searchFellBack = hasSearch && !isLoading && tests.length === 0;
+  const searchFellBack =
+    hasSearch && !isLoading && !isError && tests.length === 0;
   const displayTests: CompareTestData[] = searchFellBack
     ? recommendedTests
     : isCategoryView || hasSearch
@@ -147,6 +172,17 @@ const CompareTests = () => {
     : isCategoryView || hasSearch
       ? isLoading
       : isLoadingRecommended;
+
+  // The read behind the tests on screen: this page's own, or the short list.
+  const shownRead =
+    !searchFellBack && (isCategoryView || hasSearch)
+      ? { failed: isError, busy: isFetching, retry: refetch }
+      : {
+          failed: recommended.isError,
+          busy: recommended.isFetching,
+          retry: recommended.refetch,
+        };
+  const readFailed = shownRead.failed && displayTests.length === 0;
 
   const details = useTestDetailsByIds(
     displayTests.slice(0, visibleCount).map((test) => test.id),
@@ -281,11 +317,15 @@ const CompareTests = () => {
               {/* Toolbar — live count and search */}
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6 sm:mb-8">
                 <p className="text-sm text-[#081129]/80">
-                  {showLoading
-                    ? "Loading tests…"
-                    : `${displayTests.length} test${displayTests.length === 1 ? "" : "s"} ${
-                        isCategoryView ? "in this category" : "shown"
-                      }`}
+                  {readFailed
+                    ? null
+                    : showLoading
+                      ? "Loading tests…"
+                      : `${displayTests.length} test${displayTests.length === 1 ? "" : "s"} ${
+                          isCategoryView && !hasSearch
+                            ? "in this category"
+                            : "shown"
+                        }`}
                 </p>
                 <div className="relative w-full sm:w-72">
                   <Search
@@ -294,8 +334,8 @@ const CompareTests = () => {
                   />
                   <input
                     type="search"
-                    value={filters.searchQuery}
-                    onChange={(e) => updateSearchQuery(e.target.value)}
+                    value={searchText}
+                    onChange={(e) => updateSearchText(e.target.value)}
                     placeholder="Search tests or providers"
                     aria-label="Search tests"
                     className="min-h-11 w-full rounded-full border border-[#081129]/15 bg-white py-2.5 pl-9 pr-4 text-sm text-[#081129] placeholder:text-[#081129]/50 focus:border-[#22c0d4] focus:outline-none focus:ring-1 focus:ring-[#22c0d4]"
@@ -310,7 +350,7 @@ const CompareTests = () => {
                   <span data-no-translate="true">
                     {filters.searchQuery.trim()}
                   </span>
-                  &rdquo;. Showing all tests instead.
+                  &rdquo;. Showing other tests instead.
                 </p>
               )}
 
@@ -323,6 +363,12 @@ const CompareTests = () => {
                     />
                   ))}
                 </div>
+              ) : readFailed ? (
+                <ReadFailed
+                  message="We could not load tests just now."
+                  busy={shownRead.busy}
+                  onRetry={() => void shownRead.retry()}
+                />
               ) : displayTests.length === 0 ? (
                 <p className="text-center text-sm text-[#081129]/70 py-12">
                   No tests found for this search.

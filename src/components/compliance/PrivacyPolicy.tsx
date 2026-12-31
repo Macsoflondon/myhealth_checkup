@@ -265,7 +265,8 @@ const PrivacyPolicy = () => {
         <ul className="list-disc space-y-2 pl-5 text-brand-navy mb-4">
           <li>
             <strong>Blood test analysis</strong>, for signed-in accounts: the
-            readings and details you enter.
+            names and units of the biomarkers you enter, and your age and gender
+            if you give them. We do not send the values.
           </li>
           <li>
             <strong>Page translation</strong>, for signed-in accounts: the text

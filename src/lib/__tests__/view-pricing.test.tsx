@@ -293,7 +293,6 @@ describe("price tables", () => {
           collection_routes: t.collection_routes,
           homeKitAvailable: false,
           clinicVisitAvailable: true,
-          gpReviewIncluded: false,
         }))}
       />,
       { wrapper: TestProviders },
