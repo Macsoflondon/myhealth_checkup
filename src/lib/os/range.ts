@@ -93,6 +93,20 @@ export function lastNDays<T extends { date: string }>(
   return rows.filter((r) => r.date >= start && r.date <= end);
 }
 
+/**
+ * The series from the first day `held` finds data on. Google Analytics answers
+ * with a row for every day asked, so the days before a tag was added read as
+ * zero, and a comparison with them would call a new tag a surge. A series
+ * with no data at all is returned as it is.
+ */
+export function fromFirstRecord<T>(
+  rows: readonly T[],
+  held: (row: T) => boolean,
+): readonly T[] {
+  const first = rows.findIndex(held);
+  return first > 0 ? rows.slice(first) : rows;
+}
+
 /** The window of the same length immediately before lastNDays(rows, days). */
 export function previousNDays<T extends { date: string }>(
   rows: readonly T[],

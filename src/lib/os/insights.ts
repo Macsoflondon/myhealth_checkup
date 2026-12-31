@@ -27,6 +27,7 @@ import {
   providerName,
 } from "@/lib/os/format";
 import {
+  fromFirstRecord,
   lastNDays,
   previousCovered,
   previousNDays,
@@ -285,6 +286,8 @@ type Derived = {
   } | null;
   checks: SiteCheck[];
   failing: { check: SiteCheck; n: number }[];
+  /** No check has run for STALE_SYNC_HOURS, so the last says nothing of now. */
+  siteChecksOld: boolean;
   syncPlugins: SyncState[];
   notConnected: OsPluginDefinition[];
   stale: StaleSync[] | null;
@@ -357,7 +360,13 @@ function staleSyncs(
 function derive(input: InsightInput): Derived {
   const days = rangeDays(input.range);
 
-  const ga4w = dailyWindow(input.ga4Daily?.days, days);
+  const ga4Days = input.ga4Daily?.days;
+  const ga4w = dailyWindow(
+    Array.isArray(ga4Days)
+      ? fromFirstRecord(ga4Days, (d) => isNum(d?.sessions) && d.sessions > 0)
+      : null,
+    days,
+  );
   const gscw = dailyWindow(input.gscDaily?.days, days);
 
   const checks = latestSiteChecks(input.site);
@@ -385,6 +394,11 @@ function derive(input: InsightInput): Derived {
     failing: checks
       .map((check, i) => ({ check, n: i + 1 }))
       .filter((x) => !x.check.ok),
+    siteChecksOld: checks.every(
+      (c) =>
+        input.now.getTime() - (timeOf(c.checked_at) ?? 0) >
+        STALE_SYNC_HOURS * HOUR_MS,
+    ),
     syncPlugins,
     notConnected: syncPlugins
       .filter((s) => !s.status.ready)
@@ -826,8 +840,10 @@ function siteDownRule(ctx: RuleContext): Insight[] {
     })
     .join(" ");
 
-  const title =
-    failing.length === checks.length
+  const all = failing.length === checks.length;
+  const title = ctx.d.siteChecksOld
+    ? "The last site check failed, and none has run since"
+    : all
       ? "The public site is not serving pages"
       : `${failing.length} of ${checks.length} site addresses are not serving pages`;
 
@@ -836,7 +852,9 @@ function siteDownRule(ctx: RuleContext): Insight[] {
       id: "site.down",
       severity: "critical",
       title,
-      detail,
+      detail: ctx.d.siteChecksOld
+        ? `${detail} Open the site to see if it is back.`
+        : detail,
       fact_ids: cite(
         ctx,
         failing.flatMap(({ n }) => [
@@ -854,10 +872,11 @@ function siteDownRule(ctx: RuleContext): Insight[] {
 function clicksStalledRule(ctx: RuleContext): Insight[] {
   const clicks = ctx.input.clicks;
   if (!clicks) return [];
-  const siteDown = ctx.d.failing.length > 0;
+  const siteDown =
+    !ctx.d.siteChecksOld && ctx.d.failing.length === ctx.d.checks.length;
   const next = siteDown
     ? "The public site is not serving pages, so clicks will stay at zero until it is back."
-    : "Check that the public site is published and that the click endpoint, /api/public/affiliate-click, is reachable.";
+    : "Open the public site and press a provider's booking button. If no new click shows in Clicks within a few minutes, the click log is broken: ask your developer to look at it.";
   const siteIds = siteDown
     ? ctx.d.failing.flatMap(({ n }) => [`site.${n}.status`])
     : [];
@@ -1000,7 +1019,7 @@ function subIdRule(ctx: RuleContext): Insight[] {
       id: "revenue.unmatched",
       severity: "info",
       title: "Conversions cannot be matched to clicks yet",
-      detail: `${lead}Outbound provider links do not carry our click id, so a conversion cannot be traced to the page or test that sent the visitor. Set subIdParam for each network in src/lib/affiliate/affiliate-config.ts.`,
+      detail: `${lead}Outbound provider links do not carry our click id, so a conversion cannot be traced to the page or test that sent the visitor. Ask each affiliate network for the name of its click reference field, then ask your developer to add it to that provider's links.`,
       fact_ids: cite(ctx, [
         "affiliate.subid_configured",
         "affiliate.providers",
