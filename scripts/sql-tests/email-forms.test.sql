@@ -280,7 +280,7 @@ reset role;
 
 -- ── 5. Newsletter: the people already subscribed ───────────────────────────
 select check_that(
-  (select count(*) = 2 and bool_and(n.status = 'active' and n.confirm_token_hash is null
+  (select count(*) = 2 and bool_and(n.status = 'active' and n.confirm_links = '{}'
       and n.confirm_expires_at is null and n.confirmed_at is null and n.consent_ip is not null
       and n.confirm_requests_count = 0 and n.confirm_requests_since is null)
      and count(distinct n.unsubscribe_token) = 2
@@ -297,27 +297,29 @@ select check_that(
   (select column_default from information_schema.columns
     where table_schema = 'public' and table_name = 'newsletter_subscribers' and column_name = 'status') like '%pending%'
   and breaks($$insert into public.newsletter_subscribers (email, status) values ('vip@example.test', 'vip')$$, '23514')
-  and breaks($$insert into public.newsletter_subscribers (email, confirm_token_hash) values ('half@example.test', repeat('a', 64))$$, '23514'),
-  'a row is pending unless it says otherwise, and only the three statuses and a whole token are accepted');
+  and breaks($$insert into public.newsletter_subscribers (email, confirm_links) values ('half@example.test', jsonb_build_object(repeat('a', 64), now()))$$, '23514')
+  and breaks($$insert into public.newsletter_subscribers (email, confirm_expires_at) values ('half@example.test', now())$$, '23514')
+  and breaks($$insert into public.newsletter_subscribers (email, confirm_links, confirm_expires_at) values ('half@example.test', '{"a-token": "2027-01-01"}', now())$$, '23514')
+  and breaks($$insert into public.newsletter_subscribers (email, confirm_links, confirm_expires_at) values ('half@example.test', jsonb_build_object(repeat('a', 64), null), now())$$, '23514')
+  and breaks($$insert into public.newsletter_subscribers (email, confirm_links, confirm_expires_at) values ('half@example.test', '[]', now())$$, '23514'),
+  'a row is pending unless it says otherwise, and only the three statuses and links by hash with an end are accepted');
 
--- ── 6. Newsletter: who may run the four steps ─────────────────────────────
+-- ── 6. Newsletter: who may run the three steps ────────────────────────────
 set role anon;
 select check_that(
   refused($$select public.newsletter_request_confirmation('x@example.test', 'footer', repeat('a', 64), now() + interval '7 days')$$)
-  and refused($$select public.newsletter_restore_confirmation(repeat('a', 64), null, null)$$)
   and refused($$select public.newsletter_confirm(repeat('a', 64), null, null)$$)
   and refused($$select public.newsletter_unsubscribe(gen_random_uuid())$$)
   and refused('select count(*) from public.newsletter_subscribers'),
-  'a visitor can run none of the four steps and cannot read the list');
+  'a visitor can run none of the three steps and cannot read the list');
 reset role;
 set role authenticated;
 select as_user('member', 'aal2');
 select check_that(
   refused($$select public.newsletter_request_confirmation('x@example.test', 'footer', repeat('a', 64), now() + interval '7 days')$$)
-  and refused($$select public.newsletter_restore_confirmation(repeat('a', 64), null, null)$$)
   and refused($$select public.newsletter_confirm(repeat('a', 64), null, null)$$)
   and refused($$select public.newsletter_unsubscribe(gen_random_uuid())$$),
-  'a signed-in member can run none of the four steps');
+  'a signed-in member can run none of the three steps');
 reset role;
 
 -- ── 7. Newsletter: sign up, confirm, unsubscribe, sign up again ────────────
@@ -327,9 +329,9 @@ grant all on steps to public;
 
 -- A new address is stored pending, lower case, and is not a subscriber yet.
 insert into steps (step, token)
-select 'new', (public.newsletter_request_confirmation('  New.Person@Example.test ', repeat('s', 80), repeat('1', 64), now() + interval '7 days')).unsubscribe;
+select 'new', public.newsletter_request_confirmation('  New.Person@Example.test ', repeat('s', 80), repeat('1', 64), now() + interval '7 days');
 select check_that(
-  (select n.status = 'pending' and n.confirm_token_hash = repeat('1', 64) and n.confirm_expires_at > now() + interval '6 days'
+  (select n.status = 'pending' and n.confirm_links ? repeat('1', 64) and n.confirm_expires_at > now() + interval '6 days'
       and n.confirmed_at is null and n.consent_ip is null and n.source = repeat('s', 64)
       and n.unsubscribe_token = (select token from steps where step = 'new')
      from public.newsletter_subscribers n where n.email = 'new.person@example.test'),
@@ -338,34 +340,36 @@ select check_that(
   (select count(*) from public.newsletter_subscribers where status = 'active') = 2,
   'a pending address is not counted as a subscriber');
 
--- Only the newest link works.
+-- A second sign-up adds a link. Either works, once.
 insert into steps (step, token)
-select 'again', (public.newsletter_request_confirmation('new.person@example.test', null, repeat('2', 64), now() + interval '7 days')).unsubscribe;
+select 'again', public.newsletter_request_confirmation('new.person@example.test', null, repeat('2', 64), now() + interval '7 days');
 select check_that(
   (select token from steps where step = 'again') = (select token from steps where step = 'new')
   and (select count(*) from public.newsletter_subscribers where email = 'new.person@example.test') = 1,
   'a second sign-up is the same row and the same unsubscribe link');
-insert into steps (step, ok) select 'old link', public.newsletter_confirm(repeat('1', 64), '203.0.113.9', 'Browser/9');
 insert into steps (step, ok) select 'unknown link', public.newsletter_confirm(repeat('f', 64), '203.0.113.9', 'Browser/9');
 select check_that(
-  (select not ok from steps where step = 'old link') and (select not ok from steps where step = 'unknown link')
+  (select not ok from steps where step = 'unknown link')
   and (select status = 'pending' from public.newsletter_subscribers where email = 'new.person@example.test'),
-  'an older or unknown link confirms nothing');
+  'an unknown link confirms nothing');
 
 insert into steps (step, ok) select 'confirm', public.newsletter_confirm(repeat('2', 64), '203.0.113.9', repeat('u', 600));
 select check_that(
   (select ok from steps where step = 'confirm')
-  and (select n.status = 'active' and n.confirmed_at is not null and n.confirm_token_hash is null and n.confirm_expires_at is null
+  and (select n.status = 'active' and n.confirmed_at is not null and n.confirm_links = '{}' and n.confirm_expires_at is null
       and n.consent_ip = '203.0.113.9' and char_length(n.consent_user_agent) = 512 and n.unsubscribed_at is null
      from public.newsletter_subscribers n where n.email = 'new.person@example.test'),
-  'the newest link makes the address active and records where the consent came from');
+  'a link makes the address active and records where the consent came from');
 insert into steps (step, ok) select 'confirm twice', public.newsletter_confirm(repeat('2', 64), '203.0.113.9', 'Browser/9');
-select check_that((select not ok from steps where step = 'confirm twice'), 'a link works once');
+insert into steps (step, ok) select 'other link', public.newsletter_confirm(repeat('1', 64), '203.0.113.9', 'Browser/9');
+select check_that((select not ok from steps where step = 'confirm twice') and (select not ok from steps where step = 'other link'),
+  'a link works once, and it ends the other links of that address');
 
 -- A link that has run out confirms nothing.
 select public.newsletter_request_confirmation('late@example.test', 'footer', repeat('3', 64), now() + interval '7 days');
 reset role;
-update public.newsletter_subscribers set confirm_expires_at = now() - interval '1 second' where email = 'late@example.test';
+update public.newsletter_subscribers set confirm_expires_at = now() - interval '1 second',
+  confirm_links = jsonb_build_object(repeat('3', 64), now() - interval '1 second') where email = 'late@example.test';
 set role service_role;
 insert into steps (step, ok) select 'late', public.newsletter_confirm(repeat('3', 64), null, null);
 select check_that(
@@ -375,9 +379,9 @@ select check_that(
 
 -- Someone already active who signs up again stays active, whatever they do next.
 insert into steps (step, token)
-select 'active again', (public.newsletter_request_confirmation('first@example.test', 'footer', repeat('4', 64), now() + interval '7 days')).unsubscribe;
+select 'active again', public.newsletter_request_confirmation('first@example.test', 'footer', repeat('4', 64), now() + interval '7 days');
 select check_that(
-  (select n.status = 'active' and n.confirm_token_hash = repeat('4', 64) and n.subscribed_at = '2026-04-20 10:00+00'
+  (select n.status = 'active' and n.confirm_links ? repeat('4', 64) and n.subscribed_at = '2026-04-20 10:00+00'
       and n.consent_ip = '203.0.113.1'
      from public.newsletter_subscribers n where n.email = 'first@example.test'),
   'a sign-up for an active address changes neither its status nor its consent record');
@@ -400,14 +404,14 @@ insert into steps (step, ok) select 'unknown unsubscribe', public.newsletter_uns
 select check_that(
   (select ok from steps where step = 'unsubscribe') and (select not ok from steps where step = 'undo by old link')
   and (select ok from steps where step = 'unsubscribe twice') and (select not ok from steps where step = 'unknown unsubscribe')
-  and (select n.status = 'unsubscribed' and n.confirm_token_hash is null and n.unsubscribed_at = (select unsubscribed_at from left_at)
+  and (select n.status = 'unsubscribed' and n.confirm_links = '{}' and n.unsubscribed_at = (select unsubscribed_at from left_at)
      from public.newsletter_subscribers n where n.email = 'second@example.test'),
   'the unsubscribe link works at once, a second press changes nothing, and an older confirmation link cannot undo it');
 
 -- Signing up again after unsubscribing: nothing changes until the mailbox confirms.
 select public.newsletter_request_confirmation('second@example.test', 'footer', repeat('6', 64), now() + interval '7 days');
 select check_that(
-  (select n.status = 'unsubscribed' and n.unsubscribed_at is not null and n.confirm_token_hash = repeat('6', 64)
+  (select n.status = 'unsubscribed' and n.unsubscribed_at is not null and n.confirm_links ? repeat('6', 64)
      from public.newsletter_subscribers n where n.email = 'second@example.test'),
   'a sign-up after unsubscribing leaves the opt-out in force');
 insert into steps (step, ok) select 'back', public.newsletter_confirm(repeat('6', 64), '203.0.113.7', 'Browser/7');
@@ -435,26 +439,27 @@ select check_that(
 create temp table capped (n integer primary key, token uuid);
 grant all on capped to public;
 insert into capped
-select g, (select r.unsubscribe from public.newsletter_request_confirmation(
-  'capped@example.test', 'footer', lpad(to_hex(g), 64, 'c'), now() + interval '7 days') r)
+select g, public.newsletter_request_confirmation(
+  'capped@example.test', 'footer', lpad(to_hex(g), 64, 'c'), now() + interval '7 days')
 from generate_series(1, 6) g;
 select check_that(
   (select count(distinct token) = 1 and count(token) = 5 from capped where n <= 5)
   and (select token is null from capped where n = 6),
   'the sixth sign-up naming one address in 24 hours is refused');
 select check_that(
-  (select n.confirm_requests_count = 5 and n.confirm_token_hash = lpad(to_hex(5), 64, 'c')
+  (select n.confirm_requests_count = 5
+      and (select array_agg(l order by l) from jsonb_object_keys(n.confirm_links) l) = (select array_agg(lpad(to_hex(g), 64, 'c') order by g) from generate_series(1, 5) g)
       and n.confirm_requests_since > now() - interval '1 minute' and n.status = 'pending'
      from public.newsletter_subscribers n where n.email = 'capped@example.test'),
-  'a refused sign-up changes nothing, so the newest link still works');
+  'a refused sign-up changes nothing, so the five links sent still work');
 insert into steps (step, ok) select 'capped confirms', public.newsletter_confirm(lpad(to_hex(5), 64, 'c'), null, null);
 insert into capped
-select 7, (select r.unsubscribe from public.newsletter_request_confirmation(
-  'capped@example.test', 'footer', lpad(to_hex(7), 64, 'c'), now() + interval '7 days') r);
+select 7, public.newsletter_request_confirmation(
+  'capped@example.test', 'footer', lpad(to_hex(7), 64, 'c'), now() + interval '7 days');
 select check_that(
   (select ok from steps where step = 'capped confirms')
   and (select token is null from capped where n = 7)
-  and (select n.status = 'active' and n.confirm_token_hash is null
+  and (select n.status = 'active' and n.confirm_links = '{}'
      from public.newsletter_subscribers n where n.email = 'capped@example.test'),
   'the limit is the same for an address that is already subscribed');
 -- A day later the count starts again.
@@ -464,12 +469,12 @@ update public.newsletter_subscribers
  where email = 'capped@example.test';
 set role service_role;
 insert into capped
-select 8, (select r.unsubscribe from public.newsletter_request_confirmation(
-  'capped@example.test', 'footer', lpad(to_hex(8), 64, 'c'), now() + interval '7 days') r);
+select 8, public.newsletter_request_confirmation(
+  'capped@example.test', 'footer', lpad(to_hex(8), 64, 'c'), now() + interval '7 days');
 select check_that(
   (select token = (select token from capped where n = 1) from capped where n = 8)
   and (select n.confirm_requests_count = 1 and n.confirm_requests_since > now() - interval '1 minute'
-      and n.confirm_token_hash = lpad(to_hex(8), 64, 'c') and n.status = 'active'
+      and n.confirm_links ? lpad(to_hex(8), 64, 'c') and n.status = 'active'
      from public.newsletter_subscribers n where n.email = 'capped@example.test'),
   'after 24 hours the address can be named again');
 -- Someone who subscribed before the confirmation step started from nothing
@@ -480,95 +485,57 @@ select check_that(
   'an address from before the confirmation step is counted from its first new sign-up');
 reset role;
 
--- ── 9. Newsletter: a refused email puts the link it replaced back ──────────
--- Each case is one address. ask() is a sign-up, refuse() what the function
--- calls when that sign-up's email was refused, press() the link in an email.
-create temp table asked (hash text primary key, email text, was text, ends timestamptz);
-grant all on asked to public;
+-- ── 9. Newsletter: every link we emailed works until its own end ───────────
+-- ask() is a sign-up, press() the link in its email. An email the service
+-- refused, or never answered for, changes nothing in the table, so whichever
+-- of the links did arrive, it works.
 create function pg_temp.h(p text) returns text language sql immutable as $$ select encode(sha256(p::bytea), 'hex') $$;
-create function pg_temp.ask(p_who text, p_link text) returns boolean language sql as $$
-  insert into asked select pg_temp.h(p_who || p_link), p_who || '@example.test', r.replaced_hash, r.replaced_end
-  from public.newsletter_request_confirmation(p_who || '@example.test', 'footer', pg_temp.h(p_who || p_link), now() + interval '7 days') r
-  returning true $$;
-create function pg_temp.refuse(p_who text, p_link text) returns boolean language sql as $$
-  select public.newsletter_restore_confirmation(a.hash, a.was, a.ends) from asked a where a.hash = pg_temp.h(p_who || p_link) $$;
+create function pg_temp.ask(p_who text, p_links text[]) returns bigint language sql as $$
+  select count(public.newsletter_request_confirmation(p_who || '@example.test', 'footer', pg_temp.h(p_who || l), now() + interval '7 days'))
+  from unnest(p_links) l $$;
 create function pg_temp.press(p_who text, p_link text) returns boolean language sql as $$
   select public.newsletter_confirm(pg_temp.h(p_who || p_link), null, null) $$;
-create function pg_temp.works(p_who text) returns text language sql as $$
-  select coalesce((select l from unnest(array['A', 'B', 'C', 'D']) l
-    where n.confirm_token_hash = pg_temp.h(p_who || l) and n.confirm_expires_at > now()), 'none')
+create function pg_temp.held(p_who text) returns text language sql as $$
+  select coalesce((select string_agg(l, '' order by l) from unnest(array['A', 'B', 'C', 'D']) l
+    where n.confirm_links ? pg_temp.h(p_who || l)), '')
   from public.newsletter_subscribers n where n.email = p_who || '@example.test' $$;
+-- Moves the end of one link, as time would.
+create function pg_temp.ends(p_who text, p_link text, p_end timestamptz) returns void language sql as $$
+  update public.newsletter_subscribers set confirm_links = confirm_links || jsonb_build_object(pg_temp.h(p_who || p_link), p_end)
+  where email = p_who || '@example.test' $$;
 set role service_role;
 
-select pg_temp.ask('refused', 'A'), pg_temp.ask('refused', 'B');
-select check_that(pg_temp.refuse('refused', 'B') and pg_temp.works('refused') = 'A', 'the second email was refused: the first link works again');
-select check_that(not pg_temp.press('refused', 'B') and pg_temp.press('refused', 'A'), 'and pressing it confirms, the link nobody got does not');
-select check_that((select status = 'active' and confirm_token_hash is null and previous_confirm_token_hash is null
-  from public.newsletter_subscribers where email = 'refused@example.test'), 'once confirmed neither link is kept');
-select check_that(not pg_temp.refuse('refused', 'B') and pg_temp.works('refused') = 'none', 'a late restore cannot bring a used link back');
+select pg_temp.ask('three-' || l, array['A', 'B', 'C']) from unnest(array['a', 'b', 'c']) l;
+select check_that(pg_temp.press('three-a', 'A') and pg_temp.press('three-b', 'B') and pg_temp.press('three-c', 'C'),
+  'three sign-ups: whichever email arrived, its link confirms');
+select check_that(pg_temp.held('three-a') || pg_temp.held('three-b') || pg_temp.held('three-c') = ''
+  and not (pg_temp.press('three-a', 'B') or pg_temp.press('three-a', 'C') or pg_temp.press('three-c', 'A')),
+  'and ends every other link of that address, not of another');
 
-select pg_temp.ask('accepted', 'A'), pg_temp.ask('accepted', 'B');
-select check_that(not pg_temp.press('accepted', 'A') and pg_temp.press('accepted', 'B'), 'the second email was accepted: the first link is dead, the second works');
+-- A link never outlives its own end, and a later sign-up does not extend it.
+select pg_temp.ask('ended', array['A', 'B']);
+reset role; select pg_temp.ends('ended', 'A', now() - interval '1 second'); set role service_role;
+select check_that(not pg_temp.press('ended', 'A') and pg_temp.held('ended') = 'AB', 'a link past its own end confirms nothing while a newer one works');
+select pg_temp.ask('ended', array['C']);
+select check_that(pg_temp.held('ended') = 'BC' and not pg_temp.press('ended', 'A'), 'the next sign-up drops the one that ran out and keeps the rest');
+reset role; select pg_temp.ends('ended', 'B', now() + interval '1 hour'); set role service_role;
+select pg_temp.ask('ended', array['D']);
+select check_that((select (confirm_links ->> pg_temp.h('endedB'))::timestamptz < now() + interval '61 minutes'
+      and confirm_expires_at > now() + interval '6 days' from public.newsletter_subscribers where email = 'ended@example.test'),
+  'a sign-up extends no earlier link, and the row ends with its newest one');
+-- The end is a moment, whatever zone the session that reads it is in.
+set time zone 'Pacific/Kiritimati';
+select check_that(pg_temp.press('ended', 'B'), 'a link with an hour left works in a session fourteen hours ahead');
+reset time zone;
 
-select pg_temp.ask('twice', 'A'), pg_temp.ask('twice', 'B');
-select pg_temp.refuse('twice', 'B');
-select check_that(not pg_temp.refuse('twice', 'B') and pg_temp.works('twice') = 'A', 'the same refusal told twice changes nothing more');
-select pg_temp.ask('twice', 'C');
-select check_that(pg_temp.refuse('twice', 'C') and pg_temp.works('twice') = 'A', 'refused twice in a row: the first link still works');
-
-select pg_temp.ask('alone', 'A');
-select check_that(not pg_temp.refuse('alone', 'A'), 'a refused first sign-up has nothing to put back');
-select check_that((select status = 'pending' and confirm_expires_at is not null
-  from public.newsletter_subscribers where email = 'alone@example.test'), 'and the pending row keeps an end, so it is deleted in time');
-select check_that(not public.newsletter_restore_confirmation(repeat('9', 64), repeat('8', 64), now() + interval '1 day')
-  and not public.newsletter_restore_confirmation(null, null, null)
-  and not exists (select 1 from public.newsletter_subscribers where confirm_token_hash = repeat('8', 64)),
-  'a restore for a link no address holds does nothing');
-
--- The replaced link never outlives its own end.
-select pg_temp.ask('ended', 'A'), pg_temp.ask('ended', 'B');
-reset role;
-update public.newsletter_subscribers set previous_confirm_expires_at = now() - interval '1 second' where email = 'ended@example.test';
-update asked set ends = now() - interval '1 second' where hash = pg_temp.h('endedB');
-create temp table kept_end as select confirm_expires_at as e from public.newsletter_subscribers where email = 'refused@example.test';
-set role service_role;
-select check_that(not pg_temp.refuse('ended', 'B') and not pg_temp.press('ended', 'A'), 'a replaced link past its own end does not come back');
-select pg_temp.ask('own-end', 'A');
-reset role;
-update public.newsletter_subscribers set confirm_expires_at = now() + interval '1 hour' where email = 'own-end@example.test';
-set role service_role;
-select pg_temp.ask('own-end', 'B'), pg_temp.refuse('own-end', 'B');
-select check_that((select confirm_expires_at < now() + interval '61 minutes' from public.newsletter_subscribers where email = 'own-end@example.test')
-  and pg_temp.works('own-end') = 'A', 'a link that comes back keeps the end it had');
-reset role;
-update public.newsletter_subscribers set confirm_expires_at = now() - interval '1 second' where email = 'own-end@example.test';
-set role service_role;
-select pg_temp.ask('own-end', 'C');
-select check_that((select previous_confirm_token_hash is null from public.newsletter_subscribers where email = 'own-end@example.test'),
-  'a link that had run out is not kept');
-
--- A third sign-up keeps the second link and drops the first.
-select pg_temp.ask('third', 'A'), pg_temp.ask('third', 'B'), pg_temp.ask('third', 'C');
-select check_that(pg_temp.refuse('third', 'C') and pg_temp.works('third') = 'B' and not pg_temp.press('third', 'A'),
-  'third sign-up refused after an accepted second: the second works, the first stays dead');
-
--- Two sign-ups at once, both sending. Every outcome, in both orders.
-select pg_temp.ask('both-1', 'A'), pg_temp.ask('both-1', 'B'), pg_temp.ask('both-1', 'C');
-select pg_temp.refuse('both-1', 'B'); select pg_temp.refuse('both-1', 'C');
-select pg_temp.ask('both-2', 'A'), pg_temp.ask('both-2', 'B'), pg_temp.ask('both-2', 'C');
-select pg_temp.refuse('both-2', 'C'); select pg_temp.refuse('both-2', 'B');
-select pg_temp.ask('one', 'A'), pg_temp.ask('one', 'B'), pg_temp.ask('one', 'C');
-select pg_temp.refuse('one', 'B');
-select check_that(pg_temp.works('both-1') = 'A' and pg_temp.works('both-2') = 'A',
-  'two at once, both refused in either order: the link from before works');
-select check_that(pg_temp.works('one') = 'C', 'two at once, the later accepted: only the later works');
-
--- An opt-out holds whatever arrives late.
-select pg_temp.ask('left', 'A'), pg_temp.ask('left', 'B');
+-- An opt-out holds whatever is still in the mailbox.
+select pg_temp.ask('left', array['A', 'B']);
 select public.newsletter_unsubscribe((select unsubscribe_token from public.newsletter_subscribers where email = 'left@example.test'));
-select check_that(not pg_temp.refuse('left', 'B') and not pg_temp.press('left', 'A')
-  and (select status = 'unsubscribed' from public.newsletter_subscribers where email = 'left@example.test'),
-  'a restore after unsubscribing brings no link back');
+select check_that(not pg_temp.press('left', 'A') and not pg_temp.press('left', 'B')
+  and (select status = 'unsubscribed' and confirm_links = '{}' and confirm_expires_at is null from public.newsletter_subscribers where email = 'left@example.test'),
+  'unsubscribing ends every link');
+select check_that(not public.newsletter_confirm(null, null, null) and not public.newsletter_confirm('', null, null),
+  'no token confirms nothing');
 select check_that((select bool_and(status in ('pending', 'active', 'unsubscribed')
     and (status <> 'pending' or (consent_ip is null and consent_user_agent is null))) from public.newsletter_subscribers),
   'no pending row holds the visitor''s address or browser');

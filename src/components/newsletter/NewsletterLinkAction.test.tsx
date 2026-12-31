@@ -62,15 +62,12 @@ describe("the links in a newsletter email", () => {
 
   it("says a used or expired link is spent, and offers no second press", async () => {
     invoke.mockResolvedValue(
-      refusal(
-        410,
-        "This link has expired or has already been used. Only the newest link works.",
-      ),
+      refusal(410, "This link has expired or has already been used."),
     );
     open("confirm", `#token=${CONFIRM}`);
     await press("Confirm subscription");
     expect(screen.getByRole("alert").textContent).toBe(
-      "This link has expired or has already been used. If you have confirmed already, you need do nothing. If not, sign up again at the foot of this page. Only the newest link works.",
+      "This link has expired or has already been used. If you have confirmed already, you need do nothing. If not, sign up again at the foot of this page.",
     );
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.queryByRole("status")).toBeNull();

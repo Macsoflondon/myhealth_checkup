@@ -40,9 +40,6 @@ interface Scenario {
   databaseDown?: boolean;
   /** The database refuses the sign-up: the mailbox has had its five today. */
   enteredToday?: boolean;
-  /** The unused link this sign-up replaces. */
-  replaced?: { hash: string; end: string };
-  restoreFails?: boolean;
   /** Counters that answer "over the limit". */
   over?: string[];
   raw?: string;
@@ -132,21 +129,7 @@ async function post(body: unknown, scenario: Scenario = {}) {
           { status: 500 },
         );
       if (rpc === "newsletter_request_confirmation")
-        return Response.json(
-          scenario.enteredToday
-            ? []
-            : [
-                {
-                  unsubscribe: UNSUBSCRIBE_TOKEN,
-                  replaced_hash: scenario.replaced?.hash ?? null,
-                  replaced_end: scenario.replaced?.end ?? null,
-                },
-              ],
-        );
-      if (rpc === "newsletter_restore_confirmation")
-        return scenario.restoreFails
-          ? Response.json({ message: "down" }, { status: 500 })
-          : Response.json(Boolean(scenario.replaced));
+        return Response.json(scenario.enteredToday ? null : UNSUBSCRIBE_TOKEN);
       if (rpc === "newsletter_confirm")
         return Response.json(scenario.confirmed ?? true);
       if (rpc === "newsletter_unsubscribe")
@@ -405,7 +388,7 @@ Deno.test("the link in the email makes the address active, once", async () => {
   });
   assertEquals(confirmed.everything.includes(CONFIRM_TOKEN), false);
 
-  // Used, run out or replaced by a newer link: the database says no.
+  // Used or run out: the database says no.
   const spent = await post(
     { action: "confirm", token: CONFIRM_TOKEN },
     { confirmed: false },
@@ -415,8 +398,7 @@ Deno.test("the link in the email makes the address active, once", async () => {
     [
       410,
       {
-        error:
-          "This link has expired or has already been used. Only the newest link works.",
+        error: "This link has expired or has already been used.",
       },
     ],
   );
@@ -595,45 +577,20 @@ Deno.test(
 );
 
 Deno.test(
-  "a refused email puts the replaced link back, an accepted one does not",
+  "an email that was not accepted ends no link, whatever the service said",
   async () => {
-    const replaced = { hash: "cd".repeat(32), end: "2027-01-05T10:00:00Z" };
-    const refused = await post(signUp, {
-      replaced,
-      resend: [NOT_VERIFIED, OWNER_ONLY],
-    });
-    assertEquals(refused.order.slice(-4), [
-      "call newsletter_request_confirmation",
-      "email",
-      "email",
-      "call newsletter_restore_confirmation",
-    ]);
-    assertEquals(refused.call("newsletter_restore_confirmation"), {
-      p_token_hash: refused.call("newsletter_request_confirmation")![
-        "p_token_hash"
-      ],
-      p_replaced_hash: replaced.hash,
-      p_replaced_end: replaced.end,
-    });
-    const accepted = await post(signUp, { replaced });
-    assertEquals(accepted.status, 200);
-    assertEquals(accepted.call("newsletter_restore_confirmation"), undefined);
-  },
-);
-
-Deno.test(
-  "a refused email does the same steps and answers the same whatever came before",
-  async () => {
-    const resend = [NOT_VERIFIED, OWNER_ONLY];
-    const replaced = { hash: "cd".repeat(32), end: "2027-01-05T10:00:00Z" };
-    const first = await post(signUp, { resend });
-    for (const scenario of [{ replaced }, { restoreFails: true }]) {
-      const other = await post(signUp, { resend, ...scenario });
-      assertEquals(
-        [other.status, other.body, other.order],
-        [first.status, first.body, first.order],
-      );
+    // Refused, and a service with a fault, which may have sent it all the
+    // same. Each time the database is asked once, to add the new link, and
+    // never told to take one away: the person may hold either.
+    for (const resend of [
+      [NOT_VERIFIED, OWNER_ONLY],
+      [{ status: 500, body: { message: "Internal error" } }],
+    ]) {
+      const result = await post(signUp, { resend });
+      assertEquals(result.status, 502);
+      assertEquals(result.order.filter((what) => what !== "email").slice(3), [
+        "call newsletter_request_confirmation",
+      ]);
     }
-    assertEquals(first.status, 502);
   },
 );

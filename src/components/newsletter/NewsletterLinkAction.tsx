@@ -36,7 +36,7 @@ const COPY: Record<
     incomplete:
       "This link is not complete. Open the link in our email again, or sign up again at the foot of this page.",
     spent:
-      "This link has expired or has already been used. If you have confirmed already, you need do nothing. If not, sign up again at the foot of this page. Only the newest link works.",
+      "This link has expired or has already been used. If you have confirmed already, you need do nothing. If not, sign up again at the foot of this page.",
     failed: "We could not confirm your subscription. Please try again.",
   },
   unsubscribe: {

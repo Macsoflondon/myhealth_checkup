@@ -15,8 +15,10 @@
 //
 // The answer says "check your inbox" only when the email service accepted
 // the email. While the sending domain is not verified in Resend it is
-// refused, the form says so, and nobody is subscribed. A link from an earlier
-// sign-up then works on: the new one never arrived, so it must not end it.
+// refused, the form says so, and nobody is subscribed. Every link we emailed
+// works until its own end or until one is used, so a link from an earlier
+// sign-up works on, and so does one that arrived although the email service
+// never answered us.
 import { clientIp as trustedClientIp } from "../_shared/client-ip.ts";
 import {
   BRAND_SENDER_NAME,
@@ -77,14 +79,6 @@ const ENTERED_TODAY =
   "This address has been entered several times today. Please check your inbox, or try again tomorrow.";
 
 type Supabase = SupabaseClient;
-
-/** What newsletter_request_confirmation answers: no row over the daily limit. */
-interface StoredSignUp {
-  unsubscribe: string;
-  /** The link this sign-up replaced, by its hash, and when it ends. */
-  replaced_hash: string | null;
-  replaced_end: string | null;
-}
 
 function json(payload: unknown, status = 200): Response {
   return new Response(JSON.stringify(payload), {
@@ -249,44 +243,23 @@ async function signUp(
       ).toISOString(),
     },
   );
-  const signUpRow = (Array.isArray(data) ? data[0] : undefined) as
-    StoredSignUp | undefined;
-  if (
-    error ||
-    !Array.isArray(data) ||
-    (signUpRow && typeof signUpRow.unsubscribe !== "string")
-  ) {
+  if (error || (data !== null && typeof data !== "string")) {
     console.error("newsletter-subscribe: the sign-up could not be stored");
     return json({ error: FAILED }, 500);
   }
   // The database refuses the sixth sign-up naming one mailbox in 24 hours,
   // whatever its status, and changes nothing. No email goes.
-  if (!signUpRow) return json({ error: ENTERED_TODAY }, 429);
+  if (data === null) return json({ error: ENTERED_TODAY }, 429);
 
   const result = await sendEmail(
     {
       to: [email],
       replyTo: SUPPORT_ADDRESS,
-      ...confirmationEmail(token, signUpRow.unsubscribe),
+      ...confirmationEmail(token, data),
     },
     { apiKey: resendKey, from: SUPPORT_ADDRESS, fromName: BRAND_SENDER_NAME },
   );
   if (result.outcome !== "sent") {
-    // Nobody holds the new link, so the one it replaced works again. Asked
-    // after every refused email, whether or not a link was replaced, so the
-    // time taken does not say which.
-    const { error: restoreError } = await supabase.rpc(
-      "newsletter_restore_confirmation",
-      {
-        p_token_hash: tokenHash,
-        p_replaced_hash: signUpRow.replaced_hash,
-        p_replaced_end: signUpRow.replaced_end,
-      },
-    );
-    if (restoreError)
-      console.error(
-        "newsletter-subscribe: the earlier link could not be put back",
-      );
     console.error(
       `newsletter-subscribe: the confirmation email was not sent (${result.outcome}, HTTP ${result.status ?? "none"})`,
     );
@@ -333,8 +306,7 @@ async function useLink(
     if (data !== true)
       return json(
         {
-          error:
-            "This link has expired or has already been used. Only the newest link works.",
+          error: "This link has expired or has already been used.",
         },
         410,
       );

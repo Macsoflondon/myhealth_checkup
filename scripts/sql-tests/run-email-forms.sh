@@ -34,15 +34,35 @@ PGOPTIONS="-c client_min_messages=notice" \
   psql -d "${DB}" -q -v ON_ERROR_STOP=1 -f "${HERE}/email-forms.test.sql" 2>&1 \
   | grep -E "ok:|FAIL|ERROR|ALL PASSED"
 
-# Two sign-ups naming one address at the same moment, in two sessions. The second
-# waits for the first, so one link works and the other is the one it replaced.
+# Requests for one address at the same moment, in two sessions. The second waits
+# for the first, whose transaction stays open for a second.
 one() { psql -d "${DB}" -qAtX -v ON_ERROR_STOP=1 -c "$1"; }
-ask() { echo "select count(*) from public.newsletter_request_confirmation('race@example.test', 'footer', repeat('$1', 64), now() + interval '7 days')"; }
-one "begin; $(ask a); select pg_sleep(1); commit;" >/dev/null &
-first=$!
-sleep 0.3
-one "$(ask b)" >/dev/null
-wait "${first}"
-held="$(one "select left(confirm_token_hash, 1) || left(previous_confirm_token_hash, 1) || confirm_requests_count from public.newsletter_subscribers where email = 'race@example.test'")"
-[ "${held}" = "ba2" ] || { echo "FAIL: two sign-ups at once left '${held}'"; exit 1; }
-echo "ok: two sign-ups at once leave one working link and the one it replaced"
+ask() { echo "select public.newsletter_request_confirmation('race@example.test', 'footer', repeat('$1', 64), now() + interval '7 days')"; }
+press() { echo "select public.newsletter_confirm(repeat('$1', 64), null, null)"; }
+at_once() {
+  local out first
+  out="$(mktemp)"
+  one "begin; $1; select pg_sleep(1); commit;" >"${out}" &
+  first=$!
+  # Until the first session holds its lock on the row, or its new row is written.
+  until [ "$(one "select count(*) from pg_stat_activity where datname = current_database() and wait_event = 'PgSleep'")" = 1 ]; do
+    kill -0 "${first}" 2>/dev/null || break
+  done
+  second="$(one "$2")"
+  wait "${first}"
+  first_said="$(head -1 "${out}")"
+  rm -f "${out}"
+}
+row="from public.newsletter_subscribers where email = 'race@example.test'"
+at_once "$(ask a)" "$(ask b)"
+held="$(one "select (confirm_links ? repeat('a', 64) and confirm_links ? repeat('b', 64))::text || confirm_requests_count ${row}")"
+[ "${held}" = "true2" ] || { echo "FAIL: two sign-ups at once left '${held}'"; exit 1; }
+echo "ok: two sign-ups at once keep both links"
+at_once "$(press a)" "$(press b)"
+[ "${first_said}${second}" = "tf" ] || { echo "FAIL: two links pressed at once said '${first_said}${second}'"; exit 1; }
+echo "ok: two links pressed at once confirm once"
+one "$(ask c)" >/dev/null
+at_once "select public.newsletter_unsubscribe(unsubscribe_token) ${row}" "$(press c)"
+left="$(one "select status ${row}")"
+[ "${first_said}${second}${left}" = "tfunsubscribed" ] || { echo "FAIL: a link pressed while unsubscribing left '${left}'"; exit 1; }
+echo "ok: a link pressed while the person unsubscribes subscribes nobody"
