@@ -86,8 +86,9 @@ it("no site or Edge function reads X-Forwarded-For outside the approved helpers 
  * which is built on it). A limiter that starts from clientIp keys on the
  * single address, and one home IPv6 connection then has 2^64 limits.
  *
- * So only these files may read the whole address, and each keeps it as a
- * record, never as a limit key.
+ * So a file that reads the whole address either narrows it itself
+ * (rateLimitAddress, or the affiliate helper visitorNetwork) or is one of
+ * these, which keep it as a record, never as a limit key.
  */
 const keepsTheAddressAsARecord = new Map([
   ["supabase/functions/_shared/client-ip.ts", "the helper itself"],
@@ -109,7 +110,8 @@ const keepsTheAddressAsARecord = new Map([
 ]);
 
 const readsWholeAddress = (source: string): boolean =>
-  /\b(?:clientIp|trustedClientIp)\s*\(/.test(source);
+  /\b(?:clientIp|trustedClientIp)\s*\(/.test(source) &&
+  !/\b(?:rateLimitAddress|visitorNetwork)\s*\(/.test(source);
 
 it("guard recognises a read of the whole address", () => {
   expect(readsWholeAddress("const ip = clientIp(req.headers);")).toBe(true);
@@ -118,6 +120,21 @@ it("guard recognises a read of the whole address", () => {
   expect(readsWholeAddress("export { clientIp, clientRateAddress };")).toBe(
     false,
   );
+  // Read, then narrowed to what one caller holds before it is counted.
+  expect(
+    readsWholeAddress(
+      'const ip = visitorNetwork(clientIp(request.headers) ?? "unknown");',
+    ),
+  ).toBe(false);
+  expect(
+    readsWholeAddress(
+      "const ip = clientIp(headers);\nconst key = rateLimitAddress(ip ?? '');",
+    ),
+  ).toBe(false);
+  // A helper that only shares the name's ending does not count as narrowing.
+  expect(
+    readsWholeAddress("myVisitorNetwork(1); const ip = clientIp(headers);"),
+  ).toBe(true);
 });
 
 it("a limit by address starts from clientRateAddress, never from the whole address", () => {
