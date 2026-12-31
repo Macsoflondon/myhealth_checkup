@@ -105,7 +105,6 @@ export interface SocSummary {
   cron: { runs: number; not_started: number; failing_now: number };
   csp_reports: number;
   scraper_alerts: { raised: number; open: number };
-  operational_alerts: { raised: number; open: number };
   security_scans: { total: number; unreviewed_changes: number };
   latest_scan: {
     total: number;

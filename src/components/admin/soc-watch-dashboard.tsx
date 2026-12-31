@@ -469,11 +469,6 @@ function Coverage({
       `${formatInt(figures.scraper_alerts.open)} open`,
     ],
     [
-      "Operational alerts",
-      `${formatInt(figures.operational_alerts.raised)} raised`,
-      `${formatInt(figures.operational_alerts.open)} open`,
-    ],
-    [
       "Blocked by the browser",
       `${formatInt(figures.csp_reports)} reports`,
       "–",
