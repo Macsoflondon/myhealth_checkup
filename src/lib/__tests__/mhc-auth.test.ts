@@ -51,6 +51,7 @@ describe("mhc-auth (loads without a Deno global)", () => {
   it("compares in constant time and rejects length differences", () => {
     expect(constantTimeEqual(SECRET, SECRET)).toBe(true);
     expect(constantTimeEqual(SECRET, SECRET + "x")).toBe(false);
+    expect(constantTimeEqual(SECRET, `${SECRET}\0`)).toBe(false);
     expect(constantTimeEqual("", "x")).toBe(false);
   });
 
