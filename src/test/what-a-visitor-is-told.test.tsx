@@ -36,6 +36,7 @@ import ProviderTestDetailTemplate, {
 } from "@/components/templates/ProviderTestDetailTemplate";
 import { getProviderConfig } from "@/constants/providerTestPageConfig";
 import { mapProviderTestRow } from "@/lib/categoryTestMapper";
+import { statesACount } from "@/lib/count-wording";
 import { countLabel } from "@/lib/count-label";
 import {
   resolveTurnaround,
@@ -165,6 +166,12 @@ describe.each(Object.entries(SURFACES))("%s", (_name, surface) => {
       const text = textOf(element);
       if (words === null) return expect(text).not.toMatch(ANY_COUNT);
       expect(text).toContain(words);
+      // A list that names a panel is not a number of anything.
+      if (!statesACount(words)) {
+        expect(text).not.toMatch(ANY_COUNT);
+        expect(text).not.toMatch(/tested \(\d+\)|lists full/i);
+        return;
+      }
       // Nor is the number given a second unit, or shorn of its word.
       const [number] = /\d+/.exec(words) ?? [];
       const wrongUnit = new RegExp(

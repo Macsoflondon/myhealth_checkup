@@ -1,4 +1,5 @@
 import { countLabel } from "@/lib/count-label";
+import { statesACount } from "@/lib/count-wording";
 import { describeSampleType } from "@/lib/sampleType";
 
 /**
@@ -229,8 +230,20 @@ export const panelWording = (
   return `${entries.length} tests listed, including ${panels} ${panels === 1 ? "panel" : "panels"}`;
 };
 
-/** The listing's sentence for such a list, whatever numbers it holds. */
-const LISTED_WORDS = /^\d+ tests listed, including \d+ panels?$/;
+/**
+ * The one set of words for a test whose list names a panel, or null for every
+ * other test. Names in a row are given in the listing's order, so a surface
+ * that has read them says the same as one that has not. A counted sentence is
+ * worked out from the names when they are held.
+ */
+export const panelText = (row: BiomarkerCountRowFields): string | null => {
+  const words = row.count_label;
+  if (words && statesACount(words)) return null;
+  const own = panelWording(row);
+  return own && (!words || listEntries(row.biomarkers_list).length > 3)
+    ? own
+    : words || null;
+};
 
 /**
  * Biomarker count and display label. The count is the number the provider
@@ -250,14 +263,9 @@ export const describeBiomarkers = (
       ? // The syncs never store a number below the names they store.
         Math.max(row.biomarker_count, entries.length)
       : null;
-  const panel = panelWording(row);
-  const words = row.count_label;
-  // The provider's own words stand. The listing's words for a panel list are
-  // ours: they count nothing, so they give no number.
-  const listingsPanelWords =
-    panel !== null && (words === panel || LISTED_WORDS.test(words ?? ""));
-  if (words && !listingsPanelWords) return { count: stated, label: words };
+  const panel = panelText(row);
   if (panel) return { count: null, label: panel };
+  if (row.count_label) return { count: stated, label: row.count_label };
   if (stated !== null)
     return { count: stated, label: countLabel(stated, "biomarker") };
   return {

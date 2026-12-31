@@ -52,6 +52,17 @@ const QUALIFIERS: Readonly<Record<string, string>> = {
   "at least": "At least",
 };
 
+const COUNT_WORDS =
+  /^(?:(?:up to|over|at least) )?\d[\d,]* (?:biomarkers?|allergens?|cancer types?|conditions?|foods?|foods? (?:and|or) drinks?)$/i;
+
+/**
+ * Whether a count label is one countWording can give, so there is a number
+ * behind it. Any other label is the listing's words for a panel nobody has
+ * itemised ("Full Blood Count + ESR", "20 Individual Allergens"), which count
+ * nothing.
+ */
+export const statesACount = (words: string): boolean => COUNT_WORDS.test(words);
+
 /**
  * The provider's own words for a count that a bare number would misstate: "Up
  * to 150 biomarkers", "Over 45 biomarkers", "200 foods and drinks", "18 cancer
