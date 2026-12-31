@@ -152,8 +152,10 @@ export async function writeHistorySnapshot(
 
     return { ok: true };
   } catch (err) {
-    const msg = getErrorMessage(err);
-    console.error("[history] writeHistorySnapshot failed:", msg);
-    return { ok: false, error: msg };
+    console.error(
+      "[history] writeHistorySnapshot failed:",
+      getErrorMessage(err),
+    );
+    return { ok: false, error: "the history could not be written" };
   }
 }

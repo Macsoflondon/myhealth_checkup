@@ -1,5 +1,6 @@
--- DRAFT, NOT APPLIED. Waits for the owner's approval.
--- Kept outside supabase/migrations because the GitHub integration applies every new file there.
+-- Approved by the owner on 31/12/2026 as migration 20261231171300.
+-- Final file: supabase/migrations/20261231171300_limit_public_ratings_and_categories_reads.sql.
+-- GitHub integration applies it after the commit reaches GitHub; live verification is separate.
 -- Tested on a throwaway local database: scripts/sql-tests/run-public-reads.sh.
 --
 -- 1. Provider ratings: the public can read only ratings the site shows. That is a score with at least

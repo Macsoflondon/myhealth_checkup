@@ -172,11 +172,19 @@ export function runAnswer(
   };
 }
 
-/** Why a page counts as unread, in plain words. */
+/**
+ * Why a page counts as unread, in plain words: this text reaches the owner's
+ * alert email. The code the site answered is in the function log.
+ */
 export function unreadReason(status: number): string {
   if (status === ROBOTS_REFUSED)
     return "the provider's robots.txt asks automated readers not to open it";
-  return status === 0
-    ? "the page did not answer"
-    : `the page answered HTTP ${status}`;
+  if (status === 0) return "the page did not answer";
+  if (status === 401 || status === 403)
+    return "the provider refused to show us the page";
+  if (status === 404 || status === 410) return "the page does not exist";
+  if (status === 429) return "the provider asked us to slow down";
+  return status >= 500
+    ? "the provider's site had a fault"
+    : "the page could not be opened";
 }

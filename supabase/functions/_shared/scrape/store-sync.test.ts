@@ -31,6 +31,8 @@ async function run(
     dry?: boolean;
     /** Product pages by handle: a text, or the status the shop answers. */
     pages?: Record<string, string | number>;
+    /** Where the shop sends the address of a product, by its handle. */
+    redirects?: Record<string, string>;
     asked?: string[];
   } = {},
 ) {
@@ -48,9 +50,13 @@ async function run(
     const page = handle ? options.pages?.[handle] : undefined;
     if (!handle || page === undefined) return null;
     options.asked?.push(handle);
-    return typeof page === "string"
-      ? new Response(page)
-      : new Response("", { status: page });
+    const response =
+      typeof page === "string"
+        ? new Response(page)
+        : new Response("", { status: page });
+    const landed = options.redirects?.[handle];
+    if (landed) Object.defineProperty(response, "url", { value: landed });
+    return response;
   };
   const result = await withFakeNetwork(
     database,
@@ -94,6 +100,9 @@ const medichecks = (handle: string, tags: string[], extra: FakeRow = {}) => ({
   images: [],
   ...extra,
 });
+const mainOf = (words: string) =>
+  `<html><body><main id="MainContent"><h1>Test</h1><p>${words}</p></main></body></html>`;
+const REVIEWED = mainOf("Doctor's comments are included.");
 const KIT = "collection_method_blood_delivery";
 const OWN = "collection_method_blood_pro";
 const CLINIC = "collection_method_blood_in-store";
@@ -432,14 +441,14 @@ Deno.test(
     assertEquals(result.log["errors"], [
       {
         message:
-          "product feed: products.json gave no answer in 20 seconds; database copy: no successful fetch in the last two hours",
+          "product feed: the shop gave no answer in 20 seconds, and our own copy of the feed is over two hours old",
       },
     ]);
     // The caller hears it too: an error status and the same sentence.
     assertEquals(result.httpStatus, 502);
     assertEquals(
       result.body["error"],
-      "The run failed: product feed: products.json gave no answer in 20 seconds; database copy: no successful fetch in the last two hours.",
+      "The run failed: product feed: the shop gave no answer in 20 seconds, and our own copy of the feed is over two hours old.",
     );
   },
 );
@@ -902,18 +911,20 @@ Deno.test(
 );
 
 Deno.test(
-  "Medichecks: a stored review claim is cleared, since its feed states none",
+  "Medichecks: a stored review stays until its page, which states it, says otherwise",
   async () => {
-    const rows = [
-      stored("thyroid", "medichecks", { gp_review_included: true }),
-    ];
-    const result = await run(
-      "medichecks",
-      [medichecks("thyroid", [KIT, BLOOD, "info_biomarkers_2"])],
-      rows,
-      { page: 1 },
-    );
-    assertEquals(result.row("thyroid")["gp_review_included"], null);
+    const go = (page: string | number) =>
+      run(
+        "medichecks",
+        [medichecks("thyroid", [KIT, BLOOD, "info_biomarkers_2"])],
+        [stored("thyroid", "medichecks", { gp_review_included: true })],
+        { page: 1, pages: { thyroid: page } },
+      );
+    // The feed never says it, so its silence empties nothing.
+    const unread = await go(404);
+    assertEquals(unread.row("thyroid")["gp_review_included"], true);
+    const silent = await go(mainOf("Measures two markers."));
+    assertEquals(silent.row("thyroid")["gp_review_included"], null);
   },
 );
 
@@ -1558,5 +1569,230 @@ Deno.test(
     );
     const log = result.metadata["result_time_pages"] as { problem?: string };
     assertEquals(log.problem?.startsWith("1 of 3 pages read state"), true);
+  },
+);
+
+/** Medichecks tests "t00", "t01"... as the feed and the catalogue hold them. */
+const many = (count: number, extra: FakeRow = {}) => {
+  const ids = Array.from(
+    { length: count },
+    (_, i) => `t${String(i).padStart(2, "0")}`,
+  );
+  return {
+    ids,
+    products: ids.map((id) =>
+      medichecks(id, [KIT, BLOOD, "info_biomarkers_2"]),
+    ),
+    rows: (): FakeRow[] => ids.map((id) => stored(id, "medichecks", extra)),
+    pages: (page: string | number) =>
+      Object.fromEntries(ids.map((id) => [id, page])),
+  };
+};
+const reviewLog = (result: { metadata: FakeRow }) =>
+  result.metadata["review_pages"] as FakeRow;
+
+Deno.test(
+  "Medichecks: each page's own answer is stored, and one that is not its own is unread",
+  async () => {
+    const tests = many(7);
+    const canonical = (handle: string) =>
+      REVIEWED.replace(
+        "<body>",
+        `<head><link rel="canonical" href="https://www.medichecks.com/products/${handle}"></head><body>`,
+      );
+    const result = await run("medichecks", tests.products, tests.rows(), {
+      page: 1,
+      pages: {
+        t00: canonical("t00"),
+        t01: mainOf("Doctor's comments are not included."),
+        t02: mainOf("Measures two markers."),
+        // The words are there, the layout is not the shop's.
+        t03: "<body><p>Doctor's comments are included.</p></body>",
+        t04: REVIEWED,
+        t05: 404,
+        t06: canonical("another-test"),
+      },
+      redirects: { t04: "https://www.medichecks.com/products/another-test" },
+    });
+    assertEquals(
+      tests.ids.map((id) => result.row(id)["gp_review_included"] ?? null),
+      [true, false, null, null, null, null, null],
+    );
+    const { asked, problem, ...counts } = reviewLog(result);
+    assertEquals(asked, tests.ids);
+    assertEquals(counts, {
+      pages_read: 3,
+      reviews_found: 2,
+      included: 1,
+      not_included: 1,
+      not_stated: 1,
+      pages_unread: 4,
+    });
+    assertEquals(typeof problem, "string");
+    // An unread page says nothing about the feed, which was read whole.
+    assertEquals(result.log["status"], "success");
+  },
+);
+
+Deno.test(
+  "Medichecks: 24 pages a run, the longest unread first, and a run that died is not asked again",
+  async () => {
+    const tests = many(60);
+    const rows = tests.rows();
+    const runs: FakeRow[] = [];
+    const askedIn = async (hoursAgo: number) => {
+      const asked: string[] = [];
+      const result = await run("medichecks", tests.products, rows, {
+        page: 1,
+        pages: tests.pages(REVIEWED),
+        runs,
+        asked,
+      });
+      // Each test database counts its ids from one.
+      result.log["id"] = `run-${runs.length}`;
+      // The run just logged took place this long ago.
+      result.log["started_at"] = new Date(
+        Date.now() - hoursAgo * 3_600_000,
+      ).toISOString();
+      return asked;
+    };
+    assertEquals(await askedIn(18), tests.ids.slice(0, 24));
+    // Cut off after it wrote which pages it was going to ask for.
+    runs.push({
+      provider_id: "medichecks",
+      scraper_function: "test",
+      status: "running",
+      started_at: new Date(Date.now() - 12 * 3_600_000).toISOString(),
+      metadata: { review_pages: { asked: tests.ids.slice(24, 48) } },
+    });
+    assertEquals(await askedIn(6), tests.ids.slice(48));
+    // Every page within a day: none is asked for a second time.
+    assertEquals(await askedIn(1), []);
+    for (const row of runs)
+      row["started_at"] = new Date(
+        Date.parse(String(row["started_at"])) - 86_400_000,
+      ).toISOString();
+    assertEquals(await askedIn(0), tests.ids.slice(0, 24));
+    // The page names are in the log before the first page is read.
+    const first = many(1);
+    let before: unknown = null;
+    const database = await run("medichecks", first.products, first.rows(), {
+      page: 1,
+      pages: first.pages(REVIEWED),
+    });
+    for (const write of database.database.writes)
+      if (write.table === "scrape_runs" && write.method === "PATCH") {
+        before = write.body;
+        break;
+      }
+    assertEquals(before, { metadata: { review_pages: { asked: ["t00"] } } });
+  },
+);
+
+Deno.test(
+  "Medichecks: pages that all stop saying it empty nothing, one that does is emptied",
+  async () => {
+    const tests = many(6, { gp_review_included: true });
+    const all = await run("medichecks", tests.products, tests.rows(), {
+      page: 1,
+      pages: tests.pages(mainOf("New words.")),
+    });
+    assertEquals(
+      tests.ids.map((id) => all.row(id)["gp_review_included"]),
+      tests.ids.map(() => true),
+    );
+    assertEquals(all.log["status"], "partial");
+    assertEquals(
+      (all.log["errors"] as FakeRow[]).map((error) => error["message"]),
+      [
+        "6 of 6 pages no longer state the clinician review: their format may have changed, so none was removed",
+      ],
+    );
+    const one = await run("medichecks", tests.products, tests.rows(), {
+      page: 1,
+      pages: { ...tests.pages(REVIEWED), t03: mainOf("New words.") },
+    });
+    assertEquals(
+      tests.ids.map((id) => one.row(id)["gp_review_included"]),
+      [true, true, true, null, true, true],
+    );
+    assertEquals(one.log["status"], "success");
+  },
+);
+
+Deno.test(
+  "Medichecks: the feed and the pages leave one stable answer, and a second round writes nothing",
+  async () => {
+    const tests = many(30);
+    const rows = tests.rows();
+    const runs: FakeRow[] = [];
+    // The feed's text says it for one test, and that test's page says nothing.
+    const products = tests.products.map((product, at) =>
+      at === 5
+        ? {
+            ...product,
+            body_html: "<p>Your results are reviewed by a doctor.</p>",
+          }
+        : product,
+    );
+    const pages = {
+      ...tests.pages(REVIEWED),
+      t05: mainOf("Measures two markers."),
+      t06: mainOf("Measures two markers."),
+    };
+    const round = async () => {
+      let written = 0;
+      // Two runs read all 30 pages, a third reads the feed alone.
+      for (let at = 0; at < 3; at++) {
+        const result = await run("medichecks", products, rows, {
+          page: 1,
+          pages,
+          runs,
+        });
+        assertEquals(result.log["status"], "success");
+        result.log["id"] = `run-${runs.length}`;
+        written += Number(result.log["tests_updated"]);
+      }
+      for (const row of runs)
+        row["started_at"] = new Date(
+          Date.parse(String(row["started_at"])) - 86_400_000,
+        ).toISOString();
+      return written;
+    };
+    const answers = () => rows.map((row) => row["gp_review_included"] ?? null);
+    await round();
+    const settled = answers();
+    assertEquals(settled.filter((answer) => answer === true).length, 29);
+    assertEquals([settled[5], settled[6]], [true, null]);
+    assertEquals(await round(), 0);
+    assertEquals(answers(), settled);
+  },
+);
+
+Deno.test(
+  "Medichecks: a number in the feed that is not the length of our list is said, not only stored",
+  async () => {
+    // Advanced Vitamins on 31/12/2026: 12 names, and the feed's tag says 13.
+    const names = Array.from({ length: 12 }, (_, i) => `Vitamin ${i}`);
+    const result = await run(
+      "medichecks",
+      [medichecks("vitamins", [CLINIC, BLOOD, "info_biomarkers_13"])],
+      [
+        stored("vitamins", "medichecks", {
+          biomarkers_list: names,
+          biomarker_count: 12,
+        }),
+      ],
+      { page: 1 },
+    );
+    const row = result.row("vitamins");
+    assertEquals([row["biomarker_count"], row["biomarkers_list"]], [13, names]);
+    assertEquals(
+      (result.metadata["review_items"] as FakeRow[]).map((item) => [
+        item["kind"],
+        item["message"],
+      ]),
+      [["biomarkers", "Our list has 12 biomarkers, the provider states 13."]],
+    );
   },
 );

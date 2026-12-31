@@ -18,6 +18,7 @@ import { descriptionFromHtml } from "./description.ts";
 import { htmlToText } from "./html.ts";
 import { notATestTitle, sectionKey } from "./listing-rules.ts";
 import type { ShopSection } from "./listing-row.ts";
+import { medichecksPageReview } from "./medichecks-page.ts";
 import { clinilabsPageTime, londonHealthPageTime } from "./page-result-time.ts";
 import { parseLondonHealthMarkers } from "./london-health-markers.ts";
 import {
@@ -79,7 +80,7 @@ export interface StoreTest {
   measures: MeasurementType;
   /** The number of foods it states, which is no number of biomarkers. */
   foodCount?: number | null;
-  /** What the page says about a clinician reviewing the results. */
+  /** What the source says about a clinician reviewing the results. */
   reviewed: boolean | null;
   /** The shop sections the provider files the test under. */
   sections: ShopSection[];
@@ -106,6 +107,12 @@ export interface StoreRules {
    * this it is read for every product, and its time beats the feed's.
    */
   pageOnlyWhenFeedSilent?: true;
+  /**
+   * What a product's own page says about a doctor reviewing the results, for a
+   * shop whose feed leaves it out: undefined when the page is not in a shape we
+   * know. The page's answer beats the feed's, and stays until it is read again.
+   */
+  pageReview?(html: string): boolean | null | undefined;
   /** What the product is when it is not a test we list, or null. */
   notATest(product: StoreProduct): string | null;
   /** `storedCount` is the biomarker count we hold, when we hold one. */
@@ -376,6 +383,7 @@ function medichecksRoutes(tags: readonly string[]): CollectionRoutes {
 const medichecks: StoreRules = {
   domain: MEDICHECKS,
   pageInFeed: false,
+  pageReview: medichecksPageReview,
   notATest(product) {
     const type = (product.product_type ?? "").trim();
     return type.toLowerCase() === "tests"

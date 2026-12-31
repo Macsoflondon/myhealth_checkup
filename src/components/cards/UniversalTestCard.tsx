@@ -131,7 +131,10 @@ const summaryFor = (test: UniversalTestData, providerName?: string) =>
     providerName: providerName ?? null,
     measurementCount: test.biomarker_count ?? null,
     measurementType: test.measurement_type ?? null,
-    measurementLabel: test.count_label ?? null,
+    // The words beside it on the card, so a panel is no "1 biomarker" here.
+    measurementLabel: test.biomarker_count
+      ? measuredLabel(test)
+      : (test.count_label ?? null),
     sampleType:
       describeCardSample(test).token === "capillary"
         ? describeCardSample(test).label
@@ -171,7 +174,7 @@ function collectionLabel(t: UniversalTestData): string {
   if (t.home_kit_available && t.clinic_visit_available) return "Home or clinic";
   if (t.home_kit_available) return "At-home kit";
   if (t.clinic_visit_available) return "Clinic visit";
-  return "Not stated";
+  return "Collection not stated";
 }
 
 /** Full collection detail for the detail modal — never guesses. */
@@ -197,7 +200,7 @@ function collectionDetail(t: UniversalTestData): string {
         : t.clinic_visit_available
           ? "in-clinic appointment"
           : null;
-  if (sample && setting) return `${sample} — ${setting}`;
+  if (sample && setting) return `${sample}, ${setting}`;
   if (sample) return sample;
   if (setting) return setting.charAt(0).toUpperCase() + setting.slice(1);
   return "Collection method not stated by this provider";
@@ -245,7 +248,7 @@ export const UniversalTestDetailModal: React.FC<{
   const inCompare = compareItems.some((c) => c.id === baseTestId(test.id));
   const compareFull = !inCompare && compareItems.length >= MAX_COMPARE_IDS;
   const handleCompareToggle = () => compareStore.toggle(toCompareData(test));
-  const noun = measurementNoun(test.measurement_type, test.category);
+  const noun = measurementNoun(test.measurement_type);
   const headline = priceHeadline(test);
   const others = otherRoutes(test);
   const hasAccreditation = useHasAccreditation(test.provider_id);
@@ -407,7 +410,7 @@ export const UniversalTestDetailModal: React.FC<{
                 }}
               >
                 {measuredLabel(test) ??
-                  `${noun.plural.charAt(0).toUpperCase()}${noun.plural.slice(1)} not published`}
+                  `${noun.plural.charAt(0).toUpperCase()}${noun.plural.slice(1)} not stated`}
               </div>
               <div style={{ color: "rgba(255,255,255,0.5)", fontSize: 12 }}>
                 {test.count_label ||
@@ -495,6 +498,7 @@ export const UniversalTestDetailModal: React.FC<{
         <BiomarkerChipList
           biomarkers={biomarkers}
           publishedCount={test.biomarker_count}
+          countLabel={test.count_label}
           noun={noun.plural}
         />
 
@@ -615,11 +619,11 @@ export const UniversalTestDetailModal: React.FC<{
               target="_blank"
               rel="noopener noreferrer sponsored"
               aria-label={`Book ${test.test_name} on the provider's website (opens in a new tab)`}
-              data-affiliate-test-id={test.id}
+              data-affiliate-test-id={baseTestId(test.id)}
               onClick={() => {
                 void trackFunnelEvent("provider_click", {
                   provider_id: test.provider_id,
-                  test_id: test.id,
+                  test_id: baseTestId(test.id),
                 });
               }}
               className="flex items-center justify-center gap-2 rounded-full"
@@ -644,7 +648,7 @@ export const UniversalTestDetailModal: React.FC<{
             </a>
           ) : (
             <a
-              href={`/contact?test=${encodeURIComponent(test.id)}`}
+              href={`/contact?test=${encodeURIComponent(baseTestId(test.id))}`}
               aria-label={`Enquire about ${test.test_name}`}
               className="flex items-center justify-center gap-2 rounded-full"
               style={{
@@ -730,6 +734,7 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
     CATEGORY_TINT,
   );
   const CategoryIcon = categoryMeta.Icon;
+  const noun = measurementNoun(test.measurement_type);
   const summary = summaryFor(test, meta.displayName);
   const shownPrice = priceHeadline(test);
   const others = otherRoutes(test);
@@ -769,15 +774,20 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
     e.stopPropagation();
     void trackFunnelEvent("provider_click", {
       provider_id: test.provider_id,
-      test_id: test.id,
+      test_id: baseTestId(test.id),
     });
     // url_verified is explicitly false only after a failed scraper_alerts URL health check —
     // undefined/null (not selected by this caller's query, or never checked) still opens the URL
     // as before, so this only ever tightens behaviour where the data is actually known-bad.
     if (canBookDirect(test.url, test.url_verified)) {
-      openAffiliateUrl(test.url, { placement: "card", testId: test.id });
+      openAffiliateUrl(test.url, {
+        placement: "card",
+        // The listing id of a split card, "<id>::home_kit", names no test: the
+        // click endpoint refuses it and the click is lost.
+        testId: baseTestId(test.id),
+      });
     } else {
-      window.location.href = `/contact?test=${encodeURIComponent(test.id)}`;
+      window.location.href = `/contact?test=${encodeURIComponent(baseTestId(test.id))}`;
     }
   };
 
@@ -1230,11 +1240,13 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
             >
               <span className="inline-flex min-w-0 max-w-full items-center gap-1 break-words [&_svg]:shrink-0">
                 <FlaskConical size={12} color={UTC_TURQUOISE} />
-                {measuredLabel(test) ?? "Not stated"}
+                {measuredLabel(test) ??
+                  `${noun.plural.charAt(0).toUpperCase()}${noun.plural.slice(1)} not stated`}
               </span>
               <span className="inline-flex min-w-0 max-w-full items-center gap-1 break-words [&_svg]:shrink-0">
                 <Clock size={12} color={UTC_TURQUOISE} />
-                {displayTurnaround(test.turnaround_days_text) ?? "\u2014"}
+                {displayTurnaround(test.turnaround_days_text) ??
+                  "Result time not stated"}
               </span>
               <span className="inline-flex min-w-0 max-w-full items-center gap-1 break-words [&_svg]:shrink-0">
                 <Home size={12} color={UTC_TURQUOISE} />

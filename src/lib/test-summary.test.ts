@@ -28,7 +28,7 @@ describe("buildTestSummary", () => {
         measurementCount: 1,
         measurementType: "cancers",
       }),
-    ).toContain("1 cancer signal");
+    ).toContain("1 cancer type");
   });
 
   it("returns an empty string when there is nothing substantive to say", () => {

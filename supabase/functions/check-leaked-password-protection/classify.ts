@@ -34,13 +34,6 @@ function weakPasswordReasons(error: Record<string, unknown>): string[] {
     : [];
 }
 
-function messageOf(error: unknown): string {
-  if (isRecord(error) && typeof error["message"] === "string") {
-    return error["message"];
-  }
-  return typeof error === "string" ? error : "unrecognised error";
-}
-
 export function classifyProbe(outcome: ProbeOutcome): ProbeClassification {
   const { error, userId } = outcome;
 
@@ -63,7 +56,8 @@ export function classifyProbe(outcome: ProbeOutcome): ProbeClassification {
     }
     return {
       status: "unknown",
-      detail: `Probe inconclusive: ${messageOf(error)}`,
+      detail:
+        "Probe inconclusive: the sign-in service refused the test account for another reason, so the leaked-password check could not be observed.",
     };
   }
 

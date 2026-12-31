@@ -9,7 +9,10 @@ vi.mock("@/lib/router-compat", () => ({
 }));
 
 import { EnhancedComparisonTable } from "@/components/compare/EnhancedComparisonTable";
-import { comparisonAwards } from "@/hooks/useEnhancedComparison";
+import {
+  comparisonAwards,
+  transformRawTestToEnhanced,
+} from "@/hooks/useEnhancedComparison";
 import {
   toShownAccreditations,
   type AccreditationRow,
@@ -123,7 +126,7 @@ describe("a sold-out test in the side-by-side comparison", () => {
     table([], ["a"]);
     expect(screen.getAllByTestId("sold-out-notice")).toHaveLength(1);
     expect(
-      screen.getAllByRole("button", { name: "Book this test" }),
+      screen.getAllByRole("button", { name: /^Book this test/ }),
     ).toHaveLength(1);
   });
 });
@@ -209,5 +212,60 @@ describe("which test wins cheapest, fastest and widest", () => {
       fastestResults: null,
       mostComprehensive: null,
     });
+  });
+});
+
+describe("how the sample is given in the side-by-side comparison", () => {
+  const listed = (over: Parameters<typeof transformRawTestToEnhanced>[0]) =>
+    transformRawTestToEnhanced(over);
+  const clinic = {
+    route: "clinic",
+    label: "Clinic blood draw",
+    cost: "added",
+    fee: 35,
+    total: 95,
+  } as const;
+
+  it("names the routes, whatever words the row holds", () => {
+    // Stored words on 31/12/2026. None is a code, so the cell showed a tick
+    // and no words. "self_arranged" and "clinic" read as "included".
+    const { container } = table(
+      [],
+      [],
+      [
+        listed({
+          id: "a",
+          test_name: "One",
+          provider_id: "clinilabs",
+          price: 60,
+          collection_method: "In-clinic appointment — venous blood draw",
+          collection_routes: [clinic],
+        }),
+        listed({
+          id: "b",
+          test_name: "Two",
+          provider_id: "lola-health",
+          price: null,
+          collection_method: null,
+          collection_routes: null,
+        }),
+      ],
+    );
+    const cells = [...container.querySelectorAll(".grid")]
+      .find((row) => row.textContent?.startsWith("Collection method"))!
+      .querySelectorAll(":scope > div");
+    expect(cells[1]!.textContent).toBe("Clinic blood draw");
+    expect(cells[2]!.textContent).toContain("Not stated");
+    expect(container.textContent).not.toMatch(/appointment included/i);
+  });
+
+  it("names every control by its test", () => {
+    table([]);
+    expect(
+      screen
+        .getAllByRole("button")
+        .every((b) => b.textContent || b.getAttribute("aria-label")),
+    ).toBe(true);
+    expect(screen.getAllByRole("button", { name: /^Remove / })).toHaveLength(2);
   });
 });

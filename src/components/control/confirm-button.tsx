@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
+import { cn } from "@/lib/utils";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -22,7 +23,11 @@ interface ConfirmButtonProps extends Omit<ButtonProps, "onClick" | "title"> {
   /** What will change, in one or two sentences or a short list. */
   description: ReactNode;
   confirmLabel: string;
-  /** The action is running: the button is off and shows a spinner. */
+  /**
+   * The action is running: the button does nothing and shows a spinner. It is
+   * not `disabled`, because a disabled button cannot hold the keyboard focus
+   * that comes back to it when the dialog closes.
+   */
   pending?: boolean;
   icon?: ReactNode;
   destructive?: boolean;
@@ -42,7 +47,7 @@ export function ConfirmButton({
   icon,
   destructive = false,
   onConfirm,
-  disabled,
+  className,
   children,
   ...button
 }: ConfirmButtonProps) {
@@ -55,8 +60,10 @@ export function ConfirmButton({
       <Button
         type="button"
         {...button}
-        disabled={disabled || pending}
+        aria-disabled={pending || undefined}
+        className={cn(className, pending && "pointer-events-none opacity-50")}
         onClick={() => {
+          if (pending) return;
           confirmed.current = false;
           setOpen(true);
         }}

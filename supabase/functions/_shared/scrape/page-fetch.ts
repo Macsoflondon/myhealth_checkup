@@ -32,6 +32,7 @@ export function pageReader(
         signal: AbortSignal.timeout(options.timeoutMs ?? TIMEOUT_MS),
       });
       if (!response.ok) {
+        console.warn(`[page] HTTP ${response.status}: ${url}`);
         await response.body?.cancel();
         return {
           status: response.status,

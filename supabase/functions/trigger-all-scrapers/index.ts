@@ -84,7 +84,7 @@ Deno.serve(async (req) => {
           return { id: s.id, status: res.status, ok: res.ok };
         } catch (e) {
           console.error(`[trigger-all-scrapers] ${s.id} failed:`, e);
-          return { id: s.id, status: 0, ok: false, error: String(e) };
+          return { id: s.id, status: 0, ok: false, error: "it gave no answer" };
         }
       }),
     );

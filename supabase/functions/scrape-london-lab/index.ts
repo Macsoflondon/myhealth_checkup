@@ -1,5 +1,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";
-import { internalErrorResponse } from "../_shared/errors.ts";
+import {
+  GENERIC_ERROR_MESSAGE,
+  internalErrorResponse,
+} from "../_shared/errors.ts";
 import { htmlToText } from "../_shared/scrape/html.ts";
 import { legacyGate } from "../_shared/legacy-gate.ts";
 import { limitedText } from "../_shared/limited-body.ts";
@@ -713,7 +716,7 @@ Deno.serve(async (req) => {
       .from("scraping_jobs")
       .update({
         status: "failed",
-        error_message: error instanceof Error ? error.message : String(error),
+        error_message: GENERIC_ERROR_MESSAGE,
       })
       .eq("provider_id", "london-medical-laboratory");
 
