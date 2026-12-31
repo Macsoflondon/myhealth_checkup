@@ -476,7 +476,7 @@ select t.ok((select count(*) = 3 and bool_and(headers ->> 'Authorization' = 'Bea
 select t.ok((select bool_and(t.error_of(format('select public.call_edge_with_service_role(%L)', u))
     = 'Refusing to send the service role key to a URL that is not a function of this project')
   from unnest(array[
-    'https://another-project.supabase.co/functions/v1/soc-cluster',
+    'https://abcdefghijklmnopqrst.supabase.co/functions/v1/soc-cluster',
     'https://clvuioagsgfadynuvodj.supabase.co.example.test/functions/v1/soc-cluster',
     'https://clvuioagsgfadynuvodj.supabase.co@example.test/functions/v1/soc-cluster',
     'https://example.test/?next=https://clvuioagsgfadynuvodj.supabase.co/functions/v1/soc-cluster',

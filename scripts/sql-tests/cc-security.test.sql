@@ -58,7 +58,7 @@ insert into public.user_roles (user_id, role) values (:'admin', 'admin');
 select t.as_owner();
 -- The check comes before the key is read: with no key in Vault yet, a wrong
 -- URL is refused for its address, not for the missing key.
-select t.ok(t.error_of(format('select public.call_edge_with_automations(%L)', 'https://another-project.supabase.co/functions/v1/blog-aggregate'))
+select t.ok(t.error_of(format('select public.call_edge_with_automations(%L)', 'https://abcdefghijklmnopqrst.supabase.co/functions/v1/blog-aggregate'))
   = :'refusal', 'a wrong URL is refused before the key is read');
 select t.ok(t.error_of(format('select public.call_edge_with_automations(%L)', :'fn' || 'blog-aggregate'))
   = 'Missing Vault secret: automations_apikey', 'a right URL with no key in Vault still says the key is missing');
@@ -91,7 +91,7 @@ select t.ok(public.call_edge_with_automations(:'fn' || 'blog-aggregate?source=ma
   'a function of this project is reached by either of its addresses');
 select t.ok((select bool_and(t.error_of(format('select public.call_edge_with_automations(%L)', u)) = :'refusal')
   from unnest(array[
-    'https://another-project.supabase.co/functions/v1/blog-aggregate',
+    'https://abcdefghijklmnopqrst.supabase.co/functions/v1/blog-aggregate',
     'https://another-project.functions.supabase.co/blog-aggregate',
     'https://clvuioagsgfadynuvodj.supabase.co.example.test/functions/v1/blog-aggregate',
     'https://clvuioagsgfadynuvodj.supabase.co@example.test/functions/v1/blog-aggregate',

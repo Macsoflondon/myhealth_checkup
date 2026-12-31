@@ -109,6 +109,14 @@ sql -c "select public.system_health_check()" -c "select public.system_health_che
 echo "ok: the health check runs on the full schema, and calls nobody without the service key"
 jobs ""
 
+# run-security-records.sh has stand-ins and leaves out every check that needs the
+# real schema (:real_schema). Here they run. The file rolls everything back.
+if ! PGOPTIONS="-c client_min_messages=notice" psql -qAtX -v ON_ERROR_STOP=1 -f "${HERE}/security-records.test.sql" >"${TMP}/out" 2>&1; then
+  echo "FAIL: the security records on the full schema"; grep -E "FAIL|ERROR" "${TMP}/out"; exit 1
+fi
+grep -q "Crux Control's figures still open" "${TMP}/out" || { echo "FAIL: the checks for the real schema did not run"; exit 1; }
+echo "ok: the security records hold on the full schema ($(grep -c 'NOTICE:  ok' "${TMP}/out") checks)"
+
 echo "4. Live: the adapted policy block changes nothing, and the feeds still run"
 sql -c "delete from vault.secrets where name = 'biomarker_lock_key'"
 sql --single-transaction -f "${TMP}/fixed/${STOP}"_*.sql
