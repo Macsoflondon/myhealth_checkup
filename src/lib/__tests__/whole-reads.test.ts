@@ -46,7 +46,7 @@ vi.mock("@/services/sold-out-tests", () => ({
 }));
 
 import { readJunkScrapeLabels } from "@/lib/admin/control-data.server";
-import { educationalCatalogueQuery } from "@/services/educational-test-catalogue";
+import { educationalPanelQuery } from "@/services/educational-test-catalogue";
 
 type AnyQueryFn = () => Promise<unknown[]>;
 const reads: [string, string, () => Promise<unknown[]>][] = [
@@ -55,7 +55,9 @@ const reads: [string, string, () => Promise<unknown[]>][] = [
     "the guides' catalogue",
     "unified_provider_tests",
     async () => {
-      await (educationalCatalogueQuery.queryFn as unknown as AnyQueryFn)();
+      await (
+        educationalPanelQuery("lipid-profile").queryFn as unknown as AnyQueryFn
+      )();
       return table.priced;
     },
   ],

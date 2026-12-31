@@ -3,6 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { HelmetProvider } from "react-helmet-async";
 import type { ReactNode } from "react";
+import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { queryStub } from "@/test/query-stub";
 
@@ -33,7 +34,7 @@ import {
 } from "@/lib/provider-accreditation";
 import {
   providerListingFactsQuery,
-  type ProviderListingFacts,
+  type ProviderListing,
 } from "@/services/provider-listing-facts";
 import { seededQueryClient } from "@/test/test-providers";
 
@@ -56,7 +57,7 @@ const row = (over: Partial<AccreditationRow>): AccreditationRow => ({
 const page = (
   providerId: string,
   rows: Partial<AccreditationRow>[] = [],
-  facts?: ProviderListingFacts,
+  facts?: Partial<ProviderListing>,
 ) => {
   route.providerId = providerId;
   const queryClient = seededQueryClient({
@@ -152,6 +153,32 @@ describe("a provider's page", () => {
     expect(facts).toHaveTextContent("Home kit: 28 of 28 tests");
     // The typed line said "Clinics across London". No listed test has one.
     expect(facts.textContent).not.toMatch(/clinic/i);
+  });
+
+  it("links to every listed test in the server's HTML, where no script has run", () => {
+    route.providerId = "clinilabs";
+    const queryClient = seededQueryClient();
+    queryClient.setQueryData(providerListingFactsQuery("clinilabs").queryKey, {
+      tests: 1,
+      addOns: 1,
+      homeKit: 0,
+      clinicVisit: 0,
+      nurseVisit: 0,
+      names: [
+        { id: "t1", name: "Iron" },
+        { id: "t2", name: "Extra ferritin" },
+      ],
+    });
+    const html = renderToString(
+      <HelmetProvider>
+        <QueryClientProvider client={queryClient}>
+          <ProviderProfilePage />
+        </QueryClientProvider>
+      </HelmetProvider>,
+    );
+    const list = /<noscript>(.*?)<\/noscript>/s.exec(html)?.[1] ?? "";
+    expect(list).toContain('href="/provider/clinilabs/tests/t1">Iron<');
+    expect(list).toContain('href="/provider/clinilabs/tests/t2"');
   });
 
   it("prints no range or sample line when the listing could not be read", () => {

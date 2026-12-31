@@ -5,10 +5,12 @@ import GeneralHealthTestPage from "@/pages/GeneralHealthTestPage";
 export const Route = createFileRoute("/test/general-health")({
   // The catalogue service loads with this route, not in every page's entry script.
   loader: async ({ context }) => {
-    const { educationalCatalogueQuery } =
+    const { educationalPanelQuery } =
       await import("@/services/educational-test-catalogue");
     // Nothing is returned: the query cache already carries the rows in the HTML.
-    await context.queryClient.ensureQueryData(educationalCatalogueQuery);
+    await context.queryClient.ensureQueryData(
+      educationalPanelQuery("general-health"),
+    );
   },
   head: () =>
     buildRouteHead({

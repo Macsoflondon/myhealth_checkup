@@ -14,6 +14,7 @@ import {
 import { getBranding } from "@/data/providerBranding";
 import QuizCTABanner from "@/components/sections/QuizCTABanner";
 import { ProviderRatingBadge } from "@/components/providers/ProviderRatingBadge";
+import { TestLinksWithoutScript } from "@/components/common/TestLinksWithoutScript";
 import { ProviderTestsGrid } from "@/components/providers/ProviderTestsGrid";
 import { getProviderDetails, normalizeProviderId } from "@/constants/providers";
 import { getProviderContact } from "@/constants/providerContacts";
@@ -249,6 +250,14 @@ const ProviderProfilePage = () => {
           <ProviderTestsGrid
             providerSlug={provider.id}
             providerDisplayName={provider.name}
+          />
+          {/* The grid is read in the browser. */}
+          <TestLinksWithoutScript
+            title={`Tests from ${provider.name}`}
+            tests={(listingFacts?.names ?? []).map((test) => ({
+              ...test,
+              providerId: provider.id,
+            }))}
           />
         </div>
       </main>

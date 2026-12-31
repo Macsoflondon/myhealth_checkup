@@ -40,13 +40,13 @@ vi.mock("@/services/sold-out-tests", () => ({
 
 import { clinicalReviewFact } from "@/lib/clinical-review";
 import {
-  educationalCatalogueQuery,
+  educationalPanelQuery,
   type PricedCatalogueRow,
 } from "./educational-test-catalogue";
 
 const read = () =>
   (
-    educationalCatalogueQuery.queryFn as unknown as () => Promise<
+    educationalPanelQuery("lipid-profile").queryFn as unknown as () => Promise<
       PricedCatalogueRow[]
     >
   )();
@@ -81,4 +81,14 @@ it("asks for the reviews of 450 tests in three requests, and for none in none", 
   state.size = 0;
   expect(await read()).toEqual([]);
   expect(asked()).toHaveLength(0);
+});
+
+it("reads a page's own tests only, not those of the other guide pages", async () => {
+  const rows = await (
+    educationalPanelQuery("iron-profile").queryFn as unknown as () => Promise<
+      PricedCatalogueRow[]
+    >
+  )();
+  // Every row of the stub is a cholesterol test.
+  expect(rows).toEqual([]);
 });

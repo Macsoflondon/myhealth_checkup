@@ -1,6 +1,6 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import {
-  educationalCatalogueQuery,
+  educationalPanelQuery,
   selectEducationalProviders,
 } from "@/services/educational-test-catalogue";
 import Header from "@/components/layout/Header";
@@ -17,7 +17,9 @@ interface TestPageTemplateProps {
 }
 
 const TestPageTemplate = ({ data }: TestPageTemplateProps) => {
-  const { data: catalogue } = useSuspenseQuery(educationalCatalogueQuery);
+  const { data: catalogue } = useSuspenseQuery(
+    educationalPanelQuery(data.panel),
+  );
   const providersWithDetails = selectEducationalProviders(
     catalogue,
     data.panel,

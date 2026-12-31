@@ -8,6 +8,7 @@ import {
   EducationalProviderPrice,
 } from "./educational-provider-details";
 import type { EducationalProvider } from "@/services/educational-test-catalogue";
+import { getTestDetailUrl } from "@/utils/providerRoutes";
 import { externalLinkProps } from "@/utils/urlTracking";
 
 /** The full list stands beside this one, under "Price comparison". */
@@ -40,7 +41,12 @@ export function ProviderComparisonSidebar({
               {provider.name}
             </h4>
             <p className="text-sm text-on-dark-muted break-words">
-              {provider.testName}
+              <Link
+                to={getTestDetailUrl(provider.providerId, provider.id)}
+                className="underline underline-offset-2 hover:text-on-dark"
+              >
+                {provider.testName}
+              </Link>
             </p>
             <EducationalProviderPrice provider={provider} />
             <EducationalProviderDetails provider={provider} />
@@ -51,6 +57,10 @@ export function ProviderComparisonSidebar({
             >
               <a href={provider.bookingUrl} {...externalLinkProps}>
                 Book
+                <span className="sr-only">
+                  {" "}
+                  {provider.testName} with {provider.name} (opens in a new tab)
+                </span>
                 <ExternalLink className="ml-2 h-4 w-4" />
               </a>
             </Button>
