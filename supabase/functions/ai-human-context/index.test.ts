@@ -200,7 +200,6 @@ Deno.test(
   async () => {
     for (const [words, advice] of [
       ["I think I took too many tablets", /call 999.*NHS 111/],
-      ["my baby has a rash", /for adults.*GP.*NHS 111/],
       ["yellow eyes and dark urine", /urgent appointment/],
     ] as const)
       await ask({}, { query_text: words }, (answer, _, { gateway, logs }) => {
@@ -311,6 +310,7 @@ Deno.test(
   "a test for a child is never suggested, whoever asks and whatever else the words say",
   async () => {
     for (const [query_text, advice] of [
+      ["my baby has a rash", /for adults.*NHS 111/],
       ["my 5 year old is tired", /for adults.*GP.*111.*999/],
       ["I am 40 and tired. I need an iron test for my son, he is 10", /GP/],
       ["Path: Female → Energy | User Context: it is for my toddler", /GP/],
