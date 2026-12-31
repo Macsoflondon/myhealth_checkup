@@ -1,6 +1,7 @@
 import { COMPLAINT_TIMES } from "../../../../supabase/functions/_shared/complaint-times";
 import { useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { RefreshCw, Trash2 } from "lucide-react";
 import {
   COMPLAINTS_LISTED,
@@ -55,7 +56,12 @@ function EraseComplaint({ complaint }: { complaint: Complaint }) {
   const erase = useMutation({
     mutationFn: () => eraseComplaint(complaint.id, reason.trim()),
     // The list and its totals are counted again, and so is the change log.
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["control"] }),
+    onSuccess: () => {
+      toast.success("Complaint erased", {
+        description: "The change log keeps your reason.",
+      });
+      return queryClient.invalidateQueries({ queryKey: ["control"] });
+    },
   });
   return (
     <details className="mt-3 border-t pt-2">
