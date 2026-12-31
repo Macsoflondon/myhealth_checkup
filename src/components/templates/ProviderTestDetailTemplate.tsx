@@ -640,7 +640,7 @@ export default function ProviderTestDetailTemplate({
       const { data: siblingTests } = await supabase
         .from("provider_tests")
         .select(
-          "id, provider_id, is_addon, turnaround_days_text, turnaround_raw, biomarkers_list, biomarker_count, url, url_verified",
+          "id, provider_id, test_name, is_addon, turnaround_days_text, turnaround_raw, biomarkers_list, biomarker_count, url, url_verified",
         )
         .in("id", siblingIds)
         .eq("is_active", true);
