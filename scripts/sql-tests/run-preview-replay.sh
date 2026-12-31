@@ -128,10 +128,16 @@ grep -q "Crux Control's figures still open" "${TMP}/out" || { echo "FAIL: the ch
 echo "ok: the security records hold on the full schema ($(grep -c 'NOTICE:  ok' "${TMP}/out") checks)"
 
 # The code guards trust src/integrations/supabase/types.ts, written by hand for a
-# change that is not live yet. Here the change is in the database.
+# change that is not live yet. Here the change is in the database. The one known
+# difference: six backup tables of 27/11/2026 that production dropped outside a
+# migration. The biomarker lock refuses to drop them in a copy without its key.
 SUPABASE_DB_URL="postgresql:///postgres?host=${PGHOST}&port=${PGPORT}&user=postgres" \
-  node scripts/check-types-match-live.mjs || { echo "FAIL: the types and the migrations differ"; exit 1; }
-echo "ok: the generated types match what the migrations build"
+  node scripts/check-types-match-live.mjs >"${TMP}/out" 2>&1 || true
+expected="$(for t in biomarker_category_map biomarker_hub clinical_loinc_mappings clinical_snomed_mappings \
+  known_scrape_junk_labels provider_test_biomarkers; do echo "  ${t}_backup_20261127: in the database, not in the types"; done)"
+[ "$(tail -n +2 "${TMP}/out")" = "${expected}" ] \
+  || { echo "FAIL: the types and the migrations differ"; cat "${TMP}/out"; exit 1; }
+echo "ok: the generated types match what the migrations build, six known backup tables aside"
 
 echo "4. Live: the adapted policy block changes nothing, and the feeds still run"
 sql -c "delete from vault.secrets where name = 'biomarker_lock_key'"
