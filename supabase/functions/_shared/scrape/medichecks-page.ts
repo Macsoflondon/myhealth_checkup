@@ -35,7 +35,7 @@ const STATED: readonly RegExp[] = [
     String.raw`\binclud(?:es?|ing)\s+(?:(?:an?|our|your|the|free)\s+){0,2}${OF_DOCTOR}\s+${REVIEW}\b`,
     "i",
   ),
-  // "Your results are reviewed by a doctor", "every result is reviewed by one of our GPs".
+  // "Your results are reviewed by a doctor", "each report is reviewed by one of our GPs".
   new RegExp(
     String.raw`\b(?:results?|reports?)\b[^.!?]{0,60}\breviewed\s+by\s+${WHO}`,
     "i",
