@@ -126,21 +126,146 @@ describe("Crux Control reads", () => {
     expect(ignoredErrors(readFileSync(file, "utf8"))).toEqual([]);
   });
 
-  it("puts a failed read in an admin's words, never the database's raw text", () => {
-    // toReadError() names an expired sign-in, a refused read and an update
-    // that is still being applied. Only a write keeps the database's own
-    // sentence, which says why it was refused: these are the writes.
-    const WRITES: Record<string, number> = {
-      "src/api/supabase/affiliate.api.ts": 1, // importAffiliateConversions
-      "src/api/supabase/os.api.ts": 2, // savePluginSettings, setPluginSecret
-    };
-    const raw = /new Error\(\s*\w*[eE]rror\.message\s*\)/g;
-    const found = FILES.filter((file) => file.startsWith("src/api/supabase/"))
-      .map((file) => [
-        file,
-        (readFileSync(file, "utf8").match(raw) ?? []).length,
-      ])
-      .filter(([file, count]) => count !== (WRITES[file as string] ?? 0));
-    expect(found).toEqual([]);
+  it("puts a failure in an admin's words, never the database's raw text", () => {
+    const raw = /new Error\(\s*\w*[eE]rror\.message\s*\)/;
+    expect(
+      FILES.filter((file) => file.startsWith("src/api/supabase/")).filter(
+        (file) => raw.test(readFileSync(file, "utf8")),
+      ),
+    ).toEqual([]);
+  });
+});
+
+/**
+ * A refused change must not tell an admin that a read was refused, nor the
+ * other way round: they would look for the fault in the wrong place. Each
+ * database function is named here as one or the other.
+ */
+const WRITING_FUNCTIONS = [
+  "admin_acknowledge_alert",
+  "admin_erase_complaint",
+  "admin_request_price_sync",
+  "import_affiliate_conversions",
+  "os_set_plugin_secret",
+];
+const READING_FUNCTIONS = [
+  "admin_alert_recipient_addresses",
+  // Marks complaints as seen, but what the admin asked for is the list.
+  "admin_consumer_complaints",
+  "admin_cron_overview",
+  "admin_price_sync_status",
+  "admin_provider_accreditations",
+  "admin_soc_incident_counts",
+  "admin_test_mapper_counts",
+  "affiliate_performance",
+  "get_biomarker_validation_issues",
+  "mcp_web_vitals_summary",
+  "os_clicks_summary",
+  "os_plugin_last_runs",
+  "os_plugin_secret_status",
+  "os_revenue_summary",
+];
+/** A line of history that failed to be written goes to the console only. */
+const HISTORY_LINES = ["logEvent", "logFreeze", "logRefusedChange"];
+
+const functionName = (node: ts.Node): string => {
+  const parent = node.parent;
+  if (ts.isFunctionDeclaration(node)) return node.name?.text ?? "";
+  return parent && ts.isVariableDeclaration(parent)
+    ? parent.name.getText()
+    : "";
+};
+
+/** Calls whose failure is worded as the other kind, or is not worded at all. */
+function wronglyWorded(source: string): string[] {
+  const ast = ts.createSourceFile(
+    "file.tsx",
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TSX,
+  );
+  const found: string[] = [];
+  const visit = (node: ts.Node, around: ts.Node | null): void => {
+    const here =
+      ts.isFunctionDeclaration(node) ||
+      ts.isArrowFunction(node) ||
+      ts.isFunctionExpression(node)
+        ? node
+        : around;
+    if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      here
+    ) {
+      const method = node.expression.name.text;
+      const chain = node.expression.expression.getText();
+      const rpc =
+        method === "rpc" &&
+        node.arguments[0] &&
+        ts.isStringLiteral(node.arguments[0])
+          ? node.arguments[0].text
+          : null;
+      const change =
+        rpc !== null
+          ? WRITING_FUNCTIONS.includes(rpc)
+          : ["insert", "update", "upsert", "delete"].includes(method) &&
+            /\.from\(/.test(chain);
+      const read = rpc !== null && READING_FUNCTIONS.includes(rpc);
+      const body = here.getText();
+      const name = functionName(here);
+      if (rpc !== null && !change && !read) found.push(`${rpc} is not listed`);
+      if (
+        change &&
+        !HISTORY_LINES.includes(name) &&
+        (!/\btoWriteError\(/.test(body) || /\btoReadError\(/.test(body))
+      )
+        found.push(`${rpc ?? method} is a change`);
+      if (read && /\btoWriteError\(/.test(body)) found.push(`${rpc} is a read`);
+    }
+    ts.forEachChild(node, (child) => visit(child, here));
+  };
+  visit(ast, null);
+  return found;
+}
+
+describe("Crux Control changes", () => {
+  it("finds a change that reports itself as a read", () => {
+    expect(
+      wronglyWorded(`
+        async function a() {
+          const { error } = await supabase.from("x").update({ b: 1 }).eq("id", 1);
+          if (error) throw toReadError(error);
+        }
+        async function b() {
+          const { error } = await supabase.rpc("os_set_plugin_secret", {});
+          return { error };
+        }
+        const c = async () => {
+          const { error } = await supabase.from("x").insert({});
+          if (error) throw toWriteError(error);
+        };
+        async function d() {
+          const { data, error } = await supabase.rpc("os_clicks_summary");
+          if (error) throw toWriteError(error);
+        }
+        async function e() { await supabase.rpc("something_new"); }
+        function f() { set.delete("x"); }
+      `),
+    ).toEqual([
+      "update is a change",
+      "os_set_plugin_secret is a change",
+      "os_clicks_summary is a read",
+      "something_new is not listed",
+    ]);
+  });
+
+  // The server functions run without a screen: their caller words the answer.
+  it.each(
+    FILES.filter(
+      (file) => !/\.(server|functions)\.ts$|require-admin-mfa/.test(file),
+    ),
+  )("%s words each failure by what was asked", (file) => {
+    expect(wronglyWorded(readFileSync(file, "utf8"))).toEqual([]);
   });
 });

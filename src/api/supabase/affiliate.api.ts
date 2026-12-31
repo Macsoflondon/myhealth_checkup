@@ -1,5 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
-import { toReadError } from "@/lib/admin/read-error";
+import { toReadError, toWriteError } from "@/lib/admin/read-error";
 import type { ConversionRow } from "@/lib/affiliate/parse-conversions-csv";
 
 export type PerformanceBucket = {
@@ -54,6 +54,6 @@ export async function importAffiliateConversions(
   const { data, error } = await supabase.rpc("import_affiliate_conversions", {
     p_rows: rows,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw toWriteError(error);
   return data as unknown as ImportSummary;
 }

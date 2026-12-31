@@ -1,5 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
-import { toReadError } from "@/lib/admin/read-error";
+import { toReadError, toWriteError } from "@/lib/admin/read-error";
 
 // Manual runs of the live mhc-* price sync (migration 20261018130000). The
 // RPCs check admin + MFA themselves and queue the same requests pg_cron
@@ -56,6 +56,6 @@ export async function requestPriceSync(
   const { data, error } = await supabase.rpc("admin_request_price_sync", {
     ...(providerId ? { p_provider: providerId } : {}),
   });
-  if (error) throw toReadError(error);
+  if (error) throw toWriteError(error);
   return data as unknown as PriceSyncRequestResult;
 }

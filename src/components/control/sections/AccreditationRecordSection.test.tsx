@@ -294,7 +294,7 @@ describe("Accreditation record tab", () => {
     [
       "an admin without the two-step sign-in",
       { message: "Two-step sign-in required", code: "42501" },
-      "The database refused this request. Sign in again with your two-step code.",
+      "The database refused this read. Sign in again with your two-step code.",
     ],
     [
       "a database that does not have the record yet",

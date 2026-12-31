@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { errorText, NOT_AVAILABLE_YET, toReadError } from "./read-error";
+import {
+  actionErrorText,
+  errorText,
+  NOT_AVAILABLE_YET,
+  toReadError,
+  toWriteError,
+} from "./read-error";
 
 describe("toReadError", () => {
   it.each(["PGRST202", "PGRST205", "42883", "42P01", "42703"])(
@@ -44,5 +50,44 @@ describe("toReadError", () => {
     expect(toReadError({ message: "Unauthorized" }).message).toMatch(
       /two-step code/,
     );
+  });
+});
+
+describe("a refusal names what was refused", () => {
+  const refused = { message: "permission denied", code: "42501" };
+  it("a read", () => {
+    expect(toReadError(refused).message).toBe(
+      "The database refused this read. Sign in again with your two-step code.",
+    );
+  });
+  it("a change", () => {
+    expect(toWriteError(refused).message).toBe(
+      "The database refused this change. Sign in again with your two-step code.",
+    );
+    // Row security answers a refused change with no row, not with a refusal.
+    expect(
+      toWriteError({ message: "Cannot coerce", code: "PGRST116" }).message,
+    ).toMatch(/^Nothing changed\./);
+    expect(
+      toWriteError({ message: "duplicate key value", code: "23505" }).message,
+    ).toBe("This is saved already, so nothing changed.");
+    // A sentence the database function wrote for the admin is kept.
+    expect(
+      toWriteError({ message: "This alert no longer exists", code: "22023" })
+        .message,
+    ).toBe("This alert no longer exists");
+    expect(toWriteError({ message: "x", code: "PGRST202" }).message).toBe(
+      NOT_AVAILABLE_YET,
+    );
+  });
+  it("a call to one of our server functions", () => {
+    expect(actionErrorText(new Error("Unauthorized"))).toBe(
+      "The server refused it. Sign in again with your two-step code.",
+    );
+    expect(actionErrorText(new TypeError("Failed to fetch"))).toBe(
+      "The server could not be reached. Check your connection and try again.",
+    );
+    expect(actionErrorText(new Error("promote [500]: Busy."))).toBe("Busy.");
+    expect(actionErrorText(null)).toBe("No reason was given.");
   });
 });

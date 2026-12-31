@@ -1,7 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { Database, Json } from "@/integrations/supabase/types";
 import { edgeInvoke } from "@/lib/edgeInvoke";
-import { toReadError } from "@/lib/admin/read-error";
+import { toReadError, toWriteError } from "@/lib/admin/read-error";
 import type { ApiResponse } from "./base";
 
 type IncidentRow = Database["public"]["Tables"]["soc_incidents"]["Row"];
@@ -104,7 +104,7 @@ async function acknowledge(
     .select()
     .single();
   if (!error && data) await logEvent(incidentId, "acknowledged");
-  return { data: data ?? null, error };
+  return { data: data ?? null, error: error && toWriteError(error) };
 }
 
 async function assignToSelf(
@@ -120,7 +120,7 @@ async function assignToSelf(
     .single();
   if (!error && data)
     await logEvent(incidentId, "assigned", { assignee_id: actor });
-  return { data: data ?? null, error };
+  return { data: data ?? null, error: error && toWriteError(error) };
 }
 
 async function unassign(incidentId: string): Promise<ApiResponse<IncidentRow>> {
@@ -131,7 +131,7 @@ async function unassign(incidentId: string): Promise<ApiResponse<IncidentRow>> {
     .select()
     .single();
   if (!error && data) await logEvent(incidentId, "unassigned");
-  return { data: data ?? null, error };
+  return { data: data ?? null, error: error && toWriteError(error) };
 }
 
 async function resolve(
@@ -157,7 +157,7 @@ async function resolve(
     .select()
     .single();
   if (!error && data) await logEvent(incidentId, "resolved", { note: trimmed });
-  return { data: data ?? null, error };
+  return { data: data ?? null, error: error && toWriteError(error) };
 }
 
 async function reopen(
@@ -183,7 +183,7 @@ async function reopen(
     .single();
   if (!error && data)
     await logEvent(incidentId, "reopened", { reason: trimmed });
-  return { data: data ?? null, error };
+  return { data: data ?? null, error: error && toWriteError(error) };
 }
 
 async function addNote(
@@ -207,7 +207,7 @@ async function addNote(
     .select()
     .single();
 
-  return { data: data ?? null, error };
+  return { data: data ?? null, error: error && toWriteError(error) };
 }
 
 interface ClusterResult {

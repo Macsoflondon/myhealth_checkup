@@ -172,7 +172,7 @@ describe("Crawls tab", () => {
     await press("Link tests now");
     confirm("Link tests");
     expect(
-      await screen.findByText(/The database could not be reached/),
+      await screen.findByText(/The server could not be reached/),
     ).toBeInTheDocument();
     expect(screen.queryByText(/two-step code/)).toBeNull();
 

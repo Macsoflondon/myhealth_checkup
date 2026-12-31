@@ -1,6 +1,6 @@
 /** The audit trail behind System logs, Audit console and Change log. */
 import { supabase } from "@/integrations/supabase/client";
-import { toReadError } from "@/lib/admin/read-error";
+import { toReadError, toWriteError } from "@/lib/admin/read-error";
 
 /** What unified_audit_log joins together. */
 export const LOG_SOURCES = [
@@ -110,7 +110,7 @@ export async function logAuditExport(
     new_value: detail,
     success: true,
   });
-  if (error) throw toReadError(error);
+  if (error) throw toWriteError(error);
 }
 
 export interface ActivityRow {

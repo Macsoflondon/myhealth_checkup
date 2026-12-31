@@ -1,6 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
-import { toReadError } from "@/lib/admin/read-error";
+import { toReadError, toWriteError } from "@/lib/admin/read-error";
 import { edgeInvoke } from "@/lib/edgeInvoke";
 import type { OsRange } from "@/lib/os/range";
 import type {
@@ -76,7 +76,7 @@ export async function savePluginSettings(row: {
       { ...row, config: row.config as NonNullable<Json> },
       { onConflict: "plugin_id" },
     );
-  if (error) throw new Error(error.message);
+  if (error) throw toWriteError(error);
 }
 
 export async function fetchSyncLog(limit = 50): Promise<PluginSyncLogRow[]> {
@@ -115,7 +115,7 @@ export async function setPluginSecret(
     p_value: value,
   });
   // The database's own sentence says why a write was refused.
-  if (error) throw new Error(error.message);
+  if (error) throw toWriteError(error);
 }
 
 function invoke<T>(body: Record<string, unknown>): Promise<T> {

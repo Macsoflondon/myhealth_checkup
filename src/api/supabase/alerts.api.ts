@@ -1,7 +1,7 @@
 /** Alerts the price syncs, link check and clean-up jobs raise. */
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
-import { toReadError } from "@/lib/admin/read-error";
+import { toReadError, toWriteError } from "@/lib/admin/read-error";
 
 export type AlertRow = Pick<
   Database["public"]["Tables"]["scraper_alerts"]["Row"],
@@ -76,11 +76,5 @@ export async function setAlertAcknowledged(
     p_id: id,
     p_on: acknowledged,
   });
-  if (!error) return;
-  // The function refuses a session without the admin role or two-step sign-in.
-  if (error.code === "42501")
-    throw new Error(
-      "The database refused this change. Sign in again with your two-step code.",
-    );
-  throw toReadError(error);
+  if (error) throw toWriteError(error);
 }
