@@ -26,6 +26,8 @@ export interface AccountRecord {
   headers: Headers[];
   signals: (AbortSignal | null | undefined)[];
   limits: Record<string, unknown>[];
+  /** The query of every read, by table. */
+  reads: { table: string; query: URLSearchParams }[];
   /** Every write, as the table and the rows sent. */
   writes: { table: string; body: unknown }[];
   /** Rows of the call log, one for each call. Never the words of a request. */
@@ -56,6 +58,7 @@ export async function withFakeAccountSite(
     headers: [],
     signals: [],
     limits: [],
+    reads: [],
     writes: [],
     callLog: [],
   };
@@ -105,7 +108,10 @@ export async function withFakeAccountSite(
         table === "rate_limit_hit" ? (site.minute ?? true) : (site.daily ?? 1),
       );
     }
-    if (method === "GET") return Response.json(site.tables?.[table] ?? []);
+    if (method === "GET") {
+      record.reads.push({ table, query: url.searchParams });
+      return Response.json(site.tables?.[table] ?? []);
+    }
     if (table === "edge_function_logs")
       record.callLog.push(body as Record<string, unknown>);
     else record.writes.push({ table, body });

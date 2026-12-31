@@ -234,3 +234,39 @@ Deno.test(
     );
   },
 );
+
+Deno.test(
+  "a marker whose name holds brackets, a comma or a quote gets its own description",
+  async () => {
+    const name = 'Vitamin D3 (25-OH), "total" 5%';
+    await ask(
+      {
+        gateway: () => ({}),
+        tables: {
+          biomarkers_library: [
+            {
+              ...library[0],
+              biomarker_name: name,
+              description: "Made in skin.",
+            },
+          ],
+        },
+      },
+      { readings: [{ biomarkerName: name, value: 50, unit: "nmol/L" }] },
+      (answer, status, { reads }) => {
+        assert.equal(status, 200);
+        assert.match(
+          String(answer.biomarkerAnalysis[0].explanation),
+          /^Made in skin/,
+        );
+        // The whole name is the value, quoted, with its own signs escaped.
+        assert.equal(
+          reads
+            .find(({ table }) => table === "biomarkers_library")
+            ?.query.get("or"),
+          '(biomarker_name.ilike."Vitamin D3 (25-OH), \\"total\\" 5\\\\%")',
+        );
+      },
+    );
+  },
+);

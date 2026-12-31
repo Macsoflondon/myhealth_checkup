@@ -121,6 +121,17 @@ export interface MarkerInfo {
   normal_range_female: string | null;
 }
 
+/**
+ * The filter for the library entry with this name, in any case. LIKE's own
+ * signs are escaped and the value is quoted, so a name with brackets, a comma
+ * or a quote is found and stays a value. A third of the library's names hold
+ * such a sign.
+ */
+export const isNamed = (name: string): string => {
+  const literal = name.replace(/[\\%_]/g, "\\$&").replace(/[\\"]/g, "\\$&");
+  return `biomarker_name.ilike."${literal}"`;
+};
+
 export const ANALYSIS_SYSTEM = `You help people read a blood test report on YourHealth Checkup, a UK website that compares private health tests sold by other companies. The site is not a medical provider. Explain in plain words what each marker measures.
 
 The user message is JSON:
