@@ -1,9 +1,19 @@
-import { readdirSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   compareMigrationSets,
   formatParityReport,
   parseExclusionRegistry,
+  renamePlan,
 } from "../../../../scripts/lib/migration-parity-core.mjs";
 
 const base = ["20250714231842", "20260705225135", "20260912113814"];
@@ -89,6 +99,76 @@ describe("migrations waiting for a merge", () => {
     });
     expect(result.ok).toBe(false);
     expect(result.missingLocal).toEqual(["20260912120000"]);
+  });
+});
+
+describe("migrations production overtook", () => {
+  const remote = [...base, "20261231235958"];
+  const files = [
+    ...base.map((version) => `${version}_old.sql`),
+    "20270102000000_third.sql",
+    "20261231110000_first.sql",
+    "20261231110001_second.sql",
+    "20261231235958_owner.sql",
+  ];
+
+  it("get new numbers after production's newest, in the order they had", () => {
+    const plan = renamePlan(remote, files);
+    // The third sorts after it already, and would sort before the second.
+    expect(plan).toEqual([
+      { from: "20261231110000_first.sql", to: "20261231235959_first.sql" },
+      { from: "20261231110001_second.sql", to: "20270101000000_second.sql" },
+      { from: "20270102000000_third.sql", to: "20270101000001_third.sql" },
+    ]);
+    const after = files.map(
+      (file) => plan.find(({ from }) => from === file)?.to ?? file,
+    );
+    expect(
+      compareMigrationSets(
+        remote,
+        after.map((file) => file.slice(0, 14)),
+        { pendingNewer: true },
+      ).ok,
+    ).toBe(true);
+    expect(renamePlan(remote, after)).toEqual([]);
+  });
+
+  it("are named with their commands by the check itself", () => {
+    const dir = mkdtempSync(join(tmpdir(), "parity-"));
+    try {
+      mkdirSync(join(dir, "supabase/migrations"), { recursive: true });
+      for (const file of files)
+        writeFileSync(join(dir, "supabase/migrations", file), "");
+      // Stands in for the database client.
+      const psql = `#!/bin/sh\nprintf '%s\\n' ${remote.join(" ")}\n`;
+      writeFileSync(join(dir, "psql"), psql, { mode: 0o755 });
+      const run = (event: string) =>
+        spawnSync(
+          "node",
+          [join(process.cwd(), "scripts/check-remote-migration-parity.mjs")],
+          {
+            cwd: dir,
+            encoding: "utf8",
+            env: {
+              ...process.env,
+              PATH: `${dir}:${process.env["PATH"]}`,
+              SUPABASE_DB_URL: "stand-in",
+              GITHUB_EVENT_NAME: event,
+            },
+          },
+        );
+      const refused = run("pull_request");
+      expect(refused.status).toBe(1);
+      expect(refused.stderr).toContain(
+        "git mv supabase/migrations/20261231110000_first.sql supabase/migrations/20261231235959_first.sql",
+      );
+      // Elsewhere an unapplied file is drift, and a new number hides it.
+      const scheduled = run("schedule");
+      expect(scheduled.status).toBe(1);
+      expect(scheduled.stderr).not.toContain("git mv");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

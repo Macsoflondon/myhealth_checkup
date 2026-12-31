@@ -19,6 +19,7 @@ import {
   compareMigrationSets,
   formatParityReport,
   parseExclusionRegistry,
+  renamePlan,
 } from "./lib/migration-parity-core.mjs";
 
 const dbUrl = process.env["SUPABASE_DB_URL"];
@@ -36,9 +37,10 @@ const excludedVersions = existsSync(EXCLUSIONS)
   ? parseExclusionRegistry(readFileSync(EXCLUSIONS, "utf8"))
   : [];
 
-const repoVersions = readdirSync("supabase/migrations")
-  .filter((f) => f.endsWith(".sql"))
-  .map((f) => f.slice(0, 14));
+const repoFiles = readdirSync("supabase/migrations").filter((f) =>
+  f.endsWith(".sql"),
+);
+const repoVersions = repoFiles.map((f) => f.slice(0, 14));
 
 const event = process.env["GITHUB_EVENT_NAME"];
 const WAIT_MS = event === "push" ? 15 * 60_000 : 0;
@@ -81,6 +83,27 @@ console.log(
     `Excluded by policy: ${excludedVersions.length}`,
 );
 console.log(formatParityReport(result));
+
+// Only where nothing else is wrong: a version with no file must be explained
+// before anything is renamed.
+const renames =
+  event === "pull_request" && result.missingLocal.length === 0
+    ? renamePlan(remoteVersions, repoFiles)
+    : [];
+if (renames.length > 0) {
+  console.error(
+    "\n::error::Production applied a migration after some of this pull request's were written, so they would run out of order.\n" +
+      "Nothing is wrong inside them. Rename every one, in this order, and push:\n",
+  );
+  for (const { from, to } of renames)
+    console.error(
+      `git mv supabase/migrations/${from} supabase/migrations/${to}`,
+    );
+  console.error(
+    "\nThen search the repository for the old numbers: a comment may name one.",
+  );
+  process.exit(1);
+}
 
 if (!result.ok) {
   console.error(
