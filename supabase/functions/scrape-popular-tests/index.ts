@@ -15,7 +15,7 @@ import {
   createClient,
   type SupabaseClient,
 } from "https://esm.sh/@supabase/supabase-js@2";
-import { getErrorMessage, internalErrorResponse } from "../_shared/errors.ts";
+import { internalErrorResponse } from "../_shared/errors.ts";
 import { verifyAdminCaller } from "../_shared/admin-access.ts";
 import {
   authAdminProbe,
@@ -59,7 +59,7 @@ async function readPage(
       headers: { "User-Agent": USER_AGENT, Accept: "text/html" },
       signal,
     });
-    if (!res.ok) throw new Error(`page answered ${res.status}`);
+    if (!res.ok) throw new StatedError(`page answered ${res.status}`);
     return await res.text();
   }
   const res = await fetch("https://api.firecrawl.dev/v2/scrape", {
@@ -80,22 +80,25 @@ async function readPage(
   });
   if (!res.ok) {
     await res.body?.cancel();
-    throw new Error(`Firecrawl answered ${res.status}`);
+    throw new StatedError(`Firecrawl answered ${res.status}`);
   }
   const page = (await res.json()) as {
     data?: { rawHtml?: string; metadata?: { statusCode?: number } };
   };
   const status = page.data?.metadata?.statusCode;
   if (status !== undefined && status >= 400)
-    throw new Error(`page answered ${status}`);
-  if (!page.data?.rawHtml) throw new Error("Firecrawl returned no page");
+    throw new StatedError(`page answered ${status}`);
+  if (!page.data?.rawHtml) throw new StatedError("Firecrawl returned no page");
   return page.data.rawHtml;
 }
 
+/** A cause in our own words, safe to answer with. */
+class StatedError extends Error {}
+
 /** Our words for the answer. The database's code goes to the log. */
-function notSaved(error: { code?: string }): Error {
+function notSaved(error: { code?: string }): StatedError {
   console.error("labels could not be saved", error.code);
-  return new Error("its labels could not be saved");
+  return new StatedError("its labels could not be saved");
 }
 
 async function clearLabels(
@@ -128,7 +131,7 @@ async function refreshProvider(
   };
   try {
     const reading = source.read(await readPage(source, firecrawlKey));
-    if (reading.state === "unreadable") throw new Error(reading.reason);
+    if (reading.state === "unreadable") throw new StatedError(reading.reason);
     if (reading.state === "none") {
       await clearLabels(supabase, provider, []);
       return result;
@@ -142,12 +145,12 @@ async function refreshProvider(
       .or("is_addon.is.null,is_addon.eq.false");
     if (error) {
       console.error("listed tests could not be read", error.code);
-      throw new Error("its listed tests could not be read");
+      throw new StatedError("its listed tests could not be read");
     }
     const rows = (data ?? []) as CatalogueRow[];
     const plan = planPopular(reading.handles, rows);
     if (plan.label.length === 0)
-      throw new Error("no listed product is in the catalogue");
+      throw new StatedError("no listed product is in the catalogue");
 
     for (const { id, rank } of plan.label) {
       const current = rows.find((row) => row.id === id);
@@ -168,7 +171,13 @@ async function refreshProvider(
     result.tests = plan.label.map((row) => row.test_name);
     result.unmatched = plan.unmatched;
   } catch (error) {
-    result.error = getErrorMessage(error);
+    // Only our own sentences go into the answer. A failed fetch or a page that
+    // is not JSON is thrown in the runtime's words, which can quote it.
+    if (error instanceof StatedError) result.error = error.message;
+    else {
+      console.error(`[${provider}] stopped:`, error);
+      result.error = "its page could not be read";
+    }
   }
   console.log(`[${provider}]`, JSON.stringify(result));
   return result;

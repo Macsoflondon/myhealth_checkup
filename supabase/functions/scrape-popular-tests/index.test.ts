@@ -262,3 +262,22 @@ Deno.test("a database fault is told in our words, not its own", async () => {
   assert(body.error?.includes("its listed tests could not be read"));
   assertEquals(JSON.stringify(body).includes("secret_table"), false);
 });
+
+Deno.test(
+  "a failed fetch is told in our words, not the runtime's",
+  async () => {
+    const { status, body } = await run({
+      medichecks: html(MEDICHECKS),
+      goodbody: html(GOODBODY),
+      lola: new Response(
+        new ReadableStream({
+          start: (stream) =>
+            stream.error(new TypeError("connect to 10.0.0.1 refused")),
+        }),
+      ),
+    });
+    assertEquals(status, 502);
+    assert(body.error?.includes("lola-health (its page could not be read)"));
+    assertEquals(JSON.stringify(body).includes("10.0.0.1"), false);
+  },
+);
