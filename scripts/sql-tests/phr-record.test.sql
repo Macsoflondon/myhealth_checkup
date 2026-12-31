@@ -3,6 +3,8 @@
 -- Runs as one DO block and always ends by raising an exception, so every
 -- change rolls back. The exception message is the result: it starts with
 -- PHR_TEST_PASS or PHR_TEST_FAIL and lists each check.
+-- A refusal counts only with the hint or message of its own rule: any other
+-- error (a missing function, a broken query) is a failure, not a refusal.
 -- Needs two existing rows in auth.users; replace the two IDs to run elsewhere.
 do $$
 declare
@@ -15,6 +17,8 @@ declare
   rep uuid;
   obs uuid[];
   n integer;
+  h text;
+  rep2 uuid;
 begin
   -- Setup as owner: A and B on the test list.
   insert into private.phr_test_users (user_id, note) values (a, 'test A'), (b, 'test B');
@@ -33,19 +37,31 @@ begin
   begin
     perform public.record_begin_upload('application/pdf', 1000, hash, true);
     fails := fails + 1; out := out || ' FAIL upload_without_consent;';
-  exception when others then out := out || ' ok upload_without_consent;'; end;
+  exception when others then
+    get stacked diagnostics h = pg_exception_hint;
+    if h = 'consent_required:health_record_storage' then out := out || ' ok upload_without_consent;';
+    else fails := fails + 1; out := out || ' FAIL upload_without_consent:' || sqlerrm || ';'; end if;
+  end;
 
   -- 3. Extraction consent refused before storage consent.
   begin
     perform public.record_grant_consent('automated_extraction', '1.0', hash);
     fails := fails + 1; out := out || ' FAIL extraction_before_storage;';
-  exception when others then out := out || ' ok extraction_before_storage;'; end;
+  exception when others then
+    get stacked diagnostics h = pg_exception_hint;
+    if h = 'consent_required:health_record_storage' then out := out || ' ok extraction_before_storage;';
+    else fails := fails + 1; out := out || ' FAIL extraction_before_storage:' || sqlerrm || ';'; end if;
+  end;
 
   -- 3b. FHIR export consent refused before storage consent.
   begin
     perform public.record_grant_consent('fhir_data_export', '1.0', hash);
     fails := fails + 1; out := out || ' FAIL fhir_before_storage;';
-  exception when others then out := out || ' ok fhir_before_storage;'; end;
+  exception when others then
+    get stacked diagnostics h = pg_exception_hint;
+    if h = 'consent_required:health_record_storage' then out := out || ' ok fhir_before_storage;';
+    else fails := fails + 1; out := out || ' FAIL fhir_before_storage:' || sqlerrm || ';'; end if;
+  end;
 
   -- 4. Grant storage consent with only a caller-supplied forwarding header:
   --    no address hash is stored.
@@ -81,11 +97,17 @@ begin
   if jsonb_array_length(v -> 0 -> 'items') = 2 then out := out || ' ok get_drafts;';
   else fails := fails + 1; out := out || ' FAIL get_drafts;'; end if;
 
-  -- 6. Release refused while values are unverified.
+  -- 6. Release refused while one value is unverified, though the other is confirmed.
+  --    The refusal undoes the confirmation too.
   begin
+    perform public.record_verify(array[(v -> 0 -> 'items' -> 0 ->> 'id')::uuid]);
     perform public.record_release_report(rep);
     fails := fails + 1; out := out || ' FAIL release_unverified;';
-  exception when others then out := out || ' ok release_unverified;'; end;
+  exception when others then
+    get stacked diagnostics h = pg_exception_hint;
+    if h = 'unverified_remaining' then out := out || ' ok release_unverified;';
+    else fails := fails + 1; out := out || ' FAIL release_unverified:' || sqlerrm || ';'; end if;
+  end;
 
   -- 7. Correct one value, confirm the other, release.
   select array_agg((x ->> 'id')::uuid order by x ->> 'label') into obs
@@ -100,7 +122,11 @@ begin
   begin
     update public.observations set source_flag = 'X';
     fails := fails + 1; out := out || ' FAIL direct_write;';
-  exception when others then out := out || ' ok direct_write;'; end;
+  exception when others then
+    get stacked diagnostics h = message_text;
+    if h = 'permission denied for table observations' then out := out || ' ok direct_write;';
+    else fails := fails + 1; out := out || ' FAIL direct_write:' || sqlerrm || ';'; end if;
+  end;
 
   -- 9. B sees nothing of A's and cannot act on it.
   perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated', 'aal', 'aal2')::text, true);
@@ -111,20 +137,72 @@ begin
   begin
     perform public.record_delete_report(rep);
     fails := fails + 1; out := out || ' FAIL cross_delete;';
-  exception when others then out := out || ' ok cross_delete;'; end;
+  exception when others then
+    get stacked diagnostics h = message_text;
+    if h = 'Report not found.' then out := out || ' ok cross_delete;';
+    else fails := fails + 1; out := out || ' FAIL cross_delete:' || sqlerrm || ';'; end if;
+  end;
 
   -- 10. A without two-factor is refused.
   perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated', 'aal', 'aal1')::text, true);
   begin
     perform public.record_get_drafts();
     fails := fails + 1; out := out || ' FAIL aal1;';
-  exception when others then out := out || ' ok aal1;'; end;
+  exception when others then
+    get stacked diagnostics h = pg_exception_hint;
+    if h = 'aal2_required' then out := out || ' ok aal1;';
+    else fails := fails + 1; out := out || ' FAIL aal1:' || sqlerrm || ';'; end if;
+  end;
+
+  -- 10b. Signed in without two-factor, on an account that has it: the rows stay hidden.
+  execute 'reset role';
+  insert into auth.mfa_factors (id, user_id, status) values (gen_random_uuid(), a, 'verified');
+  execute 'set local role authenticated';
+  select (select count(*) from public.observations) + (select count(*) from public.source_documents)
+    + (select count(*) from public.health_profiles) into n;
+  if n = 0 then out := out || ' ok aal1_rows_hidden;'; else fails := fails + 1; out := out || ' FAIL aal1_rows_hidden:' || n || ';'; end if;
 
   -- 11. Admin stats refused for a non-admin.
   begin
     perform public.record_admin_stats();
     fails := fails + 1; out := out || ' FAIL admin_stats_non_admin;';
-  exception when others then out := out || ' ok admin_stats_non_admin;'; end;
+  exception when others then
+    get stacked diagnostics h = message_text;
+    if h = 'Admin with two-factor required.' then out := out || ' ok admin_stats_non_admin;';
+    else fails := fails + 1; out := out || ' FAIL admin_stats_non_admin:' || sqlerrm || ';'; end if;
+  end;
+
+  -- 11b. The member deletes one report: it leaves the record at once and is queued.
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+  v := public.record_add_manual(null, '{"collected_at":"2026-11-02T09:00:00Z"}', '[{"label":"Iron","value":"14"}]');
+  rep2 := (v ->> 'report_id')::uuid;
+  perform public.record_verify(array[(public.record_get_drafts() -> 0 -> 'items' -> 0 ->> 'id')::uuid]);
+  perform public.record_release_report(rep2);
+  select count(*) into n from public.observations where diagnostic_report_id = rep2;
+  if n = 1 then out := out || ' ok second_report_visible;'; else fails := fails + 1; out := out || ' FAIL second_report_visible:' || n || ';'; end if;
+  perform public.record_delete_report(rep2);
+  select count(*) into n from public.observations where diagnostic_report_id = rep2;
+  if n = 0 then out := out || ' ok deleted_report_hidden;'; else fails := fails + 1; out := out || ' FAIL deleted_report_hidden:' || n || ';'; end if;
+  select count(*) into n from public.observations where diagnostic_report_id = rep;
+  if n = 2 then out := out || ' ok other_report_kept;'; else fails := fails + 1; out := out || ' FAIL other_report_kept:' || n || ';'; end if;
+
+  -- 11c. Values nobody confirmed go after 30 days, and not before. The report stays.
+  v := public.record_add_manual(null, '{"collected_at":"2026-11-03T09:00:00Z"}', '[{"label":"Old","value":"1"},{"label":"New","value":"2"},{"label":"Checked","value":"3"}]');
+  rep2 := (v ->> 'report_id')::uuid;
+  select array_agg((x ->> 'id')::uuid) into obs from jsonb_array_elements(public.record_get_drafts() -> 0 -> 'items') x
+   where x ->> 'label' = 'Checked';
+  perform public.record_verify(obs);
+  execute 'reset role';
+  update public.observations set created_at = now() - interval '31 days' where diagnostic_report_id = rep2 and source_biomarker_label in ('Old', 'Checked');
+  update public.observations set created_at = now() - interval '29 days' where diagnostic_report_id = rep2 and source_biomarker_label = 'New';
+  update public.observations set created_at = now() - interval '31 days' where diagnostic_report_id = rep;
+  perform private.record_retention_run();
+  if (select string_agg(source_biomarker_label, ',' order by source_biomarker_label) from public.observations where diagnostic_report_id = rep2) = 'Checked,New'
+     and exists (select 1 from public.diagnostic_reports where id = rep2)
+     and (select count(*) from public.observations where diagnostic_report_id = rep) = 3
+  then out := out || ' ok unverified_expire_after_30_days;';
+  else fails := fails + 1; out := out || ' FAIL unverified_expire_after_30_days;'; end if;
+  execute 'set local role authenticated';
 
   -- 12. Withdraw storage consent: record hidden at once.
   perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated', 'aal', 'aal2')::text, true);
