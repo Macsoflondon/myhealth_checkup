@@ -1,4 +1,3 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";
 
 const corsHeaders = {
@@ -33,7 +32,11 @@ const decodeJwtPayload = (token: string): Record<string, unknown> | null => {
   }
 };
 
-serve(async (req) => {
+/** The sign-in service answered, and the answer was no. */
+const isRefusal = (error: { status?: number }): boolean =>
+  (error.status ?? 0) >= 400 && (error.status ?? 0) < 500;
+
+Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
@@ -45,13 +48,7 @@ serve(async (req) => {
       return new Response(
         JSON.stringify({
           error: "Unauthorized: No authorization header",
-          isAdmin: false,
-          hasMFA: false,
-          mfaVerified: false,
-          requiresMFA: false,
-          userId: null,
-          message: "Authentication required",
-        } as MFAVerificationResult),
+        }),
         {
           status: 401,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -74,18 +71,24 @@ serve(async (req) => {
       data: { user },
       error: userError,
     } = await userClient.auth.getUser();
+    if (userError && !isRefusal(userError)) {
+      // The sign-in service did not answer. A 401 here would make the page
+      // sign the admin out.
+      console.error("Sign-in service unavailable:", userError.name);
+      return new Response(
+        JSON.stringify({ error: "The sign-in service did not answer" }),
+        {
+          status: 503,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        },
+      );
+    }
     if (userError || !user) {
       console.error("Failed to get user:", userError);
       return new Response(
         JSON.stringify({
           error: "Unauthorized: Invalid token",
-          isAdmin: false,
-          hasMFA: false,
-          mfaVerified: false,
-          requiresMFA: false,
-          userId: null,
-          message: "Invalid authentication token",
-        } as MFAVerificationResult),
+        }),
         {
           status: 401,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -111,13 +114,7 @@ serve(async (req) => {
       return new Response(
         JSON.stringify({
           error: "Failed to verify permissions",
-          isAdmin: false,
-          hasMFA: false,
-          mfaVerified: false,
-          requiresMFA: false,
-          userId: user.id,
-          message: "Error checking admin status",
-        } as MFAVerificationResult),
+        }),
         {
           status: 500,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -153,13 +150,7 @@ serve(async (req) => {
       return new Response(
         JSON.stringify({
           error: "Failed to verify MFA status",
-          isAdmin: true,
-          hasMFA: false,
-          mfaVerified: false,
-          requiresMFA: true,
-          userId: user.id,
-          message: "Error checking MFA status",
-        } as MFAVerificationResult),
+        }),
         {
           status: 500,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -209,12 +200,6 @@ serve(async (req) => {
     return new Response(
       JSON.stringify({
         error: "Internal server error",
-        isAdmin: false,
-        hasMFA: false,
-        mfaVerified: false,
-        requiresMFA: false,
-        userId: null,
-        message: "Internal server error",
       }),
       {
         status: 500,

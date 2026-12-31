@@ -28,8 +28,30 @@ interface AdminMFAGuardProps {
   needsMFASetup: boolean;
   needsMFAVerification: boolean;
   isLoading: boolean;
+  /** Why the last check has no answer, or null. */
+  error: string | null;
   onMFAComplete: () => void | Promise<void>;
 }
+
+/** A check that failed is not a refusal: it says why and can be repeated. */
+export const AccessCheckFailed = ({
+  reason,
+  onRetry,
+}: {
+  reason: string;
+  onRetry: () => void;
+}) => (
+  <div className="container mx-auto px-4 py-8 max-w-lg">
+    <Alert variant="destructive">
+      <AlertTriangle className="h-4 w-4" />
+      <AlertTitle>Your access could not be checked</AlertTitle>
+      <AlertDescription>{reason}</AlertDescription>
+    </Alert>
+    <Button onClick={onRetry} className="mt-4">
+      Try again
+    </Button>
+  </div>
+);
 
 export const AdminMFAGuard = ({
   children,
@@ -37,6 +59,7 @@ export const AdminMFAGuard = ({
   needsMFASetup,
   needsMFAVerification,
   isLoading,
+  error,
   onMFAComplete,
 }: AdminMFAGuardProps) => {
   const navigate = useNavigate();
@@ -208,6 +231,12 @@ export const AdminMFAGuard = ({
     return <>{children}</>;
   }
 
+  if (error) {
+    return (
+      <AccessCheckFailed reason={error} onRetry={() => void onMFAComplete()} />
+    );
+  }
+
   if (needsMFASetup) {
     return (
       <div className="container mx-auto px-4 py-8 max-w-lg">
@@ -375,7 +404,7 @@ export const AdminMFAGuard = ({
     );
   }
 
-  // Fallback - shouldn't normally reach here
+  // The check answered, and the account is not an admin.
   return (
     <div className="container mx-auto px-4 py-8 max-w-lg">
       <Alert variant="destructive">
