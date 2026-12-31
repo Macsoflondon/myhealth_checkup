@@ -81,7 +81,23 @@ Deno.test("only something that looks like a translation is used", () => {
   );
   assert.equal(ok("Hi {{name}}", "Salut {{name}}"), "Salut {{name}}");
   assert.equal(ok("<b>Hi</b>", "<b>Salut</b>"), "<b>Salut</b>");
+  for (const [source, good] of [
+    ["From £45", "À partir de 45 £"],
+    ["£1,045.50 today", "Heute 1.045,50 £"],
+    ["£1,045 today", "1\u202f045 £ aujourd'hui"],
+    ["£1,045 today", "1 045 £ aujourd'hui"],
+    ["Costs £45", "\u0627\u0644\u0633\u0639\u0631 \u0664\u0665 £"],
+    ["Costs £45", "\u4ef7\u683c 45 \u82f1\u9551"],
+    ["31 December", "12\u670831\u65e5"],
+    ["See shop.co.uk", "Voir shop.co.uk"],
+  ] as const)
+    assert.equal(ok(source, good), good, good);
   for (const [source, bad] of [
+    ["Book now", "R\u00e9servez <img src=x onerror=alert(1)"],
+    ["Book now", "R\u00e9servez sur bad.example.com"],
+    ["Costs £45", "Co\u00fbte 54 £"],
+    ["Costs £45", "Co\u00fbte 54"],
+    ["Compare tests", "Comparez, d\u00e8s 9 £"],
     ["Hi", 5],
     ["Hi", null],
     ["Hi", ["Salut"]],
@@ -94,6 +110,8 @@ Deno.test("only something that looks like a translation is used", () => {
     ["Hi", "Sal\u0000ut"],
   ] as const)
     assert.equal(ok(source, bad), null, String(bad));
+  const long = `Order ${"1".repeat(1_900)}x`;
+  assert.equal(ok(long, long), long);
   assert.equal(usableTranslation("Hi", "Salut"), null);
   assert.equal(usableTranslation("Hi", null), null);
 });
