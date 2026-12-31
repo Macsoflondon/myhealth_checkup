@@ -11,7 +11,10 @@
 // added ("HTTP 502: <sentence>"), so the health check can say what went wrong.
 // Nothing is kept from an answer to a visitor or an admin.
 //
-// Imports nothing, so Deno tests and Vitest can both load it.
+// Imports one pure helper, so Deno tests and Vitest can both load it.
+import { safeErrorMessage } from "./safe-error.ts";
+
+export { safeErrorMessage };
 
 export type TriggeredBy = "cron" | "admin" | "public" | "service";
 
@@ -26,23 +29,6 @@ export interface InvocationLogRow {
 
 declare const EdgeRuntime:
   { waitUntil: (task: Promise<unknown>) => void } | undefined;
-
-const MAX_ERROR_LENGTH = 500;
-
-/** Thrown-error text made safe to store: no emails, bounded length. */
-export function safeErrorMessage(error: unknown): string {
-  const raw =
-    error instanceof Error
-      ? `${error.name}: ${error.message}`
-      : typeof error === "string"
-        ? error
-        : "Unknown error";
-  return raw
-    .replace(/[\w.+-]+(?:@|%40)[\w-]+(?:\.[\w-]+)+/gi, "[email]")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, MAX_ERROR_LENGTH);
-}
 
 /**
  * Who called, from the request alone. A label for the log, never an

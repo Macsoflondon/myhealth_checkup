@@ -18,7 +18,6 @@ const callsTheServiceItself = new Map([
     "supabase/functions/run-all-scrapers/index.ts",
     "an old price function that no job calls",
   ],
-  ["src/lib/contact/contact.server.ts", "the contact form"],
 ]);
 
 const callsEmailService = (source: string): boolean =>

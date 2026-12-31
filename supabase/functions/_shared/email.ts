@@ -8,8 +8,9 @@
 // the Resend account and to nobody else. So the day myhealthcheckup.co.uk is
 // verified in Resend, every email leaves from it with no change here.
 //
+// The site's contact form uses it too, so it names no runtime.
 // fetch and the wait are passed in, so the tests need no network.
-import { safeErrorMessage } from "./invocation-log.ts";
+import { safeErrorMessage } from "./safe-error.ts";
 
 const RESEND_URL = "https://api.resend.com/emails";
 /**
