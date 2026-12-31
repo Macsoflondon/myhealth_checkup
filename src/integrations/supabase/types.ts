@@ -9256,6 +9256,7 @@ export type Database = {
           location_options: Json | null
           measurement_type: string | null
           original_price: number | null
+          panel_label: string | null
           popularity_rank: number | null
           price: number | null
           price_checked_at: string | null

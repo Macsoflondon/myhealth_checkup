@@ -1,0 +1,819 @@
+{
+  "_about": "Cases for the panel rule, answered the same way by src/lib/resolve-test-fields.ts (panel-wording.test.ts) and by private.is_panel_entry and private.listed_panel_label in the listing migration (scripts/sql-tests/run-sync-listing.sh). Add a case here when the rule changes, and both sides must pass.",
+  "entries": [
+    {
+      "name": "Full Blood Count",
+      "panel": true
+    },
+    {
+      "name": "full blood count (FBC)",
+      "panel": true
+    },
+    {
+      "name": "FBC",
+      "panel": true
+    },
+    {
+      "name": "fbc.",
+      "panel": true
+    },
+    {
+      "name": "FBCs",
+      "panel": false
+    },
+    {
+      "name": "xFBC",
+      "panel": false
+    },
+    {
+      "name": "FBC_1",
+      "panel": false
+    },
+    {
+      "name": "Full  Blood Count",
+      "panel": false
+    },
+    {
+      "name": "Full\u00a0Blood Count",
+      "panel": false
+    },
+    {
+      "name": "Complete Blood Count with differential",
+      "panel": true
+    },
+    {
+      "name": "\u00e9FBC",
+      "panel": true
+    },
+    {
+      "name": "FBC\u00e9",
+      "panel": true
+    },
+    {
+      "name": "Full Blood Count (FBC) + Differential",
+      "panel": true
+    },
+    {
+      "name": "Haemoglobin",
+      "panel": false
+    },
+    {
+      "name": "20 Individual Allergens",
+      "panel": true
+    },
+    {
+      "name": "22 other high-risk HPV types",
+      "panel": true
+    },
+    {
+      "name": "5 types",
+      "panel": true
+    },
+    {
+      "name": "5  types",
+      "panel": true
+    },
+    {
+      "name": "5\ttypes",
+      "panel": true
+    },
+    {
+      "name": "5\u00a0types",
+      "panel": true
+    },
+    {
+      "name": "5 a b c d types",
+      "panel": true
+    },
+    {
+      "name": "5 a b c d e types",
+      "panel": false
+    },
+    {
+      "name": "5 a-b c_d types",
+      "panel": true
+    },
+    {
+      "name": "5 \u00e9 types",
+      "panel": false
+    },
+    {
+      "name": "20 allergens.",
+      "panel": false
+    },
+    {
+      "name": "x 20 allergens",
+      "panel": false
+    },
+    {
+      "name": "20allergens",
+      "panel": false
+    },
+    {
+      "name": "\u0663 types",
+      "panel": false
+    },
+    {
+      "name": "20 ALLERGENS",
+      "panel": true
+    },
+    {
+      "name": "20 Allergens\n",
+      "panel": true
+    },
+    {
+      "name": "20 individual\nallergens",
+      "panel": true
+    },
+    {
+      "name": "Types",
+      "panel": false
+    },
+    {
+      "name": "allergens",
+      "panel": false
+    },
+    {
+      "name": "12 Types of HPV",
+      "panel": false
+    },
+    {
+      "name": "Allergen macroarray panel \u2014 300 components (extracts and molecular components; provider does not publish an itemised allergen list)",
+      "panel": true
+    },
+    {
+      "name": "panel 300 components",
+      "panel": true
+    },
+    {
+      "name": "Panel: 12 components",
+      "panel": true
+    },
+    {
+      "name": "panel of 3 components",
+      "panel": true
+    },
+    {
+      "name": "panel\n300 components",
+      "panel": false
+    },
+    {
+      "name": "panel 300components",
+      "panel": false
+    },
+    {
+      "name": "panel x300 components",
+      "panel": false
+    },
+    {
+      "name": "panel 300 componentsx",
+      "panel": false
+    },
+    {
+      "name": "subpanel 300 components",
+      "panel": false
+    },
+    {
+      "name": "panel300 components",
+      "panel": false
+    },
+    {
+      "name": "PANEL 12 COMPONENTS",
+      "panel": true
+    },
+    {
+      "name": "panel 12\u00a0components",
+      "panel": false
+    },
+    {
+      "name": "panel\u2028 12 components",
+      "panel": false
+    },
+    {
+      "name": "A panel with 4 components each",
+      "panel": true
+    },
+    {
+      "name": "Liver Profile",
+      "panel": true
+    },
+    {
+      "name": "Liver Profile (LFT)",
+      "panel": true
+    },
+    {
+      "name": "Liver profile  (LFT)  ",
+      "panel": true
+    },
+    {
+      "name": "UK allergy panel",
+      "panel": true
+    },
+    {
+      "name": "Allergy profile 4",
+      "panel": true
+    },
+    {
+      "name": "Allergy Profile 8",
+      "panel": true
+    },
+    {
+      "name": "Allergy profile 4 (nuts)",
+      "panel": true
+    },
+    {
+      "name": "Profile",
+      "panel": true
+    },
+    {
+      "name": "panel",
+      "panel": true
+    },
+    {
+      "name": "Lipid profile and glucose",
+      "panel": false
+    },
+    {
+      "name": "Thyroid and liver profile",
+      "panel": false
+    },
+    {
+      "name": "Iron profile, full",
+      "panel": false
+    },
+    {
+      "name": "Vitamin D profile:",
+      "panel": false
+    },
+    {
+      "name": "Kidney/renal profile",
+      "panel": false
+    },
+    {
+      "name": "Bone - mineral profile",
+      "panel": false
+    },
+    {
+      "name": "Bone-mineral profile",
+      "panel": true
+    },
+    {
+      "name": "Bone \u2013 mineral profile",
+      "panel": false
+    },
+    {
+      "name": "Bone\u2014mineral profile",
+      "panel": true
+    },
+    {
+      "name": "A B C D profile",
+      "panel": true
+    },
+    {
+      "name": "A B C D E profile",
+      "panel": false
+    },
+    {
+      "name": "A  B\tC profile",
+      "panel": true
+    },
+    {
+      "name": "Profile 12",
+      "panel": true
+    },
+    {
+      "name": "Profile 12 3",
+      "panel": false
+    },
+    {
+      "name": "Lipidprofile",
+      "panel": false
+    },
+    {
+      "name": "Lipid_profile",
+      "panel": false
+    },
+    {
+      "name": "Lipid-profile",
+      "panel": true
+    },
+    {
+      "name": "Liver Profile (LFT) (extended)",
+      "panel": false
+    },
+    {
+      "name": "Liver Profile ()",
+      "panel": true
+    },
+    {
+      "name": "Liver Profile (a(b)",
+      "panel": true
+    },
+    {
+      "name": "(x) profile",
+      "panel": true
+    },
+    {
+      "name": "Profile in blood",
+      "panel": false
+    },
+    {
+      "name": "In profile",
+      "panel": false
+    },
+    {
+      "name": "Vitamin profile for men",
+      "panel": false
+    },
+    {
+      "name": "Hormone panel via saliva",
+      "panel": false
+    },
+    {
+      "name": "Coeliac panel 2",
+      "panel": true
+    },
+    {
+      "name": "Coeliac panel  22",
+      "panel": true
+    },
+    {
+      "name": "Coeliac panel 2a",
+      "panel": false
+    },
+    {
+      "name": "PROFILE",
+      "panel": true
+    },
+    {
+      "name": "Profil\u00e9",
+      "panel": false
+    },
+    {
+      "name": "Thyroid Profile\u00a0(TFT)",
+      "panel": true
+    },
+    {
+      "name": "  Liver Profile  ",
+      "panel": true
+    },
+    {
+      "name": "\ufeffLiver Profile",
+      "panel": true
+    },
+    {
+      "name": "\u200bLiver Profile",
+      "panel": true
+    },
+    {
+      "name": "Liver\u2003Profile",
+      "panel": true
+    },
+    {
+      "name": "Liver\u0085Profile",
+      "panel": true
+    },
+    {
+      "name": "5 type\u017f",
+      "panel": false
+    },
+    {
+      "name": "Liver Profile \u212a",
+      "panel": false
+    },
+    {
+      "name": "Profile\u00a07",
+      "panel": true
+    },
+    {
+      "name": "Thyroid Profile + antibodies",
+      "panel": false
+    },
+    {
+      "name": "Thyroid; Profile",
+      "panel": false
+    },
+    {
+      "name": "Liver profile including GGT",
+      "panel": false
+    },
+    {
+      "name": "Male Hormone Profile",
+      "panel": true
+    },
+    {
+      "name": "Well Woman Panel",
+      "panel": true
+    },
+    {
+      "name": "Tumour marker profile (CA125, CEA)",
+      "panel": true
+    },
+    {
+      "name": "Urea & Electrolytes Profile",
+      "panel": true
+    },
+    {
+      "name": "Profile of lipids",
+      "panel": false
+    },
+    {
+      "name": "Full lipid profile from serum",
+      "panel": false
+    },
+    {
+      "name": "Lipid Profile (HDL/LDL)",
+      "panel": true
+    },
+    {
+      "name": "Lipid Profile(HDL)",
+      "panel": true
+    },
+    {
+      "name": "Lipid Profile )",
+      "panel": false
+    },
+    {
+      "name": "Lipid Profile (",
+      "panel": false
+    },
+    {
+      "name": "",
+      "panel": false
+    },
+    {
+      "name": "   ",
+      "panel": false
+    },
+    {
+      "name": "\u00a0",
+      "panel": false
+    },
+    {
+      "name": "\t\n",
+      "panel": false
+    },
+    {
+      "name": "Free T4",
+      "panel": false
+    },
+    {
+      "name": "Vitamin D (25-OH)",
+      "panel": false
+    },
+    {
+      "name": "HbA1c",
+      "panel": false
+    },
+    {
+      "name": "Panel\u00a0Reactive Antibodies",
+      "panel": false
+    },
+    {
+      "name": "ESR",
+      "panel": false
+    },
+    {
+      "name": "Differential",
+      "panel": false
+    },
+    {
+      "name": "Immunoglobulin E (IgE)",
+      "panel": false
+    },
+    {
+      "name": "EpiSwitch 3D genome profile",
+      "panel": true
+    },
+    {
+      "name": "Lung cancer-associated autoantibody panel (EarlyCDT Lung)",
+      "panel": true
+    },
+    {
+      "name": "Allergy profile 1",
+      "panel": true
+    },
+    {
+      "name": "Bone Profile ( Calcium, Phosphate )",
+      "panel": true
+    },
+    {
+      "name": "Bone Profile\n(Calcium)",
+      "panel": true
+    },
+    {
+      "name": "Bone\nProfile",
+      "panel": true
+    },
+    {
+      "name": "profile\u00a0\u00a0",
+      "panel": true
+    },
+    {
+      "name": "  panel 9  ",
+      "panel": true
+    }
+  ],
+  "lists": [
+    {
+      "list": null,
+      "count": null,
+      "label": null
+    },
+    {
+      "list": [],
+      "count": 3,
+      "label": null
+    },
+    {
+      "list": "Full Blood Count",
+      "count": 1,
+      "label": null
+    },
+    {
+      "list": {
+        "value": "Full Blood Count"
+      },
+      "count": 1,
+      "label": null
+    },
+    {
+      "list": 5,
+      "count": 1,
+      "label": null
+    },
+    {
+      "list": [
+        "Full Blood Count"
+      ],
+      "count": null,
+      "label": "Full Blood Count"
+    },
+    {
+      "list": [
+        "Full Blood Count"
+      ],
+      "count": 1,
+      "label": "Full Blood Count"
+    },
+    {
+      "list": [
+        "Full Blood Count"
+      ],
+      "count": 2,
+      "label": null
+    },
+    {
+      "list": [
+        "Full Blood Count"
+      ],
+      "count": 0,
+      "label": "Full Blood Count"
+    },
+    {
+      "list": [
+        "Full Blood Count"
+      ],
+      "count": -1,
+      "label": "Full Blood Count"
+    },
+    {
+      "list": [
+        "Full Blood Count",
+        "Ferritin"
+      ],
+      "count": 2,
+      "label": "Full Blood Count + Ferritin"
+    },
+    {
+      "list": [
+        "A",
+        "B",
+        "Liver Profile"
+      ],
+      "count": 3,
+      "label": "A + B + Liver Profile"
+    },
+    {
+      "list": [
+        "A",
+        "B",
+        "C",
+        "Liver Profile"
+      ],
+      "count": 4,
+      "label": "4 tests listed, including 1 panel"
+    },
+    {
+      "list": [
+        "A",
+        "FBC",
+        "C",
+        "Liver Profile"
+      ],
+      "count": 4,
+      "label": "4 tests listed, including 2 panels"
+    },
+    {
+      "list": [
+        "A",
+        "FBC",
+        "C",
+        "Liver Profile"
+      ],
+      "count": 5,
+      "label": null
+    },
+    {
+      "list": [
+        "A",
+        "FBC",
+        "C",
+        "Liver Profile"
+      ],
+      "count": null,
+      "label": "4 tests listed, including 2 panels"
+    },
+    {
+      "list": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "count": 4,
+      "label": null
+    },
+    {
+      "list": [
+        "A",
+        "B"
+      ],
+      "count": null,
+      "label": null
+    },
+    {
+      "list": [
+        "",
+        "  ",
+        "Full Blood Count",
+        {
+          "value": " Ferritin "
+        },
+        {
+          "value": 5
+        },
+        null,
+        7,
+        [
+          "x"
+        ],
+        {
+          "name": "y"
+        }
+      ],
+      "count": 2,
+      "label": "Full Blood Count + Ferritin"
+    },
+    {
+      "list": [
+        "",
+        "  ",
+        "Full Blood Count",
+        {
+          "value": " Ferritin "
+        },
+        {
+          "value": 5
+        },
+        null,
+        7,
+        [
+          "x"
+        ],
+        {
+          "name": "y"
+        }
+      ],
+      "count": 3,
+      "label": null
+    },
+    {
+      "list": [
+        "Full  Blood Count",
+        "X Profile"
+      ],
+      "count": 2,
+      "label": "Full  Blood Count + X Profile"
+    },
+    {
+      "list": [
+        {
+          "value": "UK allergy panel"
+        },
+        {
+          "value": "Immunoglobulin E"
+        }
+      ],
+      "count": 2,
+      "label": "UK allergy panel + Immunoglobulin E"
+    },
+    {
+      "list": [
+        "\u00a0Liver Profile\u00a0",
+        "\ufeffIron\t"
+      ],
+      "count": 2,
+      "label": "Liver Profile + Iron"
+    },
+    {
+      "list": [
+        "20 Individual Allergens"
+      ],
+      "count": 20,
+      "label": null
+    },
+    {
+      "list": [
+        "20 Individual Allergens"
+      ],
+      "count": 1,
+      "label": "20 Individual Allergens"
+    },
+    {
+      "list": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e",
+        "f",
+        "g",
+        "h",
+        "i",
+        "j",
+        "Thyroid Profile",
+        "Liver Profile",
+        "Bone Profile"
+      ],
+      "count": 13,
+      "label": "13 tests listed, including 3 panels"
+    },
+    {
+      "list": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e",
+        "f",
+        "g",
+        "h",
+        "i",
+        "j",
+        "Thyroid Profile",
+        "Liver Profile",
+        "Bone Profile"
+      ],
+      "count": 12,
+      "label": "13 tests listed, including 3 panels"
+    },
+    {
+      "list": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e",
+        "f",
+        "g",
+        "h",
+        "i",
+        "j",
+        "Thyroid Profile",
+        "Liver Profile",
+        "Bone Profile"
+      ],
+      "count": 40,
+      "label": null
+    },
+    {
+      "list": [
+        "Thyroid Profile",
+        "Thyroid Profile",
+        "Thyroid Profile",
+        "Thyroid Profile"
+      ],
+      "count": 4,
+      "label": "4 tests listed, including 4 panels"
+    },
+    {
+      "list": [
+        " + ",
+        "Liver Profile"
+      ],
+      "count": 2,
+      "label": "+ + Liver Profile"
+    }
+  ]
+}

@@ -230,6 +230,7 @@ export const TestProviderPriceTable: React.FC<TestProviderPriceTableProps> = ({
                           <ProviderBookingLink
                             url={provider.url}
                             providerId={provider.providerId}
+                            testId={provider.id}
                             testName={provider.listedName ?? testName}
                             placement="comparison"
                           >
@@ -327,6 +328,7 @@ export const TestProviderPriceTable: React.FC<TestProviderPriceTableProps> = ({
                       <ProviderBookingLink
                         url={provider.url}
                         providerId={provider.providerId}
+                        testId={provider.id}
                         testName={provider.listedName ?? testName}
                         placement="comparison"
                       >

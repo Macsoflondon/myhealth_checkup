@@ -18,6 +18,7 @@ DB="${SYNC_LISTING_TEST_DB:-sync_listing_test}"
 HERE=scripts/sql-tests
 MIG=supabase/migrations
 FIXTURE=src/lib/__tests__/fixtures/collection-routes.json
+PANEL_CASES=src/lib/__tests__/fixtures/panel-wording.json
 
 PGOPTIONS="-c client_min_messages=warning" \
   psql -v ON_ERROR_STOP=1 -qc "drop database if exists ${DB}" -c "create database ${DB}"
@@ -29,7 +30,8 @@ sql() {
 }
 checks() {
   PGOPTIONS="-c client_min_messages=notice" \
-    psql -d "${DB}" -q -v ON_ERROR_STOP=1 -v fixture="$(cat "${FIXTURE}")" -f "$1" 2>&1 \
+    psql -d "${DB}" -q -v ON_ERROR_STOP=1 -v fixture="$(cat "${FIXTURE}")" \
+    -v panel_cases="$(cat "${PANEL_CASES}")" -f "$1" 2>&1 \
     | grep -E "ok:|FAIL|ERROR|ALL PASSED"
 }
 

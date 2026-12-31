@@ -146,7 +146,11 @@ export interface BiomarkerCountRowFields {
   /** The number the provider states. */
   biomarker_count?: number | null;
   biomarkers_list?: unknown;
-  /** The provider's own words for its count (countWording), when it has some. */
+  /**
+   * The words the listing gives in place of the bare number: the provider's
+   * own (countWording), or the listing's for a list that names a panel
+   * (panel_label, which is panelWording below).
+   */
   count_label?: string | null;
 }
 
@@ -169,6 +173,10 @@ export const displayTurnaround = (
  * True when a biomarker list entry names a whole panel (for example "Full
  * Blood Count (FBC) + Differential" or "Liver Profile") rather than a single
  * marker. Such entries must not be counted as one biomarker.
+ *
+ * The listing applies the same rule in the database (private.is_panel_entry),
+ * so a card can say it before the names load. Both answer the cases in
+ * __tests__/fixtures/panel-wording.json: change the two together.
  */
 export const isPanelEntry = (name: string): boolean => {
   const n = name.trim();
@@ -206,6 +214,25 @@ const listEntries = (list: unknown): string[] => {
 };
 
 /**
+ * The words for a list that names a panel nobody has itemised, or null. A
+ * number above the entries counts what is inside the panels, so such a test
+ * keeps its number. The listing gives the same words as panel_label
+ * (private.listed_panel_label), for the surfaces that hold no list.
+ */
+export const panelWording = (
+  row: Pick<BiomarkerCountRowFields, "biomarker_count" | "biomarkers_list">,
+): string | null => {
+  const entries = listEntries(row.biomarkers_list);
+  const panels = entries.filter(isPanelEntry).length;
+  if (panels === 0 || (row.biomarker_count ?? 0) > entries.length) return null;
+  if (entries.length <= 3) return entries.join(" + ");
+  return `${entries.length} tests listed, including ${panels} ${panels === 1 ? "panel" : "panels"}`;
+};
+
+/** The listing's sentence for such a list, whatever numbers it holds. */
+const LISTED_WORDS = /^\d+ tests listed, including \d+ panels?$/;
+
+/**
  * Biomarker count and display label. The count is the number the provider
  * states, in its own words where it has some ("Up to 150 biomarkers", "200
  * foods and drinks"), and never the length of the list we hold: a page can
@@ -223,18 +250,14 @@ export const describeBiomarkers = (
       ? // The syncs never store a number below the names they store.
         Math.max(row.biomarker_count, entries.length)
       : null;
-  if (row.count_label) return { count: stated, label: row.count_label };
-  const panels = entries.filter(isPanelEntry).length;
-  // A number above the entries counts what is inside the panels.
-  if (panels > 0 && (stated ?? 0) <= entries.length) {
-    if (entries.length <= 3) {
-      return { count: null, label: entries.join(" + ") };
-    }
-    return {
-      count: null,
-      label: `${entries.length} tests listed, including ${panels} ${panels === 1 ? "panel" : "panels"}`,
-    };
-  }
+  const panel = panelWording(row);
+  const words = row.count_label;
+  // The provider's own words stand. The listing's words for a panel list are
+  // ours: they count nothing, so they give no number.
+  const listingsPanelWords =
+    panel !== null && (words === panel || LISTED_WORDS.test(words ?? ""));
+  if (words && !listingsPanelWords) return { count: stated, label: words };
+  if (panel) return { count: null, label: panel };
   if (stated !== null)
     return { count: stated, label: countLabel(stated, "biomarker") };
   return {
