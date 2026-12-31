@@ -88,6 +88,8 @@ Deno.serve(
 
         /**
          * The rows the newest run of a closing action on this incident changed.
+         * A run that found nothing left to close is passed over: it must not
+         * hide the run before it, whose rows are the ones to reopen.
          * Undo reopens those and no others: it used to reopen every alert ever
          * closed for the same provider and type, however and whenever it was
          * closed. Null when that run recorded no rows (before 30/12/2026).
@@ -101,12 +103,17 @@ Deno.serve(
             .eq("incident_id", incident_id)
             .eq("detail->>action", forward)
             .order("created_at", { ascending: false })
-            .limit(1);
+            .limit(50);
           if (error) throw new Error(error.message);
-          const ids = (data?.[0]?.detail as { ids?: unknown } | undefined)?.ids;
-          return Array.isArray(ids) && ids.every((id) => typeof id === "string")
-            ? ids
-            : null;
+          const runs = (data ?? []).map((event) => {
+            const ids = (event.detail as { ids?: unknown } | null)?.ids;
+            return Array.isArray(ids) &&
+              ids.every((id) => typeof id === "string")
+              ? (ids as string[])
+              : null;
+          });
+          const last = runs.find((ids) => ids === null || ids.length > 0);
+          return last === undefined ? (runs[0] ?? null) : last;
         };
         const NOT_RECORDED =
           "The alerts this incident closed were not recorded, so Undo cannot tell them from alerts closed at other times. Reopen the ones you need one at a time.";
@@ -253,12 +260,25 @@ Deno.serve(
         }
 
         detail.affected = affected;
-        await service.from("soc_incident_events").insert({
-          incident_id,
-          actor_id: userData.user.id,
-          event_type: "note",
-          detail: { note: `Action executed: ${action}`, ...detail },
-        });
+        const { error: eventError } = await service
+          .from("soc_incident_events")
+          .insert({
+            incident_id,
+            actor_id: userData.user.id,
+            event_type: "note",
+            detail: { note: `Action executed: ${action}`, ...detail },
+          });
+        // Undo reads that event. Without it the change stands and cannot be
+        // undone from here, so the admin has to know.
+        if (eventError) {
+          console.error("soc-action: the event was not stored");
+          return jsonResp(
+            {
+              error: `The action changed ${affected} ${affected === 1 ? "alert" : "alerts"}, but the incident's history did not keep it. Undo will not find them.`,
+            },
+            500,
+          );
+        }
 
         return jsonResp({ ok: true, action, affected });
       },
