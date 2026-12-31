@@ -124,10 +124,6 @@ function sortTests(
       return sorted.sort(
         (a, b) => (a.turnaroundDays ?? 999) - (b.turnaroundDays ?? 999),
       );
-    case "popular":
-      return sorted.sort(
-        (a, b) => (b.popularityScore || 0) - (a.popularityScore || 0),
-      );
     default:
       return sorted.sort((a, b) => shownPrice(a) - shownPrice(b));
   }

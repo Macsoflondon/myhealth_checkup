@@ -1,5 +1,8 @@
 import { countLabel } from "@/lib/count-label";
-import { TURNAROUND_NOT_STATED } from "@/lib/resolve-test-fields";
+import {
+  COLLECTION_NOT_STATED,
+  TURNAROUND_NOT_STATED,
+} from "@/lib/resolve-test-fields";
 import { useState, useMemo, useEffect, useRef } from "react";
 import QuizCTABanner from "@/components/sections/QuizCTABanner";
 import { useQuery } from "@tanstack/react-query";
@@ -29,7 +32,6 @@ import {
 import { wholePrice } from "@/lib/collection-routes";
 import { priceRows, type ViewPricingFields } from "@/lib/viewPricing";
 import {
-  PROVIDER_COLLECTION_METHODS,
   getAllProviders,
   getProviderLogo,
   getProviderName,
@@ -255,8 +257,7 @@ export default function ProviderComparisonPage() {
       const collection =
         modeValue(rows.map((t) => t.collection_method)) ??
         modeValue(rows.map((t) => t.sample_type)) ??
-        PROVIDER_COLLECTION_METHODS[provider.id] ??
-        "N/A";
+        COLLECTION_NOT_STATED;
 
       facts[provider.id] = { turnaround, collection };
     });
@@ -627,7 +628,8 @@ export default function ProviderComparisonPage() {
                         {selectedProviders.map((providerId) => (
                           <td key={providerId} className="p-4 text-center">
                             <span className="text-sm">
-                              {providerFacts[providerId]?.collection || "N/A"}
+                              {providerFacts[providerId]?.collection ||
+                                COLLECTION_NOT_STATED}
                             </span>
                           </td>
                         ))}

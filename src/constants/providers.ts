@@ -130,17 +130,6 @@ export const PROVIDER_DETAILS: Record<string, Provider> = {
   },
 };
 
-export const PROVIDER_COLLECTION_METHODS: Record<string, string> = {
-  "goodbody-clinic": "Venous (clinic)",
-  medichecks: "Finger-prick or Venous",
-  "lola-health": "Venous (home nurse or clinic)",
-  "london-medical-laboratory": "Venous (clinic)",
-  randox: "Venous (clinic)",
-  "london-health-company": "Finger-prick (home)",
-  "medical-diagnosis": "Venous (clinic)",
-  clinilabs: "Venous (clinic)",
-};
-
 /**
  * Array of core providers for UI components (carousel, grids, etc.)
  * These are the primary partners displayed prominently on the site

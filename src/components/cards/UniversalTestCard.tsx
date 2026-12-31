@@ -189,7 +189,6 @@ function toCompareData(t: UniversalTestData): CompareTestData {
     features: {
       turnaround: displayTurnaround(t.turnaround_days_text) ?? "",
       collection: collectionLabel(t),
-      bioMarkers: t.biomarker_count ? String(t.biomarker_count) : undefined,
     },
     providerLogo: logo,
     biomarkerCount: t.biomarker_count ?? undefined,

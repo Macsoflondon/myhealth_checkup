@@ -14,11 +14,11 @@ import type { LiveTestRow } from "@/services/transformers/testDataTransformer";
 export type UnpricedTestRow = Omit<LiveTestRow, "collection_routes">;
 
 export const COMPARE_SELECT =
-  "id, test_name, provider_id, category, canonical_category, price, is_active, is_addon, image_url, url, url_verified, biomarker_count, turnaround_days_text, turnaround_raw, sample_type, collection_method, clinical_review_type, clinical_review_fee, lab_ukas_accredited, lab_cqc_regulated, lab_iso15189, created_at, updated_at";
+  "id, test_name, provider_id, category, canonical_category, price, is_active, is_addon, image_url, url, url_verified, biomarker_count, turnaround_days_text, turnaround_raw, sample_type, collection_method, clinical_review_type, clinical_review_fee, created_at, updated_at";
 
 /** Panel comparisons read the listed tests. Callers add the prices (priceRows). */
 const PANEL_VIEW_SELECT =
-  "id, test_name, provider_id, category:category_primary, price, is_addon, image_url, url, url_verified, biomarker_count, turnaround_days_text, sample_type:sample_type_raw, collection_method, clinical_review_type, clinical_review_fee, lab_ukas_accredited, lab_cqc_regulated, lab_iso15189";
+  "id, test_name, provider_id, category:category_primary, price, is_addon, image_url, url, url_verified, biomarker_count, turnaround_days_text, sample_type:sample_type_raw, collection_method, clinical_review_type, clinical_review_fee";
 
 const DEFAULT_LIMIT = 600;
 

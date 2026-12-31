@@ -33,9 +33,6 @@ interface UnifiedCompareRow {
   is_addon: boolean | null;
   clinical_review_type: string | null;
   clinical_review_fee: number | null;
-  lab_ukas_accredited: boolean | null;
-  lab_cqc_regulated: boolean | null;
-  lab_iso15189: boolean | null;
 }
 
 // Re-export for backwards compatibility
@@ -102,7 +99,7 @@ export class CompareService {
       const { data, error } = await supabase
         .from("unified_provider_tests")
         .select(
-          "id, test_name, provider_id, category_primary, price, description, url, url_verified, image_url, biomarker_count, biomarkers_list, turnaround_days_text, sample_type, collection_method, is_addon, clinical_review_type, clinical_review_fee, lab_ukas_accredited, lab_cqc_regulated, lab_iso15189",
+          "id, test_name, provider_id, category_primary, price, description, url, url_verified, image_url, biomarker_count, biomarkers_list, turnaround_days_text, sample_type, collection_method, is_addon, clinical_review_type, clinical_review_fee",
         )
         .in("id", unique)
         .returns<UnifiedCompareRow[]>();
@@ -133,9 +130,6 @@ export class CompareService {
           is_addon: row.is_addon ?? null,
           clinical_review_type: row.clinical_review_type ?? null,
           clinical_review_fee: row.clinical_review_fee ?? null,
-          lab_ukas_accredited: row.lab_ukas_accredited ?? null,
-          lab_cqc_regulated: row.lab_cqc_regulated ?? null,
-          lab_iso15189: row.lab_iso15189 ?? null,
         }));
 
       const result = TestDataTransformer.transformMultiple(
