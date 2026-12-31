@@ -12,7 +12,7 @@ import { SectionSkeleton } from "@/components/common/SectionSkeleton";
 import { usePerformanceOptimization } from "@/hooks/usePerformanceOptimization";
 import { useMobileOptimization } from "@/hooks/use-mobile";
 import { useActiveTestCount } from "@/hooks/queries/useActiveTestCount";
-import { Shield } from "lucide-react";
+import { FindTestFacts } from "@/components/sections/FindTestFacts";
 import { LiveCatalogueComparison } from "@/design-system/live-catalogue-comparison";
 import { useHomepageComparisons } from "@/hooks/use-homepage-comparisons";
 import { selectHomepageComparisons } from "@/lib/homepage-comparisons";
@@ -185,8 +185,8 @@ const Index = () => {
                         Not sure what test you need?
                       </h3>
                       <p className="text-white/85 text-sm sm:text-base leading-relaxed m-0 text-center 2xl:text-lg">
-                        Answer a few quick questions and our AI will match you
-                        with the best-fit tests from{" "}
+                        Answer a few questions and our AI will match you with
+                        the best-fit tests from{" "}
                         {activeTestCount === null
                           ? "the tests we list"
                           : `${activeTestCount.toLocaleString("en-GB")} listed tests`}
@@ -202,14 +202,7 @@ const Index = () => {
                         >
                           Take the health quiz
                         </Link>
-                        <div className="flex flex-wrap justify-center items-center gap-x-3 gap-y-1 text-white/80 text-xs 2xl:text-sm">
-                          <span className="flex items-center gap-1">
-                            <Shield className="w-3 h-3 shrink-0" /> No account
-                            required
-                          </span>
-                          <span>Takes 2 minutes</span>
-                          <span>100% free</span>
-                        </div>
+                        <FindTestFacts className="text-white/80" />
                       </div>
                     </div>
                   </div>

@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "@/lib/router-compat";
 import { type PopularTest } from "@/hooks/usePopularTestsFromDatabase";
 import { useHomepagePopularShowcase } from "@/hooks/queries/use-homepage-test-showcase";
+import { FindTestFacts } from "@/components/sections/FindTestFacts";
 import { Skeleton } from "@/components/ui/skeleton";
 import ProviderTestDetailModal from "@/components/providers/ProviderTestDetailModal";
 import type { ProviderTestCardData } from "@/components/providers/ProviderTestCard";
@@ -146,9 +147,10 @@ const DreamHealthShowcase = () => {
             onClick={() => navigate("/find-test")}
             className="text-white font-semibold px-7 py-3.5 rounded-full text-sm sm:text-base shadow-lg transition-colors bg-[#22bed3] hover:bg-brand-pink focus:outline-hidden focus-visible:outline-hidden focus-visible:ring-4 focus-visible:ring-[#e70d69] focus-visible:ring-offset-2 focus-visible:ring-offset-white"
           >
-            Get my test match — 60 seconds, free
+            Get my test match
           </button>
         </div>
+        <FindTestFacts className="mt-3 text-[#081129]/80" />
       </div>
 
       {/* Carousel filmstrip — same mixed-provider set as the grid below */}
