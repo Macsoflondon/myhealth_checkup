@@ -15,7 +15,7 @@ begin
   from pg_attribute a
   where a.attrelid = 'public.unified_provider_tests'::regclass and a.attnum > 0 and not a.attisdropped;
   if v_cols[1:39] is distinct from (select array_agg(c.attname order by c.attnum) from public.synced_columns c)
-    or v_cols[40:] is distinct from array['biomarker_count_qualifier', 'measurement_type', 'food_count'] then
+    or v_cols[40:] is distinct from array['biomarker_count_qualifier', 'measurement_type', 'food_count', 'panel_label'] then
     raise exception 'FAIL: the columns are %', v_cols;
   end if;
   select count(*) into v_n
@@ -23,7 +23,7 @@ begin
   join pg_attribute a on a.attrelid = 'public.unified_provider_tests'::regclass and a.attnum = b.attnum
   where format_type(a.atttypid, a.atttypmod) <> b.type;
   if v_n > 0 then raise exception 'FAIL: % columns changed type', v_n; end if;
-  raise notice 'ok: the 39 columns keep their name, place and type, and three are added at the end';
+  raise notice 'ok: the 39 columns keep their name, place and type, and four are added at the end';
 
   -- 2. Values: only a sample type that was guessed from "Blood" may move.
   select count(*) into v_n
@@ -31,7 +31,7 @@ begin
   full join public.unified_provider_tests u on u.id = b.id
   where b.id is null or u.id is null
      or (b.j - 'sample_type') is distinct from
-        (to_jsonb(u) - array['sample_type', 'biomarker_count_qualifier', 'measurement_type', 'food_count']);
+        (to_jsonb(u) - array['sample_type', 'biomarker_count_qualifier', 'measurement_type', 'food_count', 'panel_label']);
   if v_n > 0 then raise exception 'FAIL: % rows changed another column, entered or left', v_n; end if;
   select count(*) into v_n
   from public.synced_before b join public.unified_provider_tests u on u.id = b.id
@@ -60,6 +60,19 @@ insert into public.provider_tests (provider_id, provider_test_id, test_name, pri
 values
   ('randox', 'sl-12', 'up to', 416, true, 'Venous', false, true, 150, 'up to', 'biomarkers', null),
   ('goodbody-clinic', 'sl-13', 'foods', 179, true, 'Finger-prick', true, false, null, null, 'foods_and_drinks', 200);
+-- Lists that name a panel. The number counts the entries, or what is inside.
+insert into public.provider_tests (provider_id, provider_test_id, test_name, price, is_active, sample_type,
+  clinic_visit_available, biomarker_count, biomarkers_list)
+values
+  ('medical-diagnosis', 'sl-14', 'panel among many', 100, true, 'Blood', true, 5,
+    '["Full Blood Count", "Ferritin", "Iron", "Vitamin B12", "Folate"]'),
+  ('medical-diagnosis', 'sl-15', 'panel among few', 100, true, 'Blood', true, 2,
+    '[{"value": "Full Blood Count (FBC) + Differential"}, {"value": " ESR "}]'),
+  ('medical-diagnosis', 'sl-16', 'panel counted inside', 100, true, 'Blood', true, 18,
+    '["Full Blood Count", "Ferritin", "Iron", "Vitamin B12", "Folate"]'),
+  ('medical-diagnosis', 'sl-17', 'no panel', 100, true, 'Blood', true, 5,
+    '["Haemoglobin", "Ferritin", "Iron", "Vitamin B12", "Folate"]'),
+  ('medical-diagnosis', 'sl-18', 'no list', 100, true, 'Blood', true, 5, null);
 select cache.refresh_unified_provider_tests(true);
 
 do $$
@@ -112,6 +125,55 @@ begin
     raise exception 'FAIL: the count wording did not reach the listing';
   end if;
   raise notice 'ok: the word beside a count and a number of foods reach the listing';
+
+  for r in
+    select * from (values
+      ('panel among many', '5 tests listed, including 1 panel'),
+      ('panel among few', 'Full Blood Count (FBC) + Differential + ESR'),
+      ('panel counted inside', null), ('no panel', null), ('no list', null), ('up to', null)
+    ) as v (name, expected)
+  loop
+    if (pg_temp.listed(r.name)).panel_label is distinct from r.expected then
+      raise exception 'FAIL: % has the panel words %', r.name, (pg_temp.listed(r.name)).panel_label;
+    end if;
+  end loop;
+  raise notice 'ok: a list that names a panel is worded in the listing, and a number above its entries stands';
+
+  -- A list that changes is worded again at the next refresh.
+  update public.provider_tests set biomarkers_list = '["Haemoglobin", "Ferritin", "Iron", "Vitamin B12", "Folate"]'
+  where test_name = 'panel among many';
+  perform cache.refresh_unified_provider_tests(true);
+  if (pg_temp.listed('panel among many')).panel_label is not null then
+    raise exception 'FAIL: the panel words stayed after the list changed';
+  end if;
+  raise notice 'ok: the words follow the list';
+end $$;
+
+-- 3b. The database and the site read a list the same way: both answer the
+-- cases in src/lib/__tests__/fixtures/panel-wording.json (panel-wording.test.ts).
+-- A block cannot read a psql variable, so the cases go in through a setting.
+select set_config('test.panel_cases', :'panel_cases', false) is not null as cases_loaded \gset
+do $$
+declare
+  v_cases jsonb := current_setting('test.panel_cases')::jsonb;
+  v_n bigint;
+  v_bad text;
+begin
+  select count(*), min(e.value ->> 'name') filter (
+    where private.is_panel_entry(e.value ->> 'name') is distinct from (e.value ->> 'panel')::boolean)
+  into v_n, v_bad
+  from jsonb_array_elements(v_cases -> 'entries') e;
+  if v_n < 100 then raise exception 'FAIL: only % entries in the case file', v_n; end if;
+  if v_bad is not null then raise exception 'FAIL: the database reads the entry "%" another way than the site', v_bad; end if;
+  raise notice 'ok: % entries are a panel, or not, as the site says', v_n;
+
+  select count(*), min((l.value -> 'list')::text) filter (
+    where private.listed_panel_label(l.value -> 'list', (l.value ->> 'count')::integer) is distinct from (l.value ->> 'label'))
+  into v_n, v_bad
+  from jsonb_array_elements(v_cases -> 'lists') l;
+  if v_n < 25 then raise exception 'FAIL: only % lists in the case file', v_n; end if;
+  if v_bad is not null then raise exception 'FAIL: the database words the list % another way than the site', v_bad; end if;
+  raise notice 'ok: % lists get the words the site gives them', v_n;
 end $$;
 
 -- 4. Values that are not a provider's word are refused.
