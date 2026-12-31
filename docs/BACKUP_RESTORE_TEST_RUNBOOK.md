@@ -41,15 +41,15 @@
 
 ## 4. Acceptance criteria
 
-| Check             | Pass condition                                                       |
-| ----------------- | -------------------------------------------------------------------- |
-| Restore completes | `pg_restore` exit code 0, no FATAL in log                            |
-| Schema parity     | All canary tables present                                            |
-| Row-count drift   | ≤ 0.5% vs source (accounts for live writes during backup window)     |
-| RLS posture       | 100% of `public.*` tables have `rowsecurity = true`                  |
-| Functions         | All listed security-definer functions present and `SECURITY DEFINER` |
-| RTO               | Full restore + verification < 60 min                                 |
-| RPO               | Backup age ≤ 24 h                                                    |
+| Check             | Pass condition                                                                                                                                                                        |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Restore completes | It ran to its end, every table in the backup is there, and no log line says data was lost. Errors `pg_restore` passed over (a policy for a role the new project lacks) do not fail it |
+| Schema parity     | All canary tables present                                                                                                                                                             |
+| Row-count drift   | ≤ 0.5% vs source (accounts for live writes during backup window)                                                                                                                      |
+| RLS posture       | 100% of `public.*` tables have `rowsecurity = true`                                                                                                                                   |
+| Functions         | All listed security-definer functions present and `SECURITY DEFINER`                                                                                                                  |
+| RTO               | Full restore + verification < 60 min                                                                                                                                                  |
+| RPO               | Backup age ≤ 24 h                                                                                                                                                                     |
 
 ## 5. Evidence to retain (7 years)
 
@@ -145,11 +145,11 @@ The restore script sends an email only when `ALERT_SERVICE_KEY` holds the servic
 
 **Trigger surface:**
 
-| Source                               | When it fires                                                                                         | Alert type               |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------------- | ------------------------ |
-| Postgres trigger on `cron_run_log`   | row inserted/updated with `status='error'`                                                            | `cron_failure`           |
-| `scripts/backup-restore-test.sh run` | any table has `rls_enabled=false`                                                                     | `rls_failure`            |
-| `scripts/backup-restore-test.sh run` | restore fails for any other reason (drift, a table that cannot be counted, missing fns, FATAL in log) | `backup_restore_failure` |
+| Source                               | When it fires                                                                                                                                                           | Alert type               |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| Postgres trigger on `cron_run_log`   | row inserted/updated with `status='error'`                                                                                                                              | `cron_failure`           |
+| `scripts/backup-restore-test.sh run` | any table has `rls_enabled=false`                                                                                                                                       | `rls_failure`            |
+| `scripts/backup-restore-test.sh run` | restore fails for any other reason (drift, a table that cannot be counted, missing fns, a table in the backup that is not restored, a log line that says data was lost) | `backup_restore_failure` |
 
 Email body includes the job/context, duration, error message, evidence-pack path, and the full restore report JSON. Save the inbound email alongside the evidence pack for CE+ assessor review.
 
