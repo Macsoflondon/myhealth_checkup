@@ -1,5 +1,6 @@
 import { withAdminCors } from "../_shared/admin-cors.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";
+import { allRows } from "../_shared/all-rows.ts";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
 import { loadEncryptionKey } from "../_shared/encryption-key.ts";
 import { SENSITIVE_USER_PROFILE_FIELDS } from "../_shared/sensitive-profile-fields.ts";
@@ -138,18 +139,23 @@ Deno.serve(
           };
 
           // ---- PII audit on user_profiles ----
-          const { data: profiles, error: profilesErr } = await admin
-            .from("user_profiles")
-            .select(`id, ${SENSITIVE_USER_PROFILE_FIELDS.join(", ")}`);
-          if (profilesErr) throw profilesErr;
+          // Every row, a page at a time: one read stops at 1,000, and "safe to
+          // rotate" worked out from a part of the table would lose the rest.
+          const profiles = await allRows<Record<string, unknown>>((from, to) =>
+            admin
+              .from("user_profiles")
+              .select(`id, ${SENSITIVE_USER_PROFILE_FIELDS.join(", ")}`)
+              .order("id")
+              .range(from, to),
+          );
 
-          const totalRows = profiles?.length ?? 0;
+          const totalRows = profiles.length;
           const piiAudit = SENSITIVE_USER_PROFILE_FIELDS.map((column) => {
             let encrypted = 0;
             let plaintext = 0;
             let nulls = 0;
-            for (const row of profiles ?? []) {
-              const v = (row as unknown as Record<string, unknown>)[column];
+            for (const row of profiles) {
+              const v = row[column];
               if (v === null || v === undefined || v === "") {
                 nulls++;
               } else if (typeof v === "string" && v.startsWith("enc:")) {
@@ -186,9 +192,9 @@ Deno.serve(
           if (encryptionKey) {
             let sampleCipher: string | null = null;
             let sampleColumn: string | null = null;
-            for (const row of profiles ?? []) {
+            for (const row of profiles) {
               for (const col of SENSITIVE_USER_PROFILE_FIELDS) {
-                const v = (row as unknown as Record<string, unknown>)[col];
+                const v = row[col];
                 if (typeof v === "string" && v.startsWith("enc:")) {
                   sampleCipher = v;
                   sampleColumn = col;
