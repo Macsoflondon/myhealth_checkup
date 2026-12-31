@@ -152,6 +152,16 @@ export const ANOMALY_RATIO = 4;
 const WEEK_HOURS = 7 * 24;
 
 /**
+ * Sources anyone can write to, whose signals are rated low. How many arrive
+ * is the sender's choice, so no number of them makes a surge that emails or
+ * that only a person can close.
+ */
+const LOW_SIGNAL_SOURCES: ReadonlySet<string> = new Set(["csp"]);
+
+const surgeSeverity = (source: string, count: number): Severity =>
+  LOW_SIGNAL_SOURCES.has(source) ? "medium" : count >= 20 ? "critical" : "high";
+
+/**
  * The surges in the last hour. `recent` holds the signals of that hour that
  * were read as rows: they give the samples, the last time and whether every
  * one was a failed scheduled job. When a source's rows were cut off the
@@ -191,7 +201,7 @@ export function findAnomalies(input: {
       cluster_key: `anomaly::${key}::${hourBucket(input.nowIso)}`,
       source: row.source,
       entity: row.entity,
-      severity: count >= 20 ? "critical" : "high",
+      severity: surgeSeverity(row.source, count),
       title: `Anomaly · ${count} ${row.source} signals for ${row.entity}`,
       summary: `${count} signals in last hour vs baseline of ${expected.toFixed(2)}/h (ratio ${ratio.toFixed(1)}x)`,
       kind: "anomaly",
@@ -416,6 +426,13 @@ export function automaticCloseNote(
 // One email per critical or high incident: when it opens, or when an open one
 // becomes critical or high. Never for a signal that only joins one, and never
 // for a failed scheduled job, which the health check emails.
+
+/**
+ * Incident emails in an hour, all incidents together. Past it an incident
+ * still opens, and its history says that no email went.
+ */
+export const INCIDENT_EMAILS_PER_HOUR = 10;
+export const EMAIL_HELD_NOTE = `No email was sent: ${INCIDENT_EMAILS_PER_HOUR} incident emails already went this hour, or the count could not be read.`;
 
 export const SOC_WATCH_URL = "https://myhealthcheckup.co.uk/control/soc-watch";
 export const INCIDENT_ALERT_TYPE = "soc_incident_opened";

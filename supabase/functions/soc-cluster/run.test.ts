@@ -25,6 +25,8 @@ interface World {
   /** Ids of log rows whose call was refused. */
   refused?: string[];
   unreadable?: string;
+  /** Emails the hourly budget still allows. All of them when not given. */
+  emailsLeft?: number;
   /** What the database counts for the last hour and the last seven days. */
   counts?: { hour: Count[]; week: Count[] };
 }
@@ -37,6 +39,7 @@ async function run(world: World) {
   /** The order each table was read in, and the windows the counts were asked for. */
   const orders: Record<string, Set<string>> = {};
   const windows: number[] = [];
+  let emailsLeft = world.emailsLeft ?? Number.POSITIVE_INFINITY;
   let result: { status: number; body: Record<string, unknown> } | undefined;
   await withFakeSupabase(
     {},
@@ -107,6 +110,7 @@ async function run(world: World) {
     (url, method) => {
       const table = url.pathname.split("/").at(-1);
       const filter = (name: string) => url.searchParams.get(name);
+      if (table === "rate_limit_hit") return Response.json(emailsLeft-- > 0);
       if (table === world.unreadable)
         return Response.json({ message: "timeout" }, { status: 500 });
       if (table === "edge_function_logs" && method === "GET") {
@@ -396,3 +400,52 @@ Deno.test("a source with more rows than one read is named", async () => {
   );
   assertEquals((await run({})).body["capped_sources"], undefined);
 });
+
+Deno.test(
+  "a flood of CSP reports opens a medium incident and sends no email",
+  async () => {
+    // One address may store 200 reports an hour, and there are many addresses.
+    for (const signals of [5, 19, 20, 5000]) {
+      const hour = [{ source: "csp", entity: "img-src", signals }];
+      const flood = await run({ counts: { hour, week: hour } });
+      assertEquals(
+        flood.created.map((row) => row["severity"]),
+        ["medium"],
+        String(signals),
+      );
+      assertEquals(flood.mails, []);
+    }
+    // A surge of our own failures is still critical, and emailed.
+    const hour = [{ source: "edge-function", entity: "f", signals: 20 }];
+    const own = await run({ counts: { hour, week: hour } });
+    assertEquals(
+      [own.created[0]?.["severity"], own.mails.length],
+      ["critical", 1],
+    );
+  },
+);
+
+Deno.test(
+  "incident emails share an hourly budget, and one held back is on record",
+  async () => {
+    const failures = Array.from({ length: 5 }, (_, n) =>
+      failure({ id: `row-${n}`, function_name: `f${n}` }),
+    );
+    const result = await run({ edgeFailures: failures, emailsLeft: 2 });
+    assertEquals(
+      [
+        result.status,
+        result.created.length,
+        result.mails.length,
+        result.body["emails_held_back"],
+      ],
+      [200, 5, 2, 3],
+    );
+    const notes = result.events
+      .map((event) => (event["detail"] as { note?: string }).note)
+      .filter((note) => note?.startsWith("No email was sent"));
+    assertEquals(notes.length, 3);
+    // With no email to send the budget is not touched.
+    assertEquals((await run({})).body["emails_held_back"], undefined);
+  },
+);

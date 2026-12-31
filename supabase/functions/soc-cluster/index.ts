@@ -20,9 +20,11 @@ import {
   clusterSignals,
   dropResolvedSignals,
   edgeFailureSeverity,
+  EMAIL_HELD_NOTE,
   findAnomalies,
   findOpenIncident,
   incidentAlert,
+  INCIDENT_EMAILS_PER_HOUR,
   isOwnWork,
   shouldNotifyIncident,
   hourBucket,
@@ -36,6 +38,7 @@ import {
   type SignalCount,
   WORKED_QUIET_HOURS,
 } from "./cluster.ts";
+import { outboundEmailAllowed } from "../_shared/rate-limit.ts";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
 import { closeAlertsForDelistedTests } from "../_shared/scrape/broken-url-alerts.ts";
 
@@ -218,7 +221,7 @@ async function collectSignals(
 async function upsertIncident(
   supabase: SupabaseClient,
   open: Cluster,
-  notify: (cluster: Cluster) => Promise<void>,
+  notify: (cluster: Cluster, incidentId: string) => Promise<void>,
 ): Promise<"created" | "updated" | "skipped"> {
   const { data: candidates, error: lookupError } = await supabase
     .from("soc_incidents")
@@ -258,7 +261,7 @@ async function upsertIncident(
         existing.severity,
       )
     )
-      await notify({ ...open, severity: merge.patch.severity });
+      await notify({ ...open, severity: merge.patch.severity }, existing.id);
     return "updated";
   }
 
@@ -320,7 +323,7 @@ async function upsertIncident(
       entity: c.entity,
     },
   });
-  if (shouldNotifyIncident(c)) await notify(c);
+  if (shouldNotifyIncident(c)) await notify(c, ins.id);
   return "created";
 }
 
@@ -689,9 +692,29 @@ Deno.serve(
     });
     const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
 
-    // Calls security-alert-notify with the service role. A failed email never
-    // fails the clustering run.
-    const notify = async (cluster: Cluster): Promise<void> => {
+    // Calls security-alert-notify with the service role, within one hourly
+    // budget for all incidents. A failed email never fails the clustering run.
+    let emailsHeldBack = 0;
+    const notify = async (
+      cluster: Cluster,
+      incidentId: string,
+    ): Promise<void> => {
+      if (
+        !(await outboundEmailAllowed(
+          supabase,
+          "soc-cluster",
+          INCIDENT_EMAILS_PER_HOUR,
+        ))
+      ) {
+        emailsHeldBack++;
+        await supabase.from("soc_incident_events").insert({
+          incident_id: incidentId,
+          actor_id: null,
+          event_type: "note",
+          detail: { note: EMAIL_HELD_NOTE, automatic: true },
+        });
+        return;
+      }
       try {
         const res = await fetch(`${url}/functions/v1/security-alert-notify`, {
           method: "POST",
@@ -747,6 +770,7 @@ Deno.serve(
         base_clusters: baseClusters.length,
         anomalies: anomalies.length,
         patterns: patterns.length,
+        ...(emailsHeldBack > 0 ? { emails_held_back: emailsHeldBack } : {}),
         incidents_created: created,
         incidents_updated: updated,
         incidents_auto_resolved: cleared + quiet,
