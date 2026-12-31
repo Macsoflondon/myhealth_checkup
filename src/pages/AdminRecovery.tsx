@@ -14,6 +14,7 @@ type RecoveryResponse = {
   token?: string;
   expiresInMinutes?: number;
   message?: string;
+  backupCodesLeft?: boolean;
 };
 
 const readRecoveryError = async (error: unknown): Promise<string> => {
@@ -67,6 +68,8 @@ const AdminRecovery = () => {
       }
       if (data?.success) {
         toast.success("Account recovered. MFA cleared. You can now sign in.");
+        if (data.backupCodesLeft && data.message)
+          toast.warning(data.message, { duration: Infinity });
         setDone(true);
       } else {
         toast.error(data?.error || "Recovery failed.");

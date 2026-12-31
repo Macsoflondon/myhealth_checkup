@@ -567,6 +567,7 @@ const handleRedeem = async (
         ? "Password reset and two-step devices removed. Your old backup codes could not be removed. Set up a new device, then make new backup codes in your account settings: that ends the old ones."
         : "Password reset and MFA factors cleared. Re-enrol MFA after signing in.",
       factorsCleared: factors.length,
+      backupCodesLeft: Boolean(codesErr),
     },
     "account_recovered",
     parties,

@@ -588,6 +588,10 @@ Deno.test(
       codesStuck: true,
     });
     assertEquals([stuck.status, stuck.removed], [200, [DEVICE.a]]);
+    assertEquals(
+      [back.body["backupCodesLeft"], stuck.body["backupCodesLeft"]],
+      [false, true],
+    );
     assertStringIncludes(
       String(stuck.body["message"]),
       "Your old backup codes could not be removed.",
