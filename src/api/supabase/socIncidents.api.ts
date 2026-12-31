@@ -1,6 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { Database, Json } from "@/integrations/supabase/types";
 import { edgeInvoke } from "@/lib/edgeInvoke";
+import { toReadError } from "@/lib/admin/read-error";
 import type { ApiResponse } from "./base";
 
 type IncidentRow = Database["public"]["Tables"]["soc_incidents"]["Row"];
@@ -60,6 +61,20 @@ async function list(
 
   const { data, error, count } = await query;
   return { data: data ?? null, error, count };
+}
+
+/** How many incidents of one source and severity are open or acknowledged. */
+export interface SocIncidentCount {
+  source: string;
+  severity: string;
+  incidents: number;
+}
+
+/** Counted in the database, so the 200 rows of a list never pass for all. */
+async function activeCounts(): Promise<SocIncidentCount[]> {
+  const { data, error } = await supabase.rpc("admin_soc_incident_counts");
+  if (error) throw toReadError(error);
+  return data ?? [];
 }
 
 async function getEvents(
@@ -150,6 +165,11 @@ async function reopen(
   reason: string,
 ): Promise<ApiResponse<IncidentRow>> {
   const trimmed = reason.trim();
+  if (trimmed.length < 3)
+    return {
+      data: null,
+      error: new Error("Say why it is reopened, in at least 3 characters."),
+    };
   const { data, error } = await supabase
     .from("soc_incidents")
     .update({
@@ -163,24 +183,6 @@ async function reopen(
     .single();
   if (!error && data)
     await logEvent(incidentId, "reopened", { reason: trimmed });
-  return { data: data ?? null, error };
-}
-
-async function suppress(
-  incidentId: string,
-  reason: string,
-): Promise<ApiResponse<IncidentRow>> {
-  const trimmed = reason.trim();
-  if (trimmed.length < 3)
-    return { data: null, error: new Error("Suppression reason required") };
-  const { data, error } = await supabase
-    .from("soc_incidents")
-    .update({ status: "suppressed" })
-    .eq("id", incidentId)
-    .select()
-    .single();
-  if (!error && data)
-    await logEvent(incidentId, "suppressed", { reason: trimmed });
   return { data: data ?? null, error };
 }
 
@@ -238,13 +240,13 @@ export type { IncidentRow as SocIncident };
 
 export const socIncidentsApi = {
   list,
+  activeCounts,
   getEvents,
   acknowledge,
   assignToSelf,
   unassign,
   resolve,
   reopen,
-  suppress,
   addNote,
   triggerCluster,
   executeAction,
