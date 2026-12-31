@@ -21,7 +21,7 @@
 //
 // This file is a stub: no partner is live yet. It exists so the pattern is
 // codified and the P0 architecture item is met.
-import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { corsHeaders } from "../_shared/cors.ts";
 import { internalErrorResponse } from "../_shared/errors.ts";
 import { constantTimeEqual } from "../_shared/mhc-auth.ts";
 
