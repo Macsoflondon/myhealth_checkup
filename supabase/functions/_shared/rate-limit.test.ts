@@ -29,6 +29,15 @@ function client(
   };
 }
 
+Deno.test("hmacHex is HMAC-SHA-256 under the secret it is given", async () => {
+  // RFC 4231, test case 2. Every other test compares a key with hmacHex()
+  // itself, so only a value from outside shows that the secret is used.
+  assertEquals(
+    await hmacHex("Jefe", "what do ya want for nothing?"),
+    "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843",
+  );
+});
+
 Deno.test("ipRateKey hashes the trusted IP and never returns it", async () => {
   const headers = new Headers({ "cf-connecting-ip": "203.0.113.9" });
   const key = await ipRateKey(headers, "secret");
