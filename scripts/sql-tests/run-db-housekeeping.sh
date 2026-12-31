@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Retention rules, clean-up jobs, housekeeping indexes, the list of providers
+# the catalogue takes, and the audit row of a deleted profile.
+#
+# Replays migrations 20261231120000 to 20261231120400 (twice, to prove they
+# re-run cleanly) on a throwaway database, then runs db-housekeeping.test.sql.
+#
+# Needs a disposable PostgreSQL 14+ server you can create databases on, e.g.
+#   PGHOST=/tmp PGPORT=5432 PGUSER=postgres bash scripts/sql-tests/run-db-housekeeping.sh
+# Creates and drops db_housekeeping_test (override with DB_HOUSEKEEPING_TEST_DB).
+# Never point it at a real project.
+set -euo pipefail
+
+cd "$(dirname "$0")/../.."
+DB="${DB_HOUSEKEEPING_TEST_DB:-db_housekeeping_test}"
+HERE=scripts/sql-tests
+
+PGOPTIONS="-c client_min_messages=warning" \
+  psql -v ON_ERROR_STOP=1 -qc "drop database if exists ${DB}" -c "create database ${DB}"
+trap 'psql -qc "drop database if exists ${DB}" >/dev/null 2>&1 || true' EXIT
+
+run() {
+  PGOPTIONS="-c client_min_messages=warning" \
+    psql -d "${DB}" -q -v ON_ERROR_STOP=1 -f "$1" >/dev/null
+}
+
+run "${HERE}/supabase-stubs.sql"
+run "${HERE}/db-housekeeping-stubs.sql"
+for pass in 1 2; do
+  for file in supabase/migrations/2026123112*.sql; do
+    run "${file}"
+  done
+done
+PGOPTIONS="-c client_min_messages=notice" \
+  psql -d "${DB}" -q -v ON_ERROR_STOP=1 -f "${HERE}/db-housekeeping.test.sql" 2>&1 \
+  | grep -E "ok:|FAIL|ERROR|ALL PASSED"

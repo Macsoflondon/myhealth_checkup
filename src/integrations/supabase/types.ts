@@ -9510,33 +9510,9 @@ export type Database = {
         Args: { _category: string }
         Returns: string
       }
-      cleanup_cron_run_log: {
-        Args: Record<PropertyKey, never>
-        Returns: undefined
-      }
-      cleanup_csp_reports: {
-        Args: Record<PropertyKey, never>
-        Returns: undefined
-      }
-      cleanup_expired_recommendations: {
-        Args: Record<PropertyKey, never>
-        Returns: undefined
-      }
-      cleanup_old_health_queries: {
-        Args: Record<PropertyKey, never>
-        Returns: undefined
-      }
       cleanup_old_rate_limits: {
         Args: Record<PropertyKey, never>
-        Returns: undefined
-      }
-      cleanup_protected_call_log: {
-        Args: Record<PropertyKey, never>
-        Returns: undefined
-      }
-      cleanup_role_audit_log: {
-        Args: Record<PropertyKey, never>
-        Returns: undefined
+        Returns: number
       }
       get_apify_token: { Args: Record<PropertyKey, never>; Returns: string }
       get_biomarker_validation_issues: {

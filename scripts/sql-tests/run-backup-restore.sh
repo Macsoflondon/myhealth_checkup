@@ -29,7 +29,7 @@ do $$ declare t text; begin
     execute format('alter table public.%I enable row level security', t);
     execute format('create policy "read, own" on public.%I for select using (true)', t);
   end loop;
-  foreach t in array array['has_role','is_current_user_admin','cleanup_csp_reports',
+  foreach t in array array['has_role','is_current_user_admin','apply_audit_retention',
     'cleanup_old_rate_limits','handle_new_user_profile'] loop
     execute format('create function public.%I() returns int language sql as ''select 1''', t);
   end loop;

@@ -32,7 +32,7 @@ CANARY_TABLES=(
 CRITICAL_FUNCTIONS=(
   has_role
   is_current_user_admin
-  cleanup_csp_reports
+  apply_audit_retention
   cleanup_old_rate_limits
   handle_new_user_profile
 )
