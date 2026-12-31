@@ -78,7 +78,7 @@ export const biomarkerGuides: BiomarkerGuide[] = [
     howItWorks: [
       "Choose a finger-prick home kit or a clinic venous draw from a UK provider.",
       "Collect the sample in the morning and post it or return it to the lab. You don't usually need to fast for testosterone alone. If the panel also measures glucose or cholesterol, follow the provider's fasting instructions.",
-      "Results are typically returned in 2–5 working days with a clinician-reviewed report.",
+      "Each test lists its own result time. A test's page says so where the provider includes a clinician's review.",
     ],
     faqs: [
       {
@@ -105,7 +105,7 @@ export const biomarkerGuides: BiomarkerGuide[] = [
       },
       {
         q: "Do I need a doctor's referral?",
-        a: "No. Private testosterone tests in the UK are available direct-to-consumer from UK providers, with clinician-reviewed reports included.",
+        a: "No. Private testosterone tests in the UK are available direct-to-consumer from UK providers. A test's page says so where the provider includes a clinician's review.",
       },
       {
         q: "Finger-prick or venous blood draw?",
@@ -260,7 +260,7 @@ export const biomarkerGuides: BiomarkerGuide[] = [
     howItWorks: [
       "Order a finger-prick or venous iron profile.",
       "Avoid iron supplements for 24 hours before testing for the most accurate reading.",
-      "Results are typically returned in 2–4 working days with a clinician-reviewed report.",
+      "Each test lists its own result time. A test's page says so where the provider includes a clinician's review.",
     ],
     faqs: [
       {

@@ -263,7 +263,7 @@ const categoryContent: Record<string, CategoryContent> = {
       {
         question: "What do abnormal results mean?",
         answer:
-          "Abnormal results don't always indicate a problem - they may be normal for you. Results include reference ranges, and many tests offer GP review or advice on next steps. Always discuss concerning results with a healthcare professional.",
+          "Abnormal results don't always indicate a problem - they may be normal for you. Compare your result with the reference range on your report. Some tests include a clinical review, and a test's page says so where the provider states it. Always discuss concerning results with a healthcare professional.",
       },
     ],
     relatedCategories: ["heart-health", "diabetes", "vitamins", "liver-kidney"],
@@ -346,7 +346,7 @@ const categoryContent: Record<string, CategoryContent> = {
       {
         question: "Do the tests include a doctor's review?",
         answer:
-          "Many providers include GP review with women's health tests. Check the specific test details - some offer this as standard, others as an optional add-on.",
+          "That depends on the test. Some providers include a clinical review and some offer one for a fee. A test's page says so where the provider states it.",
       },
     ],
     relatedCategories: ["hormones", "fertility", "thyroid", "menopause"],

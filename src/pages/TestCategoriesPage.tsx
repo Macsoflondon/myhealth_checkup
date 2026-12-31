@@ -11,7 +11,7 @@ import { useAllTests } from "@/hooks/queries/useAllTests";
 const SEO = {
   title: "Test categories | YourHealth Checkup",
   description:
-    "Browse every clinically validated private health test from trusted UK providers. Filter by category and compare prices, biomarkers, and turnaround times.",
+    "Browse private health tests from UK providers. Filter by category and compare prices, biomarkers, and turnaround times.",
   keywords:
     "test categories, private blood tests, health screening, compare tests UK",
   canonical: "https://myhealthcheckup.co.uk/test-categories",

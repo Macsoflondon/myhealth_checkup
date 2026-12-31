@@ -79,7 +79,7 @@ const faqCategories = [
       },
       {
         q: "What if my results are abnormal?",
-        a: "Many providers offer GP review services or can recommend follow-up care. We also provide educational resources to help you understand your results.",
+        a: "Take the report to your GP, who can explain the result and arrange any care you need. Some tests include a clinical review, and a test's page says so where the provider states it.",
       },
       {
         q: "Can I share results with my GP?",
@@ -117,11 +117,11 @@ const faqCategories = [
     faqs: [
       {
         q: "What do my biomarker values mean?",
-        a: "Each biomarker result includes your value, the reference range, and clinical significance. Most providers offer detailed guides and many include GP review services to explain your results.",
+        a: "Your report shows your value beside the laboratory's reference range. A value outside the range is not a diagnosis. Ask your GP what it means for you.",
       },
       {
         q: "What is a reference range and why does it vary by lab?",
-        a: "Reference ranges represent typical values for healthy individuals. They can vary slightly between labs due to different equipment and methodologies, but all ranges are clinically validated.",
+        a: "Reference ranges represent typical values for healthy individuals. They can vary between labs because the equipment and methods differ, so use the range on your own report.",
       },
       {
         q: "Why are some results flagged as 'abnormal'?",

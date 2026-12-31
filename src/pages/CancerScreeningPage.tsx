@@ -1,5 +1,5 @@
 import { DbCategoryPage } from "@/components/category/DbCategoryPage";
-import { Shield, Heart } from "lucide-react";
+import { ClipboardCheck, Shield, Heart } from "lucide-react";
 
 const CancerScreeningPage = () => (
   <DbCategoryPage
@@ -21,6 +21,12 @@ const CancerScreeningPage = () => (
         icon: Heart,
         title: "Peace of mind",
         description: "Regular screening provides reassurance about your health",
+      },
+      {
+        icon: ClipboardCheck,
+        title: "Clinical review",
+        description:
+          "A test's page says so where the provider states that a clinician reviews the result",
       },
     ]}
     breadcrumbs={[

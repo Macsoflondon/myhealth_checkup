@@ -78,6 +78,19 @@ describe("claims no record backs", () => {
     expect(found).toEqual([]);
   });
 
+  it("does not say that most tests or every guide's test come with a clinician's review, or that a laboratory is validated", () => {
+    // Until 31/12/2026 two guides promised "a clinician-reviewed report" and
+    // a result time for every test, the FAQ said "many include GP review
+    // services", and two page descriptions called every listed test
+    // "clinically validated" and every laboratory "trusted ... accurate".
+    const claim =
+      /(?:many|most) (?:\w+ ){0,3}(?:include|offer)s? (?:a )?(?:GP|doctor|clinician|clinical)[- ]review|clinician-reviewed reports?|every clinically validated|ranges are clinically validated|(?:trusted|certified|validated) (?:UK )?lab(?:s|orator)/i;
+    const found = lines
+      .filter(({ text }) => claim.test(text))
+      .map(({ file, line }) => `${file}:${line}`);
+    expect(found).toEqual([]);
+  });
+
   it("does not call prices real-time or live", () => {
     // Prices are read from each provider every six hours. Two FAQ answers
     // and the web manifest said "real-time" until 30/12/2026.
