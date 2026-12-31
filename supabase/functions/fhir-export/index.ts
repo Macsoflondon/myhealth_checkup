@@ -67,15 +67,13 @@ function fhirJson(
 }
 
 function exportFailed(reason: string | null) {
-  return json(500, {
-    error: reason || "export_failed",
-    ...(reason === READ_NOT_RECORDED
-      ? {
-          message:
-            "We did not send the data, because we could not record that it was read. Try again later.",
-        }
-      : {}),
-  });
+  if (reason === READ_NOT_RECORDED)
+    return json(503, {
+      error: READ_NOT_RECORDED,
+      message:
+        "We did not send the data, because we could not record that it was read. Try again later.",
+    });
+  return json(500, { error: reason || "export_failed" });
 }
 
 async function sha256Hex(input: string): Promise<string> {
@@ -475,6 +473,17 @@ Deno.serve(async (req) => {
       ))
     )
       return json(409, { error: "export_unverified" });
+    // The export was recorded when it was made. Each download is a read too.
+    try {
+      await auditRead(
+        supabase,
+        "FHIR_ASYNC_DOWNLOAD",
+        `Downloaded the finished export ${jobId}`,
+        { table: "fhir_export_jobs", id: jobId },
+      );
+    } catch (e) {
+      return exportFailed(e instanceof Error ? e.message : null);
+    }
     const bundle = (job.output as StoredExportJob["output"])?.bundle;
     const filename = `yourhealth-checkup-fhir-${userId}-${new Date().toISOString().slice(0, 10)}.json`;
     return fhirJson(200, bundle, {
