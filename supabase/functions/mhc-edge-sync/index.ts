@@ -170,7 +170,8 @@ Deno.serve(
         new_value: { is_active: active, ...(reason ? { reason } : {}) },
         changed_by: "mhc-edge-sync",
       });
-      if (error) errors.push(`Change log write failed: ${row.test_name}`);
+      if (error)
+        errors.push(`${row.test_name}: the change could not be recorded`);
     };
 
     /** Why the run stopped, in our own words. The detail goes to the log. */
@@ -182,7 +183,7 @@ Deno.serve(
 
     const fetchPage = async (pageUrl: string): Promise<string> => {
       if (Date.now() - started > RUN_BUDGET_MS) {
-        stop("EDGE run time budget exceeded");
+        stop("The EDGE pages were not read in time");
       }
       if (!(await allowed(pageUrl))) stop(unreadReason(ROBOTS_REFUSED));
       await sleep(PAGE_PAUSE_MS);
@@ -193,7 +194,8 @@ Deno.serve(
         });
         if (res.ok) return await limitedText(res);
         await res.body?.cancel();
-        stopped = `EDGE source HTTP ${res.status}: ${pageUrl}`;
+        console.warn(`[mhc-edge-sync] HTTP ${res.status}: ${pageUrl}`);
+        stopped = `${unreadReason(res.status)}: ${pageUrl}`;
       } catch (error) {
         console.error(`[mhc-edge-sync] ${pageUrl}:`, getErrorMessage(error));
         stopped = `EDGE did not answer in full: ${pageUrl}`;
@@ -206,17 +208,18 @@ Deno.serve(
         .from("provider_tests")
         .select(STORED_COLUMNS)
         .eq("provider_id", PROVIDER_ID);
-      if (error) stop("Cannot read EDGE catalogue");
+      if (error) stop("The stored EDGE tests could not be read");
       const stored = (existing ?? []) as unknown as ExistingRow[];
-      if (!stored.length)
-        stop("EDGE catalogue is empty; refresh not activated");
+      if (!stored.length) stop("No EDGE test is stored, so none was read");
 
       const urls = edgeLinks(
         await fetchPage(`${EDGE_ORIGIN}/blood-tests/`),
         "blood-tests",
       );
       if (!urls.length || urls.length > 100) {
-        stop("Invalid EDGE product discovery; keeping last good catalogue");
+        stop(
+          "EDGE's list of tests could not be read, so the stored tests stay as they are",
+        );
       }
       // A person's decision always wins: only a test a job switched off comes
       // back (listing-rules.ts).
@@ -226,11 +229,14 @@ Deno.serve(
         PROVIDER_ID,
         hidden.map((row) => row.id),
       );
-      if (!retired) stop("Cannot read who switched the hidden EDGE tests off");
+      if (!retired)
+        stop(
+          "The record of who switched the hidden EDGE tests off could not be read",
+        );
       const comingBack: ExistingRow[] = [];
       for (const sourceUrl of urls) {
         const html = await fetchPage(sourceUrl);
-        stopped = `Missing product name or exact price: ${sourceUrl}`;
+        stopped = `The page has no test name or no price: ${sourceUrl}`;
         const product = parseEdgeProduct(html, sourceUrl);
         stopped = null;
         const match = stored.find(
@@ -240,7 +246,7 @@ Deno.serve(
           .split("/")
           .filter(Boolean)
           .at(-1);
-        if (!slug) stop("Missing stable EDGE product slug");
+        if (!slug) stop("An EDGE page address does not name its test");
         if (match && !match.is_active) {
           if (!retired.has(match.id)) {
             review.add({
@@ -350,14 +356,12 @@ Deno.serve(
             .eq("provider_id", PROVIDER_ID)
             .eq("provider_test_id", row.provider_test_id);
           if (deactivateError)
-            errors.push("Could not deactivate removed EDGE test");
+            errors.push(
+              `${row.test_name}: its page is gone, and it could not be switched off`,
+            );
           else {
             testsDeactivated++;
-            await record(
-              row,
-              "delisted_auto",
-              `the provider's page answers HTTP ${res.status}`,
-            );
+            await record(row, "delisted_auto", unreadReason(res.status));
           }
         }
       }

@@ -9,6 +9,7 @@
 // `${origin}/products.json?limit=250&page=${page}`.
 //
 // Imports nothing from Deno, npm or esm.sh, so Vitest can load it too.
+import { unreadReason } from "./run-outcome.ts";
 
 /** The part of a supabase-js client this helper uses. Pass a service-role client. */
 export type FeedRpcClient = {
@@ -61,7 +62,7 @@ export class ShopifyFeedUnavailable extends Error {
     readonly directReason: string,
     readonly fallbackReason: string,
   ) {
-    const reason = `products.json ${directReason}; database copy: ${fallbackReason}`;
+    const reason = `${directReason}, and our own copy of the feed ${fallbackReason}`;
     super(reason);
     this.reason = reason;
     this.name = "ShopifyFeedUnavailable";
@@ -83,7 +84,7 @@ export async function fetchShopifyFeedPage(
   fetchFn: typeof fetch = fetch,
 ): Promise<ShopifyFeedPage> {
   let directStatus = 0;
-  let directReason = "request failed";
+  let directReason = "the shop did not answer";
   try {
     // Without a limit, a shop that never answers holds the run until the
     // platform ends it, and its log says "running" for good.
@@ -92,7 +93,10 @@ export async function fetchShopifyFeedPage(
       ...init,
     });
     directStatus = res.status;
-    directReason = `HTTP ${res.status}`;
+    directReason = res.ok
+      ? "the shop's answer could not be read"
+      : unreadReason(res.status);
+    if (!res.ok) console.warn(`[shopify-feed] HTTP ${res.status}: ${url}`);
     if (res.ok) {
       const body = await res.json();
       return {
@@ -106,7 +110,7 @@ export async function fetchShopifyFeedPage(
   } catch (error) {
     // Too slow, a network failure or a non-JSON body: try the database copy.
     if ((error as { name?: unknown } | null)?.name === "TimeoutError")
-      directReason = `gave no answer in ${FEED_TIMEOUT_MS / 1000} seconds`;
+      directReason = `the shop gave no answer in ${FEED_TIMEOUT_MS / 1000} seconds`;
   }
 
   let reason: string;
@@ -114,7 +118,7 @@ export async function fetchShopifyFeedPage(
     const { data, error } = await db.rpc("mhc_feed_page", { p_url: url });
     if (error) {
       console.error("[shopify-feed] mhc_feed_page:", error.message);
-      reason = "it could not be read";
+      reason = "could not be read";
     } else if (
       data &&
       typeof data === "object" &&
@@ -126,11 +130,11 @@ export async function fetchShopifyFeedPage(
         directStatus,
       };
     } else {
-      reason = "no successful fetch in the last two hours";
+      reason = "is over two hours old";
     }
   } catch (e) {
     console.error("[shopify-feed] mhc_feed_page:", e);
-    reason = "it could not be read";
+    reason = "could not be read";
   }
   throw new ShopifyFeedUnavailable(url, directStatus, directReason, reason);
 }

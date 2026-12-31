@@ -173,10 +173,7 @@ Deno.serve(async (req) => {
               provider_id: providerId,
               status: "failed",
               error_message:
-                `Re-scrape after purge crashed: ${getErrorMessage(err)}`.slice(
-                  0,
-                  1000,
-                ),
+                "Re-scrape after purge crashed. Details are in the function logs.",
             },
             { onConflict: "provider_id" },
           );

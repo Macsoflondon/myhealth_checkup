@@ -164,7 +164,7 @@ Deno.test(
     assertEquals(none.httpStatus, 502);
     assertEquals(
       String(none.body["error"]).startsWith(
-        "The run failed: the page answered HTTP 429 (",
+        "The run failed: the provider asked us to slow down (",
       ),
       true,
     );

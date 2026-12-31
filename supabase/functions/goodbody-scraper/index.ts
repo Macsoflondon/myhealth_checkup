@@ -5,7 +5,11 @@
  * src/data/goodbodyTestDetails.ts — this scraper does NOT overwrite them.
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";
-import { getErrorMessage, internalErrorResponse } from "../_shared/errors.ts";
+import {
+  GENERIC_ERROR_MESSAGE,
+  getErrorMessage,
+  internalErrorResponse,
+} from "../_shared/errors.ts";
 import {
   firecrawlScrape,
   firecrawlMap,
@@ -464,8 +468,8 @@ Deno.serve(async (req) => {
       { headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
   } catch (err) {
-    const msg = getErrorMessage(err);
-    console.error("[goodbody] fatal:", msg);
+    console.error("[goodbody] fatal:", getErrorMessage(err));
+    const msg = GENERIC_ERROR_MESSAGE;
     await supabase
       .from("scraping_jobs")
       .update({ status: "failed", error_message: msg })

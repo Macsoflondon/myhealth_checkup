@@ -143,7 +143,7 @@ export async function upsertProviderTests(
   /** The database's own words go to the log, never to the caller. */
   const refused = (row: ProviderTestRow, detail: string) => {
     console.error(`[provider-upsert] row ${row.provider_test_id}: ${detail}`);
-    errors.push(`row ${row.provider_test_id}: the database refused it`);
+    errors.push(`${row.test_name}: the database refused it`);
   };
 
   async function upsertOne(row: ProviderTestRow): Promise<boolean> {

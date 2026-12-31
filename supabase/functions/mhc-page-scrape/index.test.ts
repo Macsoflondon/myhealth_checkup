@@ -339,7 +339,8 @@ Deno.test(
         assertEquals(
           errors.some(
             (e) =>
-              e.url === prefix + id + "/" && e.message === "price not readable",
+              e.url === prefix + id + "/" &&
+              e.message === "the price could not be read",
           ),
           true,
         );
@@ -446,7 +447,7 @@ Deno.test(
       const failed = await call();
       assertEquals(failed.status, "error");
       assertEquals(failed.errors, [
-        { url: urls[0], message: "price not readable" },
+        { url: urls[0], message: "the price could not be read" },
       ]);
       assertEquals([failed.review_items, patches], [[], []]);
 
@@ -666,7 +667,7 @@ Deno.test(
     const some = await run(tests, { a: good, b: 503, c: good });
     assertEquals(some.log["status"], "partial");
     assertEquals(some.log["errors"], [
-      { url: `${PROFILES}/b/`, message: "the page answered HTTP 503" },
+      { url: `${PROFILES}/b/`, message: "the provider's site had a fault" },
     ]);
     assertEquals("last_validated_at" in some.row("b"), false);
     assertEquals([some.check["compared"], some.check["unreadable"]], [2, 1]);
@@ -679,7 +680,7 @@ Deno.test(
     assertEquals(none.httpStatus, 502);
     assertEquals(
       none.body["error"],
-      `The run failed: the page answered HTTP 429 (${PROFILES}/a/), and 2 more.`,
+      `The run failed: the provider asked us to slow down (${PROFILES}/a/), and 2 more.`,
     );
     // Every page gone is a shop that moved, not three removed tests.
     assertEquals((await run(tests, {})).log["status"], "error");
@@ -1191,7 +1192,7 @@ Deno.test(
         "a stored test has this name at another address",
         "no price on the page",
         "a scan",
-        "the page answered HTTP 503",
+        "the provider's site had a fault",
         "the page is not a product page we can read",
         "left for the next run",
       ],

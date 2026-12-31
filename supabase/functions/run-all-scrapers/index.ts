@@ -335,8 +335,15 @@ async function runBatch(
       );
 
       if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(`HTTP ${response.status}: ${errorText}`);
+        console.error(
+          `[${runId}] ${scraper.id} answered:`,
+          (await response.text()).slice(0, 500),
+        );
+        return {
+          provider: scraper.id,
+          success: false,
+          message: `The price function answered with an error (HTTP ${response.status}).`,
+        };
       }
 
       const data = await response.json();
@@ -360,7 +367,7 @@ async function runBatch(
       return {
         provider: scraper.id,
         success: false,
-        message: getErrorMessage(error),
+        message: "The price function gave no answer that could be read.",
       };
     }
   }

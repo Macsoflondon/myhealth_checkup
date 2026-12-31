@@ -40,6 +40,14 @@ describe("the live price syncs", () => {
     expect(source[name]).not.toMatch(/myhealthcheckup-[a-z-]+\/\d/);
   });
 
+  it.each(OTHERS)("%s keeps its own name, on purpose", (name) => {
+    // EDGE has refused us before, and this is the name it accepts. A new one can
+    // only be tried by a live request, so it stays (decided 31/12/2026).
+    expect(read(`${name}/index.ts`)).toContain(
+      "myhealthcheckup-sync/1.0; +https://myhealthcheckup.co.uk",
+    );
+  });
+
   it.each(SYNCS)("%s never reads the catalogue with its own limit", (name) => {
     expect(source[name]).not.toMatch(/\.limit\(1000\)/);
   });
@@ -71,7 +79,31 @@ describe("a failure is answered in our own words", () => {
     "randox-kit-images/index.ts",
     "blog-aggregate/index.ts",
     "promote-provider-tests/index.ts",
+    "scraper-health-check/index.ts",
+    // The fourteen old price functions. They are switched off, and deployed.
     ...[
+      "apify-ingest",
+      "apify-scrape-provider",
+      "clinilabs-scraper",
+      "goodbody-scraper",
+      "lola-health-scraper",
+      "london-health-scraper",
+      "medical-diagnosis-scraper",
+      "medichecks-firecrawl",
+      "purge-and-rescrape",
+      "randox-scraper",
+      "run-all-scrapers",
+      "scrape-london-lab",
+      "sync-apify-data",
+      "trigger-all-scrapers",
+    ].map((name) => `${name}/index.ts`),
+    "purge-and-rescrape/hide.ts",
+    ...[
+      "applyProviderRows",
+      "history",
+      "medichecks-page",
+      "runs",
+      "upsertWithProvenance",
       "listing-writes",
       "lola-page-sync",
       "removals",
@@ -90,6 +122,32 @@ describe("a failure is answered in our own words", () => {
 
   it.each(FILES)("%s", (file) => {
     expect(read(file).replace(LOGGED, "")).not.toMatch(OWN_WORDS);
+  });
+});
+
+describe("a sentence for the owner holds no status code and no provider id", () => {
+  // These reach the alert email and Crux Control: say what happened, and log the
+  // code. The old functions answer an engineer who calls them by hand.
+  const LOGGED =
+    /console\.(?:error|warn|log)\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)/g;
+  const FILES = [
+    ...[...SYNCS, ...OTHERS].map((name) => `${name}/index.ts`),
+    "scraper-health-check/index.ts",
+    "scraper-health-check/rules.ts",
+    "_shared/provider-upsert.ts",
+    ...[
+      "listing-image",
+      "listing-writes",
+      "lola-page-sync",
+      "run-outcome",
+      "shopify-feed",
+      "store-sync",
+    ].map((name) => `_shared/scrape/${name}.ts`),
+  ];
+  it.each(FILES)("%s", (file) => {
+    const code = read(file).replace(LOGGED, "");
+    expect(code).not.toMatch(/`[^`]*HTTP \$\{/);
+    expect(code).not.toMatch(/`\$\{(?:providerId|provider_id)\}[: ]/);
   });
 });
 

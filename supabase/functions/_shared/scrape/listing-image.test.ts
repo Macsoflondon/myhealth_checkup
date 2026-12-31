@@ -62,7 +62,7 @@ Deno.test(
     const png = { headers: { "content-type": "image/png" } };
     try {
       assertEquals(await copy(() => new Response("", { status: 429 })), {
-        problem: "picture answered HTTP 429",
+        problem: "the picture could not be opened",
       });
       assertEquals(
         await copy(

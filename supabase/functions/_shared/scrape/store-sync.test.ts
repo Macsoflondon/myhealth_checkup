@@ -441,14 +441,14 @@ Deno.test(
     assertEquals(result.log["errors"], [
       {
         message:
-          "product feed: products.json gave no answer in 20 seconds; database copy: no successful fetch in the last two hours",
+          "product feed: the shop gave no answer in 20 seconds, and our own copy of the feed is over two hours old",
       },
     ]);
     // The caller hears it too: an error status and the same sentence.
     assertEquals(result.httpStatus, 502);
     assertEquals(
       result.body["error"],
-      "The run failed: product feed: products.json gave no answer in 20 seconds; database copy: no successful fetch in the last two hours.",
+      "The run failed: product feed: the shop gave no answer in 20 seconds, and our own copy of the feed is over two hours old.",
     );
   },
 );
@@ -1766,5 +1766,33 @@ Deno.test(
     assertEquals([settled[5], settled[6]], [true, null]);
     assertEquals(await round(), 0);
     assertEquals(answers(), settled);
+  },
+);
+
+Deno.test(
+  "Medichecks: a number in the feed that is not the length of our list is said, not only stored",
+  async () => {
+    // Advanced Vitamins on 31/12/2026: 12 names, and the feed's tag says 13.
+    const names = Array.from({ length: 12 }, (_, i) => `Vitamin ${i}`);
+    const result = await run(
+      "medichecks",
+      [medichecks("vitamins", [CLINIC, BLOOD, "info_biomarkers_13"])],
+      [
+        stored("vitamins", "medichecks", {
+          biomarkers_list: names,
+          biomarker_count: 12,
+        }),
+      ],
+      { page: 1 },
+    );
+    const row = result.row("vitamins");
+    assertEquals([row["biomarker_count"], row["biomarkers_list"]], [13, names]);
+    assertEquals(
+      (result.metadata["review_items"] as FakeRow[]).map((item) => [
+        item["kind"],
+        item["message"],
+      ]),
+      [["biomarkers", "Our list has 12 biomarkers, the provider states 13."]],
+    );
   },
 );
