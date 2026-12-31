@@ -145,11 +145,22 @@ end $$;
 insert into public.api_rate_limits (endpoint, client_key, request_count, window_start) values
   ('a', 'x', 3, now() - interval '5 minutes'), ('b', 'x', 2, now()), ('a', 'y', 9, now() - interval '2 hours');
 insert into public.affiliate_clicks (traffic_flag) values (null), ('bot');
+-- A page sweep in the last hour: twelve clicks on one page inside a minute.
+-- The Clicks section leaves them out, so Live metrics does too (20270101193000).
+insert into public.affiliate_clicks (source_page, clicked_at)
+select '/provider/swept', now() - interval '20 minutes' + n * interval '5 seconds' from generate_series(0, 11) n;
+-- Nine clicks on another page inside a minute stay: a sweep starts at ten.
+insert into public.affiliate_clicks (source_page, clicked_at)
+select '/tests/thyroid', now() - interval '30 minutes' + n * interval '6 seconds' from generate_series(0, 8) n;
+-- Outside the hour.
+insert into public.affiliate_clicks (source_page, clicked_at) values ('/compare', now() - interval '61 minutes');
 do $$
 declare l jsonb := public.admin_live_metrics();
 begin
+  perform pg_temp.check_that((l ->> 'provider_clicks')::int = 10,
+    'provider clicks of the last hour leave out a page sweep and a click marked on arrival, got ' || (l ->> 'provider_clicks'));
   perform pg_temp.check_that((l ->> 'limited_requests')::int = 5 and (l ->> 'limited_callers')::int = 1
-    and (l ->> 'provider_clicks')::int = 1 and (l ->> 'function_failures')::int = 2
+    and (l ->> 'function_failures')::int = 2
     and (l ->> 'function_refusals')::int = 1, 'the last hour');
   perform pg_temp.check_that((public.admin_soc_summary(7) #>> '{rate_limits,requests}')::int = 5, 'rate limit counters cover the last hour only');
 end $$;
