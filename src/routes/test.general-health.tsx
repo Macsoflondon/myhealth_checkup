@@ -14,7 +14,7 @@ export const Route = createFileRoute("/test/general-health")({
   },
   head: () =>
     buildRouteHead({
-      title: "General health blood tests compared | YourHealth Checkup",
+      title: "General health test panels and prices | YourHealth Checkup",
       description:
         "Compare general health blood test panels from UK providers: biomarkers included, turnaround times and prices in GBP.",
       path: "/test/general-health",

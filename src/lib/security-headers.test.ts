@@ -267,6 +267,7 @@ describe("account surfaces carry no tracking", () => {
       "/dashboard",
       "/health-dashboard/x",
       "/account",
+      "/notification-history",
       // A password and a two-step code are typed here.
       "/auth",
       "/reset-password",

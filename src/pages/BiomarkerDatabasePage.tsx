@@ -9,7 +9,9 @@ export default function BiomarkerDatabasePage() {
     <>
       <Helmet></Helmet>
       <Header />
-      <BiomarkerLibraryUI />
+      <main>
+        <BiomarkerLibraryUI />
+      </main>
       <section className="bg-white py-12 px-4 sm:px-6">
         <div className="max-w-[1280px] mx-auto">
           <QuizCTABanner />
