@@ -22,8 +22,13 @@ const recommendedQueryKeys = {
     ["recommended", "tests", category, limit] as const,
 };
 
+/** Tests on their own: an add-on needs a main test, so none is recommended. */
 const recommendedBaseQuery = () =>
-  supabase.from("provider_tests").select(COMPARE_SELECT).eq("is_active", true);
+  supabase
+    .from("provider_tests")
+    .select(COMPARE_SELECT)
+    .eq("is_active", true)
+    .not("is_addon", "is", true);
 
 function applyCategoryFilter(
   query: ReturnType<typeof recommendedBaseQuery>,

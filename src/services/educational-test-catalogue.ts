@@ -288,6 +288,9 @@ export async function getSimilarCatalogueTests(
   let query = supabase
     .from("unified_provider_tests")
     .select(SIMILAR_COLUMNS)
+    // Nobody can buy an add-on on its own. Until 31/12/2026 three of them
+    // stood under "Compare similar tests" in nine of the 17 categories.
+    .eq("is_addon", false)
     .eq("category_primary", viewCategory(category));
   if (currentProvider) query = query.neq("provider_id", currentProvider);
   const { data, error } = await query
