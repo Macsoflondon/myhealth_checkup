@@ -1,3 +1,4 @@
+import { allRows } from "../_shared/all-rows.ts";
 import { clientRateAddress } from "../_shared/client-ip.ts";
 // YourHealth Checkup — public comparison API (v1)
 //
@@ -9,7 +10,7 @@ import { clientRateAddress } from "../_shared/client-ip.ts";
 //   GET /                        API index
 //   GET /tests                   search, filter and sort tests
 //   GET /tests/{id}              one test
-//   GET /providers               providers with accreditation notes
+//   GET /providers               providers with their confirmed accreditation
 //   GET /providers/{id}          one provider
 //   GET /categories              categories with live tests
 //   GET /biomarkers              biomarker directory
@@ -62,7 +63,8 @@ const KNOWN_LIMITATIONS = [
   "Add-on tests (is_addon: true) are bought with a base test, not on their own.",
   "Biomarkers are matched to our library by exact name, synonym, abbreviation or the text in and before brackets. No fuzzy matching. Some tests have no biomarker list, or none we could match yet, so the biomarker tools do not see them. The index reports how many.",
   "price_check_stale: true means the price has not been re-checked against the provider's page for 7 days or more. Stale prices are listed but never picked as the cheapest option.",
-  "Accreditation notes record what we found on public registers (UKAS, CQC, MHRA) on the date shown for each provider. A null date means we have not checked that provider yet.",
+  "accreditation.schemes lists only what our record confirms for a provider (UKAS, CQC, ISO 15189), with its register reference and the date checked. An empty list means we hold no confirmed entry, not that the provider has none.",
+  "in_stock: false means the provider showed the test as sold out when we last checked. null means we do not know. A sold-out test is never picked as the cheapest option while another is on sale.",
 ];
 
 // ---------------------------------------------------------------------------
@@ -96,12 +98,12 @@ const TEST_COLUMNS =
   "collection_method, collection_fee_type, collection_fee_gbp, home_phlebotomy_cost_gbp, clinic_phlebotomy_cost_gbp, " +
   "clinical_review_type, clinical_review_fee_gbp, sample_type, home_kit_available, clinic_visit_available, " +
   "location_options, turnaround_days, turnaround_text, biomarker_count, biomarkers, gender_specific, " +
-  "provider_url, provider_url_verified, last_checked_at, price_check_stale";
+  "provider_url, provider_url_verified, last_checked_at, price_check_stale, in_stock";
 
 const OFFER_COLUMNS =
   "biomarker_id, test_id, provider_id, provider_name, test_name, is_addon, price_gbp, total_expected_cost_gbp, " +
   "biomarker_count, sample_type, home_kit_available, clinic_visit_available, turnaround_days, turnaround_text, " +
-  "provider_url, last_checked_at, price_check_stale";
+  "provider_url, last_checked_at, price_check_stale, in_stock";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -160,10 +162,23 @@ function normalise(s: string): string {
     .trim();
 }
 
-/** Prefer prices checked in the last 7 days; fall back to stale ones only if nothing else exists. */
+/** 0 for a test on sale at a price checked in the last 7 days, then stale prices, then tests that are sold out. */
+function buyRank(r: { price_check_stale?: unknown; in_stock?: unknown }) {
+  return (
+    (r.in_stock === false ? 2 : 0) + (r.price_check_stale === true ? 1 : 0)
+  );
+}
+
+/** The cheapest one a person can buy now. A stale price or a sold-out test only when nothing else exists. */
 function pickCheapest<T extends Row>(rows: T[]): T | null {
-  const sorted = [...rows].sort(byCost);
-  return sorted.find((r) => r.price_check_stale !== true) ?? sorted[0] ?? null;
+  return (
+    [...rows].sort((a, b) => buyRank(a) - buyRank(b) || byCost(a, b))[0] ?? null
+  );
+}
+
+/** true, false, or null when the provider's page did not say. */
+function stock(r: Row): boolean | null {
+  return typeof r.in_stock === "boolean" ? r.in_stock : null;
 }
 
 /** Rows from untyped view queries. */
@@ -189,6 +204,7 @@ function shapeTest(r: Row) {
     provider: { id: r.provider_id, name: r.provider_name },
     category: r.category ?? null,
     is_addon: r.is_addon === true,
+    in_stock: stock(r),
     price: {
       price_gbp: num(r.price_gbp),
       total_expected_cost_gbp: num(r.total_expected_cost_gbp),
@@ -231,6 +247,7 @@ function shapeOffer(r: Row) {
     test_name: r.test_name,
     provider: { id: r.provider_id, name: r.provider_name },
     is_addon: r.is_addon === true,
+    in_stock: stock(r),
     price_gbp: num(r.price_gbp),
     total_expected_cost_gbp: num(r.total_expected_cost_gbp),
     biomarkers_in_test: r.biomarker_count ?? null,
@@ -247,6 +264,27 @@ function shapeOffer(r: Row) {
   };
 }
 
+const SCHEMES: Record<string, string> = {
+  ukas: "UKAS",
+  cqc: "CQC",
+  iso15189: "ISO 15189",
+};
+
+/** One confirmed entry of the accreditation record, field by field. */
+function shapeScheme(v: unknown) {
+  const r = (v ?? {}) as Row;
+  return {
+    scheme: SCHEMES[String(r.scheme)] ?? null,
+    holder: r.holder_name ?? null,
+    holder_is_partner: r.holder_is_partner ?? null,
+    reference: r.reference ?? null,
+    register_url: r.register_url ?? null,
+    evidence_url: r.evidence_url ?? null,
+    scope: r.scope ?? null,
+    checked_on: r.checked_on ?? null,
+  };
+}
+
 function shapeProvider(r: Row) {
   return {
     id: r.id,
@@ -255,10 +293,12 @@ function shapeProvider(r: Row) {
     legal_name: r.legal_name ?? null,
     companies_house_number: r.companies_house_number ?? null,
     accreditation: {
-      notes: Array.isArray(r.accreditation_notes) ? r.accreditation_notes : [],
+      schemes: Array.isArray(r.accreditations)
+        ? r.accreditations.map(shapeScheme)
+        : [],
       checked_on: r.accreditation_checked_on ?? null,
       source:
-        "Public registers (UKAS, CQC, MHRA) as named in each note. A null checked_on means not yet checked.",
+        "Our record of each provider's accreditation. Only confirmed entries are listed. An empty list means we hold none, not that the provider has none.",
     },
     tests: {
       standalone_count: r.test_count ?? 0,
@@ -327,14 +367,16 @@ let biomarkerIndex: { value: BiomarkerEntry[]; expires: number } = {
 async function biomarkers(): Promise<BiomarkerEntry[]> {
   if (Date.now() < biomarkerIndex.expires && biomarkerIndex.value.length)
     return biomarkerIndex.value;
-  const { data, error } = await supabase
-    .from("api_v1_biomarkers")
-    .select(
-      "id, name, abbreviation, synonyms, category, provider_count, test_count, cheapest_standalone_test_gbp",
-    )
-    .limit(5000);
-  if (error) throw error;
-  const value = (data ?? []).map((r: Row) => {
+  const rows = await allRows<Row>((from, to) =>
+    supabase
+      .from("api_v1_biomarkers")
+      .select(
+        "id, name, abbreviation, synonyms, category, provider_count, test_count, cheapest_standalone_test_gbp",
+      )
+      .order("id")
+      .range(from, to),
+  );
+  const value = rows.map((r) => {
     const synonyms = Array.isArray(r.synonyms)
       ? (r.synonyms as unknown[]).map(String)
       : [];
@@ -521,7 +563,8 @@ async function handleIndex(): Promise<ApiResult> {
         },
         {
           path: "/providers",
-          description: "Providers with accreditation notes and price ranges.",
+          description:
+            "Providers with confirmed accreditation and price ranges.",
           params: ["id"],
         },
         { path: "/categories", description: "Categories with live tests." },
@@ -834,16 +877,17 @@ async function handleCompareTests(p: URLSearchParams): Promise<ApiResult> {
     );
   const includeAddons = boolParam(p.get("include_addons"), false);
 
-  let q = supabase
-    .from("api_v1_tests")
-    .select(TEST_COLUMNS)
-    .ilike("test_name", `%${escapeLike(term)}%`)
-    .order("total_expected_cost_gbp", { ascending: true })
-    .limit(300);
-  if (!includeAddons) q = q.eq("is_addon", false);
-  const { data, error } = await q;
-  if (error) throw error;
-  const rows = asRows(data);
+  const rows = await allRows<Row>((from, to) => {
+    let q = supabase
+      .from("api_v1_tests")
+      .select(TEST_COLUMNS)
+      .ilike("test_name", `%${escapeLike(term)}%`);
+    if (!includeAddons) q = q.eq("is_addon", false);
+    return q
+      .order("total_expected_cost_gbp", { ascending: true })
+      .order("id")
+      .range(from, to);
+  });
 
   const perProvider = new Map<string, Row[]>();
   for (const r of rows) {
@@ -885,16 +929,18 @@ async function offersFor(
   biomarkerIds: string[],
   includeAddons: boolean,
 ): Promise<Row[]> {
-  let q = supabase
-    .from("api_v1_biomarker_offers")
-    .select(OFFER_COLUMNS)
-    .in("biomarker_id", biomarkerIds)
-    .order("total_expected_cost_gbp", { ascending: true })
-    .limit(5000);
-  if (!includeAddons) q = q.eq("is_addon", false);
-  const { data, error } = await q;
-  if (error) throw error;
-  return asRows(data);
+  return await allRows<Row>((from, to) => {
+    let q = supabase
+      .from("api_v1_biomarker_offers")
+      .select(OFFER_COLUMNS)
+      .in("biomarker_id", biomarkerIds);
+    if (!includeAddons) q = q.eq("is_addon", false);
+    return q
+      .order("total_expected_cost_gbp", { ascending: true })
+      .order("test_id")
+      .order("biomarker_id")
+      .range(from, to);
+  });
 }
 
 async function handleCompareBiomarker(p: URLSearchParams): Promise<ApiResult> {
@@ -981,7 +1027,7 @@ async function handleCompareBiomarker(p: URLSearchParams): Promise<ApiResult> {
       notes: [
         "Panel tests measure other biomarkers as well. biomarkers_in_test shows how many.",
         "Add-on tests are bought with a base test, not on their own.",
-        "Cheapest picks skip prices not re-checked for 7 days (price_check_stale) unless nothing else exists.",
+        "Cheapest picks skip sold-out tests (in_stock: false) and prices not re-checked for 7 days (price_check_stale) unless nothing else exists.",
       ],
       by_provider: byProvider,
       offers: offers.slice(0, 100).map(shapeOffer),
@@ -1057,15 +1103,15 @@ async function handleCompareBiomarkers(p: URLSearchParams): Promise<ApiResult> {
     covers_count: covered.size,
   }));
 
-  const freshFirst = (
-    a: { price_check_stale: boolean; total_expected_cost_gbp: number | null },
-    b: { price_check_stale: boolean; total_expected_cost_gbp: number | null },
+  const buyableFirst = (
+    a: ReturnType<typeof shapeOffer>,
+    b: ReturnType<typeof shapeOffer>,
   ) =>
-    Number(a.price_check_stale) - Number(b.price_check_stale) ||
+    buyRank(a) - buyRank(b) ||
     (a.total_expected_cost_gbp ?? 1e9) - (b.total_expected_cost_gbp ?? 1e9);
   const full = shaped
     .filter((t) => t.covers_count === ids.length)
-    .sort(freshFirst);
+    .sort(buyableFirst);
   const partial = full.length
     ? []
     : shaped
@@ -1111,7 +1157,7 @@ async function handleCompareBiomarkers(p: URLSearchParams): Promise<ApiResult> {
       best_partial_coverage: partial,
       cheapest_per_biomarker: cheapestEach,
       notes: [
-        "full_coverage lists single tests that measure every resolved biomarker from one sample, cheapest first, with prices checked in the last 7 days ahead of stale ones.",
+        "full_coverage lists single tests that measure every resolved biomarker from one sample, cheapest first, with tests on sale at prices checked in the last 7 days first, then stale prices, then sold-out tests.",
         "If complete is false, some requested biomarkers could not be matched, so full_coverage covers only the resolved ones.",
         "Add-on tests are left out here because they cannot be bought on their own.",
       ],
@@ -1439,7 +1485,7 @@ const TOOLS: ToolDef[] = [
     name: "list_providers",
     title: "List providers",
     description:
-      "UK private testing providers we compare, with legal name, Companies House number where known, accreditation findings from public registers (UKAS, CQC, MHRA) with the date we checked them, number of tests and price range.",
+      "UK private testing providers we compare, with legal name, Companies House number where known, the UKAS, CQC and ISO 15189 entries our record confirms with their register reference and the date checked, number of tests and price range.",
     path: "/providers",
     inputSchema: {
       type: "object",
@@ -1561,6 +1607,8 @@ const SERVER_INSTRUCTIONS =
   "Quote total_expected_cost_gbp as the price to pay where it differs from price_gbp, and give the last_checked_at date with any price. " +
   "Add-on tests (is_addon: true) cannot be bought on their own. " +
   "Treat prices with price_check_stale: true as out of date. " +
+  "in_stock: false means the provider showed the test as sold out: say so. " +
+  "Only describe a provider as accredited for a scheme listed in accreditation.schemes. " +
   "compare_biomarker returns other_possible_matches; mention them when the user's term could mean more than one biomarker. " +
   "Tell users to confirm the final price on the provider's page. " +
   "This data compares tests. It is not medical advice, and YourHealth Checkup is not a medical provider.";

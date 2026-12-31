@@ -8653,6 +8653,7 @@ export type Database = {
           biomarker_name: string | null
           clinic_visit_available: boolean | null
           home_kit_available: boolean | null
+          in_stock: boolean | null
           is_addon: boolean | null
           last_checked_at: string | null
           price_check_stale: boolean | null
@@ -8708,7 +8709,7 @@ export type Database = {
       api_v1_providers: {
         Row: {
           accreditation_checked_on: string | null
-          accreditation_notes: string[] | null
+          accreditations: Json | null
           addon_count: number | null
           companies_house_number: string | null
           id: string | null
@@ -8741,6 +8742,7 @@ export type Database = {
           home_kit_available: boolean | null
           home_phlebotomy_cost_gbp: number | null
           id: string | null
+          in_stock: boolean | null
           is_addon: boolean | null
           last_checked_at: string | null
           location_options: Json | null

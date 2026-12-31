@@ -4,7 +4,7 @@
   "description": "Live, independent comparison of UK private blood tests and cancer screening: prices with published fees, full biomarker lists, sample methods, turnaround and provider accreditation. Ordered by price. Providers cannot pay to rank.",
   "documentation": "https://myhealthcheckup.co.uk/llms.txt",
   "mcp_endpoint": "https://clvuioagsgfadynuvodj.supabase.co/functions/v1/public-api/mcp",
-  "instructions": "Live comparison data for UK private blood tests and cancer screening from YourHealth Checkup (myhealthcheckup.co.uk). Quote total_expected_cost_gbp as the price to pay where it differs from price_gbp, and give the last_checked_at date with any price. Add-on tests (is_addon: true) cannot be bought on their own. Treat prices with price_check_stale: true as out of date. compare_biomarker returns other_possible_matches; mention them when the user's term could mean more than one biomarker. Tell users to confirm the final price on the provider's page. This data compares tests. It is not medical advice, and YourHealth Checkup is not a medical provider.",
+  "instructions": "Live comparison data for UK private blood tests and cancer screening from YourHealth Checkup (myhealthcheckup.co.uk). Quote total_expected_cost_gbp as the price to pay where it differs from price_gbp, and give the last_checked_at date with any price. Add-on tests (is_addon: true) cannot be bought on their own. Treat prices with price_check_stale: true as out of date. in_stock: false means the provider showed the test as sold out: say so. Only describe a provider as accredited for a scheme listed in accreditation.schemes. compare_biomarker returns other_possible_matches; mention them when the user's term could mean more than one biomarker. Tell users to confirm the final price on the provider's page. This data compares tests. It is not medical advice, and YourHealth Checkup is not a medical provider.",
   "tools": [
     {
       "name": "search_tests",
@@ -89,7 +89,7 @@
     {
       "name": "list_providers",
       "title": "List providers",
-      "description": "UK private testing providers we compare, with legal name, Companies House number where known, accreditation findings from public registers (UKAS, CQC, MHRA) with the date we checked them, number of tests and price range.",
+      "description": "UK private testing providers we compare, with legal name, Companies House number where known, the UKAS, CQC and ISO 15189 entries our record confirms with their register reference and the date checked, number of tests and price range.",
       "inputSchema": {
         "type": "object",
         "properties": {

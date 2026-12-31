@@ -26,7 +26,7 @@ run() {
 run "${HERE}/supabase-stubs.sql"
 run "${HERE}/edge-public-stubs.sql"
 for pass in 1 2; do
-  for file in supabase/migrations/2027010116*.sql; do run "${file}"; done
+  run supabase/migrations/20270101160000_daily_limit_hit.sql
 done
 
 # Two callers at the same moment: twenty hits from ten connections, all counted.
