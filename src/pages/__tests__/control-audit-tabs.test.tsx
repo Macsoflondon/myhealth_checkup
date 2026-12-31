@@ -505,6 +505,16 @@ describe("Security diff", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Mark as reviewed" }));
     });
+    const updates = () =>
+      q
+        .callsOn("security_scan_snapshots")
+        .filter(([method]) => method === "update");
+    expect(updates()).toEqual([]);
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole("button", { name: "I have reviewed it" }),
+      );
+    });
     expect(q.callsOn("security_scan_snapshots")).toContainEqual([
       "update",
       [expect.objectContaining({ acknowledged_by: "me" })],
