@@ -125,4 +125,12 @@ select pg_temp.check(pg_temp.stored('["TSH", "Add to basket"]', 34) = '["TSH"] 3
 select pg_temp.check(pg_temp.stored('["TSH", "Add to basket"]', 2) = '["TSH"] 1', 'a count that was the length of the list follows it');
 select pg_temp.check(pg_temp.stored('["TSH", "Add to basket"]', null) = '["TSH"] 1', 'an empty count is filled from the clean list');
 select pg_temp.check(pg_temp.stored('["TSH"]', 34) = '["TSH"] 34', 'a clean list changes nothing');
+-- However Postgres joins the labels, the names keep the provider's order.
+create function pg_temp.kept(plan text) returns boolean language plpgsql as $$
+begin
+  perform set_config('enable_nestloop', (plan = 'nestloop')::text, true), set_config('enable_hashjoin', (plan = 'hashjoin')::text, true),
+    set_config('enable_mergejoin', (plan = 'mergejoin')::text, true);
+  return pg_temp.stored('["Zinc", "Urea", "Add to basket", "Ferritin", "Albumin", "TSH"]', 40) = '["Zinc", "Urea", "Ferritin", "Albumin", "TSH"] 40';
+end $$;
+select pg_temp.check(pg_temp.kept(plan), 'a cleaned list keeps its order (' || plan || ')') from unnest(array['nestloop', 'hashjoin', 'mergejoin']) plan;
 \echo ALL PASSED

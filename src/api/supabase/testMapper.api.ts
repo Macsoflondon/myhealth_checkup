@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { MAPPER_ANSWER_SHAPE } from "../../../supabase/functions/_shared/test-mapper-shape";
 import { edgeInvoke } from "@/lib/edgeInvoke";
 import { toReadError } from "@/lib/admin/read-error";
 import {
@@ -10,8 +11,12 @@ import {
   type MovedTest,
 } from "@/lib/admin/test-mapper-result";
 
-/** The function before 29/12/2026 refuses this, so it can never start a run. */
-const NOT_THE_OLD_MAPPER = { batchSize: 0 };
+/**
+ * The function before 29/12/2026 refuses `batchSize: 0`, so it can never start
+ * a run. The shape number tells the function which answer this page reads: a
+ * page published before the function changed is refused before Claude is asked.
+ */
+const NOT_THE_OLD_MAPPER = { batchSize: 0, shape: MAPPER_ANSWER_SHAPE };
 
 /** Counted by the database (migration 20261231180300). */
 export async function fetchMapperCounts(): Promise<MapperCounts> {
