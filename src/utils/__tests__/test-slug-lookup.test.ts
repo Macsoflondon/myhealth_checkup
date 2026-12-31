@@ -74,4 +74,36 @@ describe("matchTestBySlug", () => {
     const blank = { test_name: "Blank Id", provider_test_id: "   " };
     expect(matchTestBySlug("zzz", [homocysteineNullId, blank])).toBeNull();
   });
+
+  // The shape of the live references on 31/12/2026.
+  const live = [
+    "clinilabs-t3",
+    "clinilabs-iron",
+    "clinilabs-lipid-test",
+    "clinilabs-pth-parathyroid-hormone",
+    "environment-panel",
+  ].map((provider_test_id, i) => ({ test_name: `Row ${i}`, provider_test_id }));
+
+  it.each(["a", "t", "t3", "te", "test", "blood-test", "clinilabs", "-", ""])(
+    "opens no test for %j, which could mean any or none",
+    (address) => {
+      expect(matchTestBySlug(address, live)).toBeNull();
+    },
+  );
+
+  it("matches part of a reference by whole words only", () => {
+    expect(matchTestBySlug("iron", live)).toBe(live[1]);
+    expect(matchTestBySlug("IRON", live)).toBe(live[1]);
+    expect(matchTestBySlug("thyroid", live)).toBeNull();
+    expect(matchTestBySlug("clinilabs-iron-2025", live)).toBe(live[1]);
+  });
+
+  it("opens none when two different references fit", () => {
+    const rows = [
+      { test_name: "A", provider_test_id: "testosterone-cortisol" },
+      { test_name: "B", provider_test_id: "advanced-testosterone-panel" },
+    ];
+    expect(matchTestBySlug("testosterone", rows)).toBeNull();
+    expect(matchTestBySlug("testosterone", rows.slice(1))).toBe(rows[1]);
+  });
 });
