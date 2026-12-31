@@ -309,7 +309,7 @@ verify_jwt = false
 [functions.purge-and-rescrape]
 verify_jwt = false
 
-# Admins or the cron secret, behind the same switch.
+# The service role key, the cron secret or an admin, behind the same switch.
 [functions.sync-apify-data]
 verify_jwt = false
 
@@ -330,7 +330,8 @@ verify_jwt = false
 [functions.refresh-live-comparison-panels]
 verify_jwt = false
 
-# Security log export: the cron secret or an admin, checked in code.
+# Security log export: the service role key, or an active admin with two-step
+# sign-in, checked in code.
 [functions.siem-export]
 verify_jwt = false
 

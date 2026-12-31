@@ -269,3 +269,78 @@ Deno.test(
     }
   },
 );
+
+Deno.test(
+  "a count comes with the provider's word, its unit and the foods beside it",
+  async () => {
+    const test = (id: string, over: Row): Row => ({
+      id,
+      test_name: id,
+      is_addon: false,
+      biomarkers: ["Ferritin"],
+      ...over,
+    });
+    const upTo = {
+      biomarker_count: 150,
+      biomarker_count_qualifier: "up to",
+      measurement_type: "biomarkers",
+      food_count: null,
+    };
+    const { body } = await api(
+      {
+        api_v1_tests: [
+          test("up-to", upTo),
+          test("foods", {
+            biomarker_count: null,
+            biomarkers: [],
+            biomarker_count_qualifier: null,
+            measurement_type: "foods_and_drinks",
+            food_count: 200,
+          }),
+          // Rows from before the three columns.
+          test("plain", { biomarker_count: 1 }),
+        ],
+      },
+      "/tests",
+    );
+    assert.deepEqual(
+      body.results.map((t: Row) => t.biomarkers),
+      [
+        {
+          count: 150,
+          count_qualifier: "up to",
+          count_unit: "biomarkers",
+          food_count: null,
+          listed: ["Ferritin"],
+        },
+        {
+          count: null,
+          count_qualifier: null,
+          count_unit: "foods_and_drinks",
+          food_count: 200,
+          listed: [],
+        },
+        {
+          count: 1,
+          count_qualifier: null,
+          count_unit: null,
+          food_count: null,
+          listed: ["Ferritin"],
+        },
+      ],
+    );
+    const marker = biomarker(1);
+    const compared = await api(
+      {
+        api_v1_biomarkers: [marker],
+        api_v1_biomarker_offers: [offer("up-to", marker, 10, upTo)],
+      },
+      `/compare/biomarker?biomarker=${marker.id}`,
+    );
+    const [found] = compared.body.offers;
+    assert.deepEqual(
+      [found.biomarkers_in_test, found.count_qualifier, found.count_unit],
+      [150, "up to", "biomarkers"],
+    );
+  },
+);

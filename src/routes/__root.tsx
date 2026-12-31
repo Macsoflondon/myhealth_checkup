@@ -30,10 +30,9 @@ import FloatingNavDock from "@/components/common/FloatingNavDock";
 import TestPageViewTracker from "@/components/analytics/TestPageViewTracker";
 import GlobalPageBackground from "@/components/layout/GlobalPageBackground";
 import { GlobalComparisonBar } from "@/components/compare/GlobalComparisonBar";
-import {
-  SiteAssistant,
-  LAUNCHER_PAGE_CLEARANCE,
-} from "@/components/assistant/site-assistant";
+import { PageBody } from "@/components/assistant/page-body";
+import { SiteAssistant } from "@/components/assistant/site-assistant";
+import { useShowsAssistant } from "@/hooks/use-shows-assistant";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import { rootIndexingMeta } from "@/lib/seo/route-head";
 import { reportLovableError } from "@/lib/lovable-error-reporting";
@@ -244,7 +243,7 @@ function RootShell({ children }: { children: React.ReactNode }) {
       <head>
         <HeadContent />
       </head>
-      <body className={LAUNCHER_PAGE_CLEARANCE}>
+      <PageBody>
         {/* React's own container. Cookiebot's uc.js appends a hidden
             __uspapiLocator iframe to <body> while the page is still
             streaming; without this wrapper it can land inside a Suspense
@@ -255,7 +254,7 @@ function RootShell({ children }: { children: React.ReactNode }) {
           {children}
         </div>
         <Scripts />
-      </body>
+      </PageBody>
     </html>
   );
 }
@@ -273,11 +272,7 @@ function RootComponent() {
   const isAdminArea = useRouterState({
     select: (s) => isAdminSurfacePath(s.location.pathname),
   });
-  // The public assistant sends what is typed to a server function. It has no
-  // place on an admin or account page.
-  const isTrackingFree = useRouterState({
-    select: (s) => isTrackingFreePath(s.location.pathname),
-  });
+  const showsAssistant = useShowsAssistant();
 
   // ported from main.tsx — Web Vitals RUM reporter (no-op in dev)
   useEffect(() => {
@@ -304,7 +299,7 @@ function RootComponent() {
               {!isAdminArea && <GlobalPageBackground />}
               <TestPageViewTracker />
               {!isAdminArea && <FloatingNavDock />}
-              {!isTrackingFree && <SiteAssistant />}
+              {showsAssistant && <SiteAssistant />}
               {!isAdminArea && <AutoReveal />}
               {!isAdminArea && <GlobalComparisonBar />}
               <div

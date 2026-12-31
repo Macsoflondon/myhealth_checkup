@@ -1,10 +1,11 @@
 import { assertEquals } from "jsr:@std/assert@1.0.19";
-import type { MasterRow } from "./match.ts";
 import {
   planPromotion,
   type Listing,
+  type MarkerNames,
   type PromotionPlan,
   type StoredMapping,
+  type StoredMaster,
 } from "./plan.ts";
 
 const listing = (over: Partial<Listing> & { id: string }): Listing => ({
@@ -28,7 +29,7 @@ const master = (
   id: string,
   test_name: string,
   category = "liver",
-): MasterRow => ({
+): StoredMaster => ({
   id,
   test_name,
   category,
@@ -36,10 +37,15 @@ const master = (
   biomarker_count: null,
 });
 
+/** "Total testosterone" is "Testosterone", as in the library. */
+const names: MarkerNames = {
+  key: (label) => label.toLowerCase().replace(/^total /, ""),
+};
+
 /** The database after a plan, so the next run can be planned from it. */
 function apply(
   plan: PromotionPlan,
-  masters: MasterRow[],
+  masters: StoredMaster[],
   mappings: StoredMapping[],
 ) {
   masters.push(
@@ -75,8 +81,10 @@ function apply(
     if (gone.has(mapping.id)) mapping.availability_status = "discontinued";
   for (const { id, category } of plan.recategorised)
     masters.find((m) => m.id === id)!.category = category;
+  for (const { id, biomarkers } of plan.relisted)
+    masters.find((m) => m.id === id)!.biomarkers = biomarkers;
 }
-const world = (listings: Listing[], masters: MasterRow[] = []) => {
+const world = (listings: Listing[], masters: StoredMaster[] = []) => {
   const mappings: StoredMapping[] = [];
   let n = 0;
   return {
@@ -88,6 +96,7 @@ const world = (listings: Listing[], masters: MasterRow[] = []) => {
         listings: this.listings,
         masters,
         mappings,
+        names,
         provider,
         newId: () => `new-${++n}`,
       });
@@ -462,6 +471,7 @@ Deno.test(
         listings,
         masters,
         mappings,
+        names,
         newId: () => "made",
       });
       apply(plan, masters, mappings);
@@ -517,3 +527,121 @@ Deno.test(
     assertEquals([linkOf("a"), linkOf("c")], [["old"], ["new"]]);
   },
 );
+
+Deno.test(
+  "a provider with no listed test left keeps no available mapping",
+  () => {
+    const w = world([
+      listing({ id: "row-1" }),
+      listing({ id: "row-2", test_name: "Bilirubin" }),
+      listing({ id: "row-3", provider_id: "medichecks", test_name: "Urea" }),
+    ]);
+    w.run();
+    const states = (provider: string) =>
+      w.mappings
+        .filter((m) => m.provider_id === provider)
+        .map((m) => m.availability_status);
+    w.listings = w.listings.filter((t) => t.provider_id === "medichecks");
+
+    assertEquals(w.run("medichecks").retired, []);
+    assertEquals(w.run().retired.length, 2);
+    assertEquals(states("lola-health"), ["discontinued", "discontinued"]);
+    assertEquals(states("medichecks"), ["available"]);
+
+    const again = w.run();
+    assertEquals([again.retired, again.changed, again.added], [[], 0, 0]);
+  },
+);
+
+Deno.test("a catalogue read with no listed test retires nothing", () => {
+  const w = world([listing({ id: "row-1" })]);
+  w.run();
+  w.listings = [];
+  assertEquals(w.run().retired, []);
+});
+
+Deno.test("a master's list is what its listed tests share now", () => {
+  const w = world([
+    listing({ id: "row-1", biomarkers_list: null }),
+    listing({
+      id: "row-2",
+      provider_id: "medichecks",
+      test_name: "Hormones",
+      biomarkers_list: ["Testosterone", "SHBG", "FSH"],
+    }),
+    listing({
+      id: "row-3",
+      provider_id: "clinilabs",
+      test_name: "Hormones",
+      biomarkers_list: ["FSH", "Total testosterone", "LH"],
+    }),
+  ]);
+  w.run();
+  const list = (name: string) =>
+    w.masters.find((m) => m.test_name === name)!.biomarkers;
+  assertEquals(list("Albumin"), []);
+  assertEquals(list("Hormones"), ["Testosterone", "FSH"]);
+  assertEquals(w.run().relisted, []);
+
+  // The providers now publish other lists. One names none.
+  w.listings[0].biomarkers_list = ["Albumin"];
+  w.listings[2].biomarkers_list = null;
+  assertEquals(w.run().relisted, [
+    { id: "new-1", biomarkers: ["Albumin"] },
+    { id: "new-2", biomarkers: [] },
+  ]);
+  assertEquals(w.run().relisted, []);
+  // A test the run leaves out still counts, and a master with no test keeps its list.
+  w.listings[2].canonical_category = null;
+  w.listings = w.listings.slice(1);
+  assertEquals(w.run().relisted, []);
+  assertEquals(list("Albumin"), ["Albumin"]);
+});
+
+Deno.test(
+  "a run for one provider, or without the library, refreshes no list",
+  () => {
+    const w = world([listing({ id: "row-1", biomarkers_list: null })]);
+    w.run();
+    w.listings[0].biomarkers_list = ["Albumin"];
+    assertEquals(w.run("lola-health").relisted, []);
+    const plan = planPromotion({
+      listings: w.listings,
+      masters: w.masters,
+      mappings: w.mappings,
+      names: null,
+      newId: () => "none",
+    });
+    assertEquals(plan.relisted, []);
+  },
+);
+
+Deno.test("a panel whose tests share one marker is still a panel", () => {
+  const w = world([
+    listing({
+      id: "row-1",
+      test_name: "Thyroid",
+      biomarker_count: 3,
+      biomarkers_list: ["TSH", "FT4", "FT3"],
+    }),
+    listing({
+      id: "row-2",
+      provider_id: "medichecks",
+      test_name: "Thyroid",
+      biomarker_count: 2,
+      biomarkers_list: ["TSH", "TPO"],
+    }),
+  ]);
+  w.run();
+  assertEquals(w.masters[0].biomarkers, ["TSH"]);
+  w.masters[0].biomarker_count = 1;
+  w.listings.push(
+    listing({
+      id: "row-3",
+      provider_id: "clinilabs",
+      test_name: "Thyroid",
+      biomarkers_list: ["TSH"],
+    }),
+  );
+  assertEquals(w.run().newMasters.length, 1);
+});

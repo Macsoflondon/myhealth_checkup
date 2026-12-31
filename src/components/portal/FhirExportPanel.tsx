@@ -175,6 +175,13 @@ export function FhirExportPanel() {
           const dl = await fetch(outputUrl, {
             headers: { Authorization: `Bearer ${token}` },
           });
+          // An error answer is a sentence, never the export.
+          if (!dl.ok) {
+            const body = await dl.json().catch(() => ({}));
+            throw new Error(
+              body?.message || body?.error || `status ${dl.status}`,
+            );
+          }
           const blob = await dl.blob();
           const objectUrl = URL.createObjectURL(blob);
           const a = document.createElement("a");

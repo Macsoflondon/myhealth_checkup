@@ -18,7 +18,7 @@ import { descriptionFromHtml } from "./description.ts";
 import { htmlToText } from "./html.ts";
 import { notATestTitle, sectionKey } from "./listing-rules.ts";
 import type { ShopSection } from "./listing-row.ts";
-import { londonHealthPageTime } from "./london-health-page.ts";
+import { clinilabsPageTime, londonHealthPageTime } from "./page-result-time.ts";
 import { parseLondonHealthMarkers } from "./london-health-markers.ts";
 import {
   clinilabsSingleMarker,
@@ -101,6 +101,11 @@ export interface StoreRules {
    * it out. The sync then reads each page at most once a day.
    */
   pageResultTime?(html: string): string | null;
+  /**
+   * The page is read only for a product whose feed text states no time. Without
+   * this it is read for every product, and its time beats the feed's.
+   */
+  pageOnlyWhenFeedSilent?: true;
   /** What the product is when it is not a test we list, or null. */
   notATest(product: StoreProduct): string | null;
   /** `storedCount` is the biomarker count we hold, when we hold one. */
@@ -450,7 +455,7 @@ function clinilabsSample(title: string): string | null {
 /**
  * The result time the product's text states, in the words of the shop's own
  * badge ("Same Day", "5 Days"), or undefined: the badge itself is on the page
- * only. "Book a same-day slot" is an appointment and says nothing of results.
+ * only, and clinilabsPageTime reads it there. "Book a same-day slot" is an appointment and says nothing of results.
  */
 function clinilabsResultTime(text: string): string | undefined {
   for (const sentence of text.split(/(?<=[.!?])\s+/)) {
@@ -479,6 +484,8 @@ function clinilabsResultTime(text: string): string | undefined {
 const clinilabs: StoreRules = {
   domain: CLINILABS,
   pageInFeed: false,
+  pageResultTime: clinilabsPageTime,
+  pageOnlyWhenFeedSilent: true,
   newListingDefaults: {
     home_kit_available: false,
     clinic_visit_available: true,

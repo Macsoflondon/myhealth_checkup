@@ -9,16 +9,9 @@ import { expect, it } from "vitest";
  * caller that talks to the email service itself has none of that, and a
  * refused email then reads as sent.
  *
- * These files still call the service themselves. Each belongs to other
- * work. No file may join them.
+ * No file but the sender itself may call the service.
  */
-const callsTheServiceItself = new Map([
-  ["supabase/functions/_shared/email.ts", "the sender itself"],
-  [
-    "supabase/functions/run-all-scrapers/index.ts",
-    "an old price function that no job calls",
-  ],
-]);
+const SENDER = "supabase/functions/_shared/email.ts";
 
 const callsEmailService = (source: string): boolean =>
   /api\.resend\.com|["'](?:npm:|https:\/\/esm\.sh\/)resend[@"'/]/.test(source);
@@ -49,12 +42,9 @@ it("guard recognises a call to the email service", () => {
   expect(callsEmailService("// Resend refused the email")).toBe(false);
 });
 
-it("no function or server file calls the email service itself, apart from the listed ones", () => {
+it("no function or server file calls the email service but the sender", () => {
   const callers = [...files("src"), ...files("supabase/functions")].filter(
     (path) => callsEmailService(readFileSync(path, "utf8")),
   );
-  expect(callers).toContain("supabase/functions/_shared/email.ts");
-  expect(callers.filter((path) => !callsTheServiceItself.has(path))).toEqual(
-    [],
-  );
+  expect(callers).toEqual([SENDER]);
 });

@@ -318,11 +318,13 @@ async function readPageTimes(
     if (time) read.log.times_found++;
     read.times.set(handle, time);
   }
-  // Every page of the shop prints a time. Several without one mean that the
-  // pages are not in the shape we read, not that the shop states none.
-  if (read.log.pages_read > FEW_TESTS && read.log.times_found === 0) {
-    read.times.clear();
-    read.log.problem = `${read.log.pages_read} pages were read and none states a result time: their format may have changed, so no stored result time was removed`;
+  // These shops print a time on their pages. Most pages without one mean that
+  // the pages are not in the shape we read, not that the shop states none.
+  const { pages_read, times_found } = read.log;
+  if (pages_read > 0 && times_found < pages_read / 2) {
+    for (const [handle, time] of read.times)
+      if (time === null) read.times.delete(handle);
+    read.log.problem = `${times_found} of ${pages_read} pages read state a result time: their format may have changed, so no stored result time was removed`;
   }
   return read;
 }
@@ -524,13 +526,23 @@ export async function runStoreSync(run: StoreRun): Promise<{
   /** Listed tests the feed gives no description for. */
   let undescribed = 0;
 
+  const silent = store.pageOnlyWhenFeedSilent;
+  const toRead = active.filter((row) => {
+    const product = matches.get(row.id)?.product;
+    return product && !(silent && store.read(product, names).turnaround);
+  });
+  // The tests that show no time come first.
+  if (silent)
+    toRead.sort(
+      (a, b) =>
+        Number(Boolean(a["turnaround_days_text"])) -
+        Number(Boolean(b["turnaround_days_text"])),
+    );
   const pageTimes = await readPageTimes(
     run,
-    active.flatMap((row) => {
-      const handle = matches.get(row.id)?.product.handle.toLowerCase();
-      return handle
-        ? [{ handle, url: `${store.domain}/products/${handle}` }]
-        : [];
+    toRead.map((row) => {
+      const handle = matches.get(row.id)!.product.handle.toLowerCase();
+      return { handle, url: `${store.domain}/products/${handle}` };
     }),
   );
   // A feed that suddenly states no time for over half of the tests that hold
@@ -551,8 +563,9 @@ export async function runStoreSync(run: StoreRun): Promise<{
     });
 
   /**
-   * The result time to store. A page beats the feed. When the page was not
-   * read in this run a stored time stays, because the page gave it.
+   * The result time to store. A page beats the feed, except in a shop whose
+   * pages are read only where the feed is silent. When the page was not read in
+   * this run a stored time stays, because the page gave it.
    */
   const timeOf = (
     row: StoredTest,
@@ -561,6 +574,7 @@ export async function runStoreSync(run: StoreRun): Promise<{
     const { turnaround } = test;
     if (!store.pageResultTime)
       return turnaround === null && keepTimes ? undefined : turnaround;
+    if (silent && turnaround) return turnaround;
     const page = pageTimes?.times.get(test.handle.toLowerCase());
     if (page !== undefined) return page ?? turnaround ?? null;
     return row["turnaround_days_text"] ? undefined : (turnaround ?? undefined);

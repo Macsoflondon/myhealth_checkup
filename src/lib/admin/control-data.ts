@@ -12,7 +12,8 @@ export interface ExportDataset {
 export const EXPORT_DATASETS = {
   tests_master: {
     label: "Master tests",
-    description: "tests_master",
+    description:
+      "Every master test, which groups the same test across providers",
     columns: [
       "id",
       "test_name",
@@ -32,7 +33,7 @@ export const EXPORT_DATASETS = {
   },
   provider_tests: {
     label: "Provider tests",
-    description: "provider_tests, every listing including inactive ones",
+    description: "Every provider's tests, including those no longer listed",
     columns: [
       "id",
       "provider_id",
@@ -74,7 +75,7 @@ export const EXPORT_DATASETS = {
   },
   provider_test_mapping: {
     label: "Provider mappings",
-    description: "provider_test_mapping",
+    description: "Which master test each provider's test belongs to",
     columns: [
       "id",
       "test_master_id",
@@ -100,7 +101,7 @@ export const EXPORT_DATASETS = {
   },
   providers: {
     label: "Providers",
-    description: "provider_metadata",
+    description: "Each provider's own record: name, website and areas covered",
     columns: [
       "id",
       "provider_name",
@@ -130,7 +131,8 @@ export const EXPORT_DATASETS = {
   },
   scraper_alerts: {
     label: "Scraper alerts",
-    description: "scraper_alerts",
+    description:
+      "Every alert about a provider's prices or pages, open or acknowledged",
     columns: [
       "id",
       "provider_id",

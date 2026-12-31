@@ -213,4 +213,48 @@ describe("searchTests", () => {
       "/provider/goodbody-clinic/tests/panel",
     ]);
   });
+
+  it("gives a count with the provider's word, its unit and the foods", async () => {
+    const counted = [
+      row("up-to", "randox", "Zinc Panel", 90, ["Zinc"], {
+        biomarker_count: 150,
+        biomarker_count_qualifier: "up to",
+        measurement_type: "biomarkers",
+      }),
+      row("foods", "goodbody-clinic", "Zinc Foods", 95, [], {
+        biomarker_count: null,
+        measurement_type: "foods_and_drinks",
+        food_count: 200,
+      }),
+      row("plain", "clinilabs", "Zinc", 20, ["Zinc"]),
+    ];
+    const answer = await searchTests({ query: "zinc" }, () =>
+      Promise.resolve(counted),
+    );
+    const tests = "tests" in answer ? answer.tests : [];
+    expect(
+      Object.fromEntries(
+        tests.map((t) => [
+          t.name,
+          [
+            t.biomarker_count,
+            t.biomarker_count_qualifier,
+            t.measurement_type,
+            t.food_count,
+            t.count_in_words,
+          ],
+        ]),
+      ),
+    ).toEqual({
+      "Zinc Panel": [150, "up to", "biomarkers", null, "Up to 150 biomarkers"],
+      "Zinc Foods": [
+        null,
+        null,
+        "foods_and_drinks",
+        200,
+        "200 foods and drinks",
+      ],
+      Zinc: [1, null, null, null, "1 biomarker"],
+    });
+  });
 });

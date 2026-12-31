@@ -65,6 +65,7 @@ const KNOWN_LIMITATIONS = [
   "price_check_stale: true means the price has not been re-checked against the provider's page for 7 days or more. Stale prices are listed but never picked as the cheapest option.",
   "accreditation.schemes lists only what our record confirms for a provider (UKAS, CQC, ISO 15189), with its register reference and the date checked. An empty list means we hold no confirmed entry, not that the provider has none.",
   "in_stock: false means the provider showed the test as sold out when we last checked. null means we do not know. A sold-out test is never picked as the cheapest option while another is on sale.",
+  "count_qualifier is the word the provider puts before its biomarker count: up to, over or at least. null means it states the number alone. count_unit says what the number counts: biomarkers, allergens, conditions, cancers, foods, or foods_and_drinks. For a food test the number is in food_count.",
 ];
 
 // ---------------------------------------------------------------------------
@@ -98,12 +99,14 @@ const TEST_COLUMNS =
   "collection_method, collection_fee_type, collection_fee_gbp, home_phlebotomy_cost_gbp, clinic_phlebotomy_cost_gbp, " +
   "clinical_review_type, clinical_review_fee_gbp, sample_type, home_kit_available, clinic_visit_available, " +
   "location_options, turnaround_days, turnaround_text, biomarker_count, biomarkers, gender_specific, " +
-  "provider_url, provider_url_verified, last_checked_at, price_check_stale, in_stock";
+  "provider_url, provider_url_verified, last_checked_at, price_check_stale, in_stock, " +
+  "biomarker_count_qualifier, measurement_type, food_count";
 
 const OFFER_COLUMNS =
   "biomarker_id, test_id, provider_id, provider_name, test_name, is_addon, price_gbp, total_expected_cost_gbp, " +
   "biomarker_count, sample_type, home_kit_available, clinic_visit_available, turnaround_days, turnaround_text, " +
-  "provider_url, last_checked_at, price_check_stale, in_stock";
+  "provider_url, last_checked_at, price_check_stale, in_stock, " +
+  "biomarker_count_qualifier, measurement_type, food_count";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -181,6 +184,15 @@ function stock(r: Row): boolean | null {
   return typeof r.in_stock === "boolean" ? r.in_stock : null;
 }
 
+/** What a bare biomarker count leaves out, in the provider's own terms. */
+function countDetail(r: Row) {
+  return {
+    count_qualifier: r.biomarker_count_qualifier ?? null,
+    count_unit: r.measurement_type ?? null,
+    food_count: num(r.food_count),
+  };
+}
+
 /** Rows from untyped view queries. */
 function asRows(data: unknown): Row[] {
   return Array.isArray(data) ? (data as Row[]) : [];
@@ -231,6 +243,7 @@ function shapeTest(r: Row) {
     },
     biomarkers: {
       count: r.biomarker_count ?? (listed.length || null),
+      ...countDetail(r),
       listed,
     },
     gender_specific: r.gender_specific ?? null,
@@ -251,6 +264,7 @@ function shapeOffer(r: Row) {
     price_gbp: num(r.price_gbp),
     total_expected_cost_gbp: num(r.total_expected_cost_gbp),
     biomarkers_in_test: r.biomarker_count ?? null,
+    ...countDetail(r),
     sample_type: r.sample_type ?? null,
     home_kit_available: r.home_kit_available === true,
     clinic_visit_available: r.clinic_visit_available === true,
@@ -1025,7 +1039,7 @@ async function handleCompareBiomarker(p: URLSearchParams): Promise<ApiResult> {
           : null,
       },
       notes: [
-        "Panel tests measure other biomarkers as well. biomarkers_in_test shows how many.",
+        "Panel tests measure other biomarkers as well. biomarkers_in_test shows how many, and count_qualifier the word the provider puts before it, such as up to.",
         "Add-on tests are bought with a base test, not on their own.",
         "Cheapest picks skip sold-out tests (in_stock: false) and prices not re-checked for 7 days (price_check_stale) unless nothing else exists.",
       ],
@@ -1397,9 +1411,9 @@ async function runRoute(
 
 // ---------------------------------------------------------------------------
 // Tool definitions: one source for the MCP server (POST /mcp) and the WebMCP
-// manifest (GET /.well-known/web-mcp.json). public/.well-known/web-mcp.json on
-// the site is a copy of the manifest this function serves; regenerate it from
-// the live endpoint when a tool changes.
+// manifest (GET /.well-known/web-mcp.json). The site serves its own copy from
+// src/discovery/web-mcp.json. Update that file when a tool changes:
+// handler.test.ts compares the two.
 // ---------------------------------------------------------------------------
 
 interface ToolDef {
@@ -1608,6 +1622,7 @@ const SERVER_INSTRUCTIONS =
   "Add-on tests (is_addon: true) cannot be bought on their own. " +
   "Treat prices with price_check_stale: true as out of date. " +
   "in_stock: false means the provider showed the test as sold out: say so. " +
+  "Say a biomarker count with its count_qualifier, such as 'up to 150', and name what count_unit says it counts. " +
   "Only describe a provider as accredited for a scheme listed in accreditation.schemes. " +
   "compare_biomarker returns other_possible_matches; mention them when the user's term could mean more than one biomarker. " +
   "Tell users to confirm the final price on the provider's page. " +
