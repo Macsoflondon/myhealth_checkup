@@ -46,8 +46,8 @@ run supabase/migrations/20261228103300_price_sync_one_feed_page_list.sql
 # 30/12/2026: a cycle that was cut off or is still running is not Synced.
 run supabase/migrations/20261230110000_price_sync_cycle_status.sql
 # 31/12/2026: one queue request at a time, kept answers, one run of each part in the last sync.
-run supabase/migrations/20261231180000_price_sync_queue_and_status.sql
-run supabase/migrations/20261231180000_price_sync_queue_and_status.sql
+run "$(ls supabase/migrations/*_price_sync_queue_and_status.sql)"
+run "$(ls supabase/migrations/*_price_sync_queue_and_status.sql)"
 
 # Two admins press Sync now in the same moment. The first call holds its
 # transaction open for a second, as a slow feed fetch would.
@@ -91,10 +91,10 @@ create table public.known_scrape_junk_labels (label text primary key);
 insert into public.known_scrape_junk_labels values ('Add to basket');
 SQL
 run supabase/migrations/20261026124821_provider_test_exclusions.sql
-for file in 20261231140000_delisting_needs_a_whole_cycle 20261231140100_excluded_products_known_by_name \
-  20261231140200_junk_labels_leave_the_advertised_count; do
-  run "supabase/migrations/${file}.sql"
-  run "supabase/migrations/${file}.sql"
+for name in delisting_needs_a_whole_cycle excluded_products_known_by_name \
+  junk_labels_leave_the_advertised_count; do
+  run "$(ls supabase/migrations/*_"${name}".sql)"
+  run "$(ls supabase/migrations/*_"${name}".sql)"
 done
 PGOPTIONS="-c client_min_messages=warning" psql -d "${DB}" -q -v ON_ERROR_STOP=1 >/dev/null <<'SQL'
 create trigger trg_strip_biomarker_junk before insert or update of biomarkers_list on public.provider_tests

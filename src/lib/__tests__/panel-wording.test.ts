@@ -9,6 +9,7 @@ import {
 } from "@/lib/resolve-test-fields";
 import { measuredLabel } from "@/lib/measured-label";
 import { toViewPricing } from "@/lib/viewPricing";
+import { migrationFile } from "@/test/migration-file";
 
 /**
  * The listing words a list that names a panel in the database
@@ -38,7 +39,7 @@ describe("a list that names a panel", () => {
 
   it("is worded by the database with the same patterns", () => {
     const sql = readFileSync(
-      "supabase/migrations/20261231195100_listing_count_wording_and_no_guessed_sample.sql",
+      migrationFile("listing_count_wording_and_no_guessed_sample"),
       "utf8",
     );
     // The words a pattern looks for, as isPanelEntry has them.

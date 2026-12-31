@@ -288,7 +288,8 @@ select check_that(
   'the two people already subscribed stay active, each with their own unsubscribe token');
 -- Running the migration again changes nothing for them.
 create temp table tokens_before as select email, unsubscribe_token from public.newsletter_subscribers;
-\i supabase/migrations/20261231131000_newsletter_double_opt_in.sql
+\set file `ls supabase/migrations/*_newsletter_double_opt_in.sql`
+\i :file
 select check_that(
   (select count(*) = 2 from public.newsletter_subscribers n
      join tokens_before b on b.email = n.email and b.unsubscribe_token = n.unsubscribe_token),

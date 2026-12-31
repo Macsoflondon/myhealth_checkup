@@ -18,9 +18,9 @@ cd "$(dirname "$0")/../.."
 DB="${SYNC_DATA_TEST_DB:-sync_data_test}"
 HERE=scripts/sql-tests
 MIG=supabase/migrations
-REVIEW="${MIG}/20261231190000_clinician_review_only_when_stated.sql"
-NAMES="${MIG}/20261231190100_test_names_follow_the_provider.sql"
-MARKERS="${MIG}/20261231190200_changed_biomarker_lists_are_logged.sql"
+REVIEW="$(ls "${MIG}"/*_clinician_review_only_when_stated.sql)"
+NAMES="$(ls "${MIG}"/*_test_names_follow_the_provider.sql)"
+MARKERS="$(ls "${MIG}"/*_changed_biomarker_lists_are_logged.sql)"
 
 PGOPTIONS="-c client_min_messages=warning" \
   psql -v ON_ERROR_STOP=1 -qc "drop database if exists ${DB}" -c "create database ${DB}"

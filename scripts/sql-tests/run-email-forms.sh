@@ -26,9 +26,9 @@ run() {
 run "${HERE}/supabase-stubs.sql"
 run "${HERE}/email-forms-stubs.sql"
 for pass in 1 2; do
-  run supabase/migrations/20261231130000_consumer_complaints.sql
-  run supabase/migrations/20261231131000_newsletter_double_opt_in.sql
-  run supabase/migrations/20270101140000_admin_erase_complaint.sql
+  run "$(ls supabase/migrations/*_consumer_complaints.sql)"
+  run "$(ls supabase/migrations/*_newsletter_double_opt_in.sql)"
+  run "$(ls supabase/migrations/*_admin_erase_complaint.sql)"
 done
 PGOPTIONS="-c client_min_messages=notice" \
   psql -d "${DB}" -q -v ON_ERROR_STOP=1 -f "${HERE}/email-forms.test.sql" 2>&1 \

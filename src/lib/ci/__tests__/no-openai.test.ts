@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { migrationFile } from "@/test/migration-file";
 
 // The owner had every OpenAI system replaced with Claude on 29/12/2026. This
 // fails when code, a prompt, a setting or a package names one again. Crawler
@@ -24,7 +25,7 @@ const MUST_NAME_IT = new Set([
   "scripts/sql-tests/system-health.test.sql",
   // The health check itself: it leaves out the rows the old models logged,
   // by the line production already holds from 20261229150200.
-  "supabase/migrations/20270101170100_health_check_every_requested_rule.sql",
+  migrationFile("health_check_every_requested_rule"),
   // Names the crawlers of that company, which may read the site.
   "public/robots.txt",
 ]);
