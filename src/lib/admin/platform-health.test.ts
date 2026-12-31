@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type {
   HealthCheck,
@@ -227,6 +228,76 @@ describe("staleSyncReason", () => {
     expect(
       staleSyncReason(sync({ active_tests: 0, last_cycle: null }), NOW),
     ).toBeNull();
+  });
+});
+
+describe("a check that has stopped", () => {
+  const at = (last_checked_at: string) =>
+    platformHealth(
+      figures({ checks: [check("site:a", { last_checked_at })] }),
+      [sync()],
+      NOW,
+    );
+
+  it("is not taken for one that passes", () => {
+    expect(at("2026-12-29T12:31:00Z").silent).toBe(false);
+    const stopped = at("2026-12-29T12:29:00Z");
+    expect(stopped).toMatchObject({ silent: true, score: 70 });
+    expect(stopped.reasons.map((r) => r.id)).toEqual(["checks-silent"]);
+  });
+
+  it("says nothing on a copy where no check has run", () => {
+    expect(platformHealth(figures({ checks: [] }), [], NOW)).toMatchObject({
+      silent: false,
+      score: null,
+    });
+  });
+});
+
+describe("the page behind each check", () => {
+  const MIGRATIONS = "supabase/migrations";
+  const newest = readdirSync(MIGRATIONS)
+    .filter((file) => file.endsWith(".sql"))
+    .sort()
+    .map((file) => readFileSync(`${MIGRATIONS}/${file}`, "utf8"))
+    .findLast((sql) =>
+      /create or replace function public\.system_health_check\(\)/i.test(sql),
+    )!;
+  // 'check_id', 'price_sync:' || ...   The probes name theirs in the list of
+  // requests: 'site:' || u, 'page:' || u, 'sitemap', 'ai_engine'.
+  const ids = [
+    ...[...newest.matchAll(/'check_id', '([a-z_]+:?)'/g)].map((m) => m[1]!),
+    "site:",
+    "page:",
+    "sitemap",
+    "ai_engine",
+  ].map((id) => (id.endsWith(":") ? `${id}x` : id));
+  const slugs = readFileSync(
+    "src/components/control/sectionRegistry.ts",
+    "utf8",
+  );
+  const pageOf = (id: string): string =>
+    platformHealth(
+      figures({ checks: [check(id, { status: "down" })] }),
+      [],
+      NOW,
+    ).reasons.find((r) => r.id === id)!.to;
+
+  it("finds the checks the database makes", () => {
+    expect(ids).toEqual(
+      expect.arrayContaining(["provider_blogs", "email_sender", "cron:x"]),
+    );
+    expect(ids.length).toBeGreaterThan(20);
+  });
+
+  it("is a page of Crux Control, and Plugins only for a plugin", () => {
+    for (const id of ids) {
+      const to = pageOf(id);
+      expect(slugs, id).toContain(`slug: "${to.replace("/control/", "")}"`);
+      expect(to === "/control/plugins", id).toBe(/plugin/.test(id));
+    }
+    expect(pageOf("provider_blogs")).toBe("/control/automations");
+    expect(pageOf("complaints_unnotified")).toBe("/control/complaints");
   });
 });
 
