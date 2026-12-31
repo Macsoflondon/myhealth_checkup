@@ -3,18 +3,24 @@
 // Bing / Yandex / Seznam / Naver via the IndexNow protocol.
 //
 // Auth model (verify_jwt = false, checked here before anything else):
-//   - admin: a signed-in user whose has_role(admin) check passes (the role
-//     check itself requires a completed two-step sign-in), or
+//   - admin: a signed-in admin with two-step sign-in whose account is not
+//     suspended, or
 //   - server-to-server: the service-role key in the Authorization header.
 //
 // Body: { urls?: string[] }. With urls, those are submitted. With no urls
 // (or an empty array) every apex <loc> in the live sitemap is submitted.
-// Large lists are sent in batches, never truncated.
+// Large lists are sent in batches, never truncated. Each send leaves one row
+// in admin_activity_log (action indexnow_submitted).
 //
 // Docs: https://www.indexnow.org/documentation
 
 import { withAdminCors } from "../_shared/admin-cors.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";
+import { signedInAdmin } from "../_shared/admin-access.ts";
+import {
+  authAdminProbe,
+  isServiceRoleCaller,
+} from "../_shared/service-role-auth.ts";
 import {
   cleanUrls,
   extractSitemapUrls,
@@ -37,44 +43,56 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
-function timingSafeEqual(a: string, b: string): boolean {
-  const ea = new TextEncoder().encode(a);
-  const eb = new TextEncoder().encode(b);
-  let diff = ea.length ^ eb.length;
-  for (let i = 0; i < ea.length; i++) diff |= ea[i]! ^ (eb[i % eb.length] ?? 0);
-  return diff === 0;
+/** The refusal, or who called: an admin's id, or null for our own server. */
+async function authorise(
+  authHeader: string,
+): Promise<Response | { adminId: string | null }> {
+  if (
+    await isServiceRoleCaller(
+      authHeader,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+      authAdminProbe(Deno.env.get("SUPABASE_URL")!),
+    )
+  )
+    return { adminId: null };
+  const caller = await signedInAdmin(authHeader);
+  return "error" in caller
+    ? json({ error: caller.error }, caller.status)
+    : { adminId: caller.userId };
 }
 
-/** Returns null when the caller is authorised, otherwise the refusal. */
-async function authorise(req: Request): Promise<Response | null> {
-  const authHeader = req.headers.get("Authorization") ?? "";
-  if (!authHeader) return json({ error: "Unauthorized" }, 401);
-
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-  if (
-    serviceKey.length > 0 &&
-    timingSafeEqual(authHeader, `Bearer ${serviceKey}`)
-  ) {
-    return null;
+/**
+ * One change log row for each send, taken or refused. Crux Control shows the
+ * newest as "Last sent": sending often can get the site refused for a day.
+ */
+async function recordSend(
+  adminId: string | null,
+  sent: { source: string; submitted: number; total: number; status: number },
+): Promise<boolean> {
+  try {
+    const db = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+      { auth: { persistSession: false } },
+    );
+    const complete = sent.submitted === sent.total;
+    const { error } = await db.from("admin_activity_log").insert({
+      admin_user_id: adminId,
+      action: "indexnow_submitted",
+      resource_type: "search_engines",
+      resource_name: "IndexNow",
+      new_value: sent,
+      success: complete,
+      error_message: complete
+        ? null
+        : `IndexNow took ${sent.submitted} of ${sent.total} addresses (HTTP ${sent.status}).`,
+    });
+    if (error) console.error("indexnow-submit: not recorded", error.code);
+    return !error;
+  } catch {
+    console.error("indexnow-submit: not recorded");
+    return false;
   }
-
-  const supabase = createClient(
-    Deno.env.get("SUPABASE_URL")!,
-    Deno.env.get("SUPABASE_ANON_KEY")!,
-    { global: { headers: { Authorization: authHeader } } },
-  );
-  const {
-    data: { user },
-    error: userErr,
-  } = await supabase.auth.getUser();
-  if (userErr || !user) return json({ error: "Unauthorized" }, 401);
-
-  const { data: isAdmin } = await supabase.rpc("has_role", {
-    _user_id: user.id,
-    _role: "admin",
-  });
-  if (isAdmin !== true) return json({ error: "Admin only" }, 403);
-  return null;
 }
 
 async function fetchSitemapUrls(): Promise<string[]> {
@@ -95,8 +113,8 @@ Deno.serve(
           return json({ error: "Method not allowed" }, 405);
 
         // 1. Auth, before the body is read or validated.
-        const refusal = await authorise(req);
-        if (refusal) return refusal;
+        const caller = await authorise(req.headers.get("Authorization") ?? "");
+        if (caller instanceof Response) return caller;
 
         // 2. Body. An empty body means "submit the sitemap".
         const raw = await req.text();
@@ -194,15 +212,24 @@ Deno.serve(
           (b) => b.status < 200 || b.status >= 300,
         );
         const first = batches[0];
+        const submitted = accepted.reduce((n, b) => n + b.submitted, 0);
+        const recorded = await recordSend(caller.adminId, {
+          source,
+          submitted,
+          total: urlList.length,
+          status: (firstFailure ?? first)?.status ?? 0,
+        });
         return json(
           {
             source,
-            submitted: accepted.reduce((n, b) => n + b.submitted, 0),
+            submitted,
             total: urlList.length,
             // Kept for existing callers: the first batch's IndexNow answer.
             status: first?.status ?? 0,
             indexNowResponse: first?.response ?? null,
             batches,
+            // False: it was sent, but the change log does not have it.
+            recorded,
           },
           firstFailure
             ? firstFailure.status >= 400 && firstFailure.status < 600

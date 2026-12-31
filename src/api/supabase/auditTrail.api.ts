@@ -144,3 +144,33 @@ export async function fetchActivity(
   const rows = (data ?? []) as ActivityRow[];
   return { total: count ?? rows.length, rows };
 }
+
+/**
+ * The newest IndexNow send, from its change log row (action
+ * indexnow_submitted, written by indexnow-submit). Null: none is recorded.
+ */
+export interface IndexNowSend {
+  at: string;
+  submitted: number | null;
+  total: number | null;
+}
+
+export async function fetchLastIndexNowSend(): Promise<IndexNowSend | null> {
+  const { data, error } = await supabase
+    .from("admin_activity_log")
+    .select("created_at, new_value")
+    .eq("action", "indexnow_submitted")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw toReadError(error);
+  if (!data) return null;
+  const figures = (data.new_value ?? {}) as Record<string, unknown>;
+  const count = (key: string) =>
+    typeof figures[key] === "number" ? figures[key] : null;
+  return {
+    at: data.created_at,
+    submitted: count("submitted"),
+    total: count("total"),
+  };
+}

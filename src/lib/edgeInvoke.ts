@@ -59,6 +59,12 @@ export async function edgeInvoke<T = unknown>(
     }
   } else if (error instanceof FunctionsRelayError) {
     message = `Relay error: ${error.message}`;
+  } else if (
+    options.timeoutMs &&
+    error instanceof FunctionsFetchError &&
+    (error.context as { name?: unknown } | null)?.name === "AbortError"
+  ) {
+    message = `No answer came within ${Math.round(options.timeoutMs / 1000)} seconds. It may still be running, so look for its result before you start it again.`;
   } else if (error instanceof FunctionsFetchError) {
     message = `Network error reaching ${name}: ${error.message}`;
   }

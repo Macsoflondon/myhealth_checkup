@@ -92,7 +92,7 @@ export function describeIndexNow(answer: unknown): TaskResult {
   if (submitted === total && total > 0)
     return {
       tone: "ok",
-      message: `IndexNow took all ${formatInt(total)} addresses.`,
+      message: `IndexNow took all ${formatInt(total)} addresses.${answer["recorded"] === false ? " The change log could not be written, so note the time." : ""}`,
     };
   const batches = Array.isArray(answer["batches"]) ? answer["batches"] : [];
   const refused = batches
