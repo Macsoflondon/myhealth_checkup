@@ -46,9 +46,9 @@ describe("Live metrics tab", () => {
     await pass(10);
     expect(screen.getByText("13:00:00")).toBeInTheDocument();
     expect(screen.getByText("3")).toBeInTheDocument();
-    // The count holds page sweeps, which Provider clicks takes out later.
+    // The database counts by the rule of the Clicks section (20270101193000).
     expect(
-      screen.getByText(/Provider clicks also leaves out page sweeps/),
+      screen.getByText("Automated clicks and page sweeps left out"),
     ).toBeInTheDocument();
     // A visitor's limit and the limit for everybody both count one request.
     expect(screen.getByText(/count towards several limits/)).toBeTruthy();

@@ -51,9 +51,12 @@ alter table public.admin_activity_log add constraint no_logging check (action <>
 select pg_temp.check(pg_temp.refusal(:'apply') like '23514%', 'a failed log row fails the whole call');
 select pg_temp.check((select biomarkers_list ->> 1 = 'Magnesium' and biomarker_count = 3 from public.provider_tests where id = pg_temp.u(1)), 'and the old list is still there');
 alter table public.admin_activity_log drop constraint no_logging;
+-- The provider said "over 3" before. Its word does not belong to a count of names.
+update public.provider_tests set biomarker_count_qualifier = 'over' where id = pg_temp.u(1);
 select pg_temp.check((public.admin_apply_biomarker_list(pg_temp.u(50), pg_temp.u(1), '2026-12-29 00:16:00.123456+00') ->> 'biomarkers')::int = 2, 'the list the sync read is used, without its page label');
 select pg_temp.check((select biomarkers_list = '["Creatinine", "Urea"]' and biomarker_count = 2 and biomarkers_not_stated = false from public.provider_tests where id = pg_temp.u(1)), 'the test holds the new list and its count');
-select pg_temp.check((select count(*) = 1 and bool_and(admin_user_id = pg_temp.u(900) and success and old_value -> 'biomarkers_list' = '["Creatinine", "Magnesium", "Sodium"]' and new_value -> 'biomarkers_list' = '["Creatinine", "Urea"]') from public.admin_activity_log), 'the log keeps the old list and who changed it');
+select pg_temp.check((select biomarker_count_qualifier is null from public.provider_tests where id = pg_temp.u(1)), 'and no "over" or "up to" is left before a count of names');
+select pg_temp.check((select count(*) = 1 and bool_and(admin_user_id = pg_temp.u(900) and success and old_value -> 'biomarkers_list' = '["Creatinine", "Magnesium", "Sodium"]' and old_value ->> 'biomarker_count_qualifier' = 'over' and new_value -> 'biomarkers_list' = '["Creatinine", "Urea"]') from public.admin_activity_log), 'the log keeps the old list and who changed it');
 
 -- Promotion runs ------------------------------------------------------------
 select public.begin_promotion_run() as run1 \gset
@@ -114,6 +117,8 @@ select pg_temp.check(pg_temp.move(11, 101, 102) like '23514%', 'a move that cann
 select pg_temp.check((select availability_status = 'available' from public.provider_test_mapping where test_master_id = pg_temp.u(101) and provider_id = 'randox')
   and (select availability_status = 'discontinued' and provider_test_id = 'gone' from public.provider_test_mapping where test_master_id = pg_temp.u(102) and provider_id = 'randox'), 'and neither link changed');
 alter table public.admin_activity_log drop constraint no_logging;
+-- The provider said "over 3" before. Its word does not belong to a count of names.
+update public.provider_tests set biomarker_count_qualifier = 'over' where id = pg_temp.u(1);
 
 select pg_temp.check(pg_temp.move(11, 101, 102) is null, 'an approved move is saved');
 select pg_temp.check((select availability_status = 'available' and provider_test_uuid = pg_temp.u(11) and provider_test_id = 'rx' and confirmed_test_id = pg_temp.u(11)
