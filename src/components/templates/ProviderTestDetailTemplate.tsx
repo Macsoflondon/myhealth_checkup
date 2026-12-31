@@ -509,6 +509,11 @@ const ROUTE_ICONS = {
   self_arranged: Stethoscope,
 } as const;
 
+/** The words for a test that states no single number, as its own page has them. */
+const panelWords = (row: Parameters<typeof describeBiomarkers>[0]) =>
+  row.count_label ??
+  (statedBiomarkerCount(row) === null ? describeBiomarkers(row).label : null);
+
 function CollectionOptionsSection({ test }: { test: ProviderTestData }) {
   const { price } = test;
   if (price == null || test.collection_routes.length === 0) return null;
@@ -645,12 +650,13 @@ export default function ProviderTestDetailTemplate({
           id: t.id,
           providerId: t.provider_id,
           providerName: getProviderName(t.provider_id),
+          listedName: t.test_name,
           price: t.price,
           is_addon: t.is_addon,
           collection_routes: t.collection_routes,
           turnaroundTime: resolveTurnaround(t),
           biomarkerCount: statedBiomarkerCount(t) ?? undefined,
-          countLabel: t.count_label,
+          countLabel: panelWords(t),
           url: t.url || undefined,
           url_verified: t.url_verified ?? null,
         };
@@ -884,12 +890,13 @@ export default function ProviderTestDetailTemplate({
                       id: test.id,
                       providerId: providerConfig.id,
                       providerName: providerConfig.name,
+                      listedName: test.test_name,
                       price: test.price,
                       is_addon: isAddon,
                       collection_routes: test.collection_routes,
                       turnaroundTime: resolveTurnaround(test),
                       biomarkerCount: biomarkerCount ?? undefined,
-                      countLabel: test.count_label,
+                      countLabel: panelWords(test),
                       url: test.url || undefined,
                       url_verified: test.url_verified ?? null,
                     },

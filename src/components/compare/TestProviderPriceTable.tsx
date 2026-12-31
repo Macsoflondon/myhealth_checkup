@@ -24,6 +24,8 @@ export interface ProviderTestOption extends PricedTest {
   id: string;
   providerId: string;
   providerName: string;
+  /** The provider's own name for its test. */
+  listedName?: string;
   turnaroundTime: string;
   biomarkerCount?: number;
   /** The provider's own words for its count, such as "Up to 150 biomarkers". */
@@ -49,6 +51,20 @@ const HeadlineRoute = ({ provider }: { provider: ProviderTestOption }) => {
     </>
   );
 };
+
+/**
+ * Which test the row is. A group can hold two tests of one provider, and tests
+ * whose names differ, so the provider's name alone does not say.
+ */
+const ListedName = ({ provider }: { provider: ProviderTestOption }) =>
+  provider.listedName ? (
+    <Link
+      to={`/provider/${provider.providerId}/tests/${provider.id}`}
+      className="block break-words text-sm text-muted-foreground underline underline-offset-2 hover:text-primary"
+    >
+      {provider.listedName}
+    </Link>
+  ) : null;
 
 export const TestProviderPriceTable: React.FC<TestProviderPriceTableProps> = ({
   testName,
@@ -86,31 +102,56 @@ export const TestProviderPriceTable: React.FC<TestProviderPriceTableProps> = ({
           Compare prices for {testName}
         </CardTitle>
         <p className="text-sm text-muted-foreground">
-          Compare this test across {countLabel(providers.length, "UK provider")}
+          {countLabel(providers.length, "test")} from{" "}
+          {countLabel(
+            new Set(providers.map((provider) => provider.providerId)).size,
+            "UK provider",
+          )}
         </p>
       </CardHeader>
       <CardContent>
         {/* Desktop Table View */}
         <div className="hidden md:block overflow-x-auto">
           <table className="w-full">
+            <caption className="sr-only">
+              Prices for {testName} and similar tests, lowest first
+            </caption>
             <thead>
               <tr className="border-b text-left">
-                <th className="pb-3 font-medium text-muted-foreground">
+                <th
+                  scope="col"
+                  className="pb-3 font-medium text-muted-foreground"
+                >
                   Provider
                 </th>
-                <th className="pb-3 font-medium text-muted-foreground text-center">
+                <th
+                  scope="col"
+                  className="pb-3 font-medium text-muted-foreground text-center"
+                >
                   Price
                 </th>
-                <th className="pb-3 font-medium text-muted-foreground text-center">
+                <th
+                  scope="col"
+                  className="pb-3 font-medium text-muted-foreground text-center"
+                >
                   Turnaround
                 </th>
-                <th className="pb-3 font-medium text-muted-foreground text-center">
+                <th
+                  scope="col"
+                  className="pb-3 font-medium text-muted-foreground text-center"
+                >
                   Collection
                 </th>
-                <th className="pb-3 font-medium text-muted-foreground text-center">
+                <th
+                  scope="col"
+                  className="pb-3 font-medium text-muted-foreground text-center"
+                >
                   Biomarkers
                 </th>
-                <th className="pb-3 font-medium text-muted-foreground text-right">
+                <th
+                  scope="col"
+                  className="pb-3 font-medium text-muted-foreground text-right"
+                >
                   Action
                 </th>
               </tr>
@@ -139,6 +180,7 @@ export const TestProviderPriceTable: React.FC<TestProviderPriceTableProps> = ({
                         >
                           {provider.providerName}
                         </Link>
+                        <ListedName provider={provider} />
                         <ProviderRatingBadge
                           provider={provider.providerId}
                           className="block text-xs text-muted-foreground"
@@ -188,7 +230,7 @@ export const TestProviderPriceTable: React.FC<TestProviderPriceTableProps> = ({
                           <ProviderBookingLink
                             url={provider.url}
                             providerId={provider.providerId}
-                            testName={testName}
+                            testName={provider.listedName ?? testName}
                             placement="comparison"
                           >
                             Book Now
@@ -238,6 +280,7 @@ export const TestProviderPriceTable: React.FC<TestProviderPriceTableProps> = ({
                     >
                       {provider.providerName}
                     </Link>
+                    <ListedName provider={provider} />
                     <ProviderRatingBadge
                       provider={provider.providerId}
                       className="block text-xs text-muted-foreground"
@@ -284,7 +327,7 @@ export const TestProviderPriceTable: React.FC<TestProviderPriceTableProps> = ({
                       <ProviderBookingLink
                         url={provider.url}
                         providerId={provider.providerId}
-                        testName={testName}
+                        testName={provider.listedName ?? testName}
                         placement="comparison"
                       >
                         Book
