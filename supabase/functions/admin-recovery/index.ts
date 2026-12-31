@@ -12,7 +12,6 @@
 // refusal in the hour leaves a row.
 import { withAdminCors } from "../_shared/admin-cors.ts";
 import { logProtectedCall } from "../_shared/audit.ts";
-import { clientIp as trustedClientIp } from "../_shared/client-ip.ts";
 import { isActiveAdmin, readAalClaim } from "../_shared/admin-access.ts";
 import {
   BRAND_SENDER_NAME,
@@ -22,7 +21,12 @@ import {
   SUPPORT_ADDRESS,
   whyNotSent,
 } from "../_shared/email.ts";
-import { hmacHex, ipRateKey, rateLimitHit } from "../_shared/rate-limit.ts";
+import {
+  hmacHex,
+  ipRateKey,
+  rateLimitHit,
+  UNKNOWN_CLIENT_KEY,
+} from "../_shared/rate-limit.ts";
 import { invalidJsonResponse, readJsonBody } from "../_shared/request-body.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
@@ -62,8 +66,6 @@ const generateToken = (): string => {
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
 };
-
-const clientIp = (req: Request) => trustedClientIp(req.headers) ?? "unknown";
 
 const serviceClient = () =>
   createClient(
@@ -437,12 +439,19 @@ const handleRedeem = async (
       parties,
     );
 
+  // The network it was redeemed from, by the keyed hash the call log holds, so
+  // the two can be matched. Never the address.
+  const network = await addressKey(req);
+
   // Spend the token before the password changes, so a concurrent replay cannot
   // reuse it. Everything that can be checked without it was checked above: a
   // read that failed there leaves the token as it was.
   const { data: burned, error: burnErr } = await admin
     .from("admin_recovery_tokens")
-    .update({ used_at: nowIso, redeemed_ip: clientIp(req) })
+    .update({
+      used_at: nowIso,
+      redeemed_ip: network === UNKNOWN_CLIENT_KEY ? null : network,
+    })
     .eq("id", record.id)
     .is("used_at", null)
     .select("id")

@@ -114,10 +114,6 @@ it("no other file names a header that holds the caller's address", () => {
 const keepsTheAddressAsARecord = new Map([
   ["supabase/functions/_shared/client-ip.ts", "the helper itself"],
   [
-    "supabase/functions/admin-recovery/index.ts",
-    "admin_recovery_tokens.redeemed_ip",
-  ],
-  [
     "supabase/functions/newsletter-subscribe/index.ts",
     "newsletter_subscribers.consent_ip",
   ],
