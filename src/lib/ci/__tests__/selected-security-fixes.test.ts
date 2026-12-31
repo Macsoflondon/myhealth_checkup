@@ -11,6 +11,7 @@ import {
   readJsonBody,
 } from "../../../../supabase/functions/_shared/request-body";
 import { isActiveAccount } from "../../../../supabase/functions/_shared/account-status";
+import { isEmailAddress } from "../../../../supabase/functions/_shared/email-address";
 import { outputAccessError } from "../../../../supabase/functions/fhir-export/output-access";
 import {
   signExportOutput,
@@ -71,6 +72,8 @@ function loadHandler(name: string, createClient: () => unknown) {
           error: null,
         };
       },
+      // The real rule for what counts as one email address.
+      isEmailAddress,
       BRAND_SENDER_NAME: "YourHealth Checkup",
       SUPPORT_ADDRESS: "support@myhealthcheckup.co.uk",
       // The shared limiter: a keyed hash of the address, never the address.

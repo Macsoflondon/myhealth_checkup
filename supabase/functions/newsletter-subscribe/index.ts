@@ -22,6 +22,7 @@ import {
   sendEmail,
   SUPPORT_ADDRESS,
 } from "../_shared/email.ts";
+import { isEmailAddress } from "../_shared/email-address.ts";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
 import {
   hmacHex,
@@ -43,7 +44,6 @@ const corsHeaders = {
 };
 
 const SITE_URL = "https://myhealthcheckup.co.uk";
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 /** True for a NUL or any other control character. */
 const hasControlCharacter = (value: string): boolean => {
   for (let i = 0; i < value.length; i++) {
@@ -172,15 +172,7 @@ async function signUp(
     typeof body.source === "string" && !hasControlCharacter(body.source)
       ? body.source.slice(0, 64).toWellFormed()
       : "footer";
-  // A control character or half a character is no part of an address, and
-  // the database cannot store a NUL.
-  if (
-    !email ||
-    email.length > 254 ||
-    !EMAIL_RE.test(email) ||
-    !email.isWellFormed() ||
-    hasControlCharacter(email)
-  )
+  if (!isEmailAddress(email))
     return json({ error: "Please enter a valid email address." }, 400);
   if (body.consent !== true)
     return json({ error: "Consent is required to subscribe." }, 400);
