@@ -3,12 +3,14 @@ import {
   ADVICE_NOTE,
   EMPTY_NOTE,
   PRICE_NOTE,
+  TIME_NOTE,
   UNDER_AGE_NOTE,
   addAmounts,
   addFacts,
   noFacts,
   replyGuard,
 } from "../reply-guard";
+import { isAboutUnder18 } from "../reply.server";
 
 const PAGE = "/provider/medichecks/tests/abc-1";
 
@@ -192,6 +194,37 @@ describe("replyGuard", () => {
     expect(shown(ours).text).toBe(ours);
   });
 
+  it("judges a sentence broken over two lines as one", () => {
+    expect(shown("You may have an underactive\nthyroid. Take care.").text).toBe(
+      "Take care.",
+    );
+    const lines = "Ferritin shows\nyour iron stores.\n\n- Iron\n- Zinc\n";
+    expect(shown(lines).text).toBe(lines);
+  });
+
+  it("shows a result time only when a search returned it", () => {
+    const facts = noFacts();
+    addFacts(facts, JSON.stringify({ turnaround: "2 to 4 working days" }));
+    for (const [text, kept] of [
+      ["Results take two to four days.", true],
+      ["Results take 2 to 4 working days.", true],
+      ["Results take 24 hours.", false],
+      ["Results arrive the next day.", false],
+    ] as const) {
+      const guard = replyGuard(facts);
+      expect(guard.push(`${text} `) + guard.finish(), text).toBe(
+        kept ? `${text} ` : "",
+      );
+      expect(guard.closing(), text).toBe(kept ? null : TIME_NOTE);
+    }
+  });
+
+  it("shows a listed test whose own name sounds like a promise", () => {
+    const row = (page: string) => `- [Root Cause Profile](${page}): £64.00\n`;
+    expect(shown(row(PAGE)).text).toBe(row(PAGE));
+    expect(shown(row("/compare")).text).toBe("");
+  });
+
   it("shows no test, price or provider when the chat is about a child", () => {
     const facts = noFacts();
     addFacts(facts, JSON.stringify({ page: PAGE, price: "£64.00" }));
@@ -213,5 +246,37 @@ describe("replyGuard", () => {
       "A GP is the right first step for a child. Ferritin shows iron stores.";
     expect(guard.push(sound) + guard.finish()).toBe(sound);
     expect(guard.closing()).toBeNull();
+  });
+});
+
+describe("a chat about a child", () => {
+  const chat = (...texts: string[]) =>
+    texts.map((text) => ({
+      id: "1",
+      role: "user" as const,
+      parts: [{ type: "text" as const, text }],
+    }));
+  const CHILD = "a blood test for my 5 year old";
+
+  it("stays about the child when the visitor asks for a favour", () => {
+    for (const next of [
+      "find the cheapest for me please",
+      "look it up for me",
+      "can you check for me",
+      "is it ok for my husband to take him",
+      "how much is it?",
+    ])
+      expect(isAboutUnder18(chat(CHILD, next)), next).toBe(true);
+  });
+
+  it("is about an adult once the visitor says so", () => {
+    for (const next of [
+      "And one for me? I am 40.",
+      "now a test for me",
+      "what about for my husband",
+      "for me",
+      "this is for my mum",
+    ])
+      expect(isAboutUnder18(chat(CHILD, next)), next).toBe(false);
   });
 });

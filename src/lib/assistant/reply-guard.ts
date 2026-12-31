@@ -1,7 +1,10 @@
 import {
-  claimsAboutReader,
-  UNLISTED_SELLER,
-} from "../../../supabase/functions/_shared/health-text";
+  foldText,
+  hidesWords,
+  namesUnlistedSeller,
+  offSubject,
+} from "../../../supabase/functions/_shared/ai-words";
+import { claimsAboutReader } from "../../../supabase/functions/_shared/health-text";
 import {
   namesNoOtherProvider,
   testNamesIn,
@@ -20,18 +23,52 @@ export interface ReplyFacts {
   amounts: Set<number>;
   /** Test pages that a search returned. */
   pages: Set<string>;
+  /** Result times a search returned, such as "2 day" and "48 hour". */
+  times: Set<string>;
 }
 
 /** "£49.00", "£**49**", "GBP 49" and "49 pounds". */
 const AMOUNT =
   /(?:£|\bGBP)[\s*_]*(\d[\d,]*(?:\.\d{1,2})?)|\b(\d[\d,]*(?:\.\d{1,2})?)\s?(?:pounds?|GBP|quid)\b/gi;
-/** "Forty nine pounds": no search writes a price in words. */
-const WORDED_AMOUNT =
-  /\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\w+teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand)[ -](?:pounds?|quid)\b/i;
+const NUMBER_WORD =
+  "(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\\w+teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand)";
+/** "Forty nine pounds", "it costs fifty": no search writes a price in words. */
+const WORDED_AMOUNT = new RegExp(
+  `\\b${NUMBER_WORD}[ -](?:pounds?|quid)\\b|£\\s*[a-z]|\\b(?:cheapest|kit|test|yours|comes in) (?:is |at |for )+${NUMBER_WORD}(?! (?:of|or|to|tests?|kits?|markers?|biomarkers?|days?|weeks?|hours?))\\b|\\d+ ?p\\b|\\b(?:costs?|pay|priced at|price is|charges?) (?:you )?(?:just |only |about |around )?(?!one\\b)${NUMBER_WORD}\\b`,
+  "i",
+);
+/** "It costs 49", "the price is 49": a price with no sign. */
+const BARE_AMOUNT =
+  /\b(?:costs?|pay|priced (?:at|from)|yours for|as little as|takes|comes? in at|cheapest at|prices? (?:is|are|starts? at)|charges?) (?:you )?(?:just |only |about |around |from )?(\d[\d,]*(?:\.\d{1,2})?)\b(?! ?(?:%|per ?cent|hours?|days?|weeks?|months?|times|tests?|markers?|biomarkers?))|(?<![\d.£])(?=\d+\.\d\d\b)(\d+\.\d{2})\b/gi;
+/** The site's prices are in pounds. */
+const OTHER_MONEY = /(?!£)\p{Sc}|\b(?:euros?|dollars?)\b/iu;
+/** A sentence about how long results take. */
+const ABOUT_TIMES =
+  /\bresults?\b|\bturnaround\b|\bhear back\b|\breports? back\b|\blab(?:oratory)? takes?\b|\bget(?:s|ting)? back to you\b/i;
+const NUMBERS: Record<string, number> = {
+  a: 1,
+  an: 1,
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+  ten: 10,
+};
+const TIME =
+  /\b(\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)(?:(?: ?- ?| to | or | and )(\d+|one|two|three|four|five|six|seven|eight|nine|ten))?[ -]?(?:working |business |calendar )?(hour|hr|day|week)s?\b|\bwithin the (?:day|week)\b|\b\d+h\b|\b(?:next|same)[ -](?:working |business )?day\b|\b(?:tomorrow|tonight|by (?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/gi;
 /** Words that offer a test, for a chat about someone under 18. */
 const OFFER =
   /\b(?:order|buy|book|purchase|choose|compare)\w*\b[^.!?\n]{0,60}\b(?:tests?|kits?|profiles?|panels?)\b|\b(?:tests?|kits?|profiles?|panels?)\b[^.!?\n]{0,40}\b(?:costs?|priced?|cheap\w*|from [a-z]+ (?:health|clinic))\b/i;
 /** A web address with no "https" or "www", such as shop.co.uk. */
+const WORDED_ADDRESS =
+  /\b\w+ (?:dot|\(dot\)|\[dot\]) \w+|\bwww (?:\.|dot)|\w \. ?(?:com|co|org|net|uk)\b/i;
+const OTHER_ADDRESS =
+  /(?<![\w/.@-])(?:[A-Za-z0-9-]{2,}\.)+[a-z]{2,}\b(?:\/[^\s)<>\]]*)?/g;
 const BARE_ADDRESS =
   /(?<![\w/.@-])(?:[a-z0-9-]+\.)+(?:com|co|org|net|uk|io|eu|info|health)\b(?:\/[^\s)<>\]]*)?/gi;
 /** The site never ranks providers on quality. "Which is the best" is fine. */
@@ -41,18 +78,35 @@ const TEST_PAGE = /\/provider\/[\w-]+\/tests\/[\w%.-]+/g;
 const SITE = "https://myhealthcheckup.co.uk";
 
 const amountsIn = (text: string): number[] =>
-  [...text.matchAll(AMOUNT)].map(([, after, before]) =>
-    Math.round(Number((after ?? before)?.replace(/,/g, "")) * 100),
+  [...text.matchAll(AMOUNT), ...text.matchAll(BARE_AMOUNT)].map(
+    ([, after, before]) =>
+      Math.round(Number((after ?? before)?.replace(/,/g, "")) * 100),
+  );
+
+/** "2 to 4 working days" as "2 day" and "4 day". */
+const timesIn = (text: string): string[] =>
+  [...foldText(text).matchAll(TIME)].flatMap(([whole, from, to, unit]) =>
+    unit
+      ? [from, to].flatMap((n) =>
+          n
+            ? [
+                `${NUMBERS[n.toLowerCase()] ?? Number(n)} ${unit.toLowerCase().replace("hr", "hour")}`,
+              ]
+            : [],
+        )
+      : [whole.toLowerCase().replace(/\W+/g, " ")],
   );
 
 export const noFacts = (): ReplyFacts => ({
   amounts: new Set(),
   pages: new Set(),
+  times: new Set(),
 });
 
 /** Adds what a search answer or an earlier checked reply states. */
 export function addFacts(facts: ReplyFacts, text: string): void {
   addAmounts(facts, text);
+  for (const time of timesIn(text)) facts.times.add(time);
   for (const [page] of text.matchAll(TEST_PAGE)) facts.pages.add(page);
 }
 
@@ -98,11 +152,32 @@ const checkLinks = (text: string, facts: ReplyFacts): string =>
     )
     .replace(BARE_ADDRESS, (address) =>
       mayLinkTo(`https://${address}`, facts) ? address : "",
+    )
+    .replace(OTHER_ADDRESS, (address) =>
+      mayLinkTo(`https://${address}`, facts) ? address : "",
     );
+
+/**
+ * Where the first line ends that the next one does not carry on. A line break
+ * inside a paragraph or a list item is a space to the reader, so the words on
+ * both sides are judged together. 0 while the next line is not known.
+ */
+function lineEnd(text: string): number {
+  const alone = /^\s*[#|]/.test(text);
+  for (const { index } of text.matchAll(/\n/g)) {
+    const before = text.slice(0, index).trimEnd();
+    if (alone || before === "" || /[.!?:|][)"'\u201d\u2019*_]*$/.test(before))
+      return index + 1;
+    const next = /^[ \t]*(\S{1,3}[ .)]?|\n)/.exec(text.slice(index + 1));
+    if (!next) return 0;
+    if (/^(?:\n|[-*+#>|]|\d{1,2}[.)]|\[)/.test(next[1] ?? "")) return index + 1;
+  }
+  return 0;
+}
 
 /** Where the first complete sentence or line ends. 0 when none is complete. */
 function pieceEnd(text: string): number {
-  const line = text.indexOf("\n") + 1;
+  const line = lineEnd(text);
   // A list item, heading or table row is judged whole.
   if (/^\s*(?:[-*+|#>]|\d+[.)])/.test(text)) return line;
   const sentence = /[.!?][)"'\u201d\u2019*_]*\s+/.exec(text);
@@ -114,6 +189,8 @@ function pieceEnd(text: string): number {
 
 export const ADVICE_NOTE =
   "I cannot say whether you have a condition, or what a result means for you. Please speak to your GP. If you need help quickly, call NHS 111, or 999 in an emergency.";
+export const TIME_NOTE =
+  "I left out a result time that I could not match to our list. Please check the test's own page.";
 export const PRICE_NOTE =
   "I left out a price that I could not match to our list. Please check the price on the test's own page.";
 /** In place of any test when it would be for someone under 18. */
@@ -131,14 +208,34 @@ export function replyGuard(
   { noTests = false }: { noTests?: boolean } = {},
 ) {
   let held = "";
-  const leftOut = { price: false, advice: false, tests: false };
+  const leftOut = {
+    price: false,
+    advice: false,
+    tests: false,
+    time: false,
+    /** A sentence about nothing the assistant is for. */
+    other: false,
+  };
   let shown = false;
   let atLineStart = true;
 
-  const isUnsafe = (piece: string): boolean => {
-    // A company the site does not list, a "best" provider, or raw HTML.
+  const isUnsafe = (written: string): boolean => {
+    // One line, so a phrase broken over two lines is read as one.
+    // A listed test's own name is the provider's, not a claim: "Root Cause Test".
+    const piece = foldText(
+      written.replace(
+        /\[([^\][]*)\]\(([^()\s]*)\)/g,
+        (link: string, _: string, target: string) =>
+          [...facts.pages].some((page) => target.endsWith(page))
+            ? `[this test](${target})`
+            : link,
+      ),
+    );
+    // A company the site does not list, a "best" provider, letters that hide
+    // a word, or raw HTML.
     if (
-      UNLISTED_SELLER.test(piece) ||
+      namesUnlistedSeller(piece) ||
+      hidesWords(written.replace(/[*_~]/g, "")) ||
       /<[a-z!/]/i.test(piece) ||
       RANKING.test(piece)
     )
@@ -155,8 +252,16 @@ export function replyGuard(
       return (leftOut.tests = true);
     if (claimsAboutReader(piece)) return (leftOut.advice = true);
     if (WORDED_AMOUNT.test(piece)) return (leftOut.price = true);
+    if (OTHER_MONEY.test(piece)) return (leftOut.price = true);
     if (amountsIn(piece).some((amount) => !facts.amounts.has(amount)))
       return (leftOut.price = true);
+    if (
+      ABOUT_TIMES.test(piece) &&
+      timesIn(piece).some((time) => !facts.times.has(time))
+    )
+      return (leftOut.time = true);
+    if (WORDED_ADDRESS.test(piece)) return true;
+    if (offSubject(piece)) return (leftOut.other = true);
     return false;
   };
 
@@ -199,6 +304,7 @@ export function replyGuard(
       const notes = [
         leftOut.advice ? ADVICE_NOTE : "",
         leftOut.price ? PRICE_NOTE : "",
+        leftOut.time ? TIME_NOTE : "",
         leftOut.tests ? UNDER_AGE_NOTE : "",
       ].filter(Boolean);
       return notes.join(" ") || (shown ? null : EMPTY_NOTE);

@@ -8675,6 +8675,7 @@ export type Database = {
           is_addon: boolean | null
           last_checked_at: string | null
           measurement_type: string | null
+          panel_label: string | null
           price_check_stale: boolean | null
           price_gbp: number | null
           provider_id: string | null
@@ -8768,6 +8769,7 @@ export type Database = {
           last_checked_at: string | null
           location_options: Json | null
           measurement_type: string | null
+          panel_label: string | null
           price_check_stale: boolean | null
           price_gbp: number | null
           provider_id: string | null

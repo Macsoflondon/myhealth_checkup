@@ -326,6 +326,24 @@ describe("public tools", () => {
     ]);
   });
 
+  it("get_test gives the words for a list that names a panel", () => {
+    const words = "21 tests listed, including 1 panel";
+    const limits = (panel_label: string | null) =>
+      testLimitations({
+        price: 50,
+        total_expected_cost: 50,
+        biomarker_count: 21,
+        biomarkers_listed: 21,
+        url_verified: true,
+        collection_fee_type: "none",
+        turnaround_days_text: "2 days",
+        panel_label,
+      });
+    expect(limits(null)).toEqual([]);
+    expect(limits(words)).toHaveLength(1);
+    expect(limits(words)[0]).toContain(words);
+  });
+
   it("every tool that gives a count asks for its word, unit and foods", async () => {
     const row = { id: T1, biomarker_count: 150, biomarkers_list: [] };
     state.tables.unified_provider_tests = [
@@ -343,6 +361,7 @@ describe("public tools", () => {
         "biomarker_count_qualifier",
         "measurement_type",
         "food_count",
+        "panel_label",
       ])
         expect(String(args[0])).toContain(column);
   });

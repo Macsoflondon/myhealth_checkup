@@ -729,7 +729,15 @@ export function namesOnlyListedMarkers(
     ...also,
     ...tests.flatMap((test) => [...testMarkers(test)]),
   ]);
-  return [...testMarkers({ test_name: "", biomarkers_list: [text] })].every(
+  // "Your body needs it to make red blood cells" claims no blood count, and
+  // "these tests fit what you said" is not the bowel test called FIT.
+  const claimed = text
+    .replace(
+      /\b(?:mak(?:e|es|ing)|form(?:s|ing)?|build(?:s|ing)?|produc(?:e|es|ing)) (?:new )?red (?:blood )?cells?\b/gi,
+      "",
+    )
+    .replace(/\b[Ff]it\b/g, "");
+  return [...testMarkers({ test_name: "", biomarkers_list: [claimed] })].every(
     (id) =>
       listed.has(id) || (COVERED_BY[id] ?? []).some((near) => listed.has(near)),
   );
@@ -743,7 +751,10 @@ type NamedTest = Pick<CatalogueTest, "test_name" | "biomarkers_list"> &
  * a sentence is caught by its capital letter.
  */
 const PROVIDER =
-  /\b(?:Medichecks|Randox|Goodbody|Lola|London (?:Medical|Health)|Clinilabs|Medical Diagnosis|EDGE)\b/g;
+  /\b(?:medichecks|randox|goodbody|lola|clinilabs|london medical lab\w*|london health co\w*)\b/gi;
+/** Everyday words when they have no capital: "not a medical diagnosis". */
+const PROVIDER_CAPITALS =
+  /\b(?:London (?:Medical|Health)|LONDON (?:MEDICAL|HEALTH)|Medical Diagnosis|MEDICAL DIAGNOSIS|EDGE)\b/g;
 const CAPITALISED = /^[A-Z][a-z\u2019']+$/;
 
 /** Everyday words that some listing also gives as a marker's whole name. */
@@ -777,6 +788,17 @@ function rarerMarkers(catalogue: readonly NamedTest[]): ReadonlySet<string> {
   return words;
 }
 
+/** The names a text may use for these tests: their own and their markers'. */
+export const givenNames = (
+  tests: readonly NamedTest[],
+  also: readonly MarkerId[] = [],
+): string[] => [
+  ...tests.map(({ test_name }) => test_name),
+  ...[...also, ...tests.flatMap((test) => [...testMarkers(test)])].flatMap(
+    (id) => [markerLabel(id), markerLabel(id).replace(/ \(.*$/, "")],
+  ),
+];
+
 /** True when no provider is named but these tests' own. */
 export function namesNoOtherProvider(
   text: string,
@@ -786,8 +808,10 @@ export function namesNoOtherProvider(
     .map(({ test_name, provider_name }) => `${test_name} ${provider_name}`)
     .join(" ")
     .toLowerCase();
-  return (text.match(PROVIDER) ?? []).every((name) =>
-    own.includes(name.toLowerCase()),
+  return [PROVIDER, PROVIDER_CAPITALS].every((pattern) =>
+    (text.match(pattern) ?? []).every((name) =>
+      own.includes(name.toLowerCase()),
+    ),
   );
 }
 
@@ -806,6 +830,9 @@ const TEST_NAME =
 /** An abbreviation such as TSH, HbA1c, IGF-1 or NT-proBNP. */
 const ABBREVIATION =
   /(?<![\w-])(?=[\w-]*[A-Z][\w-]*[A-Z0-9])[A-Za-z][\w-]*\w(?![\w-])/g;
+const SENTENCE_OPENERS = new Set(
+  "it this that each both one another the they these those neither".split(" "),
+);
 const PLAIN_ABBREVIATIONS = new Set(["uk", "dna", "id"]);
 
 /**
@@ -865,6 +892,14 @@ export function namesOnlyGivenTests(
       (word) => CAPITALISED.test(word) && !known.has(normaliseText(word)),
     )
   )
+    return false;
+  // "Superhealth sells it": the first word of a sentence, when it sells.
+  const sellers = [
+    ...text.matchAll(
+      /(?:^|[.!?:]\s+)([A-Z][\w'\u2019]+) (?:sells?|offers?|stocks?|makes|has|does|lists?)\b/g,
+    ),
+  ].map(([, word = ""]) => normaliseText(word));
+  if (sellers.some((word) => !SENTENCE_OPENERS.has(word) && !known.has(word)))
     return false;
   return (text.match(ABBREVIATION) ?? []).every((word) =>
     normaliseText(word)

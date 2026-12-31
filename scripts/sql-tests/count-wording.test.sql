@@ -9,7 +9,7 @@ begin
 end $$;
 
 select word_check(
-  (select count(*) > 0 and bool_and(to_jsonb(a) - array['biomarker_count_qualifier', 'measurement_type', 'food_count'] = b.j)
+  (select count(*) > 0 and bool_and(to_jsonb(a) - array['biomarker_count_qualifier', 'measurement_type', 'food_count', 'panel_label'] = b.j)
    from public.api_v1_tests a join public.api_before b using (id))
   and (select count(*) from public.api_v1_tests) = (select count(*) from public.api_before),
   'every column the API had keeps its value');
@@ -17,7 +17,7 @@ select word_check(
   (select b.j -> 'total_matches' = n.j -> 'total_matches' and jsonb_array_length(n.j -> 'tests') > 0 and not exists (
      select 1 from jsonb_array_elements(b.j -> 'tests') with ordinality x(t, i)
      join jsonb_array_elements(n.j -> 'tests') with ordinality y(t, i) using (i)
-     where y.t - array['biomarker_count_qualifier', 'measurement_type', 'food_count', 'collection_fee_type', 'collection_fee_amount'] <> x.t)
+     where y.t - array['biomarker_count_qualifier', 'measurement_type', 'food_count', 'collection_fee_type', 'collection_fee_amount', 'panel_label'] <> x.t)
    from public.found_before b, (select public.mcp_find_tests_by_biomarker('e', null, 100) as j) n),
   'the search finds the same tests in the same order with the same fields');
 
@@ -61,6 +61,20 @@ select word_check(
      and array_agg(t ->> 'food_count' order by t ->> 'food_count' nulls first) = array[null, '200']
    from jsonb_array_elements(public.mcp_find_tests_by_biomarker('zz', null, 10) -> 'tests') t),
   'and every test the assistant''s search finds');
+-- A list that names a panel: its number counts lines, so the words go with it.
+update public.provider_tests
+set biomarker_count = 2, biomarker_count_qualifier = null, measurement_type = 'biomarkers',
+    food_count = null, biomarkers_list = '["Zz marker", "Full Blood Count"]'
+where id = (select id from public.api_v1_tests where biomarkers ->> 0 = 'Zz marker');
+select cache.refresh_unified_provider_tests(true);
+select word_check(
+  (select count(*) = 1 and bool_and(a.panel_label = 'Zz marker + Full Blood Count') and bool_and(a.panel_label = u.panel_label)
+   from public.api_v1_tests a join public.unified_provider_tests u using (id) where a.biomarkers ->> 0 = 'Zz marker')
+  and (select count(*) > 0 and bool_and(o.panel_label is not distinct from t.panel_label)
+       from public.api_v1_biomarker_offers o join public.api_v1_tests t on t.id = o.test_id)
+  and (select count(*) = 1 and bool_and(t ->> 'panel_label' = 'Zz marker + Full Blood Count')
+       from jsonb_array_elements(public.mcp_find_tests_by_biomarker('zz marker', null, 10) -> 'tests') t),
+  'a list that names a panel comes with the listing''s words everywhere');
 select word_check(
   not has_table_privilege('anon', 'public.api_v1_tests', 'select')
   and not has_table_privilege('authenticated', 'public.api_v1_biomarker_offers', 'select')

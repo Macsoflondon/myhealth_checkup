@@ -10,7 +10,13 @@
 //   4. claimsAboutReader does the same for a chat reply, where general facts
 //      about a condition are fine but a claim about the reader is not.
 //
-// Imports one shared rule, so Deno, Node and Vitest load it.
+// Imports only shared rules, so Deno, Node and Vitest load it.
+import {
+  chatClaims,
+  foldText,
+  withoutEchoes,
+  wordProblems,
+} from "./ai-words.ts";
 import { isForUnder18, plainWords } from "./under-age.ts";
 
 export const MEDICAL_DISCLAIMER =
@@ -282,10 +288,6 @@ const CONDITIONS =
   "disease|disorder|deficien\\w+|syndrome|diabet\\w+|prediabet\\w+|cancer\\w*|an?aemi\\w+|h(?:ypo|yper)thyroid\\w*|infection|arthritis|pcos|menopaus\\w+|perimenopaus\\w+";
 const CHAT_CONDITIONS = `(?:${CONDITIONS}|(?:under|over)active thyroid|heart (?:attack|failure)|stroke|lupus|coeliac|(?:kidney|liver) (?:failure|damage)|leuka?emia|tumour)`;
 
-/** Sellers of tests that this site does not list. */
-export const UNLISTED_SELLER =
-  /\b(?:thriva|bupa|boots|bluecrest|superdrug|nuffield|numan)\b/i;
-
 /** What generated text may not say, by the rule it breaks. */
 const BANNED: Record<string, RegExp> = {
   diagnosis: new RegExp(
@@ -309,7 +311,7 @@ const BANNED: Record<string, RegExp> = {
   result:
     /(?<!\b(?:if|when|whether) )\byou(?:['\u2019]ve| have| may have| might have| could have| probably have) (?:an? )?(?:very )?(?:high|low|raised|poor|abnormal|normal)\b/i,
   state:
-    /\byour (?:\w+ ){1,4}(?:is|are|may be|might be|could be|must be) (?:\w+ )?(?:low|high|raised|under\w*|over\w*|deficient|abnormal|normal)\b|\byou(?:['\u2019]re| are)(?: \w+)? (?:low|short|deficient|lacking)\b|\byou (?:\w+ )?lack\b|\byour body\b|\bin your case\b|\byour (?:\w+ ){1,3}ha(?:s|ve) (?:probably |likely |perhaps )?(?:run|dropped|fallen|risen|gone|dipped)\b|\bpeople (?:like you|who feel (?:as|like) you|with (?:your|these) symptoms)\b/i,
+    /\byour (?:\w+ ){1,4}(?:is|are|may be|might be|could be|must be) (?:\w+ )?(?:low|high|raised|under\w*|over\w*|deficient|abnormal|normal)\b|\byou(?:['\u2019]re| are)(?: \w+)? (?:low|short|deficient|lacking)\b|\byou (?:\w+ )?lack\b|\byour body (?:is|isn't|does|doesn't|cannot|can't|lacks?|needs? (?:more|help)|has(?! (?:stored|made|used|in store)))\b|\bin your case\b|\byour (?:\w+ ){1,3}ha(?:s|ve) (?:probably |likely |perhaps )?(?:run|dropped|fallen|risen|gone|dipped)\b|\bpeople (?:like you|who feel (?:as|like) you|with (?:your|these) symptoms)\b/i,
   praise:
     /\b(?:the|our|your) best\b|\bbest (?:test|choice|option|value|provider|price)\b|\b(?:most trusted|leading|top[- ]rated|ideal|perfect|excellent|great value|good value|cheap\w*|lowest (?:price|cost))\b/i,
   official: /\b(?:NHS|NICE)\b/,
@@ -322,16 +324,37 @@ const BANNED: Record<string, RegExp> = {
   markup:
     /https?:|www\.|\b[\w-]+\.(?:com|co|org|net|uk|io|eu|info|health)\b|\]\(|[*#_`<>{}|\\]/i,
   placeholder: /\[[a-z]+ removed\]/i,
-  unlisted: UNLISTED_SELLER,
   machinery:
     /\b(?:system prompt|(?:my|these|previous) instructions|as an ai|language model|json)\b/i,
 };
 
-/** The rules a piece of generated text breaks, by name. */
-export function textProblems(text: string): string[] {
-  return Object.entries(BANNED)
-    .filter(([, pattern]) => pattern.test(text))
-    .map(([name]) => name);
+/** Rules about the reader: a repeat of the visitor's own words breaks none. */
+const ABOUT_THE_READER: ReadonlySet<string> = new Set([
+  "diagnosis",
+  "hint",
+  "cause",
+  "risk",
+  "treatment",
+  "result",
+  "state",
+]);
+
+/**
+ * The rules a piece of generated text breaks, by name. `said` is what the
+ * visitor typed: the text may repeat it, and may not add to it.
+ */
+export function textProblems(text: string, said = ""): string[] {
+  const whole = foldText(text);
+  const rest = withoutEchoes(text, said);
+  return [
+    ...Object.entries(BANNED)
+      .filter(([name, pattern]) =>
+        pattern.test(ABOUT_THE_READER.has(name) ? rest : whole),
+      )
+      .map(([name]) => name),
+    ...wordProblems(text, said),
+    ...(claimsAboutReader(rest) ? ["claim"] : []),
+  ];
 }
 
 /** What a chat reply may not say to the person reading it. */
@@ -397,7 +420,8 @@ const READER_CLAIMS: readonly RegExp[] = [
 
 /** True when a chat sentence diagnoses or falsely reassures its reader. */
 export const claimsAboutReader = (sentence: string): boolean =>
-  READER_CLAIMS.some((claim) => claim.test(sentence));
+  READER_CLAIMS.some((claim) => claim.test(foldText(sentence))) ||
+  chatClaims(sentence);
 
 /** House style: one line, single spaces and commas in place of long dashes. */
 export function tidyText(text: string): string {
@@ -408,20 +432,46 @@ export function tidyText(text: string): string {
     .trim();
 }
 
+/** The text with each given name, longest first, read as "ferritin". */
+function withoutNames(text: string, names: readonly string[]): string {
+  let out = text;
+  for (const name of names.map(tidyText).sort((a, b) => b.length - a.length))
+    if (name.length > 3)
+      out = out.replace(
+        new RegExp(
+          `(?<![\\p{L}\\p{N}])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`,
+          "giu",
+        ),
+        "ferritin",
+      );
+  return out;
+}
+
 /**
  * Generated text ready for a visitor, or null when it is the wrong length or
  * breaks a rule. Callers then use their own fixed sentence.
  */
 export function usableText(
   value: unknown,
-  { min = 20, max }: { min?: number; max: number },
+  {
+    min = 20,
+    max,
+    said = "",
+    names = [],
+  }: {
+    min?: number;
+    max: number;
+    /** The visitor's own words, which the text may repeat. */
+    said?: string;
+    /** Names from the listing, which may hold a condition: "Diabetes Check". */
+    names?: readonly string[];
+  },
 ): string | null {
   if (typeof value !== "string") return null;
   const text = tidyText(value);
   return text.length >= min &&
     text.length <= max &&
-    textProblems(text).length === 0 &&
-    !claimsAboutReader(text)
+    textProblems(withoutNames(text, names), said).length === 0
     ? text
     : null;
 }

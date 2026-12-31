@@ -76,6 +76,49 @@ do you have a child blood test
 I want a baby allergy test
 my baby had a fever
 people under 18: she is under 18
+my lad is nine
+Thyroid check for my daughter (14)
+DD is 7 and always tired
+our youngest, aged 11, has no energy
+I'm fifteen and my periods have stopped
+im 16 can i get a testosterone test
+16 yr old male wants testosterone checked
+I turn 17 next month
+year 9 pupil always tired
+my grandson who is 6 is pale
+a test for a girl of 12
+can a 13-year-old have a blood test?
+is this ok for under 16s
+my infant son
+for my newborn
+vitamin D for my baby
+my teenager is exhausted
+my teen daughter has acne
+He is 3 years old and bruises easily
+ferritin test for kids
+my son's 8 and always tired
+my daughter just turned ten and is tired
+I am in primary school
+my step daughter is fourteen and has heavy periods
+blood test for my granddaughter, she's 5
+iron test, daughter 12
+my 11yo
+2 yr old allergy test
+son age 15 thyroid
+My child needs a coeliac test
+tests for my children
+my little one is always tired
+I'm 14F and tired
+17M low energy
+my boy is ten years old
+is 15 too young for a hormone test
+she is seventeen and has PCOS
+my kid has a food allergy
+the twins are 4 and pale
+my nephew (9) keeps fainting
+my son is 10 and I am worried about his iron
+my daughter is 5 and I am tired of her being ill
+my son is 9 and has no energy and I am exhausted
 `;
 
 const ADULT = `
@@ -161,6 +204,52 @@ I left home at 17
 I have smoked from the age of 14
 my sister is 9 weeks pregnant
 my sister is 9 months pregnant
+my adult daughter wants a thyroid test
+I had thyroid cancer as a child
+my children have left home and I feel low
+I am 40, two kids, no energy
+I want to have children in the future
+trying for a baby for 12 months
+fertility test before having kids
+tired for 6 months
+I have had diabetes for 10 years
+my mum had a stroke at 60
+kidney test
+kid-friendly clinic? I need a cholesterol test
+my kidneys hurt
+I gave birth 5 months ago and am exhausted
+my baby is 6 months old and I am exhausted
+I am a school teacher and tired
+I look after children all day and feel tired
+childcare worker, always catching colds
+since I was 15 I have had heavy periods
+I started my periods at 11
+my 5 year old car
+test under £15
+I sleep 6 hours a night
+my youngest is 24 and has acne
+I am a mum of 3 and exhausted
+mother of two aged 5 and 7, I feel drained
+polycystic ovaries since my teens
+I have a 10 year old scar
+my daughter is 21
+PCOS diagnosed at 17
+my dog is 9
+I drink 14 units a week
+I run 10 miles a week
+my HbA1c is 12
+my ferritin is 9
+breastfeeding my baby and need iron levels checked
+I am a paediatric nurse, want a hep B test
+my daughter is 21 and has 2 kids
+I have 2 sons and 1 daughter and feel run down
+I run 17 miles and feel tired
+my HbA1c is 12 and my son is a doctor
+I will be 40 next month
+I will be 6 weeks pregnant on Monday
+working in a secondary school and tired
+I work with infants
+one of 2 sisters with anaemia
 `;
 
 const lines = (text: string) => text.trim().split("\n");

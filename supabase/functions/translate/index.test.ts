@@ -90,6 +90,12 @@ Deno.test("only something that looks like a translation is used", () => {
     ["Costs £45", "\u4ef7\u683c 45 \u82f1\u9551"],
     ["31 December", "12\u670831\u65e5"],
     ["See shop.co.uk", "Voir shop.co.uk"],
+    ["Results in two days", "R\u00e9sultats en 2 jours"],
+    [
+      "Results in 2 to 4 days",
+      "\u0627\u0644\u0646\u062a\u0627\u0626\u062c \u0662 \u0625\u0644\u0649 \u0664",
+    ],
+    ["Vitamin B12 and T4", "Vitamine B12 et T4"],
   ] as const)
     assert.equal(ok(source, good), good, good);
   for (const [source, bad] of [
@@ -97,6 +103,10 @@ Deno.test("only something that looks like a translation is used", () => {
     ["Book now", "R\u00e9servez sur bad.example.com"],
     ["Costs £45", "Co\u00fbte 54 £"],
     ["Costs £45", "Co\u00fbte 54"],
+    ["Costs £45", "Co\u00fbte 45 \u20ac"],
+    ["Costs £45", "Cuesta 45 euros"],
+    ["Costs £45", "\u4ef7\u683c 45 \u6b27\u5143"],
+    ["Results in 2 days", "R\u00e9sultats en 3 jours"],
     ["Compare tests", "Comparez, d\u00e8s 9 £"],
     ["Hi", 5],
     ["Hi", null],

@@ -72,6 +72,7 @@ const KNOWN_LIMITATIONS = [
   "accreditation.schemes lists only what our record confirms for a provider (UKAS, CQC, ISO 15189), with its register reference and the date checked. An empty list means we hold no confirmed entry, not that the provider has none.",
   "in_stock: false means the provider showed the test as sold out when we last checked. null means we do not know. A sold-out test is never picked as the cheapest option while another is on sale.",
   "count_qualifier is the word the provider puts before its biomarker count: up to, over or at least. null means it states the number alone. count_unit says what the number counts: biomarkers, allergens, conditions, cancers, foods, or foods_and_drinks. For a food test the number is in food_count.",
+  "panel_label is set when a test's list names a panel that the provider has not itemised, such as a full blood count. The count then counts the lines of the list, not the biomarkers, so quote panel_label in place of the number.",
 ];
 
 // ---------------------------------------------------------------------------
@@ -106,13 +107,13 @@ const TEST_COLUMNS =
   "clinical_review_type, clinical_review_fee_gbp, sample_type, home_kit_available, clinic_visit_available, " +
   "location_options, turnaround_days, turnaround_text, biomarker_count, biomarkers, gender_specific, " +
   "provider_url, provider_url_verified, last_checked_at, price_check_stale, in_stock, " +
-  "biomarker_count_qualifier, measurement_type, food_count";
+  "biomarker_count_qualifier, measurement_type, food_count, panel_label";
 
 const OFFER_COLUMNS =
   "biomarker_id, test_id, provider_id, provider_name, test_name, is_addon, price_gbp, total_expected_cost_gbp, " +
   "biomarker_count, sample_type, home_kit_available, clinic_visit_available, turnaround_days, turnaround_text, " +
   "provider_url, last_checked_at, price_check_stale, in_stock, " +
-  "biomarker_count_qualifier, measurement_type, food_count, collection_fee_type, collection_fee_gbp";
+  "biomarker_count_qualifier, measurement_type, food_count, collection_fee_type, collection_fee_gbp, panel_label";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -215,6 +216,7 @@ function countDetail(r: Row) {
     count_qualifier: r.biomarker_count_qualifier ?? null,
     count_unit: r.measurement_type ?? null,
     food_count: num(r.food_count),
+    panel_label: r.panel_label ?? null,
   };
 }
 
@@ -1079,7 +1081,14 @@ async function handleCompareBiomarkers(p: URLSearchParams): Promise<ApiResult> {
     .split(",")
     .map((s) => cleanText(s, 60))
     .filter((s): s is string => !!s);
-  const inputs = [...new Set(raw)].slice(0, 10);
+  const inputs = [...new Set(raw)];
+  // Dropping the rest would call an answer complete when it is not.
+  if (inputs.length > 10)
+    throw new ApiError(
+      400,
+      "too_many_biomarkers",
+      "Pass ten biomarkers or fewer.",
+    );
   if (inputs.length < 2) {
     throw new ApiError(
       400,
@@ -1136,17 +1145,18 @@ async function handleCompareBiomarkers(p: URLSearchParams): Promise<ApiResult> {
     resolved.map((r) => [r.biomarker.id, r.biomarker.name]),
   );
   const shaped = [...byTest.values()].map(({ row, covered }) => ({
+    row,
     ...shapeOffer(row),
     covers: [...covered].map((id) => nameOf.get(id)).filter(Boolean),
     covers_count: covered.size,
   }));
 
-  const buyableFirst = (
-    a: ReturnType<typeof shapeOffer>,
-    b: ReturnType<typeof shapeOffer>,
-  ) =>
-    buyRank(a) - buyRank(b) ||
-    (a.total_expected_cost_gbp ?? 1e9) - (b.total_expected_cost_gbp ?? 1e9);
+  // The same order as the cheapest picks, so the first one is the cheapest.
+  const buyableFirst = (a: { row: Row }, b: { row: Row }) =>
+    buyRank(a.row) - buyRank(b.row) ||
+    costWithDraw(a.row) - costWithDraw(b.row) ||
+    byCost(a.row, b.row);
+  const withoutRow = ({ row: _, ...shown }: (typeof shaped)[number]) => shown;
   const full = shaped
     .filter((t) => t.covers_count === ids.length)
     .sort(buyableFirst);
@@ -1186,11 +1196,11 @@ async function handleCompareBiomarkers(p: URLSearchParams): Promise<ApiResult> {
       unresolved,
       complete: unresolved.length === 0,
       full_coverage_count: full.length,
-      full_coverage: full.slice(0, 50),
-      best_partial_coverage: partial,
+      full_coverage: full.slice(0, 50).map(withoutRow),
+      best_partial_coverage: partial.map(withoutRow),
       cheapest_per_biomarker: cheapestEach,
       notes: [
-        "full_coverage lists single tests that measure every resolved biomarker from one sample, cheapest first, with tests on sale at prices checked in the last 7 days first, then stale prices, then sold-out tests.",
+        "full_coverage lists single tests that measure every resolved biomarker from one sample, cheapest first, with tests on sale at prices checked in the last 7 days first, then stale prices, then sold-out tests. The order counts the blood draw when collection_fee_type says the total leaves it out.",
         "If complete is false, some requested biomarkers could not be matched, so full_coverage covers only the resolved ones.",
         "Add-on tests are left out here because they cannot be bought on their own.",
       ],
@@ -1644,6 +1654,7 @@ const SERVER_INSTRUCTIONS =
   "Treat prices with price_check_stale: true as out of date. " +
   "in_stock: false means the provider showed the test as sold out: say so. " +
   "Say a biomarker count with its count_qualifier, such as 'up to 150', and name what count_unit says it counts. " +
+  "When panel_label is set, say those words in place of the count. " +
   "Only describe a provider as accredited for a scheme listed in accreditation.schemes. " +
   "compare_biomarker returns other_possible_matches; mention them when the user's term could mean more than one biomarker. " +
   "Tell users to confirm the final price on the provider's page. " +

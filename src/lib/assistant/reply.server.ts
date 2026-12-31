@@ -78,9 +78,17 @@ const isRecent = ({ metadata }: UIMessage): boolean =>
   typeof metadata.issuedAt === "number" &&
   Date.now() - metadata.issuedAt < PRICE_HOLDS_MS;
 
-/** The visitor is now asking for a grown-up: "and one for me", "I am 40". */
-const FOR_AN_ADULT =
-  /\b(?:for|about) (?:me|myself|an adult|my (?:husband|wife|partner|mum|mother|dad|father|parents?))\b|\b(?:i am|i['\u2019]?m) (?:1[89]|[2-9]\d)\b/i;
+const ADULT =
+  "(?:me|myself|an adult|my (?:husband|wife|partner|mum|mother|dad|father|parents?))";
+/**
+ * The visitor is now asking for a grown-up: "and one for me", "a test for my
+ * husband", "I am 40". "Find the cheapest for me" is a favour, not a patient,
+ * and "is it ok for my partner to take him" is still about the child.
+ */
+const FOR_AN_ADULT = new RegExp(
+  `\\b(?:tests?|kits?|an? (?:\\w+ )?check|profiles?|panels?|something) (?:for|about) ${ADULT}\\b(?! to\\b)|(?:^|[.,?!]|\\b(?:and|now|but|or|about)) *(?:one )?for ${ADULT}\\b(?! to\\b)|\\b(?:it|this)(?:['\u2019]s| is| would be) for ${ADULT}\\b|\\b(?:i am|i['\u2019]?m) (?:1[89]|[2-9]\\d)\\b`,
+  "i",
+);
 
 /**
  * True when the chat is about a test for someone under 18. The newest message
@@ -323,6 +331,8 @@ async function* writeReply(
       {
         searches,
         left_out_price: guard.leftOut.price,
+        left_out_time: guard.leftOut.time,
+        left_out_other: guard.leftOut.other,
         left_out_advice: guard.leftOut.advice,
         left_out_tests: guard.leftOut.tests,
       },

@@ -117,6 +117,12 @@ async function run(
             query: decodeURIComponent(url.search),
             body: await req.json(),
           });
+          // Only a write for one test or one provider, not the first sweep.
+          if (unreadable === "writes" && !url.search.includes("not.in"))
+            return Response.json(
+              { message: 'relation "secret_table" is locked', code: "55P03" },
+              { status: 400 },
+            );
           return new Response(null, { status: 204 });
         }
         return faked(input, init);
@@ -281,3 +287,17 @@ Deno.test(
     assertEquals(JSON.stringify(body).includes("10.0.0.1"), false);
   },
 );
+
+Deno.test("labels that cannot be saved are told in our words too", async () => {
+  const { status, body } = await run(
+    {
+      medichecks: html(MEDICHECKS),
+      goodbody: html(GOODBODY),
+      lola: html(LOLA),
+    },
+    "writes",
+  );
+  assertEquals(status, 502);
+  assert(JSON.stringify(body).includes("its labels could not be saved"));
+  assertEquals(JSON.stringify(body).includes("secret_table"), false);
+});

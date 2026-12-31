@@ -217,7 +217,7 @@ function sampleTypeLabel(raw) {
 }
 
 // src/lib/mcp/tools/search-tests.ts
-var LISTING_COLUMNS = "id, test_name, provider_id, provider_name, biomarker_count, biomarker_count_qualifier, measurement_type, food_count, price, collection_fee_type, collection_fee_amount, clinical_review_type, clinical_review_fee, total_expected_cost, turnaround_days_text, sample_type, collection_method, location_options, home_kit_available, clinic_visit_available, in_stock, url, lab_ukas_accredited, lab_cqc_regulated, lab_iso15189, updated_at";
+var LISTING_COLUMNS = "id, test_name, provider_id, provider_name, biomarker_count, biomarker_count_qualifier, measurement_type, food_count, panel_label, price, collection_fee_type, collection_fee_amount, clinical_review_type, clinical_review_fee, total_expected_cost, turnaround_days_text, sample_type, collection_method, location_options, home_kit_available, clinic_visit_available, in_stock, url, lab_ukas_accredited, lab_cqc_regulated, lab_iso15189, updated_at";
 var SORTS = {
   price_asc: { column: "total_expected_cost", ascending: true },
   price_desc: { column: "total_expected_cost", ascending: false },
@@ -227,7 +227,7 @@ var SORTS = {
 var search_tests_default = defineTool({
   name: "search_tests",
   title: "Search diagnostic tests",
-  description: "Search the YourHealth Checkup catalogue of UK private diagnostic tests. The keyword matches the test name or the provider's description. Filter by category slug (see list_categories), provider, maximum total expected cost, minimum biomarker count and collection method. Sorted only by the sort you choose (default price_asc, by total expected cost). Returns every listing field: name, biomarker count, the word the provider puts before it (biomarker_count_qualifier, such as 'up to'), what it counts (measurement_type), the number of foods (food_count), price, collection and clinical review fees, total expected cost, turnaround, sample type, collection method, location options, home kit and clinic availability, provider URL, accreditation flags with accreditation_status and updated_at, plus total_matches.",
+  description: "Search the YourHealth Checkup catalogue of UK private diagnostic tests. The keyword matches the test name or the provider's description. Filter by category slug (see list_categories), provider, maximum total expected cost, minimum biomarker count and collection method. Sorted only by the sort you choose (default price_asc, by total expected cost). Returns every listing field: name, biomarker count, the word the provider puts before it (biomarker_count_qualifier, such as 'up to'), what it counts (measurement_type), the number of foods (food_count), the words to say in place of the count when the list names a panel (panel_label), price, collection and clinical review fees, total expected cost, turnaround, sample type, collection method, location options, home kit and clinic availability, provider URL, accreditation flags with accreditation_status and updated_at, plus total_matches.",
   inputSchema: {
     query: z.string().trim().max(100).optional().describe("Keyword matched against test name or description."),
     category: z.string().trim().optional().describe("Category slug, for example 'womens-health'."),
@@ -345,7 +345,7 @@ function countWording(row) {
 }
 
 // src/lib/mcp/tools/get-test.ts
-var TEST_DETAIL_COLUMNS = "id, provider_id, provider_name, test_name, description, is_addon, category_primary, price, original_price, collection_fee_type, collection_fee_amount, clinical_review_type, clinical_review_fee, total_expected_cost, biomarker_count, biomarker_count_qualifier, measurement_type, food_count, biomarkers_list, biomarkers_listed, turnaround_days_text, sample_type, collection_method, location_options, home_kit_available, clinic_visit_available, in_stock, url, url_verified, lab_ukas_accredited, lab_cqc_regulated, lab_iso15189, scraped_at, updated_at";
+var TEST_DETAIL_COLUMNS = "id, provider_id, provider_name, test_name, description, is_addon, category_primary, price, original_price, collection_fee_type, collection_fee_amount, clinical_review_type, clinical_review_fee, total_expected_cost, biomarker_count, biomarker_count_qualifier, measurement_type, food_count, panel_label, biomarkers_list, biomarkers_listed, turnaround_days_text, sample_type, collection_method, location_options, home_kit_available, clinic_visit_available, in_stock, url, url_verified, lab_ukas_accredited, lab_cqc_regulated, lab_iso15189, scraped_at, updated_at";
 function testLimitations(t) {
   const out = [];
   const price = toNumber(t.price);
@@ -369,6 +369,10 @@ function testLimitations(t) {
       `Only ${listed} of ${stated} are listed by name; the list is incomplete.`
     );
   }
+  if (typeof t.panel_label === "string" && t.panel_label)
+    out.push(
+      `The list names a panel that is not itemised, so biomarker_count is not a number of biomarkers. Say "${t.panel_label}".`
+    );
   if (t.url_verified === null)
     out.push("The booking link has not been checked yet.");
   else if (t.url_verified === false)
@@ -381,7 +385,7 @@ function testLimitations(t) {
 var get_test_default = defineTool2({
   name: "get_test",
   title: "Get test details",
-  description: "Fetch the full record for one test by id: provider description (verbatim), full biomarker list, biomarker count with the word the provider puts before it (biomarker_count_qualifier), what it counts (measurement_type) and the number of foods (food_count), price, collection and clinical review fees, total expected cost, turnaround, sample and collection method, location options, accreditation flags (true only when our record confirms that scheme) with accreditation_status, provider URL, scraped_at and updated_at, plus a limitations list stating any missing or unverified data.",
+  description: "Fetch the full record for one test by id: provider description (verbatim), full biomarker list, biomarker count with the word the provider puts before it (biomarker_count_qualifier), what it counts (measurement_type) and the number of foods (food_count), the words to say in place of the count when the list names a panel (panel_label), price, collection and clinical review fees, total expected cost, turnaround, sample and collection method, location options, accreditation flags (true only when our record confirms that scheme) with accreditation_status, provider URL, scraped_at and updated_at, plus a limitations list stating any missing or unverified data.",
   inputSchema: {
     id: z2.string().uuid().describe("Test UUID returned by search_tests.")
   },
@@ -507,7 +511,7 @@ function biomarkerOverlap(tests) {
 var compare_tests_default = defineTool6({
   name: "compare_tests",
   title: "Compare tests side by side",
-  description: "Compare two to five tests by id side by side: price, collection fee, clinical review fee, total expected cost, turnaround, sample method, location options and biomarker counts (biomarker_count_qualifier holds a word such as 'up to'), plus biomarkers shared by all tests and biomarkers unique to each. Tests are returned in the order given; nothing is ranked.",
+  description: "Compare two to five tests by id side by side: price, collection fee, clinical review fee, total expected cost, turnaround, sample method, location options and biomarker counts (biomarker_count_qualifier holds a word such as 'up to', and panel_label the words to say in place of the count when the list names a panel), plus biomarkers shared by all tests and biomarkers unique to each. Tests are returned in the order given; nothing is ranked.",
   inputSchema: {
     test_ids: z4.array(z4.string().uuid()).min(2).max(5)
   },
@@ -520,7 +524,7 @@ var compare_tests_default = defineTool6({
     const ids = [...new Set(test_ids)];
     if (ids.length < 2) return fail("Provide at least two different test ids.");
     const { data, error } = await anonClient().from("unified_provider_tests").select(
-      "id, test_name, provider_name, price, collection_fee_type, collection_fee_amount, clinical_review_type, clinical_review_fee, total_expected_cost, turnaround_days_text, sample_type, collection_method, location_options, in_stock, biomarker_count, biomarker_count_qualifier, measurement_type, food_count, biomarkers_list, lab_ukas_accredited, lab_cqc_regulated, lab_iso15189, updated_at"
+      "id, test_name, provider_name, price, collection_fee_type, collection_fee_amount, clinical_review_type, clinical_review_fee, total_expected_cost, turnaround_days_text, sample_type, collection_method, location_options, in_stock, biomarker_count, biomarker_count_qualifier, measurement_type, food_count, panel_label, biomarkers_list, lab_ukas_accredited, lab_cqc_regulated, lab_iso15189, updated_at"
     ).in("id", ids);
     if (error) return failRead("compare_tests", error);
     const byId = new Map((data ?? []).map((r) => [r.id, r]));
@@ -556,7 +560,7 @@ import { z as z5 } from "npm:zod@^4.6.6";
 var find_tests_by_biomarker_default = defineTool7({
   name: "find_tests_by_biomarker",
   title: "Find tests by biomarker",
-  description: "Find tests whose biomarker list includes a biomarker name (case-insensitive, partial matches included and shown in matched_biomarkers), sorted by total expected cost from lowest. biomarker_count_qualifier holds the word a provider puts before its count, such as 'up to'. collection_fee_type and collection_fee_amount say whether the total holds the blood draw. Add-on tests are excluded.",
+  description: "Find tests whose biomarker list includes a biomarker name (case-insensitive, partial matches included and shown in matched_biomarkers), sorted by total expected cost from lowest. biomarker_count_qualifier holds the word a provider puts before its count, such as 'up to'. panel_label holds the words to say in place of the count when the list names a panel. collection_fee_type and collection_fee_amount say whether the total holds the blood draw. Add-on tests are excluded.",
   inputSchema: {
     biomarker: z5.string().trim().min(2).max(100).describe("Biomarker name, for example 'ferritin' or 'HbA1c'."),
     max_price: z5.number().positive().optional().describe("Maximum total expected cost in GBP."),
