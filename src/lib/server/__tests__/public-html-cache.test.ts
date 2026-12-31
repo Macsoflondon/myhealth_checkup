@@ -673,3 +673,30 @@ describe("the live host's calling convention", () => {
     );
   });
 });
+
+describe("what a visitor typed or picked", () => {
+  const key = (address: string) =>
+    htmlCacheKey(new Request(`https://${HOST}${address}`), "b");
+
+  it("is never kept in the page cache", () => {
+    for (const address of [
+      "/search?q=hiv+test",
+      "/compare?search=ferritin",
+      "/compare?category=thyroid&search=ferritin",
+      "/compare/results?ids=ef460159-82b6-4407-bca1-467ebad44d1f",
+      "/contact?test=ef460159-82b6-4407-bca1-467ebad44d1f",
+      "/faqs?anything=1",
+    ])
+      expect(key(address), address).toBeNull();
+  });
+
+  it("leaves the pages the site links to in the cache", () => {
+    for (const address of [
+      "/tests/heart?subcategory=cholesterol",
+      "/compare?category=liver",
+      "/compare/results?panel=thyroid",
+      "/faqs?utm_source=newsletter",
+    ])
+      expect(key(address), address).not.toBeNull();
+  });
+});
