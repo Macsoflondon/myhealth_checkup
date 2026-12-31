@@ -97,7 +97,7 @@ describe("the badge wording", () => {
       {
         key: "laboratory",
         short: "UKAS partner lab",
-        label: "Analysed by a UKAS-accredited partner laboratory",
+        label: "Uses a UKAS-accredited partner laboratory",
       },
     ]);
   });
@@ -124,7 +124,7 @@ describe("the badge wording", () => {
       accreditationBadges(
         shown({ scheme: "iso15189", holder_is_partner: true }),
       )[0].label,
-    ).toBe("Analysed by a partner laboratory accredited to ISO 15189");
+    ).toBe("Uses a partner laboratory accredited to ISO 15189");
   });
 
   it("words the CQC as a registration, and a partner's as a partner's", () => {
@@ -167,7 +167,7 @@ describe("the detail lines", () => {
       ),
     );
     expect(laboratory.label).toBe(
-      "Analysed by a UKAS-accredited partner laboratory",
+      "Uses a UKAS-accredited partner laboratory",
     );
     expect(laboratory.facts).toEqual([
       { term: "Partner laboratory", value: "Inuvi Diagnostics Limited" },

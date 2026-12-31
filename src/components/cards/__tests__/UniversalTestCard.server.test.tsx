@@ -77,7 +77,7 @@ describe("a test card rendered on the server", () => {
     const markup = html(await loadedOnServer());
     expect(markup).toContain("UKAS partner lab");
     expect(markup).toContain(
-      "Analysed by a UKAS-accredited partner laboratory",
+      "Uses a UKAS-accredited partner laboratory",
     );
     expect(markup).toContain("Sold out at the provider");
     expect(markup).not.toMatch(/aria-label="Book /);

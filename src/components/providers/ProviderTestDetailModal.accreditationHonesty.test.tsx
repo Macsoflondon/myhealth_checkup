@@ -93,7 +93,7 @@ describe("accreditation in the test details dialog", () => {
     open({}, [{}]);
     const details = within(screen.getByTestId("accreditation-details"));
     expect(
-      details.getByText("Analysed by a UKAS-accredited partner laboratory"),
+      details.getByText("Uses a UKAS-accredited partner laboratory"),
     ).toBeInTheDocument();
     expect(details.getByText("Inuvi Diagnostics Limited")).toBeInTheDocument();
     expect(details.getByText("10641")).toBeInTheDocument();

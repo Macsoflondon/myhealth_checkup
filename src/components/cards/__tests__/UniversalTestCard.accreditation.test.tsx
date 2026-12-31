@@ -124,7 +124,7 @@ describe("accreditation on a test card", () => {
       </TestProviders>,
     );
     expect(chips()).toEqual([
-      "UKAS partner labAnalysed by a UKAS-accredited partner laboratory",
+      "UKAS partner labUses a UKAS-accredited partner laboratory",
     ]);
   });
 
@@ -174,7 +174,7 @@ describe("accreditation on a test card", () => {
     );
     const details = within(screen.getByTestId("accreditation-details"));
     expect(
-      details.getByText("Analysed by a UKAS-accredited partner laboratory"),
+      details.getByText("Uses a UKAS-accredited partner laboratory"),
     ).toBeInTheDocument();
     expect(details.getByText("Inuvi Diagnostics Limited")).toBeInTheDocument();
     expect(details.getByText("10641")).toBeInTheDocument();

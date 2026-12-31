@@ -164,7 +164,7 @@ describe("Accreditation record tab", () => {
     // A partner laboratory is named as one, and a claimed CQC entry adds nothing.
     const medichecks = await provider("Medichecks");
     expect(medichecks).toHaveTextContent(
-      "Visitors see: Analysed by a UKAS-accredited partner laboratory",
+      "Visitors see: Uses a UKAS-accredited partner laboratory",
     );
     expect(medichecks).not.toHaveTextContent("Care Quality Commission");
     expect(schemeRow(medichecks, "UKAS accreditation")).toHaveTextContent(

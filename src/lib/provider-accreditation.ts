@@ -122,13 +122,13 @@ const laboratoryBadge = (
     return partner
       ? {
           short: "UKAS partner lab",
-          label: "Analysed by a UKAS-accredited partner laboratory",
+          label: "Uses a UKAS-accredited partner laboratory",
         }
       : { short: "UKAS lab", label: "UKAS-accredited laboratory" };
   return partner
     ? {
         short: "ISO 15189 partner lab",
-        label: "Analysed by a partner laboratory accredited to ISO 15189",
+        label: "Uses a partner laboratory accredited to ISO 15189",
       }
     : {
         short: "ISO 15189 lab",
