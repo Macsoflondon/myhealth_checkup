@@ -295,7 +295,7 @@ import { z as z2 } from "npm:zod@^4.6.6";
 var countLabel = (count, singular, plural2 = `${singular}s`) => `${count.toLocaleString("en-GB")} ${count === 1 ? singular : plural2}`;
 
 // src/lib/count-wording.ts
-function measurementNoun(measurementType, category) {
+function measurementNoun(measurementType) {
   const type = (measurementType || "").toLowerCase();
   if (type === "cancers")
     return {
@@ -309,8 +309,16 @@ function measurementNoun(measurementType, category) {
       plural: "conditions",
       caption: "Screened for"
     };
-  if (type === "allergens" || /allerg/i.test(category || ""))
+  if (type === "allergens")
     return { singular: "allergen", plural: "allergens", caption: "Allergens" };
+  if (type === "foods")
+    return { singular: "food", plural: "foods", caption: "Tested" };
+  if (type === "foods_and_drinks")
+    return {
+      singular: "food or drink",
+      plural: "foods and drinks",
+      caption: "Tested"
+    };
   return { singular: "biomarker", plural: "biomarkers", caption: "Measured" };
 }
 var QUALIFIERS = {
@@ -319,15 +327,21 @@ var QUALIFIERS = {
   "at least": "At least"
 };
 function countWording(row) {
-  const foods = Number(row.food_count ?? 0);
-  if (foods > 0)
-    return row.measurement_type === "foods_and_drinks" ? countLabel(foods, "food or drink", "foods and drinks") : countLabel(foods, "food");
-  const count = Number(row.biomarker_count ?? 0);
-  const before = QUALIFIERS[String(row.biomarker_count_qualifier ?? "")];
-  if (!before || !(count > 0)) return null;
   const type = typeof row.measurement_type === "string" ? row.measurement_type : null;
-  const noun = measurementNoun(type);
-  return `${before} ${countLabel(count, noun.singular, noun.plural)}`;
+  const foods = Number(row.food_count ?? 0);
+  if (foods > 0) {
+    const eaten = measurementNoun(
+      type === "foods_and_drinks" ? "foods_and_drinks" : "foods"
+    );
+    return countLabel(foods, eaten.singular, eaten.plural);
+  }
+  const count = Number(row.biomarker_count ?? 0);
+  if (!(count > 0)) return null;
+  const noun = measurementNoun(type?.startsWith("foods") ? null : type);
+  const words = countLabel(count, noun.singular, noun.plural);
+  const before = QUALIFIERS[String(row.biomarker_count_qualifier ?? "")];
+  if (before) return `${before} ${words}`;
+  return noun.plural === "biomarkers" ? null : words;
 }
 
 // src/lib/mcp/tools/get-test.ts
@@ -811,6 +825,210 @@ function providerName(id) {
   return id.split(/[-_]/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
 }
 
+// supabase/functions/_shared/os/catalog.ts
+var SITE_HOST = "myhealthcheckup.co.uk";
+function siteAddressProblem(address) {
+  let url;
+  try {
+    url = new URL(address);
+  } catch {
+    return `"${address}" is not a full web address. Use the form https://${SITE_HOST}/.`;
+  }
+  const host = url.hostname.replace(/\.$/, "");
+  const ours = host === SITE_HOST || host.endsWith(`.${SITE_HOST}`);
+  if (url.protocol !== "https:" || !ours || url.port !== "" || url.username !== "" || url.password !== "")
+    return `"${address}" cannot be checked. Use an https address on ${SITE_HOST}.`;
+  return null;
+}
+var GOOGLE_SERVICE_ACCOUNT = {
+  key: "GOOGLE_SERVICE_ACCOUNT_JSON",
+  label: "Google service account key (JSON)",
+  help: "Create a service account in Google Cloud, download its JSON key and paste the whole file. Grant the account read access in GA4 (Property access management, Viewer) and in Search Console (Users and permissions, Restricted).",
+  multiline: true,
+  scope: "google"
+};
+var OS_PLUGINS = [
+  {
+    id: "provider_clicks",
+    name: "Provider clicks",
+    category: "clicks",
+    kind: "native",
+    summary: "Every click from a YourHealth Checkup page to a provider's site, logged by /api/public/affiliate-click.",
+    secretGroups: [],
+    config: [],
+    defaultConfig: {},
+    datasets: [],
+    docsUrl: null,
+    limitations: [
+      "Clicks from automation browsers, crawlers, other websites, one address clicking fast and page sweeps are counted but kept out of qualified clicks.",
+      "A click shows intent to visit a provider. It does not confirm a booking."
+    ],
+    privacy: "Stores the provider, test, page path, placement and time, and a label on automated clicks. No IP address, user agent or account id. To limit abuse, a keyed hash of the address is counted apart from the click and deleted once it is an hour old."
+  },
+  {
+    id: "conversion_import",
+    name: "Conversion import",
+    category: "revenue",
+    kind: "native",
+    summary: "Affiliate conversions uploaded as CSV in Affiliate imports.",
+    secretGroups: [],
+    config: [],
+    defaultConfig: {},
+    datasets: [],
+    docsUrl: "/control/affiliate",
+    limitations: [
+      "Revenue appears only after someone imports the network's report."
+    ],
+    privacy: "Stores network references and amounts. No customer details."
+  },
+  {
+    id: "site_status",
+    name: "Site status",
+    category: "platform",
+    kind: "sync",
+    summary: "Checks each hour that the public site answers, and how fast.",
+    secretGroups: [],
+    config: [
+      {
+        key: "urls",
+        label: "Addresses to check",
+        help: "Comma-separated full URLs on myhealthcheckup.co.uk, each starting with https://.",
+        type: "list",
+        required: true,
+        placeholder: "https://www.myhealthcheckup.co.uk/",
+        checkItem: siteAddressProblem
+      }
+    ],
+    defaultConfig: {
+      urls: [
+        "https://www.myhealthcheckup.co.uk/",
+        "https://myhealthcheckup.co.uk/"
+      ]
+    },
+    datasets: ["checks"],
+    docsUrl: null,
+    limitations: [
+      "Checks run from Supabase's network, so they confirm the site is reachable from the internet, not from every region."
+    ],
+    privacy: "Sends one anonymous request per address."
+  },
+  {
+    id: "ga4",
+    name: "Google Analytics 4",
+    category: "traffic",
+    kind: "sync",
+    summary: "Sessions, users, key events, top pages, channels and outbound link clicks from the GA4 Data API.",
+    secretGroups: [
+      { label: "Google service account", secrets: [GOOGLE_SERVICE_ACCOUNT] }
+    ],
+    config: [
+      {
+        key: "property_id",
+        label: "GA4 property ID",
+        help: "Numbers only. GA4 Admin, Property settings.",
+        type: "text",
+        required: true,
+        placeholder: "123456789"
+      }
+    ],
+    defaultConfig: {},
+    datasets: ["daily", "top_pages", "channels", "outbound_clicks"],
+    docsUrl: "https://developers.google.com/analytics/devguides/reporting/data/v1",
+    limitations: [
+      "The site does not load a GA4 tag. Until one is added, GA4 has no visits to show.",
+      "GA4 only records visitors who accept analytics cookies, so it undercounts compared with first-party clicks.",
+      "The sync reads complete days up to yesterday. Today's figures appear tomorrow.",
+      "Outbound clicks need GA4 enhanced measurement turned on."
+    ],
+    privacy: "Reads aggregated reports only. No visitor-level data leaves Google."
+  },
+  {
+    id: "search_console",
+    name: "Google Search Console",
+    category: "traffic",
+    kind: "sync",
+    summary: "Search clicks, impressions, click-through rate and position, with top queries and pages.",
+    secretGroups: [
+      {
+        label: "Lovable connector (the sitemap resubmission job already uses it)",
+        secrets: [
+          {
+            key: "LOVABLE_API_KEY",
+            label: "Lovable API key",
+            help: "Set by Lovable for edge functions. Paste it here only if the sync reports it missing."
+          },
+          {
+            key: "GOOGLE_SEARCH_CONSOLE_API_KEY",
+            label: "Search Console connection key",
+            help: "The connection key of the Google Search Console connector in Lovable."
+          }
+        ]
+      },
+      { label: "Google service account", secrets: [GOOGLE_SERVICE_ACCOUNT] }
+    ],
+    config: [
+      {
+        key: "site_url",
+        label: "Search Console property",
+        help: "Exactly as Search Console lists it, e.g. https://myhealthcheckup.co.uk/ or sc-domain:myhealthcheckup.co.uk.",
+        type: "text",
+        required: true,
+        placeholder: "https://myhealthcheckup.co.uk/"
+      }
+    ],
+    // The site redirects www to the apex, and the connected Google account
+    // has access to the apex URL-prefix property (checked 9 Oct 2026).
+    defaultConfig: { site_url: "https://myhealthcheckup.co.uk/" },
+    datasets: ["daily", "top_queries", "top_pages"],
+    docsUrl: "https://developers.google.com/webmaster-tools/v1/searchanalytics/query",
+    limitations: [
+      "Google publishes Search Console data two to three days late.",
+      "Google withholds rare queries for privacy, so query totals sum to less than the daily totals."
+    ],
+    privacy: "Reads aggregated search data only."
+  },
+  {
+    id: "ai_briefing",
+    name: "AI briefing (Claude)",
+    category: "platform",
+    kind: "service",
+    summary: "Writes a short summary of the dashboard's figures when you ask for one. Every number it states must match a figure on the dashboard, or the dashboard drops that line.",
+    secretGroups: [
+      {
+        label: "Lovable AI",
+        secrets: [
+          {
+            key: "LOVABLE_API_KEY",
+            label: "Lovable API key",
+            help: "Lovable sets this for the project, so there is nothing to add. Briefings use the workspace's AI credits."
+          }
+        ]
+      },
+      {
+        label: "Your own Anthropic account",
+        secrets: [
+          {
+            key: "ANTHROPIC_API_KEY",
+            label: "Anthropic API key",
+            help: "Optional. console.anthropic.com, API keys. When it is set, briefings are billed to that account in place of Lovable."
+          }
+        ]
+      }
+    ],
+    config: [],
+    defaultConfig: {},
+    datasets: [],
+    docsUrl: "https://docs.claude.com/en/api/overview",
+    limitations: [
+      "A briefing is written only when you ask for one, and is shown for 6 hours. Without one the Command centre shows rule-based insights."
+    ],
+    privacy: "Sends aggregated dashboard figures only. No visitor or customer data."
+  }
+];
+function getOsPlugin(id) {
+  return OS_PLUGINS.find((p) => p.id === id);
+}
+
 // src/lib/admin/platform-health.ts
 var COST = {
   site: { each: 50, most: 50, to: "/control/seo-status" },
@@ -860,6 +1078,24 @@ function groupOf(checkId) {
 function pageFor(checkId, group) {
   return PAGE[checkId.split(":")[0]] ?? COST[group].to;
 }
+function inWords(check) {
+  const [kind, id] = check.check_id.split(/:(.*)/s);
+  if (kind === "provider_blogs")
+    return {
+      ...check,
+      detail: check.detail?.replace(
+        /[a-z][a-z-]*(?= \((?:last|never) read)/g,
+        providerName
+      ) ?? null
+    };
+  if (!id) return check;
+  const name = /^(price_sync|listing_age|result_times)$/.test(kind) ? providerName(id) : kind === "plugin" ? getOsPlugin(id)?.name ?? id : id;
+  return {
+    ...check,
+    label: check.label.replaceAll(id, name),
+    detail: check.detail?.replaceAll(id, name) ?? null
+  };
+}
 function staleSyncReason(row, now) {
   if (row.active_tests === 0) return null;
   const cycle = row.last_cycle;
@@ -892,7 +1128,7 @@ function platformHealth(figures, syncs, now = Date.now()) {
         to: "/control/soc-watch?tab=incidents"
       });
   }
-  const problems = figures.checks.filter((check) => check.status !== "ok");
+  const problems = figures.checks.filter((check) => check.status !== "ok").map(inWords);
   for (const check of problems) {
     const group = groupOf(check.check_id);
     reasons.push({
@@ -939,7 +1175,7 @@ function platformHealth(figures, syncs, now = Date.now()) {
     reasons: reasons.sort((a, b) => b.points - a.points),
     watching: figures.checks.filter(
       (check) => check.status === "ok" && check.consecutive_failures > 0
-    ),
+    ).map(inWords),
     checksRun: figures.checks.length,
     lastCheckedAt,
     silent

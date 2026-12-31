@@ -31,7 +31,9 @@ const MedichecksMensHealthPage = () => {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("provider_tests")
-        .select("*")
+        .select(
+          "id, test_name, description, biomarker_count, sample_type, image_url",
+        )
         .eq("provider_id", "medichecks")
         .eq("is_active", true)
         // The page itself, not words in a label: "men" also matched "Women's

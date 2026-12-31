@@ -62,19 +62,15 @@ jobs:
 
       # The whole folder: a spec that no workflow names never runs. Until
       # 30/12/2026 this ran 2 of 15 specs.
-      # The next step judges the result, so this one may fail.
-      - name: Run every browser test
-        id: tests
-        continue-on-error: true
-        run: bunx playwright test --project=${{ matrix.project }}
-
+      #
       # The pages read the live database, which gets a pull request's
-      # migrations only after the merge. A test that failed for a column,
-      # table or function the database does not have yet is listed in the job
-      # summary as "needs the migrations". Any other failure fails the job. On
-      # main every failure does.
-      - name: Judge the result
-        run: node scripts/browser-test-verdict.mjs
+      # migrations only after the merge. The script runs the tests and judges
+      # the result: a test that failed for a column, table or function the
+      # database does not have yet is listed in the job summary as "needs the
+      # migrations". Any other failure fails the job. On main every failure
+      # does.
+      - name: Run every browser test
+        run: node scripts/browser-test-verdict.mjs bunx playwright test --project=${{ matrix.project }}
 
       - name: Upload Playwright HTML report
         if: ${{ !cancelled() }}
@@ -85,7 +81,7 @@ jobs:
           retention-days: 14
 
       - name: Upload traces, screenshots and the server log
-        if: ${{ !cancelled() && steps.tests.outcome == 'failure' }}
+        if: ${{ failure() }}
         uses: actions/upload-artifact@v7
         with:
           name: playwright-test-results-${{ matrix.project }}

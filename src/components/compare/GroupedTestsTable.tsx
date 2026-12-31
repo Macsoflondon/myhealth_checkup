@@ -2,6 +2,7 @@ import { TURNAROUND_NOT_STATED } from "@/lib/resolve-test-fields";
 import { getTestDetailUrl } from "@/utils/providerRoutes";
 import { externalLinkProps } from "@/utils/urlTracking";
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
+import { countLabel } from "@/lib/count-label";
 import React, { useId, useState, useMemo } from "react";
 import {
   Table,
@@ -16,8 +17,6 @@ import { Badge } from "@/components/ui/badge";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import {
   Heart,
-  Check,
-  X as XIcon,
   Clock,
   Beaker,
   Home,
@@ -67,12 +66,36 @@ interface TestGroup {
   bestWholePrice: number | null;
   /** True when every provider's test in the group is sold out. */
   allSoldOut: boolean;
-  avgBiomarkers: number;
+  /** The fewest and the most biomarkers the group's tests state. */
+  biomarkers: { least: number; most: number } | null;
+  /** What the group's tests measure, in words, or null when none says. */
+  measured: string | null;
+  /** How many different providers sell a test in the group. */
+  providerCount: number;
 }
 
 /** The price each row shows: its cheapest collection route. */
 const shownPrice = (test: ProviderTestRow): number | null =>
   priceHeadline(test).amount;
+
+/**
+ * What a group's tests measure: the one figure they share, or the fewest and
+ * the most. Until 31/12/2026 this was an average, a number no provider states.
+ */
+const measuredByGroup = (
+  tests: readonly ProviderTestRow[],
+  stated: TestGroup["biomarkers"],
+): string | null => {
+  const labels = new Set(tests.flatMap((test) => test.countLabel ?? []));
+  if (labels.size > 0)
+    return labels.size === 1 && tests.every((test) => test.countLabel)
+      ? [...labels][0]
+      : "Varies by provider";
+  if (!stated) return null;
+  return stated.least === stated.most
+    ? String(stated.least)
+    : `${stated.least} to ${stated.most}`;
+};
 
 const numbers = (values: readonly (number | null)[]): number[] =>
   values.filter((value): value is number => value != null);
@@ -119,9 +142,16 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
         const onSale = providers.filter((test) => !isSoldOut(test.id));
         const prices = numbers(onSale.map(shownPrice));
         const wholePrices = numbers(onSale.map(wholePrice));
-        const biomarkers = providers
-          .map((p) => p.biomarkerCount || 0)
-          .filter((b) => b > 0);
+        const biomarkers = numbers(
+          providers.map((p) => p.biomarkerCount || null),
+        );
+        const stated =
+          biomarkers.length > 0
+            ? {
+                least: Math.min(...biomarkers),
+                most: Math.max(...biomarkers),
+              }
+            : null;
 
         return {
           normalisedName: key,
@@ -137,12 +167,9 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
           bestWholePrice:
             wholePrices.length > 0 ? Math.min(...wholePrices) : null,
           allSoldOut: onSale.length === 0,
-          avgBiomarkers:
-            biomarkers.length > 0
-              ? Math.round(
-                  biomarkers.reduce((a, b) => a + b, 0) / biomarkers.length,
-                )
-              : 0,
+          biomarkers: stated,
+          measured: measuredByGroup(providers, stated),
+          providerCount: new Set(providers.map((test) => test.provider)).size,
         };
       },
     );
@@ -155,14 +182,20 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
           comparison = a.displayName.localeCompare(b.displayName);
           break;
         case "lowestPrice":
-          comparison =
-            (a.lowestPrice ?? Infinity) - (b.lowestPrice ?? Infinity) || 0;
+          // A group with no price comes last in both directions.
+          if (a.lowestPrice == null || b.lowestPrice == null)
+            return (
+              Number(a.lowestPrice == null) - Number(b.lowestPrice == null)
+            );
+          comparison = a.lowestPrice - b.lowestPrice;
           break;
         case "providers":
-          comparison = a.providers.length - b.providers.length;
+          comparison = a.providerCount - b.providerCount;
           break;
         case "biomarkers":
-          comparison = a.avgBiomarkers - b.avgBiomarkers;
+          if (!a.biomarkers || !b.biomarkers)
+            return Number(!a.biomarkers) - Number(!b.biomarkers);
+          comparison = a.biomarkers.most - b.biomarkers.most;
           break;
       }
       return sortDirection === "asc" ? comparison : -comparison;
@@ -199,6 +232,13 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
   const collapseAll = () => {
     setExpandedGroups(new Set());
   };
+
+  const ariaSort = (field: SortField) =>
+    sortField !== field
+      ? "none"
+      : sortDirection === "asc"
+        ? "ascending"
+        : "descending";
 
   const SortIcon = ({ field }: { field: SortField }) => {
     if (sortField !== field)
@@ -253,42 +293,49 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
               <TableRow className="bg-muted/50 hover:bg-muted/50">
                 <TableHead className="w-[40px]"></TableHead>
                 <TableHead
-                  className="min-w-[200px] cursor-pointer hover:bg-muted/70 transition-colors"
-                  onClick={() => toggleSort("name")}
+                  className="min-w-[200px]"
+                  aria-sort={ariaSort("name")}
                 >
-                  <span className="flex items-center font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("name")}
+                    className="flex items-center font-semibold min-h-11 cursor-pointer"
+                  >
                     Test Type
                     <SortIcon field="name" />
-                  </span>
+                  </button>
                 </TableHead>
-                <TableHead
-                  className="cursor-pointer hover:bg-muted/70 transition-colors"
-                  onClick={() => toggleSort("providers")}
-                >
-                  <span className="flex items-center">
+                <TableHead aria-sort={ariaSort("providers")}>
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("providers")}
+                    className="flex items-center min-h-11 cursor-pointer"
+                  >
                     <Users className="h-4 w-4 mr-1" />
                     Providers
                     <SortIcon field="providers" />
-                  </span>
+                  </button>
                 </TableHead>
-                <TableHead
-                  className="cursor-pointer hover:bg-muted/70 transition-colors"
-                  onClick={() => toggleSort("lowestPrice")}
-                >
-                  <span className="flex items-center">
+                <TableHead aria-sort={ariaSort("lowestPrice")}>
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("lowestPrice")}
+                    className="flex items-center min-h-11 cursor-pointer"
+                  >
                     Price Range
                     <SortIcon field="lowestPrice" />
-                  </span>
+                  </button>
                 </TableHead>
-                <TableHead
-                  className="cursor-pointer hover:bg-muted/70 transition-colors"
-                  onClick={() => toggleSort("biomarkers")}
-                >
-                  <span className="flex items-center">
+                <TableHead aria-sort={ariaSort("biomarkers")}>
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("biomarkers")}
+                    className="flex items-center min-h-11 cursor-pointer"
+                  >
                     <Beaker className="h-4 w-4 mr-1" />
                     Biomarkers
                     <SortIcon field="biomarkers" />
-                  </span>
+                  </button>
                 </TableHead>
                 <TableHead>Category</TableHead>
                 <TableHead className="text-right">Action</TableHead>
@@ -331,8 +378,8 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
                             {group.displayName}
                           </p>
                           <p className="text-xs text-muted-foreground mt-0.5">
-                            Click to compare {group.providers.length} provider
-                            {group.providers.length !== 1 ? "s" : ""}
+                            {countLabel(group.providers.length, "test")} from{" "}
+                            {countLabel(group.providerCount, "provider")}
                           </p>
                         </div>
                       </TableCell>
@@ -340,10 +387,10 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
                       <TableCell>
                         <div className="flex items-center gap-1">
                           <Badge variant="secondary" className="font-semibold">
-                            {group.providers.length}
+                            {group.providerCount}
                           </Badge>
                           <span className="text-sm text-muted-foreground">
-                            {group.providers.length === 1
+                            {group.providerCount === 1
                               ? "provider"
                               : "providers"}
                           </span>
@@ -378,13 +425,15 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
                       </TableCell>
 
                       <TableCell>
-                        {group.avgBiomarkers > 0 ? (
-                          <span className="font-medium">
-                            {group.avgBiomarkers}
-                          </span>
-                        ) : (
-                          <span className="text-muted-foreground">-</span>
-                        )}
+                        <span
+                          className={
+                            group.measured
+                              ? "font-medium"
+                              : "text-muted-foreground"
+                          }
+                        >
+                          {group.measured ?? "Not stated"}
+                        </span>
                       </TableCell>
 
                       <TableCell>
@@ -459,22 +508,24 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
 
                             <TableCell>
                               <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                                <span className="flex items-center gap-1">
-                                  <Home className="h-3 w-3" />
-                                  {test.homeKitAvailable ? (
-                                    <Check className="h-3 w-3 text-green-600" />
-                                  ) : (
-                                    <XIcon className="h-3 w-3 text-muted-foreground/50" />
-                                  )}
-                                </span>
-                                <span className="flex items-center gap-1">
-                                  <Building2 className="h-3 w-3" />
-                                  {test.clinicVisitAvailable ? (
-                                    <Check className="h-3 w-3 text-green-600" />
-                                  ) : (
-                                    <XIcon className="h-3 w-3 text-muted-foreground/50" />
-                                  )}
-                                </span>
+                                {test.homeKitAvailable && (
+                                  <span className="flex items-center gap-1">
+                                    <Home
+                                      className="h-3 w-3"
+                                      aria-hidden="true"
+                                    />
+                                    Home kit
+                                  </span>
+                                )}
+                                {test.clinicVisitAvailable && (
+                                  <span className="flex items-center gap-1">
+                                    <Building2
+                                      className="h-3 w-3"
+                                      aria-hidden="true"
+                                    />
+                                    Clinic visit
+                                  </span>
+                                )}
                                 {review && (
                                   <span className="flex items-center gap-1">
                                     <Stethoscope
@@ -497,7 +548,9 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
                                   {test.countLabel || test.biomarkerCount}
                                 </span>
                               ) : (
-                                <span className="text-muted-foreground">-</span>
+                                <span className="text-muted-foreground">
+                                  Not stated
+                                </span>
                               )}
                             </TableCell>
 

@@ -6,6 +6,8 @@
  * count, sample method, turnaround, provider name) — nothing is invented, so
  * the copy stays compliant and useful for both visitors and crawlers.
  */
+import { countLabel } from "@/lib/count-label";
+import { measurementNoun } from "@/lib/count-wording";
 import { describeSampleType } from "@/lib/sampleType";
 
 export interface TestSummaryInput {
@@ -24,17 +26,10 @@ export interface TestSummaryInput {
   readonly clinicVisitAvailable?: boolean | null;
 }
 
-const MEASUREMENT_LABELS: Record<string, [string, string]> = {
-  biomarkers: ["biomarker", "biomarkers"],
-  cancers: ["cancer signal", "cancer signals"],
-  allergens: ["allergen", "allergens"],
-  conditions: ["condition", "conditions"],
-};
-
-const measurementLabel = (count: number, type?: string | null): string => {
-  const key = (type ?? "biomarkers").toLowerCase();
-  const pair = MEASUREMENT_LABELS[key] ?? MEASUREMENT_LABELS["biomarkers"]!;
-  return count === 1 ? pair[0] : pair[1];
+/** The same unit as the count beside it on the card. */
+const measured = (count: number, type?: string | null): string => {
+  const noun = measurementNoun(type);
+  return countLabel(count, noun.singular, noun.plural);
 };
 
 const tidy = (value?: string | null): string =>
@@ -89,9 +84,7 @@ export const buildTestSummary = (input: TestSummaryInput): string => {
 
   const covered =
     lowerFirst(tidy(input.measurementLabel)) ||
-    (count && count > 0
-      ? `${count} ${measurementLabel(count, input.measurementType)}`
-      : "");
+    (count && count > 0 ? measured(count, input.measurementType) : "");
   sentences.push(covered ? `${opening}, covering ${covered}.` : `${opening}.`);
 
   const rawCollection = tidy(input.collectionMethod) || tidy(input.sampleType);

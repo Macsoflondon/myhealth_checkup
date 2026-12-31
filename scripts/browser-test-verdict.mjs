@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Judges a finished browser test run and writes the job summary.
+ * Runs the browser tests, judges the result and writes the job summary. One
+ * step does both, so no step has to hide the tests' own failure.
  *
  * On a pull request the pages read the live database, which gets the pull
  * request's migrations only after the merge. A test that failed after the
@@ -8,9 +9,10 @@
  * the migrations": not passed, not proven. The full run on main proves it.
  * Any other failure fails the job, and on main every failure does.
  *
- * Usage: node scripts/browser-test-verdict.mjs [results.json] [event name]
+ * Usage: node scripts/browser-test-verdict.mjs <command that runs the tests>
  */
-import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { appendFileSync, existsSync, readFileSync, rmSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { ANNOTATION } from "../tests/e2e/helpers/missing-objects-shared.mjs";
 
@@ -84,13 +86,26 @@ export function summary(result, event) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
-  const file = process.argv[2] ?? "test-results/results.json";
-  const event = process.argv[3] ?? process.env.GITHUB_EVENT_NAME ?? "";
+  const file = "test-results/results.json";
+  const event = process.env.GITHUB_EVENT_NAME ?? "";
+  const [command, ...args] = process.argv.slice(2);
+  if (!command) {
+    console.error("Name the command that runs the browser tests.");
+    process.exit(1);
+  }
+  // An older result must not be judged in place of this run's.
+  rmSync(file, { force: true });
+  const run = spawnSync(command, args, { stdio: "inherit" });
   if (!existsSync(file)) {
     console.error(`${file} is not there: the browser tests did not finish.`);
     process.exit(1);
   }
   const result = judge(JSON.parse(readFileSync(file, "utf8")), event);
+  // The run failed for a reason its own list does not hold.
+  if (run.status !== 0 && !result.failed.length && !result.waiting.length) {
+    result.ok = false;
+    result.errors.push(`the test command ended with ${run.status}`);
+  }
   const text = summary(result, event);
   console.log(text);
   if (process.env.GITHUB_STEP_SUMMARY)

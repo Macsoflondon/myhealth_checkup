@@ -82,8 +82,6 @@ describe("price source guard", () => {
     "lib/os/format.ts": "dashboard revenue",
     "components/compare/GroupedTestsTable.tsx":
       "price range of a group of headline prices",
-    "components/compare/ProviderComparisonTable.tsx":
-      "the test price column, beside the price by route",
     "components/templates/ProviderTestDetailTemplate.tsx":
       "the test price before and after a discount, and the review fee",
     "components/providers/ProviderRatingBadge.tsx": "a rating, not a price",

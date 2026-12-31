@@ -106,11 +106,17 @@ export function normaliseStatus(raw: string): ConversionStatus | null {
   return null;
 }
 
+/** Thousands commas in their places, as in 1,234.50, or none. */
+const POUNDS = /^-?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/;
+
+/**
+ * An amount in pounds, or null. "12,50" is not one: read without its comma it
+ * would be £1,250.
+ */
 export function parseMoney(raw: string): number | null {
-  const cleaned = raw.replace(/[£,\s]/g, "").replace(/GBP/i, "");
-  if (!cleaned) return null;
-  const n = Number(cleaned);
-  return Number.isFinite(n) ? Math.round(n * 100) / 100 : null;
+  const cleaned = raw.replace(/[£\s]/g, "").replace(/GBP/i, "");
+  if (!POUNDS.test(cleaned)) return null;
+  return Math.round(Number(cleaned.replaceAll(",", "")) * 100) / 100;
 }
 
 const pad = (n: number): string => String(n).padStart(2, "0");
@@ -225,6 +231,10 @@ export function parseConversionsCsv(
     errors.push("Choose a provider, or include a provider column.");
   if (errors.length) return { rows: [], errors, duplicatesDropped: 0 };
 
+  // Not one of our columns, but it says what the amounts are.
+  const currencyAt = table[0].findIndex((h) =>
+    /^(?:\w+[\s_-]+)?currency(?:[\s_-]+code)?$/i.test(h.trim()),
+  );
   const rows: ConversionRow[] = [];
   table.slice(1).forEach((cells, idx) => {
     const line = idx + 2;
@@ -261,6 +271,11 @@ export function parseConversionsCsv(
     if (commission.unread)
       return void errors.push(
         `Row ${line}: commission "${get("commission_gbp")}" is not an amount in pounds.`,
+      );
+    const currency = (cells[currencyAt] ?? "").trim();
+    if (currency && !/^(?:GBP|£)$/i.test(currency))
+      return void errors.push(
+        `Row ${line}: its amounts are in ${currency}, not pounds.`,
       );
     const click = get("click_id");
     rows.push({

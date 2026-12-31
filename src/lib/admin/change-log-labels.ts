@@ -1,6 +1,8 @@
+import type { AdminRun } from "../../../supabase/functions/_shared/admin-runs";
+
 /**
- * Work an admin starts by hand and no other record names. recorded() in
- * auditTrail.api.ts writes the row.
+ * Work an admin starts by hand. The function that does the work writes the
+ * row (_shared/admin-activity.ts), and the database writes a price sync's.
  */
 export const RUN_LABELS = {
   leaked_password_tested: "Leaked password test run",
@@ -10,8 +12,7 @@ export const RUN_LABELS = {
   recovery_token_sent: "Recovery token emailed",
   sitemap_sent: "Sitemap sent to Google",
   test_counts_checked: "Test counts checked",
-} as const;
-export type AdminRun = keyof typeof RUN_LABELS;
+} as const satisfies Record<AdminRun | "price_sync_requested", string>;
 
 /**
  * Plain words for what the change log stores. A migration or a function that

@@ -57,8 +57,10 @@ export interface ListingFacts {
   /**
    * What the page says about a clinician reviewing the results: true when it
    * states one, false when it states there is none (clinician-review.ts).
+   * Absent when the source does not hold it, or was not read in this run: a
+   * stored answer then stays.
    */
-  reviewed: boolean | null;
+  reviewed?: boolean | null;
   /** The provider's own shop sections, first the one it files the test under. */
   sections: readonly ShopSection[];
   imageUrl: string | null;
@@ -139,11 +141,12 @@ export function refreshedColumns(
     last_validated_at: stamp,
     ...collectionColumns(facts.routes),
     ...facts.fee,
-    // Written on every read, as stated or not stated: a review the page no
-    // longer states must not stay claimed.
-    gp_review_included: facts.reviewed,
     ...wasPriceColumns(facts.price, facts.wasPrice),
   };
+  // Written on every read, as stated or not stated: a review the page no longer
+  // states must not stay claimed.
+  if (facts.reviewed !== undefined)
+    columns["gp_review_included"] = facts.reviewed;
   if (facts.inStock !== null) columns["in_stock"] = facts.inStock;
   const sample = sampleTypeChange(stored.sample_type, facts.sample);
   if (sample) columns["sample_type"] = sample;

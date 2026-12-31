@@ -35,6 +35,7 @@ import {
 } from "@/lib/os/format";
 import {
   lastNDays,
+  fromFirstRecord,
   previousNDays,
   rangeDays,
   snapshotRangeKey,
@@ -314,7 +315,10 @@ function Ga4Body({
   connection: Connection;
 }) {
   const all = daily.data?.days ?? [];
-  const win = dailyWindow(all, days);
+  const win = dailyWindow(
+    fromFirstRecord(all, (d) => d.sessions > 0),
+    days,
+  );
   const hasSessions = sumBy(all, "sessions") > 0;
   const rangedSource = (updatedAt: string | null): SourceInfo => ({
     label: GA4,

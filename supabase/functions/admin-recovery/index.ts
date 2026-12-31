@@ -11,6 +11,7 @@
 // past the ten is refused before anything is looked up, and the first such
 // refusal in the hour leaves a row.
 import { withAdminCors } from "../_shared/admin-cors.ts";
+import { recordedRun } from "../_shared/admin-activity.ts";
 import { logProtectedCall } from "../_shared/audit.ts";
 import { isActiveAdmin, readAalClaim } from "../_shared/admin-access.ts";
 import {
@@ -239,6 +240,26 @@ const handleIssue = async (
       by,
     );
 
+  return await recordedRun("recovery_token_sent", caller.id, () =>
+    emailToken(req, admin, body, caller.id),
+  );
+};
+
+/** The issue itself, for an admin already checked. */
+const emailToken = async (
+  req: Request,
+  admin: Admin,
+  body: Record<string, unknown>,
+  callerId: string,
+): Promise<Response> => {
+  const by = { callerId };
+  const refuse = (
+    status: number,
+    error: string,
+    reason: string,
+    parties?: Parties,
+  ) => finish(req, admin, "issue", status, { error }, reason, parties);
+
   const email = typeof body.email === "string" ? body.email.trim() : "";
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
     return refuse(400, "A valid target email is required", "no_email", by);
@@ -280,7 +301,7 @@ const handleIssue = async (
       token_hash: tokenHash,
       target_user_id: target.id,
       target_email: target.email,
-      issued_by: caller.id,
+      issued_by: callerId,
       expires_at: expiresAt,
     });
   if (insertErr) throw insertErr;

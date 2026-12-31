@@ -25,9 +25,13 @@ describe("provider offer evidence", () => {
   it.each([null, undefined, 0, -1, Number.NaN, Number.POSITIVE_INFINITY])(
     "omits unsupported offer price %s",
     (priceGbp) => {
-      expect(
-        buildTestSchema({ ...input, priceGbp })[1]?.offers,
-      ).toBeUndefined();
+      const graph = buildTestSchema({ ...input, priceGbp });
+      expect(JSON.stringify(graph)).not.toContain('"Offer"');
+      // A product with no offer, review or rating is an error in Search Console.
+      expect(graph.map((node) => node["@type"])).toEqual([
+        "MedicalTest",
+        "BreadcrumbList",
+      ]);
     },
   );
 

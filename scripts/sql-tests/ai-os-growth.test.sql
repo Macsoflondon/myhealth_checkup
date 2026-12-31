@@ -166,6 +166,21 @@ delete from public.affiliate_clicks where click_id = '2a000000-0000-4000-8000-00
 select pg_temp.eq('click retention leaves no row',
   (select count(*) from public.admin_activity_log where action = 'conversions_updated'), 2::bigint);
 
+-- ---------- a status report without amounts ----------
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a', 'aal2');
+select public.import_affiliate_conversions('[
+  {"provider_id":"randox","network_reference":"K1","converted_at":"2026-10-05T11:00:00Z","commission_gbp":"4.20","order_value_gbp":"42"}]');
+select public.import_affiliate_conversions('[
+  {"provider_id":"randox","network_reference":"K1","status":"confirmed","converted_at":"2026-10-05T11:00:00Z","commission_gbp":null}]');
+select pg_temp.eq('an amount the file leaves out keeps the one held',
+  (select status || ' ' || commission_gbp || ' ' || order_value_gbp from public.affiliate_conversions where network_reference = 'K1'), 'confirmed 4.20 42.00');
+select public.import_affiliate_conversions('[
+  {"provider_id":"randox","network_reference":"K1","status":"confirmed","converted_at":"2026-10-05T11:00:00Z","commission_gbp":0}]');
+select pg_temp.eq('an amount of 0 is an amount',
+  (select commission_gbp from public.affiliate_conversions where network_reference = 'K1'), 0::numeric);
+reset role;
+
 -- ---------- affiliate conversion rate (cc-growth-11) ----------
 insert into public.affiliate_clicks (click_id, clicked_at, provider_id, source_page, placement, destination_host, traffic_flag) values
   ('3a000000-0000-4000-8000-000000000001', '2026-05-10 10:00Z', 'medichecks', '/a', 'card', 'medichecks.com', null),

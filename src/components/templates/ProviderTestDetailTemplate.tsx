@@ -1,6 +1,6 @@
 import { clinicalReviewNote } from "@/lib/clinical-review";
 import { normaliseMedicalAcronyms } from "@/lib/medical-acronyms";
-import { countLabel } from "@/lib/count-label";
+import { measurementNoun, namesHeading } from "@/lib/measured-label";
 import { priceRows } from "@/lib/viewPricing";
 import type { CollectionFeeType } from "@/lib/comparisonFormat";
 import {
@@ -106,6 +106,8 @@ export interface ProviderTestData {
   biomarker_count?: number | null;
   /** The provider's own words for its count, such as "Up to 150 biomarkers". */
   count_label?: string | null;
+  /** What the count counts: biomarkers, cancers, allergens, conditions, foods. */
+  measurement_type?: string | null;
   image_url?: string | null;
   gallery_image_urls?: string[] | null;
   is_addon?: boolean;
@@ -314,10 +316,14 @@ const BiomarkersSection = ({
   providerTestId,
   fallbackLabels,
   biomarkerCount,
+  countLabel,
+  measurementType,
 }: {
   providerTestId: string;
   fallbackLabels: string[] | null | undefined;
   biomarkerCount: number | null | undefined;
+  countLabel: string | null | undefined;
+  measurementType: string | null | undefined;
 }) => {
   const [showAll, setShowAll] = useState(false);
   const chipsQ = useQuery(testBiomarkerChipsQuery(providerTestId));
@@ -337,14 +343,16 @@ const BiomarkersSection = ({
     // These are the names we hold, so the names are what is counted here.
     biomarker_count: chips.length,
   });
-  const incomplete =
-    typeof biomarkerCount === "number" && biomarkerCount > chips.length;
+  const noun = measurementNoun(measurementType).plural;
   const heading =
-    panel.count === null && chips.length > 0
+    panel.count === null && (biomarkerCount ?? 0) <= chips.length
       ? `Biomarkers tested: ${panel.label}`
-      : incomplete
-        ? `Biomarkers tested: ${chips.length} of the ${biomarkerCount} the provider states`
-        : `Biomarkers tested (${chips.length})`;
+      : namesHeading({
+          noun,
+          named: chips.length,
+          stated: biomarkerCount,
+          countLabel,
+        });
   const visibleChips = showAll ? chips : chips.slice(0, 5);
   const hiddenCount = chips.length - 5;
   const chipClass =
@@ -360,8 +368,8 @@ const BiomarkersSection = ({
       </CardHeader>
       <CardContent>
         <p className="text-sm text-muted-foreground mb-4">
-          This test analyses the following biomarkers. Linked markers open in
-          our biomarker library.
+          The names the provider lists. Linked names open in our biomarker
+          library.
         </p>
         <TooltipProvider>
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
@@ -505,6 +513,11 @@ const ROUTE_ICONS = {
   self_arranged: Stethoscope,
 } as const;
 
+/** The words for a test that states no single number, as its own page has them. */
+const panelWords = (row: Parameters<typeof describeBiomarkers>[0]) =>
+  row.count_label ??
+  (statedBiomarkerCount(row) === null ? describeBiomarkers(row).label : null);
+
 function CollectionOptionsSection({ test }: { test: ProviderTestData }) {
   const { price } = test;
   if (price == null || test.collection_routes.length === 0) return null;
@@ -627,7 +640,9 @@ export default function ProviderTestDetailTemplate({
 
       const { data: siblingTests } = await supabase
         .from("provider_tests")
-        .select("*")
+        .select(
+          "id, provider_id, is_addon, turnaround_days_text, turnaround_raw, biomarkers_list, biomarker_count, url, url_verified",
+        )
         .in("id", siblingIds)
         .eq("is_active", true);
 
@@ -641,12 +656,13 @@ export default function ProviderTestDetailTemplate({
           id: t.id,
           providerId: t.provider_id,
           providerName: getProviderName(t.provider_id),
+          listedName: t.test_name,
           price: t.price,
           is_addon: t.is_addon,
           collection_routes: t.collection_routes,
           turnaroundTime: resolveTurnaround(t),
           biomarkerCount: statedBiomarkerCount(t) ?? undefined,
-          countLabel: t.count_label,
+          countLabel: panelWords(t),
           url: t.url || undefined,
           url_verified: t.url_verified ?? null,
         };
@@ -710,6 +726,7 @@ export default function ProviderTestDetailTemplate({
     providerName: providerConfig.name,
     biomarkers,
     biomarkerCount: test.biomarker_count ?? null,
+    measurementType: test.measurement_type,
   });
 
   // A was price shows only beside a price it is above.
@@ -721,10 +738,8 @@ export default function ProviderTestDetailTemplate({
       ? { now: test.price, was: test.original_price }
       : null;
   const biomarkerCount = statedBiomarkerCount(test);
-  const biomarkerLabel =
-    biomarkerCount === null
-      ? describeBiomarkers(test).label
-      : (test.count_label ?? countLabel(biomarkerCount, "biomarker"));
+  const biomarkerLabel = describeBiomarkers(test).label;
+  const measuredNoun = measurementNoun(test.measurement_type).plural;
   const description = layOutDescription(test.description);
   const bookable = canBookDirect(test.url, test.url_verified);
   const providerLogo =
@@ -842,6 +857,8 @@ export default function ProviderTestDetailTemplate({
                 providerTestId={test.id}
                 fallbackLabels={biomarkers}
                 biomarkerCount={biomarkerCount}
+                countLabel={test.count_label}
+                measurementType={test.measurement_type}
               />
 
               {/* Provider's own detail, verbatim */}
@@ -879,12 +896,13 @@ export default function ProviderTestDetailTemplate({
                       id: test.id,
                       providerId: providerConfig.id,
                       providerName: providerConfig.name,
+                      listedName: test.test_name,
                       price: test.price,
                       is_addon: isAddon,
                       collection_routes: test.collection_routes,
                       turnaroundTime: resolveTurnaround(test),
                       biomarkerCount: biomarkerCount ?? undefined,
-                      countLabel: test.count_label,
+                      countLabel: panelWords(test),
                       url: test.url || undefined,
                       url_verified: test.url_verified ?? null,
                     },
@@ -1027,7 +1045,10 @@ export default function ProviderTestDetailTemplate({
                   </div>
                   <Separator />
                   <div>
-                    <p className="font-semibold mb-1">Biomarkers</p>
+                    <p className="font-semibold mb-1">
+                      {measuredNoun.charAt(0).toUpperCase() +
+                        measuredNoun.slice(1)}
+                    </p>
                     <p className="text-muted-foreground">{biomarkerLabel}</p>
                   </div>
                   {hasAccreditation && (

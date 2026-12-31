@@ -97,14 +97,10 @@ describe("a missing database object", () => {
 describe("the browser test workflow", () => {
   const workflow = readFileSync(".github/workflows/e2e.yml", "utf8");
 
-  it("judges every run, and starts the server with the preload", () => {
-    const run = workflow.indexOf("id: tests");
-    const verdict = workflow.indexOf(
-      "      - name: Judge the result\n        run: node scripts/browser-test-verdict.mjs\n",
+  it("runs the tests through the judge, and starts the server with the preload", () => {
+    expect(workflow).toContain(
+      "run: node scripts/browser-test-verdict.mjs bunx playwright test --project=${{ matrix.project }}\n",
     );
-    expect(run).toBeGreaterThan(0);
-    expect(verdict).toBeGreaterThan(run);
-    expect(workflow.match(/continue-on-error/g)).toHaveLength(1);
     expect(workflow).toContain(
       "NODE_OPTIONS: --import ./tests/e2e/helpers/missing-objects.mjs",
     );

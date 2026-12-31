@@ -230,8 +230,9 @@ export const buildTestSchema = ({
     };
   }
 
+  let offers: JsonLdNode | null = null;
   if (priceGbp != null && Number.isFinite(priceGbp) && priceGbp > 0) {
-    product.offers = {
+    offers = {
       "@type": "Offer",
       price: priceGbp.toFixed(2),
       priceCurrency: "GBP",
@@ -244,7 +245,9 @@ export const buildTestSchema = ({
 
   return [
     test,
-    product,
+    // Google takes a product only with an offer, a review or a rating. A test
+    // with no stated price has none of them, so it is a medical test alone.
+    ...(offers ? [{ ...product, offers }] : []),
     buildBreadcrumbSchema([
       { name: "Providers", url: `${SITE_URL}/trusted-providers` },
       { name: providerName, url: `${SITE_URL}/provider/${providerId}` },
