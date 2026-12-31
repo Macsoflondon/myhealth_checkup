@@ -14,7 +14,9 @@ import { expect, it } from "vitest";
 const SENDER = "supabase/functions/_shared/email.ts";
 
 const callsEmailService = (source: string): boolean =>
-  /api\.resend\.com|["'](?:npm:|https:\/\/esm\.sh\/)resend[@"'/]/.test(source);
+  /api\.resend\.com|(?:from|import)\s*\(?\s*["'][^"']*\b(?:resend|nodemailer|denomailer|smtp|sendgrid|mailgun|postmark)\b[^"']*["']/i.test(
+    source,
+  );
 
 function files(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -39,6 +41,7 @@ it("guard recognises a call to the email service", () => {
   expect(
     callsEmailService('import { sendEmail } from "../_shared/email.ts";'),
   ).toBe(false);
+  expect(callsEmailService('import { Resend } from "resend";')).toBe(true);
   expect(callsEmailService("// Resend refused the email")).toBe(false);
 });
 
@@ -47,6 +50,15 @@ it("no function or server file calls the email service but the sender", () => {
     (path) => callsEmailService(readFileSync(path, "utf8")),
   );
   expect(callers).toEqual([SENDER]);
+});
+
+it("no migration makes the database call the email service", () => {
+  const callers = readdirSync("supabase/migrations").filter((file) =>
+    /api\.resend\.com/.test(
+      readFileSync(join("supabase/migrations", file), "utf8"),
+    ),
+  );
+  expect(callers).toEqual([]);
 });
 
 it("every email carries the platform's name from the one shared constant", () => {

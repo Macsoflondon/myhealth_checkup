@@ -9,17 +9,17 @@ import { COMPLAINT_TIMES } from "../../../../supabase/functions/_shared/complain
  * the contact page each typed their own, and three of the four disagreed.
  */
 const DURATION =
-  /\b(?:\d+|one|two|three|five|seven|ten|fourteen|twenty|thirty)\s+(?:business|working|calendar)?\s*(?:hours?|days?|weeks?)\b/gi;
+  /\b(?:\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|twelve|fourteen|fifteen|twenty|twenty-eight|thirty|sixty|ninety)[\s-]+(?:(?:business|working|calendar)[\s-]+)?(?:hours?|days?|weeks?|months?)\b/gi;
 const COMPLAINT =
   /complain|\bSLA\b|reclama[cç]|réclamation|beschwerde|klacht|skarg|reklamacj|reclamo|شكو|投诉|投訴|苦情/i;
 /** Text this near the word complaint is read as speaking of it. */
 const NEAR = 200;
 
-/** A stated time that is not one: why, and the words around it. */
-const NOT_A_COMPLAINT_TIME = [
-  // How many messages one person may send, and how long we keep them.
-  /24 months|last hour|24 hours a day/,
-];
+/**
+ * A stated time that is not one: how long we keep a message, and opening
+ * hours. Only the time itself is let through, not another one near it.
+ */
+const NOT_A_COMPLAINT_TIME = /^(?:24 months|24 hours(?= a day))/;
 
 /** The plan for an accessibility request, typed beside the complaint times. */
 const OTHER_TIMES = new Set([
@@ -53,7 +53,7 @@ export const typedComplaintTimes = (text: string): string[] => {
       found.index + NEAR,
     );
     return COMPLAINT.test(around) &&
-      !NOT_A_COMPLAINT_TIME.some((known) => known.test(around))
+      !NOT_A_COMPLAINT_TIME.test(shown.slice(found.index))
       ? [found[0]]
       : [];
   });
@@ -69,14 +69,7 @@ describe("how long a complaint takes", () => {
   });
 
   it("is typed nowhere else", () => {
-    const found = [
-      ...["pages", "components", "lib", "data", "constants", "locales"].flatMap(
-        (folder) => files(`src/${folder}`),
-      ),
-      ...files("src/routes"),
-      ...files("src/discovery"),
-      ...files("supabase/functions"),
-    ]
+    const found = [...files("src"), ...files("supabase/functions")]
       .filter((file) => !file.endsWith("complaint-times.ts"))
       .flatMap((file) =>
         typedComplaintTimes(readFileSync(file, "utf8")).map(
@@ -107,6 +100,8 @@ describe("how long a complaint takes", () => {
       "<p>Complaint</p><p>Within <strong>5 business days</strong></p>",
       "our complaints process. We respond fully within ten days",
       '"complaints": "Beschwerden: 3 days"',
+      "Our 10-day complaint answer",
+      "a complaint takes eight weeks and we keep it for 24 months",
     ])
       expect(typedComplaintTimes(text), text).not.toEqual([]);
     expect(typedComplaintTimes("Results arrive in 2 working days")).toEqual([]);
