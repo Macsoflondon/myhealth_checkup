@@ -123,7 +123,7 @@ describe("reads of the whole catalogue", () => {
     );
     const all = await CompareService.getTestsByCategory("all");
     expect(all).toHaveLength(1001);
-    expect(Math.max(...all.map((test) => test.price))).toBe(1010);
+    expect(all.at(-1)?.price).toBe(1010);
     expect(await CompareService.searchTests("test")).toHaveLength(1001);
     for (const calls of stub.queries
       .filter(({ calls }) => argsOf(calls, "range").length > 0)
