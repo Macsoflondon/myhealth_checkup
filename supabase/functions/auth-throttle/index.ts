@@ -2,8 +2,8 @@
 // failures in an email-plus-address bucket and return the bucket's state.
 // Anyone on a shared network could fill another person's bucket and read it,
 // so it now does nothing: no input is read, no database client is created.
-// Sign-in limiting is Supabase Auth's native rate limit plus the browser
-// lockout. Do not revive this without a verified, session-bound design.
+// Sign-in limiting is Supabase Auth's native rate limit. Do not revive this
+// without a verified, session-bound design.
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
