@@ -1,4 +1,3 @@
-import { Helmet } from "react-helmet-async";
 import QuizCTABanner from "@/components/sections/QuizCTABanner";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
@@ -9,7 +8,6 @@ import PageBanner from "@/components/sections/PageBanner";
 const HowItWorksPage = () => {
   return (
     <div className="min-h-screen flex flex-col">
-      <Helmet></Helmet>
 
       <Header />
       <main className="flex-grow">
