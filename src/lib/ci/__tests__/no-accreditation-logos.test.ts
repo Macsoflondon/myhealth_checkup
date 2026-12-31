@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
  * "companies-house-logo.svg".
  */
 const MARK =
-  /(?:^|[\/_-])(?:ukas|cqc|iso(?:-?15189)?|accreditation|accredited|compliance|cyber-essentials|ico)[a-z0-9-]*[-_](?:logos?|badges?|mark)\b|assets\/compliance\//i;
+  /(?:^|[/_-])(?:ukas|cqc|iso(?:-?15189)?|accreditation|accredited|compliance|cyber-essentials|ico)[a-z0-9-]*[-_](?:logos?|badges?|mark)\b|assets\/compliance\//i;
 
 const images = execFileSync("git", ["ls-files", "public", "src"], {
   encoding: "utf8",

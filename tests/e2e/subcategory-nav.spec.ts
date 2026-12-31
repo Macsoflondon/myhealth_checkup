@@ -85,9 +85,10 @@ test.describe("Subcategory navigation", () => {
       const pill = page
         .getByRole("link", { name: fx.parentLabel, exact: true })
         .first();
-      // Desktop dropdown entries are exposed as menu items (role="menuitem").
+      // The panel is a named group of plain links.
       const subLink = page
-        .getByRole("menuitem", { name: fx.subLabel, exact: true })
+        .getByRole("group", { name: /subcategories$/ })
+        .getByRole("link", { name: fx.subLabel, exact: true })
         .first();
       // Hovering before hydration does nothing, so retry until the panel opens.
       await expect(async () => {
