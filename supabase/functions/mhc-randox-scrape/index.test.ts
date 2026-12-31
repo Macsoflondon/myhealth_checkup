@@ -68,7 +68,7 @@ async function run(
   const response = await withFakeNetwork(
     database,
     (request) => {
-      if (request.url.endsWith("/sitemap.xml"))
+      if (new URL(request.url).pathname === "/sitemap.xml")
         return options.sitemap
           ? new Response("", { status: options.sitemap })
           : new Response(

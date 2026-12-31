@@ -55,9 +55,9 @@ async function run(
   const result = await withFakeNetwork(
     database,
     (request) =>
-      request.url.includes("/products.json")
+      new URL(request.url).pathname === "/products.json"
         ? (options.feed?.() ?? Response.json({ products }))
-        : request.url.endsWith("/robots.txt")
+        : new URL(request.url).pathname === "/robots.txt"
           ? new Response("", { status: 404 })
           : productPage(request.url),
     () =>

@@ -592,7 +592,7 @@ async function run(
   const response = await withFakeNetwork(
     database,
     (request) => {
-      if (request.url.includes("sitemap")) {
+      if (new URL(request.url).pathname.includes("sitemap")) {
         const status = sitemaps[asked++] ?? 200;
         return new Response(
           status === 200
@@ -603,7 +603,7 @@ async function run(
           { status },
         );
       }
-      if (request.url.endsWith("/robots.txt")) {
+      if (new URL(request.url).pathname === "/robots.txt") {
         return new Response(options.robots ?? "", {
           status: options.robots === undefined ? 404 : 200,
         });
@@ -1118,7 +1118,10 @@ Deno.test("a new profile is added by the last batch, once", async () => {
     "listed_auto",
   );
   // The single test is counted and left for a person: its page is not read.
-  assertEquals(last.read.includes(SINGLE), false);
+  assertEquals(
+    last.read.filter((url) => url === SINGLE),
+    [],
+  );
   assertEquals(
     last.review.some((item) => /^1 single tests/.test(String(item["message"]))),
     true,

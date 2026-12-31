@@ -135,6 +135,10 @@ const holds = (text: string): boolean => {
   return [text, ...decoded].some((value) => value.includes(SECRET));
 };
 
+/** The run log's own address in the project. */
+const isRunRow = (url: string): boolean =>
+  new URL(url).pathname === "/rest/v1/scrape_runs";
+
 Deno.test("the webhook secret is never in an address", async () => {
   const { status, body, sent } = await dispatch(201);
   assertEquals([status, body.run_id], [200, "run1"]);
@@ -142,7 +146,9 @@ Deno.test("the webhook secret is never in an address", async () => {
     sent.filter(({ url }) => holds(url)),
     [],
   );
-  const apify = sent.filter(({ url }) => url.includes("api.apify.com"));
+  const apify = sent.filter(
+    ({ url }) => new URL(url).hostname === "api.apify.com",
+  );
   assertEquals(
     apify.map(({ url }) => url),
     [
@@ -163,10 +169,11 @@ Deno.test("the webhook secret is never in an address", async () => {
   assertEquals(JSON.parse(webhook.payloadTemplate).scrapeRunId, RUN_ROW);
   // The run is on record before Apify can call back about it.
   const recorded = sent.findIndex(
-    ({ url, method }) => url.includes("scrape_runs") && method === "PATCH",
+    ({ url, method }) => isRunRow(url) && method === "PATCH",
   );
   assertEquals(
-    recorded < sent.findIndex(({ url }) => url.endsWith("/v2/webhooks")),
+    recorded <
+      sent.findIndex(({ url }) => new URL(url).pathname === "/v2/webhooks"),
     true,
   );
 });
@@ -179,13 +186,13 @@ Deno.test("a run nobody would hear about is stopped and logged", async () => {
     "Apify webhook registration failed [400]. Run run1 was stopped.",
   );
   assertEquals(
-    sent.some(({ url }) => url.endsWith("/v2/actor-runs/run1/abort")),
+    sent.some(
+      ({ url }) => new URL(url).pathname === "/v2/actor-runs/run1/abort",
+    ),
     true,
   );
   assertEquals(
-    sent.some(
-      ({ url, body }) => url.includes("scrape_runs") && /"error"/.test(body),
-    ),
+    sent.some(({ url, body }) => isRunRow(url) && /"error"/.test(body)),
     true,
   );
 });
