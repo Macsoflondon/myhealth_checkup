@@ -147,7 +147,7 @@ export const Route = createFileRoute("/provider/$providerId/tests/$testId")({
       testId: test.id,
       testName: test.test_name,
       ...shownPrice(test),
-      soldOut,
+      inStock: soldOut ? false : test.in_stock,
       biomarkerCount: statedBiomarkerCount(test),
       // An add-on cannot be bought on its own, so search engines do not list
       // its page.

@@ -31,13 +31,16 @@ describe("provider offer evidence", () => {
     },
   );
 
-  it("marks the offer sold out only when the listing says so", () => {
-    const offer = (soldOut?: boolean) =>
-      buildTestSchema({ ...input, priceGbp: 39, soldOut })[1]?.offers;
-    expect(offer(true)).toMatchObject({
+  it("states stock only when it is known", () => {
+    const offer = (inStock?: boolean | null) =>
+      buildTestSchema({ ...input, priceGbp: 39, inStock })[1]?.offers;
+    expect(offer(false)).toMatchObject({
       availability: "https://schema.org/SoldOut",
     });
-    expect(offer(false)).not.toHaveProperty("availability");
+    expect(offer(true)).toMatchObject({
+      availability: "https://schema.org/InStock",
+    });
+    expect(offer(null)).not.toHaveProperty("availability");
     expect(offer()).not.toHaveProperty("availability");
   });
 

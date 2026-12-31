@@ -21,7 +21,7 @@ const PROVIDER_NAMES: Record<string, string> = {
 };
 
 const ALL_TESTS_COLUMNS =
-  "id,provider_id,test_name,description,price,url,image_url,biomarker_count,biomarkers_list,turnaround_days_text,is_popular,popularity_rank,sample_type,category,source_section_label,canonical_category,is_addon";
+  "id,provider_id,test_name,description,price,url,image_url,biomarker_count,biomarkers_list,turnaround_days_text,is_popular,popularity_rank,sample_type,category,source_section_label,canonical_category,is_addon,in_stock";
 
 type AllTestsRow = Pick<
   Database["public"]["Tables"]["provider_tests"]["Row"],
@@ -39,6 +39,7 @@ type AllTestsRow = Pick<
   | "category"
   | "canonical_category"
   | "is_addon"
+  | "in_stock"
 >;
 
 export function useAllTests() {
@@ -86,6 +87,7 @@ export function useAllTests() {
           biomarkers,
           category: row.category || row.canonical_category,
           isAddon: !!row.is_addon,
+          inStock: row.in_stock,
           url: row.url || undefined,
           imageUrl: row.image_url || undefined,
         };

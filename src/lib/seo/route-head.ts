@@ -341,8 +341,8 @@ interface TestHeadInput {
   /** The collection route that price buys, e.g. "Clinic blood draw". */
   readonly priceRoute?: string | null;
   readonly biomarkerCount?: number | null;
-  /** The listing says the provider has sold the test out. */
-  readonly soldOut?: boolean;
+  /** True on sale, false sold out, null or absent when it is not known. */
+  readonly inStock?: boolean | null;
   /** False for an add-on, which nobody can buy on its own. */
   readonly indexable?: boolean;
 }
@@ -359,7 +359,7 @@ export const buildTestHead = ({
   priceGbp,
   priceRoute,
   biomarkerCount,
-  soldOut,
+  inStock,
   indexable,
 }: TestHeadInput) => {
   const path = `/provider/${providerId}/tests/${testId}`;
@@ -393,7 +393,7 @@ export const buildTestHead = ({
         priceGbp,
         priceRoute,
         biomarkerCount,
-        soldOut,
+        inStock,
       }),
     ),
   };
