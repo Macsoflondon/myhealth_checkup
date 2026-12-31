@@ -25,7 +25,7 @@ interface World {
   /** Ids of log rows whose call was refused. */
   refused?: string[];
   unreadable?: string;
-  /** Emails the hourly budget still allows. All of them when not given. */
+  /** Emails each hourly budget still allows. All of them when not given. */
   emailsLeft?: number;
   /** What the database counts for the last hour and the last seven days. */
   counts?: { hour: Count[]; week: Count[] };
@@ -39,7 +39,9 @@ async function run(world: World) {
   /** The order each table was read in, and the windows the counts were asked for. */
   const orders: Record<string, Set<string>> = {};
   const windows: number[] = [];
-  let emailsLeft = world.emailsLeft ?? Number.POSITIVE_INFINITY;
+  /** Emails asked of each budget, by its counter's name. */
+  const spent: Record<string, number> = {};
+  let budget = "";
   let result: { status: number; body: Record<string, unknown> } | undefined;
   await withFakeSupabase(
     {},
@@ -60,6 +62,10 @@ async function run(world: World) {
           request.method === "PATCH"
         )
           closed.push({ id: url.searchParams.get("id"), ...body });
+        if (body && url.pathname.endsWith("/rpc/rate_limit_hit")) {
+          budget = String(body["p_endpoint"]);
+          spent[budget] = (spent[budget] ?? 0) + 1;
+        }
         if (body && url.pathname.endsWith("/soc_incident_events"))
           events.push(body);
         if (body && url.pathname.endsWith("/security-alert-notify"))
@@ -110,7 +116,11 @@ async function run(world: World) {
     (url, method) => {
       const table = url.pathname.split("/").at(-1);
       const filter = (name: string) => url.searchParams.get(name);
-      if (table === "rate_limit_hit") return Response.json(emailsLeft-- > 0);
+      if (table === "rate_limit_hit")
+        return Response.json(
+          (spent[budget] ?? 0) <=
+            (world.emailsLeft ?? Number.POSITIVE_INFINITY),
+        );
       if (table === world.unreadable)
         return Response.json({ message: "timeout" }, { status: 500 });
       if (table === "edge_function_logs" && method === "GET") {
@@ -447,5 +457,30 @@ Deno.test(
     assertEquals(notes.length, 3);
     // With no email to send the budget is not touched.
     assertEquals((await run({})).body["emails_held_back"], undefined);
+  },
+);
+
+Deno.test(
+  "refused calls from many networks cannot use up the emails about our own failures",
+  async () => {
+    // Twelve networks, each with a burst: more than one budget holds.
+    const hour = Array.from({ length: 12 }, (_, n) => ({
+      source: "protected-call",
+      entity: `network:${n}`,
+      signals: 10,
+    }));
+    const own = { source: "edge-function", entity: "f", signals: 20 };
+    const result = await run({
+      counts: { hour: [...hour, own], week: [] },
+      emailsLeft: 10,
+    });
+    assertEquals(result.created.length, 13);
+    assertEquals(result.body["emails_held_back"], 2);
+    assertEquals(
+      result.mails.filter((mail) =>
+        String(mail["subject"]).includes("edge-function"),
+      ).length,
+      1,
+    );
   },
 );

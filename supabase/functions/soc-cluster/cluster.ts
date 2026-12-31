@@ -428,10 +428,19 @@ export function automaticCloseNote(
 // for a failed scheduled job, which the health check emails.
 
 /**
- * Incident emails in an hour, all incidents together. Past it an incident
+ * Incident emails in an hour, from each of two budgets. Past it an incident
  * still opens, and its history says that no email went.
  */
 export const INCIDENT_EMAILS_PER_HOUR = 10;
+
+/**
+ * The budget an incident's email comes from. Anyone can make refused calls,
+ * and each network that does opens its own incident, so those have a budget
+ * of their own: a caller with ten networks must not be able to stop the
+ * emails about our own failures.
+ */
+export const emailBudget = (source: string): string =>
+  source === "protected-call" ? "soc-cluster-refused" : "soc-cluster";
 export const EMAIL_HELD_NOTE = `No email was sent: ${INCIDENT_EMAILS_PER_HOUR} incident emails already went this hour, or the count could not be read.`;
 
 export const SOC_WATCH_URL = "https://myhealthcheckup.co.uk/control/soc-watch";
