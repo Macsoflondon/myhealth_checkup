@@ -27,6 +27,13 @@ const SCHEME = /\bUKAS\b|\bCQC\b|ISO[ -]?15189/;
  */
 const CLAIM =
   /(?:UKAS|CQC|ISO[ -]?15189)[- ]?(?:accredited|regulated|registered|certified|approved)|\baccredited\b|\bregulated (?:UK )?(?:clinic|provider|laborator|facilit)|\bISO certified\b/i;
+/**
+ * "Accredited", "certified" and "regulated" in the other eleven languages of
+ * src/locales (es, fr, de, it, pt, nl, pl, ar, zh, ja). The scheme names are
+ * the same in all of them.
+ */
+const CLAIM_ELSEWHERE =
+  /akkreditiert|zertifiziert|accrédité|agréée?s?\b|certifiée?s?\b|réglementée?s?\b|acreditad|certificad[oa]|regulad[oa]|accreditat[oiae]\b|certificat[oiae]\b|regolamentat|geaccrediteerd|gecertificeerd|gereguleerd|akredytowan|certyfikowan|معتمد|مرخص|认证|认可|認証|認定/i;
 /** The three flags stored on a test. No page reads them. */
 const STORED_FLAG = /lab_ukas_accredited|lab_cqc_regulated|lab_iso15189/;
 
@@ -297,19 +304,45 @@ describe("no typed accreditation", () => {
     expect(where(found)).toEqual([]);
   });
 
+  it("knows the claim in the other languages of the site", () => {
+    for (const claim of [
+      "laboratorios acreditados",
+      "laboratoires accrédités",
+      "akkreditierte Labore",
+      "laboratori accreditati",
+      "laboratórios acreditados",
+      "geaccrediteerde laboratoria",
+      "akredytowane laboratoria",
+      "مختبرات معتمدة",
+      "认证实验室",
+      "認定ラボ",
+    ])
+      expect(CLAIM_ELSEWHERE.test(claim), claim).toBe(true);
+  });
+
   it("no translation file makes the claim either", () => {
     const found = readdirSync("src/locales")
       .filter((name) => name.endsWith(".json"))
       .flatMap((name) => {
         const values: string[] = [];
+        // A key counts too: "ukasAccredited" held "200+ available tests".
         const walk = (value: unknown): void => {
           if (typeof value === "string") values.push(value);
           else if (value && typeof value === "object")
-            Object.values(value).forEach(walk);
+            for (const [key, inner] of Object.entries(value)) {
+              if (/ukas|cqc|accredit/i.test(key))
+                values.push(`UKAS key ${key}`);
+              walk(inner);
+            }
         };
         walk(JSON.parse(readFileSync(join("src/locales", name), "utf8")));
         return values
-          .filter((value) => SCHEME.test(value) || CLAIM.test(value))
+          .filter(
+            (value) =>
+              SCHEME.test(value) ||
+              CLAIM.test(value) ||
+              CLAIM_ELSEWHERE.test(value),
+          )
           .map((value) => `${name}: ${value}`);
       });
     expect(found).toEqual([]);
