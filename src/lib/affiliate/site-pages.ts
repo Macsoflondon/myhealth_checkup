@@ -78,6 +78,8 @@ const PAGES = [
   "/mens-health",
   "/modern-slavery",
   "/most-popular-tests",
+  "/newsletter/confirm",
+  "/newsletter/unsubscribe",
   "/notification-history",
   "/partners",
   "/popular-tests",

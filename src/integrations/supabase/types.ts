@@ -2187,6 +2187,54 @@ export type Database = {
           },
         ]
       }
+      consumer_complaints: {
+        Row: {
+          acknowledged_at: string | null
+          category: string
+          consent_given_at: string
+          created_at: string
+          email: string
+          first_seen_at: string | null
+          id: string
+          message: string
+          name: string
+          notified_at: string | null
+          order_ref: string | null
+          provider_name: string | null
+          reference: string
+        }
+        Insert: {
+          acknowledged_at?: string | null
+          category: string
+          consent_given_at: string
+          created_at?: string
+          email: string
+          first_seen_at?: string | null
+          id?: string
+          message: string
+          name: string
+          notified_at?: string | null
+          order_ref?: string | null
+          provider_name?: string | null
+          reference: string
+        }
+        Update: {
+          acknowledged_at?: string | null
+          category?: string
+          consent_given_at?: string
+          created_at?: string
+          email?: string
+          first_seen_at?: string | null
+          id?: string
+          message?: string
+          name?: string
+          notified_at?: string | null
+          order_ref?: string | null
+          provider_name?: string | null
+          reference?: string
+        }
+        Relationships: []
+      }
       cron_run_log: {
         Row: {
           created_at: string
@@ -3710,6 +3758,11 @@ export type Database = {
       }
       newsletter_subscribers: {
         Row: {
+          confirm_expires_at: string | null
+          confirm_requests_count: number
+          confirm_requests_since: string | null
+          confirm_token_hash: string | null
+          confirmed_at: string | null
           consent_ip: unknown
           consent_user_agent: string | null
           created_at: string
@@ -3718,11 +3771,17 @@ export type Database = {
           source: string | null
           status: string
           subscribed_at: string
+          unsubscribe_token: string
           unsubscribed_at: string | null
           updated_at: string
         }
         ComputedFields: never
         Insert: {
+          confirm_expires_at?: string | null
+          confirm_requests_count?: number
+          confirm_requests_since?: string | null
+          confirm_token_hash?: string | null
+          confirmed_at?: string | null
           consent_ip?: unknown
           consent_user_agent?: string | null
           created_at?: string
@@ -3731,10 +3790,16 @@ export type Database = {
           source?: string | null
           status?: string
           subscribed_at?: string
+          unsubscribe_token?: string
           unsubscribed_at?: string | null
           updated_at?: string
         }
         Update: {
+          confirm_expires_at?: string | null
+          confirm_requests_count?: number
+          confirm_requests_since?: string | null
+          confirm_token_hash?: string | null
+          confirmed_at?: string | null
           consent_ip?: unknown
           consent_user_agent?: string | null
           created_at?: string
@@ -3743,6 +3808,7 @@ export type Database = {
           source?: string | null
           status?: string
           subscribed_at?: string
+          unsubscribe_token?: string
           unsubscribed_at?: string | null
           updated_at?: string
         }
@@ -9385,6 +9451,7 @@ export type Database = {
         Args: { p_changes: Json }
         Returns: Json
       }
+      admin_consumer_complaints: { Args: { p_limit?: number }; Returns: Json }
       admin_cron_overview: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -9674,6 +9741,24 @@ export type Database = {
         Returns: string[]
       }
       mhc_sync_secret: { Args: Record<PropertyKey, never>; Returns: string }
+      newsletter_confirm: {
+        Args: {
+          p_consent_ip: unknown
+          p_consent_user_agent: string
+          p_token_hash: string
+        }
+        Returns: boolean
+      }
+      newsletter_request_confirmation: {
+        Args: {
+          p_email: string
+          p_expires_at: string
+          p_source: string
+          p_token_hash: string
+        }
+        Returns: string
+      }
+      newsletter_unsubscribe: { Args: { p_token: string }; Returns: boolean }
       os_begin_plugin_sync: {
         Args: {
           p_manual_wait_seconds: number

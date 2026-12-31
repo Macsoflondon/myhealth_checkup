@@ -4,6 +4,14 @@
 // hash (HMAC-SHA-256) of its trusted IP; the raw IP is never stored or logged.
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import {
+  clientIp,
+  clientRateAddress,
+} from "../../../supabase/functions/_shared/client-ip";
+
+// The functions' own helper, so the site and the functions read a caller's
+// address, and count it for a limit, by one rule.
+export { clientIp, clientRateAddress };
 
 export const PUBLIC_RATE_LIMIT = 60;
 export const PUBLIC_RATE_WINDOW_SECONDS = 60;
@@ -12,29 +20,6 @@ export const UNKNOWN_CLIENT_KEY = "unknown";
 
 /** Resolves true while the caller is within the limit. Throws on failure. */
 export type RateCheck = (clientKey: string) => Promise<boolean>;
-
-/** Only infrastructure-overwritten headers may identify the client. */
-export function clientIp(headers: Headers): string | null {
-  for (const name of ["cf-connecting-ip", "x-real-ip"]) {
-    const value = headers.get(name)?.trim();
-    if (!value) continue;
-    if (isIpLiteral(value)) return value;
-  }
-  return null;
-}
-
-function isIpLiteral(value: string): boolean {
-  if (/^(?:0|[1-9]\d{0,2})(?:\.(?:0|[1-9]\d{0,2})){3}$/.test(value)) {
-    return value.split(".").every((part) => Number(part) <= 255);
-  }
-  if (!value.includes(":") || !/^[\da-f:.]+$/i.test(value)) return false;
-  try {
-    // WHATWG URL validates compressed IPv6 and embedded IPv4 without Node APIs.
-    return new URL(`http://[${value}]/`).hostname.startsWith("[");
-  } catch {
-    return false;
-  }
-}
 
 /** HMAC-SHA-256 of value under secret, as lowercase hex. */
 export async function hmacHex(secret: string, value: string): Promise<string> {
@@ -52,15 +37,18 @@ export async function hmacHex(secret: string, value: string): Promise<string> {
   ).join("");
 }
 
-/** Keyed hash of the trusted client IP, or "unknown" when there is none. */
+/**
+ * Keyed hash of the caller's address as a limit counts it (the IPv4 address,
+ * or the /64 of an IPv6 one), or "unknown" when there is none.
+ */
 export async function clientKeyFor(
   headers: Headers,
   secret: string | undefined,
 ): Promise<string> {
-  const ip = clientIp(headers);
-  if (!ip) return UNKNOWN_CLIENT_KEY;
+  const address = clientRateAddress(headers);
+  if (!address) return UNKNOWN_CLIENT_KEY;
   if (!secret) throw new Error("rate limit secret is not set");
-  return hmacHex(secret, ip);
+  return hmacHex(secret, address);
 }
 
 /** Seconds until the current epoch-aligned window ends (always 1 or more). */

@@ -25,7 +25,7 @@ const FILES = [
   ...["runLog", "securityScans", "socIncidents", "socWatch"].map(
     (name) => `src/api/supabase/${name}.api.ts`,
   ),
-  ...["affiliate", "categoryRules"].map(
+  ...["affiliate", "categoryRules", "complaints"].map(
     (name) => `src/api/supabase/${name}.api.ts`,
   ),
   ...[

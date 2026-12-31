@@ -66,6 +66,8 @@ describe("alert routing types", () => {
   it("labels sent types and leaves unknown ones as stored", () => {
     expect(alertTypeLabel("cron_failure")).toBe("Scheduled job failed");
     expect(alertTypeLabel("test_alert")).toBe("Test alert");
+    // admin-recovery records each token email beside the alerts.
+    expect(alertTypeLabel("admin_recovery")).toBe("Admin recovery token");
     expect(alertTypeLabel("something_old")).toBe("something_old");
   });
 

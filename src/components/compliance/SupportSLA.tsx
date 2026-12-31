@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Clock, Mail, ShieldCheck } from "lucide-react";
 
 type Props = {
-  variant?: "default" | "complaints" | "accessibility";
+  variant?: "default" | "accessibility";
   className?: string;
 };
 
@@ -12,11 +12,6 @@ const targets = {
     { label: "Acknowledgement", time: "Within 1 business day" },
     { label: "Substantive response", time: "Within 3 business days" },
     { label: "Complex matters resolved", time: "Within 10 business days" },
-  ],
-  complaints: [
-    { label: "Acknowledgement of complaint", time: "Within 1 business day" },
-    { label: "Initial assessment", time: "Within 5 business days" },
-    { label: "Full written outcome", time: "Within 20 business days" },
   ],
   accessibility: [
     { label: "Acknowledgement", time: "Within 1 business day" },

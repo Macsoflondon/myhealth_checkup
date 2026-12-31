@@ -1,12 +1,40 @@
+// Newsletter sign-up with a confirmation from the mailbox (double opt-in).
+//
+// Three requests, all POST with a JSON body:
+//   { email, consent: true }           a sign-up. The address is stored as
+//                                       pending and sent a confirmation link.
+//   { action: "confirm", token }       the link in that email. Only now is
+//                                       the address a subscriber.
+//   { action: "unsubscribe", token }   the unsubscribe link in every email.
+//
+// A sign-up does the same and answers the same whether the address is new,
+// pending, unsubscribed or already active, so nobody can use the form to
+// find out who is subscribed, and nobody but the mailbox owner can subscribe
+// an address or undo its opt-out. The rules themselves are in the database
+// (migration 20261231131000).
+//
+// The answer says "check your inbox" only when the email service accepted
+// the email. While the sending domain is not verified in Resend it is
+// refused, the form says so, and nobody is subscribed.
 import { clientIp as trustedClientIp } from "../_shared/client-ip.ts";
+import {
+  BRAND_SENDER_NAME,
+  sendEmail,
+  SUPPORT_ADDRESS,
+} from "../_shared/email.ts";
+import { isEmailAddress } from "../_shared/email-address.ts";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
 import {
+  hmacHex,
   ipRateKey,
   outboundEmailAllowed,
   rateLimitHit,
 } from "../_shared/rate-limit.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
-import { Resend } from "https://esm.sh/resend@2.0.0";
+import { invalidJsonResponse, readJsonBody } from "../_shared/request-body.ts";
+import {
+  createClient,
+  type SupabaseClient,
+} from "https://esm.sh/@supabase/supabase-js@2.39.3";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -15,164 +43,39 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const SITE_URL = "https://myhealthcheckup.co.uk";
+/** True for a NUL or any other control character. */
+const hasControlCharacter = (value: string): boolean => {
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code < 0x20 || code === 0x7f) return true;
+  }
+  return false;
+};
+const CONFIRM_TOKEN_RE = /^[0-9a-f]{64}$/;
+const UNSUBSCRIBE_TOKEN_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-interface SubscribeBody {
-  email?: string;
-  source?: string;
-  consent?: boolean;
-  hp?: string;
-}
-
-const RATE_LIMIT_MAX = 5; // max signups per IP
-const RATE_LIMIT_WINDOW_MIN = 60; // minutes
-// One shared budget for welcome emails, whoever asks: the address is caller-supplied.
+/** How long a confirmation link works. */
+const CONFIRM_DAYS = 7;
+const HOUR_SECONDS = 3600;
+const SIGN_UPS_PER_ADDRESS = 5; // sign-ups from one address in an hour
+const SIGN_UPS_PER_MAILBOX = 3; // sign-ups naming one mailbox in an hour, whoever asks
+const LINK_USES_PER_ADDRESS = 20; // confirm or unsubscribe presses from one address in an hour
+// One shared budget for confirmation emails, whoever asks: the address is caller-supplied.
 const EMAIL_HOURLY_CAP = 60;
 
-// Each call leaves one row in the call log (outcome, status, time taken:
-// no address, no words), so a form that fails shows in Crux Control.
-Deno.serve(
-  withInvocationLog(
-    "newsletter-subscribe",
-    async (req: Request): Promise<Response> => {
-      if (req.method === "OPTIONS") {
-        return new Response(null, { headers: corsHeaders });
-      }
+const CHECK_INBOX =
+  "Check your inbox. We have sent a link to confirm your subscription.";
+const EMAIL_NOT_SENT =
+  "We could not send the confirmation email. Please try again later.";
+const CANNOT_SEND_NOW =
+  "We cannot send confirmation emails at the moment. Please try again later.";
+const FAILED = "Subscription failed. Please try again.";
+const ENTERED_TODAY =
+  "This address has been entered several times today. Please check your inbox, or try again tomorrow.";
 
-      if (req.method !== "POST") {
-        return json({ error: "Method not allowed" }, 405);
-      }
-
-      try {
-        const body = (await req.json().catch(() => ({}))) as SubscribeBody;
-
-        // Honeypot — bots fill hidden fields. Pretend success and bail.
-        if (body.hp && body.hp.length > 0) {
-          return json({ ok: true, message: "Thanks — you're subscribed." });
-        }
-
-        // A number or null where text belongs used to throw and answer 500.
-        const email = (typeof body.email === "string" ? body.email : "")
-          .trim()
-          .toLowerCase();
-        const source = (
-          typeof body.source === "string" ? body.source : "footer"
-        ).slice(0, 64);
-        const consent = body.consent === true;
-
-        if (!email || email.length > 254 || !EMAIL_RE.test(email)) {
-          return json({ error: "Please enter a valid email address." }, 400);
-        }
-        if (!consent) {
-          return json({ error: "Consent is required to subscribe." }, 400);
-        }
-
-        const supabase = createClient(
-          Deno.env.get("SUPABASE_URL") ?? "",
-          Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
-        );
-
-        // Kept with the sign-up as evidence of consent. Null when the address
-        // is not known: the column is an inet and cannot hold a word, so a
-        // local or preview request used to answer 500 here.
-        const ip = trustedClientIp(req.headers);
-        const ua = req.headers.get("user-agent") ?? null;
-
-        // At most five an hour from one address. The key is a keyed hash of
-        // the address: until 30/12/2026 the address itself was written to
-        // api_rate_limits, against the rule in _shared/rate-limit.ts.
-        let allowed = true;
-        try {
-          allowed = await rateLimitHit(
-            supabase,
-            "newsletter-subscribe",
-            await ipRateKey(
-              req.headers,
-              Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"),
-            ),
-            RATE_LIMIT_MAX,
-            RATE_LIMIT_WINDOW_MIN * 60,
-          );
-        } catch {
-          console.error(
-            "newsletter-subscribe: the rate limit could not be read",
-          );
-        }
-        if (!allowed) {
-          return json(
-            { error: "Too many requests. Please try again later." },
-            429,
-          );
-        }
-
-        // Write only: the email's unique constraint handles duplicates without reading
-        // private subscriber records or changing an existing opt-out. Duplicate and
-        // new addresses receive the same response; duplicates get no welcome email.
-        const { error: insErr } = await supabase
-          .from("newsletter_subscribers")
-          .insert({
-            email,
-            source,
-            status: "active",
-            consent_ip: ip,
-            consent_user_agent: ua,
-          });
-        if (insErr?.code === "23505") {
-          return json({ ok: true, message: "Thanks — you're subscribed." });
-        }
-        if (insErr) throw insErr;
-
-        // Best-effort welcome email (non-blocking failure)
-        const resendKey = Deno.env.get("RESEND_API_KEY");
-        const emailAllowed =
-          Boolean(resendKey) &&
-          (await outboundEmailAllowed(
-            supabase,
-            "newsletter-subscribe",
-            EMAIL_HOURLY_CAP,
-          ));
-        if (resendKey && !emailAllowed) {
-          console.warn(
-            "newsletter-subscribe: hourly email cap reached, signup stored, welcome email skipped",
-          );
-        }
-        if (resendKey && emailAllowed) {
-          try {
-            const resend = new Resend(resendKey);
-            await resend.emails.send({
-              from: "YourHealth Checkup <support@myhealthcheckup.co.uk>",
-              reply_to: "support@myhealthcheckup.co.uk",
-              to: [email],
-              subject: "Welcome to YourHealth Checkup",
-              html: `
-            <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:600px;margin:0 auto;">
-              <div style="background:#081129;padding:32px 24px;text-align:center;border-radius:8px 8px 0 0;">
-                <h1 style="color:#ffffff;margin:0;font-size:24px;">You're subscribed</h1>
-              </div>
-              <div style="background:#ffffff;padding:32px 24px;border-radius:0 0 8px 8px;">
-                <p style="color:#333;font-size:16px;line-height:1.6;margin:0 0 16px;">
-                  Thanks for joining YourHealth Checkup. You'll receive independent updates on private health testing, new providers, and price changes — no spam.
-                </p>
-                <p style="color:#666;font-size:13px;line-height:1.6;margin:24px 0 0;">
-                  You can unsubscribe at any time by replying to any of our emails.
-                </p>
-              </div>
-            </div>
-          `,
-            });
-          } catch (mailErr) {
-            console.warn("Welcome email failed:", mailErr);
-          }
-        }
-
-        return json({ ok: true, message: "Thanks — you're subscribed." });
-      } catch (err) {
-        console.error("newsletter-subscribe error:", err);
-        return json({ error: "Subscription failed. Please try again." }, 500);
-      }
-    },
-  ),
-);
+type Supabase = SupabaseClient;
 
 function json(payload: unknown, status = 200): Response {
   return new Response(JSON.stringify(payload), {
@@ -180,3 +83,298 @@ function json(payload: unknown, status = 200): Response {
     headers: { "Content-Type": "application/json", ...corsHeaders },
   });
 }
+
+const sha256Hex = async (value: string): Promise<string> =>
+  Array.from(
+    new Uint8Array(
+      await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)),
+    ),
+    (b) => b.toString(16).padStart(2, "0"),
+  ).join("");
+
+const newToken = (): string =>
+  Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) =>
+    b.toString(16).padStart(2, "0"),
+  ).join("");
+
+/**
+ * Counts one hit. False when the limit is passed. A counter that cannot be
+ * read lets the request through: the shared email budget still holds, and it
+ * fails closed.
+ */
+async function within(
+  supabase: Supabase,
+  endpoint: string,
+  key: string,
+  limit: number,
+): Promise<boolean> {
+  try {
+    return await rateLimitHit(supabase, endpoint, key, limit, HOUR_SECONDS);
+  } catch {
+    console.error("newsletter-subscribe: a rate limit could not be read");
+    return true;
+  }
+}
+
+/** The confirmation email. The same words whatever the address's status. */
+function confirmationEmail(token: string, unsubscribeToken: string) {
+  // The tokens ride in the part of the address after "#", which a browser
+  // never sends to a server: they reach no access log, cache or referrer.
+  const confirm = `${SITE_URL}/newsletter/confirm#token=${token}`;
+  const unsubscribe = `${SITE_URL}/newsletter/unsubscribe#token=${unsubscribeToken}`;
+  return {
+    subject: "Confirm your subscription to YourHealth Checkup",
+    text: [
+      "Hello,",
+      "We had a request to send this address emails from YourHealth Checkup about new tests and providers. Follow this link to confirm:",
+      confirm,
+      `The link works once, for ${CONFIRM_DAYS} days.`,
+      "If you did not ask for this, you need do nothing. To stop all emails from us, follow this link:",
+      unsubscribe,
+      "YOURHEALTH CHECKUP LTD (Company No. 16589056)",
+    ].join("\n\n"),
+    html: `
+<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:600px;margin:0 auto;color:#333;font-size:16px;line-height:1.6;">
+  <div style="background:#081129;padding:32px 24px;text-align:center;border-radius:8px 8px 0 0;">
+    <h1 style="color:#ffffff;margin:0;font-size:24px;">Confirm your subscription</h1>
+  </div>
+  <div style="background:#ffffff;padding:32px 24px;border-radius:0 0 8px 8px;">
+    <p style="margin:0 0 16px;">We had a request to send this address emails from YourHealth Checkup about new tests and providers.</p>
+    <p style="margin:0 0 24px;"><a href="${confirm}" style="display:inline-block;background:#22c0d4;color:#081129;font-weight:700;text-decoration:none;padding:12px 20px;border-radius:8px;">Confirm subscription</a></p>
+    <p style="margin:0 0 16px;">The link works once, for ${CONFIRM_DAYS} days.</p>
+    <p style="margin:0;color:#666;font-size:13px;">If you did not ask for this, you need do nothing. To stop all emails from us, <a href="${unsubscribe}" style="color:#666;">unsubscribe here</a>.</p>
+    <p style="margin:24px 0 0;color:#666;font-size:13px;">YOURHEALTH CHECKUP LTD (Company No. 16589056)</p>
+  </div>
+</div>`,
+  };
+}
+
+async function signUp(
+  req: Request,
+  supabase: Supabase,
+  serviceKey: string,
+  body: Record<string, unknown>,
+): Promise<Response> {
+  // Honeypot: a field no person sees. Nothing is stored or sent, and the
+  // answer says so.
+  if (typeof body.hp === "string" && body.hp.length > 0)
+    return json(
+      {
+        error:
+          "We could not accept this form. Please email support@myhealthcheckup.co.uk.",
+      },
+      400,
+    );
+
+  const email = (typeof body.email === "string" ? body.email : "")
+    .trim()
+    .toLowerCase();
+  // Where the form sits. A value the database could not store is not kept.
+  const source =
+    typeof body.source === "string" && !hasControlCharacter(body.source)
+      ? body.source.slice(0, 64).toWellFormed()
+      : "footer";
+  if (!isEmailAddress(email))
+    return json({ error: "Please enter a valid email address." }, 400);
+  if (body.consent !== true)
+    return json({ error: "Consent is required to subscribe." }, 400);
+
+  // Five sign-ups an hour from one address, and three an hour naming one
+  // mailbox whoever asks, so the form cannot be used to fill someone's
+  // inbox. Both keys are keyed hashes: no address of either kind is stored.
+  // Neither depends on the mailbox's status. The database adds five a day
+  // for one mailbox.
+  if (
+    !(await within(
+      supabase,
+      "newsletter-subscribe",
+      await ipRateKey(req.headers, serviceKey),
+      SIGN_UPS_PER_ADDRESS,
+    ))
+  )
+    return json({ error: "Too many requests. Please try again later." }, 429);
+  if (
+    !(await within(
+      supabase,
+      "newsletter-subscribe-recipient",
+      await hmacHex(serviceKey, `newsletter:${email}`),
+      SIGN_UPS_PER_MAILBOX,
+    ))
+  )
+    return json(
+      {
+        error:
+          "This address has been entered several times in the last hour. Please check your inbox, or try again later.",
+      },
+      429,
+    );
+
+  // No email can go: say so before anything is stored.
+  const resendKey = Deno.env.get("RESEND_API_KEY");
+  if (!resendKey) {
+    console.error("newsletter-subscribe: RESEND_API_KEY is not set");
+    return json({ error: CANNOT_SEND_NOW }, 503);
+  }
+  if (
+    !(await outboundEmailAllowed(
+      supabase,
+      "newsletter-subscribe",
+      EMAIL_HOURLY_CAP,
+    ))
+  ) {
+    console.warn("newsletter-subscribe: hourly email cap reached");
+    return json({ error: CANNOT_SEND_NOW }, 503);
+  }
+
+  // The token exists only in the email. The database holds its hash.
+  const token = newToken();
+  const { data: unsubscribeToken, error } = await supabase.rpc(
+    "newsletter_request_confirmation",
+    {
+      p_email: email,
+      p_source: source,
+      p_token_hash: await sha256Hex(token),
+      p_expires_at: new Date(
+        Date.now() + CONFIRM_DAYS * 24 * HOUR_SECONDS * 1000,
+      ).toISOString(),
+    },
+  );
+  if (
+    error ||
+    (unsubscribeToken !== null && typeof unsubscribeToken !== "string")
+  ) {
+    console.error("newsletter-subscribe: the sign-up could not be stored");
+    return json({ error: FAILED }, 500);
+  }
+  // The database refuses the sixth sign-up naming one mailbox in 24 hours,
+  // whatever its status, and changes nothing. No email goes.
+  if (unsubscribeToken === null) return json({ error: ENTERED_TODAY }, 429);
+
+  const result = await sendEmail(
+    {
+      to: [email],
+      replyTo: SUPPORT_ADDRESS,
+      ...confirmationEmail(token, unsubscribeToken),
+    },
+    { apiKey: resendKey, from: SUPPORT_ADDRESS, fromName: BRAND_SENDER_NAME },
+  );
+  if (result.outcome !== "sent") {
+    // The address stays as it was: pending, or whatever it already held.
+    console.error(
+      `newsletter-subscribe: the confirmation email was not sent (${result.outcome}, HTTP ${result.status ?? "none"})`,
+    );
+    return json({ error: EMAIL_NOT_SENT }, 502);
+  }
+  return json({ ok: true, message: CHECK_INBOX });
+}
+
+async function useLink(
+  req: Request,
+  supabase: Supabase,
+  serviceKey: string,
+  action: "confirm" | "unsubscribe",
+  body: Record<string, unknown>,
+): Promise<Response> {
+  const token = typeof body.token === "string" ? body.token.trim() : "";
+  const shape = action === "confirm" ? CONFIRM_TOKEN_RE : UNSUBSCRIBE_TOKEN_RE;
+  if (!shape.test(token))
+    return json(
+      { error: "This link is not complete. Open the link in our email again." },
+      400,
+    );
+  if (
+    !(await within(
+      supabase,
+      `newsletter-${action}`,
+      await ipRateKey(req.headers, serviceKey),
+      LINK_USES_PER_ADDRESS,
+    ))
+  )
+    return json({ error: "Too many requests. Please try again later." }, 429);
+
+  if (action === "confirm") {
+    const { data, error } = await supabase.rpc("newsletter_confirm", {
+      p_token_hash: await sha256Hex(token),
+      // Kept with the subscription as the record of where consent came from.
+      p_consent_ip: trustedClientIp(req.headers),
+      p_consent_user_agent: req.headers.get("user-agent"),
+    });
+    if (error) {
+      console.error("newsletter-subscribe: the confirmation failed");
+      return json({ error: FAILED }, 500);
+    }
+    if (data !== true)
+      return json(
+        {
+          error:
+            "This link has expired or has already been used. Only the newest link works.",
+        },
+        410,
+      );
+    return json({ ok: true, message: "You are subscribed." });
+  }
+
+  const { data, error } = await supabase.rpc("newsletter_unsubscribe", {
+    p_token: token,
+  });
+  if (error) {
+    console.error("newsletter-subscribe: the unsubscribe request failed");
+    return json(
+      {
+        error:
+          "We could not unsubscribe you. Please try again or email support@myhealthcheckup.co.uk.",
+      },
+      500,
+    );
+  }
+  if (data !== true)
+    return json(
+      {
+        error:
+          "We could not find this subscription. Please email support@myhealthcheckup.co.uk and we will remove you.",
+      },
+      404,
+    );
+  return json({ ok: true, message: "You are unsubscribed." });
+}
+
+// Each call leaves one row in the call log (outcome, status, time taken:
+// no address, no words), so a form that fails shows in Crux Control.
+Deno.serve(
+  withInvocationLog(
+    "newsletter-subscribe",
+    async (req: Request): Promise<Response> => {
+      if (req.method === "OPTIONS")
+        return new Response(null, { headers: corsHeaders });
+      if (req.method !== "POST")
+        return json({ error: "Method not allowed" }, 405);
+
+      const parsed = await readJsonBody(req);
+      if (!parsed.ok) return invalidJsonResponse(corsHeaders);
+      const body =
+        parsed.value !== null && typeof parsed.value === "object"
+          ? (parsed.value as Record<string, unknown>)
+          : {};
+
+      try {
+        const supabaseUrl = Deno.env.get("SUPABASE_URL");
+        const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+        if (!supabaseUrl || !serviceKey) {
+          console.error("newsletter-subscribe: the database is not set up");
+          return json({ error: FAILED }, 503);
+        }
+        const supabase = createClient(supabaseUrl, serviceKey);
+        const action = body.action;
+        if (action === "confirm" || action === "unsubscribe")
+          return await useLink(req, supabase, serviceKey, action, body);
+        if (action !== undefined && action !== "subscribe")
+          return json({ error: "Unknown action." }, 400);
+        return await signUp(req, supabase, serviceKey, body);
+      } catch {
+        // What failed may carry the address: it is not logged.
+        console.error("newsletter-subscribe: the request failed");
+        return json({ error: FAILED }, 500);
+      }
+    },
+  ),
+);
