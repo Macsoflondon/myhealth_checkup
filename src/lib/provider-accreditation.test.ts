@@ -222,6 +222,14 @@ describe("the detail lines", () => {
     expect(cqc.links).toEqual([]);
   });
 
+  it("give one link when the record holds the same address twice", () => {
+    const address = "https://www.cqc.org.uk/provider/1-1";
+    const [detail] = accreditationDetails(
+      shown({ register_url: address, evidence_url: address }),
+    );
+    expect(detail.links.map((link) => link.href)).toEqual([address]);
+  });
+
   it("never say that something could not be confirmed", () => {
     const everyWord = JSON.stringify([
       accreditationDetails(

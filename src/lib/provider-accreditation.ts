@@ -201,7 +201,10 @@ const links = (
   registerText: string,
 ): AccreditationDetail["links"] => [
   ...(row.registerUrl ? [{ text: registerText, href: row.registerUrl }] : []),
-  ...(row.evidenceUrl ? [{ text: "Source", href: row.evidenceUrl }] : []),
+  // One address gives one link, even when the record holds it twice.
+  ...(row.evidenceUrl && row.evidenceUrl !== row.registerUrl
+    ? [{ text: "Source", href: row.evidenceUrl }]
+    : []),
 ];
 
 const closingFacts = (
