@@ -77,8 +77,7 @@ export function useLocation() {
   return useMemo(
     () => ({
       pathname: loc.pathname,
-      // searchStr already starts with "?".
-      search: loc.searchStr ?? "",
+      search: loc.searchStr ? `?${loc.searchStr}` : "",
       hash: loc.hash ?? "",
       state: (loc.state ?? null) as unknown,
       key: loc.pathname + (loc.searchStr ?? ""),
@@ -100,24 +99,6 @@ export function useParams<
 
 // ---------- useSearchParams (@/lib/router-compat compat) ----------
 
-/**
- * The address's parameters as plain text. The router writes a text that reads
- * as JSON in quotes (a search for "25" becomes q=%2225%22), so the values are
- * taken from what it parsed, not from the address.
- */
-function toSearchParams(search: unknown): URLSearchParams {
-  const params = new URLSearchParams();
-  if (search && typeof search === "object")
-    for (const [name, value] of Object.entries(search))
-      for (const one of Array.isArray(value) ? value : [value])
-        if (one !== undefined)
-          params.append(
-            name,
-            one && typeof one === "object" ? JSON.stringify(one) : String(one),
-          );
-  return params;
-}
-
 export function useSearchParams(): [
   URLSearchParams,
   (
@@ -131,7 +112,10 @@ export function useSearchParams(): [
   const loc = tsLocation();
   const nav = tsNavigate();
   const router = useRouter();
-  const params = useMemo(() => toSearchParams(loc.search), [loc.search]);
+  const params = useMemo(
+    () => new URLSearchParams(loc.searchStr ?? ""),
+    [loc.searchStr],
+  );
   const setParams = useCallback(
     (
       init:
@@ -144,7 +128,7 @@ export function useSearchParams(): [
       // snapshot — react-router passes call-time params, and chained updates
       // within one tick must see each other's writes.
       const live = router.state.location;
-      const current = toSearchParams(live.search);
+      const current = new URLSearchParams(live.searchStr ?? "");
       const next =
         typeof init === "function"
           ? init(current)

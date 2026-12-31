@@ -1,5 +1,6 @@
 import { countLabel } from "@/lib/count-label";
 import { inSentence, namesHeading } from "@/lib/measured-label";
+import { panelWording } from "@/lib/resolve-test-fields";
 import { useId, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -59,12 +60,19 @@ export function BiomarkerChipList({
     );
   }
 
-  const headingLabel = namesHeading({
-    noun,
-    named: biomarkers.length,
-    stated: publishedCount,
-    countLabel: words,
+  // A list that names a panel is not a number of biomarkers.
+  const panel = panelWording({
+    biomarker_count: publishedCount,
+    biomarkers_list: biomarkers,
   });
+  const headingLabel = panel
+    ? `${title}: ${panel}`
+    : namesHeading({
+        noun,
+        named: biomarkers.length,
+        stated: publishedCount,
+        countLabel: words,
+      });
 
   const visible = expanded ? biomarkers : biomarkers.slice(0, DEFAULT_VISIBLE);
   const hiddenCount = biomarkers.length - DEFAULT_VISIBLE;

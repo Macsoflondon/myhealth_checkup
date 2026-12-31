@@ -172,13 +172,18 @@ export function comparisonAwards(
       (test) => test.turnaroundDays,
       (a, b) => a < b,
     ),
-    mostComprehensive: winner(
-      (test) =>
-        test.biomarkerCount != null && test.biomarkerCount > 0
-          ? test.biomarkerCount
-          : null,
-      (a, b) => a > b,
-    ),
+    // A test whose count needs words of its own ("Up to 150 biomarkers", "18
+    // cancer types", a list that names a panel) cannot be ranked by its bare
+    // number, and no other test can be called wider than it.
+    mostComprehensive: tests.some((test) => test.countLabel)
+      ? null
+      : winner(
+          (test) =>
+            test.biomarkerCount != null && test.biomarkerCount > 0
+              ? test.biomarkerCount
+              : null,
+          (a, b) => a > b,
+        ),
   };
 }
 
