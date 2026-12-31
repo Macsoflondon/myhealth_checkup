@@ -93,10 +93,6 @@ it("no site or Edge function reads X-Forwarded-For outside the approved helpers 
 const keepsTheAddressAsARecord = new Map([
   ["supabase/functions/_shared/client-ip.ts", "the helper itself"],
   [
-    "supabase/functions/admin-recovery/index.ts",
-    "admin_recovery_tokens.redeemed_ip",
-  ],
-  [
     "supabase/functions/newsletter-subscribe/index.ts",
     "newsletter_subscribers.consent_ip",
   ],

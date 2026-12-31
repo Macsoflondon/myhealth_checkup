@@ -45,3 +45,13 @@ done
 PGOPTIONS="-c client_min_messages=notice" \
   psql -d "${DB}" -q -v ON_ERROR_STOP=1 -f "${HERE}/newsletter-retention.test.sql" 2>&1 \
   | grep -E "ok:|FAIL|ERROR|ALL PASSED"
+
+# Admin recovery tokens, on the same database with the same daily job. The table is
+# made by its own migration.
+run supabase/migrations/20260730005239_c6e093f3-636c-467f-ad3f-c93d62b3bcec.sql
+for pass in 1 2; do
+  run supabase/migrations/20270101191000_recovery_tokens_retention.sql
+done
+PGOPTIONS="-c client_min_messages=notice" \
+  psql -d "${DB}" -q -v ON_ERROR_STOP=1 -f "${HERE}/recovery-tokens-retention.test.sql" 2>&1 \
+  | grep -E "ok:|FAIL|ERROR|ALL PASSED"
