@@ -15,6 +15,8 @@ export const MAX_POPULAR_PER_PROVIDER = 5;
 
 export interface PopularSource {
   providerId: string;
+  /** What a person calls it: the run's failure is emailed to the owner. */
+  name: string;
   /** The page that carries the provider's own list. Allowed by its robots.txt. */
   url: string;
   /** Shopify shops refuse server addresses, so those pages go through Firecrawl. */
@@ -116,6 +118,7 @@ export function lolaBadgedProducts(html: string): PopularReading {
 export const POPULAR_SOURCES: readonly PopularSource[] = [
   {
     providerId: "medichecks",
+    name: "Medichecks",
     url: "https://www.medichecks.com/collections/best-sellers",
     via: "firecrawl",
     read: (html) =>
@@ -125,6 +128,7 @@ export const POPULAR_SOURCES: readonly PopularSource[] = [
     // The sorted "all products" listing is closed to robots, so this reads the
     // "Our Best Selling Tests" section Goodbody puts on its homepage.
     providerId: "goodbody-clinic",
+    name: "Goodbody Clinic",
     url: "https://goodbodyclinic.com/",
     via: "firecrawl",
     read: (html) =>
@@ -135,6 +139,7 @@ export const POPULAR_SOURCES: readonly PopularSource[] = [
   },
   {
     providerId: "lola-health",
+    name: "Lola Health",
     url: "https://lolahealth.com/blood-tests",
     via: "direct",
     read: lolaBadgedProducts,

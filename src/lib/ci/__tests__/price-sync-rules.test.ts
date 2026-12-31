@@ -134,6 +134,7 @@ describe("a sentence for the owner holds no status code and no provider id", () 
     ...[...SYNCS, ...OTHERS].map((name) => `${name}/index.ts`),
     "scraper-health-check/index.ts",
     "scraper-health-check/rules.ts",
+    "scrape-popular-tests/index.ts",
     "_shared/provider-upsert.ts",
     ...[
       "listing-image",
@@ -146,8 +147,10 @@ describe("a sentence for the owner holds no status code and no provider id", () 
   ];
   it.each(FILES)("%s", (file) => {
     const code = read(file).replace(LOGGED, "");
-    expect(code).not.toMatch(/`[^`]*HTTP \$\{/);
-    expect(code).not.toMatch(/`\$\{(?:providerId|provider_id)\}[: ]/);
+    expect(code).not.toMatch(/`[^`]*(?:HTTP|answered) \$\{/);
+    expect(code).not.toMatch(
+      /`\$\{(?:\w+\.)?(?:provider|providerId|provider_id)\}[: ]/,
+    );
   });
 });
 

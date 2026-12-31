@@ -213,10 +213,10 @@ Deno.test(
     });
     assertEquals(status, 502);
     assertEquals(body.success, false);
-    assert(
-      ["medichecks", "goodbody-clinic"].every((provider) =>
-        body.error?.includes(provider),
-      ),
+    // The health check emails this sentence: names, and no id or status code.
+    assertEquals(
+      body.error,
+      "Not refreshed: Medichecks (Firecrawl, the service that opens the page, refused the request), Goodbody Clinic (best-seller section not found).",
     );
     assertEquals(
       writes.some(
@@ -225,6 +225,21 @@ Deno.test(
           /id=eq\.(m|g)\d/.test(w.query),
       ),
       false,
+    );
+  },
+);
+
+Deno.test(
+  "a page that refuses us is told without its status code",
+  async () => {
+    const { body } = await run({
+      medichecks: html(MEDICHECKS),
+      goodbody: html(GOODBODY),
+      lola: new Response("", { status: 403 }),
+    });
+    assertEquals(
+      body.error,
+      "Not refreshed: Lola Health (the provider refused to show us the page).",
     );
   },
 );
@@ -277,7 +292,7 @@ Deno.test(
       ),
     });
     assertEquals(status, 502);
-    assert(body.error?.includes("lola-health (its page could not be read)"));
+    assert(body.error?.includes("Lola Health (its page could not be read)"));
     assertEquals(JSON.stringify(body).includes("10.0.0.1"), false);
   },
 );
