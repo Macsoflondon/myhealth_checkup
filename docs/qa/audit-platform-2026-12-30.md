@@ -462,7 +462,7 @@ Statements that depend on the answer and were not changed: the home page sentenc
 - Several security settings that are the owner's to choose: listed in the owner's copy.
 - This GitHub repository is public. It holds every migration, the security documents and this ledger. Decide whether it should be private.
 - Whether clicks over the per-address limit are recorded under a label (cc-growth-1).
-- Remove the three AI functions nothing calls, and set limits on `blood-test-analysis` before accounts open.
+- Remove the three AI functions nothing calls, and set limits on `blood-test-analysis` before accounts open. _Update 31/12/2026: the three (`quiz-recommendations`, `test-recommendations`, `sports-test-recommendations`) and `audit-scrape-completeness` (CAT-21) are retired with the owner's yes and answer 410. The `blood-test-analysis` limits stay open._
 - The stored total against the shown total (edge-sync-4); whether a provider with a failed batch may have tests hidden (edge-sync-5).
 - The footer's "Sign in" link, which leads every visitor to the admin sign-in page (pub-components-18); the "Featured Partner of the Month" label and partner tagline (pub-components-11).
 - Whether retest reminders are planned (TOOLING-23): the unapplied draft is marked unsafe to apply as written.
@@ -478,6 +478,7 @@ Statements that depend on the answer and were not changed: the home page sentenc
 
 ## Found by the lead and left open
 
+- _Update 31/12/2026: the seven specs in `e2e/` were deleted with the owner's yes; the workflow still runs two of the eight in `tests/e2e`. `deploy.yml` (TOOLING-3), `vercel.json` and `public/_headers` (TOOLING-8, dead file only; the missing headers stay open) and the Cloudflare Pages prerender files were removed the same day._
 - **Browser tests that never run.** `.github/workflows/e2e.yml` runs two of the eight specs in `tests/e2e`. The seven specs in `e2e/` (710 lines) sit outside the folder `playwright.config.ts` reads, and no script or workflow names them, so nothing can run them. Fix: run the whole of `tests/e2e` in the workflow, and move the seven into it or delete them. Not done here: without a browser, a spec that fails cannot be told from a spec that is out of date.
 - **Seven patterns accept only `</script>` as a script end tag** where they read a provider's page for its data block (`_shared/scrape/lml-product.ts`, `randox-product-state.ts`, `lola-page-sync.ts` twice, `_shared/blog/edge-articles.ts`, and the EDGE pair `_shared/scrape/edge-source.ts` and `src/lib/edge-source.ts`). They read data and guard nothing, so code scanning's concern does not apply; a page that wrote `</script >` would read as having no data block. Left as they are: no run has shown a fault, and the EDGE pair belongs to a function that is deployed from outside the repository.
 

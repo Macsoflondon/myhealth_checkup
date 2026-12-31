@@ -47,6 +47,36 @@ describe("stale-asset-guard", () => {
     teardown();
   });
 
+  it("never reloads twice for the same missing asset, even after the budget is released", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ status: 404 }));
+    const teardown = installStaleAssetGuard();
+
+    const img = document.createElement("img");
+    img.src = "http://localhost/assets/gone-for-good.webp?v=1";
+    document.body.appendChild(img);
+    img.dispatchEvent(new Event("error"));
+    await flush();
+    expect(replace).toHaveBeenCalledTimes(1);
+
+    // The reloaded page rendered, so the budget is released, as the guard
+    // does five seconds into a load that needed no recovery.
+    clearStaleAssetRetries();
+    img.src = "http://localhost/assets/gone-for-good.webp?v=2";
+    img.dispatchEvent(new Event("error"));
+    await flush();
+    expect(replace).toHaveBeenCalledTimes(1);
+
+    // A different missing asset, such as a chunk from a new deploy, still
+    // gets its one reload.
+    const other = document.createElement("img");
+    other.src = "http://localhost/assets/chunk-c3d4.js";
+    document.body.appendChild(other);
+    other.dispatchEvent(new Event("error"));
+    await flush();
+    expect(replace).toHaveBeenCalledTimes(2);
+    teardown();
+  });
+
   it("ignores assets that still resolve", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ status: 200 }));
     const teardown = installStaleAssetGuard();

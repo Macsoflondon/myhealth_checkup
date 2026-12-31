@@ -1,13 +1,17 @@
 /**
  * SEO regression check.
  *
- * Verifies, for every public route in the sitemap:
- *   1. The route also appears in scripts/prerender-routes.mjs (so bots get an SSR snapshot)
- *      — dynamic routes excluded.
- *   2. Either index.html (sitewide) or the route's React page sets:
- *        canonical, og:title, og:description, og:url
- *      and at least one <script type="application/ld+json">.
- *   3. No `www.myhealthcheckup.co.uk` URLs leak into canonical / og:url / sitemap / JSON-LD.
+ * Checks:
+ *   1. No `www.myhealthcheckup.co.uk` address in the sitemap or the root
+ *      route (failure), or anywhere else under src/ (warning).
+ *   2. The root route sets og:type, og:site_name and the Organization
+ *      JSON-LD, and leaves og:image and twitter:image to the leaf routes.
+ *   3. The provider and test detail routes build their head through the
+ *      shared helpers.
+ *   4. The sitemap lists provider and test detail pages, with no duplicate.
+ *
+ * Every page is rendered on the server for every visitor, so there is no
+ * separate list of prerendered routes to compare the sitemap with.
  *
  * Run:  bunx tsx scripts/seo-regression.mjs   (or)   node scripts/seo-regression.mjs
  */
@@ -33,16 +37,7 @@ if (WWW_HOST_RE.test(sitemap)) {
   fail.push("sitemap.xml still contains www. URLs");
 }
 
-// ---- 2. Read prerender route list -----------------------------------------
-const prerenderSrc = readFileSync(
-  resolve(ROOT, "scripts/prerender-routes.mjs"),
-  "utf8",
-);
-const prerenderPaths = [...prerenderSrc.matchAll(/"(\/[^"]*)"/g)].map(
-  (m) => m[1],
-);
-
-// ---- 3. Walk src/ for Helmet usage ---------------------------------------
+// ---- 2. Walk src/ for the old www host -------------------------------------
 function walk(dir) {
   const out = [];
   for (const name of readdirSync(dir)) {
@@ -72,25 +67,7 @@ for (const f of allSrc) {
   }
 }
 
-// ---- 4. Sitemap ↔ prerender coverage --------------------------------------
-// Dynamic detail routes are server-rendered on demand, not prerendered.
-const DYNAMIC_PREFIXES = ["/provider/"];
-const dynamicSegment = (p) =>
-  /:[A-Za-z]/.test(p) ||
-  DYNAMIC_PREFIXES.some((prefix) => p.startsWith(prefix));
-const missingPrerender = sitemapPaths
-  .filter((p) => !dynamicSegment(p))
-  .filter((p) => !prerenderPaths.includes(p));
-
-// SSR renders every route on demand, so a missing prerender entry is only a
-// warm-cache gap, not a crawlability failure.
-for (const p of missingPrerender) {
-  warn.push(
-    `sitemap has ${p} but it's not in scripts/prerender-routes.mjs (SSR still serves it)`,
-  );
-}
-
-// ---- 5. Root route sanity -------------------------------------------------
+// ---- 3. Root route sanity -------------------------------------------------
 const rootRoute = readFileSync(resolve(ROOT, "src/routes/__root.tsx"), "utf8");
 for (const tag of ["og:type", "og:site_name"]) {
   if (!rootRoute.includes(`"${tag}"`)) fail.push(`__root.tsx missing ${tag}`);
@@ -103,7 +80,7 @@ if (!rootRoute.includes("application/ld+json"))
   fail.push("__root.tsx missing Organization JSON-LD");
 if (WWW_HOST_RE.test(rootRoute)) fail.push("__root.tsx still references www.");
 
-// ---- 5b. Dynamic detail routes must build metadata from the shared helpers --
+// ---- 4. Dynamic detail routes must build metadata from the shared helpers --
 const HELPER_ROUTES = [
   ["src/routes/provider.$providerId.index.tsx", "buildProviderHead"],
   ["src/routes/provider.$providerId.tests.$testId.tsx", "buildTestHead"],
@@ -117,7 +94,7 @@ for (const [file, helper] of HELPER_ROUTES) {
   }
 }
 
-// ---- 5c. Sitemap must cover provider and test detail routes ----------------
+// ---- 5. Sitemap must cover provider and test detail routes ----------------
 // The generator marks the sitemap when the database was unreachable at build
 // time. That is an environment problem, not a regression — warn, never block
 // the build, or an offline/keyless CI run cannot ship at all.
@@ -140,7 +117,6 @@ console.log(
 
 // ---- 6. Report -------------------------------------------------------------
 console.log(`Sitemap routes: ${sitemapPaths.length}`);
-console.log(`Prerender routes: ${prerenderPaths.length}`);
 console.log(`Source files scanned: ${allSrc.length}`);
 console.log();
 

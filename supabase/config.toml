@@ -20,15 +20,11 @@ verify_jwt = false
 verify_jwt = false
 
 
-# Test Recommendations API
-# Public access - Uses Lovable AI to recommend best tests from comparison
-# Security: Input validation, rate limiting via AI gateway
+# Test Recommendations API - retired 2026-12-31, answers HTTP 410
 [functions.test-recommendations]
 verify_jwt = false
 
-# Sports Test Recommendations API
-# Requires authentication - Uses Lovable AI for sport-specific test recommendations
-# Security: JWT verification in code, input validation, rate limiting via AI gateway
+# Sports Test Recommendations API - retired 2026-12-31, answers HTTP 410
 [functions.sports-test-recommendations]
 verify_jwt = false
 
@@ -96,8 +92,7 @@ verify_jwt = false
 [functions.blood-test-analysis]
 verify_jwt = false
 
-# Quiz Recommendations - AI-powered test recommendations based on health quiz
-# Public access - No authentication required (quiz is anonymous)
+# Quiz Recommendations - retired 2026-12-31, answers HTTP 410
 [functions.quiz-recommendations]
 verify_jwt = false
 

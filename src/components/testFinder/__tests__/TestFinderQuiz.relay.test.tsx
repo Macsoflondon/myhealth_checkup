@@ -5,8 +5,8 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { TestFinderQuiz } from "../TestFinderQuiz";
 import { TestProviders } from "@/test/test-providers";
 
-// Mock framer-motion to avoid animation issues in tests
-vi.mock("framer-motion", () => ({
+// Mock motion to avoid animation issues in tests
+vi.mock("motion/react", () => ({
   motion: {
     div: ({ children, ...props }: MotionProps) => (
       <div {...filterDomProps(props)}>{children}</div>
