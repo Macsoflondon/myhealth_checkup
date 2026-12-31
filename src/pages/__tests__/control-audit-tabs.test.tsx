@@ -610,6 +610,6 @@ describe("Affiliate imports", () => {
         name: "Import rows",
       }),
     );
-    expect(await screen.findByText(/Imported 1 rows/)).toBeInTheDocument();
+    expect(await screen.findByText(/Imported 1 row:/)).toBeInTheDocument();
   });
 });
