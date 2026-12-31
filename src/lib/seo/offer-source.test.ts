@@ -31,6 +31,16 @@ describe("provider offer evidence", () => {
     },
   );
 
+  it("marks the offer sold out only when the listing says so", () => {
+    const offer = (soldOut?: boolean) =>
+      buildTestSchema({ ...input, priceGbp: 39, soldOut })[1]?.offers;
+    expect(offer(true)).toMatchObject({
+      availability: "https://schema.org/SoldOut",
+    });
+    expect(offer(false)).not.toHaveProperty("availability");
+    expect(offer()).not.toHaveProperty("availability");
+  });
+
   it("prevents source text breaking out of a JSON-LD script", () => {
     const serialised = serializeJsonLd({
       name: "</script><script>alert(1)</script>",

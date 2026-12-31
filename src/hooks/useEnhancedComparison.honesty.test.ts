@@ -87,25 +87,19 @@ describe("transformRawTestToEnhanced honesty", () => {
     expect(result.clinicVisitAvailable).toBeNull();
   });
 
-  it("derives accreditations from the row's real lab_* flags, never a hardcoded guess", () => {
-    const result = transformRawTestToEnhanced({
+  it("carries no accreditation of its own, whatever flags the row holds", () => {
+    // The old code returned ["UKAS", "CQC"] for every test. From 23/10/2026
+    // it read three flags stored on the row. Since 31/12/2026 the comparison
+    // table reads the accreditation record by provider, so nothing here may
+    // name a scheme.
+    const flagged = {
       ...baseRow,
-      lab_ukas_accredited: false,
-      lab_cqc_regulated: false,
+      lab_ukas_accredited: true,
+      lab_cqc_regulated: true,
       lab_iso15189: true,
-    });
-    // The old code returned ["UKAS", "CQC"] for every single test here,
-    // regardless of these flags.
-    expect(result.accreditations).toEqual(["ISO 15189"]);
-  });
-
-  it("returns an empty accreditations array, never a guessed badge, when a row has no real flags set", () => {
-    const result = transformRawTestToEnhanced({
-      ...baseRow,
-      lab_ukas_accredited: false,
-      lab_cqc_regulated: null,
-      lab_iso15189: null,
-    });
-    expect(result.accreditations).toEqual([]);
+    };
+    const result = transformRawTestToEnhanced(flagged);
+    expect(result).not.toHaveProperty("accreditations");
+    expect(JSON.stringify(result)).not.toMatch(/UKAS|CQC|ISO 15189/);
   });
 });

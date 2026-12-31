@@ -35,7 +35,7 @@ export const buildSubcategoryHead = ({
   const root = title.split("|")[0]?.trim() ?? title;
   return buildCollectionHead({
     title: `${subLabel} — ${root} | YourHealth Checkup`,
-    description: `Compare ${subLabel.toLowerCase()} from UKAS-accredited UK providers. ${description}`,
+    description: `Compare ${subLabel.toLowerCase()} from UK providers. ${description}`,
     path,
   });
 };

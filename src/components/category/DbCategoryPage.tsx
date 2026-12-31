@@ -43,7 +43,7 @@ export function DbCategoryPage({ canonicalCategory, ...rest }: Props) {
         return {
           ...rest,
           seoTitle: `${sub.label} — ${parentTitleRoot} | YourHealth Checkup`,
-          seoDescription: `Compare ${sub.label.toLowerCase()} from UKAS-accredited UK providers. ${rest.seoDescription}`,
+          seoDescription: `Compare ${sub.label.toLowerCase()} from UK providers. ${rest.seoDescription}`,
           canonicalUrl,
           headline: sub.label,
           breadcrumbs: [

@@ -31,12 +31,12 @@ const categoryContent: Record<string, CategoryContent> = {
     slug: "hormones",
     title: "Hormone blood tests UK | Compare prices | YourHealth Checkup",
     metaDescription:
-      "Compare hormone blood tests from UK private providers. Check testosterone, oestrogen, cortisol and more, analysed in UKAS-accredited labs.",
+      "Compare hormone blood tests from UK private providers. Check testosterone, oestrogen, cortisol and more.",
     heroTitle: "Hormone tests",
     heroSubtitle:
       "Understand your hormonal balance with comprehensive hormone testing from trusted UK providers",
     introduction:
-      "Hormones are chemical messengers that regulate virtually every function in your body, from metabolism and mood to sleep and reproduction. A hormone blood test can reveal imbalances that may be causing symptoms like fatigue, weight changes, mood swings, or fertility issues. Our platform compares hormone tests from UKAS-accredited UK laboratories, helping you find the right test at the best price.",
+      "Hormones are chemical messengers that regulate virtually every function in your body, from metabolism and mood to sleep and reproduction. A hormone blood test can reveal imbalances that may be causing symptoms like fatigue, weight changes, mood swings, or fertility issues. Our platform compares hormone tests from UK providers, helping you find the right test at the best price.",
     benefits: [
       {
         title: "Understand your balance",
@@ -114,7 +114,7 @@ const categoryContent: Record<string, CategoryContent> = {
     slug: "thyroid",
     title: "Thyroid function tests UK | Compare prices | YourHealth Checkup",
     metaDescription:
-      "Compare thyroid blood tests from trusted UK providers. Check TSH, T3, T4 & thyroid antibodies. Fast results from UKAS accredited labs. Find your perfect test today.",
+      "Compare thyroid blood tests from trusted UK providers. Check TSH, T3, T4 & thyroid antibodies. Find your perfect test today.",
     heroTitle: "Thyroid tests",
     heroSubtitle:
       "Comprehensive thyroid testing to check your metabolism, energy levels, and overall thyroid health",
@@ -203,7 +203,7 @@ const categoryContent: Record<string, CategoryContent> = {
     title:
       "General health blood tests UK | Full health checks | YourHealth Checkup",
     metaDescription:
-      "Compare comprehensive health check blood tests from UK's top private providers. Cholesterol, liver, kidney function and more from UKAS accredited labs.",
+      "Compare comprehensive health check blood tests from UK's top private providers. Cholesterol, liver, kidney function and more.",
     heroTitle: "General health tests",
     heroSubtitle:
       "Comprehensive health screening to understand your overall wellbeing and catch issues early",
@@ -263,7 +263,7 @@ const categoryContent: Record<string, CategoryContent> = {
       {
         question: "What do abnormal results mean?",
         answer:
-          "Abnormal results don't always indicate a problem - they may be normal for you. Results include reference ranges, and many tests offer GP review or advice on next steps. Always discuss concerning results with a healthcare professional.",
+          "Abnormal results don't always indicate a problem - they may be normal for you. Compare your result with the reference range on your report. Some tests include a clinical review, and a test's page says so where the provider states it. Always discuss concerning results with a healthcare professional.",
       },
     ],
     relatedCategories: ["heart-health", "diabetes", "vitamins", "liver-kidney"],
@@ -346,7 +346,7 @@ const categoryContent: Record<string, CategoryContent> = {
       {
         question: "Do the tests include a doctor's review?",
         answer:
-          "Many providers include GP review with women's health tests. Check the specific test details - some offer this as standard, others as an optional add-on.",
+          "That depends on the test. Some providers include a clinical review and some offer one for a fee. A test's page says so where the provider states it.",
       },
     ],
     relatedCategories: ["hormones", "fertility", "thyroid", "menopause"],
@@ -367,7 +367,7 @@ const categoryContent: Record<string, CategoryContent> = {
     title:
       "Men's health blood tests UK | testosterone and prostate tests | YourHealth Checkup",
     metaDescription:
-      "Compare men's health blood tests from UK providers: testosterone, PSA and heart health markers, analysed by UKAS-accredited labs.",
+      "Compare men's health blood tests from UK providers: testosterone, PSA and heart health markers.",
     heroTitle: "Men's health tests",
     heroSubtitle:
       "Comprehensive testing for men's unique health needs, from hormones to heart health",
@@ -540,12 +540,12 @@ const categoryContent: Record<string, CategoryContent> = {
     title:
       "Heart health blood tests UK | Cholesterol & cardiac tests | YourHealth Checkup",
     metaDescription:
-      "Compare heart health blood tests from trusted UK providers. Check cholesterol, triglycerides, inflammation markers & cardiac risk. Fast results from UKAS labs.",
+      "Compare heart health blood tests from trusted UK providers. Check cholesterol, triglycerides, inflammation markers & cardiac risk.",
     heroTitle: "Heart health tests",
     heroSubtitle:
       "Comprehensive cardiac screening to assess your cardiovascular risk and heart health",
     introduction:
-      "Heart disease remains the leading cause of death in the UK, yet it's largely preventable with early detection and lifestyle changes. Heart health blood tests measure key markers like cholesterol, triglycerides, and inflammation that indicate cardiovascular risk. Our platform compares cardiac tests from UKAS-accredited UK providers, helping you take proactive steps to protect your heart.",
+      "Heart disease remains the leading cause of death in the UK, yet it's largely preventable with early detection and lifestyle changes. Heart health blood tests measure key markers like cholesterol, triglycerides, and inflammation that indicate cardiovascular risk. Our platform compares cardiac tests from UK providers, helping you take proactive steps to protect your heart.",
     benefits: [
       {
         title: "Know your risk",
@@ -802,11 +802,11 @@ const categoryContent: Record<string, CategoryContent> = {
     title:
       "Cancer marker blood tests UK | PSA, CEA & CA125 | YourHealth Checkup",
     metaDescription:
-      "Compare cancer screening blood tests from UK's trusted providers. Check PSA, CEA, CA125 & other tumour markers. Early detection from UKAS accredited laboratories.",
+      "Compare cancer screening blood tests from UK's trusted providers. Check PSA, CEA, CA125 & other tumour markers.",
     heroTitle: "Cancer screening tests",
     heroSubtitle: "Tumour marker testing for early detection and peace of mind",
     introduction:
-      "Cancer marker blood tests (tumour markers) can support early detection and monitoring of certain cancers. While not diagnostic on their own, elevated markers can prompt further investigation when symptoms or risk factors are present. Our platform compares cancer marker tests from trusted UK providers, all using UKAS-accredited laboratories for reliable results.",
+      "Cancer marker blood tests (tumour markers) can support early detection and monitoring of certain cancers. While not diagnostic on their own, elevated markers can prompt further investigation when symptoms or risk factors are present. Our platform compares cancer marker tests from UK providers.",
     benefits: [
       {
         title: "Early detection support",

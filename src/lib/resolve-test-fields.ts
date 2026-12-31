@@ -1,4 +1,3 @@
-import { PROVIDER_COLLECTION_METHODS } from "@/constants/providers";
 import { describeSampleType } from "@/lib/sampleType";
 
 /**
@@ -17,12 +16,6 @@ export interface TurnaroundRowFields {
 export interface CollectionRowFields {
   collection_method?: string | null;
   sample_type?: string | null;
-}
-
-export interface AccreditationRowFields {
-  lab_ukas_accredited?: boolean | null;
-  lab_cqc_regulated?: boolean | null;
-  lab_iso15189?: boolean | null;
 }
 
 /**
@@ -128,10 +121,16 @@ export const parseCollection = (collection: string): ParsedCollection => {
 const isPlainBlood = (value: string): boolean =>
   /^(whole\s+)?blood(\s+sample)?$/i.test(value);
 
-export const resolveCollection = (
-  row: CollectionRowFields,
-  providerId: string,
-): string => {
+/** What a card or table says when the row states no way to give a sample. */
+export const COLLECTION_NOT_STATED = "Not stated";
+
+/**
+ * How the sample is given, from the test's own row. A row that states nothing
+ * reads "Not stated": until 31/12/2026 a typed line per provider filled the
+ * gap ("Venous (clinic)" for Goodbody Clinic, where 29 of 67 listed tests are
+ * home kits), and "Varies" for a provider with no line.
+ */
+export const resolveCollection = (row: CollectionRowFields): string => {
   const method = stripCollectionFeeText(row.collection_method);
   if (method) return isPlainBlood(method) ? "Blood sample" : method;
   const sample = stripCollectionFeeText(row.sample_type);
@@ -139,21 +138,7 @@ export const resolveCollection = (
     if (isPlainBlood(sample)) return "Blood sample";
     return describeSampleType(sample).label ?? sample;
   }
-  return PROVIDER_COLLECTION_METHODS[providerId] || "Varies";
-};
-
-/**
- * Accreditation badges built from the row's real boolean flags. Returns null
- * when the row states none of them, so callers can decide their own fallback.
- */
-export const resolveAccreditationsFromRow = (
-  row: AccreditationRowFields,
-): string[] | null => {
-  const flags: string[] = [];
-  if (row.lab_ukas_accredited) flags.push("UKAS");
-  if (row.lab_cqc_regulated) flags.push("CQC");
-  if (row.lab_iso15189) flags.push("ISO 15189");
-  return flags.length > 0 ? flags : null;
+  return COLLECTION_NOT_STATED;
 };
 
 export interface BiomarkerCountRowFields {

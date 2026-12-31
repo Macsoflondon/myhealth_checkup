@@ -145,6 +145,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         throw redirect({ href: location.href, reloadDocument: true });
       }
     },
+    // Cards, tables and test pages across the public site show a provider's
+    // accreditation and mark a sold-out test. Both are read once here, so the
+    // server HTML carries what the hydrated page shows.
+    loader: async ({ context, location }) => {
+      const { prefetchPublicPageFacts } =
+        await import("@/lib/public-page-facts");
+      await prefetchPublicPageFacts(context.queryClient, location.pathname);
+    },
     head: ({ matches }) => ({
       meta: [
         { charSet: "utf-8" },

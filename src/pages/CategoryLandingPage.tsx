@@ -368,9 +368,9 @@ const CategoryLandingPage: React.FC = () => {
                 Ready to take control of your health?
               </h2>
               <p className="text-white/90 mb-6 max-w-2xl mx-auto">
-                Compare {content.name.toLowerCase()} from trusted UK providers.
-                All laboratories are UKAS accredited with results reviewed by
-                qualified professionals.
+                Compare {content.name.toLowerCase()} from UK providers. Each
+                test shows its price with collection fees, its sample options
+                and its result time.
               </p>
               <div className="flex flex-col sm:flex-row flex-wrap gap-4 justify-center">
                 <Button

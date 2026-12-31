@@ -5,6 +5,7 @@ import { baseTestId } from "@/lib/collectionVariants";
 import { priceHeadline, wholePrice } from "@/lib/collection-routes";
 import { priceRows } from "@/lib/viewPricing";
 import { cacheService } from "./CacheService";
+import { soldOutTestIdSet } from "./sold-out-tests";
 import { TestDataTransformer } from "./transformers/testDataTransformer";
 
 import {
@@ -33,9 +34,6 @@ interface UnifiedCompareRow {
   is_addon: boolean | null;
   clinical_review_type: string | null;
   clinical_review_fee: number | null;
-  lab_ukas_accredited: boolean | null;
-  lab_cqc_regulated: boolean | null;
-  lab_iso15189: boolean | null;
 }
 
 // Re-export for backwards compatibility
@@ -102,7 +100,7 @@ export class CompareService {
       const { data, error } = await supabase
         .from("unified_provider_tests")
         .select(
-          "id, test_name, provider_id, category_primary, price, description, url, url_verified, image_url, biomarker_count, biomarkers_list, turnaround_days_text, sample_type, collection_method, is_addon, clinical_review_type, clinical_review_fee, lab_ukas_accredited, lab_cqc_regulated, lab_iso15189",
+          "id, test_name, provider_id, category_primary, price, description, url, url_verified, image_url, biomarker_count, biomarkers_list, turnaround_days_text, sample_type, collection_method, is_addon, clinical_review_type, clinical_review_fee",
         )
         .in("id", unique)
         .returns<UnifiedCompareRow[]>();
@@ -133,9 +131,6 @@ export class CompareService {
           is_addon: row.is_addon ?? null,
           clinical_review_type: row.clinical_review_type ?? null,
           clinical_review_fee: row.clinical_review_fee ?? null,
-          lab_ukas_accredited: row.lab_ukas_accredited ?? null,
-          lab_cqc_regulated: row.lab_cqc_regulated ?? null,
-          lab_iso15189: row.lab_iso15189 ?? null,
         }));
 
       const result = TestDataTransformer.transformMultiple(
@@ -178,24 +173,32 @@ export class CompareService {
       logger.error("Error fetching panel tests:", error);
       return [];
     }
-    const tests = TestDataTransformer.transformMultiple(
-      await priceRows(data ?? []),
-    );
+    const [tests, soldOut] = await Promise.all([
+      priceRows(data ?? []).then((rows) =>
+        TestDataTransformer.transformMultiple(rows),
+      ),
+      soldOutTestIdSet(),
+    ]);
     const cheapestByProvider = new Map<string, CompareTestData>();
 
-    // A price that covers taking the sample first, so tests compare like for like.
+    // A price that covers taking the sample first, so tests compare like for
+    // like. A test on sale beats a sold-out one whatever their prices: a
+    // sold-out test stands for its provider only when it has no other.
     const totalOf = (t: CompareTestData) =>
       wholePrice(t) ?? priceHeadline(t).amount ?? Infinity;
+    const better = (a: CompareTestData, b: CompareTestData) =>
+      Number(soldOut.has(a.id)) - Number(soldOut.has(b.id)) ||
+      totalOf(a) - totalOf(b);
     for (const test of tests) {
       if (!test.price || test.price <= 0) continue;
       const key = test.provider || test.id;
       const current = cheapestByProvider.get(key);
-      if (!current || totalOf(test) < totalOf(current))
+      if (!current || better(test, current) < 0)
         cheapestByProvider.set(key, test);
     }
 
     const listed = Array.from(cheapestByProvider.values())
-      .sort((a, b) => totalOf(a) - totalOf(b))
+      .sort(better)
       .slice(0, limit);
 
     // Show every provider we cover: those without an equivalent listing get

@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { PROVIDER_WEBSITES, getProviderWebsite } from "@/constants/providers";
-import { detailedProviders } from "@/data/compare/detailedProviders";
+import {
+  PROVIDER_WEBSITES,
+  getAllProviders,
+  getProviderWebsite,
+} from "@/constants/providers";
 import { PROVIDERS } from "@/components/sections/FeaturedProvidersGlass";
 import { buildProviderWebsiteUrl, toHttpsUrl } from "@/utils/urlTracking";
 
@@ -13,12 +16,13 @@ describe("provider website single source of truth", () => {
     },
   );
 
-  it("every detailedProviders entry has a PROVIDER_WEBSITES URL and matches it", () => {
-    const missing = detailedProviders
+  it("every listed provider's page links to its PROVIDER_WEBSITES URL", () => {
+    // The provider page reads its website link from getAllProviders().
+    const missing = getAllProviders()
       .filter((p) => !(p.id in PROVIDER_WEBSITES))
       .map((p) => p.id);
     expect(missing).toEqual([]);
-    for (const p of detailedProviders) {
+    for (const p of getAllProviders()) {
       expect(p.website, p.id).toBe(PROVIDER_WEBSITES[p.id]);
     }
   });

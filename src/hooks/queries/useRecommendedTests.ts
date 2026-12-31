@@ -4,6 +4,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { withoutSoldOut } from "@/services/sold-out-tests";
 import { TestDataTransformer } from "@/services/transformers/testDataTransformer";
 import type { CompareTestData } from "@/services/CompareService";
 import { logger } from "@/lib/logger";
@@ -75,12 +76,14 @@ export function recommendedTestsQueryOptions(
           .order("popularity_rank", { ascending: true, nullsFirst: false })
           .limit(limit);
 
-        const { data: popularData, error: popularError } = await popularQuery;
+        const { data: popularRows, error: popularError } = await popularQuery;
         if (popularError) {
           logger.error("Error fetching popular tests:", popularError);
         }
+        // A test its provider has sold out is not recommended.
+        const popularData = await withoutSoldOut(popularRows ?? []);
 
-        if (popularData && popularData.length >= 4) {
+        if (popularData.length >= 4) {
           return TestDataTransformer.transformMultiple(
             await priceRows(popularData),
           );
@@ -100,11 +103,15 @@ export function recommendedTestsQueryOptions(
         if (fallbackError) {
           logger.error("Error fetching fallback tests:", fallbackError);
           return TestDataTransformer.transformMultiple(
-            await priceRows(popularData ?? []),
+            await priceRows(popularData),
           );
         }
 
-        const allTests = [...(popularData || []), ...(fallbackData || [])];
+        // The cheapest matching tests fill the gaps.
+        const allTests = [
+          ...popularData,
+          ...(await withoutSoldOut(fallbackData || [])),
+        ];
         const uniqueTests = allTests.filter(
           (test, index, self) =>
             self.findIndex((t) => t.id === test.id) === index,

@@ -1,5 +1,8 @@
 import { countLabel } from "@/lib/count-label";
-import { TURNAROUND_NOT_STATED } from "@/lib/resolve-test-fields";
+import {
+  COLLECTION_NOT_STATED,
+  TURNAROUND_NOT_STATED,
+} from "@/lib/resolve-test-fields";
 import { useState, useMemo, useEffect, useRef } from "react";
 import QuizCTABanner from "@/components/sections/QuizCTABanner";
 import { useQuery } from "@tanstack/react-query";
@@ -9,7 +12,6 @@ import MainLayout from "@/layouts/MainLayout";
 import PageHeading from "@/components/ui/page-heading";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -23,11 +25,15 @@ import {
 } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { RoutePrices } from "@/components/compare/route-prices";
+import { useSoldOutTests } from "@/hooks/queries/useSoldOutTests";
+import { SoldOutNotice } from "@/components/tests/SoldOutNotice";
+import {
+  AccreditationChips,
+  NoAccreditationShown,
+} from "@/components/providers/AccreditationBadges";
 import { wholePrice } from "@/lib/collection-routes";
 import { priceRows, type ViewPricingFields } from "@/lib/viewPricing";
 import {
-  PROVIDER_DETAILS,
-  PROVIDER_COLLECTION_METHODS,
   getAllProviders,
   getProviderLogo,
   getProviderName,
@@ -56,9 +62,6 @@ interface ProviderTestRow {
   collection_method: string | null;
   turnaround_days_text: string | null;
   turnaround_raw: string | null;
-  lab_ukas_accredited: boolean | null;
-  lab_cqc_regulated: boolean | null;
-  lab_iso15189: boolean | null;
 }
 
 type ProviderTestData = ProviderTestRow & ViewPricingFields;
@@ -146,6 +149,7 @@ export default function ProviderComparisonPage() {
   };
 
   const providers = getAllProviders();
+  const { isSoldOut } = useSoldOutTests();
 
   // Fetch all standalone (non add-on) provider tests
   const { data: allTests, isLoading } = useQuery({
@@ -154,7 +158,7 @@ export default function ProviderComparisonPage() {
       const { data, error } = await supabase
         .from("provider_tests")
         .select(
-          "id, provider_id, test_name, price, category, biomarker_count, home_kit_available, clinic_visit_available, sample_type, collection_method, turnaround_days_text, turnaround_raw, lab_ukas_accredited, lab_cqc_regulated, lab_iso15189",
+          "id, provider_id, test_name, price, category, biomarker_count, home_kit_available, clinic_visit_available, sample_type, collection_method, turnaround_days_text, turnaround_raw",
         )
         .eq("is_active", true)
         .or("is_addon.is.null,is_addon.eq.false")
@@ -217,7 +221,9 @@ export default function ProviderComparisonPage() {
         s.categories.push(test.category);
       }
 
-      const price = wholePrice(test);
+      // A sold-out test counts as listed and sets no price: nobody can pay
+      // it today.
+      const price = isSoldOut(test.id) ? null : wholePrice(test);
       if (price !== null) {
         s.min_price = Math.min(s.min_price ?? price, price);
         s.max_price = Math.max(s.max_price ?? price, price);
@@ -227,7 +233,7 @@ export default function ProviderComparisonPage() {
     // Calculate averages
     Object.keys(stats).forEach((providerId) => {
       const prices = allTests
-        .filter((t) => t.provider_id === providerId)
+        .filter((t) => t.provider_id === providerId && !isSoldOut(t.id))
         .flatMap((t) => wholePrice(t) ?? []);
       if (prices.length > 0) {
         const total = prices.reduce((sum, price) => sum + price, 0);
@@ -236,14 +242,12 @@ export default function ProviderComparisonPage() {
     });
 
     return stats;
-  }, [allTests]);
+  }, [allTests, isSoldOut]);
 
   /** Real per-test values rolled up per provider, with the static list only as a fallback. */
   const providerFacts = useMemo(() => {
-    const facts: Record<
-      string,
-      { turnaround: string; collection: string; accreditations: string[] }
-    > = {};
+    const facts: Record<string, { turnaround: string; collection: string }> =
+      {};
 
     providers.forEach((provider) => {
       const rows = (allTests ?? []).filter(
@@ -258,25 +262,9 @@ export default function ProviderComparisonPage() {
       const collection =
         modeValue(rows.map((t) => t.collection_method)) ??
         modeValue(rows.map((t) => t.sample_type)) ??
-        PROVIDER_COLLECTION_METHODS[provider.id] ??
-        "N/A";
+        COLLECTION_NOT_STATED;
 
-      const liveAccreditations: string[] = [];
-      if (rows.some((t) => t.lab_ukas_accredited))
-        liveAccreditations.push("UKAS accredited");
-      if (rows.some((t) => t.lab_cqc_regulated))
-        liveAccreditations.push("CQC Regulated");
-      if (rows.some((t) => t.lab_iso15189))
-        liveAccreditations.push("ISO 15189");
-
-      facts[provider.id] = {
-        turnaround,
-        collection,
-        accreditations:
-          liveAccreditations.length > 0
-            ? liveAccreditations
-            : (PROVIDER_DETAILS[provider.id]?.accreditations ?? []),
-      };
+      facts[provider.id] = { turnaround, collection };
     });
 
     return facts;
@@ -645,45 +633,32 @@ export default function ProviderComparisonPage() {
                         {selectedProviders.map((providerId) => (
                           <td key={providerId} className="p-4 text-center">
                             <span className="text-sm">
-                              {providerFacts[providerId]?.collection || "N/A"}
+                              {providerFacts[providerId]?.collection ||
+                                COLLECTION_NOT_STATED}
                             </span>
                           </td>
                         ))}
                       </tr>
 
-                      {/* Accreditations */}
+                      {/* From the accreditation record, never from the
+                          tests or a typed list. */}
                       <tr className="border-b bg-muted/30">
                         <td className="p-4 font-medium">
                           <div className="flex items-center gap-2">
                             <Shield className="h-4 w-4 text-primary" />
-                            Accreditations
+                            Accreditation and registration
                           </div>
                         </td>
-                        {selectedProviders.map((providerId) => {
-                          const accreditations =
-                            providerFacts[providerId]?.accreditations ?? [];
-                          return (
-                            <td key={providerId} className="p-4 text-center">
-                              <div className="flex flex-wrap gap-1 justify-center">
-                                {accreditations.length > 0 ? (
-                                  accreditations.map((acc) => (
-                                    <Badge
-                                      key={acc}
-                                      variant="outline"
-                                      className="text-xs"
-                                    >
-                                      {acc}
-                                    </Badge>
-                                  ))
-                                ) : (
-                                  <span className="text-muted-foreground">
-                                    N/A
-                                  </span>
-                                )}
-                              </div>
-                            </td>
-                          );
-                        })}
+                        {selectedProviders.map((providerId) => (
+                          <td key={providerId} className="p-4 text-center">
+                            <div className="flex flex-wrap gap-x-3 gap-y-1 justify-center text-xs">
+                              <AccreditationChips
+                                providerId={providerId}
+                                fallback={<NoAccreditationShown />}
+                              />
+                            </div>
+                          </td>
+                        ))}
                       </tr>
 
                       {/* View catalog */}
@@ -807,6 +782,7 @@ export default function ProviderComparisonPage() {
                                           "biomarker",
                                         )}
                                       </div>
+                                      {isSoldOut(test.id) && <SoldOutNotice />}
                                     </div>
                                   ) : (
                                     <div className="flex items-center justify-center">

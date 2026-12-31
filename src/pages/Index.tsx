@@ -169,9 +169,10 @@ const Index = () => {
                       Checkup. Compare provider-listed prices, biomarkers,
                       collection options, additional collection fees and typical
                       result times side by side. Book directly with your chosen
-                      provider. Every provider we list uses a UKAS-accredited
-                      laboratory or a CQC-regulated clinic. We provide
-                      comparison information, not medical care or diagnosis.
+                      provider. A UKAS or CQC badge beside a test means we hold
+                      the register reference for the laboratory or the provider.
+                      We provide comparison information, not medical care or
+                      diagnosis.
                     </p>
 
                     <div

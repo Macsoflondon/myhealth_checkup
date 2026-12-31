@@ -246,7 +246,7 @@ export const HERO_STEPS: readonly HeroStep[] = [
       eyebrow: "Healthy ageing",
       headlineLines: ["Health checks for", "the years ahead."],
       supportingCopy:
-        "Compare heart, hormone and longevity blood tests from CQC-regulated providers.",
+        "Compare heart, hormone and longevity blood tests from UK providers.",
       align: "left",
     },
     image: {

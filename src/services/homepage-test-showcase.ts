@@ -2,6 +2,7 @@ import { publicCatalogueRead } from "./public-catalogue-memo";
 import { supabase } from "@/integrations/supabase/client";
 import { getProviderName } from "@/constants/providers";
 import { priceRows } from "@/lib/viewPricing";
+import { withoutSoldOut } from "@/services/sold-out-tests";
 import {
   HOMEPAGE_PROVIDER_IDS,
   selectHomepageProviderTests,
@@ -45,8 +46,9 @@ export async function getHomepageShowcaseTests() {
           },
         ];
       });
+      // A test nobody can buy today takes no place on the home page.
       const shown = await priceRows(
-        selectHomepageProviderTests(candidates, 27),
+        selectHomepageProviderTests(await withoutSoldOut(candidates), 27),
       );
       return shown.map((test) => ({
         ...test,

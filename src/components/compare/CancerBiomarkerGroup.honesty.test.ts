@@ -42,7 +42,6 @@ const baseTest: EnhancedTestData = {
   collection_routes: null,
   biomarkerCount: null,
   biomarkersList: null,
-  accreditations: [],
   description:
     "Recommended for men concerned about their PSA levels and prostate health.",
   url: "https://example.com/test",

@@ -34,12 +34,12 @@ const faqCategories = [
       },
       {
         q: "Do I need a GP referral for these tests?",
-        a: "No! All tests on our platform are private and don't require a GP referral. You can book directly with accredited providers.",
+        a: "No! All tests on our platform are private and don't require a GP referral. You book directly with the provider you choose.",
         popular: true,
       },
       {
         q: "Are the test providers regulated?",
-        a: "Yes, all our partner providers are UKAS-accredited and regulated by relevant UK authorities including CQC and MHRA where applicable.",
+        a: "UKAS accredits medical laboratories. The Care Quality Commission (CQC) registers health services in England. We keep a record of what both registers show for each provider. A test or a provider page carries a UKAS or CQC badge only where we hold the register reference.",
       },
       {
         q: "How do I choose the right test for me?",
@@ -69,7 +69,7 @@ const faqCategories = [
     faqs: [
       {
         q: "How accurate are the tests?",
-        a: "All tests are processed in UKAS-accredited laboratories using the same standards as NHS labs. Results are reviewed by qualified healthcare professionals.",
+        a: "Accuracy depends on the laboratory and on the sample. UKAS assesses medical laboratories against ISO 15189, the international standard for their quality and competence. A test shows a UKAS badge where we hold the register reference for the laboratory that analyses it.",
         popular: true,
       },
       {
@@ -79,7 +79,7 @@ const faqCategories = [
       },
       {
         q: "What if my results are abnormal?",
-        a: "Many providers offer GP review services or can recommend follow-up care. We also provide educational resources to help you understand your results.",
+        a: "Take the report to your GP, who can explain the result and arrange any care you need. Some tests include a clinical review, and a test's page says so where the provider states it.",
       },
       {
         q: "Can I share results with my GP?",
@@ -99,15 +99,15 @@ const faqCategories = [
       },
       {
         q: "Will my test results be reviewed by a doctor?",
-        a: "Yes, all results are reviewed by qualified healthcare professionals. Many providers also offer optional GP consultations to discuss your results in detail.",
+        a: "That depends on the test. Some providers include a clinical review and some offer one for a fee. A test's page says so where the provider states it. Take any result that worries you to your GP.",
       },
       {
-        q: "What accreditations do your labs hold?",
-        a: "All partner laboratories are UKAS-accredited to ISO 15189 standards - the same accreditation held by NHS laboratories, ensuring the highest quality and accuracy.",
+        q: "Which accreditations do the laboratories hold?",
+        a: "It differs by provider. Where the UKAS register confirms a provider's laboratory, the provider's page names the laboratory, its UKAS reference and the date we checked it. UKAS accredits a laboratory for the tests on its published schedule.",
       },
       {
-        q: "How do your tests compare to NHS tests?",
-        a: "The tests use identical laboratory standards and equipment. The main difference is speed (private results in days vs weeks) and accessibility (no GP referral needed).",
+        q: "How do private tests compare to NHS tests?",
+        a: "Your GP orders an NHS test when there is a clinical reason, and it is free. You choose a private test and pay for it. Result times, sample methods and laboratories differ by provider, and each test page shows what the provider states. A private result does not replace your GP's advice.",
       },
     ],
   },
@@ -117,11 +117,11 @@ const faqCategories = [
     faqs: [
       {
         q: "What do my biomarker values mean?",
-        a: "Each biomarker result includes your value, the reference range, and clinical significance. Most providers offer detailed guides and many include GP review services to explain your results.",
+        a: "Your report shows your value beside the laboratory's reference range. A value outside the range is not a diagnosis. Ask your GP what it means for you.",
       },
       {
         q: "What is a reference range and why does it vary by lab?",
-        a: "Reference ranges represent typical values for healthy individuals. They can vary slightly between labs due to different equipment and methodologies, but all ranges are clinically validated.",
+        a: "Reference ranges represent typical values for healthy individuals. They can vary between labs because the equipment and methods differ, so use the range on your own report.",
       },
       {
         q: "Why are some results flagged as 'abnormal'?",
@@ -156,7 +156,7 @@ const faqCategories = [
       },
       {
         q: "Are home tests as accurate as clinic tests?",
-        a: "Yes! Home test kits use the same laboratory standards. Clear instructions ensure proper sample collection.",
+        a: "A home kit goes to a laboratory for analysis, as a clinic sample does. The result depends on the sample, so follow the kit's instructions. Each test page shows the sample the test needs and how you give it.",
       },
       {
         q: "What if I can't collect the sample myself?",
@@ -347,12 +347,12 @@ const faqCategories = [
     faqs: [
       {
         q: "How do you select providers?",
-        a: "All providers must meet strict criteria: UKAS-accredited labs, CQC registration where applicable, ISO certifications, excellent customer reviews, and transparent pricing.",
+        a: "We list UK providers that sell tests to the public and publish their prices. For each one we record what the UKAS and CQC public registers show, and its page shows what we hold a reference for.",
         popular: true,
       },
       {
-        q: "Are all providers UKAS-accredited?",
-        a: "Yes, 100% of our partner providers use UKAS-accredited laboratories to ISO 15189 standards, ensuring the highest quality and accuracy.",
+        q: "Does UKAS accredit every provider's laboratory?",
+        a: "UKAS accredits laboratories, not the companies that sell tests. A provider's page shows a UKAS entry where the register confirms the laboratory that analyses its samples. Where we hold no register reference, the page shows no UKAS entry.",
       },
       {
         q: "What's the difference between providers?",
@@ -423,7 +423,7 @@ const FAQsPage = () => {
       <Helmet>
         <meta
           name="keywords"
-          content="health test FAQs, private blood test questions, UK health testing, UKAS accredited tests"
+          content="health test FAQs, private blood test questions, UK health testing"
         />
         <meta property="og:type" content="website" />
         <script type="application/ld+json">

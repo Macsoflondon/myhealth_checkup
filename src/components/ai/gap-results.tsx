@@ -4,6 +4,8 @@ import {
   ExternalLink,
   Stethoscope,
 } from "lucide-react";
+import { SoldOutNotice } from "@/components/tests/SoldOutNotice";
+import { useSoldOutTests } from "@/hooks/queries/useSoldOutTests";
 import { useQuery } from "@tanstack/react-query";
 import type { GapDetectorResult } from "@/api/supabase/gapDetector.api";
 import {
@@ -51,6 +53,7 @@ type Prices = ReadonlyMap<string, ViewPricing> | null;
 
 /** A test's cheapest price, always with the way of giving a sample it buys. */
 function TestPrice({ id, prices }: { id: string; prices: Prices }) {
+  const soldOut = useSoldOutTests().isSoldOut(id);
   const pricing = prices?.get(id);
   if (!pricing)
     return (
@@ -68,6 +71,7 @@ function TestPrice({ id, prices }: { id: string; prices: Prices }) {
           {note}
         </span>
       )}
+      {soldOut && <SoldOutNotice className="mt-1" />}
     </>
   );
 }

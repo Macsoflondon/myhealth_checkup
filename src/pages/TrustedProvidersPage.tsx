@@ -4,14 +4,17 @@ import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import FeaturedProvidersGlass from "@/components/sections/FeaturedProvidersGlass";
 import { StandardPageHero } from "@/components/layout/StandardPageHero";
+import { useProviderAccreditations } from "@/hooks/queries/useProviderAccreditations";
+import { accreditationCountLines } from "@/lib/provider-accreditation";
 
 const TrustedProvidersPage = () => {
+  const { counts } = useProviderAccreditations();
   return (
     <>
       <Helmet>
         <meta
           name="keywords"
-          content="trusted UK health providers, UKAS accredited labs, CQC regulated clinics, health test providers, medical testing UK"
+          content="UK health test providers, private blood test providers, medical testing UK"
         />
 
         {/* Open Graph tags */}
@@ -27,7 +30,7 @@ const TrustedProvidersPage = () => {
             "@type": "WebPage",
             name: "Trusted UK Health Test Providers",
             description:
-              "Network of trusted & accredited UK health test providers with UKAS accreditation and CQC registration",
+              "The UK private health test providers YourHealth Checkup compares.",
             url: "https://myhealthcheckup.co.uk/trusted-providers",
             mainEntity: {
               "@type": "Organization",
@@ -41,15 +44,12 @@ const TrustedProvidersPage = () => {
 
       <div className="min-h-screen flex flex-col bg-background">
         <Header />
+        {/* The figures are counted from the accreditation record when the
+            page renders. None is typed, and a count of none is left out. */}
         <StandardPageHero
-          title={`ACCREDITED PROVIDERS
-`}
-          strapline="Only UKAS-accredited laboratories and CQC-regulated clinics we compare, with their accreditations shown in full."
-          stats={[
-            "UKAS-accredited labs",
-            "CQC regulated",
-            "ISO 15189 where applicable",
-          ]}
+          title="Providers we compare"
+          strapline="Each provider's rating, tests and prices, with any accreditation the public registers confirm."
+          stats={accreditationCountLines(counts)}
         />
         <main className="flex-1">
           <FeaturedProvidersGlass />

@@ -3,6 +3,14 @@ import { findTests, searchTests, type ListedTest } from "../test-search.server";
 
 const fetchViewPricing = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/viewPricing", () => ({ fetchViewPricing }));
+// The list of sold-out tests, read once per search. None by default.
+const soldOutIds = vi.hoisted(() => vi.fn(async (): Promise<string[]> => []));
+vi.mock("@/services/sold-out-tests", async () => ({
+  ...(await vi.importActual<typeof import("@/services/sold-out-tests")>(
+    "@/services/sold-out-tests",
+  )),
+  fetchSoldOutTestIds: soldOutIds,
+}));
 
 const row = (
   id: string,
@@ -182,5 +190,27 @@ describe("searchTests", () => {
       ]),
     );
     expect(JSON.stringify(answer).length).toBeLessThan(5_000);
+  });
+
+  it("does not offer a test its provider has sold out", async () => {
+    soldOutIds.mockResolvedValueOnce(["cheap"]);
+    const answer = await searchTests({ query: "ferritin" }, read);
+    if ("error" in answer) throw new Error(answer.error);
+    expect(answer.tests.map(({ page }) => page)).toEqual([
+      "/provider/medichecks/tests/own-draw",
+      "/provider/goodbody-clinic/tests/panel",
+    ]);
+  });
+
+  it("offers every test when the stock list cannot be read: stock not known changes nothing", async () => {
+    const answer = await searchTests({ query: "ferritin" }, read, () =>
+      Promise.reject(new Error("no such column")),
+    );
+    if ("error" in answer) throw new Error(answer.error);
+    expect(answer.tests.map(({ page }) => page)).toEqual([
+      "/provider/clinilabs/tests/cheap",
+      "/provider/medichecks/tests/own-draw",
+      "/provider/goodbody-clinic/tests/panel",
+    ]);
   });
 });

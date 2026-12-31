@@ -17,7 +17,6 @@ interface Test {
 interface TestFeatures {
   turnaround: string;
   collection: string;
-  bioMarkers?: string;
 }
 
 export interface CompareTestData extends Test {
@@ -25,8 +24,6 @@ export interface CompareTestData extends Test {
   providerLogo: string;
   dataSource?: "live" | "cache" | "database";
   lastUpdated?: string;
-  accreditations?: string[];
-  popularityScore?: number;
   biomarkerCount?: number;
   biomarkersList?: string[];
   turnaroundDays?: number;

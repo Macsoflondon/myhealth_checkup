@@ -7,6 +7,10 @@ import {
 } from "@/lib/collection-routes";
 import { sampleTypeLabel } from "@/lib/sampleType";
 import { fetchViewPricing, type ViewPricing } from "@/lib/viewPricing";
+import {
+  fetchSoldOutTestIds,
+  soldOutTestIdSet,
+} from "@/services/sold-out-tests";
 import type { ClaudeTool } from "../../../supabase/functions/_shared/claude-stream";
 import {
   canBeBoughtAlone,
@@ -220,18 +224,27 @@ function toFoundTest(
   };
 }
 
-/** Runs one search. Prices are read live, by id, for the tests it found. */
+/**
+ * Runs one search. Prices are read live, by id, for the tests it found. A
+ * test its provider has sold out is not offered: the search returns the
+ * cheapest tests of each kind, and nobody can buy that one today.
+ */
 export async function searchTests(
   input: Record<string, unknown>,
   readTests: () => Promise<readonly ListedTest[]>,
+  readSoldOut: () => Promise<readonly string[]> = fetchSoldOutTestIds,
 ): Promise<SearchAnswer> {
   const { query, provider_id: providerId } = input;
   if (typeof query !== "string" || query.trim() === "")
     return { error: "Give a test name or a biomarker to search for." };
   const text = query.slice(0, MAX_QUERY);
   try {
-    const all = (await readTests()).filter(
-      (test) => test.provider_id !== "thriva",
+    const [listed, soldOut] = await Promise.all([
+      readTests(),
+      soldOutTestIdSet(readSoldOut),
+    ]);
+    const all = listed.filter(
+      (test) => test.provider_id !== "thriva" && !soldOut.has(test.id),
     );
     const { named, include, found } = findTests(
       text,

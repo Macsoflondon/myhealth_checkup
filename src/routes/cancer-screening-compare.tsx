@@ -9,7 +9,7 @@ export const Route = createFileRoute("/cancer-screening-compare")({
     buildRouteHead({
       title: "Compare private cancer screening UK",
       description:
-        "Compare private cancer screening panels from accredited UK providers by biomarkers covered, price and turnaround time.",
+        "Compare private cancer screening panels from UK providers by biomarkers covered, price and turnaround time.",
       path: "/cancer-screening-compare",
     }),
   component: CancerComparisonPage,

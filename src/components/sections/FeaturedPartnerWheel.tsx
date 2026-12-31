@@ -1,6 +1,8 @@
 "use client";
 
 import { useFeaturedKits } from "@/hooks/queries/use-featured-kits";
+import { useSoldOutTests } from "@/hooks/queries/useSoldOutTests";
+import { SoldOutNotice } from "@/components/tests/SoldOutNotice";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@/lib/router-compat";
@@ -464,6 +466,7 @@ export default function FeaturedPartnerWheel({
   // Price, result time, what the test measures and its description all come
   // from the listed test. Until they load, and for a kit with no listed
   // test, the preview shows the name alone.
+  const { isSoldOut } = useSoldOutTests();
   const { data: facts } = useFeaturedKits(
     wheel.flatMap((kit) => (kit.slug ? [kit.slug] : [])),
   );
@@ -841,6 +844,9 @@ export default function FeaturedPartnerWheel({
                     <div style={{ fontSize: 12, color: "#081129" }}>
                       {factsOf(preview)?.label}
                     </div>
+                    {isSoldOut(factsOf(preview)?.id) && (
+                      <SoldOutNotice className="mt-1" />
+                    )}
                     <div
                       style={{ fontSize: 12, color: "#8a94a3", marginTop: 2 }}
                     >
@@ -1081,6 +1087,9 @@ export default function FeaturedPartnerWheel({
                       {line}
                     </div>
                   ))}
+                  {isSoldOut(factsOf(selKit)?.id) && (
+                    <SoldOutNotice className="mt-2" />
+                  )}
                 </div>
               </div>
               <div style={{ padding: "8px 36px 0" }}>

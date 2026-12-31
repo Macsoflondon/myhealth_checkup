@@ -25,6 +25,13 @@ import { priceHeadline, type PricedTest } from "@/lib/collection-routes";
 import { RoutePrices } from "./route-prices";
 import { getTestDetailUrl } from "@/utils/providerRoutes";
 import { TestCardImage } from "@/components/tests/test-card-image";
+import {
+  AccreditationChips,
+  NoAccreditationShown,
+} from "@/components/providers/AccreditationBadges";
+import { useProviderAccreditations } from "@/hooks/queries/useProviderAccreditations";
+import { useSoldOutTests } from "@/hooks/queries/useSoldOutTests";
+import { SoldOutNotice } from "@/components/tests/SoldOutNotice";
 
 interface EnhancedComparisonTableProps {
   result: ComparisonResult;
@@ -46,6 +53,8 @@ export function EnhancedComparisonTable({
   onBookTest,
 }: EnhancedComparisonTableProps) {
   const { tests, bestValue, fastestResults, mostComprehensive } = result;
+  const { badgesFor } = useProviderAccreditations();
+  const { isSoldOut } = useSoldOutTests();
 
   const getBadges = (test: EnhancedTestData) => {
     const badges = [];
@@ -259,28 +268,26 @@ export function EnhancedComparisonTable({
             })}
           </div>
 
-          {/* Accreditations (kept) */}
-          <div className="grid gap-4 items-center" style={gridCols}>
-            <div className="p-4 text-sm font-medium flex items-center gap-2">
-              <Award className="w-4 h-4 text-muted-foreground" />
-              Accreditations
-            </div>
-            {tests.map((test) => (
-              <div key={test.id} className="p-4 text-center">
-                <div className="flex flex-wrap gap-1 justify-center">
-                  {test.accreditations?.length ? (
-                    test.accreditations.map((acc) => (
-                      <Badge key={acc} variant="outline" className="text-xs">
-                        {acc}
-                      </Badge>
-                    ))
-                  ) : (
-                    <Dash />
-                  )}
-                </div>
+          {/* From the accreditation record, by provider. The row is left out
+              when the record shows nothing for any test compared. */}
+          {tests.some((test) => badgesFor(test.providerId).length > 0) && (
+            <div className="grid gap-4 items-center" style={gridCols}>
+              <div className="p-4 text-sm font-medium flex items-center gap-2">
+                <Award className="w-4 h-4 text-muted-foreground" />
+                Accreditation and registration
               </div>
-            ))}
-          </div>
+              {tests.map((test) => (
+                <div key={test.id} className="p-4 text-center">
+                  <div className="flex flex-wrap gap-x-3 gap-y-1 justify-center text-xs">
+                    <AccreditationChips
+                      providerId={test.providerId}
+                      fallback={<NoAccreditationShown />}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         <Separator className="my-4" />
@@ -290,12 +297,16 @@ export function EnhancedComparisonTable({
           <div className="p-4" />
           {tests.map((test) => (
             <div key={test.id} className="p-4 text-center">
-              <Button
-                className="w-full bg-[#e70d69] hover:bg-[#e70d69]/90"
-                onClick={() => onBookTest(test)}
-              >
-                Book this test
-              </Button>
+              {isSoldOut(test.id) ? (
+                <SoldOutNotice className="w-full h-10" />
+              ) : (
+                <Button
+                  className="w-full bg-[#e70d69] hover:bg-[#e70d69]/90"
+                  onClick={() => onBookTest(test)}
+                >
+                  Book this test
+                </Button>
+              )}
             </div>
           ))}
         </div>

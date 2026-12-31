@@ -1,6 +1,6 @@
 import TestPageTemplate from "@/components/tests/TestPageTemplate";
 import { TestPageData } from "@/types/TestPageTypes";
-import { Heart, Clock, Shield } from "lucide-react";
+import { Heart, Clock } from "lucide-react";
 
 const LipidProfileTestPage = () => {
   const testData: TestPageData = {
@@ -49,7 +49,6 @@ const LipidProfileTestPage = () => {
     ],
 
     featureBadges: [
-      { icon: Shield, label: "UKAS accredited" },
       { icon: Clock, label: "Fast results" },
       { icon: Heart, label: "Heart health" },
     ],

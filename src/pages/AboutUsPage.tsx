@@ -46,16 +46,14 @@ const AboutUsPage = () => {
                 lab promotions. No financial incentive to push you towards any
                 particular provider. Just transparent, biomarker-level
                 comparison across blood tests, cancer screening, wellness
-                panels, hormone testing, and longevity diagnostics, all from
-                UKAS-accredited laboratories, CQC-regulated clinics, and ISO
-                15189-certified facilities.
+                panels, hormone testing, and longevity diagnostics.
               </p>
               <p>
-                Our platform lists accredited private diagnostic providers from
-                across the UK. You can compare tests not just by price, but by
-                the specific biomarkers included, turnaround time, sample
-                method, and location options. Everything you need to make an
-                informed decision, in one place, for free.
+                Our platform lists private diagnostic providers from across the
+                UK. You can compare tests not just by price, but by the specific
+                biomarkers included, turnaround time, sample method, and
+                location options. Everything you need to make an informed
+                decision, in one place, for free.
               </p>
               <p className="text-xl font-semibold text-[#081129]">
                 We are not a marketplace. We are decision infrastructure.
@@ -128,24 +126,23 @@ const AboutUsPage = () => {
             </div>
           </section>
 
-          {/* Why accreditation matters */}
+          {/* How we show accreditation */}
           <section className="mb-16">
             <h3 className="font-montserrat font-bold text-2xl md:text-3xl text-[#081129] mb-4">
-              Why accreditation matters
+              How we show accreditation
             </h3>
             <div className="h-0.5 w-16 bg-[#22c0d4] mb-6 rounded-full" />
             <div className="font-['DM_Sans'] text-[#081129]/85 text-base md:text-lg leading-relaxed space-y-4">
               <p>
-                Every provider featured on YourHealth Checkup is screened
-                against the highest standards before inclusion. We only list
-                providers operating from UKAS-accredited laboratories,
-                CQC-regulated facilities, and ISO 15189-certified environments.
-                If a provider does not meet those standards, they are not on our
-                platform. It is that straightforward.
+                UKAS accredits medical laboratories against ISO 15189. The Care
+                Quality Commission (CQC) registers health services in England.
+                We record what both public registers show for each provider we
+                list.
               </p>
               <p>
-                We believe accreditation is not a nice-to-have. It is the
-                minimum standard your health decisions deserve.
+                A test or a provider page carries a UKAS or CQC badge only where
+                we hold the register reference. The provider's page names the
+                laboratory, its reference and the date we checked it.
               </p>
             </div>
           </section>

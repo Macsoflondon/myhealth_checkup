@@ -12,6 +12,7 @@ import {
   type RouteOffer,
 } from "@/lib/collection-routes";
 import { priceRows } from "@/lib/viewPricing";
+import { withoutSoldOut } from "./sold-out-tests";
 
 export interface HomepageComparisonRow {
   id: string | null;
@@ -63,7 +64,10 @@ export async function getHomepageComparisonPanels(): Promise<
         .or(HOMEPAGE_PANEL_NAME_FILTER)
         .returns<UnpricedRow[]>();
       if (error) throw error;
-      const panels = buildHomepageComparisonPanels(await priceRows(data ?? []));
+      // A sold-out test is never a provider's cheapest price.
+      const panels = buildHomepageComparisonPanels(
+        await withoutSoldOut(await priceRows(data ?? [])),
+      );
       const ids = [
         ...new Set(panels.flatMap((panel) => panel.rows.map((row) => row.id))),
       ];

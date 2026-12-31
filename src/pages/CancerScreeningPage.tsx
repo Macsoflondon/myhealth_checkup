@@ -1,11 +1,11 @@
 import { DbCategoryPage } from "@/components/category/DbCategoryPage";
-import { Shield, Heart, Users } from "lucide-react";
+import { ClipboardCheck, Shield, Heart } from "lucide-react";
 
 const CancerScreeningPage = () => (
   <DbCategoryPage
     canonicalCategory="cancer-screening"
     seoTitle="Cancer screening | YourHealth Checkup"
-    seoDescription="Compare cancer screening tests from accredited UK providers: prostate, bowel, breast and cervical cancer tests."
+    seoDescription="Compare cancer screening tests from UK providers: prostate, bowel, breast and cervical cancer tests."
     seoKeywords="cancer screening, prostate cancer test, bowel cancer screening, breast cancer markers, multi-cancer detection"
     canonicalUrl="https://myhealthcheckup.co.uk/tests/cancer"
     headline="Cancer screening tests"
@@ -23,9 +23,10 @@ const CancerScreeningPage = () => (
         description: "Regular screening provides reassurance about your health",
       },
       {
-        icon: Users,
-        title: "Expert care",
-        description: "Results reviewed by qualified healthcare professionals",
+        icon: ClipboardCheck,
+        title: "Clinical review",
+        description:
+          "A test's page says so where the provider states that a clinician reviews the result",
       },
     ]}
     breadcrumbs={[

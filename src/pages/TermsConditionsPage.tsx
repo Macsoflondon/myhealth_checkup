@@ -56,7 +56,7 @@ const TermsConditionsPage = () => {
                   <li>Provider reviews and ratings</li>
                   <li>Educational health content</li>
                   <li>AI-powered test recommendations</li>
-                  <li>Booking facilitation with accredited providers</li>
+                  <li>Booking facilitation with the providers we list</li>
                 </ul>
               </CardContent>
             </Card>

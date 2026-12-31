@@ -15,6 +15,8 @@ import { categoryMenuIconFor } from "@/components/header/menuIcons";
 import type { RouteOffer } from "@/lib/collection-routes";
 import { fromCategoryTestItem } from "@/lib/universalTestAdapter";
 import { baseTestId } from "@/lib/collectionVariants";
+import { soldOutLast } from "@/lib/stock";
+import { useSoldOutTests } from "@/hooks/queries/useSoldOutTests";
 import { useTestDetailsByIds } from "@/hooks/queries/useTestDetailsByIds";
 import { firstScreenDetailIds } from "@/lib/first-screen-details";
 import { useHydrated } from "@tanstack/react-router";
@@ -111,6 +113,7 @@ export function CategoryPageLayout({
   subsectionNav,
 }: CategoryPageLayoutProps) {
   const { getRating } = useProviderRatings();
+  const { isSoldOut } = useSoldOutTests();
   const [sort, setSort] = useState("popular");
   // First-screen details arrive with the page (same key as the route's
   // prefetch); the remaining cards fetch theirs once the page is interactive.
@@ -171,8 +174,8 @@ export function CategoryPageLayout({
         sorted.sort((a, b) => (b.popular ? 1 : 0) - (a.popular ? 1 : 0));
         break;
     }
-    return sorted;
-  }, [hydratedTests, sort, getRating]);
+    return soldOutLast(sorted, (test) => isSoldOut(String(test.id)));
+  }, [hydratedTests, sort, getRating, isSoldOut]);
 
   return (
     <>
@@ -219,7 +222,9 @@ export function CategoryPageLayout({
                           priceCurrency: "GBP",
                           // The collection route this price buys.
                           description: t.price,
-                          availability: "https://schema.org/InStock",
+                          availability: isSoldOut(String(t.id))
+                            ? "https://schema.org/SoldOut"
+                            : "https://schema.org/InStock",
                           seller: { "@type": "Organization", name: t.provider },
                           ...(t.url ? { url: t.url } : {}),
                         },

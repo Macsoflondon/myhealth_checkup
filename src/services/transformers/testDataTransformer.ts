@@ -5,7 +5,6 @@ import {
   resolveTurnaround,
   turnaroundInDays,
   resolveCollection,
-  resolveAccreditationsFromRow,
 } from "@/lib/resolve-test-fields";
 import { formatFeeAmount } from "@/lib/comparisonFormat";
 import { routeSummary, type RouteOffer } from "@/lib/collection-routes";
@@ -47,10 +46,6 @@ export interface LiveTestRow {
   /** Real recorded clinical review position for this test. */
   clinical_review_type?: string | null;
   clinical_review_fee?: number | null;
-  /** Real accreditation flags recorded against the row's lab. */
-  lab_ukas_accredited?: boolean | null;
-  lab_cqc_regulated?: boolean | null;
-  lab_iso15189?: boolean | null;
   /** Provider product-packaging image (or on-brand stock photo). */
   image_url?: string | null;
   image_is_stock?: boolean | null;
@@ -110,43 +105,46 @@ const toBiomarkerNames = (raw: unknown): string[] => {
 };
 
 /**
- * Transform raw test data from database into CompareTestData format
+ * Transform raw test data from database into CompareTestData format.
+ *
+ * Every field comes from the listed row. Until 31/12/2026 this class also
+ * typed an accreditation list per provider, scored "popularity" from words
+ * in the test's name and guessed biomarkers from the description. Nothing
+ * read the three, and all are gone: accreditation is read from the record
+ * by provider (useProviderAccreditations), and the other two have no source.
  */
 export class TestDataTransformer {
   /**
-   * Transform a single test record
+   * Transform a single test record. Null for a test with no price: the
+   * comparison lists order and total by price, so it has no place in them,
+   * and it must never show as £0.00.
    */
-  static transformSingle(test: LiveTestRow): CompareTestData {
+  static transformSingle(test: LiveTestRow): CompareTestData | null {
+    if (typeof test.price !== "number" || !Number.isFinite(test.price))
+      return null;
     const biomarkersList = toBiomarkerNames(test.biomarkers_list);
     // The stored count is the source of truth; never estimate it from copy.
     const biomarkerCount =
       typeof test.biomarker_count === "number" && test.biomarker_count > 0
         ? test.biomarker_count
         : biomarkersList.length;
-    const category = test.category ?? "General";
-
     return {
       id: test.id,
       name: test.test_name,
       provider: PROVIDER_NAMES[test.provider_id] || test.provider_id,
-      price: test.price || 0,
+      price: test.price,
       collection_routes: test.collection_routes,
       is_addon: test.is_addon ?? null,
-      category,
+      // No label is made up for a test without one.
+      category: test.category ?? "",
       description: test.description || "",
       features: {
         turnaround: resolveTurnaround(test),
         collection:
-          routeSummary(test.collection_routes) ??
-          resolveCollection(test, test.provider_id),
-        bioMarkers:
-          biomarkersList.slice(0, 3).join(", ") ||
-          this.extractBioMarkers(test.description || ""),
+          routeSummary(test.collection_routes) ?? resolveCollection(test),
       },
       providerLogo: PROVIDER_LOGOS[test.provider_id] || "/placeholder.svg",
       available: test.is_active ?? true,
-      accreditations: this.getAccreditations(test),
-      popularityScore: this.estimatePopularity(test.test_name, category),
       biomarkerCount,
       biomarkersList,
       turnaroundDays:
@@ -178,103 +176,7 @@ export class TestDataTransformer {
    * Transform multiple test records
    */
   static transformMultiple(tests: LiveTestRow[]): CompareTestData[] {
-    return tests.map((test) => this.transformSingle(test));
-  }
-
-  /**
-   * Extract biomarker information from description
-   */
-  private static extractBioMarkers(description: string): string {
-    if (!description) return "";
-
-    const commonMarkers = [
-      "cholesterol",
-      "hdl",
-      "ldl",
-      "triglycerides",
-      "glucose",
-      "hba1c",
-      "insulin",
-      "tsh",
-      "t3",
-      "t4",
-      "vitamin d",
-      "b12",
-      "folate",
-      "iron",
-      "testosterone",
-      "estrogen",
-      "progesterone",
-      "cortisol",
-      "dhea",
-    ];
-
-    const found = commonMarkers.filter((marker) =>
-      description.toLowerCase().includes(marker),
-    );
-
-    return found.length > 0 ? found.slice(0, 3).join(", ") : "";
-  }
-
-  /**
-   * Accreditations: the row's real flags win; the provider-level map is only
-   * used when the row states none of them.
-   */
-  private static getAccreditations(test: LiveTestRow): string[] {
-    const fromRow = resolveAccreditationsFromRow(test);
-    if (fromRow) return fromRow;
-
-    const accreditationMap: Record<string, string[]> = {
-      medichecks: ["UKAS", "CQC"],
-      "goodbody-clinic": ["UKAS", "ISO 15189"],
-      randox: ["UKAS", "ISO 15189"],
-      "london-medical-laboratory": ["CQC", "ISO 15189"],
-      "lola-health": ["CQC"],
-    };
-
-    return accreditationMap[test.provider_id] || [];
-  }
-
-  /**
-   * Estimate test popularity based on name and category
-   */
-  private static estimatePopularity(
-    testName: string,
-    category: string,
-  ): number {
-    const nameLower = testName.toLowerCase();
-
-    // High popularity tests
-    if (
-      nameLower.includes("vitamin d") ||
-      nameLower.includes("thyroid") ||
-      nameLower.includes("testosterone") ||
-      nameLower.includes("full blood count") ||
-      nameLower.includes("hba1c")
-    ) {
-      return 85;
-    }
-
-    // Medium-high popularity
-    if (
-      nameLower.includes("cholesterol") ||
-      nameLower.includes("liver") ||
-      nameLower.includes("kidney") ||
-      nameLower.includes("hormone")
-    ) {
-      return 75;
-    }
-
-    // Standard popularity for common categories
-    if (
-      category.toLowerCase().includes("general") ||
-      category.toLowerCase().includes("wellness") ||
-      category.toLowerCase().includes("heart")
-    ) {
-      return 65;
-    }
-
-    return 50; // Default popularity
+    return tests.flatMap((test) => this.transformSingle(test) ?? []);
   }
 
   /**

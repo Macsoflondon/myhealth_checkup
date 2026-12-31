@@ -38,7 +38,7 @@ import { homeKitFirst } from "@/lib/collectionVariants";
 const SEO = {
   title: "Compare UK at-home health test kits | YourHealth Checkup",
   description:
-    "Compare at-home test kits from UKAS-accredited UK providers. Home test kits posted to your door: finger-prick, QuickDraw, saliva, stool and urine samples, with prices, biomarkers and typical turnaround times.",
+    "Compare at-home test kits from UK providers. Home test kits posted to your door: finger-prick, QuickDraw, saliva, stool and urine samples, with prices, biomarkers and typical turnaround times.",
   keywords:
     "at home test kits, at home blood test, home testing kit, finger prick test, saliva test, stool test, private blood test UK",
   canonical: "https://myhealthcheckup.co.uk/at-home-tests",
@@ -53,8 +53,9 @@ const HERO_BENEFITS = [
   },
   {
     icon: Shield,
-    title: "UKAS accredited labs",
-    description: "Every sample analysed by UKAS-accredited UK laboratories",
+    title: "Accreditation from the registers",
+    description:
+      "A UKAS or CQC badge shows only where we hold the register reference",
   },
   {
     icon: Clock,
@@ -93,7 +94,7 @@ const toCategoryTestItem = (test: AtHomeTest): CategoryTestItem => {
     title: cleanName(test.test_name),
     desc:
       test.description ||
-      `At-home test (${describeSampleType(test.sample_type).label ?? "self-collected sample"}) analysed by a UKAS-accredited UK lab.`,
+      `At-home test (${describeSampleType(test.sample_type).label ?? "self-collected sample"}).`,
     biomarkers,
     tag,
     collection: test.sample_type || "At-home kit",
@@ -113,7 +114,7 @@ const StatusShell: React.FC<{ children: React.ReactNode }> = ({ children }) => (
       <main className="flex-1">
         <CategoryStandardHero
           pillLabel="At-home test kits"
-          subtitle="Compare at-home test kits from UKAS-accredited UK providers: finger-prick, saliva, stool and urine samples, with clear pricing, full biomarker lists and typical turnaround times."
+          subtitle="Compare at-home test kits from UK providers: finger-prick, saliva, stool and urine samples, with clear pricing, full biomarker lists and typical turnaround times."
         />
         <section className="pt-8 pb-[72px] px-4 sm:px-6 lg:px-10 bg-white min-h-[60vh]">
           <div className="max-w-[1280px] mx-auto">{children}</div>
@@ -251,7 +252,7 @@ const AtHomeTestsPage: React.FC = () => {
         seoKeywords={SEO.keywords}
         canonicalUrl={SEO.canonical}
         headline="At-home test kits"
-        subtitle="Compare at-home test kits from UKAS-accredited UK providers: finger-prick, saliva, stool and urine samples, with clear pricing, full biomarker lists and typical turnaround times."
+        subtitle="Compare at-home test kits from UK providers: finger-prick, saliva, stool and urine samples, with clear pricing, full biomarker lists and typical turnaround times."
         tests={tests}
         subsectionNav={
           <SubcategoryChips
@@ -275,7 +276,7 @@ const AtHomeTestsPage: React.FC = () => {
   return (
     <CategoryPageLayout
       seoTitle={`${section.label} at-home test kits | YourHealth Checkup`}
-      seoDescription={`Compare ${section.label.toLowerCase()} at-home test kits from UKAS-accredited UK labs, with prices, biomarkers and typical turnaround times.`}
+      seoDescription={`Compare ${section.label.toLowerCase()} at-home test kits from UK providers, with prices, biomarkers and typical turnaround times.`}
       seoKeywords={SEO.keywords}
       canonicalUrl={`${SEO.canonical}?subcategory=${section.slug}`}
       headline={`${section.label} at-home test kits`}

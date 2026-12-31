@@ -41,6 +41,7 @@ import {
   MessageSquareWarning,
   ShieldCheck,
   Share2,
+  BadgeCheck,
 } from "lucide-react";
 
 type SectionStatus = "live" | "beta" | "stub";
@@ -191,6 +192,18 @@ export const CONTROL_SECTIONS: ControlSection[] = [
     group: "catalogue",
     usesRange: false,
     component: lazy(() => import("@/pages/AdminBiomarkerValidationPage")),
+  },
+  {
+    slug: "accreditation-record",
+    title: "Accreditation record",
+    short: "Accreditation",
+    description:
+      "What backs each accreditation badge on the site, provider by provider. Read only.",
+    icon: BadgeCheck,
+    status: "live",
+    group: "catalogue",
+    usesRange: false,
+    component: lazy(() => import("./sections/AccreditationRecordSection")),
   },
   {
     slug: "overview",

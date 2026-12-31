@@ -26,6 +26,18 @@ describe("nine-provider roster", () => {
       "https://www.sportsbloodtests.co.uk",
     );
     expect(getProviderLogo("edge")).not.toBe("/placeholder.svg");
-    expect(getProviderDetails("edge")?.accreditations).toBeUndefined();
+  });
+
+  it("holds identity only: no accreditation, description or other claim about a provider", () => {
+    // Until 31/12/2026 eight entries carried a typed accreditation list
+    // ("CQC", "UKAS", "ISO 15189") and a one-line description such as
+    // "CQC-regulated laboratory services". The database record decides both.
+    for (const provider of getAllProviders())
+      expect(Object.keys(provider).sort()).toEqual([
+        "id",
+        "logo",
+        "name",
+        "website",
+      ]);
   });
 });

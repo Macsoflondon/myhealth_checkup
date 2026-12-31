@@ -21,8 +21,8 @@ export const Route = createFileRoute("/compare/goals/$goalSlug")({
     return buildRouteHead({
       title: `Compare tests for ${name} | YourHealth Checkup`,
       description: goal
-        ? `Compare private blood tests for ${name.toLowerCase()}: price in GBP, biomarkers included, sample method and typical turnaround across UKAS-accredited UK providers.`
-        : "Compare private blood tests by health goal: price in GBP, biomarkers included, sample method and typical turnaround across UKAS-accredited UK providers.",
+        ? `Compare private blood tests for ${name.toLowerCase()}: price in GBP, biomarkers included, sample method and typical turnaround across UK providers.`
+        : "Compare private blood tests by health goal: price in GBP, biomarkers included, sample method and typical turnaround across UK providers.",
       path: `/compare/goals/${params.goalSlug}`,
     });
   },

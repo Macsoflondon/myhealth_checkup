@@ -105,9 +105,18 @@ describe("parseCollection", () => {
     expect(parseCollection(input).label).toBe(label);
   });
   it("resolveCollection never treats bare blood as venous", () => {
-    expect(resolveCollection({ sample_type: "Blood" }, "medichecks")).toBe(
-      "Blood sample",
-    );
+    expect(resolveCollection({ sample_type: "Blood" })).toBe("Blood sample");
+  });
+  it("resolveCollection says Not stated for a row that states nothing, whoever the provider is", () => {
+    // A typed line per provider used to fill the gap: "Venous (clinic)" for
+    // Goodbody Clinic, London Medical Laboratory and Randox, where 29 of 67,
+    // 20 of 37 and 17 of 44 listed tests are home kits.
+    for (const row of [
+      {},
+      { collection_method: null, sample_type: null },
+      { collection_method: "  ", sample_type: "" },
+    ])
+      expect(resolveCollection(row)).toBe("Not stated");
   });
 });
 
@@ -118,9 +127,7 @@ describe("stripCollectionFeeText", () => {
     expect(stripCollectionFeeText(raw)).toBe(
       "In-clinic appointment — venous blood draw",
     );
-    expect(
-      resolveCollection({ collection_method: raw }, "medical-diagnosis"),
-    ).not.toMatch(/£/);
+    expect(resolveCollection({ collection_method: raw })).not.toMatch(/£/);
   });
 });
 
