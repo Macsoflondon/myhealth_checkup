@@ -85,7 +85,7 @@ describe("homepage section order", () => {
     assertAscending(deferredBlock, DEFERRED_ORDER, "DEFERRED_SECTIONS");
   });
 
-  it("puts the featured partner above here to help and the why section after it", () => {
+  it("puts the provider kits above here to help and the why section after it", () => {
     assertAscending(pageBody, BODY_ORDER, "the page body");
   });
 
@@ -93,7 +93,7 @@ describe("homepage section order", () => {
     expect(homepage).not.toMatch(/<TestimonialCarousel\b/);
   });
 
-  it("opens the showcase block with the featured partner wheel", () => {
+  it("opens the showcase block with the wheel of provider kits", () => {
     const wheel = showcase.indexOf("<FeaturedPartnerWheel");
     const categories = showcase.indexOf("<TestCategoriesSection");
     const popular = showcase.indexOf("<DreamHealthShowcase");
