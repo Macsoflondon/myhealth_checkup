@@ -478,8 +478,10 @@ function Coverage({
     ["Role changes", `${formatInt(figures.role_changes)} changes`, "–"],
     [
       "Rate limits, last hour only",
-      `${formatInt(figures.rate_limits.requests)} requests`,
-      `${formatInt(figures.rate_limits.callers)} callers`,
+      // One request can count towards several limits, some shared by everybody,
+      // so these are neither requests nor callers.
+      `${formatInt(figures.rate_limits.requests)} counts`,
+      "–",
     ],
   ];
   const scan = figures.latest_scan;
