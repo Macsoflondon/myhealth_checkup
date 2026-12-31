@@ -1,14 +1,18 @@
 // What a Medichecks product page says about a doctor reviewing the results. The
 // store feed never says it.
 //
-// No product page could be saved when this was written (31/12/2026). A check
-// that day read "included" on 9 of 10 pages and kept no words. What is known
-// comes from a saved page of the same shop: the page's own content sits in
-// <main id="MainContent">, and every page of the shop, whatever it sells,
-// describes the company as "UK private blood tests and at-home health checks,
-// with results reviewed by doctors". That line says nothing about one test, so
-// only the main content counts, and only a sentence that says it plainly. The
-// first live runs confirm the words (scrape_runs.metadata.review_pages).
+// How a product page words it, read on two pages on 31/12/2026: a test that
+// comes with a review shows the bullet "Bespoke doctor's report" in the list
+// beside its price, between bullets such as "Convenient testing options" and
+// "Free delivery". A test without one (Free and Total Testosterone) shows the
+// other bullets and no word about a doctor's report anywhere. So the bullet is
+// the statement, and its absence says nothing: such a test stays not stated.
+// No page's markup could be saved, so the shell comes from another page of the
+// same shop: the page's own content sits in <main id="MainContent">, and every
+// page of the shop, whatever it sells, describes the company as "UK private
+// blood tests and at-home health checks, with results reviewed by doctors".
+// That line says nothing about one test, so only the main content counts. The
+// first live runs confirm the reading (scrape_runs.metadata.review_pages).
 //
 // Imports nothing from Deno, npm or esm.sh.
 import { htmlToText } from "./html.ts";
@@ -23,6 +27,18 @@ const OF_DOCTOR = String.raw`(?:doctors?['’]?s?['’]?|GPs?['’]?s?|clinician
 const REVIEW = String.raw`(?:comments?|reports?|reviews?|commentary)`;
 /** "a", "our", "one of our qualified": at most four words before the person. */
 const WHO = String.raw`(?:[\w-]+\s+){0,4}${DOCTOR}s?\b`;
+
+/**
+ * The product's own bullet, which is the whole line: "Bespoke doctor's
+ * report". A line that says more than that is a sentence, and the sentence
+ * rules below decide it.
+ */
+const BULLET = new RegExp(
+  String.raw`^(?:(?:bespoke|personalised|personalized|free|your|a)\s+){0,2}${OF_DOCTOR}\s+${REVIEW}$`,
+  "i",
+);
+/** A tick, a dot or a dash that a list puts before its words. */
+const LIST_MARK = /^[^\p{L}\p{N}]+/u;
 
 const STATED: readonly RegExp[] = [
   // "Doctor's comments are included", "GP report included".
@@ -85,6 +101,10 @@ export function medichecksPageReview(html: string): boolean | null | undefined {
     if (!text) continue;
     if (started && AFTER_PRODUCT.test(text)) break;
     started = true;
+    if (BULLET.test(text.replace(LIST_MARK, ""))) {
+      stated = true;
+      continue;
+    }
     for (const sentence of text.split(/(?<=[.!?])\s+/)) {
       if (sentence.endsWith("?")) continue;
       if (DENIED.some((pattern) => pattern.test(sentence))) denied = true;
