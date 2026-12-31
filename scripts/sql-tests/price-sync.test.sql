@@ -132,7 +132,7 @@ select pg_temp.check((select (x ->> 'active_tests')::int from jsonb_array_elemen
 select pg_temp.check((select x ->> 'last_request_failure' from jsonb_array_elements(:'s'::jsonb) x where x ->> 'provider_id' = 'clinilabs') = 'The sync answered 500.', 'a failed manual request still shows after pg_net has dropped the answer');
 select pg_temp.check((select (x ->> 'next_scheduled_at')::timestamptz > now() and (x ->> 'next_scheduled_at')::timestamptz <= now() + interval '6 hours'
   from jsonb_array_elements(:'s'::jsonb) x where x ->> 'provider_id' = 'randox'), 'next scheduled run is within six hours');
-select pg_temp.check((select extract(minute from (x ->> 'next_scheduled_at')::timestamptz) = 14 and extract(hour from (x ->> 'next_scheduled_at')::timestamptz at time zone 'UTC')::int % 6 = 0
+select pg_temp.check((select extract(minute from (x ->> 'next_scheduled_at')::timestamptz at time zone 'UTC') = 14 and extract(hour from (x ->> 'next_scheduled_at')::timestamptz at time zone 'UTC')::int % 6 = 0
   from jsonb_array_elements(:'s'::jsonb) x where x ->> 'provider_id' = 'randox'), 'randox next run lands on its cron slot (:14 of a six-hour hour)');
 
 -- A cycle is only Synced when every run in it finished and succeeded.

@@ -40,7 +40,7 @@ begin
     raise exception 'Two-step sign-in required' using errcode = '42501';
   end if;
 
-  select t.id, t.provider_id, t.test_name, t.biomarkers_list, t.biomarker_count, t.updated_at
+  select t.id, t.provider_id, t.test_name, t.biomarkers_list, t.biomarker_count, t.biomarker_count_qualifier, t.updated_at
     into v_test
     from public.provider_tests t
     where t.id = p_test_id and t.is_active
@@ -70,6 +70,9 @@ begin
   update public.provider_tests t
     set biomarkers_list = v_list,
         biomarker_count = jsonb_array_length(v_list),
+        -- "up to" or "over" belongs to the number the provider states, not to
+        -- our count of the names. The column comes with 20261231195000.
+        biomarker_count_qualifier = null,
         biomarkers_not_stated = false
     where t.id = p_test_id
     -- The list as stored: a trigger takes known page labels out of it.
@@ -78,7 +81,8 @@ begin
   insert into public.admin_activity_log
     (admin_user_id, action, resource_type, resource_id, resource_name, old_value, new_value, success)
   values (v_uid, 'biomarker_list_applied', 'provider_tests', p_test_id::text, v_test.test_name,
-    jsonb_build_object('biomarkers_list', v_test.biomarkers_list, 'biomarker_count', v_test.biomarker_count),
+    jsonb_build_object('biomarkers_list', v_test.biomarkers_list, 'biomarker_count', v_test.biomarker_count,
+      'biomarker_count_qualifier', v_test.biomarker_count_qualifier),
     jsonb_build_object('biomarkers_list', v_list, 'scrape_run_id', p_run_id), true);
 
   return jsonb_build_object('ok', true, 'test_name', v_test.test_name, 'biomarkers', jsonb_array_length(v_list));

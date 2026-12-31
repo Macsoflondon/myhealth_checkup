@@ -93,7 +93,7 @@ create table public.security_scan_snapshots (
 );
 create table public.affiliate_clicks (
   click_id uuid primary key default gen_random_uuid(), traffic_flag text,
-  clicked_at timestamptz not null default now()
+  source_page text, clicked_at timestamptz not null default now()
 );
 create table public.api_rate_limits (
   id uuid primary key default gen_random_uuid(), endpoint text not null,
