@@ -13,6 +13,7 @@ import { corsHeaders } from "../_shared/cors.ts";
 import {
   ADULT_AGE,
   removeIdentifiers,
+  saysUnderAge,
   urgentAdvice,
 } from "../_shared/health-text.ts";
 import { canUsePersonalHealthRecordHistory } from "../_shared/personal-health-records.ts";
@@ -109,7 +110,11 @@ Deno.serve(
       if (urgent?.level === "crisis")
         return json(supportResponse(request.text));
       // The same youngest age as the gap detector. No test is suggested below it.
-      if (request.age !== null && request.age < ADULT_AGE)
+      // The guided quiz asks for no age, so one given in words counts too.
+      if (
+        (request.age !== null && request.age < ADULT_AGE) ||
+        saysUnderAge(request.text)
+      )
         return json(underAgeResponse(request.text));
 
       const url = Deno.env.get("SUPABASE_URL") ?? "";

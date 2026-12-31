@@ -185,7 +185,10 @@ export function readFinderAnswer(
         dropped++;
         continue;
       }
-      reasons.set(match, wordsAbout(item["reason"], 400, [match.test], catalogue));
+      reasons.set(
+        match,
+        wordsAbout(item["reason"], 400, [match.test], catalogue),
+      );
     }
     if (reasons.size === 0) return null;
     const picks = [...reasons].slice(0, MAX_PICKS);

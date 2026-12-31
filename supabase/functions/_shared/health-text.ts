@@ -223,8 +223,21 @@ const CHILD = new RegExp(
   [
     `(?<!\\b(?:try|trying|tried|hoping|planning|plan|preparing|ready|waiting|caring|care) )\\bfor (?:a|my|our) (?:\\w+ ){0,2}(?:${YOUNG}|children|kids|son|daughter)\\b`,
     `\\bmy (?:new )?(?:${YOUNG})s? (?:is|has|keeps|feels|seems|looks|got|had|needs|wont|cant|cannot|doesnt|wakes|cries)\\b(?! (?:\\w+ )?(?:\\d+|born|grown|due|here|away|healthy|fine|well)\\b)`,
-    "\\b(?:my|our|a) (?:[1-9]|1[0-5]) (?:year|yr|month|week)s? old\\b(?! (?:car|house|dog|cat|knee|injury))",
-    "\\b(?:he|she|son|daughter|child) is (?:only |just )?(?:[1-9]|1[0-5]) (?:year|yr|month|week)s? old\\b",
+    "\\b(?:my|our|a) (?:[1-9]|1[0-7]) (?:year|yr|month|week)s? old\\b(?! (?:car|house|dog|cat|knee|injury))",
+    "\\b(?:he|she|son|daughter|child) is (?:only |just )?(?:[1-9]|1[0-7]) (?:year|yr|month|week)s? old\\b",
+  ].join("|"),
+);
+
+// Someone who says they are under 18, in figures or words. "12 weeks
+// pregnant", "since I was aged 15" and "17 stone" are not that.
+const YOUNG_AGE =
+  "(?:[6-9]|1[0-7]|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen)";
+const YEARS_OLD = "(?:years?|yrs?|y) ?(?:old|o)\\b";
+const UNDER_AGE = new RegExp(
+  [
+    `\\b(?:i am|im) (?:(?:only|just|nearly|almost|still|a|an) )*${YOUNG_AGE}(?: ${YEARS_OLD}| *$| (?:male|female|girl|boy|i|im|my|so)\\b| (?:and|but|with)\\b(?! a (?:half|quarter|bit)))`,
+    `(?<!\\b(?:since|from|at|until|before|was|were|when|dad|mum|brother|sister) )\\b(?:aged?|my age is) ${YOUNG_AGE}\\b(?! (?:to|or|and|onwards|plus|months?|weeks?|days?)\\b)`,
+    `(?:^|\\bcontext )${YOUNG_AGE} ${YEARS_OLD}`,
   ].join("|"),
 );
 
@@ -259,13 +272,20 @@ export interface UrgentAdvice {
   text: string;
 }
 
-/** The advice to put first when a visitor's words call for more than a test. */
-export function urgentAdvice(value: string): UrgentAdvice | null {
-  const words = value
+const plainWords = (value: string): string =>
+  value
     .toLowerCase()
     .replace(/['\u2018\u2019]/g, "")
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
+
+/** True when someone writes that they are under ADULT_AGE. */
+export const saysUnderAge = (value: string): boolean =>
+  UNDER_AGE.test(plainWords(value));
+
+/** The advice to put first when a visitor's words call for more than a test. */
+export function urgentAdvice(value: string): UrgentAdvice | null {
+  const words = plainWords(value);
   if (CRISIS.test(words))
     return {
       level: "crisis",
