@@ -5,7 +5,7 @@
 -- labels out of provider_tests.biomarkers_list. It set biomarker_count to the
 -- length of the cleaned list whenever it removed a label. The syncs keep the
 -- number a provider states. The count now follows the list only when it was the
--- length of the list as sent, or was empty.
+-- length of the list as sent, or was empty. The names keep the order they came in.
 --
 -- On live data: no row changes when this runs. The trigger acts on later writes
 -- of a list.
@@ -23,9 +23,11 @@ begin
     return new;
   end if;
 
-  select coalesce(jsonb_agg(elem), '[]'::jsonb)
+  -- In the order it was sent. Without it a plan that reads the labels first
+  -- gives the names back in another order, which would count as a changed list.
+  select coalesce(jsonb_agg(elem order by place), '[]'::jsonb)
     into v_clean
-  from jsonb_array_elements(new.biomarkers_list) elem
+  from jsonb_array_elements(new.biomarkers_list) with ordinality as listed(elem, place)
   where not exists (
     select 1 from public.known_scrape_junk_labels j
     where j.label = trim(both '"' from elem::text)

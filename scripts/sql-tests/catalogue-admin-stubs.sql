@@ -4,6 +4,7 @@ alter table public.provider_tests
   add column is_active boolean not null default true,
   add column biomarkers_list jsonb,
   add column biomarker_count integer,
+  add column biomarker_count_qualifier text,
   add column biomarkers_not_stated boolean,
   add column updated_at timestamptz not null default now();
 -- Production's BEFORE trigger takes known page labels out of a list.

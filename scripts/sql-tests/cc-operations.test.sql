@@ -31,10 +31,26 @@ language sql as $$
 $$;
 create function public.parts() returns bigint language sql as $$
   select count(*) from pg_inherits i join pg_class c on c.oid = i.inhparent and c.relkind = 'p' $$;
+-- The migration makes the partitions of the year it runs in and the next two,
+-- so from 2027 on it has made some already. The scenarios name their own years:
+-- they start from the partitions live had on 31/12/2026, whatever today is.
+do $$
+declare
+  v_part regclass;
+begin
+  for v_part in
+    select i.inhrelid::regclass from pg_inherits i
+    join pg_class p on p.oid = i.inhparent and p.relkind = 'p'
+    join pg_class c on c.oid = i.inhrelid and c.relkind = 'r'
+    where right(c.relname, 4)::integer > 2028
+  loop
+    execute format('drop table %s', v_part);
+  end loop;
+end $$;
 create temp table was as select public.parts() as n;
 
 -- ── 1. Yearly partitions ───────────────────────────────────────────────────
-select check_that((select count(*) from private.ensure_yearly_partitions(2026)) = 0
+select check_that((select n from was) = 16 and (select count(*) from private.ensure_yearly_partitions(2026)) = 0
   and public.parts() = (select n from was), 'in 2026 every partition to 2028 exists, so nothing is made');
 select check_that(
   breaks($$insert into public.ai_operation_logs (note, created_at) values ('x', '2029-01-01 00:00:00+00')$$, '23514'),
