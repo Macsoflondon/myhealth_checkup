@@ -17,12 +17,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
+import { Link } from "@/lib/router-compat";
 import { useToast } from "@/hooks/use-toast";
 import { PERSONAL_HEALTH_RECORDS_ENABLED } from "@/lib/personal-health-records";
 import {
   FlaskConical,
   History,
-  LogIn,
   AlertTriangle,
   Sparkles,
   TrendingUp,
@@ -98,8 +98,8 @@ export default function BloodTestAnalysisPage() {
   ) => {
     if (!user) {
       toast({
-        title: "Sign in required",
-        description: "Please sign in to use the AI analysis feature.",
+        title: "This tool needs a member account",
+        description: "Member accounts are not open yet.",
         variant: "destructive",
       });
       return;
@@ -163,17 +163,16 @@ export default function BloodTestAnalysisPage() {
           <div className="container mx-auto px-4 text-center">
             <div className="inline-flex items-center gap-2 bg-primary/10 text-primary px-4 py-2 rounded-full mb-6">
               <Sparkles className="h-4 w-4" />
-              <span className="text-sm font-medium">AI-Powered Analysis</span>
+              <span className="text-sm font-medium">AI analysis</span>
             </div>
 
             <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-foreground mb-4">
               Understand your blood test results
             </h1>
             <p className="text-lg text-muted-foreground max-w-2xl mx-auto mb-8">
-              Enter your biomarker readings and receive instant, AI-powered
-              explanations of what they mean. We send your readings to an AI
-              service (Gemini, made by Google) through Lovable for this analysis
-              and do not save them to your account.
+              {user
+                ? "Enter your biomarker readings and read an AI explanation of what each one measures. We send the names and units, with your age and gender if you give them, to an AI service (Gemini, made by Google) through Lovable. We do not send it your values, and we do not save them to your account."
+                : "This tool explains what each biomarker in a blood test measures."}
             </p>
 
             {/* Medical Disclaimer Banner */}
@@ -194,21 +193,21 @@ export default function BloodTestAnalysisPage() {
             {!user ? (
               <Card className="max-w-xl mx-auto">
                 <CardHeader className="text-center">
-                  <CardTitle className="flex items-center justify-center gap-2">
-                    <LogIn className="h-5 w-5" />
-                    Sign-in required
-                  </CardTitle>
+                  <CardTitle>Member accounts are not open yet</CardTitle>
                 </CardHeader>
-                <CardContent className="text-center space-y-4">
+                <CardContent className="space-y-6 text-center">
                   <p className="text-muted-foreground">
-                    Please sign in to use the AI blood test analysis feature. We
-                    send your readings to an AI service (Gemini, made by Google)
-                    through Lovable for this analysis and do not save them to
-                    your account.
+                    The analysis needs a member account. Without one, you can
+                    look up what a biomarker measures and compare tests.
                   </p>
-                  <p className="text-muted-foreground">
-                    Public account access is temporarily unavailable.
-                  </p>
+                  <div className="flex flex-wrap justify-center gap-3">
+                    <Button asChild>
+                      <Link to="/biomarker-database">Look up a biomarker</Link>
+                    </Button>
+                    <Button variant="outline" asChild>
+                      <Link to="/compare">Compare tests</Link>
+                    </Button>
+                  </div>
                 </CardContent>
               </Card>
             ) : (

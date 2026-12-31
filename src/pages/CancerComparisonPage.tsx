@@ -41,6 +41,7 @@ import { CancerScreeningDisclaimer } from "@/components/compliance/CancerScreeni
 import { CancerBiomarkerGroup } from "@/components/compare/CancerBiomarkerGroup";
 import { EnhancedComparisonTable } from "@/components/compare/EnhancedComparisonTable";
 import { SaveComparisonDialog } from "@/components/compare/SaveComparisonDialog";
+import { useAuth } from "@/context/AuthContext";
 import { useEnhancedComparison } from "@/hooks/useEnhancedComparison";
 import {
   CANCER_TYPES,
@@ -90,6 +91,7 @@ export default function CancerComparisonPage() {
     saveComparison,
     transformToEnhanced,
   } = useEnhancedComparison();
+  const { user } = useAuth();
   const { isSoldOut } = useSoldOutTests();
 
   const { data: cancerTests = [], isLoading } = useQuery({
@@ -395,10 +397,12 @@ export default function CancerComparisonPage() {
                     <h2 className="text-xl font-semibold">
                       Side-by-side comparison
                     </h2>
-                    <SaveComparisonDialog
-                      onSave={saveComparison}
-                      testCount={selectedTests.length}
-                    />
+                    {user && (
+                      <SaveComparisonDialog
+                        onSave={saveComparison}
+                        testCount={selectedTests.length}
+                      />
+                    )}
                   </div>
 
                   <EnhancedComparisonTable

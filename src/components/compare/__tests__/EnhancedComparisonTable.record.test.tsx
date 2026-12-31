@@ -176,6 +176,33 @@ describe("which test wins cheapest, fastest and widest", () => {
     });
   });
 
+  it("gives no award when the best figure is shared", () => {
+    const twin = { ...cheap, id: "twin" };
+    expect(comparisonAwards([cheap, twin, dear])).toEqual({
+      bestValue: null,
+      fastestResults: null,
+      mostComprehensive: null,
+    });
+    // A tie behind the winner takes nothing from it.
+    expect(
+      comparisonAwards([dear, { ...dear, id: "also" }, cheap]).fastestResults,
+    ).toBe("cheap");
+  });
+
+  it("gives no award to the only test that states a figure", () => {
+    const silent = test({
+      id: "silent",
+      wholePrice: null,
+      turnaroundDays: null,
+      biomarkerCount: 0,
+    });
+    expect(comparisonAwards([silent, cheap])).toEqual({
+      bestValue: null,
+      fastestResults: null,
+      mostComprehensive: null,
+    });
+  });
+
   it("gives no award when every test compared is sold out", () => {
     expect(comparisonAwards([dear, cheap], () => true)).toEqual({
       bestValue: null,

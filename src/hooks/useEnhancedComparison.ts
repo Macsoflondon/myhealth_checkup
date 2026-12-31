@@ -132,8 +132,9 @@ export function transformRawTestToEnhanced(
 /**
  * Which of the tests compared is cheapest, fastest and widest. A test wins
  * only on a figure it states: the lowest price that covers taking the sample,
- * a stated result time, a stated count. A sold-out test wins nothing, because
- * nobody can buy it.
+ * a stated result time, a stated count. Nothing wins when two tests share the
+ * best figure, or when only one of the tests states it: there is no other to
+ * be faster than. A sold-out test wins nothing, because nobody can buy it.
  */
 export function comparisonAwards(
   tests: readonly EnhancedTestData[],
@@ -147,13 +148,18 @@ export function comparisonAwards(
     figure: (test: EnhancedTestData) => number | null | undefined,
     beats: (a: number, b: number) => boolean,
   ): string | null => {
-    let best: { id: string; value: number } | null = null;
-    for (const test of onSale) {
-      const value = figure(test);
-      if (value == null || !Number.isFinite(value)) continue;
-      if (!best || beats(value, best.value)) best = { id: test.id, value };
-    }
-    return best?.id ?? null;
+    const stated = (list: readonly EnhancedTestData[]) =>
+      list.flatMap((test) => {
+        const value = figure(test);
+        return value != null && Number.isFinite(value)
+          ? [{ id: test.id, value }]
+          : [];
+      });
+    if (stated(tests).length < 2) return null;
+    const [best, next] = stated(onSale).sort((a, b) =>
+      beats(a.value, b.value) ? -1 : beats(b.value, a.value) ? 1 : 0,
+    );
+    return best && best.value !== next?.value ? best.id : null;
   };
   return {
     bestValue: winner(
@@ -258,10 +264,8 @@ export function useEnhancedComparison() {
   // Save comparison
   const saveComparison = useCallback(
     async (name: string, notes?: string) => {
-      if (!user) {
-        toast.error("Please sign in to save comparisons");
-        return null;
-      }
+      // The page offers saving to a signed-in member only.
+      if (!user) return null;
 
       if (selectedTests.length < 2) {
         toast.error("Select at least 2 tests to save a comparison");
@@ -284,7 +288,7 @@ export function useEnhancedComparison() {
 
         if (error) throw error;
 
-        toast.success("Comparison saved successfully");
+        toast.success("Comparison saved");
         return data;
       } catch (error) {
         console.error("Error saving comparison:", error);

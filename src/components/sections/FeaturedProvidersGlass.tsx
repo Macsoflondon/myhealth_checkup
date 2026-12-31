@@ -94,7 +94,7 @@ export const PROVIDERS: ProviderEntry[] = [
 ];
 
 const FeaturedProvidersGlass = () => {
-  const { isProviderSaved, toggleSaveProvider } = useSavedProviders();
+  const { canSave, isProviderSaved, toggleSaveProvider } = useSavedProviders();
 
   return (
     <section className="relative w-full px-4 pt-4 pb-16 md:pt-6 md:pb-24 overflow-hidden bg-[#fafbfc]">
@@ -139,13 +139,15 @@ const FeaturedProvidersGlass = () => {
                         />
                       </div>
                       <div className="flex items-center gap-2">
-                        <SaveProviderButton
-                          isSaved={isProviderSaved(p.id)}
-                          onToggle={() =>
-                            toggleSaveProvider(p.id, p.displayName)
-                          }
-                          className="!bg-transparent hover:!bg-transparent !border-0 !shadow-none !ring-0 !p-0 !h-auto !w-auto text-[#e70d69] hover:text-[#e70d69] [&_svg]:fill-[#e70d69] [&_svg]:h-5 [&_svg]:w-5"
-                        />
+                        {canSave && (
+                          <SaveProviderButton
+                            isSaved={isProviderSaved(p.id)}
+                            onToggle={() =>
+                              toggleSaveProvider(p.id, p.displayName)
+                            }
+                            className="!bg-transparent hover:!bg-transparent !border-0 !shadow-none !ring-0 !p-0 !h-auto !w-auto text-[#e70d69] hover:text-[#e70d69] [&_svg]:h-5 [&_svg]:w-5"
+                          />
+                        )}
                       </div>
                     </div>
 

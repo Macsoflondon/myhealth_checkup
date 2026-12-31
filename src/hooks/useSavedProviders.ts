@@ -41,10 +41,8 @@ export function useSavedProviders() {
     providerId: string,
     providerName: string,
   ) => {
-    if (!user) {
-      toast.error("Please sign in to save providers");
-      return;
-    }
+    // Pages show the button to a signed-in member only (canSave).
+    if (!user) return;
 
     const isSaved = savedProviderIds.has(providerId);
 
@@ -89,6 +87,8 @@ export function useSavedProviders() {
     savedProviderIds.has(providerId);
 
   return {
+    /** Member accounts are not open, so visitors get no save button. */
+    canSave: !!user,
     savedProviders,
     savedProviderIds,
     isLoading,
