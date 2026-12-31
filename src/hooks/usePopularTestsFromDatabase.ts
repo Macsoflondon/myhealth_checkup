@@ -1,5 +1,4 @@
 import type { RouteOffer } from "@/lib/collection-routes";
-/* eslint-disable @typescript-eslint/no-explicit-any -- TODO: type properly; inherited from upstream merge 2026-07-10 */
 import {
   useQuery,
   useQueryClient,
@@ -104,134 +103,36 @@ function parseMarkers(raw: unknown): string[] {
     .filter((m) => !/cholesterol levels|ensure that|dedicated home/i.test(m));
 }
 
-/**
- * Fetches the most popular tests from all providers
- * Prioritizes tests marked as is_popular=true, ordered by popularity_rank
- * Falls back to price-based ordering if no popular tests are marked yet
- */
-/** Columns needed to rank and render a card, minus the heavy prose fields. */
-const LEAN_POOL_COLUMNS =
-  "id, test_name, provider_id, price, category, sample_type, collection_method, measurement_type, url, url_verified, biomarker_count, popularity_rank, image_url, turnaround_days_text, is_popular, is_addon, in_stock";
-
-const FULL_POOL_COLUMNS =
+const POOL_COLUMNS =
   "id, test_name, provider_id, price, category, sample_type, collection_method, measurement_type, url, url_verified, biomarker_count, popularity_rank, biomarkers_list, description, image_url, turnaround_days_text, is_popular, is_addon, in_stock";
 
-interface PoolRow {
-  id: string;
-  test_name: string;
-  provider_id: string;
-  price: number | null;
-  category: string | null;
-  sample_type: string | null;
-  collection_method: string | null;
-  measurement_type: string | null;
-  url: string | null;
-  url_verified?: boolean | null;
-  biomarker_count: number | null;
-  popularity_rank: number | null;
-  biomarkers_list?: unknown;
-  description?: string | null;
-  image_url: string | null;
-  turnaround_days_text: string | null;
-  is_popular: boolean | null;
-  is_addon: boolean | null;
-  in_stock?: boolean | null;
-}
-
-interface PopularTestsOptions {
-  /**
-   * Omit the description and biomarker list from the pool query. Large pools (hundreds of rows) only need these for the handful of
-   * rows actually rendered, and the prose fields dominate the payload.
-   */
-  lean?: boolean;
-}
-
+/**
+ * The tests providers list among their best sellers first, by rank, then other
+ * listed tests. A read that fails is an error, so the page can say so: until
+ * 31/12/2026 it showed the dearest tests in the catalogue as the popular ones.
+ */
 export const popularTestsQueryOptions = (
   queryClient: QueryClient,
   limit: number = 10,
-  options: PopularTestsOptions = {},
 ) => {
-  const lean = options.lean === true;
   return {
-    queryKey: ["popular-tests-database", limit, lean],
+    queryKey: ["popular-tests-database", limit],
     queryFn: async (): Promise<PopularTest[]> => {
-      // Pull a wide pool of valid provider rows: must have a URL.
-      // Prioritise is_popular + popularity_rank, then backfill with everything else.
-      const { data: rawPopularData, error: popularError } = await supabase
+      const { data, error } = await supabase
         .from("provider_tests")
-        .select(lean ? LEAN_POOL_COLUMNS : FULL_POOL_COLUMNS)
+        .select(POOL_COLUMNS)
         .eq("is_active", true)
         .not("price", "is", null)
         .not("url", "is", null)
         .order("is_popular", { ascending: false, nullsFirst: false })
         .order("popularity_rank", { ascending: true, nullsFirst: false })
+        // Two providers can hold the same rank, and most tests hold none.
+        .order("id")
         .limit(limit);
+      if (error) throw error;
 
-      // The column list is chosen at runtime, so PostgREST's literal-select
-      // inference can't type the rows; narrow to the known pool row shape.
-      const poolRows = rawPopularData as unknown as PoolRow[] | null;
       // Price fields come only from unified_provider_tests.
-      const popularData = poolRows
-        ? mergeActiveRows(
-            poolRows,
-            await loadViewPricing(
-              queryClient,
-              poolRows.map((r) => r.id),
-            ),
-          )
-        : null;
-
-      if (!popularError && popularData && popularData.length > 0) {
-        const mappedTests = popularData.map((test) => ({
-          id: test.id,
-          test_name: test.test_name,
-          provider_id: test.provider_id,
-          provider_name:
-            providerDisplayNames[test.provider_id] || test.provider_id,
-          price: test.price ?? null,
-          biomarker_count: test.biomarker_count ?? null,
-          count_label: test.count_label,
-          category: test.category ?? null,
-          turnaround_time: test.turnaround_days_text || "",
-          sample_type: test.sample_type || "",
-          collection_method: (test as any).collection_method || undefined,
-          measurement_type: (test as any).measurement_type || undefined,
-          url: test.url || "",
-          url_verified: (test as any).url_verified ?? null,
-          popularity_rank: test.popularity_rank || undefined,
-          markers: parseMarkers(test.biomarkers_list),
-          description: test.description || (lean ? undefined : null),
-          image_url: (test as any).image_url || undefined,
-          turnaround_days_text: (test as any).turnaround_days_text || undefined,
-          collection_routes: test.collection_routes,
-          is_popular: (test as any).is_popular ?? undefined,
-          is_addon: test.is_addon ?? undefined,
-          in_stock: test.in_stock ?? null,
-        }));
-
-        return mappedTests.map(normalizeTestRecord);
-      }
-
-      // Fallback: Get diverse tests from all providers based on price
-      const { data, error } = await supabase
-        .from("provider_tests")
-        .select(
-          "id, test_name, provider_id, price, category, sample_type, collection_method, measurement_type, url, url_verified, image_url, biomarker_count, biomarkers_list, description, turnaround_days_text",
-        )
-        .eq("is_active", true)
-        .not("price", "is", null)
-        .order("price", { ascending: false })
-        .limit(50);
-
-      if (error) {
-        console.error("Error fetching popular tests:", error);
-        throw error;
-      }
-
-      if (!data || data.length === 0) {
-        return [];
-      }
-      const pricedFallback = mergeActiveRows(
+      const priced = mergeActiveRows(
         data,
         await loadViewPricing(
           queryClient,
@@ -239,40 +140,34 @@ export const popularTestsQueryOptions = (
         ),
       );
 
-      // Ensure variety across providers - max 2 tests per provider
-      const providerCounts: Record<string, number> = {};
-      const diverseTests: PopularTest[] = [];
+      const mappedTests = priced.map((test) => ({
+        id: test.id,
+        test_name: test.test_name,
+        provider_id: test.provider_id,
+        provider_name:
+          providerDisplayNames[test.provider_id] || test.provider_id,
+        price: test.price ?? null,
+        biomarker_count: test.biomarker_count ?? null,
+        count_label: test.count_label,
+        category: test.category ?? null,
+        turnaround_time: test.turnaround_days_text || "",
+        sample_type: test.sample_type || "",
+        collection_method: test.collection_method || undefined,
+        measurement_type: test.measurement_type || undefined,
+        url: test.url || "",
+        url_verified: test.url_verified ?? null,
+        popularity_rank: test.popularity_rank || undefined,
+        markers: parseMarkers(test.biomarkers_list),
+        description: test.description || null,
+        image_url: test.image_url || undefined,
+        turnaround_days_text: test.turnaround_days_text || undefined,
+        collection_routes: test.collection_routes,
+        is_popular: test.is_popular ?? undefined,
+        is_addon: test.is_addon ?? undefined,
+        in_stock: test.in_stock ?? null,
+      }));
 
-      for (const test of pricedFallback) {
-        const providerId = test.provider_id;
-        const currentCount = providerCounts[providerId] || 0;
-
-        if (currentCount < 2 && diverseTests.length < limit) {
-          providerCounts[providerId] = currentCount + 1;
-          diverseTests.push({
-            id: test.id,
-            test_name: test.test_name,
-            provider_id: test.provider_id,
-            provider_name: providerDisplayNames[providerId] || providerId,
-            price: test.price ?? null,
-            collection_routes: test.collection_routes,
-            biomarker_count: test.biomarker_count ?? null,
-            count_label: test.count_label,
-            category: test.category ?? null,
-            turnaround_time: test.turnaround_days_text || "",
-            sample_type: test.sample_type || "",
-            collection_method: (test as any).collection_method || undefined,
-            measurement_type: (test as any).measurement_type || undefined,
-            url: test.url || "",
-            url_verified: (test as any).url_verified ?? null,
-            markers: parseMarkers(test.biomarkers_list),
-            description: test.description || (lean ? undefined : null),
-            image_url: test.image_url ?? undefined,
-          });
-        }
-      }
-
-      return diverseTests.map(normalizeTestRecord);
+      return mappedTests.map(normalizeTestRecord);
     },
     staleTime: 60 * 60 * 1000, // 1h: prices change with the six-hourly sync
     gcTime: 2 * 60 * 60 * 1000,
@@ -281,11 +176,5 @@ export const popularTestsQueryOptions = (
   };
 };
 
-/**
- * Get popular tests for navigation menu dropdown
- * Prioritizes tests marked as is_popular=true
- */
-export const usePopularTestsFromDatabase = (
-  limit = 10,
-  options: PopularTestsOptions = {},
-) => useQuery(popularTestsQueryOptions(useQueryClient(), limit, options));
+export const usePopularTestsFromDatabase = (limit = 10) =>
+  useQuery(popularTestsQueryOptions(useQueryClient(), limit));
