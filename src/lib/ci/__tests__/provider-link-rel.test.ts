@@ -13,7 +13,7 @@ import { externalLinkProps } from "@/utils/urlTracking";
  * places to buy, and are not held here. Nor are Crux Control's own pages.
  */
 const PROVIDER_ADDRESS =
-  /\b(?:test|row|offer|item)\.url\b|bookingUrl|fallbackUrl|[wW]ebsite|buildProvider(?:Booking|Website)Url/;
+  /\b(?:test|row|offer|item)\.url\b|[bB]ooking_?[uU]rl|affiliateUrl|fallbackUrl|[wW]ebsite|buildProvider(?:Booking|Website)Url/;
 const ADMIN = /^src\/(?:components\/(?:control|admin|os)\/|pages\/Admin)/;
 
 /** The opening tag of each link whose address is a provider's. */
@@ -45,6 +45,17 @@ it("guard recognises a provider link and its marking", () => {
   expect(link("{...externalLinkProps}").map(marked)).toEqual([true]);
   expect(providerLinks("<a href={test.url}>Book</a>")).toHaveLength(1);
   expect(providerLinks("<a\n  href={article.url}\n>")).toEqual([]);
+});
+
+it("a script opens a provider's page only through openAffiliateUrl", () => {
+  const OPENS =
+    /window\.open\(\s*[^)]*?(?:\b(?:test|row|offer|item)\.url\b|[bB]ooking_?[uU]rl|affiliateUrl|[wW]ebsite)/;
+  expect(OPENS.test('window.open(test.url, "_blank")')).toBe(true);
+  expect(
+    files("src")
+      .filter((path) => !ADMIN.test(path))
+      .filter((path) => OPENS.test(readFileSync(path, "utf8"))),
+  ).toEqual([]);
 });
 
 it("every public link to a provider says it may be paid", () => {

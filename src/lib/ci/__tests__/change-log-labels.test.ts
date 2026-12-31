@@ -72,7 +72,8 @@ function names(expression: string): string[] {
 }
 
 function fromSql(sql: string): Written[] {
-  const code = sql.replace(/--[^\n]*/g, "");
+  // "public"."admin_activity_log" is the same table.
+  const code = sql.replace(/--[^\n]*/g, "").replaceAll('"', "");
   return [
     ...code.matchAll(
       /insert\s+into\s+(?:public\.)?admin_activity_log(?:\s+as\s+\w+)?\s*\(([^)]*)\)\s*(values\s*\(|select\s)/gi,
@@ -143,7 +144,7 @@ describe("words for the change log", () => {
     expect(sql.length).toBe(
       writers(
         walk("supabase/migrations", /\.sql$/),
-        /insert\s+into\s+(public\.)?admin_activity_log/gi,
+        /insert\s+into\s+"?(?:public"?\.)?"?admin_activity_log/gi,
       ),
     );
     expect(code.length).toBe(

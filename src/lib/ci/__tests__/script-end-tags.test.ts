@@ -22,13 +22,15 @@ const sources = ["src", "supabase/functions"].flatMap((root) =>
     .map((name) => join(root, name)),
 );
 
+/** In a pattern, or looked for as text: indexOf("</script>"), RegExp("..."). */
+const ONE_FORM =
+  /<\\\/script>|(?:indexOf|split|includes|replace(?:All)?|RegExp|endsWith)\(\s*["'`][^"'`\n]*<\/script>/i;
+
 describe("script end tags", () => {
   it("no pattern accepts only one form of end tag", () => {
     expect(sources.length).toBeGreaterThan(500);
     expect(
-      sources.filter((file) =>
-        readFileSync(file, "utf8").includes(String.raw`<\/script>`),
-      ),
+      sources.filter((file) => ONE_FORM.test(readFileSync(file, "utf8"))),
     ).toEqual([]);
   });
 

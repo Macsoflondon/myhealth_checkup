@@ -70,7 +70,15 @@ function shownWords(file: string, source: string): string[] {
       ts.isTemplateHead(node) ||
       ts.isTemplateMiddleOrTemplateTail(node)
     ) {
-      if (/\S\s+\S/.test(node.text)) words.push(node.text.trim());
+      // One word is copy where an attribute or a property shows it.
+      const shown =
+        ts.isJsxExpression(node.parent) ||
+        ((ts.isJsxAttribute(node.parent) ||
+          ts.isPropertyAssignment(node.parent)) &&
+          /^(?:title|label|description|placeholder|alt|aria-label)$/.test(
+            node.parent.name.getText(src),
+          ));
+      if (shown || /\S\s+\S/.test(node.text)) words.push(node.text.trim());
     }
     ts.forEachChild(node, visit);
   };
