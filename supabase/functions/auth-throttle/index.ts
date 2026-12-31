@@ -4,17 +4,4 @@
 // so it now does nothing: no input is read, no database client is created.
 // Sign-in limiting is Supabase Auth's native rate limit. Do not revive this
 // without a verified, session-bound design.
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-};
-
-Deno.serve((req) => {
-  if (req.method === "OPTIONS")
-    return new Response("ok", { headers: corsHeaders });
-  return new Response(JSON.stringify({ error: "Gone" }), {
-    status: 410,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
-});
+Deno.serve(() => Response.json({ error: "Gone" }, { status: 410 }));

@@ -1,4 +1,5 @@
 import { assertEquals } from "jsr:@std/assert@1.0.19";
+import { withAdminCors } from "../_shared/admin-cors.ts";
 import type { AdminRefusal } from "../_shared/admin-access.ts";
 import type { AdminRpcDeps, RpcAnswer } from "../_shared/admin-rpc.ts";
 import { createHandler, readChanges } from "./handler.ts";
@@ -145,7 +146,9 @@ Deno.test(
 );
 
 Deno.test("a preflight needs no sign-in and a GET is refused", async () => {
-  const { calls, handler } = setUp();
+  const { calls, handler: inner } = setUp();
+  // As index.ts serves it: the wrapper answers the preflight.
+  const handler = withAdminCors(inner);
   assertEquals(
     (await handler(new Request("http://x/", { method: "OPTIONS" }))).status,
     200,

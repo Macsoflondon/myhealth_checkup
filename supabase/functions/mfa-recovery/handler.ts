@@ -10,7 +10,6 @@
 //
 // Until 31/12/2026 redeeming had no limit on attempts, left no record and
 // deleted the code it used.
-import { corsHeaders } from "../_shared/cors.ts";
 import { readJsonBody } from "../_shared/request-body.ts";
 import {
   CODES_PER_SET,
@@ -75,7 +74,6 @@ const answer = (status: number, body: Record<string, unknown>): Response =>
   new Response(JSON.stringify(body), {
     status,
     headers: {
-      ...corsHeaders,
       "Content-Type": "application/json",
       // An answer can hold new codes: no cache may keep it.
       "Cache-Control": "no-store",
@@ -260,8 +258,6 @@ async function discard(deps: RecoveryDeps, caller: Caller): Promise<Response> {
 
 export function createHandler(deps: RecoveryDeps) {
   return async (req: Request): Promise<Response> => {
-    if (req.method === "OPTIONS")
-      return new Response(null, { headers: corsHeaders });
     if (req.method !== "POST")
       return refuse(405, "Method not allowed", "method_not_allowed");
 

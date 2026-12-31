@@ -10,6 +10,7 @@
 // Each provider's page is read before anything is written. A page that cannot
 // be read leaves that provider's labels as they are and the run answers 502,
 // so it shows as failed. A provider without a list of its own holds no labels.
+import { withAdminCors } from "../_shared/admin-cors.ts";
 import {
   createClient,
   type SupabaseClient,
@@ -28,12 +29,6 @@ import {
   type PopularSource,
 } from "../_shared/scrape/popular-lists.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-};
-
 const USER_AGENT =
   "myhealthcheckup-comparison-bot/1.0 (+https://myhealthcheckup.co.uk)";
 const PAGE_TIMEOUT_MS = 75_000;
@@ -51,7 +46,7 @@ interface ProviderResult {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body, null, 2), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json" },
   });
 
 async function readPage(
@@ -171,68 +166,72 @@ async function refreshProvider(
 }
 
 Deno.serve(
-  withInvocationLog("scrape-popular-tests", async (req) => {
-    if (req.method === "OPTIONS")
-      return new Response(null, { headers: corsHeaders });
+  withAdminCors(
+    withInvocationLog("scrape-popular-tests", async (req) => {
+      const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+      const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 
-    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+      // Scheduled and server calls send the service key. Anyone else must be an
+      // active admin with two-step sign-in.
+      const authHeader = req.headers.get("Authorization") ?? "";
+      if (
+        !(await isServiceRoleCaller(
+          authHeader,
+          serviceKey,
+          authAdminProbe(supabaseUrl),
+        ))
+      ) {
+        const refusal = await verifyAdminCaller(authHeader);
+        if (refusal) return json({ error: refusal.error }, refusal.status);
+      }
 
-    // Scheduled and server calls send the service key. Anyone else must be an
-    // active admin with two-step sign-in.
-    const authHeader = req.headers.get("Authorization") ?? "";
-    if (
-      !(await isServiceRoleCaller(
-        authHeader,
-        serviceKey,
-        authAdminProbe(supabaseUrl),
-      ))
-    ) {
-      const refusal = await verifyAdminCaller(authHeader);
-      if (refusal) return json({ error: refusal.error }, refusal.status);
-    }
+      try {
+        const firecrawlKey = Deno.env.get("FIRECRAWL_API_KEY");
+        if (!firecrawlKey)
+          return json(
+            { success: false, error: "FIRECRAWL_API_KEY missing" },
+            500,
+          );
 
-    try {
-      const firecrawlKey = Deno.env.get("FIRECRAWL_API_KEY");
-      if (!firecrawlKey)
-        return json(
-          { success: false, error: "FIRECRAWL_API_KEY missing" },
-          500,
+        const supabase = createClient(supabaseUrl, serviceKey);
+
+        // No list of its own, no label.
+        const listed = POPULAR_SOURCES.map((source) => source.providerId);
+        const { error: unlistedError } = await supabase
+          .from("provider_tests")
+          .update({ is_popular: false, popularity_rank: null })
+          .eq("is_popular", true)
+          .not("provider_id", "in", `(${listed.join(",")})`);
+        if (unlistedError) throw new Error(unlistedError.message);
+
+        const providers = await Promise.all(
+          POPULAR_SOURCES.map((source) =>
+            refreshProvider(supabase, source, firecrawlKey),
+          ),
         );
-
-      const supabase = createClient(supabaseUrl, serviceKey);
-
-      // No list of its own, no label.
-      const listed = POPULAR_SOURCES.map((source) => source.providerId);
-      const { error: unlistedError } = await supabase
-        .from("provider_tests")
-        .update({ is_popular: false, popularity_rank: null })
-        .eq("is_popular", true)
-        .not("provider_id", "in", `(${listed.join(",")})`);
-      if (unlistedError) throw new Error(unlistedError.message);
-
-      const providers = await Promise.all(
-        POPULAR_SOURCES.map((source) =>
-          refreshProvider(supabase, source, firecrawlKey),
-        ),
-      );
-      const failed = providers.filter((result) => result.error);
-      return json(
-        {
-          success: failed.length === 0,
-          providers,
-          ...(failed.length > 0 && {
-            error: `Not refreshed: ${failed
-              .map((result) => `${result.provider} (${result.error})`)
-              .join(", ")}`,
-          }),
-        },
-        failed.length === 0 ? 200 : 502,
-      );
-    } catch (err) {
-      return internalErrorResponse("scrape-popular-tests", err, corsHeaders, {
-        body: { success: false },
-      });
-    }
-  }),
+        const failed = providers.filter((result) => result.error);
+        return json(
+          {
+            success: failed.length === 0,
+            providers,
+            ...(failed.length > 0 && {
+              error: `Not refreshed: ${failed
+                .map((result) => `${result.provider} (${result.error})`)
+                .join(", ")}`,
+            }),
+          },
+          failed.length === 0 ? 200 : 502,
+        );
+      } catch (err) {
+        return internalErrorResponse(
+          "scrape-popular-tests",
+          err,
+          {},
+          {
+            body: { success: false },
+          },
+        );
+      }
+    }),
+  ),
 );

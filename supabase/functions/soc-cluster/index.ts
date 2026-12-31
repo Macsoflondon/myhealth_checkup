@@ -3,15 +3,9 @@
 // via pg_cron. It answers 500 when a source of signals could not be read: a
 // quiet dashboard must mean that nothing happened, not that nobody looked.
 
+import { withAdminCors } from "../_shared/admin-cors.ts";
 import { createClient, SupabaseClient } from "npm:@supabase/supabase-js@2";
-import { isAdminCaller } from "./admin-auth.ts";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+import { verifyAdminCaller } from "../_shared/admin-access.ts";
 
 import {
   automaticCloseNote,
@@ -655,132 +649,133 @@ async function detectPatterns(
 }
 
 Deno.serve(
-  withInvocationLog("soc-cluster", async (req) => {
-    if (req.method === "OPTIONS")
-      return new Response(null, { headers: corsHeaders });
-
-    const url = Deno.env.get("SUPABASE_URL");
-    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-    if (!url || !serviceKey) {
-      return new Response(JSON.stringify({ error: "server not configured" }), {
-        status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    // AuthN: accept cron secret header, service-role bearer, or admin JWT.
-    const cronSecret = Deno.env.get("SCRAPER_CRON_SECRET") ?? "";
-    const cronHeader = req.headers.get("x-cron-secret") ?? "";
-    const authHeader = req.headers.get("Authorization") ?? "";
-    const bearer = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
-
-    let allowed = Boolean(cronSecret) && cronHeader === cronSecret;
-    if (!allowed && bearer && bearer === serviceKey) allowed = true;
-    if (!allowed && bearer) {
-      const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
-      if (anonKey) allowed = await isAdminCaller(url, anonKey, authHeader);
-    }
-    if (!allowed) {
-      return new Response(JSON.stringify({ error: "unauthorized" }), {
-        status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    const supabase = createClient(url, serviceKey, {
-      auth: { persistSession: false },
-    });
-    const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-
-    // Calls security-alert-notify with the service role, within one hourly
-    // budget for all incidents. A failed email never fails the clustering run.
-    let emailsHeldBack = 0;
-    const notify = async (
-      cluster: Cluster,
-      incidentId: string,
-    ): Promise<void> => {
-      if (
-        !(await outboundEmailAllowed(
-          supabase,
-          "soc-cluster",
-          INCIDENT_EMAILS_PER_HOUR,
-        ))
-      ) {
-        emailsHeldBack++;
-        await supabase.from("soc_incident_events").insert({
-          incident_id: incidentId,
-          actor_id: null,
-          event_type: "note",
-          detail: { note: EMAIL_HELD_NOTE, automatic: true },
-        });
-        return;
-      }
-      try {
-        const res = await fetch(`${url}/functions/v1/security-alert-notify`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${serviceKey}`,
+  withAdminCors(
+    withInvocationLog("soc-cluster", async (req) => {
+      const url = Deno.env.get("SUPABASE_URL");
+      const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+      if (!url || !serviceKey) {
+        return new Response(
+          JSON.stringify({ error: "server not configured" }),
+          {
+            status: 500,
+            headers: { "Content-Type": "application/json" },
           },
-          body: JSON.stringify(incidentAlert(cluster)),
-          signal: AbortSignal.timeout(15_000),
-        });
-        await res.body?.cancel();
-        if (!res.ok)
-          console.error("[soc-cluster] incident email failed:", res.status);
-      } catch {
-        console.error("[soc-cluster] incident email could not be sent");
+        );
       }
-    };
 
-    // Delisted tests close their broken_url alerts before incidents are checked.
-    const alertsClosed = await closeAlertsForDelistedTests(supabase);
-    const unread = new Set<string>();
-    const capped = new Set<string>();
-    const cleared = await resolveClearedScraperIncidents(supabase);
-    const signals = await collectSignals(supabase, since, unread, capped);
-    const baseClusters = clusterSignals(signals);
-    const anomalies = await detectAnomalies(supabase, signals, unread);
-    const patterns = await detectPatterns(supabase, unread);
+      // AuthN: accept cron secret header, service-role bearer, or admin JWT.
+      const cronSecret = Deno.env.get("SCRAPER_CRON_SECRET") ?? "";
+      const cronHeader = req.headers.get("x-cron-secret") ?? "";
+      const authHeader = req.headers.get("Authorization") ?? "";
+      const bearer = authHeader.startsWith("Bearer ")
+        ? authHeader.slice(7)
+        : "";
 
-    let created = 0,
-      updated = 0;
-    for (const c of [...baseClusters, ...anomalies, ...patterns]) {
-      const result = await upsertIncident(supabase, c, notify);
-      if (result === "created") created++;
-      else if (result === "updated") updated++;
-    }
-    // After the new signals have joined their incidents, so a cause that is still
-    // there is seen first.
-    const quiet =
-      unread.size === 0 ? await closeQuietIncidents(supabase, unread) : 0;
+      let allowed = Boolean(cronSecret) && cronHeader === cronSecret;
+      if (!allowed && bearer && bearer === serviceKey) allowed = true;
+      // Else an admin: two-step sign-in, the role, and not suspended.
+      const refusal = allowed ? null : await verifyAdminCaller(authHeader);
+      if (refusal)
+        return Response.json(
+          { error: refusal.error },
+          { status: refusal.status },
+        );
 
-    return new Response(
-      JSON.stringify({
-        ok: unread.size === 0,
-        ...(unread.size > 0
-          ? {
-              error: `Signals could not be read from ${[...unread].sort().join(", ")}.`,
-            }
-          : {}),
-        signals_scanned: signals.length,
-        // Sources that held more rows than one read returns. Their newest
-        // rows were read, and their counts come from the database.
-        ...(capped.size > 0 ? { capped_sources: [...capped].sort() } : {}),
-        base_clusters: baseClusters.length,
-        anomalies: anomalies.length,
-        patterns: patterns.length,
-        ...(emailsHeldBack > 0 ? { emails_held_back: emailsHeldBack } : {}),
-        incidents_created: created,
-        incidents_updated: updated,
-        incidents_auto_resolved: cleared + quiet,
-        broken_url_alerts_closed: alertsClosed,
-        window_since: since,
-      }),
-      {
-        status: unread.size === 0 ? 200 : 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      },
-    );
-  }),
+      const supabase = createClient(url, serviceKey, {
+        auth: { persistSession: false },
+      });
+      const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+
+      // Calls security-alert-notify with the service role, within one hourly
+      // budget for all incidents. A failed email never fails the clustering run.
+      let emailsHeldBack = 0;
+      const notify = async (
+        cluster: Cluster,
+        incidentId: string,
+      ): Promise<void> => {
+        if (
+          !(await outboundEmailAllowed(
+            supabase,
+            "soc-cluster",
+            INCIDENT_EMAILS_PER_HOUR,
+          ))
+        ) {
+          emailsHeldBack++;
+          await supabase.from("soc_incident_events").insert({
+            incident_id: incidentId,
+            actor_id: null,
+            event_type: "note",
+            detail: { note: EMAIL_HELD_NOTE, automatic: true },
+          });
+          return;
+        }
+        try {
+          const res = await fetch(`${url}/functions/v1/security-alert-notify`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${serviceKey}`,
+            },
+            body: JSON.stringify(incidentAlert(cluster)),
+            signal: AbortSignal.timeout(15_000),
+          });
+          await res.body?.cancel();
+          if (!res.ok)
+            console.error("[soc-cluster] incident email failed:", res.status);
+        } catch {
+          console.error("[soc-cluster] incident email could not be sent");
+        }
+      };
+
+      // Delisted tests close their broken_url alerts before incidents are checked.
+      const alertsClosed = await closeAlertsForDelistedTests(supabase);
+      const unread = new Set<string>();
+      const capped = new Set<string>();
+      const cleared = await resolveClearedScraperIncidents(supabase);
+      const signals = await collectSignals(supabase, since, unread, capped);
+      const baseClusters = clusterSignals(signals);
+      const anomalies = await detectAnomalies(supabase, signals, unread);
+      const patterns = await detectPatterns(supabase, unread);
+
+      let created = 0,
+        updated = 0;
+      for (const c of [...baseClusters, ...anomalies, ...patterns]) {
+        const result = await upsertIncident(supabase, c, notify);
+        if (result === "created") created++;
+        else if (result === "updated") updated++;
+      }
+      // After the new signals have joined their incidents, so a cause that is still
+      // there is seen first.
+      const quiet =
+        unread.size === 0 ? await closeQuietIncidents(supabase, unread) : 0;
+
+      return new Response(
+        JSON.stringify({
+          ok: unread.size === 0,
+          ...(unread.size > 0
+            ? {
+                error: `Signals could not be read from ${[...unread].sort().join(", ")}.`,
+              }
+            : {}),
+          signals_scanned: signals.length,
+          // Sources that held more rows than one read returns. Their newest
+          // rows were read, and their counts come from the database.
+          ...(capped.size > 0 ? { capped_sources: [...capped].sort() } : {}),
+          base_clusters: baseClusters.length,
+          anomalies: anomalies.length,
+          patterns: patterns.length,
+          ...(emailsHeldBack > 0 ? { emails_held_back: emailsHeldBack } : {}),
+          incidents_created: created,
+          incidents_updated: updated,
+          incidents_auto_resolved: cleared + quiet,
+          broken_url_alerts_closed: alertsClosed,
+          window_since: since,
+        }),
+        {
+          status: unread.size === 0 ? 200 : 500,
+          headers: { "Content-Type": "application/json" },
+        },
+      );
+    }),
+  ),
 );

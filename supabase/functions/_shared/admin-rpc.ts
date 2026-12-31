@@ -8,13 +8,6 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";
 import { verifyAdminCaller, type AdminRefusal } from "./admin-access.ts";
 import { internalErrorResponse } from "./errors.ts";
 
-export const adminCorsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
-
 export interface RpcAnswer {
   data: unknown;
   error: { code?: string; message: string } | null;
@@ -48,7 +41,7 @@ export const liveAdminRpc: AdminRpcDeps = {
 export function adminJson(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...adminCorsHeaders, "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json" },
   });
 }
 
@@ -77,8 +70,8 @@ export async function runAdminRpc(
       );
     if (error.code === NOT_ALLOWED)
       return adminJson({ error: `${error.message}.` }, 403);
-    return internalErrorResponse(context, error, adminCorsHeaders);
+    return internalErrorResponse(context, error, {});
   } catch (error) {
-    return internalErrorResponse(context, error, adminCorsHeaders);
+    return internalErrorResponse(context, error, {});
   }
 }
