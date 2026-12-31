@@ -44,7 +44,6 @@ import { formatAgo, formatDateTime, formatInt } from "@/lib/os/format";
 import {
   checkSecretValue,
   configToForm,
-  errorText,
   formToConfig,
   pluginState,
   sameFormValues,
@@ -58,6 +57,7 @@ import type {
   PluginSettingsRow,
   PluginSyncLogRow,
 } from "@/lib/os/types";
+import { errorText } from "@/lib/admin/read-error";
 import { Link } from "@/lib/router-compat";
 import { cn } from "@/lib/utils";
 import {
@@ -332,8 +332,7 @@ export function PluginCard({ plugin }: { plugin: OsPluginDefinition }) {
         : undefined;
       if (!r) {
         toast.error(`${plugin.name} did not sync.`, {
-          description:
-            "The os-plugins function returned no result for this plugin.",
+          description: "The sync answered without a result for this plugin.",
         });
       } else if (r.status === "ok") {
         const parts = [

@@ -21,10 +21,11 @@ import {
 import { getProviderName } from "@/constants/providers";
 import { toast } from "@/hooks/use-toast";
 import { CATEGORY_REVIEW_KEY, testCount } from "@/lib/admin/category-review";
+import { errorText } from "@/lib/admin/read-error";
 import { ConfirmButton } from "@/components/control/confirm-button";
 import { CategorySelect } from "./CategorySelect";
 
-const RULES_KEY = ["category-rules"];
+const RULES_KEY = ["control", "category-rules"];
 
 interface RuleRowProps {
   provider: string;
@@ -144,7 +145,7 @@ export function SectionMappingAuditPanel() {
     onError: (error) =>
       toast({
         title: "The rule was not saved",
-        description: error.message,
+        description: errorText(error),
         variant: "destructive",
       }),
   });
@@ -197,8 +198,9 @@ export function SectionMappingAuditPanel() {
             <CardDescription>
               A rule places a new test by the section its provider gives. Saving
               a rule moves the tests it governs at once. A test with a confirmed
-              page never moves. {rules.length} rules across {byProvider.length}{" "}
-              providers.
+              page never moves.
+              {rulesQuery.data &&
+                ` ${rules.length} rules across ${byProvider.length} providers.`}
             </CardDescription>
           </div>
           <Button
@@ -222,7 +224,7 @@ export function SectionMappingAuditPanel() {
       <CardContent className="space-y-4">
         {error ? (
           <Alert variant="destructive">
-            <AlertDescription>{error.message}</AlertDescription>
+            <AlertDescription>{errorText(error)}</AlertDescription>
           </Alert>
         ) : (
           rulesQuery.data &&

@@ -5,6 +5,7 @@ import {
   fetchAlertTotals,
   setAlertAcknowledged,
 } from "@/api/supabase/alerts.api";
+import { recorded } from "@/api/supabase/auditTrail.api";
 import { usePagedRead } from "./use-paged-read";
 import { errorText } from "@/lib/admin/read-error";
 import { edgeInvoke } from "@/lib/edgeInvoke";
@@ -66,10 +67,15 @@ export function useCheckTestCounts() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async () => {
-      const answer = await edgeInvoke<{
-        providers_checked?: number;
-        alerts_inserted?: number;
-      }>("scraper-health-check");
+      const answer = await recorded(
+        "test_counts_checked",
+        "Every provider",
+        () =>
+          edgeInvoke<{
+            providers_checked?: number;
+            alerts_inserted?: number;
+          }>("scraper-health-check"),
+      );
       if (typeof answer?.providers_checked !== "number")
         throw new Error("The check answered without a result.");
       return {

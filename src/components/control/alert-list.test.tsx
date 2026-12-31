@@ -144,7 +144,23 @@ describe("AlertList", () => {
       }),
     ]);
     expect(screen.getByText("x".repeat(600))).toBeTruthy();
-    expect(screen.queryByText(/expected$/)).toBeNull();
+    expect(screen.queryByText(/listed now/)).toBeNull();
+  });
+
+  it("does not call refused calls listed tests", () => {
+    show([
+      alert({
+        alert_type: "denied_call_burst",
+        provider_id: "network:3fa9c2d4e1b0",
+        message: "7 refused calls in 15 minutes from one network",
+        current_count: 7,
+        previous_count: null,
+        expected_min: 5,
+      }),
+    ]);
+    expect(screen.getByText("Many refused calls")).toBeTruthy();
+    expect(screen.getByText(/^Network 3fa9c2d4e1b0,/)).toBeTruthy();
+    expect(screen.queryByText(/listed now/)).toBeNull();
   });
 
   it("says so when there is no alert", () => {

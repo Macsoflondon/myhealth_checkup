@@ -17,7 +17,9 @@ import {
   RefreshCw,
   ExternalLink,
 } from "lucide-react";
+import { recorded } from "@/api/supabase/auditTrail.api";
 import { edgeInvoke } from "@/lib/edgeInvoke";
+import { errorText } from "@/lib/admin/read-error";
 import { useToast } from "@/hooks/use-toast";
 import { formatDateTimeYear } from "@/lib/os/format";
 
@@ -40,8 +42,10 @@ export const LeakedPasswordProtectionStatus = () => {
   const runCheck = async () => {
     setIsChecking(true);
     try {
-      const data = await edgeInvoke<ProbeResult>(
-        "check-leaked-password-protection",
+      const data = await recorded(
+        "leaked_password_tested",
+        "Sign-in service",
+        () => edgeInvoke<ProbeResult>("check-leaked-password-protection"),
       );
       if (!data) throw new Error("Empty response");
       setResult(data);
@@ -52,7 +56,7 @@ export const LeakedPasswordProtectionStatus = () => {
         variant: data.status === "enabled" ? "default" : "destructive",
       });
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
+      const message = errorText(err);
       toast({
         title: "Check failed",
         description: message,

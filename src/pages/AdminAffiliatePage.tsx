@@ -20,6 +20,7 @@ import {
   defaultPerformanceRange,
   rangeProblem,
 } from "@/lib/affiliate/performance-range";
+import { errorText } from "@/lib/admin/read-error";
 import { placementName, providerName } from "@/lib/os/format";
 
 /** Row problems listed under the import. The rest are counted. */
@@ -120,6 +121,9 @@ export default function AdminAffiliatePage() {
   // Rows read from the chosen file. Nothing is written until the import is
   // confirmed.
   const [ready, setReady] = useState<ConversionRow[]>([]);
+  // The chosen file's text, read again when the provider changes: a browser
+  // does not report the same file chosen twice.
+  const [fileText, setFileText] = useState<string | null>(null);
   const qc = useQueryClient();
 
   const perf = useQuery({
@@ -137,8 +141,9 @@ export default function AdminAffiliatePage() {
     mutationFn: importAffiliateConversions,
     onSuccess: (s) => {
       setReady([]);
+      setFileText(null);
       setMessages((m) => [
-        `Imported ${s.imported} rows: ${s.matched} matched to a click, ${s.unmatched} unmatched.`,
+        `Imported ${s.imported} ${s.imported === 1 ? "row" : "rows"}: ${s.matched} matched to a click, ${s.unmatched} unmatched.`,
         ...m,
       ]);
       void qc.invalidateQueries({
@@ -148,15 +153,13 @@ export default function AdminAffiliatePage() {
       void qc.invalidateQueries({ queryKey: ["control", "os", "revenue"] });
     },
     onError: (e: unknown) =>
-      setMessages([e instanceof Error ? e.message : "Import failed."]),
+      setMessages([`Nothing was imported. ${errorText(e)}`]),
   });
 
-  const onFile = async (file: File | undefined) => {
-    if (!file) return;
-    setReady([]);
+  const readRows = (text: string, forProvider: string) => {
     const { rows, errors, duplicatesDropped } = parseConversionsCsv(
-      await file.text(),
-      importProvider || null,
+      text,
+      forProvider || null,
     );
     setRowErrors(errors);
     setMessages(
@@ -171,6 +174,22 @@ export default function AdminAffiliatePage() {
       setMessages(["The file holds no conversion rows."]);
   };
 
+  const onFile = async (file: File | undefined) => {
+    if (!file) return;
+    setReady([]);
+    const text = await file.text();
+    setFileText(text);
+    readRows(text, importProvider);
+  };
+
+  const onImportProvider = (next: string) => {
+    setImportProvider(next);
+    if (fileText !== null) readRows(fileText, next);
+  };
+
+  const readyFor = `${[...new Set(ready.map((row) => row.provider_id))]
+    .map(providerName)
+    .join(", ")}. `;
   const shown = badRange ? undefined : perf.data;
   const t = shown?.totals;
 
@@ -302,7 +321,8 @@ export default function AdminAffiliatePage() {
                 id="aff-import-provider"
                 className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
                 value={importProvider}
-                onChange={(e) => setImportProvider(e.target.value)}
+                disabled={importer.isPending}
+                onChange={(e) => onImportProvider(e.target.value)}
               >
                 <option value="">Use provider column</option>
                 {Object.keys(AFFILIATE_PROVIDERS).map((id) => (
@@ -332,7 +352,7 @@ export default function AdminAffiliatePage() {
               <ConfirmButton
                 pending={importer.isPending}
                 title={`Import ${ready.length} conversion ${ready.length === 1 ? "row" : "rows"}?`}
-                description="This adds the rows to the revenue figures. A row with a network reference we already hold for that provider replaces it. There is no undo button: to correct a row, import it again."
+                description={`${readyFor}This adds the rows to the revenue figures. A row with a network reference we already hold for that provider replaces it. There is no undo button: to correct a row, import it again.`}
                 confirmLabel="Import rows"
                 onConfirm={() => importer.mutate(ready)}
               >
@@ -341,7 +361,11 @@ export default function AdminAffiliatePage() {
             </div>
           )}
           {messages.length > 0 && (
-            <ul className="list-disc pl-5 text-sm">
+            <ul
+              role={importer.isError ? "alert" : "status"}
+              aria-label="Import result"
+              className="list-disc pl-5 text-sm"
+            >
               {messages.map((m, i) => (
                 <li key={i}>{m}</li>
               ))}

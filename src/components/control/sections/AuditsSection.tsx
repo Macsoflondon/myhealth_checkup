@@ -5,7 +5,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { ExternalLink, Play } from "lucide-react";
-import { fetchLastIndexNowSend } from "@/api/supabase/auditTrail.api";
+import { fetchLastIndexNowSend, recorded } from "@/api/supabase/auditTrail.api";
 import { fetchBiomarkerAudit } from "@/api/supabase/biomarkerAudit.api";
 import { NormalizeCategoriesCard } from "@/components/admin/NormalizeCategoriesCard";
 import { StatusPill } from "@/components/os/ui";
@@ -92,7 +92,9 @@ const TASKS: AuditTask[] = [
       "This tries to create a test account with a leaked password, then deletes the account. No email is sent.",
     run: async () =>
       describeLeakedPasswords(
-        await edgeInvoke("check-leaked-password-protection", NO_INPUT, WAIT),
+        await recorded("leaked_password_tested", "Sign-in service", () =>
+          edgeInvoke("check-leaked-password-protection", NO_INPUT, WAIT),
+        ),
       ),
   },
   {
@@ -125,7 +127,11 @@ const TASKS: AuditTask[] = [
     effect:
       "This asks Google to read https://myhealthcheckup.co.uk/sitemap.xml again.",
     run: async () =>
-      describeSitemap(await edgeInvoke("gsc-resubmit-sitemap", NO_INPUT, WAIT)),
+      describeSitemap(
+        await recorded("sitemap_sent", "Google Search Console", () =>
+          edgeInvoke("gsc-resubmit-sitemap", NO_INPUT, WAIT),
+        ),
+      ),
     detailsTo: "/control/traffic",
   },
 ];
