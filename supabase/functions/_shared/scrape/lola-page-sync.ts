@@ -38,6 +38,7 @@ import {
   lolaPriceModel,
 } from "./lola-catalogue.ts";
 import { JSON_LD_SCRIPT, scriptBodies } from "./html.ts";
+import { productPicture } from "./listing-image.ts";
 import { sectionKey } from "./listing-rules.ts";
 import type { PublishedMarkers, ReviewItem } from "./review-items.ts";
 import { turnaroundColumns } from "./parseTurnaround.ts";
@@ -370,7 +371,7 @@ export function parseLolaProductFacts(
   let imageUrl: string | null = null;
   try {
     if (image && LOLA_HOSTS.has(new URL(image).hostname.toLowerCase()))
-      imageUrl = image;
+      imageUrl = productPicture(image);
   } catch {
     imageUrl = null;
   }

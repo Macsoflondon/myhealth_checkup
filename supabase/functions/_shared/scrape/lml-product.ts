@@ -17,6 +17,7 @@ import {
   JSON_LD_SCRIPT,
   scriptBodies,
 } from "./html.ts";
+import { productPicture } from "./listing-image.ts";
 import { resultTimeFromPage } from "./result-time.ts";
 import type { PublishedMarkers } from "./review-items.ts";
 
@@ -231,6 +232,7 @@ export function readLmlProduct(html: string): LmlProduct | null {
     markers: lmlMarkers(html, text),
     // The page's own line, such as "Includes doctors analysis".
     reviewed: clinicianReview(text),
-    imageUrl: image ? decodeEntities(image) : null,
+    // The product's main picture, unless its name says it is a logo.
+    imageUrl: productPicture(image ? decodeEntities(image) : null),
   };
 }

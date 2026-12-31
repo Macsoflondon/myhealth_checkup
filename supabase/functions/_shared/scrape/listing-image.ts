@@ -21,6 +21,70 @@ interface ImageStore {
   };
 }
 
+/**
+ * More tests of one provider than this with the same picture address, and the
+ * picture is the site's, not a product's. Related tests do share one: four
+ * Medichecks tests showed the same picture on 30/12/2026.
+ */
+export const SHARED_PICTURE_LIMIT = 5;
+
+/** A file name that says logo, placeholder or default image. */
+const NOT_A_PRODUCT_NAME =
+  /(?:^|[^a-z])logos?(?:[^a-z]|$)|placeholder|(?:^|[^a-z])no[-_ ]?image|default[-_ ](?:image|product|thumbnail|og)|coming[-_ ]?soon|favicon/;
+
+const fileName = (url: string): string => {
+  try {
+    return decodeURIComponent(
+      new URL(url).pathname.split("/").pop() ?? "",
+    ).toLowerCase();
+  } catch {
+    return url.toLowerCase();
+  }
+};
+
+/** How the address of a picture in our own bucket reads. */
+const OUR_STORAGE = "/storage/v1/object/public/provider-test-images/";
+
+/** The address without its query, which only versions the file. */
+const pictureKey = (url: string): string => url.replace(/[?#].*$/, "");
+
+/**
+ * The picture addresses that more than SHARED_PICTURE_LIMIT of these tests
+ * carry: a site-wide image, such as the default a shop gives every page
+ * without a picture of its own.
+ */
+export function sharedPictures(
+  urls: Iterable<string | null | undefined>,
+): Set<string> {
+  const counts = new Map<string, number>();
+  for (const url of urls) {
+    // A copy in our own storage was judged when it was made, and some are
+    // shared on purpose: Randox tests of one kit show that kit's picture.
+    if (!url || url.includes(OUR_STORAGE)) continue;
+    const key = pictureKey(url);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return new Set(
+    [...counts]
+      .filter(([, count]) => count > SHARED_PICTURE_LIMIT)
+      .map(([key]) => key),
+  );
+}
+
+/**
+ * The picture when it is the product's own, else null: a test shows its own
+ * picture or the card's fallback. Never a logo, a placeholder or an image the
+ * provider puts on many products. Medical Diagnosis names its logo as the
+ * picture of every page that has none: 29 listed tests showed it.
+ */
+export function productPicture(
+  url: string | null | undefined,
+  shared: ReadonlySet<string> = new Set(),
+): string | null {
+  if (!url || NOT_A_PRODUCT_NAME.test(fileName(url))) return null;
+  return shared.has(pictureKey(url)) ? null : url;
+}
+
 export const IMAGE_BUCKET = "provider-test-images";
 export const IMAGE_MAX_BYTES = 5_000_000;
 const IMAGE_TIMEOUT_MS = 10_000;

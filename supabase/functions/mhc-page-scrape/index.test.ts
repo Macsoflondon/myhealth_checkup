@@ -1436,3 +1436,56 @@ Deno.test(
     );
   },
 );
+
+Deno.test(
+  "the site's logo is never a test's picture: a stored one is removed, a product's own is kept",
+  async () => {
+    const LOGO =
+      "https://www.medical-diagnosis.co.uk/wp-content/uploads/2018/11/md_logo.png";
+    const OWN =
+      "https://www.medical-diagnosis.co.uk/wp-content/uploads/2026/01/thyroid-profile.jpg";
+    // A default image whose name says nothing, held by six stored tests.
+    const DEFAULT =
+      "https://www.medical-diagnosis.co.uk/wp-content/uploads/2026/02/share.jpg";
+    const withImage = (name: string, image: string) =>
+      `<head><meta property="og:image" content="${image}"></head>${productPage(name, ["Ferritin"])}`;
+    const listed = (slug: string, image: string | null) => ({
+      slug,
+      markers: ["Ferritin"],
+      extra: { image_url: image },
+    });
+    const defaults = ["d1", "d2", "d3", "d4", "d5", "d6"];
+    const result = await run(
+      [
+        listed("logo", LOGO),
+        listed("fresh", null),
+        listed("still-logo", null),
+        listed("kept", OWN),
+        ...defaults.map((slug) => listed(slug, DEFAULT)),
+      ],
+      {
+        logo: withImage("logo", LOGO),
+        fresh: withImage("fresh", OWN),
+        "still-logo": withImage("still-logo", LOGO),
+        kept: withImage("kept", LOGO),
+        ...Object.fromEntries(
+          defaults.map((slug) => [slug, withImage(slug, DEFAULT)]),
+        ),
+        // The pictures themselves answer when asked.
+        [LOGO]: "png",
+        [OWN]: "jpg",
+        [DEFAULT]: "jpg",
+      },
+    );
+    assertEquals(
+      ["logo", "fresh", "still-logo", "kept", ...defaults].map(
+        (id) => result.row(id)["image_url"],
+      ),
+      [null, OWN, null, OWN, ...defaults.map(() => null)],
+    );
+    const metadata = (result.log["metadata"] ?? {}) as FakeRow;
+    assertEquals(metadata["pictures_removed"], 7);
+    // The logo is never asked for: nothing would be stored from it.
+    assertEquals(result.read.includes(LOGO), false);
+  },
+);

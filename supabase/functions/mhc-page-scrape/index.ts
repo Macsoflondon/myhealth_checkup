@@ -48,6 +48,10 @@ import {
   type ListingWriter,
   readRetired,
 } from "../_shared/scrape/listing-writes.ts";
+import {
+  productPicture,
+  sharedPictures,
+} from "../_shared/scrape/listing-image.ts";
 import { normalisedProductPath } from "../_shared/scrape/product-url.ts";
 import { sitemapBatch } from "../_shared/scrape/sitemap-batch.ts";
 import { clinicianReview } from "../_shared/scrape/clinician-review.ts";
@@ -510,6 +514,10 @@ Deno.serve(
     if (cut) outcome.problem({ message: CATALOGUE_CUT });
     const active = catalogue.filter((row) => row.is_active !== false);
     const switchedOff = catalogue.filter((row) => row.is_active === false);
+    // An address many stored tests share is the site's picture, not a test's.
+    const siteWidePictures = sharedPictures(
+      catalogue.map((row) => row.image_url),
+    );
     // A person's decision always wins: only a test a job switched off may come
     // back, however long ago that was (listing-rules.ts).
     const retired = await readRetired(
@@ -631,7 +639,9 @@ Deno.serve(
       nameSkips = 0,
       reached = 0,
       /** Listed tests whose page gives no description of the product. */
-      undescribed = 0;
+      undescribed = 0,
+      /** Stored pictures that were the site's logo or default image. */
+      picturesRemoved = 0;
     const deadline = Date.now() + TIME_BUDGET_MS;
     for (const url of slice) {
       if (Date.now() >= deadline) break;
@@ -818,14 +828,22 @@ Deno.serve(
         if (p.sample) upd.sample_type = p.sample;
         // What the product's own text says about a clinician review, or null.
         upd.gp_review_included = clinicianReview(p.descriptionScraped);
+        // A page with no picture of its own names the site's logo. A stored
+        // one is removed, and the card shows its fallback.
+        const picture = productPicture(p.imageUrl, siteWidePictures);
+        const kept = productPicture(row.image_url, siteWidePictures);
+        if (row.image_url && !kept) {
+          upd.image_url = null;
+          picturesRemoved++;
+        }
         // The provider's og:image is often a dead link; store it only if it loads.
-        if (p.imageUrl && !row.image_url) {
+        if (picture && !kept) {
           try {
-            const head = await fetch(p.imageUrl, {
+            const head = await fetch(picture, {
               method: "HEAD",
               signal: AbortSignal.timeout(10_000),
             });
-            if (head.ok) upd.image_url = p.imageUrl;
+            if (head.ok) upd.image_url = picture;
           } catch {
             // Unreachable image: leave image_url empty so the neutral fallback shows.
           }
@@ -945,7 +963,7 @@ Deno.serve(
         reviewed: clinicianReview(p.descriptionScraped),
         sections: medicalDiagnosisSection(url),
         // Pages without a picture of their own name the provider's logo.
-        imageUrl: /logo/i.test(p.imageUrl ?? "") ? null : p.imageUrl,
+        imageUrl: productPicture(p.imageUrl, siteWidePictures),
       };
       const result = dry
         ? null
@@ -1039,6 +1057,7 @@ Deno.serve(
           ...unlistedMetadata,
           out_of_stock: outOfStock,
           without_description: undescribed,
+          pictures_removed: picturesRemoved,
           name_extraction_failures: nameSkips,
           sitemap_fetch_failures: fetchFailures,
           sitemaps_tried: sitemapsTried,

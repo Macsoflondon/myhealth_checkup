@@ -26,6 +26,10 @@ import {
   refreshedColumns,
   type ShopSection,
 } from "../_shared/scrape/listing-row.ts";
+import {
+  productPicture,
+  sharedPictures,
+} from "../_shared/scrape/listing-image.ts";
 import { notATestTitle, sameNameKey } from "../_shared/scrape/listing-rules.ts";
 import {
   addListing,
@@ -174,6 +178,8 @@ Deno.serve(
     if (cut) outcome.problem({ message: CATALOGUE_CUT });
     const active = stored.filter((row) => row.is_active !== false);
     const hidden = stored.filter((row) => row.is_active === false);
+    // An address many stored tests share is the shop's picture, not a test's.
+    const siteWidePictures = sharedPictures(stored.map((row) => row.image_url));
     const withPage = active.filter((row) => lmlHandle(row.url) !== null);
     const slice = withPage.slice(offset, offset + limit);
     for (const row of active) {
@@ -243,6 +249,9 @@ Deno.serve(
         ...refreshedColumns(facts, row, stamp),
         url_verified: true,
       };
+      // A stored logo or site-wide picture is removed. The card has a fallback.
+      const kept = productPicture(row.image_url, siteWidePictures);
+      if (row.image_url && !kept) columns["image_url"] = null;
       const before = Number(row.price);
       if (
         before > 0 &&
@@ -312,7 +321,7 @@ Deno.serve(
       if (
         product.imageUrl &&
         pictures < MAX_PICTURES &&
-        (!row.image_url || row.image_url === product.imageUrl)
+        (!kept || row.image_url === product.imageUrl)
       ) {
         pictures++;
         const problem = await keepListingImage(

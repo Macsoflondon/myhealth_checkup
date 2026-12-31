@@ -18,6 +18,7 @@ import {
   REFRESHED_COLUMNS,
   refreshedColumns,
 } from "./listing-row.ts";
+import { productPicture, sharedPictures } from "./listing-image.ts";
 import { sameNameKey } from "./listing-rules.ts";
 import {
   addListing,
@@ -272,10 +273,16 @@ function matchTests(
   return { matches, taken };
 }
 
-const factsOf = (test: StoreTest, price: number): ListingFacts => ({
+const factsOf = (
+  test: StoreTest,
+  price: number,
+  siteWide: ReadonlySet<string>,
+): ListingFacts => ({
   ...test,
   name: test.title,
   price,
+  // The product's own picture, or none: never a logo or a site-wide image.
+  imageUrl: productPicture(test.imageUrl, siteWide),
 });
 
 const moved = (stored: unknown, next: unknown): boolean =>
@@ -358,6 +365,14 @@ export async function runStoreSync(run: StoreRun): Promise<{
     outcome.problem({
       message: `${tests.length - described.length} of ${tests.length} tests in the feed have no description: its format may have changed, so no stored description was removed`,
     });
+  // A picture the feed gives to many products, or many stored tests hold, is
+  // the shop's and not a test's.
+  const siteWidePictures = new Set([
+    ...sharedPictures(
+      tests.map((product) => (product.images ?? [])[0]?.src ?? null),
+    ),
+    ...sharedPictures(stored.map((row) => row.image_url)),
+  ]);
   const { matches, taken } = matchTests(
     active,
     feed.products,
@@ -401,9 +416,12 @@ export async function runStoreSync(run: StoreRun): Promise<{
   ): { columns: Record<string, unknown>; compared: CompareOutcome } => {
     const listed = storedMarkers(row.biomarkers_list);
     const columns: Record<string, unknown> = {
-      ...refreshedColumns(factsOf(test, price), row, stamp),
+      ...refreshedColumns(factsOf(test, price, siteWidePictures), row, stamp),
       ...test.extra?.(listed.length),
     };
+    // A stored logo or site-wide picture is removed. The card has a fallback.
+    if (row.image_url && !productPicture(row.image_url, siteWidePictures))
+      columns["image_url"] = null;
     if (!test.description && keepDescriptions)
       for (const column of Object.keys(descriptionColumns(null, stamp)))
         delete columns[column];
@@ -554,13 +572,15 @@ export async function runStoreSync(run: StoreRun): Promise<{
     } else unchanged.push(row.id);
     // A picture is copied when none is stored, or when an earlier copy failed
     // and the listing still points at the provider's own address.
+    const picture = productPicture(test.imageUrl, siteWidePictures);
     if (
-      test.imageUrl &&
+      picture &&
       pictures < MAX_PICTURES &&
-      (!row.image_url || row.image_url === test.imageUrl)
+      (!productPicture(row.image_url, siteWidePictures) ||
+        row.image_url === picture)
     ) {
       pictures++;
-      const problem = await keepListingImage(writer, row.id, test.imageUrl);
+      const problem = await keepListingImage(writer, row.id, picture);
       if (problem) outcome.problem({ test: row.test_name, message: problem });
     }
   }
@@ -680,7 +700,7 @@ export async function runStoreSync(run: StoreRun): Promise<{
       broughtBack.push({ id: row.id, test_name: row.test_name, url: test.url });
       continue;
     }
-    const facts = factsOf(test, test.price);
+    const facts = factsOf(test, test.price, siteWidePictures);
     const result = dry
       ? null
       : await addListing(writer, {

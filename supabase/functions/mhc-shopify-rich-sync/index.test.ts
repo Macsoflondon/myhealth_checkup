@@ -536,3 +536,52 @@ Deno.test(
     assertEquals("biomarkers_not_stated" in (result.row("kept") ?? {}), false);
   },
 );
+
+Deno.test(
+  "a logo or a picture the shop gives to many products is never stored, and a stored one is removed",
+  async () => {
+    const logo = "https://cdn.shopify.com/s/files/goodbody-logo.png";
+    const everywhere = "https://cdn.shopify.com/s/files/kit-box.jpg";
+    const options: Array<[string, string]> = [[KIT, "49.00"]];
+    const WORDS = "<p>The provider's own words about this test.</p>";
+    const shared = ["s1", "s2", "s3", "s4", "s5", "s6"];
+    const products = [
+      goodbodyProduct("own", "Own", options, WORDS),
+      goodbodyProduct("named", "Named", options, WORDS, {
+        images: [{ src: logo }],
+      }),
+      ...shared.map((id) =>
+        goodbodyProduct(id, id.toUpperCase(), options, WORDS, {
+          images: [{ src: `${everywhere}?v=${id}` }],
+        }),
+      ),
+    ];
+    // A picture is stored under the row's id, which is a UUID.
+    const uuid = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+    const rows = [
+      // No picture yet: the product's own is copied.
+      { ...storedTest("own", "Own", { image_url: null }), id: uuid(1) },
+      // A copy that failed once left the provider's logo address behind.
+      { ...storedTest("named", "Named", { image_url: logo }), id: uuid(2) },
+      ...shared.map((id, index) => ({
+        ...storedTest(id, id.toUpperCase(), { image_url: null }),
+        id: uuid(index + 3),
+      })),
+    ];
+    const result = await run(products, rows);
+    assertEquals(
+      String(result.row(uuid(1))?.["image_url"]).includes(
+        "/provider-test-images/goodbody-clinic/",
+      ),
+      true,
+    );
+    assertEquals(result.row(uuid(2))?.["image_url"], null);
+    assertEquals(
+      shared.map((_, index) => result.row(uuid(index + 3))?.["image_url"]),
+      shared.map(() => null),
+    );
+    assertEquals(result.log["status"], "success");
+    // Only the one product picture was copied.
+    assertEquals(result.database.uploads.length, 1);
+  },
+);
