@@ -940,8 +940,8 @@ export default function ProviderTestDetailTemplate({
                 </CardHeader>
                 <CardContent>
                   <p className="text-muted-foreground">
-                    See how many tests we list from {providerConfig.name}, how
-                    you can give a sample and what its rating is.
+                    See how many tests we list from {providerConfig.name} and
+                    how you can give a sample.
                   </p>
                   <Link
                     to={`/provider/${providerConfig.id}`}

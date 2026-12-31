@@ -1,7 +1,11 @@
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { Shield } from "lucide-react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
+
+const ratings = vi.hoisted(() => ({
+  current: {} as Record<string, { rating: number }>,
+}));
 
 // The page around the list is not under test.
 vi.mock("@/components/layout/Header", () => ({ default: () => null }));
@@ -12,9 +16,10 @@ vi.mock("@/components/sections/CategoryPageBottom", () => ({
 vi.mock("../CategoryStandardHero", () => ({
   CategoryStandardHero: () => null,
 }));
-vi.mock("../CategoryFilters", () => ({ CategoryFilters: () => null }));
 vi.mock("@/hooks/queries/useProviderRatings", () => ({
-  useProviderRatings: () => ({ getRating: () => undefined }),
+  useProviderRatings: () => ({
+    getRating: (id: string) => ratings.current[id] ?? null,
+  }),
 }));
 vi.mock("@/hooks/queries/useTestDetailsByIds", () => ({
   useTestDetailsByIds: () => ({}),
@@ -124,5 +129,35 @@ describe("a sold-out test on a category page", () => {
       ["absent", undefined],
       ["sold out on its own row", "https://schema.org/SoldOut"],
     ]);
+  });
+});
+
+describe("ratings on a category page", () => {
+  const options = () =>
+    [...document.querySelectorAll("option")].map((o) => o.textContent);
+
+  it("offers to sort by rating only when a provider on the page has one", () => {
+    // Nothing refreshes the stored ratings until a Trustpilot key is set, so
+    // from 08/01/2027 no provider has one to show.
+    ratings.current = {};
+    page([]);
+    expect(options()).not.toContain("Highest rated");
+    expect(options()).toContain("Most popular");
+    cleanup();
+    ratings.current = { medichecks: { rating: 4.5 } };
+    page([]);
+    expect(options()).toContain("Highest rated");
+    ratings.current = {};
+  });
+});
+
+describe("a test with no price on a category page", () => {
+  it("is shown, and is not a product in the structured data", () => {
+    const { order, offers } = page(
+      [],
+      [item("priced", 10, true), { ...item("unpriced", 0), priceNum: null }],
+    );
+    expect(order).toEqual(["priced", "unpriced"]);
+    expect(offers).toEqual([["priced", "https://schema.org/InStock"]]);
   });
 });

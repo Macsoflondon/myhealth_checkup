@@ -2,6 +2,8 @@ interface CategoryFiltersProps {
   sort: string;
   onSortChange: (sort: string) => void;
   resultCount: number;
+  /** False when no provider on the page has a rating to sort by. */
+  hasRatings: boolean;
 }
 
 /** The count of tests on the page and the order to show them in. */
@@ -9,6 +11,7 @@ export function CategoryFilters({
   sort,
   onSortChange,
   resultCount,
+  hasRatings,
 }: CategoryFiltersProps) {
   return (
     <div className="mb-5">
@@ -25,7 +28,7 @@ export function CategoryFilters({
           className="min-h-11 max-w-full rounded-lg px-3 py-2 text-base sm:text-sm font-semibold cursor-pointer outline-hidden border-2 border-brand-turquoise bg-background text-brand-turquoise-text"
         >
           <option value="popular">Most popular</option>
-          <option value="rating">Highest rated</option>
+          {hasRatings && <option value="rating">Highest rated</option>}
           <option value="price-asc">Price: Low → High</option>
           <option value="price-desc">Price: High → Low</option>
           <option value="biomarkers">Most biomarkers</option>
