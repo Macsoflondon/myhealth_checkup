@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
  * EyebrowBadge
  *
  * Reusable eyebrow used above section headings across the app
- * (e.g. "Accredited & Verified"). Renders a centered uppercase
+ * (e.g. "Providers we compare"). Renders a centered uppercase
  * label flanked by two decorative pink rule lines.
  *
  * Design goals:
@@ -35,7 +35,7 @@ export interface EyebrowBadgeProps extends Omit<
   React.HTMLAttributes<HTMLElement>,
   "children"
 > {
-  /** Label text. Defaults to the canonical "Accredited & Verified". */
+  /** Label text. Defaults to "Providers we compare". */
   label?: React.ReactNode;
   /** Size preset — controls text size, tracking, gap and rule length. */
   size?: EyebrowBadgeSize;
@@ -73,7 +73,7 @@ export const EyebrowBadge = React.forwardRef<HTMLElement, EyebrowBadgeProps>(
     {
       label = (
         <>
-          <span className="whitespace-nowrap">Accredited &amp; Verified</span>
+          <span className="whitespace-nowrap">Providers we compare</span>
         </>
       ),
       size = "sm",

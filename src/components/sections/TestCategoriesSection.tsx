@@ -11,7 +11,7 @@ const categories = [
     count: "1,400+ Tests",
     title: "Blood tests & panels",
     description:
-      "Individual biomarkers to comprehensive wellness panels. In-clinic or at-home phlebotomy from UKAS-accredited laboratories.",
+      "Individual biomarkers to comprehensive wellness panels, with a sample taken at a clinic or at home.",
     link: "/wellness",
     linkLabel: "Explore Tests",
     image:
@@ -23,7 +23,7 @@ const categories = [
     count: "40 Screens",
     title: "Cancer Screening",
     description:
-      "Multi-cancer early detection tests, tumour markers, and targeted screening for bowel, prostate, ovarian, and other cancers from regulated UK clinics.",
+      "Multi-cancer early detection tests, tumour markers, and targeted screening for bowel, prostate, ovarian, and other cancers.",
     link: "/tests/cancer",
     linkLabel: "Explore Screening",
     image:
@@ -48,7 +48,7 @@ const categories = [
     count: "300+ Kits",
     title: "At-home test kits",
     description:
-      "Convenient finger-prick and sample collection kits delivered to your door. UKAS-accredited lab analysis with results typically returned within days — no clinic visit needed.",
+      "Finger-prick and sample collection kits delivered to your door. No clinic visit needed.",
     link: "/at-home-tests",
     linkLabel: "Explore Kits",
     image: fingerprickAsset.url,
