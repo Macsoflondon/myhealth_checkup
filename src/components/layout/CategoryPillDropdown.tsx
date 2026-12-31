@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { displayLabel } from "@/lib/display-label";
 import { createPortal } from "react-dom";
 import { Link, useLocation } from "@/lib/router-compat";
@@ -17,24 +17,26 @@ interface Props {
     style?: React.CSSProperties;
     strokeWidth?: number;
   }>;
-  compact: boolean;
   displayName?: string;
   /** Tighter padding/gaps used by the straddling toolbar so the full row fits one line. */
   dense?: boolean;
 }
 
 /**
- * Category slot inside the floating toolbar dock. Clicking navigates to the
- * parent category; hover/focus reveals the subcategory panel.
+ * Category slot inside the floating toolbar dock. The name is a link to the
+ * category. Hover shows the subcategory panel, and so does the button beside
+ * the name, which is how a keyboard and a screen reader reach it.
  *
  * The panel is `position: fixed` and portalled to the body so the dock's
- * horizontal scroll can never clip it.
+ * horizontal scroll can never clip it. The body holds it last in the document,
+ * so this component moves the focus: into the panel when the button opens it,
+ * and back to the button on Escape or when Tab leaves either end. The panel is
+ * a group of plain links, not a `menu`.
  */
 export function CategoryPillDropdown({
   item,
   color,
   Icon,
-  compact,
   displayName,
   dense = false,
 }: Props) {
@@ -43,6 +45,11 @@ export function CategoryPillDropdown({
   const hasDropdown = Boolean(item.hasDropdown && item.dropdownItems?.length);
 
   const wrapRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
+  /** Set when the button opened the panel: the focus goes to its first link. */
+  const enterPanel = useRef(false);
   const closeTimer = useRef<number | null>(null);
   const [open, setOpen] = useState(false);
   const [anchor, setAnchor] = useState<{ left: number; top: number } | null>(
@@ -70,9 +77,13 @@ export function CategoryPillDropdown({
     setAnchor({ left: r.left, top: r.bottom + 12 });
   };
 
+  const keepOpen = () => {
+    if (closeTimer.current) window.clearTimeout(closeTimer.current);
+  };
+
   const openNow = () => {
     if (!hasDropdown) return;
-    if (closeTimer.current) window.clearTimeout(closeTimer.current);
+    keepOpen();
     measure();
     setOpen(true);
   };
@@ -81,6 +92,58 @@ export function CategoryPillDropdown({
     if (closeTimer.current) window.clearTimeout(closeTimer.current);
     closeTimer.current = window.setTimeout(() => setOpen(false), 120);
   };
+
+  const openIntoPanel = () => {
+    if (open) {
+      keepOpen();
+      panelLinks()[0]?.focus();
+      return;
+    }
+    enterPanel.current = true;
+    openNow();
+  };
+
+  const panelLinks = () => [
+    ...(panelRef.current?.querySelectorAll<HTMLAnchorElement>("a[href]") ?? []),
+  ];
+
+  const closeToButton = () => {
+    setOpen(false);
+    toggleRef.current?.focus();
+  };
+
+  const onPanelKeyDown = (e: React.KeyboardEvent) => {
+    const links = panelLinks();
+    const at = links.indexOf(document.activeElement as HTMLAnchorElement);
+    const goTo = (index: number) => {
+      e.preventDefault();
+      links[(index + links.length) % links.length]?.focus();
+    };
+    if (e.key === "ArrowDown") goTo(at + 1);
+    else if (e.key === "ArrowUp") goTo(at - 1);
+    else if (e.key === "Home") goTo(0);
+    else if (e.key === "End") goTo(links.length - 1);
+    else if (
+      e.key === "Escape" ||
+      (e.key === "Tab" && at === (e.shiftKey ? 0 : links.length - 1))
+    ) {
+      // From the button, the next Tab goes on to the next pill.
+      e.preventDefault();
+      closeToButton();
+    }
+  };
+
+  useEffect(() => {
+    if (!open || !enterPanel.current) return;
+    enterPanel.current = false;
+    panelLinks()[0]?.focus();
+  }, [open]);
+  useEffect(
+    () => () => {
+      if (closeTimer.current) window.clearTimeout(closeTimer.current);
+    },
+    [],
+  );
 
   // Close on route change / Escape / scroll / resize.
   useEffect(() => setOpen(false), [location.key]);
@@ -103,10 +166,11 @@ export function CategoryPillDropdown({
   return (
     <div
       ref={wrapRef}
-      className="relative shrink-0"
+      className="relative inline-flex shrink-0 items-center"
       onMouseEnter={openNow}
       onMouseLeave={scheduleClose}
-      onFocus={openNow}
+      // React sends the panel's own focus events here too.
+      onFocus={keepOpen}
       onBlur={scheduleClose}
     >
       <Link
@@ -114,15 +178,11 @@ export function CategoryPillDropdown({
         data-testid="category-pill"
         data-category={item.name}
         aria-current={isActiveParent ? "page" : undefined}
-        aria-haspopup={hasDropdown ? "menu" : undefined}
-        aria-expanded={hasDropdown ? open : undefined}
         className={`group inline-flex items-center rounded-full no-underline transition-colors duration-200 shrink-0 ${
           dense
             ? "gap-1 px-1 py-2 2xl:px-2"
             : "gap-0.5 px-1 py-2 2xl:gap-1 2xl:px-2 2xl:py-2.5"
-        } ${compact ? "sm:py-2.5" : "sm:py-2.5"} ${
-          highlighted ? "" : "hover:bg-brand-pink/10"
-        }`}
+        } sm:py-2.5 ${highlighted ? "" : "hover:bg-brand-pink/10"}`}
         style={
           highlighted
             ? {
@@ -139,9 +199,7 @@ export function CategoryPillDropdown({
           strokeWidth={2}
         />
         <span
-          className={`font-[Montserrat] whitespace-nowrap group-hover:!text-brand-pink ${
-            highlighted ? "font-bold" : "font-bold"
-          } ${
+          className={`font-[Montserrat] font-bold whitespace-nowrap group-hover:!text-brand-pink ${
             dense
               ? "text-[13px] xl:text-[14px] 2xl:text-[16px] tracking-[-0.01em]"
               : "text-xs sm:text-[12px] tracking-[-0.02em] 2xl:text-sm 2xl:tracking-normal"
@@ -153,20 +211,49 @@ export function CategoryPillDropdown({
         >
           {displayName ?? displayLabel(item.name)}
         </span>
-
-        {hasDropdown && (
-          <ChevronDown
-            className={`text-[#081129]/45 transition-transform duration-300 shrink-0 ${dense ? "hidden 2xl:block w-[12px] h-[12px]" : "w-[12px] h-[12px] 2xl:w-[14px] 2xl:h-[14px]"} group-hover:text-brand-pink ${open ? "rotate-180" : ""}`}
-          />
-        )}
       </Link>
+      {hasDropdown && (
+        <button
+          ref={toggleRef}
+          type="button"
+          aria-label={`Show ${displayLabel(item.name)} subcategories`}
+          aria-expanded={open}
+          aria-controls={open ? panelId : undefined}
+          onClick={(e) => {
+            // A key press or a screen reader (detail 0) goes into the panel.
+            // A press only opens: on a touch screen the pointer "enters" first,
+            // so a press that closed would undo it at once.
+            if (e.detail === 0) openIntoPanel();
+            else openNow();
+          }}
+          onKeyDown={(e) => {
+            if (e.key !== "ArrowDown") return;
+            e.preventDefault();
+            openIntoPanel();
+          }}
+          className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white text-brand-navy hover:text-brand-pink ${
+            // Below 2xl the row has no room for it, so it shows on focus.
+            dense
+              ? "max-2xl:absolute max-2xl:-right-2 max-2xl:z-10 max-2xl:opacity-0 max-2xl:pointer-events-none max-2xl:focus-visible:opacity-100 max-2xl:shadow"
+              : ""
+          }`}
+        >
+          <ChevronDown
+            aria-hidden="true"
+            className={`h-3.5 w-3.5 transition-transform duration-300 ${open ? "rotate-180" : ""}`}
+          />
+        </button>
+      )}
 
       {open &&
         anchor &&
         hasDropdown &&
         createPortal(
           <div
-            role="menu"
+            ref={panelRef}
+            id={panelId}
+            role="group"
+            onKeyDown={onPanelKeyDown}
             aria-label={`${displayLabel(item.name)} subcategories`}
             onMouseEnter={openNow}
             onMouseLeave={scheduleClose}
@@ -192,7 +279,6 @@ export function CategoryPillDropdown({
                     <li key={sub.path + sub.name}>
                       <Link
                         to={sub.path}
-                        role="menuitem"
                         aria-label={`${v.title} tests`}
                         aria-current={active ? "page" : undefined}
                         onClick={() => setOpen(false)}
@@ -244,7 +330,6 @@ export function CategoryPillDropdown({
                     <li key={sub.path + sub.name}>
                       <Link
                         to={sub.path}
-                        role="menuitem"
                         aria-current={active ? "page" : undefined}
                         onClick={() => setOpen(false)}
                         className={`flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-[13px] font-medium font-[Montserrat] no-underline transition-colors ${
@@ -281,14 +366,13 @@ export function CategoryPillDropdown({
             <div className="flex items-center justify-between gap-3 border-t border-[#081129]/[0.07] bg-white px-4 py-3">
               <span
                 className="text-xs font-bold uppercase tracking-[0.18em]"
-                style={{ color: `${NAVY}66` }}
+                style={{ color: `${NAVY}b3` }}
               >
                 {displayLabel(item.name)}
               </span>
               {viewAll && (
                 <Link
                   to={viewAll.path}
-                  role="menuitem"
                   onClick={() => setOpen(false)}
                   className="text-xs font-bold font-[Montserrat] no-underline hover:underline whitespace-nowrap"
                   style={{ color: PINK }}
