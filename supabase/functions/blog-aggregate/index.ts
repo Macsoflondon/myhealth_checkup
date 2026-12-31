@@ -32,8 +32,10 @@ import {
   articlePublicationDate,
 } from "../_shared/blog/edge-articles.ts";
 import {
+  articleParts,
   articlesToRead,
   type SitemapEntry,
+  stillListed,
 } from "../_shared/blog/sitemap-articles.ts";
 import { repairStoredEntities } from "../_shared/blog/entity-repair.ts";
 import { limitedText } from "../_shared/limited-body.ts";
@@ -372,6 +374,40 @@ async function parseSitemapOg(
   return posts;
 }
 
+/**
+ * Stamps the stored articles a provider with a feed still lists in its
+ * sitemap. A feed holds the newest 30 only, so without this an older article
+ * that is still live was hidden a week after it left the feed. A sitemap we
+ * cannot read says nothing: the articles in the feed are stamped all the same.
+ */
+async function markListedInSitemap(
+  supabase: SupabaseClient,
+  source: BlogSource,
+): Promise<void> {
+  const { listing } = source;
+  if (!listing) return;
+  const read = (url: string) => fetchText(url, 20000, 3, 6000);
+  const index = await read(listing.sitemap);
+  const parts = index ? articleParts(index, listing.sitemap, listing.part) : [];
+  const sitemaps: string[] = [];
+  for (const url of parts) {
+    const xml = await read(url);
+    if (xml) sitemaps.push(xml);
+  }
+  if (sitemaps.length === 0) {
+    console.warn(
+      `blog-aggregate: ${source.providerId}: no list of articles in ${listing.sitemap}`,
+    );
+    return;
+  }
+  const stored = await readStoredUrls(supabase, source.providerId);
+  const listed = stillListed(stored, sitemaps);
+  await markListed(supabase, source.providerId, listed);
+  console.log(
+    `blog-aggregate: ${source.providerId}: ${listed.length} of ${stored.size} stored articles are in its sitemap`,
+  );
+}
+
 async function collectEdgeIndex(
   supabase: SupabaseClient,
   source: BlogSource,
@@ -637,7 +673,10 @@ async function runSource(
   source: BlogSource,
 ): Promise<ProviderRunResult & { upserted: number }> {
   try {
-    const posts = await collectForSource(supabase, source);
+    const [posts] = await Promise.all([
+      collectForSource(supabase, source),
+      markListedInSitemap(supabase, source),
+    ]);
     const deduped = Array.from(
       new Map(posts.map((post) => [post.url, post])).values(),
     ).filter((post) => post.title.length > 3);

@@ -4,9 +4,9 @@ import type { BlogArticle } from "@/types/blog.types";
 import { decodeEntities } from "./decode-entities";
 
 /**
- * The daily run stamps every article its provider still lists. One that has
- * not been listed for this many days has been taken down, or has dropped off
- * the provider's feed, and its link may be dead. It stays stored and comes
+ * The daily run stamps every article its provider still lists, in its sitemap
+ * or its feed. One that has not been listed for this many days has been taken
+ * down, and its link may be dead. It stays stored and comes
  * back when it is listed again.
  */
 export const LISTED_WITHIN_DAYS = 7;
@@ -24,7 +24,8 @@ export async function readListedArticles(
     )
     .gte("last_seen_at", since)
     .order("published_at", { ascending: false })
-    .limit(500);
+    // The most one answer holds. About 560 are listed (31/12/2026).
+    .limit(1000);
 
   if (error || !data) return [];
 

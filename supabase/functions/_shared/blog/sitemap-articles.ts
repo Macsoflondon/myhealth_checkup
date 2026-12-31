@@ -1,7 +1,9 @@
-// Which article pages of a sitemap one run reads. A provider with no feed is
-// read page by page, slowly, so a run takes only some of its articles.
+// Which article pages of a sitemap one run reads, and which stored articles a
+// provider's sitemap still lists. A provider with no feed is read page by page,
+// slowly, so a run takes only some of its articles.
 //
-// Imports nothing, so Deno and Vitest both load it.
+// Imports only the entity decoder, so Deno and Vitest both load it.
+import { decodeEntities } from "./decode-entities.ts";
 
 export interface SitemapEntry {
   loc: string;
@@ -38,4 +40,59 @@ export function articlesToRead(
     ...first,
     ...[...held.slice(from), ...held.slice(0, from)].slice(0, room),
   ];
+}
+
+/** Every address a sitemap, or a sitemap index, names. */
+const addresses = (xml: string): URL[] =>
+  [...xml.matchAll(/<loc>([\s\S]*?)<\/loc>/gi)].flatMap((match) => {
+    try {
+      const text = (match[1] ?? "")
+        .replace(/^\s*<!\[CDATA\[/, "")
+        .replace(/\]\]>\s*$/, "");
+      return [new URL(decodeEntities(text).trim())];
+    } catch {
+      return [];
+    }
+  });
+
+/** More parts than this is not one shop's list of articles. */
+const MAX_PARTS = 10;
+
+/** The parts of a sitemap index that list articles, on the same site only. */
+export function articleParts(
+  xml: string,
+  indexUrl: string,
+  part: string,
+): string[] {
+  const { origin } = new URL(indexUrl);
+  const parts = addresses(xml).filter(
+    (url) => url.origin === origin && url.pathname.startsWith(part),
+  );
+  return [...new Set(parts.map((url) => url.href))].slice(0, MAX_PARTS);
+}
+
+/** One article, whatever way its address is written. */
+function articleKey(url: URL): string {
+  let path = url.pathname;
+  try {
+    path = decodeURIComponent(path);
+  } catch {
+    // A stray "%" stays as it is.
+  }
+  return `${url.hostname.replace(/^www\./, "")}${path.replace(/\/+$/, "").toLowerCase()}`;
+}
+
+/** The stored addresses that these sitemaps still list, as stored. */
+export function stillListed(
+  stored: Iterable<string>,
+  sitemaps: readonly string[],
+): string[] {
+  const listed = new Set(sitemaps.flatMap(addresses).map(articleKey));
+  return [...stored].filter((address) => {
+    try {
+      return listed.has(articleKey(new URL(address)));
+    } catch {
+      return false;
+    }
+  });
 }

@@ -1,5 +1,9 @@
 import { assertEquals } from "jsr:@std/assert@1.0.19";
-import { articlesToRead } from "./sitemap-articles.ts";
+import {
+  articleParts,
+  articlesToRead,
+  stillListed,
+} from "./sitemap-articles.ts";
 
 const entry = (loc: string, lastmod: string | null = null) => ({
   loc,
@@ -45,4 +49,52 @@ Deno.test("every stored article is read within a week", () => {
     assertEquals(read.size, 128);
   }
   assertEquals(articlesToRead([], stored, 30, 5), []);
+});
+
+const index = (...urls: string[]) =>
+  `<sitemapindex>${urls.map((url) => `<sitemap><loc>${url}</loc></sitemap>`).join("")}</sitemapindex>`;
+
+Deno.test(
+  "only the parts that list articles are read, on the same site",
+  () => {
+    const SHOP = "https://shop.test";
+    assertEquals(
+      articleParts(
+        index(
+          `${SHOP}/sitemap_products_1.xml?from=1&amp;to=2`,
+          `${SHOP}/sitemap_blogs_1.xml?from=1&amp;to=2`,
+          `${SHOP}/sitemap_blogs_2.xml`,
+          `${SHOP}/sitemap_blogs_2.xml`,
+          "https://elsewhere.test/sitemap_blogs_1.xml",
+          "not an address",
+        ),
+        `${SHOP}/sitemap.xml`,
+        "/sitemap_blogs_",
+      ),
+      [
+        `${SHOP}/sitemap_blogs_1.xml?from=1&to=2`,
+        `${SHOP}/sitemap_blogs_2.xml`,
+      ],
+    );
+    assertEquals(
+      articleParts("<html>", `${SHOP}/sitemap.xml`, "/sitemap_blogs_"),
+      [],
+    );
+  },
+);
+
+Deno.test("an article is the same one however its address is written", () => {
+  const stored = [
+    "https://www.shop.test/blogs/news/iron",
+    "https://shop.test/blogs/news/caf%C3%A9/",
+    "https://shop.test/blogs/news/gone",
+    "https://shop.test/blogs/news/iron-2",
+    "not an address",
+  ];
+  const map = `<urlset>
+    <url><loc>https://shop.test/blogs/news</loc></url>
+    <url><loc><![CDATA[https://shop.test/blogs/news/iron/]]></loc></url>
+    <url><loc>https://shop.test/blogs/news/café?a=1&amp;b=2</loc></url></urlset>`;
+  assertEquals(stillListed(stored, [map]), stored.slice(0, 2));
+  assertEquals(stillListed(stored, []), []);
 });
