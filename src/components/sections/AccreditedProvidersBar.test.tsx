@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import AccreditedProvidersBar from "@/components/sections/AccreditedProvidersBar";
 import {
+  accreditationCountLines,
   toShownAccreditations,
   type AccreditationRow,
 } from "@/lib/provider-accreditation";
@@ -79,6 +80,34 @@ describe("the standards row on the home page", () => {
       (match) => match[1],
     );
     expect(labelsTyped.join(" ")).not.toMatch(/UKAS|CQC|ISO|accredit|\d/i);
+  });
+
+  it("the browser test accepts the counted lines and nothing the row used to claim", () => {
+    // tests/e2e/accredited-providers-bar.spec.ts runs against the real page.
+    // Its pattern must follow the wording written in provider-accreditation.ts.
+    const spec = readFileSync(
+      "tests/e2e/accredited-providers-bar.spec.ts",
+      "utf8",
+    );
+    const pattern = spec.match(/const COUNTED =\s*\/(.+)\/;/)?.[1];
+    expect(pattern).toBeTruthy();
+    const counted = new RegExp(pattern!);
+    for (const counts of [
+      { ukas: 1, cqc: 1 },
+      { ukas: 4, cqc: 5 },
+      { ukas: 12, cqc: 10 },
+    ]) {
+      const lines = accreditationCountLines(counts);
+      expect(lines).toHaveLength(2);
+      for (const line of lines) expect(line).toMatch(counted);
+    }
+    for (const claim of [
+      "UKAS-accredited labs",
+      "CQC-regulated clinics",
+      "ISO 15189 certification",
+      "0 providers use a UKAS-accredited laboratory",
+    ])
+      expect(claim).not.toMatch(counted);
   });
 });
 

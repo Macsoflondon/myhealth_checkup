@@ -1,12 +1,20 @@
 /**
- * Smoke test — AccreditedProvidersBar must render all required trust-signal labels
- * (UKAS, CQC, ISO 15189) and must not produce horizontal scroll on mobile viewports.
+ * The standards row on the home page (AccreditedProvidersBar, a static grid
+ * with data-testid="accreditors-mobile-grid").
  *
- * The component renders a static grid of badge pills (data-testid="accreditors-mobile-grid").
+ * Until 31/12/2026 the row said "UKAS-accredited labs", "CQC-regulated
+ * clinics" and "ISO 15189 certification" about every provider, and this test
+ * demanded the three words. The accreditation record shows neither scheme for
+ * three of the nine providers. The row now counts the providers the record
+ * shows when the page renders, so a line about accreditation is there only
+ * when the record backs it, and it is a count in the record's own wording.
+ *
+ * This checks that the row renders, that every line about accreditation is
+ * such a count, and that the page gains no sideways scroll on a phone.
  *
  * Run with:  bunx playwright test tests/e2e/accredited-providers-bar.spec.ts
  */
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect } from "@playwright/test";
 
 const BASE_URL = process.env.E2E_BASE_URL ?? "http://localhost:8080";
 
@@ -19,36 +27,14 @@ const VIEWPORTS = [
 
 const ROW = '[data-testid="accreditors-mobile-grid"]';
 
-// Labels that must appear at least once somewhere in the component.
-const REQUIRED_LABELS = ["UKAS", "CQC", "ISO 15189"];
-
-// Debug helpers — capture DOM/text and a screenshot to aid CI diagnosis.
-async function dumpAccreditorsDebug(page: Page, vpName: string, label: string) {
-  try {
-    const firstRowHtml = await page.locator(ROW).first().innerHTML();
-    const allRowTexts = await page.locator(ROW).allInnerTexts();
-
-    // Console output is captured in Playwright traces / job logs.
-    console.error(
-      `${vpName}: Debug — missing label: "${label}"\nfirstRowHTML:\n${firstRowHtml}\nallRowTexts:\n${JSON.stringify(allRowTexts, null, 2)}`,
-    );
-
-    // Save a screenshot into the test-results directory so it's uploaded as an artifact.
-    const safeVp = vpName.replace(/[^a-z0-9]/gi, "_").toLowerCase();
-    const safeLabel = label.replace(/[^a-z0-9]/gi, "_").toLowerCase();
-    const screenshotPath = `test-results/debug-${safeVp}-${safeLabel}.png`;
-    await page.screenshot({ path: screenshotPath, fullPage: false });
-    console.error(`${vpName}: Saved screenshot to ${screenshotPath}`);
-  } catch (err) {
-    console.error(
-      `Failed to capture debug info for ${vpName} / ${label}:`,
-      err,
-    );
-  }
-}
+/** A line that speaks about accreditation or a regulator at all. */
+const ABOUT_ACCREDITATION = /UKAS|CQC|ISO[ -]?15189|accredit|regulated/i;
+/** The only two forms such a line may take (src/lib/provider-accreditation.ts). */
+const COUNTED =
+  /^[1-9]\d* (?:provider uses|providers use) a UKAS-accredited laboratory$|^[1-9]\d* (?:provider is|providers are) registered with the CQC$/;
 
 for (const vp of VIEWPORTS) {
-  test(`AccreditedProvidersBar @ ${vp.name}: labels present, no overflow`, async ({
+  test(`AccreditedProvidersBar @ ${vp.name}: counted lines only, no overflow`, async ({
     browser,
   }) => {
     const ctx = await browser.newContext({
@@ -58,24 +44,25 @@ for (const vp of VIEWPORTS) {
     await page.goto(BASE_URL + "/");
     await page.waitForSelector(ROW, { timeout: 10_000 });
 
-    // 1. Each required label appears at least once in the marquee rows.
-    for (const label of REQUIRED_LABELS) {
-      // Use text-based locator rather than a presentational class to be more robust.
-      const count = await page.locator(`${ROW} >> text=${label}`).count();
+    // 1. The row holds its lines.
+    const lines = (await page.locator(`${ROW} h3`).allInnerTexts()).map(
+      (line) => line.replace(/\s+/g, " ").trim(),
+    );
+    expect(
+      lines.filter(Boolean).length,
+      `${vp.name}: the standards row is empty`,
+    ).toBeGreaterThanOrEqual(3);
 
-      if (count === 0) {
-        await dumpAccreditorsDebug(page, vp.name, label);
-      }
+    // 2. A line about accreditation is a count from the record, never a
+    //    claim about every provider.
+    expect(
+      lines.filter(
+        (line) => ABOUT_ACCREDITATION.test(line) && !COUNTED.test(line),
+      ),
+      `${vp.name}: a line makes a claim the record does not count`,
+    ).toEqual([]);
 
-      expect(
-        count,
-        `${vp.name}: "${label}" not found in accreditors bar`,
-      ).toBeGreaterThan(0);
-    }
-
-    // 2. Page-level horizontal scroll guard.
-    // (Marquee rows intentionally have scrollWidth > clientWidth — that's how they work.
-    //  We only need to confirm the page itself doesn't gain a horizontal scrollbar.)
+    // 3. Page-level horizontal scroll guard.
     // wait briefly for layout/fonts to stabilise
     await page.waitForTimeout(200);
     const bodyOverflow = await page.evaluate(() => ({
