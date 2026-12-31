@@ -310,10 +310,14 @@ export default function BrowseByCategoryBar({
               // inert, not aria-hidden: while hidden it must leave the tab order.
               inert={!mobileBarOut || mobileOpen}
             >
-              <TestCategoryTicker
-                variant="inline"
-                className="bg-white border-b-2 border-brand-turquoise"
-              />
+              {/* Only while it shows: a fixed bar always counts as on screen,
+                  so a hidden copy would keep moving. */}
+              {mobileBarOut && (
+                <TestCategoryTicker
+                  variant="inline"
+                  className="bg-white border-b-2 border-brand-turquoise"
+                />
+              )}
               {/* Phones/tablets: a compact sticky bar so visitors can browse
                   tests from anywhere on the page. Desktop keeps the floating
                   menu button only. */}
