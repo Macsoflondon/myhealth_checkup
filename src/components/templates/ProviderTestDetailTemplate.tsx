@@ -370,7 +370,9 @@ const BiomarkersSection = ({
                 return (
                   <div key={index} className={chipClass}>
                     <CheckCircle2 className="h-4 w-4 text-primary shrink-0" />
-                    <span className="text-sm truncate">{chip.label}</span>
+                    <span className="min-w-0 break-words text-sm">
+                      {chip.label}
+                    </span>
                   </div>
                 );
               }
@@ -383,7 +385,9 @@ const BiomarkersSection = ({
                       className={`${chipClass} hover:border-primary`}
                     >
                       <CheckCircle2 className="h-4 w-4 text-primary shrink-0" />
-                      <span className="text-sm truncate">{chip.label}</span>
+                      <span className="min-w-0 break-words text-sm">
+                        {chip.label}
+                      </span>
                       <Info className="h-3 w-3 text-muted-foreground shrink-0 ml-auto" />
                     </a>
                   </TooltipTrigger>
