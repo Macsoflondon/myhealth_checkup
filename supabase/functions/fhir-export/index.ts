@@ -37,6 +37,8 @@ const corsHeaders = {
 
 const CONSENT_TYPE = "fhir_data_export";
 const EXPORT_DAYS = 7;
+/** The error an answer carries in place of data nobody could account for. */
+const READ_NOT_RECORDED = "read_not_recorded";
 
 function json(
   status: number,
@@ -61,6 +63,18 @@ function fhirJson(
       "Content-Type": "application/fhir+json",
       ...extra,
     },
+  });
+}
+
+function exportFailed(reason: string | null) {
+  return json(500, {
+    error: reason || "export_failed",
+    ...(reason === READ_NOT_RECORDED
+      ? {
+          message:
+            "We did not send the data, because we could not record that it was read. Try again later.",
+        }
+      : {}),
   });
 }
 
@@ -126,6 +140,9 @@ async function activeConsent(supabase: SupabaseClient, userId: string) {
  * Records a read of health data in audit_logs. The row names the signed-in
  * user of the client it is given. A recipient has no account, so that read is
  * recorded with the service client against the sharing grant.
+ *
+ * No record, no data: it throws when the read was not recorded, and every
+ * caller records before it hands anything over.
  */
 async function auditRead(
   supabase: SupabaseClient,
@@ -136,6 +153,7 @@ async function auditRead(
     id: null,
   },
 ) {
+  let failure: string | null = null;
   try {
     // The call answers with its error instead of throwing. Until 31/12/2026
     // the answer was dropped, and every call had failed for months unseen.
@@ -146,13 +164,15 @@ async function auditRead(
       _purpose: purpose,
       _classification: "C3",
     });
-    if (error)
-      console.error(
-        `fhir-export: the read was not recorded (${reason}): ${error.message}`,
-      );
+    if (error) failure = error.message;
   } catch {
-    console.error(`fhir-export: the read was not recorded (${reason})`);
+    failure = "no answer";
   }
+  if (failure === null) return;
+  console.error(
+    `fhir-export: the read was not recorded (${reason}): ${failure}`,
+  );
+  throw new Error(READ_NOT_RECORDED);
 }
 
 Deno.serve(async (req) => {
@@ -219,6 +239,12 @@ Deno.serve(async (req) => {
       const bundle = validateBundle(
         buildBundle(grant.user_id as string, uploads, readings),
       );
+      await auditRead(
+        svc,
+        "DATA_SHARING_GRANT_ACCESS",
+        `Recipient accessed grant ${grant.id}`,
+        { table: "data_sharing_grants", id: grant.id as string },
+      );
       await svc
         .from("data_sharing_grants")
         .update({
@@ -226,17 +252,9 @@ Deno.serve(async (req) => {
           access_count: ((grant.access_count as number | null) ?? 0) + 1,
         })
         .eq("id", grant.id);
-      await auditRead(
-        svc,
-        "DATA_SHARING_GRANT_ACCESS",
-        `Recipient accessed grant ${grant.id}`,
-        { table: "data_sharing_grants", id: grant.id as string },
-      );
       return fhirJson(200, bundle, { "Cache-Control": "no-store" });
     } catch (e) {
-      return json(500, {
-        error: e instanceof Error ? e.message : "export_failed",
-      });
+      return exportFailed(e instanceof Error ? e.message : null);
     }
   }
 
@@ -356,6 +374,13 @@ Deno.serve(async (req) => {
           output,
           Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
         );
+        // With the caller's own client, so the row names the caller. Before the
+        // bundle is stored: once it is, it can be downloaded.
+        await auditRead(
+          supabase,
+          "FHIR_ASYNC_EXPORT",
+          `Async $export job ${job.id}`,
+        );
         await svc
           .from("fhir_export_jobs")
           .update({
@@ -365,12 +390,6 @@ Deno.serve(async (req) => {
             output: { ...output, proof },
           })
           .eq("id", job.id);
-        // With the caller's own client, so the row names the caller.
-        await auditRead(
-          supabase,
-          "FHIR_ASYNC_EXPORT",
-          `Async $export job ${job.id}`,
-        );
       } catch (e) {
         await svc
           .from("fhir_export_jobs")
@@ -409,8 +428,7 @@ Deno.serve(async (req) => {
         headers: { ...corsHeaders, "X-Progress": job.status },
       });
     }
-    if (job.status === "error")
-      return json(500, { error: job.error_message ?? "export_failed" });
+    if (job.status === "error") return exportFailed(job.error_message);
     if (
       !(await verifyExportOutput(
         jobId,
@@ -577,9 +595,7 @@ Deno.serve(async (req) => {
         "Cache-Control": "no-store",
       });
     } catch (e) {
-      return json(500, {
-        error: e instanceof Error ? e.message : "export_failed",
-      });
+      return exportFailed(e instanceof Error ? e.message : null);
     }
   }
 
