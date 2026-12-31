@@ -15,12 +15,20 @@ interface Props extends Omit<CategoryPageLayoutProps, "tests"> {
  * their own clean category rows in Supabase.
  */
 export function MappedCategoryPage({ category, ...rest }: Props) {
-  const { data } = useMappedCategoryTests(category.slug, category.badgeColor);
+  const { data, isPending, isError, refetch } = useMappedCategoryTests(
+    category.slug,
+    category.badgeColor,
+  );
   return (
     <CategoryPageLayout
       {...rest}
       categoryAccent="General Wellness"
       tests={data ?? []}
+      read={{
+        loading: isPending,
+        failed: isError,
+        retry: () => void refetch(),
+      }}
     />
   );
 }

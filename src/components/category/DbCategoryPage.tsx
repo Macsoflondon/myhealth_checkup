@@ -23,7 +23,10 @@ export function DbCategoryPage({ canonicalCategory, ...rest }: Props) {
   const subSlug = params.get("subcategory");
   const sub = findSubcategory(canonicalCategory, subSlug);
 
-  const { data } = useCategoryTests(canonicalCategory, sub?.slug ?? null);
+  const { data, isPending, isError, refetch } = useCategoryTests(
+    canonicalCategory,
+    sub?.slug ?? null,
+  );
   const tests = data ?? [];
 
   const layoutProps: CategoryPageLayoutProps = sub
@@ -64,6 +67,11 @@ export function DbCategoryPage({ canonicalCategory, ...rest }: Props) {
   return (
     <CategoryPageLayout
       {...layoutProps}
+      read={{
+        loading: isPending,
+        failed: isError,
+        retry: () => void refetch(),
+      }}
       categoryAccent={resolveCategoryMenuName(canonicalCategory) ?? undefined}
       subsectionNav={
         <SubcategoryChips

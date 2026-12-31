@@ -51,7 +51,7 @@ export const ProviderTestsGrid = ({
     count: FIRST_TESTS,
   });
   const shown = shownFor.provider === dbId ? shownFor.count : FIRST_TESTS;
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, isFetching, refetch } = useQuery({
     queryKey: ["provider-tests-grid", dbId, limit],
     queryFn: async () => {
       const data = await getProviderGridTests(dbId, limit);
@@ -77,6 +77,28 @@ export const ProviderTestsGrid = ({
       </div>
     );
   }
+
+  // A failed read is not a provider without tests, so the page says which.
+  if (isError && !data)
+    return (
+      <section className="mb-8 rounded-xl border border-slate-200 bg-white p-6 text-center">
+        <h2 className="type-section-title text-[#081129]">
+          Tests from {providerDisplayName}
+        </h2>
+        <p role="alert" className="mt-2 text-slate-700">
+          We could not load these tests.
+        </p>
+        <Button
+          type="button"
+          variant="outline"
+          className="mt-4"
+          disabled={isFetching}
+          onClick={() => void refetch()}
+        >
+          {isFetching ? "Loading" : "Try again"}
+        </Button>
+      </section>
+    );
 
   if (!data || data.length === 0) return null;
 

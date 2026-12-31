@@ -9,7 +9,8 @@ import { CategoryFilters } from "./CategoryFilters";
 import CategoryPageBottom from "@/components/sections/CategoryPageBottom";
 import { UniversalTestCard } from "@/components/cards/UniversalTestCard";
 import { LucideIcon } from "lucide-react";
-import { Search } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Link } from "@/lib/router-compat";
 import { categoryMenuIconFor } from "@/components/header/menuIcons";
 
 import type { RouteOffer } from "@/lib/collection-routes";
@@ -88,6 +89,11 @@ export interface CategoryPageLayoutProps {
   subtitle: string;
   /* Test data */
   tests: CategoryTestItem[];
+  /**
+   * How the read behind `tests` stands, for a page that does not show its own
+   * loading and error screens. An empty list alone reads as "no tests".
+   */
+  read?: { loading: boolean; failed: boolean; retry: () => void };
   /** Menu entry whose colour the cards of this page take. It names nothing. */
   categoryAccent?: string;
   /* Bottom section */
@@ -119,6 +125,7 @@ export function CategoryPageLayout({
   headline,
   subtitle,
   tests,
+  read,
   categoryAccent,
   benefitsTitle,
   benefits,
@@ -296,14 +303,36 @@ export function CategoryPageLayout({
               </div>
 
               {filtered.length === 0 && (
-                <div className="text-center py-16 text-muted-foreground">
-                  <Search className="h-8 w-8 mx-auto mb-3 opacity-40" />
-                  <div className="text-base font-semibold text-foreground mb-1">
-                    No tests found
-                  </div>
-                  <div className="text-sm">
-                    Try a different search term or filter
-                  </div>
+                <div className="text-center py-16 text-slate-700">
+                  {read?.failed ? (
+                    <>
+                      <p role="alert" className="text-base font-semibold">
+                        We could not load these tests.
+                      </p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="mt-4"
+                        disabled={read.loading}
+                        onClick={read.retry}
+                      >
+                        Try again
+                      </Button>
+                    </>
+                  ) : read?.loading ? (
+                    <p role="status" className="text-base font-semibold">
+                      Loading tests
+                    </p>
+                  ) : (
+                    <>
+                      <p className="text-base font-semibold">
+                        We list no tests here at the moment.
+                      </p>
+                      <Button asChild variant="outline" className="mt-4">
+                        <Link to="/compare">Browse all tests</Link>
+                      </Button>
+                    </>
+                  )}
                 </div>
               )}
             </div>

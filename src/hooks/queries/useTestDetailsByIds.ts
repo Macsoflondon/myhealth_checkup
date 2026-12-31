@@ -9,7 +9,6 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { logger } from "@/lib/logger";
 import { baseTestId } from "@/lib/collectionVariants";
 import { isUuid } from "@/lib/is-uuid";
 import { publicCatalogueRead } from "@/services/public-catalogue-memo";
@@ -56,20 +55,15 @@ export function testDetailsQueryOptions(ids: readonly string[]) {
         return map;
       };
 
-      try {
-        // Public catalogue prose: on the server a listing's details are read
-        // once per five minutes, not once per request. A failure is not cached.
-        return sortedIds.length >= MEMO_MIN_IDS
-          ? await publicCatalogueRead(
-              `test-details:${sortedIds.join(",")}`,
-              load,
-              { shared: true },
-            )
-          : await load();
-      } catch (error) {
-        logger.error("Error fetching test details:", error);
-        return {};
-      }
+      // Public catalogue prose: on the server a listing's details are read
+      // once per five minutes, not once per request. A failed read throws, so
+      // React Query tries again. It once answered an empty map, which was kept
+      // for half an hour as if no test had a description.
+      return sortedIds.length >= MEMO_MIN_IDS
+        ? publicCatalogueRead(`test-details:${sortedIds.join(",")}`, load, {
+            shared: true,
+          })
+        : load();
     },
   };
 }
