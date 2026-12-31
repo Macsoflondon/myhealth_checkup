@@ -121,8 +121,7 @@ export const RecommendedTestsCarousel: React.FC<
                   category={test.category || category || null}
                   categoryColor={accentColor}
                   name={test.name}
-                  // Empty lets the card write a factual summary from the data.
-                  description={test.description || ""}
+                  description={test.description || null}
                   biomarkers={test.biomarkerCount || null}
                   results={test.features?.turnaround || null}
                   collection={test.features?.collection || null}

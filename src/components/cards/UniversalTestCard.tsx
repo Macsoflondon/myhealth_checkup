@@ -43,7 +43,7 @@ import type { CompareTestData } from "@/types";
 import { normalizeBiomarkers } from "@/utils/normalize-biomarkers";
 import { stripCollectionFeeText } from "@/lib/resolve-test-fields";
 import { BiomarkerChipList } from "@/components/tests/BiomarkerChipList";
-import { excerptTestDescription } from "@/lib/test-summary";
+import { cardDescription } from "@/lib/test-summary";
 import { displayTurnaround } from "@/lib/resolve-test-fields";
 import { baseTestId } from "@/lib/collectionVariants";
 import { formatTestCardHeadline } from "@/utils/format-test-card-headline";
@@ -80,6 +80,7 @@ export interface UniversalTestData {
   test_name: string;
   category?: string | null;
   category_color?: string | null;
+  /** The provider's words: undefined until they are read, null when none. */
   description?: string | null;
   /** The provider's price for the test alone. Shown through priceHeadline(). */
   price?: number | null;
@@ -116,9 +117,9 @@ export interface UniversalTestData {
   purchase_notes?: string | null;
 }
 
-/** Short verbatim excerpt of the provider description (or factual generated summary) for the card. */
-const summaryFor = (test: UniversalTestData, providerName?: string): string =>
-  excerptTestDescription(test.description, {
+/** The provider's words for the card, or a sentence from the listing's data. */
+const summaryFor = (test: UniversalTestData, providerName?: string) =>
+  cardDescription(test.description, {
     testName: test.test_name,
     providerName: providerName ?? null,
     measurementCount: test.biomarker_count ?? null,
@@ -716,6 +717,7 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
   const categoryColor = test.category_color || categoryMeta.color;
   const categoryLabelColor = textSafeAccent(categoryColor);
   const CategoryIcon = categoryMeta.Icon;
+  const summary = summaryFor(test, meta.displayName);
   const shownPrice = priceHeadline(test);
   const others = otherRoutes(test);
   const soldOut = useSoldOutTests().isSoldOut(test.id);
@@ -1158,7 +1160,10 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
                 minHeight: "calc(13px * 1.5 * 2)",
               }}
             >
-              {summaryFor(test, meta.displayName)}
+              {summary?.fromListing && (
+                <span style={{ fontWeight: 600 }}>From the listing: </span>
+              )}
+              {summary?.text}
             </p>
 
             {/* Biomarker chips */}

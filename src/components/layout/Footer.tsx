@@ -240,7 +240,15 @@ const StayInformedSection = () => {
             Medical disclaimer:
           </span>{" "}
           This site provides comparison information only and does not constitute
-          medical advice.{" "}
+          medical advice. Clinical content reviewed by Nathanial Smith,
+          registered healthcare professional (HCPC registration PA43353).{" "}
+          <Link
+            to="/about/medical-review"
+            className="inline-block py-1.5 underline hover:text-brand-pink transition-colors"
+          >
+            About our reviewer
+          </Link>
+          {" \u00b7 "}
           <Link
             to="/legal"
             className="inline-block py-1.5 underline hover:text-brand-pink transition-colors"

@@ -53,7 +53,7 @@ export function toUnifiedCardProps(
     // the card's heading only.
     name: test.test_name,
     headline: cleanTestName(test.test_name),
-    description: test.description ?? "",
+    description: test.description,
     biomarkers: test.biomarker_count ?? null,
     results: test.turnaround_days_text ?? null,
     collection: test.sample_type ?? null,

@@ -1800,6 +1800,10 @@ html {
 .performance-marquee:hover {
   animation-play-state: paused;
 }
+/* A strip also waits while the keyboard is on one of its links or buttons. */
+.performance-marquee:has(:focus-visible) {
+  animation-play-state: paused;
+}
 /* Owner's request: the provider and test strips keep moving for visitors who
    prefer reduced motion. Written in the base layer because the reduced-motion
    safety net lives there, and a layered !important beats an unlayered one.

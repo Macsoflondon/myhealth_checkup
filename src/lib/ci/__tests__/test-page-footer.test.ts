@@ -28,9 +28,18 @@ describe("test detail page chrome", () => {
   it("keeps the visible medical disclaimer in the footer", () => {
     expect(footer).toContain("Medical disclaimer:");
     expect(footer).toMatch(/does not constitute\s+medical advice/);
-    // Visible text, not the hidden paragraph the root document carries.
     const at = footer.indexOf("data-disclaimer");
     expect(at).toBeGreaterThan(-1);
     expect(footer.slice(at - 200, at + 200)).not.toMatch(/\bhidden\b/);
+  });
+
+  it("names the reviewer in the footer, and no page hides text for crawlers", () => {
+    // Until 31/12/2026 the root document carried a hidden paragraph with the
+    // disclaimer and the reviewer, which only a search engine read.
+    expect(footer).toMatch(/reviewed by Nathanial Smith/);
+    expect(footer).toContain('to="/about/medical-review"');
+    const root = readFileSync("src/routes/__root.tsx", "utf8");
+    expect(root).not.toMatch(/<\w+\s+hidden\b/);
+    expect(root).not.toContain("static-medical-disclaimer");
   });
 });

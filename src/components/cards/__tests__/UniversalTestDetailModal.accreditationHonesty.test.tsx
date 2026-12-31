@@ -1,11 +1,11 @@
 import "@testing-library/jest-dom/vitest";
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
-vi.mock("@/lib/router-compat", () => ({ useNavigate: () => vi.fn() }));
-
-import ProviderTestDetailModal from "@/components/providers/ProviderTestDetailModal";
-import type { ProviderTestCardData } from "@/components/providers/ProviderTestCard";
+import {
+  UniversalTestDetailModal,
+  type UniversalTestData,
+} from "../UniversalTestCard";
 import {
   toShownAccreditations,
   type AccreditationRow,
@@ -22,7 +22,7 @@ import { TestProviders } from "@/test/test-providers";
  * providers. Since 31/12/2026 it reads the accreditation record through
  * useProviderAccreditations(), as every other surface does.
  */
-const test: ProviderTestCardData = {
+const test: UniversalTestData = {
   id: "t-1",
   provider_id: "medichecks",
   test_name: "Thyroid Function Blood Test",
@@ -48,7 +48,7 @@ const row = (over: Partial<AccreditationRow>): AccreditationRow => ({
 });
 
 const open = (
-  over: Partial<ProviderTestCardData>,
+  over: Partial<UniversalTestData>,
   rows: Partial<AccreditationRow>[],
   soldOut: string[] = [],
 ) =>
@@ -57,11 +57,9 @@ const open = (
       accreditations={toShownAccreditations(rows.map(row))}
       soldOut={soldOut}
     >
-      <ProviderTestDetailModal
+      <UniversalTestDetailModal
         test={{ ...test, ...over }}
-        providerName="Medichecks"
-        open
-        onOpenChange={() => undefined}
+        onClose={() => undefined}
       />
     </TestProviders>,
   );
@@ -78,7 +76,7 @@ describe("accreditation in the test details dialog", () => {
       lab_ukas_accredited: true,
       lab_cqc_regulated: true,
       lab_iso15189: true,
-    } as Partial<ProviderTestCardData>;
+    } as Partial<UniversalTestData>;
     open(flagged, [{ status: "claimed" }]);
     expect(screen.queryByTestId("accreditation-details")).toBeNull();
     expect(document.body.textContent).not.toMatch(/UKAS|CQC|ISO 15189/);

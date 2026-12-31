@@ -154,7 +154,9 @@ const CompareTests = () => {
 
   const renderCard = (test: CompareTestData) => {
     const detail = details[test.id];
-    const description = detail?.description ?? test.description;
+    const description = detail
+      ? detail.description
+      : test.description || undefined;
     const biomarkers = detail
       ? normalizeBiomarkers(detail.biomarkersList)
       : (test.biomarkersList ?? []);
@@ -166,7 +168,7 @@ const CompareTests = () => {
           category={test.category || null}
           categoryColor={resolveCategoryColor(test)}
           name={test.name}
-          description={description || ""}
+          description={description}
           biomarkers={test.biomarkerCount || biomarkers.length || null}
           results={test.features?.turnaround || null}
           collection={test.features?.collection || null}

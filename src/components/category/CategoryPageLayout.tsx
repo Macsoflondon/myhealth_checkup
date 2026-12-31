@@ -45,8 +45,8 @@ export interface CategoryTestItem {
   turnaroundDays: number;
   biomarkerCount: number | null;
   title: string;
-  /** The provider's own words. Null when it gives none. */
-  desc: string | null;
+  /** The provider's own words: undefined until they are read, null when none. */
+  desc: string | null | undefined;
   detailsDeferred?: boolean;
   biomarkers: string[];
   /** The database's label (or slug) for the test. Null when it has none. */
@@ -152,7 +152,7 @@ export function CategoryPageLayout({
         return detail
           ? {
               ...test,
-              desc: detail.description || test.desc,
+              desc: detail.description,
               biomarkers: normalizeBiomarkers(detail.biomarkersList),
             }
           : test;

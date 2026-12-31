@@ -15,7 +15,8 @@ export interface UnifiedTestCardProps {
   name: string;
   /** The name as the card's heading words it. */
   headline?: string;
-  description: string;
+  /** Undefined until the provider's words are read, null when none. */
+  description: string | null | undefined;
   /** Null in the next three when the listing does not state it. */
   biomarkers: number | null;
   results: string | null;

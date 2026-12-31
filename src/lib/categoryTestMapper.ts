@@ -121,7 +121,7 @@ export function mapProviderTestRow(
         biomarkers_list: biomarkers,
       }) || null,
     title: row.test_name,
-    desc: row.description || null,
+    desc: row.description === undefined ? undefined : row.description || null,
     detailsDeferred:
       row.description === undefined && row.biomarkers_list === undefined,
     biomarkers,

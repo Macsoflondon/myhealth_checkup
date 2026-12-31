@@ -130,7 +130,8 @@ export function fromCategoryTestItem(t: CategoryTestItem): UniversalTestData {
 export interface LegacyUnifiedProps {
   category: string | null;
   name: string;
-  description: string;
+  /** Undefined until the provider's words are read, null when none. */
+  description: string | null | undefined;
   biomarkers: number | null;
   results: string | null;
   collection: string | null;
@@ -161,7 +162,10 @@ export function fromLegacyUnified(p: LegacyUnifiedProps): UniversalTestData {
       p.categoryColor ??
       fromDetails?.category_color ??
       resolvedCategoryColor(p.category),
-    description: p.description || fromDetails?.description || null,
+    description:
+      p.description === undefined
+        ? undefined
+        : p.description || fromDetails?.description || null,
     price: p.price,
     collection_routes: p.routes,
     turnaround_days_text: p.results,

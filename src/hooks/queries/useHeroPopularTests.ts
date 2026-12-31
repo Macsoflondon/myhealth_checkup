@@ -19,7 +19,8 @@ export interface HeroPopularTest {
   clinicalReviewType: string | null;
   biomarkersList: string[];
   turnaroundDaysText: string | null;
-  description: string | null;
+  /** Undefined until the details are read. */
+  description: string | null | undefined;
   sampleType: string | null;
   collectionMethod: string | null;
   measurementType: string | null;
@@ -86,7 +87,7 @@ export function useHeroPopularTests() {
       return detail
         ? {
             ...test,
-            description: detail.description ?? test.description,
+            description: detail.description,
             biomarkersList: parseBiomarkersList(detail.biomarkersList),
           }
         : test;
@@ -133,7 +134,12 @@ export function mapHeroRows(
       imageUrl: typeof row.image_url === "string" ? row.image_url : null,
       imageIsStock:
         typeof row.image_is_stock === "boolean" ? row.image_is_stock : null,
-      description: typeof row.description === "string" ? row.description : null,
+      description:
+        typeof row.description === "string"
+          ? row.description
+          : "description" in row
+            ? null
+            : undefined,
       sampleType: typeof row.sample_type === "string" ? row.sample_type : null,
       collectionMethod:
         typeof row.collection_method === "string"

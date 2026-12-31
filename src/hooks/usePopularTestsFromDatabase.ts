@@ -6,6 +6,7 @@ import {
   type QueryClient,
 } from "@tanstack/react-query";
 import { loadViewPricing, mergeActiveRows } from "@/lib/viewPricing";
+import { normalizeBiomarkers } from "@/utils/normalize-biomarkers";
 import { supabase } from "@/integrations/supabase/client";
 
 const PROVIDER_BASE_URLS: Record<string, string> = {
@@ -68,7 +69,8 @@ export interface PopularTest {
   url_verified?: boolean | null;
   popularity_rank?: number;
   markers?: string[];
-  description?: string;
+  /** The provider's words. Undefined until they are read, null when none. */
+  description?: string | null;
   image_url?: string;
   turnaround_days_text?: string;
   /** Every route with its own whole price, cheapest first. */
@@ -93,10 +95,9 @@ const providerDisplayNames: Record<string, string> = {
 
 /** Extract clean biomarker names from the biomarkers_list JSON field */
 function parseMarkers(raw: unknown): string[] {
-  if (!raw || !Array.isArray(raw)) return [];
-  // Filter to clean, short biomarker names (skip descriptions, headers, noise)
-  return (raw as string[])
-    .filter((m) => typeof m === "string" && m.length > 1 && m.length < 50)
+  // Headers and page text a price sync once stored. Never by length: the
+  // listed tests hold 33 names of 50 characters or more.
+  return normalizeBiomarkers(raw)
     .filter((m) => !/^\d+\s*Biomarkers/i.test(m))
     .filter((m) => !/cholesterol levels|ensure that|dedicated home/i.test(m));
 }
@@ -195,7 +196,7 @@ export const popularTestsQueryOptions = (
           url_verified: (test as any).url_verified ?? null,
           popularity_rank: test.popularity_rank || undefined,
           markers: parseMarkers(test.biomarkers_list),
-          description: test.description || undefined,
+          description: test.description || (lean ? undefined : null),
           image_url: (test as any).image_url || undefined,
           turnaround_days_text: (test as any).turnaround_days_text || undefined,
           collection_routes: test.collection_routes,
@@ -259,7 +260,7 @@ export const popularTestsQueryOptions = (
             url: test.url || "",
             url_verified: (test as any).url_verified ?? null,
             markers: parseMarkers(test.biomarkers_list),
-            description: test.description || undefined,
+            description: test.description || (lean ? undefined : null),
             image_url: test.image_url ?? undefined,
           });
         }
