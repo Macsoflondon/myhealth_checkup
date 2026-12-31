@@ -1,5 +1,6 @@
 import { offerAvailability } from "@/lib/stock";
 import { countLabel } from "@/lib/count-label";
+import { LISTED_WORDS } from "@/lib/resolve-test-fields";
 
 /**
  * Schema.org JSON-LD builders and validation.
@@ -226,7 +227,8 @@ export const buildTestSchema = ({
   if (measured) {
     test.subjectOf = {
       "@type": "CreativeWork",
-      name: `${measured} measured`,
+      // "21 tests listed, including 1 panel" is a sentence of its own.
+      name: LISTED_WORDS.test(measured) ? measured : `${measured} measured`,
     };
   }
 

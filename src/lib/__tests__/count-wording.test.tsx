@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { TestProviderPriceTable } from "@/components/compare/TestProviderPriceTable";
+import { BiomarkerChipList } from "@/components/tests/BiomarkerChipList";
 import { mapProviderTestRow } from "@/lib/categoryTestMapper";
 import { countWording, measuredLabel } from "@/lib/measured-label";
 import {
@@ -161,6 +162,22 @@ describe("a count reads as the provider states it", () => {
     );
     expect(schema({ biomarkerCount: 24 })).toContain("24 biomarkers measured");
     expect(schema({})).not.toContain("measured");
+    expect(
+      schema({ biomarkerLabel: "21 tests listed, including 1 panel" }),
+    ).toContain('"21 tests listed, including 1 panel"');
+  });
+
+  it("heads a list that names a panel with words, not a number", () => {
+    const { container } = render(
+      <BiomarkerChipList
+        biomarkers={["Full Blood Count (FBC)", "Ferritin", "CRP", "Iron"]}
+        publishedCount={4}
+        countLabel="4 tests listed, including 1 panel"
+      />,
+    );
+    expect(container.querySelector("h4")?.textContent).toBe(
+      "Biomarkers tested: 4 tests listed, including 1 panel",
+    );
   });
 });
 

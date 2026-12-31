@@ -93,8 +93,8 @@ const MAP: Record<string, CompareHeader> = {
       },
       {
         icon: Sparkles,
-        title: "Personalised insights",
-        description: "Actionable recommendations from your hormone profile",
+        title: "What a result means",
+        description: "A result outside the range is a reason to see your GP",
       },
     ],
   },
@@ -436,8 +436,8 @@ const FALLBACK_BENEFITS: [CompareBenefit, CompareBenefit, CompareBenefit] = [
   },
   {
     icon: Zap,
-    title: "Typical fast results",
-    description: "Most results returned in a few working days",
+    title: "Result times",
+    description: "Each test shows the time its provider states",
   },
 ];
 

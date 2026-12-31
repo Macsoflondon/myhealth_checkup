@@ -14,6 +14,22 @@ const FAULTS: [RegExp, string][] = [
     /\b(?:trusted|top private|leading (?:UK|provider)|best price|biggest killer)\b/i,
     "a claim with no record",
   ],
+  // Until 31/12/2026 a card said "Many tests include review by fertility
+  // specialists", which the listing states for no such group of tests.
+  [
+    /\b(?:most|many) (?:tests|providers|results|kits)\b(?=.*\b(?:review|free of charge|packages?|working days|express)\b)|\bactionable recommendations\b/i,
+    "a claim with no record",
+  ],
+  // A time comes from the listing. Nobody types one for a group of tests.
+  [
+    /\bresults?\b[^.]*\b(?:\d+|few)(?: ?(?:-|to|\u2013) ?\d+)? working days\b/i,
+    "a typed result time",
+  ],
+  // The one regular check the site may name is the NHS Health Check.
+  [
+    /\bannual (?:health check is recommended|testing (?:may be considered|from))|\btest annually\b/i,
+    "advice to test on a schedule",
+  ],
 ];
 
 const strings = (source: string): string[] => {
@@ -47,6 +63,21 @@ describe("the words in src/data", () => {
     expect(
       files.flatMap((file) => faults(readFileSync(`src/data/${file}`, "utf8"))),
     ).toEqual([]);
+  });
+
+  it("finds what the category and goal pages used to say", () => {
+    for (const said of [
+      "Many tests include review by fertility specialists who can explain your results.",
+      "Many providers offer couples' packages.",
+      "Get actionable recommendations based on your unique hormonal profile.",
+      "Most hormone test results are available within 2-5 working days.",
+      "Most results returned in a few working days",
+      "For healthy adults, an annual health check is recommended.",
+      "Start annual testing from age 30.",
+    ])
+      expect(faults(`const a = ${JSON.stringify(said)};`), said).not.toEqual(
+        [],
+      );
   });
 
   it("finds each fault", () => {

@@ -15,6 +15,8 @@ export interface ColumnUse {
 export interface DatabaseUses {
   columns: ColumnUse[];
   args: { line: number; fn: string; arg: string }[];
+  /** A select of every column. */
+  stars: { line: number; table: string }[];
   buckets: { line: number; name: string }[];
   invokes: { line: number; name: string }[];
 }
@@ -201,6 +203,7 @@ export function databaseUses(
   const uses: DatabaseUses = {
     columns: [],
     args: [],
+    stars: [],
     buckets: [],
     invokes: [],
   };
@@ -307,10 +310,13 @@ export function databaseUses(
         const options = second?.getText(src) ?? "";
         if (table && !/referencedTable|foreignTable/.test(options)) {
           const text = textOf(first, known);
-          if (method === "select" && text)
+          if (method === "select" && text) {
             for (const use of selectedColumns(table, text))
               uses.columns.push({ line, method, ...use });
-          else if (method === "or")
+            // Every column of the table itself.
+            for (const part of topLevel(text))
+              if (part === "*") uses.stars.push({ line, table });
+          } else if (method === "or")
             add(table, filteredColumns(filterText(first, known)));
           else if (WRITES.has(method)) add(table, writtenColumns(first));
           else if (text && /^[A-Za-z_][\w]*$/.test(text)) add(table, [text]);

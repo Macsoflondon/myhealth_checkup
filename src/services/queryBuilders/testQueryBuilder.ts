@@ -33,11 +33,16 @@ export class TestQueryBuilder {
    *   2. categoryListingFilter (the tests on that category's page)
    *   3. ilike fallback across category / name / description
    */
-  /** Panel matching: optional canonical narrowing + test-name fragments. */
+  /**
+   * Panel matching: optional canonical narrowing + test-name fragments. Tests
+   * on their own only, as on the home page's panels: Lola Health's £12 add-on
+   * once stood for it in the thyroid comparison, first of all providers.
+   */
   static buildPanelQuery(panel: ComparePanelConfig) {
     let query = supabase
       .from("unified_provider_tests")
       .select(PANEL_VIEW_SELECT)
+      .eq("is_addon", false)
       .gt("price", 0)
       .not("test_name", "ilike", "blood draw appointment")
       .order("price", { ascending: true })
@@ -116,8 +121,8 @@ export class TestQueryBuilder {
 
   /**
    * Build search query for tests. Scopes to the active category (if any)
-   * and searches across name, description, category, canonical_category,
-   * and biomarkers_list. Returns null when nothing is left to search for once
+   * and searches across name, description, category and canonical_category.
+   * Returns null when nothing is left to search for once
    * the characters a filter cannot hold are out.
    */
   static buildSearchQuery(

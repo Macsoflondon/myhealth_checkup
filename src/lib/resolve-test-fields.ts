@@ -230,7 +230,7 @@ export const panelWording = (
 };
 
 /** The listing's sentence for such a list, whatever numbers it holds. */
-const LISTED_WORDS = /^\d+ tests listed, including \d+ panels?$/;
+export const LISTED_WORDS = /^\d+ tests listed, including \d+ panels?$/;
 
 /**
  * Biomarker count and display label. The count is the number the provider

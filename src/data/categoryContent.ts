@@ -50,9 +50,9 @@ const categoryContent: Record<string, CategoryContent> = {
         icon: "TrendingUp",
       },
       {
-        title: "Personalised insights",
+        title: "What a result means",
         description:
-          "Get actionable recommendations based on your unique hormonal profile.",
+          "A result outside the range is a reason to see your GP. The test does not give a diagnosis.",
         icon: "Sparkles",
       },
     ],
@@ -93,7 +93,7 @@ const categoryContent: Record<string, CategoryContent> = {
       {
         question: "How long do hormone test results take?",
         answer:
-          "Most hormone test results are available within 2-5 working days, depending on the provider and complexity of the panel. Some providers offer express results for an additional fee.",
+          "It depends on the test and its provider. Each test's page shows the time its provider states.",
       },
     ],
     relatedCategories: ["thyroid", "womens-health", "mens-health", "fertility"],
@@ -257,7 +257,7 @@ const categoryContent: Record<string, CategoryContent> = {
       {
         question: "How often should I have a general health check?",
         answer:
-          "For healthy adults, an annual health check is recommended. Those with existing conditions or risk factors may benefit from more frequent testing as advised by their healthcare provider.",
+          "No rule fits everyone. In England the NHS offers a free NHS Health Check every five years to adults aged 40 to 74. If you have a condition or a risk factor, ask your GP how often to test.",
       },
       {
         question: "What do abnormal results mean?",
@@ -419,7 +419,7 @@ const categoryContent: Record<string, CategoryContent> = {
       {
         question: "When should men start PSA testing?",
         answer:
-          "Discuss with your GP, but generally men over 50 (or 45 with family history or Black ethnicity) should consider PSA testing. It's a personal decision based on risk factors and preferences.",
+          "The UK has no PSA screening programme. Men aged 50 and over can ask their GP about a test. If prostate cancer runs in your family, or you are Black, speak to your GP earlier.",
       },
       {
         question: "Is morning testing important for testosterone?",
@@ -475,9 +475,9 @@ const categoryContent: Record<string, CategoryContent> = {
         icon: "Calendar",
       },
       {
-        title: "Specialist support",
+        title: "What a result means",
         description:
-          "Many tests include review by fertility specialists who can explain your results.",
+          "Take your results to your GP or a fertility clinic. A test's page says so where the provider states that a clinician reviews them.",
         icon: "Users",
       },
     ],
@@ -518,7 +518,7 @@ const categoryContent: Record<string, CategoryContent> = {
       {
         question: "Should my partner also be tested?",
         answer:
-          "Yes, male factor contributes to around 40-50% of fertility issues. Male fertility tests check sperm count, motility, and morphology. Many providers offer couples' packages.",
+          "Yes, male factor contributes to around 40-50% of fertility issues. Male fertility tests check sperm count, motility, and morphology.",
       },
     ],
     relatedCategories: ["womens-health", "hormones", "mens-health", "pcos"],
@@ -732,13 +732,13 @@ const categoryContent: Record<string, CategoryContent> = {
       {
         title: "Optimise supplementation",
         description:
-          "Stop guessing - know exactly which supplements your body actually needs.",
+          "A result shows which levels are low. Ask your GP or a pharmacist before you take a supplement.",
         icon: "Pill",
       },
       {
-        title: "Boost energy",
+        title: "Look into tiredness",
         description:
-          "Address iron, B12, and vitamin D deficiencies that commonly cause fatigue.",
+          "Low iron, vitamin B12 or vitamin D can cause tiredness. So can many other things, so see your GP.",
         icon: "Zap",
       },
     ],
@@ -851,7 +851,7 @@ const categoryContent: Record<string, CategoryContent> = {
       {
         question: "What is PSA testing?",
         answer:
-          "PSA (Prostate-Specific Antigen) is a protein produced by the prostate. Elevated levels may indicate prostate cancer, but also benign conditions like enlarged prostate. It's typically recommended for men over 50, or earlier with risk factors.",
+          "PSA (Prostate-Specific Antigen) is a protein produced by the prostate. Elevated levels may indicate prostate cancer, but also benign conditions like enlarged prostate. The UK has no PSA screening programme. Men aged 50 and over can ask their GP about a test.",
       },
       {
         question: "What does CA125 test for?",
@@ -861,7 +861,7 @@ const categoryContent: Record<string, CategoryContent> = {
       {
         question: "How often should I test cancer markers?",
         answer:
-          "For general screening in those without symptoms, annual testing may be considered. Post-cancer treatment, more frequent monitoring is typical (every 3-6 months initially). Discuss with your doctor based on personal risk.",
+          "No UK programme screens people without symptoms with tumour marker tests. If you have had cancer, your hospital team decides which markers to test and when.",
       },
     ],
     relatedCategories: [

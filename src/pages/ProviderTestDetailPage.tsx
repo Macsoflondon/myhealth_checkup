@@ -19,12 +19,30 @@ interface ProviderTestDetailPageProps {
   initialTestKey?: string;
 }
 
-export default function ProviderTestDetailPage({
+/**
+ * One page for each test. The router keeps this component when a visitor goes
+ * from one test to another, so the address is the key: nothing read or opened
+ * for the last test (its price comparison above all) stays beside the next.
+ */
+export default function ProviderTestDetailPage(
+  props: ProviderTestDetailPageProps,
+) {
+  const { testId } = useParams<{ testId: string }>();
+  return (
+    <TestPage
+      key={`${props.providerId}/${testId}`}
+      {...props}
+      testId={testId}
+    />
+  );
+}
+
+function TestPage({
   providerId,
   initialTest = null,
   initialTestKey,
-}: ProviderTestDetailPageProps) {
-  const { testId } = useParams<{ testId: string }>();
+  testId,
+}: ProviderTestDetailPageProps & { testId: string | undefined }) {
   const hasInitial = Boolean(initialTest) && initialTestKey === testId;
   const [test, setTest] = useState<ProviderTestData | null>(
     hasInitial ? initialTest : null,

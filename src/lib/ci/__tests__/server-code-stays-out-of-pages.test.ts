@@ -10,15 +10,32 @@ import ts from "typescript";
  * box to every visitor on 31/12/2026: an exported function beside the handler
  * imported the shared rate limit.
  */
-const SERVER_ONLY = /\/server\/|\.server(?:\.ts)?$/;
+const SERVER_ONLY = /\/server(?:\/|$)|\.server(?:\.ts)?$/;
+/** What the build empties for the browser: `.handler(...)` and `.server(...)`. */
+const EMPTIED = new Set(["handler", "server"]);
 
 function serverImportsOutsideHandlers(source: string): string[] {
-  const file = ts.createSourceFile("x.tsx", source, ts.ScriptTarget.Latest);
+  // Most files name no server code, and need no reading.
+  if (!/server\b/.test(source)) return [];
+  const file = ts.createSourceFile(
+    "x.tsx",
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+  );
   const found: string[] = [];
   // Names a plain import brings in. The build drops such an import when only
   // handlers use its names.
   const imported = new Map<string, string>();
   for (const statement of file.statements) {
+    // Handing server code on to another file is using it.
+    if (
+      ts.isExportDeclaration(statement) &&
+      !statement.isTypeOnly &&
+      statement.moduleSpecifier &&
+      SERVER_ONLY.test((statement.moduleSpecifier as ts.StringLiteral).text)
+    )
+      found.push((statement.moduleSpecifier as ts.StringLiteral).text);
     if (!ts.isImportDeclaration(statement)) continue;
     const from = (statement.moduleSpecifier as ts.StringLiteral).text;
     const clause = statement.importClause;
@@ -34,6 +51,13 @@ function serverImportsOutsideHandlers(source: string): string[] {
   }
   const visit = (node: ts.Node) => {
     if (ts.isImportDeclaration(node) || ts.isTypeNode(node)) return;
+    // A route's own answers, `server: { handlers }`, are emptied too.
+    if (
+      ts.isPropertyAssignment(node) &&
+      node.name.getText(file) === "server" &&
+      /\bcreateFileRoute\(/.test(source)
+    )
+      return;
     if (ts.isIdentifier(node) && imported.has(node.text))
       found.push(imported.get(node.text)!);
     if (ts.isCallExpression(node)) {
@@ -47,7 +71,7 @@ function serverImportsOutsideHandlers(source: string): string[] {
         found.push(first.text);
       if (
         ts.isPropertyAccessExpression(node.expression) &&
-        node.expression.name.text === "handler"
+        EMPTIED.has(node.expression.name.text)
       ) {
         visit(node.expression.expression);
         return;
@@ -59,18 +83,45 @@ function serverImportsOutsideHandlers(source: string): string[] {
   return found;
 }
 
+/** Files only the server runs, by name or folder. A route named for a file, such as sitemap.xml, has no page. */
+const SERVER_FILE =
+  /\.server\.tsx?$|^src\/(?:lib\/server|routes\/api)\/|^src\/(?:server|start)\.ts$|^src\/routes\/.*\[\.\](?:xml|json|txt)\.ts$/;
 const files = (readdirSync("src", { recursive: true }) as string[])
   .filter((name) => /\.tsx?$/.test(name) && !/\.(test|spec)\./.test(name))
   .map((name) => join("src", name))
-  .filter((name) => /\bcreateServerFn\(/.test(readFileSync(name, "utf8")));
+  .filter((name) => !SERVER_FILE.test(name));
 
-describe("files that declare a server function", () => {
-  it("finds them", () => expect(files.length).toBeGreaterThan(5));
+describe("files a browser may load", () => {
+  it("finds them, those that declare a server function included", () => {
+    expect(files.length).toBeGreaterThan(500);
+    expect(files).toContain("src/lib/contact/contact.functions.ts");
+  });
 
-  it.each(files)("%s imports server code only inside a handler", (name) => {
-    expect(serverImportsOutsideHandlers(readFileSync(name, "utf8"))).toEqual(
-      [],
-    );
+  it("import server code only inside a handler", () => {
+    expect(
+      files.flatMap((name) =>
+        serverImportsOutsideHandlers(readFileSync(name, "utf8")).map(
+          (from) => `${name}: ${from}`,
+        ),
+      ),
+    ).toEqual([]);
+  });
+
+  it("sees server code handed on, and the server half of the framework", () => {
+    expect(
+      serverImportsOutsideHandlers(`export { a } from "@/lib/server/a";`),
+    ).toEqual(["@/lib/server/a"]);
+    const request = `import { getRequest } from "@tanstack/react-start/server";`;
+    expect(
+      serverImportsOutsideHandlers(
+        `${request} export const url = () => getRequest().url;`,
+      ),
+    ).toEqual(["@tanstack/react-start/server"]);
+    expect(
+      serverImportsOutsideHandlers(
+        `${request} export const f = createIsomorphicFn().server(() => getRequest().url);`,
+      ),
+    ).toEqual([]);
   });
 
   it("sees an import beside the handler, and allows one inside it", () => {

@@ -55,12 +55,14 @@ const IntelligentSearch = () => {
     setActiveQuery(q);
   }, [searchParams]);
 
-  const { data: rawResults = [], isFetching } = useSearchTestsQuery(
-    activeQuery,
-    {
-      enabled: activeQuery.trim().length >= 2,
-    },
-  );
+  const {
+    data: rawResults = [],
+    isFetching,
+    isError,
+    refetch,
+  } = useSearchTestsQuery(activeQuery, {
+    enabled: activeQuery.trim().length >= 2,
+  });
 
   const results = useMemo(() => {
     const arr = rawResults.map(fromSearchRow);
@@ -100,8 +102,10 @@ const IntelligentSearch = () => {
 
   const isLoading = isFetching && activeQuery.length >= 2;
   const hasQuery = activeQuery.trim().length >= 2;
-  const hasResults = hasQuery && results.length > 0;
-  const noResults = hasQuery && !isLoading && results.length === 0;
+  const hasResults = hasQuery && !isError && results.length > 0;
+  // A search that could not run is not a search that found nothing.
+  const failed = hasQuery && !isLoading && isError;
+  const noResults = hasQuery && !isLoading && !isError && results.length === 0;
 
   return (
     <div className="mx-auto max-w-6xl p-6">
@@ -209,6 +213,18 @@ const IntelligentSearch = () => {
               <UniversalTestCard key={row.id} test={row} />
             ))}
           </div>
+        </div>
+      )}
+
+      {failed && (
+        <div role="alert" className="text-center py-8">
+          <h3 className="text-lg font-semibold mb-2 text-navy">
+            We could not search our tests
+          </h3>
+          <p className="text-navy mb-4">
+            Our copy of the listing did not answer. Try again in a moment.
+          </p>
+          <Button onClick={() => void refetch()}>Try again</Button>
         </div>
       )}
 

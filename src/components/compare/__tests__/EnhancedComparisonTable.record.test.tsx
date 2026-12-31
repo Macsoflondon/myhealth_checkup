@@ -206,6 +206,20 @@ describe("which test wins cheapest, fastest and widest", () => {
     });
   });
 
+  it("calls no test the widest when one counts something else, or in words", () => {
+    for (const countLabel of [
+      "18 cancer types",
+      "Up to 150 biomarkers",
+      "21 tests listed, including 1 panel",
+    ]) {
+      const worded = test({ id: "worded", biomarkerCount: 21, countLabel });
+      expect(comparisonAwards([worded, dear]).mostComprehensive).toBeNull();
+      expect(
+        comparisonAwards([worded, dear, cheap]).mostComprehensive,
+      ).toBeNull();
+    }
+  });
+
   it("gives no award when every test compared is sold out", () => {
     expect(comparisonAwards([dear, cheap], () => true)).toEqual({
       bestValue: null,

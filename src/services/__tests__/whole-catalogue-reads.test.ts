@@ -8,6 +8,7 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: { from: (table: string) => db.from(table) },
 }));
 
+import { testsApi } from "@/api/supabase/tests.api";
 import { CANCER_SEARCH_TERMS } from "@/data/compare/cancerBiomarkers";
 import { fetchLibraryCategories } from "@/services/BiomarkerLibraryService";
 import { CANCER_FILTER, getCancerTests } from "@/services/cancer-tests";
@@ -125,6 +126,10 @@ describe("reads of the whole catalogue", () => {
     expect(all).toHaveLength(1001);
     expect(all.at(-1)?.price).toBe(1010);
     expect(await CompareService.searchTests("test")).toHaveLength(1001);
+    // The search page has a read of its own.
+    const found = await testsApi.searchTests("test");
+    expect(found.data).toHaveLength(1001);
+    expect(found.data?.at(-1)?.price).toBe(1010);
     for (const calls of stub.queries
       .filter(({ calls }) => argsOf(calls, "range").length > 0)
       .map((query) => query.calls))
