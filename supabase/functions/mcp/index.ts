@@ -43,6 +43,18 @@ function fail(message) {
     isError: true
   };
 }
+var READ_FAILED = "This could not be done just now. Please try again in a minute.";
+function faultDetail(error) {
+  const message = error !== null && typeof error === "object" && "message" in error ? error.message : error;
+  return truncate(
+    typeof message === "string" ? message : "unknown fault",
+    500
+  );
+}
+function failRead(tool, error) {
+  console.error(`[mcp] ${tool} failed: ${faultDetail(error)}`);
+  return fail(READ_FAILED);
+}
 function escapeLike(value) {
   return value.replace(/\\/g, "\\\\").replace(/%/g, "\\%").replace(/_/g, "\\_");
 }
@@ -247,7 +259,7 @@ var search_tests_default = defineTool({
       q = q.eq("clinic_visit_available", true);
     if (!args.include_addons) q = q.eq("is_addon", false);
     const { data, error, count } = await q.order(sort.column, { ascending: sort.ascending, nullsFirst: false }).order("id", { ascending: true }).range(args.offset, args.offset + args.limit - 1);
-    if (error) return fail(error.message);
+    if (error) return failRead("search_tests", error);
     return ok({
       total_matches: count ?? 0,
       offset: args.offset,
@@ -294,7 +306,7 @@ function testLimitations(t) {
 var get_test_default = defineTool2({
   name: "get_test",
   title: "Get test details",
-  description: "Fetch the full record for one test by id: provider description (verbatim), full biomarker list, price, collection and clinical review fees, total expected cost, turnaround, sample and collection method, location options, accreditation flags with accreditation_status (confirmed, not_confirmed or failed), provider URL, scraped_at and updated_at, plus a limitations list stating any missing or unverified data.",
+  description: "Fetch the full record for one test by id: provider description (verbatim), full biomarker list, price, collection and clinical review fees, total expected cost, turnaround, sample and collection method, location options, accreditation flags (true only when our record confirms that scheme) with accreditation_status, provider URL, scraped_at and updated_at, plus a limitations list stating any missing or unverified data.",
   inputSchema: {
     id: z2.string().uuid().describe("Test UUID returned by search_tests.")
   },
@@ -305,7 +317,7 @@ var get_test_default = defineTool2({
   },
   handler: async ({ id }) => {
     const { data, error } = await anonClient().from("unified_provider_tests").select(TEST_DETAIL_COLUMNS).eq("id", id).maybeSingle();
-    if (error) return fail(error.message);
+    if (error) return failRead("get_test", error);
     if (!data) return fail("Not found");
     const test = data;
     return ok({
@@ -324,7 +336,7 @@ import { defineTool as defineTool3 } from "npm:@lovable.dev/mcp-js@0.26.3";
 var list_providers_default = defineTool3({
   name: "list_providers",
   title: "List providers",
-  description: "List every private diagnostic test provider compared on YourHealth Checkup. Each provider carries its accreditation flags (lab_ukas_accredited, lab_cqc_regulated, lab_iso15189; null means not yet recorded) and an accreditation_status: confirmed (UKAS and CQC both true), not_confirmed (a flag is not recorded) or failed (a flag is recorded as false). Only treat a provider as accredited when the status is confirmed. Also returns the number of active tests (add-ons excluded, counted exactly) and the latest updated_at date.",
+  description: "List every private diagnostic test provider compared on YourHealth Checkup. Each provider carries its accreditation flags (lab_ukas_accredited, lab_cqc_regulated, lab_iso15189). A flag is true only when our record confirms that scheme. null means we hold no confirmed entry, not that the provider has none, so only name a scheme whose flag is true. accreditation_status is confirmed when UKAS and CQC are both true, otherwise not_confirmed. Also returns the number of active tests (add-ons excluded, counted exactly) and the latest updated_at date.",
   inputSchema: {},
   annotations: {
     readOnlyHint: true,
@@ -333,7 +345,7 @@ var list_providers_default = defineTool3({
   },
   handler: async () => {
     const { data, error } = await anonClient().rpc("mcp_list_providers");
-    if (error) return fail(error.message);
+    if (error) return failRead("list_providers", error);
     const rows = data ?? [];
     const providers = rows.map(
       (row) => withAccreditation({
@@ -365,7 +377,7 @@ var list_categories_default = defineTool4({
   },
   handler: async () => {
     const { data, error } = await anonClient().rpc("mcp_list_categories");
-    if (error) return fail(error.message);
+    if (error) return failRead("list_categories", error);
     const categories = (data ?? []).map((c) => ({
       slug: c.slug,
       name: c.name,
@@ -382,7 +394,7 @@ import { z as z3 } from "npm:zod@^4.6.6";
 var get_provider_default = defineTool5({
   name: "get_provider",
   title: "Get provider",
-  description: "Profile for one provider: name, accreditation flags with accreditation_status (confirmed, not_confirmed or failed; only confirmed means UKAS and CQC are both recorded as true), number of active tests, home kit and clinic collection options, location options, typical (median) phlebotomy and GP review fees, and the latest updated_at date.",
+  description: "Profile for one provider: name, accreditation flags (true only when our record confirms that scheme, null when we hold no confirmed entry) with accreditation_status (confirmed when UKAS and CQC are both true, otherwise not_confirmed), number of active tests, home kit and clinic collection options, location options, typical (median) phlebotomy and GP review fees, and the latest updated_at date.",
   inputSchema: {
     provider_id: z3.string().trim().min(1).max(100).describe("Provider id from list_providers, for example 'randox'.")
   },
@@ -395,7 +407,7 @@ var get_provider_default = defineTool5({
     const { data, error } = await anonClient().rpc("mcp_get_provider", {
       p_provider_id: provider_id
     });
-    if (error) return fail(error.message);
+    if (error) return failRead("get_provider", error);
     if (!data) return fail("Provider not found.");
     const provider = data;
     return ok({ provider: withAccreditation(provider), note: PRICE_NOTE });
@@ -435,7 +447,7 @@ var compare_tests_default = defineTool6({
     const { data, error } = await anonClient().from("unified_provider_tests").select(
       "id, test_name, provider_name, price, collection_fee_type, collection_fee_amount, clinical_review_type, clinical_review_fee, total_expected_cost, turnaround_days_text, sample_type, collection_method, location_options, in_stock, biomarker_count, biomarkers_list, lab_ukas_accredited, lab_cqc_regulated, lab_iso15189, updated_at"
     ).in("id", ids);
-    if (error) return fail(error.message);
+    if (error) return failRead("compare_tests", error);
     const byId = new Map((data ?? []).map((r) => [r.id, r]));
     const missing = ids.filter((id) => !byId.has(id));
     if (missing.length > 0)
@@ -489,7 +501,7 @@ var find_tests_by_biomarker_default = defineTool7({
         p_limit: limit
       }
     );
-    if (error) return fail(error.message);
+    if (error) return failRead("find_tests_by_biomarker", error);
     const result = data ?? { total_matches: 0, tests: [] };
     const tests = result.tests ?? [];
     const providerIds = [
@@ -500,7 +512,7 @@ var find_tests_by_biomarker_default = defineTool7({
     const flagsByProvider = /* @__PURE__ */ new Map();
     if (providerIds.length > 0) {
       const { data: provs, error: pErr } = await anonClient().rpc("mcp_list_providers");
-      if (pErr) return fail(pErr.message);
+      if (pErr) return failRead("find_tests_by_biomarker", pErr);
       for (const p of provs ?? [])
         flagsByProvider.set(p.provider_id, p);
     }
@@ -540,13 +552,13 @@ var list_my_favourites_default = defineTool8({
     if (!ctx.isAuthenticated()) return fail("Not authenticated");
     const client = userClient(ctx);
     const { data, error } = await client.from("favorites").select("id, test_id, name, provider, category, price, created_at").order("created_at", { ascending: false }).limit(limit);
-    if (error) return fail(error.message);
+    if (error) return failRead("list_my_favourites", error);
     const favourites = data ?? [];
     const ids = favourites.map((f) => f.test_id).filter((id) => UUID_RE.test(id));
     const current = /* @__PURE__ */ new Map();
     if (ids.length > 0) {
       const { data: rows, error: catError } = await client.from("unified_provider_tests").select("id, price, total_expected_cost, updated_at").in("id", ids);
-      if (catError) return fail(catError.message);
+      if (catError) return failRead("list_my_favourites", catError);
       for (const r of rows ?? []) current.set(r.id, r);
     }
     const result = favourites.map((f) => {
@@ -588,7 +600,7 @@ var save_favourite_default = defineTool9({
     if (!ctx.isAuthenticated() || !userId) return fail("Not authenticated");
     const client = userClient(ctx);
     const { data: test, error: lookupError } = await client.from("unified_provider_tests").select("id, test_name, provider_name, category_primary, price").eq("id", test_id).maybeSingle();
-    if (lookupError) return fail(lookupError.message);
+    if (lookupError) return failRead("save_favourite", lookupError);
     if (!test) return fail("Test not found in the catalogue.");
     const row = test;
     const { error } = await client.from("favorites").upsert(
@@ -602,9 +614,9 @@ var save_favourite_default = defineTool9({
       },
       { onConflict: "user_id,test_id", ignoreDuplicates: true }
     );
-    if (error) return fail(error.message);
+    if (error) return failRead("save_favourite", error);
     const { data: saved, error: readError } = await client.from("favorites").select("id, test_id, name, provider, category, price, created_at").eq("user_id", userId).eq("test_id", test_id).maybeSingle();
-    if (readError) return fail(readError.message);
+    if (readError) return failRead("save_favourite", readError);
     return {
       ...ok({ favourite: saved }),
       content: [
@@ -634,7 +646,7 @@ var remove_favourite_default = defineTool10({
     const userId = ctx.getUserId();
     if (!ctx.isAuthenticated() || !userId) return fail("Not authenticated");
     const { data, error } = await userClient(ctx).from("favorites").delete().eq("user_id", userId).eq("test_id", test_id).select("id");
-    if (error) return fail(error.message);
+    if (error) return failRead("remove_favourite", error);
     const removed = (data ?? []).length;
     return ok({ removed, test_id });
   }
@@ -881,7 +893,7 @@ async function logDeniedToolCall(ctx, toolName) {
   } catch {
   }
 }
-async function logAdminToolCall(session, toolName, args) {
+async function logAdminToolCall(session, toolName, args, failure = null) {
   try {
     const { error } = await session.client.from("admin_activity_log").insert({
       admin_user_id: session.userId,
@@ -889,7 +901,8 @@ async function logAdminToolCall(session, toolName, args) {
       resource_type: "mcp_tool",
       resource_name: toolName,
       new_value: { arguments: args ?? {}, via: "mcp" },
-      success: true
+      success: failure === null,
+      ...failure === null ? {} : { error_message: failure }
     });
     return error ? error.message : null;
   } catch (e) {
@@ -902,13 +915,17 @@ async function runAdminTool(ctx, toolName, args, run) {
     await logDeniedToolCall(ctx, toolName);
     return DENIED;
   }
-  const result = await run(session);
-  if ("error" in result) return fail(result.error);
-  const logError = await logAdminToolCall(session, toolName, args);
-  if (logError)
-    return fail(
-      `Audit log write failed, so no data was returned (${logError}).`
-    );
+  const result = await run(session).catch((error) => ({
+    error: faultDetail(error)
+  }));
+  const failure = "error" in result ? result.error : null;
+  const logError = await logAdminToolCall(session, toolName, args, failure);
+  if ("error" in result)
+    return /two-step sign-in/i.test(result.error) ? fail("Two-step sign-in required.") : failRead(toolName, result.error);
+  if (logError) {
+    console.error(`[mcp] ${toolName} audit write failed: ${logError}`);
+    return fail("The audit log could not be written, so no data was returned.");
+  }
   return ok(result.payload);
 }
 
@@ -1034,6 +1051,23 @@ var list_scraper_alerts_default = defineTool12({
 // src/lib/mcp/tools/get-catalogue-coverage.ts
 import { defineTool as defineTool13 } from "npm:@lovable.dev/mcp-js@0.26.3";
 import { z as z11 } from "npm:zod@^4.6.6";
+
+// supabase/functions/_shared/all-rows.ts
+var PAGE_ROWS = 1e3;
+var MAX_PAGES = 50;
+async function allRows(page) {
+  const rows = [];
+  for (let n = 0; n < MAX_PAGES; n++) {
+    const { data, error } = await page(n * PAGE_ROWS, (n + 1) * PAGE_ROWS - 1);
+    if (error) throw error;
+    const batch = Array.isArray(data) ? data : [];
+    rows.push(...batch);
+    if (batch.length < PAGE_ROWS) return rows;
+  }
+  throw new Error("The read did not end: too many rows.");
+}
+
+// src/lib/mcp/tools/get-catalogue-coverage.ts
 var get_catalogue_coverage_default = defineTool13({
   name: "get_catalogue_coverage",
   title: "Get catalogue coverage",
@@ -1054,18 +1088,20 @@ var get_catalogue_coverage_default = defineTool13({
       "get_catalogue_coverage",
       args,
       async ({ client }) => {
-        const [tests, categories, mappings] = await Promise.all([
-          client.from("provider_tests").select(
-            "id, provider_id, canonical_category, is_active, last_validated_at"
-          ).eq("is_active", true).limit(2e4),
-          client.from("categories").select("id, slug, name, is_active").eq("is_active", true),
-          client.from("category_test_mapping").select("provider_test_id, category_id").limit(1e4)
+        const [rows, categories, mappings] = await Promise.all([
+          allRows(
+            (from, to) => client.from("provider_tests").select(
+              "id, provider_id, canonical_category, is_active, last_validated_at"
+            ).eq("is_active", true).order("id").range(from, to)
+          ),
+          client.from("categories").select("id", { count: "exact", head: true }).eq("is_active", true),
+          allRows(
+            (from, to) => client.from("category_test_mapping").select("provider_test_id, category_id").order("provider_test_id").order("category_id").range(from, to)
+          )
         ]);
-        const firstError = tests.error ?? categories.error ?? mappings.error;
-        if (firstError) return { error: firstError.message };
-        const rows = tests.data ?? [];
+        if (categories.error) return { error: categories.error.message };
         const activeIds = new Set(rows.map((r) => r.id));
-        const activeMappings = (mappings.data ?? []).filter(
+        const activeMappings = mappings.filter(
           (m) => m.provider_test_id ? activeIds.has(m.provider_test_id) : false
         );
         const cutoff = Date.now() - args.stale_after_days * 864e5;
@@ -1104,7 +1140,7 @@ var get_catalogue_coverage_default = defineTool13({
             total_active_tests: rows.length,
             stale_tests: stale,
             never_validated_tests: neverValidated,
-            active_categories: categories.data?.length ?? 0,
+            active_categories: categories.count ?? 0,
             category_test_mappings: activeMappings.length,
             by_provider: [...byProvider.values()].sort(
               (a, b) => b.active_tests - a.active_tests
@@ -1243,10 +1279,11 @@ var get_price_movements_default = defineTool16({
 // src/lib/mcp/tools/get-security-posture.ts
 import { defineTool as defineTool17 } from "npm:@lovable.dev/mcp-js@0.26.3";
 import { z as z15 } from "npm:zod@^4.6.6";
+var LISTED = 100;
 var get_security_posture_default = defineTool17({
   name: "get_security_posture",
   title: "Get security posture",
-  description: "Latest security scan snapshot metadata, open SOC incidents by severity, and recent CSP violation counts. No patient data; pseudonymous user IDs included; no secrets. Incident titles and entities are truncated to 200 characters with IP and email addresses masked.",
+  description: "Latest security scan snapshot metadata, open SOC incidents by severity, and recent CSP violation counts. No patient data; pseudonymous user IDs included; no secrets. Totals count every row; the 100 most recent open incidents are listed. Incident titles and entities are truncated to 200 characters with IP and email addresses masked.",
   inputSchema: {
     days: z15.number().int().min(1).max(90).default(7).describe("Lookback window in days for CSP reports.")
   },
@@ -1268,20 +1305,23 @@ var get_security_posture_default = defineTool17({
           client.from("security_scan_snapshots").select(
             "id, scanned_at, total_findings, error_count, warn_count, has_diff, added_findings, removed_findings, modified_findings, acknowledged_at"
           ).order("scanned_at", { ascending: false }).limit(1).maybeSingle(),
-          client.from("soc_incidents").select(
-            "id, cluster_key, source, entity, severity, status, title, signal_count, first_seen_at, last_seen_at"
-          ).neq("status", "resolved").order("last_seen_at", { ascending: false }).limit(100),
-          client.from("csp_reports").select("violated_directive, blocked_uri, received_at").gte("received_at", since).limit(2e3)
+          allRows(
+            (from, to) => client.from("soc_incidents").select(
+              "id, cluster_key, source, entity, severity, status, title, signal_count, first_seen_at, last_seen_at"
+            ).not("status", "in", "(resolved,suppressed)").order("last_seen_at", { ascending: false }).order("id").range(from, to)
+          ),
+          allRows(
+            (from, to) => client.from("csp_reports").select("id, violated_directive").gte("received_at", since).order("id").range(from, to)
+          )
         ]);
-        const firstError = snapshot.error ?? incidents.error ?? csp.error;
-        if (firstError) return { error: firstError.message };
+        if (snapshot.error) return { error: snapshot.error.message };
         const bySeverity = /* @__PURE__ */ new Map();
-        for (const i of incidents.data ?? []) {
+        for (const i of incidents) {
           const key = i.severity ?? "unknown";
           bySeverity.set(key, (bySeverity.get(key) ?? 0) + 1);
         }
         const cspByDirective = /* @__PURE__ */ new Map();
-        for (const r of csp.data ?? []) {
+        for (const r of csp) {
           const key = r.violated_directive ?? "unknown";
           cspByDirective.set(key, (cspByDirective.get(key) ?? 0) + 1);
         }
@@ -1300,14 +1340,14 @@ var get_security_posture_default = defineTool17({
               removed_findings: Array.isArray(snap.removed_findings) ? snap.removed_findings.length : 0,
               modified_findings: Array.isArray(snap.modified_findings) ? snap.modified_findings.length : 0
             } : null,
-            open_incidents_total: incidents.data?.length ?? 0,
+            open_incidents_total: incidents.length,
             open_incidents_by_severity: Object.fromEntries(bySeverity),
-            open_incidents: (incidents.data ?? []).map((i) => ({
+            open_incidents: incidents.slice(0, LISTED).map((i) => ({
               ...i,
               entity: maskPii(i.entity),
               title: maskPii(i.title)
             })),
-            csp_reports_total: csp.data?.length ?? 0,
+            csp_reports_total: csp.length,
             csp_reports_by_directive: Object.fromEntries(
               [...cspByDirective.entries()].sort((a, b) => b[1] - a[1])
             )
@@ -1368,7 +1408,7 @@ var get_business_summary_default = defineTool19({
     const [orders, subscribers, activeSubscribers, users] = await Promise.all(
       [
         client.rpc("mcp_business_summary", { p_days: args.days }),
-        client.from("newsletter_subscribers").select("id", { count: "exact", head: true }),
+        client.from("newsletter_subscribers").select("id", { count: "exact", head: true }).neq("status", "pending"),
         client.from("newsletter_subscribers").select("id", { count: "exact", head: true }).eq("status", "active"),
         client.rpc("get_registered_user_count")
       ]
@@ -1461,13 +1501,84 @@ var get_affiliate_performance_default = defineTool21({
   })
 });
 
+// src/lib/mcp/user-limit.ts
+import { createClient as createClient2 } from "npm:@supabase/supabase-js@2.111.0";
+
+// supabase/functions/_shared/rate-limit.ts
+async function hmacHex(secret, value) {
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const mac = await crypto.subtle.sign("HMAC", key, encoder.encode(value));
+  return Array.from(
+    new Uint8Array(mac),
+    (b) => b.toString(16).padStart(2, "0")
+  ).join("");
+}
+async function rateLimitHit(client, endpoint, clientKey, limit, windowSeconds = 60) {
+  const { data, error } = await client.rpc("rate_limit_hit", {
+    p_endpoint: endpoint,
+    p_client_key: clientKey,
+    p_limit: limit,
+    p_window_seconds: windowSeconds
+  });
+  if (error) throw new Error("rate limit call failed");
+  return data !== false;
+}
+
+// src/lib/mcp/user-limit.ts
+var USER_CALLS_PER_MINUTE = 60;
+var ENDPOINT = "mcp-user";
+var countInDatabase = async (userId) => {
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) throw new Error("the rate limit is not configured");
+  const client = createClient2(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false }
+  });
+  return rateLimitHit(
+    client,
+    ENDPOINT,
+    await hmacHex(key, userId),
+    USER_CALLS_PER_MINUTE
+  );
+};
+function limitPerUser(tool, check = countInDatabase) {
+  return {
+    ...tool,
+    handler: async (args, ctx) => {
+      const userId = ctx.getUserId();
+      if (userId) {
+        let within = true;
+        try {
+          within = await check(userId);
+        } catch {
+          console.warn("[mcp] the limit could not be counted, call allowed");
+        }
+        if (!within)
+          return fail(
+            `Too many calls. The limit is ${USER_CALLS_PER_MINUTE} a minute for one account.`
+          );
+      }
+      return tool.handler(args, ctx);
+    }
+  };
+}
+
 // src/lib/mcp/index.ts
 var projectRef = "clvuioagsgfadynuvodj";
+if (!projectRef)
+  throw new Error("VITE_SUPABASE_PROJECT_ID was not set when this was built.");
 var mcp_default = defineMcp({
   name: "myhealth-checkup-mcp",
   title: "YourHealth Checkup",
   version: "0.3.0",
-  instructions: "Tools for YourHealth Checkup, the UK private diagnostics comparison platform. Use search_tests, get_test, compare_tests, find_tests_by_biomarker, list_categories, list_providers and get_provider to compare private blood tests and cancer screening across every listed provider. Each provider and test carries its accreditation flags and an accreditation_status (confirmed, not_confirmed or failed); only describe a provider as accredited when the status is confirmed (prices in GBP, turnaround in days). list_my_favourites, save_favourite and remove_favourite act on the signed-in user's saved tests. The admin tools (get_platform_health, list_scraper_alerts, get_catalogue_coverage, list_stale_tests, get_data_quality, get_price_movements, get_security_posture, get_performance_summary, get_business_summary, get_admin_audit_trail, get_affiliate_performance) are strictly read-only: scraper and job health, catalogue freshness and quality, pricing movements, security posture metadata, anonymous performance aggregates and aggregate business totals. They require the admin role and every call, including denied attempts, is audit-logged. They return no patient data; some include pseudonymous user IDs, and free-text fields are truncated. Rules: prices are provider-published and can change, so always show the updated_at date alongside any price. Never rank or recommend a provider on commercial grounds; order only by the criteria the user asks for. Disclose affiliate relationships where present. Do not imply any NHS integration. State that results are for comparison only and are not medical advice. This platform is decision infrastructure only; never present results as medical advice or diagnosis.",
+  instructions: "Tools for YourHealth Checkup, the UK private diagnostics comparison platform. Use search_tests, get_test, compare_tests, find_tests_by_biomarker, list_categories, list_providers and get_provider to compare private blood tests and cancer screening across every listed provider. Each provider and test carries three accreditation flags. A flag is true only when our record confirms that scheme, and null means we hold no confirmed entry, so only name a scheme whose flag is true (prices in GBP, turnaround in days). list_my_favourites, save_favourite and remove_favourite act on the signed-in user's saved tests. The admin tools (get_platform_health, list_scraper_alerts, get_catalogue_coverage, list_stale_tests, get_data_quality, get_price_movements, get_security_posture, get_performance_summary, get_business_summary, get_admin_audit_trail, get_affiliate_performance) are strictly read-only: scraper and job health, catalogue freshness and quality, pricing movements, security posture metadata, anonymous performance aggregates and aggregate business totals. They require the admin role and every call, including failed and denied ones, is audit-logged. They return no patient data; some include pseudonymous user IDs, and free-text fields are truncated. Rules: prices are provider-published and can change, so always show the updated_at date alongside any price. Never rank or recommend a provider on commercial grounds; order only by the criteria the user asks for. Disclose affiliate relationships where present. Do not imply any NHS integration. State that results are for comparison only and are not medical advice. Calls are limited to 60 a minute for one account. This platform is decision infrastructure only; never present results as medical advice or diagnosis.",
   auth: auth.oauth.issuer({
     issuer: `https://${projectRef}.supabase.co/auth/v1`,
     acceptedAudiences: "authenticated"
@@ -1494,7 +1605,7 @@ var mcp_default = defineMcp({
     get_business_summary_default,
     get_admin_audit_trail_default,
     get_affiliate_performance_default
-  ]
+  ].map((tool) => limitPerUser(tool))
 });
 
 // lovable-mcp-supabase-entry.ts

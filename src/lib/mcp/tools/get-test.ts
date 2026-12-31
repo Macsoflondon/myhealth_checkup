@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   anonClient,
   fail,
+  failRead,
   ok,
   PRICE_NOTE,
   toNumber,
@@ -52,7 +53,7 @@ export default defineTool({
   name: "get_test",
   title: "Get test details",
   description:
-    "Fetch the full record for one test by id: provider description (verbatim), full biomarker list, price, collection and clinical review fees, total expected cost, turnaround, sample and collection method, location options, accreditation flags with accreditation_status (confirmed, not_confirmed or failed), provider URL, scraped_at and updated_at, plus a limitations list stating any missing or unverified data.",
+    "Fetch the full record for one test by id: provider description (verbatim), full biomarker list, price, collection and clinical review fees, total expected cost, turnaround, sample and collection method, location options, accreditation flags (true only when our record confirms that scheme) with accreditation_status, provider URL, scraped_at and updated_at, plus a limitations list stating any missing or unverified data.",
   inputSchema: {
     id: z.string().uuid().describe("Test UUID returned by search_tests."),
   },
@@ -67,7 +68,7 @@ export default defineTool({
       .select(TEST_DETAIL_COLUMNS)
       .eq("id", id)
       .maybeSingle();
-    if (error) return fail(error.message);
+    if (error) return failRead("get_test", error);
     if (!data) return fail("Not found");
     const test = data as unknown as TestDetail & Record<string, unknown>;
     return ok({

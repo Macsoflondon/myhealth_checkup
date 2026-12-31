@@ -14,12 +14,10 @@ import { expect, it } from "vitest";
  */
 const callsTheServiceItself = new Map([
   ["supabase/functions/_shared/email.ts", "the sender itself"],
-  ["supabase/functions/price-alert-checker/index.ts", "price alert emails"],
   [
     "supabase/functions/run-all-scrapers/index.ts",
     "an old price function that no job calls",
   ],
-  ["src/lib/contact/contact.server.ts", "the contact form"],
 ]);
 
 const callsEmailService = (source: string): boolean =>

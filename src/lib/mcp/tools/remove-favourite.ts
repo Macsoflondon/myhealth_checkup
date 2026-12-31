@@ -1,6 +1,6 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
-import { fail, ok, userClient } from "../shared";
+import { fail, failRead, ok, userClient } from "../shared";
 
 export default defineTool({
   name: "remove_favourite",
@@ -25,7 +25,7 @@ export default defineTool({
       .eq("user_id", userId)
       .eq("test_id", test_id)
       .select("id");
-    if (error) return fail(error.message);
+    if (error) return failRead("remove_favourite", error);
     const removed = (data ?? []).length;
     return ok({ removed, test_id });
   },

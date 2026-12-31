@@ -675,42 +675,5 @@ describe("selected subscriber and export security fixes", () => {
   );
 });
 
-describe("translation quota identity", () => {
-  it("uses the same verified identity despite forged forwarding headers", async () => {
-    const { client, calls } = mockClient({ api_rate_limits: { count: 300 } });
-    const handler = loadHandler("translate", () => client);
-    for (const ip of ["1.2.3.4", "5.6.7.8"]) {
-      const response = await handler(
-        new Request("https://example.test/translate", {
-          method: "POST",
-          headers: { Authorization: "Bearer test", "x-forwarded-for": ip },
-          body: JSON.stringify({ texts: ["Hello"], language: "fr" }),
-        }),
-      );
-      expect(response.status).toBe(429);
-    }
-    expect(
-      calls.filter((call) => call.method === "eq").map((call) => call.args),
-    ).toEqual([
-      ["client_key", "translate:user:verified-user"],
-      ["client_key", "translate:user:verified-user"],
-    ]);
-  });
-
-  it("fails closed when quota storage is unavailable", async () => {
-    const { client } = mockClient({
-      api_rate_limits: { error: { message: "unavailable" } },
-    });
-    const response = await loadHandler(
-      "translate",
-      () => client,
-    )(
-      new Request("https://example.test/translate", {
-        method: "POST",
-        headers: { Authorization: "Bearer test" },
-        body: JSON.stringify({ texts: ["Hello"], language: "fr" }),
-      }),
-    );
-    expect(response.status).toBe(503);
-  });
-});
+// The limits of translate (the verified account, never a header; closed when
+// the counter is down) are tested in supabase/functions/translate/index.test.ts.

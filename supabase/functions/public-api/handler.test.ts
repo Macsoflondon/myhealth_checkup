@@ -1,0 +1,271 @@
+// The public API over a fake database. Needs no network.
+import { strict as assert } from "node:assert";
+import { captureHandler } from "../_shared/testing/capture-handler.ts";
+
+Deno.env.set("SUPABASE_URL", "https://database.test");
+Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "service-key-for-tests");
+
+type Row = Record<string, unknown>;
+type Tables = Record<string, Row[]>;
+
+/** Answers like PostgREST: filters and ranges apply, 1,000 rows at most. */
+function database(tables: Tables) {
+  const reads: string[] = [];
+  const answer = (input: string | URL | Request) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    const table = url.pathname.split("/").pop() ?? "";
+    if (table === "rate_limit_hit") return Response.json(true);
+    reads.push(table);
+    let rows = tables[table] ?? [];
+    for (const [key, value] of url.searchParams) {
+      const wanted = /^in\.\((.*)\)$/.exec(value)?.[1]?.split(",");
+      if (wanted)
+        rows = rows.filter((row) => wanted.includes(String(row[key])));
+      if (value.startsWith("eq."))
+        rows = rows.filter((row) => String(row[key]) === value.slice(3));
+    }
+    const offset = Number(url.searchParams.get("offset") ?? 0);
+    const limit = Math.min(
+      1_000,
+      Number(url.searchParams.get("limit") ?? 1_000),
+    );
+    return Response.json(rows.slice(offset, offset + limit));
+  };
+  return { reads, answer };
+}
+
+let copies = 0;
+/** A fresh copy of the function: it holds answers and the biomarker list. */
+async function api(tables: Tables, path: string) {
+  const handler = await captureHandler(
+    () => import(`./index.ts?copy=${copies++}`),
+  );
+  const { answer, reads } = database(tables);
+  const original = { fetch: globalThis.fetch, log: console.log };
+  globalThis.fetch = (input) => Promise.resolve(answer(input));
+  console.log = () => {};
+  try {
+    const response = await handler(
+      new Request(`https://test.local/public-api${path}`),
+    );
+    const text = await response.text();
+    return { status: response.status, text, body: JSON.parse(text), reads };
+  } finally {
+    globalThis.fetch = original.fetch;
+    console.log = original.log;
+  }
+}
+
+const biomarker = (n: number, name = `Marker ${n}`): Row => ({
+  id: `${String(n).padStart(8, "0")}-0000-4000-8000-000000000000`,
+  name,
+  abbreviation: null,
+  synonyms: [],
+  category: null,
+  provider_count: 1,
+  test_count: 1,
+  cheapest_standalone_test_gbp: 10,
+});
+const offer = (
+  test: string,
+  marker: Row,
+  cost: number,
+  over: Row = {},
+): Row => ({
+  biomarker_id: marker.id,
+  test_id: test,
+  provider_id: "randox",
+  provider_name: "Randox Health",
+  test_name: test,
+  is_addon: false,
+  price_gbp: cost,
+  total_expected_cost_gbp: cost,
+  price_check_stale: false,
+  in_stock: true,
+  ...over,
+});
+
+Deno.test(
+  "the biomarker directory holds every row, past the first 1,000",
+  async () => {
+    const all = Array.from({ length: 1_250 }, (_, i) => biomarker(i));
+    const list = await api({ api_v1_biomarkers: all }, "/biomarkers");
+    assert.equal(list.body.total, 1_250);
+    const late = await api(
+      {
+        api_v1_biomarkers: [...all, biomarker(9_999, "Zonulin")],
+        api_v1_biomarker_offers: [],
+      },
+      "/compare/biomarker?biomarker=zonulin",
+    );
+    assert.equal(late.body.biomarker.name, "Zonulin");
+  },
+);
+
+Deno.test(
+  "a broad panel is found when its offers come after the first 1,000",
+  async () => {
+    const [a, b] = [biomarker(1, "Ferritin"), biomarker(2, "Zinc")];
+    const cheap = Array.from({ length: 1_100 }, (_, i) =>
+      offer(`cheap-${i}`, a, 10),
+    );
+    const { body } = await api(
+      {
+        api_v1_biomarkers: [a, b],
+        api_v1_biomarker_offers: [
+          ...cheap,
+          offer("panel", a, 300),
+          offer("panel", b, 300),
+        ],
+      },
+      "/compare/biomarkers?biomarkers=ferritin,zinc",
+    );
+    assert.equal(body.full_coverage_count, 1);
+    assert.equal(body.full_coverage[0].test_id, "panel");
+  },
+);
+
+Deno.test("a sold-out test says so and is not the cheapest pick", async () => {
+  const marker = biomarker(1, "Ferritin");
+  const offers = [
+    offer("sold-out", marker, 10, { in_stock: false }),
+    offer("stale", marker, 20, { price_check_stale: true }),
+    offer("on-sale", marker, 30),
+    offer("not-stated", marker, 40, { in_stock: null }),
+  ];
+  const read = async (rows: Row[]) =>
+    (
+      await api(
+        { api_v1_biomarkers: [marker], api_v1_biomarker_offers: rows },
+        "/compare/biomarker?biomarker=ferritin",
+      )
+    ).body;
+  const body = await read(offers);
+  assert.equal(body.summary.cheapest_standalone.test_id, "on-sale");
+  assert.deepEqual(
+    body.offers.map((o: Row) => [o.test_id, o.in_stock]),
+    [
+      ["sold-out", false],
+      ["stale", true],
+      ["on-sale", true],
+      ["not-stated", null],
+    ],
+  );
+  const only = await read(offers.slice(0, 1));
+  assert.equal(only.summary.cheapest_standalone.in_stock, false);
+  const tests = await api(
+    {
+      api_v1_tests: [
+        { id: "t1", test_name: "Iron", is_addon: false, in_stock: false },
+        { id: "t2", test_name: "Iron", is_addon: false },
+      ],
+    },
+    "/tests",
+  );
+  assert.deepEqual(
+    tests.body.results.map((t: Row) => t.in_stock),
+    [false, null],
+  );
+});
+
+Deno.test(
+  "a provider shows its confirmed schemes and nothing the record keeps for admins",
+  async () => {
+    const { body, text } = await api(
+      {
+        api_v1_providers: [
+          {
+            id: "clinilabs",
+            name: "Clinilabs",
+            accreditation_checked_on: "2026-08-13",
+            accreditation_notes: ["claimed but contradicted"],
+            accreditations: [
+              {
+                scheme: "ukas",
+                holder_name: "Clinilabs Ltd",
+                holder_is_partner: false,
+                reference: "27641",
+                register_url: "https://www.ukas.com/x",
+                evidence_url: null,
+                scope: "Haematology",
+                checked_on: "2026-08-13",
+                note: "research note",
+                status: "verified",
+              },
+            ],
+          },
+          { id: "lola-health", name: "Lola Health", accreditations: [] },
+        ],
+      },
+      "/providers",
+    );
+    const [first, second] = body.results;
+    assert.deepEqual(first.accreditation.schemes, [
+      {
+        scheme: "UKAS",
+        holder: "Clinilabs Ltd",
+        holder_is_partner: false,
+        reference: "27641",
+        register_url: "https://www.ukas.com/x",
+        evidence_url: null,
+        scope: "Haematology",
+        checked_on: "2026-08-13",
+      },
+    ]);
+    assert.deepEqual(
+      [second.accreditation.schemes, second.accreditation.checked_on],
+      [[], null],
+    );
+    assert.equal(/contradicted|research note/.test(text), false);
+  },
+);
+
+Deno.test(
+  "a database error reaches the caller as one fixed sentence",
+  async () => {
+    const handler = await captureHandler(
+      () => import(`./index.ts?copy=${copies++}`),
+    );
+    const original = {
+      fetch: globalThis.fetch,
+      error: console.error,
+      log: console.log,
+    };
+    globalThis.fetch = (input) =>
+      Promise.resolve(
+        String(input).includes("rate_limit_hit")
+          ? Response.json(true)
+          : Response.json(
+              { message: "relation secret_table" },
+              { status: 500 },
+            ),
+      );
+    console.error = () => {};
+    console.log = () => {};
+    try {
+      const response = await handler(
+        new Request("https://test.local/public-api/providers"),
+      );
+      assert.equal(response.status, 500);
+      assert.equal((await response.text()).includes("secret_table"), false);
+    } finally {
+      Object.assign(console, { error: original.error, log: original.log });
+      globalThis.fetch = original.fetch;
+    }
+  },
+);
+
+Deno.test(
+  "the two manifests the site publishes are the ones this function serves",
+  async () => {
+    for (const name of ["web-mcp", "mcp"]) {
+      const { body } = await api({}, `/.well-known/${name}.json`);
+      const published = JSON.parse(
+        Deno.readTextFileSync(
+          new URL(`../../../src/discovery/${name}.json`, import.meta.url),
+        ),
+      );
+      assert.deepEqual(body, published, `src/discovery/${name}.json`);
+    }
+  },
+);

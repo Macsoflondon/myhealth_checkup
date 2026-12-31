@@ -730,6 +730,63 @@ export function namesOnlyListedMarkers(
   );
 }
 
+type NamedTest = Pick<CatalogueTest, "test_name" | "biomarkers_list">;
+
+/** "The Advanced Thyroid Blood Test": a run of capitalised words that ends as test names do. */
+const TEST_NAME =
+  /(?:\b[A-Z][\w'\u2019&+()-]*\s+){1,7}(?:Test|Tests|Check|Checks|Profile|Panel|Screen|Kit|Package)\b/g;
+/** An abbreviation such as TSH, HbA1c, IGF-1 or NT-proBNP. */
+const ABBREVIATION =
+  /(?<![\w-])(?=[\w-]*[A-Z][\w-]*[A-Z0-9])[A-Za-z][\w-]*\w(?![\w-])/g;
+const PLAIN_ABBREVIATIONS = new Set(["uk", "dna", "id"]);
+
+/**
+ * True when a text names only what it was given: no test but these, and no
+ * abbreviation that is in none of their names, lists or our own labels for
+ * their markers. namesOnlyListedMarkers knows the common markers in full
+ * words. This catches a made-up test and a rarer marker.
+ */
+export function namesOnlyGivenTests(
+  text: string,
+  tests: readonly NamedTest[],
+  also: readonly MarkerId[] = [],
+): boolean {
+  const names = tests.map(({ test_name }) => normaliseText(test_name));
+  const named = (text.match(TEST_NAME) ?? [])
+    .map((name) =>
+      normaliseText(name).replace(/^(?:the|this|that|your|our|a|an|each) /, ""),
+    )
+    // "This Test" on its own is no name.
+    .filter((name) => name.includes(" "));
+  if (!named.every((name) => names.some((given) => given.includes(name))))
+    return false;
+  const known = new Set(
+    normaliseText(
+      [
+        ...names,
+        ...tests.flatMap(({ biomarkers_list: list }) =>
+          Array.isArray(list)
+            ? list.filter((item): item is string => typeof item === "string")
+            : [],
+        ),
+        ...[...also, ...tests.flatMap((test) => [...testMarkers(test)])].map(
+          markerLabel,
+        ),
+      ].join(" "),
+    ).split(" "),
+  );
+  return (text.match(ABBREVIATION) ?? []).every((word) =>
+    normaliseText(word)
+      .split(" ")
+      .every(
+        (part) =>
+          known.has(part) ||
+          PLAIN_ABBREVIATIONS.has(part) ||
+          PLAIN_ABBREVIATIONS.has(part.replace(/s$/, "")),
+      ),
+  );
+}
+
 /** "under £40" as 40. Null when no limit is stated. */
 function readBudget(text: string): number | null {
   const found =

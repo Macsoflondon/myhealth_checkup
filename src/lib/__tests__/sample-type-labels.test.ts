@@ -22,7 +22,7 @@ const migration = readFileSync(
   "supabase/migrations/20261229130000_collection_routes_and_fees.sql",
   "utf8",
 );
-const bundles = ["mcp", "mcp-public"].map(
+const bundles = ["mcp"].map(
   (name) =>
     [
       name,

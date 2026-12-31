@@ -1,8 +1,11 @@
 import { z } from "zod";
 
 export const SUPPORT_INBOX = "support@myhealthcheckup.co.uk";
-export const CONTACT_FROM =
-  "YourHealth Checkup <support@myhealthcheckup.co.uk>";
+
+/** What a visitor reads when a message did not go. One sentence each. */
+export const CONTACT_NOT_SENT = `We could not send your message, so please email it to ${SUPPORT_INBOX}.`;
+export const CONTACT_LIMITED = `You have sent several messages in the last hour, so please email ${SUPPORT_INBOX} or try again later.`;
+export const CONTACT_REFUSED = `We could not accept this form, so please check each field or email ${SUPPORT_INBOX}.`;
 
 export const contactInputSchema = z.object({
   firstName: z.string().trim().min(1).max(100),

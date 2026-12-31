@@ -20,15 +20,11 @@ verify_jwt = false
 verify_jwt = false
 
 
-# Test Recommendations API
-# Public access - Uses Lovable AI to recommend best tests from comparison
-# Security: Input validation, rate limiting via AI gateway
+# Retired 2026-12-31, answers HTTP 410
 [functions.test-recommendations]
 verify_jwt = false
 
-# Sports Test Recommendations API
-# Requires authentication - Uses Lovable AI for sport-specific test recommendations
-# Security: JWT verification in code, input validation, rate limiting via AI gateway
+# Retired 2026-12-31, answers HTTP 410
 [functions.sports-test-recommendations]
 verify_jwt = false
 
@@ -59,9 +55,12 @@ verify_jwt = false
 verify_jwt = false
 
 
+# Price alert emails, run four times a day by pg_cron. Service role key only,
+# checked at the gateway and in code.
 [functions.price-alert-checker]
 verify_jwt = true
 
+# Retired, answers HTTP 410
 [functions.update-provider-tests]
 verify_jwt = false
 
@@ -93,13 +92,13 @@ verify_jwt = false
 [functions.medichecks-firecrawl]
 verify_jwt = false
 
-# Blood Test Analysis - AI-powered biomarker analysis using Lovable AI
-# Requires authentication - Users must be logged in
+# Blood test analysis: explains what each marker on a report measures
+# Security: signed-in accounts only, checked in code, with a limit by the minute
+# and by the day for each account
 [functions.blood-test-analysis]
 verify_jwt = false
 
-# Quiz Recommendations - AI-powered test recommendations based on health quiz
-# Public access - No authentication required (quiz is anonymous)
+# Retired 2026-12-31, answers HTTP 410
 [functions.quiz-recommendations]
 verify_jwt = false
 
@@ -200,14 +199,12 @@ verify_jwt = false
 # Public comparison API + MCP server (read-only, no user data)
 # Public access by design: serves the api_v1_* views to AI agents and third-party
 # sites. Security: GET-only REST, stateless MCP over POST, service-role reads
-# limited to the api_v1_* views, input sanitisation, per-IP rate limit (hashed,
-# in memory, never stored).
+# limited to the api_v1_* views, input sanitisation, and a limit by address
+# counted in api_rate_limits (a keyed hash, kept for an hour at most).
 [functions.public-api]
 verify_jwt = false
 
-# Public MCP server (anonymous, read-only catalogue tools only)
-# Security: no favourites or admin tools, anon-key reads under RLS,
-# in-function rate limit of 60 requests/min per IP.
+# Retired 2026-12-31, answers HTTP 410. The public MCP server is public-api/mcp.
 [functions.mcp-public]
 verify_jwt = false
 
@@ -267,4 +264,88 @@ verify_jwt = false
 # rows. Run hourly by pg_cron via call_edge_with_service_role.
 # Security: service-role bearer checked in code (constant time).
 [functions.record-purge]
+verify_jwt = false
+
+# Every function below was deployed with no entry here until 31/12/2026. The
+# command line tool switches the gateway's token check on for a function with no
+# entry, so each has one: verify_jwt = false, as deployed. The comment says
+# who the function itself lets in.
+
+# Page translations for signed-in accounts, checked in code, with a limit by
+# the minute and by the day for each account.
+[functions.translate]
+verify_jwt = false
+
+# Signed-in MCP server. Checks the caller's OAuth token itself, and the admin
+# role for the admin tools.
+[functions.mcp]
+verify_jwt = false
+
+# Partner pathology adapter, no partner live. Service role key only, checked in code.
+[functions.partner-api-proxy]
+verify_jwt = false
+
+# Personal health record export. Checks the session, or a share token, in code.
+[functions.fhir-export]
+verify_jwt = false
+
+# Admins with two-step sign-in only, checked in code.
+[functions.audit-biomarkers]
+verify_jwt = false
+
+[functions.check-leaked-password-protection]
+verify_jwt = false
+
+[functions.encryption-status]
+verify_jwt = false
+
+[functions.normalize-test-categories]
+verify_jwt = false
+
+[functions.resolve-section-mapping]
+verify_jwt = false
+
+# Admins, behind the switch that keeps the old price functions off.
+[functions.purge-and-rescrape]
+verify_jwt = false
+
+# Admins or the cron secret, behind the same switch.
+[functions.sync-apify-data]
+verify_jwt = false
+
+# Service role key, or an active admin with two-step sign-in, checked in code.
+[functions.audit-provider-taxonomy]
+verify_jwt = false
+
+[functions.gsc-resubmit-sitemap]
+verify_jwt = false
+
+[functions.scrape-and-verify]
+verify_jwt = false
+
+# Service role key only, checked in code.
+[functions.promote-provider-tests]
+verify_jwt = false
+
+[functions.refresh-live-comparison-panels]
+verify_jwt = false
+
+# Security log export: the cron secret or an admin, checked in code.
+[functions.siem-export]
+verify_jwt = false
+
+# Retired, each answers HTTP 410.
+[functions.audit-scrape-completeness]
+verify_jwt = false
+
+[functions.backfill-turnaround]
+verify_jwt = false
+
+[functions.popular-test-website-data]
+verify_jwt = false
+
+[functions.refresh-randox-images]
+verify_jwt = false
+
+[functions.scrape-medichecks]
 verify_jwt = false

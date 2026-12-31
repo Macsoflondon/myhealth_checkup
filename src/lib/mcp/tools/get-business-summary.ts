@@ -22,7 +22,9 @@ export default defineTool({
           client.rpc("mcp_business_summary", { p_days: args.days }),
           client
             .from("newsletter_subscribers")
-            .select("id", { count: "exact", head: true }),
+            .select("id", { count: "exact", head: true })
+            // An address nobody confirmed was never a subscriber.
+            .neq("status", "pending"),
           client
             .from("newsletter_subscribers")
             .select("id", { count: "exact", head: true })

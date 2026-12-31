@@ -55,8 +55,8 @@
 
 - Collection variants use the view's selected-route pricing and public provider fee rules for additional routes; availability flags, not charges, establish clinic options so postage and clinical review cannot become blood-draw fees.
 
-- Public MCP server lives in `src/lib/mcp/public.ts` and is generated into `supabase/functions/mcp-public`. It needs no sign-in, has seven read-only catalogue tools and allows 60 requests per minute per IP through a `Deno.serve` wrapper. Why: the SDK can't set sign-in per tool and has no middleware hook.
-- The signed-in MCP server (`src/lib/mcp/index.ts` → `supabase/functions/mcp`) keeps OAuth, admin role checks and audit logging. Why: favourites and admin tools need a verified user.
+- The one public MCP server is `public-api/mcp` (`supabase/functions/public-api`): no sign-in, eight read-only tools, 120 requests a minute from one address. `/.well-known/mcp.json`, `web-mcp.json` and `/llms.txt` point to it, and `public-api/handler.test.ts` holds the two manifests in `src/discovery` equal to what it serves. `mcp-public` is retired and answers 410. Why: two servers gave two answers to one question.
+- The signed-in MCP server (`src/lib/mcp/index.ts` → `supabase/functions/mcp`) keeps OAuth, admin role checks and audit logging of every admin call, failed ones included. Each tool allows an account 60 calls a minute (`user-limit.ts`). Why: favourites and admin tools need a verified user, and the SDK has no hook before a tool runs.
 - Every AI call that is not Gemini goes to Claude through `supabase/functions/_shared/claude.ts` or `claude-stream.ts`; never add OpenAI or a second AI client. Why: the owner replaced OpenAI on 29/12/2026, and one client keeps limits, failures and logs the same.
 - Mark anything a visitor typed, and any text AI wrote for them, `data-no-translate="true"`. Why: the page translator sends page text to a second AI service and stores it.
 - Homepage comparison slots share one cached service-layer catalogue query and a single compact presentation component, so their appearance and panel allocation cannot drift.

@@ -166,3 +166,18 @@ end $$;
 SQL
 echo "ok: a later migration can raise a status, reach every test and the listing, and move no date"
 echo "PROVIDER RECORD: ALL PASSED"
+
+# The public API's views, built on the listing and the record above. Twice.
+sql <<'SQL'
+alter table public.provider_metadata add column if not exists website_url text;
+create table public.biomarker_hub (
+  id uuid primary key, name text, abbreviation text, category_consumer text,
+  canonical_id uuid, status text not null);
+create table public.provider_test_biomarkers (provider_test_id uuid, biomarker_id uuid);
+grant select on public.biomarker_hub, public.provider_test_biomarkers, public.provider_metadata, public.provider_tests to service_role;
+SQL
+for round in 1 2; do
+  sql --single-transaction -f "${MIG}/20270101160100_public_api_shown_accreditation_and_stock.sql"
+done
+echo "Public API:"
+checks "${HERE}/public-api.test.sql"

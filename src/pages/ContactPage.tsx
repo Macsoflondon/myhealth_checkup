@@ -27,6 +27,7 @@ import { logger } from "@/lib/logger";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 import { useServerFn } from "@tanstack/react-start";
 import { submitContactMessage } from "@/lib/contact/contact.functions";
+import { CONTACT_NOT_SENT } from "@/lib/contact/contact.shared";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   Form,
@@ -54,7 +55,7 @@ const contactSchema = z.object({
     .string()
     .trim()
     .email("Please enter a valid email address")
-    .max(255, "Email must be less than 255 characters"),
+    .max(254, "Email must be 254 characters or fewer"),
   phone: z
     .string()
     .trim()
@@ -134,14 +135,14 @@ const ContactPage = () => {
       const result = await sendContact({ data: { ...data, hp: "" } });
       toast({
         title: "Message sent",
-        description: `Thank you — your reference is ${result.reference}. We respond within two business days.`,
+        description: `Your reference is ${result.reference}. ${result.acknowledged ? "We have emailed it to you. " : ""}We aim to reply within two business days.`,
       });
       form.reset();
     } catch (error) {
       const description =
         error instanceof Error && error.message
           ? error.message
-          : "There was a problem sending your message. Please try again.";
+          : CONTACT_NOT_SENT;
       logger.error("[contact] submit failed", error);
       setSubmitError(description);
       toast({ title: "Message not sent", description, variant: "destructive" });

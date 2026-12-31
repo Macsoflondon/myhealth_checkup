@@ -1,6 +1,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ToolContext } from "@lovable.dev/mcp-js";
-import { fail, ok, userClient, type ToolTextResult } from "./shared";
+import {
+  fail,
+  failRead,
+  faultDetail,
+  ok,
+  userClient,
+  type ToolTextResult,
+} from "./shared";
 
 /**
  * Authorisation + audit helpers for the read-only admin MCP tools.
@@ -8,6 +15,8 @@ import { fail, ok, userClient, type ToolTextResult } from "./shared";
  *  - has_role(auth.uid(), 'admin') must return true;
  *  - every query runs with the caller's own token, so RLS stays a second line of defence;
  *  - the audit row is written before any data is returned; if it fails, no data is returned;
+ *  - a run that fails is audited too, and its cause goes to the audit row and the
+ *    function's log, never to the caller;
  *  - denied attempts by signed-in callers are logged too.
  * The service role key is deliberately never referenced here.
  */
@@ -57,6 +66,7 @@ export async function logAdminToolCall(
   session: AdminSession,
   toolName: string,
   args: unknown,
+  failure: string | null = null,
 ): Promise<string | null> {
   try {
     const { error } = await session.client.from("admin_activity_log").insert({
@@ -65,7 +75,8 @@ export async function logAdminToolCall(
       resource_type: "mcp_tool",
       resource_name: toolName,
       new_value: { arguments: args ?? {}, via: "mcp" },
-      success: true,
+      success: failure === null,
+      ...(failure === null ? {} : { error_message: failure }),
     });
     return error ? error.message : null;
   } catch (e: unknown) {
@@ -91,12 +102,19 @@ export async function runAdminTool(
     await logDeniedToolCall(ctx, toolName);
     return DENIED;
   }
-  const result = await run(session);
-  if ("error" in result) return fail(result.error);
-  const logError = await logAdminToolCall(session, toolName, args);
-  if (logError)
-    return fail(
-      `Audit log write failed, so no data was returned (${logError}).`,
-    );
+  const result = await run(session).catch((error: unknown): AdminRunResult => ({
+    error: faultDetail(error),
+  }));
+  const failure = "error" in result ? result.error : null;
+  const logError = await logAdminToolCall(session, toolName, args, failure);
+  if ("error" in result)
+    // The one cause an admin can act on. The words are ours, not the database's.
+    return /two-step sign-in/i.test(result.error)
+      ? fail("Two-step sign-in required.")
+      : failRead(toolName, result.error);
+  if (logError) {
+    console.error(`[mcp] ${toolName} audit write failed: ${logError}`);
+    return fail("The audit log could not be written, so no data was returned.");
+  }
   return ok(result.payload);
 }

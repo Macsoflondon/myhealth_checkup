@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { clientIp, clientKeyFor, hmacHex } from "../rate-limit";
+import { ipRateKey } from "../../../../supabase/functions/_shared/rate-limit";
+import { clientIp, hmacHex, secondsLeftInWindow } from "../rate-limit";
 
 describe("trusted client address", () => {
   it("ignores a caller-sent X-Forwarded-For", () => {
@@ -66,7 +67,7 @@ describe("trusted client address", () => {
 
 describe("a limit by address", () => {
   const key = (ip: string) =>
-    clientKeyFor(new Headers({ "cf-connecting-ip": ip }), "secret");
+    ipRateKey(new Headers({ "cf-connecting-ip": ip }), "secret");
 
   it("counts one home IPv6 connection as one caller, whichever address it uses", async () => {
     // Before 31/12/2026 each of its 2^64 addresses had a limit of its own.
@@ -83,4 +84,10 @@ describe("a limit by address", () => {
     );
     expect(await key("::ffff:203.0.113.9")).toBe(await key("203.0.113.9"));
   });
+});
+
+it("reports the seconds left in the current 60-second window", () => {
+  expect(secondsLeftInWindow(120_000)).toBe(60);
+  expect(secondsLeftInWindow(130_000)).toBe(50);
+  expect(secondsLeftInWindow(179_999)).toBe(1);
 });

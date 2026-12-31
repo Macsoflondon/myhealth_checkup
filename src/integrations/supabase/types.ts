@@ -3768,6 +3768,7 @@ export type Database = {
           created_at: string
           email: string
           id: string
+          pending_expired_at: string | null
           source: string | null
           status: string
           subscribed_at: string
@@ -3787,6 +3788,7 @@ export type Database = {
           created_at?: string
           email: string
           id?: string
+          pending_expired_at?: never
           source?: string | null
           status?: string
           subscribed_at?: string
@@ -3805,6 +3807,7 @@ export type Database = {
           created_at?: string
           email?: string
           id?: string
+          pending_expired_at?: never
           source?: string | null
           status?: string
           subscribed_at?: string
@@ -8653,6 +8656,7 @@ export type Database = {
           biomarker_name: string | null
           clinic_visit_available: boolean | null
           home_kit_available: boolean | null
+          in_stock: boolean | null
           is_addon: boolean | null
           last_checked_at: string | null
           price_check_stale: boolean | null
@@ -8708,7 +8712,7 @@ export type Database = {
       api_v1_providers: {
         Row: {
           accreditation_checked_on: string | null
-          accreditation_notes: string[] | null
+          accreditations: Json | null
           addon_count: number | null
           companies_house_number: string | null
           id: string | null
@@ -8741,6 +8745,7 @@ export type Database = {
           home_kit_available: boolean | null
           home_phlebotomy_cost_gbp: number | null
           id: string | null
+          in_stock: boolean | null
           is_addon: boolean | null
           last_checked_at: string | null
           location_options: Json | null
@@ -9585,6 +9590,10 @@ export type Database = {
       }
       cleanup_old_rate_limits: {
         Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      daily_limit_hit: {
+        Args: { p_client_key: string; p_endpoint: string; p_limit: number }
         Returns: number
       }
       get_apify_token: { Args: Record<PropertyKey, never>; Returns: string }

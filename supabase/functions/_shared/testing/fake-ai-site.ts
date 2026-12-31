@@ -8,7 +8,9 @@ export interface FakeSite {
   /** Rows already in ai_operation_logs, newest first. */
   recentLogs?: Record<string, unknown>[];
   minuteLimitReached?: boolean;
+  dailyLimitReached?: boolean;
   paidCallsToday?: number;
+  paidCallsUnreadable?: boolean;
   gatewayKey?: string | null;
   catalogueDown?: boolean;
 }
@@ -25,6 +27,8 @@ export interface Recorded {
   gateway: GatewayRequest[];
   logs: Record<string, unknown>[];
   prompts: Record<string, unknown>[];
+  /** The limits counted, by name, in order. */
+  limits: string[];
   /** Any other write, as "METHOD table". */
   otherWrites: string[];
 }
@@ -76,6 +80,7 @@ export async function withFakeSite(
     gateway: [],
     logs: [],
     prompts: [],
+    limits: [],
     otherWrites: [],
   };
   const env: Record<string, string | null> = {
@@ -106,6 +111,7 @@ export async function withFakeSite(
     const body = init?.body ? JSON.parse(String(init.body)) : null;
     if (url.pathname.endsWith("/messages")) {
       if (!site.gateway) throw new Error("a call to Claude was not expected");
+      if (!init?.signal) throw new Error("a call to Claude has no time limit");
       recorded.gateway.push(body as GatewayRequest);
       return await site.gateway(body as GatewayRequest);
     }
@@ -113,24 +119,21 @@ export async function withFakeSite(
       return site.catalogueDown
         ? new Response("down", { status: 500 })
         : Response.json(site.catalogue);
+    if (table === "rate_limit_hit" || table === "daily_limit_hit")
+      recorded.limits.push(String(body?.p_endpoint));
     if (table === "rate_limit_hit")
       return Response.json(!site.minuteLimitReached);
-    if (table === "api_rate_limits") {
-      if (method === "GET")
-        return Response.json(
-          url.searchParams.get("client_key") === "eq.all-visitors"
-            ? [
-                {
-                  id: "all",
-                  request_count: site.paidCallsToday ?? 5,
-                  window_start: new Date().toISOString(),
-                },
-              ]
-            : [],
-        );
-      return method === "PATCH"
-        ? Response.json([{ id: "all" }])
-        : new Response(null, { status: 201 });
+    if (table === "daily_limit_hit") {
+      const { p_endpoint, p_limit } = body as {
+        p_endpoint: string;
+        p_limit: number;
+      };
+      if (!p_endpoint.includes("global"))
+        return Response.json(site.dailyLimitReached ? 0 : 1);
+      if (site.paidCallsUnreadable)
+        return Response.json({ message: "down" }, { status: 500 });
+      const used = site.paidCallsToday ?? 5;
+      return Response.json(used >= p_limit ? 0 : used + 1);
     }
     if (table === "ai_operation_logs") {
       if (method === "GET") return Response.json(site.recentLogs ?? []);

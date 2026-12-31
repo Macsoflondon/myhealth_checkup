@@ -46,7 +46,7 @@ const request = (
   store: { url: "https://db.test", serviceKey: "key", fetch: fetchImpl },
   access: claudeAccess("gateway", "lov-key"),
   pause: null,
-  reserve: async () => true,
+  reserve: async () => "reserved",
   startedAt: Date.now(),
   log: {
     jobType: "tool",
@@ -112,7 +112,7 @@ describe("askClaudeForVisitor", () => {
 
   it("makes no call while a pause holds or past the daily ceiling", async () => {
     const paused = world(() => reply({ n: 1 }));
-    const reserve = vi.fn(async () => true);
+    const reserve = vi.fn(async () => "reserved" as const);
     expect(
       await askClaudeForVisitor(
         request(paused.fetchImpl, {
@@ -136,7 +136,7 @@ describe("askClaudeForVisitor", () => {
     const full = world(() => reply({ n: 1 }));
     expect(
       await askClaudeForVisitor(
-        request(full.fetchImpl, { reserve: async () => false }),
+        request(full.fetchImpl, { reserve: async () => "full" }),
       ),
     ).toBeNull();
     await settle();
@@ -144,12 +144,25 @@ describe("askClaudeForVisitor", () => {
     expect(full.rows).toMatchObject([
       { success: null, error_type: "global_daily_limit_reached" },
     ]);
+
+    // A counter that cannot be read is a fault, not a full day.
+    const unread = world(() => reply({ n: 1 }));
+    expect(
+      await askClaudeForVisitor(
+        request(unread.fetchImpl, { reserve: async () => "unavailable" }),
+      ),
+    ).toBeNull();
+    await settle();
+    expect(unread.calls).toHaveLength(0);
+    expect(unread.rows).toMatchObject([
+      { success: false, error_type: "global_daily_limit_unread" },
+    ]);
   });
 
   it("spends nothing and says so in the log when no key is set", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const { calls, rows, prompts, fetchImpl } = world(() => reply({ n: 1 }));
-    const reserve = vi.fn(async () => true);
+    const reserve = vi.fn(async () => "reserved" as const);
     expect(
       await askClaudeForVisitor(request(fetchImpl, { access: null, reserve })),
     ).toBeNull();

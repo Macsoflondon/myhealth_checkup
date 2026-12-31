@@ -1,6 +1,6 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
-import { fail, ok, userClient } from "../shared";
+import { fail, failRead, ok, userClient } from "../shared";
 
 export default defineTool({
   name: "save_favourite",
@@ -25,7 +25,7 @@ export default defineTool({
       .select("id, test_name, provider_name, category_primary, price")
       .eq("id", test_id)
       .maybeSingle();
-    if (lookupError) return fail(lookupError.message);
+    if (lookupError) return failRead("save_favourite", lookupError);
     if (!test) return fail("Test not found in the catalogue.");
     const row = test as {
       test_name: string;
@@ -45,7 +45,7 @@ export default defineTool({
       },
       { onConflict: "user_id,test_id", ignoreDuplicates: true },
     );
-    if (error) return fail(error.message);
+    if (error) return failRead("save_favourite", error);
 
     const { data: saved, error: readError } = await client
       .from("favorites")
@@ -53,7 +53,7 @@ export default defineTool({
       .eq("user_id", userId)
       .eq("test_id", test_id)
       .maybeSingle();
-    if (readError) return fail(readError.message);
+    if (readError) return failRead("save_favourite", readError);
     return {
       ...ok({ favourite: saved }),
       content: [
