@@ -99,15 +99,15 @@ const faqCategories = [
       },
       {
         q: "Will my test results be reviewed by a doctor?",
-        a: "Yes, all results are reviewed by qualified healthcare professionals. Many providers also offer optional GP consultations to discuss your results in detail.",
+        a: "That depends on the test. Some providers include a clinical review and some offer one for a fee. A test's page says so where the provider states it. Take any result that worries you to your GP.",
       },
       {
         q: "Which accreditations do the laboratories hold?",
         a: "It differs by provider. Where the UKAS register confirms a provider's laboratory, the provider's page names the laboratory, its UKAS reference and the date we checked it. UKAS accredits a laboratory for the tests on its published schedule.",
       },
       {
-        q: "How do your tests compare to NHS tests?",
-        a: "The tests use identical laboratory standards and equipment. The main difference is speed (private results in days vs weeks) and accessibility (no GP referral needed).",
+        q: "How do private tests compare to NHS tests?",
+        a: "Your GP orders an NHS test when there is a clinical reason, and it is free. You choose a private test and pay for it. Result times, sample methods and laboratories differ by provider, and each test page shows what the provider states. A private result does not replace your GP's advice.",
       },
     ],
   },
@@ -156,7 +156,7 @@ const faqCategories = [
       },
       {
         q: "Are home tests as accurate as clinic tests?",
-        a: "Yes! Home test kits use the same laboratory standards. Clear instructions ensure proper sample collection.",
+        a: "A home kit goes to a laboratory for analysis, as a clinic sample does. The result depends on the sample, so follow the kit's instructions. Each test page shows the sample the test needs and how you give it.",
       },
       {
         q: "What if I can't collect the sample myself?",

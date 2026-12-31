@@ -61,6 +61,23 @@ describe("claims no record backs", () => {
     expect(found).toEqual([]);
   });
 
+  it("does not say every result is reviewed, or that every laboratory works to one standard", () => {
+    // Until 31/12/2026 the FAQ page said "all results are reviewed by
+    // qualified healthcare professionals", "The tests use identical
+    // laboratory standards and equipment" (as the NHS) and "Home test kits
+    // use the same laboratory standards", and the cancer screening page
+    // listed "Results reviewed by qualified healthcare professionals". The
+    // listing records a clinical review on 22 of 765 tests, and the
+    // accreditation record shows a laboratory for four of nine providers.
+    // A test page says what its own row records.
+    const claim =
+      /all results are reviewed|every result is reviewed|results reviewed by qualified|reviewed by qualified healthcare professionals|identical laboratory standards|same laboratory standards|same standards as the NHS/i;
+    const found = lines
+      .filter(({ text }) => claim.test(text))
+      .map(({ file, line }) => `${file}:${line}`);
+    expect(found).toEqual([]);
+  });
+
   it("does not call prices real-time or live", () => {
     // Prices are read from each provider every six hours. Two FAQ answers
     // and the web manifest said "real-time" until 30/12/2026.
