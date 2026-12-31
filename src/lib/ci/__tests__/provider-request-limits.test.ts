@@ -70,7 +70,8 @@ describe("requests the price syncs send", () => {
       "_shared/scrape/page-fetch.ts",
       "_shared/scrape/shopify-feed.ts",
       "_shared/scrape/listing-image.ts",
-      "mhc-shopify-sync/index.ts",
+      // Every live sync reads robots.txt first. Lola's pages go through page-fetch.
+      "_shared/scrape/robots.ts",
       "mhc-edge-sync/index.ts",
       "blog-aggregate/index.ts",
       "run-all-scrapers/index.ts",

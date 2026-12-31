@@ -365,7 +365,6 @@ describe("a new Clinilabs test", () => {
       ...newListing(
         "clinilabs",
         { ...test, name: test.title, price: test.price ?? 0 },
-        {},
         "2026-12-29T00:00:00Z",
       ),
       ...store.newListingDefaults,
