@@ -453,3 +453,39 @@ Deno.test("each request in a batch counts against the limit", async () => {
     console.log = original.log;
   }
 });
+
+Deno.test(
+  "a total that leaves the blood draw out says so and is ranked with the draw",
+  async () => {
+    const marker = biomarker(1, "Ferritin");
+    const fee = (type: string, amount: number | null) => ({
+      collection_fee_type: type,
+      collection_fee_gbp: amount,
+    });
+    const { body } = await api(
+      {
+        api_v1_biomarkers: [marker],
+        api_v1_biomarker_offers: [
+          offer("no-fee-stated", marker, 5, fee("varies", null)),
+          offer("own-draw", marker, 19, fee("self_arranged", 35)),
+          offer("all-in", marker, 40, fee("fixed", 10)),
+        ],
+      },
+      "/compare/biomarker?biomarker=ferritin",
+    );
+    assert.equal(body.summary.cheapest_standalone.test_id, "all-in");
+    assert.deepEqual(
+      body.offers.map((o: Row) => [
+        o.test_id,
+        o.total_expected_cost_gbp,
+        o.collection_fee_type,
+        o.collection_fee_gbp,
+      ]),
+      [
+        ["no-fee-stated", 5, "varies", null],
+        ["own-draw", 19, "self_arranged", 35],
+        ["all-in", 40, "fixed", 10],
+      ],
+    );
+  },
+);

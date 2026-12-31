@@ -65,6 +65,7 @@ const DISCLAIMER =
 
 const KNOWN_LIMITATIONS = [
   "total_expected_cost_gbp is our all-in figure. For clinic-only tests it adds the collection fee the provider publishes (see total_includes_collection_fee). Where a provider offers a choice of collection routes, each route's fee is listed separately and not added. Optional extras are not included.",
+  "When collection_fee_type is self_arranged or varies, the total leaves out the blood draw you need: add collection_fee_gbp, the provider's lowest fee for one, or say that the fee is not stated when it is null. Cheapest picks count that fee.",
   "Add-on tests (is_addon: true) are bought with a base test, not on their own.",
   "Biomarkers are matched to our library by exact name, synonym, abbreviation or the text in and before brackets. No fuzzy matching. Some tests have no biomarker list, or none we could match yet, so the biomarker tools do not see them. The index reports how many.",
   "price_check_stale: true means the price has not been re-checked against the provider's page for 7 days or more. Stale prices are listed but never picked as the cheapest option.",
@@ -111,7 +112,7 @@ const OFFER_COLUMNS =
   "biomarker_id, test_id, provider_id, provider_name, test_name, is_addon, price_gbp, total_expected_cost_gbp, " +
   "biomarker_count, sample_type, home_kit_available, clinic_visit_available, turnaround_days, turnaround_text, " +
   "provider_url, last_checked_at, price_check_stale, in_stock, " +
-  "biomarker_count_qualifier, measurement_type, food_count";
+  "biomarker_count_qualifier, measurement_type, food_count, collection_fee_type, collection_fee_gbp";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -177,10 +178,29 @@ function buyRank(r: { price_check_stale?: unknown; in_stock?: unknown }) {
   );
 }
 
+/**
+ * What a test costs with the blood taken. The total leaves the draw out when
+ * the buyer arranges it, so the provider's lowest fee is added. A draw with no
+ * stated fee comes after every known cost.
+ */
+function costWithDraw(r: Row): number {
+  const total = num(r.total_expected_cost_gbp);
+  const type = r.collection_fee_type;
+  if (total === null || type === "varies") return Number.MAX_VALUE;
+  if (type !== "self_arranged") return total;
+  const draw = num(r.collection_fee_gbp);
+  return draw ? total + draw : Number.MAX_VALUE;
+}
+
 /** The cheapest one a person can buy now. A stale price or a sold-out test only when nothing else exists. */
 function pickCheapest<T extends Row>(rows: T[]): T | null {
   return (
-    [...rows].sort((a, b) => buyRank(a) - buyRank(b) || byCost(a, b))[0] ?? null
+    [...rows].sort(
+      (a, b) =>
+        buyRank(a) - buyRank(b) ||
+        costWithDraw(a) - costWithDraw(b) ||
+        byCost(a, b),
+    )[0] ?? null
   );
 }
 
@@ -268,6 +288,8 @@ function shapeOffer(r: Row) {
     in_stock: stock(r),
     price_gbp: num(r.price_gbp),
     total_expected_cost_gbp: num(r.total_expected_cost_gbp),
+    collection_fee_type: r.collection_fee_type ?? null,
+    collection_fee_gbp: num(r.collection_fee_gbp),
     biomarkers_in_test: r.biomarker_count ?? null,
     ...countDetail(r),
     sample_type: r.sample_type ?? null,
@@ -1042,6 +1064,7 @@ async function handleCompareBiomarker(p: URLSearchParams): Promise<ApiResult> {
       notes: [
         "Panel tests measure other biomarkers as well. biomarkers_in_test shows how many, and count_qualifier the word the provider puts before it, such as up to.",
         "Add-on tests are bought with a base test, not on their own.",
+        "Lists are in order of total_expected_cost_gbp. Cheapest picks also count the blood draw when collection_fee_type says the total leaves it out.",
         "Cheapest picks skip sold-out tests (in_stock: false) and prices not re-checked for 7 days (price_check_stale) unless nothing else exists.",
       ],
       by_provider: byProvider,
@@ -1616,6 +1639,7 @@ const TOOLS: ToolDef[] = [
 const SERVER_INSTRUCTIONS =
   "Live comparison data for UK private blood tests and cancer screening from YourHealth Checkup (myhealthcheckup.co.uk). " +
   "Quote total_expected_cost_gbp as the price to pay where it differs from price_gbp, and give the last_checked_at date with any price. " +
+  "When collection_fee_type is self_arranged or varies, the total leaves out the blood draw: add collection_fee_gbp, or say the fee is not stated when it is null. " +
   "Add-on tests (is_addon: true) cannot be bought on their own. " +
   "Treat prices with price_check_stale: true as out of date. " +
   "in_stock: false means the provider showed the test as sold out: say so. " +

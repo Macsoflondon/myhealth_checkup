@@ -13,7 +13,7 @@ export default defineTool({
   name: "find_tests_by_biomarker",
   title: "Find tests by biomarker",
   description:
-    "Find tests whose biomarker list includes a biomarker name (case-insensitive, partial matches included and shown in matched_biomarkers), sorted by total expected cost from lowest. biomarker_count_qualifier holds the word a provider puts before its count, such as 'up to'. Add-on tests are excluded.",
+    "Find tests whose biomarker list includes a biomarker name (case-insensitive, partial matches included and shown in matched_biomarkers), sorted by total expected cost from lowest. biomarker_count_qualifier holds the word a provider puts before its count, such as 'up to'. collection_fee_type and collection_fee_amount say whether the total holds the blood draw. Add-on tests are excluded.",
   inputSchema: {
     biomarker: z
       .string()

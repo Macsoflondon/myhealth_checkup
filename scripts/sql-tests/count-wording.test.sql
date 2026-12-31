@@ -17,7 +17,7 @@ select word_check(
   (select b.j -> 'total_matches' = n.j -> 'total_matches' and jsonb_array_length(n.j -> 'tests') > 0 and not exists (
      select 1 from jsonb_array_elements(b.j -> 'tests') with ordinality x(t, i)
      join jsonb_array_elements(n.j -> 'tests') with ordinality y(t, i) using (i)
-     where y.t - array['biomarker_count_qualifier', 'measurement_type', 'food_count'] <> x.t)
+     where y.t - array['biomarker_count_qualifier', 'measurement_type', 'food_count', 'collection_fee_type', 'collection_fee_amount'] <> x.t)
    from public.found_before b, (select public.mcp_find_tests_by_biomarker('e', null, 100) as j) n),
   'the search finds the same tests in the same order with the same fields');
 
@@ -42,6 +42,15 @@ select word_check(
      is not distinct from (t.biomarker_count_qualifier, t.measurement_type, t.food_count))
    from public.api_v1_biomarker_offers o join public.api_v1_tests t on t.id = o.test_id),
   'so does every biomarker offer');
+select word_check(
+  (select count(*) > 0 and bool_and((o.collection_fee_type, o.collection_fee_gbp)
+     is not distinct from (t.collection_fee_type, t.collection_fee_gbp))
+   from public.api_v1_biomarker_offers o join public.api_v1_tests t on t.id = o.test_id)
+  and (select bool_and((t ->> 'collection_fee_type', (t ->> 'collection_fee_amount')::numeric)
+     is not distinct from (u.collection_fee_type, u.collection_fee_amount::numeric))
+   from jsonb_array_elements(public.mcp_find_tests_by_biomarker('zz', null, 10) -> 'tests') t
+   join public.unified_provider_tests u on u.id = (t ->> 'id')::uuid),
+  'an offer and a search result say whether the total holds the blood draw');
 select word_check(
   (select array_agg(t ->> 'biomarker_count_qualifier' order by t ->> 'food_count' nulls first) = array['up to', null]
      and array_agg(t ->> 'food_count' order by t ->> 'food_count' nulls first) = array[null, '200']
