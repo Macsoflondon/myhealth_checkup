@@ -152,6 +152,12 @@ function sendAffiliateClick(payload: AffiliateClickPayload): void {
   }
 }
 
+/** Links whose address a click rewrote: the page's own address, and ours. */
+const rewritten = new WeakMap<
+  HTMLAnchorElement,
+  { original: string; href: string }
+>();
+
 /**
  * Handles one click on an anchor. Rewrites its href in place (the browser
  * then opens it exactly as before) and logs the click.
@@ -163,8 +169,11 @@ export function handleAffiliateAnchorClick(
   send: (p: AffiliateClickPayload) => void = sendAffiliateClick,
 ): AffiliateClickPayload | null {
   try {
-    // Keep the untouched URL so repeat clicks don't stack parameters.
-    const original = anchor.dataset.affiliateHref ?? anchor.href;
+    // Keep the untouched URL so repeat clicks don't stack parameters. It holds
+    // only while the link still has the address we gave it: a page that shows
+    // another test in the same link has since written that test's address.
+    const kept = rewritten.get(anchor);
+    const original = kept?.href === anchor.href ? kept.original : anchor.href;
     let url: URL;
     try {
       url = new URL(original);
@@ -177,7 +186,10 @@ export function handleAffiliateAnchorClick(
         .affiliateProvider ?? providerForHost(url.hostname);
     if (!providerId) return null;
 
-    anchor.dataset.affiliateHref = original;
+    const rewrite = (href: string): void => {
+      anchor.href = href;
+      rewritten.set(anchor, { original, href: anchor.href });
+    };
     const declared = anchor.closest<HTMLElement>("[data-affiliate-placement]")
       ?.dataset.affiliatePlacement;
     const placement = isAffiliatePlacement(declared)
@@ -203,7 +215,7 @@ export function handleAffiliateAnchorClick(
         pl: placement,
         src: sanitiseSourcePage(pathname),
       });
-      anchor.href = `${AFFILIATE_CLICK_ENDPOINT}?${q.toString()}`;
+      rewrite(`${AFFILIATE_CLICK_ENDPOINT}?${q.toString()}`);
       return {
         click_id: clickId,
         provider_id: providerId,
@@ -213,7 +225,7 @@ export function handleAffiliateAnchorClick(
         destination_host: url.hostname.toLowerCase(),
       };
     }
-    anchor.href = buildAffiliateUrl(original, providerId, clickId);
+    rewrite(buildAffiliateUrl(original, providerId, clickId));
     const payload: AffiliateClickPayload = {
       click_id: clickId,
       provider_id: providerId,

@@ -79,6 +79,31 @@ describe("handleAffiliateAnchorClick", () => {
       handleAffiliateAnchorClick(document.querySelector("a")!, "/", vi.fn()),
     ).toBeNull();
   });
+  it("opens the test the link shows now, not the one it showed at the last click", () => {
+    const first = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const second = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    for (const direct of [true, false]) {
+      document.body.innerHTML = `<a ${direct ? "data-affiliate-direct" : ""} data-affiliate-test-id="${first}" href="https://www.medichecks.com/first">Book</a>`;
+      const a = document.querySelector("a")!;
+      handleAffiliateAnchorClick(a, "/", vi.fn());
+      const opened = a.href;
+      // The same link again: one address, nothing stacked on it.
+      handleAffiliateAnchorClick(a, "/", vi.fn());
+      expect(a.href).toBe(opened);
+
+      // React keeps the element and writes the next test's address into it.
+      a.setAttribute("href", "https://www.randoxhealth.com/second");
+      a.dataset.affiliateTestId = second;
+      const click = handleAffiliateAnchorClick(a, "/", vi.fn());
+      expect(click).toMatchObject({
+        provider_id: "randox",
+        test_id: second,
+        destination_host: "www.randoxhealth.com",
+      });
+      if (direct) expect(a.href).toBe("https://www.randoxhealth.com/second");
+      else expect(new URL(a.href).searchParams.get("test")).toBe(second);
+    }
+  });
   it("never throws when sending fails", () => {
     document.body.innerHTML = `<a href="https://medichecks.com/x">x</a>`;
     const a = document.querySelector("a")!;
