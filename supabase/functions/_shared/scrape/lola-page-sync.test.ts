@@ -732,7 +732,7 @@ Deno.test("a new row carries only what the page states", async () => {
       fees: [null, null],
       markers: [1, ["Apolipoprotein B"], false],
       // No turnaround on the page: flagged, never defaulted.
-      turnaround: ["not_stated", true, undefined],
+      turnaround: ["not_stated", true, null],
       description: [
         'About "Apolipoprotein B".',
         'About "Apolipoprotein B".',
@@ -1134,6 +1134,8 @@ const described = (handle: string, words: string, extra = {}) =>
     description: words,
     description_scraped: words,
     description_source: "scraped_verbatim",
+    turnaround_unit: "not_stated",
+    turnaround_not_stated: true,
     ...extra,
   });
 const lolaSitemap = (...handles: string[]) =>
@@ -1448,3 +1450,99 @@ Deno.test("a long Lola description is read where the page keeps it", () => {
     "$5 off is not a price here.",
   );
 });
+
+Deno.test(
+  "a Lola result time is what the page states, never an assumed one",
+  async () => {
+    const assumed = {
+      turnaround_days_text: "2 working days",
+      turnaround_raw: null,
+      turnaround_unit: "not_stated",
+      turnaround_not_stated: false,
+    };
+    const said = {
+      ...assumed,
+      turnaround_raw: "Results in 2 working days",
+      turnaround_days: 2,
+      turnaround_hours: 48,
+      turnaround_unit: "days",
+    };
+    const titles = {
+      // An add-on: its page states no time (Albumin, 28/12/2026).
+      albumin: undefined,
+      // Our typed rule said 24-48 hours.
+      urinalysis: "Results in 2 working days",
+      same: "Results in 2 working days",
+      sickle: "Results in about 35 working days",
+      unread: undefined,
+    } as const;
+    const handles = Object.keys(titles) as Array<keyof typeof titles>;
+    const words = "The words of its page.";
+    const d = deps(true, {
+      "https://lolahealth.com/sitemap.xml": lolaSitemap(...handles),
+      ...Object.fromEntries(
+        handles.map((handle) => [
+          u(handle),
+          productPage({
+            handle,
+            title: handle,
+            description: words,
+            ...(titles[handle] ? { timing: titles[handle] } : {}),
+          }),
+        ]),
+      ),
+      // Another quarter's page would also say nothing.
+    });
+    d.value.rows = [
+      described("albumin", words, assumed),
+      described("urinalysis", words, {
+        ...assumed,
+        turnaround_days_text: "24-48 hours",
+      }),
+      described("same", words, said),
+      described("sickle", words, assumed),
+      described("unread", words, assumed),
+    ];
+    Object.assign(d.value, {
+      compare: {
+        wants: (handle: string) => handle !== "unread",
+        run: () => ({}),
+      },
+    });
+    await runLolaPageSync(d.value);
+    const written = Object.fromEntries(
+      d.updates.map(({ id, patch }) => [id, patch]),
+    );
+    assertEquals(Object.keys(written), ["albumin", "urinalysis", "sickle"]);
+    assertEquals(
+      [
+        written["albumin"]?.["turnaround_days_text"],
+        written["albumin"]?.["turnaround_not_stated"],
+      ],
+      [null, true],
+    );
+    assertEquals(
+      [
+        written["urinalysis"]?.["turnaround_days_text"],
+        written["urinalysis"]?.["turnaround_days"],
+        written["urinalysis"]?.["turnaround_unit"],
+      ],
+      ["2 working days", 2, "days"],
+    );
+    assertEquals(
+      [
+        written["sickle"]?.["turnaround_days_text"],
+        written["sickle"]?.["turnaround_days"],
+      ],
+      ["about 35 working days", 35],
+    );
+    // A second run with what was written changes nothing.
+    d.value.rows = d.value.rows.map((stored) => ({
+      ...stored,
+      ...written[stored.id],
+    }));
+    d.updates.length = 0;
+    await runLolaPageSync(d.value);
+    assertEquals(d.updates, []);
+  },
+);

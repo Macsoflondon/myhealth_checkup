@@ -135,6 +135,8 @@ async function lolaPageSync(
           "biomarkers_list, biomarker_count, is_active",
           // What the product record states, compared a quarter at a time.
           "gp_review_included, description, description_scraped, description_source",
+          "turnaround_days_text, turnaround_raw, turnaround_days",
+          "turnaround_hours, turnaround_unit, turnaround_not_stated",
         ].join(", "),
       )
       .eq("provider_id", LOLA)

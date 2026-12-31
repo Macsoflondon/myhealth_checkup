@@ -40,7 +40,10 @@ import { JSON_LD_SCRIPT, scriptBodies } from "./html.ts";
 import { productPicture } from "./listing-image.ts";
 import { type Rename, sectionKey } from "./listing-rules.ts";
 import type { PublishedMarkers, ReviewItem } from "./review-items.ts";
-import { turnaroundColumns } from "./parseTurnaround.ts";
+import {
+  type ResultTimeColumns,
+  resultTimeColumns,
+} from "./parseTurnaround.ts";
 import { ROBOTS_REFUSED, unreadReason } from "./run-outcome.ts";
 
 export const LOLA_ORIGIN = "https://lolahealth.com";
@@ -491,7 +494,7 @@ export function parseLolaProductFacts(
 
   const timings = new Set<string>();
   for (const match of data.matchAll(
-    /"icon":"results","label":"(Results in [^"\\]{1,60})"/g,
+    /"icon":"results","label":"(Results (?:in|within) [^"\\]{1,60})"/g,
   ))
     if (match[1]) timings.add(match[1].trim());
   const turnaround = timings.size === 1 ? ([...timings][0] ?? null) : null;
@@ -568,6 +571,26 @@ export interface LolaStatedColumns {
   description_scraped: string | null;
   description: string | null;
   description_source: string | null;
+  /** The page's own result time, or not stated: never an assumed one. */
+  turnaround_days_text: string | null;
+  turnaround_raw: string | null;
+  turnaround_days: number | null;
+  turnaround_hours: number | null;
+  turnaround_unit: string | null;
+  turnaround_not_stated: boolean | null;
+}
+
+/** "Results in 2 working days" is stored whole, and shown as "2 working days". */
+function lolaResultTime(stated: string | null): ResultTimeColumns {
+  const columns = resultTimeColumns(stated);
+  return columns.turnaround_days_text === null
+    ? columns
+    : {
+        ...columns,
+        turnaround_days_text: columns.turnaround_days_text
+          .replace(/^Results (?:in|within) /i, "")
+          .trim(),
+      };
 }
 
 /**
@@ -580,6 +603,7 @@ export function lolaStatedColumns(facts: LolaProductFacts): LolaStatedColumns {
     description_scraped: facts.description,
     description: facts.description,
     description_source: facts.description ? "scraped_verbatim" : null,
+    ...lolaResultTime(facts.turnaround),
   };
 }
 
@@ -655,19 +679,10 @@ export function buildLolaNewRow(
   if (count !== null) row["biomarker_count"] = count;
   if (listed) row["biomarkers_list"] = listed;
   row["biomarkers_not_stated"] = !listed;
-  const timing = facts.turnaround ? turnaroundColumns(facts.turnaround) : null;
-  if (facts.turnaround && timing) {
-    Object.assign(row, timing);
-    row["turnaround_days_text"] = facts.turnaround
-      .replace(/^Results in (?:about )?/i, "")
-      .trim();
-    row["turnaround_not_stated"] = false;
-  } else {
-    row["turnaround_unit"] = "not_stated";
-    row["turnaround_not_stated"] = true;
-  }
   row["data_status"] =
-    listed && timing && facts.description ? "complete" : "partial";
+    listed && row["turnaround_days_text"] && facts.description
+      ? "complete"
+      : "partial";
   return row;
 }
 
@@ -700,6 +715,12 @@ export interface LolaStoredRow {
   description_scraped?: string | null;
   description?: string | null;
   description_source?: string | null;
+  turnaround_days_text?: string | null;
+  turnaround_raw?: string | null;
+  turnaround_days?: number | null;
+  turnaround_hours?: number | null;
+  turnaround_unit?: string | null;
+  turnaround_not_stated?: boolean | null;
   original_price?: number | null;
   was_price?: number | null;
 }
