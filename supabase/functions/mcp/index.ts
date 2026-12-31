@@ -182,6 +182,7 @@ var LABELS = {
   multiple: "Multiple sample types",
   other: "Another type of sample"
 };
+var namesNoDevice = (text) => !/quick\s?draw/i.test(text) && text.trim().toLowerCase() !== "capillary";
 function describeSampleType(raw) {
   const text = (raw ?? "").trim();
   const token = tokenFor(text);
@@ -194,8 +195,14 @@ function describeSampleType(raw) {
     };
   }
   let label = LABELS[token];
+  if (token === "capillary" && namesNoDevice(text)) {
+    label = "Capillary blood sample";
+  }
   if (token === "multiple" && /blood/i.test(text) && /urine|swab/i.test(text)) {
     label = "Blood and urine or swab";
+  }
+  if (token === "multiple" && /finger/i.test(text)) {
+    label = "Finger-prick or venous";
   }
   return {
     token,
