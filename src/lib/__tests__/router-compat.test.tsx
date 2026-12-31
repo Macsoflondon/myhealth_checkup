@@ -46,7 +46,6 @@ async function open(address: string) {
   });
   render(<RouterProvider router={router} />);
   await screen.findByTestId("q");
-  return router;
 }
 const text = (id: string) => screen.getByTestId(id).textContent;
 
@@ -65,16 +64,16 @@ describe("router-compat addresses", () => {
   it.each(["25", "true", "null", "vitamin d", "a+b & c", '"25"', "{x}"])(
     "reads back the words that were written: %s",
     async (words) => {
-      const router = await open("/shown");
+      await open("/shown");
       await act(async () => {
         set({ q: words });
-        await router.latestLoadPromise;
+        await new Promise((done) => setTimeout(done, 20));
       });
       expect(text("q")).toBe(words);
       // A second change keeps them.
       await act(async () => {
         set((prev) => prev);
-        await router.latestLoadPromise;
+        await new Promise((done) => setTimeout(done, 20));
       });
       expect(text("q")).toBe(words);
     },

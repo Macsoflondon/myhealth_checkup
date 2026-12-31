@@ -34,7 +34,7 @@ import {
 } from "@/lib/provider-accreditation";
 import {
   providerListingFactsQuery,
-  type ProviderListing,
+  type ProviderListingFacts,
 } from "@/services/provider-listing-facts";
 import { seededQueryClient } from "@/test/test-providers";
 
@@ -57,17 +57,17 @@ const row = (over: Partial<AccreditationRow>): AccreditationRow => ({
 const page = (
   providerId: string,
   rows: Partial<AccreditationRow>[] = [],
-  facts?: Partial<ProviderListing>,
+  facts?: ProviderListingFacts,
 ) => {
   route.providerId = providerId;
   const queryClient = seededQueryClient({
     accreditations: toShownAccreditations(rows.map(row)),
   });
   if (facts)
-    queryClient.setQueryData(
-      providerListingFactsQuery(providerId).queryKey,
-      facts,
-    );
+    queryClient.setQueryData(providerListingFactsQuery(providerId).queryKey, {
+      ...facts,
+      names: [],
+    });
   return render(
     <HelmetProvider>
       <QueryClientProvider client={queryClient}>
