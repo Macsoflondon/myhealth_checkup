@@ -70,6 +70,11 @@ PGOPTIONS="-c client_min_messages=notice" \
   psql -d "${DB}" -q -v ON_ERROR_STOP=1 -f "${HERE}/price-sync.test.sql" 2>&1 \
   | grep -E "ok:|FAIL|ERROR|ALL PASSED"
 
+# 31/12/2026: each request leaves its change log row in its own transaction.
+PGOPTIONS="-c client_min_messages=notice" \
+  psql -d "${DB}" -q -v ON_ERROR_STOP=1 -f "${HERE}/price-sync-record.test.sql" 2>&1 \
+  | grep -E "ok:|FAIL|ERROR|ALL PASSED"
+
 # 31/12/2026: what the delisting job may hide, what stays excluded, and the
 # count beside a cleaned biomarker list. The stand-in table needs more columns.
 PGOPTIONS="-c client_min_messages=warning" psql -d "${DB}" -q -v ON_ERROR_STOP=1 >/dev/null <<'SQL'

@@ -11,6 +11,13 @@ import { sqlStatements } from "../../../../scripts/lib/sql-statements.mjs";
 // history and are not read.
 const DIR = resolve(import.meta.dirname, "../../../../supabase/migrations");
 const FIRST_CHECKED = "20261231000000";
+/**
+ * Applied on production already, so it is history and cannot change. It came
+ * from Lovable on 31/12/2026 with a begin and a commit of its own.
+ */
+const APPLIED = new Set([
+  "20261231171300_limit_public_ratings_and_categories_reads.sql",
+]);
 
 /** Each is matched against one statement, without comments or strings. */
 const RULES: [RegExp, string][] = [
@@ -107,7 +114,10 @@ describe("a migration runs as one batch in an implicit transaction", () => {
 
   it("holds for every migration of this pass and later", () => {
     const files = readdirSync(DIR)
-      .filter((name) => name.endsWith(".sql") && name >= FIRST_CHECKED)
+      .filter(
+        (name) =>
+          name.endsWith(".sql") && name >= FIRST_CHECKED && !APPLIED.has(name),
+      )
       .sort();
     expect(files.length).toBeGreaterThan(50);
     const bad = files.flatMap((name) =>

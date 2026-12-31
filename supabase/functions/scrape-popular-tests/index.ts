@@ -16,7 +16,8 @@ import {
   type SupabaseClient,
 } from "https://esm.sh/@supabase/supabase-js@2";
 import { internalErrorResponse } from "../_shared/errors.ts";
-import { verifyAdminCaller } from "../_shared/admin-access.ts";
+import { recordedRun } from "../_shared/admin-activity.ts";
+import { signedInAdmin } from "../_shared/admin-access.ts";
 import {
   authAdminProbe,
   isServiceRoleCaller,
@@ -183,6 +184,56 @@ async function refreshProvider(
   return result;
 }
 
+async function refresh(
+  supabaseUrl: string,
+  serviceKey: string,
+): Promise<Response> {
+  try {
+    const firecrawlKey = Deno.env.get("FIRECRAWL_API_KEY");
+    if (!firecrawlKey)
+      return json({ success: false, error: "FIRECRAWL_API_KEY missing" }, 500);
+
+    const supabase = createClient(supabaseUrl, serviceKey);
+
+    // No list of its own, no label.
+    const listed = POPULAR_SOURCES.map((source) => source.providerId);
+    const { error: unlistedError } = await supabase
+      .from("provider_tests")
+      .update({ is_popular: false, popularity_rank: null })
+      .eq("is_popular", true)
+      .not("provider_id", "in", `(${listed.join(",")})`);
+    if (unlistedError) throw notSaved(unlistedError);
+
+    const providers = await Promise.all(
+      POPULAR_SOURCES.map((source) =>
+        refreshProvider(supabase, source, firecrawlKey),
+      ),
+    );
+    const failed = providers.filter((result) => result.error);
+    return json(
+      {
+        success: failed.length === 0,
+        providers,
+        ...(failed.length > 0 && {
+          error: `Not refreshed: ${failed
+            .map((result) => `${result.provider} (${result.error})`)
+            .join(", ")}`,
+        }),
+      },
+      failed.length === 0 ? 200 : 502,
+    );
+  } catch (err) {
+    return internalErrorResponse(
+      "scrape-popular-tests",
+      err,
+      {},
+      {
+        body: { success: false },
+      },
+    );
+  }
+}
+
 Deno.serve(
   withAdminCors(
     withInvocationLog("scrape-popular-tests", async (req) => {
@@ -192,6 +243,7 @@ Deno.serve(
       // Scheduled and server calls send the service key. Anyone else must be an
       // active admin with two-step sign-in.
       const authHeader = req.headers.get("Authorization") ?? "";
+      let adminId: string | null = null;
       if (
         !(await isServiceRoleCaller(
           authHeader,
@@ -199,57 +251,15 @@ Deno.serve(
           authAdminProbe(supabaseUrl),
         ))
       ) {
-        const refusal = await verifyAdminCaller(authHeader);
-        if (refusal) return json({ error: refusal.error }, refusal.status);
+        const caller = await signedInAdmin(authHeader);
+        if ("error" in caller)
+          return json({ error: caller.error }, caller.status);
+        adminId = caller.userId;
       }
 
-      try {
-        const firecrawlKey = Deno.env.get("FIRECRAWL_API_KEY");
-        if (!firecrawlKey)
-          return json(
-            { success: false, error: "FIRECRAWL_API_KEY missing" },
-            500,
-          );
-
-        const supabase = createClient(supabaseUrl, serviceKey);
-
-        // No list of its own, no label.
-        const listed = POPULAR_SOURCES.map((source) => source.providerId);
-        const { error: unlistedError } = await supabase
-          .from("provider_tests")
-          .update({ is_popular: false, popularity_rank: null })
-          .eq("is_popular", true)
-          .not("provider_id", "in", `(${listed.join(",")})`);
-        if (unlistedError) throw notSaved(unlistedError);
-
-        const providers = await Promise.all(
-          POPULAR_SOURCES.map((source) =>
-            refreshProvider(supabase, source, firecrawlKey),
-          ),
-        );
-        const failed = providers.filter((result) => result.error);
-        return json(
-          {
-            success: failed.length === 0,
-            providers,
-            ...(failed.length > 0 && {
-              error: `Not refreshed: ${failed
-                .map((result) => `${result.provider} (${result.error})`)
-                .join(", ")}`,
-            }),
-          },
-          failed.length === 0 ? 200 : 502,
-        );
-      } catch (err) {
-        return internalErrorResponse(
-          "scrape-popular-tests",
-          err,
-          {},
-          {
-            body: { success: false },
-          },
-        );
-      }
+      return await recordedRun("popular_tests_refreshed", adminId, () =>
+        refresh(supabaseUrl, serviceKey),
+      );
     }),
   ),
 );

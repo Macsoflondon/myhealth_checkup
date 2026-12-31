@@ -23,14 +23,54 @@
  * user-scoped client, so two-step sign-in applies).
  */
 import { withAdminCors } from "../_shared/admin-cors.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import {
+  createClient,
+  type SupabaseClient,
+} from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { classifyProbe, type Status } from "./classify.ts";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
+import { recordedRun } from "../_shared/admin-activity.ts";
 
 interface ProbeResult {
   status: Status;
   detail: string;
   checked_at: string;
+}
+
+/** Probes through the admin API with a known-leaked password. */
+async function probe(admin: SupabaseClient): Promise<Response> {
+  // Random ephemeral email so we never collide with a real account.
+  const probeEmail = `lpp-probe-${crypto.randomUUID()}@probe.invalid`;
+  const probePassword = "Password123!"; // appears in HIBP breach lists
+
+  const { data: created, error: createErr } = await admin.auth.admin.createUser(
+    { email: probeEmail, password: probePassword, email_confirm: false },
+  );
+
+  const probeUserId = created?.user?.id ?? null;
+  const classification = classifyProbe({
+    error: createErr,
+    userId: probeUserId,
+  });
+  if (classification.status === "unknown")
+    console.error("leaked password check: not observed", createErr);
+  let detail = classification.detail;
+
+  // Never leave the probe account behind, whatever the classification.
+  if (probeUserId) {
+    const { error: deleteErr } = await admin.auth.admin.deleteUser(probeUserId);
+    if (deleteErr) {
+      console.error("leaked password check: delete failed", deleteErr);
+      detail += ` The probe user ${probeUserId} could not be deleted and must be removed by hand.`;
+    }
+  }
+
+  const result: ProbeResult = {
+    status: classification.status,
+    detail,
+    checked_at: new Date().toISOString(),
+  };
+  return json(result, 200);
 }
 
 Deno.serve(
@@ -72,51 +112,18 @@ Deno.serve(
             return json({ error: "Forbidden: admin role required" }, 403);
           }
 
-          // --- 2. Probe through the admin API with a known-leaked password ------
-          // Random ephemeral email so we never collide with a real account.
-          const probeEmail = `lpp-probe-${crypto.randomUUID()}@probe.invalid`;
-          const probePassword = "Password123!"; // appears in HIBP breach lists
-
-          const { data: created, error: createErr } =
-            await admin.auth.admin.createUser({
-              email: probeEmail,
-              password: probePassword,
-              email_confirm: false,
-            });
-
-          // The answer names the code only. The cause is kept here.
-          if (createErr)
-            console.error("leaked password check: refused", createErr);
-          const probeUserId = created?.user?.id ?? null;
-          const classification = classifyProbe({
-            error: createErr,
-            userId: probeUserId,
-          });
-          let detail = classification.detail;
-
-          // Never leave the probe account behind, whatever the classification.
-          if (probeUserId) {
-            const { error: deleteErr } =
-              await admin.auth.admin.deleteUser(probeUserId);
-            if (deleteErr) {
-              console.error("leaked password check: delete failed", deleteErr);
-              detail += ` The probe user ${probeUserId} could not be deleted and must be removed by hand.`;
-            }
-          }
-
-          const result: ProbeResult = {
-            status: classification.status,
-            detail,
-            checked_at: new Date().toISOString(),
-          };
-
-          return json(result, 200);
+          return await recordedRun(
+            "leaked_password_tested",
+            userData.user.id,
+            () => probe(admin),
+          );
         } catch (err) {
           console.error("leaked password check failed", err);
           return json(
             {
               status: "unknown" as Status,
               detail: "The check did not finish. Try again.",
+              error: "The check did not finish. Try again.",
               checked_at: new Date().toISOString(),
             },
             500,

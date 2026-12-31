@@ -118,6 +118,20 @@ describe("AdminAlertRoutingPage", () => {
     await waitFor(() => expect(toggle).toHaveBeenCalledWith("1", false));
   });
 
+  it("says in the edit form what saving would leave unsent", async () => {
+    show();
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Edit owner@example.test" }),
+    );
+    expect(screen.queryByText(/After this, no one receives/)).toBeNull();
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: /Scheduled job failed/ }),
+    );
+    expect(screen.getByText(/After this, no one receives/)).toHaveTextContent(
+      "After this, no one receives Scheduled job failed.",
+    );
+  });
+
   it("removes a recipient only after the question is answered", async () => {
     remove.mockResolvedValue({ data: null, error: null });
     show();

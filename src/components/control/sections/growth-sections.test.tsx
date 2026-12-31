@@ -287,3 +287,49 @@ describe("Command centre", () => {
     );
   });
 });
+
+describe("Site status in the Command centre", () => {
+  const checkedHoursAgo = (hours: number) => {
+    const at = new Date(Date.now() - hours * 3_600_000).toISOString();
+    tables["os_plugin_snapshots"] = {
+      data: [
+        {
+          plugin_id: "site_status",
+          dataset: "checks",
+          fetched_at: at,
+          period_start: null,
+          period_end: null,
+          payload: {
+            latest: [
+              {
+                url: "https://site.example/",
+                ok: true,
+                status: 200,
+                problem: null,
+                final_url: null,
+                latency_ms: 90,
+                checked_at: at,
+              },
+            ],
+            history: [],
+          },
+        },
+      ],
+      error: null,
+    };
+  };
+
+  it("says up only while the checks run", async () => {
+    checkedHoursAgo(1);
+    renderControl(<CommandSection />);
+    expect(await screen.findByText("Serving pages")).toBeTruthy();
+  });
+
+  it("does not say up once the checks have stopped", async () => {
+    checkedHoursAgo(9);
+    renderControl(<CommandSection />);
+    expect(await screen.findByText("The checks have stopped")).toBeTruthy();
+    expect(screen.getByText("Not known")).toBeTruthy();
+    expect(screen.queryByText("Serving pages")).toBeNull();
+  });
+});
