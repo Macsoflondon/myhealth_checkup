@@ -82,4 +82,23 @@ describe("booking click redirect rules", () => {
     expect(a.href).not.toContain("medichecks.com");
     expect(sent).toHaveLength(0);
   });
+  it("takes the test from the card around the link, and never one that is no catalogue id", () => {
+    const click = (id: string) => {
+      document.body.innerHTML = `<div data-affiliate-test-id="${id}"><p><a href="https://www.medichecks.com/products/x">Book</a></p></div>`;
+      const a = document.querySelector("a")!;
+      const sent: unknown[] = [];
+      const payload = handleAffiliateAnchorClick(a, "/compare", (p) =>
+        sent.push(p),
+      );
+      return { test: payload?.test_id, sent: sent.length, href: a.href };
+    };
+    const id = "90261ac9-1111-4222-8333-444455556666";
+    const known = click(id);
+    expect([known.test, known.sent]).toEqual([id, 0]);
+    expect(new URL(known.href).searchParams.get("test")).toBe(id);
+    // The endpoint refuses such an id, so the click is counted without it.
+    const unknown = click("t1");
+    expect([unknown.test, unknown.sent]).toEqual([null, 1]);
+    expect(new URL(unknown.href).hostname).toBe("www.medichecks.com");
+  });
 });

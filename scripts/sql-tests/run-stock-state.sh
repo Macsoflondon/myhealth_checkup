@@ -11,7 +11,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 DB="${STOCK_STATE_TEST_DB:-stock_state_test}"
-MIGRATION=supabase/migrations/20270101120000_stock_is_stored_only_when_read.sql
+MIGRATION="$(ls supabase/migrations/*_stock_is_stored_only_when_read.sql)"
 
 PGOPTIONS="-c client_min_messages=warning" \
   psql -v ON_ERROR_STOP=1 -qc "drop database if exists ${DB}" -c "create database ${DB}"

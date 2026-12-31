@@ -166,6 +166,7 @@ async function submit(body: unknown = complaint, scenario: Scenario = {}) {
 Deno.test(
   "a complaint is stored before any email, and each accepted email stamps it",
   async () => {
+    const before = Date.now();
     const result = await submit();
     assertEquals(result.status, 200);
     const reference = String(result.body["reference"]);
@@ -207,7 +208,8 @@ Deno.test(
       order_ref: "ORD-77",
       message: complaint.message,
     });
-    assert(Math.abs(Date.parse(String(consent_given_at)) - Date.now()) < 5000);
+    const consented = Date.parse(String(consent_given_at));
+    assert(consented >= before && consented <= Date.now());
     // Each stamp is for this complaint alone.
     for (const step of result.steps.filter((s) => s.what.startsWith("stamp")))
       assertEquals(step.body["filter"], `?reference=eq.${reference}`);

@@ -123,12 +123,17 @@ describe("Footer", () => {
   });
 
   it("dates the copyright line with the current year", () => {
-    render(<Footer />);
-    expect(
-      screen.getByText(
-        new RegExp(`© ${new Date().getFullYear()} YOURHEALTH CHECKUP LTD`),
-      ),
-    ).toBeTruthy();
+    // A year that is not this one, so a typed year cannot pass.
+    vi.useFakeTimers({
+      now: new Date("2031-06-15T12:00:00Z"),
+      toFake: ["Date"],
+    });
+    try {
+      render(<Footer />);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(screen.getByText(/© 2031 YOURHEALTH CHECKUP LTD/)).toBeTruthy();
   });
 
   it("offers no sign-in: member accounts are not open, and admins go direct", () => {

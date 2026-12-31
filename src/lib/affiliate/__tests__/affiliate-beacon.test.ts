@@ -119,7 +119,9 @@ describe("click limits", () => {
       const h = harness(decision);
       const res = await h.get();
       expect(res.status).toBe(302);
-      expect(res.headers.get("location")).toContain("medichecks.com");
+      expect(new URL(res.headers.get("location")!).hostname).toBe(
+        "www.medichecks.com",
+      );
       expect((await h.post()).status).toBe(
         decision === "unavailable" ? 503 : 429,
       );

@@ -53,6 +53,17 @@ describe("fallbackLabels", () => {
     expect(getFallbackLabel("Compare", "xx")).toBeNull();
   });
 
+  it("says a price starts there, and nothing about tax", () => {
+    // "From" stands before a price. The Japanese label said "tax included",
+    // which no provider states, and the Chinese one only reads after a price.
+    expect(getFallbackLabel("From", "ja")).toBe("最低");
+    expect(getFallbackLabel("From", "zh")).toBe("最低");
+    for (const lang of NON_ENGLISH_LANGUAGES)
+      expect(Object.values(FALLBACK_LABELS[lang]).join(" "), lang).not.toMatch(
+        /税|\b(?:TVA|IVA|MwSt|btw|VAT)\b|ضريبة/,
+      );
+  });
+
   it("trims whitespace before lookup", () => {
     expect(getFallbackLabel("  Compare  ", "es")).toBe("Comparar");
   });

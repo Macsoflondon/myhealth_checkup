@@ -6,10 +6,21 @@
  * alone. This rule reads every later migration for such a statement.
  */
 
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
 import { sqlStatements } from "./sql-statements.mjs";
 
-/** The migration that made the logs append-only. Later files are checked. */
-export const APPEND_ONLY_SINCE = "20261231110000";
+/** The migration that made the logs append-only, by name: its number can change. */
+export const APPEND_ONLY_MIGRATION = "security_logs_append_only";
+
+/** That migration's version. Later files are checked. */
+export const APPEND_ONLY_SINCE = readdirSync(
+  join(import.meta.dirname, "../../supabase/migrations"),
+)
+  .find((file) => file.slice(15) === `${APPEND_ONLY_MIGRATION}.sql`)
+  ?.slice(0, 14);
+if (!APPEND_ONLY_SINCE)
+  throw new Error(`No migration is named ${APPEND_ONLY_MIGRATION}.`);
 
 /** What a signed-in session may still be granted on each log. */
 export const APPEND_ONLY_LOGS = {

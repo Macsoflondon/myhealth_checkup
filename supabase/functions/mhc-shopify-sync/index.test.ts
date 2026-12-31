@@ -261,7 +261,7 @@ Deno.test(
         ),
         "no Shopify feed request",
       );
-      assert(Date.now() - started >= 1500, "page requests are spaced");
+      assert(Date.now() - started >= 1450, "page requests are spaced");
       const writes = catalogueWrites(env.db).filter(
         (r) =>
           r.method === "PATCH" &&

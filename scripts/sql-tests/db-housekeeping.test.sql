@@ -189,7 +189,8 @@ select t.ok((select count(*) = 2 and bool_and(convalidated) from pg_constraint w
 begin;
 alter table public.provider_test_mapping drop constraint provider_test_mapping_listed_provider;
 insert into public.provider_test_mapping (provider_id) values ('thriva');
-\i supabase/migrations/20261231120300_catalogue_takes_listed_providers_only.sql
+\set file `ls supabase/migrations/*_catalogue_takes_listed_providers_only.sql`
+\i :file
 select t.ok((select not convalidated from pg_constraint where conname = 'provider_test_mapping_listed_provider')
   and exists (select 1 from public.provider_test_mapping where provider_id = 'thriva'), 'an unlisted row already there does not stop the migration');
 rollback;

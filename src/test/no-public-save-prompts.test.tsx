@@ -80,29 +80,33 @@ describe("a public page never asks a visitor to sign in", () => {
     ).toHaveAttribute("href", "/biomarker-database");
   });
 
-  it("no public page or hook holds such a prompt", () => {
+  it("no public page, route, hook or translation holds such a prompt", () => {
     const files = (dir: string): string[] =>
       readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
         const path = join(dir, entry.name).replaceAll("\\", "/");
         if (entry.isDirectory()) return files(path);
-        return /\.tsx?$/.test(path) && !/\.test\.tsx?$/.test(path)
+        return /\.(?:tsx?|json)$/.test(path) && !/\.test\.tsx?$/.test(path)
           ? [path]
           : [];
       });
-    const found = [
-      ...files("src/components"),
-      ...files("src/pages"),
-      ...files("src/hooks"),
-    ]
-      // Admin screens, and a line shown only while the health record is on.
+    const read = files("src");
+    expect(read.length).toBeGreaterThan(500);
+    const found = read
+      // Admin screens, and the member pages kept for when accounts open.
       .filter(
         (path) =>
-          !/\/(admin|control|auth)\/|\/Admin|RecommendationEngine/.test(path),
+          !/\/(admin|control|auth)\/|\/Admin|\/mcp\/|^src\/pages\/Auth\.tsx$|dashboard\/ChangePasswordCard/.test(
+            path,
+          ),
       )
       .filter((path) =>
-        /please sign in to|sign in required|sign-in required/i.test(
-          readFileSync(path, "utf8"),
-        ),
+        // A comment is not shown to anyone.
+        readFileSync(path, "utf8")
+          .replace(/^\s*(?:\/\/|\*|\/\*).*$/gm, "")
+          .replace(/\s+/g, " ")
+          .match(
+            /\b(?:sign|log)(?:ed)?[ -]?in (?:to|required|first)\b|\bcreate an? (?:free )?account to\b|\bsign up to (?:save|see|keep)\b/i,
+          ),
       );
     expect(found).toEqual([]);
   });

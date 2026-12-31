@@ -59,7 +59,7 @@ sql -f "${HERE}/provider-record-stubs.sql"
 
 # Twice, each file in one transaction, as production runs them.
 for round in 1 2; do
-  for file in "${MIG}"/20261231100000_*.sql "${MIG}"/20261231100100_*.sql "${MIG}"/20261231100200_*.sql; do
+  for file in "${MIG}"/*_provider_accreditations.sql "${MIG}"/*_stored_total_follows_the_listing.sql "${MIG}"/*_listing_record_total_routes_and_stock.sql; do
     sql --single-transaction -f "${file}"
   done
 done
@@ -91,7 +91,7 @@ alter table public.provider_tests enable trigger zz_provider_tests_accreditation
 create table public.noisy_before as
 select id, updated_at, total_expected_cost, lab_ukas_accredited from public.provider_tests;
 SQL
-for file in "${MIG}"/20261231100000_*.sql "${MIG}"/20261231100100_*.sql; do
+for file in "${MIG}"/*_provider_accreditations.sql "${MIG}"/*_stored_total_follows_the_listing.sql; do
   if sql --single-transaction -f "${file}" 2>"${OUT}"; then
     echo "FAIL: $(basename "${file}") moved a date and did not stop"; exit 1
   fi
@@ -114,7 +114,7 @@ end $$;
 drop trigger zz_provider_tests_noisy on public.provider_tests;
 SQL
 echo "ok: a correction that would move a date is refused, and nothing is changed or left switched off"
-for file in "${MIG}"/20261231100000_*.sql "${MIG}"/20261231100100_*.sql; do
+for file in "${MIG}"/*_provider_accreditations.sql "${MIG}"/*_stored_total_follows_the_listing.sql; do
   sql --single-transaction -f "${file}"
 done
 sql <<'SQL'
@@ -144,7 +144,7 @@ set status = 'verified', reference = '1-1', covers_testing = true, checked_on = 
 where provider_id = 'lola-health' and scheme = 'cqc';
 alter table public.provider_accreditations enable trigger provider_accreditations_reach_tests;
 SQL
-  sed -n '/^do \$\$$/,/^end \$\$;$/p' "${MIG}"/20261231100000_*.sql
+  sed -n '/^do \$\$$/,/^end \$\$;$/p' "${MIG}"/*_provider_accreditations.sql
 } | sql --single-transaction
 sql <<'SQL'
 select cache.refresh_unified_provider_tests(true);
@@ -170,7 +170,7 @@ echo "ok: a later migration can raise a status, reach every test and the listing
 # The register check, on the record as the checks above left it.
 sql -c "create table public.register_before as select id, updated_at from public.provider_tests"
 for round in 1 2; do
-  sql --single-transaction -f "${MIG}/20261231104000_accreditation_register_check.sql"
+  sql --single-transaction -f "$(ls "${MIG}"/*_accreditation_register_check.sql)"
 done
 sql -c "select cache.refresh_unified_provider_tests(true)"
 echo "Register check:"
@@ -187,7 +187,7 @@ create table public.provider_test_biomarkers (provider_test_id uuid, biomarker_i
 grant select on public.biomarker_hub, public.provider_test_biomarkers, public.provider_metadata, public.provider_tests to service_role;
 SQL
 for round in 1 2; do
-  sql --single-transaction -f "${MIG}/20270101160100_public_api_shown_accreditation_and_stock.sql"
+  sql --single-transaction -f "$(ls "${MIG}"/*_public_api_shown_accreditation_and_stock.sql)"
 done
 echo "Public API:"
 checks "${HERE}/public-api.test.sql"

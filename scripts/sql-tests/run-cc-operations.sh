@@ -28,8 +28,8 @@ run() {
 run "${HERE}/supabase-stubs.sql"
 run "${HERE}/cc-operations-stubs.sql"
 for pass in 1 2; do
-  run supabase/migrations/20270101140100_yearly_partitions_make_themselves.sql
-  run supabase/migrations/20270101140200_price_syncs_read_the_freeze.sql
+  run "$(ls supabase/migrations/*_yearly_partitions_make_themselves.sql)"
+  run "$(ls supabase/migrations/*_price_syncs_read_the_freeze.sql)"
 done
 PGOPTIONS="-c client_min_messages=notice" \
   psql -d "${DB}" -q -v ON_ERROR_STOP=1 -f "${HERE}/cc-operations.test.sql" 2>&1 \

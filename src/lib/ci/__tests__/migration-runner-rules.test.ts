@@ -47,7 +47,10 @@ const RULES: [RegExp, string][] = [
 ];
 /** What a do block may not hold, because it runs inside the same batch. */
 const IN_DO_BLOCK: [RegExp, string][] = [
-  [/(?:^| )(?:commit|rollback)$/i, "a COMMIT or ROLLBACK in a do block"],
+  [
+    /(?:^| )(?:commit|rollback)(?: work)?(?: and (?:no )?chain)?$/i,
+    "a COMMIT or ROLLBACK in a do block",
+  ],
   [/\bindex concurrently\b/i, "an index built CONCURRENTLY in a do block"],
 ];
 
@@ -104,6 +107,7 @@ describe("a migration runs as one batch in an implicit transaction", () => {
     "copy t from stdin;",
     "\\set a 1",
     "do $$ begin perform 1; commit; end $$;",
+    "do $$ begin perform 1; commit and chain; end $$;",
     "do $$ begin execute 'create index concurrently i on t (a)'; end $$;",
     // What hid a statement from the first version of this guard.
     "-- it costs $$ here\nlock table public.t;\n-- and $$ there",
@@ -142,6 +146,12 @@ describe("a migration runs as one batch in an implicit transaction", () => {
     expect(faults("begin; select 1; rollback; commit;")).toEqual([
       TRANSACTION_CONTROL,
     ]);
+    // A quoted name is not the start of a function's body.
+    expect(
+      faults(
+        'begin; select 1 as "begin atomic"; commit; select 2; end; commit;',
+      ),
+    ).toEqual([TRANSACTION_CONTROL, TRANSACTION_CONTROL]);
     // An opening with options is not the plain pair.
     expect(
       faults("begin isolation level serializable; select 1; commit;"),

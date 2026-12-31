@@ -15,15 +15,20 @@ function database(
   options: { down?: boolean; minute?: boolean } = {},
 ) {
   const calls: string[] = [];
+  /** What each short limit was asked to allow: requests, then seconds. */
+  const short: unknown[][] = [];
   return {
+    short,
     calls,
     counts,
     rpc: async (name: string, args: Record<string, unknown>) => {
       await Promise.resolve();
       calls.push(`${name} ${args["p_endpoint"]}`);
       if (options.down) return { data: null, error: { message: "down" } };
-      if (name === "rate_limit_hit")
+      if (name === "rate_limit_hit") {
+        short.push([args["p_limit"], args["p_window_seconds"]]);
         return { data: options.minute ?? true, error: null };
+      }
       const key = `${args["p_endpoint"]}|${args["p_client_key"]}`;
       const used = counts[key] ?? 0;
       if (used >= Number(args["p_limit"])) return { data: 0, error: null };
@@ -56,6 +61,8 @@ Deno.test(
       "rate_limit_hit tool",
       "daily_limit_hit tool-daily",
     ]);
+    // 8 requests in 60 seconds, the owner's decision of 27/11/2026.
+    assert.deepEqual(first.short, [[8, 60]]);
 
     const full = database({ "tool-daily|abc": DAILY_LIMIT });
     assert.equal(await visitorLimitReached(full, "tool", "abc"), "day");

@@ -30,17 +30,29 @@ Deno.test(
 );
 
 Deno.test("a service that never answers is given up on in time", async () => {
-  const started = Date.now();
-  const result = await ask(
-    (_, init) =>
-      new Promise((_resolve, reject) =>
-        init?.signal?.addEventListener("abort", () =>
-          reject(new DOMException("gone", "AbortError")),
-        ),
-      ),
-  );
-  assert.deepEqual(result, { ok: false, failure: "timeout" });
-  assert.ok(Date.now() - started < 2_000);
+  // The limit is read, not timed: a busy machine cannot fail this test.
+  const timeout = AbortSignal.timeout;
+  const limits: number[] = [];
+  const clock = new AbortController();
+  AbortSignal.timeout = (ms) => {
+    limits.push(ms);
+    return clock.signal;
+  };
+  try {
+    const result = await ask(
+      (_, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () =>
+            reject(new DOMException("gone", "AbortError")),
+          );
+          clock.abort(new DOMException("late", "TimeoutError"));
+        }),
+    );
+    assert.deepEqual(result, { ok: false, failure: "timeout" });
+    assert.deepEqual(limits, [request.timeoutMs]);
+  } finally {
+    AbortSignal.timeout = timeout;
+  }
 });
 
 Deno.test(

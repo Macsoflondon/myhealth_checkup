@@ -27,10 +27,10 @@ run() {
 run "${HERE}/supabase-stubs.sql"
 run "${HERE}/catalogue-admin-stubs.sql"
 for pass in 1 2; do
-  run supabase/migrations/20261231180100_apply_provider_biomarker_list.sql
-  run supabase/migrations/20261231180200_promotion_runs_one_at_a_time.sql
-  run supabase/migrations/20261231180300_test_mapper_groups_single_listings.sql
-  run supabase/migrations/20261231180400_drop_unused_catalogue_indexes.sql
+  run "$(ls supabase/migrations/*_apply_provider_biomarker_list.sql)"
+  run "$(ls supabase/migrations/*_promotion_runs_one_at_a_time.sql)"
+  run "$(ls supabase/migrations/*_test_mapper_groups_single_listings.sql)"
+  run "$(ls supabase/migrations/*_drop_unused_catalogue_indexes.sql)"
 done
 PGOPTIONS="-c client_min_messages=notice" \
   psql -d "${DB}" -q -v ON_ERROR_STOP=1 -f "${HERE}/catalogue-admin.test.sql" 2>&1 \

@@ -171,11 +171,11 @@ Deno.test("the webhook secret is never in an address", async () => {
   const recorded = sent.findIndex(
     ({ url, method }) => isRunRow(url) && method === "PATCH",
   );
-  assertEquals(
-    recorded <
-      sent.findIndex(({ url }) => new URL(url).pathname === "/v2/webhooks"),
-    true,
+  const asked = sent.findIndex(
+    ({ url }) => new URL(url).pathname === "/v2/webhooks",
   );
+  // -1 would mean that it was never recorded.
+  assertEquals([recorded >= 0, recorded < asked], [true, true]);
 });
 
 Deno.test("a run nobody would hear about is stopped and logged", async () => {

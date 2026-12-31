@@ -42,8 +42,8 @@ PGOPTIONS="-c client_min_messages=notice" \
 sed -n '/^create table public.newsletter_subscribers/,/^);/p;/^insert into public.newsletter_subscribers/,/;$/p' \
   "${HERE}/email-forms-stubs.sql" | psql -d "${DB}" -q -v ON_ERROR_STOP=1 >/dev/null
 for pass in 1 2; do
-  run supabase/migrations/20261231131000_newsletter_double_opt_in.sql
-  run supabase/migrations/20270101160200_unconfirmed_newsletter_sign_ups_are_deleted.sql
+  run "$(ls supabase/migrations/*_newsletter_double_opt_in.sql)"
+  run "$(ls supabase/migrations/*_unconfirmed_newsletter_sign_ups_are_deleted.sql)"
 done
 PGOPTIONS="-c client_min_messages=notice" \
   psql -d "${DB}" -q -v ON_ERROR_STOP=1 -f "${HERE}/newsletter-retention.test.sql" 2>&1 \
@@ -53,7 +53,7 @@ PGOPTIONS="-c client_min_messages=notice" \
 # made by its own migration.
 run supabase/migrations/20260730005239_c6e093f3-636c-467f-ad3f-c93d62b3bcec.sql
 for pass in 1 2; do
-  run supabase/migrations/20270101191000_recovery_tokens_retention.sql
+  run "$(ls supabase/migrations/*_recovery_tokens_retention.sql)"
 done
 PGOPTIONS="-c client_min_messages=notice" \
   psql -d "${DB}" -q -v ON_ERROR_STOP=1 -f "${HERE}/recovery-tokens-retention.test.sql" 2>&1 \

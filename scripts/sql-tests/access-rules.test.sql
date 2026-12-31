@@ -78,8 +78,10 @@ create event trigger biomarker_ddl_guard_drop on sql_drop execute function publi
 
 \i docs/access-rules-review-2026-12-28.sql
 -- Twice, to prove it re-runs cleanly. Every check below runs on its has_role().
-\i supabase/migrations/20261231110600_has_role_answers_for_the_caller.sql
-\i supabase/migrations/20261231110600_has_role_answers_for_the_caller.sql
+\set file `ls supabase/migrations/*_has_role_answers_for_the_caller.sql`
+\i :file
+\set file `ls supabase/migrations/*_has_role_answers_for_the_caller.sql`
+\i :file
 
 create function public.counts() returns text language sql as $$
   select concat_ws(',', (select count(*) from provider_tests), (select count(*) from biomarker_hub),
