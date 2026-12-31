@@ -9,15 +9,11 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore -- plain scripts without types
 import {
   judge as judgeRun,
   missingNames,
   summary,
 } from "../../../../scripts/browser-test-verdict.mjs";
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore -- plain scripts without types
 import { missingObject } from "../../../../tests/e2e/helpers/missing-objects-shared.mjs";
 
 /**
