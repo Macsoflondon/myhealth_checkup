@@ -3,7 +3,8 @@
 // issue:  a signed-in admin with two-step sign-in has a single-use token
 //         emailed to another admin's own address.
 // redeem: whoever holds that token resets the account's password and removes
-//         its two-step devices. No role is granted here.
+//         its two-step devices and unused backup codes. No role is granted
+//         here.
 //
 // One address may make ten attempts at each in an hour. Each of them leaves a
 // row in protected_call_log (what was tried and why it ended as it did, never
@@ -512,6 +513,17 @@ const handleRedeem = async (
         );
   }
 
+  // The backup codes belonged to the devices that go now. One that stayed
+  // would remove the device the admin sets up next. A used code is a record
+  // and stays. A failure here must not stop the rest: the answer says so.
+  const { error: codesErr } = await admin
+    .from("mfa_backup_codes")
+    .delete()
+    .eq("user_id", record.target_user_id)
+    .is("used_at", null);
+  if (codesErr)
+    console.error("admin-recovery: the backup codes were not removed");
+
   // The password is new from here on. A device that stays would still lock
   // the admin out, so each removal is checked and the answer counts what is
   // left. The token is spent either way.
@@ -551,8 +563,9 @@ const handleRedeem = async (
     200,
     {
       success: true,
-      message:
-        "Password reset and MFA factors cleared. Re-enrol MFA after signing in.",
+      message: codesErr
+        ? "Password reset and two-step devices removed. Your old backup codes could not be removed. Set up a new device, then make new backup codes in your account settings: that ends the old ones."
+        : "Password reset and MFA factors cleared. Re-enrol MFA after signing in.",
       factorsCleared: factors.length,
     },
     "account_recovered",

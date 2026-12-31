@@ -1,4 +1,4 @@
-import { assertEquals } from "jsr:@std/assert@1.0.19";
+import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1.0.19";
 import { captureHandler } from "../_shared/testing/capture-handler.ts";
 import {
   type Caller,
@@ -43,6 +43,8 @@ interface Scenario {
   passwordAnswer?: { status: number; body: unknown };
   /** The issuer's account status cannot be read. */
   issuerUnreadable?: boolean;
+  /** The account's backup codes cannot be removed. */
+  codesStuck?: boolean;
   /** No session on the request. */
   signedOut?: boolean;
 }
@@ -67,6 +69,8 @@ async function attempt(body: unknown, scenario: Scenario = {}) {
   const removed: string[] = [];
   /** Each change to a token row, in order. */
   const tokenChanges: Record<string, unknown>[] = [];
+  /** Filters of each request to remove backup codes. */
+  const codesRemoved: string[] = [];
   /** Every request the handler made, as "METHOD last-path-part". */
   const seen: string[] = [];
   let answered: { status: number; body: Record<string, unknown> } | undefined;
@@ -192,6 +196,12 @@ async function attempt(body: unknown, scenario: Scenario = {}) {
           return Response.json({ message: "down" }, { status: 500 });
         return Response.json((scenario.factors ?? []).map((id) => ({ id })));
       }
+      if (url.pathname.endsWith("/mfa_backup_codes") && method === "DELETE") {
+        codesRemoved.push(url.search);
+        return scenario.codesStuck
+          ? Response.json({ message: "down" }, { status: 500 })
+          : new Response(null, { status: 204 });
+      }
       const factor = /\/factors\/([^/]+)$/.exec(url.pathname)?.[1];
       if (factor && method === "DELETE") {
         if (scenario.stuck?.includes(factor))
@@ -202,7 +212,16 @@ async function attempt(body: unknown, scenario: Scenario = {}) {
       return null;
     },
   );
-  return { ...answered!, logged, counted, removed, tokenChanges, work, seen };
+  return {
+    ...answered!,
+    logged,
+    counted,
+    removed,
+    codesRemoved,
+    tokenChanges,
+    work,
+    seen,
+  };
 }
 
 const issue = { action: "issue", email: target.email };
@@ -552,5 +571,31 @@ Deno.test(
     const result = await attempt(redeem, { issuerUnreadable: true });
     assertEquals([result.status, result.tokenChanges], [500, []]);
     assertEquals(result.work, []);
+  },
+);
+
+Deno.test(
+  "admin-recovery: the account's unused backup codes go with its devices",
+  async () => {
+    const back = await attempt(redeem, { factors: [DEVICE.a] });
+    assertEquals(
+      [back.status, back.codesRemoved],
+      [200, [`?user_id=eq.${OTHER_ID}&used_at=is.null`]],
+    );
+    // Codes that would not go do not keep the admin out, and are not hidden.
+    const stuck = await attempt(redeem, {
+      factors: [DEVICE.a],
+      codesStuck: true,
+    });
+    assertEquals([stuck.status, stuck.removed], [200, [DEVICE.a]]);
+    assertStringIncludes(
+      String(stuck.body["message"]),
+      "Your old backup codes could not be removed.",
+    );
+    // A password that was refused changes nothing.
+    const refused = await attempt(redeem, {
+      passwordAnswer: { status: 422, body: { msg: "too weak" } },
+    });
+    assertEquals([refused.status, refused.codesRemoved], [400, []]);
   },
 );

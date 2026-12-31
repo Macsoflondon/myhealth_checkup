@@ -10,13 +10,13 @@
 
 1. A second admin signs in to Crux Control with two-step sign-in and opens **Security → Security scan diff → Issue admin recovery token**.
 2. They enter the locked-out admin's email and confirm. The `admin-recovery` function emails a single-use token to that address. The issuing admin never sees the token. It works for 15 minutes.
-3. The locked-out admin opens `/admin/recovery` and enters the token, their email and a new password of 12 characters or more. The function resets the password and removes their two-step devices. They sign in and enrol a new device straight away.
+3. The locked-out admin opens `/admin/recovery` and enters the token, their email and a new password of 12 characters or more. The function resets the password and removes their two-step devices and unused backup codes. They sign in and enrol a new device straight away.
 
 Rules the function keeps:
 
 - A token is emailed only to the address of the account it is for.
 - A token whose email was not accepted never works, and the screen names the cause.
-- A token the admin already holds stays valid until a newer one has been emailed.
+- A token the admin already holds stays valid until a newer one has been emailed. Then only the newest works.
 - Every token email leaves a row in `alert_deliveries`. Crux Control shows it under **Notification centre → Latest alert emails** as "Admin recovery token", with the address it was sent from.
 - One network address may make ten attempts at each action in an hour. Each leaves a row in `protected_call_log`: allowed, denied or error, with the action and a reason word. It holds no token, password or email address. Crux Control shows the rows under **Security → Audit console**, and SOC watch reads the denied ones.
 - A request past the ten is refused with "Too many recovery attempts from this network" before anything is looked up. The first such refusal in the hour is logged (reason `too_many_attempts`). The ones after it are not, so a flood of requests cannot fill the log.
