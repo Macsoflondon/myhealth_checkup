@@ -27,7 +27,12 @@ run "${HERE}/supabase-stubs.sql"
 run "${HERE}/edge-public-stubs.sql"
 for pass in 1 2; do
   run supabase/migrations/20270101160000_daily_limit_hit.sql
+  run supabase/migrations/20270101190000_retire_live_comparison_panels.sql
 done
+# A preview copy with no pg_cron at all.
+psql -d "${DB}" -q -v ON_ERROR_STOP=1 -c "alter schema cron rename to cron_away"
+run supabase/migrations/20270101190000_retire_live_comparison_panels.sql
+psql -d "${DB}" -q -v ON_ERROR_STOP=1 -c "alter schema cron_away rename to cron"
 
 # Two callers at the same moment: twenty hits from ten connections, all counted.
 for n in $(seq 1 10); do
