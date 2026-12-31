@@ -1,5 +1,6 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { toReadError } from "@/lib/admin/read-error";
 import { renderControl } from "@/test/render-control";
 
 const api = vi.hoisted(() => ({ rpc: vi.fn() }));
@@ -150,15 +151,16 @@ describe("Complaints section", () => {
     expect(screen.getAllByText("0")).toHaveLength(4);
     empty.unmount();
 
-    api.rpc.mockResolvedValue({
-      data: null,
-      error: { message: "permission denied", code: "42501" },
-    });
+    const refused = { message: "permission denied", code: "42501" };
+    api.rpc.mockResolvedValue({ data: null, error: refused });
     renderControl(<ComplaintsSection />);
     const alert = await screen.findByRole("alert");
+    // The shared helper's sentence for a refused read, never the database's.
     expect(alert.textContent).toContain(
-      "The complaints could not be loaded. The database refused this read. Sign in again with your two-step code.",
+      `The complaints could not be loaded. ${toReadError(refused).message}`,
     );
+    expect(toReadError(refused).message).toMatch(/Sign in again/);
+    expect(alert.textContent).not.toContain("permission denied");
     // A failed read shows no figure at all.
     expect(screen.queryByText("0")).toBeNull();
   });
