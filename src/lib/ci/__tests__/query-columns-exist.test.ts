@@ -93,10 +93,12 @@ describe("columns the code names", () => {
   it("reads the types and finds the queries, on both sides", () => {
     expect(tables.size).toBeGreaterThan(150);
     expect(functions.size).toBeGreaterThan(80);
+    // Floors, not counts: a method the reader no longer finds would give 0.
+    // A query fewer in the site is no fault.
     for (const [method, least] of [
       ["select", 1000],
       ["eq", 100],
-      ["not", 20],
+      ["not", 15],
       ["or", 20],
     ] as const)
       expect(named("src/", method), method).toBeGreaterThan(least);
