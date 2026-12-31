@@ -1397,9 +1397,9 @@ async function runRoute(
 
 // ---------------------------------------------------------------------------
 // Tool definitions: one source for the MCP server (POST /mcp) and the WebMCP
-// manifest (GET /.well-known/web-mcp.json). public/.well-known/web-mcp.json on
-// the site is a copy of the manifest this function serves; regenerate it from
-// the live endpoint when a tool changes.
+// manifest (GET /.well-known/web-mcp.json). The site serves its own copy from
+// src/discovery/web-mcp.json. Update that file when a tool changes:
+// handler.test.ts compares the two.
 // ---------------------------------------------------------------------------
 
 interface ToolDef {
