@@ -489,3 +489,43 @@ Deno.test(
     );
   },
 );
+
+Deno.test(
+  "one test for several biomarkers: the first is the cheapest with the blood taken",
+  async () => {
+    const [a, b] = [biomarker(1, "Ferritin"), biomarker(2, "Zinc")];
+    const both = (name: string, cost: number, over: Row = {}) => [
+      offer(name, a, cost, over),
+      offer(name, b, cost, over),
+    ];
+    const { body, text } = await api(
+      {
+        api_v1_biomarkers: [a, b],
+        api_v1_biomarker_offers: [
+          ...both("no-fee-stated", 20, { collection_fee_type: "varies" }),
+          ...both("draw-extra", 30, {
+            collection_fee_type: "self_arranged",
+            collection_fee_gbp: 35,
+          }),
+          ...both("all-in", 50, { collection_fee_type: "included" }),
+        ],
+      },
+      "/compare/biomarkers?biomarkers=ferritin,zinc",
+    );
+    assert.deepEqual(
+      body.full_coverage.map((t: Row) => t.test_id),
+      ["all-in", "draw-extra", "no-fee-stated"],
+    );
+    assert.equal(/"row"/.test(text), false);
+  },
+);
+
+Deno.test("an eleventh biomarker is refused, not dropped", async () => {
+  const names = Array.from({ length: 11 }, (_, i) => `marker ${i}`);
+  const { status, body } = await api(
+    { api_v1_biomarkers: names.map((name, i) => biomarker(i, name)) },
+    `/compare/biomarkers?biomarkers=${encodeURIComponent(names.join(","))}`,
+  );
+  assert.equal(status, 400);
+  assert.equal(body.error.code, "too_many_biomarkers");
+});

@@ -1079,7 +1079,14 @@ async function handleCompareBiomarkers(p: URLSearchParams): Promise<ApiResult> {
     .split(",")
     .map((s) => cleanText(s, 60))
     .filter((s): s is string => !!s);
-  const inputs = [...new Set(raw)].slice(0, 10);
+  const inputs = [...new Set(raw)];
+  // Dropping the rest would call an answer complete when it is not.
+  if (inputs.length > 10)
+    throw new ApiError(
+      400,
+      "too_many_biomarkers",
+      "Pass ten biomarkers or fewer.",
+    );
   if (inputs.length < 2) {
     throw new ApiError(
       400,
@@ -1136,17 +1143,18 @@ async function handleCompareBiomarkers(p: URLSearchParams): Promise<ApiResult> {
     resolved.map((r) => [r.biomarker.id, r.biomarker.name]),
   );
   const shaped = [...byTest.values()].map(({ row, covered }) => ({
+    row,
     ...shapeOffer(row),
     covers: [...covered].map((id) => nameOf.get(id)).filter(Boolean),
     covers_count: covered.size,
   }));
 
-  const buyableFirst = (
-    a: ReturnType<typeof shapeOffer>,
-    b: ReturnType<typeof shapeOffer>,
-  ) =>
-    buyRank(a) - buyRank(b) ||
-    (a.total_expected_cost_gbp ?? 1e9) - (b.total_expected_cost_gbp ?? 1e9);
+  // The same order as the cheapest picks, so the first one is the cheapest.
+  const buyableFirst = (a: { row: Row }, b: { row: Row }) =>
+    buyRank(a.row) - buyRank(b.row) ||
+    costWithDraw(a.row) - costWithDraw(b.row) ||
+    byCost(a.row, b.row);
+  const withoutRow = ({ row: _, ...shown }: (typeof shaped)[number]) => shown;
   const full = shaped
     .filter((t) => t.covers_count === ids.length)
     .sort(buyableFirst);
@@ -1186,11 +1194,11 @@ async function handleCompareBiomarkers(p: URLSearchParams): Promise<ApiResult> {
       unresolved,
       complete: unresolved.length === 0,
       full_coverage_count: full.length,
-      full_coverage: full.slice(0, 50),
-      best_partial_coverage: partial,
+      full_coverage: full.slice(0, 50).map(withoutRow),
+      best_partial_coverage: partial.map(withoutRow),
       cheapest_per_biomarker: cheapestEach,
       notes: [
-        "full_coverage lists single tests that measure every resolved biomarker from one sample, cheapest first, with tests on sale at prices checked in the last 7 days first, then stale prices, then sold-out tests.",
+        "full_coverage lists single tests that measure every resolved biomarker from one sample, cheapest first, with tests on sale at prices checked in the last 7 days first, then stale prices, then sold-out tests. The order counts the blood draw when collection_fee_type says the total leaves it out.",
         "If complete is false, some requested biomarkers could not be matched, so full_coverage covers only the resolved ones.",
         "Add-on tests are left out here because they cannot be bought on their own.",
       ],
