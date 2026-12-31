@@ -146,13 +146,6 @@ const StayInformedSection = () => {
             </SocialIcon>
           </div>
 
-          <Link
-            to="/admin/login"
-            className="mt-4 inline-flex min-h-11 items-center rounded-full border border-brand-turquoise/35 px-4 text-sm text-on-dark-muted hover:text-brand-turquoise transition-colors"
-          >
-            Sign in
-          </Link>
-
           {/* Copyright + Medical Disclaimer — pushed to bottom of column */}
           <div className="mt-6 sm:mt-auto w-full space-y-2 px-1">
             <p className="text-xs text-white/78 leading-snug text-center break-words">
