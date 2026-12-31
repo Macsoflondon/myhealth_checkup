@@ -1462,3 +1462,25 @@ Deno.test("a food test stores its foods, and no biomarker count", async () => {
   );
   assertEquals(second.log["tests_updated"], 0);
 });
+
+Deno.test(
+  "pages in a shape we cannot read never empty the stored result times",
+  async () => {
+    const ids = ["a", "b", "c", "d"];
+    const time = "Results in 1\u20132 working days";
+    const result = await run(
+      "london-health-company",
+      ids.map((id) => londonKit(id)),
+      ids.map((id) => londonRow(id, time)),
+      { pages: Object.fromEntries(ids.map((id) => [id, "<p>New theme</p>"])) },
+    );
+    assertEquals(
+      ids.map((id) => result.row(id)["turnaround_days_text"]),
+      [time, time, time, time],
+    );
+    const log = result.metadata["result_time_pages"] as FakeRow;
+    assertEquals([log["pages_read"], log["times_found"]], [4, 0]);
+    assertEquals(typeof log["problem"], "string");
+    assertEquals(result.status, "success");
+  },
+);

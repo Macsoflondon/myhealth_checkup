@@ -318,6 +318,12 @@ async function readPageTimes(
     if (time) read.log.times_found++;
     read.times.set(handle, time);
   }
+  // Every page of the shop prints a time. Several without one mean that the
+  // pages are not in the shape we read, not that the shop states none.
+  if (read.log.pages_read > FEW_TESTS && read.log.times_found === 0) {
+    read.times.clear();
+    read.log.problem = `${read.log.pages_read} pages were read and none states a result time: their format may have changed, so no stored result time was removed`;
+  }
   return read;
 }
 
