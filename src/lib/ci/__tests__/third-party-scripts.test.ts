@@ -54,7 +54,7 @@ describe("scripts from other hosts", () => {
       /\.\.\.\(isTrackingFreePath\(matches\.at\(-1\)[^)]*\)\s*\?\s*\[\]\s*:\s*\[[^\]]*cookiebot[^\]]*\]\)/,
     );
     expect(links.match(/cookiebot\.com/g)).toHaveLength(2);
-    expect(root).toContain("{!isTrackingFree && <SiteAssistant />}");
+    expect(root).toContain("{showsAssistant && <SiteAssistant />}");
     // One rule for what an admin page is, whatever the case of the address.
     expect(root).toContain("isAdminSurfacePath(s.location.pathname)");
     expect(root).not.toMatch(/\(control\|admin\)/);
