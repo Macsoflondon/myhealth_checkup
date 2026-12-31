@@ -8,9 +8,13 @@
  *
  * Only applies to migrations on/after CUTOFF — historical files are baselined.
  * Bump CUTOFF whenever you want to re-baseline after a sweep.
+ *
+ * Also refuses a migration that lets a signed-in session write the change log
+ * or the function log again (scripts/lib/append-only-logs.mjs).
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { appendOnlyViolations } from "./lib/append-only-logs.mjs";
 
 const CUTOFF = "20260630"; // YYYYMMDD — only files with prefix >= this are enforced
 const DIR = "supabase/migrations";
@@ -81,6 +85,7 @@ const violations = [];
 for (const file of files) {
   if (BASELINE_FILES.has(file)) continue;
   const sql = readFileSync(join(DIR, file), "utf8");
+  violations.push(...appendOnlyViolations(file, sql));
   const stripped = sql.replace(/--[^\n]*\n/g, "\n");
   // public.name, "public"."name" or a bare name, which lands in public. A name
   // followed by a dot is a schema other than public, and is not checked.
@@ -115,7 +120,7 @@ if (violations.length) {
   console.error("✗ RLS/GRANTS lint failed:\n");
   for (const v of violations) console.error("  " + v);
   console.error(
-    `\nEvery new public table must ship GRANTs + RLS in the same migration.`,
+    `\nEvery new public table must ship GRANTs + RLS in the same migration,\nand the change log and the function log stay append-only.`,
   );
   process.exit(1);
 }

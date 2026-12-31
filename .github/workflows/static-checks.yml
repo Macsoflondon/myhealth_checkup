@@ -105,8 +105,8 @@ jobs:
             echo "Failed:${failed}"
             exit 1
           fi
-          if [ "${ran}" -lt 17 ]; then
-            echo "::error::Only ${ran} suites ran. The folder holds at least 17."
+          if [ "${ran}" -lt 18 ]; then
+            echo "::error::Only ${ran} suites ran. The folder holds at least 18."
             exit 1
           fi
           echo "${ran} suites passed."

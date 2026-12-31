@@ -3,6 +3,10 @@
  * CRUD over security_alert_recipients, a warning for alert types nobody
  * receives, a test alert per recipient sent through an admin server function,
  * and the outcome of the latest alert emails.
+ *
+ * A recipient's address is chosen from the allowed addresses the database
+ * holds (private.alert_recipient_allowlist). The database refuses any other
+ * address and any alert type that is not sent, so the form offers neither.
  */
 import { useEffect, useState } from "react";
 import { z } from "zod";
@@ -16,9 +20,14 @@ import {
   RETIRED_ALERT_LABEL,
   retiredAlertTypes,
   type AlertRecipient,
+  type AllowedAddress,
 } from "@/api/supabase/alertRecipients.api";
 import { AlertDeliveriesCard } from "@/components/admin/alert-deliveries-card";
-import { alertTypeLabel, unroutedAlertTypes } from "@/lib/admin/alert-types";
+import {
+  alertTypeLabel,
+  isSentAlertType,
+  unroutedAlertTypes,
+} from "@/lib/admin/alert-types";
 import { sendRecipientTestAlert } from "@/lib/admin/alert-test.functions";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -77,6 +86,8 @@ const AdminAlertRoutingPage = () => {
   );
   const [testingId, setTestingId] = useState<string | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [allowed, setAllowed] = useState<AllowedAddress[]>([]);
+  const [allowedFailed, setAllowedFailed] = useState(false);
   const queryClient = useQueryClient();
   const sendTest = useServerFn(sendRecipientTestAlert);
 
@@ -92,10 +103,15 @@ const AdminAlertRoutingPage = () => {
 
   const load = async () => {
     setLoading(true);
-    const { data, error } = await alertRecipientsApi.list();
+    const [{ data, error }, addresses] = await Promise.all([
+      alertRecipientsApi.list(),
+      alertRecipientsApi.allowedAddresses(),
+    ]);
     if (error) toast.error(error.message ?? "Failed to load recipients");
     setLoadFailed(Boolean(error));
     setRows(data ?? []);
+    setAllowedFailed(Boolean(addresses.error));
+    setAllowed(addresses.data ?? []);
     setLoading(false);
   };
 
@@ -119,7 +135,8 @@ const AdminAlertRoutingPage = () => {
     form.reset({
       email: row.email,
       label: row.label ?? "",
-      alert_types: row.alert_types ?? [],
+      // The database refuses a type that is no longer sent, so it is not kept.
+      alert_types: (row.alert_types ?? []).filter(isSentAlertType),
       enabled: row.enabled,
     });
     setDialogOpen(true);
@@ -188,8 +205,17 @@ const AdminAlertRoutingPage = () => {
     }
   };
 
-  // Stored types that are no longer offered stay ticked until removed.
+  // Stored types that are no longer sent leave the recipient on the next save.
   const retiredInForm = retiredAlertTypes([...(editing?.alert_types ?? [])]);
+  // The addresses this form may offer: allowed, and not another recipient's.
+  const addressOptions = allowed
+    .filter((address) => !address.in_use || address.email === editing?.email)
+    .map((address) => address.email);
+  const addressHelp = allowedFailed
+    ? "The allowed addresses could not be loaded. Reload the page to try again."
+    : addressOptions.length === 0
+      ? "Each allowed address is a recipient already. Another address needs a database change before it can receive alerts."
+      : "An address that is not listed here needs a database change before it can receive alerts.";
   const toggleType = (value: string, checked: boolean) => {
     const cur = form.getValues("alert_types");
     form.setValue(
@@ -219,15 +245,26 @@ const AdminAlertRoutingPage = () => {
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
               <div className="space-y-1">
                 <Label htmlFor="email">Email</Label>
-                <Input
+                <select
                   id="email"
-                  type="email"
                   {...form.register("email")}
-                  placeholder="ops@example.com"
-                />
+                  aria-describedby="email-help"
+                  disabled={addressOptions.length === 0}
+                  className="block h-10 w-full rounded-md border border-input bg-background px-3 text-sm disabled:opacity-50"
+                >
+                  <option value="">Choose an address</option>
+                  {addressOptions.map((address) => (
+                    <option key={address} value={address}>
+                      {address}
+                    </option>
+                  ))}
+                </select>
+                <p id="email-help" className="text-xs text-muted-foreground">
+                  {addressHelp}
+                </p>
                 {form.formState.errors.email && (
                   <p className="text-xs text-destructive">
-                    {form.formState.errors.email.message}
+                    Choose an address from the list.
                   </p>
                 )}
               </div>
@@ -265,28 +302,16 @@ const AdminAlertRoutingPage = () => {
                       </span>
                     </label>
                   ))}
-                  {retiredInForm.map((type) => (
-                    <label
-                      key={type}
-                      className="grid cursor-pointer grid-cols-[auto_minmax(0,1fr)] gap-x-2 text-sm"
-                    >
-                      <Checkbox
-                        className="mt-0.5"
-                        checked={form.watch("alert_types").includes(type)}
-                        onCheckedChange={(v) => toggleType(type, v === true)}
-                      />
-                      <span className="min-w-0">
-                        <span className="font-mono text-xs">{type}</span>{" "}
-                        <Badge variant="outline" className="text-[10px]">
-                          {RETIRED_ALERT_LABEL}
-                        </Badge>
-                        <span className="block text-xs text-muted-foreground">
-                          Kept on save. Untick to remove it.
-                        </span>
-                      </span>
-                    </label>
-                  ))}
                 </div>
+                {retiredInForm.length > 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    {retiredInForm.join(", ")}{" "}
+                    {retiredInForm.length === 1 ? "is" : "are"}{" "}
+                    {RETIRED_ALERT_LABEL}. Saving removes{" "}
+                    {retiredInForm.length === 1 ? "it" : "them"} from this
+                    recipient.
+                  </p>
+                )}
                 {form.formState.errors.alert_types && (
                   <p className="text-xs text-destructive">
                     {form.formState.errors.alert_types.message}
@@ -309,7 +334,12 @@ const AdminAlertRoutingPage = () => {
                 >
                   Cancel
                 </Button>
-                <Button type="submit" disabled={form.formState.isSubmitting}>
+                <Button
+                  type="submit"
+                  disabled={
+                    form.formState.isSubmitting || addressOptions.length === 0
+                  }
+                >
                   {editing ? "Save" : "Add"}
                 </Button>
               </DialogFooter>

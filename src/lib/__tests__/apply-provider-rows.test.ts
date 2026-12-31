@@ -32,13 +32,7 @@ function database(found: Row[]) {
   return { db, writes };
 }
 
-const LISTED = {
-  id: "row-1",
-  collection_fee_type: "fixed",
-  collection_fee_amount: 35,
-  clinical_review_type: null,
-  clinical_review_fee: null,
-};
+const LISTED = { id: "row-1" };
 const apply = async (item: ProviderDatasetRow, found: Row[] = [LISTED]) => {
   const { db, writes } = database(found);
   const result = await applyProviderRows(db, "clinilabs", [
@@ -60,8 +54,9 @@ describe("applyProviderRows", () => {
         price,
         base_price: price,
         price_not_stated: false,
-        total_expected_cost: price + 35,
       });
+      // The database owns the total. A sync that sent one would overrule it.
+      expect(write).not.toHaveProperty("total_expected_cost");
       expect(write?.["scraped_at"]).toBe(write?.["last_validated_at"]);
       expect(typeof write?.["last_validated_at"]).toBe("string");
       expect(result.updated).toBe(1);

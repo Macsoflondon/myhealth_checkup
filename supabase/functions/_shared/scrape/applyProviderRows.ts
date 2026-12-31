@@ -18,7 +18,6 @@
 type SupabaseLike = any;
 
 import { looksTruncated } from "./biomarkerParsers.ts";
-import { type FeeColumns, listingTotal } from "./collection-routes.ts";
 import { turnaroundColumns } from "./parseTurnaround.ts";
 
 export interface ProviderDatasetRow {
@@ -73,13 +72,10 @@ function toPrice(value: unknown): number | null {
   return price !== null && price > 1 ? price : null;
 }
 
-interface Candidate extends FeeColumns {
+interface Candidate {
   id: string;
-  clinical_review_type: string | null;
-  clinical_review_fee: number | null;
 }
-const CANDIDATE_COLUMNS =
-  "id, collection_fee_type, collection_fee_amount, clinical_review_type, clinical_review_fee";
+const CANDIDATE_COLUMNS = "id";
 
 /** Trailing-slash-insensitive URL variants for exact matching. */
 function urlVariants(raw: string): string[] {
@@ -197,10 +193,8 @@ export async function applyProviderRows(
         price,
         base_price: price,
         price_not_stated: false,
-        total_expected_cost: listingTotal(price, listed, {
-          type: listed.clinical_review_type,
-          fee: listed.clinical_review_fee,
-        }),
+        // No total here: the database writes it from the price and the fee
+        // rules, the same way the listing works it out.
         scraped_at: nowIso,
         last_validated_at: nowIso,
       });

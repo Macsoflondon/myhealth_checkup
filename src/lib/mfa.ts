@@ -1,3 +1,4 @@
+import { FunctionsHttpError } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 
 /**
@@ -5,9 +6,9 @@ import { supabase } from "@/integrations/supabase/client";
  *
  * We use Supabase's built-in TOTP MFA plus our own single-use backup codes
  * (stored hashed in `mfa_backup_codes`). Backup codes are a recovery path
- * only — they are verified server-side via the `mfa-recovery` edge function,
- * which unenrols the user's TOTP factor so they can sign in again and
- * re-enrol from a new device.
+ * only: the `mfa-recovery` edge function makes them, checks them and, when
+ * one is redeemed, removes the user's TOTP factor so they can sign in again
+ * and re-enrol from a new device.
  */
 
 export type AalStatus = {
@@ -67,46 +68,71 @@ export async function verifyTotp(
   return null;
 }
 
-type PostgrestLikeError = { code?: string | null; message?: string | null };
-
-/**
- * Replace the user's backup codes with a freshly generated set.
- *
- * Generation and storage happen entirely server-side in the SECURITY DEFINER
- * function `regenerate_mfa_backup_codes`, which requires an aal2 JWT. The
- * client holds no write access to `mfa_backup_codes`.
- */
-export async function replaceBackupCodes(): Promise<string[]> {
-  const { data, error } = await supabase.rpc("regenerate_mfa_backup_codes");
-
-  if (error) {
-    const pgError = error as PostgrestLikeError;
-    if (pgError.code === "42501") {
-      throw new Error(
-        "Please complete two-step verification on this session before creating backup codes.",
-      );
-    }
-    if (pgError.code === "28000") {
-      throw new Error("Please sign in again to create backup codes.");
-    }
-    throw new Error(
-      "We couldn't create your backup codes. Please try again in a moment.",
-    );
-  }
-
-  if (!Array.isArray(data) || data.length === 0) {
-    throw new Error(
-      "We couldn't create your backup codes. Please try again in a moment.",
-    );
-  }
-
-  return data as string[];
+/** What the mfa-recovery function answers. */
+interface RecoveryAnswer {
+  ok: boolean;
+  reason?: string;
+  message?: string;
+  codes?: unknown;
 }
 
 /**
- * Attempt to redeem a backup code. Calls the `mfa-recovery` edge function,
- * which verifies the hashed code, marks it used, and unenrols the TOTP
- * factor server-side. On success the caller should refresh their session.
+ * Calls the mfa-recovery function and reads its answer, also when it refused:
+ * the client reports a refusal as an error and keeps the answer in the response.
+ */
+async function callRecovery(
+  body: Record<string, unknown>,
+): Promise<RecoveryAnswer> {
+  const { data, error } = await supabase.functions.invoke("mfa-recovery", {
+    body,
+  });
+  if (!error) return (data as RecoveryAnswer | null) ?? { ok: false };
+  if (error instanceof FunctionsHttpError) {
+    try {
+      const answer: unknown = await error.context.json();
+      if (answer && typeof answer === "object")
+        return { ...(answer as RecoveryAnswer), ok: false };
+    } catch {
+      // The answer was not JSON: fall through to the plain refusal.
+    }
+  }
+  return { ok: false };
+}
+
+const CODES_NOT_CREATED =
+  "We couldn't create your backup codes. Please try again in a moment.";
+
+/**
+ * Replace the user's backup codes with a new set.
+ *
+ * The mfa-recovery function makes the codes, stores each as a salted slow
+ * hash and returns them once. It needs a session that has passed two-step
+ * sign-in. The browser holds no write access to `mfa_backup_codes` and cannot
+ * read a hash.
+ */
+export async function replaceBackupCodes(): Promise<string[]> {
+  const answer = await callRecovery({ action: "issue" });
+  if (answer.reason === "two_step_required")
+    throw new Error(
+      "Please complete two-step verification on this session before creating backup codes.",
+    );
+  if (answer.reason === "not_authenticated")
+    throw new Error("Please sign in again to create backup codes.");
+  if (answer.reason === "rate_limited")
+    throw new Error(
+      "You have made new backup codes five times. Wait 15 minutes, then try again.",
+    );
+  const codes = Array.isArray(answer.codes)
+    ? answer.codes.filter((code): code is string => typeof code === "string")
+    : [];
+  if (!answer.ok || codes.length === 0) throw new Error(CODES_NOT_CREATED);
+  return codes;
+}
+
+/**
+ * Attempt to redeem a backup code. The `mfa-recovery` function checks the
+ * code, marks it used and removes the authenticator. It allows five attempts
+ * in 15 minutes. On success the caller should refresh their session.
  */
 export async function redeemBackupCode(
   code: string,
@@ -115,23 +141,48 @@ export async function redeemBackupCode(
   if (!trimmed)
     return { ok: false, message: "Enter one of your backup codes." };
 
-  const { data, error } = await supabase.functions.invoke("mfa-recovery", {
-    body: { code: trimmed },
-  });
-  if (error) {
+  const answer = await callRecovery({ code: trimmed });
+  if (!answer.ok) {
     return {
       ok: false,
       message:
+        answer.message ??
         "That backup code was not accepted. Check it was entered exactly as saved, or try another.",
-    };
-  }
-  if (!data?.ok) {
-    return {
-      ok: false,
-      message: data?.message ?? "That backup code could not be used.",
     };
   }
   // Force a fresh session so the client picks up the lowered AAL requirement.
   await supabase.auth.refreshSession();
   return { ok: true };
+}
+
+/**
+ * Removes the account's backup codes after two-step sign-in is turned off.
+ * The function keeps them while an authenticator is still in use.
+ */
+export async function discardBackupCodes(): Promise<boolean> {
+  return (await callRecovery({ action: "discard" })).ok;
+}
+
+export interface BackupCodeStatus {
+  /** Codes that can still be used. */
+  unused: number;
+  /** True when an unused code was made before 31/12/2026 (unsalted hash). */
+  oldFormat: boolean;
+}
+
+/**
+ * What the signed-in user's backup codes are, without any hash: the browser
+ * may read only whether a code is used and which format it is stored in.
+ * Null when the codes could not be read.
+ */
+export async function getBackupCodeStatus(): Promise<BackupCodeStatus | null> {
+  const { data, error } = await supabase
+    .from("mfa_backup_codes")
+    .select("id, used_at, hash_algorithm");
+  if (error) return null;
+  const unused = (data ?? []).filter((code) => code.used_at === null);
+  return {
+    unused: unused.length,
+    oldFormat: unused.some((code) => code.hash_algorithm === "sha256"),
+  };
 }

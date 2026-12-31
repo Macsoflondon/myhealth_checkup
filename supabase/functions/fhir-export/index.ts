@@ -122,21 +122,36 @@ async function activeConsent(supabase: SupabaseClient, userId: string) {
   return !expires || new Date(expires).getTime() > Date.now();
 }
 
+/**
+ * Records a read of health data in audit_logs. The row names the signed-in
+ * user of the client it is given. A recipient has no account, so that read is
+ * recorded with the service client against the sharing grant.
+ */
 async function auditRead(
   supabase: SupabaseClient,
   reason: string,
   purpose: string,
+  record: { table: string; id: string | null } = {
+    table: "uploaded_test_results",
+    id: null,
+  },
 ) {
   try {
-    await supabase.rpc("log_data_access_with_reason", {
-      _table_name: "uploaded_test_results",
-      _record_id: null,
+    // The call answers with its error instead of throwing. Until 31/12/2026
+    // the answer was dropped, and every call had failed for months unseen.
+    const { error } = await supabase.rpc("log_data_access_with_reason", {
+      _table_name: record.table,
+      _record_id: record.id,
       _reason_code: reason,
       _purpose: purpose,
       _classification: "C3",
     });
-  } catch (_) {
-    /* non-fatal */
+    if (error)
+      console.error(
+        `fhir-export: the read was not recorded (${reason}): ${error.message}`,
+      );
+  } catch {
+    console.error(`fhir-export: the read was not recorded (${reason})`);
   }
 }
 
@@ -215,6 +230,7 @@ Deno.serve(async (req) => {
         svc,
         "DATA_SHARING_GRANT_ACCESS",
         `Recipient accessed grant ${grant.id}`,
+        { table: "data_sharing_grants", id: grant.id as string },
       );
       return fhirJson(200, bundle, { "Cache-Control": "no-store" });
     } catch (e) {
@@ -349,8 +365,9 @@ Deno.serve(async (req) => {
             output: { ...output, proof },
           })
           .eq("id", job.id);
+        // With the caller's own client, so the row names the caller.
         await auditRead(
-          svc,
+          supabase,
           "FHIR_ASYNC_EXPORT",
           `Async $export job ${job.id}`,
         );

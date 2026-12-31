@@ -230,6 +230,45 @@ describe("FHIR shared export consent", () => {
     });
   });
 
+  // Until 31/12/2026 every call to the read log failed in the database and
+  // the function dropped the answer, so no read of health data was recorded.
+  it("records a recipient's read against the sharing grant", async () => {
+    const { client, calls } = mockClient({
+      data_sharing_grants: { data: grant },
+      clinical_consent_records: { data: { id: "c1", expires_at: null } },
+    });
+    const response = await loadHandler(
+      "fhir-export",
+      () => client,
+    )(await request());
+    expect(response.status).toBe(200);
+    expect(
+      calls.find((c) => c.table === "rpc:log_data_access_with_reason")?.args[0],
+    ).toEqual({
+      _table_name: "data_sharing_grants",
+      _record_id: "grant",
+      _reason_code: "DATA_SHARING_GRANT_ACCESS",
+      _purpose: "Recipient accessed grant grant",
+      _classification: "C3",
+    });
+  });
+
+  it("says so when a read could not be recorded", async () => {
+    const said = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { client } = mockClient({
+      data_sharing_grants: { data: grant },
+      clinical_consent_records: { data: { id: "c1", expires_at: null } },
+      "rpc:log_data_access_with_reason": {
+        error: { message: "permission denied for table audit_logs" },
+      },
+    });
+    await loadHandler("fhir-export", () => client)(await request());
+    expect(said).toHaveBeenCalledWith(
+      "fhir-export: the read was not recorded (DATA_SHARING_GRANT_ACCESS): permission denied for table audit_logs",
+    );
+    said.mockRestore();
+  });
+
   it.each([
     { data: null },
     { data: { id: "c1", expires_at: "2020-01-01" } },

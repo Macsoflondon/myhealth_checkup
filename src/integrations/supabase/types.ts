@@ -3612,6 +3612,9 @@ export type Database = {
         Row: {
           code_hash: string
           created_at: string
+          hash_algorithm: string
+          hash_iterations: number | null
+          hash_salt: string | null
           id: string
           used_at: string | null
           user_id: string
@@ -3620,6 +3623,9 @@ export type Database = {
         Insert: {
           code_hash: string
           created_at?: string
+          hash_algorithm?: string
+          hash_iterations?: number | null
+          hash_salt?: string | null
           id?: string
           used_at?: string | null
           user_id: string
@@ -3627,6 +3633,9 @@ export type Database = {
         Update: {
           code_hash?: string
           created_at?: string
+          hash_algorithm?: string
+          hash_iterations?: number | null
+          hash_salt?: string | null
           id?: string
           used_at?: string | null
           user_id?: string
@@ -9350,6 +9359,17 @@ export type Database = {
       }
     }
     Functions: {
+      admin_acknowledge_alert: {
+        Args: { p_id: string; p_on?: boolean }
+        Returns: boolean
+      }
+      admin_alert_recipient_addresses: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          email: string
+          in_use: boolean
+        }[]
+      }
       admin_apply_biomarker_list: {
         Args: { p_run_id: string; p_test_id: string; p_updated_at: string }
         Returns: Json
@@ -9844,6 +9864,10 @@ export type Database = {
         Returns: undefined
       }
       security_scan_facts: { Args: Record<PropertyKey, never>; Returns: Json }
+      store_mfa_backup_codes: {
+        Args: { p_codes: Json; p_user_id: string }
+        Returns: number
+      }
       system_health_check: { Args: Record<PropertyKey, never>; Returns: Json }
     }
     Enums: {
