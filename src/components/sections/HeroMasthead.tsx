@@ -175,6 +175,11 @@ export default function HeroMasthead() {
     };
   }, []);
 
+  const fallBackToStills = useCallback(() => {
+    setIndex(-1);
+    setMode("stills");
+  }, []);
+
   const advance = useCallback(() => {
     setIndex((current) => {
       const leaving = current >= 0 ? sequence[current] : undefined;
@@ -405,12 +410,7 @@ export default function HeroMasthead() {
           data-testid="hero-slide-1"
           data-active="true"
         >
-          {/* The whole stage links to the live site. */}
-          <a
-            href="https://myhealthcheckup.co.uk"
-            aria-label="YourHealth Checkup — visit myhealthcheckup.co.uk"
-            className="hero-slide absolute inset-0 block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-turquoise"
-          >
+          <div className="hero-slide absolute inset-0">
             {/* First photo: visible from first paint and the LCP element. The
                 route head preloads the matching AVIF candidate. */}
             <picture>
@@ -447,17 +447,27 @@ export default function HeroMasthead() {
                 playsInline
                 preload="metadata"
                 aria-hidden
-                onError={() => {
-                  setIndex(-1);
-                  setMode("stills");
+                // A break in a file that had started to play. React also passes
+                // up an error on a source, and the first file is not the last.
+                onError={(event) => {
+                  if (event.target === event.currentTarget) fallBackToStills();
                 }}
               >
                 {phone ? (
-                  <source src={heroVideoPhoneMp4.url} type="video/mp4" />
+                  <source
+                    src={heroVideoPhoneMp4.url}
+                    type="video/mp4"
+                    onError={fallBackToStills}
+                  />
                 ) : (
                   <>
                     <source src={heroVideoMp4.url} type="video/mp4" />
-                    <source src={heroVideoWebm.url} type="video/webm" />
+                    {/* An error on the last source means no file is left. */}
+                    <source
+                      src={heroVideoWebm.url}
+                      type="video/webm"
+                      onError={fallBackToStills}
+                    />
                   </>
                 )}
               </video>
@@ -537,7 +547,7 @@ export default function HeroMasthead() {
                 </div>
               );
             })}
-          </a>
+          </div>
 
           {/* Main copy: the page's only H1. It stays in the document for the
               whole rotation; nothing here is a live region, so screen readers
