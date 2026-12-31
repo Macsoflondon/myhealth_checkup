@@ -57,3 +57,18 @@ Deno.test(
     );
   },
 );
+
+Deno.test(
+  "a stored value the key cannot read is said in our words",
+  async () => {
+    const body = await check([
+      // Long enough to hold a salt and an IV, and no real ciphertext.
+      { id: "1", phone_number: `enc:${btoa("x".repeat(60))}` },
+    ]);
+    const probe = body["decryption_probe"] as Record<string, unknown>;
+    assertEquals(
+      [probe["attempted"], probe["success"], probe["error"]],
+      [true, false, "The active key could not read the stored value."],
+    );
+  },
+);
