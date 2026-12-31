@@ -462,7 +462,7 @@ Statements that depend on the answer and were not changed: the home page sentenc
 - Several security settings that are the owner's to choose: listed in the owner's copy.
 - This GitHub repository is public. It holds every migration, the security documents and this ledger. Decide whether it should be private.
 - Whether clicks over the per-address limit are recorded under a label (cc-growth-1).
-- Remove the three AI functions nothing calls, and set limits on `blood-test-analysis` before accounts open.
+- Remove the three AI functions nothing calls, and set limits on `blood-test-analysis` before accounts open. _Update 31/12/2026: the three (`quiz-recommendations`, `test-recommendations`, `sports-test-recommendations`) and `audit-scrape-completeness` (CAT-21) are retired with the owner's yes and answer 410. The `blood-test-analysis` limits stay open._
 - The stored total against the shown total (edge-sync-4); whether a provider with a failed batch may have tests hidden (edge-sync-5).
 - The footer's "Sign in" link, which leads every visitor to the admin sign-in page (pub-components-18); the "Featured Partner of the Month" label and partner tagline (pub-components-11).
 - Whether retest reminders are planned (TOOLING-23): the unapplied draft is marked unsafe to apply as written.
