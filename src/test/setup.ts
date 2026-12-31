@@ -6,8 +6,12 @@ afterEach(() => {
   cleanup();
 });
 
+// A test marked `@vitest-environment node` renders as the server does. It has
+// no window, so there is nothing to shim for it.
+const hasWindow = typeof window !== "undefined";
+
 // jsdom does not implement matchMedia; many components rely on it.
-if (!window.matchMedia) {
+if (hasWindow && !window.matchMedia) {
   Object.defineProperty(window, "matchMedia", {
     writable: true,
     value: (query: string) => ({
@@ -24,7 +28,7 @@ if (!window.matchMedia) {
 }
 
 // jsdom lacks these observers used by scroll/animation components.
-if (!("IntersectionObserver" in window)) {
+if (hasWindow && !("IntersectionObserver" in window)) {
   class MockIntersectionObserver {
     observe() {}
     unobserve() {}
@@ -39,7 +43,7 @@ if (!("IntersectionObserver" in window)) {
   });
 }
 
-if (!("ResizeObserver" in window)) {
+if (hasWindow && !("ResizeObserver" in window)) {
   class MockResizeObserver {
     observe() {}
     unobserve() {}
@@ -51,6 +55,6 @@ if (!("ResizeObserver" in window)) {
   });
 }
 
-if (!window.scrollTo) {
+if (hasWindow && !window.scrollTo) {
   Object.defineProperty(window, "scrollTo", { writable: true, value: vi.fn() });
 }

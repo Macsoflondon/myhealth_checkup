@@ -1,4 +1,10 @@
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
+import {
+  AccreditationDetailList,
+  useHasAccreditation,
+} from "@/components/providers/AccreditationBadges";
+import { SoldOutNotice } from "@/components/tests/SoldOutNotice";
+import { useSoldOutTests } from "@/hooks/queries/useSoldOutTests";
 import { isTestAddon } from "@/lib/test-addon-status";
 import { sanitiseProviderProse } from "../../../supabase/functions/_shared/scrape/prose";
 import {
@@ -23,7 +29,6 @@ import { compareResultsPath } from "@/lib/compareUrl";
 import type { CompareTestData } from "@/types";
 import { canBookDirect } from "@/lib/booking-link-state";
 import { getProviderLogo } from "@/constants/providers";
-import { resolveAccreditationsFromRow } from "@/lib/resolve-test-fields";
 import { BiomarkerChipList } from "@/components/tests/BiomarkerChipList";
 import { providerDescriptionExcerpt } from "@/lib/provider-description-excerpt";
 import { describeSampleType } from "@/lib/sampleType";
@@ -41,39 +46,6 @@ interface ProviderTestDetailModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
-
-/**
- * Accreditation badges, from the row's real flags only.
- *
- * Previously fell back to a hardcoded per-provider guess (e.g. claiming
- * "UKAS accredited lab" for every Medichecks test) whenever a row had none
- * of the three flags set. Removed 2026-10-20: real `lab_ukas_accredited` /
- * `lab_cqc_regulated` / `lab_iso15189` coverage is now ≥96% for every
- * provider, and the 5 remaining rows that still had none of the three set
- * (all `clinilabs`) weren't even covered by the old map — `clinilabs` had
- * no entry in it, so those 5 rows were silently getting a SECOND fabricated
- * guess ("CQC regulated", "GDPR compliant") from the map's own generic
- * fallback. An empty array here now means exactly what it says: no
- * accreditation claimed for this specific test, not "unknown, guess
- * something." The render site hides the whole section when this is empty
- * rather than show an honest-but-blank "Standards & Accreditation" heading.
- */
-export const getAccreditations = (
-  test: Pick<
-    ProviderTestCardData,
-    "provider_id" | "lab_ukas_accredited" | "lab_cqc_regulated" | "lab_iso15189"
-  >,
-): string[] => {
-  const fromRow = resolveAccreditationsFromRow(test);
-  if (!fromRow) return [];
-  return fromRow.map((flag) =>
-    flag === "UKAS"
-      ? "UKAS accredited lab"
-      : flag === "CQC"
-        ? "CQC regulated"
-        : flag,
-  );
-};
 
 const parseBiomarkersList = (biomarkersList: unknown): string[] => {
   if (!biomarkersList) return [];
@@ -115,6 +87,8 @@ export default function ProviderTestDetailModal({
   onOpenChange,
 }: ProviderTestDetailModalProps) {
   const navigate = useNavigate();
+  const hasAccreditation = useHasAccreditation(test?.provider_id);
+  const soldOut = useSoldOutTests().isSoldOut(test?.id);
   if (!test) return null;
   const providerDescription = test.description?.trim() ?? "";
   const aboutExcerpt = providerDescriptionExcerpt(providerDescription);
@@ -123,7 +97,6 @@ export default function ProviderTestDetailModal({
 
   const branding = getBranding(test.provider_id);
   const brandColor = branding?.primary || "#22c0d4";
-  const accreditations = getAccreditations(test);
 
   // The listed row only. A hand-typed Goodbody list used to fill a gap here:
   // it showed two markers on a 295-allergen test.
@@ -327,27 +300,18 @@ export default function ProviderTestDetailModal({
             )}
           </section>
 
-          {/* Standards & accreditation — hidden entirely when the row has
-              no real accreditation flags, rather than show an honest-but-
-              empty heading (affects ~5 clinilabs rows as of 2026-10-20). */}
-          {accreditations.length > 0 && (
+          {/* From the accreditation record only. A provider the record does
+              not show has no section here. */}
+          {hasAccreditation && (
             <section>
               <h4 className="text-xs font-bold text-[#081129] uppercase tracking-[0.15em] mb-3">
-                Standards &amp; accreditation
+                Accreditation and registration
               </h4>
-              <div className="flex flex-wrap gap-x-6 gap-y-2">
-                {accreditations.map((acc) => (
-                  <span
-                    key={acc}
-                    className="inline-flex items-center gap-2 text-sm text-[#081129]/85"
-                  >
-                    <span className="w-5 h-5 rounded-full border border-[#22c0d4] flex items-center justify-center text-[#22c0d4]">
-                      <Check className="w-3 h-3" strokeWidth={3} />
-                    </span>
-                    {acc}
-                  </span>
-                ))}
-              </div>
+              <AccreditationDetailList
+                providerId={test.provider_id}
+                showLinks={false}
+                className="text-[#081129]/85"
+              />
             </section>
           )}
 
@@ -411,7 +375,9 @@ export default function ProviderTestDetailModal({
               )}
             </Button>
 
-            {canBookDirect(test.url, test.url_verified) ? (
+            {soldOut ? (
+              <SoldOutNotice className="flex-1 h-14 text-base" />
+            ) : canBookDirect(test.url, test.url_verified) ? (
               <Button
                 asChild
                 className="flex-1 h-14 text-base font-semibold rounded-full bg-[#e70d69] hover:bg-[#22c0d4] text-white transition-colors duration-300 shadow-md"
@@ -427,9 +393,6 @@ export default function ProviderTestDetailModal({
                   <ExternalLink className="w-4 h-4 ml-2" />
                 </a>
               </Button>
-            ) : null}
-            {canBookDirect(test.url, test.url_verified) ? (
-              <AffiliateCommissionNote className="basis-full text-center" />
             ) : (
               <Button
                 disabled
@@ -438,9 +401,12 @@ export default function ProviderTestDetailModal({
                 Book
               </Button>
             )}
+            {!soldOut && canBookDirect(test.url, test.url_verified) && (
+              <AffiliateCommissionNote className="basis-full text-center" />
+            )}
           </div>
 
-          {canBookDirect(test.url, test.url_verified) && (
+          {!soldOut && canBookDirect(test.url, test.url_verified) && (
             <p className="text-center text-xs text-[#081129]/50">
               You'll be taken to {providerName}'s website to complete your
               booking.

@@ -29,6 +29,13 @@ import { getProviderMeta } from "@/constants/providerMeta";
 import { getTestDetailUrl } from "@/utils/providerRoutes";
 import { getProviderLogo } from "@/constants/providers";
 import { ProviderRatingBadge } from "@/components/providers/ProviderRatingBadge";
+import {
+  AccreditationChips,
+  AccreditationDetailList,
+  useHasAccreditation,
+} from "@/components/providers/AccreditationBadges";
+import { SoldOutNotice } from "@/components/tests/SoldOutNotice";
+import { useSoldOutTests } from "@/hooks/queries/useSoldOutTests";
 import { compareStore, useCompareItems } from "@/stores/compareStore";
 import type { CompareTestData } from "@/types";
 import { normalizeBiomarkers } from "@/utils/normalize-biomarkers";
@@ -206,6 +213,8 @@ export const UniversalTestDetailModal: React.FC<{
   const noun = measurementNoun(test.measurement_type, test.category);
   const headline = priceHeadline(test);
   const others = otherRoutes(test);
+  const hasAccreditation = useHasAccreditation(test.provider_id);
+  const soldOut = useSoldOutTests().isSoldOut(test.id);
 
   // Close on Escape and lock background scroll while the modal is open.
   React.useEffect(() => {
@@ -513,7 +522,9 @@ export const UniversalTestDetailModal: React.FC<{
             </div>
           )}
 
-          {(meta.ukas || meta.cqc) && (
+          {/* From the accreditation record only. A provider the record does
+              not show has no section here. */}
+          {hasAccreditation && (
             <div>
               <div
                 style={{
@@ -526,38 +537,13 @@ export const UniversalTestDetailModal: React.FC<{
                   marginBottom: 8,
                 }}
               >
-                Standards & Accreditation
+                Accreditation and registration
               </div>
-              <div className="flex flex-wrap gap-3">
-                {meta.ukas && (
-                  <div className="flex items-center gap-1.5">
-                    <CheckCircle size={16} color={UTC_TURQUOISE} />
-                    <span
-                      style={{
-                        fontFamily: "Montserrat,sans-serif",
-                        fontSize: 13,
-                        color: "#475569",
-                      }}
-                    >
-                      UKAS accredited lab
-                    </span>
-                  </div>
-                )}
-                {meta.cqc && (
-                  <div className="flex items-center gap-1.5">
-                    <CheckCircle size={16} color={UTC_TURQUOISE} />
-                    <span
-                      style={{
-                        fontFamily: "Montserrat,sans-serif",
-                        fontSize: 13,
-                        color: "#475569",
-                      }}
-                    >
-                      CQC regulated
-                    </span>
-                  </div>
-                )}
-              </div>
+              <AccreditationDetailList
+                providerId={test.provider_id}
+                showLinks={false}
+                className="font-[Montserrat,sans-serif] text-[13px] text-slate-600"
+              />
             </div>
           )}
 
@@ -602,7 +588,9 @@ export const UniversalTestDetailModal: React.FC<{
             >
               {inCompare ? "\u2713 In Compare" : "+ Compare"}
             </button>
-            {canBookDirect(test.url, test.url_verified) ? (
+            {soldOut ? (
+              <SoldOutNotice className="flex-1 px-6 py-3.5 text-[15px]" />
+            ) : canBookDirect(test.url, test.url_verified) ? (
               <a
                 href={test.url}
                 target="_blank"
@@ -654,7 +642,7 @@ export const UniversalTestDetailModal: React.FC<{
               </a>
             )}
           </div>
-          {canBookDirect(test.url, test.url_verified) && (
+          {!soldOut && canBookDirect(test.url, test.url_verified) && (
             <AffiliateCommissionNote className="mt-2 text-center" />
           )}
           <p className="mt-3 text-center">
@@ -717,6 +705,7 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
   const CategoryIcon = categoryMeta.Icon;
   const shownPrice = priceHeadline(test);
   const others = otherRoutes(test);
+  const soldOut = useSoldOutTests().isSoldOut(test.id);
 
   useEffect(
     () => () => {
@@ -1072,24 +1061,7 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
                   }}
                 >
                   <ProviderRatingBadge provider={test.provider_id} />
-                  {meta.cqc && (
-                    <span
-                      className="flex items-center gap-0.5"
-                      style={{ color: "#059669", fontWeight: 600 }}
-                      aria-label="CQC regulated"
-                    >
-                      <CheckCircle size={11} /> CQC
-                    </span>
-                  )}
-                  {meta.ukas && (
-                    <span
-                      className="flex items-center gap-0.5"
-                      style={{ color: "#059669", fontWeight: 600 }}
-                      aria-label="UKAS accredited"
-                    >
-                      <CheckCircle size={11} /> UKAS
-                    </span>
-                  )}
+                  <AccreditationChips providerId={test.provider_id} />
                   <span
                     className="flex items-center gap-0.5 ml-auto"
                     aria-hidden="true"
@@ -1365,36 +1337,40 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
                 {inCompare ? <CheckCircle size={14} /> : <Scale size={14} />}
                 {inCompare ? "Added" : "Compare"}
               </button>
-              <button
-                onClick={handleBook}
-                aria-label={`Book ${test.test_name}`}
-                style={{
-                  background: UTC_PINK,
-                  color: "#fff",
-                  fontFamily: "'Montserrat',sans-serif",
-                  fontWeight: 700,
-                  fontSize: 12,
-                  height: 44,
-                  padding: "0 12px",
-                  borderRadius: 20,
-                  border: "none",
-                  cursor: "pointer",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 6,
-                }}
-                onMouseEnter={(e) =>
-                  (e.currentTarget.style.background = "#c40a5a")
-                }
-                onMouseLeave={(e) =>
-                  (e.currentTarget.style.background = UTC_PINK)
-                }
-              >
-                {canBookDirect(test.url, test.url_verified)
-                  ? "Book"
-                  : "Enquire"}
-              </button>
+              {soldOut ? (
+                <SoldOutNotice className="h-11" />
+              ) : (
+                <button
+                  onClick={handleBook}
+                  aria-label={`Book ${test.test_name}`}
+                  style={{
+                    background: UTC_PINK,
+                    color: "#fff",
+                    fontFamily: "'Montserrat',sans-serif",
+                    fontWeight: 700,
+                    fontSize: 12,
+                    height: 44,
+                    padding: "0 12px",
+                    borderRadius: 20,
+                    border: "none",
+                    cursor: "pointer",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 6,
+                  }}
+                  onMouseEnter={(e) =>
+                    (e.currentTarget.style.background = "#c40a5a")
+                  }
+                  onMouseLeave={(e) =>
+                    (e.currentTarget.style.background = UTC_PINK)
+                  }
+                >
+                  {canBookDirect(test.url, test.url_verified)
+                    ? "Book"
+                    : "Enquire"}
+                </button>
+              )}
             </div>
           </div>
         </div>
