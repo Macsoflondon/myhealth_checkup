@@ -385,7 +385,7 @@ const CompareTests = () => {
                       <button
                         type="button"
                         onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
-                        className="rounded-full border border-[#22c0d4]/60 px-6 py-2.5 text-sm font-semibold text-[#0a8fa0] transition-colors hover:bg-[#22c0d4] hover:text-white"
+                        className="rounded-full border border-[#22c0d4]/60 px-6 py-2.5 text-sm font-semibold text-[#0a8fa0] transition-colors hover:bg-[#22c0d4] hover:text-[#081129]"
                       >
                         Show more tests ({displayTests.length - visibleCount}{" "}
                         remaining)

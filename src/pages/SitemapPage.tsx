@@ -133,7 +133,7 @@ const SitemapPage = () => {
                   </Link>
                   <Link
                     to="/contact"
-                    className="inline-flex items-center justify-center w-full bg-gradient-to-r from-[#22c0d4] to-[#e70d69] text-white font-semibold text-sm py-2.5 px-4 rounded-lg hover:opacity-90 transition-opacity"
+                    className="inline-flex items-center justify-center w-full bg-brand-pink text-white font-semibold text-sm py-2.5 px-4 rounded-lg hover:opacity-90 transition-opacity"
                   >
                     Contact us
                   </Link>

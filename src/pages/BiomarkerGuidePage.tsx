@@ -117,7 +117,7 @@ const BiomarkerGuidePage = () => {
           <Button
             asChild
             size="lg"
-            className="bg-gradient-to-r from-[#22c0d4] to-[#e70d69] text-white hover:opacity-90"
+            className="bg-brand-pink text-white hover:opacity-90"
           >
             <Link to={guide.compareHref}>
               Compare providers <ArrowRight className="h-4 w-4 ml-2" />

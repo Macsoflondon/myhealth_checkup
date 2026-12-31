@@ -263,11 +263,7 @@ export default function FerritinVsIronComparisonGuidePage() {
               provider pays for a place in the order.
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-              <Button
-                asChild
-                size="lg"
-                className="bg-gradient-to-r from-[#22c0d4] to-[#e70d69] text-white"
-              >
+              <Button asChild size="lg" className="bg-brand-pink text-white">
                 <Link to="/biomarker-database?search=ferritin">
                   Compare ferritin tests <ArrowRight className="ml-2 w-4 h-4" />
                 </Link>
