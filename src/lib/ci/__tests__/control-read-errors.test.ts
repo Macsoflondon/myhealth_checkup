@@ -153,6 +153,7 @@ const READING_FUNCTIONS = [
   // Marks complaints as seen, but what the admin asked for is the list.
   "admin_consumer_complaints",
   "admin_cron_overview",
+  "admin_function_stats",
   "admin_price_sync_status",
   "admin_provider_accreditations",
   "admin_soc_incident_counts",

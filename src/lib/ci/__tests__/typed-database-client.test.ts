@@ -8,23 +8,16 @@ import { describe, expect, it } from "vitest";
  * types, and it stayed after they caught up. Do not add a file here: update
  * src/integrations/supabase/types.ts in the same change as the migration.
  */
-const STILL_CAST = [
-  "alertDeliveries.api.ts",
-  "categoryRules.api.ts",
-  "control-figures.api.ts",
-];
+const cast = /as unknown as (SupabaseClient|\{\s*rpc)\b/;
 
 describe("the database client keeps its types", () => {
-  it("no other API file casts them away", () => {
+  it("no API file casts them away", () => {
     const dir = "src/api/supabase";
-    const cast = readdirSync(dir)
-      .filter((file) => file.endsWith(".ts"))
-      .filter((file) =>
-        /as unknown as SupabaseClient\b/.test(
-          readFileSync(join(dir, file), "utf8"),
-        ),
-      )
-      .filter((file) => !STILL_CAST.includes(file));
-    expect(cast).toEqual([]);
+    const files = readdirSync(dir).filter((file) => file.endsWith(".ts"));
+    expect(files.length).toBeGreaterThan(20);
+    expect(cast.test("supabase as unknown as SupabaseClient;")).toBe(true);
+    expect(
+      files.filter((file) => cast.test(readFileSync(join(dir, file), "utf8"))),
+    ).toEqual([]);
   });
 });

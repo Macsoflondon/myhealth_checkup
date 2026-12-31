@@ -1,13 +1,9 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { edgeInvoke } from "@/lib/edgeInvoke";
 import { supabase } from "@/integrations/supabase/client";
 import { toReadError } from "@/lib/admin/read-error";
 
 // Category pages, rules and confirmed decisions (migrations *_category_pages_and_confirmed_tests
 // and *_category_rules_applied). The database decides; this only reads and asks.
-
-// category_pages is not in the generated types until the migration is applied.
-const db = supabase as unknown as SupabaseClient;
 
 export interface CategoryPage {
   /** Value stored in provider_tests.canonical_category. */
@@ -114,13 +110,13 @@ export function confirmTestCategories(
 }
 
 export async function fetchCategoryRules(): Promise<CategoryRule[]> {
-  const { data, error } = await db
+  const { data, error } = await supabase
     .from("provider_section_category_map")
     .select("provider_id, source_section, canonical_category, needs_review")
     .order("provider_id")
     .order("source_section");
   if (error) throw toReadError(error);
-  return (data ?? []) as CategoryRule[];
+  return data ?? [];
 }
 
 /** Saves one section rule. The tests it governs move in the same step. */
