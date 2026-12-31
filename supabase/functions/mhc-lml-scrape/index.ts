@@ -17,7 +17,6 @@ import { withInvocationLog } from "../_shared/invocation-log.ts";
 import { checkMhcSyncSecret, syncRefusal } from "../_shared/mhc-auth.ts";
 import { loadBiomarkerNames } from "../_shared/scrape/biomarker-names.ts";
 import { collectionColumns } from "../_shared/scrape/collection-routes.ts";
-import { DESCRIPTION_REMOVED } from "../_shared/scrape/description.ts";
 import {
   type ListingFacts,
   newListing,
@@ -60,6 +59,7 @@ import {
   ReviewItems,
   storedMarkers,
 } from "../_shared/scrape/review-items.ts";
+import { Removals, writeRemovals } from "../_shared/scrape/removals.ts";
 import {
   HIDDEN_LATER,
   NO_PRICE,
@@ -200,9 +200,25 @@ Deno.serve(
     let written = 0;
     /** Read, and found exactly as stored. */
     const unchanged: string[] = [];
+    const removals = new Removals<StoredTest>();
+    /** Tests where a removal was the only change: written, and still stamped. */
+    let onlyRemoved = 0;
     let marked = 0;
+    /** Writes what the pages read since the last call no longer state. */
+    const finishRemovals = async (): Promise<void> => {
+      const removed = await writeRemovals(removals, {
+        db: supabase,
+        outcome,
+        review,
+        dry,
+      });
+      const only = removed.filter((id) => unchanged.includes(id)).length;
+      onlyRemoved += only;
+      written += only;
+    };
     /** Marks the tests found as stored since the last call as checked. */
     const markChecked = async (): Promise<void> => {
+      await finishRemovals();
       const problem = await stampChecked(
         supabase,
         PROVIDER,
@@ -270,17 +286,7 @@ Deno.serve(
           test_id: row.id,
           test_name: row.test_name,
         });
-      if (!product.description) {
-        undescribed++;
-        if (row["description"])
-          review.add({
-            kind: "listing",
-            message: DESCRIPTION_REMOVED,
-            url,
-            test_id: row.id,
-            test_name: row.test_name,
-          });
-      }
+      if (!product.description) undescribed++;
       const listed = storedMarkers(row.biomarkers_list).length > 0;
       if (
         listed &&
@@ -307,7 +313,8 @@ Deno.serve(
         turnaround: product.turnaround,
         ...collectionColumns(product.routes),
       });
-      const changes = changedColumns(row, columns);
+      // What the page no longer states is removed once the pages are read.
+      const changes = removals.take(row, changedColumns(row, columns));
       if (!dry && changes) {
         const { error } = await supabase
           .from("provider_tests")
@@ -708,7 +715,7 @@ Deno.serve(
         tests_new: added.length,
         tests_updated: written + broughtBack.length,
         tests_deactivated: 0,
-        tests_unchanged: unchanged.length,
+        tests_unchanged: unchanged.length - onlyRemoved,
         errors: outcome.errors,
         metadata,
       });

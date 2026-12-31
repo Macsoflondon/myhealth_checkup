@@ -541,6 +541,8 @@ async function run(
     /** Stored tests whose address has left the sitemap. */
     left?: string[];
     robots?: string;
+    /** Where the shop sends the address of a test, by its slug. */
+    redirects?: Record<string, string>;
     changes?: FakeRow[];
     /** On insert, as the exclusion trigger decides. */
     accept?: (table: string, row: FakeRow) => boolean;
@@ -610,9 +612,14 @@ async function run(
       const page =
         pages[request.url] ??
         pages[request.url.replace(/\/$/, "").split("/").pop() ?? ""];
-      return typeof page === "string"
-        ? new Response(page)
-        : new Response("", { status: page ?? 404 });
+      const response =
+        typeof page === "string"
+          ? new Response(page)
+          : new Response("", { status: page ?? 404 });
+      const slug = request.url.replace(/\/$/, "").split("/").pop() ?? "";
+      const landed = options.redirects?.[slug];
+      if (landed) Object.defineProperty(response, "url", { value: landed });
+      return response;
     },
     () =>
       handler(
@@ -1717,5 +1724,180 @@ Deno.test(
       pages,
     );
     assertEquals(second.log["tests_updated"], 0);
+  },
+);
+
+Deno.test(
+  "an address that opens another test never writes that test's price or name",
+  async () => {
+    const listed = (slug: string, test_name: string) => ({
+      slug,
+      markers: ["Ferritin"],
+      extra: { test_name },
+    });
+    // The shop sends an address it no longer has to the nearest one it does.
+    const result = await run(
+      [
+        listed("iron", "Iron Profile"),
+        listed("thyroid", "Thyroid Profile I"),
+        listed("moved", "Liver Profile"),
+      ],
+      {
+        iron: productPage("Iron Profile", ["Ferritin"]),
+        thyroid: productPage(
+          "Thyroid Profile II",
+          ["Ferritin"],
+          "instock",
+          "9.00",
+        ),
+        moved: productPage("Liver Profile", ["Ferritin"]),
+      },
+      {
+        redirects: {
+          thyroid: `${PROFILES}/thyroid-profile-ii/`,
+          moved: `${PROFILES}/liver-health/liver-profile/`,
+        },
+      },
+    );
+    assertEquals(
+      [
+        result.row("thyroid")["price"],
+        result.row("thyroid")["test_name"],
+        "last_validated_at" in result.row("thyroid"),
+      ],
+      [100, "Thyroid Profile I", false],
+    );
+    // The same full name at the new address is the same test.
+    assertEquals(
+      [result.row("moved")["price"], result.row("moved")["url"]],
+      [156, `${PROFILES}/liver-health/liver-profile/`],
+    );
+    // It is an answer: a run with a few removed tests is still a success.
+    assertEquals(result.log["status"], "success");
+    assertEquals((result.log["metadata"] as FakeRow)["pages_gone"], 1);
+    assertEquals(
+      result.review.map((item) => [item["test_id"], item["message"]]),
+      [
+        [
+          "moved",
+          "The provider moved this test to a new address. We followed it.",
+        ],
+        [
+          "thyroid",
+          "The provider's address for this test now opens another product. The listing is hidden after 72 hours, once a full round of syncs has read the provider's pages.",
+        ],
+      ],
+    );
+  },
+);
+
+Deno.test(
+  "a hidden test whose address opens another test does not come back as that test",
+  async () => {
+    const result = await run(
+      [
+        { slug: "a", markers: ["Ferritin"] },
+        {
+          slug: "old",
+          markers: ["Ferritin"],
+          extra: { is_active: false, test_name: "Old Profile" },
+        },
+      ],
+      {
+        a: productPage("a", ["Ferritin"]),
+        old: productPage("New Profile", ["Ferritin"]),
+      },
+      {
+        redirects: { old: `${PROFILES}/new-profile/` },
+        changes: [
+          {
+            provider_id: "medical-diagnosis",
+            provider_test_id: "old",
+            change_type: "delisted_auto",
+            created_at: "2026-11-01T00:00:00Z",
+          },
+        ],
+      },
+    );
+    assertEquals(
+      [
+        result.row("old")["is_active"],
+        result.row("old")["price"],
+        result.row("old")["test_name"],
+      ],
+      [false, 100, "Old Profile"],
+    );
+    assertEquals(result.log["status"], "success");
+  },
+);
+
+Deno.test(
+  "pages in another shape empty no stored fact, and the run says so",
+  async () => {
+    const slugs = ["a", "b", "c", "d", "e"];
+    const words = "What this profile measures, in the words of the laboratory.";
+    const listed = () =>
+      slugs.map((slug) => ({
+        slug,
+        markers: ["Ferritin"],
+        extra: {
+          description: words,
+          description_scraped: words,
+          description_source: "scraped_verbatim",
+          turnaround_days_text: "Results in 2 days",
+          turnaround_raw: "Results in 2 days",
+          turnaround_days: 2,
+          turnaround_hours: 48,
+          turnaround_unit: "days",
+          turnaround_not_stated: false,
+          sample_type: "Blood",
+        },
+      }));
+    const page = (slug: string) =>
+      `<meta property="og:description" content="${words}">${productPage(slug, ["Ferritin"])}Sample Requirements: Blood <p>Phlebotomy service fee: £24.</p>`;
+    // The site renames its headings. The price is still read.
+    const reshaped = (slug: string) =>
+      page(slug)
+        .replace("og:description", "og:summary")
+        .replace("Turnaround Time", "Time to result")
+        .replace("Phlebotomy service fee", "Blood draw");
+    const pages = (changed: string[]) =>
+      Object.fromEntries(
+        slugs.map((slug) => [
+          slug,
+          changed.includes(slug) ? reshaped(slug) : page(slug),
+        ]),
+      );
+    const facts = (row: FakeRow) => [
+      row["price"],
+      row["description"],
+      row["turnaround_days_text"],
+      row["turnaround_days"],
+      row["clinic_phlebotomy_cost"],
+    ];
+    const all = await run(listed(), pages(slugs));
+    for (const slug of slugs)
+      assertEquals(facts(all.row(slug)), [
+        156,
+        words,
+        "Results in 2 days",
+        2,
+        24,
+      ]);
+    assertEquals(all.log["status"], "partial");
+    assertEquals(
+      (all.log["errors"] as FakeRow[]).map((error) => error["message"]),
+      ["result time", "description", "blood draw fee"].map(
+        (fact) =>
+          `5 of 5 pages no longer state the ${fact}: their format may have changed, so none was removed`,
+      ),
+    );
+    assertEquals(all.review, []);
+    // One page that stops stating them has changed: its facts go.
+    const one = await run(listed(), pages(["b"]));
+    assertEquals(facts(one.row("a")), facts(all.row("a")));
+    assertEquals(facts(one.row("b")), [156, null, null, null, null]);
+    assertEquals(one.row("b")["turnaround_not_stated"], true);
+    assertEquals([one.log["status"], one.log["tests_updated"]], ["success", 5]);
   },
 );

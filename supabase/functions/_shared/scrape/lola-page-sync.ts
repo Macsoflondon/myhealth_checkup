@@ -17,8 +17,9 @@
 // "none".
 //
 // Delisting: a stored row is deactivated only when the sitemap no longer
-// lists it AND its page answers 404 or 410 or lands on a listing page, on
-// two consecutive runs. 403, 429, 5xx and timeouts never deactivate.
+// lists it AND its page answers 404 or 410, lands on a listing page or opens
+// another product, on two consecutive runs. 403, 429, 5xx and timeouts never
+// deactivate.
 //
 // New products: a sitemap product with no stored row is added only when its
 // page proves it is a blood test: Lola's own product record for that handle
@@ -38,7 +39,8 @@ import {
 } from "./lola-catalogue.ts";
 import { JSON_LD_SCRIPT, scriptBodies } from "./html.ts";
 import { productPicture } from "./listing-image.ts";
-import { type Rename, sectionKey } from "./listing-rules.ts";
+import { type Rename, sameNameKey, sectionKey } from "./listing-rules.ts";
+import { Removals } from "./removals.ts";
 import type { PublishedMarkers, ReviewItem } from "./review-items.ts";
 import {
   type ResultTimeColumns,
@@ -382,6 +384,11 @@ export interface LolaProductFacts {
   menuTotal: number | null;
   /** Verbatim, such as "Results in 2 working days". */
   turnaround: string | null;
+  /**
+   * True when the page shows "GMC-registered doctor review" for every option it
+   * is sold with, false when every option comes without one, else null.
+   */
+  doctorReview: boolean | null;
 }
 
 /**
@@ -499,6 +506,14 @@ export function parseLolaProductFacts(
     if (match[1]) timings.add(match[1].trim());
   const turnaround = timings.size === 1 ? ([...timings][0] ?? null) : null;
 
+  // The page holds its row of facts twice, with and without a review, and this
+  // says for each option which one it shows. Neither proves a review alone: an
+  // add-on answers true here and its page never mentions one.
+  const options = /"doctorReviewByVariant":\{([^{}]*)\}/.exec(data)?.[1] ?? "";
+  const review = new Set(
+    [...options.matchAll(/:(true|false)/g)].map((match) => match[1]),
+  );
+
   return {
     title: title.slice(0, 200),
     description: descriptionFromText(description),
@@ -510,6 +525,13 @@ export function parseLolaProductFacts(
     markers,
     menuTotal: inMenu ? Number(inMenu) || null : null,
     turnaround,
+    doctorReview:
+      review.size !== 1
+        ? null
+        : !review.has("true")
+          ? false
+          : /"icon":"doctor","label":"[^"\\]*\bdoctor review\b/i.test(data) ||
+            null,
   };
 }
 
@@ -599,7 +621,10 @@ function lolaResultTime(stated: string | null): ResultTimeColumns {
  */
 export function lolaStatedColumns(facts: LolaProductFacts): LolaStatedColumns {
   return {
-    gp_review_included: clinicianReview(facts.description),
+    gp_review_included:
+      facts.doctorReview === false
+        ? false
+        : (clinicianReview(facts.description) ?? facts.doctorReview),
     description_scraped: facts.description,
     description: facts.description,
     description_source: facts.description ? "scraped_verbatim" : null,
@@ -738,6 +763,9 @@ export interface LolaRowPatch
     Partial<LolaStatedColumns> {
   price: number;
   base_price: number;
+  /** Written when Lola moved the test to a new address. */
+  url?: string;
+  scrape_source_url?: string;
   policy_source_url?: string;
   biomarkers_list?: string[] | null;
   biomarker_count?: number | null;
@@ -805,6 +833,8 @@ export interface LolaPageSyncReport {
   price_changes: LolaPriceChange[];
   /** Tests the provider gave a new name, read with the marker lists. */
   renamed: Rename[];
+  /** Facts most pages stopped stating at once, so none was removed. */
+  doubts: string[];
   /** Price moves over 40 per cent, and tests added without a category. */
   review_items: ReviewItem[];
   failed_pages: Array<{ handle: string; reason: string }>;
@@ -824,7 +854,7 @@ export const LOLA_NEW_PRODUCT_RULE =
   "added only when Lola's product record says it is not a gift card, its type is a test or an add-on, and its breadcrumb is Blood tests; gift cards and MRI scans are never added";
 
 export const LOLA_DELIST_RULE =
-  "absent from the sitemap and the page answers 404 or 410 or lands on a listing page, on two consecutive runs";
+  "absent from the sitemap and the page answers 404 or 410, lands on a listing page or opens another product, on two consecutive runs";
 
 export interface LolaPageSyncDeps {
   /** GET with the sync's User-Agent, following redirects. Status 0 means the request threw. */
@@ -938,15 +968,21 @@ export function lolaStoredRowFee(
     : null;
 }
 
-/** Why a fetched page counts as gone, or null when it does not. */
-export function lolaGoneReason(page: {
-  status: number;
-  finalUrl: string;
-}): string | null {
+/**
+ * Why a fetched page counts as gone, or null when it does not. An address that
+ * opens another product is gone too, because the price there is not this
+ * test's. `isSame` says when that page is the same test at a new address.
+ */
+export function lolaGoneReason(
+  page: { status: number; finalUrl: string },
+  handle: string,
+  isSame: (landed: string) => boolean = () => false,
+): string | null {
   if (page.status === 404 || page.status === 410) return `HTTP ${page.status}`;
-  if (page.status === 200 && lolaHandle(page.finalUrl) === null)
-    return "lands on a listing page";
-  return null;
+  if (page.status !== 200) return null;
+  const landed = lolaHandle(page.finalUrl);
+  if (landed === null) return "lands on a listing page";
+  return landed === handle || isSame(landed) ? null : "opens another product";
 }
 
 const httpReason = (status: number): string =>
@@ -984,6 +1020,7 @@ export async function runLolaPageSync(
     },
     price_changes: [],
     renamed: [],
+    doubts: [],
     review_items: [],
     failed_pages: [],
     without_price: [],
@@ -1056,8 +1093,14 @@ export async function runLolaPageSync(
     )
       for (const { handle } of batch) fail(handle, "catalogue update failed");
   };
+  const removals = new Removals<LolaStoredRow>();
+  /** The price each page gave, because every write states it. */
+  const priceOf = new Map<string, number>();
+  /** Rows this run wrote something else on, already counted as updated. */
+  const written = new Set<string>();
   let lastStart = deps.now() - LOLA_PAGE_MIN_GAP_MS;
-  for (const [index, { row, handle }] of ordered.entries()) {
+  for (const [index, { row, handle: asked }] of ordered.entries()) {
+    let handle = asked;
     const wait = LOLA_PAGE_MIN_GAP_MS - (deps.now() - lastStart);
     if (wait > 0) await deps.sleep(wait);
     if (deps.now() >= deps.deadline) {
@@ -1067,7 +1110,14 @@ export async function runLolaPageSync(
     lastStart = deps.now();
     report.rows_checked++;
     const page = await deps.fetchText(`${LOLA_ORIGIN}/products/${handle}`);
-    const gone = lolaGoneReason(page);
+    const gone = lolaGoneReason(
+      page,
+      handle,
+      (landed) =>
+        !storedHandles.has(landed) &&
+        sameNameKey(parseLolaProductFacts(page.text, landed)?.title) ===
+          sameNameKey(row.test_name),
+    );
     if (gone) {
       if (listed.has(handle)) {
         fail(handle, `${gone} but still in the sitemap`);
@@ -1095,6 +1145,23 @@ export async function runLolaPageSync(
       // 403, 429, 5xx and timeouts are inconclusive: the row is left alone.
       fail(handle, httpReason(page.status));
       continue;
+    }
+    // The same test at a new address: it is followed, and not added again.
+    const landed = lolaHandle(page.finalUrl) ?? handle;
+    const followed = landed !== handle;
+    if (followed) {
+      handle = landed;
+      storedHandles.add(landed);
+      const at = candidates.indexOf(landed);
+      if (at >= 0) candidates.splice(at, 1);
+      report.review_items.push({
+        kind: "listing",
+        message:
+          "The provider moved this test to a new address. We followed it.",
+        url: `${LOLA_ORIGIN}/products/${landed}`,
+        test_id: row.id,
+        ...(row.test_name ? { test_name: row.test_name } : {}),
+      });
     }
     const parsed = parseLolaProductPage(page.text);
     if (!parsed) {
@@ -1163,7 +1230,7 @@ export async function runLolaPageSync(
     const facts = deps.compare?.wants(handle)
       ? parseLolaProductFacts(page.text, handle)
       : null;
-    const markers = deps.compare?.wants(handle)
+    let markers: Partial<LolaRowPatch> = deps.compare?.wants(handle)
       ? deps.compare.run(row, lolaPublishedMarkers(facts))
       : {};
     // What the record states is written where it differs from the stored row,
@@ -1174,17 +1241,22 @@ export async function runLolaPageSync(
       for (const column of Object.keys(now) as Array<keyof LolaStatedColumns>)
         if ((row[column] ?? null) !== now[column])
           Object.assign(stated, { [column]: now[column] });
-      if (!facts.description) {
-        report.without_description++;
-        if (row.description && report.review_items.length < 50)
-          report.review_items.push({
-            kind: "listing",
-            message: DESCRIPTION_REMOVED,
-            url: `${LOLA_ORIGIN}/products/${handle}`,
-            test_id: row.id,
-            ...(row.test_name ? { test_name: row.test_name } : {}),
-          });
-      }
+      if (!facts.description) report.without_description++;
+      // What the record no longer states is removed once the pages are read.
+      // A test's page prints a result time and an add-on's page never does, so
+      // an add-on's silence says nothing about our reading.
+      const rest =
+        removals.take(
+          row,
+          { ...stated, ...markers },
+          facts.type === "add_on" ? ["result time"] : [],
+        ) ?? {};
+      for (const column of Object.keys(stated))
+        if (!(column in rest)) delete stated[column as keyof LolaStatedColumns];
+      markers = Object.fromEntries(
+        Object.entries(markers).filter(([column]) => column in rest),
+      );
+      priceOf.set(row.id, price);
     }
     // The page's offers hold one price each and no was price, so a stored one
     // was kept from an older run and is removed.
@@ -1199,6 +1271,7 @@ export async function runLolaPageSync(
         : null;
     if (rename) report.renamed.push(rename);
     const changed =
+      followed ||
       rename !== null ||
       priceMoved ||
       stockMoved ||
@@ -1206,8 +1279,10 @@ export async function runLolaPageSync(
       staleWasPrice ||
       Object.keys(markers).length > 0 ||
       Object.keys(stated).length > 0;
-    if (changed) report.updated++;
-    else report.unchanged++;
+    if (changed) {
+      report.updated++;
+      written.add(row.id);
+    } else report.unchanged++;
     if (!deps.writes) continue;
     if (!changed) {
       waiting.push({ id: row.id, handle });
@@ -1224,6 +1299,10 @@ export async function runLolaPageSync(
       ...stated,
       ...fee,
     };
+    if (followed) {
+      patch.url = `${LOLA_ORIGIN}/products/${handle}`;
+      patch.scrape_source_url = patch.url;
+    }
     if ("description" in stated)
       patch.description_generated_at = stated.description ? stamp : null;
     if (staleWasPrice)
@@ -1236,6 +1315,39 @@ export async function runLolaPageSync(
       fail(handle, "catalogue update failed");
   }
   await markChecked();
+  const removed = removals.settle({
+    problem: ({ message }) => report.doubts.push(message),
+  });
+  for (const { row, columns, facts } of removed) {
+    const handle = lolaHandle(row.url) ?? "";
+    if (!written.has(row.id)) {
+      report.updated++;
+      report.unchanged--;
+    }
+    if (facts.includes("description") && report.review_items.length < 50)
+      report.review_items.push({
+        kind: "listing",
+        message: DESCRIPTION_REMOVED,
+        url: `${LOLA_ORIGIN}/products/${handle}`,
+        test_id: row.id,
+        ...(row.test_name ? { test_name: row.test_name } : {}),
+      });
+    if (!deps.writes) continue;
+    const price = priceOf.get(row.id) ?? row.price ?? 0;
+    const stamp = new Date(deps.now()).toISOString();
+    const patch: LolaRowPatch = {
+      price,
+      base_price: price,
+      last_validated_at: stamp,
+      scraped_at: stamp,
+      ...columns,
+      ...(facts.includes("description")
+        ? { description_generated_at: null }
+        : {}),
+    };
+    if (!(await deps.update({ ...row, price }, patch)))
+      fail(handle, "catalogue update failed");
+  }
   // New products are read last, so stored prices always refresh first.
   const fresh = report.new_products;
   const skip = (handle: string, reason: string) => {
@@ -1256,7 +1368,7 @@ export async function runLolaPageSync(
     lastStart = deps.now();
     fresh.pages_read++;
     const page = await deps.fetchText(`${LOLA_ORIGIN}/products/${handle}`);
-    const gone = lolaGoneReason(page);
+    const gone = lolaGoneReason(page, handle);
     if (gone || page.status !== 200) {
       skip(handle, gone ?? httpReason(page.status));
       continue;

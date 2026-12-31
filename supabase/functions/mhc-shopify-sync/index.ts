@@ -346,6 +346,7 @@ async function lolaPageSync(
     // The report names at most 50 pages. The count beside them is exact.
     for (const page of report.failed_pages)
       outcome.unread({ test: page.handle, message: page.reason });
+    for (const message of report.doubts) outcome.problem({ message });
     if (report.not_reached > 0)
       outcome.unread({
         message: `${report.not_reached} pages were not read in time. The next run starts with them.`,

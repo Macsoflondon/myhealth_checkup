@@ -167,6 +167,14 @@ function resultTime(record: Record<string, unknown>): string | null {
   return null;
 }
 
+/**
+ * True for the page Randox answers, with status 200, for a product it has
+ * withdrawn: "Product Not Found. This product has been removed and no longer
+ * exists." Its sitemap still lists five of them (31/12/2026).
+ */
+export const randoxRemoved = (html: string): boolean =>
+  /<h1\b[^>]*>\s*Product Not Found\s*<\/h1>/i.test(html);
+
 /** What a Randox product page states about its own product. */
 export interface RandoxProduct {
   name: string;

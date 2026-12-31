@@ -10,6 +10,7 @@ import {
   lolaExcludedKind,
   lolaNewProductBlock,
   lolaPublishedMarkers,
+  lolaStatedColumns,
   parseLolaProductFacts,
   lolaCategoryFor,
   type LolaNewRow,
@@ -358,13 +359,19 @@ Deno.test(
       assertEquals(d.deactivated, [], `status ${status}`);
       assertEquals(report.delisting.pending_ids, [], `status ${status}`);
     }
-    assertEquals(lolaGoneReason({ status: 404, finalUrl: "x" }), "HTTP 404");
-    assertEquals(lolaGoneReason({ status: 410, finalUrl: "x" }), "HTTP 410");
     assertEquals(
-      lolaGoneReason({
-        status: 200,
-        finalUrl: "https://lolahealth.com/products/x",
-      }),
+      lolaGoneReason({ status: 404, finalUrl: "x" }, "x"),
+      "HTTP 404",
+    );
+    assertEquals(
+      lolaGoneReason({ status: 410, finalUrl: "x" }, "x"),
+      "HTTP 410",
+    );
+    assertEquals(
+      lolaGoneReason(
+        { status: 200, finalUrl: "https://lolahealth.com/products/x" },
+        "x",
+      ),
       null,
     );
   },
@@ -437,6 +444,8 @@ const productPage = (o: {
   menu?: Array<[string, string]>;
   /** Rows of long text the record points at. */
   rows?: string;
+  /** Whether each option it is sold with includes a doctor review. */
+  doctor?: { options: boolean[]; shown?: boolean };
 }) => {
   const typeId = "ptyp_TYPE1";
   const parts: string[] = [];
@@ -486,6 +495,18 @@ const productPage = (o: {
       }),
     );
   if (o.rows) parts.push(o.rows);
+  if (o.doctor)
+    parts.push(
+      JSON.stringify({
+        reviewed: o.doctor.shown
+          ? [{ icon: "doctor", label: "GMC-registered doctor review" }]
+          : [],
+        withoutReview: [],
+        doctorReviewByVariant: Object.fromEntries(
+          o.doctor.options.map((review, at) => [`variant_${at}`, review]),
+        ),
+      }),
+    );
   if (o.timing)
     parts.push(
       JSON.stringify({ source: "text", icon: "results", label: o.timing }),
@@ -1184,7 +1205,8 @@ Deno.test(
       d.updates.every(({ patch }) => !("description" in patch)),
       true,
     );
-    assertEquals(d.checked, [["kept", "later"]]);
+    // "silent" is marked with the others: its review goes once every page is read.
+    assertEquals(d.checked, [["kept", "silent", "later"]]);
     assertEquals([report.updated, report.unchanged], [2, 2]);
   },
 );
@@ -1253,7 +1275,7 @@ Deno.test(
         ["gone", null, null, null, "object"],
       ],
     );
-    assertEquals(d.checked, [["same", "norecord"]]);
+    assertEquals(d.checked, [["same", "gone", "norecord"]]);
     assertEquals(report.without_description, 1);
     assertEquals(
       report.review_items.map((item) => [item.test_id, item.message]),
@@ -1281,6 +1303,7 @@ Deno.test(
       menuTotal: null,
       markers: [],
       turnaround: null,
+      doctorReview: null,
     });
     const price = {
       name: "T",
@@ -1513,7 +1536,7 @@ Deno.test(
     const written = Object.fromEntries(
       d.updates.map(({ id, patch }) => [id, patch]),
     );
-    assertEquals(Object.keys(written), ["albumin", "urinalysis", "sickle"]);
+    assertEquals(Object.keys(written), ["urinalysis", "sickle", "albumin"]);
     assertEquals(
       [
         written["albumin"]?.["turnaround_days_text"],
@@ -1544,5 +1567,141 @@ Deno.test(
     d.updates.length = 0;
     await runLolaPageSync(d.value);
     assertEquals(d.updates, []);
+  },
+);
+
+Deno.test(
+  "a doctor review is the one Lola's page shows for its options",
+  () => {
+    const read = (
+      doctor?: { options: boolean[]; shown?: boolean },
+      words = "",
+    ) =>
+      lolaStatedColumns(
+        parseLolaProductFacts(
+          productPage({
+            handle: "x",
+            title: "X",
+            description: words || "Six markers.",
+            ...(doctor ? { doctor } : {}),
+          }),
+          "x",
+        )!,
+      ).gp_review_included;
+    // The shape of 12 of the 16 pages saved on 28/12/2026.
+    assertEquals(read({ options: [true, true, true], shown: true }), true);
+    // An add-on's page answers true and shows no review anywhere.
+    assertEquals(read({ options: [true] }), null);
+    assertEquals(read({ options: [false, false], shown: true }), false);
+    assertEquals(read({ options: [true, false], shown: true }), null);
+    assertEquals(read(), null);
+    assertEquals(
+      read(
+        { options: [true], shown: true },
+        "It does not include a doctor review.",
+      ),
+      false,
+    );
+  },
+);
+
+Deno.test(
+  "an address that opens another product is that product's price, never this test's",
+  async () => {
+    const d = deps(
+      true,
+      {
+        // "other" and "same" left the sitemap: their addresses open new ones.
+        "https://lolahealth.com/sitemap.xml": lolaSitemap("kept", "same-new"),
+        [u("kept")]: productPage({ handle: "kept", title: "kept" }),
+        [u("other")]: {
+          status: 200,
+          text: productPage({ handle: "kept", title: "kept" }),
+          finalUrl: u("kept"),
+        },
+        [u("same")]: {
+          status: 200,
+          text: productPage({ handle: "same-new", title: "Same" }),
+          finalUrl: u("same-new"),
+        },
+      },
+      ["other"],
+    );
+    d.value.rows = [
+      row("kept", "kept", 49),
+      row("other", "other", 300),
+      row("same", "same", 40),
+    ];
+    const inserted: string[] = [];
+    Object.assign(d.value, {
+      insert: (added: LolaNewRow) => {
+        inserted.push(added.url);
+        return Promise.resolve(true);
+      },
+    });
+    const report = await runLolaPageSync(d.value);
+    assertEquals(
+      d.updates.map(({ id, patch }) => [id, patch["price"], patch["url"]]),
+      [["same", 49, u("same-new")]],
+    );
+    // Gone on two runs, like any address that is no longer its own page.
+    assertEquals(d.deactivated, [
+      { id: "other", reason: "not in sitemap, opens another product" },
+    ]);
+    // The new address is the listed test, so it is not added beside it.
+    assertEquals(inserted, []);
+    assertEquals(report.pages_failed, 0);
+    assertEquals(
+      report.review_items.map((item) => [item.test_id, item.url]),
+      [["same", u("same-new")]],
+    );
+  },
+);
+
+Deno.test(
+  "records that all lose a fact at once empty none; add-ons never state a time",
+  async () => {
+    const handles = ["a", "b", "c", "d", "e"];
+    const held = {
+      turnaround_days_text: "2 working days",
+      turnaround_raw: "Results in 2 working days",
+      turnaround_days: 2,
+      turnaround_hours: 48,
+      turnaround_unit: "days",
+      turnaround_not_stated: false,
+    };
+    const go = async (type: string) => {
+      const d = deps(true, {
+        "https://lolahealth.com/sitemap.xml": lolaSitemap(...handles),
+        ...Object.fromEntries(
+          handles.map((handle) => [
+            u(handle),
+            productPage({ handle, title: handle, description: "Words.", type }),
+          ]),
+        ),
+      });
+      d.value.rows = handles.map((handle) => described(handle, "Words.", held));
+      Object.assign(d.value, {
+        compare: { wants: () => true, run: () => ({}) },
+      });
+      return { d, report: await runLolaPageSync(d.value) };
+    };
+    const tests = await go("test");
+    assertEquals(tests.d.updates, []);
+    assertEquals(tests.report.doubts, [
+      "5 of 5 pages no longer state the result time: their format may have changed, so none was removed",
+    ]);
+    assertEquals([tests.report.updated, tests.report.unchanged], [0, 5]);
+    // The time stored for an add-on was assumed, and its page states none.
+    const addOns = await go("add_on");
+    assertEquals(
+      addOns.d.updates.map(({ patch }) => [
+        patch["price"],
+        patch["turnaround_days_text"],
+      ]),
+      handles.map(() => [49, null]),
+    );
+    assertEquals(addOns.report.doubts, []);
+    assertEquals([addOns.report.updated, addOns.report.unchanged], [5, 0]);
   },
 );
