@@ -36,7 +36,7 @@
     { "name": "purge-and-rescrape", "classification": "internal-only", "signal": "called from AdminScraperDashboardPage.tsx; destructive admin op", "outcome": "left" },
     { "name": "quiz-recommendations", "classification": "retired", "signal": "no caller; answers 410 since 2026-12-31", "outcome": "left" },
     { "name": "randox-scraper", "classification": "cron target", "signal": "invoked by cron-scheduled orchestrators via /functions/v1/ URL", "outcome": "left" },
-    { "name": "refresh-live-comparison-panels", "classification": "unknown", "signal": "no internal call sites — default to external", "outcome": "left" },
+    { "name": "refresh-live-comparison-panels", "classification": "retired", "signal": "no reader of its table; answers 410 since 2026-12-31", "outcome": "left" },
     { "name": "refresh-randox-images", "classification": "unknown", "signal": "no internal call sites — default to external", "outcome": "left" },
     { "name": "refresh-trustpilot-ratings", "classification": "unknown", "signal": "no internal call sites — default to external", "outcome": "left" },
     { "name": "resolve-section-mapping", "classification": "internal-only", "signal": "called from SectionMappingAuditPanel.tsx; admin tooling", "outcome": "left" },

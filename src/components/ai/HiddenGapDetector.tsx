@@ -12,8 +12,9 @@ import { AiNotice } from "./ai-notice";
 import { GapResults } from "./gap-results";
 
 // Keep the ages, values and length in step with
-// supabase/functions/hidden-gap-detector/validate.ts.
-const AGE_MIN = 18;
+// supabase/functions/hidden-gap-detector/validate.ts. Under 18 the function
+// answers with GP advice and no tests, so the form lets the age through.
+const AGE_MIN = 0;
 const AGE_MAX = 100;
 const CONDITIONS_MAX = 200;
 

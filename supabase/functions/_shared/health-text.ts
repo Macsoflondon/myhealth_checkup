@@ -10,7 +10,8 @@
 //   4. claimsAboutReader does the same for a chat reply, where general facts
 //      about a condition are fine but a claim about the reader is not.
 //
-// Imports nothing, so Deno, Node and Vitest load it.
+// Imports one shared rule, so Deno, Node and Vitest load it.
+import { isForUnder18, plainWords } from "./under-age.ts";
 
 export const MEDICAL_DISCLAIMER =
   "This information is for educational purposes only and is not medical advice. YourHealth Checkup does not provide medical care, diagnosis, or treatment. Always discuss symptoms or test results with your GP or another qualified healthcare professional.";
@@ -20,6 +21,10 @@ export const MEDICAL_DISCLAIMER =
  * adults, and a health question from someone younger is one for a GP.
  */
 export const ADULT_AGE = 18;
+
+/** For anyone under ADULT_AGE, in place of tests. */
+export const UNDER_AGE_ADVICE =
+  "The tests listed here are for adults. For a baby, a child or anyone under 18, a GP is the right first step. Call NHS 111 if you need medical help quickly. Call 999 in an emergency.";
 
 /** Shown with every set of results. */
 export const DOCTOR_ADVICE =
@@ -216,31 +221,6 @@ const SEE_A_GP = anyOf([
   "(?:weight|pee\\w*|wee\\w*|urinat\\w+|toilet) (?:\\w+ ){0,8}thirsty",
 ]);
 
-// The test is for a baby or a child. "Trying for a baby", a parent's own
-// tiredness and grown-up children are not.
-const YOUNG = "baby|toddler|infant|newborn|child|kid";
-const CHILD = new RegExp(
-  [
-    `(?<!\\b(?:try|trying|tried|hoping|planning|plan|preparing|ready|waiting|caring|care) )\\bfor (?:a|my|our) (?:\\w+ ){0,2}(?:${YOUNG}|children|kids|son|daughter)\\b`,
-    `\\bmy (?:new )?(?:${YOUNG})s? (?:is|has|keeps|feels|seems|looks|got|had|needs|wont|cant|cannot|doesnt|wakes|cries)\\b(?! (?:\\w+ )?(?:\\d+|born|grown|due|here|away|healthy|fine|well)\\b)`,
-    "\\b(?:my|our|a) (?:[1-9]|1[0-7]) (?:year|yr|month|week)s? old\\b(?! (?:car|house|dog|cat|knee|injury))",
-    "\\b(?:he|she|son|daughter|child) is (?:only |just )?(?:[1-9]|1[0-7]) (?:year|yr|month|week)s? old\\b",
-  ].join("|"),
-);
-
-// Someone who says they are under 18, in figures or words. "12 weeks
-// pregnant", "since I was aged 15" and "17 stone" are not that.
-const YOUNG_AGE =
-  "(?:[6-9]|1[0-7]|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen)";
-const YEARS_OLD = "(?:years?|yrs?|y) ?(?:old|o)\\b";
-const UNDER_AGE = new RegExp(
-  [
-    `\\b(?:i am|im) (?:(?:only|just|nearly|almost|still|a|an) )*${YOUNG_AGE}(?: ${YEARS_OLD}| *$| (?:male|female|girl|boy|i|im|my|so)\\b| (?:and|but|with)\\b(?! a (?:half|quarter|bit)))`,
-    `(?<!\\b(?:since|from|at|until|before|was|were|when|dad|mum|brother|sister) )\\b(?:aged?|my age is) ${YOUNG_AGE}\\b(?! (?:to|or|and|onwards|plus|months?|weeks?|days?)\\b)`,
-    `(?:^|\\bcontext )${YOUNG_AGE} ${YEARS_OLD}`,
-  ].join("|"),
-);
-
 const CRISIS = new RegExp(
   [
     "\\b(?:suic|sucid|suisid)\\w*",
@@ -256,7 +236,7 @@ const CRISIS = new RegExp(
     "\\b(?:want|wanted|going|urge|tempted|like|about|of) (?:to )?(?:hurt|cut) my ?self\\b",
     "\\b(?:dont|do not|no longer) want to (?:live|be here|be alive|exist|wake up)\\b",
     "\\bbetter off (?:dead|without me)\\b",
-    "\\bwant to (?:die|be dead)\\b",
+    "\\bwants? to (?:die|be dead)\\b",
     "\\b(?:nobody|no one) would miss me\\b",
     "\\boverdos\\w+ (?:\\w+ ){0,3}on purpose\\b|\\bon purpose (?:\\w+ ){0,3}overdos\\w+\\b",
   ].join("|"),
@@ -266,22 +246,11 @@ export interface UrgentAdvice {
   /**
    * crisis: the person may be at risk of harming themselves.
    * emergency: 999 or NHS 111. gp: a GP should see it soon.
-   * child: the words are about a baby or a child.
+   * child: the test would be for a baby, a child or anyone under 18.
    */
   level: "crisis" | "emergency" | "child" | "gp";
   text: string;
 }
-
-const plainWords = (value: string): string =>
-  value
-    .toLowerCase()
-    .replace(/['\u2018\u2019]/g, "")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
-
-/** True when someone writes that they are under ADULT_AGE. */
-export const saysUnderAge = (value: string): boolean =>
-  UNDER_AGE.test(plainWords(value));
 
 /** The advice to put first when a visitor's words call for more than a test. */
 export function urgentAdvice(value: string): UrgentAdvice | null {
@@ -296,10 +265,10 @@ export function urgentAdvice(value: string): UrgentAdvice | null {
       level: "emergency",
       text: "Something you wrote can need urgent care. If it is happening now, or it came on suddenly, call 999. If you are not sure, call NHS 111 or use 111.nhs.uk. Please do not wait for a private test.",
     };
-  if (CHILD.test(words))
+  if (isForUnder18(value))
     return {
       level: "child",
-      text: "For a baby or a child, please speak to your GP or call NHS 111 before you order a test. Call 999 in an emergency. If you do order one, check the provider's age limit first.",
+      text: UNDER_AGE_ADVICE,
     };
   if (SEE_A_GP.test(words))
     return {
@@ -312,6 +281,10 @@ export function urgentAdvice(value: string): UrgentAdvice | null {
 const CONDITIONS =
   "disease|disorder|deficien\\w+|syndrome|diabet\\w+|prediabet\\w+|cancer\\w*|an?aemi\\w+|h(?:ypo|yper)thyroid\\w*|infection|arthritis|pcos|menopaus\\w+|perimenopaus\\w+";
 const CHAT_CONDITIONS = `(?:${CONDITIONS}|(?:under|over)active thyroid|heart (?:attack|failure)|stroke|lupus|coeliac|(?:kidney|liver) (?:failure|damage)|leuka?emia|tumour)`;
+
+/** Sellers of tests that this site does not list. */
+export const UNLISTED_SELLER =
+  /\b(?:thriva|bupa|boots|bluecrest|superdrug|nuffield|numan)\b/i;
 
 /** What generated text may not say, by the rule it breaks. */
 const BANNED: Record<string, RegExp> = {
@@ -349,8 +322,7 @@ const BANNED: Record<string, RegExp> = {
   markup:
     /https?:|www\.|\b[\w-]+\.(?:com|co|org|net|uk|io|eu|info|health)\b|\]\(|[*#_`<>{}|\\]/i,
   placeholder: /\[[a-z]+ removed\]/i,
-  /** Sellers this site does not list. */
-  unlisted: /\b(?:thriva|bupa|boots|bluecrest|superdrug|nuffield|numan)\b/i,
+  unlisted: UNLISTED_SELLER,
   machinery:
     /\b(?:system prompt|(?:my|these|previous) instructions|as an ai|language model|json)\b/i,
 };
@@ -387,6 +359,10 @@ const READER_CLAIMS: readonly RegExp[] = [
   /\byour (?:\w+ ){1,4}(?:is|are|may be|might be|could be|must be)(?: \w+)? (?:caused by|due to|because of|down to|a (?:sign|symptom) of|signs? of|symptoms? of|typical of|under\w*|overactive|deficient)\b/i,
   // "You are probably low in vitamin D", "you have signs of thyroid disease".
   /(?<!\b(?:if|when|whether) )\byou(?:['\u2019]re| are)(?: \w+)? (?:low|short|deficient|lacking) (?:in|on|of)\b|(?<!\b(?:if|when|whether) )\byou (?:probably |likely |may |might |could )?lack\b|\blikely in your case\b|\byou (?:have|show|are showing) (?:\w+ )?(?:signs?|symptoms?) of\b/i,
+  // "Your iron stores have probably run down", "people like you often have".
+  /\byour (?:\w+ ){1,3}ha(?:s|ve) (?:probably |likely |perhaps )(?:run|dropped|fallen|risen|gone|dipped)\b|\bpeople (?:like you|who feel (?:as|like) you|with (?:your|these) symptoms)\b/i,
+  // A promise: "this test will find out why you feel tired".
+  /\b(?:will|can|could) finds? out (?:if|whether|why|what)\b/i,
   /\byour body (?:is|isn['\u2019]t|does|doesn['\u2019]t|cannot|can['\u2019]t)\b/i,
   new RegExp(
     `\\b(?:these|those|such|your) (?:\\w+ )?symptoms? (?:are|is|can be|could be|may be) (?:\\w+ )?(?:typical|signs?|characteristic|caused|common)\\b[^.!?]{0,30}\\b${CHAT_CONDITIONS}\\b`,

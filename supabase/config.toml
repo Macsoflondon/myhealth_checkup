@@ -331,9 +331,6 @@ verify_jwt = false
 [functions.promote-provider-tests]
 verify_jwt = false
 
-[functions.refresh-live-comparison-panels]
-verify_jwt = false
-
 # Security log export: the service role key, or an active admin with two-step
 # sign-in, checked in code.
 [functions.siem-export]
@@ -347,6 +344,9 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.popular-test-website-data]
+verify_jwt = false
+
+[functions.refresh-live-comparison-panels]
 verify_jwt = false
 
 [functions.refresh-randox-images]
