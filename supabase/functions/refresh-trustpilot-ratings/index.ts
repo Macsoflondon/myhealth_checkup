@@ -16,6 +16,7 @@
 // Called daily by the cron job refresh-provider-ratings (Trustpilot asks for
 // shown scores to be refreshed every 24 hours), or by an admin with two-step
 // sign-in.
+import { withAdminCors } from "../_shared/admin-cors.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";
 import { verifyAdminCaller } from "../_shared/admin-access.ts";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
@@ -29,12 +30,6 @@ import {
   type Reading,
   readBusinessUnit,
 } from "./trustpilot-api.ts";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-};
 const NO_KEY =
   "No Trustpilot API key is set, so ratings are not refreshed. Add TRUSTPILOT_API_KEY to the edge function secrets.";
 const TIMEOUT_MS = 15_000;
@@ -48,7 +43,7 @@ type Outcome =
   | { state: "stop"; reason: string };
 
 const json = (body: unknown, status = 200): Response =>
-  Response.json(body, { status, headers: corsHeaders });
+  Response.json(body, { status });
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function ask(domain: string, apiKey: string): Promise<Outcome> {
@@ -91,94 +86,97 @@ async function ask(domain: string, apiKey: string): Promise<Outcome> {
 }
 
 Deno.serve(
-  withInvocationLog("refresh-trustpilot-ratings", async (req) => {
-    if (req.method === "OPTIONS")
-      return new Response("ok", { headers: corsHeaders });
-
-    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const authHeader = req.headers.get("Authorization") ?? "";
-    if (
-      !(await isServiceRoleCaller(
-        authHeader,
-        serviceKey,
-        authAdminProbe(supabaseUrl),
-      ))
-    ) {
-      const refusal = await verifyAdminCaller(authHeader);
-      if (refusal) return json({ error: refusal.error }, refusal.status);
-    }
-
-    const db = createClient(supabaseUrl, serviceKey, {
-      auth: { persistSession: false },
-    });
-    const apiKey = Deno.env.get("TRUSTPILOT_API_KEY")?.trim();
-    if (!apiKey) {
-      const { error } = await db
-        .from("provider_ratings")
-        .update({
-          last_status: "no_key",
-          last_error: NO_KEY,
-          updated_at: new Date().toISOString(),
-        })
-        .in("provider_id", Object.keys(PROVIDER_DOMAINS));
-      if (error)
-        return json({ error: "The ratings table could not be written." }, 500);
-      // An error status, not 200: the job did not do its work, and a 200
-      // showed it as Working in Crux Control while no rating was refreshed.
-      return json({ error: NO_KEY, configured: false, checked: 0 }, 503);
-    }
-
-    const rated: string[] = [];
-    const unrated: string[] = [];
-    const problems: string[] = [];
-    for (const [providerId, domain] of Object.entries(PROVIDER_DOMAINS)) {
-      const result = await ask(domain, apiKey);
-      if (result.state === "stop") {
-        problems.push(result.reason);
-        break;
+  withAdminCors(
+    withInvocationLog("refresh-trustpilot-ratings", async (req) => {
+      const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+      const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+      const authHeader = req.headers.get("Authorization") ?? "";
+      if (
+        !(await isServiceRoleCaller(
+          authHeader,
+          serviceKey,
+          authAdminProbe(supabaseUrl),
+        ))
+      ) {
+        const refusal = await verifyAdminCaller(authHeader);
+        if (refusal) return json({ error: refusal.error }, refusal.status);
       }
-      const now = new Date().toISOString();
-      const attempt = {
-        provider_id: providerId,
-        source: "trustpilot",
-        last_attempt_at: now,
-        last_status: result.state === "rated" ? "ok" : result.state,
-        last_error: result.state === "unreadable" ? result.reason : null,
-        updated_at: now,
-      };
-      const { error } = await db.from("provider_ratings").upsert(
-        result.state === "rated"
-          ? {
-              ...attempt,
-              source_url: result.sourceUrl,
-              rating: result.rating,
-              review_count: result.count,
-              checked_at: now,
-            }
-          : attempt,
-      );
-      if (error) problems.push(`${providerId}: the result could not be saved`);
-      else if (result.state === "rated") rated.push(providerId);
-      else if (result.state === "unreadable")
-        problems.push(`${providerId}: ${result.reason}`);
-      else unrated.push(providerId);
-      await sleep(PAUSE_MS);
-    }
-    if (problems.length > 0)
-      return json(
-        {
-          error: `Ratings were not fully refreshed. ${problems.join(". ")}.`,
-          rated,
-        },
-        502,
-      );
-    return json({
-      ok: true,
-      configured: true,
-      checked: rated.length,
-      rated,
-      unrated,
-    });
-  }),
+
+      const db = createClient(supabaseUrl, serviceKey, {
+        auth: { persistSession: false },
+      });
+      const apiKey = Deno.env.get("TRUSTPILOT_API_KEY")?.trim();
+      if (!apiKey) {
+        const { error } = await db
+          .from("provider_ratings")
+          .update({
+            last_status: "no_key",
+            last_error: NO_KEY,
+            updated_at: new Date().toISOString(),
+          })
+          .in("provider_id", Object.keys(PROVIDER_DOMAINS));
+        if (error)
+          return json(
+            { error: "The ratings table could not be written." },
+            500,
+          );
+        // An error status, not 200: the job did not do its work, and a 200
+        // showed it as Working in Crux Control while no rating was refreshed.
+        return json({ error: NO_KEY, configured: false, checked: 0 }, 503);
+      }
+
+      const rated: string[] = [];
+      const unrated: string[] = [];
+      const problems: string[] = [];
+      for (const [providerId, domain] of Object.entries(PROVIDER_DOMAINS)) {
+        const result = await ask(domain, apiKey);
+        if (result.state === "stop") {
+          problems.push(result.reason);
+          break;
+        }
+        const now = new Date().toISOString();
+        const attempt = {
+          provider_id: providerId,
+          source: "trustpilot",
+          last_attempt_at: now,
+          last_status: result.state === "rated" ? "ok" : result.state,
+          last_error: result.state === "unreadable" ? result.reason : null,
+          updated_at: now,
+        };
+        const { error } = await db.from("provider_ratings").upsert(
+          result.state === "rated"
+            ? {
+                ...attempt,
+                source_url: result.sourceUrl,
+                rating: result.rating,
+                review_count: result.count,
+                checked_at: now,
+              }
+            : attempt,
+        );
+        if (error)
+          problems.push(`${providerId}: the result could not be saved`);
+        else if (result.state === "rated") rated.push(providerId);
+        else if (result.state === "unreadable")
+          problems.push(`${providerId}: ${result.reason}`);
+        else unrated.push(providerId);
+        await sleep(PAUSE_MS);
+      }
+      if (problems.length > 0)
+        return json(
+          {
+            error: `Ratings were not fully refreshed. ${problems.join(". ")}.`,
+            rated,
+          },
+          502,
+        );
+      return json({
+        ok: true,
+        configured: true,
+        checked: rated.length,
+        rated,
+        unrated,
+      });
+    }),
+  ),
 );

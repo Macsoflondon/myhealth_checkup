@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { summariseCspReports } from "../../../../supabase/functions/_shared/csp-sanitise";
+import { limitedBytes } from "../../../../supabase/functions/_shared/limited-body";
 
 /**
  * Receives Content-Security-Policy violation reports (legacy report-uri and
@@ -14,12 +15,11 @@ export const Route = createFileRoute("/api/public/csp-report")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const text = await request.text();
-        if (text.length > MAX_BODY_BYTES)
-          return new Response(null, { status: 413 });
+        const body = await limitedBytes(request, MAX_BODY_BYTES);
+        if (!body) return new Response(null, { status: 413 });
         let parsed: unknown;
         try {
-          parsed = JSON.parse(text);
+          parsed = JSON.parse(new TextDecoder().decode(body));
         } catch {
           return new Response(null, { status: 400 });
         }

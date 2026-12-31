@@ -5,13 +5,15 @@ import {
   assert,
   assertEquals,
 } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { type CallerClientFactory, isAdminCaller } from "./admin-auth.ts";
 import {
   automaticCloseNote,
   type ClosedIncident,
   clusterSignals,
   dropResolvedSignals,
+  edgeFailureSeverity,
+  findAnomalies,
   findOpenIncident,
+  refusedCaller,
   incidentAlert,
   shouldNotifyIncident,
   higherSeverity,
@@ -198,98 +200,6 @@ Deno.test(
 );
 
 // --- Admin JWT path: has_role runs as the caller, never as service role ---
-
-interface FactoryCall {
-  key: string;
-  authorization: string;
-}
-
-function fakeFactory(
-  sub: unknown,
-  roleResult: { data: unknown; error: unknown },
-  calls: FactoryCall[],
-  rpcCalls: Array<{ _user_id: string; _role: string }>,
-): CallerClientFactory {
-  return (_url, key, options) => {
-    calls.push({ key, authorization: options.global.headers.Authorization });
-    return {
-      auth: {
-        getClaims: () => Promise.resolve({ data: { claims: { sub } } }),
-      },
-      rpc: (_name, args) => {
-        rpcCalls.push(args);
-        return Promise.resolve(roleResult);
-      },
-    };
-  };
-}
-
-Deno.test(
-  "admin check calls has_role with the caller's own token",
-  async () => {
-    const calls: FactoryCall[] = [];
-    const rpcCalls: Array<{ _user_id: string; _role: string }> = [];
-    const ok = await isAdminCaller(
-      "https://example.test",
-      "anon-key",
-      "Bearer caller-jwt",
-      fakeFactory("user-1", { data: true, error: null }, calls, rpcCalls),
-    );
-    assert(ok);
-    assertEquals(calls, [
-      { key: "anon-key", authorization: "Bearer caller-jwt" },
-    ]);
-    assertEquals(rpcCalls, [{ _user_id: "user-1", _role: "admin" }]);
-  },
-);
-
-Deno.test(
-  "admin check refuses when has_role is false, errors or has no subject",
-  async () => {
-    const run = (sub: unknown, result: { data: unknown; error: unknown }) =>
-      isAdminCaller(
-        "https://example.test",
-        "anon-key",
-        "Bearer caller-jwt",
-        fakeFactory(sub, result, [], []),
-      );
-    // An admin whose session has not completed the two-step check gets false
-    // from has_role, because the database reads the caller's aal.
-    assertEquals(await run("user-1", { data: false, error: null }), false);
-    assertEquals(
-      await run("user-1", { data: true, error: { message: "x" } }),
-      false,
-    );
-    assertEquals(await run(undefined, { data: true, error: null }), false);
-  },
-);
-
-Deno.test(
-  "admin check refuses a missing or non-bearer Authorization header",
-  async () => {
-    const calls: FactoryCall[] = [];
-    const factory = fakeFactory(
-      "user-1",
-      { data: true, error: null },
-      calls,
-      [],
-    );
-    assertEquals(
-      await isAdminCaller("https://example.test", "anon-key", "", factory),
-      false,
-    );
-    assertEquals(
-      await isAdminCaller(
-        "https://example.test",
-        "anon-key",
-        "Basic abc",
-        factory,
-      ),
-      false,
-    );
-    assertEquals(calls.length, 0);
-  },
-);
 
 const closed = (extra: Partial<ClosedIncident> = {}): ClosedIncident => ({
   cluster_key: "scraper-alert::randox:broken_url::2026-12-13T9",
@@ -511,5 +421,133 @@ Deno.test(
         "SOC watch: https://myhealthcheckup.co.uk/control/soc-watch",
       ],
     });
+  },
+);
+
+Deno.test("a call that threw is as bad as one that answered 500", () => {
+  // withInvocationLog stores a thrown handler as status "error", no HTTP status.
+  assertEquals(
+    edgeFailureSeverity({ status: "error", http_status: null }),
+    "high",
+  );
+  assertEquals(edgeFailureSeverity({ status: "error" }), "high");
+  assertEquals(
+    [500, 502, 599].map((http_status) =>
+      edgeFailureSeverity({ status: "error", http_status }),
+    ),
+    ["high", "high", "high"],
+  );
+  // A scheduled call refused with a 4xx is an error of ours, a lesser one.
+  assertEquals(
+    edgeFailureSeverity({ status: "error", http_status: 401 }),
+    "medium",
+  );
+  assertEquals(
+    edgeFailureSeverity({ status: "success", http_status: 200 }),
+    "info",
+  );
+  assertEquals(edgeFailureSeverity({ status: "success" }), "info");
+  assertEquals(edgeFailureSeverity({}), "info");
+});
+
+const NOW = "2026-12-31T10:30:00.000Z";
+const HOUR_AGO = "2026-12-31T09:30:00.000Z";
+const surges = (
+  hour: number,
+  week: number | null,
+  recent: RawSignal[] = [],
+  source = "edge-function",
+  entity = "mhc-page-scrape",
+) =>
+  findAnomalies({
+    hour: [{ source, entity, signals: hour }],
+    week: week === null ? [] : [{ source, entity, signals: week }],
+    recent,
+    nowIso: NOW,
+    hourAgoIso: HOUR_AGO,
+  });
+
+Deno.test(
+  "a surge is at least five signals and four times the week's hourly average",
+  () => {
+    assertEquals(surges(4, 4), []);
+    // A quiet week is counted as one signal every two hours.
+    assertEquals(surges(5, 5).length, 1);
+    assertEquals(surges(5, null).length, 1);
+    // 1,680 in the week is 10 an hour: 39 is not four times that, 40 is.
+    assertEquals(surges(39, 1680), []);
+    assertEquals(surges(40, 1680).length, 1);
+    // A count that is not a number is never a surge.
+    assertEquals(surges(Number.NaN, 0), []);
+    const [surge] = surges(40, 1680);
+    assertEquals(
+      [surge?.kind, surge?.cluster_key, surge?.title, surge?.summary],
+      [
+        "anomaly",
+        "anomaly::edge-function::mhc-page-scrape::2026-12-31T10",
+        "Anomaly · 40 edge-function signals for mhc-page-scrape",
+        "40 signals in last hour vs baseline of 10.00/h (ratio 4.0x)",
+      ],
+    );
+  },
+);
+
+Deno.test(
+  "a surge takes its samples, last time and job label from the rows read",
+  () => {
+    const row = (id: string, at: string, jobFailure: boolean): RawSignal => ({
+      ...signal(id, at, {
+        source: "edge-function",
+        entity: "mhc-page-scrape",
+        severity: "high",
+      }),
+      jobFailure,
+    });
+    const other = signal("z", "2026-12-31T10:29:00Z", {
+      source: "edge-function",
+      entity: "another-function",
+    });
+    const rows = [
+      row("a", "2026-12-31T09:40:00Z", true),
+      row("b", "2026-12-31T10:20:00Z", true),
+      other,
+    ];
+    const [surge] = surges(6, 6, rows);
+    assertEquals(surge?.signals, [
+      { id: "a", at: "2026-12-31T09:40:00Z" },
+      { id: "b", at: "2026-12-31T10:20:00Z" },
+    ]);
+    assertEquals(
+      [surge?.first_seen_at, surge?.last_seen_at, surge?.jobFailure],
+      [HOUR_AGO, "2026-12-31T10:20:00Z", true],
+    );
+    // One call that was not a scheduled job, and the surge is emailed.
+    assertEquals(
+      surges(6, 6, [...rows, row("c", "2026-12-31T10:00:00Z", false)])[0]
+        ?.jobFailure,
+      false,
+    );
+    // No row in hand (the read was cut off): counted all the same, with no
+    // sample, and never taken for a failed job.
+    const [bare] = surges(6, 6);
+    assertEquals(
+      [bare?.signals, bare?.last_seen_at, bare?.jobFailure],
+      [[], NOW, false],
+    );
+  },
+);
+
+Deno.test(
+  "a refused call is named by account, else by network, never by hash",
+  () => {
+    const hash = "3fa9c2d4e1b0".padEnd(64, "a");
+    assertEquals(refusedCaller({ caller_id: "u1", ip_address: hash }), "u1");
+    assertEquals(refusedCaller({ ip_address: hash }), "network:3fa9c2d4e1b0");
+    assertEquals(
+      refusedCaller({ caller_id: null, ip_address: null }),
+      "unknown",
+    );
+    // A row from before the hash, as soc_signal_counts() names it.
+    assertEquals(refusedCaller({ ip_address: "203.0.113.9" }), "203.0.113.9");
   },
 );

@@ -22,7 +22,10 @@ import {
   Mail,
 } from "lucide-react";
 import { PasswordStrengthIndicator } from "@/components/auth/PasswordStrengthIndicator";
-import { validatePassword } from "@/lib/passwordValidation";
+import {
+  MIN_PASSWORD_LENGTH,
+  validatePassword,
+} from "@/lib/passwordValidation";
 import { MfaStepUp } from "@/components/auth/MfaStepUp";
 
 const isAalError = (message: string | undefined) => {
@@ -188,7 +191,7 @@ const ChangePasswordCard = () => {
                 <Label htmlFor="newPassword">
                   New password{" "}
                   <span className="text-xs text-muted-foreground">
-                    (minimum 8 characters)
+                    (minimum {MIN_PASSWORD_LENGTH} characters)
                   </span>
                 </Label>
                 <Input
@@ -201,7 +204,7 @@ const ChangePasswordCard = () => {
                   }}
                   autoComplete="new-password"
                   disabled={isSaving}
-                  minLength={8}
+                  minLength={MIN_PASSWORD_LENGTH}
                   required
                 />
                 {newPassword && (
@@ -224,7 +227,7 @@ const ChangePasswordCard = () => {
                   }}
                   autoComplete="new-password"
                   disabled={isSaving}
-                  minLength={8}
+                  minLength={MIN_PASSWORD_LENGTH}
                   required
                 />
                 {confirmPassword && newPassword === confirmPassword && (

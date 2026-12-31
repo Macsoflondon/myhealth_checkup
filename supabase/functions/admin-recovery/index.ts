@@ -10,6 +10,7 @@
 // a token, a password or an email address), which SOC watch reads. A request
 // past the ten is refused before anything is looked up, and the first such
 // refusal in the hour leaves a row.
+import { withAdminCors } from "../_shared/admin-cors.ts";
 import { logProtectedCall } from "../_shared/audit.ts";
 import { clientIp as trustedClientIp } from "../_shared/client-ip.ts";
 import { isActiveAdmin, readAalClaim } from "../_shared/admin-access.ts";
@@ -25,13 +26,6 @@ import { hmacHex, ipRateKey, rateLimitHit } from "../_shared/rate-limit.ts";
 import { invalidJsonResponse, readJsonBody } from "../_shared/request-body.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
-
 const TOKEN_TTL_MINUTES = 15;
 const MIN_PASSWORD_LENGTH = 12;
 /** Also what alert_deliveries keeps: it names no address and no token. */
@@ -46,7 +40,7 @@ type Admin = ReturnType<typeof serviceClient>;
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json" },
   });
 
 /** SHA-256 hex digest — recovery tokens are only ever stored hashed. */
@@ -516,58 +510,59 @@ const handleRedeem = async (
   );
 };
 
-Deno.serve(async (req) => {
-  if (req.method === "OPTIONS")
-    return new Response("ok", { headers: corsHeaders });
-  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+Deno.serve(
+  withAdminCors(async (req) => {
+    if (req.method !== "POST")
+      return json({ error: "Method not allowed" }, 405);
 
-  // Read before any client, limit or log write: a body that is not JSON, or
-  // names no action of ours, is not an attempt and leaves nothing behind.
-  const parsed = await readJsonBody(req);
-  if (!parsed.ok) return invalidJsonResponse(corsHeaders);
-  const body =
-    parsed.value !== null && typeof parsed.value === "object"
-      ? (parsed.value as Record<string, unknown>)
-      : {};
-  const action = body.action;
-  if (action !== "issue" && action !== "redeem")
-    return json(
-      { error: 'Unknown action. Expected "issue" or "redeem".' },
-      400,
-    );
+    // Read before any client, limit or log write: a body that is not JSON, or
+    // names no action of ours, is not an attempt and leaves nothing behind.
+    const parsed = await readJsonBody(req);
+    if (!parsed.ok) return invalidJsonResponse({});
+    const body =
+      parsed.value !== null && typeof parsed.value === "object"
+        ? (parsed.value as Record<string, unknown>)
+        : {};
+    const action = body.action;
+    if (action !== "issue" && action !== "redeem")
+      return json(
+        { error: 'Unknown action. Expected "issue" or "redeem".' },
+        400,
+      );
 
-  try {
-    const admin = serviceClient();
-    // Ten attempts an hour from one address at each action, counted before
-    // anything is looked up. This also bounds what one address can write to
-    // the log.
-    const address = await addressKey(req);
-    if (
-      !(await withinLimit(
-        admin,
-        `admin-recovery-${action}`,
-        address,
-        ATTEMPTS_PER_HOUR,
-      ))
-    )
-      return await refuseAddress(req, admin, action, address);
     try {
-      return action === "issue"
-        ? await handleIssue(req, admin, body)
-        : await handleRedeem(req, admin, body);
+      const admin = serviceClient();
+      // Ten attempts an hour from one address at each action, counted before
+      // anything is looked up. This also bounds what one address can write to
+      // the log.
+      const address = await addressKey(req);
+      if (
+        !(await withinLimit(
+          admin,
+          `admin-recovery-${action}`,
+          address,
+          ATTEMPTS_PER_HOUR,
+        ))
+      )
+        return await refuseAddress(req, admin, action, address);
+      try {
+        return action === "issue"
+          ? await handleIssue(req, admin, body)
+          : await handleRedeem(req, admin, body);
+      } catch (err) {
+        console.error("admin-recovery error:", err);
+        return await finish(
+          req,
+          admin,
+          action,
+          500,
+          { error: "Internal error" },
+          "internal_error",
+        );
+      }
     } catch (err) {
       console.error("admin-recovery error:", err);
-      return await finish(
-        req,
-        admin,
-        action,
-        500,
-        { error: "Internal error" },
-        "internal_error",
-      );
+      return json({ error: "Internal error" }, 500);
     }
-  } catch (err) {
-    console.error("admin-recovery error:", err);
-    return json({ error: "Internal error" }, 500);
-  }
-});
+  }),
+);

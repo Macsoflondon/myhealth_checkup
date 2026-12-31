@@ -54,6 +54,39 @@ export interface Cluster {
   jobFailure?: boolean;
 }
 
+/**
+ * How bad one failed function call is. A handler that threw is logged with
+ * no HTTP status at all, and that is the worst failure there is: until
+ * 31/12/2026 it was rated "info", opened at the lowest severity and sent no
+ * email.
+ */
+export function edgeFailureSeverity(row: {
+  status?: string | null;
+  http_status?: number | null;
+}): Severity {
+  const http = row.http_status;
+  if (typeof http === "number")
+    return http >= 500 ? "high" : http >= 400 ? "medium" : "info";
+  return row.status === "error" ? "high" : "info";
+}
+
+/**
+ * Who a refused call came from, as an incident names it: the account, else
+ * the network by the first twelve characters of its keyed hash.
+ * public.soc_signal_counts() names it the same way: keep the two in step.
+ */
+export function refusedCaller(row: {
+  caller_id?: string | null;
+  ip_address?: string | null;
+}): string {
+  if (row.caller_id) return row.caller_id;
+  const network = row.ip_address;
+  if (!network) return "unknown";
+  return /^[0-9a-f]{64}$/.test(network)
+    ? `network:${network.slice(0, 12)}`
+    : network;
+}
+
 export function hourBucket(iso: string): string {
   const d = new Date(iso);
   return `${d.getUTCFullYear()}-${d.getUTCMonth() + 1}-${d.getUTCDate()}T${d.getUTCHours()}`;
@@ -98,6 +131,91 @@ export function clusterSignals(signals: RawSignal[]): Cluster[] {
     }
   }
   return Array.from(clusters.values());
+}
+
+// A surge is the last hour against the seven days before it. Both figures
+// are counted in the database (public.soc_signal_counts), never from the
+// rows this job happened to read: a read stops at 1,000 rows, and past that
+// the week looked quieter than it was, so an ordinary hour read as a surge.
+
+/** One row of public.soc_signal_counts. */
+export interface SignalCount {
+  source: string;
+  entity: string;
+  signals: number;
+}
+
+/** Fewer signals than this in an hour is never a surge. */
+export const ANOMALY_MIN_SIGNALS = 5;
+/** The hour must hold this many times the week's hourly average. */
+export const ANOMALY_RATIO = 4;
+const WEEK_HOURS = 7 * 24;
+
+/**
+ * Sources anyone can write to, whose signals are rated low. How many arrive
+ * is the sender's choice, so no number of them makes a surge that emails or
+ * that only a person can close.
+ */
+const LOW_SIGNAL_SOURCES: ReadonlySet<string> = new Set(["csp"]);
+
+const surgeSeverity = (source: string, count: number): Severity =>
+  LOW_SIGNAL_SOURCES.has(source) ? "medium" : count >= 20 ? "critical" : "high";
+
+/**
+ * The surges in the last hour. `recent` holds the signals of that hour that
+ * were read as rows: they give the samples, the last time and whether every
+ * one was a failed scheduled job. When a source's rows were cut off the
+ * count still stands.
+ */
+export function findAnomalies(input: {
+  hour: readonly SignalCount[];
+  week: readonly SignalCount[];
+  recent: readonly RawSignal[];
+  nowIso: string;
+  hourAgoIso: string;
+}): Cluster[] {
+  const keyOf = (source: string, entity: string) => `${source}::${entity}`;
+  const weekCounts = new Map(
+    input.week.map((row) => [keyOf(row.source, row.entity), row.signals]),
+  );
+  const anomalies: Cluster[] = [];
+  for (const row of input.hour) {
+    const count = Number(row.signals);
+    if (!Number.isFinite(count) || count < ANOMALY_MIN_SIGNALS) continue;
+    const key = keyOf(row.source, row.entity);
+    const expected = Math.max((weekCounts.get(key) ?? 0) / WEEK_HOURS, 0.5);
+    const ratio = count / expected;
+    if (ratio < ANOMALY_RATIO) continue;
+
+    const behind = input.recent.filter(
+      (signal) => signal.source === row.source && signal.entity === row.entity,
+    );
+    const last = behind.reduce(
+      (latest, signal) =>
+        Date.parse(signal.occurredAt) > Date.parse(latest)
+          ? signal.occurredAt
+          : latest,
+      behind[0]?.occurredAt ?? input.nowIso,
+    );
+    anomalies.push({
+      cluster_key: `anomaly::${key}::${hourBucket(input.nowIso)}`,
+      source: row.source,
+      entity: row.entity,
+      severity: surgeSeverity(row.source, count),
+      title: `Anomaly · ${count} ${row.source} signals for ${row.entity}`,
+      summary: `${count} signals in last hour vs baseline of ${expected.toFixed(2)}/h (ratio ${ratio.toFixed(1)}x)`,
+      kind: "anomaly",
+      first_seen_at: input.hourAgoIso,
+      last_seen_at: last,
+      signals: behind
+        .map((signal) => ({ id: signal.id, at: signal.occurredAt }))
+        .slice(0, MAX_SAMPLE_IDS),
+      jobFailure:
+        behind.length > 0 &&
+        behind.every((signal) => signal.jobFailure === true),
+    });
+  }
+  return anomalies;
 }
 
 export interface OpenIncident {
@@ -308,6 +426,13 @@ export function automaticCloseNote(
 // One email per critical or high incident: when it opens, or when an open one
 // becomes critical or high. Never for a signal that only joins one, and never
 // for a failed scheduled job, which the health check emails.
+
+/**
+ * Incident emails in an hour, all incidents together. Past it an incident
+ * still opens, and its history says that no email went.
+ */
+export const INCIDENT_EMAILS_PER_HOUR = 10;
+export const EMAIL_HELD_NOTE = `No email was sent: ${INCIDENT_EMAILS_PER_HOUR} incident emails already went this hour, or the count could not be read.`;
 
 export const SOC_WATCH_URL = "https://myhealthcheckup.co.uk/control/soc-watch";
 export const INCIDENT_ALERT_TYPE = "soc_incident_opened";

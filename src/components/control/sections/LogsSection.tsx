@@ -9,6 +9,7 @@ import { DataTable } from "@/components/os/ui";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { formatDateTimeYear, formatInt } from "@/lib/os/format";
+import { networkLabel } from "@/lib/socWatchUtils";
 import { ReadState } from "../read-state";
 import { SectionShell } from "../SectionShell";
 
@@ -109,7 +110,7 @@ export default function LogsSection() {
                       { key: "action", label: "Action" },
                       { key: "target", label: "Target" },
                       { key: "actor", label: "Actor" },
-                      { key: "ip", label: "IP" },
+                      { key: "ip", label: "Address or network" },
                     ]}
                     rows={listed.map((row) => ({
                       key: `${row.source}:${row.id}`,
@@ -151,7 +152,7 @@ export default function LogsSection() {
                         ),
                         ip: (
                           <code className="text-xs">
-                            {row.ip_address ?? "–"}
+                            {networkLabel(row.ip_address)}
                           </code>
                         ),
                       },

@@ -11,6 +11,7 @@ import {
   compareSeverityThenTime,
   humaniseToken,
   maskSensitiveIdentifier,
+  networkLabel,
   normaliseSocSeverity,
   severityFromHttpStatus,
   type SocSeverity,
@@ -233,7 +234,11 @@ function protectedCallSignal(
     title: `Protected call ${row.status}`,
     description: join([
       row.caller_id ? `caller ${maskSensitiveIdentifier(row.caller_id)}` : null,
-      row.ip_address ? `IP ${maskSensitiveIdentifier(row.ip_address)}` : null,
+      row.ip_address
+        ? /^[0-9a-f]{64}$/.test(row.ip_address)
+          ? networkLabel(row.ip_address)
+          : `IP ${maskSensitiveIdentifier(row.ip_address)}`
+        : null,
     ]),
     occurredAt: row.created_at,
     status: "open",

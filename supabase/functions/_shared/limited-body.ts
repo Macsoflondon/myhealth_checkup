@@ -1,5 +1,5 @@
-// Reads a response body up to a limit, so one oversized or endless answer
-// cannot use up a function's memory. Imports nothing, so Deno and Vitest both
+// Reads a request or response body up to a limit, so one oversized or endless
+// body cannot use up a function's memory. Imports nothing, so Deno and Vitest both
 // load it.
 
 /** A provider page, feed or sitemap. The largest read today is under 1 MB. */
@@ -11,7 +11,7 @@ export const PAGE_MAX_BYTES = 20_000_000;
  * or a false one, is dropped as soon as it passes the limit.
  */
 export async function limitedBytes(
-  response: Response,
+  response: Pick<Response, "headers" | "body">,
   maxBytes: number,
 ): Promise<Uint8Array<ArrayBuffer> | null> {
   if (Number(response.headers.get("content-length") ?? 0) > maxBytes) {

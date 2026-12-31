@@ -6,6 +6,7 @@
 // with two-step sign-in from Crux Control. It takes about five seconds. It
 // answers 500 when a result could not be stored: a check nobody can read back
 // has not been done. Optional ?provider=<provider_id> checks one provider.
+import { withAdminCors } from "../_shared/admin-cors.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { verifyAdminCaller } from "../_shared/admin-access.ts";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
@@ -13,12 +14,6 @@ import {
   authAdminProbe,
   isServiceRoleCaller,
 } from "../_shared/service-role-auth.ts";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-};
 
 const PLACEHOLDER_PATTERNS = [
   /gb\.png/i,
@@ -140,101 +135,100 @@ async function checkOne(row: Row): Promise<Result> {
 }
 
 const json = (body: unknown, status = 200): Response =>
-  Response.json(body, { status, headers: corsHeaders });
+  Response.json(body, { status });
 
 Deno.serve(
-  withInvocationLog("verify-provider-images", async (req) => {
-    if (req.method === "OPTIONS")
-      return new Response("ok", { headers: corsHeaders });
-
-    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const authHeader = req.headers.get("Authorization") ?? "";
-    if (
-      !(await isServiceRoleCaller(
-        authHeader,
-        serviceKey,
-        authAdminProbe(supabaseUrl),
-      ))
-    ) {
-      const refusal = await verifyAdminCaller(authHeader);
-      if (refusal) return json({ error: refusal.error }, refusal.status);
-    }
-    const providerFilter = new URL(req.url).searchParams.get("provider");
-    if (providerFilter !== null && !/^[a-z0-9-]{1,60}$/.test(providerFilter))
-      return json({ error: "provider is not a provider id" }, 400);
-
-    const db = createClient(supabaseUrl, serviceKey, {
-      auth: { persistSession: false },
-    });
-    const rows: Row[] = [];
-    for (let from = 0; ; from += PAGE_SIZE) {
-      let query = db
-        .from("provider_tests")
-        .select(
-          "id, provider_id, category, provider_test_id, test_name, image_url",
-        )
-        .eq("is_active", true)
-        .order("id")
-        .range(from, from + PAGE_SIZE - 1);
-      if (providerFilter) query = query.eq("provider_id", providerFilter);
-      const { data, error } = await query;
-      if (error) {
-        console.error("image check: tests could not be read", error.code);
-        return json({ error: "The list of tests could not be read." }, 500);
+  withAdminCors(
+    withInvocationLog("verify-provider-images", async (req) => {
+      const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+      const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+      const authHeader = req.headers.get("Authorization") ?? "";
+      if (
+        !(await isServiceRoleCaller(
+          authHeader,
+          serviceKey,
+          authAdminProbe(supabaseUrl),
+        ))
+      ) {
+        const refusal = await verifyAdminCaller(authHeader);
+        if (refusal) return json({ error: refusal.error }, refusal.status);
       }
-      rows.push(...((data ?? []) as Row[]));
-      if (!data || data.length < PAGE_SIZE) break;
-    }
-    if (rows.length === 0)
-      return json({ error: "No listed test was found." }, 500);
+      const providerFilter = new URL(req.url).searchParams.get("provider");
+      if (providerFilter !== null && !/^[a-z0-9-]{1,60}$/.test(providerFilter))
+        return json({ error: "provider is not a provider id" }, 400);
 
-    const runId = crypto.randomUUID();
-    const counts: Record<Result["status"], number> = {
-      ok: 0,
-      missing: 0,
-      placeholder: 0,
-      unreachable: 0,
-      wrong_type: 0,
-      wrong_host: 0,
-    };
-    const records: Array<Record<string, unknown>> = [];
-    let next = 0;
-    const worker = async (): Promise<void> => {
-      for (let row = rows[next++]; row; row = rows[next++]) {
-        const result = await checkOne(row);
-        counts[result.status]++;
-        records.push({
-          run_id: runId,
-          provider_id: row.provider_id,
-          category: row.category,
-          provider_test_id: row.provider_test_id,
-          test_name: row.test_name,
-          image_url: row.image_url,
-          status: result.status,
-          http_status: result.http_status ?? null,
-          content_type: result.content_type ?? null,
-          issue: result.issue ?? null,
-        });
+      const db = createClient(supabaseUrl, serviceKey, {
+        auth: { persistSession: false },
+      });
+      const rows: Row[] = [];
+      for (let from = 0; ; from += PAGE_SIZE) {
+        let query = db
+          .from("provider_tests")
+          .select(
+            "id, provider_id, category, provider_test_id, test_name, image_url",
+          )
+          .eq("is_active", true)
+          .order("id")
+          .range(from, from + PAGE_SIZE - 1);
+        if (providerFilter) query = query.eq("provider_id", providerFilter);
+        const { data, error } = await query;
+        if (error) {
+          console.error("image check: tests could not be read", error.code);
+          return json({ error: "The list of tests could not be read." }, 500);
+        }
+        rows.push(...((data ?? []) as Row[]));
+        if (!data || data.length < PAGE_SIZE) break;
       }
-    };
-    await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+      if (rows.length === 0)
+        return json({ error: "No listed test was found." }, 500);
 
-    for (let at = 0; at < records.length; at += 500) {
-      const { error } = await db
-        .from("provider_image_audit")
-        .insert(records.slice(at, at + 500));
-      if (error) {
-        console.error("image check: results could not be stored", error.code);
-        return json(
-          {
-            error:
-              "The images were checked, but the results could not be stored.",
-          },
-          500,
-        );
+      const runId = crypto.randomUUID();
+      const counts: Record<Result["status"], number> = {
+        ok: 0,
+        missing: 0,
+        placeholder: 0,
+        unreachable: 0,
+        wrong_type: 0,
+        wrong_host: 0,
+      };
+      const records: Array<Record<string, unknown>> = [];
+      let next = 0;
+      const worker = async (): Promise<void> => {
+        for (let row = rows[next++]; row; row = rows[next++]) {
+          const result = await checkOne(row);
+          counts[result.status]++;
+          records.push({
+            run_id: runId,
+            provider_id: row.provider_id,
+            category: row.category,
+            provider_test_id: row.provider_test_id,
+            test_name: row.test_name,
+            image_url: row.image_url,
+            status: result.status,
+            http_status: result.http_status ?? null,
+            content_type: result.content_type ?? null,
+            issue: result.issue ?? null,
+          });
+        }
+      };
+      await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+
+      for (let at = 0; at < records.length; at += 500) {
+        const { error } = await db
+          .from("provider_image_audit")
+          .insert(records.slice(at, at + 500));
+        if (error) {
+          console.error("image check: results could not be stored", error.code);
+          return json(
+            {
+              error:
+                "The images were checked, but the results could not be stored.",
+            },
+            500,
+          );
+        }
       }
-    }
-    return json({ ok: true, run_id: runId, checked: records.length, counts });
-  }),
+      return json({ ok: true, run_id: runId, checked: records.length, counts });
+    }),
+  ),
 );

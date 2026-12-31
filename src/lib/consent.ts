@@ -13,6 +13,9 @@
  * every optional category reports false — deny by default.
  */
 
+import { isTrackingFreePath } from "@/lib/security-headers";
+import { hasStoredSession, isSessionKey } from "@/lib/stored-session";
+
 export type ConsentCategory =
   "necessary" | "analytics" | "marketing" | "functional";
 
@@ -68,7 +71,45 @@ export const COOKIEBOT_SCRIPT_ID = "Cookiebot";
 const COOKIEBOT_SRC = "https://consent.cookiebot.com/uc.js";
 
 /**
- * Load the Cookiebot banner script. Call once, after React has hydrated.
+ * Whether a third-party script may be added to this page. Never on an admin
+ * or account page, and never on any page while a session is in this browser's
+ * storage: the script could read the session's tokens and act as that person.
+ * Every loader of a third-party script asks this at the moment it adds one
+ * (guard: src/lib/ci/__tests__/third-party-scripts.test.ts).
+ */
+export function mayLoadThirdPartyScript(pathname: string): boolean {
+  return (
+    !isTrackingFreePath(pathname) &&
+    !hasStoredSession() &&
+    // A sign-in or reset link that lands here carries the tokens in the
+    // address until the client has stored them.
+    !/[#&]access_token=/.test(window.location.hash)
+  );
+}
+
+/**
+ * Loads this tab afresh when someone signs in from another tab while the
+ * consent script is running here. The new document loads without it. Returns
+ * a cleanup function for the calling effect.
+ */
+export function leaveThirdPartyScriptsOnSignIn(
+  reload: () => void = () => window.location.reload(),
+): () => void {
+  if (typeof window === "undefined") return () => undefined;
+  const onStorage = (event: StorageEvent) => {
+    if (
+      isSessionKey(event.key) &&
+      event.newValue &&
+      document.getElementById(COOKIEBOT_SCRIPT_ID)
+    )
+      reload();
+  };
+  window.addEventListener("storage", onStorage);
+  return () => window.removeEventListener("storage", onStorage);
+}
+
+/*
+ * How the Cookiebot banner script is loaded, after React has hydrated.
  *
  * It must not run from the server-rendered <head>:
  *  - uc.js inserts its dialog as the first child of <body>. If that happens
@@ -108,6 +149,8 @@ export function loadCookiebotWhenIdle(): () => void {
 
 function loadCookiebot(): void {
   if (typeof document === "undefined") return;
+  // Asked here, not when the load was scheduled: a sign-in can come between.
+  if (!mayLoadThirdPartyScript(window.location.pathname)) return;
   if (document.getElementById(COOKIEBOT_SCRIPT_ID)) return;
   const script = document.createElement("script");
   script.id = COOKIEBOT_SCRIPT_ID;

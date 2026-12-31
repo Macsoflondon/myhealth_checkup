@@ -22,17 +22,12 @@ import {
   type PromotionStore,
 } from "./run.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-};
 const PAGE = 1000;
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json" },
   });
 
 interface StoredMaster extends Omit<MasterRow, "biomarker_count"> {
@@ -151,9 +146,6 @@ function databaseStore(db: SupabaseClient): PromotionStore & PromotionRunRow {
 
 Deno.serve(
   withInvocationLog("promote-provider-tests", async (req) => {
-    if (req.method === "OPTIONS")
-      return new Response("ok", { headers: corsHeaders });
-
     const url = Deno.env.get("SUPABASE_URL")!;
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     // The site server's key string can differ from this function's own, so the
@@ -187,7 +179,7 @@ Deno.serve(
       return internalErrorResponse(
         "promote-provider-tests",
         error,
-        corsHeaders,
+        {},
         { body: { success: false } },
       );
     }

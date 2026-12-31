@@ -9,7 +9,6 @@
 // Until 29/12/2026 one press sent every unmapped test to the AI and wrote each
 // match it scored 75 or more, with nobody asked and no link to the listing.
 import {
-  adminCorsHeaders,
   adminJson,
   runAdminRpc,
   type AdminRpcDeps,
@@ -159,8 +158,6 @@ async function save(
 
 export function createHandler(deps: MapperDeps) {
   return async (req: Request): Promise<Response> => {
-    if (req.method === "OPTIONS")
-      return new Response(null, { headers: adminCorsHeaders });
     if (req.method !== "POST") return adminJson({ error: "Use POST." }, 405);
     const refusal = await deps.verify(req.headers.get("Authorization") ?? "");
     if (refusal) return adminJson({ error: refusal.error }, refusal.status);
@@ -182,7 +179,7 @@ export function createHandler(deps: MapperDeps) {
         400,
       );
     } catch (error) {
-      return internalErrorResponse(MAPPER, error, adminCorsHeaders);
+      return internalErrorResponse(MAPPER, error, {});
     }
   };
 }

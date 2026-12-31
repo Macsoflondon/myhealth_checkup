@@ -5,7 +5,7 @@
 //   has_role() under the caller's own token, whose account is active.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";
 import { isActiveAccount } from "../../_shared/account-status.ts";
-import { logProtectedCall } from "../../_shared/audit.ts";
+import { logProtectedCall, logRefusedCall } from "../../_shared/audit.ts";
 import { getErrorMessage } from "../../_shared/errors.ts";
 import {
   authAdminProbe,
@@ -26,17 +26,19 @@ export type Caller = { kind: "service" } | { kind: "admin"; userId: string };
 export type AuthResult =
   { ok: true; caller: Caller } | { ok: false; response: Response };
 
-// Audit rows record the outcome and, for admins, the account id. The request
-// is not passed on, so no IP address or user agent is stored.
+// Audit rows record the outcome and, for admins, the account id. A refusal
+// also names the network by its keyed hash, never by its address, and is
+// logged once an hour for each network.
 async function deny(
+  req: Request,
   status: 401 | 403 | 500 | 503,
   error: string,
   reason: string,
   callerId: string | null = null,
 ): Promise<AuthResult> {
-  await logProtectedCall({
+  await logRefusedCall({
     functionName: FUNCTION_NAME,
-    status: "denied",
+    req,
     callerId,
     details: { reason },
   });
@@ -59,13 +61,14 @@ export async function authenticate(req: Request): Promise<AuthResult> {
 
   const token = authHeader.replace(/^Bearer\s+/i, "").trim();
   if (!/^Bearer\s/i.test(authHeader) || token === "") {
-    return deny(401, "Sign in as an admin to use the AI OS.", "no_token");
+    return deny(req, 401, "Sign in as an admin to use the AI OS.", "no_token");
   }
 
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
   if (url === "" || anonKey === "") {
     console.error(`[${FUNCTION_NAME}] SUPABASE_URL or SUPABASE_ANON_KEY unset`);
     return deny(
+      req,
       500,
       "The function is missing its Supabase settings.",
       "config",
@@ -82,6 +85,7 @@ export async function authenticate(req: Request): Promise<AuthResult> {
   const user = userData?.user ?? null;
   if (userError || !user) {
     return deny(
+      req,
       401,
       "Your session has expired. Sign in again.",
       "invalid_token",
@@ -99,6 +103,7 @@ export async function authenticate(req: Request): Promise<AuthResult> {
       `[${FUNCTION_NAME}] has_role failed: ${getErrorMessage(roleError)}`,
     );
     return deny(
+      req,
       403,
       "Could not confirm admin access.",
       "role_check_failed",
@@ -107,6 +112,7 @@ export async function authenticate(req: Request): Promise<AuthResult> {
   }
   if (isAdmin !== true) {
     return deny(
+      req,
       403,
       "Admin access with multi-factor sign-in is required.",
       "not_admin_or_no_mfa",
@@ -126,6 +132,7 @@ export async function authenticate(req: Request): Promise<AuthResult> {
     );
   } catch {
     return deny(
+      req,
       503,
       "Could not confirm admin access. Try again.",
       "account_status_unread",
@@ -134,6 +141,7 @@ export async function authenticate(req: Request): Promise<AuthResult> {
   }
   if (!active) {
     return deny(
+      req,
       403,
       "Admin access with multi-factor sign-in is required.",
       "account_not_active",

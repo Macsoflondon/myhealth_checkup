@@ -30,6 +30,7 @@ vi.mock("@/lib/router-compat", async () => ({
   },
 }));
 
+import { socIncidentsApi } from "@/api/supabase/socIncidents.api";
 import { fetchSocSignals } from "@/api/supabase/socWatch.api";
 import { SocWatchDashboard } from "../soc-watch-dashboard";
 
@@ -88,10 +89,19 @@ const incident = {
   assignee_id: null,
 };
 
+/** What the database counts: far more than the one row a test lists. */
+const counts = [
+  { source: "csp", severity: "low", incidents: 240 },
+  { source: "edge-function", severity: "high", incidents: 7 },
+];
+
 beforeEach(() => {
   db.start = "";
   for (const fn of [db.rpc, db.from, db.invoke]) fn.mockReset();
-  db.rpc.mockResolvedValue({ data: summary, error: null });
+  db.rpc.mockImplementation(async (name: string) => ({
+    data: name === "admin_soc_incident_counts" ? counts : summary,
+    error: null,
+  }));
 });
 
 describe("the rows behind SOC watch", () => {
@@ -283,5 +293,106 @@ describe("Incidents", () => {
         action: "acknowledge_scraper_alerts_for_entity",
       }),
     );
+  });
+
+  it("draws the heat map from the database's count, not from the listed rows", async () => {
+    db.start = "tab=incidents";
+    list({ count: 247 });
+    renderControl(<SocWatchDashboard />);
+    expect(await screen.findByTitle("240 low csp incidents")).toHaveTextContent(
+      "240",
+    );
+    expect(screen.getByTitle("7 high edge-function incidents")).toBeTruthy();
+    expect(db.rpc).toHaveBeenCalledWith("admin_soc_incident_counts");
+  });
+
+  it("says so when the count cannot be read, and still lists the incidents", async () => {
+    db.start = "tab=incidents";
+    list();
+    db.rpc.mockResolvedValue({ data: null, error: { message: "timeout" } });
+    renderControl(<SocWatchDashboard />);
+    expect(
+      await screen.findByText(/incident counts could not be loaded/),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText("mhc-page-scrape keeps failing"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("No incident is active.")).toBeNull();
+  });
+
+  it("opens a row from the keyboard", async () => {
+    db.start = "tab=incidents";
+    list();
+    renderControl(<SocWatchDashboard />);
+    const toggle = await screen.findByRole("button", {
+      name: "Details of mhc-page-scrape keeps failing",
+    });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    toggle.focus();
+    expect(toggle).toHaveFocus();
+    // A press reaches the row too: it must not open and close at once.
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    const details = document.getElementById(
+      toggle.getAttribute("aria-controls") ?? "",
+    );
+    expect(details).toHaveTextContent("Timeline");
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("Timeline")).toBeNull();
+  });
+
+  it("asks before it assigns", async () => {
+    db.start = "tab=incidents";
+    const q = list();
+    renderControl(<SocWatchDashboard />);
+    const updates = () =>
+      q.callsOn("soc_incidents").filter(([method]) => method === "update");
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Assign to me" }),
+    );
+    expect(updates()).toHaveLength(0);
+    fireEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "Assign to me",
+      }),
+    );
+    await vi.waitFor(() =>
+      expect(updates()).toEqual([["update", [{ assignee_id: "me" }]]]),
+    );
+  });
+
+  it("refuses to reopen without a reason, on the page and in the call", async () => {
+    db.start = "tab=incidents";
+    const q = list({ data: [{ ...incident, status: "resolved" }] });
+    renderControl(<SocWatchDashboard />);
+    fireEvent.click(await screen.findByRole("button", { name: "Reopen" }));
+    const dialog = within(screen.getByRole("dialog"));
+    const reason = dialog.getByLabelText(/Why does it need another look/);
+    const press = dialog.getByRole("button", { name: "Reopen" });
+    expect(press).toBeDisabled();
+    fireEvent.change(reason, { target: { value: "   " } });
+    expect(press).toBeDisabled();
+    fireEvent.change(reason, { target: { value: "It is back" } });
+    expect(press).toBeEnabled();
+
+    const refused = await socIncidentsApi.reopen("i1", "  ");
+    expect(refused.error?.message).toMatch(/Say why it is reopened/);
+    expect(
+      q.callsOn("soc_incidents").filter(([method]) => method === "update"),
+    ).toHaveLength(0);
+  });
+
+  it("labels the note and resolution fields", async () => {
+    db.start = "tab=incidents";
+    list();
+    renderControl(<SocWatchDashboard />);
+    fireEvent.click(await screen.findByRole("button", { name: "Resolve" }));
+    expect(screen.getByLabelText(/What was the cause/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add a note" }));
+    expect(
+      screen.getByLabelText(/Every admin can read it/),
+    ).toBeInTheDocument();
   });
 });

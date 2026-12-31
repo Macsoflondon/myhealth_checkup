@@ -92,7 +92,6 @@ it("no site or Edge function reads X-Forwarded-For outside the approved helpers 
  */
 const keepsTheAddressAsARecord = new Map([
   ["supabase/functions/_shared/client-ip.ts", "the helper itself"],
-  ["supabase/functions/_shared/audit.ts", "protected_call_log.ip_address"],
   [
     "supabase/functions/admin-recovery/index.ts",
     "admin_recovery_tokens.redeemed_ip",
@@ -101,7 +100,6 @@ const keepsTheAddressAsARecord = new Map([
     "supabase/functions/newsletter-subscribe/index.ts",
     "newsletter_subscribers.consent_ip",
   ],
-  ["supabase/functions/csp-report/index.ts", "csp_reports.ip_address"],
 ]);
 
 const readsWholeAddress = (source: string): boolean =>

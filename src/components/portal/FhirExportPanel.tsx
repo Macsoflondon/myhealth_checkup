@@ -189,7 +189,7 @@ export function FhirExportPanel() {
         }
         if (s.status !== 202) {
           const body = await s.json().catch(() => ({}));
-          throw new Error(body?.error || `status ${s.status}`);
+          throw new Error(body?.message || body?.error || `status ${s.status}`);
         }
       }
       throw new Error("Timed out waiting for export");

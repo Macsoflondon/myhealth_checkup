@@ -48,7 +48,7 @@ for (const caller of callers) {
         const url = new URL(
           input instanceof Request ? input.url : String(input),
         );
-        const counter = url.pathname.endsWith("/rpc/rate_limit_hit");
+        const counter = /\/rpc\/rate_limit_(hit|add)$/.test(url.pathname);
         assertEquals(
           init?.method === "POST" && !counter,
           false,

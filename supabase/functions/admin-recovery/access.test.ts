@@ -13,6 +13,8 @@ const handler = await captureHandler(() => import("./index.ts"));
 const OTHER_ID = "22222222-2222-4222-8222-222222222222";
 const target = { id: OTHER_ID, email: "other@example.com" };
 const ADDRESS = "203.0.113.7";
+/** What the log keeps in place of the address. */
+const NETWORK = await hmacHex(SERVICE_KEY, ADDRESS);
 /** Two-step device ids, as the auth service names them. */
 const DEVICE = {
   a: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
@@ -277,7 +279,7 @@ Deno.test(
       const row = result.logged[0]!;
       assertEquals(
         [row.status, row.caller_id, row.ip_address, row.details["action"]],
-        ["denied", callerId, ADDRESS, (body as { action: string }).action],
+        ["denied", callerId, NETWORK, (body as { action: string }).action],
         reason,
       );
       assertEquals(row.details["reason"], reason);
