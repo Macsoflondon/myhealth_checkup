@@ -14,7 +14,33 @@ import { decodeProviderText, stripTags } from "./html.ts";
 /** The longest description stored. */
 export const DESCRIPTION_LIMIT = 4000;
 
-const cut = (text: string): string => text.slice(0, DESCRIPTION_LIMIT);
+/** ".", "!" or "?", with any closing quote or bracket, before white space or the end. */
+const SENTENCE_END = /[.!?]["'”’)\]]*(?=\s|$)/g;
+/** A full stop after one of these ends no sentence: "e.g.", "Dr.", an initial. */
+const ABBREVIATION =
+  /(?:\b(?:e\.g|i\.e|vs|Dr|Mr|Mrs|Ms|Prof|approx|incl|No|no)|\b[A-Z])\.$/;
+
+/**
+ * The text itself when it fits, else its sentences up to the last one that
+ * ends within `limit`: a provider's text is never cut mid sentence. A text
+ * with no sentence end within the limit is cut after its last whole word.
+ * Until 31/12/2026 every long description stopped at character 4,000, mid
+ * word, on all 67 Goodbody Clinic tests.
+ */
+export function wholeSentences(text: string, limit: number): string {
+  if (text.length <= limit) return text;
+  let end = 0;
+  for (const match of text.matchAll(SENTENCE_END)) {
+    const after = match.index + match[0].length;
+    if (after > limit) break;
+    if (!ABBREVIATION.test(text.slice(0, match.index + 1))) end = after;
+  }
+  if (end > 0) return text.slice(0, end);
+  const words = text.slice(0, limit + 1).search(/\s\S*$/);
+  return text.slice(0, words > 0 ? words : limit).trimEnd();
+}
+
+const cut = (text: string): string => wholeSentences(text, DESCRIPTION_LIMIT);
 
 /**
  * A description from text that holds no markup: a meta tag's content, a JSON
