@@ -5131,6 +5131,7 @@ export type Database = {
       }
       provider_blog_posts: {
         Row: {
+          article_read_at: string | null
           category: string
           created_at: string
           excerpt: string
@@ -5148,6 +5149,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          article_read_at?: string | null
           category?: string
           created_at?: string
           excerpt?: string
@@ -5164,6 +5166,7 @@ export type Database = {
           url: string
         }
         Update: {
+          article_read_at?: string | null
           category?: string
           created_at?: string
           excerpt?: string

@@ -167,6 +167,11 @@ Deno.test("reads Lola Health's articles from its sitemap", async () => {
     ["Held", "https://cdn.shopify.com/s/held.jpg"],
   );
   assertEquals(String(kept?.["last_seen_at"]) > "2026-12-07T04:00:00Z", true);
+  // Each of the three was read, so each says when.
+  assertEquals(
+    posts.map((post) => post["article_read_at"] === post["last_seen_at"]),
+    [true, true, true],
+  );
 
   // Each page asked for once, one at a time, 1.5 seconds apart.
   const lola = asked.filter(({ url }) => url.startsWith(LOLA));
@@ -281,6 +286,11 @@ Deno.test(
       );
       // Nothing is deleted.
       assertEquals(posts.length, 44);
+      // Listed is not read: no page answered, and the health check says so.
+      assertEquals(
+        posts.filter((post) => post["article_read_at"]),
+        [],
+      );
     } finally {
       globalThis.setTimeout = originalTimeout;
     }
