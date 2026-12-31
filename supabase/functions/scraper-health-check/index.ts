@@ -1,5 +1,6 @@
 import { withAdminCors } from "../_shared/admin-cors.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";
+import { allRows } from "../_shared/all-rows.ts";
 import { getErrorMessage } from "../_shared/errors.ts";
 import {
   noProductsAlert,
@@ -66,18 +67,21 @@ Deno.serve(
         const providers = oneJobPerProvider(jobs ?? []);
 
         // Providers whose price sync saw at least one product in the last 24 hours.
-        const { data: productiveRuns, error: runsErr } = await supabase
-          .from("scrape_runs")
-          .select("provider_id")
-          .gt("tests_seen", 0)
-          .gte(
-            "started_at",
-            new Date(Date.now() - NO_PRODUCTS_WINDOW_MS).toISOString(),
-          )
-          .limit(5000);
-        if (runsErr) throw runsErr;
+        const since = new Date(
+          Date.now() - NO_PRODUCTS_WINDOW_MS,
+        ).toISOString();
+        const productiveRuns = await allRows<{ provider_id: string }>(
+          (from, to) =>
+            supabase
+              .from("scrape_runs")
+              .select("provider_id")
+              .gt("tests_seen", 0)
+              .gte("started_at", since)
+              .order("id")
+              .range(from, to),
+        );
         const sawProducts = new Set(
-          (productiveRuns ?? []).map((run) => run.provider_id as string),
+          productiveRuns.map((run) => run.provider_id),
         );
 
         for (const { providerId, job } of providers) {
@@ -159,22 +163,21 @@ Deno.serve(
 
         // One open alert per problem is enough, whatever its age. A repeat brings
         // that alert up to date, so an old one never hides a new drop.
-        const { data: openAlerts, error: openErr } = await supabase
-          .from("scraper_alerts")
-          .select("id, provider_id, alert_type")
-          .eq("acknowledged", false)
-          .in("alert_type", [
-            "below_floor",
-            "sudden_drop",
-            "scrape_failed",
-            "no_data",
-          ])
-          .limit(10000);
-        if (openErr) throw openErr;
-        const { fresh, repeats } = sortAlerts(
-          alerts,
-          (openAlerts ?? []) as OpenAlert[],
+        const openAlerts = await allRows<OpenAlert>((from, to) =>
+          supabase
+            .from("scraper_alerts")
+            .select("id, provider_id, alert_type")
+            .eq("acknowledged", false)
+            .in("alert_type", [
+              "below_floor",
+              "sudden_drop",
+              "scrape_failed",
+              "no_data",
+            ])
+            .order("id")
+            .range(from, to),
         );
+        const { fresh, repeats } = sortAlerts(alerts, openAlerts);
 
         const notStored = new Set<string>();
         const stored = (alert: AlertRow, error: unknown) => {

@@ -4,7 +4,6 @@ import { getSupportedProviderIds } from "@/constants/providers";
 import {
   categoryListingFilter,
   excludedNamePattern,
-  getCategorySearchTerms,
   getNameFilterForSlug,
 } from "@/constants/categories";
 import type { ComparePanelConfig } from "@/lib/comparePanels";
@@ -93,13 +92,11 @@ export class TestQueryBuilder {
         if (listed) {
           query = query.or(listed);
         } else {
-          const categorySearchTerms = getCategorySearchTerms(category);
           const orConditions = [
             `category.ilike.%${category}%`,
             `canonical_category.ilike.%${category}%`,
             `test_name.ilike.%${category}%`,
-            ...categorySearchTerms.map((term) => `test_name.ilike.%${term}%`),
-            ...categorySearchTerms.map((term) => `description.ilike.%${term}%`),
+            `description.ilike.%${category}%`,
           ].join(",");
           query = query.or(orConditions);
         }

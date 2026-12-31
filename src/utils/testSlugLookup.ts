@@ -87,15 +87,55 @@ interface SlugMatchRow {
   earlier_slugs?: string[] | null;
 }
 
+/** Words many references hold. An address made of these alone names no test. */
+const COMMON_WORDS = new Set(
+  "blood test tests kit home clinic health check profile panel".split(" "),
+);
+const MIN_PARTIAL_LENGTH = 3;
+
+/**
+ * The test whose provider_test_id holds the address, or is held by it, as whole
+ * words: "iron" is in "clinilabs-iron", never in "environment". Two letters, or
+ * common words alone, match nothing. When several references fit, the shortest
+ * is taken only if every other one is a longer form of it. Otherwise the
+ * address could mean any of them, and none is shown: "a" or "clinilabs" once
+ * opened whichever test had the shortest reference.
+ */
+function matchByPartOfReference<T extends SlugMatchRow>(
+  testId: string,
+  rows: readonly T[],
+): T | null {
+  const names = (part: string) =>
+    part.length >= MIN_PARTIAL_LENGTH &&
+    part.split("-").some((word) => word && !COMMON_WORDS.has(word));
+  const holds = (whole: string, part: string) =>
+    names(part) && `-${whole}-`.includes(`-${part}-`);
+  const address = testId.toLowerCase();
+  const [first, ...others] = rows
+    .flatMap((row) => {
+      const reference = row.provider_test_id?.trim().toLowerCase();
+      return reference &&
+        (holds(reference, address) || holds(address, reference))
+        ? [{ row, reference }]
+        : [];
+    })
+    .sort(
+      (a, b) =>
+        a.reference.length - b.reference.length ||
+        a.reference.localeCompare(b.reference),
+    );
+  if (!first) return null;
+  return others.every((other) => holds(other.reference, first.reference))
+    ? first.row
+    : null;
+}
+
 /**
  * Pure slug matching over an already-fetched row list. Order matters:
  * exact name slug first, then name variations, then a name the test had before
  * its provider renamed it, and only then a guarded partial match on
- * provider_test_id. Rows with a null/blank provider_test_id
- * are skipped (testId.includes("") would otherwise match every one of them),
- * and partial matches prefer the shortest provider_test_id so the result is
- * deterministic rather than array-order dependent. Returns null when nothing
- * matches so the caller shows the 404 instead of an arbitrary test.
+ * provider_test_id (matchByPartOfReference). Returns null when nothing matches
+ * so the caller shows the 404 instead of an arbitrary test.
  */
 export function matchTestBySlug<T extends SlugMatchRow>(
   testId: string,
@@ -117,19 +157,7 @@ export function matchTestBySlug<T extends SlugMatchRow>(
   );
   if (earlierMatch) return earlierMatch;
 
-  const partialCandidates = rows
-    .filter((t) => {
-      const pid = t.provider_test_id?.trim();
-      if (!pid) return false;
-      return pid.includes(testId) || testId.includes(pid);
-    })
-    .sort((a, b) => {
-      const pa = a.provider_test_id!.trim();
-      const pb = b.provider_test_id!.trim();
-      return pa.length - pb.length || pa.localeCompare(pb);
-    });
-
-  return partialCandidates[0] ?? null;
+  return matchByPartOfReference(testId, rows);
 }
 
 /**

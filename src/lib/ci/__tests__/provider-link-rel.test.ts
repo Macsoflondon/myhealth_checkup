@@ -1,0 +1,61 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { expect, it } from "vitest";
+import { externalLinkProps } from "@/utils/urlTracking";
+
+/**
+ * Some providers pay us when a visitor books, so every link from a public page
+ * to a provider's website carries the one set of attributes that says so:
+ * externalLinkProps in src/utils/urlTracking.ts, or the same words. Until
+ * 31/12/2026 the "Visit the ... website" links did not.
+ *
+ * A provider's blog articles, ratings and register entries are sources, not
+ * places to buy, and are not held here. Nor are Crux Control's own pages.
+ */
+const PROVIDER_ADDRESS =
+  /\b(?:test|row|offer|item)\.url\b|bookingUrl|fallbackUrl|[wW]ebsite|buildProvider(?:Booking|Website)Url/;
+const ADMIN = /^src\/(?:components\/(?:control|admin|os)\/|pages\/Admin)/;
+
+/** The opening tag of each link whose address is a provider's. */
+const providerLinks = (source: string): string[] =>
+  [...source.matchAll(/<a\s[\s\S]*?(?:\n\s*>|[^=]>)/g)]
+    .map(([tag]) => tag)
+    .filter((tag) => {
+      const at = tag.indexOf("href={");
+      if (at < 0) return false;
+      // The href alone: up to the next attribute's own line.
+      const href = tag.slice(at).split(/\}\s*\n|\}\s+[a-zA-Z{]/)[0] ?? "";
+      return PROVIDER_ADDRESS.test(href);
+    });
+const marked = (tag: string) =>
+  tag.includes("{...externalLinkProps}") ||
+  tag.includes(`rel="${externalLinkProps.rel}"`);
+
+const files = (dir: string): string[] =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name).replaceAll("\\", "/");
+    if (entry.isDirectory()) return files(path);
+    return /\.tsx$/.test(path) && !/\.test\.tsx$/.test(path) ? [path] : [];
+  });
+
+it("guard recognises a provider link and its marking", () => {
+  const link = (rest: string) =>
+    providerLinks(`<a\n  href={providerWebsite}\n  ${rest}\n>`);
+  expect(link('rel="noopener noreferrer"').map(marked)).toEqual([false]);
+  expect(link("{...externalLinkProps}").map(marked)).toEqual([true]);
+  expect(providerLinks("<a href={test.url}>Book</a>")).toHaveLength(1);
+  expect(providerLinks("<a\n  href={article.url}\n>")).toEqual([]);
+});
+
+it("every public link to a provider says it may be paid", () => {
+  expect(externalLinkProps.rel.split(" ")).toContain("sponsored");
+  const links = files("src")
+    .filter((path) => !ADMIN.test(path))
+    .flatMap((path) =>
+      providerLinks(readFileSync(path, "utf8")).map((tag) => ({ path, tag })),
+    );
+  expect(links.length).toBeGreaterThan(8);
+  expect(
+    links.filter(({ tag }) => !marked(tag)).map(({ path }) => path),
+  ).toEqual([]);
+});

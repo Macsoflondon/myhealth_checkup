@@ -27,6 +27,7 @@ import {
 } from "@/lib/contact/contact.shared";
 import { getProviderWebsite, providers } from "@/constants/providers";
 import { getProviderContact } from "@/constants/providerContacts";
+import { externalLinkProps } from "@/utils/urlTracking";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   Form,
@@ -320,8 +321,7 @@ const ContactPage = () => {
                           ) : website ? (
                             <a
                               href={website}
-                              target="_blank"
-                              rel="noopener noreferrer"
+                              {...externalLinkProps}
                               className="inline-flex min-h-11 min-w-6 items-center gap-1 text-sm text-brand-turquoise-text hover:text-[#e70d69] font-medium transition-colors"
                             >
                               <Globe className="h-3 w-3" aria-hidden="true" />

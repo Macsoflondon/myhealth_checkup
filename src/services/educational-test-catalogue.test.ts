@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { formatClinicalReview } from "@/lib/comparisonFormat";
 import {
   matchesEducationalPanel,
   selectEducationalProviders,
@@ -193,6 +194,31 @@ describe("educational catalogue matching", () => {
       amount: null,
       text: "Price not stated",
     });
+  });
+  it.each([
+    [{ gp_review_included: true }, "Clinical review included"],
+    [{ clinical_review_type: "included" }, "Clinical review included"],
+    [
+      { clinical_review_type: "optional", clinical_review_fee: 49 },
+      "Clinical review: £49.00 more",
+    ],
+    [{ clinical_review_fee: 59.99 }, "Clinical review: £59.99 more"],
+    // A fee of 0 states nothing. It read "Included" until 31/12/2026.
+    [{ clinical_review_fee: 0 }, null],
+    [{ clinical_review_fee: null }, null],
+    [{ clinical_review_type: "optional", clinical_review_fee: 0 }, null],
+    [{ clinical_review_type: "included", gp_review_included: false }, null],
+    [{ clinical_review_type: "not_included", clinical_review_fee: 49 }, null],
+  ])("says what the provider states about a review: %j", (facts, words) => {
+    const [provider] = selectEducationalProviders(
+      [row({ clinical_review_type: null, ...facts })],
+      "general-health",
+    );
+    expect(provider?.review).toBe(words);
+  });
+  it("never prints a review fee of £0 in a comparison table", () => {
+    expect(formatClinicalReview("optional", 0).label).toBe("Optional");
+    expect(formatClinicalReview("optional", 49).label).toBe("Optional (+£49)");
   });
   it("excludes add-ons from standalone panel comparisons", () => {
     expect(
