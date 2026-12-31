@@ -14,6 +14,18 @@
 --     fee page by page and this page states none. No row has one today.
 --   biomarker_count_qualifier, measurement_type, food_count
 --     three new columns at the end (40 to 42), as stored.
+--   panel_label
+--     a new column at the end (43): the words for a list that names a panel the
+--     provider has not itemised, and whose number counts the entries, not what
+--     is inside the panel. "21 tests listed, including 1 panel", or the entries
+--     themselves when there are three or fewer ("Full Blood Count + Ferritin").
+--     Empty for every other test. 47 of the 765 listed tests on 31/12/2026, 41
+--     of them from Medical Diagnosis, 37 because "Full Blood Count" is one
+--     entry. A test's own page already said this. A card, a table and the hub
+--     read the listing and said "21 biomarkers" for the same test. The rule is
+--     isPanelEntry and describeBiomarkers in src/lib/resolve-test-fields.ts.
+--     Both sides answer the cases in src/lib/__tests__/fixtures/panel-wording.json
+--     (panel-wording.test.ts and run-sync-listing.sh), so they cannot drift.
 -- Every other column keeps its place, name, type and value. No total moves: a
 -- sample of blood is charged the same whether it is venous, multiple or empty.
 --
@@ -26,6 +38,116 @@
 -- Undo: as in 20261231100200: drop view public.unified_provider_tests cascade,
 -- run that file again, and create the views that read it again
 -- (catalogue_freshness and the api_v1 views of 20270101160100).
+
+-- 0. The words for a list that names a panel ---------------------------------
+-- Four small functions, kept beside the listing that uses them. They read no
+-- table and take no lock. The patterns are the ones in resolve-test-fields.ts,
+-- written so that both read a name the same way: JavaScript's white space,
+-- letters compared without case in the ASCII range only, and a word boundary
+-- as "no letter, digit or underscore beside it".
+
+-- A name as the site reads it: without the outer white space trim() takes off.
+create or replace function private.listed_entry_name(p_name text)
+returns text
+language sql
+immutable
+parallel safe
+set search_path = ''
+as $$
+  select btrim(p_name, E' \t\n\u000b\f\r\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff')
+$$;
+revoke all on function private.listed_entry_name(text) from public, anon, authenticated;
+grant execute on function private.listed_entry_name(text) to service_role;
+comment on function private.listed_entry_name(text) is
+  'A list entry without its outer white space, as JavaScript trim() leaves it. Used by private.listed_entries and private.is_panel_entry.';
+
+-- The entries of a stored list, in order. An entry is a string or an object
+-- with a string under "value". Anything else, and an empty name, is left out.
+create or replace function private.listed_entries(p_list jsonb)
+returns text[]
+language sql
+immutable
+parallel safe
+set search_path = ''
+as $$
+  select coalesce(array_agg(e.name order by e.ord) filter (where e.name <> ''), '{}'::text[])
+  from (
+    select x.ord, private.listed_entry_name(case jsonb_typeof(x.item)
+        when 'string' then x.item #>> '{}'
+        when 'object' then case when jsonb_typeof(x.item -> 'value') = 'string' then x.item ->> 'value' end
+      end) as name
+    from jsonb_array_elements(case when jsonb_typeof(p_list) = 'array' then p_list else '[]'::jsonb end)
+      with ordinality as x(item, ord)
+  ) e
+$$;
+revoke all on function private.listed_entries(jsonb) from public, anon, authenticated;
+grant execute on function private.listed_entries(jsonb) to service_role;
+comment on function private.listed_entries(jsonb) is
+  'The names in a biomarkers_list, in order, as listEntries in src/lib/resolve-test-fields.ts reads them.';
+
+-- True when an entry names a panel ("Full Blood Count", "Liver Profile",
+-- "20 Individual Allergens") and not one marker.
+create or replace function private.is_panel_entry(p_name text)
+returns boolean
+language sql
+immutable
+parallel safe
+set search_path = ''
+as $$
+  with n as (
+    select translate(private.listed_entry_name(coalesce(p_name, '')),
+      'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz') as v
+  ), c as (
+    -- The name without a bracket at its end: "Liver Profile (LFT)".
+    select n.v, regexp_replace(n.v,
+      '[ \t\n\v\f\r\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]*\([^)]*\)[ \t\n\v\f\r\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]*$', '') as core
+    from n
+  )
+  select c.v <> '' and (
+    c.v ~ '(?<![a-z0-9_])(full blood count|complete blood count|fbc)(?![a-z0-9_])'
+    -- An entry that counts what is inside it: "20 Individual Allergens".
+    or c.v ~ '^[0-9]+[ \t\n\v\f\r\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+([a-z0-9_-]+[ \t\n\v\f\r\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+){0,4}(allergens|types)$'
+    or c.v ~ '(?<![a-z0-9_])panel(?![a-z0-9_])[^\n\r\u2028\u2029]*(?<![a-z0-9_])[0-9]+ components(?![a-z0-9_])'
+    -- The entry is itself a panel's name, five words at most, with no joining
+    -- word or sign: "Liver Profile", "UK allergy panel", "Allergy profile 4".
+    or (
+      c.core ~ '(?<![a-z0-9_])(profile|panel)([ \t\n\v\f\r\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+[0-9]+)?$'
+      and c.core !~ '[+,;:/]|[ \t\n\v\f\r\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff][-–—][ \t\n\v\f\r\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]|(?<![a-z0-9_])(and|with|of|for|from|in|including|via)(?![a-z0-9_])'
+      and cardinality(regexp_split_to_array(c.core, '[ \t\n\v\f\r\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+')) <= 5
+    )
+  )
+  from c
+$$;
+revoke all on function private.is_panel_entry(text) from public, anon, authenticated;
+grant execute on function private.is_panel_entry(text) to service_role;
+comment on function private.is_panel_entry(text) is
+  'True when a list entry names a panel, not one marker. The same rule as isPanelEntry in src/lib/resolve-test-fields.ts: both answer src/lib/__tests__/fixtures/panel-wording.json.';
+
+-- The words for a list that names a panel, or empty. A number above the
+-- entries counts what is inside the panels, so such a test keeps its number.
+create or replace function private.listed_panel_label(p_list jsonb, p_count integer)
+returns text
+language sql
+immutable
+parallel safe
+set search_path = ''
+as $$
+  select case
+    when s.panels = 0 or coalesce(p_count, 0) > s.listed then null
+    when s.listed <= 3 then array_to_string(s.entries, ' + ')
+    else s.listed || ' tests listed, including ' || s.panels
+      || case when s.panels = 1 then ' panel' else ' panels' end
+  end
+  from (
+    select l.entries, cardinality(l.entries) as listed,
+      (select count(*) from unnest(l.entries) as e(name) where private.is_panel_entry(e.name)) as panels
+    from (select private.listed_entries(p_list) as entries) l
+  ) s
+$$;
+revoke all on function private.listed_panel_label(jsonb, integer) from public, anon, authenticated;
+grant execute on function private.listed_panel_label(jsonb, integer) to service_role;
+comment on function private.listed_panel_label(jsonb, integer) is
+  'The words the site shows in place of a number when a list names a panel nobody has itemised: unified_provider_tests.panel_label. The same words as describeBiomarkers in src/lib/resolve-test-fields.ts.';
 
 -- 1. Locks ---------------------------------------------------------------------
 -- First, or a refresh that starts half way waits for provider_tests while this file waits for its lock.
@@ -295,7 +417,9 @@ select
   biomarker_count_qualifier,
   -- What the number counts: biomarkers, cancers, allergens, conditions, foods.
   measurement_type,
-  food_count
+  food_count,
+  -- The words for a list that names a panel nobody has itemised. Empty for the rest.
+  private.listed_panel_label(biomarkers_list, biomarker_count) as panel_label
 from routed
 with data;
 
@@ -318,7 +442,7 @@ begin
          url, url_verified, image_url, is_popular, popularity_rank, scraped_at, updated_at,
          home_kit_available, clinic_visit_available, location_options, lab_ukas_accredited,
          lab_cqc_regulated, lab_iso15189, collection_fee_note, price_checked_at, in_stock,
-         biomarker_count_qualifier, measurement_type, food_count
+         biomarker_count_qualifier, measurement_type, food_count, panel_label
   from cache.unified_provider_tests_mv_next;
   drop materialized view if exists cache.unified_provider_tests_mv;
   alter materialized view cache.unified_provider_tests_mv_next rename to unified_provider_tests_mv;
@@ -384,6 +508,12 @@ begin
     is distinct from (t.biomarker_count_qualifier, t.measurement_type, t.food_count);
   if v_bad > 0 then
     raise exception 'unified_provider_tests holds % rows whose count wording is not the stored one', v_bad;
+  end if;
+  select count(*) into v_bad from public.unified_provider_tests u
+  join public.provider_tests t on t.id = u.id
+  where u.panel_label is distinct from private.listed_panel_label(t.biomarkers_list, t.biomarker_count);
+  if v_bad > 0 then
+    raise exception 'unified_provider_tests holds % rows whose panel wording is not the one its list gives', v_bad;
   end if;
   -- Where a sample can be given agrees with the two flags beside it.
   select count(*) into v_bad from public.unified_provider_tests
