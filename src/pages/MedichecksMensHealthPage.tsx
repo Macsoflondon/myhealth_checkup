@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { priceHeadline } from "@/lib/collection-routes";
 import { priceRows } from "@/lib/viewPricing";
 import { UniversalTestCard } from "@/components/cards/UniversalTestCard";
+import { PROVIDER_CARD_COLUMNS } from "@/services/provider-grid-tests";
 import { fromProviderTest } from "@/lib/universalTestAdapter";
 import MainLayout from "@/layouts/MainLayout";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -32,7 +33,7 @@ const MedichecksMensHealthPage = () => {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("provider_tests")
-        .select("*")
+        .select(PROVIDER_CARD_COLUMNS)
         .eq("provider_id", "medichecks")
         .eq("is_active", true)
         // The page itself, not words in a label: "men" also matched "Women's

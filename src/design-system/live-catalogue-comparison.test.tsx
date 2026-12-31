@@ -37,7 +37,7 @@ const REQUIRED = [
   "£59.00",
   "Total cost",
   "15 biomarkers",
-  "Typical results: Results in 2 working days (estimated)",
+  " · Results in 2 working days (estimated)",
   "Free if self-arranged, or from £35",
   "Price checked 03/09/2026",
 ];
@@ -55,6 +55,18 @@ describe("LiveCatalogueComparison", () => {
     for (const text of REQUIRED) {
       expect(container.textContent).toContain(text);
     }
+  });
+
+  it("leaves the result time in the provider's words", () => {
+    const text = (turnaround: string | null) =>
+      render(
+        <LiveCatalogueComparison
+          panel={{ ...panel, rows: [{ ...panel.rows[0]!, turnaround }] }}
+        />,
+      ).container.textContent;
+    expect(text("Same Day")).toContain(" · Results: Same Day");
+    expect(text("Same Day")).not.toMatch(/typical/i);
+    expect(text(null)).toContain("Result time not stated");
   });
 
   it("links the compare action to the panel slug at the compact size", () => {

@@ -795,7 +795,10 @@ Deno.serve(
               .eq("id", stored.id)
               .eq("provider_id", providerId);
             if (stockError)
-              outcome.problem({ url, message: "stock status write failed" });
+              outcome.problem({
+                url,
+                message: "sold out, and that could not be stored",
+              });
           }
           continue;
         }
@@ -811,8 +814,8 @@ Deno.serve(
           } else outcome.read();
           continue;
         }
-        outcome.unread({ url, message: "price not readable" });
-        notCompared("price not readable");
+        outcome.unread({ url, message: "the price could not be read" });
+        notCompared("the price could not be read");
         continue;
       }
       if (!p.name || p.name.includes("[PARAM]")) {

@@ -51,14 +51,14 @@ describe("source page and placement", () => {
 });
 
 describe("handleAffiliateAnchorClick", () => {
-  it("logs provider links with declared placement and test id, no personal data", () => {
-    document.body.innerHTML = `<div data-affiliate-test-id="t1"><a data-affiliate-placement="card" href="https://www.randoxhealth.com/x?utm=1">Book</a></div>`;
+  it("logs provider links with declared placement, no personal data", () => {
+    document.body.innerHTML = `<div><a data-affiliate-placement="card" href="https://www.randoxhealth.com/x?utm=1">Book</a></div>`;
     const a = document.querySelector("a")!;
     const send = vi.fn<(p: AffiliateClickPayload) => void>();
     const p = handleAffiliateAnchorClick(a, "/tests?secret=1", send);
     expect(p).toMatchObject({
       provider_id: "randox",
-      test_id: "t1",
+      test_id: null,
       placement: "card",
       source_page: "/tests",
       destination_host: "www.randoxhealth.com",
@@ -157,6 +157,20 @@ describe("conversion CSV parsing", () => {
       ["R3", null],
       ["R4", 5.5],
     ]);
+  });
+  it("never reads a decimal comma as thousands, nor another currency as pounds", () => {
+    expect(
+      ["12,50", "1.234,50", "1e3", "0x10", "£", "-"].map(parseMoney),
+    ).toEqual([null, null, null, null, null, null]);
+    expect(["12.5", "£1,234", "-3.20", "GBP 7", "0"].map(parseMoney)).toEqual([
+      12.5, 1234, -3.2, 7, 0,
+    ]);
+    const { rows, errors } = parseConversionsCsv(
+      "reference,date,commission,Commission Currency\nR1,01/02/2026,5,EUR\nR2,01/02/2026,5,gbp\nR3,01/02/2026,5,",
+      "medichecks",
+    );
+    expect(errors).toEqual(["Row 2: its amounts are in EUR, not pounds."]);
+    expect(rows.map((r) => r.network_reference)).toEqual(["R2", "R3"]);
   });
   it("maps network aliases and uses the chosen provider", () => {
     const csv = `Order ID,SubID,Status,Sale Amount,Commission,Date\nR1,${CID},approved,100,10,01/02/2026\nR2,,pending,50,5,02/02/2026`;

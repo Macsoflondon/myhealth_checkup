@@ -82,7 +82,7 @@ export interface BiomarkerComparison {
   unreadable: UnreadableTest[];
 }
 
-/** EDGE syncs from a function outside this repository that compares nothing. */
+/** The EDGE sync (mhc-edge-sync) compares no lists. */
 const NO_COMPARISON_IN_SYNC = new Set(["sports-blood-tests"]);
 
 type Json = Record<string, unknown>;

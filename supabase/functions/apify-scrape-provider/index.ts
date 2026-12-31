@@ -99,11 +99,10 @@ Deno.serve(async (req) => {
       .eq("provider_id", providerId)
       .maybeSingle<ApifyProviderConfig>();
 
-    if (configError)
-      return json(
-        { error: `Config lookup failed: ${configError.message}` },
-        500,
-      );
+    if (configError) {
+      console.error("[apify-scrape-provider] config:", configError.message);
+      return json({ error: "The Apify settings could not be read." }, 500);
+    }
     if (!config)
       return json({ error: `No Apify config for provider ${providerId}` }, 404);
     if (!config.enabled)
@@ -124,11 +123,13 @@ Deno.serve(async (req) => {
       })
       .select("id")
       .single();
-    if (runError)
+    if (runError) {
+      console.error("[apify-scrape-provider] run log:", runError.message);
       return json(
-        { error: `Could not open scrape run: ${runError.message}` },
+        { error: "The run could not be opened in the run log." },
         500,
       );
+    }
     const scrapeRunId: string = runRow.id;
 
     const input = {
@@ -185,10 +186,11 @@ Deno.serve(async (req) => {
     const startRes = await callApify(`acts/${ACTOR_ID}/runs`, input);
 
     if (!startRes.ok) {
-      const errorBody = await startRes.text();
-      return await failRun(
-        `Apify run start failed [${startRes.status}]: ${errorBody.slice(0, 500)}`,
+      console.error(
+        "[apify-scrape-provider] run start:",
+        (await startRes.text()).slice(0, 500),
       );
+      return await failRun(`Apify run start failed [${startRes.status}]`);
     }
 
     const started = await startRes.json();

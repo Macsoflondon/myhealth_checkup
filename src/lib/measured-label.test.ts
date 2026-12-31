@@ -33,7 +33,7 @@ describe("measuredLabel", () => {
       }),
     ).toBe("18 cancer types");
     expect(
-      measuredLabel({ biomarker_count: 295, category: "Allergy Testing" }),
+      measuredLabel({ biomarker_count: 295, measurement_type: "allergens" }),
     ).toBe("295 allergens");
     expect(
       measuredLabel({ biomarker_count: 3, measurement_type: "conditions" }),
@@ -60,13 +60,14 @@ describe("measuredLabel", () => {
 
 describe("measurementNoun", () => {
   it("defaults to biomarkers", () => {
-    expect(measurementNoun(null, "General Health").plural).toBe("biomarkers");
-    expect(measurementNoun("BIOMARKERS", null).caption).toBe("Measured");
+    expect(measurementNoun(null).plural).toBe("biomarkers");
+    expect(measurementNoun("BIOMARKERS").caption).toBe("Measured");
   });
 
-  it("reads allergy tests from the category", () => {
-    expect(measurementNoun(null, "Allergy & Intolerance").plural).toBe(
-      "allergens",
-    );
+  it("never takes the unit from the category", () => {
+    // Listed under Allergy on 31/12/2026: Total IgE, and a lactose test of two
+    // gene variants. Neither counts allergens.
+    const row = { biomarker_count: 1, category: "Allergy" };
+    expect(measuredLabel(row)).toBe("1 biomarker");
   });
 });

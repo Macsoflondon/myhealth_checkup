@@ -3,7 +3,10 @@
 ## 31 December security scan: selected findings
 
 - [x] Guest use of the paid AI test finder reviewed: owner's decision, with the per-address limits and the shared 1,000-a-day ceiling confirmed in code.
-- [ ] Outdated ratings and inactive categories: `docs/access-rules-review-2026-12-31.sql` waits for the owner's approval. Mark both findings fixed only after checking live. Tests: `scripts/sql-tests/run-public-reads.sh`.
+- [x] Owner approved `docs/access-rules-review-2026-12-31.sql` as one new migration; prepared `20261231171300` for the GitHub integration with executable SQL unchanged and `scripts/sql-tests/run-public-reads.sh` pointed at the final file.
+- [x] `20261231171300` is on live: both policies checked in the database and as a signed-out visitor; the two Security findings are marked fixed.
+- [ ] Old Trustpilot columns on `provider_tests` and inactive `provider_biomarker_products`: `docs/access-rules-review-2026-12-31-scores.sql` waits for the owner's approval. Publish the site before it is applied: published pages that ask for every column would be refused. Tests: `scripts/sql-tests/run-public-score-columns.sh`.
+- [ ] Provider ratings refresh: waits for `TRUSTPILOT_API_KEY` in the edge function secrets (the 02:50 run on 31/12/2026 answered 503 for that reason). Stored scores stop showing on 08/01/2027.
 
 ## 31 December category toolbar
 

@@ -166,6 +166,7 @@ const NAMES_A_SCHEME: Record<string, string> = {
     "tells a reader what to check and when a badge shows",
   "src/data/bloodTestsHubContent.ts":
     "tells a reader what to check and says what we record",
+  "src/data/priceGuideContent.ts": "says when a badge shows",
   "src/data/compareCategoryBenefits.ts": "says when a badge shows",
   "src/components/compliance/AffiliateDisclosure.tsx": "says what we record",
   "src/components/compliance/ModernSlaveryStatement.tsx": "says what we record",

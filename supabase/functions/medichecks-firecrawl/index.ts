@@ -21,7 +21,11 @@ import {
   createClient,
   type SupabaseClient,
 } from "https://esm.sh/@supabase/supabase-js@2.51.0";
-import { getErrorMessage, internalErrorResponse } from "../_shared/errors.ts";
+import {
+  GENERIC_ERROR_MESSAGE,
+  getErrorMessage,
+  internalErrorResponse,
+} from "../_shared/errors.ts";
 import { parseMedichecksProductPage } from "../_shared/scrape/medichecksProductPage.ts";
 import { htmlToText } from "../_shared/scrape/html.ts";
 import { legacyGate } from "../_shared/legacy-gate.ts";
@@ -443,7 +447,7 @@ async function syncCatalogue(supabase: Supa, runId: string): Promise<void> {
         .upsert(payload, { onConflict: "provider_id,provider_test_id" });
 
       if (error) {
-        errors.push(`chunk ${i}: ${getErrorMessage(error)}`);
+        errors.push(`chunk ${i}: the database refused it`);
         console.error(
           `[medichecks] chunk ${i} failed:`,
           getErrorMessage(error),
@@ -496,8 +500,8 @@ async function syncCatalogue(supabase: Supa, runId: string): Promise<void> {
       `[medichecks] run ${runId} ${status}: ${upserted}/${rows.length} upserted, ${withPrices} with prices`,
     );
   } catch (err) {
-    const message = getErrorMessage(err);
-    console.error("[medichecks] run failed:", message);
+    console.error("[medichecks] run failed:", getErrorMessage(err));
+    const message = GENERIC_ERROR_MESSAGE;
     await supabase
       .from("scrape_runs")
       .update({
@@ -551,7 +555,8 @@ Deno.serve(async (req) => {
       .single();
 
     if (runError || !runRow) {
-      const message = `Could not open scrape run: ${runError?.message ?? "unknown"}`;
+      console.error("[medichecks] run log:", getErrorMessage(runError));
+      const message = "The run could not be opened in the run log.";
       await setJob(supabase, "failed", message);
       return json({ error: message }, 500);
     }
@@ -572,9 +577,8 @@ Deno.serve(async (req) => {
       202,
     );
   } catch (error) {
-    const message = getErrorMessage(error);
-    console.error("[medichecks] fatal:", message);
-    await setJob(supabase, "failed", message);
+    console.error("[medichecks] fatal:", getErrorMessage(error));
+    await setJob(supabase, "failed", GENERIC_ERROR_MESSAGE);
     return internalErrorResponse("medichecks-firecrawl", error, corsHeaders, {
       body: { success: false },
     });

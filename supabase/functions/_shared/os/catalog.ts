@@ -193,6 +193,7 @@ export const OS_PLUGINS: readonly OsPluginDefinition[] = [
     docsUrl:
       "https://developers.google.com/analytics/devguides/reporting/data/v1",
     limitations: [
+      "The site does not load a GA4 tag. Until one is added, GA4 has no visits to show.",
       "GA4 only records visitors who accept analytics cookies, so it undercounts compared with first-party clicks.",
       "The sync reads complete days up to yesterday. Today's figures appear tomorrow.",
       "Outbound clicks need GA4 enhanced measurement turned on.",

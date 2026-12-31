@@ -122,6 +122,8 @@ async function lolaPageSync(
   };
   let report: LolaPageSyncReport | null = null;
   let alertsClosed = 0;
+  /** Test names by product address, for the run log. */
+  const nameOf = new Map<string, string>();
   /** Why the run stopped, in our own words. The detail goes to the log. */
   let stopped: string | null = null;
   const stop: (sentence: string) => never = (sentence) => {
@@ -152,6 +154,8 @@ async function lolaPageSync(
     type Stored = LolaStoredRow & Record<string, unknown>;
     const stored = (data ?? []) as unknown as Stored[];
     const active = stored.filter((row) => row["is_active"] !== false);
+    for (const row of stored)
+      nameOf.set(lolaHandle(row.url) ?? "", row.test_name ?? "");
     const cut = stored.length >= CATALOGUE_LIMIT;
     if (cut) outcome.problem({ message: CATALOGUE_CUT });
     const readPage = pageReader(SYNC_USER_AGENT, {
@@ -291,7 +295,7 @@ async function lolaPageSync(
         if (updateError) {
           outcome.problem({
             test: row.test_name ?? row.id,
-            message: "deactivation failed",
+            message: "its page is gone, and it could not be switched off",
           });
           return false;
         }
@@ -352,7 +356,10 @@ async function lolaPageSync(
     }
     // The report names at most 50 pages. The count beside them is exact.
     for (const page of report.failed_pages)
-      outcome.unread({ test: page.handle, message: page.reason });
+      outcome.unread({
+        test: nameOf.get(page.handle) ?? page.handle,
+        message: page.reason,
+      });
     for (const message of report.doubts) outcome.problem({ message });
     if (report.not_reached > 0)
       outcome.unread({

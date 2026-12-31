@@ -139,16 +139,6 @@ describe("claims no record backs", () => {
     );
   });
 
-  /**
-   * Pages known to type a provider's price, each to be fixed. Take the entry
-   * out with the price: an entry that no longer types one fails below.
-   */
-  const TYPES_A_PRICE = new Set([
-    // Medichecks' ferritin test is typed as 29 and sold at 39.
-    "src/pages/FerritinVsIronComparisonGuidePage.tsx",
-    // Medichecks' Ultimate Performance is typed as 99 and sold at 199.
-    "src/pages/PrivateBloodTestCostGuidePage.tsx",
-  ]);
   /** An amount that is no test's price. */
   const NOT_A_TEST_PRICE: Record<string, RegExp> = {
     "src/pages/AboutUsPage.tsx": /worth over \u00a3500/,
@@ -170,12 +160,8 @@ describe("claims no record backs", () => {
       .filter(({ text }) => /\u00a3\s?\d/.test(text))
       .filter(({ file, text }) => !NOT_A_TEST_PRICE[file]?.test(text));
     expect(
-      typing
-        .filter(({ file }) => !TYPES_A_PRICE.has(file))
-        .map(({ file, line, text }) => `${file}:${line} ${text.trim()}`),
+      typing.map(({ file, line, text }) => `${file}:${line} ${text.trim()}`),
     ).toEqual([]);
-    const still = new Set(typing.map(({ file }) => file));
-    expect([...TYPES_A_PRICE].filter((file) => !still.has(file))).toEqual([]);
   });
 
   /**

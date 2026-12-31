@@ -1,3 +1,7 @@
+import { countLabel } from "@/lib/count-label";
+import { measurementNoun } from "@/lib/count-wording";
+import { isPanelEntry } from "@/lib/resolve-test-fields";
+
 /**
  * Platform-written "About this test" sentence. Never replaces or edits the
  * provider's own description.
@@ -17,6 +21,7 @@ const joinNames = (names: readonly string[]): string => {
 };
 
 export const buildTestAboutCopy = ({
+  measurementType,
   testName,
   providerName,
   biomarkers,
@@ -26,15 +31,22 @@ export const buildTestAboutCopy = ({
   providerName: string;
   biomarkers: readonly string[] | null | undefined;
   biomarkerCount?: number | null;
+  /** What the names are: biomarkers, conditions, allergens or cancer types. */
+  measurementType?: string | null;
 }): string | null => {
   const names = (biomarkers ?? [])
     .map((b) => (typeof b === "string" ? b.trim() : ""))
     .filter((b) => b.length > 0);
-  const count = Math.max(names.length, biomarkerCount ?? 0);
-
-  if (names.length > 0 && count <= MAX_NAMED) {
-    const noun = names.length === 1 ? "biomarker" : "biomarkers";
-    return `The ${testName} from ${providerName} measures ${names.length} ${noun}: ${joinNames(names)}.`;
-  }
-  return null;
+  // A number above the names, or a panel nobody has itemised, makes "measures
+  // 2 biomarkers" untrue.
+  if (
+    names.length === 0 ||
+    names.length > MAX_NAMED ||
+    (biomarkerCount ?? 0) > names.length ||
+    names.some(isPanelEntry)
+  )
+    return null;
+  const noun = measurementNoun(measurementType);
+  const verb = noun.plural === "biomarkers" ? "measures" : "tests for";
+  return `The ${testName} from ${providerName} ${verb} ${countLabel(names.length, noun.singular, noun.plural)}: ${joinNames(names)}.`;
 };

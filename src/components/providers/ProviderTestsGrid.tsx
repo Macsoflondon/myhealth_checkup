@@ -1,3 +1,4 @@
+import { countLabel } from "@/lib/count-label";
 import { useId } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { loadViewPricing, mergeActiveRows } from "@/lib/viewPricing";
@@ -24,6 +25,15 @@ const PROVIDER_ID_DB_MAP: Record<string, string> = {
   "london-health-company": "london-health-company",
   clinilabs: "clinilabs",
   "medical-diagnosis": "medical-diagnosis",
+};
+
+/** "75 tests and 20 add-ons listed". An add-on is not a test on its own. */
+const listedWords = (rows: readonly { is_addon?: boolean | null }[]) => {
+  const addOns = rows.filter((row) => row.is_addon === true).length;
+  const tests = countLabel(rows.length - addOns, "test");
+  return addOns > 0
+    ? `${tests} and ${countLabel(addOns, "add-on")} listed`
+    : `${tests} listed`;
 };
 
 interface Props {
@@ -101,9 +111,7 @@ export const ProviderTestsGrid = ({
           <h2 className="type-section-title text-[#081129]">
             Tests from {providerDisplayName}
           </h2>
-          <p className="text-slate-600 text-sm mt-1">
-            {data.length} tests available
-          </p>
+          <p className="text-slate-600 text-sm mt-1">{listedWords(data)}</p>
         </div>
       </div>
       <div

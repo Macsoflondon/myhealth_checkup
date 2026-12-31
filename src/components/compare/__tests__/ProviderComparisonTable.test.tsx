@@ -148,4 +148,29 @@ describe("ProviderComparisonTable", () => {
     const bravo = screen.getByText("Bravo").closest("tr") as HTMLElement;
     expect(within(bravo).queryByTestId("sold-out-notice")).toBeNull();
   });
+
+  it("does not put a time in weeks before a time in days", () => {
+    const row = (id: string, turnaround: string) =>
+      make({ id, provider: id, features: { turnaround, collection: "" } });
+    render(
+      <ProviderComparisonTable
+        tests={[row("Alpha", "3-4 weeks"), row("Bravo", "5 working days")]}
+      />,
+      { wrapper: TestProviders },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Fastest results" }));
+    expect(providerOrder()).toEqual(["Bravo", "Alpha"]);
+  });
+
+  it("says which test a booking link is for, for the click record", () => {
+    render(
+      <ProviderComparisonTable
+        tests={[make({ id: "t-9", url: "https://provider.example/t" })]}
+      />,
+      { wrapper: TestProviders },
+    );
+    const link = screen.getByRole("link", { name: /Book now/ });
+    expect(link.dataset.affiliateTestId).toBe("t-9");
+    expect(link.getAttribute("rel")).toBe("noopener noreferrer sponsored");
+  });
 });

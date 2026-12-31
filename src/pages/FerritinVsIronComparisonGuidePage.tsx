@@ -1,20 +1,16 @@
-import { withBrand } from "@/lib/seo/route-head";
 import { Link } from "@/lib/router-compat";
-import { Helmet } from "react-helmet-async";
 import { ArrowRight } from "lucide-react";
 import { MainLayout } from "@/layouts/MainLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { BASE_URL } from "@/lib/seo";
+import { GuidePrices, useGuidePrices } from "@/components/compare/guide-prices";
+import { ferritinGuideFaqs } from "@/data/priceGuideContent";
+import { ferritinPricesQueryOptions } from "@/services/blood-tests-hub";
 import QuizCTABanner from "@/components/sections/QuizCTABanner";
 
-const SLUG = "ferritin-vs-iron-comparison-guide";
-const TITLE = "Ferritin vs iron: choosing a blood test";
-const DESCRIPTION =
-  "Independent 2026 UK guide comparing ferritin and serum iron blood tests. Understand what each measures, when to test, healthy ranges, and how to interpret results for energy, fatigue and iron deficiency.";
-const CANONICAL = `${BASE_URL}/blog/${SLUG}`;
-const UPDATED = "2026-07-19";
+/** Shown on the page. The route's head gives the same day to search engines. */
+const UPDATED = "31 December 2026";
 
 const comparisonRows = [
   {
@@ -24,171 +20,60 @@ const comparisonRows = [
   },
   {
     trait: "Best for detecting",
-    ferritin: "Early iron deficiency, depleted stores, cause of fatigue.",
-    iron: "Acute changes, iron overload, response to supplementation.",
+    ferritin: "Low iron stores.",
+    iron: "Iron in the blood on the day, read beside transferrin.",
   },
   {
-    trait: "Typical UK reference range",
-    ferritin: "30 – 300 ng/mL (men), 15 – 200 ng/mL (women)",
-    iron: "10 – 30 µmol/L (varies by lab and time of day)",
+    trait: "Reference range",
+    ferritin: "Set by each laboratory and printed on your report.",
+    iron: "Set by each laboratory and printed on your report.",
   },
   {
     trait: "Affected by inflammation",
-    ferritin: "Yes — can appear falsely normal or high during infection.",
+    ferritin: "Yes. Infection can raise it.",
     iron: "Less so, but drops during acute illness.",
   },
   {
     trait: "Time-of-day sensitivity",
-    ferritin: "Stable — any time of day is fine.",
-    iron: "Highest in the morning; fast for accurate reading.",
+    ferritin: "Little change through the day.",
+    iron: "Changes through the day. Follow your provider's instructions.",
   },
   {
     trait: "Sample type",
-    ferritin: "Finger-prick or venous.",
-    iron: "Usually venous (part of an iron studies panel).",
+    ferritin: "See each test. The tables below name it.",
+    iron: "See each test. The tables below name it.",
   },
 ];
 
 const whenToTest = [
   {
-    label: "Persistent tiredness or low energy",
+    label: "You want to know your iron stores",
     detail:
-      "Ferritin is the more useful first test — stores drop before circulating iron does, so low ferritin flags deficiency months earlier.",
+      "Ferritin shows your stores. They fall before the iron in your blood does.",
   },
   {
-    label: "Heavy periods, pregnancy or plant-based diet",
+    label: "You had a low or a borderline ferritin result",
     detail:
-      "Groups at higher risk of depletion should track ferritin annually. A serum iron alone can miss early depletion.",
+      "An iron panel adds serum iron and transferrin saturation, which help a clinician read the result.",
   },
   {
-    label: "Restless legs, hair thinning, brittle nails",
+    label: "Your family has a history of iron overload",
     detail:
-      "Classic low-ferritin symptoms even when haemoglobin is still in range. Test ferritin plus a full blood count.",
+      "Speak to your GP. The NHS tests for haemochromatosis, a condition that builds up iron.",
   },
   {
-    label: "Suspected iron overload or haemochromatosis",
+    label: "You take iron tablets",
     detail:
-      "Order iron studies (serum iron, transferrin saturation, ferritin together). High ferritin with high transferrin saturation warrants GP review.",
-  },
-  {
-    label: "Monitoring supplementation",
-    detail:
-      "Recheck serum iron and ferritin after 8 – 12 weeks. Ferritin recovers slower than serum iron and is the truer marker of replenished stores.",
-  },
-];
-
-const providerSnapshot = [
-  {
-    provider: "Medichecks",
-    ferritin: "£29 (finger-prick)",
-    ironStudies: "£49 (Iron Status)",
-  },
-  {
-    provider: "Randox Health",
-    ferritin: "£45 (in-clinic)",
-    ironStudies: "£95 (Iron Profile)",
-  },
-  {
-    provider: "Goodbody Clinic",
-    ferritin: "£45 (in-clinic)",
-    ironStudies: "£89 (Iron Studies)",
-  },
-  {
-    provider: "London Medical Lab",
-    ferritin: "£39 (finger-prick)",
-    ironStudies: "£69 (Iron Profile)",
-  },
-];
-
-const faqs = [
-  {
-    q: "What is the difference between ferritin and iron?",
-    a: "Ferritin is a protein that stores iron inside your cells; the ferritin blood test estimates how much iron your body has in reserve. Serum iron measures the iron currently circulating in your bloodstream bound to transferrin. Ferritin falls first when you become deficient, so it shows low stores before serum iron does.",
-  },
-  {
-    q: "Which test should I ask for if I feel tired?",
-    a: "For unexplained fatigue in the UK, ferritin is typically the more informative starting test. Pairing it with a full blood count and, ideally, transferrin saturation gives a complete picture without over-testing.",
-  },
-  {
-    q: "Can ferritin be normal but iron still low?",
-    a: "Yes. Inflammation, infection or recent illness can push ferritin artificially high while iron availability remains poor. This is why clinicians often review ferritin alongside CRP and transferrin saturation, not in isolation.",
-  },
-  {
-    q: "What is a healthy ferritin level in the UK?",
-    a: "Most UK laboratories flag ferritin below 30 ng/mL as low in men and below 15 ng/mL in women, though many clinicians treat symptoms of deficiency when levels fall under 50 – 70 ng/mL. Ranges vary between laboratories, so always interpret results against your provider's reference range.",
-  },
-  {
-    q: "Do I need to fast for a ferritin or iron test?",
-    a: "Ferritin does not require fasting. Serum iron is best drawn fasting in the morning because levels naturally vary throughout the day. Follow the instructions from the provider you choose.",
+      "Ask your GP or pharmacist when to test again. Do not start or stop iron on the strength of one result.",
   },
 ];
 
 export default function FerritinVsIronComparisonGuidePage() {
-  const articleSchema = {
-    "@context": "https://schema.org",
-    "@type": "Article",
-    headline: TITLE,
-    description: DESCRIPTION,
-    datePublished: UPDATED,
-    dateModified: UPDATED,
-    author: { "@type": "Organization", name: "YourHealth Checkup" },
-    publisher: {
-      "@type": "Organization",
-      name: "YourHealth Checkup",
-      url: BASE_URL,
-    },
-    mainEntityOfPage: CANONICAL,
-  };
-
-  const faqSchema = {
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    mainEntity: faqs.map((f) => ({
-      "@type": "Question",
-      name: f.q,
-      acceptedAnswer: { "@type": "Answer", text: f.a },
-    })),
-  };
-
-  const breadcrumbSchema = {
-    "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
-    itemListElement: [
-      { "@type": "ListItem", position: 1, name: "Home", item: BASE_URL },
-      {
-        "@type": "ListItem",
-        position: 2,
-        name: "Health Resource Hub",
-        item: `${BASE_URL}/blog`,
-      },
-      {
-        "@type": "ListItem",
-        position: 3,
-        name: "Ferritin vs Iron",
-        item: CANONICAL,
-      },
-    ],
-  };
+  const prices = useGuidePrices(ferritinPricesQueryOptions);
+  const faqs = ferritinGuideFaqs(prices);
 
   return (
     <MainLayout>
-      <Helmet>
-        <title>{withBrand(TITLE)}</title>
-        <meta name="description" content={DESCRIPTION} />
-        <link rel="canonical" href={CANONICAL} />
-        <meta property="og:title" content={TITLE} />
-        <meta property="og:description" content={DESCRIPTION} />
-        <meta property="og:url" content={CANONICAL} />
-        <meta property="og:type" content="article" />
-        <script type="application/ld+json">
-          {JSON.stringify(articleSchema)}
-        </script>
-        <script type="application/ld+json">{JSON.stringify(faqSchema)}</script>
-        <script type="application/ld+json">
-          {JSON.stringify(breadcrumbSchema)}
-        </script>
-      </Helmet>
-
       <article className="bg-white">
         <header className="pt-8 mb-10 text-brand-navy">
           <div className="max-w-4xl mx-auto px-4 sm:px-6">
@@ -200,10 +85,9 @@ export default function FerritinVsIronComparisonGuidePage() {
               Need?
             </h1>
             <p className="text-brand-navy/80 text-base sm:text-lg leading-relaxed">
-              An independent UK guide to two of the most commonly confused blood
-              tests. Understand what each result actually means so you can
-              choose the right test for fatigue, iron deficiency or ongoing
-              monitoring — without paying for markers you don't need.
+              Ferritin and serum iron measure two different things. This guide
+              explains what each result shows, when each test helps, and what
+              the tests cost.
             </p>
             <p className="text-brand-navy/70 text-sm mt-4">
               Last updated {UPDATED}
@@ -220,15 +104,10 @@ export default function FerritinVsIronComparisonGuidePage() {
               The short answer
             </h2>
             <p className="text-[#081129]/80 leading-relaxed">
-              Ferritin measures <strong>stored iron</strong> — the reserves your
-              body draws on. Serum iron measures{" "}
-              <strong>circulating iron</strong> in your bloodstream at that
-              moment. For most people investigating fatigue, low energy, hair
-              thinning or heavy periods, ferritin is the more informative
-              starting test because stores drop before your circulating iron or
-              haemoglobin does. Serum iron is more useful as part of a full iron
-              studies panel when investigating iron overload, monitoring
-              supplementation or interpreting borderline ferritin results.
+              Ferritin measures your <strong>stored iron</strong>. Serum iron
+              measures the <strong>iron in your blood</strong> at the time of
+              the test. Stores fall first, so ferritin shows a shortage sooner.
+              An iron panel measures both.
             </p>
           </div>
         </section>
@@ -311,48 +190,9 @@ export default function FerritinVsIronComparisonGuidePage() {
               className="text-2xl sm:text-3xl font-bold text-[#081129] mb-8"
               style={{ fontFamily: "'Montserrat', sans-serif" }}
             >
-              Typical UK prices (2026)
+              What each provider charges
             </h2>
-            <div className="overflow-x-auto rounded-2xl border border-[#081129]/10 bg-white">
-              <table className="w-full text-sm sm:text-base">
-                <thead className="bg-[#081129] text-white">
-                  <tr>
-                    <th className="text-left px-4 py-3 font-semibold">
-                      Provider
-                    </th>
-                    <th className="text-left px-4 py-3 font-semibold">
-                      Ferritin only
-                    </th>
-                    <th className="text-left px-4 py-3 font-semibold">
-                      Full iron studies panel
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {providerSnapshot.map((row) => (
-                    <tr
-                      key={row.provider}
-                      className="border-t border-[#081129]/10"
-                    >
-                      <td className="px-4 py-3 font-semibold text-[#081129]">
-                        {row.provider}
-                      </td>
-                      <td className="px-4 py-3 text-[#081129]/80">
-                        {row.ferritin}
-                      </td>
-                      <td className="px-4 py-3 text-[#081129]/80">
-                        {row.ironStudies}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <p className="text-xs text-[#081129]/60 mt-4">
-              Typical published prices from UK providers. Phlebotomy or
-              clinician review fees may apply — check each provider's listing
-              before booking.
-            </p>
+            <GuidePrices tables={prices} />
           </div>
         </section>
 
@@ -365,26 +205,19 @@ export default function FerritinVsIronComparisonGuidePage() {
               How to interpret your results
             </h2>
             <p className="text-[#081129]/80 leading-relaxed">
-              A single number rarely tells the whole story. Ferritin can be
-              pushed up by inflammation, recent infection, alcohol or liver
-              disease, so a "normal" ferritin during a flare of illness may
-              still hide true deficiency. Serum iron swings across the day and
-              rises after supplementation, so a one-off reading can mislead.
-              Where possible, review ferritin alongside transferrin saturation,
-              a full blood count and inflammatory markers (CRP). Most providers
-              include these in a full iron studies panel.
+              Inflammation, infection, alcohol and liver disease can raise
+              ferritin, so a normal result can hide low stores. Serum iron
+              changes through the day and after iron tablets. A clinician can
+              read ferritin beside transferrin saturation, a full blood count
+              and CRP, a marker of inflammation.
             </p>
             <p className="text-[#081129]/80 leading-relaxed">
-              Symptomatic patients with ferritin under 30 ng/mL are widely
-              accepted as iron-deficient in the UK, and many clinicians will
-              treat borderline results (30 – 70 ng/mL) when symptoms persist.
-              Ferritin above the upper reference range warrants review with a
-              GP, especially alongside raised transferrin saturation.
+              Compare your result with the range printed on your report. See
+              your GP if it is outside that range or if you have symptoms.
             </p>
             <p className="text-[#081129]/70 text-sm leading-relaxed border-l-4 border-[#22c0d4] pl-4">
-              This guide is educational and does not replace advice from your GP
-              or a qualified healthcare professional. Always discuss abnormal
-              results with a clinician before starting or stopping treatment.
+              This guide is for information. It does not replace advice from
+              your GP. Talk to a clinician before you start or stop treatment.
             </p>
           </div>
         </section>
@@ -426,8 +259,8 @@ export default function FerritinVsIronComparisonGuidePage() {
               Compare ferritin and iron tests side by side
             </h2>
             <p className="text-[#081129]/80 max-w-2xl mx-auto">
-              See prices, biomarkers, sample method and turnaround from every
-              provider we track, with no pay-to-rank ordering.
+              See each test's price, biomarkers, sample and result time. No
+              provider pays for a place in the order.
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
               <Button

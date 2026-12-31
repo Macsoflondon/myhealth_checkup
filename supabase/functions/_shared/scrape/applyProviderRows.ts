@@ -135,7 +135,11 @@ export async function applyProviderRows(
         .in("url", urlVariants(rawUrl))
         .limit(5);
       if (error) {
-        result.errors.push({ test_name: name || null, message: error.message });
+        console.error("[apply-provider-rows] read:", error.message);
+        result.errors.push({
+          test_name: name || null,
+          message: "the stored test could not be read",
+        });
         continue;
       }
       candidates = data ?? [];
@@ -151,7 +155,11 @@ export async function applyProviderRows(
         .ilike("test_name", escapeLikeLiteral(name))
         .limit(5);
       if (error) {
-        result.errors.push({ test_name: name || null, message: error.message });
+        console.error("[apply-provider-rows] read:", error.message);
+        result.errors.push({
+          test_name: name || null,
+          message: "the stored test could not be read",
+        });
         continue;
       }
       candidates = data ?? [];
@@ -245,9 +253,10 @@ export async function applyProviderRows(
       .eq("provider_id", providerId);
 
     if (updateError) {
+      console.error("[apply-provider-rows] write:", updateError.message);
       result.errors.push({
         test_name: name || null,
-        message: updateError.message,
+        message: "the database refused it",
       });
       continue;
     }

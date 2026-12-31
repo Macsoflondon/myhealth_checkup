@@ -418,7 +418,7 @@ Deno.test(
         (log?.body as Record<string, Record<string, unknown>>)["new_value"],
         {
           is_active: false,
-          reason: "not in sitemap, lands on a listing page",
+          reason: "not in sitemap, its address opens a list of products",
         },
       );
       const final = runUpdates(env.db).at(-1) ?? {};
