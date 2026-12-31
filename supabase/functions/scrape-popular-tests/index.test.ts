@@ -66,6 +66,8 @@ interface Write {
 
 async function run(
   pages: Partial<Record<"medichecks" | "goodbody" | "lola", Response>>,
+  /** A provider whose listed tests cannot be read. */
+  unreadable = "",
 ) {
   const writes: Write[] = [];
   const fetched: string[] = [];
@@ -104,6 +106,11 @@ async function run(
             const provider = (
               url.searchParams.get("provider_id") ?? ""
             ).replace("eq.", "");
+            if (unreadable !== "" && provider === unreadable)
+              return Response.json(
+                { message: 'relation "secret_table" is gone', code: "42P01" },
+                { status: 400 },
+              );
             return Response.json(CATALOGUE[provider] ?? []);
           }
           writes.push({
@@ -240,4 +247,18 @@ Deno.test("a provider that marks no best seller loses its labels", async () => {
     writes.some((w) => w.query.includes("eq.l1")),
     false,
   );
+});
+
+Deno.test("a database fault is told in our words, not its own", async () => {
+  const { status, body } = await run(
+    {
+      medichecks: html(MEDICHECKS),
+      goodbody: html(GOODBODY),
+      lola: html(LOLA),
+    },
+    "lola-health",
+  );
+  assertEquals(status, 502);
+  assert(body.error?.includes("its listed tests could not be read"));
+  assertEquals(JSON.stringify(body).includes("secret_table"), false);
 });

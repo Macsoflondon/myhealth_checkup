@@ -92,6 +92,12 @@ async function readPage(
   return page.data.rawHtml;
 }
 
+/** Our words for the answer. The database's code goes to the log. */
+function notSaved(error: { code?: string }): Error {
+  console.error("labels could not be saved", error.code);
+  return new Error("its labels could not be saved");
+}
+
 async function clearLabels(
   supabase: SupabaseClient,
   provider: string,
@@ -105,7 +111,7 @@ async function clearLabels(
   if (keepIds.length > 0)
     query = query.not("id", "in", `(${keepIds.join(",")})`);
   const { error } = await query;
-  if (error) throw new Error(error.message);
+  if (error) throw notSaved(error);
 }
 
 async function refreshProvider(
@@ -134,7 +140,10 @@ async function refreshProvider(
       .eq("provider_id", provider)
       .eq("is_active", true)
       .or("is_addon.is.null,is_addon.eq.false");
-    if (error) throw new Error(error.message);
+    if (error) {
+      console.error("listed tests could not be read", error.code);
+      throw new Error("its listed tests could not be read");
+    }
     const rows = (data ?? []) as CatalogueRow[];
     const plan = planPopular(reading.handles, rows);
     if (plan.label.length === 0)
@@ -148,7 +157,7 @@ async function refreshProvider(
         .from("provider_tests")
         .update({ is_popular: true, popularity_rank: rank })
         .eq("id", id);
-      if (labelError) throw new Error(labelError.message);
+      if (labelError) throw notSaved(labelError);
     }
     await clearLabels(
       supabase,
@@ -202,7 +211,7 @@ Deno.serve(
           .update({ is_popular: false, popularity_rank: null })
           .eq("is_popular", true)
           .not("provider_id", "in", `(${listed.join(",")})`);
-        if (unlistedError) throw new Error(unlistedError.message);
+        if (unlistedError) throw notSaved(unlistedError);
 
         const providers = await Promise.all(
           POPULAR_SOURCES.map((source) =>
