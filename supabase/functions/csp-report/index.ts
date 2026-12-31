@@ -4,10 +4,7 @@
 // A browser sends reports from every page, on any origin the policy covers,
 // and reads no answer, so this endpoint alone keeps "*".
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import {
-  sanitiseCspText,
-  summariseCspReports,
-} from "../_shared/csp-sanitise.ts";
+import { summariseCspReports } from "../_shared/csp-sanitise.ts";
 import {
   safeErrorMessage,
   withInvocationLog,
@@ -120,7 +117,8 @@ Deno.serve(
           const { error } = await supabase.from("csp_reports").insert(
             reports.map((r) => ({
               ip_address: network === UNKNOWN_CLIENT_KEY ? null : network,
-              user_agent: sanitiseCspText(req.headers.get("user-agent")),
+              // Nothing reads the browser's name, so it is not kept.
+              user_agent: null,
               report: {
                 "violated-directive": r.directive,
                 "blocked-uri": r.blockedUri,
