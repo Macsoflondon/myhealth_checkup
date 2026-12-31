@@ -1408,7 +1408,7 @@ var get_business_summary_default = defineTool19({
     const [orders, subscribers, activeSubscribers, users] = await Promise.all(
       [
         client.rpc("mcp_business_summary", { p_days: args.days }),
-        client.from("newsletter_subscribers").select("id", { count: "exact", head: true }),
+        client.from("newsletter_subscribers").select("id", { count: "exact", head: true }).neq("status", "pending"),
         client.from("newsletter_subscribers").select("id", { count: "exact", head: true }).eq("status", "active"),
         client.rpc("get_registered_user_count")
       ]

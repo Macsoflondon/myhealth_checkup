@@ -702,6 +702,16 @@ describe("admin tools", () => {
     expect(r.structuredContent).toBeUndefined();
   });
 
+  it("get_business_summary leaves out sign-ups nobody confirmed", async () => {
+    state.rpc.has_role = { data: true };
+    await run(getBusinessSummary, { days: 30 });
+    expect(state.calls).toContainEqual({
+      table: "newsletter_subscribers",
+      method: "neq",
+      args: ["status", "pending"],
+    });
+  });
+
   it("get_price_movements passes provider, direction and threshold to SQL", async () => {
     state.rpc.has_role = { data: true };
     await run(getPriceMovements, {
