@@ -1,5 +1,9 @@
-import { countLabel } from "@/lib/count-label";
+import { measuredLabel } from "@/lib/measured-label";
 import { BiomarkerChipList } from "@/components/tests/BiomarkerChipList";
+import {
+  COLLECTION_NOT_STATED,
+  TURNAROUND_NOT_STATED,
+} from "@/lib/resolve-test-fields";
 import { routePriceText } from "@/lib/collection-routes";
 import {
   formatCatalogueMoney,
@@ -38,13 +42,22 @@ export function EducationalProviderDetails({
     <div className="min-w-0 space-y-2 text-xs text-on-dark-muted break-words">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span>
-          {provider.countLabel ??
-            (provider.biomarkers === null
-              ? "Not stated"
-              : countLabel(provider.biomarkers, "biomarker"))}
+          {measuredLabel({
+            count_label: provider.countLabel,
+            biomarker_count: provider.biomarkers,
+            biomarkers_list: provider.biomarkerNames,
+          }) ?? "Biomarkers not stated"}
         </span>
-        <span className="min-w-0 break-words">{provider.turnaround}</span>
-        <span className="min-w-0 break-words">{provider.collection}</span>
+        <span className="min-w-0 break-words">
+          {provider.turnaround === TURNAROUND_NOT_STATED
+            ? "Result time not stated"
+            : provider.turnaround}
+        </span>
+        <span className="min-w-0 break-words">
+          {provider.collection === COLLECTION_NOT_STATED
+            ? "Collection not stated"
+            : provider.collection}
+        </span>
       </div>
       <p>
         Test price: {formatCatalogueMoney(provider.testPrice)}
@@ -63,7 +76,10 @@ export function EducationalProviderDetails({
       <p>
         Source: {provider.name} · Last updated{" "}
         {provider.checkedAt
-          ? new Date(provider.checkedAt).toLocaleDateString("en-GB")
+          ? new Date(provider.checkedAt).toLocaleDateString("en-GB", {
+              // The same day on the server and in every browser.
+              timeZone: "Europe/London",
+            })
           : "Not stated"}
       </p>
     </div>
