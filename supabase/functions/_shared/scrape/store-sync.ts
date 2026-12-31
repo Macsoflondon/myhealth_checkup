@@ -48,9 +48,17 @@ import {
   type RunStatus,
   unreadReason,
 } from "./run-outcome.ts";
-import { fetchShopifyFeedPage, shopifyFeedUrl } from "./shopify-feed.ts";
+import {
+  fetchShopifyFeedPage,
+  ShopifyFeedUnavailable,
+  shopifyFeedUrl,
+} from "./shopify-feed.ts";
 import type { StoreProduct, StoreRules, StoreTest } from "./store-products.ts";
-import { changedColumns, stampChecked } from "./stored-changes.ts";
+import {
+  changedColumns,
+  refusedWrite,
+  stampChecked,
+} from "./stored-changes.ts";
 
 export const EMPTY_FEED_MESSAGE = "Shopify product feed empty";
 const FEED_PAGES = 6;
@@ -163,7 +171,10 @@ async function readFeed(run: StoreRun, outcome: RunOutcome): Promise<Feed> {
           typeof product.handle === "string",
       );
     } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
+      // Our own words about both sources, or a plain sentence.
+      const known = error instanceof ShopifyFeedUnavailable;
+      const reason = known ? error.reason : "it could not be read";
+      if (!known) console.error(`[${run.functionName}] ${url}:`, error);
       if (page === first) outcome.noSource(`product feed: ${reason}`);
       else
         outcome.unread({
@@ -598,9 +609,12 @@ export async function runStoreSync(run: StoreRun): Promise<{
     // A stored logo or site-wide picture is removed. The card has a fallback.
     if (row.image_url && !productPicture(row.image_url, siteWidePictures))
       columns["image_url"] = null;
-    if (!test.description && keepDescriptions)
+    // A review and a number of foods are read from the same text.
+    const unread = !test.description && keepDescriptions;
+    if (unread)
       for (const column of Object.keys(descriptionColumns(null, stamp)))
         delete columns[column];
+    if (unread && test.reviewed === null) delete columns["gp_review_included"];
     const asked: ComparedTest = {
       id: row.id,
       test_name: row.test_name,
@@ -625,7 +639,8 @@ export async function runStoreSync(run: StoreRun): Promise<{
       columns["measurement_type"] = test.measures;
     // Kept apart from the biomarker count: older pages, the assistant and the
     // public API would call 200 foods "200 biomarkers".
-    if (test.foodCount !== undefined) columns["food_count"] = test.foodCount;
+    if (test.foodCount !== undefined && !(unread && test.foodCount === null))
+      columns["food_count"] = test.foodCount;
     return columns;
   };
 
@@ -726,7 +741,7 @@ export async function runStoreSync(run: StoreRun): Promise<{
         outcome.problem({
           test: row.test_name,
           url: test.url,
-          message: `not written: ${error.message}`,
+          message: refusedWrite(row.test_name, error),
         });
         continue;
       }

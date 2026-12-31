@@ -15,6 +15,8 @@ const STATED = [
   "Your report shows your progesterone level alongside laboratory reference ranges, with comments from a doctor.",
   "Your doctor's review accompanies your result with the clinical interpretation.",
   "Includes doctors analysis",
+  "Results: within 7 working days of the sample reaching the laboratory, reviewed with you by our consultant oncologist",
+  "Results in two to three weeks, reviewed with you by the oncologist afterwards.",
   // Made up: included, and said to cost nothing more.
   "A GP review is included at no extra cost.",
 ];
@@ -26,6 +28,7 @@ const DENIED = [
   "No doctor's review is given with this test.",
   "A doctor's report is not included.",
   "Results are not reviewed by a doctor.",
+  "Results are not reviewed with you by our consultant oncologist.",
 ];
 
 const NOT_STATED = [

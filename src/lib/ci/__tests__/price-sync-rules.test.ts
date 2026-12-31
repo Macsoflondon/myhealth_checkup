@@ -54,6 +54,42 @@ describe("the live price syncs", () => {
       "mhc-shopify-sync",
     ])
       expect(source[name], name).toContain("pageReader(");
+    for (const name of OTHERS)
+      expect(read(`${name}/index.ts`), name).toContain("robotsGate(");
+  });
+});
+
+describe("a failure is answered in our own words", () => {
+  // An error's own text can name a table, a host or a file. It goes to the
+  // function log, or is thrown to a handler that answers a fixed sentence.
+  const LOGGED =
+    /(?:console\.(?:error|warn)|throw new Error)\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)/g;
+  const OWN_WORDS =
+    /\b\w*(?:[eE]rr(?:or)?|\be)\??\.(?:message|stack)\b|getErrorMessage\(|String\((?:e|err|error)\)/;
+  const FILES = [
+    ...[...SYNCS, ...OTHERS].map((name) => `${name}/index.ts`),
+    "randox-kit-images/index.ts",
+    "blog-aggregate/index.ts",
+    "promote-provider-tests/index.ts",
+    ...[
+      "listing-writes",
+      "lola-page-sync",
+      "removals",
+      "shopify-feed",
+      "store-sync",
+      "stored-changes",
+    ].map((name) => `_shared/scrape/${name}.ts`),
+  ];
+
+  it("finds an error's text that is not logged", () => {
+    const left = (code: string) => OWN_WORDS.test(code.replace(LOGGED, ""));
+    expect(left("outcome.noSource(getErrorMessage(e));")).toBe(true);
+    expect(left("message: `not written: ${error.message}`,")).toBe(true);
+    expect(left('console.error("x", getErrorMessage(e));')).toBe(false);
+  });
+
+  it.each(FILES)("%s", (file) => {
+    expect(read(file).replace(LOGGED, "")).not.toMatch(OWN_WORDS);
   });
 });
 

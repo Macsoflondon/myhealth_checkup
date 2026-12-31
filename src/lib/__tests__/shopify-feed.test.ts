@@ -111,7 +111,9 @@ describe("fetchShopifyFeedPage", () => {
     ).catch((e) => e);
     expect(err).toBeInstanceOf(ShopifyFeedUnavailable);
     expect(err.directStatus).toBe(503);
-    expect(err.fallbackReason).toBe("rpc failed: denied");
+    // The database's own words are in the function log only.
+    expect(err.fallbackReason).toBe("it could not be read");
+    expect(err.message).not.toContain("denied");
   });
 
   it("ignores a database copy that is not a product feed", async () => {

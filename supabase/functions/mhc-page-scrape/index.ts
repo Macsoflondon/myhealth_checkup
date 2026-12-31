@@ -19,6 +19,7 @@ import {
 } from "../_shared/scrape/review-items.ts";
 import { loadBiomarkerNames } from "../_shared/scrape/biomarker-names.ts";
 import { isGone, pageReader } from "../_shared/scrape/page-fetch.ts";
+import { Removals } from "../_shared/scrape/removals.ts";
 import {
   HIDDEN_LATER,
   NO_PRICE,
@@ -28,7 +29,9 @@ import {
 } from "../_shared/scrape/run-outcome.ts";
 import {
   changedColumns,
+  refusedWrite,
   stampChecked,
+  writeRemovals,
 } from "../_shared/scrape/stored-changes.ts";
 import { SYNC_USER_AGENT } from "../_shared/scrape/user-agent.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -62,7 +65,6 @@ import { normalisedProductPath } from "../_shared/scrape/product-url.ts";
 import { sitemapBatch } from "../_shared/scrape/sitemap-batch.ts";
 import { clinicianReview } from "../_shared/scrape/clinician-review.ts";
 import {
-  DESCRIPTION_REMOVED,
   descriptionColumns,
   descriptionFromHtml,
   descriptionFromText,
@@ -83,6 +85,8 @@ import { withInvocationLog } from "../_shared/invocation-log.ts";
 
 /** No page is requested after this, so the run always gets to its log. */
 const TIME_BUDGET_MS = 100_000;
+const FOLLOWED =
+  "The provider moved this test to a new address. We followed it.";
 /** New product pages read in one run. */
 const MAX_NEW_PAGES = 5;
 /** Unlisted products named in the run log. The count beside them is exact. */
@@ -536,8 +540,7 @@ Deno.serve(
       .select(STORED_COLUMNS)
       .eq("provider_id", providerId)
       .limit(CATALOGUE_LIMIT);
-    if (rowsError)
-      outcome.noSource(`catalogue read failed: ${rowsError.message}`);
+    if (rowsError) outcome.noSource("the stored catalogue could not be read");
     type CatalogueRow = {
       id: string;
       test_name: string;
@@ -670,6 +673,7 @@ Deno.serve(
     const results: Record<string, unknown>[] = [];
     /** Read, and found exactly as stored. */
     const unchanged: string[] = [];
+    const removals = new Removals<CatalogueRow>();
     const renamed: Rename[] = [];
     const added: Array<{ test_name: string; url: string; price: number }> = [];
     const notAdded: Array<{ url: string; title: string; reason: string }> = [];
@@ -684,9 +688,10 @@ Deno.serve(
       /** Stored pictures that were the site's logo or default image. */
       picturesRemoved = 0;
     const deadline = Date.now() + TIME_BUDGET_MS;
-    for (const url of slice) {
+    for (const asked of slice) {
       if (Date.now() >= deadline) break;
       reached++;
+      let url = asked;
       const stored = byPath.get(pathOf(url));
       const off = stored ? undefined : heldOff.get(pathOf(url));
       const about = {
@@ -720,6 +725,37 @@ Deno.serve(
       const html = page.text;
       const p = parsePage(html);
       const soldOut = medicalDiagnosisOutOfStock(html);
+      const held = stored ?? off;
+      if (
+        held &&
+        pathOf(page.finalUrl) !== pathOf(url) &&
+        medicalDiagnosisProductPage(html, page.finalUrl)
+      ) {
+        // The address now opens another product. It is the same test only when
+        // the name is the same in full. The shop can send an address it no
+        // longer has to the nearest one it does: that is another test's price.
+        // A page that is no product, such as the home page, is unread below.
+        if (
+          sameNameKey(decodeProviderText(p.name ?? "")) !==
+          sameNameKey(held.test_name)
+        ) {
+          if (!stored?.is_active) continue;
+          outcome.gone();
+          notCompared("the address now opens another product");
+          review.add({
+            kind: "listing",
+            message: `The provider's address for this test now opens another product. ${HIDDEN_LATER}`,
+            ...about,
+          });
+          continue;
+        }
+        url = page.finalUrl;
+        if (stored) {
+          // Its new address may be in this batch too: one page is enough.
+          moved.delete(sameNameKey(held.test_name));
+          review.add({ kind: "listing", message: FOLLOWED, ...about, url });
+        }
+      }
       if (off) {
         if (
           !soldOut &&
@@ -797,8 +833,7 @@ Deno.serve(
         if (byPath.get(old) === row) byPath.delete(old);
         review.add({
           kind: "listing",
-          message:
-            "The provider moved this test to a new address. We followed it.",
+          message: FOLLOWED,
           url,
           test_id: row.id,
           test_name: row.test_name,
@@ -817,17 +852,7 @@ Deno.serve(
           has_description: !!p.descriptionScraped,
         });
       const compared = check.compare(row, p.markers);
-      if (!p.descriptionScraped) {
-        undescribed++;
-        if (row["description"])
-          review.add({
-            kind: "listing",
-            message: DESCRIPTION_REMOVED,
-            url,
-            test_id: row.id,
-            test_name: row.test_name,
-          });
-      }
+      if (!p.descriptionScraped) undescribed++;
       if (!dry) {
         const upd: Record<string, unknown> = {
           url,
@@ -871,6 +896,7 @@ Deno.serve(
           try {
             const head = await fetch(picture, {
               method: "HEAD",
+              headers: { "User-Agent": SYNC_USER_AGENT },
               signal: AbortSignal.timeout(10_000),
             });
             if (head.ok) upd.image_url = picture;
@@ -898,7 +924,8 @@ Deno.serve(
             outcome.problem({ url, message: "could not be brought back" });
           continue;
         }
-        const changes = changedColumns(row, upd);
+        // What the page no longer states is removed once the batch is read.
+        const changes = removals.take(row, changedColumns(row, upd));
         if (changes) {
           const { data: updatedRows, error } = await supabase
             .from("provider_tests")
@@ -906,7 +933,11 @@ Deno.serve(
             .eq("id", row.id)
             .eq("is_active", true)
             .select("id");
-          if (error) outcome.problem({ url, message: error.message });
+          if (error)
+            outcome.problem({
+              url,
+              message: refusedWrite(row.test_name, error),
+            });
           else if (updatedRows?.length) written++;
           if (error || !updatedRows?.length) continue;
         }
@@ -929,6 +960,15 @@ Deno.serve(
         else unchanged.push(row.id);
       }
     }
+    const removed = await writeRemovals(removals, {
+      db: supabase,
+      outcome,
+      review,
+      dry,
+    });
+    /** Tests where a removal was the only change: written, and still stamped. */
+    const onlyRemoved = removed.filter((id) => unchanged.includes(id)).length;
+    written += onlyRemoved;
     const checkedAt = new Date().toISOString();
     const unmarked = await stampChecked(supabase, providerId, unchanged, {
       last_validated_at: checkedAt,
@@ -1089,7 +1129,7 @@ Deno.serve(
         tests_new: added.length,
         tests_updated: written,
         tests_deactivated: 0,
-        tests_unchanged: unchanged.length,
+        tests_unchanged: unchanged.length - onlyRemoved,
         errors: outcome.errors,
         metadata: {
           ...batchMetadata,

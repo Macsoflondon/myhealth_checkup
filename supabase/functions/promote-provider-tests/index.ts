@@ -55,6 +55,16 @@ function databaseStore(db: SupabaseClient): PromotionStore & PromotionRunRow {
       if (!data || data.length < PAGE) return rows;
     }
   };
+  /** The reason a write failed, for the run's answer. The detail is logged. */
+  const refused = ({
+    error,
+  }: {
+    error: { message: string } | null;
+  }): string | null => {
+    if (!error) return null;
+    console.error("[promote-provider-tests] write refused:", error.message);
+    return "the database refused it";
+  };
   let runId: string | null = null;
   const finish = async (columns: Record<string, unknown>) => {
     const { error } = await db
@@ -93,38 +103,38 @@ function databaseStore(db: SupabaseClient): PromotionStore & PromotionRunRow {
       ),
     names: () => loadBiomarkerNames(db),
     insertMasters: async (rows) =>
-      (await db.from("tests_master").insert(rows)).error?.message ?? null,
+      refused(await db.from("tests_master").insert(rows)),
     upsertMappings: async (rows) =>
-      (
+      refused(
         await db.from("provider_test_mapping").upsert(
           rows.map((row) => ({
             ...row,
             last_scraped_at: new Date().toISOString(),
           })),
           { onConflict: "provider_id,test_master_id" },
-        )
-      ).error?.message ?? null,
+        ),
+      ),
     moveDetails: async (to, details) =>
-      (
+      refused(
         await db
           .from("provider_test_mapping")
           .update(details)
           .eq("provider_id", to.provider_id)
-          .eq("test_master_id", to.test_master_id)
-      ).error?.message ?? null,
+          .eq("test_master_id", to.test_master_id),
+      ),
     retireMappings: async (ids) =>
-      (
+      refused(
         await db
           .from("provider_test_mapping")
           .update({ availability_status: "discontinued" })
-          .in("id", ids)
-      ).error?.message ?? null,
+          .in("id", ids),
+      ),
     setMasterCategory: async (ids, category) =>
-      (await db.from("tests_master").update({ category }).in("id", ids)).error
-        ?.message ?? null,
+      refused(await db.from("tests_master").update({ category }).in("id", ids)),
     setMasterBiomarkers: async (id, biomarkers) =>
-      (await db.from("tests_master").update({ biomarkers }).eq("id", id)).error
-        ?.message ?? null,
+      refused(
+        await db.from("tests_master").update({ biomarkers }).eq("id", id),
+      ),
     begin: async () => {
       const { data, error } = await db.rpc("begin_promotion_run");
       if (error) throw new Error(`run could not begin: ${error.message}`);
