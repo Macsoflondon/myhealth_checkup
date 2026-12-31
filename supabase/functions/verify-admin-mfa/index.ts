@@ -1,5 +1,6 @@
 import { withAdminCors } from "../_shared/admin-cors.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";
+import { isActiveAccount } from "../_shared/account-status.ts";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
 
 interface MFAVerificationResult {
@@ -103,8 +104,6 @@ Deno.serve(
             .eq("role", "admin")
             .maybeSingle();
 
-          const isAdmin = !!adminRoleRow;
-
           if (roleError) {
             console.error("Failed to check admin role:", roleError);
             return new Response(
@@ -117,6 +116,12 @@ Deno.serve(
               },
             );
           }
+
+          // A suspended or deleted account keeps no role, as has_role() rules.
+          // A status that cannot be read throws: the answer is an error, never
+          // "not an admin".
+          const isAdmin =
+            !!adminRoleRow && (await isActiveAccount(adminClient, user.id));
 
           // If not admin, no MFA check needed
           if (!isAdmin) {
