@@ -19,7 +19,7 @@
 --   private.record_price_sync_request() writes who asked for a sync, and what
 --   was queued or left out, to the change log in the same transaction.
 --   private.answer_in_words() names an answer without its status code. The
---   health check (2027010117*) uses the same words.
+--   health check (20270101170000) uses the same words.
 --   mhc_process_manual_runs() copies each answer onto its row within a minute.
 --   admin_price_sync_status() also gives last_cycle.prices_changed.
 --

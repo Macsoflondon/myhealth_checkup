@@ -47,7 +47,10 @@ const RULES: [RegExp, string][] = [
 ];
 /** What a do block may not hold, because it runs inside the same batch. */
 const IN_DO_BLOCK: [RegExp, string][] = [
-  [/(?:^| )(?:commit|rollback)$/i, "a COMMIT or ROLLBACK in a do block"],
+  [
+    /(?:^| )(?:commit|rollback)(?: and (?:no )?chain)?$/i,
+    "a COMMIT or ROLLBACK in a do block",
+  ],
   [/\bindex concurrently\b/i, "an index built CONCURRENTLY in a do block"],
 ];
 
@@ -104,6 +107,10 @@ describe("a migration runs as one batch in an implicit transaction", () => {
     "copy t from stdin;",
     "\\set a 1",
     "do $$ begin perform 1; commit; end $$;",
+    "do $$ begin perform 1; commit and chain; end $$;",
+    "do $$ begin if true then rollback and no chain; end if; end $$;",
+    // Inside the pair a do block may not split the file either.
+    "begin; do $$ begin perform 1; commit; end $$; commit;",
     "do $$ begin execute 'create index concurrently i on t (a)'; end $$;",
     // What hid a statement from the first version of this guard.
     "-- it costs $$ here\nlock table public.t;\n-- and $$ there",
@@ -140,6 +147,12 @@ describe("a migration runs as one batch in an implicit transaction", () => {
       [TRANSACTION_CONTROL, TRANSACTION_CONTROL],
     );
     expect(faults("begin; select 1; rollback; commit;")).toEqual([
+      TRANSACTION_CONTROL,
+    ]);
+    // The last word must be the plain commit, and nothing may start again.
+    expect(faults("begin; select 1; commit and chain;")).toHaveLength(2);
+    expect(faults("begin; select 1; end; begin; select 2; commit;")).toEqual([
+      TRANSACTION_CONTROL,
       TRANSACTION_CONTROL,
     ]);
     // An opening with options is not the plain pair.
