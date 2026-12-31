@@ -4,6 +4,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TestProviders } from "@/test/test-providers";
 import AdminTestMapperPage from "./AdminTestMapperPage";
+import { MAPPER_ANSWER_SHAPE } from "../../supabase/functions/_shared/test-mapper-shape";
 
 const api = vi.hoisted(() => ({ edgeInvoke: vi.fn(), rpc: vi.fn() }));
 vi.mock("@/lib/edgeInvoke", () => ({ edgeInvoke: api.edgeInvoke }));
@@ -102,6 +103,8 @@ describe("test mapper page", () => {
       limit: 10,
       after: null,
       batchSize: 0,
+      // The answer this page reads. The function refuses any other.
+      shape: MAPPER_ANSWER_SHAPE,
     });
     // One button, for the one that has a match.
     await press(user, "Group these tests");
@@ -127,6 +130,8 @@ describe("test mapper page", () => {
       from_id: "own-a",
       to_id: "m-a",
       batchSize: 0,
+      // The answer this page reads. The function refuses any other.
+      shape: MAPPER_ANSWER_SHAPE,
     });
     expect(await screen.findByText(/Saved\. This test is now/)).toBeVisible();
     expect(

@@ -22,6 +22,7 @@ import {
 } from "../_shared/claude.ts";
 import { internalErrorResponse } from "../_shared/errors.ts";
 import { readJsonBody } from "../_shared/request-body.ts";
+import { MAPPER_ANSWER_SHAPE } from "../_shared/test-mapper-shape.ts";
 import {
   MAPPER,
   MAPPER_PROMPT_VERSION,
@@ -156,6 +157,9 @@ async function save(
   );
 }
 
+const OUT_OF_DATE =
+  "This page is older than the test mapper, so it is out of date. Reload it. If that does not help, publish the site in Lovable first. Nothing was changed.";
+
 export function createHandler(deps: MapperDeps) {
   return async (req: Request): Promise<Response> => {
     if (req.method !== "POST") return adminJson({ error: "Use POST." }, 405);
@@ -168,16 +172,15 @@ export function createHandler(deps: MapperDeps) {
         ? (read.value as Record<string, unknown>)
         : {};
     try {
+      // A page published before this function reads an answer it no longer
+      // gives: it would ask Claude, spend the credits and then fail to read
+      // the reply. The page before 29/12/2026 sent no action and could write
+      // unasked. Both are told here, before anything is read or asked.
+      if (body["shape"] !== MAPPER_ANSWER_SHAPE)
+        return adminJson({ error: OUT_OF_DATE }, 400);
       if (body["action"] === "suggest") return await suggest(deps, req, body);
       if (body["action"] === "save") return await save(deps, req, body);
-      // The page before 29/12/2026 sent no action and could write unasked.
-      return adminJson(
-        {
-          error:
-            "This page is older than the test mapper, so it is out of date. Reload it. If that does not help, publish the site in Lovable first. Nothing was changed.",
-        },
-        400,
-      );
+      return adminJson({ error: OUT_OF_DATE }, 400);
     } catch (error) {
       return internalErrorResponse(MAPPER, error, {});
     }
