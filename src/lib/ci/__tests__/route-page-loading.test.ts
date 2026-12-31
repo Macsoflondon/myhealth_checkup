@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
  * for: until 31/12/2026, 78 routes showed the page, then "Loading…" alone,
  * then the page again. The page-level check is in tests/e2e/render-smoke.spec.ts.
  */
-const PAGE_LOADED_TWICE = /\blazy(?:WithRetry)?\s*\(/;
+const PAGE_LOADED_TWICE = /\blazy(?:WithRetry)?\s*[<(]/;
 
 describe("route pages", () => {
   const routes = (
@@ -29,5 +29,6 @@ describe("route pages", () => {
       true,
     );
     expect(PAGE_LOADED_TWICE.test("lazyWithRetry(() => x)")).toBe(true);
+    expect(PAGE_LOADED_TWICE.test("React.lazy<Page>(() => x)")).toBe(true);
   });
 });
