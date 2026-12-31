@@ -36,27 +36,26 @@ async function cutOff(page: Page, selector: string, text: RegExp) {
 test("the price comparison on a test page shows every Book control whole", async ({
   page,
 }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(90_000);
   await page.goto("/tests/thyroid", { waitUntil: "domcontentloaded" });
-  const addresses = await page
-    .locator('a[href^="/provider/"][href*="/tests/"]')
-    .evaluateAll((all) => [
-      ...new Set(all.map((link) => link.getAttribute("href")!)),
-    ]);
-  expect(addresses.length).toBeGreaterThan(0);
+  // The table groups the tests that more than one provider sells: open the
+  // first such group and go to the page of the first test in it.
+  const group = page
+    .getByRole("row")
+    .filter({ hasText: /Click to compare [2-9] provider/ })
+    .first();
+  const testPage = page.getByRole("table").locator('a[href*="/tests/"]');
+  // A click before React has taken over the page is lost.
+  await expect(async () => {
+    if ((await testPage.count()) === 0) await group.click();
+    await expect(testPage.first()).toBeVisible({ timeout: 1_500 });
+  }).toPass({ timeout: 30_000 });
+  const address = (await testPage.first().getAttribute("href"))!;
 
-  // Not every test is sold by two providers, and the page asks for the others
-  // once it runs: look until one page compares.
+  await page.goto(address, { waitUntil: "domcontentloaded" });
+  // The page asks for the other providers once it runs.
   const compared = page.getByRole("heading", { name: /^Compare prices for/ });
-  for (const address of addresses.slice(0, 15)) {
-    await page.goto(address, { waitUntil: "domcontentloaded" });
-    const found = await compared
-      .waitFor({ timeout: 6_000 })
-      .then(() => true)
-      .catch(() => false);
-    if (found) break;
-  }
-  await expect(compared).toBeVisible();
+  await expect(compared).toBeVisible({ timeout: 20_000 });
   const { seen, cut } = await cutOff(
     page,
     "a, button, span",
