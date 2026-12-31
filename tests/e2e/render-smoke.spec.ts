@@ -1,4 +1,4 @@
-import { test, expect, type ConsoleMessage, type Page } from "@playwright/test";
+import { test, expect, type ConsoleMessage, type Page } from "./helpers/test";
 
 /**
  * Render smoke tests: every listed route must mount without a React render

@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./helpers/test";
 import {
   FALLBACK_LABELS,
   NON_ENGLISH_LANGUAGES,
@@ -14,7 +14,7 @@ const PAGE = "/tests/thyroid";
 for (const language of NON_ENGLISH_LANGUAGES) {
   test(`test cards show ${language} buttons`, async ({ page }) => {
     let asked = 0;
-    await page.route("**/functions/v1/translate", async (route) => {
+    await page.route("**/functions/v1/translate*", async (route) => {
       asked += 1;
       await route.abort();
     });

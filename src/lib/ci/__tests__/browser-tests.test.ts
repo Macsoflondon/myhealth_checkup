@@ -92,11 +92,20 @@ describe("browser tests", () => {
     expect(existsSync("src/routes/index.tsx")).toBe(true);
   });
 
-  it("never let a call reach an AI function on the live project", () => {
-    for (const { file, text } of specs)
-      if (/recommendations"/.test(text))
-        expect(text, file).toContain(
-          'route("**/functions/v1/ai-human-context"',
-        );
+  it("never let a call reach a function on the live project", () => {
+    // helpers/test.ts answers every function call. A spec that takes `test`
+    // from Playwright itself would go round it.
+    for (const { file, text } of specs) {
+      expect(text, file).toMatch(/from "\.\/helpers\/test"/);
+      expect(text, file).not.toContain('from "@playwright/test"');
+      // The site adds the region to a function's address, so a pattern that
+      // stops at the function's name matches nothing. Until 31/12/2026 the
+      // recommendation spec's calls went to the live function that way.
+      for (const [, name] of text.matchAll(/"\*\*\/functions\/v1\/([^"]+)"/g))
+        expect(name, file).toMatch(/\*$/);
+    }
+    expect(readFileSync(`${DIR}/helpers/test.ts`, "utf8")).toContain(
+      'context.route("**/functions/v1/**"',
+    );
   });
 });
