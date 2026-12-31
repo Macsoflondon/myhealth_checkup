@@ -43,6 +43,7 @@ function fakeStore(listings: Listing[], over: Partial<PromotionStore> = {}) {
     listings: () => Promise.resolve(listings),
     masters: () => Promise.resolve([]),
     mappings: () => Promise.resolve([]),
+    names: () => Promise.resolve({ key: (label) => label }),
     insertMasters: (rows) => {
       saved.masters.push(...rows);
       return Promise.resolve(null);
@@ -62,6 +63,10 @@ function fakeStore(listings: Listing[], over: Partial<PromotionStore> = {}) {
       return Promise.resolve(null);
     },
     setMasterCategory: () => Promise.resolve(null),
+    setMasterBiomarkers: (id, list) => {
+      saved.steps.push(`list ${id}: ${list.join(",")}`);
+      return Promise.resolve(null);
+    },
     log: (outcome) => {
       saved.logs.push(outcome);
       return Promise.resolve();
@@ -208,7 +213,11 @@ Deno.test(
   async () => {
     const { store, saved } = replacedMapping();
     const out = await runPromotion(store);
-    assertEquals(saved.steps, ["move included to m1", "retire old"]);
+    assertEquals(saved.steps, [
+      "move included to m1",
+      "retire old",
+      "list m1: a",
+    ]);
     assertEquals([out.success, out.mappings_retired], [true, 1]);
   },
 );
@@ -220,7 +229,7 @@ Deno.test(
       upsertMappings: () => Promise.resolve("refused"),
     });
     const out = await runPromotion(store);
-    assertEquals(saved.steps, []);
+    assertEquals(saved.steps, ["list m1: a"]);
     assertEquals([out.success, out.mappings_retired], [false, 0]);
   },
 );
@@ -232,7 +241,7 @@ Deno.test(
       moveDetails: () => Promise.resolve("refused"),
     });
     const out = await runPromotion(store);
-    assertEquals(saved.steps, []);
+    assertEquals(saved.steps, ["list m1: a"]);
     assertEquals(
       [out.success, out.mappings_retired, out.errors],
       [false, 0, [{ id: "old", msg: "moving mapping details: refused" }]],
@@ -269,3 +278,35 @@ Deno.test("a run that stops with an error leaves a failed row", async () => {
   );
   assertEquals(failed, 1);
 });
+
+Deno.test(
+  "a master's stale list is written, and a refused write is told",
+  async () => {
+    const { store, saved } = replacedMapping();
+    const out = await runPromotion(store);
+    assertEquals(saved.steps.at(-1), "list m1: a");
+    assertEquals([out.success, out.masters_relisted], [true, 1]);
+
+    const refused = await runPromotion(
+      replacedMapping({ setMasterBiomarkers: () => Promise.resolve("no") })
+        .store,
+    );
+    assertEquals(refused.errors, [{ id: "m1", msg: "master biomarkers: no" }]);
+    assertEquals([refused.success, refused.masters_relisted], [false, 0]);
+  },
+);
+
+Deno.test(
+  "a run that cannot read the library maps the tests and says so",
+  async () => {
+    const { store } = fakeStore(many(2), {
+      names: () => Promise.resolve(null),
+    });
+    const out = await runPromotion(store);
+    assertEquals([out.success, out.mapped], [false, 2]);
+    assertEquals(
+      out.error,
+      "The biomarker library could not be read, so no master test's list was refreshed.",
+    );
+  },
+);

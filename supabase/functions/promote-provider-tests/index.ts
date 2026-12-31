@@ -13,8 +13,13 @@ import {
   authAdminProbe,
   isServiceRoleCaller,
 } from "../_shared/service-role-auth.ts";
-import type { MasterRow } from "./match.ts";
-import { DETAIL_COLUMNS, type Listing, type StoredMapping } from "./plan.ts";
+import { loadBiomarkerNames } from "../_shared/scrape/biomarker-names.ts";
+import {
+  DETAIL_COLUMNS,
+  type Listing,
+  type StoredMapping,
+  type StoredMaster,
+} from "./plan.ts";
 import {
   runAlone,
   runPromotion,
@@ -29,10 +34,6 @@ const json = (body: unknown, status = 200) =>
     status,
     headers: { "Content-Type": "application/json" },
   });
-
-interface StoredMaster extends Omit<MasterRow, "biomarker_count"> {
-  biomarkers: unknown;
-}
 
 function databaseStore(db: SupabaseClient): PromotionStore & PromotionRunRow {
   const readAll = async <T>(
@@ -77,11 +78,11 @@ function databaseStore(db: SupabaseClient): PromotionStore & PromotionRunRow {
           "id,test_name,category,created_at,biomarkers",
           true,
         )
-      ).map(({ biomarkers, ...master }) => ({
+      ).map((master) => ({
         ...master,
         biomarker_count:
-          Array.isArray(biomarkers) && biomarkers.length > 0
-            ? biomarkers.length
+          Array.isArray(master.biomarkers) && master.biomarkers.length > 0
+            ? master.biomarkers.length
             : null,
       })),
     mappings: () =>
@@ -90,6 +91,7 @@ function databaseStore(db: SupabaseClient): PromotionStore & PromotionRunRow {
         `id,provider_id,test_master_id,provider_test_uuid,provider_test_id,provider_test_name,current_price,provider_url,sample_collection_method,turnaround_time_days,availability_status,confirmed_test_id,${DETAIL_COLUMNS.join(",")}`,
         false,
       ),
+    names: () => loadBiomarkerNames(db),
     insertMasters: async (rows) =>
       (await db.from("tests_master").insert(rows)).error?.message ?? null,
     upsertMappings: async (rows) =>
@@ -119,6 +121,9 @@ function databaseStore(db: SupabaseClient): PromotionStore & PromotionRunRow {
       ).error?.message ?? null,
     setMasterCategory: async (ids, category) =>
       (await db.from("tests_master").update({ category }).in("id", ids)).error
+        ?.message ?? null,
+    setMasterBiomarkers: async (id, biomarkers) =>
+      (await db.from("tests_master").update({ biomarkers }).eq("id", id)).error
         ?.message ?? null,
     begin: async () => {
       const { data, error } = await db.rpc("begin_promotion_run");

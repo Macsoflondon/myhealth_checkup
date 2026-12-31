@@ -84,10 +84,16 @@ export function toPromotionResult(
   const base = `${result.processed} listings read, ${result.mappingsUpserted} mappings written, ${result.masterCreated} new master tests.${skippedText(record, result.skipped)}`;
   const failures =
     result.errorCount > 0 ? ` ${result.errorCount} writes failed.` : "";
+  // Neither a test left out nor a failed write: the job's own sentence says why.
+  const error = record["error"];
+  const reason =
+    result.skipped === 0 && result.errorCount === 0 && typeof error === "string"
+      ? ` ${error}`
+      : "";
   return {
     ...result,
     ok: record["success"] === true && result.errorCount === 0,
-    message: `${base}${failures}`,
+    message: `${base}${failures}${reason}`,
   };
 }
 
