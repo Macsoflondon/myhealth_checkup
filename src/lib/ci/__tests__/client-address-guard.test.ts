@@ -104,9 +104,6 @@ const keepsTheAddressAsARecord = new Map([
   ["supabase/functions/csp-report/index.ts", "csp_reports.ip_address"],
   // Written by the MCP plugin from src/lib/mcp: it carries the helper.
   ["supabase/functions/mcp-public/index.ts", "a bundled copy of the helper"],
-  // Nothing on the site calls these two. They are due to answer 410.
-  ["supabase/functions/quiz-recommendations/index.ts", "to be retired"],
-  ["supabase/functions/test-recommendations/index.ts", "to be retired"],
 ]);
 
 const readsWholeAddress = (source: string): boolean =>

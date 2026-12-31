@@ -164,29 +164,32 @@ export function BiomarkerAnalysisResult({
         <CardContent className="space-y-4">
           <p className="text-foreground">{result.overallSummary}</p>
 
-          {/* Quick Stats */}
-          <div className="grid grid-cols-3 gap-4 pt-4">
-            <div className="text-center p-4 bg-green-50 dark:bg-green-950/20 rounded-lg">
-              <div className="text-2xl font-bold text-green-600">
-                {normalCount}
+          {/* Counts only when a reading was judged: three noughts would read
+              as "nothing needs attention". */}
+          {normalCount + borderlineCount + concernCount > 0 && (
+            <div className="grid grid-cols-3 gap-4 pt-4">
+              <div className="text-center p-4 bg-green-50 dark:bg-green-950/20 rounded-lg">
+                <div className="text-2xl font-bold text-green-600">
+                  {normalCount}
+                </div>
+                <div className="text-sm text-muted-foreground">Normal</div>
               </div>
-              <div className="text-sm text-muted-foreground">Normal</div>
+              <div className="text-center p-4 bg-amber-50 dark:bg-amber-950/20 rounded-lg">
+                <div className="text-2xl font-bold text-amber-600">
+                  {borderlineCount}
+                </div>
+                <div className="text-sm text-muted-foreground">Borderline</div>
+              </div>
+              <div className="text-center p-4 bg-red-50 dark:bg-red-950/20 rounded-lg">
+                <div className="text-2xl font-bold text-red-600">
+                  {concernCount}
+                </div>
+                <div className="text-sm text-muted-foreground">
+                  Needs Attention
+                </div>
+              </div>
             </div>
-            <div className="text-center p-4 bg-amber-50 dark:bg-amber-950/20 rounded-lg">
-              <div className="text-2xl font-bold text-amber-600">
-                {borderlineCount}
-              </div>
-              <div className="text-sm text-muted-foreground">Borderline</div>
-            </div>
-            <div className="text-center p-4 bg-red-50 dark:bg-red-950/20 rounded-lg">
-              <div className="text-2xl font-bold text-red-600">
-                {concernCount}
-              </div>
-              <div className="text-sm text-muted-foreground">
-                Needs Attention
-              </div>
-            </div>
-          </div>
+          )}
         </CardContent>
       </Card>
 
