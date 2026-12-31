@@ -74,7 +74,7 @@ select public.system_health_check();
 select public.check_that(pg_temp.mails() = 1, 'run 3 sends one email');
 select public.check_that(pg_temp.last_mail()->>'alert_type' = 'system_down', 'run 3 email is system_down');
 select public.check_that(pg_temp.last_mail()->>'subject' = '[MHC] Down: AI test finder (ai-human-context)', 'run 3 subject names the AI engine');
-select public.check_that(pg_temp.last_mail()->'lines'->>0 like '%answered 500%', 'run 3 line carries the 500');
+select public.check_that(pg_temp.last_mail()->'lines'->>0 = 'AI test finder (ai-human-context): The AI test finder had a fault: AI recommendation service is not configured', 'run 3 line says what the function said, without its status code');
 select public.check_that((pg_temp.state('site:https://www.myhealthcheckup.co.uk/')).status = 'ok', 'run 3 www one failure not yet down');
 
 -- Run 4: www placeholder again: www goes down; AI already emailed, no repeat.
@@ -117,7 +117,7 @@ begin
 end $$;
 select public.check_that(pg_temp.next_day() = 1, 'day 1: one reminder');
 select public.check_that(pg_temp.last_mail()->>'subject' = '[MHC] Still down: AI test finder (ai-human-context)', 'the reminder says still down');
-select public.check_that(pg_temp.last_mail()->'lines'->>0 like '%still failing since%answered 500%', 'the reminder says since when and why');
+select public.check_that(pg_temp.last_mail()->'lines'->>0 like '%still failing since%The AI test finder had a fault: %', 'the reminder says since when and why');
 select public.check_that(pg_temp.next_day() = 1 and pg_temp.next_day() = 1, 'days 2 and 3: one reminder each');
 select public.check_that(pg_temp.next_day() + pg_temp.next_day() + pg_temp.next_day() + pg_temp.next_day() + pg_temp.next_day() + pg_temp.next_day() = 0, 'days 4 to 9: none');
 select public.check_that(pg_temp.next_day() = 1, 'day 10: a week after the last one');
@@ -162,14 +162,14 @@ select pg_temp.answer_page('/tests/vitamins', 200, '{"x-mhc-degraded": "1"}');
 select public.fake_answer(200, '<html>real</html>', 400);
 select public.system_health_check();
 select public.check_that(pg_temp.mails() = :before10 + 1 and pg_temp.last_mail()->>'subject' = '[MHC] Down: Public page https://myhealthcheckup.co.uk/tests/thyroid, Public page https://myhealthcheckup.co.uk/tests/vitamins', 'one email names both pages');
-select public.check_that((pg_temp.last_mail()->'lines')::text like '%tests/thyroid: The page answered 500.%', 'a line carries the 500');
+select public.check_that((pg_temp.last_mail()->'lines')::text like '%tests/thyroid: The page had a fault.%', 'a line says the page had a fault');
 select public.check_that((pg_temp.last_mail()->'lines')::text like '%tests/vitamins: The page loaded, but its test catalogue failed to load%', 'a line explains the degraded page');
 select pg_temp.answer_page('/tests/thyroid', 404, '{"x-lovable-serve-error": "dwl_no_hash"}');
 select pg_temp.answer_page('/tests/vitamins', 200, '{}');
 select public.fake_answer(200, '<html>real</html>', 400);
 select public.system_health_check();
 select public.check_that(pg_temp.last_mail()->>'subject' = '[MHC] Working again: Public page https://myhealthcheckup.co.uk/tests/vitamins', 'the page that works again is named');
-select public.check_that((pg_temp.state('page:https://myhealthcheckup.co.uk/tests/thyroid')).detail like 'The page answered 404: Lovable reports no published build.%', 'a placeholder page says republish');
+select public.check_that((pg_temp.state('page:https://myhealthcheckup.co.uk/tests/thyroid')).detail like 'The page did not load: Lovable reports no published build.%', 'a placeholder page says republish');
 
 -- A plugin is down after two failed syncs, not one.
 insert into public.os_plugin_sync_log values ('search_console', 'error', now() + interval '1 second', '403 forbidden');
@@ -185,7 +185,7 @@ create function pg_temp.ai(p_success boolean, p_cause text, p_model text default
   values ('ai-human-context', p_model, p_success, p_type, case when p_cause is null then '{}' else jsonb_build_object('failure', p_cause) end, clock_timestamp()) $$;
 create function pg_temp.ai_state() returns text language sql as $$
   select status || ' ' || consecutive_failures from public.system_health_state where check_id = 'ai:ai-human-context' $$;
-select pg_temp.ai(false, null, 'gpt-4o-mini', 'ai_fallback_used');
+select pg_temp.ai(false, null, 'gpt-4o-mini', 'ai_fallback_used'), pg_temp.ai(false, null, 'google/gemini-3-flash-preview'), pg_temp.ai(false, null, 'openai/gpt-6-astra');
 select public.system_health_check();
 select public.check_that(pg_temp.ai_state() is null, 'rows of the engine Claude replaced give no verdict');
 select pg_temp.ai(true, null);

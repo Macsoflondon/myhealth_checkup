@@ -56,7 +56,7 @@ select public.check_that(pg_temp.job('refresh-popular-tests-daily') like 'true f
 
 -- Error answers, with the function's own reason.
 select pg_temp.fresh(), pg_temp.ran('promote-provider-tests-6h', '1 hour'), pg_temp.logged('promote-provider-tests', '1 hour', 500, 16, 'HTTP 500: 2 of 764 listed tests are not mapped.');
-select public.check_that(pg_temp.job('promote-provider-tests-6h') like 'false true 1 | The run at % The function promote-provider-tests answered: HTTP 500: 2 of 764 listed tests are not mapped.', 'an error answer is a failure, with its reason');
+select public.check_that(pg_temp.job('promote-provider-tests-6h') like 'false true 1 | The run at % The function promote-provider-tests did not do its work: 2 of 764 listed tests are not mapped.', 'an error answer is a failure, with its reason');
 -- A call by someone else is not the job's.
 select pg_temp.fresh(), pg_temp.ran('promote-provider-tests-6h', '1 hour'), pg_temp.logged('promote-provider-tests', '1 hour', 200, 16, null, 'service');
 select public.check_that(pg_temp.job('promote-provider-tests-6h') like 'false%never finished%', 'a server call at the same time does not stand in for the job');
@@ -66,7 +66,24 @@ select public.check_that(pg_temp.job('promote-provider-tests-6h') like 'none%', 
 select pg_temp.logged('promote-provider-tests', '4 minutes', 200, 60);
 select public.check_that(pg_temp.job('promote-provider-tests-6h') like 'true%', 'the real call wins over a copy''s refused one');
 select pg_temp.fresh(), pg_temp.ran('promote-provider-tests-6h', '1 hour'), pg_temp.logged('promote-provider-tests', '1 hour', 401, 1, 'HTTP 401');
-select public.check_that(pg_temp.job('promote-provider-tests-6h') like 'false true 1%HTTP 401', 'a job that is refused itself is a failure');
+select public.check_that(pg_temp.job('promote-provider-tests-6h') like 'false true 1 |%The function promote-provider-tests refused the request and gave no reason.', 'a job that is refused itself is a failure');
+-- No status code reaches the owner, with a reason or without one, in the log's old form or its new one.
+do $$
+declare c record; said text;
+begin
+  for c in select * from (values
+    (500, 'HTTP 500', 'had a fault and gave no reason.'), (504, null, 'took too long and gave no reason.'), (null, null, 'stopped with an error and gave no reason.'),
+    (429, 'HTTP 429', 'had too many requests and gave no reason.'), (404, 'HTTP 404: ', 'was not found and gave no reason.'),
+    (500, 'It had a fault and gave no reason.', 'had a fault and gave no reason.'), (null, 'boom', 'did not do its work: boom'), (423, 'HTTP 423: Frozen.', 'was stopped by the freeze on price syncs.'),
+    (502, 'Two links failed.', 'did not do its work: Two links failed.'), (502, 'HTTP 5021 links', 'did not do its work: HTTP 5021 links')) v(http, stored, want)
+  loop
+    perform pg_temp.fresh(), pg_temp.ran('promote-provider-tests-6h', '1 hour');
+    insert into public.edge_function_logs (function_name, status, http_status, duration_ms, error_message, triggered_by, created_at)
+      values ('promote-provider-tests', 'error', c.http, 1000, c.stored, 'cron', now() - interval '59 minutes 58 seconds');
+    said := pg_temp.job('promote-provider-tests-6h');
+    perform public.check_that(said like '%: The function promote-provider-tests ' || c.want, format('told in words: %s, %s', c.http, c.stored));
+  end loop;
+end $$;
 
 -- A job that runs every five minutes must fail twice in a row.
 select pg_temp.fresh(), pg_temp.ran('soc-cluster-every-5-min', '19 minutes'), pg_temp.ran('soc-cluster-every-5-min', '14 minutes'), pg_temp.ran('soc-cluster-every-5-min', '9 minutes'), pg_temp.ran('soc-cluster-every-5-min', '4 minutes');
@@ -137,7 +154,9 @@ select public.check_that(pg_temp.job('mhc-lola') like 'false%', 'nor does the pi
 
 -- Refused calls: the log files them under "public".
 select pg_temp.fresh(), pg_temp.ran('promote-provider-tests-6h', '1 hour'), pg_temp.logged('promote-provider-tests', '1 hour', 401, 0, null, 'public');
-select public.check_that(pg_temp.job('promote-provider-tests-6h') like 'false true 1 |%The function promote-provider-tests refused the call (HTTP 401).', 'a refused job says so');
+select public.check_that(pg_temp.job('promote-provider-tests-6h') like 'false true 1 |%The function promote-provider-tests refused the request.', 'a refused job says so');
+update public.edge_function_logs set http_status = 403 where true;
+select public.check_that(pg_temp.job('promote-provider-tests-6h') like 'false true 1 |%The function promote-provider-tests refused the request.', 'a 403 is a refusal too');
 select pg_temp.logged('promote-provider-tests', '1 hour', 200, 16);
 select public.check_that(pg_temp.job('promote-provider-tests-6h') like 'true%', 'a stranger''s refused call beside a good one is not the job''s');
 select pg_temp.fresh(), pg_temp.ran('promote-provider-tests-6h', '1 hour'), pg_temp.logged('promote-provider-tests', '3 hours', 403, 0, null, 'public'), pg_temp.logged('promote-provider-tests', '1 hour', 500, 0, null, 'public');

@@ -9,10 +9,13 @@
 --    the call did not reach it". The log holds the refusal and nothing read it.
 --  - blog-aggregate and mhc-edge-sync now keep a call log. They were left out of
 --    that part because they kept none.
+--  - A sentence for the owner held a status code ("answered: HTTP 502: ...").
+--    It now says what happened, in the words of private.answer_in_words()
+--    (20261231180000), and gives the function's own reason.
 --  - A run of an old price function could stand in for a live sync's record.
 --
 -- What it adds:
---  1. private.scheduled_job_outcomes(), replaced: the four points above. A run of
+--  1. private.scheduled_job_outcomes(), replaced: the five points above. A run of
 --     blog-aggregate or mhc-edge-sync from before its first log row is judged as
 --     before, so the last run before the deploy is not called unfinished.
 --  2. private.yearly_partition_gap(timestamptz): which yearly partition is missing.
@@ -162,6 +165,11 @@ begin
       order by (k.status = 'completed') desc, k.started_at desc
       limit 1
     ) k on true
+    -- The reason without the status code that rows from before this release
+    -- start with. A row that holds nothing else gave no reason.
+    cross join lateral (
+      select nullif(btrim(regexp_replace(f.error_message, '^HTTP \d{3}(: |$)', '')), '') as reason
+    ) w
     cross join lateral (
       select case
         -- The SQL itself.
@@ -183,12 +191,20 @@ begin
                         where l.function_name = j.fn and l.created_at < r.started))
           then case when r.started < v_now - v_grace
             then array['failed', case when d.http_status is not null
-              then format('The function %s refused the call (HTTP %s).', j.fn, d.http_status)
+              then format('The function %s %s.', j.fn, private.answer_in_words(d.http_status))
               else format('The function %s never finished: it was cut off, or the call did not reach it.', j.fn) end] end
         when f.status = 'error' and f.http_status in (401, 403) and r.started > v_now - v_grace
           then null -- May be a copy's call. The real one can still be running.
         when f.status = 'error'
-          then array['failed', format('The function %s answered: %s', j.fn, coalesce(f.error_message, 'HTTP ' || f.http_status, 'an error'))]
+          -- system_health_check() reads the words of a freeze and of the hourly
+          -- AI OS sync here, to send one email for one cause.
+          then array['failed', case
+            when f.http_status = 423 then format('The function %s %s.', j.fn, private.answer_in_words(423))
+            -- The log's own words for an answer without a reason.
+            when w.reason like 'It % and gave no reason.' then format('The function %s %s', j.fn, substr(w.reason, 4))
+            when w.reason is not null then format('The function %s did not do its work: %s', j.fn, w.reason)
+            when f.http_status >= 400 then format('The function %s %s and gave no reason.', j.fn, private.answer_in_words(f.http_status))
+            else format('The function %s stopped with an error and gave no reason.', j.fn) end]
         -- A price sync also records what it could read.
         when j.provider_id is not null
           then case

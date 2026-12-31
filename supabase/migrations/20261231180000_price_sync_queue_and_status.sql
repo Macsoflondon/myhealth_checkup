@@ -18,6 +18,8 @@
 --   Adds three columns to mhc_manual_runs and replaces three functions.
 --   private.record_price_sync_request() writes who asked for a sync, and what
 --   was queued or left out, to the change log in the same transaction.
+--   private.answer_in_words() names an answer without its status code. The
+--   health check (20270101170000) uses the same words.
 --   mhc_process_manual_runs() copies each answer onto its row within a minute.
 --   admin_price_sync_status() also gives last_cycle.prices_changed.
 --
@@ -32,6 +34,7 @@
 --   alter table public.mhc_manual_runs drop column if exists status_code,
 --     drop column if exists timed_out, drop column if exists answered_at;
 --   drop function if exists private.record_price_sync_request(text, jsonb);
+--   drop function if exists private.answer_in_words(integer);
 
 alter table public.mhc_manual_runs
   add column if not exists status_code integer,
@@ -101,9 +104,31 @@ $$;
 revoke all on function public.mhc_process_manual_runs() from public, anon, authenticated;
 grant execute on function public.mhc_process_manual_runs() to service_role;
 
+create schema if not exists private;
+-- What an answer means, for a sentence an admin reads: "The sync " and these
+-- words. No status code: it says nothing to the reader.
+create or replace function private.answer_in_words(p_status integer)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select case
+    when p_status in (401, 403) then 'refused the request'
+    when p_status in (404, 410) then 'was not found'
+    when p_status in (408, 504, 522, 524, 546) then 'took too long'
+    when p_status = 423 then 'was stopped by the freeze on price syncs'
+    when p_status = 429 then 'had too many requests'
+    when p_status >= 500 then 'had a fault'
+    when p_status >= 400 then 'did not accept the request'
+    when p_status >= 300 then 'sent the request to another address'
+    else 'gave an answer we did not expect'
+  end;
+$$;
+revoke all on function private.answer_in_words(integer) from public, anon, authenticated, service_role;
+
 -- The change log row of a request, in the request's own transaction: it is
 -- there when the request was taken and gone when it failed.
-create schema if not exists private;
 create or replace function private.record_price_sync_request(p_provider text, p_result jsonb)
 returns void
 language sql
@@ -378,7 +403,7 @@ begin
     cross join lateral (
       select case
         when m.error is not null then m.error
-        when m.status_code not between 200 and 299 then format('The sync answered %s.', m.status_code)
+        when m.status_code not between 200 and 299 then 'The sync ' || private.answer_in_words(m.status_code) || '.'
         -- No answer is a failure only when no sync began. A long sync can work
         -- on after the request that started it was given up.
         when m.answered_at is not null and m.status_code is null and not exists (

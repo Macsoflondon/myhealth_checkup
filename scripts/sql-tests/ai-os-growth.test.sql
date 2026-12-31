@@ -179,6 +179,14 @@ select public.import_affiliate_conversions('[
   {"provider_id":"randox","network_reference":"K1","status":"confirmed","converted_at":"2026-10-05T11:00:00Z","commission_gbp":0}]');
 select pg_temp.eq('an amount of 0 is an amount',
   (select commission_gbp from public.affiliate_conversions where network_reference = 'K1'), 0::numeric);
+-- One file that lists the sale and then its new status.
+select public.import_affiliate_conversions('[
+  {"provider_id":"randox","network_reference":"K2","converted_at":"2026-10-05T11:00:00Z","commission_gbp":"4.20","order_value_gbp":"42"},
+  {"provider_id":"randox","network_reference":"K2","status":"confirmed","converted_at":"2026-10-06T11:00:00Z"},
+  {"provider_id":"randox","network_reference":"K3","converted_at":"2026-10-05T11:00:00Z","commission_gbp":"4.20"},
+  {"provider_id":"randox","network_reference":"K3","status":"reversed","converted_at":"2026-10-06T11:00:00Z","commission_gbp":0}]');
+select pg_temp.eq('so does an amount in another row of the same file',
+  (select string_agg(status || ' ' || commission_gbp || ' ' || coalesce(order_value_gbp::text, '-'), ', ' order by network_reference) from public.affiliate_conversions where network_reference in ('K2', 'K3')), 'confirmed 4.20 42.00, reversed 0.00 -');
 reset role;
 
 -- ---------- affiliate conversion rate (cc-growth-11) ----------

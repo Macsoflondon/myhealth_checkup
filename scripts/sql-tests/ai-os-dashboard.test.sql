@@ -111,12 +111,30 @@ select pg_temp.expect_error('range too long', $q$select public.os_clicks_summary
 -- (20270101193000). It must give the number the summary calls qualified for
 -- any span: a whole window, the one before, and spans that end or start
 -- inside the sweep, whose clicks before or after the span decide the answer.
+reset role;
+insert into public.affiliate_clicks (click_id, clicked_at, provider_id, source_page, placement, destination_host)
+-- Six clicks on each of two pages at once: no page has ten.
+select gen_random_uuid(), '2026-08-02 09:00Z'::timestamptz + n * interval '2 seconds', 'medichecks', page, 'card', 'medichecks.com'
+from generate_series(0, 5) n, unnest(array['/one', '/two']) page
+union all
+-- Ten clicks over exactly 120 seconds: the smallest and slowest sweep.
+select gen_random_uuid(), '2026-08-03 09:00Z'::timestamptz + n * (interval '120 seconds' / 9), 'medichecks', '/ten', 'card', 'medichecks.com'
+from generate_series(0, 9) n
+union all
+-- One click on another page in the middle of it.
+select gen_random_uuid(), '2026-08-03 09:01Z', 'medichecks', '/aside', 'card', 'medichecks.com';
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a', 'aal2');
 create temp table spans (label text, f timestamptz, t timestamptz, want bigint, summary bigint);
 insert into spans (label, f, t, want) values
   ('the window', '2026-09-30 23:00Z', '2026-10-08 23:00Z', 14),
   ('the window before', '2026-09-22 23:00Z', '2026-09-30 23:00Z', 2),
   ('a span that ends inside the sweep', '2026-10-04 00:00Z', '2026-10-04 02:03:30Z', 0),
   ('a span that starts inside the sweep', '2026-10-04 02:04:00Z', '2026-10-05 10:15Z', 1),
+  ('a span that holds the first four clicks of the sweep', '2026-10-04 00:00Z', '2026-10-04 02:02:48Z', 0),
+  ('a span that holds the last three clicks of the sweep', '2026-10-04 02:04:57Z', '2026-10-04 03:00Z', 0),
+  ('two pages at once', '2026-08-02 08:00Z', '2026-08-02 10:00Z', 12),
+  ('ten clicks in 120 seconds, and one elsewhere', '2026-08-03 08:00Z', '2026-08-03 10:00Z', 1),
   ('nine quick clicks, under the threshold', '2026-10-07 08:59Z', '2026-10-07 09:02Z', 9),
   ('an hour with a click marked on arrival', '2026-10-06 11:30Z', '2026-10-06 12:30Z', 0),
   ('an hour with no click', '2026-10-03 00:00Z', '2026-10-03 01:00Z', 0);

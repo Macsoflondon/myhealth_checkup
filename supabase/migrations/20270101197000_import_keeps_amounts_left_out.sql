@@ -8,7 +8,8 @@
 -- click of a conversion was kept in the same case, and still is.
 --
 -- What it does: replaces the function. An empty amount no longer replaces a
--- stored one. An amount that is given, 0 included, does. Arguments, answer,
+-- stored one. An amount that is given, 0 included, does. The same holds for two
+-- rows of one conversion inside one file. Arguments, answer,
 -- rights and everything else are those of 20261001120000.
 --
 -- Live data: no row changes. affiliate_conversions held 0 rows on 31/12/2026.
@@ -42,11 +43,17 @@ begin
   ), dedup as (
     -- One row per (provider_id, network_reference). If duplicates exist and only
     -- one carries a valid click id, max(click_raw) over the partition keeps it.
+    -- An amount is the one of the newest row that gives it, for the same reason.
     select distinct on (provider_id, network_reference)
       max(click_raw) over (partition by provider_id, network_reference) as click_raw,
-      provider_id, network_reference, status, order_value_gbp, commission_gbp, converted_at
+      provider_id, network_reference, status,
+      (array_agg(order_value_gbp) filter (where order_value_gbp is not null) over newest_first)[1] as order_value_gbp,
+      (array_agg(commission_gbp) filter (where commission_gbp is not null) over newest_first)[1] as commission_gbp,
+      converted_at
     from src
     where provider_id <> '' and network_reference <> ''
+    window newest_first as (partition by provider_id, network_reference order by converted_at desc
+      rows between unbounded preceding and unbounded following)
     order by provider_id, network_reference, converted_at desc
   ), resolved as (
     select d.*, c.click_id
