@@ -68,6 +68,29 @@ export async function rateLimitHit(
 }
 
 /**
+ * The same count for a request that brings several rows at once: it adds
+ * `amount`, and is true while every row counted is within the limit.
+ */
+export async function rateLimitAdd(
+  client: RateLimitClient,
+  endpoint: string,
+  clientKey: string,
+  limit: number,
+  windowSeconds: number,
+  amount: number,
+): Promise<boolean> {
+  const { data, error } = await client.rpc("rate_limit_add", {
+    p_endpoint: endpoint,
+    p_client_key: clientKey,
+    p_limit: limit,
+    p_window_seconds: windowSeconds,
+    p_amount: amount,
+  });
+  if (error) throw new Error("rate limit call failed");
+  return data !== false;
+}
+
+/**
  * One shared hourly budget for outbound email from a public function.
  * Fails closed: when the counter cannot be read, no email is sent.
  */

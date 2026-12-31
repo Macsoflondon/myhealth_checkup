@@ -1,11 +1,23 @@
-import { clientIp as trustedClientIp } from "../_shared/client-ip.ts";
 // Cyber Essentials: CSP violation report sink.
 // Accepts application/csp-report and application/reports+json.
-// Rate-limited per IP, payload capped, never reflects input back.
+// Limited by network, payload capped, never reflects input back.
+// A browser sends reports from every page, on any origin the policy covers,
+// and reads no answer, so this endpoint alone keeps "*".
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { summariseCspReports } from "../_shared/csp-sanitise.ts";
-import { withInvocationLog } from "../_shared/invocation-log.ts";
-import { ipRateKey, rateLimitHit } from "../_shared/rate-limit.ts";
+import {
+  sanitiseCspText,
+  summariseCspReports,
+} from "../_shared/csp-sanitise.ts";
+import {
+  safeErrorMessage,
+  withInvocationLog,
+} from "../_shared/invocation-log.ts";
+import { limitedBytes } from "../_shared/limited-body.ts";
+import {
+  ipRateKey,
+  rateLimitAdd,
+  UNKNOWN_CLIENT_KEY,
+} from "../_shared/rate-limit.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -14,8 +26,8 @@ const corsHeaders = {
 };
 
 const MAX_BODY_BYTES = 16_384;
+/** Stored rows from one network, not requests: a request may bring 20. */
 const MAX_REPORTS_PER_HOUR = 200;
-
 const MAX_ROWS_PER_REQUEST = 20;
 
 Deno.serve(
@@ -36,46 +48,38 @@ Deno.serve(
         return new Response(null, { status: 415, headers: corsHeaders });
       }
 
-      const raw = await req.text();
-      if (raw.length > MAX_BODY_BYTES) {
+      // A stated length over the limit is refused before anything is read,
+      // and a body that states none is dropped once it passes the limit.
+      const body = await limitedBytes(req, MAX_BODY_BYTES);
+      if (!body) {
         return new Response(null, { status: 413, headers: corsHeaders });
       }
 
       let parsed: unknown;
       try {
-        parsed = JSON.parse(raw);
+        parsed = JSON.parse(new TextDecoder().decode(body));
       } catch {
         return new Response(null, { status: 400, headers: corsHeaders });
       }
 
-      const supabase = createClient(
-        Deno.env.get("SUPABASE_URL")!,
-        Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+      const reports = summariseCspReports(parsed, MAX_ROWS_PER_REQUEST);
+      const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+      const supabase = createClient(Deno.env.get("SUPABASE_URL")!, serviceKey);
+
+      // The network's keyed hash, for the limit and for the stored rows. The
+      // address itself is kept nowhere.
+      const network = await ipRateKey(req.headers, serviceKey);
+      // A body that holds no report still counts as one. A count that cannot
+      // be read throws, and the answer is 500: with no limit in force nothing
+      // may be stored, and a table that fails has to show in the call log.
+      const allowed = await rateLimitAdd(
+        supabase,
+        "csp-report",
+        network,
+        MAX_REPORTS_PER_HOUR,
+        3600,
+        Math.max(1, reports.length),
       );
-
-      // Kept with each stored report, which only admins can read.
-      const ip = trustedClientIp(req.headers) ?? "unknown";
-
-      // At most 200 an hour from one address, counted by the shared counter
-      // under a keyed hash of the address. Until 30/12/2026 this function
-      // wrote the address itself to api_rate_limits, and two requests at the
-      // same moment could both pass. A counter that cannot be read lets the
-      // report through: reports are how a fault in the policy is seen.
-      let allowed = true;
-      try {
-        allowed = await rateLimitHit(
-          supabase,
-          "csp-report",
-          await ipRateKey(
-            req.headers,
-            Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"),
-          ),
-          MAX_REPORTS_PER_HOUR,
-          3600,
-        );
-      } catch {
-        console.error("[csp-report] the rate limit could not be read");
-      }
       if (!allowed) {
         return new Response(null, { status: 429, headers: corsHeaders });
       }
@@ -89,27 +93,28 @@ Deno.serve(
       // Report bodies are caller-supplied, so only the reduced fields are
       // stored: URLs as scheme + host + path, emails redacted, 300 characters
       // each. The raw report is never written.
-      const rows = summariseCspReports(parsed, MAX_ROWS_PER_REQUEST).map(
-        (r) => ({
-          ip_address: ip,
-          user_agent: req.headers.get("user-agent")?.slice(0, 512) ?? null,
-          report: {
-            "violated-directive": r.directive,
-            "blocked-uri": r.blockedUri,
-            "document-uri": r.documentUri,
-            disposition: r.disposition,
-          },
-          document_uri: r.documentUri,
-          violated_directive: r.directive,
-          blocked_uri: r.blockedUri,
-        }),
-      );
-      if (rows.length > 0) {
-        await supabase.from("csp_reports").insert(rows);
+      if (reports.length > 0) {
+        const { error } = await supabase.from("csp_reports").insert(
+          reports.map((r) => ({
+            ip_address: network === UNKNOWN_CLIENT_KEY ? null : network,
+            user_agent: sanitiseCspText(req.headers.get("user-agent")),
+            report: {
+              "violated-directive": r.directive,
+              "blocked-uri": r.blockedUri,
+              "document-uri": r.documentUri,
+              disposition: r.disposition,
+            },
+            document_uri: r.documentUri,
+            violated_directive: r.directive,
+            blocked_uri: r.blockedUri,
+          })),
+        );
+        if (error) throw new Error("the reports could not be stored");
       }
 
       return new Response(null, { status: 204, headers: corsHeaders });
-    } catch {
+    } catch (error) {
+      console.error("[csp-report]", safeErrorMessage(error));
       return new Response(null, { status: 500, headers: corsHeaders });
     }
   }),
