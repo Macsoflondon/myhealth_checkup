@@ -57,9 +57,9 @@ const CARD_IMAGE_SIZES =
 import { trackFunnelEvent } from "@/lib/funnelTracking";
 import {
   categoryMenuIconFor,
-  resolveCategoryMenuName,
   textSafeAccent,
 } from "@/components/header/menuIcons";
+import { categoryLabel } from "@/lib/category-label";
 
 // ─── Design tokens (kept inline to mirror AtHomeTestsPage exactly) ───────────
 const UTC_NAVY = "#081129";
@@ -119,7 +119,7 @@ const summaryFor = (test: UniversalTestData, providerName?: string): string =>
     sampleType: test.sample_type ?? null,
     collectionMethod: test.collection_method ?? null,
     turnaroundText: displayTurnaround(test.turnaround_days_text),
-    category: test.category ?? null,
+    category: categoryLabel(test.category),
     homeKitAvailable: test.home_kit_available ?? null,
     clinicVisitAvailable: test.clinic_visit_available ?? null,
   });
@@ -697,8 +697,10 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
   const biomarkers = normalizeBiomarkers(test.biomarkers_list);
   const compareItems = useCompareItems();
   const inCompare = compareItems.some((c) => c.id === baseTestId(test.id));
-  const categoryName = resolveCategoryMenuName(test.category);
-  const categoryMeta = categoryMenuIconFor(categoryName);
+  // The database's label for the test, so one test reads the same everywhere.
+  // The menu gives the colour and the icon only.
+  const categoryName = categoryLabel(test.category);
+  const categoryMeta = categoryMenuIconFor(test.category);
   const categoryColor = test.category_color || categoryMeta.color;
   const categoryLabelColor = textSafeAccent(categoryColor);
   const CategoryIcon = categoryMeta.Icon;
@@ -1110,28 +1112,30 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
 
             {/* Category */}
             <div className="mb-2 min-h-[18px] overflow-hidden">
-              <span
-                data-testid="category-accent-pill"
-                data-category={categoryName}
-                className="inline-flex max-w-full items-center gap-1 truncate"
-                style={{
-                  background: `${categoryColor}1a`,
-                  color: categoryLabelColor,
-                  fontFamily: "'Montserrat',sans-serif",
-                  fontSize: 12,
-                  fontWeight: 700,
-                  padding: "2px 10px",
-                  borderRadius: 20,
-                }}
-              >
-                <CategoryIcon
-                  aria-hidden="true"
-                  size={12}
-                  strokeWidth={2.25}
-                  color={categoryColor}
-                />
-                <span className="truncate">{categoryName}</span>
-              </span>
+              {categoryName && (
+                <span
+                  data-testid="category-accent-pill"
+                  data-category={categoryName}
+                  className="inline-flex max-w-full items-center gap-1 truncate"
+                  style={{
+                    background: `${categoryColor}1a`,
+                    color: categoryLabelColor,
+                    fontFamily: "'Montserrat',sans-serif",
+                    fontSize: 12,
+                    fontWeight: 700,
+                    padding: "2px 10px",
+                    borderRadius: 20,
+                  }}
+                >
+                  <CategoryIcon
+                    aria-hidden="true"
+                    size={12}
+                    strokeWidth={2.25}
+                    color={categoryColor}
+                  />
+                  <span className="truncate">{categoryName}</span>
+                </span>
+              )}
             </div>
 
             {/* Description */}

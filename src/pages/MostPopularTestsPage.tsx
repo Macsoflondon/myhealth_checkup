@@ -156,13 +156,11 @@ const MostPopularTestsPage = () => {
   const tests: CategoryTestItem[] = useMemo(() => {
     if (!popularTests) return [];
     return popularTests.map((t) => {
-      const tag = t.category || "General Health";
       const headline = priceHeadline(t);
       return {
         id: t.id,
         providerId: t.provider_id,
         popular: t.is_popular === true,
-        badge: tag,
         badgeColor: categoryMenuIconFor("Most popular tests").color,
         provider: t.provider_name,
         testPrice: t.price,
@@ -175,7 +173,7 @@ const MostPopularTestsPage = () => {
         title: cleanName(t.test_name),
         desc: t.description || "",
         biomarkers: t.markers || [],
-        tag,
+        category: t.category || null,
         collection: t.sample_type || "",
         url: t.url || undefined,
         url_verified: t.url_verified ?? null,

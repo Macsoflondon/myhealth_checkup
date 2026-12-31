@@ -13,6 +13,7 @@ import { Search } from "lucide-react";
 import { categoryMenuIconFor } from "@/components/header/menuIcons";
 
 import type { RouteOffer } from "@/lib/collection-routes";
+import { categoryLabel } from "@/lib/category-label";
 import { fromCategoryTestItem } from "@/lib/universalTestAdapter";
 import { baseTestId } from "@/lib/collectionVariants";
 import { soldOutLast } from "@/lib/stock";
@@ -27,7 +28,6 @@ export interface CategoryTestItem {
   id: string | number;
   providerId?: string;
   popular?: boolean;
-  badge?: string;
   badgeColor: string;
   provider: string;
   /** The provider's price for the test alone. */
@@ -48,7 +48,8 @@ export interface CategoryTestItem {
   desc: string;
   detailsDeferred?: boolean;
   biomarkers: string[];
-  tag: string;
+  /** The database's label (or slug) for the test. Null when it has none. */
+  category: string | null;
   collection?: string;
   url?: string;
   /** provider_tests.url_verified: null = never checked, true = passed, false = last check failed. */
@@ -86,7 +87,7 @@ export interface CategoryPageLayoutProps {
   subtitle: string;
   /* Test data */
   tests: CategoryTestItem[];
-  /** Parent navigation category used by card accent pills on category-specific routes. */
+  /** Menu entry whose colour the cards of this page take. It names nothing. */
   categoryAccent?: string;
   /* Bottom section */
   benefitsTitle: string;
@@ -212,7 +213,9 @@ export function CategoryPageLayout({
                   "@type": "Product",
                   name: t.title,
                   description: t.desc,
-                  category: t.tag,
+                  ...(categoryLabel(t.category)
+                    ? { category: categoryLabel(t.category) }
+                    : {}),
                   brand: { "@type": "Brand", name: t.provider },
                   ...(t.priceNum > 0
                     ? {
@@ -270,7 +273,6 @@ export function CategoryPageLayout({
                     className="w-full h-full"
                     test={{
                       ...fromCategoryTestItem(test),
-                      category: categoryAccent ?? test.tag,
                       category_color: categoryAccent
                         ? categoryMenuIconFor(categoryAccent).color
                         : test.badgeColor,

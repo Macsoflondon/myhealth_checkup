@@ -51,7 +51,7 @@ const item = (id: string, price: number): CategoryTestItem => ({
   title: id,
   desc: "",
   biomarkers: [],
-  tag: "Thyroid",
+  category: "Thyroid",
 });
 const benefit = { icon: Shield, title: "t", description: "d" };
 

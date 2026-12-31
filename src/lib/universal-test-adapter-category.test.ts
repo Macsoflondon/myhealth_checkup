@@ -47,7 +47,7 @@ describe("universal card category accents", () => {
       title: "Women's health test",
       desc: "Provider description",
       biomarkers: [],
-      tag: "All",
+      category: "Women's Health",
     } satisfies CategoryTestItem;
     expect(fromCategoryTestItem(item).category_color).toBe("#7C3AED");
     expect(

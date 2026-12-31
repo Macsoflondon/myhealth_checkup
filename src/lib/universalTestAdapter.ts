@@ -138,8 +138,8 @@ export function fromCategoryTestItem(t: CategoryTestItem): UniversalTestData {
     provider_id:
       t.providerId || (t.provider || "").toLowerCase().replace(/\s+/g, "-"),
     test_name: t.title,
-    category: t.tag,
-    category_color: t.badgeColor || resolvedCategoryColor(t.tag),
+    category: t.category,
+    category_color: t.badgeColor || resolvedCategoryColor(t.category),
     description: t.desc,
     price: t.testPrice,
     collection_routes: t.routes,

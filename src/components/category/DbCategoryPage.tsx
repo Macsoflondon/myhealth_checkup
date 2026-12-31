@@ -64,7 +64,7 @@ export function DbCategoryPage({ canonicalCategory, ...rest }: Props) {
   return (
     <CategoryPageLayout
       {...layoutProps}
-      categoryAccent={resolveCategoryMenuName(canonicalCategory)}
+      categoryAccent={resolveCategoryMenuName(canonicalCategory) ?? undefined}
       subsectionNav={
         <SubcategoryChips
           canonicalCategory={canonicalCategory}

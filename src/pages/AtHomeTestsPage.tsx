@@ -72,7 +72,6 @@ const cleanName = (name: string) =>
     .replace(/\s*\| Book Online today$/i, "");
 
 const toCategoryTestItem = (test: AtHomeTest): CategoryTestItem => {
-  const tag = test.category || "General Health";
   // This page is about home kits, so the kit price leads.
   const routes = homeKitFirst(test.collection_routes);
   const headline = priceHeadline({ ...test, collection_routes: routes });
@@ -81,7 +80,6 @@ const toCategoryTestItem = (test: AtHomeTest): CategoryTestItem => {
     id: test.id,
     providerId: test.provider_id,
     popular: test.is_popular,
-    badge: tag,
     badgeColor: categoryMenuIconFor("At Home Test Kits").color,
     provider: test.provider_id,
     testPrice: test.price,
@@ -96,7 +94,7 @@ const toCategoryTestItem = (test: AtHomeTest): CategoryTestItem => {
       test.description ||
       `At-home test (${describeSampleType(test.sample_type).label ?? "self-collected sample"}).`,
     biomarkers,
-    tag,
+    category: test.category || test.canonical_category || null,
     collection: test.sample_type || "At-home kit",
     url_verified: test.url_verified,
     url: test.url || undefined,
@@ -209,15 +207,7 @@ const AtHomeTestsPage: React.FC = () => {
         .filter((t) => section.categories.includes(t.canonical_category ?? ""))
         .map(toCategoryTestItem);
     }
-    // Landing view: every kit, tagged by health area so the top filter pills
-    // match the shared category layout.
-    return atHomeTests.map((t) => {
-      const area = AT_HOME_SECTIONS.find((def) =>
-        def.categories.includes(t.canonical_category ?? ""),
-      );
-      const item = toCategoryTestItem(t);
-      return area ? { ...item, tag: area.label, badge: area.label } : item;
-    });
+    return atHomeTests.map(toCategoryTestItem);
   }, [atHomeTests, section]);
 
   if (isLoading || (isFetching && !atHomeTests)) {

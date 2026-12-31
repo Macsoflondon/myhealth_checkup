@@ -61,7 +61,7 @@ describe("add-on flag survives card adapters", () => {
       title: "Ferritin add-on",
       desc: "",
       biomarkers: [],
-      tag: "All",
+      category: "Hormones",
       isAddon: true,
       purchaseNotes: NOTE,
     } satisfies CategoryTestItem;

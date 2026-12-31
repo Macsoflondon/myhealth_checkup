@@ -108,7 +108,7 @@ export function mapProviderTestRow(
     id: listing.listingId,
     providerId: row.provider_id,
     popular: !!row.is_popular,
-    badge: row.category || undefined,
+    category: row.category || row.canonical_category || null,
     badgeColor,
     provider: providerName,
     testPrice,
@@ -126,7 +126,6 @@ export function mapProviderTestRow(
     detailsDeferred:
       row.description === undefined && row.biomarkers_list === undefined,
     biomarkers,
-    tag: "All",
     collection,
     url: row.url || undefined,
     url_verified: row.url_verified ?? null,

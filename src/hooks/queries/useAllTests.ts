@@ -7,10 +7,7 @@ import { priceHeadline } from "@/lib/collection-routes";
 import { priceRows } from "@/lib/viewPricing";
 import { supabase } from "@/integrations/supabase/client";
 import { CategoryTestItem } from "@/components/category/CategoryPageLayout";
-import {
-  categoryMenuIconFor,
-  resolveCategoryMenuName,
-} from "@/components/header/menuIcons";
+import { categoryMenuIconFor } from "@/components/header/menuIcons";
 
 const PROVIDER_NAMES: Record<string, string> = {
   medichecks: "Medichecks",
@@ -22,31 +19,6 @@ const PROVIDER_NAMES: Record<string, string> = {
   clinilabs: "Clinilabs",
   "sports-blood-tests": "EDGE",
   "medical-diagnosis": "Medical Diagnosis",
-};
-
-const CATEGORY_DISPLAY: Record<string, string> = {
-  "womens-health": "Women's Health",
-  "mens-health": "Men's Health",
-  fertility: "Fertility",
-  "sexual-health": "Sexual Health",
-  hormones: "Hormones",
-  thyroid: "Thyroid",
-  heart: "Heart Health",
-  gut: "Gut Health",
-  vitamins: "Vitamins",
-  "cancer-screening": "Cancer Screening",
-  "sports-performance": "Sports & Fitness",
-  "general-health": "General Health",
-  "at-home": "At Home Test Kits",
-};
-
-const displayFor = (slug: string | null | undefined): string => {
-  if (!slug) return "General Health";
-  if (CATEGORY_DISPLAY[slug]) return CATEGORY_DISPLAY[slug];
-  return slug
-    .split("-")
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(" ");
 };
 
 export function useAllTests() {
@@ -77,16 +49,12 @@ export function useAllTests() {
           : [];
         const turnaround = row.turnaround_days_text || TURNAROUND_NOT_STATED;
         const turnaroundDays = turnaroundSortDays(row.turnaround_days_text);
-        const tag = displayFor(row.canonical_category);
-        const badgeColor = categoryMenuIconFor(
-          resolveCategoryMenuName(row.canonical_category),
-        ).color;
+        const badgeColor = categoryMenuIconFor(row.canonical_category).color;
 
         return {
           id: row.id,
           providerId: row.provider_id,
           popular: !!row.is_popular,
-          badge: tag,
           badgeColor,
           provider: providerName,
           testPrice: row.price,
@@ -99,7 +67,7 @@ export function useAllTests() {
           title: row.test_name,
           desc: row.description || `${row.test_name} from ${providerName}.`,
           biomarkers,
-          tag,
+          category: row.category || row.canonical_category,
           isAddon: !!row.is_addon,
           url: row.url || undefined,
           imageUrl: row.image_url || undefined,
