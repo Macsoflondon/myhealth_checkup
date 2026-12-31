@@ -77,7 +77,8 @@ import {
 import { medicalDiagnosisTestsIncluded } from "../_shared/scrape/biomarkerParsers.ts";
 import { readMarkerEntries } from "../_shared/scrape/normaliseBiomarkers.ts";
 import { checkMhcSyncSecret, syncRefusal } from "../_shared/mhc-auth.ts";
-import { turnaroundColumns } from "../_shared/scrape/parseTurnaround.ts";
+import { resultTimeColumns } from "../_shared/scrape/parseTurnaround.ts";
+import { statedTime, timeWords } from "../_shared/scrape/result-time.ts";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
 
 /** No page is requested after this, so the run always gets to its log. */
@@ -368,6 +369,25 @@ export function medicalDiagnosisMarkers(
   };
 }
 
+/**
+ * The page's "Turnaround Time" in the page's own unit: days as days, working
+ * days as working days, and the short forms "4 h" and "5 d". Null when the
+ * page states none.
+ */
+export function medicalDiagnosisResultTime(html: string): string | null {
+  const at = html.search(/Turnaround Time/i);
+  if (at < 0) return null;
+  const value =
+    stripTags(html.slice(at, at + 400))
+      .replace(/Turnaround Time:?/i, "")
+      .split(/Special Instructions|Status:|Tests Included|Sample/i)[0]
+      ?.trim() ?? "";
+  if (/\bsame[ -]day\b/i.test(value)) return "Same-day results";
+  if (/\bnext[ -]day\b/i.test(value)) return "Next day results";
+  const time = statedTime(value);
+  return time ? `Results in ${timeWords(time)}` : null;
+}
+
 function parsePage(html: string) {
   let name: string | null = null;
   const og = html.match(/property="og:title"\s+content="([^"]+)"/i);
@@ -393,27 +413,7 @@ function parsePage(html: string) {
   }
   const price = medicalDiagnosisPrice(html);
   const wasPrice = medicalDiagnosisWasPrice(html);
-  let taText: string | null = null,
-    taDays: number | null = null,
-    taHours: number | null = null;
-  const tIdx = html.search(/Turnaround Time/i);
-  if (tIdx >= 0) {
-    const seg = stripTags(html.slice(tIdx, tIdx + 400))
-      .replace(/Turnaround Time:?/i, "")
-      .trim();
-    const val = seg
-      .split(/Special Instructions|Status:|Tests Included|Sample/i)[0]
-      .trim();
-    const hm = val.match(/(\d+)\s*hour/i);
-    const dm = val.match(/(\d+)\s*(?:working\s*)?day/i);
-    if (hm) {
-      taHours = parseInt(hm[1], 10);
-      taText = `Results in ${taHours} hour${taHours > 1 ? "s" : ""}`;
-    } else if (dm) {
-      taDays = parseInt(dm[1], 10);
-      taText = `Results in ${taDays} working day${taDays > 1 ? "s" : ""}`;
-    }
-  }
+  const turnaround = medicalDiagnosisResultTime(html);
   let sample: string | null = null;
   const sIdx = html.search(/Sample Requirements/i);
   if (sIdx >= 0) {
@@ -433,9 +433,7 @@ function parsePage(html: string) {
     name,
     price,
     wasPrice,
-    taText,
-    taDays,
-    taHours,
+    turnaround,
     sample,
     markers,
     descriptionScraped,
@@ -799,7 +797,7 @@ Deno.serve(
           db_name: row.test_name,
           price: p.price,
           biomarkers: p.markers.list?.length ?? 0,
-          turnaround: p.taText,
+          turnaround: p.turnaround,
           sample: p.sample,
           sample_bios: p.markers.list?.slice(0, 6) ?? [],
           has_description: !!p.descriptionScraped,
@@ -838,13 +836,7 @@ Deno.serve(
         if (storedMarkers(row.biomarkers_list).length === 0)
           upd.biomarkers_not_stated = true;
         Object.assign(upd, compared.columns);
-        if (p.taText) {
-          upd.turnaround_days_text = p.taText;
-          upd.turnaround_days = p.taDays;
-          upd.turnaround_hours = p.taHours;
-          upd.turnaround_not_stated = false;
-          Object.assign(upd, turnaroundColumns(p.taText) ?? {});
-        }
+        Object.assign(upd, resultTimeColumns(p.turnaround));
         if (p.sample) upd.sample_type = p.sample;
         // What the product's own text says about a clinician review, or null.
         upd.gp_review_included = clinicianReview(p.descriptionScraped);
@@ -988,7 +980,7 @@ Deno.serve(
         routes: { clinic: 0 },
         fee: null,
         sample: p.sample,
-        turnaround: p.taText,
+        turnaround: p.turnaround,
         description: p.descriptionScraped,
         markers: p.markers,
         measures: "biomarkers",
