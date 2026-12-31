@@ -27,14 +27,13 @@ const typedFiles = (dir: string): string[] =>
 
 describe("a provider's contact details", () => {
   it("are typed in one file only", () => {
-    const elsewhere = [
-      ...typedFiles("src/constants"),
-      ...typedFiles("src/data/compare"),
-      "src/data/providerBranding.ts",
-      "src/pages/ProviderProfilePage.tsx",
-      "src/pages/ContactPage.tsx",
-      "src/components/templates/ProviderTestDetailTemplate.tsx",
-    ]
+    // Every file, not a list of the ones that held a copy before.
+    // Admin forms show made-up addresses as examples, and list no provider.
+    const files = typedFiles("src").filter(
+      (file) => !/\/(?:admin|control)\/|\/Admin/.test(file),
+    );
+    expect(files.length).toBeGreaterThan(500);
+    const elsewhere = files
       .filter((file) => !file.endsWith("providerContacts.ts"))
       .filter((file) => {
         // Our own address is no provider's.

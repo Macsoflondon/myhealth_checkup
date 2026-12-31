@@ -171,7 +171,7 @@ describe("category slug guard", () => {
     const own = files("src")
       .filter((path) => path !== join("src", "lib", "search-term.ts"))
       .filter((path) =>
-        /\.replace\(\/\[(?=[^\]\n]*,)(?=[^\]\n]*\()[^\]\n]*\]\/g, " "\)/.test(
+        /\.replace(?:All)?\(\s*\/\[(?=[^\]\n]*,)(?=[^\]\n]*\()[^\]\n]*\]\+?\/g/.test(
           readFileSync(path, "utf8"),
         ),
       );
