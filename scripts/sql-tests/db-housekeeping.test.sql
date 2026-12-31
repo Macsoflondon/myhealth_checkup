@@ -32,6 +32,13 @@ select t.ok((select count(*) = 0 from pg_proc where proname in ('cleanup_csp_rep
   'cleanup_protected_call_log', 'cleanup_role_audit_log', 'cleanup_old_health_queries', 'cleanup_expired_recommendations')),
   'no function holds a second copy of a rule');
 
+select t.ok((select array_agg(source || ' ' || time_column || ' ' || retention_days order by source) from public.audit_retention_policy
+  where source in ('csp_reports', 'cron_run_log', 'web_vitals', 'protected_call_log')) = array[
+  'cron_run_log started_at 90', 'csp_reports received_at 30', 'protected_call_log created_at 90', 'web_vitals created_at 90'],
+  'the four rules that already have rows due keep their column and their days');
+select t.ok((select retention_days = 400 from public.audit_retention_policy where source = 'security_scan_snapshots'),
+  'a shorter period for security scans waits for the owner');
+
 -- A row on each side of every cut ----------------------------------------------
 do $$ declare r record; begin
   for r in select source, time_column, retention_days from public.audit_retention_policy
@@ -45,10 +52,10 @@ insert into public.cron_run_log (job_name, started_at, status) values
 insert into public.audit_logs (action, table_name, created_at) values
   ('old', 'x', now() - interval '401 days'), ('kept', 'x', now() - interval '399 days');
 insert into public.security_scan_snapshots (note, has_diff, acknowledged_at, scanned_at) values
-  ('old', false, null, now() - interval '91 days'),
-  ('kept: a change', true, null, now() - interval '200 days'),
-  ('kept: a reviewed change', true, now(), now() - interval '200 days'),
-  ('kept', false, null, now() - interval '89 days');
+  ('old', false, null, now() - interval '401 days'),
+  ('kept: a change', true, null, now() - interval '500 days'),
+  ('kept: a reviewed change', true, now(), now() - interval '500 days'),
+  ('kept', false, null, now() - interval '399 days');
 insert into public.provider_image_audit (note, run_id, checked_at) values
   ('old', '00000000-0000-0000-0000-00000000000a', now() - interval '401 days'),
   ('kept', '00000000-0000-0000-0000-00000000000b', now() - interval '399 days');
@@ -76,7 +83,7 @@ select t.ok((t.run_job('apply-audit-retention-daily')).rows_affected = 0, 'a sec
 
 -- The newest scan and the newest image check stay, however old.
 truncate public.security_scan_snapshots, public.provider_image_audit;
-insert into public.security_scan_snapshots (note, scanned_at) values ('older', now() - interval '300 days'), ('newest', now() - interval '200 days');
+insert into public.security_scan_snapshots (note, scanned_at) values ('older', now() - interval '600 days'), ('newest', now() - interval '500 days');
 insert into public.provider_image_audit (note, run_id, checked_at) values
   ('older', '00000000-0000-0000-0000-00000000000a', now() - interval '900 days'),
   ('newest', '00000000-0000-0000-0000-00000000000b', now() - interval '800 days' - interval '1 minute'),

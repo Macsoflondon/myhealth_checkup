@@ -34,16 +34,19 @@
 --   security_scan_snapshots  SOC watch, up to 30 days back, and every change
 --     not yet reviewed, however old.
 --
--- LIVE DATA. What the first run deletes, counted on 31/12/2026 at 00:10 UTC:
---   security_scan_snapshots  2,284 rows, 26/04/2026 to 02/10/2026. Each repeats
---                            the scan before it. NEW: nothing deleted them before.
---                            About 96 more reach 90 days each day until the merge.
+-- LIVE DATA. What the first run deletes, counted on 31/12/2026 at 00:10 UTC.
+-- Only rows that rules already live would delete, at the same age:
 --   csp_reports              324 rows older than 30 days  (as Sunday's job would)
 --   cron_run_log             108 rows older than 90 days  (as Sunday's job would)
 --   web_vitals                71 rows older than 90 days  (as Sunday's job would)
 --   protected_call_log         1 row older than 90 days   (as today's job would)
 --   provider_test_history      0 rows: the oldest is of 21/07/2026, so the first
 --                            delete is due on 25/08/2027
+--   security_scan_snapshots    0 rows: the oldest is of 26/04/2026, so the first
+--                            delete is due on 01/06/2027. The table grows by 96
+--                            rows a day to about 38,400. 90 days would be enough
+--                            for every reader, but would delete 2,285 rows at
+--                            once, and that is the owner's decision.
 --   scrape_runs                0 rows: the oldest is of 21/07/2026
 --   provider_image_audit       0 rows: the oldest is of 19/05/2026
 --   mhc_manual_runs            0 rows: the oldest is of 18/10/2026
@@ -79,7 +82,7 @@ insert into public.audit_retention_policy as p (source, time_column, retention_d
   ('ai_operation_logs', 'created_at', 400, 'AI calls: cost, time and outcome, no words. Some rows carry a user id'),
   ('provider_test_history', 'snapshot_at', 400, 'Price and detail of each test at each sync'),
   ('scrape_runs', 'started_at', 400, 'Price sync runs. provider_test_history points here, so keep the same period'),
-  ('security_scan_snapshots', 'scanned_at', 90, 'Scans with no change. A scan that found a change is kept, and so is the newest'),
+  ('security_scan_snapshots', 'scanned_at', 400, 'Scans with no change. A scan that found a change is kept, and so is the newest'),
   ('provider_image_audit', 'checked_at', 400, 'Image checks. The newest check is kept however old'),
   ('mhc_manual_runs', 'requested_at', 400, 'Price syncs an admin asked for'),
   ('health_queries', 'created_at', 90, 'Personal health record, switched off: nothing is written yet')
