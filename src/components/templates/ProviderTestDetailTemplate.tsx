@@ -272,7 +272,7 @@ const BookingButton = ({
           data-affiliate-placement="detail"
           className="flex items-center justify-center"
         >
-          {providerConfig.ctaButtonText}
+          Book
           <ExternalLink className="w-4 h-4 ml-2" />
         </a>
       </Button>
@@ -703,7 +703,6 @@ export default function ProviderTestDetailTemplate({
     providerName: providerConfig.name,
     biomarkers,
     biomarkerCount: test.biomarker_count ?? null,
-    panelAboutText: providerConfig.aboutText,
   });
 
   const hasDiscount =
@@ -745,7 +744,7 @@ export default function ProviderTestDetailTemplate({
               }}
             />
             <div className="flex flex-wrap gap-2 mb-2">
-              <Badge variant="secondary">{providerConfig.badgeText}</Badge>
+              <Badge variant="secondary">{providerConfig.name}</Badge>
               {isAddon && (
                 <Badge
                   variant="outline"
@@ -797,29 +796,18 @@ export default function ProviderTestDetailTemplate({
                 providerName={providerConfig.name}
               />
               {/* About This Test */}
-              <Card>
-                <CardHeader>
-                  <CardTitle>About this blood test</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  {aboutCopy && (
+              {/* Said only when the listed row names what the test
+                  measures. Not every test is a blood test. */}
+              {aboutCopy && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle>About this test</CardTitle>
+                  </CardHeader>
+                  <CardContent>
                     <p className="text-muted-foreground">{aboutCopy}</p>
-                  )}
-                  <div className="grid sm:grid-cols-2 gap-4 pt-4">
-                    {providerConfig.features.map((feature, index) => (
-                      <div key={index} className="flex items-start space-x-3">
-                        <CheckCircle2 className="h-5 w-5 text-primary mt-0.5" />
-                        <div>
-                          <p className="font-semibold">{feature.title}</p>
-                          <p className="text-sm text-muted-foreground">
-                            {feature.description}
-                          </p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
+                  </CardContent>
+                </Card>
+              )}
 
               {/* Biomarkers Section */}
               <BiomarkersSection
@@ -888,22 +876,24 @@ export default function ProviderTestDetailTemplate({
                 </Card>
               )}
 
-              {/* Why choose this provider */}
+              {/* The provider's range and sample options are counted from
+                  its listed tests on its own page. Nothing about a provider
+                  is typed here. */}
               <Card>
                 <CardHeader>
-                  <CardTitle>{providerConfig.whyChoose.title}</CardTitle>
+                  <CardTitle>About {providerConfig.name}</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <ul className="space-y-3">
-                    {providerConfig.whyChoose.items.map((item, index) => (
-                      <li key={index} className="flex items-start">
-                        <CheckCircle2 className="h-5 w-5 text-primary mr-3 mt-0.5 flex-shrink-0" />
-                        <span>
-                          <strong>{item.bold}</strong> {item.text}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
+                  <p className="text-muted-foreground">
+                    See how many tests we list from {providerConfig.name}, how
+                    you can give a sample and what its rating is.
+                  </p>
+                  <Link
+                    to={`/provider/${providerConfig.id}`}
+                    className="mt-3 inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-2"
+                  >
+                    {providerConfig.name} tests and prices
+                  </Link>
                 </CardContent>
               </Card>
             </div>
@@ -1019,13 +1009,6 @@ export default function ProviderTestDetailTemplate({
                       </div>
                     </>
                   )}
-                  <Separator />
-                  <div>
-                    <p className="font-semibold mb-1">Results Delivery</p>
-                    <p className="text-muted-foreground">
-                      {providerConfig.quickInfo.resultsDelivery}
-                    </p>
-                  </div>
                   {(contact.phone || contact.email) && (
                     <>
                       <Separator />
@@ -1070,10 +1053,7 @@ export default function ProviderTestDetailTemplate({
               <p className="text-muted-foreground mb-6 max-w-2xl mx-auto">
                 {soldOut
                   ? `${providerConfig.name} lists ${test.test_name} as sold out.`
-                  : providerConfig.ctaText.replace(
-                      "your test",
-                      `your ${test.test_name}`,
-                    )}
+                  : `Book your ${test.test_name} on the ${providerConfig.name} website. We check prices and availability against its own pages.`}
               </p>
               {soldOut ? (
                 <SoldOutNotice className="px-6 py-3 text-sm" />

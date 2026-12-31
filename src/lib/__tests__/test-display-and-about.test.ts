@@ -6,8 +6,6 @@ import {
 import { buildTestAboutCopy } from "@/lib/test-about-copy";
 import { buildTestHead } from "@/lib/seo/route-head";
 
-const PANEL = "routine health check that covers organ function.";
-
 describe("getTestDisplayName", () => {
   it("maps OGTT to the plain-English name", () => {
     expect(getTestDisplayName("OGTT 0' 60' 120'")).toBe(
@@ -64,7 +62,6 @@ describe("buildTestAboutCopy", () => {
         providerName: "Medichecks",
         biomarkers: ["Oestrone"],
         biomarkerCount: 1,
-        panelAboutText: PANEL,
       }),
     ).toBe(
       "The Oestrone Blood Test from Medichecks measures 1 biomarker: Oestrone.",
@@ -77,22 +74,31 @@ describe("buildTestAboutCopy", () => {
         testName: "Iron Test",
         providerName: "Medichecks",
         biomarkers: ["Iron", "Ferritin", "Transferrin"],
-        panelAboutText: PANEL,
       }),
     ).toBe(
       "The Iron Test from Medichecks measures 3 biomarkers: Iron, Ferritin and Transferrin.",
     );
   });
 
-  it("keeps broad-coverage copy for panels of four or more", () => {
+  it("says nothing for a panel of four or more: the list and the provider's own words follow", () => {
+    // Until 31/12/2026 a sentence typed for each provider went here, such as
+    // "is a blood test panel, with results in an online portal", also on the
+    // page of a stool, urine or swab test.
     expect(
       buildTestAboutCopy({
         testName: "Well Man",
         providerName: "Medichecks",
         biomarkers: ["A", "B", "C", "D"],
-        panelAboutText: PANEL,
       }),
-    ).toBe(`The Well Man from Medichecks is a ${PANEL}`);
+    ).toBeNull();
+    expect(
+      buildTestAboutCopy({
+        testName: "Well Man",
+        providerName: "Medichecks",
+        biomarkers: ["A"],
+        biomarkerCount: 12,
+      }),
+    ).toBeNull();
   });
 
   it("omits the paragraph when no biomarkers are known", () => {
@@ -101,7 +107,6 @@ describe("buildTestAboutCopy", () => {
         testName: "Unknown",
         providerName: "Medichecks",
         biomarkers: null,
-        panelAboutText: PANEL,
       }),
     ).toBeNull();
   });

@@ -65,6 +65,7 @@ const page = (
   providerId: string,
   rows: Partial<AccreditationRow>[] = [],
   soldOut: string[] = [],
+  shown: ProviderTestData = test,
 ) => {
   const providerConfig = getProviderConfig(providerId);
   if (!providerConfig) throw new Error(`${providerId} has no page settings`);
@@ -74,7 +75,7 @@ const page = (
       soldOut={soldOut}
     >
       <ProviderTestDetailTemplate
-        test={test}
+        test={shown}
         providerConfig={providerConfig}
         isLoading={false}
       />
@@ -130,6 +131,74 @@ describe("accreditation on the test page", () => {
   it("does not borrow another provider's rows", () => {
     page("lola-health", [{}]);
     expect(screen.queryByTestId("accreditation-details")).toBeNull();
+  });
+});
+
+describe("what the test page says about the provider and the kind of test", () => {
+  /**
+   * Until 31/12/2026 src/constants/providerTestPageConfig.ts typed a badge,
+   * features, an "About" list, a results line and a sentence for each
+   * provider, and the page printed them on every test. 45 of the 765 listed
+   * tests name a sample that is not blood, and each of those pages said
+   * "Blood Test" and "About this blood test".
+   */
+  const swab: ProviderTestData = {
+    ...test,
+    id: "t-swab",
+    test_name: "Throat Culture",
+    sample_type: "swab",
+    biomarkers_list: ["Group A streptococcus"],
+  };
+
+  it.each(providers.map((provider) => provider.id))(
+    "types no fact about %s: no feature list, no results line, no blood test label",
+    (providerId) => {
+      const { body, unmount } = page(providerId, [], [], swab);
+      expect(body.textContent).not.toMatch(
+        /blood|doctor|review|dashboard|portal|\bapp\b|walk-in|Harley|since 20|across the UK|Results Delivery|free delivery/i,
+      );
+      unmount();
+    },
+  );
+
+  it("names the provider beside its logo and points to the provider's own page for its range", () => {
+    const { body } = page("medical-diagnosis", [], [], swab);
+    expect(
+      within(body).getByRole("heading", { name: "About Medical Diagnosis" }),
+    ).toBeInTheDocument();
+    expect(
+      within(body).getByText("Medical Diagnosis tests and prices"),
+    ).toBeInTheDocument();
+  });
+
+  it("says what a test of one to three biomarkers measures, from its listed row", () => {
+    const { body } = page("medical-diagnosis", [], [], swab);
+    expect(
+      within(body).getByRole("heading", { name: "About this test" }),
+    ).toBeInTheDocument();
+    expect(body.textContent).toContain(
+      "The Throat Culture from Medical Diagnosis measures 1 biomarker: Group A streptococcus.",
+    );
+  });
+
+  it("writes no sentence about a larger panel or a test with no biomarker list", () => {
+    for (const biomarkers_list of [["A", "B", "C", "D"], null]) {
+      const { body, unmount } = page("medichecks", [], [], {
+        ...swab,
+        biomarkers_list,
+      });
+      expect(
+        within(body).queryByRole("heading", { name: "About this test" }),
+      ).toBeNull();
+      unmount();
+    }
+  });
+
+  it("asks the visitor to book on the provider's site, by the test's name", () => {
+    const { body } = page("sports-blood-tests", [], [], swab);
+    expect(body.textContent).toContain(
+      "Book your Throat Culture on the EDGE website. We check prices and availability against its own pages.",
+    );
   });
 });
 

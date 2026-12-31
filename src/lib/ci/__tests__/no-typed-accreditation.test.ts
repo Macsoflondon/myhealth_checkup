@@ -236,6 +236,34 @@ describe("no typed accreditation", () => {
     expect(shown).not.toMatch(/working days|UKAS|CQC|ISO[ -]?15189|accredit/i);
   });
 
+  it("the test page settings hold a name and a logo, and no fact about a provider", () => {
+    // Until 31/12/2026 the file typed a badge, features, an "About" list, a
+    // results line and a sentence for each provider. They called a stool,
+    // urine or swab test a "Blood Test", said "doctors review all results"
+    // where the listing records a review on 7 of 95 tests, and named clinics
+    // "across the UK" with no source. The page now says what the test's
+    // listed row and the accreditation record hold.
+    const settings = readFileSync(
+      "src/constants/providerTestPageConfig.ts",
+      "utf8",
+    );
+    // A provider's id is the key of its entry.
+    const ids = [...settings.matchAll(/\bid: "([a-z-]+)"/g)].map(
+      (match) => match[1],
+    );
+    expect(ids.length).toBeGreaterThanOrEqual(9);
+    const allowed = new Set(["id", "name", "logo", ...ids]);
+    const typed = propertyNames("providerTestPageConfig.ts", settings)
+      .map(({ text: name }) => name)
+      .filter((name) => !allowed.has(name));
+    expect([...new Set(typed)]).toEqual([]);
+    // A name has at most three words. A sentence has more.
+    const sentences = shownText("providerTestPageConfig.ts", settings)
+      .map(({ text: words }) => words)
+      .filter((words) => words.split(" ").length > 3);
+    expect(sentences).toEqual([]);
+  });
+
   it("outside those files, a scheme is named only where a listed reason allows it", () => {
     const naming = new Set(
       text

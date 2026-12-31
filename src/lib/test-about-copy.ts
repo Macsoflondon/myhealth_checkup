@@ -3,7 +3,10 @@
  * provider's own description.
  *
  * - 1 to 3 biomarkers: states plainly what the test measures.
- * - 4 or more biomarkers: the provider's broad-coverage text applies.
+ * - 4 or more biomarkers: no sentence. The list of biomarkers and the
+ *   provider's own description follow on the page. Until 31/12/2026 a
+ *   sentence typed for each provider went here ("is a blood test panel, with
+ *   results in an online portal"), also on tests that are not blood tests.
  * - No biomarker list: no fallback paragraph, so nothing contradicts the page.
  */
 const MAX_NAMED = 3;
@@ -18,13 +21,11 @@ export const buildTestAboutCopy = ({
   providerName,
   biomarkers,
   biomarkerCount,
-  panelAboutText,
 }: {
   testName: string;
   providerName: string;
   biomarkers: readonly string[] | null | undefined;
   biomarkerCount?: number | null;
-  panelAboutText: string;
 }): string | null => {
   const names = (biomarkers ?? [])
     .map((b) => (typeof b === "string" ? b.trim() : ""))
@@ -34,9 +35,6 @@ export const buildTestAboutCopy = ({
   if (names.length > 0 && count <= MAX_NAMED) {
     const noun = names.length === 1 ? "biomarker" : "biomarkers";
     return `The ${testName} from ${providerName} measures ${names.length} ${noun}: ${joinNames(names)}.`;
-  }
-  if (count > MAX_NAMED) {
-    return `The ${testName} from ${providerName} is a ${panelAboutText}`;
   }
   return null;
 };
