@@ -1,7 +1,9 @@
 // Shared audit-logging helper for protected edge functions.
 // Writes to public.protected_call_log via the service role (bypasses RLS).
 // The caller's network is stored as the keyed hash the rate limiter uses,
-// never as an address: the database refuses anything else in that column.
+// never as an address: the database refuses anything else in that column. The
+// caller's browser name is not stored: no screen shows it, and with a time it
+// helps to single a visitor out.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";
 import {
   ipRateKey,
@@ -27,7 +29,7 @@ interface ServiceWriter {
   from(table: string): unknown;
 }
 interface LogTable {
-  insert(row: Record<string, unknown>): PromiseLike<unknown>;
+  insert(row: Record<string, unknown>): PromiseLike<{ error: unknown }>;
 }
 
 let _client: ReturnType<typeof createClient> | null = null;
@@ -58,15 +60,15 @@ export async function logProtectedCall(
     if (!c) return;
     // A network that cannot be hashed must not cost the row.
     const network = await networkHash(args.req).catch(() => null);
-    const ua = args.req?.headers.get("user-agent") ?? null;
-    await (c.from("protected_call_log") as LogTable).insert({
+    const { error } = await (c.from("protected_call_log") as LogTable).insert({
       caller_id: args.callerId ?? null,
       function_name: args.functionName,
       status: args.status,
       ip_address: network,
-      user_agent: ua,
       details: args.details ?? null,
     });
+    // supabase-js answers with the error instead of throwing it.
+    if (error) console.error(`${args.functionName}: the call was not recorded`);
   } catch (e) {
     // Never let audit failures break the function
     console.error(
