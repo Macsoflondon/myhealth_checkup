@@ -1484,3 +1484,69 @@ Deno.test(
     assertEquals(result.status, "success");
   },
 );
+
+Deno.test(
+  "Clinilabs: a page is read only where the feed states no result time",
+  async () => {
+    const product = (id: string, body = "<p>Our own words.</p>") => ({
+      ...medichecks(id, []),
+      product_type: "Panel",
+      body_html: body,
+    });
+    const ids = ["held", "in-feed", "empty", "moved", "refused"];
+    const products = ids.map((id) =>
+      id === "in-feed"
+        ? product(id, "<p>With results in 5 days.</p>")
+        : product(id),
+    );
+    const rows = [
+      stored("held", "clinilabs", { turnaround_days_text: "2 Days" }),
+      stored("in-feed", "clinilabs", { turnaround_days_text: "5 Days" }),
+      stored("empty", "clinilabs"),
+      stored("moved", "clinilabs", { turnaround_days_text: "2 Days" }),
+      stored("refused", "clinilabs", { turnaround_days_text: "3 Days" }),
+    ];
+    const pages = {
+      held: "<p>Results in 2 days</p>",
+      "in-feed": "<p>Results in 9 days</p>",
+      empty: "<p>Results: same day, sample by 4pm</p>",
+      moved: "<p>Results in 1 day</p>",
+      refused: 429,
+    };
+    const asked: string[] = [];
+    const first = await run("clinilabs", products, rows, { pages, asked });
+    // The test that shows no time comes first.
+    assertEquals(asked, ["empty", "held", "moved", "refused"]);
+    const times = ids.map((id) => first.row(id)["turnaround_days_text"]);
+    assertEquals(times, ["2 Days", "5 Days", "Same Day", "1 Day", "3 Days"]);
+    assertEquals(first.metadata["result_time_pages"], {
+      asked: ["empty", "held", "moved", "refused"],
+      pages_read: 3,
+      times_found: 3,
+      pages_refused: 1,
+    });
+  },
+);
+
+Deno.test(
+  "Clinilabs: pages that mostly read as silent never remove a stored time",
+  async () => {
+    const ids = ["a", "b", "c"];
+    const result = await run(
+      "clinilabs",
+      ids.map((id) => ({ ...medichecks(id, []), product_type: "Panel" })),
+      ids.map((id) =>
+        stored(id, "clinilabs", { turnaround_days_text: "2 Days" }),
+      ),
+      {
+        pages: { a: "<p>Results in 5 days</p>", b: "<p>x</p>", c: "<p>x</p>" },
+      },
+    );
+    assertEquals(
+      ids.map((id) => result.row(id)["turnaround_days_text"]),
+      ["5 Days", "2 Days", "2 Days"],
+    );
+    const log = result.metadata["result_time_pages"] as { problem?: string };
+    assertEquals(log.problem?.startsWith("1 of 3 pages read state"), true);
+  },
+);
