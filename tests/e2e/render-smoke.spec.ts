@@ -126,3 +126,23 @@ test("client-side navigation between comparison routes stays stable", async ({
     [],
   );
 });
+
+/**
+ * How much HTML the longest listings may send. On 31/12/2026 /at-home-tests
+ * sent 3.3 MB from this server and /test/general-health 2.7 MB: every card was
+ * rendered at once, and a loader wrote its rows into the page twice.
+ */
+const MAX_HTML_BYTES = 1_500_000;
+for (const path of [
+  "/at-home-tests",
+  "/wellness",
+  "/test/general-health",
+  "/tests/mens-health",
+  "/blog",
+]) {
+  test(`${path} sends less than 1.5 MB of HTML`, async ({ request }) => {
+    const response = await request.get(path);
+    expect(response.status()).toBe(200);
+    expect((await response.body()).byteLength).toBeLessThan(MAX_HTML_BYTES);
+  });
+}

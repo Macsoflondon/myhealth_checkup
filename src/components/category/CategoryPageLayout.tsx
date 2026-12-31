@@ -1,6 +1,10 @@
 import { useProviderRatings } from "@/hooks/queries/useProviderRatings";
+import {
+  ShowMoreTests,
+  useShownTests,
+} from "@/components/common/ShowMoreTests";
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
-import { useState, useMemo } from "react";
+import { useId, useState, useMemo } from "react";
 import { Helmet } from "react-helmet-async";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
@@ -115,6 +119,8 @@ export function CategoryPageLayout({
   const { getRating } = useProviderRatings();
   const { isSoldOut } = useSoldOutTests();
   const [sort, setSort] = useState("popular");
+  const gridId = useId();
+  const { shown, showMore } = useShownTests(`${canonicalUrl} ${headline}`);
   // First-screen details arrive with the page (same key as the route's
   // prefetch); the remaining cards fetch theirs once the page is interactive.
   const hydrated = useHydrated();
@@ -258,8 +264,11 @@ export function CategoryPageLayout({
               <AffiliateCommissionNote className="mb-4" />
 
               {/* Cards grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 items-stretch">
-                {filtered.map((test, index) => (
+              <div
+                id={gridId}
+                className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 items-stretch"
+              >
+                {filtered.slice(0, shown).map((test, index) => (
                   <UniversalTestCard
                     key={test.id}
                     // The largest first-screen picture is one of the first
@@ -278,6 +287,13 @@ export function CategoryPageLayout({
                   />
                 ))}
               </div>
+
+              <ShowMoreTests
+                shown={shown}
+                total={filtered.length}
+                controls={gridId}
+                onMore={showMore}
+              />
 
               {filtered.length === 0 && (
                 <div className="text-center py-16 text-muted-foreground">
