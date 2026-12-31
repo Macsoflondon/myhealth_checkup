@@ -12,7 +12,8 @@ import {
  * migration that undoes that. The database side is tested in
  * scripts/sql-tests/run-security-records.sh.
  */
-const LATER = "20270101000000_example.sql";
+// A made-up file later than any real one, whatever version the real one has.
+const LATER = "20991231000000_example.sql";
 const found = (sql: string, file = LATER) => appendOnlyViolations(file, sql);
 
 describe("the append-only rule for the change log and the function log", () => {
