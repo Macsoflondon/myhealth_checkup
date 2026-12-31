@@ -7,7 +7,9 @@ export declare const argumentsInTypes: (
 export declare const compareColumns: (
   inTypes: ReadonlyMap<string, ReadonlySet<string>>,
   live: ReadonlyMap<string, ReadonlySet<string>>,
+  partitions?: ReadonlySet<string>,
 ) => string[];
-export declare const parseLiveColumns: (
-  output: string,
-) => Map<string, Set<string>>;
+export declare const parseLiveColumns: (output: string) => {
+  live: Map<string, Set<string>>;
+  partitions: Set<string>;
+};

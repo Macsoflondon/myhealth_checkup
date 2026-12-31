@@ -127,6 +127,12 @@ fi
 grep -q "Crux Control's figures still open" "${TMP}/out" || { echo "FAIL: the checks for the real schema did not run"; exit 1; }
 echo "ok: the security records hold on the full schema ($(grep -c 'NOTICE:  ok' "${TMP}/out") checks)"
 
+# The code guards trust src/integrations/supabase/types.ts, written by hand for a
+# change that is not live yet. Here the change is in the database.
+SUPABASE_DB_URL="postgresql:///postgres?host=${PGHOST}&port=${PGPORT}&user=postgres" \
+  node scripts/check-types-match-live.mjs || { echo "FAIL: the types and the migrations differ"; exit 1; }
+echo "ok: the generated types match what the migrations build"
+
 echo "4. Live: the adapted policy block changes nothing, and the feeds still run"
 sql -c "delete from vault.secrets where name = 'biomarker_lock_key'"
 sql --single-transaction -f "${TMP}/fixed/${STOP}"_*.sql

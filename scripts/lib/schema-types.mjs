@@ -44,8 +44,12 @@ export function argumentsInTypes(types) {
   return functions;
 }
 
-/** What differs, one plain line each. Empty when the two agree. */
-export function compareColumns(inTypes, live) {
+/**
+ * What differs, one plain line each. Empty when the two agree. The database
+ * makes a new partition each year by itself, so one the types do not name yet
+ * is no difference. One they do name is compared like any table.
+ */
+export function compareColumns(inTypes, live, partitions = new Set()) {
   const lines = [];
   for (const [relation, columns] of inTypes) {
     const actual = live.get(relation);
@@ -61,18 +65,23 @@ export function compareColumns(inTypes, live) {
         lines.push(`${relation}.${column}: in the database, not in the types`);
   }
   for (const relation of live.keys())
-    if (!inTypes.has(relation))
+    if (!inTypes.has(relation) && !partitions.has(relation))
       lines.push(`${relation}: in the database, not in the types`);
   return lines.sort();
 }
 
-/** Rows of "relation<TAB>column", as psql -At -F prints them. */
+/**
+ * Rows of "relation<TAB>column<TAB>is a partition (t or f)", as psql -At -F
+ * prints them.
+ */
 export function parseLiveColumns(output) {
   const live = new Map();
+  const partitions = new Set();
   for (const line of output.split("\n")) {
-    const [relation, column] = line.trim().split("\t");
+    const [relation, column, partition] = line.trim().split("\t");
     if (!relation || !column) continue;
     live.set(relation, (live.get(relation) ?? new Set()).add(column));
+    if (partition === "t") partitions.add(relation);
   }
-  return live;
+  return { live, partitions };
 }

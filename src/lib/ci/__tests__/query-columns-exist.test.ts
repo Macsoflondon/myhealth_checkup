@@ -250,11 +250,33 @@ describe("the types beside the live database", () => {
   });
 
   it("reads what psql prints", () => {
-    expect(parseLiveColumns("a\tid\na\tname\n\nb\tid\n")).toEqual(
-      new Map([
-        ["a", new Set(["id", "name"])],
-        ["b", new Set(["id"])],
-      ]),
+    expect(parseLiveColumns("a\tid\tf\na\tname\tf\n\nb_2029\tid\tt\n")).toEqual(
+      {
+        live: new Map([
+          ["a", new Set(["id", "name"])],
+          ["b_2029", new Set(["id"])],
+        ]),
+        partitions: new Set(["b_2029"]),
+      },
     );
+  });
+
+  it("compares the yearly partitions the types name, and lets the database add one", () => {
+    // The types name 16 of them. A query that leaves partitions out made the
+    // daily check fail with 16 differences that were none.
+    expect(tables.has("user_events_2026")).toBe(true);
+    expect(
+      readFileSync("scripts/check-types-match-live.mjs", "utf8"),
+    ).not.toMatch(/not c\.relispartition/);
+    const database = live();
+    database.set("user_events_2029", new Set(["id"]));
+    expect(
+      compareColumns(tables, database, new Set(["user_events_2029"])),
+    ).toEqual([]);
+    expect(compareColumns(tables, database)).toHaveLength(1);
+    database.delete("user_events_2026");
+    expect(
+      compareColumns(tables, database, new Set(["user_events_2029"])),
+    ).toEqual(["user_events_2026: in the types, not in the database"]);
   });
 });

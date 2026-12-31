@@ -32,18 +32,17 @@ const output = execFileSync(
     "-F",
     "\t",
     "-c",
-    `select c.relname, a.attname
+    `select c.relname, a.attname, c.relispartition
      from pg_catalog.pg_class c
      join pg_catalog.pg_namespace n on n.oid = c.relnamespace
      join pg_catalog.pg_attribute a on a.attrelid = c.oid
      where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm', 'f')
        and a.attnum > 0 and not a.attisdropped
-       and not c.relispartition
      order by 1, 2`,
   ],
   { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 },
 );
-const live = parseLiveColumns(output);
+const { live, partitions } = parseLiveColumns(output);
 if (live.size === 0) {
   console.error("✗ The database listed no table, so nothing was compared.");
   process.exit(1);
@@ -51,6 +50,7 @@ if (live.size === 0) {
 const differences = compareColumns(
   columnsInTypes(readFileSync("src/integrations/supabase/types.ts", "utf8")),
   live,
+  partitions,
 );
 if (differences.length > 0) {
   console.error(
