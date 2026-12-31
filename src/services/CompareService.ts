@@ -4,6 +4,7 @@ import { baseTestId } from "@/lib/collectionVariants";
 import { isUuid } from "@/lib/is-uuid";
 import { priceHeadline, wholePrice } from "@/lib/collection-routes";
 import { priceRows } from "@/lib/viewPricing";
+import { allRows } from "../../supabase/functions/_shared/all-rows";
 import { soldOutTestIdSet } from "./sold-out-tests";
 import { TestDataTransformer } from "./transformers/testDataTransformer";
 
@@ -52,18 +53,20 @@ export class CompareService {
   ): Promise<CompareTestData[]> {
     // provider_tests is kept current by the six-hourly mhc-* price sync, so
     // comparisons always read it rather than scraping on page load.
-    const query = TestQueryBuilder.buildCategoryQuery(category, providers);
-    if (!query) return [];
-    const { data, error } = await query;
-    if (error) throw error;
+    const build = () =>
+      TestQueryBuilder.buildCategoryQuery(category, providers);
+    if (!build()) return [];
+    const rows = await allRows<UnpricedTestRow>((from, to) =>
+      build()!.range(from, to),
+    );
 
-    return TestDataTransformer.transformMultiple(
-      await priceRows(data ?? []),
-    ).map((test) => ({
-      ...test,
-      dataSource: "database" as const,
-      lastUpdated: new Date().toISOString(),
-    }));
+    return TestDataTransformer.transformMultiple(await priceRows(rows)).map(
+      (test) => ({
+        ...test,
+        dataSource: "database" as const,
+        lastUpdated: new Date().toISOString(),
+      }),
+    );
   }
 
   /**
@@ -194,14 +197,12 @@ export class CompareService {
     providers: string[] = ["all"],
     category?: string,
   ): Promise<CompareTestData[]> {
-    const query = TestQueryBuilder.buildSearchQuery(
-      searchTerm,
-      providers,
-      category,
+    const build = () =>
+      TestQueryBuilder.buildSearchQuery(searchTerm, providers, category);
+    if (!build()) return [];
+    const rows = await allRows<UnpricedTestRow>((from, to) =>
+      build()!.range(from, to),
     );
-    if (!query) return [];
-    const { data, error } = await query;
-    if (error) throw error;
-    return TestDataTransformer.transformMultiple(await priceRows(data ?? []));
+    return TestDataTransformer.transformMultiple(await priceRows(rows));
   }
 }
