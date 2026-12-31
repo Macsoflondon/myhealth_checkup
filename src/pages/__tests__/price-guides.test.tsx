@@ -129,7 +129,10 @@ describe.each(GUIDES)("the %s guide", (_name, guide) => {
   const client = (price: number | null) => {
     const queries = seededQueryClient();
     if (price !== null)
-      queries.setQueryData(guide.query.queryKey as never, guide.tables(price));
+      queries.setQueryData<BloodTestsHub>(
+        guide.query.queryKey as readonly unknown[],
+        guide.tables(price),
+      );
     return queries;
   };
   const page = (queries: ReturnType<typeof client>) => (
