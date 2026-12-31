@@ -3768,6 +3768,7 @@ export type Database = {
           created_at: string
           email: string
           id: string
+          pending_expired_at: string | null
           source: string | null
           status: string
           subscribed_at: string
@@ -3787,6 +3788,7 @@ export type Database = {
           created_at?: string
           email: string
           id?: string
+          pending_expired_at?: never
           source?: string | null
           status?: string
           subscribed_at?: string
@@ -3805,6 +3807,7 @@ export type Database = {
           created_at?: string
           email?: string
           id?: string
+          pending_expired_at?: never
           source?: string | null
           status?: string
           subscribed_at?: string

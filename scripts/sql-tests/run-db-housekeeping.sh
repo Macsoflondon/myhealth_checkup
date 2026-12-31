@@ -34,3 +34,14 @@ done
 PGOPTIONS="-c client_min_messages=notice" \
   psql -d "${DB}" -q -v ON_ERROR_STOP=1 -f "${HERE}/db-housekeeping.test.sql" 2>&1 \
   | grep -E "ok:|FAIL|ERROR|ALL PASSED"
+
+# Sign-ups nobody confirmed, on the same database with the same daily job.
+sed -n '/^create table public.newsletter_subscribers/,/^);/p;/^insert into public.newsletter_subscribers/,/;$/p' \
+  "${HERE}/email-forms-stubs.sql" | psql -d "${DB}" -q -v ON_ERROR_STOP=1 >/dev/null
+for pass in 1 2; do
+  run supabase/migrations/20261231131000_newsletter_double_opt_in.sql
+  run supabase/migrations/20270101160200_unconfirmed_newsletter_sign_ups_are_deleted.sql
+done
+PGOPTIONS="-c client_min_messages=notice" \
+  psql -d "${DB}" -q -v ON_ERROR_STOP=1 -f "${HERE}/newsletter-retention.test.sql" 2>&1 \
+  | grep -E "ok:|FAIL|ERROR|ALL PASSED"
