@@ -267,6 +267,10 @@ describe("account surfaces carry no tracking", () => {
       "/dashboard",
       "/health-dashboard/x",
       "/account",
+      // A password and a two-step code are typed here.
+      "/auth",
+      "/reset-password",
+      "/Reset-Password/",
     ]) {
       expect(isAccountSurfacePath(p)).toBe(true);
       expect(isTrackingFreePath(p)).toBe(true);
@@ -274,12 +278,16 @@ describe("account surfaces carry no tracking", () => {
     expect(isTrackingFreePath("/control")).toBe(true);
     expect(isTrackingFreePath("/compare")).toBe(false);
     expect(isTrackingFreePath("/dashboards-guide")).toBe(false);
+    expect(isTrackingFreePath("/authors")).toBe(false);
   });
 
   it("omits Cookiebot from the account page policy only", async () => {
     const { buildContentSecurityPolicy } = await import("./security-headers");
     const host = "myhealthcheckup.co.uk";
     expect(buildContentSecurityPolicy(host, "/portal")).not.toContain(
+      "cookiebot",
+    );
+    expect(buildContentSecurityPolicy(host, "/reset-password")).not.toContain(
       "cookiebot",
     );
     expect(buildContentSecurityPolicy(host, "/compare")).toContain("cookiebot");

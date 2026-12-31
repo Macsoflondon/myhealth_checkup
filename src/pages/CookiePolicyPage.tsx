@@ -1,9 +1,11 @@
+import { useState } from "react";
 import { Helmet } from "react-helmet-async";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import PageBanner from "@/components/sections/PageBanner";
+import { hasStoredSession } from "@/lib/stored-session";
 
 /** Cookiebot CMP API, present on window once uc.js has loaded. */
 interface CookiebotApi {
@@ -15,6 +17,7 @@ const getCookiebot = (): CookiebotApi | undefined =>
   (window as Window & { Cookiebot?: CookiebotApi }).Cookiebot;
 
 const CookiePolicyPage = () => {
+  const [problem, setProblem] = useState<string | null>(null);
   return (
     <div className="min-h-screen flex flex-col">
       <Helmet></Helmet>
@@ -167,11 +170,27 @@ const CookiePolicyPage = () => {
                       onClick={() => {
                         // Reopen the Cookiebot banner so the visitor can
                         // change or withdraw consent.
-                        getCookiebot()?.renew();
+                        const cookiebot = getCookiebot();
+                        if (cookiebot) {
+                          setProblem(null);
+                          cookiebot.renew();
+                          return;
+                        }
+                        // The banner never loads while someone is signed in.
+                        setProblem(
+                          hasStoredSession()
+                            ? "We load no cookie banner and no optional cookies while you are signed in. Sign out to change your choices."
+                            : "Your cookie settings did not load. Reload the page and try again.",
+                        );
                       }}
                     >
                       Manage Cookie Preferences
                     </Button>
+                    {problem && (
+                      <p role="alert" className="mt-3 text-sm">
+                        {problem}
+                      </p>
+                    )}
                   </div>
                   <div>
                     <h4 className="font-semibold mb-2">Browser settings</h4>

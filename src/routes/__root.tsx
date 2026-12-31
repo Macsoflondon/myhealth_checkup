@@ -39,8 +39,12 @@ import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import { rootIndexingMeta } from "@/lib/seo/route-head";
 import { reportLovableError } from "@/lib/lovable-error-reporting";
 import { lazyWithRetry } from "@/lib/lazyWithRetry";
-import { COOKIEBOT_SCRIPT_ID, loadCookiebotWhenIdle } from "@/lib/consent";
-import { isTrackingFreePath } from "@/lib/security-headers";
+import {
+  COOKIEBOT_SCRIPT_ID,
+  leaveThirdPartyScriptsOnSignIn,
+  loadCookiebotWhenIdle,
+} from "@/lib/consent";
+import { isAdminSurfacePath, isTrackingFreePath } from "@/lib/security-headers";
 import { AutoReveal } from "@/components/common/AutoReveal";
 
 // Code that is only needed after the page is interactive loads once the
@@ -179,9 +183,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       ],
       links: [
         // Warm the Cookiebot connections so the banner script, loaded after
-        // hydration, does not pay DNS and TLS set-up on top.
-        { rel: "preconnect", href: "https://consent.cookiebot.com" },
-        { rel: "preconnect", href: "https://consentcdn.cookiebot.com" },
+        // hydration, does not pay DNS and TLS set-up on top. Admin and
+        // account pages never load it, so they open no connection to it.
+        ...(isTrackingFreePath(matches.at(-1)?.pathname ?? "/")
+          ? []
+          : [
+              { rel: "preconnect", href: "https://consent.cookiebot.com" },
+              { rel: "preconnect", href: "https://consentcdn.cookiebot.com" },
+            ]),
         {
           rel: "preload",
           as: "font",
@@ -222,10 +231,15 @@ function RootShell({ children }: { children: React.ReactNode }) {
   // dialog into <body> ahead of React's markup. The shell renders for every
   // route, including the not-found and error pages. It waits for the first
   // idle moment (at most 2 s) so it does not compete with hydration on
-  // mobile, and admin surfaces never load it (see beforeLoad above).
+  // mobile. Admin and account pages never load it (see beforeLoad above), and
+  // no page does while a session is in storage (mayLoadThirdPartyScript).
   useEffect(() => {
-    if (isTrackingFreePath(window.location.pathname)) return;
-    return loadCookiebotWhenIdle();
+    const stopLoading = loadCookiebotWhenIdle();
+    const stopWatching = leaveThirdPartyScriptsOnSignIn();
+    return () => {
+      stopLoading();
+      stopWatching();
+    };
   }, []);
 
   return (
@@ -267,7 +281,12 @@ function RootComponent() {
   // Crux Control and the admin sign-in pages are a separate app: no public
   // backdrop, floating nav or comparison bar over them.
   const isAdminArea = useRouterState({
-    select: (s) => /^\/(control|admin)(\/|$)/.test(s.location.pathname),
+    select: (s) => isAdminSurfacePath(s.location.pathname),
+  });
+  // The public assistant sends what is typed to a server function. It has no
+  // place on an admin or account page.
+  const isTrackingFree = useRouterState({
+    select: (s) => isTrackingFreePath(s.location.pathname),
   });
 
   // ported from main.tsx — Web Vitals RUM reporter (no-op in dev)
@@ -296,7 +315,7 @@ function RootComponent() {
               <GlobalHreflang />
               <TestPageViewTracker />
               {!isAdminArea && <FloatingNavDock />}
-              <SiteAssistant />
+              {!isTrackingFree && <SiteAssistant />}
               {!isAdminArea && <AutoReveal />}
               {!isAdminArea && <GlobalComparisonBar />}
               <div
