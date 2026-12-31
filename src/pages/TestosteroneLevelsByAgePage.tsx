@@ -39,7 +39,7 @@ const faqs = [
   },
   {
     q: "Can I order a private testosterone test in the UK without a GP?",
-    a: "Yes. Several CQC-regulated providers offer self-pay testosterone testing through UKAS-accredited laboratories, with either a finger-prick sample at home or a venous draw at a clinic. YourHealth Checkup lets you compare biomarkers, sample method, turnaround and price side by side.",
+    a: "Yes. Several UK providers offer self-pay testosterone testing, with either a finger-prick sample at home or a venous draw at a clinic. YourHealth Checkup lets you compare biomarkers, sample method, turnaround and price side by side.",
   },
   {
     q: "Does a low testosterone result mean I need treatment?",
@@ -252,10 +252,10 @@ const TestosteroneLevelsByAgePage = () => {
             want to monitor response to lifestyle changes.
           </p>
           <p>
-            Insist on laboratories accredited by UKAS to ISO 15189, and clinics
-            regulated by the Care Quality Commission. Both standards exist in
-            the UK to safeguard accuracy and patient safety. Every provider
-            listed on YourHealth Checkup meets these criteria.
+            Look for a laboratory that UKAS accredits to ISO 15189, and for a
+            clinic registered with the Care Quality Commission. A test on
+            YourHealth Checkup shows a badge for each where we hold the register
+            reference.
           </p>
         </section>
 
@@ -292,9 +292,9 @@ const TestosteroneLevelsByAgePage = () => {
                 <CardTitle className="text-base">Accreditation</CardTitle>
               </CardHeader>
               <CardContent className="text-sm text-slate-700">
-                Confirm the analysing laboratory is UKAS-accredited (ISO 15189)
-                and the clinic is CQC-regulated. Both are standard across the
-                providers we list.
+                Check that UKAS accredits the laboratory (ISO 15189) and that
+                the clinic is registered with the CQC. A test shows a badge for
+                each where we hold the register reference.
               </CardContent>
             </Card>
           </div>
@@ -322,8 +322,8 @@ const TestosteroneLevelsByAgePage = () => {
           </h2>
           <p className="text-slate-700 mb-6">
             Independent, side-by-side comparison of biomarkers, sample method,
-            typical turnaround and price across CQC-regulated UK providers. No
-            upselling, no pay-to-rank.
+            typical turnaround and price across UK providers. No upselling, no
+            pay-to-rank.
           </p>
           <div className="flex flex-wrap gap-3">
             <Button asChild size="lg">

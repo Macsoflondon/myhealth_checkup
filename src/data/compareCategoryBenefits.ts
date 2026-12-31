@@ -423,8 +423,9 @@ const MAP: Record<string, CompareHeader> = {
 const FALLBACK_BENEFITS: [CompareBenefit, CompareBenefit, CompareBenefit] = [
   {
     icon: Shield,
-    title: "Trusted providers",
-    description: "UKAS-accredited labs and CQC-regulated clinics",
+    title: "Accreditation from the registers",
+    description:
+      "A UKAS or CQC badge shows only where we hold the register reference",
   },
   {
     icon: FlaskConical,

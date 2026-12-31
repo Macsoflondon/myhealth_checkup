@@ -15,8 +15,9 @@ const BENEFITS = [
   },
   {
     icon: Shield,
-    title: "UKAS accredited labs",
-    description: "Every listed provider uses UKAS-accredited UK laboratories",
+    title: "Accreditation from the registers",
+    description:
+      "A UKAS or CQC badge shows only where we hold the register reference",
   },
   {
     icon: Clock,
@@ -45,10 +46,7 @@ const CompareBySymptomPage = () => {
       <StandardPageHero
         title="Compare by symptom"
         strapline="Start with what you're experiencing and see the tests and biomarkers commonly used to investigate it."
-        stats={[
-          `${symptomPages.length} symptoms covered`,
-          "UKAS accredited labs",
-        ]}
+        stats={[`${symptomPages.length} symptoms covered`]}
       />
 
       <section className="py-9 sm:py-14 lg:py-16 px-4 sm:px-6 lg:px-12 xl:px-16 bg-white min-h-[60vh]">

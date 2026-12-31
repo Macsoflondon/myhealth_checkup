@@ -109,9 +109,8 @@ const BiomarkerGuidePage = () => {
                 Compare {guide.keyword} prices in the UK
               </h2>
               <p className="text-slate-600">
-                Side-by-side comparison of CQC-regulated providers and
-                UKAS-accredited laboratories. Transparent pricing, typical
-                turnaround times and sample methods.
+                Side-by-side comparison of UK providers. Transparent pricing,
+                typical turnaround times and sample methods.
               </p>
             </div>
           </div>

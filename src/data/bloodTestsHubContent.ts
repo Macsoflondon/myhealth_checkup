@@ -107,7 +107,7 @@ export const HUB_SECTIONS: readonly HubSection[] = [
     heading: "How we compare tests",
     paragraphs: [
       "We read each provider's prices, biomarker lists and fees from its own website every six hours. We order every table by all-in price alone, and no provider pays for a place. Some booking links on our site earn us a commission, which never changes the order.",
-      "We list a provider only when it meets the accreditation standards for its service. Read [how we rank tests](/how-we-rank) and our [affiliate disclosure](/affiliate-disclosure).",
+      "We record what the UKAS and CQC public registers show for each provider. Read [how we rank tests](/how-we-rank) and our [affiliate disclosure](/affiliate-disclosure).",
     ],
   },
 ];

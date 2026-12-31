@@ -32,7 +32,7 @@ export const Route = createFileRoute("/at-home-tests")({
     buildSubcategoryHead({
       title: "Compare at-home blood test kits UK | YourHealth Checkup",
       description:
-        "Compare UK at-home test kits by price and biomarkers: finger-prick, QuickDraw, saliva, stool and urine samples, analysed by accredited laboratories.",
+        "Compare UK at-home test kits by price and biomarkers: finger-prick, QuickDraw, saliva, stool and urine samples.",
       path: "/at-home-tests",
       subLabel: ((label) => (label ? `${label} at-home test kits` : null))(
         findAtHomeSection(match.search.subcategory)?.label,

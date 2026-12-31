@@ -25,8 +25,9 @@ const BENEFITS = [
   },
   {
     icon: Shield,
-    title: "UKAS accredited labs",
-    description: "Every listed provider uses UKAS-accredited UK laboratories",
+    title: "Accreditation from the registers",
+    description:
+      "A UKAS or CQC badge shows only where we hold the register reference",
   },
   {
     icon: Clock,

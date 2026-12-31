@@ -169,9 +169,9 @@ const TrustCentrePage = () => {
               </CardHeader>
               <CardContent className="text-sm text-muted-foreground space-y-2">
                 <p>
-                  We operate under UK GDPR and the Data Protection Act 2018.
-                  Provider listings are restricted to UKAS-accredited
-                  laboratories and CQC-regulated clinics where applicable — see{" "}
+                  We operate under UK GDPR and the Data Protection Act 2018. We
+                  record what the UKAS and CQC public registers show for each
+                  provider. See{" "}
                   <Link to="/how-we-rank" className="underline">
                     How we rank
                   </Link>{" "}

@@ -27,7 +27,7 @@ export const Route = createFileRoute("/tests/cancer")({
     buildCollectionHead({
       title: "Cancer screening tests UK | YourHealth Checkup",
       description:
-        "Compare private cancer screening tests from accredited UK providers by biomarkers, price and turnaround time.",
+        "Compare private cancer screening tests from UK providers by biomarkers, price and turnaround time.",
       path: "/tests/cancer",
     }),
   component: CancerScreeningPage,

@@ -9,7 +9,7 @@ export const Route = createFileRoute("/partners")({
     buildRouteHead({
       title: "Partner With YourHealth Checkup",
       description:
-        "Information for UK diagnostics providers who want their accredited tests listed on our comparison platform.",
+        "Information for UK diagnostics providers who want their tests listed on our comparison platform.",
       path: "/partners",
     }),
   component: PartnersPage,

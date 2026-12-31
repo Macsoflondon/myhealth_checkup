@@ -33,8 +33,9 @@ const AffiliateDisclosure = () => {
           <div className="flex items-start gap-3">
             <CheckCircle className="h-5 w-5 text-green-600 mt-1" />
             <p className="text-brand-navy">
-              We only work with UKAS-accredited, CQC-regulated, and ISO
-              15189-certified providers.
+              We record what the UKAS and CQC public registers show for each
+              provider, and show a badge only where we hold the register
+              reference.
             </p>
           </div>
           <div className="flex items-start gap-3">

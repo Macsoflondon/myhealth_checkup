@@ -9,7 +9,7 @@ export const Route = createFileRoute("/about/")({
     buildRouteHead({
       title: "About YourHealth Checkup | Our mission",
       description:
-        "How YourHealth Checkup compares UK private diagnostics independently, with transparent pricing, full biomarker lists and accredited providers only.",
+        "How YourHealth Checkup compares UK private diagnostics independently, with transparent pricing and full biomarker lists.",
       path: "/about",
     }),
   component: AboutUsPage,

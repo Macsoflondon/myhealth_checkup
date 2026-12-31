@@ -106,7 +106,7 @@ const hiddenCosts = [
 const faqs = [
   {
     q: "How much does a private blood test cost in the UK?",
-    a: "Prices in 2026 start at around £19 for a single-marker finger-prick test and rise to £900+ for premium executive panels with clinician review. A typical general wellness panel covering 20–40 markers sits between £99 and £199 across the major CQC-regulated UK providers.",
+    a: "Prices in 2026 start at around £19 for a single-marker finger-prick test and rise to £900+ for premium executive panels with clinician review. A typical general wellness panel covering 20–40 markers sits between £99 and £199 across the major UK providers.",
   },
   {
     q: "How much is a private blood test in the UK for hormones?",
@@ -118,7 +118,7 @@ const faqs = [
   },
   {
     q: "Are cheaper private blood tests less accurate?",
-    a: "Not necessarily. All laboratories listed on YourHealth Checkup are UKAS-accredited to ISO 15189, meaning analytical accuracy is independently audited regardless of price. Cheaper tests usually cover fewer markers, not lower-quality analysis.",
+    a: "Not necessarily. Cheaper tests usually cover fewer markers. To judge the laboratory, look for a UKAS badge on the test: it shows where we hold the register reference for the laboratory that analyses it.",
   },
   {
     q: "Can I claim a private blood test on health insurance?",
@@ -228,9 +228,9 @@ const PrivateBloodTestCostGuidePage = () => {
           <p className="text-lg text-slate-700 leading-relaxed">
             Private blood tests in the UK range from £19 for a single marker to
             over £900 for premium executive panels. This independent 2026 guide
-            breaks down what you actually pay across the major CQC-regulated
-            providers, where hidden fees appear, and how to match panel depth to
-            what you want to learn.
+            breaks down what you actually pay across the major UK providers,
+            where hidden fees appear, and how to match panel depth to what you
+            want to learn.
           </p>
           <p className="text-sm text-slate-600 mt-4">
             Last reviewed: 19 July 2026 · Editorially independent · Prices are
@@ -413,13 +413,13 @@ const PrivateBloodTestCostGuidePage = () => {
             What to look for beyond price
           </h2>
           <p>
-            The three non-negotiables when comparing providers on price alone:
-            UKAS accreditation (ISO 15189) on the analysing laboratory, CQC
-            regulation on the clinic, and a clearly stated turnaround time. All
-            providers listed on YourHealth Checkup meet these standards; the
-            comparison table shows the differences that actually matter — number
-            of biomarkers, sample method, typical turnaround, and total
-            delivered price.
+            Three things to check beyond price: UKAS accreditation (ISO 15189)
+            of the laboratory that analyses the sample, CQC registration of a
+            clinic in England, and a stated turnaround time. A test on
+            YourHealth Checkup shows a UKAS or CQC badge where we hold the
+            register reference. The comparison table shows the number of
+            biomarkers, the sample method, the typical turnaround and the total
+            price.
           </p>
         </section>
 
@@ -444,9 +444,9 @@ const PrivateBloodTestCostGuidePage = () => {
             Compare live prices across UK providers
           </h2>
           <p className="text-slate-700 mb-6">
-            Independent, side-by-side price comparison across CQC-regulated UK
-            laboratories. No pay-to-rank, no upselling — just what each test
-            actually costs delivered.
+            Independent, side-by-side price comparison across UK providers. No
+            pay-to-rank, no upselling — just what each test actually costs
+            delivered.
           </p>
           <div className="flex flex-wrap gap-3">
             <Button asChild size="lg">

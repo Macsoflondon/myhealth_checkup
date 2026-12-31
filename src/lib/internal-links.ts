@@ -309,7 +309,7 @@ export function buildRelatedLinks({
 
   const providers = getProviderLinks(providerId ?? undefined, limit);
   if (providers.length > 0) {
-    groups.push({ title: "Other accredited providers", links: providers });
+    groups.push({ title: "Other providers", links: providers });
   }
 
   return groups;

@@ -161,7 +161,7 @@ const ContactPage = () => {
             name: "YourHealth Checkup",
             url: "https://myhealthcheckup.co.uk/contact",
             description:
-              "Contact YourHealth Checkup, an independent UK comparison platform for private blood tests and cancer screening from accredited providers.",
+              "Contact YourHealth Checkup, an independent UK comparison platform for private blood tests and cancer screening.",
             mainEntity: {
               "@type": "Organization",
               name: "YourHealth Checkup",

@@ -51,7 +51,7 @@ describe("homepage metadata", () => {
   const head = buildRouteHead({
     title: "YourHealth Checkup | Private Blood Tests & Health Checks UK",
     description:
-      "Compare private blood tests, health checks and cancer screening from UKAS-accredited labs and CQC-regulated clinics.",
+      "Compare private blood tests, health checks and cancer screening from UK providers.",
     path: "/",
   });
 

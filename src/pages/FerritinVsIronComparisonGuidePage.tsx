@@ -115,11 +115,11 @@ const faqs = [
   },
   {
     q: "What is a healthy ferritin level in the UK?",
-    a: "Most UK laboratories flag ferritin below 30 ng/mL as low in men and below 15 ng/mL in women, though many clinicians treat symptoms of deficiency when levels fall under 50 – 70 ng/mL. Ranges vary between accredited laboratories, so always interpret results against your provider's reference range.",
+    a: "Most UK laboratories flag ferritin below 30 ng/mL as low in men and below 15 ng/mL in women, though many clinicians treat symptoms of deficiency when levels fall under 50 – 70 ng/mL. Ranges vary between laboratories, so always interpret results against your provider's reference range.",
   },
   {
     q: "Do I need to fast for a ferritin or iron test?",
-    a: "Ferritin does not require fasting. Serum iron is best drawn fasting in the morning because levels naturally vary throughout the day. Follow the specific instructions from your chosen UKAS-accredited provider.",
+    a: "Ferritin does not require fasting. Serum iron is best drawn fasting in the morning because levels naturally vary throughout the day. Follow the instructions from the provider you choose.",
   },
 ];
 
@@ -349,9 +349,9 @@ export default function FerritinVsIronComparisonGuidePage() {
               </table>
             </div>
             <p className="text-xs text-[#081129]/60 mt-4">
-              Typical published prices from CQC-regulated UK providers.
-              Phlebotomy or clinician review fees may apply — check each
-              provider's listing before booking.
+              Typical published prices from UK providers. Phlebotomy or
+              clinician review fees may apply — check each provider's listing
+              before booking.
             </p>
           </div>
         </section>
@@ -371,8 +371,8 @@ export default function FerritinVsIronComparisonGuidePage() {
               still hide true deficiency. Serum iron swings across the day and
               rises after supplementation, so a one-off reading can mislead.
               Where possible, review ferritin alongside transferrin saturation,
-              a full blood count and inflammatory markers (CRP) — most
-              accredited providers include these in a full iron studies panel.
+              a full blood count and inflammatory markers (CRP). Most providers
+              include these in a full iron studies panel.
             </p>
             <p className="text-[#081129]/80 leading-relaxed">
               Symptomatic patients with ferritin under 30 ng/mL are widely
@@ -427,7 +427,7 @@ export default function FerritinVsIronComparisonGuidePage() {
             </h2>
             <p className="text-[#081129]/80 max-w-2xl mx-auto">
               See prices, biomarkers, sample method and turnaround from every
-              CQC-regulated provider we track — with no pay-to-rank ordering.
+              provider we track, with no pay-to-rank ordering.
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
               <Button

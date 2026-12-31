@@ -35,9 +35,10 @@ const HowItWorksPage = () => {
                     How accurate are the tests?
                   </h3>
                   <p className="text-brand-navy">
-                    All our partner labs are UKAS-accredited and use the same
-                    equipment and standards as NHS laboratories, ensuring
-                    hospital-grade accuracy.
+                    Accuracy depends on the laboratory and on the sample. UKAS
+                    assesses medical laboratories against ISO 15189. A test
+                    shows a UKAS badge where we hold the register reference for
+                    the laboratory that analyses it.
                   </p>
                 </div>
 

@@ -76,7 +76,7 @@ export const biomarkerGuides: BiomarkerGuide[] = [
       "Results should always be interpreted by a qualified clinician alongside your symptoms.",
     ],
     howItWorks: [
-      "Choose a finger-prick home kit or a clinic venous draw from an accredited provider.",
+      "Choose a finger-prick home kit or a clinic venous draw from a UK provider.",
       "Collect the sample in the morning and post it or return it to the lab. You don't usually need to fast for testosterone alone. If the panel also measures glucose or cholesterol, follow the provider's fasting instructions.",
       "Results are typically returned in 2–5 working days with a clinician-reviewed report.",
     ],
@@ -105,11 +105,11 @@ export const biomarkerGuides: BiomarkerGuide[] = [
       },
       {
         q: "Do I need a doctor's referral?",
-        a: "No. Private testosterone tests in the UK are available direct-to-consumer from CQC-regulated providers, with clinician-reviewed reports included.",
+        a: "No. Private testosterone tests in the UK are available direct-to-consumer from UK providers, with clinician-reviewed reports included.",
       },
       {
         q: "Finger-prick or venous blood draw?",
-        a: "Both are accepted by UKAS-accredited laboratories. Venous samples are generally preferred when accuracy is critical or when multiple hormones are tested together.",
+        a: "Laboratories accept both. Venous samples are generally preferred when accuracy is critical or when multiple hormones are tested together.",
       },
     ],
     compareHref: "/tests/hormones",
@@ -124,7 +124,7 @@ export const biomarkerGuides: BiomarkerGuide[] = [
     strapline:
       "What low testosterone can feel like — and when a test is worth considering.",
     intro:
-      "Low testosterone (sometimes called low T or male hypogonadism) can cause a cluster of symptoms that build up gradually. Recognising the pattern is the first step; a blood test from an accredited UK lab is how clinicians confirm whether levels are actually low.",
+      "Low testosterone (sometimes called low T or male hypogonadism) can cause a cluster of symptoms that build up gradually. Recognising the pattern is the first step; a blood test is how clinicians confirm whether levels are actually low.",
     biomarkers: [
       {
         name: "Total testosterone",
@@ -179,7 +179,7 @@ export const biomarkerGuides: BiomarkerGuide[] = [
     strapline:
       "Your body's primary stress hormone — and how it's typically measured.",
     intro:
-      "A cortisol test measures the level of cortisol — your body's primary stress hormone — in blood, saliva or urine. Private cortisol tests in the UK are available from CQC-regulated providers, with most clinical labs preferring a morning blood sample taken between 8 and 10am.",
+      "A cortisol test measures the level of cortisol — your body's primary stress hormone — in blood, saliva or urine. Private cortisol tests in the UK are available from UK providers, with most clinical labs preferring a morning blood sample taken between 8 and 10am.",
     biomarkers: [
       {
         name: "Serum cortisol",
@@ -258,7 +258,7 @@ export const biomarkerGuides: BiomarkerGuide[] = [
       "Symptoms of low iron include fatigue, breathlessness, pale skin and brittle nails.",
     ],
     howItWorks: [
-      "Order a finger-prick or venous iron profile from a UKAS-accredited lab.",
+      "Order a finger-prick or venous iron profile.",
       "Avoid iron supplements for 24 hours before testing for the most accurate reading.",
       "Results are typically returned in 2–4 working days with a clinician-reviewed report.",
     ],
@@ -297,7 +297,7 @@ export const biomarkerGuides: BiomarkerGuide[] = [
       "Both deficiency and excess are possible — testing avoids guessing your dose.",
     ],
     howItWorks: [
-      "Order a finger-prick home kit or a clinic venous draw from an accredited UK provider.",
+      "Order a finger-prick home kit or a clinic venous draw from a UK provider.",
       "Collect the sample and return by post; most kits include pre-paid return packaging.",
       "Results are typically returned in 2–5 working days.",
     ],
@@ -575,11 +575,11 @@ export const biomarkerGuides: BiomarkerGuide[] = [
     strapline:
       "Convenient home testing — what works on a finger-prick sample and what doesn't.",
     intro:
-      "A finger-prick blood test lets you collect a small blood sample at home, then post it to an accredited UK lab. Most common biomarkers — thyroid, vitamins, hormones, cholesterol and HbA1c — can be measured reliably from a finger-prick sample.",
+      "A finger-prick blood test lets you collect a small blood sample at home, then post it to the provider's laboratory. Most common biomarkers — thyroid, vitamins, hormones, cholesterol and HbA1c — can be measured reliably from a finger-prick sample.",
     biomarkers: [
       {
         name: "Thyroid (TSH, FT4, FT3)",
-        what: "Routinely tested via finger-prick by UKAS-accredited labs.",
+        what: "Routinely tested from a finger-prick sample.",
       },
       {
         name: "Vitamins (D, B12, folate)",
@@ -607,7 +607,7 @@ export const biomarkerGuides: BiomarkerGuide[] = [
     faqs: [
       {
         q: "Are finger-prick tests as accurate as venous tests?",
-        a: "For most common biomarkers, yes — UKAS-accredited labs validate finger-prick samples against venous standards. A small number of tests are still preferred from a venous draw.",
+        a: "For most common biomarkers, yes. Laboratories validate finger-prick samples against venous samples. A small number of tests are still preferred from a venous draw.",
       },
       {
         q: "What if I can't get enough blood?",
@@ -711,9 +711,9 @@ export const biomarkerGuides: BiomarkerGuide[] = [
       "Results should always be interpreted by a qualified clinician alongside your symptoms, medications and other markers.",
     ],
     howItWorks: [
-      "Order a general health, liver function or comprehensive wellness panel from a CQC-regulated provider — most include total protein, albumin and globulin as standard.",
+      "Order a general health, liver function or comprehensive wellness panel. Most include total protein, albumin and globulin as standard.",
       "Provide a venous blood sample at a clinic or via a home phlebotomy visit. Finger-prick kits can measure total protein and albumin but are less commonly used for detailed protein studies.",
-      "UKAS-accredited labs typically return results in 2–5 working days with a clinician-reviewed report showing your levels against the laboratory reference range.",
+      "Your report shows your levels against the laboratory reference range. Each test lists its own result time.",
     ],
     faqs: [
       {

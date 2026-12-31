@@ -9,7 +9,7 @@ export const Route = createFileRoute("/how-it-works")({
     buildRouteHead({
       title: "How YourHealth Checkup Works",
       description:
-        "Search, compare and choose a private health test in three steps, with clear pricing, biomarker detail and accredited UK providers.",
+        "Search, compare and choose a private health test in three steps, with clear pricing and biomarker detail.",
       path: "/how-it-works",
     }),
   component: HowItWorksPage,

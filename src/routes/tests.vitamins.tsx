@@ -29,7 +29,7 @@ export const Route = createFileRoute("/tests/vitamins")({
     buildCollectionHead({
       title: "Vitamin and mineral blood tests UK | YourHealth Checkup",
       description:
-        "Compare private vitamin and mineral tests covering vitamin D, B12, folate, ferritin and more from accredited UK laboratories.",
+        "Compare private vitamin and mineral tests covering vitamin D, B12, folate, ferritin and more from UK providers.",
       path: "/tests/vitamins",
     }),
   component: VitaminDeficiencyPage,

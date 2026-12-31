@@ -6,7 +6,6 @@ import {
   MapPin,
   Clock,
   Beaker,
-  Award,
   RefreshCw,
   ShieldCheck,
   Scale,
@@ -45,15 +44,12 @@ const SORT_OPTIONS: readonly Item[] = [
     title: "Most biomarkers",
     body: "Comprehensiveness of the test panel.",
   },
-  {
-    icon: Award,
-    title: "Accreditation strength",
-    body: "UKAS ISO 15189 laboratory accreditation and CQC clinic registration take precedence.",
-  },
 ];
 
+// Accreditation is not in this list: the record does not show it for every
+// provider we list, so the page cannot call it a condition of listing. The
+// paragraph under the list says what we do instead.
 const INCLUSION: readonly string[] = [
-  "Samples processed in a UKAS-accredited ISO 15189 laboratory, or for clinic-based services, a CQC-registered facility.",
   "Lawful UK operation, complying with UK GDPR, the Data Protection Act 2018 and applicable MHRA guidance.",
   "Transparent pricing, published sample-collection methods and a documented complaints and results-query process.",
   "A clinically interpretable result, such as a doctor-reviewed report, GP-friendly PDF or biomarker reference ranges.",
@@ -68,7 +64,7 @@ const CADENCE: readonly Item[] = [
   {
     icon: FileSearch,
     title: "Provider profiles",
-    body: "Accreditation, contact details and services re-checked at least quarterly, and on any detected change.",
+    body: "Each provider's page shows the date we last checked its UKAS and CQC entries against the public registers.",
   },
   {
     icon: Stethoscope,
@@ -202,7 +198,7 @@ const HowWeRank = () => {
           <SectionHeading
             eyebrow="Standards"
             title="Which providers we list"
-            intro="We prioritise depth of vetting over breadth of listings. To appear on YourHealth Checkup, a provider must meet all four criteria below."
+            intro="We prioritise depth of vetting over breadth of listings. To appear on YourHealth Checkup, a provider must meet all three criteria below."
           />
           <ol className="space-y-3">
             {INCLUSION.map((item, index) => (
@@ -220,9 +216,15 @@ const HowWeRank = () => {
             ))}
           </ol>
           <p className="mt-6 text-sm leading-relaxed text-muted-foreground">
-            Providers that fail an accreditation check, that we cannot reach for
-            verification, or that we observe making unsupported clinical claims
-            are removed from comparison until the issue is resolved.
+            We record what the UKAS and CQC public registers show for each
+            provider. A test or a provider page carries a UKAS or CQC badge only
+            where we hold the register reference, and the provider's page gives
+            the reference and the date we checked it.
+          </p>
+          <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
+            A provider that stops meeting the criteria above, or that we observe
+            making unsupported clinical claims, is removed from comparison until
+            the issue is resolved.
           </p>
         </section>
 

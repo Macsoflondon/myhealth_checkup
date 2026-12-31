@@ -1,6 +1,6 @@
 import TestPageTemplate from "@/components/tests/TestPageTemplate";
 import { TestPageData } from "@/types/TestPageTypes";
-import { Heart, Clock, Shield } from "lucide-react";
+import { Heart, Clock } from "lucide-react";
 
 const FemaleHormonesTestPage = () => {
   const testData: TestPageData = {
@@ -35,7 +35,6 @@ const FemaleHormonesTestPage = () => {
     ],
 
     featureBadges: [
-      { icon: Shield, label: "UKAS accredited" },
       { icon: Clock, label: "Fast results" },
       { icon: Heart, label: "Actionable insights" },
     ],

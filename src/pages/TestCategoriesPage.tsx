@@ -13,16 +13,16 @@ const SEO = {
   description:
     "Browse every clinically validated private health test from trusted UK providers. Filter by category and compare prices, biomarkers, and turnaround times.",
   keywords:
-    "test categories, private blood tests, health screening, compare tests UK, UKAS accredited",
+    "test categories, private blood tests, health screening, compare tests UK",
   canonical: "https://myhealthcheckup.co.uk/test-categories",
 };
 
 const BENEFITS = [
   {
     icon: Shield,
-    title: "UKAS-accredited labs",
+    title: "Accreditation from the registers",
     description:
-      "Every listed test is processed by an accredited UK laboratory",
+      "A UKAS or CQC badge shows only where we hold the register reference",
   },
   {
     icon: FlaskConical,
