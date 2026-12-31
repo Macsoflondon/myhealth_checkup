@@ -1,4 +1,5 @@
 import { cleanup, render, screen } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import type { ReactElement, ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { queryStub } from "@/test/query-stub";
@@ -250,3 +251,25 @@ describe.each(VISIBLE)("%s, for a row with little in it", (name, surface) => {
     cleanup();
   });
 });
+
+describe.each(VISIBLE)(
+  "%s, on the server and in the browser",
+  (_n, surface) => {
+    it("says the same thing before and after it loads", () => {
+      for (const [key, row] of Object.entries(HARD_ROWS)) {
+        const element = surface(row);
+        // A dialog opens on a press, so the server never renders one.
+        if (!element || element.type === UniversalTestDetailModal) continue;
+        const page = <TestProviders>{element}</TestProviders>;
+        const box = document.createElement("div");
+        box.innerHTML = renderToString(page);
+        const sent = box.textContent;
+        document.body.append(box);
+        render(page, { container: box, hydrate: true });
+        expect(box.textContent, key).toBe(sent);
+        cleanup();
+        box.remove();
+      }
+    });
+  },
+);
