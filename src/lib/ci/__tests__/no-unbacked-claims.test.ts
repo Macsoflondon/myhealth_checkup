@@ -139,6 +139,45 @@ describe("claims no record backs", () => {
     );
   });
 
+  /**
+   * Until 01/01/2027 "How it works" promised results "within 3-5 days", the
+   * FAQ "2-14 days" and the hormones page "2-5 working days". The listing
+   * holds same-day tests and one of 35 working days. The FAQ also said that
+   * all providers offer a PDF report, that all kits hold a prepaid envelope,
+   * that prices include delivery, and that a professional reviews every
+   * sample. The listing records none of that.
+   */
+  const TYPED_SERVICE = new RegExp(
+    [
+      "(?:results?|turnaround|delivery)\\b[^.\u00a3]{0,90}\\b(?:\\d+\\s?(?:-|\u2013|to)\\s?\\d+|a few) (?:working |business )?(?:days|weeks)\\b(?! before)",
+      "all (?:providers|kits|results) (?:offer|include|come)|pre-?paid (?:royal mail )?(?:return )?(?:envelope|packaging)",
+      "replacement kit free|express (?:results|options)|(?:include|include review by) (?:expert|fertility) (?:consultations|specialists)",
+      "is reviewed by healthcare professionals|include testing and standard delivery|instant confirmation",
+    ].join("|"),
+    "i",
+  );
+
+  it("types no result time, delivery time or service for every provider", () => {
+    const found = stating(TYPED_SERVICE)
+      .filter(({ file }) =>
+        /^src\/(?:pages|routes|data|components|locales|constants)\//.test(file),
+      )
+      .filter(({ file }) => !/^src\/components\/(?:control|admin)\//.test(file))
+      .filter(({ text }) => !/^\s*(?:\/\/|\*|\/\*)/.test(text))
+      .map(({ file, line, text }) => `${file}:${line} ${text.trim()}`);
+    expect(found).toEqual([]);
+  });
+
+  it("promises no rating for every provider", () => {
+    // Six of nine providers have none, and a rating stops being shown 60 days
+    // after its last check. Until 01/01/2027 every test page said that the
+    // provider's page shows "what its rating is".
+    const claim =
+      /what its rating is|each provider's (?:Trustpilot )?rating|prices and Trustpilot rating/i;
+    const found = stating(claim).map(({ file, line }) => `${file}:${line}`);
+    expect(found).toEqual([]);
+  });
+
   /** An amount that is no test's price. */
   const NOT_A_TEST_PRICE: Record<string, RegExp> = {
     "src/pages/AboutUsPage.tsx": /worth over \u00a3500/,

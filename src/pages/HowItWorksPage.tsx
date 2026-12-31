@@ -8,13 +8,12 @@ import PageBanner from "@/components/sections/PageBanner";
 const HowItWorksPage = () => {
   return (
     <div className="min-h-screen flex flex-col">
-
       <Header />
       <main className="flex-grow">
         <PageBanner
           title="How It"
           accent="Works"
-          subtitle="Our simple process makes health testing convenient and accessible. From choosing your test to receiving your results — typically within a few days."
+          subtitle="Choose a test, book it with the provider and get your results from them."
         />
 
         <HowItWorks />
@@ -45,8 +44,8 @@ const HowItWorksPage = () => {
                     Do I need a doctor's referral?
                   </h3>
                   <p className="text-muted-foreground">
-                    No referral needed. You can book any test directly through
-                    our platform and get tested at your convenience.
+                    No. You book on the provider's own website, without a
+                    referral.
                   </p>
                 </div>
 
@@ -55,8 +54,9 @@ const HowItWorksPage = () => {
                     How long do results take?
                   </h3>
                   <p className="text-muted-foreground">
-                    Most results are available within 2–5 working days,
-                    depending on the test and provider.
+                    It depends on the test. Each test page shows the result time
+                    its provider states, and says so when the provider states
+                    none.
                   </p>
                 </div>
 

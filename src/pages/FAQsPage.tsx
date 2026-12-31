@@ -51,7 +51,7 @@ const faqCategories = [
       },
       {
         q: "Are your tests suitable for all ages?",
-        a: "Most tests are suitable for adults aged 18+. Some tests have specific age requirements or recommendations. Age-appropriate guidance is shown on each test page.",
+        a: "The tools on this site suggest tests only to people aged 18 or over. Check the provider's page for its own age limit before you book. If you are worried about a child, see your GP.",
       },
       {
         q: "Do I need to register before ordering?",
@@ -74,7 +74,7 @@ const faqCategories = [
       },
       {
         q: "How long do results take?",
-        a: "Turnaround times vary by test type, typically ranging from 2-14 days. Specific timelines are shown for each test during comparison.",
+        a: "It depends on the test. Each test page shows the result time its provider states, and says so when the provider states none.",
         popular: true,
       },
       {
@@ -83,15 +83,15 @@ const faqCategories = [
       },
       {
         q: "Can I share results with my GP?",
-        a: "Absolutely! All results come with detailed reports that you can share with your NHS GP or private healthcare provider.",
+        a: "Yes. The results are yours, so you can show them to your GP or to another clinic.",
       },
       {
         q: "Are blood tests painful?",
-        a: "Finger-prick tests involve minimal discomfort - just a quick pinch. Venous blood draws may cause slight discomfort but are performed by trained professionals.",
+        a: "A finger-prick feels like a quick pinch. A blood draw from the arm can sting for a moment.",
       },
       {
         q: "What's the difference between finger-prick and venous blood tests?",
-        a: "Finger-prick tests use capillary blood from your fingertip - convenient for home testing. Venous blood is drawn from a vein and allows for more comprehensive panels. Both are equally accurate for most biomarkers.",
+        a: "A finger-prick sample is a few drops of blood you take from your fingertip at home. A venous sample is drawn from a vein in your arm at a clinic or by a nurse. Each test page shows the sample the test needs.",
       },
       {
         q: "Can I use test results for insurance purposes?",
@@ -129,15 +129,15 @@ const faqCategories = [
       },
       {
         q: "Can I download my results as a PDF?",
-        a: "Yes, all providers offer downloadable PDF reports that you can save, print, or share with healthcare professionals.",
+        a: "That depends on the provider. Its website says how it sends your results.",
       },
       {
         q: "How do I track results over time?",
-        a: "Most providers offer online dashboards where you can view historical results. Comparing tests over time helps track trends and monitor improvements.",
+        a: "Keep each report. Use the same provider where you can, because reference ranges differ between laboratories.",
       },
       {
         q: "What if I don't understand my results?",
-        a: "Many providers include detailed result explanations and educational resources. Optional GP consultations are also available for personalised interpretation and next steps.",
+        a: "Ask your GP. Some tests include a clinical review, and a test's page says so where the provider states it.",
       },
     ],
   },
@@ -147,12 +147,12 @@ const faqCategories = [
     faqs: [
       {
         q: "What collection methods are available?",
-        a: "Options include home test kits, clinic visits, mobile phlebotomy, or self-collection at provider locations.",
+        a: "A home kit, a clinic visit or a nurse visit at home. Each test page lists the ways its provider offers, with the price of each one it states.",
         popular: true,
       },
       {
         q: "How do home test kits work?",
-        a: "Kits are posted to you with detailed instructions. Most involve simple finger-prick blood samples or saliva collection.",
+        a: "The provider posts the kit to you. You take the sample at home, often from a finger-prick, and send it back as the instructions say.",
       },
       {
         q: "Are home tests as accurate as clinic tests?",
@@ -160,7 +160,7 @@ const faqCategories = [
       },
       {
         q: "What if I can't collect the sample myself?",
-        a: "Many providers offer mobile phlebotomy services or you can visit their clinic locations for professional collection.",
+        a: "Look for a test with a clinic visit or a nurse visit at home. Each test page lists the ways its provider offers.",
       },
       {
         q: "Do I need to fast before my test?",
@@ -172,15 +172,15 @@ const faqCategories = [
       },
       {
         q: "How do I ensure I collect enough blood for the sample?",
-        a: "Warm your hands, stay hydrated, and follow the kit instructions carefully. Most kits include extra lancets in case you need another attempt.",
+        a: "Warm your hands, drink water and follow the instructions in the kit.",
       },
       {
         q: "What happens if my sample is rejected?",
-        a: "Rejected samples are rare but can occur due to insufficient volume or contamination. Providers will send a replacement kit free of charge.",
+        a: "Contact your provider. Its terms say whether it sends another kit and whether you pay for it.",
       },
       {
         q: "How should I store my sample before posting?",
-        a: "Store at room temperature unless specified otherwise. Post on the same day of collection or the next morning using the prepaid envelope provided.",
+        a: "Follow the instructions in the kit. They say how to store the sample and when to post it.",
       },
       {
         q: "Can I take the test during menstruation?",
@@ -192,7 +192,7 @@ const faqCategories = [
       },
       {
         q: "How do I activate my test kit?",
-        a: "Most kits require online activation using a unique code. This links your sample to your account and ensures secure result delivery.",
+        a: "Follow the instructions in the kit. Some providers ask you to register it online before you post the sample.",
       },
       {
         q: "What if I'm needle-phobic?",
@@ -204,11 +204,11 @@ const faqCategories = [
       },
       {
         q: "What if I can't get enough blood from my finger?",
-        a: "Run your hands under warm water, massage your finger towards the tip, and keep your hand below heart level. Kits include extra lancets if needed.",
+        a: "Run your hands under warm water, massage your finger towards the tip and keep your hand below your heart. If you still cannot fill the tube, contact your provider.",
       },
       {
         q: "What happens after I post my sample?",
-        a: "Your sample is tracked, arrives at the lab within 1-2 days, undergoes analysis, is reviewed by healthcare professionals, and results are typically available within the stated turnaround time.",
+        a: "The laboratory analyses it and your provider sends you the results. The test's page shows the result time the provider states.",
       },
     ],
   },
@@ -226,7 +226,7 @@ const faqCategories = [
       },
       {
         q: "What payment methods are accepted?",
-        a: "Payment methods vary by provider but typically include credit/debit cards, PayPal, and some offer payment plans or 'buy now, pay later' options.",
+        a: "Each provider chooses the payment methods it takes. You see them when you book on its website.",
       },
       {
         q: "Can I cancel or reschedule?",
@@ -234,19 +234,19 @@ const faqCategories = [
       },
       {
         q: "What's your refund policy?",
-        a: "Refund policies are set by individual providers. Most offer refunds if you cancel before the kit is dispatched. Check provider terms during booking.",
+        a: "You buy from the provider, so its refund policy applies. Read it before you book.",
       },
       {
         q: "Can I gift a test to someone?",
-        a: "Yes! Many providers offer gift vouchers or allow you to purchase tests for others. The recipient will need to activate the kit in their name.",
+        a: "Ask the provider. Each one has its own rules for a test you buy for someone else.",
       },
       {
         q: "Do you offer subscriptions or regular testing?",
-        a: "Some providers offer subscription plans for regular monitoring at discounted rates. These are ideal for tracking long-term health metrics.",
+        a: "We sell no tests and no subscriptions. Ask the provider whether it offers repeat tests.",
       },
       {
         q: "Are there any additional fees?",
-        a: "Prices shown include testing and standard delivery. Additional fees may apply for express delivery, mobile phlebotomy, or optional GP consultations.",
+        a: "A provider can charge for taking the sample as well as for the test. Each test page shows both, for each way to give the sample, and says so when a fee is not stated. Check the total on the provider's website before you pay.",
       },
     ],
   },
@@ -256,27 +256,27 @@ const faqCategories = [
     faqs: [
       {
         q: "How long does delivery take?",
-        a: "Standard delivery is typically 2-3 working days. Express options are available from most providers for next-day delivery.",
+        a: "Each provider sets its own delivery times and charges. Check its website before you order.",
       },
       {
         q: "Can I track my test kit delivery?",
-        a: "Yes, you'll receive tracking information via email once your kit is dispatched.",
+        a: "That depends on the provider. Its delivery information says how it sends kits.",
       },
       {
         q: "What if I'm not home for delivery?",
-        a: "Kits are small enough to fit through most letterboxes. If not, a collection card will be left by the courier.",
+        a: "Ask the provider how it sends its kits before you order, so you can choose an address that suits you.",
       },
       {
         q: "How quickly must I return my sample?",
-        a: "Samples should be posted on the same day of collection or the next morning. Prepaid Royal Mail envelopes are provided for convenient posting.",
+        a: "Follow the instructions in the kit. They say when to post the sample and how.",
       },
       {
         q: "Is return postage included?",
-        a: "Yes, all kits include prepaid return envelopes. Simply drop in any Royal Mail postbox - no trip to the post office needed.",
+        a: "Check the provider's page for the test. It says what comes with the kit.",
       },
       {
         q: "Can I collect my kit from a pharmacy?",
-        a: "Currently, kits are home-delivered. However, you can choose a clinic appointment if you prefer immediate collection and testing.",
+        a: "Ask the provider. Each test page lists the ways to give a sample that its provider offers.",
       },
     ],
   },
@@ -317,7 +317,7 @@ const faqCategories = [
     faqs: [
       {
         q: "Can I take a test if I'm pregnant or breastfeeding?",
-        a: "Most tests are safe during pregnancy and breastfeeding, but reference ranges may differ. Inform your provider of your status for accurate interpretation.",
+        a: "Speak to your GP or midwife first. Pregnancy changes the usual range of many markers.",
       },
       {
         q: "Should I continue taking my medications before testing?",
@@ -329,15 +329,15 @@ const faqCategories = [
       },
       {
         q: "What if I have a medical condition?",
-        a: "Private tests are suitable for people with existing conditions. Results can help monitor your condition, but always share them with your treating physician.",
+        a: "Speak to your GP before you book, and share the results with the team that treats you.",
       },
       {
         q: "Can I use results to monitor chronic conditions?",
-        a: "Yes, regular private testing is excellent for monitoring conditions like diabetes, thyroid disorders, or vitamin deficiencies between NHS appointments.",
+        a: "Speak to your GP first. Your GP decides which tests you need for a long-term condition and how often.",
       },
       {
         q: "When should I retest?",
-        a: "Retesting frequency depends on your condition and biomarkers. Generally, 3-6 months for monitoring; 3-12 months for routine health checks. Your results report will include guidance.",
+        a: "Ask your GP. How often depends on the marker and on your health.",
       },
     ],
   },
@@ -356,7 +356,7 @@ const faqCategories = [
       },
       {
         q: "What's the difference between providers?",
-        a: "Providers differ in price, turnaround times, collection methods, additional services (like GP consultations), and user experience. We compare all factors to help you choose.",
+        a: "Providers differ in price, result times, ways to give a sample and what they include. Each test page shows what its provider states.",
       },
       {
         q: "Why do prices vary between providers?",

@@ -436,8 +436,8 @@ const FALLBACK_BENEFITS: [CompareBenefit, CompareBenefit, CompareBenefit] = [
   },
   {
     icon: Zap,
-    title: "Typical fast results",
-    description: "Most results returned in a few working days",
+    title: "Result times",
+    description: "Each test shows the time its provider states",
   },
 ];
 

@@ -24,19 +24,20 @@ const HowItWorks = () => {
             {
               step: "2",
               title: "Choose provider",
-              description: "Select a trusted provider that fits your needs",
+              description: "Pick the provider that suits you",
               icon: Shield,
             },
             {
               step: "3",
-              title: "Book appointment",
-              description: "Secure booking with instant confirmation",
+              title: "Book your test",
+              description: "Book and pay on the provider's own website",
               icon: CheckCircle,
             },
             {
               step: "4",
               title: "Get results",
-              description: "Receive results securely within 3-5 days",
+              description:
+                "The provider sends your results. Each test shows its own result time",
               icon: Award,
             },
           ].map((item, index) => (

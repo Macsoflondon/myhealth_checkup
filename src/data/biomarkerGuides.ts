@@ -298,7 +298,7 @@ export const biomarkerGuides: BiomarkerGuide[] = [
     ],
     howItWorks: [
       "Order a finger-prick home kit or a clinic venous draw from a UK provider.",
-      "Collect the sample and return it by post. Most kits include pre-paid return packaging.",
+      "Take the sample. For a home kit, send it back as the instructions say.",
       "Each test lists its own result time. A test's page says so where the provider includes a clinician's review.",
     ],
     faqs: [
@@ -602,7 +602,7 @@ export const biomarkerGuides: BiomarkerGuide[] = [
     howItWorks: [
       "Order a kit online. It arrives by post.",
       "Warm your hands, prick the side of a finger using the supplied lancet, and fill the small tube.",
-      "Post the sample using the included pre-paid envelope. Each test lists its own result time. A test's page says so where the provider includes a clinician's review.",
+      "Post the sample as the kit's instructions say. Each test lists its own result time. A test's page says so where the provider includes a clinician's review.",
     ],
     faqs: [
       {
@@ -611,7 +611,7 @@ export const biomarkerGuides: BiomarkerGuide[] = [
       },
       {
         q: "What if I can't get enough blood?",
-        a: "Most providers will send a replacement kit free of charge if the lab can't process your sample due to insufficient volume or haemolysis.",
+        a: "The laboratory cannot use a sample that is too small or damaged. Contact your provider. Its terms say whether it sends another kit and whether you pay for it.",
       },
     ],
     compareHref: "/at-home-tests",

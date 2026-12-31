@@ -93,7 +93,7 @@ const categoryContent: Record<string, CategoryContent> = {
       {
         question: "How long do hormone test results take?",
         answer:
-          "Most hormone test results are available within 2-5 working days, depending on the provider and complexity of the panel. Some providers offer express results for an additional fee.",
+          "It depends on the test. Each test page shows the result time its provider states, and says so when the provider states none.",
       },
     ],
     relatedCategories: ["thyroid", "womens-health", "mens-health", "fertility"],
@@ -477,7 +477,7 @@ const categoryContent: Record<string, CategoryContent> = {
       {
         title: "Specialist support",
         description:
-          "Many tests include review by fertility specialists who can explain your results.",
+          "Take the results to your GP. A test's page says so where the provider includes a clinical review.",
         icon: "Users",
       },
     ],
@@ -518,7 +518,7 @@ const categoryContent: Record<string, CategoryContent> = {
       {
         question: "Should my partner also be tested?",
         answer:
-          "Yes, male factor contributes to around 40-50% of fertility issues. Male fertility tests check sperm count, motility, and morphology. Many providers offer couples' packages.",
+          "Yes, male factor contributes to around 40-50% of fertility issues. Male fertility tests check sperm count, motility, and morphology.",
       },
     ],
     relatedCategories: ["womens-health", "hormones", "mens-health", "pcos"],
