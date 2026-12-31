@@ -64,7 +64,7 @@ const CADENCE: readonly Item[] = [
   {
     icon: FileSearch,
     title: "Provider profiles",
-    body: "Each provider's page shows the date we last checked its UKAS and CQC entries against the public registers.",
+    body: "Where a provider's page shows a UKAS or CQC entry, it gives the date we last checked that entry against the public register.",
   },
   {
     icon: Stethoscope,

@@ -170,8 +170,9 @@ const Index = () => {
                       collection options, additional collection fees and typical
                       result times side by side. Book directly with your chosen
                       provider. A UKAS or CQC badge beside a test means we hold
-                      the register reference for it. We provide comparison
-                      information, not medical care or diagnosis.
+                      the register reference for the laboratory or the provider.
+                      We provide comparison information, not medical care or
+                      diagnosis.
                     </p>
 
                     <div

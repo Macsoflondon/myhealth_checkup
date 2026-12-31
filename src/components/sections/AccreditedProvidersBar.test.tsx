@@ -123,7 +123,7 @@ describe("the home page sentence about accreditation", () => {
     // A row is shown only with a register reference (is_shown in the
     // database, toShownAccreditations in the browser).
     expect(home).toContain(
-      "A UKAS or CQC badge beside a test means we hold the register reference for it.",
+      "A UKAS or CQC badge beside a test means we hold the register reference for the laboratory or the provider.",
     );
     expect(
       toShownAccreditations([row("randox", "ukas", { reference: null })]),
