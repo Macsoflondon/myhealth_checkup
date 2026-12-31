@@ -3769,6 +3769,8 @@ export type Database = {
           email: string
           id: string
           pending_expired_at: string | null
+          previous_confirm_expires_at: string | null
+          previous_confirm_token_hash: string | null
           source: string | null
           status: string
           subscribed_at: string
@@ -3789,6 +3791,8 @@ export type Database = {
           email: string
           id?: string
           pending_expired_at?: never
+          previous_confirm_expires_at?: string | null
+          previous_confirm_token_hash?: string | null
           source?: string | null
           status?: string
           subscribed_at?: string
@@ -3808,6 +3812,8 @@ export type Database = {
           email?: string
           id?: string
           pending_expired_at?: never
+          previous_confirm_expires_at?: string | null
+          previous_confirm_token_hash?: string | null
           source?: string | null
           status?: string
           subscribed_at?: string
@@ -9800,7 +9806,19 @@ export type Database = {
           p_source: string
           p_token_hash: string
         }
-        Returns: string
+        Returns: {
+          replaced_end: string
+          replaced_hash: string
+          unsubscribe: string
+        }[]
+      }
+      newsletter_restore_confirmation: {
+        Args: {
+          p_replaced_end: string
+          p_replaced_hash: string
+          p_token_hash: string
+        }
+        Returns: boolean
       }
       newsletter_unsubscribe: { Args: { p_token: string }; Returns: boolean }
       os_begin_plugin_sync: {

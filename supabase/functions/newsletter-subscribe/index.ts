@@ -15,7 +15,8 @@
 //
 // The answer says "check your inbox" only when the email service accepted
 // the email. While the sending domain is not verified in Resend it is
-// refused, the form says so, and nobody is subscribed.
+// refused, the form says so, and nobody is subscribed. A link from an earlier
+// sign-up then works on: the new one never arrived, so it must not end it.
 import { clientIp as trustedClientIp } from "../_shared/client-ip.ts";
 import {
   BRAND_SENDER_NAME,
@@ -76,6 +77,14 @@ const ENTERED_TODAY =
   "This address has been entered several times today. Please check your inbox, or try again tomorrow.";
 
 type Supabase = SupabaseClient;
+
+/** What newsletter_request_confirmation answers: no row over the daily limit. */
+interface StoredSignUp {
+  unsubscribe: string;
+  /** The link this sign-up replaced, by its hash, and when it ends. */
+  replaced_hash: string | null;
+  replaced_end: string | null;
+}
 
 function json(payload: unknown, status = 200): Response {
   return new Response(JSON.stringify(payload), {
@@ -228,38 +237,56 @@ async function signUp(
 
   // The token exists only in the email. The database holds its hash.
   const token = newToken();
-  const { data: unsubscribeToken, error } = await supabase.rpc(
+  const tokenHash = await sha256Hex(token);
+  const { data, error } = await supabase.rpc(
     "newsletter_request_confirmation",
     {
       p_email: email,
       p_source: source,
-      p_token_hash: await sha256Hex(token),
+      p_token_hash: tokenHash,
       p_expires_at: new Date(
         Date.now() + CONFIRM_DAYS * 24 * HOUR_SECONDS * 1000,
       ).toISOString(),
     },
   );
+  const signUpRow = (Array.isArray(data) ? data[0] : undefined) as
+    StoredSignUp | undefined;
   if (
     error ||
-    (unsubscribeToken !== null && typeof unsubscribeToken !== "string")
+    !Array.isArray(data) ||
+    (signUpRow && typeof signUpRow.unsubscribe !== "string")
   ) {
     console.error("newsletter-subscribe: the sign-up could not be stored");
     return json({ error: FAILED }, 500);
   }
   // The database refuses the sixth sign-up naming one mailbox in 24 hours,
   // whatever its status, and changes nothing. No email goes.
-  if (unsubscribeToken === null) return json({ error: ENTERED_TODAY }, 429);
+  if (!signUpRow) return json({ error: ENTERED_TODAY }, 429);
 
   const result = await sendEmail(
     {
       to: [email],
       replyTo: SUPPORT_ADDRESS,
-      ...confirmationEmail(token, unsubscribeToken),
+      ...confirmationEmail(token, signUpRow.unsubscribe),
     },
     { apiKey: resendKey, from: SUPPORT_ADDRESS, fromName: BRAND_SENDER_NAME },
   );
   if (result.outcome !== "sent") {
-    // The address stays as it was: pending, or whatever it already held.
+    // Nobody holds the new link, so the one it replaced works again. Asked
+    // after every refused email, whether or not a link was replaced, so the
+    // time taken does not say which.
+    const { error: restoreError } = await supabase.rpc(
+      "newsletter_restore_confirmation",
+      {
+        p_token_hash: tokenHash,
+        p_replaced_hash: signUpRow.replaced_hash,
+        p_replaced_end: signUpRow.replaced_end,
+      },
+    );
+    if (restoreError)
+      console.error(
+        "newsletter-subscribe: the earlier link could not be put back",
+      );
     console.error(
       `newsletter-subscribe: the confirmation email was not sent (${result.outcome}, HTTP ${result.status ?? "none"})`,
     );
