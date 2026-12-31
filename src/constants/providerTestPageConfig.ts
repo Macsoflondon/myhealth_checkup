@@ -2,6 +2,11 @@ import { PROVIDER_LOGO_ASSETS } from "@/constants/providerLogoAssets";
 import medichecksLogo from "@/assets/providers/logos/provider-medichecks-new-v3.webp?no-inline";
 // Provider-specific configuration for test detail pages
 // This file contains all the unique content for each provider
+//
+// It says nothing about accreditation or regulation: the test page reads
+// that from the database record (useProviderAccreditations). It holds no
+// contact details either: those live in src/constants/providerContacts.ts.
+// src/lib/ci/__tests__/no-typed-accreditation.test.ts fails if either returns.
 
 interface ProviderFeature {
   title: string;
@@ -17,10 +22,7 @@ interface ProviderWhyChoose {
 }
 
 interface ProviderQuickInfo {
-  labProcessing: string;
   resultsDelivery: string;
-  supportPhone?: string;
-  supportEmail?: string;
 }
 
 export interface ProviderConfig {
@@ -50,11 +52,6 @@ const providerConfigs: Record<string, ProviderConfig> = {
           "Medichecks states a doctor reviews results and writes a report",
       },
       {
-        title: "UKAS accredited labs",
-        description:
-          "Established in 2001 with ISO 15189 accredited laboratories",
-      },
-      {
         title: "Free delivery",
         description: "Medichecks lists free delivery of home kits",
       },
@@ -81,15 +78,13 @@ const providerConfigs: Record<string, ProviderConfig> = {
       ],
     },
     quickInfo: {
-      labProcessing: "UKAS accredited laboratories",
       resultsDelivery: "Medichecks online dashboard with doctor's report",
-      supportPhone: "03450 600 600",
     },
     ctaText:
       "Book your test on the Medichecks website. We check prices and availability against its own pages.",
     ctaButtonText: "Book",
     aboutText:
-      "blood test panel analysed in a UKAS-accredited laboratory, with results in the Medichecks online dashboard.",
+      "blood test panel, with results in the Medichecks online dashboard.",
     canonicalBase: "https://myhealthcheckup.co.uk/medichecks",
   },
 
@@ -103,10 +98,6 @@ const providerConfigs: Record<string, ProviderConfig> = {
         title: "Sample collection",
         description:
           "A home kit, a pharmacy clinic or a nurse at your home, depending on the test",
-      },
-      {
-        title: "UKAS accredited",
-        description: "ISO 15189 laboratories and CQC-regulated clinics",
       },
       {
         title: "Walk-in available",
@@ -125,25 +116,18 @@ const providerConfigs: Record<string, ProviderConfig> = {
           text: "A home kit, a pharmacy clinic or a nurse at your home, depending on the test",
         },
         {
-          bold: "Laboratory:",
-          text: "UKAS-accredited laboratories and CQC-regulated clinics",
-        },
-        {
           bold: "Results:",
           text: "An online portal, with clinical interpretation",
         },
       ],
     },
     quickInfo: {
-      labProcessing: "UKAS ISO 15189 accredited",
       resultsDelivery: "Online portal with detailed report",
-      supportPhone: "020 7099 6657",
-      supportEmail: "info@goodbodyclinic.com",
     },
     ctaText:
       "Book your test on the Goodbody Clinic website. We check prices and availability against its own pages.",
     ctaButtonText: "Book",
-    aboutText: "health test panel analysed in a UKAS-accredited laboratory.",
+    aboutText: "health test panel.",
     canonicalBase: "https://myhealthcheckup.co.uk/goodbody",
   },
 
@@ -181,7 +165,7 @@ const providerConfigs: Record<string, ProviderConfig> = {
         },
         {
           bold: "Laboratory:",
-          text: "Randox laboratories, which Randox states are ISO certified",
+          text: "Randox analyses samples in its own laboratories",
         },
         {
           bold: "Results:",
@@ -190,9 +174,7 @@ const providerConfigs: Record<string, ProviderConfig> = {
       ],
     },
     quickInfo: {
-      labProcessing: "Randox laboratories (ISO certified)",
       resultsDelivery: "Online portal with consultation",
-      supportPhone: "0800 2545 130",
     },
     ctaText:
       "Book your test on the Randox Health website. We check prices and availability against its own pages.",
@@ -218,10 +200,6 @@ const providerConfigs: Record<string, ProviderConfig> = {
         description: "Lola Health states doctors review all results",
       },
       {
-        title: "UKAS-accredited labs",
-        description: "UKAS-accredited laboratories (ISO 15189)",
-      },
-      {
         title: "Mobile app results",
         description: "Results arrive in the Lola Health app",
       },
@@ -234,10 +212,6 @@ const providerConfigs: Record<string, ProviderConfig> = {
           text: "A partner clinic, a phlebotomist at your home, a finger-prick kit or your own blood draw, depending on the test",
         },
         {
-          bold: "Laboratory:",
-          text: "UKAS-accredited laboratories (ISO 15189)",
-        },
-        {
           bold: "Doctor review:",
           text: "Lola Health states doctors review all results",
         },
@@ -248,15 +222,12 @@ const providerConfigs: Record<string, ProviderConfig> = {
       ],
     },
     quickInfo: {
-      labProcessing: "UKAS-accredited laboratories (ISO 15189)",
       resultsDelivery: "Lola Health app with doctor insights",
-      supportEmail: "support@lolahealth.com",
     },
     ctaText:
       "Book your test on the Lola Health website. We check prices and availability against its own pages.",
     ctaButtonText: "Book",
-    aboutText:
-      "blood test panel analysed in a UKAS-accredited laboratory (ISO 15189).",
+    aboutText: "blood test panel.",
     canonicalBase: "https://myhealthcheckup.co.uk/lola-health",
   },
 
@@ -266,10 +237,6 @@ const providerConfigs: Record<string, ProviderConfig> = {
     logo: PROVIDER_LOGO_ASSETS["london-medical-laboratory"].src,
     badgeText: "London Medical Laboratory Test",
     features: [
-      {
-        title: "UKAS accredited",
-        description: "ISO 15189 accredited laboratory",
-      },
       {
         title: "Central London location",
         description: "A clinic on Harley Street",
@@ -283,10 +250,6 @@ const providerConfigs: Record<string, ProviderConfig> = {
       title: "About London Medical Laboratory",
       items: [
         {
-          bold: "Laboratory:",
-          text: "UKAS-accredited to ISO 15189",
-        },
-        {
           bold: "Clinic:",
           text: "Harley Street, central London",
         },
@@ -297,16 +260,12 @@ const providerConfigs: Record<string, ProviderConfig> = {
       ],
     },
     quickInfo: {
-      labProcessing: "London Medical Laboratory (UKAS)",
       resultsDelivery: "Online portal or email delivery",
-      supportPhone: "020 7183 0244",
-      supportEmail: "info@londonmedicallaboratory.com",
     },
     ctaText:
       "Book your test on the London Medical Laboratory website. We check prices and availability against its own pages.",
     ctaButtonText: "Book",
-    aboutText:
-      "blood test panel analysed in London Medical Laboratory's UKAS-accredited laboratory, with optional specialist doctor review.",
+    aboutText: "blood test panel, with optional specialist doctor review.",
     canonicalBase: "https://myhealthcheckup.co.uk/london-medical-laboratory",
   },
 
@@ -316,10 +275,6 @@ const providerConfigs: Record<string, ProviderConfig> = {
     logo: PROVIDER_LOGO_ASSETS.clinilabs.src,
     badgeText: "Clinilabs Blood Test",
     features: [
-      {
-        title: "UKAS accredited labs",
-        description: "ISO 15189 accredited laboratories",
-      },
       {
         title: "Nationwide coverage",
         description: "Clinic locations available across the UK",
@@ -334,10 +289,6 @@ const providerConfigs: Record<string, ProviderConfig> = {
       title: "About Clinilabs",
       items: [
         {
-          bold: "Laboratory:",
-          text: "ISO 15189 accredited laboratories",
-        },
-        {
           bold: "Tests:",
           text: "General health, hormones, vitamins and more",
         },
@@ -348,14 +299,12 @@ const providerConfigs: Record<string, ProviderConfig> = {
       ],
     },
     quickInfo: {
-      labProcessing: "ISO 15189 accredited laboratories",
       resultsDelivery: "Secure online portal",
     },
     ctaText:
       "Book your test on the Clinilabs website. We check prices and availability against its own pages.",
     ctaButtonText: "Book",
-    aboutText:
-      "blood test panel analysed in ISO 15189 accredited laboratories, with results in a secure online portal.",
+    aboutText: "blood test panel, with results in a secure online portal.",
     canonicalBase: "https://myhealthcheckup.co.uk/clinilabs",
   },
 
@@ -392,7 +341,6 @@ const providerConfigs: Record<string, ProviderConfig> = {
       ],
     },
     quickInfo: {
-      labProcessing: "Accredited laboratory partners",
       resultsDelivery: "Online portal delivery",
     },
     ctaText:
@@ -417,10 +365,6 @@ const providerConfigs: Record<string, ProviderConfig> = {
         title: "Test range",
         description: "Diagnostic blood tests and health panels",
       },
-      {
-        title: "Accredited laboratories",
-        description: "UKAS-accredited partner laboratories",
-      },
     ],
     whyChoose: {
       title: "About Medical Diagnosis",
@@ -430,19 +374,13 @@ const providerConfigs: Record<string, ProviderConfig> = {
           text: "Diagnostic blood tests and health panels",
         },
         {
-          bold: "Laboratory:",
-          text: "UKAS-accredited partner laboratories",
-        },
-        {
           bold: "Collection:",
           text: "Venous blood draws at Medical Diagnosis clinics",
         },
       ],
     },
     quickInfo: {
-      labProcessing: "Accredited laboratory partners",
       resultsDelivery: "Secure online portal",
-      supportPhone: "020 3538 0930",
     },
     ctaText:
       "Book your test on the Medical Diagnosis website. We check prices and availability against its own pages.",
@@ -453,7 +391,6 @@ const providerConfigs: Record<string, ProviderConfig> = {
   },
 
   // Service details from sportsbloodtests.co.uk (checked 07/11/2026).
-  // Laboratory accreditation signed off by the site owner on 07/11/2026.
   "sports-blood-tests": {
     id: "sports-blood-tests",
     name: "EDGE",
@@ -473,11 +410,6 @@ const providerConfigs: Record<string, ProviderConfig> = {
         title: "Doctor-reviewed results",
         description: "EDGE states results are reviewed by a sports doctor",
       },
-      {
-        title: "Accredited laboratory",
-        description:
-          "Samples analysed in UKAS ISO 15189 accredited laboratories",
-      },
     ],
     whyChoose: {
       title: "About EDGE",
@@ -487,24 +419,18 @@ const providerConfigs: Record<string, ProviderConfig> = {
           text: "Panels grouped by sport and sex, with exact prices shown per test",
         },
         {
-          bold: "Laboratory:",
-          text: "Samples analysed in a UKAS ISO 15189 accredited laboratory",
-        },
-        {
           bold: "Data security:",
           text: "EDGE states it is ISO 27001 certified",
         },
       ],
     },
     quickInfo: {
-      labProcessing: "UKAS ISO 15189 accredited laboratory",
       resultsDelivery: "Online results with sports doctor review",
     },
     ctaText:
       "Book with EDGE on its website. Prices and availability are checked against the provider's own pages.",
     ctaButtonText: "Book",
-    aboutText:
-      "blood test from EDGE, using a home finger-prick kit analysed in a UKAS ISO 15189 accredited laboratory.",
+    aboutText: "blood test taken with a home finger-prick kit.",
     canonicalBase: "https://myhealthcheckup.co.uk/provider/sports-blood-tests",
   },
 };
