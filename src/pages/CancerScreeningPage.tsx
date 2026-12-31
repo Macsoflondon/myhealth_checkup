@@ -9,18 +9,20 @@ const CancerScreeningPage = () => (
     seoKeywords="cancer screening, prostate cancer test, bowel cancer screening, breast cancer markers, multi-cancer detection"
     canonicalUrl="https://myhealthcheckup.co.uk/tests/cancer"
     headline="Cancer screening tests"
-    subtitle="Comprehensive cancer screening for early detection and peace of mind. Regular screening saves lives."
-    benefitsTitle="Why choose cancer screening?"
+    subtitle="Compare private cancer screening tests from UK providers by price, sample and result time."
+    benefitsTitle="What a screening test can show"
     benefits={[
       {
         icon: Shield,
-        title: "Early detection",
-        description: "Catch cancer early when treatment is most effective",
+        title: "What it can show",
+        description:
+          "A sign that needs checking, such as a raised PSA or blood in a stool sample",
       },
       {
         icon: Heart,
-        title: "Peace of mind",
-        description: "Regular screening provides reassurance about your health",
+        title: "What it cannot show",
+        description:
+          "That you do or do not have cancer. See your GP about any symptom, whatever the result",
       },
       {
         icon: ClipboardCheck,

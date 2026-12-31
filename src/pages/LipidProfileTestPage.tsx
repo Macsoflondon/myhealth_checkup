@@ -6,7 +6,7 @@ const LipidProfileTestPage = () => {
   const testData: TestPageData = {
     title: "Lipid profile test",
     description:
-      "Comprehensive cholesterol testing to assess your cardiovascular risk and heart health. Essential for monitoring and preventing heart disease.",
+      "Measures cholesterol and triglycerides, which doctors use to judge your risk of heart disease.",
     category: "Heart Health",
     breadcrumbTitle: "Lipid profile test",
     metaTitle: "Lipid profile test: compare UK providers | YourHealth Checkup",

@@ -126,7 +126,7 @@ const biomarkerData = [
     clinicalSignificance: [
       "Primary use is monitoring colorectal cancer treatment and detecting recurrence",
       "Pre-surgical CEA levels can help predict prognosis",
-      "Rising CEA after treatment may indicate recurrence before symptoms appear",
+      "A doctor may check for recurrence when CEA rises after treatment",
       "Used alongside imaging to guide treatment decisions",
     ],
     limitations: [
@@ -217,7 +217,7 @@ const biomarkerData = [
     cancerTypes: ["Breast Cancer"],
     category: "Women's Health",
     description:
-      "A glycoprotein shed from breast cancer cells. Primarily used for monitoring metastatic breast cancer treatment rather than early detection.",
+      "A glycoprotein shed from breast cancer cells. Primarily used to monitor treatment of metastatic breast cancer, not to find a new cancer.",
     whatItMeasures:
       "CA 15-3 tests measure the concentration of this tumour-associated antigen, reported in units per millilitre (U/mL).",
     normalRange: "Generally below 30 U/mL in most laboratories.",
@@ -254,8 +254,8 @@ const biomarkerData = [
     normalRange:
       "A negative result indicates no significant blood detected. Positive threshold varies by laboratory.",
     clinicalSignificance: [
-      "Highly effective for population-based bowel cancer screening",
-      "Can detect bowel cancer at early, treatable stages",
+      "Used to screen the population for bowel cancer",
+
       "More specific than older guaiac-based tests",
       "Part of the NHS Bowel Cancer Screening Programme",
     ],

@@ -44,7 +44,7 @@ const MAP: Record<string, CompareHeader> = {
       {
         icon: Heart,
         title: "Hormone Balance",
-        description: "Early detection of women's health conditions",
+        description: "Oestradiol, progesterone, FSH and LH, by test",
       },
       {
         icon: Baby,
@@ -69,7 +69,7 @@ const MAP: Record<string, CompareHeader> = {
       {
         icon: Shield,
         title: "Prostate & risk",
-        description: "PSA and key screening for early detection",
+        description: "PSA and related prostate markers",
       },
       {
         icon: Heart,
@@ -109,7 +109,8 @@ const MAP: Record<string, CompareHeader> = {
       {
         icon: Zap,
         title: "Energy & metabolism",
-        description: "Explain fatigue, weight or temperature changes",
+        description:
+          "Markers doctors check for fatigue, weight or temperature changes",
       },
       {
         icon: TrendingUp,
@@ -124,12 +125,12 @@ const MAP: Record<string, CompareHeader> = {
       {
         icon: Stethoscope,
         title: "Whole-body overview",
-        description: "Liver, kidney, blood and metabolic markers in one test",
+        description: "Compare how many biomarkers each panel measures",
       },
       {
         icon: Shield,
-        title: "Early detection",
-        description: "Spot issues before symptoms develop",
+        title: "Several systems",
+        description: "One panel can cover liver, kidney and blood sugar",
       },
       {
         icon: TrendingUp,
@@ -168,8 +169,8 @@ const MAP: Record<string, CompareHeader> = {
       },
       {
         icon: Activity,
-        title: "Early warning",
-        description: "Detect issues before symptoms appear",
+        title: "Beyond cholesterol",
+        description: "Some tests add ApoB, lipoprotein(a) or hs-CRP",
       },
       {
         icon: TrendingUp,
@@ -188,8 +189,8 @@ const MAP: Record<string, CompareHeader> = {
       },
       {
         icon: Shield,
-        title: "Prevention focus",
-        description: "Catch prediabetes early",
+        title: "Insulin resistance",
+        description: "Some tests add fasting insulin or HOMA-IR",
       },
       {
         icon: TrendingUp,
@@ -213,8 +214,8 @@ const MAP: Record<string, CompareHeader> = {
       },
       {
         icon: Zap,
-        title: "Restore energy",
-        description: "Address fatigue and immunity gaps",
+        title: "Low levels",
+        description: "Your GP can say what a low result means for you",
       },
     ],
   },
@@ -223,13 +224,14 @@ const MAP: Record<string, CompareHeader> = {
     benefits: [
       {
         icon: Microscope,
-        title: "Early detection",
-        description: "Biomarker screening for common cancers",
+        title: "Tumour markers",
+        description: "A raised marker needs more tests. It is not a diagnosis",
       },
       {
         icon: Shield,
-        title: "Peace of mind",
-        description: "Proactive checks alongside NHS screening",
+        title: "Beside NHS screening",
+        description:
+          "A private test does not replace an NHS screening invitation",
       },
       {
         icon: Target,
@@ -374,7 +376,7 @@ const MAP: Record<string, CompareHeader> = {
       {
         icon: TrendingUp,
         title: "TRT monitoring",
-        description: "Track therapy safely over time",
+        description: "Compare levels over time with your clinician",
       },
     ],
   },
@@ -384,7 +386,7 @@ const MAP: Record<string, CompareHeader> = {
       {
         icon: Shield,
         title: "PSA screening",
-        description: "Early detection marker for prostate health",
+        description: "PSA can rise with cancer and with harmless conditions",
       },
       {
         icon: Microscope,

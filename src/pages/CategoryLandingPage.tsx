@@ -365,12 +365,11 @@ const CategoryLandingPage: React.FC = () => {
             {/* CTA Section */}
             <section className="bg-gradient-to-r from-primary to-primary/80 rounded-2xl p-8 text-center text-white">
               <h2 className="text-2xl font-bold mb-4">
-                Ready to take control of your health?
+                Compare {content.name.toLowerCase()}
               </h2>
               <p className="text-white/90 mb-6 max-w-2xl mx-auto">
-                Compare {content.name.toLowerCase()} from UK providers. Each
-                test shows its price with collection fees, its sample options
-                and its result time.
+                Each test shows its price with collection fees, its sample
+                options and its result time.
               </p>
               <div className="flex flex-col sm:flex-row flex-wrap gap-4 justify-center">
                 <Button

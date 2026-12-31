@@ -103,7 +103,7 @@ const providerSnapshot = [
 const faqs = [
   {
     q: "What is the difference between ferritin and iron?",
-    a: "Ferritin is a protein that stores iron inside your cells; the ferritin blood test estimates how much iron your body has in reserve. Serum iron measures the iron currently circulating in your bloodstream bound to transferrin. Ferritin falls first when you become deficient, which is why it is the preferred early-warning marker.",
+    a: "Ferritin is a protein that stores iron inside your cells; the ferritin blood test estimates how much iron your body has in reserve. Serum iron measures the iron currently circulating in your bloodstream bound to transferrin. Ferritin falls first when you become deficient, so it shows low stores before serum iron does.",
   },
   {
     q: "Which test should I ask for if I feel tired?",
