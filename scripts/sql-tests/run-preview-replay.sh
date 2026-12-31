@@ -109,6 +109,16 @@ sql -c "select public.system_health_check()" -c "select public.system_health_che
 echo "ok: the health check runs on the full schema, and calls nobody without the service key"
 jobs ""
 
+# The rules of the health record, on the whole schema. The test always ends in an error
+# that holds its result, so nothing it did stays. Two made-up accounts stand in for people.
+sql -U supabase_admin -c "insert into auth.users (id, email) values
+  ('16609409-7504-47ad-bff1-c5b1d057cab9', 'a@example.test'), ('d9f18008-53f2-4bc5-a034-a12954445370', 'b@example.test')
+  on conflict (id) do nothing" >/dev/null
+sql -f "${HERE}/phr-record.test.sql" >"${TMP}/out" 2>&1 || true
+grep -q "PHR_TEST_PASS" "${TMP}/out" && ! grep -q " FAIL " "${TMP}/out" \
+  || { echo "FAIL: the health record"; cat "${TMP}/out"; exit 1; }
+echo "ok: the health record keeps its consent, reading and deletion rules"
+
 echo "4. Live: the adapted policy block changes nothing, and the feeds still run"
 sql -c "delete from vault.secrets where name = 'biomarker_lock_key'"
 sql --single-transaction -f "${TMP}/fixed/${STOP}"_*.sql
