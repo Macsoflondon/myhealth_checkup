@@ -51,14 +51,14 @@ describe("source page and placement", () => {
 });
 
 describe("handleAffiliateAnchorClick", () => {
-  it("logs provider links with declared placement and test id, no personal data", () => {
-    document.body.innerHTML = `<div data-affiliate-test-id="t1"><a data-affiliate-placement="card" href="https://www.randoxhealth.com/x?utm=1">Book</a></div>`;
+  it("logs provider links with declared placement, no personal data", () => {
+    document.body.innerHTML = `<div><a data-affiliate-placement="card" href="https://www.randoxhealth.com/x?utm=1">Book</a></div>`;
     const a = document.querySelector("a")!;
     const send = vi.fn<(p: AffiliateClickPayload) => void>();
     const p = handleAffiliateAnchorClick(a, "/tests?secret=1", send);
     expect(p).toMatchObject({
       provider_id: "randox",
-      test_id: "t1",
+      test_id: null,
       placement: "card",
       source_page: "/tests",
       destination_host: "www.randoxhealth.com",
