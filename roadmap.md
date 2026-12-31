@@ -1,5 +1,11 @@
 # Roadmap
 
+## 31 December category toolbar
+
+- [x] Add a non-clickable Compare label and directional arrow before Most popular; restore More after Home tests using existing navigation sections.
+- [x] Verify homepage and comparison page at 1280/1771px, keyboard opening and Escape focus return, and unchanged phone menu at 375px. Four toolbar destination tests and changed-file lint pass; automatic compilation is clean.
+- Verification limitation: the existing JavaScript smoke suite cannot launch its missing Chromium binary; Python Chromium checks passed. DOM sanity flagged existing comparison-card clipping on phones, outside this toolbar change.
+
 ## 30 December security scan: selected findings
 
 - [x] A suspended or deleted owner's health-record links are refused before any record is read (`fhir-export`, shared rule in `_shared/account-status.ts`).
