@@ -102,6 +102,7 @@ export interface SocSummary {
     kept_from: string | null;
   };
   protected_calls: { total: number; denied: number };
+  /** not_started: runs whose SQL raised an error, as pg_cron saw them. */
   cron: { runs: number; not_started: number; failing_now: number };
   csp_reports: number;
   scraper_alerts: { raised: number; open: number };

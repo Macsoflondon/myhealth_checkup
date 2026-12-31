@@ -17,6 +17,13 @@ const HEALTH_CHECK_JOB = "system-health-check";
 /** It runs every ten minutes: two missed runs and a margin. */
 const HEALTH_CHECK_LATE_MS = 25 * 60_000;
 
+/**
+ * pg_cron's "failed": the job's SQL raised an error. A job that works in SQL
+ * can have done part of it by then, so this does not say it never began.
+ */
+const FAILED_IN_DATABASE = "Failed in the database";
+
+/** Pass `undefined` for the checks while they have not been read. */
 export function jobStatus(
   job: Pick<
     CronJobOverview,
@@ -32,7 +39,11 @@ export function jobStatus(
       ...checks.map((c) => Date.parse(c.last_checked_at)),
     );
     if (job.last_status === "failed")
-      return { tone: "error", label: "Did not start", detail: job.last_error };
+      return {
+        tone: "error",
+        label: FAILED_IN_DATABASE,
+        detail: job.last_error,
+      };
     return now - newest > HEALTH_CHECK_LATE_MS
       ? {
           tone: "error",
@@ -49,7 +60,7 @@ export function jobStatus(
       detail: check.detail ?? job.last_error,
     };
   if (job.last_status === "failed")
-    return { tone: "error", label: "Did not start", detail: job.last_error };
+    return { tone: "error", label: FAILED_IN_DATABASE, detail: job.last_error };
   if (check && check.consecutive_failures > 0)
     return { tone: "warn", label: "Failed last time", detail: check.detail };
   if (job.last_status === null)
@@ -58,6 +69,8 @@ export function jobStatus(
   return {
     tone: "idle",
     label: "Started",
-    detail: "Its result is not known: no health check covers it.",
+    detail: checks
+      ? "Its result is not known: no health check covers it."
+      : "Its result is not known until the health checks are read.",
   };
 }
