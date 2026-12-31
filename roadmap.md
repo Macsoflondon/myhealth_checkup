@@ -3,7 +3,8 @@
 ## 31 December security scan: selected findings
 
 - [x] Guest use of the paid AI test finder reviewed: owner's decision, with the per-address limits and the shared 1,000-a-day ceiling confirmed in code.
-- [ ] Outdated ratings and inactive categories: `docs/access-rules-review-2026-12-31.sql` waits for the owner's approval. Mark both findings fixed only after checking live. Tests: `scripts/sql-tests/run-public-reads.sh`.
+- [x] Owner approved `docs/access-rules-review-2026-12-31.sql` as one new migration; prepared `20261231171300` for the GitHub integration with executable SQL unchanged and `scripts/sql-tests/run-public-reads.sh` pointed at the final file.
+- [ ] After `20261231171300` reaches live: verify both policies on live and mark the two Security findings fixed.
 
 ## 31 December category toolbar
 
