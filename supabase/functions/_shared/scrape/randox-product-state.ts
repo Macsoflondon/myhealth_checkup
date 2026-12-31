@@ -9,6 +9,7 @@
 import { randoxIncluded } from "./biomarkerParsers.ts";
 import { descriptionFromText } from "./description.ts";
 import { decodeEntities, NG_STATE_SCRIPT, scriptBodies } from "./html.ts";
+import { statedTime, timeWords } from "./result-time.ts";
 import type { PublishedMarkers } from "./review-items.ts";
 
 const PRODUCT_KEYS = ["service-details", "htk-details"] as const;
@@ -108,6 +109,53 @@ function publishedMarkers(
       };
 }
 
+/**
+ * Sentences that hold a time and are not the product's result time: part of
+ * the results ("Some results are available in as little as 6 hours"), and when
+ * Randox will phone to arrange a consultation ("We will contact you within 6
+ * weeks to arrange your results consultation").
+ */
+const NOT_THE_RESULT_TIME =
+  /\bsome results\b|\bas little as\b|\bcontact you\b|\bconsultation\b/i;
+const ABOUT_RESULTS = /\bresults\b/i;
+
+/** "Results typically within 24 hours" from one sentence, or null. */
+function resultSentence(sentence: string): string | null {
+  if (!ABOUT_RESULTS.test(sentence) || NOT_THE_RESULT_TIME.test(sentence))
+    return null;
+  const time = statedTime(sentence.slice(sentence.search(ABOUT_RESULTS)));
+  if (!time) return null;
+  const usual = /\btypically\b/i.test(sentence) ? "typically " : "";
+  const limit = /\b(?:within|up to)\b/i.test(sentence) ? "within" : "in";
+  return `Results ${usual}${limit} ${timeWords(time)}`;
+}
+
+/**
+ * The result time in the product's own record: its selling points first, then
+ * its description. Never the page around it, which holds the times of add-ons
+ * and other products. A product that states only when Randox makes contact, or
+ * nothing, has none.
+ */
+function resultTime(record: Record<string, unknown>): string | null {
+  const points = record["service_points"];
+  const texts = [
+    ...(Array.isArray(points) ? points : []).map((point) =>
+      isRecord(point) ? point["text"] : null,
+    ),
+    record["description"],
+  ];
+  const sentences = texts.flatMap((text) =>
+    typeof text === "string"
+      ? decodeEntities(text).split(/(?<=[.!?])\s+|\n+/)
+      : [],
+  );
+  for (const sentence of sentences) {
+    const stated = resultSentence(sentence);
+    if (stated) return stated;
+  }
+  return null;
+}
+
 /** What a Randox product page states about its own product. */
 export interface RandoxProduct {
   name: string;
@@ -117,6 +165,8 @@ export interface RandoxProduct {
   /** False when Randox marks it out of stock, null when it does not say. */
   inStock: boolean | null;
   markers: PublishedMarkers;
+  /** "Results in 2\u20133 working days", or null when the record states none. */
+  turnaround: string | null;
 }
 
 /**
@@ -137,5 +187,6 @@ export function readRandoxProduct(html: string): RandoxProduct | null {
     wasPrice: Number.isFinite(wasPrice) && wasPrice > 0 ? wasPrice : null,
     inStock: typeof soldOut === "boolean" ? !soldOut : null,
     markers: publishedMarkers(record, title),
+    turnaround: resultTime(record),
   };
 }
