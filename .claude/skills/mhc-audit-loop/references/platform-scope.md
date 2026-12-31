@@ -44,8 +44,8 @@ per domain, and keep one ledger per domain under `docs/qa/`.
 
 - `npm run seo:check`, `npm run seo:structured-data`, `npm run sitemap`.
 - Canonical tags, hreflang across all 11 locales, structured data validity.
-- The bot-prerender path (`functions/_middleware.ts`, `functions/_known-routes.ts`,
-  `scripts/prerender-routes.mjs`) still covers the routes that matter after any route change.
+- Every visitor, person or crawler, gets the same server-rendered page. There is
+  no prerender list: the Cloudflare Pages files were removed on 31/12/2026.
 
 ## 5. Performance and accessibility
 
@@ -65,9 +65,9 @@ while the pages are still the last published version: check that every backend
 change is safe with the pages now live, and never report a page fix as live
 without reading what the domain returns.
 
-`.github/workflows/deploy.yml` (Cloudflare Pages) fails on every push and
-serves nothing; `vercel.json` and `public/_headers` are not read by the live
-host. Do not cite either as protection.
+The live host reads no static header file. The Cloudflare Pages workflow,
+`vercel.json` and `public/_headers` were removed on 31/12/2026: response
+headers come only from `src/lib/security-headers.ts`.
 
 ## 7. Rules the platform audit of 30/12/2026 applied, and the check that holds each
 
