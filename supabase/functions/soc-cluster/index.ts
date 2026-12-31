@@ -14,6 +14,7 @@ import {
   clusterSignals,
   dropResolvedSignals,
   edgeFailureSeverity,
+  emailBudget,
   EMAIL_HELD_NOTE,
   findAnomalies,
   findOpenIncident,
@@ -686,8 +687,8 @@ Deno.serve(
       });
       const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
 
-      // Calls security-alert-notify with the service role, within one hourly
-      // budget for all incidents. A failed email never fails the clustering run.
+      // Calls security-alert-notify with the service role, within the hourly
+      // budget for its kind of incident. A failed email never fails the clustering run.
       let emailsHeldBack = 0;
       const notify = async (
         cluster: Cluster,
@@ -696,7 +697,7 @@ Deno.serve(
         if (
           !(await outboundEmailAllowed(
             supabase,
-            "soc-cluster",
+            emailBudget(cluster.source),
             INCIDENT_EMAILS_PER_HOUR,
           ))
         ) {

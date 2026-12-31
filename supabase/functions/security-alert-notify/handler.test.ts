@@ -157,10 +157,7 @@ Deno.test("a refusal by Resend is an error with its reason", async () => {
     [result.rows[0]?.["outcome"], result.rows[0]?.["provider_status"]],
     ["refused", 403],
   );
-  assertEquals(
-    String(result.rows[0]?.["error"]).includes("x@example.com"),
-    false,
-  );
+  assertEquals(String(result.rows[0]?.["error"]).includes("@"), false);
   assertEquals(result.logged?.["status"], "error");
 });
 

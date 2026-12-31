@@ -5,6 +5,7 @@ import { captureHandler } from "./testing/capture-handler.ts";
 import {
   type Caller,
   SERVICE_KEY,
+  USER_ID,
   userToken,
   withFakeSupabase,
 } from "./testing/admin-scenarios.ts";
@@ -59,6 +60,7 @@ async function ask(
     origin: SITE,
   },
   method = "POST",
+  caller: Caller = {},
 ) {
   let result:
     | {
@@ -68,7 +70,7 @@ async function ask(
       }
     | undefined;
   await withFakeSupabase(
-    {},
+    caller,
     async () => {
       const response = await verify(
         new Request("https://test.local/verify-admin-mfa", { method, headers }),
@@ -118,4 +120,31 @@ Deno.test("verify-admin-mfa: only the site may read the answer", async () => {
   assertEquals((await ask(answers, elsewhere)).origin, null);
   assertEquals((await ask(answers, elsewhere, "OPTIONS")).origin, null);
   assertEquals((await ask(answers, { origin: SITE }, "OPTIONS")).status, 200);
+});
+
+Deno.test("verify-admin-mfa: a suspended admin is not an admin", async () => {
+  const factors = [{ id: USER_ID, factor_type: "totp", status: "verified" }];
+  const roleAndDevice = (url: URL) =>
+    url.pathname.endsWith("/user_roles")
+      ? Response.json([{ role: "admin" }])
+      : url.pathname.endsWith("/auth/v1/user")
+        ? Response.json({ id: USER_ID, email: "admin@example.com", factors })
+        : null;
+  const asked = (caller: Caller) =>
+    ask(roleAndDevice, undefined, "POST", caller);
+  const active = await asked({});
+  assertEquals(
+    [active.status, active.body?.["isAdmin"], active.body?.["mfaVerified"]],
+    [200, true, true],
+  );
+  for (const status of ["suspended", "deleted"] as const) {
+    const refused = await asked({ status });
+    assertEquals([refused.status, refused.body?.["isAdmin"]], [200, false]);
+  }
+  // Not known is an error. It never says "no", which would send an admin away.
+  const unread = await asked({ profileLookupFails: true });
+  assertEquals(
+    [unread.status, Object.keys(unread.body ?? {})],
+    [500, ["error"]],
+  );
 });

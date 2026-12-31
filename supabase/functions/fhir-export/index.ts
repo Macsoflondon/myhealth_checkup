@@ -67,14 +67,26 @@ function fhirJson(
   });
 }
 
-function exportFailed(reason: string | null) {
+/** The code an answer or a job row carries for a failure. Never its own text. */
+const failureCode = (error: unknown): string =>
+  error instanceof Error && error.message === READ_NOT_RECORDED
+    ? READ_NOT_RECORDED
+    : "export_failed";
+
+/** Keeps the cause in the function's log and answers with a code of ours. */
+function failed(code: string, cause: unknown) {
+  console.error(`fhir-export: ${code}:`, cause);
+  return json(500, { error: code });
+}
+
+function exportFailed(reason: string) {
   if (reason === READ_NOT_RECORDED)
     return json(503, {
       error: READ_NOT_RECORDED,
       message:
         "We did not send the data, because we could not record that it was read. Try again later.",
     });
-  return json(500, { error: reason || "export_failed" });
+  return json(500, { error: "export_failed" });
 }
 
 async function sha256Hex(input: string): Promise<string> {
@@ -256,7 +268,8 @@ Deno.serve(
             .eq("id", grant.id);
           return fhirJson(200, bundle, { "Cache-Control": "no-store" });
         } catch (e) {
-          return exportFailed(e instanceof Error ? e.message : null);
+          console.error("fhir-export: the export failed:", e);
+          return exportFailed(failureCode(e));
         }
       }
 
@@ -336,8 +349,7 @@ Deno.serve(
           })
           .select("id")
           .single();
-        if (error || !job)
-          return json(500, { error: error?.message ?? "insert_failed" });
+        if (error || !job) return failed("insert_failed", error);
 
         // Process inline (edge functions have no queue) — small dataset per user, well within CPU budget.
         (async () => {
@@ -396,11 +408,12 @@ Deno.serve(
               })
               .eq("id", job.id);
           } catch (e) {
+            console.error("fhir-export: the export job failed:", e);
             await svc
               .from("fhir_export_jobs")
               .update({
                 status: "error",
-                error_message: e instanceof Error ? e.message : String(e),
+                error_message: failureCode(e),
                 completed_at: new Date().toISOString(),
               })
               .eq("id", job.id);
@@ -433,7 +446,8 @@ Deno.serve(
             headers: { ...corsHeaders, "X-Progress": job.status },
           });
         }
-        if (job.status === "error") return exportFailed(job.error_message);
+        if (job.status === "error")
+          return exportFailed(job.error_message ?? "export_failed");
         if (
           !(await verifyExportOutput(
             jobId,
@@ -489,7 +503,8 @@ Deno.serve(
             { table: "fhir_export_jobs", id: jobId },
           );
         } catch (e) {
-          return exportFailed(e instanceof Error ? e.message : null);
+          console.error("fhir-export: the export failed:", e);
+          return exportFailed(failureCode(e));
         }
         const bundle = (job.output as StoredExportJob["output"])?.bundle;
         const filename = `yourhealth-checkup-fhir-${userId}-${new Date().toISOString().slice(0, 10)}.json`;
@@ -509,7 +524,7 @@ Deno.serve(
             )
             .eq("user_id", userId)
             .order("granted_at", { ascending: false });
-          if (error) return json(500, { error: error.message });
+          if (error) return failed("grants_unreadable", error);
           return json(200, { grants: data ?? [] });
         }
         if (req.method === "POST") {
@@ -553,8 +568,7 @@ Deno.serve(
             })
             .select("id, expires_at")
             .single();
-          if (error || !data)
-            return json(500, { error: error?.message ?? "insert_failed" });
+          if (error || !data) return failed("insert_failed", error);
           const shareUrl = `${url.origin}/functions/v1/fhir-export/shared/${rawToken}`;
           return json(201, {
             id: data.id,
@@ -611,7 +625,8 @@ Deno.serve(
             "Cache-Control": "no-store",
           });
         } catch (e) {
-          return exportFailed(e instanceof Error ? e.message : null);
+          console.error("fhir-export: the export failed:", e);
+          return exportFailed(failureCode(e));
         }
       }
 

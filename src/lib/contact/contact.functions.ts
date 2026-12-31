@@ -4,6 +4,8 @@ import {
   CONTACT_ACK_ENDPOINT,
   CONTACT_ACK_HOURLY_CAP,
   CONTACT_ACK_KEY,
+  CONTACT_SEND_ENDPOINT,
+  CONTACT_SEND_HOURLY_CAP,
   CONTACT_VISITOR_ENDPOINT,
   CONTACT_VISITOR_HOURLY_LIMIT,
   CONTACT_WINDOW_SECONDS,
@@ -55,6 +57,20 @@ export async function handleContactMessage(
     limit: CONTACT_VISITOR_HOURLY_LIMIT,
     windowSeconds: CONTACT_WINDOW_SECONDS,
   });
+  // Like the visitor's own limit, a cap that cannot be read lets the message on.
+  const support =
+    visitor === "limited"
+      ? null
+      : await sharedRateLimit(request, {
+          endpoint: CONTACT_SEND_ENDPOINT,
+          limit: CONTACT_SEND_HOURLY_CAP,
+          windowSeconds: CONTACT_WINDOW_SECONDS,
+          clientKey: CONTACT_ACK_KEY,
+        });
+  if (support === "limited") {
+    console.warn("[contact] the hourly cap on messages to support is reached");
+    throw new Error(CONTACT_NOT_SENT);
+  }
   // The wider cap is only spent by a visitor within their own limit.
   const acknowledgements =
     visitor === "allowed"

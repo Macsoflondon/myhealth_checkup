@@ -14,6 +14,7 @@ import {
 } from "../_shared/invocation-log.ts";
 import { limitedBytes } from "../_shared/limited-body.ts";
 import {
+  GLOBAL_CLIENT_KEY,
   ipRateKey,
   rateLimitAdd,
   UNKNOWN_CLIENT_KEY,
@@ -29,6 +30,12 @@ const MAX_BODY_BYTES = 16_384;
 /** Stored rows from one network, not requests: a request may bring 20. */
 const MAX_REPORTS_PER_HOUR = 200;
 const MAX_ROWS_PER_REQUEST = 20;
+/**
+ * Stored rows from every network together. One caller can hold thousands of
+ * IPv6 networks, so the limit above alone does not bound the table. The
+ * busiest day on record (27/11/2026) brought 323 reports.
+ */
+const MAX_REPORTS_PER_HOUR_IN_ALL = 2000;
 
 Deno.serve(
   withInvocationLog(
@@ -77,14 +84,25 @@ Deno.serve(
         // A body that holds no report still counts as one. A count that cannot
         // be read throws, and the answer is 500: with no limit in force nothing
         // may be stored, and a table that fails has to show in the call log.
-        const allowed = await rateLimitAdd(
-          supabase,
-          "csp-report",
-          network,
-          MAX_REPORTS_PER_HOUR,
-          3600,
-          Math.max(1, reports.length),
-        );
+        const amount = Math.max(1, reports.length);
+        // The shared limit is only spent by a network within its own.
+        const allowed =
+          (await rateLimitAdd(
+            supabase,
+            "csp-report",
+            network,
+            MAX_REPORTS_PER_HOUR,
+            3600,
+            amount,
+          )) &&
+          (await rateLimitAdd(
+            supabase,
+            "csp-report-all",
+            GLOBAL_CLIENT_KEY,
+            MAX_REPORTS_PER_HOUR_IN_ALL,
+            3600,
+            amount,
+          ));
         if (!allowed) {
           return new Response(null, { status: 429, headers: corsHeaders });
         }

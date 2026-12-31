@@ -211,7 +211,7 @@ Deno.test(
       { inside: "ok", outside: "wrong_host", loop: "unreachable" },
     );
     assertEquals(
-      opened.some((url) => url.includes("//metadata.example/")),
+      opened.some((url) => new URL(url).hostname === "metadata.example"),
       false,
     );
   },

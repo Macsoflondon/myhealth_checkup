@@ -64,6 +64,8 @@ Deno.test(
     );
     assertEquals(rows[2]?.["ip_address"], null);
     assertEquals(/203\.0\.113|2001:db8/.test(JSON.stringify(rows)), false);
+    // Nor the browser's name.
+    assertEquals(JSON.stringify(rows).includes("Mozilla"), false);
   },
 );
 
@@ -71,8 +73,8 @@ Deno.test("a call logged without its request names no network", async () => {
   const { rows, client } = database();
   await logProtectedCall({ functionName: "f", status: "allowed", client });
   assertEquals(
-    [rows[0]?.["ip_address"], rows[0]?.["user_agent"]],
-    [null, null],
+    [rows[0]?.["ip_address"], "user_agent" in (rows[0] ?? {})],
+    [null, false],
   );
 });
 
@@ -100,4 +102,25 @@ Deno.test("a counter that cannot be read still leaves the row", async () => {
   const { rows, client } = database("down");
   await logRefusedCall({ functionName: "a", req: from("203.0.113.9"), client });
   assertEquals(rows.length, 1);
+});
+
+Deno.test("a row the database refuses is said in the log", async () => {
+  const said: string[] = [];
+  const original = console.error;
+  console.error = (...args: unknown[]) => void said.push(args.join(" "));
+  try {
+    await logProtectedCall({
+      functionName: "f",
+      status: "denied",
+      client: {
+        from: () => ({
+          insert: () =>
+            Promise.resolve({ error: { message: "row holds a@example.test" } }),
+        }),
+      },
+    });
+  } finally {
+    console.error = original;
+  }
+  assertEquals(said, ["f: the call was not recorded"]);
 });

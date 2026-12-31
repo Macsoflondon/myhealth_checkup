@@ -21,6 +21,10 @@ async function act(
     source?: string;
     /** The stored events of the incident, newest first. */
     events?: Array<{ detail: Record<string, unknown> }>;
+    /** The incident's history cannot be written. */
+    historyDown?: boolean;
+    /** The alerts cannot be changed. */
+    alertsDown?: boolean;
     /** Ids the database says it changed. */
     changed?: string[];
     /** The incident's entity. */
@@ -59,6 +63,8 @@ async function act(
         return Response.json(options.events ?? []);
       }
       if (table === "soc_incident_events" && method === "POST") {
+        if (options.historyDown)
+          return Response.json({ message: "down" }, { status: 500 });
         stored.push(JSON.parse(bodyText));
         return new Response(null, { status: 201 });
       }
@@ -66,6 +72,11 @@ async function act(
         (table === "scraper_alerts" || table === "operational_alerts") &&
         method === "PATCH"
       ) {
+        if (options.alertsDown)
+          return Response.json(
+            { message: 'column "secret_column" does not exist' },
+            { status: 500 },
+          );
         const query = Object.fromEntries(url.searchParams.entries());
         patches.push({ table, query, body: JSON.parse(bodyText) });
         const asked = (query["id"] ?? "")
@@ -228,3 +239,61 @@ Deno.test("an action for the wrong kind of incident is refused", async () => {
   assertEquals(status, 400);
   assertEquals(patches, []);
 });
+
+Deno.test(
+  "a second run that found nothing does not hide the alerts the first closed",
+  async () => {
+    const event = (ids?: string[]) => ({
+      detail: {
+        action: "acknowledge_scraper_alerts_for_entity",
+        ...(ids ? { ids } : {}),
+      },
+    });
+    const undo = (events: Array<ReturnType<typeof event>>) =>
+      act("reverse_acknowledge_scraper_alerts_for_entity", { events });
+    const undone = await undo([event([]), event(["a1", "a2"]), event(["a0"])]);
+    assertEquals([undone.status, undone.body.affected], [200, 2]);
+    assertEquals(undone.patches[0]?.query["id"], "in.(a1,a2)");
+    // Only empty runs: nothing to reopen, and nothing is claimed.
+    const nothing = await undo([event([])]);
+    assertEquals([nothing.status, nothing.body.affected], [200, 0]);
+    // The run before the empty one recorded no rows: say so, never go further back.
+    const unknown = await undo([event([]), event(), event(["a0"])]);
+    assertEquals([unknown.status, unknown.patches], [409, []]);
+  },
+);
+
+Deno.test("a change the history did not keep is not called done", async () => {
+  const { status, body } = await act("acknowledge_scraper_alerts_for_entity", {
+    changed: ["a1"],
+    historyDown: true,
+  });
+  assertEquals(status, 500);
+  assertEquals(
+    body.error,
+    "The action changed 1 alert, but the incident's history did not keep it. Undo will not find them.",
+  );
+});
+
+Deno.test(
+  "a database fault is answered in our words, not its own",
+  async () => {
+    for (const [action, events] of [
+      ["acknowledge_scraper_alerts_for_entity", []],
+      [
+        "reverse_acknowledge_scraper_alerts_for_entity",
+        [{ detail: { ids: ["a1"] } }],
+      ],
+    ] as const) {
+      const { status, body } = await act(action, {
+        alertsDown: true,
+        events: [...events],
+      });
+      assertEquals(status, 500);
+      assertEquals(
+        body.error,
+        "The alerts could not be read or changed. Refresh the list, then try again.",
+      );
+    }
+  },
+);

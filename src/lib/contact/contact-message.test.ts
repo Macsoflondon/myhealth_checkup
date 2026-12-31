@@ -140,6 +140,22 @@ describe("the contact form", () => {
       expect(sentence).toMatch(/^[^.]+support@myhealthcheckup\.co\.uk[^.]*\.$/);
   });
 
+  it("sends support at most thirty messages an hour, whoever writes", async () => {
+    const mail = service();
+    vi.stubGlobal("fetch", mail.fetchFn);
+    // This visitor is within their own limit, all visitors together are not.
+    world.limits = ["allowed", "limited"];
+    await expect(handleContactMessage(message, request)).rejects.toThrow(
+      CONTACT_NOT_SENT,
+    );
+    expect(mail.sent).toHaveLength(0);
+    // Counters that cannot be read never cost a visitor their message.
+    world.limits = ["unavailable", "unavailable"];
+    const receipt = await handleContactMessage(message, request);
+    expect(receipt).toMatchObject({ ok: true, acknowledged: false });
+    expect(mail.sent).toHaveLength(1);
+  });
+
   it("refuses a filled hidden field and a bad form in one plain sentence", () => {
     expect(readContactInput({ ...message, hp: "" }).email).toBe(message.email);
     for (const bad of [
