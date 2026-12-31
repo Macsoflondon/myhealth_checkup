@@ -513,7 +513,9 @@ Deno.test(
       error:
         "That password was not accepted. It may be over 72 characters, easy to guess or known from a data leak. Your token still works until it expires: choose another password.",
     });
-    // Spent, then given back. No device is touched.
+    // Spent, with the network by its keyed hash and never its address.
+    assertEquals(refused.tokenChanges[0]?.["redeemed_ip"], NETWORK);
+    // Then given back. No device is touched.
     assertEquals(
       refused.tokenChanges.map((change) => change["used_at"] === null),
       [false, true],

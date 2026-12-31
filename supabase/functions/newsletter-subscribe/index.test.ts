@@ -40,6 +40,9 @@ interface Scenario {
   databaseDown?: boolean;
   /** The database refuses the sign-up: the mailbox has had its five today. */
   enteredToday?: boolean;
+  /** The unused link this sign-up replaces. */
+  replaced?: { hash: string; end: string };
+  restoreFails?: boolean;
   /** Counters that answer "over the limit". */
   over?: string[];
   raw?: string;
@@ -129,7 +132,21 @@ async function post(body: unknown, scenario: Scenario = {}) {
           { status: 500 },
         );
       if (rpc === "newsletter_request_confirmation")
-        return Response.json(scenario.enteredToday ? null : UNSUBSCRIBE_TOKEN);
+        return Response.json(
+          scenario.enteredToday
+            ? []
+            : [
+                {
+                  unsubscribe: UNSUBSCRIBE_TOKEN,
+                  replaced_hash: scenario.replaced?.hash ?? null,
+                  replaced_end: scenario.replaced?.end ?? null,
+                },
+              ],
+        );
+      if (rpc === "newsletter_restore_confirmation")
+        return scenario.restoreFails
+          ? Response.json({ message: "down" }, { status: 500 })
+          : Response.json(Boolean(scenario.replaced));
       if (rpc === "newsletter_confirm")
         return Response.json(scenario.confirmed ?? true);
       if (rpc === "newsletter_unsubscribe")
@@ -574,5 +591,49 @@ Deno.test(
       ])
         assertEquals(result.said.includes(secret), false, secret);
     }
+  },
+);
+
+Deno.test(
+  "a refused email puts the replaced link back, an accepted one does not",
+  async () => {
+    const replaced = { hash: "cd".repeat(32), end: "2027-01-05T10:00:00Z" };
+    const refused = await post(signUp, {
+      replaced,
+      resend: [NOT_VERIFIED, OWNER_ONLY],
+    });
+    assertEquals(refused.order.slice(-4), [
+      "call newsletter_request_confirmation",
+      "email",
+      "email",
+      "call newsletter_restore_confirmation",
+    ]);
+    assertEquals(refused.call("newsletter_restore_confirmation"), {
+      p_token_hash: refused.call("newsletter_request_confirmation")![
+        "p_token_hash"
+      ],
+      p_replaced_hash: replaced.hash,
+      p_replaced_end: replaced.end,
+    });
+    const accepted = await post(signUp, { replaced });
+    assertEquals(accepted.status, 200);
+    assertEquals(accepted.call("newsletter_restore_confirmation"), undefined);
+  },
+);
+
+Deno.test(
+  "a refused email does the same steps and answers the same whatever came before",
+  async () => {
+    const resend = [NOT_VERIFIED, OWNER_ONLY];
+    const replaced = { hash: "cd".repeat(32), end: "2027-01-05T10:00:00Z" };
+    const first = await post(signUp, { resend });
+    for (const scenario of [{ replaced }, { restoreFails: true }]) {
+      const other = await post(signUp, { resend, ...scenario });
+      assertEquals(
+        [other.status, other.body, other.order],
+        [first.status, first.body, first.order],
+      );
+    }
+    assertEquals(first.status, 502);
   },
 );
