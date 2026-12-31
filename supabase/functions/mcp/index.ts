@@ -811,6 +811,20 @@ var COST = {
   ai: { each: 10, most: 20, to: "/control/clinical-safety" },
   other: { each: 8, most: 24, to: "/control/plugins" }
 };
+var PAGE = {
+  accreditation_flags: "/control/accreditation-record",
+  alert_delivery: "/control/alert-routing",
+  alert_routing: "/control/alert-routing",
+  catalogue_copy: "/control/automations",
+  catalogue_totals: "/control/test-dashboard",
+  complaints_unnotified: "/control/complaints",
+  email_sender: "/control/alert-routing",
+  price_sync_freeze: "/control/clinical-safety",
+  provider_blogs: "/control/automations",
+  result_times: "/control/scrapers",
+  sitemap: "/control/seo-status",
+  yearly_partitions: "/control/automations"
+};
 var INCIDENT_COST = {
   critical: { each: 40, most: 60 },
   high: { each: 20, most: 40 },
@@ -829,15 +843,13 @@ var SILENT_CHECKS_COST = 30;
 function groupOf(checkId) {
   if (checkId.startsWith("site:")) return "site";
   if (checkId.startsWith("page:")) return "page";
-  if (checkId.startsWith("price_sync:")) return "provider";
+  if (/^(price_sync|listing_age):/.test(checkId)) return "provider";
   if (checkId.startsWith("cron:")) return "job";
   if (checkId.startsWith("ai")) return "ai";
   return "other";
 }
 function pageFor(checkId, group) {
-  if (checkId.startsWith("alert_")) return "/control/alert-routing";
-  if (checkId === "catalogue_copy") return "/control/automations";
-  return COST[group].to;
+  return PAGE[checkId.split(":")[0]] ?? COST[group].to;
 }
 function staleSyncReason(row, now) {
   if (row.active_tests === 0) return null;
@@ -902,7 +914,8 @@ function platformHealth(figures, syncs, now = Date.now()) {
     (latest, check) => !latest || check.last_checked_at > latest ? check.last_checked_at : latest,
     null
   );
-  if (lastCheckedAt && now - Date.parse(lastCheckedAt) > SILENT_CHECKS_MS)
+  const silent = lastCheckedAt !== null && now - Date.parse(lastCheckedAt) > SILENT_CHECKS_MS;
+  if (silent)
     reasons.push({
       id: "checks-silent",
       label: "The health checks have stopped",
@@ -919,7 +932,8 @@ function platformHealth(figures, syncs, now = Date.now()) {
       (check) => check.status === "ok" && check.consecutive_failures > 0
     ),
     checksRun: figures.checks.length,
-    lastCheckedAt
+    lastCheckedAt,
+    silent
   };
 }
 
