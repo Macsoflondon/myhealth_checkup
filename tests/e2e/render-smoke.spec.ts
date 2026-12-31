@@ -140,8 +140,8 @@ for (const path of [
   "/tests/mens-health",
   "/blog",
 ]) {
-  test(`${path} sends less than 1.5 MB of HTML`, async ({ request }) => {
-    const response = await request.get(path);
+  test(`${path} sends less than 1.5 MB of HTML`, async ({ page }) => {
+    const response = await page.request.get(path);
     expect(response.status()).toBe(200);
     expect((await response.body()).byteLength).toBeLessThan(MAX_HTML_BYTES);
   });
