@@ -183,13 +183,21 @@ export function handleAffiliateAnchorClick(
     const placement = isAffiliatePlacement(declared)
       ? declared
       : inferPlacement(pathname);
-    const testIdAttr =
+    const declaredTest =
       anchor.closest<HTMLElement>("[data-affiliate-test-id]")?.dataset
         .affiliateTestId ?? null;
+    // Only a catalogue id is sent: the endpoint refuses a click that names
+    // anything else, and the click would then not be counted at all.
+    const testIdAttr =
+      declaredTest && TEST_UUID_RE.test(declaredTest) ? declaredTest : null;
+    // A link that already holds the whole address the visitor must reach (the
+    // test page's booking link, with its campaign fields) opens as it is.
+    const keepsItsAddress =
+      anchor.closest<HTMLElement>("[data-affiliate-direct]") !== null;
     const clickId = newClickId();
-    // Catalogue tests go through the server redirect, which records the click
-    // and sends the visitor to the catalogue's verified URL.
-    if (testIdAttr && TEST_UUID_RE.test(testIdAttr)) {
+    // Other catalogue tests go through the server redirect, which records the
+    // click and sends the visitor to the catalogue's verified URL.
+    if (testIdAttr && !keepsItsAddress) {
       const q = new URLSearchParams({
         test: testIdAttr,
         pl: placement,
@@ -209,13 +217,9 @@ export function handleAffiliateAnchorClick(
     const payload: AffiliateClickPayload = {
       click_id: clickId,
       provider_id: providerId,
-      test_id:
-        anchor.closest<HTMLElement>("[data-affiliate-test-id]")?.dataset
-          .affiliateTestId ?? null,
+      test_id: testIdAttr,
       source_page: sanitiseSourcePage(pathname),
-      placement: isAffiliatePlacement(declared)
-        ? declared
-        : inferPlacement(pathname),
+      placement,
       destination_host: url.hostname.toLowerCase(),
     };
     send(payload);

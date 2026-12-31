@@ -224,10 +224,12 @@ const NoTestState = ({
 
 // The booking card's button, or the provider's website when there is no link
 const BookingButton = ({
+  testId,
   testUrl,
   urlVerified,
   providerConfig,
 }: {
+  testId: string;
   testUrl: string;
   /** provider_tests.url_verified: null = never checked, true = passed, false = last check failed. */
   urlVerified?: boolean | null;
@@ -270,6 +272,7 @@ const BookingButton = ({
         <ProviderBookingLink
           url={testUrl}
           providerId={providerConfig.id}
+          testId={testId}
           placement="detail"
           className="flex items-center justify-center"
         >
@@ -1018,6 +1021,7 @@ export default function ProviderTestDetailTemplate({
                     </div>
                   ) : (
                     <BookingButton
+                      testId={test.id}
                       testUrl={test.url}
                       urlVerified={test.url_verified}
                       providerConfig={providerConfig}
@@ -1115,6 +1119,7 @@ export default function ProviderTestDetailTemplate({
                   <ProviderBookingLink
                     url={test.url}
                     providerId={providerConfig.id}
+                    testId={test.id}
                     placement="detail"
                   >
                     Book this test
