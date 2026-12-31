@@ -83,16 +83,27 @@ describe.skipIf(!url || !key)("provider_tests category pages (live)", () => {
     expect({ count, rows: data }).toEqual({ count: 0, rows: [] });
   });
 
+  // One read per page. Run one after another they took close to the default
+  // five seconds, so a slow network failed the check with no wrong label.
   it("the label on each card names the page the test is on", async () => {
-    for (const { slug, label } of pages ?? []) {
-      const { data, error, count } = await listed("id,test_name,category")
-        .eq("canonical_category", slug)
-        .or(`category.is.null,category.neq."${label}"`)
-        .limit(20);
-      expect(error).toBeNull();
-      expect({ slug, count, rows: data }).toEqual({ slug, count: 0, rows: [] });
+    const results = await Promise.all(
+      (pages ?? []).map(async ({ slug, label }) => {
+        const { data, error, count } = await listed("id,test_name,category")
+          .eq("canonical_category", slug)
+          .or(`category.is.null,category.neq."${label}"`)
+          .limit(20);
+        return { slug, error, count, rows: data };
+      }),
+    );
+    for (const result of results) {
+      expect(result.error).toBeNull();
+      expect({
+        slug: result.slug,
+        count: result.count,
+        rows: result.rows,
+      }).toEqual({ slug: result.slug, count: 0, rows: [] });
     }
-  });
+  }, 30_000);
 
   it("every section rule points at a page that exists", async () => {
     if (!pages) return;
