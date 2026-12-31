@@ -22,6 +22,7 @@ import { londonHealthPageTime } from "./london-health-page.ts";
 import { parseLondonHealthMarkers } from "./london-health-markers.ts";
 import {
   clinilabsSingleMarker,
+  foodsCounted,
   goodbodyFact,
   goodbodyPublished,
   type MeasurementType,
@@ -76,6 +77,8 @@ export interface StoreTest {
   description: string | null;
   markers: PublishedMarkers;
   measures: MeasurementType;
+  /** The number of foods it states, which is no number of biomarkers. */
+  foodCount?: number | null;
   /** What the page says about a clinician reviewing the results. */
   reviewed: boolean | null;
   /** The shop sections the provider files the test under. */
@@ -240,7 +243,11 @@ const goodbody: StoreRules = {
         delete routes[route];
       fingerPrick = false;
     }
-    const { markers, measures } = goodbodyPublished(body, storedCount, names);
+    const { markers, measures, foodCount } = goodbodyPublished(
+      body,
+      storedCount,
+      names,
+    );
     return {
       ...shared,
       routes,
@@ -254,6 +261,7 @@ const goodbody: StoreRules = {
         resultTimeFromPage(text),
       markers,
       measures,
+      foodCount: foodCount ?? null,
       sections: sectionsNamed(
         tagList(product.tags).filter(
           (tag) => /\btests$/i.test(tag) && !GOODBODY_SERVICE_TAGS.test(tag),
@@ -286,6 +294,8 @@ const londonHealth: StoreRules = {
   },
   read(product, names) {
     const { text, ...shared } = common(product, LONDON_HEALTH);
+    // Only its food test counts foods.
+    const foods = /\bfood\b/i.test(shared.title) ? foodsCounted(text) : null;
     return {
       ...shared,
       routes: { kit: 0 },
@@ -296,7 +306,8 @@ const londonHealth: StoreRules = {
         : null,
       turnaround: resultTimeFromPage(text),
       markers: parseLondonHealthMarkers(product, names),
-      measures: "biomarkers",
+      measures: foods?.measures ?? "biomarkers",
+      foodCount: foods?.count ?? null,
       sections: sectionsNamed([(product.product_type ?? "").trim()]),
     };
   },
@@ -318,6 +329,25 @@ const MEDICHECKS_SAMPLES: ReadonlyArray<[string, string]> = [
   ["info_sample_saliva", "Saliva"],
   ["info_sample_swab", "Swab"],
 ];
+
+/**
+ * How the sample is given, from the product's own tags: the sample tag names
+ * anything but blood, and for blood the collection methods say whether it is a
+ * finger-prick kit ("blood_delivery"), a draw, or either. "Blood" alone is
+ * kept only when no method is tagged.
+ */
+function medichecksSample(
+  tags: readonly string[],
+  routes: CollectionRoutes,
+): string | null {
+  const tagged =
+    MEDICHECKS_SAMPLES.find(([tag]) =>
+      tags.some((candidate) => candidate.includes(tag)),
+    )?.[1] ?? null;
+  if (tagged && tagged !== "Blood") return tagged;
+  const blood = tags.some((tag) => tag.startsWith("collection_method_blood_"));
+  return (blood ? bloodSampleType(routes) : null) ?? tagged;
+}
 
 const loweredTags = (product: StoreProduct): string[] =>
   tagList(product.tags).map((tag) => tag.toLowerCase());
@@ -370,10 +400,7 @@ const medichecks: StoreRules = {
       routes,
       // Its rules say an own draw is free wherever a nurse visit is sold.
       fee: null,
-      sample:
-        MEDICHECKS_SAMPLES.find(([tag]) =>
-          tags.some((candidate) => candidate.includes(tag)),
-        )?.[1] ?? null,
+      sample: medichecksSample(tags, routes),
       turnaround:
         days === null ? null : `Results in ${days} working days (estimated)`,
       markers: {

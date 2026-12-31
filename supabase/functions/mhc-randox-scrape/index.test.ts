@@ -653,6 +653,11 @@ Deno.test(
       result.row("clinic/everywoman-test")["biomarkers_not_stated"],
       true,
     );
+    // The word beside the number is stored, and only where there is one.
+    assertEquals(
+      ids.map((id) => result.row(id)["biomarker_count_qualifier"] ?? null),
+      ["up to", "over", null, null, null, null],
+    );
     // The next run finds every test as it is stored.
     const again = await run(rows, ids, pages);
     assertEquals(

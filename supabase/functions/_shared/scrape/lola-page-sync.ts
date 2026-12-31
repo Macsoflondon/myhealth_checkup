@@ -711,6 +711,7 @@ export interface LolaStoredRow {
   home_phlebotomy_option?: boolean | null;
   biomarkers_list?: unknown;
   biomarker_count?: number | null;
+  biomarker_count_qualifier?: string | null;
   gp_review_included?: boolean | null;
   description_scraped?: string | null;
   description?: string | null;
@@ -740,6 +741,7 @@ export interface LolaRowPatch
   policy_source_url?: string;
   biomarkers_list?: string[] | null;
   biomarker_count?: number | null;
+  biomarker_count_qualifier?: string | null;
   biomarkers_not_stated?: boolean;
   in_stock?: boolean;
   /** Written only with a changed description. */
@@ -854,7 +856,10 @@ export interface LolaPageSyncDeps {
       published: PublishedMarkers,
     ) => Pick<
       LolaRowPatch,
-      "biomarkers_list" | "biomarker_count" | "biomarkers_not_stated"
+      | "biomarkers_list"
+      | "biomarker_count"
+      | "biomarker_count_qualifier"
+      | "biomarkers_not_stated"
     >;
   };
   /**

@@ -182,7 +182,7 @@ Deno.test(
       0,
       true,
       undefined,
-      "Blood",
+      "Finger-prick or venous",
     ]);
     assertEquals(summary("own"), [
       false,
@@ -195,7 +195,7 @@ Deno.test(
       0,
       true,
       undefined,
-      "Blood",
+      "Venous",
     ]);
     assertEquals(summary("clinic"), [
       false,
@@ -1389,3 +1389,76 @@ Deno.test(
     assertEquals(all.status, "partial");
   },
 );
+
+Deno.test(
+  "Medichecks: the collection tags say how blood is taken, and a second run agrees",
+  async () => {
+    const cases: Array<[string, string[], string, string | null]> = [
+      [
+        "either",
+        [KIT, OWN, CLINIC, NURSE, BLOOD],
+        "Blood",
+        "Finger-prick or venous",
+      ],
+      ["kit", [KIT, BLOOD], "Blood", "Finger-prick"],
+      ["draw", [CLINIC, BLOOD], "Blood", "Venous"],
+      // A row that claimed a kit its product does not sell.
+      ["no-tag", [OWN, CLINIC, NURSE], "Finger-prick or Venous", "Venous"],
+      ["urine", [CLINIC, "info_sample_urine_sample"], "Urine", "Urine"],
+      // No method tagged: nothing is worked out, nothing is lost.
+      ["bare", [BLOOD], "Venous", "Venous"],
+      ["unsaid", ["mot"], "Blood", "Blood"],
+    ];
+    const products = cases.map(([id, tags]) => medichecks(id, tags));
+    const first = await run(
+      "medichecks",
+      products,
+      cases.map(([id, , held]) =>
+        stored(id, "medichecks", { sample_type: held }),
+      ),
+    );
+    for (const [id, , , expected] of cases)
+      assertEquals(first.row(id)["sample_type"], expected, id);
+    const second = await run(
+      "medichecks",
+      products,
+      cases.map(([id]) => first.row(id)),
+    );
+    assertEquals(second.log["tests_updated"], 0);
+  },
+);
+
+Deno.test("a food test stores its foods, and no biomarker count", async () => {
+  const kit = {
+    ...londonKit(
+      "food",
+      "<p>Measure your IgG response to 286 foods with one blood test.</p>",
+    ),
+    title: "Food Intolerance Test",
+  };
+  const iron = londonKit("iron", "<p>Compare 40 foods rich in iron.</p>");
+  const pages = { food: "<p>x</p>", iron: "<p>x</p>" };
+  const none = { biomarkers_list: null, biomarker_count: null };
+  const first = await run(
+    "london-health-company",
+    [kit, iron],
+    [
+      londonRow("food", null, { ...none, test_name: "Food Intolerance Test" }),
+      londonRow("iron", null, { measurement_type: "biomarkers" }),
+    ],
+    { pages },
+  );
+  const facts = (id: string) =>
+    ["food_count", "biomarker_count", "measurement_type"].map(
+      (column) => first.row(id)[column],
+    );
+  assertEquals(facts("food"), [286, null, "foods"]);
+  assertEquals(facts("iron"), [null, 1, "biomarkers"]);
+  const second = await run(
+    "london-health-company",
+    [kit, iron],
+    [first.row("food"), first.row("iron")],
+    { pages },
+  );
+  assertEquals(second.log["tests_updated"], 0);
+});

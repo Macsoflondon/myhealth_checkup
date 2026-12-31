@@ -10,7 +10,8 @@ import { randoxIncluded } from "./biomarkerParsers.ts";
 import { descriptionFromText } from "./description.ts";
 import { decodeEntities, NG_STATE_SCRIPT, scriptBodies } from "./html.ts";
 import { statedTime, timeWords } from "./result-time.ts";
-import type { PublishedMarkers } from "./review-items.ts";
+import { countQualifier } from "./provider-markers.ts";
+import type { CountQualifier, PublishedMarkers } from "./review-items.ts";
 
 const PRODUCT_KEYS = ["service-details", "htk-details"] as const;
 const MIN_LENGTH = 40;
@@ -62,14 +63,19 @@ const STATED_NUMBER =
   /(?<!\bplus\s)\b(\d{1,4})\s+(?:[a-z]+\s+){0,3}?(?:data points?|biomarkers?|markers?|hormones?|genes?|variants?|pathogens?|STIs?|vitamins)\b/i;
 
 /** The number of markers the product's own selling points state, or null. */
-function statedNumber(record: Record<string, unknown>): number | null {
+function statedNumber(
+  record: Record<string, unknown>,
+): { count: number; qualifier: CountQualifier | null } | null {
   const points = record["service_points"];
   for (const point of Array.isArray(points) ? points : []) {
     const text = isRecord(point) ? point["text"] : null;
-    const number = Number(
-      typeof text === "string" ? STATED_NUMBER.exec(text)?.[1] : 0,
-    );
-    if (number > 0) return number;
+    const match = typeof text === "string" ? STATED_NUMBER.exec(text) : null;
+    const count = Number(match?.[1]);
+    if (match && count > 0)
+      return {
+        count,
+        qualifier: countQualifier(match.input.slice(0, match.index)),
+      };
   }
   return null;
 }
@@ -85,8 +91,11 @@ function publishedMarkers(
   name: string,
 ): PublishedMarkers {
   const { biomarkers, panels } = randoxIncluded(record["whats_included"]);
-  const count = statedNumber(record);
-  if (biomarkers.length > 0) return { list: biomarkers, count, reason: "" };
+  const stated = statedNumber(record);
+  const count = stated?.count ?? null;
+  const qualifier = stated?.qualifier ?? null;
+  if (biomarkers.length > 0)
+    return { list: biomarkers, count, qualifier, reason: "" };
   const [only] = panels;
   if (
     panels.length === 1 &&
@@ -94,17 +103,19 @@ function publishedMarkers(
     name.replace(/\s+(?:blood\s+)?test$/i, "").toLowerCase() ===
       only.toLowerCase()
   )
-    return { list: [only], count, reason: "" };
+    return { list: [only], count, qualifier, reason: "" };
   return panels.length > 0
     ? {
         list: null,
         count,
+        qualifier,
         reason: "the page names panels, not biomarkers",
         namesNone: true,
       }
     : {
         list: null,
         count,
+        qualifier,
         reason: "the page does not itemise what is measured",
       };
 }

@@ -102,6 +102,7 @@ const STORED_COLUMNS = [
   "test_name",
   "is_active",
   "biomarker_count",
+  "biomarker_count_qualifier",
   "biomarkers_list",
   "url_verified",
   "collection_method",
@@ -511,6 +512,7 @@ Deno.serve(
           url,
           biomarkers_list: row.biomarkers_list,
           biomarker_count: row.biomarker_count,
+          biomarker_count_qualifier: row["biomarker_count_qualifier"],
         },
         markers,
       );

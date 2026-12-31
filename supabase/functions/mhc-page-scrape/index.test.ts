@@ -16,6 +16,7 @@ const {
   medicalDiagnosisCandidates,
   medicalDiagnosisSection,
   medicalDiagnosisUnpriced,
+  medicalDiagnosisDrawFee,
   medicalDiagnosisResultTime,
 } = await import("./index.ts");
 Deno.test(
@@ -1670,5 +1671,49 @@ Deno.test(
     );
     assertEquals(second.log["tests_updated"], 0);
     assertEquals(second.log["tests_unchanged"], 3);
+  },
+);
+
+/** The notice under a product (TORCH, saved 28/12/2026). */
+const FEE_NOTICE = `<div class="mkdf-column-content mkdf-grid-col-12 qntm_phlebotomy_genetic_notices">
+	<p class="qntm_phlebotomy_text text-center0">Phlebotomy service fee: &pound;24.</p>
+	<p class="qntm_genetic_text text-center0">Clinical indications listed are for general informational purposes only.</p></div>`;
+
+Deno.test(
+  "the blood draw fee is the one the page states, or none",
+  async () => {
+    assertEquals(medicalDiagnosisDrawFee(FEE_NOTICE), 24);
+    assertEquals(medicalDiagnosisDrawFee("<p>Phlebotomy available.</p>"), null);
+    const sample = (kind: string) =>
+      `<div>Sample Requirements:</div><div><img title="${kind} Sample"></div>`;
+    const page = (name: string, kind: string, notice: string) =>
+      productPage(name, ["Ferritin"]).replace(
+        "</body>",
+        `${sample(kind)}${notice}</body>`,
+      );
+    const pages = {
+      "a-states": page("a-states", "Blood", FEE_NOTICE),
+      "b-premium": page("b-premium", "Blood", ""),
+      "c-dearer": page("c-dearer", "Blood", FEE_NOTICE.replace("24", "30")),
+      "d-swab": page("d-swab", "Swab", ""),
+    };
+    const part = Object.keys(pages).map((slug) => ({
+      slug,
+      markers: ["Ferritin"],
+      extra: {
+        sample_type: slug === "d-swab" ? "Swab" : "Blood",
+        clinic_phlebotomy_cost: slug === "d-swab" ? null : 24,
+      },
+    }));
+    const first = await run(part, pages);
+    assertEquals(
+      Object.keys(pages).map((id) => first.row(id)["clinic_phlebotomy_cost"]),
+      [24, null, 30, null],
+    );
+    const second = await run(
+      part.map((test) => ({ ...test, extra: first.row(test.slug) })),
+      pages,
+    );
+    assertEquals(second.log["tests_updated"], 0);
   },
 );

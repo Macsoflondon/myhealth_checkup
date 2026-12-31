@@ -104,6 +104,7 @@ const STORED_COLUMNS = [
   "test_name",
   "is_active",
   "biomarker_count",
+  "biomarker_count_qualifier",
   "biomarkers_list",
   "measurement_type",
   "image_url",

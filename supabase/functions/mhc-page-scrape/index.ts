@@ -388,6 +388,18 @@ export function medicalDiagnosisResultTime(html: string): string | null {
   return time ? `Results in ${timeWords(time)}` : null;
 }
 
+/**
+ * The fee a page adds for taking blood ("Phlebotomy service fee: £24."), or
+ * null. The site prints it in a notice of its own under the product, and the
+ * pages of its premium report profiles carry none (saved 28/12/2026).
+ */
+export function medicalDiagnosisDrawFee(html: string): number | null {
+  const fee = /Phlebotomy service fee:?\s*£\s*(\d+(?:\.\d{1,2})?)/i.exec(
+    stripTags(html),
+  )?.[1];
+  return fee === undefined ? null : Number(fee);
+}
+
 function parsePage(html: string) {
   let name: string | null = null;
   const og = html.match(/property="og:title"\s+content="([^"]+)"/i);
@@ -434,6 +446,7 @@ function parsePage(html: string) {
     price,
     wasPrice,
     turnaround,
+    drawFee: medicalDiagnosisDrawFee(html),
     sample,
     markers,
     descriptionScraped,
@@ -470,6 +483,7 @@ const STORED_COLUMNS = [
   "test_name",
   "is_active",
   "biomarker_count",
+  "biomarker_count_qualifier",
   "biomarkers_list",
   "image_url",
   "url_verified",
@@ -838,6 +852,10 @@ Deno.serve(
         Object.assign(upd, compared.columns);
         Object.assign(upd, resultTimeColumns(p.turnaround));
         if (p.sample) upd.sample_type = p.sample;
+        // What the page adds for the blood draw, or empty when it states none:
+        // the listing then says the fee is not stated.
+        if (/blood/i.test(p.sample ?? ""))
+          upd.clinic_phlebotomy_cost = p.drawFee;
         // What the product's own text says about a clinician review, or null.
         upd.gp_review_included = clinicianReview(p.descriptionScraped);
         // A page with no picture of its own names the site's logo. A stored
@@ -995,7 +1013,9 @@ Deno.serve(
             ...newListing(providerId, facts, startedAt),
             // The page states no charge for the blood draw, and 0 would say it
             // is included. The database holds the provider's fee as a rule.
-            clinic_phlebotomy_cost: null,
+            clinic_phlebotomy_cost: /blood/i.test(p.sample ?? "")
+              ? p.drawFee
+              : null,
           });
       if (result && !result.added) {
         const reason =

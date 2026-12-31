@@ -444,3 +444,27 @@ Deno.test("Clinilabs: a result time is read where the text states one", () => {
   ] as const)
     assertEquals(read(body), expected, body);
 });
+
+Deno.test(
+  "Goodbody: foods are counted as foods, allergens as allergens",
+  () => {
+    const read = (line: string) => {
+      const test = goodbody.read(
+        product([[CLINIC, "179.00"]], { body_html: facts({ Tests: line }) }),
+        names,
+      );
+      return [test.measures, test.foodCount, test.markers.count];
+    };
+    // The two lines of its feed, 30/12/2026.
+    assertEquals(
+      read(
+        "IgG antibodies (all four subclasses) to 200 foods and drinks, including gliadin IgG and IgA for gluten grains",
+      ),
+      ["foods_and_drinks", 200, null],
+    );
+    assertEquals(
+      read("42 allergens by specific IgE: 23 foods and 19 environmental"),
+      ["allergens", null, 42],
+    );
+  },
+);

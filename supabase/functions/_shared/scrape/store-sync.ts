@@ -115,6 +115,8 @@ const STORED_COLUMNS = [
   "total_expected_cost",
   "is_active",
   "biomarker_count",
+  "biomarker_count_qualifier",
+  "food_count",
   "biomarkers_list",
   "measurement_type",
   "image_url",
@@ -585,6 +587,7 @@ export async function runStoreSync(run: StoreRun): Promise<{
       url: test.url,
       biomarkers_list: row.biomarkers_list,
       biomarker_count: row.biomarker_count,
+      biomarker_count_qualifier: row["biomarker_count_qualifier"],
     };
     const compared = check.compare(asked, test.markers);
     if (listed.length === 0 && store.pageInFeed) {
@@ -600,6 +603,9 @@ export async function runStoreSync(run: StoreRun): Promise<{
       (listed.length === 0 && test.measures !== "biomarkers")
     )
       columns["measurement_type"] = test.measures;
+    // Kept apart from the biomarker count: older pages, the assistant and the
+    // public API would call 200 foods "200 biomarkers".
+    if (test.foodCount !== undefined) columns["food_count"] = test.foodCount;
     return columns;
   };
 

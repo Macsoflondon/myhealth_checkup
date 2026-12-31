@@ -58,12 +58,17 @@ export class ReviewItems {
   }
 }
 
+/** What a provider says beside its number. No word means the number is exact. */
+export type CountQualifier = "up to" | "over" | "at least";
+
 /** What a provider publishes about one test's biomarkers. */
 export interface PublishedMarkers {
   /** The itemised list, or null when the page names none we can read. */
   list: readonly string[] | null;
   /** The number the provider states, when it states one. */
   count: number | null;
+  /** "up to" or "over", when the provider says it beside that number. */
+  qualifier?: CountQualifier | null;
   /** Why there is no list. */
   reason: string;
   /**
@@ -81,6 +86,7 @@ export interface ComparedTest {
   url: string | null;
   biomarkers_list: unknown;
   biomarker_count?: number | null;
+  biomarker_count_qualifier?: unknown;
 }
 
 export interface UnreadableTest {
@@ -111,6 +117,7 @@ export interface BiomarkerCheck {
 export interface MarkerColumns {
   biomarkers_list?: string[] | null;
   biomarker_count?: number | null;
+  biomarker_count_qualifier?: CountQualifier | null;
   biomarkers_not_stated?: boolean;
 }
 
@@ -214,6 +221,15 @@ export class BiomarkerComparison {
           : // "0" is not something a provider states.
             stored || shown.length || null;
     if (next !== stored) columns.biomarker_count = next;
+    // The word belongs to the number the provider states. Our own count of the
+    // names has none, and a page that states no number leaves both alone.
+    const qualifier =
+      count !== null && next === count ? (published.qualifier ?? null) : null;
+    if (
+      (count !== null || next !== stored) &&
+      qualifier !== (test.biomarker_count_qualifier ?? null)
+    )
+      columns.biomarker_count_qualifier = qualifier;
     return { outcome, columns };
   }
 

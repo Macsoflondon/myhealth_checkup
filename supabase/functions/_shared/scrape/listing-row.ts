@@ -52,6 +52,8 @@ export interface ListingFacts {
   description: string | null;
   markers: PublishedMarkers;
   measures: MeasurementType;
+  /** The number of foods it states, which is no number of biomarkers. */
+  foodCount?: number | null;
   /**
    * What the page says about a clinician reviewing the results: true when it
    * states one, false when it states there is none (clinician-review.ts).
@@ -198,6 +200,11 @@ export function newListing(
     biomarkers_list: list,
     biomarker_count:
       count === null ? (list?.length ?? null) : Math.max(count, names.length),
+    biomarker_count_qualifier:
+      count !== null && count >= names.length
+        ? (facts.markers.qualifier ?? null)
+        : null,
+    food_count: facts.foodCount ?? null,
     biomarkers_not_stated: !list,
     ...(timed ? {} : resultTimeColumns(null)),
     ...(section
