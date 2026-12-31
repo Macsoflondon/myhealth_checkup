@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
@@ -8,26 +8,11 @@ import { describe, expect, it } from "vitest";
  * failed. supabase-js does not throw: it returns { data, error }. So a file
  * that takes `data` and leaves `error` behind turns a failure into nothing.
  */
-const FILES = [
+const CONTROL = [
   "src/pages/ControlPage.tsx",
   ...readdirSync("src/pages")
     .filter((file) => /^Admin.*Page\.tsx$/.test(file))
     .map((file) => join("src/pages", file)),
-  ...["alerts", "alertDeliveries", "alertRecipients", "auditTrail"].map(
-    (name) => `src/api/supabase/${name}.api.ts`,
-  ),
-  ...["biomarkerAudit", "catalogue", "clinicalSafety", "control"].map(
-    (name) => `src/api/supabase/${name}.api.ts`,
-  ),
-  ...["control-figures", "dataSharing", "imageCheck", "os", "priceSync"].map(
-    (name) => `src/api/supabase/${name}.api.ts`,
-  ),
-  ...["runLog", "securityScans", "socIncidents", "socWatch"].map(
-    (name) => `src/api/supabase/${name}.api.ts`,
-  ),
-  ...["accreditationRecord", "affiliate", "categoryRules", "complaints"].map(
-    (name) => `src/api/supabase/${name}.api.ts`,
-  ),
   ...[
     "src/components/control",
     "src/components/admin",
@@ -40,6 +25,27 @@ const FILES = [
       .map((file) => join(dir, file)),
   ),
 ];
+/**
+ * The API files those import, found and not listed: a typed list left out
+ * testMapper.api.ts until 31/12/2026.
+ */
+const API_DIR = "src/api/supabase";
+const apiImports = (file: string): string[] =>
+  [
+    ...readFileSync(file, "utf8").matchAll(
+      /from\s+["'](?:@\/api\/supabase|\.)\/([\w.-]+)["']/g,
+    ),
+  ]
+    .map((match) => `${API_DIR}/${match[1]}.ts`)
+    .filter((path) => existsSync(path));
+const apiFiles = new Set(
+  CONTROL.filter((file) =>
+    readFileSync(file, "utf8").includes("@/api/supabase/"),
+  ).flatMap(apiImports),
+);
+for (const file of apiFiles)
+  for (const next of apiImports(file)) apiFiles.add(next);
+const FILES = [...CONTROL, ...[...apiFiles].sort()];
 
 /** Who is signed in is not a figure: a missing user is handled as one. */
 const NOT_A_READ = /\.auth\.(getUser|getSession)\(/;
@@ -53,6 +59,23 @@ const dropsError = (binding: ts.BindingName): boolean =>
   ts.isObjectBindingPattern(binding) &&
   names(binding).includes("data") &&
   !names(binding).includes("error");
+
+const enclosing = (node: ts.Node): ts.Node => {
+  let at = node.parent;
+  while (!ts.isFunctionLike(at) && !ts.isSourceFile(at)) at = at.parent;
+  return at;
+};
+/** An answer kept whole, whose data is used and whose error is not. */
+const readsDataAlone = (scope: ts.Node, name: string): boolean => {
+  const text = scope.getText();
+  // Handed on whole, the answer takes its error with it.
+  return (
+    new RegExp(`\\b${name}\\s*\\??\\.data\\b`).test(text) &&
+    !new RegExp(`\\b${name}\\s*\\??\\.error\\b|[(,]\\s*${name}\\s*[,)]`).test(
+      text.replace(new RegExp(`\\(\\s*${name}\\s*\\)\\s*=>`, "g"), ""),
+    )
+  );
+};
 
 function ignoredErrors(source: string): string[] {
   const ast = ts.createSourceFile(
@@ -68,10 +91,27 @@ function ignoredErrors(source: string): string[] {
       `line ${ast.getLineAndCharacterOfPosition(node.getStart()).line + 1}`,
     );
   const visit = (node: ts.Node): void => {
+    // (await supabase.from(...).select()).data
+    if (
+      ts.isPropertyAccessExpression(node) &&
+      node.name.text === "data" &&
+      ts.isParenthesizedExpression(node.expression) &&
+      ts.isAwaitExpression(node.expression.expression) &&
+      IS_READ.test(node.expression.getText()) &&
+      !NOT_A_READ.test(node.expression.getText())
+    )
+      report(node);
     if (ts.isVariableDeclaration(node) && node.initializer) {
       const read = node.initializer.getText();
       if (IS_READ.test(read) && !NOT_A_READ.test(read)) {
         if (dropsError(node.name)) report(node);
+        // const answer = await supabase.from(...); show(answer.data)
+        if (
+          ts.isIdentifier(node.name) &&
+          ts.isAwaitExpression(node.initializer) &&
+          readsDataAlone(enclosing(node), node.name.text)
+        )
+          report(node);
         // const [{ data: a }, { data: b }] = await Promise.all([...])
         if (ts.isArrayBindingPattern(node.name))
           for (const element of node.name.elements)
@@ -90,7 +130,9 @@ function ignoredErrors(source: string): string[] {
         if (
           (ts.isArrowFunction(argument) || ts.isFunctionExpression(argument)) &&
           argument.parameters[0] &&
-          dropsError(argument.parameters[0].name)
+          (dropsError(argument.parameters[0].name) ||
+            (ts.isIdentifier(argument.parameters[0].name) &&
+              readsDataAlone(argument, argument.parameters[0].name.text)))
         )
           report(argument);
     // await supabase.from(...).update(...) with its answer thrown away
@@ -118,8 +160,20 @@ describe("Crux Control reads", () => {
           supabase.from("a").select("*"), supabase.rpc("b")]);
         supabase.from("a").select("*").then(({ data }) => show(data));
         await supabase.from("a").update({ b: 1 }).eq("id", 1);
+        function f() { const r = await supabase.from("a").select(); return r.data; }
+        function g() { const r = await supabase.from("a").select(); if (r.error) throw r.error; return r.data; }
+        function h() { return (await supabase.from("a").select()).data; }
+        supabase.from("a").select().then((r) => r.data ?? []);
       `),
-    ).toEqual(["line 2", "line 5", "line 7", "line 8"]);
+    ).toEqual([
+      "line 2",
+      "line 5",
+      "line 7",
+      "line 8",
+      "line 9",
+      "line 11",
+      "line 12",
+    ]);
   });
 
   it.each(FILES)("%s looks at every error", (file) => {
@@ -127,7 +181,7 @@ describe("Crux Control reads", () => {
   });
 
   it("puts a failure in an admin's words, never the database's raw text", () => {
-    const raw = /new Error\(\s*\w*[eE]rror\.message\s*\)/;
+    const raw = /new Error\([^;]*?\b\w*[eE]rror\??\.message\b/;
     expect(
       FILES.filter((file) => file.startsWith("src/api/supabase/")).filter(
         (file) => raw.test(readFileSync(file, "utf8")),
