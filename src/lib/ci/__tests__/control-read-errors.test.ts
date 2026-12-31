@@ -147,6 +147,18 @@ describe("Crux Control reads", () => {
     ).toEqual([]);
   });
 
+  // An action reads every key under "control" again. A key outside it keeps
+  // old rows on screen.
+  it("keeps every read under one key", () => {
+    const outside =
+      /(?:queryKey:\s*|_KEY(?::[^=]+)?\s*=\s*)\[\s*["'](?!control["'])/;
+    expect(outside.test('queryKey: ["soc-watch", days]')).toBe(true);
+    expect(outside.test('const A_KEY = ["control", "a"]')).toBe(false);
+    expect(
+      FILES.filter((file) => outside.test(readFileSync(file, "utf8"))),
+    ).toEqual([]);
+  });
+
   it("puts a failure in an admin's words, never the database's raw text", () => {
     const raw = /new Error\(\s*\w*[eE]rror\.message\s*\)/;
     expect(

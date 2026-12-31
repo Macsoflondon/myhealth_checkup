@@ -25,7 +25,7 @@ import { errorText } from "@/lib/admin/read-error";
 import { ConfirmButton } from "@/components/control/confirm-button";
 import { CategorySelect } from "./CategorySelect";
 
-const RULES_KEY = ["category-rules"];
+const RULES_KEY = ["control", "category-rules"];
 
 interface RuleRowProps {
   provider: string;

@@ -49,7 +49,8 @@ const SOURCE_LABELS: Record<SocSource, string> = {
   "operational-alert": "Operational alerts",
   "scraper-alert": "Price sync alerts",
   "edge-function": "Function failures",
-  "protected-call": "Refused protected calls",
+  // A call that failed is listed too. The tile above counts the refused ones.
+  "protected-call": "Protected calls refused or failed",
   cron: "Failed jobs",
   csp: "Blocked by the browser",
   audit: "Audit log",
@@ -86,7 +87,7 @@ export function SocWatchDashboard() {
   const [days, setDays] = useState<number>(7);
   const summary = useSocSummary(days);
   const signals = useQuery({
-    queryKey: ["soc-watch", days],
+    queryKey: ["control", "soc-watch", days],
     queryFn: () => fetchSocSignals(days),
     staleTime: 30_000,
     refetchInterval: 60_000,
