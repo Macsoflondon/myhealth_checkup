@@ -89,7 +89,7 @@ test.describe("Subcategory navigation", () => {
       // address it leads to, because a picture card's words differ from the
       // page's heading.
       const subLink = page
-        .getByLabel(`${fx.parentLabel} subcategories`, { exact: true })
+        .getByLabel(/ subcategories$/)
         .locator(`a[href="${fx.parentPath}?subcategory=${fx.subSlug}"]`);
       // Hovering before hydration does nothing, so retry until the panel opens.
       await expect(async () => {

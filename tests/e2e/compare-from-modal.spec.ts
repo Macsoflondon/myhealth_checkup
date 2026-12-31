@@ -13,6 +13,31 @@ const stripButton = (page: Page) =>
     .getByRole("button", { name: /^View details of /i })
     .first();
 
+/** Opens the details of the first test on the strip and returns its name. */
+async function openFirstTest(page: Page): Promise<string> {
+  const trigger = stripButton(page);
+  // The strip is mounted once it scrolls into view.
+  for (let i = 0; i < 20 && (await trigger.count()) === 0; i++) {
+    await page.mouse.wheel(0, 1200);
+    await page.waitForTimeout(500);
+  }
+  await expect(trigger).toBeVisible({ timeout: 30_000 });
+  const label = (await trigger.getAttribute("aria-label")) ?? "";
+  const testName = label.replace(/^View details of /i, "").trim();
+  expect(testName.length).toBeGreaterThan(0);
+
+  const dialog = page.getByRole("dialog");
+  // The strip scrolls all the time, so the button is never "stable" for a
+  // pointer: send the click itself. A click before React has taken over the
+  // page is lost, so send it again until the dialog is there.
+  await expect(async () => {
+    if ((await dialog.count()) === 0) await trigger.dispatchEvent("click");
+    await expect(dialog).toBeVisible({ timeout: 1_500 });
+  }).toPass({ timeout: 30_000 });
+  await expect(dialog).toContainText(testName);
+  return testName;
+}
+
 /** Adds the open test, closes the dialog and goes to the comparison. */
 async function addAndCompare(page: Page) {
   const dialog = page.getByRole("dialog");
@@ -38,28 +63,7 @@ test.setTimeout(90_000);
 test("adding a test from the detail modal lands on /compare/results with the item visible", async ({
   page,
 }) => {
-  // The showcase is lazily mounted once it scrolls into view.
-  const detailsTrigger = stripButton(page);
-
-  for (let i = 0; i < 20 && (await detailsTrigger.count()) === 0; i++) {
-    await page.mouse.wheel(0, 1200);
-    await page.waitForTimeout(500);
-  }
-
-  await expect(detailsTrigger).toBeVisible({ timeout: 30_000 });
-
-  const label = (await detailsTrigger.getAttribute("aria-label")) ?? "";
-  const testName = label.replace(/^View details of /i, "").trim();
-  expect(testName.length).toBeGreaterThan(0);
-
-  // The filmstrip scrolls continuously, so the element is never "stable"
-  // for a pointer click; dispatch the click event directly.
-  await detailsTrigger.dispatchEvent("click");
-
-  const dialog = page.getByRole("dialog");
-  await expect(dialog).toBeVisible();
-  await expect(dialog).toContainText(testName);
-
+  const testName = await openFirstTest(page);
   await addAndCompare(page);
 
   // The comparison table must render the selected test, not the empty state.
@@ -84,14 +88,7 @@ test("adding a test from the detail modal lands on /compare/results with the ite
 test("a /compare/results deep link rehydrates the selection in a fresh session", async ({
   page,
 }) => {
-  const detailsTrigger = stripButton(page);
-  for (let i = 0; i < 20 && (await detailsTrigger.count()) === 0; i++) {
-    await page.mouse.wheel(0, 1200);
-    await page.waitForTimeout(500);
-  }
-  // The filmstrip scrolls continuously, so the element is never "stable"
-  // for a pointer click; dispatch the click event directly.
-  await detailsTrigger.dispatchEvent("click");
+  await openFirstTest(page);
   await addAndCompare(page);
 
   const shareUrl = page.url();
