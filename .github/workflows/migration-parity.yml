@@ -9,6 +9,8 @@ on:
       - "scripts/check-migration-parity.mjs"
       - "scripts/check-remote-migration-parity.mjs"
       - "scripts/lib/migration-parity-core.mjs"
+      - "scripts/check-types-match-live.mjs"
+      - "scripts/lib/schema-types.mjs"
       - ".github/workflows/migration-parity.yml"
   # Historical drift can be introduced by applying a migration through the
   # Lovable/Supabase tooling without committing a file. That touches no path and
@@ -52,6 +54,13 @@ jobs:
       - name: Remote parity (repo ↔ supabase_migrations.schema_migrations)
         if: ${{ env.SUPABASE_DB_URL != '' }}
         run: node scripts/check-remote-migration-parity.mjs
+
+      # The code guards trust the generated types, so the types are held to the
+      # database: each day, and on main once the step above has seen every
+      # migration applied. A pull request's own columns are not there yet.
+      - name: Generated types match the database
+        if: ${{ env.SUPABASE_DB_URL != '' && github.event_name != 'pull_request' }}
+        run: node scripts/check-types-match-live.mjs
 
       - name: Warn when the remote check could not run
         if: ${{ env.SUPABASE_DB_URL == '' }}
