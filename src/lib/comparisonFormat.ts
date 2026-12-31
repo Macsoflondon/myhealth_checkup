@@ -97,6 +97,7 @@ export function formatCollectionFee(
 
 /**
  * Format clinical review cell. "+£49" appended when optional with a known fee.
+ * A stored fee of 0 is no fee anyone stated, so it is not shown.
  */
 export function formatClinicalReview(
   type: ClinicalReviewType | null | undefined,
@@ -106,7 +107,7 @@ export function formatClinicalReview(
   const isIncluded = REVIEW_INCLUDED_TYPES.includes(type);
   const isAvailable = type !== "not_available" && type !== "not_included";
   let label = REVIEW_LABELS[type];
-  if (type === "optional" && fee != null)
+  if (type === "optional" && fee != null && fee > 0)
     label = `Optional (+${formatFeeAmount(fee)})`;
   return { label, isIncluded, isAvailable };
 }

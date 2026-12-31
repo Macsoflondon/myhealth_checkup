@@ -192,7 +192,7 @@ export class TestDataTransformer {
       typeof test.clinical_review_fee === "number"
         ? test.clinical_review_fee
         : null;
-    if (fee == null) return null;
+    if (fee === null || !(fee > 0)) return null;
     return `Medical Diagnosis offer a Premium Report service for an extra ${formatFeeAmount(fee)}.`;
   }
 }

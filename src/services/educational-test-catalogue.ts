@@ -20,6 +20,7 @@ import {
   type PriceHeadline,
   type RouteOffer,
 } from "@/lib/collection-routes";
+import { clinicalReviewFact } from "@/lib/clinical-review";
 import { priceRows } from "@/lib/viewPricing";
 
 export type EducationalPanel =
@@ -35,6 +36,8 @@ export type CatalogueRow =
 
 /** A catalogue row with every collection route priced. */
 export type PricedCatalogueRow = CatalogueRow & {
+  /** Whether the provider's page states a review. Null when it says neither. */
+  gp_review_included?: boolean | null;
   collection_routes: readonly RouteOffer[];
 };
 
@@ -62,7 +65,8 @@ export interface EducationalProvider {
   biomarkerNames: string[];
   collection: string;
   checkedAt: string | null;
-  reviewFee: string;
+  /** What the provider states about a clinician's review, or null. */
+  review: string | null;
   bookingUrl: string;
 }
 
@@ -140,6 +144,53 @@ export function formatCatalogueMoney(value: number | null): string {
       }).format(value);
 }
 
+/** Words only for a review that is stated: included, or offered at a fee. */
+function reviewText(row: PricedCatalogueRow): string | null {
+  const fact = clinicalReviewFact(row);
+  if (!fact) return null;
+  if (fact.included) return "Clinical review included";
+  return fact.fee === null
+    ? null
+    : `Clinical review: ${formatCatalogueMoney(fact.fee)} more`;
+}
+
+const REVIEW_CHUNK = 200;
+
+/**
+ * Rows with what each provider's page states about a review. The listing view
+ * does not carry it. When it cannot be read, the rows keep no review facts at
+ * all: a stored type could then hide a provider's own "no review".
+ */
+async function withReviewFacts(
+  rows: readonly PricedCatalogueRow[],
+): Promise<PricedCatalogueRow[]> {
+  const ids = rows.flatMap((row) => row.id ?? []);
+  const chunks: string[][] = [];
+  for (let i = 0; i < ids.length; i += REVIEW_CHUNK)
+    chunks.push(ids.slice(i, i + REVIEW_CHUNK));
+  const answers = await Promise.all(
+    chunks.map((chunk) =>
+      supabase
+        .from("provider_tests")
+        .select("id, gp_review_included, clinical_review_type")
+        .in("id", chunk),
+    ),
+  );
+  const unread = answers.some(({ error }) => error);
+  const stated = new Map(
+    answers.flatMap(({ data }) => (data ?? []).map((row) => [row.id, row])),
+  );
+  return rows.map((row) => {
+    const facts = unread ? undefined : stated.get(row.id ?? "");
+    return {
+      ...row,
+      gp_review_included: facts?.gp_review_included ?? null,
+      clinical_review_type: facts?.clinical_review_type ?? null,
+      clinical_review_fee: facts ? row.clinical_review_fee : null,
+    };
+  });
+}
+
 export function selectEducationalProviders(
   rows: PricedCatalogueRow[],
   panel: EducationalPanel,
@@ -178,10 +229,7 @@ export function selectEducationalProviders(
           biomarkerNames: catalogueMarkerNames(row.biomarkers_list),
           collection: routeSummary(row.collection_routes) ?? "Not stated",
           checkedAt: row.price_checked_at ?? row.updated_at,
-          reviewFee:
-            row.clinical_review_fee === 0
-              ? "Included"
-              : formatCatalogueMoney(row.clinical_review_fee),
+          review: reviewText(row),
           bookingUrl: trackedClickHref(row.id, "comparison", `/test/${panel}`),
         },
       ];
@@ -208,12 +256,14 @@ export const educationalCatalogueQuery = queryOptions({
     );
     // Each row of a guide's comparison carries a booking link, so a test the
     // provider has sold out is left out of it.
-    return withoutSoldOut(
-      await priceRows(
-        rows.filter(
-          (row) =>
-            !row.is_addon &&
-            PANELS.some((panel) => matchesEducationalPanel(row, panel)),
+    return withReviewFacts(
+      await withoutSoldOut(
+        await priceRows(
+          rows.filter(
+            (row) =>
+              !row.is_addon &&
+              PANELS.some((panel) => matchesEducationalPanel(row, panel)),
+          ),
         ),
       ),
     );

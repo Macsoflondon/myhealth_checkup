@@ -46,8 +46,8 @@ export function EducationalProviderDetails({
         <span className="min-w-0 break-words">{provider.collection}</span>
       </div>
       <p>
-        Test price: {formatCatalogueMoney(provider.testPrice)} · Clinical
-        review: {provider.reviewFee}
+        Test price: {formatCatalogueMoney(provider.testPrice)}
+        {provider.review && ` · ${provider.review}`}
       </p>
       <details className="[&_h4]:text-on-dark [&_button]:text-brand-turquoise [&_span]:text-brand-navy">
         <summary className="inline-flex min-h-6 cursor-pointer items-center underline">
