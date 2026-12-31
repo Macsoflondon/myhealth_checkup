@@ -1,19 +1,23 @@
 import { useId, useState } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
-  fetchLog,
+  fetchLogPage,
   LOG_SOURCES,
+  type LogColumn,
   type LogSource,
 } from "@/api/supabase/auditTrail.api";
 import { DataTable } from "@/components/os/ui";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { usePagedRead, useSettled } from "@/hooks/os/use-paged-read";
+import { londonDayStart, nextLondonDayStart } from "@/lib/affiliate/london-day";
+import { actionLabel } from "@/lib/admin/change-log-labels";
 import { formatDateTimeYear, formatInt } from "@/lib/os/format";
 import { networkLabel } from "@/lib/socWatchUtils";
+import { OlderButton } from "../older-button";
 import { ReadState } from "../read-state";
 import { SectionShell } from "../SectionShell";
 
-const NEWEST = 300;
+const ROWS_A_PAGE = 100;
 
 const SOURCE_LABELS: Record<LogSource, string> = {
   audit_logs: "Data changes",
@@ -37,15 +41,27 @@ const CLASS_TONE: Record<string, string> = {
 
 export default function LogsSection() {
   const [source, setSource] = useState<LogSource | "all">("all");
-  const [query, setQuery] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [column, setColumn] = useState<LogColumn>("action");
+  const [typed, setTyped] = useState("");
+  const text = useSettled(typed).trim();
   const id = useId();
-  const log = useQuery({
-    queryKey: ["control", "log", source],
-    queryFn: () => fetchLog({ source, limit: NEWEST }),
-    placeholderData: keepPreviousData,
-    refetchInterval: 60_000,
-  });
-  const needle = query.trim().toLowerCase();
+  const backwards = from !== "" && to !== "" && from > to;
+  const log = usePagedRead(
+    ["control", "log", source, from, to, text ? column : null, text],
+    (before) =>
+      fetchLogPage({
+        source,
+        // Days are UK days, as the times in the list are UK times.
+        since: from ? londonDayStart(from).toISOString() : undefined,
+        until: to ? nextLondonDayStart(to).toISOString() : undefined,
+        find: text ? { column, text } : undefined,
+        before,
+        limit: ROWS_A_PAGE,
+      }),
+  );
+  const filtered = from !== "" || to !== "" || text !== "";
 
   return (
     <SectionShell title="System logs">
@@ -69,39 +85,75 @@ export default function LogsSection() {
               ))}
             </select>
           </div>
+          {(
+            [
+              ["From", from, setFrom],
+              ["To", to, setTo],
+            ] as const
+          ).map(([label, value, set]) => (
+            <div key={label}>
+              <label htmlFor={`${id}-${label}`} className="text-xs font-medium">
+                {label}
+              </label>
+              <Input
+                id={`${id}-${label}`}
+                type="date"
+                value={value}
+                onChange={(e) => set(e.target.value)}
+                className="mt-1 h-10 w-40"
+              />
+            </div>
+          ))}
+          <div>
+            <label htmlFor={`${id}-column`} className="text-xs font-medium">
+              Search in
+            </label>
+            <select
+              id={`${id}-column`}
+              value={column}
+              onChange={(e) => setColumn(e.target.value as LogColumn)}
+              className="mt-1 block h-10 rounded border bg-background px-3 text-sm"
+            >
+              <option value="action">Action</option>
+              <option value="target_table">Target</option>
+            </select>
+          </div>
           <div className="min-w-0 flex-1 basis-52">
             <label htmlFor={`${id}-find`} className="text-xs font-medium">
-              Find in the rows listed here
+              Search
             </label>
             <Input
               id={`${id}-find`}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              value={typed}
+              maxLength={80}
+              onChange={(e) => setTyped(e.target.value)}
+              placeholder={
+                column === "action" ? "error" : "newsletter-subscribe"
+              }
               className="mt-1 h-10"
             />
           </div>
         </div>
-        <ReadState query={log} what="The logs" rows={10}>
+        {backwards && (
+          <p role="alert" className="text-sm text-rose-700">
+            The first day is after the last, so nothing can match.
+          </p>
+        )}
+        <ReadState query={log.query} what="The logs" rows={10}>
           {({ total, rows }) => {
-            const listed = needle
-              ? rows.filter((row) =>
-                  JSON.stringify(row).toLowerCase().includes(needle),
-                )
-              : rows;
             return (
               <div className="space-y-3">
                 <p className="text-xs text-muted-foreground" role="status">
-                  {listed.length} shown.{" "}
-                  {total > rows.length
-                    ? `The newest ${formatInt(rows.length)} of ${formatInt(total)} rows are read.`
-                    : `All ${formatInt(total)} rows are read.`}
+                  {log.query.isPlaceholderData
+                    ? "Reading the rows that match."
+                    : `${formatInt(rows.length)} of ${formatInt(Math.max(total, rows.length))} rows listed, newest first.`}
                 </p>
                 <div className="rounded-xl border bg-card p-3">
                   <DataTable
                     emptyText={
-                      rows.length === 0
-                        ? "This source has recorded nothing."
-                        : "No row listed here matches."
+                      filtered
+                        ? "No row matches."
+                        : "This source has recorded nothing."
                     }
                     columns={[
                       { key: "when", label: "When" },
@@ -112,7 +164,7 @@ export default function LogsSection() {
                       { key: "actor", label: "Actor" },
                       { key: "ip", label: "Address or network" },
                     ]}
-                    rows={listed.map((row) => ({
+                    rows={rows.map((row) => ({
                       key: `${row.source}:${row.id}`,
                       cells: {
                         when: (
@@ -136,7 +188,14 @@ export default function LogsSection() {
                         ) : (
                           "–"
                         ),
-                        action: row.action ?? "–",
+                        action: (
+                          <span title={row.action ?? undefined}>
+                            {(row.source === "admin_activity_log" &&
+                              row.action &&
+                              actionLabel(row.action)) ||
+                              (row.action ?? "–")}
+                          </span>
+                        ),
                         target: (
                           <span className="break-all text-xs">
                             {row.target_table}
@@ -159,6 +218,14 @@ export default function LogsSection() {
                     }))}
                   />
                 </div>
+                <OlderButton
+                  shown={rows.length}
+                  total={total}
+                  noun="rows"
+                  hasOlder={log.hasOlder}
+                  loading={log.loadingOlder}
+                  onOlder={log.loadOlder}
+                />
               </div>
             );
           }}

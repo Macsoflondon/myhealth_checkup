@@ -282,6 +282,140 @@ describe("Audit console", () => {
   });
 });
 
+describe("System logs", () => {
+  const rows = (from: number, count: number) =>
+    Array.from({ length: count }, (_, n) => ({
+      source: "edge_function_logs",
+      id: `id-${from + n}`,
+      event_time: `2026-12-29T12:00:00.${String(999 - from - n).padStart(3, "0")}+00:00`,
+      actor_id: null,
+      action: "error",
+      target_table: `function-${from + n}`,
+      target_id: null,
+      ip_address: null,
+      severity: "C3",
+      payload: {},
+    }));
+
+  it("reaches the rows behind the first page, from the last one shown", async () => {
+    const q = stub((_, calls) =>
+      calls.some(([m]) => m === "or")
+        ? { data: rows(100, 3), error: null, count: null }
+        : { data: rows(0, 100), error: null, count: 103 },
+    );
+    renderControl(<LogsSection />);
+    expect(
+      await screen.findByText("100 of 103 rows listed, newest first."),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show older rows" }));
+    expect(await screen.findByText("function-102")).toBeInTheDocument();
+    expect(screen.getByText("function-0")).toBeInTheDocument();
+    expect(
+      screen.getByText("103 of 103 rows listed, newest first."),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Show older rows" }),
+    ).toBeNull();
+    const last = rows(99, 1)[0]!;
+    expect(q.callsOn("unified_audit_log")).toContainEqual([
+      "or",
+      [
+        `event_time.lt."${last.event_time}",and(event_time.eq."${last.event_time}",id.lt.${last.id})`,
+      ],
+    ]);
+  });
+
+  it("asks the database for the days and the words, not the rows it has", async () => {
+    const q = stub(() => none);
+    renderControl(<LogsSection />);
+    fireEvent.change(await screen.findByLabelText("From"), {
+      target: { value: "2026-07-01" },
+    });
+    fireEvent.change(screen.getByLabelText("To"), {
+      target: { value: "2026-07-01" },
+    });
+    fireEvent.change(screen.getByLabelText("Search in"), {
+      target: { value: "target_table" },
+    });
+    fireEvent.change(screen.getByLabelText("Search"), {
+      target: { value: "news_%" },
+    });
+    expect(await screen.findByText("No row matches.")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(q.callsOn("unified_audit_log")).toContainEqual([
+        "ilike",
+        ["target_table", "%news\\_\\%%"],
+      ]),
+    );
+    // One UK summer day, as the times on the page are UK times.
+    expect(q.callsOn("unified_audit_log")).toEqual(
+      expect.arrayContaining([
+        ["gte", ["event_time", "2026-06-30T23:00:00.000Z"]],
+        ["lt", ["event_time", "2026-07-01T23:00:00.000Z"]],
+      ]),
+    );
+  });
+});
+
+describe("Change log", () => {
+  const change = (over: object) => ({
+    id: "c1",
+    action: "os_plugin_turned_off",
+    admin_user_id: null,
+    resource_type: "os_plugin",
+    resource_id: "ga4",
+    resource_name: "ga4",
+    old_value: null,
+    new_value: null,
+    success: true,
+    error_message: null,
+    created_at: "2026-12-29T12:00:00Z",
+    ...over,
+  });
+
+  it("shows words, keeps the stored name, and invents no result", async () => {
+    stub(() => ({
+      data: [
+        change({}),
+        change({ id: "c2", action: "something_unknown", success: null }),
+      ],
+      error: null,
+      count: 2,
+    }));
+    renderControl(<AdminChangeLogPage />);
+    expect(await screen.findByText("Plugin turned off")).toBeInTheDocument();
+    expect(screen.getByText("os_plugin_turned_off")).toBeInTheDocument();
+    expect(screen.getAllByText("Plugin")).toHaveLength(2);
+    // A name with no words shows as it is stored.
+    expect(screen.getByText("something_unknown")).toBeInTheDocument();
+    expect(screen.getByText("Not recorded")).toBeInTheDocument();
+    expect(screen.getAllByText("OK")).toHaveLength(1);
+  });
+
+  it("searches every row by the words or the stored name", async () => {
+    const q = stub(() => none);
+    renderControl(<AdminChangeLogPage />);
+    const search = await screen.findByLabelText("Search");
+    fireEvent.change(search, { target: { value: "turned off" } });
+    await waitFor(() =>
+      expect(q.callsOn("admin_activity_log")).toContainEqual([
+        "in",
+        ["action", ["os_plugin_turned_off"]],
+      ]),
+    );
+    fireEvent.change(search, { target: { value: "not_known_here" } });
+    await waitFor(() =>
+      expect(q.callsOn("admin_activity_log")).toContainEqual([
+        "ilike",
+        ["action", "%not\\_known\\_here%"],
+      ]),
+    );
+    expect(
+      await screen.findByText("No action matches these filters."),
+    ).toBeInTheDocument();
+  });
+});
+
 describe("Data sharing", () => {
   it("keeps every count while one status is shown", async () => {
     const grant = (id: string, status: string) => ({
@@ -382,9 +516,31 @@ describe("Alerts", () => {
     renderControl(<NotificationsSection />);
     expect(await screen.findByText("312")).toBeInTheDocument();
     expect(screen.getByText("40")).toBeInTheDocument();
+  });
+
+  it("lists the alerts behind the first page", async () => {
+    const page = (from: number, count: number) =>
+      Array.from({ length: count }, (_, n) => ({
+        ...alert,
+        id: `a${from + n}`,
+        message: `Alert ${from + n}`,
+      }));
+    stub((_, calls) =>
+      calls.some(([m]) => m === "in")
+        ? { data: null, error: null, count: 0 }
+        : !has(calls, "eq", "acknowledged", false)
+          ? none
+          : calls.some(([m]) => m === "or")
+            ? { data: page(50, 2), error: null, count: null }
+            : { data: page(0, 50), error: null, count: 52 },
+    );
+    renderControl(<NotificationsSection />);
     expect(
-      screen.getByText(/The newest 1 of 312 are listed/),
+      await screen.findByText("The newest 50 of 52 are listed."),
     ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show older alerts" }));
+    expect(await screen.findByText("Alert 51")).toBeInTheDocument();
+    expect(screen.getByText("Alert 0")).toBeInTheDocument();
   });
 
   // Acknowledging goes through admin_acknowledge_alert() since 31/12/2026.
