@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getProviderFallbackUrl } from "../useUrlValidation";
+import { getProviderFallbackUrl } from "@/lib/booking-link-state";
 import { getProviderConfig } from "@/constants/providerTestPageConfig";
 import { getSupportedProviderIds } from "@/constants/providers";
 

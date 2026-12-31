@@ -36,7 +36,7 @@
 - Lola add-on presentation and homepage eligibility share a source-backed status resolver; explicit provider add-on categories or opening descriptions override a conflicting false flag without altering stored catalogue data.
 
 - Homepage pools exclude upper identities below; unranked rows get no popularity badges. Why: avoid repeated kits.
-- Launch /auth redirects to admin login, linked only in the footer. Why: withdraw member registration without weakening admin/MFA.
+- Public member sign-in is withdrawn: /auth and every account address (`ProtectedRoute`) show `MemberAccountsPage`, and no public page links to /admin/login. Why: member registration waits for launch, and a visitor has no use for the admin sign-in.
 - The shared provider roster includes EDGE, and both homepage showcases render the complete selected set without a separate eight-card cap; configured provider identity never supplies fabricated catalogue rows or accreditation. Why: roster counts and card eligibility must agree without claiming activation is verified.
 
 - Public assistant history uses only the dedicated server-only CHAT_SIGNING_SECRET for bounded-age reply proofs; validate every supplied assistant reply before truncation, reject invalid history with HTTP 400 and timestamp/endpoint/reason-only logs, and reset client history so untrusted roles never reach the model.
@@ -99,4 +99,8 @@
 - `ProviderComparisonTable` is row-per-test with client sorting; Lato and JetBrains Mono are self-hosted via @fontsource (`font-lato`, `font-data`); no font CDN.
 - The database decides a test's page (`category_for_test()`): the confirmed decision for its provider and product path (`test_category_decisions`), then the rule for the provider's section, then the page it has. `category_pages` holds the 17 values allowed; triggers keep `canonical_category` and its label `category` in step, and a sync's own section goes to `source_section`. Never write either column from code. Why: a wrong first guess used to stay for ever.
 - A category address reads its tests through `categoryListingFilter()`; `wholeCategories` in `subcategoryMap.ts` lists a category's tests without matching words. Why: matching words hid tests from their own page and put women's tests on the men's one.
+- The host calls `src/server.ts` with the request only, and its `waitUntil` is on that request: take it through `platformWaitUntil()` (`src/lib/server/public-html-cache.ts`), never from `ctx`. With none, the page is stored before the response ends. Why: every stored page was dropped, so no visitor ever got a cached one.
+- A test page's loader reads the test, its stock and its biomarkers, and `ProviderBookingLink` is its one booking link. A loader that reads outside the query cache calls `markRenderDegraded()` when the read fails, and no loader returns a query's result (`src/lib/ci/__tests__/loader-data.test.ts`). Why: a query a component starts never finishes on the server, and returned rows were written into the page twice.
+- A long listing starts with 24 tests and `ShowMoreTests` adds the rest. Why: 184 cards made 3 MB of HTML.
+- Complaint times come from `COMPLAINT_TIMES` (`supabase/functions/_shared/complaint-times.ts`), on pages and in emails. Why: four copies gave three answers.
 - See also `supabase/functions/AGENTS.md`, `src/lib/admin/AGENTS.md`.

@@ -39,10 +39,10 @@ const GeneralHealthTestPage = () => {
 
     whyChooseTitle: "Why Choose a General Health Test?",
     whyChooseItems: [
-      "Early detection of potential health issues",
+      "Markers of liver, kidney, blood sugar and cholesterol in one panel",
       "Establish baseline health measurements",
       "Monitor progress of lifestyle changes",
-      "Peace of mind about your health status",
+      "A result to discuss with your GP",
       "No GP referral required",
     ],
 

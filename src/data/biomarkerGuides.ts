@@ -398,7 +398,7 @@ export const biomarkerGuides: BiomarkerGuide[] = [
       },
     ],
     whyItMatters: [
-      "Many liver conditions are silent in their early stages — testing can catch issues before symptoms appear.",
+      "Many liver conditions cause no symptoms at first, so doctors use these markers when they look for one.",
       "Alcohol intake, certain medications and intense exercise can all temporarily affect LFT results.",
       "Results should always be interpreted alongside lifestyle and clinical history.",
     ],
@@ -449,7 +449,7 @@ export const biomarkerGuides: BiomarkerGuide[] = [
       },
     ],
     whyItMatters: [
-      "Chronic kidney disease is often silent until later stages — early detection is valuable.",
+      "Chronic kidney disease often causes no symptoms until its later stages.",
       "Hydration, diet and certain medications can affect kidney markers.",
       "Anyone with diabetes, high blood pressure or a family history should consider periodic testing.",
     ],

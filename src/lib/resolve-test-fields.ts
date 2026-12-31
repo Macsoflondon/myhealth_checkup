@@ -238,3 +238,15 @@ export const describeBiomarkers = (
     label: `${count} ${count === 1 ? "biomarker" : "biomarkers"}`,
   };
 };
+
+/**
+ * The number of biomarkers the test's own page states, for its text and its
+ * structured data: the provider's number, never below the names listed. Null
+ * when nothing is stated, or when an entry is a panel nobody has itemised.
+ */
+export const statedBiomarkerCount = (
+  row: BiomarkerCountRowFields,
+): number | null => {
+  const listed = describeBiomarkers(row).count;
+  return listed === null ? null : Math.max(listed, row.biomarker_count ?? 0);
+};

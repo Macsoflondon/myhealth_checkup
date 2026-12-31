@@ -1,3 +1,4 @@
+import { COMPLAINT_TIMES } from "../../../supabase/functions/_shared/complaint-times";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Shield, CheckCircle, Scale, FileText } from "lucide-react";
 
@@ -143,10 +144,12 @@ const FairTradingPolicy = () => {
                 support@myhealthcheckup.co.uk
               </a>{" "}
               or write to Compliance Department, YOURHEALTH CHECKUP LTD,
-              Clapham, London, United Kingdom. Complaints are acknowledged
-              within 10 working days and investigated thoroughly. If unresolved,
-              consumers may refer the matter to the Competition and Markets
-              Authority (CMA) or Trading Standards.
+              Clapham, London, United Kingdom. We acknowledge a complaint within{" "}
+              {COMPLAINT_TIMES.acknowledge}, answer it within{" "}
+              {COMPLAINT_TIMES.answer} and give a final response within{" "}
+              {COMPLAINT_TIMES.final}. If that does not settle it, consumers may
+              refer the matter to the Competition and Markets Authority (CMA) or
+              Trading Standards.
             </p>
           </CardContent>
         </Card>

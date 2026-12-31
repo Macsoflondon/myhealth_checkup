@@ -107,8 +107,9 @@ export default function OAuthConsent() {
         if (!active) return;
 
         if (!sessionData.session) {
-          const next = window.location.pathname + window.location.search;
-          window.location.replace("/auth?next=" + encodeURIComponent(next));
+          // Only accounts that already exist can connect an assistant, and
+          // they sign in here. /auth is a page for visitors without one.
+          window.location.replace("/admin/login");
           return;
         }
 

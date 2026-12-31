@@ -119,9 +119,8 @@ const AboutUsPage = () => {
                 This capability would be a UK first. Nothing equivalent exists
                 in the private diagnostics market today. We are building it to
                 align with the NHS Long Term Plan, the 2024 Elective Reform
-                Plan, and the UK Government's Major Conditions Strategy, all of
-                which prioritise early detection, prevention, and private-public
-                diagnostic integration.
+                Plan, and the UK Government's Major Conditions Strategy, which
+                all set aims for earlier diagnosis and prevention.
               </p>
             </div>
           </section>

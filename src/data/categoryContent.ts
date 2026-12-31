@@ -114,7 +114,7 @@ const categoryContent: Record<string, CategoryContent> = {
     slug: "thyroid",
     title: "Thyroid function tests UK | Compare prices | YourHealth Checkup",
     metaDescription:
-      "Compare thyroid blood tests from trusted UK providers. Check TSH, T3, T4 & thyroid antibodies. Find your perfect test today.",
+      "Compare thyroid blood tests from UK providers. See which measure TSH, T3, T4 and thyroid antibodies.",
     heroTitle: "Thyroid tests",
     heroSubtitle:
       "Comprehensive thyroid testing to check your metabolism, energy levels, and overall thyroid health",
@@ -128,9 +128,9 @@ const categoryContent: Record<string, CategoryContent> = {
         icon: "Activity",
       },
       {
-        title: "Early detection",
+        title: "What a result means",
         description:
-          "Identify thyroid issues early, before they significantly impact your health and quality of life.",
+          "A result outside the range is a reason to see your GP. The test does not give a diagnosis.",
         icon: "Search",
       },
       {
@@ -206,9 +206,9 @@ const categoryContent: Record<string, CategoryContent> = {
       "Compare comprehensive health check blood tests from UK's top private providers. Cholesterol, liver, kidney function and more.",
     heroTitle: "General health tests",
     heroSubtitle:
-      "Comprehensive health screening to understand your overall wellbeing and catch issues early",
+      "Compare panels that measure several body systems in one test",
     introduction:
-      "A general health blood test provides a comprehensive snapshot of your overall health, screening for common conditions and identifying potential issues before they become serious. These tests typically cover multiple body systems including liver function, kidney function, cholesterol, blood sugar, and key vitamins. Regular health checks are one of the most proactive steps you can take for your long-term wellbeing.",
+      "A general health blood test measures markers from several body systems on one day. Panels often cover liver function, kidney function, cholesterol, blood sugar and some vitamins. A result inside the range does not rule out illness, so see your GP about any symptom.",
     benefits: [
       {
         title: "Complete health overview",
@@ -217,9 +217,9 @@ const categoryContent: Record<string, CategoryContent> = {
         icon: "Heart",
       },
       {
-        title: "Early warning system",
+        title: "What a result means",
         description:
-          "Detect potential health issues before symptoms appear, enabling early intervention.",
+          "A result outside the range is a reason to see your GP. The test does not give a diagnosis.",
         icon: "AlertCircle",
       },
       {
@@ -372,7 +372,7 @@ const categoryContent: Record<string, CategoryContent> = {
     heroSubtitle:
       "Comprehensive testing for men's unique health needs, from hormones to heart health",
     introduction:
-      "Men's health testing focuses on the specific health concerns that affect men, including testosterone levels, prostate health, cardiovascular risk, and metabolic function. Many men put off health checks, but regular testing can catch issues early when they're most treatable. Our platform compares men's health tests from trusted UK providers, making it easy to take control of your health.",
+      "Men's health testing focuses on the specific health concerns that affect men, including testosterone levels, prostate health, cardiovascular risk, and metabolic function. We compare men's health tests from UK providers by price, biomarkers, sample and result time.",
     benefits: [
       {
         title: "Testosterone insights",
@@ -383,7 +383,7 @@ const categoryContent: Record<string, CategoryContent> = {
       {
         title: "Prostate screening",
         description:
-          "PSA testing for early detection of prostate issues, especially important for men over 50.",
+          "PSA can rise with prostate cancer and with harmless conditions. Talk to your GP before you choose a PSA test.",
         icon: "Shield",
       },
       {
@@ -545,7 +545,7 @@ const categoryContent: Record<string, CategoryContent> = {
     heroSubtitle:
       "Comprehensive cardiac screening to assess your cardiovascular risk and heart health",
     introduction:
-      "Heart disease remains the leading cause of death in the UK, yet it's largely preventable with early detection and lifestyle changes. Heart health blood tests measure key markers like cholesterol, triglycerides, and inflammation that indicate cardiovascular risk. Our platform compares cardiac tests from UK providers, helping you take proactive steps to protect your heart.",
+      "Heart health blood tests measure markers such as cholesterol, triglycerides and inflammation, which doctors use to judge cardiovascular risk. We compare these tests from UK providers by price, biomarkers, sample and result time.",
     benefits: [
       {
         title: "Know your risk",
@@ -629,23 +629,22 @@ const categoryContent: Record<string, CategoryContent> = {
     title:
       "Diabetes blood tests UK | HbA1c & glucose tests | YourHealth Checkup",
     metaDescription:
-      "Compare diabetes blood tests from UK's trusted providers. Check HbA1c, fasting glucose & insulin resistance. Monitor blood sugar control. Fast, accurate results.",
+      "Compare diabetes blood tests from UK providers. See which measure HbA1c, fasting glucose and insulin resistance.",
     heroTitle: "Diabetes tests",
     heroSubtitle:
       "Comprehensive blood sugar testing to detect, monitor, and manage diabetes",
     introduction:
-      "Diabetes affects over 4.9 million people in the UK, with many more undiagnosed or at risk. Blood tests for diabetes measure how well your body manages blood sugar, helping detect pre-diabetes early when lifestyle changes can prevent progression. Our platform compares diabetes tests from trusted UK providers, whether you're screening for risk or monitoring an existing condition.",
+      "Blood tests for diabetes measure how your body manages blood sugar. We compare them from UK providers, for a first check or to monitor a condition you know about. Your GP confirms a diagnosis.",
     benefits: [
       {
-        title: "Early detection",
+        title: "What a result means",
         description:
-          "Identify pre-diabetes early when lifestyle changes can prevent type 2 diabetes.",
+          "A raised result is a reason to see your GP, who can repeat the test and confirm it.",
         icon: "AlertCircle",
       },
       {
         title: "Monitor control",
-        description:
-          "HbA1c shows your average blood sugar over 2-3 months for effective management.",
+        description: "HbA1c shows your average blood sugar over 2 to 3 months.",
         icon: "LineChart",
       },
       {
@@ -804,14 +803,14 @@ const categoryContent: Record<string, CategoryContent> = {
     metaDescription:
       "Compare cancer screening blood tests from UK's trusted providers. Check PSA, CEA, CA125 & other tumour markers.",
     heroTitle: "Cancer screening tests",
-    heroSubtitle: "Tumour marker testing for early detection and peace of mind",
+    heroSubtitle: "Compare blood tests that measure tumour markers",
     introduction:
-      "Cancer marker blood tests (tumour markers) can support early detection and monitoring of certain cancers. While not diagnostic on their own, elevated markers can prompt further investigation when symptoms or risk factors are present. Our platform compares cancer marker tests from UK providers.",
+      "Tumour markers are substances in the blood that some cancers raise. Other conditions raise them too, and a normal result does not rule cancer out. We compare these tests from UK providers. See your GP about any symptom, whatever the result.",
     benefits: [
       {
-        title: "Early detection support",
+        title: "What a raised marker means",
         description:
-          "Tumour markers can help detect some cancers earlier when treatment is most effective.",
+          "It is a reason for more tests. Many harmless conditions raise the same markers.",
         icon: "Search",
       },
       {
@@ -821,9 +820,9 @@ const categoryContent: Record<string, CategoryContent> = {
         icon: "Activity",
       },
       {
-        title: "Peace of mind",
+        title: "What a normal result means",
         description:
-          "For those with family history or concerns, regular screening provides reassurance.",
+          "It does not rule cancer out. Keep NHS screening appointments and report any symptom.",
         icon: "Shield",
       },
     ],
@@ -835,7 +834,6 @@ const categoryContent: Record<string, CategoryContent> = {
       "Unusual lumps or swelling",
       "Post-cancer treatment monitoring",
       "Age-related screening",
-      "General peace of mind",
     ],
     whoShouldTest: [
       "Those with strong family history of specific cancers",

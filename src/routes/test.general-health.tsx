@@ -11,7 +11,8 @@ export const Route = createFileRoute("/test/general-health")({
   loader: async ({ context }) => {
     const { educationalCatalogueQuery } =
       await import("@/services/educational-test-catalogue");
-    return context.queryClient.ensureQueryData(educationalCatalogueQuery);
+    // Nothing is returned: the query cache already carries the rows in the HTML.
+    await context.queryClient.ensureQueryData(educationalCatalogueQuery);
   },
   head: () =>
     buildRouteHead({

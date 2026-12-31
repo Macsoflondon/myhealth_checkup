@@ -385,7 +385,7 @@ export default function ProviderTestDetailModal({
                 <a
                   href={test.url}
                   target="_blank"
-                  rel="noopener noreferrer"
+                  rel="noopener noreferrer sponsored"
                   data-affiliate-placement="detail"
                   data-affiliate-test-id={test.id}
                 >

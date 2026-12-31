@@ -1,3 +1,8 @@
+import { useId } from "react";
+import {
+  ShowMoreTests,
+  useShownTests,
+} from "@/components/common/ShowMoreTests";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Award, ExternalLink } from "lucide-react";
@@ -10,10 +15,13 @@ import type { EducationalProvider } from "@/services/educational-test-catalogue"
 
 export function ProviderPriceComparison({
   providers,
+  testName,
 }: {
   providers: EducationalProvider[];
   testName: string;
 }) {
+  const listId = useId();
+  const { shown, showMore } = useShownTests(testName);
   return (
     <Card className="mt-6 min-w-0 bg-brand-navy border-brand-navy">
       <CardHeader className="pb-3">
@@ -32,8 +40,8 @@ export function ProviderPriceComparison({
             No matched catalogue tests available.
           </p>
         )}
-        <div className="space-y-3">
-          {providers.map((provider) => (
+        <div id={listId} className="space-y-3">
+          {providers.slice(0, shown).map((provider) => (
             <div
               key={provider.id}
               className="grid min-w-0 gap-3 rounded-lg border border-on-dark/20 p-3 sm:grid-cols-[minmax(0,1fr)_auto]"
@@ -69,6 +77,13 @@ export function ProviderPriceComparison({
             </div>
           ))}
         </div>
+        <ShowMoreTests
+          shown={shown}
+          total={providers.length}
+          controls={listId}
+          onMore={showMore}
+          className="text-on-dark-muted"
+        />
         <AffiliateCommissionNote className="mt-4 text-on-dark-muted" />
       </CardContent>
     </Card>

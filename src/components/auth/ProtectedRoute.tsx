@@ -1,8 +1,10 @@
-import { useEffect } from "react";
-import { useNavigate } from "@/lib/router-compat";
+import { Suspense } from "react";
+import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
 import { useAuth } from "@/context/AuthContext";
 import { Loader2 } from "lucide-react";
 import { MfaStepUp } from "@/components/auth/MfaStepUp";
+
+const MemberAccountsPage = lazy(() => import("@/pages/MemberAccountsPage"));
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -10,13 +12,6 @@ interface ProtectedRouteProps {
 
 export const ProtectedRoute = ({ children }: ProtectedRouteProps) => {
   const { user, isLoading, mfaStepUpRequired, refreshMfaState } = useAuth();
-  const navigate = useNavigate();
-
-  useEffect(() => {
-    if (!isLoading && !user) {
-      navigate("/auth");
-    }
-  }, [user, isLoading, navigate]);
 
   if (isLoading) {
     return (
@@ -26,7 +21,13 @@ export const ProtectedRoute = ({ children }: ProtectedRouteProps) => {
     );
   }
 
-  if (!user) return null;
+  // Member accounts are not open, so there is no sign-in to send anyone to.
+  if (!user)
+    return (
+      <Suspense fallback={null}>
+        <MemberAccountsPage />
+      </Suspense>
+    );
 
   // Session guard: user is signed in but hasn't completed the second step yet.
   if (mfaStepUpRequired) {

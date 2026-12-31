@@ -18,6 +18,7 @@ import {
   sendEmail,
   SUPPORT_ADDRESS,
 } from "../_shared/email.ts";
+import { COMPLAINT_TIMES } from "../_shared/complaint-times.ts";
 import { isEmailAddress } from "../_shared/email-address.ts";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
 import {
@@ -262,7 +263,7 @@ Deno.serve(
               text: [
                 "Hello,",
                 `We have your message. Your reference is ${reference}.`,
-                "We aim to reply in full within 10 business days. A data protection request can take up to 30 calendar days (UK GDPR, Article 12).",
+                `We aim to answer within ${COMPLAINT_TIMES.answer} and to give our final response within ${COMPLAINT_TIMES.final}. The same limit covers a data protection request (UK GDPR, Article 12).`,
                 "If our reply does not settle the matter, you can take it to the Competition and Markets Authority, the Advertising Standards Authority or the Information Commissioner's Office.",
                 "To add anything, reply to this email and quote your reference.",
                 "Compliance Team, YOURHEALTH CHECKUP LTD (Company No. 16589056)",
@@ -270,9 +271,10 @@ Deno.serve(
               html: `
         <p>Hello,</p>
         <p>We have your message. Your reference is <strong>${reference}</strong>.</p>
-        <p>We aim to reply in full within <strong>10 business days</strong>. A
-           data protection request can take up to <strong>30 calendar days</strong>
-           (UK GDPR, Article 12).</p>
+        <p>We aim to answer within <strong>${COMPLAINT_TIMES.answer}</strong> and
+           to give our final response within
+           <strong>${COMPLAINT_TIMES.final}</strong>. The same limit covers a
+           data protection request (UK GDPR, Article 12).</p>
         <p>If our reply does not settle the matter, you can take it to the
            Competition and Markets Authority, the Advertising Standards
            Authority or the Information Commissioner's Office.</p>
@@ -329,9 +331,9 @@ Deno.serve(
         ${
           acknowledged
             ? "The person was emailed their reference."
-            : "The person was NOT emailed an acknowledgement. Acknowledge by hand within 2 business days."
+            : `The person was NOT emailed an acknowledgement. Acknowledge by hand within ${COMPLAINT_TIMES.acknowledge}.`
         }
-        Reply in full within 10 business days. The complaint is also in Crux
+        Answer within ${COMPLAINT_TIMES.answer}. The complaint is also in Crux
         Control, Complaints.
       </p>
     `,

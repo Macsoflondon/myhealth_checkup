@@ -47,7 +47,7 @@ const healthConditions = [
     id: "liver",
     name: "Liver Health",
     description:
-      "Liver function tests to assess liver health and detect issues early",
+      "Liver function tests measure enzymes and proteins linked to the liver",
     icon: Shield,
     path: "/compare?category=liver",
     colorHex: "#059669",
@@ -88,7 +88,7 @@ const ConditionsPage = () => {
           <PageBanner
             title="Health conditions"
             accent="Testing"
-            subtitle="Specialised testing for specific health conditions and symptoms. Get answers and take control of your health."
+            subtitle="Compare tests by health condition or symptom. A test does not replace a diagnosis from your GP."
           >
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <Button

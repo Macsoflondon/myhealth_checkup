@@ -23,19 +23,19 @@ const WellnessPage = () => {
         benefits={[
           {
             icon: ShieldCheck,
-            title: "Early insight",
-            description: "Spot changes in key markers before symptoms appear",
+            title: "What they measure",
+            description: "Each test page lists the biomarkers in the panel",
           },
           {
             icon: Activity,
             title: "Track progress",
-            description:
-              "Monitor how lifestyle changes affect your results over time",
+            description: "Compare one result with the next",
           },
           {
             icon: HeartPulse,
-            title: "Preventative care",
-            description: "Build a clearer picture of your long-term health",
+            title: "After your result",
+            description:
+              "Take a result outside the range, or any symptom, to your GP",
           },
         ]}
         breadcrumbs={[
@@ -60,19 +60,19 @@ const WellnessPage = () => {
       benefits={[
         {
           icon: ShieldCheck,
-          title: "Early insight",
-          description: "Spot changes in key markers before symptoms appear",
+          title: "What they measure",
+          description: "Each test page lists the biomarkers in the panel",
         },
         {
           icon: Activity,
           title: "Track progress",
-          description:
-            "Monitor how lifestyle changes affect your results over time",
+          description: "Compare one result with the next",
         },
         {
           icon: HeartPulse,
-          title: "Preventative care",
-          description: "Build a clearer picture of your long-term health",
+          title: "After your result",
+          description:
+            "Take a result outside the range, or any symptom, to your GP",
         },
       ]}
       breadcrumbs={[

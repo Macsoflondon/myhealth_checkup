@@ -128,6 +128,86 @@ describe("claims no record backs", () => {
     expect(inPageHeads).toEqual([]);
   });
 
+  /**
+   * Until 31/12/2026 the cancer screening page said "Regular screening saves
+   * lives" and "Catch cancer early when treatment is most effective", ten more
+   * pages sold "early detection" or "peace of mind", and one called prenatal
+   * tests "highly accurate". We compare tests. We promise no outcome and do not
+   * sell by fear.
+   */
+  const OUTCOME_PROMISE = new RegExp(
+    [
+      "sav(?:es?|ing) (?:your |a )?li(?:fe|ves)|life-?saving",
+      "early[- ](?:detection|warning|intervention)",
+      "(?:catch|spot|detect)\\w* (?:[\\w'-]+ ){0,5}(?:early|earlier)\\b",
+      "before (?:symptoms|it(?:'s| is) too late|it progresses|they become serious)",
+      "peace of mind|provides? reassurance|reassurance about",
+      "treatment is most effective|most treatable",
+      "100 ?% (?:accura|reliab|certain)|(?:highly|most|fast,) accurate (?:tests?|results?|screening)",
+      "(?:clinically|scientifically|medically) proven",
+      "prevents? (?:\\w+ ){0,2}(?:disease|cancer|diabetes|illness)",
+      "live longer|longer,? healthier life|silent killer",
+      "take control of your health(?! today)",
+      // The same, in the site's other languages.
+      "sauve(?:r|nt)? des vies|d\u00e9tection pr\u00e9coce|tranquillit\u00e9 d.esprit",
+      "salvan? vidas|detecci\u00f3n (?:temprana|precoz)|tranquilidad",
+      "rettet leben|fr\u00fcherkennung|seelenfrieden",
+      "salvan? (?:la )?vit[ae]|(?:diagnosi|rilevamento) precoce|tranquillit\u00e0",
+      "dete[c\u00e7]\u00e3o precoce|tranquilidade|redt levens|vroege opsporing|gemoedsrust",
+      "ratuj[ea] \u017cycie|wczesne wykry|spok\u00f3j ducha",
+      "\u0627\u0644\u0643\u0634\u0641 \u0627\u0644\u0645\u0628\u0643\u0631|\u65e9\u671f(?:\u68c0\u6d4b|\u53d1\u73b0|\u767a\u898b)|\u633d\u6551\u751f\u547d|\u547d\u3092\u6551",
+    ].join("|"),
+    "i",
+  );
+  /** Where the words are a name, a denial or what a visitor says. */
+  const NOT_A_PROMISE: Record<string, RegExp> = {
+    // A kind of test, by its name.
+    "src/components/sections/TestCategoriesSection.tsx":
+      /Multi-cancer early detection tests/,
+    "src/lib/medical-diagnosis-kit-boxes.ts": /viral early detection/,
+    // Rules that recognise other people's words.
+    "src/lib/blog/topic-relevance.ts": /\|early detection\|/,
+    "src/lib/assistant/reply-guard.ts": /most accurate/,
+    // How to prepare for a test.
+    "src/data/categoryContent.ts": /for (?:the )?most accurate results/i,
+  };
+
+  it("promises no health outcome and does not sell by fear", () => {
+    const found = lines
+      .filter(({ text }) => OUTCOME_PROMISE.test(text))
+      .filter(({ text }) => !/^\s*(?:\/\/|\*|\/\*)/.test(text))
+      .filter(
+        ({ file, text }) =>
+          !file.startsWith("src/components/control/") &&
+          !file.startsWith("src/assets/") &&
+          !NOT_A_PROMISE[file]?.test(text),
+      )
+      .map(({ file, line, text }) => `${file}:${line} ${text.trim()}`);
+    expect(found.join("\n")).toBe("");
+  });
+
+  it("knows the promises it replaced, in every language, from plain facts", () => {
+    for (const promise of [
+      "Regular screening saves lives.",
+      "Catch cancer early when treatment is most effective",
+      "Identify health issues before symptoms develop",
+      "Peace of mind",
+      "Fast, accurate results.",
+      "Take action to prevent heart disease",
+      "Le d\u00e9pistage sauve des vies",
+      "Die Vorsorge rettet Leben",
+      "\u65e9\u671f\u767a\u898b",
+    ])
+      expect(OUTCOME_PROMISE.test(promise), promise).toBe(true);
+    for (const fact of [
+      "It does not rule cancer out.",
+      "Take your blood sample before your morning dose.",
+      "A collection fee applies before you book.",
+      "early morning sample",
+    ])
+      expect(OUTCOME_PROMISE.test(fact), fact).toBe(false);
+  });
+
   it("says nothing on a test card about review or GDPR for every test", () => {
     // The card's details listed "Clinical review available" and "GDPR
     // compliant" for all 765 tests. 24 record a review. The price by route

@@ -1,9 +1,13 @@
-import { useId, useState } from "react";
+import { useId } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { loadViewPricing, mergeActiveRows } from "@/lib/viewPricing";
 import { getProviderGridTests } from "@/services/provider-grid-tests";
 import { UnifiedTestCard } from "@/components/cards/UnifiedTestCard";
 import { Button } from "@/components/ui/button";
+import {
+  ShowMoreTests,
+  useShownTests,
+} from "@/components/common/ShowMoreTests";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getBranding } from "@/data/providerBranding";
 import { toUnifiedCardProps } from "@/lib/unifiedCardAdapter";
@@ -22,13 +26,6 @@ const PROVIDER_ID_DB_MAP: Record<string, string> = {
   "medical-diagnosis": "medical-diagnosis",
 };
 
-// The query returns the most popular tests first. Rendering every card at
-// once (about 230 for Medichecks) built over 22,000 DOM nodes and blocked a
-// mid-range phone's main thread for about 4 seconds, so the grid starts with
-// the first tests and adds more on request.
-const FIRST_TESTS = 24;
-const MORE_TESTS = 24;
-
 interface Props {
   providerSlug: string;
   providerDisplayName: string;
@@ -45,13 +42,8 @@ export const ProviderTestsGrid = ({
 
   const queryClient = useQueryClient();
   const gridId = useId();
-  // Kept per provider so moving to another provider's page starts again.
-  const [shownFor, setShownFor] = useState({
-    provider: dbId,
-    count: FIRST_TESTS,
-  });
-  const shown = shownFor.provider === dbId ? shownFor.count : FIRST_TESTS;
-  const { data, isLoading } = useQuery({
+  const { shown, showMore } = useShownTests(dbId);
+  const { data, isLoading, isError, isFetching, refetch } = useQuery({
     queryKey: ["provider-tests-grid", dbId, limit],
     queryFn: async () => {
       const data = await getProviderGridTests(dbId, limit);
@@ -77,6 +69,28 @@ export const ProviderTestsGrid = ({
       </div>
     );
   }
+
+  // A failed read is not a provider without tests, so the page says which.
+  if (isError && !data)
+    return (
+      <section className="mb-8 rounded-xl border border-slate-200 bg-white p-6 text-center">
+        <h2 className="type-section-title text-[#081129]">
+          Tests from {providerDisplayName}
+        </h2>
+        <p role="alert" className="mt-2 text-slate-700">
+          We could not load these tests.
+        </p>
+        <Button
+          type="button"
+          variant="outline"
+          className="mt-4"
+          disabled={isFetching}
+          onClick={() => void refetch()}
+        >
+          {isFetching ? "Loading" : "Try again"}
+        </Button>
+      </section>
+    );
 
   if (!data || data.length === 0) return null;
 
@@ -138,26 +152,12 @@ export const ProviderTestsGrid = ({
           ));
         })}
       </div>
-      {data.length > shown && (
-        <div className="mt-8 flex flex-col items-center gap-3">
-          <p className="text-sm text-slate-600" aria-live="polite">
-            Showing {shown} of {data.length} tests
-          </p>
-          <Button
-            type="button"
-            variant="outline"
-            aria-controls={gridId}
-            onClick={() =>
-              setShownFor({ provider: dbId, count: shown + MORE_TESTS })
-            }
-          >
-            {moreLabel(Math.min(MORE_TESTS, data.length - shown))}
-          </Button>
-        </div>
-      )}
+      <ShowMoreTests
+        shown={shown}
+        total={data.length}
+        controls={gridId}
+        onMore={showMore}
+      />
     </section>
   );
 };
-
-const moreLabel = (count: number) =>
-  `Show ${count} more ${count === 1 ? "test" : "tests"}`;

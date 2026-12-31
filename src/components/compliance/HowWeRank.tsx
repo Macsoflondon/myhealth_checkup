@@ -1,3 +1,4 @@
+import { COMPLAINT_TIMES } from "../../../supabase/functions/_shared/complaint-times";
 import React from "react";
 import { Link } from "@/lib/router-compat";
 import SponsoredBadge from "@/components/compliance/SponsoredBadge";
@@ -338,16 +339,15 @@ const HowWeRank = () => {
             >
               support@myhealthcheckup.co.uk
             </a>{" "}
-            and we will investigate within five working days, or raise it
-            through our{" "}
+            or use our{" "}
             <Link
               to="/complaints"
               className="font-semibold text-[#0e7490] underline underline-offset-2"
             >
               feedback and complaints process
             </Link>
-            . We acknowledge within two business days and respond fully within
-            ten.
+            . We acknowledge within {COMPLAINT_TIMES.acknowledge} and answer
+            within {COMPLAINT_TIMES.answer}.
           </p>
         </section>
       </div>

@@ -31,6 +31,10 @@ export default function ProviderTestDetailPage({
   );
   const [loading, setLoading] = useState(!hasInitial);
 
+  // The lookup could not run, which is not the same as finding nothing.
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
   const providerConfig = getProviderConfig(providerId)!;
 
   useEffect(() => {
@@ -38,20 +42,25 @@ export default function ProviderTestDetailPage({
     if (initialTest && initialTestKey === testId) {
       setTest(initialTest);
       setLoading(false);
+      setFailed(false);
       return;
     }
 
     let cancelled = false;
     const fetchTest = async () => {
       setLoading(true);
+      setFailed(false);
+      let lookupFailed = false;
       let data: Awaited<ReturnType<typeof findTestByIdOrSlug>> = null;
       try {
         data = await findTestByIdOrSlug(providerId, testId);
       } catch (error) {
         console.error("[provider-test] lookup failed", error);
+        lookupFailed = true;
       }
       if (cancelled) return;
       setTest(data);
+      setFailed(lookupFailed);
       setLoading(false);
     };
 
@@ -59,13 +68,14 @@ export default function ProviderTestDetailPage({
     return () => {
       cancelled = true;
     };
-  }, [testId, providerId, initialTest, initialTestKey]);
+  }, [testId, providerId, initialTest, initialTestKey, attempt]);
 
   return (
     <ProviderTestDetailTemplate
       test={test}
       providerConfig={providerConfig}
       isLoading={loading}
+      onRetry={failed ? () => setAttempt((count) => count + 1) : undefined}
     />
   );
 }

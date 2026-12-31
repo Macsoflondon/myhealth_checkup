@@ -27,7 +27,6 @@ import { AuthProvider } from "@/context/AuthContext";
 import { SessionSecurityProvider } from "@/components/security/SessionSecurityProvider";
 import { ScrollToTop } from "@/components/common/ScrollToTop";
 import FloatingNavDock from "@/components/common/FloatingNavDock";
-import { GlobalHreflang } from "@/components/seo/GlobalHreflang";
 import TestPageViewTracker from "@/components/analytics/TestPageViewTracker";
 import GlobalPageBackground from "@/components/layout/GlobalPageBackground";
 import { GlobalComparisonBar } from "@/components/compare/GlobalComparisonBar";
@@ -210,16 +209,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         { rel: "icon", type: "image/png", href: "/favicon.png" },
         { rel: "apple-touch-icon", href: "/favicon.png" },
         { rel: "manifest", href: "/manifest.json" },
-        {
-          rel: "alternate",
-          hrefLang: "en-gb",
-          href: "https://myhealthcheckup.co.uk/",
-        },
-        {
-          rel: "alternate",
-          hrefLang: "x-default",
-          href: "https://myhealthcheckup.co.uk/",
-        },
       ],
       scripts: [
         // Cookiebot is not in the server-rendered head. RootShell loads
@@ -320,7 +309,6 @@ function RootComponent() {
               <DeferredAfterInteractive />
               <ScrollToTop />
               {!isAdminArea && <GlobalPageBackground />}
-              <GlobalHreflang />
               <TestPageViewTracker />
               {!isAdminArea && <FloatingNavDock />}
               {!isTrackingFree && <SiteAssistant />}

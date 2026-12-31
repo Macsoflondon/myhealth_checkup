@@ -69,6 +69,19 @@ export const withBrand = (title: string): string => {
   return `${topic} | ${BRAND}`;
 };
 
+/**
+ * The page names itself as its British English version and as the default. An
+ * alternate must be the same page in another language, and the site has one
+ * address per page. Until 31/12/2026 the root route named the homepage for
+ * every page, errors included.
+ */
+const alternateLinks = (url: string) =>
+  ["en-gb", "x-default"].map((hrefLang) => ({
+    rel: "alternate",
+    hrefLang,
+    href: url,
+  }));
+
 export const buildRouteHead = ({
   title: rawTitle,
   description,
@@ -107,7 +120,10 @@ export const buildRouteHead = ({
 
   return {
     meta,
-    links: [{ rel: "canonical", href: url }],
+    links: [
+      { rel: "canonical", href: url },
+      ...(indexable ? alternateLinks(url) : []),
+    ],
     scripts: breadcrumbScripts(title, url),
   };
 };
@@ -327,6 +343,8 @@ interface TestHeadInput {
   readonly biomarkerCount?: number | null;
   /** The listing says the provider has sold the test out. */
   readonly soldOut?: boolean;
+  /** False for an add-on, which nobody can buy on its own. */
+  readonly indexable?: boolean;
 }
 
 /**
@@ -342,6 +360,7 @@ export const buildTestHead = ({
   priceRoute,
   biomarkerCount,
   soldOut,
+  indexable,
 }: TestHeadInput) => {
   const path = `/provider/${providerId}/tests/${testId}`;
   const url = canonicalUrl(path);
@@ -360,7 +379,7 @@ export const buildTestHead = ({
     fullDescription.length < 155
       ? fullDescription
       : `${fullDescription.slice(0, 153).replace(/\s+\S*$/, "")}…`;
-  const base = buildRouteHead({ title, description, path });
+  const base = buildRouteHead({ title, description, path, indexable });
 
   return {
     ...base,

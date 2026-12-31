@@ -4,7 +4,10 @@ import {
   type SitemapTest,
 } from "@/lib/seo/sitemap";
 
-/** How many tests the answer lists. The health check reads this header. */
+/**
+ * How many listed tests the answer was built from, add-ons included, though
+ * their pages are left out. The health check compares it with the catalogue.
+ */
 export const SITEMAP_TESTS_HEADER = "x-mhc-sitemap-tests";
 
 /**
