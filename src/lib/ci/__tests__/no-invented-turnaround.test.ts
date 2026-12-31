@@ -20,7 +20,7 @@ describe("what a card says about a test", () => {
     // Until 29/12/2026 a test with no stated time showed "2-5 days" or
     // "Typical 3 to 5 days", and Clinilabs, which says "Same Day", "3-6 days".
     const guess =
-      /(?:\|\||\?\?)\s*["'`](?:Typical )?\d+\s?[-\u2013]\s?\d+ (?:working )?days|^\s*\d+[-\u2013]\d+ (?:working )?days\s*$|PROVIDER_TURNAROUND/m;
+      /(?:\|\||\?\?)\s*["'`](?:Typical |Within |Up to )?\d+(?:\s?(?:[-\u2013]|to)\s?\d+)? (?:working |business )?(?:days?|hours?)|^\s*\d+[-\u2013]\d+ (?:working )?days\s*$|PROVIDER_TURNAROUND/m;
     const found = files("src/components")
       .concat(files("src/pages"), files("src/hooks"), files("src/lib"))
       .concat(files("src/services"), files("src/constants"))
