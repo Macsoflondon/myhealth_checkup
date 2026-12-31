@@ -3,6 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { priceHeadline } from "@/lib/collection-routes";
 import { priceRows } from "@/lib/viewPricing";
 import { supabase } from "@/integrations/supabase/client";
+import type { Database } from "@/integrations/supabase/types";
+import { allRows } from "../../../supabase/functions/_shared/all-rows";
 import { CategoryTestItem } from "@/components/category/CategoryPageLayout";
 import { categoryMenuIconFor } from "@/components/header/menuIcons";
 
@@ -18,25 +20,44 @@ const PROVIDER_NAMES: Record<string, string> = {
   "medical-diagnosis": "Medical Diagnosis",
 };
 
+const ALL_TESTS_COLUMNS =
+  "id,provider_id,test_name,description,price,url,image_url,biomarker_count,biomarkers_list,turnaround_days_text,is_popular,popularity_rank,sample_type,category,source_section_label,canonical_category,is_addon";
+
+type AllTestsRow = Pick<
+  Database["public"]["Tables"]["provider_tests"]["Row"],
+  | "id"
+  | "provider_id"
+  | "test_name"
+  | "description"
+  | "price"
+  | "url"
+  | "image_url"
+  | "biomarker_count"
+  | "biomarkers_list"
+  | "turnaround_days_text"
+  | "is_popular"
+  | "category"
+  | "canonical_category"
+  | "is_addon"
+>;
+
 export function useAllTests() {
   return useQuery({
     queryKey: ["all-tests-db"],
     queryFn: async (): Promise<CategoryTestItem[]> => {
-      const { data, error } = await supabase
-        .from("provider_tests")
-        .select(
-          "id,provider_id,test_name,description,price,url,image_url,biomarker_count,biomarkers_list,turnaround_days_text,is_popular,popularity_rank,sample_type,category,source_section_label,canonical_category,is_addon",
-        )
-        .eq("is_active", true)
-        .not("url", "is", null)
-        .not("canonical_category", "is", null)
-        .order("is_popular", { ascending: false })
-        .order("popularity_rank", { ascending: true, nullsFirst: false })
-        .order("price", { ascending: true })
-        .limit(1000);
-
-      if (error) throw error;
-      if (!data) return [];
+      const data = await allRows<AllTestsRow>((from, to) =>
+        supabase
+          .from("provider_tests")
+          .select(ALL_TESTS_COLUMNS)
+          .eq("is_active", true)
+          .not("url", "is", null)
+          .not("canonical_category", "is", null)
+          .order("is_popular", { ascending: false })
+          .order("popularity_rank", { ascending: true, nullsFirst: false })
+          .order("price", { ascending: true })
+          .order("id", { ascending: true })
+          .range(from, to),
+      );
 
       return (await priceRows(data)).map((row): CategoryTestItem => {
         const providerName = PROVIDER_NAMES[row.provider_id] || row.provider_id;

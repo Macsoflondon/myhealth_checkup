@@ -1,6 +1,7 @@
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { sanitiseSearchTerm } from "@/lib/search-term";
 import { supabase } from "@/integrations/supabase/client";
+import { allRows } from "../../supabase/functions/_shared/all-rows";
 import type { Database } from "@/integrations/supabase/types";
 
 /**
@@ -142,15 +143,18 @@ async function fetchLibraryPage(params: {
   return { entries, total, nextOffset: next < total ? next : null };
 }
 
-async function fetchLibraryCategories(): Promise<string[]> {
-  const { data, error } = await supabase
-    .from("biomarker_library_public")
-    .select("category")
-    .not("category", "is", null)
-    .range(0, 4999);
-  if (error) throw error;
+/** Every category, from every row: 25 over 1,583 biomarkers on 31/12/2026. */
+export async function fetchLibraryCategories(): Promise<string[]> {
+  const rows = await allRows<{ category: string | null }>((from, to) =>
+    supabase
+      .from("biomarker_library_public")
+      .select("category")
+      .not("category", "is", null)
+      .order("id", { ascending: true })
+      .range(from, to),
+  );
   const set = new Set<string>();
-  (data ?? []).forEach((r) => {
+  rows.forEach((r) => {
     const c = clean(r.category);
     if (c) set.add(c);
   });
@@ -261,14 +265,19 @@ export interface BiomarkerProviderLink {
 async function fetchBiomarkerProviders(
   biomarkerId: string,
 ): Promise<BiomarkerProviderLink[]> {
-  const { data, error } = await supabase
-    .from("biomarker_provider_comparison")
-    .select("provider_id, provider_test_id")
-    .eq("biomarker_id", biomarkerId)
-    .range(0, 1999);
-  if (error) throw error;
+  const rows = await allRows<{
+    provider_id: string | null;
+    provider_test_id: string | null;
+  }>((from, to) =>
+    supabase
+      .from("biomarker_provider_comparison")
+      .select("provider_id, provider_test_id")
+      .eq("biomarker_id", biomarkerId)
+      .order("provider_test_id", { ascending: true })
+      .range(from, to),
+  );
   const byProvider = new Map<string, Set<string>>();
-  (data ?? []).forEach((r) => {
+  rows.forEach((r) => {
     if (!r.provider_id || !r.provider_test_id) return;
     const set = byProvider.get(r.provider_id) ?? new Set<string>();
     set.add(r.provider_test_id);

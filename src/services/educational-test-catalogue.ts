@@ -282,28 +282,32 @@ export function resolveSimilarCategory(
   );
 }
 
+/** What a similar test's line shows. Its prices come from priceRows. */
+const SIMILAR_COLUMNS =
+  "id,provider_id,test_name,biomarker_count,biomarkers_list,is_addon,price";
+/** Room for tests of the same name and sold-out ones among the cheapest. */
+const SIMILAR_READ = 24;
+
 export async function getSimilarCatalogueTests(
   category: string | null,
   currentName?: string,
   currentProvider?: string,
 ): Promise<PricedCatalogueRow[]> {
   if (!category) return [];
-  const { data, error } = await supabase
+  let query = supabase
     .from("unified_provider_tests")
-    .select("*")
-    .eq("category_primary", viewCategory(category))
+    .select(SIMILAR_COLUMNS)
+    .eq("category_primary", viewCategory(category));
+  if (currentProvider) query = query.neq("provider_id", currentProvider);
+  const { data, error } = await query
     .order("total_expected_cost", { ascending: true })
-    .limit(100);
+    .order("id", { ascending: true })
+    .limit(SIMILAR_READ);
   if (error) throw error;
-  const similar = [
-    ...new Map((data ?? []).map((row) => [row.id, row])).values(),
-  ]
-    .filter(
-      (row) =>
-        row.id &&
-        row.provider_id !== currentProvider &&
-        row.test_name?.toLowerCase() !== currentName?.toLowerCase(),
-    )
-    .slice(0, 3);
-  return priceRows(similar);
+  const others = ((data ?? []) as CatalogueRow[]).filter(
+    (row) =>
+      row.id && row.test_name?.toLowerCase() !== currentName?.toLowerCase(),
+  );
+  // A test its provider has sold out is not suggested in place of another.
+  return priceRows((await withoutSoldOut(others)).slice(0, 3));
 }

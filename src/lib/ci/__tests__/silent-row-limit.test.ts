@@ -9,9 +9,14 @@ import { expect, it } from "vitest";
  * allRows (supabase/functions/_shared/all-rows.ts), or counts with
  * { count: "exact" }.
  */
+const typed = (digits: string | undefined) =>
+  Number((digits ?? "").replaceAll("_", ""));
 const asksTooMuch = (source: string) =>
   [...source.matchAll(/\.limit\(\s*([\d_]+)\s*\)/g)].some(
-    (match) => Number((match[1] ?? "").replaceAll("_", "")) > 1_000,
+    (match) => typed(match[1]) > 1_000,
+  ) ||
+  [...source.matchAll(/\.range\(\s*([\d_]+)\s*,\s*([\d_]+)\s*\)/g)].some(
+    (match) => typed(match[2]) - typed(match[1]) >= 1_000,
   );
 
 const files = (dir: string): string[] =>
@@ -28,6 +33,9 @@ it("guard recognises a limit over 1,000", () => {
   expect(asksTooMuch(".limit(5000)")).toBe(true);
   expect(asksTooMuch(".limit(20_000)")).toBe(true);
   expect(asksTooMuch(".limit(1000)")).toBe(false);
+  expect(asksTooMuch(".range(0, 4999)")).toBe(true);
+  expect(asksTooMuch(".range(0, 999)")).toBe(false);
+  expect(asksTooMuch(".range(from, to)")).toBe(false);
 });
 
 it("no read asks for more rows than the database will send", () => {
