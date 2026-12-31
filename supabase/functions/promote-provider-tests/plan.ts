@@ -229,8 +229,14 @@ export function planPromotion(input: PromotionInput): PromotionPlan {
   const listed = byProvider(listings);
   const stored = byProvider(input.mappings.map((m) => ({ ...m })));
 
-  for (const [providerId, tests] of listed) {
+  // Every provider with a listed test or a mapping. One whose last listed test
+  // went has mappings only, and they are retired below. A catalogue with no
+  // listed test at all is a fault, never a reason to retire every mapping.
+  const providers =
+    listings.length === 0 ? [] : new Set([...listed.keys(), ...stored.keys()]);
+  for (const providerId of providers) {
     if (provider && providerId !== provider) continue;
+    const tests = listed.get(providerId) ?? [];
     const mappings: (MappingRef & Partial<StoredMapping>)[] =
       stored.get(providerId) ?? [];
     const written: MappingWrite[] = [];

@@ -517,3 +517,35 @@ Deno.test(
     assertEquals([linkOf("a"), linkOf("c")], [["old"], ["new"]]);
   },
 );
+
+Deno.test(
+  "a provider with no listed test left keeps no available mapping",
+  () => {
+    const w = world([
+      listing({ id: "row-1" }),
+      listing({ id: "row-2", test_name: "Bilirubin" }),
+      listing({ id: "row-3", provider_id: "medichecks", test_name: "Urea" }),
+    ]);
+    w.run();
+    const states = (provider: string) =>
+      w.mappings
+        .filter((m) => m.provider_id === provider)
+        .map((m) => m.availability_status);
+    w.listings = w.listings.filter((t) => t.provider_id === "medichecks");
+
+    assertEquals(w.run("medichecks").retired, []);
+    assertEquals(w.run().retired.length, 2);
+    assertEquals(states("lola-health"), ["discontinued", "discontinued"]);
+    assertEquals(states("medichecks"), ["available"]);
+
+    const again = w.run();
+    assertEquals([again.retired, again.changed, again.added], [[], 0, 0]);
+  },
+);
+
+Deno.test("a catalogue read with no listed test retires nothing", () => {
+  const w = world([listing({ id: "row-1" })]);
+  w.run();
+  w.listings = [];
+  assertEquals(w.run().retired, []);
+});
