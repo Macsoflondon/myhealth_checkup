@@ -93,9 +93,11 @@ export function sqlStatements(sql) {
 
 /** Between "begin atomic" and its "end", a semicolon ends no statement. */
 function insideAtomic(text) {
-  const at = text.search(/\bbegin\s+atomic\b/i);
+  // A quoted name can hold any words: "begin atomic" is then only a name.
+  const bare = text.replace(/"(?:[^"]|"")*"/g, '""');
+  const at = bare.search(/\bbegin\s+atomic\b/i);
   if (at < 0) return false;
-  const words = text.slice(at).match(/\b(?:begin|case|end)\b/gi) ?? [];
+  const words = bare.slice(at).match(/\b(?:begin|case|end)\b/gi) ?? [];
   let depth = 0;
   for (const word of words) depth += word.toLowerCase() === "end" ? -1 : 1;
   return depth > 0;
