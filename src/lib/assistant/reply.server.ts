@@ -13,6 +13,7 @@ import {
   type OpenClaudeTurn,
 } from "../../../supabase/functions/_shared/claude-stream";
 import { removeIdentifiers } from "../../../supabase/functions/_shared/health-text";
+import { isForUnder18 } from "../../../supabase/functions/_shared/under-age";
 import { ASSISTANT_INSTRUCTIONS, ASSISTANT_MODEL } from "./assistant-prompt";
 import {
   addAmounts,
@@ -57,6 +58,10 @@ async function within(
   }
 }
 
+/** What Claude is told when it searches in a chat about a child. */
+export const NOT_FOR_A_CHILD =
+  "No search was made. The tests listed are for adults, and this one would be for someone under 18. Name no test, price or provider. Say that a GP is the right first step.";
+
 const textOf = ({ parts }: UIMessage) =>
   parts.flatMap((part) => (part.type === "text" ? [part.text] : []));
 
@@ -73,9 +78,30 @@ const isRecent = ({ metadata }: UIMessage): boolean =>
   typeof metadata.issuedAt === "number" &&
   Date.now() - metadata.issuedAt < PRICE_HOLDS_MS;
 
+/** The visitor is now asking for a grown-up: "and one for me", "I am 40". */
+const FOR_AN_ADULT =
+  /\b(?:for|about) (?:me|myself|an adult|my (?:husband|wife|partner|mum|mother|dad|father|parents?))\b|\b(?:i am|i['\u2019]?m) (?:1[89]|[2-9]\d)\b/i;
+
+/**
+ * True when the chat is about a test for someone under 18. The newest message
+ * that says who the test is for decides, so "how much is it?" after "for my 5
+ * year old" is still about the child.
+ */
+export function isAboutUnder18(messages: readonly UIMessage[]): boolean {
+  for (const message of [...messages].reverse()) {
+    if (message.role !== "user") continue;
+    const words = textOf(message).join("\n");
+    if (isForUnder18(words)) return true;
+    if (FOR_AN_ADULT.test(words)) return false;
+  }
+  return false;
+}
+
 export interface Conversation {
   messages: ClaudeMessage[];
   facts: ReplyFacts;
+  /** The chat is about someone under 18, so no test may be shown. */
+  noTests: boolean;
 }
 
 /**
@@ -96,7 +122,7 @@ export function toConversation(messages: readonly UIMessage[]): Conversation {
     else if (isRecent(message)) addFacts(facts, content);
     out.push({ role: mine ? "assistant" : "user", content });
   }
-  return { messages: out, facts };
+  return { messages: out, facts, noTests: isAboutUnder18(messages) };
 }
 
 export interface ReplyDeps {
@@ -157,7 +183,7 @@ export async function startReply(
 
 async function* writeReply(
   first: OpenClaudeTurn,
-  { messages: history, facts }: Conversation,
+  { messages: history, facts, noTests }: Conversation,
   deps: ReplyDeps,
   open: (
     messages: readonly ClaudeMessage[],
@@ -167,7 +193,7 @@ async function* writeReply(
   startedAt: number,
 ): AsyncGenerator<UIMessageChunk, void, void> {
   const messages = [...history];
-  const guard = replyGuard(facts);
+  const guard = replyGuard(facts, { noTests });
   const usage: ClaudeUsage = { inputTokens: 0, outputTokens: 0 };
   let result: ClaudeResult<ClaudeTurn> | null = null;
   /** False while the visitor can still leave before the reply is complete. */
@@ -231,6 +257,7 @@ async function* writeReply(
             return Promise.resolve({ error: "There is no such tool." });
           if (index >= SEARCHES_AT_ONCE)
             return Promise.resolve({ error: "Too many searches at once." });
+          if (noTests) return Promise.resolve({ error: NOT_FOR_A_CHILD });
           searches++;
           return within(deps.search(input), SEARCH_WITHIN_MS);
         }),
@@ -297,6 +324,7 @@ async function* writeReply(
         searches,
         left_out_price: guard.leftOut.price,
         left_out_advice: guard.leftOut.advice,
+        left_out_tests: guard.leftOut.tests,
       },
     );
   }

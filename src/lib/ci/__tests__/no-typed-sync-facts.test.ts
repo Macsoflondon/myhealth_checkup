@@ -34,6 +34,10 @@ const files = SYNCS.flatMap((sync) =>
 const TYPED =
   /\bconst\s+(?:[A-Z0-9_]*(?:PANEL_BIOMARKERS|_\d+_BIOMARKERS|DEFAULT_TURNAROUND|TURNAROUND_RULES))\b/;
 
+/** The same facts written straight into a row, under any name. */
+const TYPED_IN_A_ROW =
+  /\b(?:turnaround\w*|result_time\w*|results_time\w*)["']?\s*[:=](?!=)[^;\n]{0,60}?["'`]\s*(?:within |up to )?\d+[^"'`\n]*(?:day|hour|week)|\bbiomarkers?_list["']?\s*[:=](?!=)\s*\[\s*["'`]/i;
+
 describe("no live price sync loads a typed fact", () => {
   it("reads every sync and what it imports", () => {
     expect(SYNCS.length).toBeGreaterThanOrEqual(7);
@@ -62,6 +66,18 @@ describe("no live price sync loads a typed fact", () => {
         TYPED.test(readFileSync(join(FUNCTIONS, file), "utf8")),
       ),
     ).toEqual([]);
+    expect(
+      files
+        .filter(({ file }) =>
+          TYPED_IN_A_ROW.test(readFileSync(join(FUNCTIONS, file), "utf8")),
+        )
+        .map(({ file }) => file),
+    ).toEqual([]);
+    for (const row of [
+      'const t = { turnaround_text: read() ?? "2 working days" };',
+      'row.biomarkers_list = ["TSH"];',
+    ])
+      expect(TYPED_IN_A_ROW.test(row), row).toBe(true);
     // The switched-off function still has both, which proves the pattern.
     expect(
       TYPED.test(

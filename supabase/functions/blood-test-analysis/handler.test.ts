@@ -264,7 +264,7 @@ Deno.test(
           reads
             .find(({ table }) => table === "biomarkers_library")
             ?.query.get("or"),
-          '(biomarker_name.ilike."Vitamin D3 (25-OH), \\"total\\" 5\\\\%")',
+          '(biomarker_name.imatch."^Vitamin D3 \\\\(25\\\\-OH\\\\)\\\\, \\\\\\"total\\\\\\" 5\\\\%$")',
         );
       },
     );

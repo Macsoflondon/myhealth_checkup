@@ -16,6 +16,9 @@ const files = (directory: string): string[] =>
 /** Code that adds a script element, or renders one with an outside address. */
 const addsScript = (source: string): boolean =>
   /createElement(?:NS)?\(\s*(?:"[^"]*",\s*)?["'`]script["'`]/.test(source) ||
+  // The word kept in a constant first.
+  (/=\s*["'`]script["'`]/.test(source) &&
+    /createElement\(\s*\w/.test(source)) ||
   /<script\b[^>]*\bsrc=(?:\{|["'](?:https?:)?\/\/)/.test(source) ||
   /\bsrc:\s*["'`](?:https?:)?\/\/[^"'`]*\.js\b/.test(source) ||
   /\bimport\(\s*(?:\/\*[^*]*\*\/\s*)?["'`]https?:/.test(source);
@@ -24,6 +27,7 @@ describe("scripts from other hosts", () => {
   it("the guard sees each way of adding one", () => {
     for (const source of [
       'document.createElement("script")',
+      'const T = "script"; document.createElement(T)',
       '<script async src="https://x.test/a.js" />',
       "<script src={url} />",
       '{ src: "https://x.test/tag.js", async: true }',

@@ -81,6 +81,27 @@ it("no site or Edge function reads X-Forwarded-For outside the approved helpers 
 });
 
 /**
+ * The other names an address travels under, and any of them kept in a
+ * constant first. Only the shared helper may know them.
+ */
+const namesAddressHeader = (source: string): boolean =>
+  /["'`](?:x-forwarded-for|x-real-ip|cf-connecting-ip|true-client-ip|forwarded)["'`]/i.test(
+    source,
+  );
+
+it("no other file names a header that holds the caller's address", () => {
+  expect(namesAddressHeader('const H = "X-Real-IP";')).toBe(true);
+  const violations = [...files("src"), ...files("supabase/functions")]
+    .map((path) => relative(process.cwd(), path).replaceAll("\\", "/"))
+    .filter((path) => !/\.(test|spec)\.[cm]?[jt]sx?$|_test\.ts$/.test(path))
+    // testing/ builds requests that carry one.
+    .filter((path) => !/\/(?:_vendor|testing)\//.test(path))
+    .filter((path) => !allowed.has(path))
+    .filter((path) => namesAddressHeader(readFileSync(path, "utf8")));
+  expect(violations).toEqual([]);
+});
+
+/**
  * A limit by address counts what one caller holds: an IPv4 address, or the
  * /64 of an IPv6 one. That rule lives in clientRateAddress (and ipRateKey,
  * which is built on it). A limiter that starts from clientIp keys on the
@@ -92,10 +113,6 @@ it("no site or Edge function reads X-Forwarded-For outside the approved helpers 
  */
 const keepsTheAddressAsARecord = new Map([
   ["supabase/functions/_shared/client-ip.ts", "the helper itself"],
-  [
-    "supabase/functions/admin-recovery/index.ts",
-    "admin_recovery_tokens.redeemed_ip",
-  ],
   [
     "supabase/functions/newsletter-subscribe/index.ts",
     "newsletter_subscribers.consent_ip",

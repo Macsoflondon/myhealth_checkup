@@ -46,4 +46,32 @@ select check_that(
   and not has_function_privilege('authenticated', 'public.daily_limit_hit(text, text, integer)', 'execute'),
   'only the functions'' own role may count');
 
+-- The comparison panels job is retired (20270101190000).
+select check_that(
+  (select array_agg(jobname) = array['another-job'] from cron.job),
+  'the panels job is gone and no other job is');
+select check_that(
+  not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'live_comparison_panels')
+  and not exists (
+    select 1 from unnest(array['anon', 'authenticated']) r,
+      unnest(array['select', 'insert', 'update', 'delete', 'truncate', 'references', 'trigger']) p
+    where has_table_privilege(r, 'public.live_comparison_panels', p)),
+  'a visitor and an account hold no right and no policy on the panels');
+set role anon;
+select check_that(breaks('select 1 from public.live_comparison_panels', '42501'), 'a visitor cannot read them');
+reset role;
+set role authenticated;
+select check_that(
+  breaks('select 1 from public.live_comparison_panels', '42501')
+  and breaks('delete from public.live_comparison_panels', '42501'),
+  'an account can neither read nor delete them');
+reset role;
+set role service_role;
+select check_that((select count(*) = 26 from public.live_comparison_panels), 'the service role still reads all 26');
+update public.live_comparison_panels set rows = rows where slug = 'panel-1';
+reset role;
+select check_that(
+  (select count(*) = 26 from public.live_comparison_panels a join public.panels_before b on (a.id, a.slug, a.rows) = (b.id, b.slug, b.rows)),
+  'every row is as it was');
+
 do $$ begin raise notice 'ALL PASSED'; end $$;

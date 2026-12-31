@@ -3,15 +3,29 @@
 // A rating typed into the code has neither, and structured data cannot carry a
 // date: search engines were told each listed test had its provider's score.
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const files = execFileSync("git", ["ls-files", "src"], {
-  encoding: "utf8",
-})
+const files = execFileSync(
+  "git",
+  [
+    "ls-files",
+    "--cached",
+    "--others",
+    "--exclude-standard",
+    "src",
+    "supabase/functions",
+  ],
+  {
+    encoding: "utf8",
+  },
+)
   .split("\n")
   .filter(
-    (file) => /\.(ts|tsx)$/.test(file) && !/\.test\.|routeTree/.test(file),
+    (file) =>
+      /\.(ts|tsx|json)$/.test(file) &&
+      !/\.test\.|_test\.ts$|routeTree|_vendor/.test(file) &&
+      existsSync(file),
   );
 
 const holding = (pattern: RegExp): string[] =>
@@ -20,7 +34,13 @@ const holding = (pattern: RegExp): string[] =>
 describe("ratings", () => {
   it("are not typed into the code", () => {
     expect(holding(/\b[1-5]\.\d\s?\/\s?5\b/)).toEqual([]);
-    expect(holding(/\b(?:rating|reviewCount)=\{\s*\d/)).toEqual([]);
+    expect(holding(/\b[1-5]\.\d (?:out of (?:5|five)|stars?)\b/i)).toEqual([]);
+    // A property, an attribute or a structured data field.
+    expect(
+      holding(
+        /\b(?:rating|ratingValue|reviewCount|review_count|totalReviews)["']?\s*(?:=\{|:)\s*["']?[1-9]/,
+      ),
+    ).toEqual([]);
   });
 
   it("are not published as structured data on listing pages", () => {
@@ -33,7 +53,10 @@ describe("ratings", () => {
   });
 
   it("are read from provider_ratings in one place", () => {
-    expect(holding(/\.from\(\s*["']provider_ratings["']\s*\)/)).toEqual([
+    // The job that checks the ratings writes the table.
+    const reading = (pattern: RegExp) =>
+      holding(pattern).filter((file) => file.startsWith("src/"));
+    expect(reading(/\.from\(\s*["']provider_ratings["']\s*\)/)).toEqual([
       "src/services/provider-ratings-service.ts",
     ]);
   });

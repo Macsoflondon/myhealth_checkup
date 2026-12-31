@@ -121,15 +121,28 @@ export interface MarkerInfo {
   normal_range_female: string | null;
 }
 
+/** Every ASCII sign: any of them can mean something in a pattern or a quoted value. */
+const SIGN = /[!-/:-@[-`{-~]/g;
+
 /**
- * The filter for the library entry with this name, in any case. LIKE's own
- * signs are escaped and the value is quoted, so a name with brackets, a comma
- * or a quote is found and stays a value. A third of the library's names hold
- * such a sign.
+ * The filter for the library entry with exactly this name, in any case.
+ *
+ * The name is what the visitor typed. It is sent as a pattern (`imatch`) in a
+ * quoted value, and each sign in it is made plain for both in one step: a
+ * backslash before it for the pattern, and a backslash before every backslash
+ * and quote for the quoted value. So a name with brackets, a comma, a quote or
+ * a star is found, stays one value, and matches nothing but itself. A third of
+ * the library's names hold such a sign.
+ *
+ * LIKE cannot do this: in a LIKE filter the API reads `*` as "anything" and has
+ * no way to write a plain one. A reading named `*` asked for the whole library,
+ * and `HLA-B*15:02` was a pattern.
  */
 export const isNamed = (name: string): string => {
-  const literal = name.replace(/[\\%_]/g, "\\$&").replace(/[\\"]/g, "\\$&");
-  return `biomarker_name.ilike."${literal}"`;
+  const plain = name.replace(SIGN, (sign) =>
+    sign === '"' ? '\\\\\\"' : sign === "\\" ? "\\\\\\\\" : `\\\\${sign}`,
+  );
+  return `biomarker_name.imatch."^${plain}$"`;
 };
 
 export const ANALYSIS_SYSTEM = `You help people read a blood test report on YourHealth Checkup, a UK website that compares private health tests sold by other companies. The site is not a medical provider. Explain in plain words what each marker measures.

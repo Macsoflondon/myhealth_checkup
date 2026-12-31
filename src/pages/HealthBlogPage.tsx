@@ -114,7 +114,7 @@ const FeaturedCard: React.FC<FeaturedCardProps> = ({
 const PAGE_SIZE = 12;
 
 const HealthBlogPage: React.FC = () => {
-  const { data: articles = [] } = useQuery(providerArticlesQuery);
+  const { data: articles = [], isError } = useQuery(providerArticlesQuery);
   const checkedAt = articles.reduce(
     (latest, article) =>
       article.checkedAt && article.checkedAt > latest
@@ -323,7 +323,9 @@ const HealthBlogPage: React.FC = () => {
                 color: "#64748b",
               }}
             >
-              No articles found for this selection.
+              {isError
+                ? "We could not load the articles just now. Please try again in a few minutes."
+                : "No articles found for this selection."}
             </div>
           ) : (
             <>

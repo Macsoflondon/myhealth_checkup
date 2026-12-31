@@ -19,6 +19,9 @@ const FILES = [
     "src/components/admin",
     "src/components/os",
     "src/lib/admin",
+    "src/hooks/os",
+    // What these throw is what an admin reads.
+    "src/api/supabase",
   ].flatMap((dir) =>
     readdirSync(dir, { recursive: true, encoding: "utf8" })
       .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file))
@@ -32,7 +35,8 @@ const RAW_WORD = /\b[a-z]+(?:_[a-z]+)+\b|\b\w+=(?:true|false|null)\b/;
 const isSentence = (text: string) => /[A-Z][a-z]*\s+\S/.test(text);
 
 /** A property that is always shown, however short its text. */
-const SHOWN = /^(title|label|short|subtitle|description)$/;
+const SHOWN =
+  /^(title|label|short|subtitle|description|placeholder|aria-label|alt|hint|help|message|summary|heading|emptyText|tooltip)$/;
 
 function shownText(node: ts.Node): string {
   if (ts.isJsxText(node)) return node.text;
@@ -87,6 +91,8 @@ it("guard finds a raw word in text and leaves code alone", () => {
     "const a = <p>Reads user_profiles</p>;",
     "const a = <code>user_profiles</code>;",
     'const a = { description: "scraper_alerts" };',
+    'const a = <input placeholder="provider_id" />;',
+    'const a = { hint: "rows in scraper_alerts" };',
   ];
   for (const source of bad) expect(rawWords(source), source).toHaveLength(1);
   const good = [

@@ -120,7 +120,7 @@ Deno.test("limits, bad input and words that need help come first", async () => {
     assert.equal(response.status, 429);
     assert.match(answer.error ?? "", /wait a minute/);
   });
-  for (const body of ["nope", {}, { ...person, age: 12 }])
+  for (const body of ["nope", {}, { ...person, age: 101 }])
     await ask({}, body, (_, response, { logs }) => {
       assert.equal(response.status, 400);
       assert.equal(logs.length, 0);
@@ -135,6 +135,42 @@ Deno.test("limits, bad input and words that need help come first", async () => {
     },
   );
 });
+
+Deno.test(
+  "a check for someone under 18 gets a GP message, with no area, test or AI call",
+  async () => {
+    for (const body of [
+      { ...person, age: 12 },
+      { ...person, age: 17, existingConditions: null },
+      { age: 5 },
+      { ...person, existingConditions: "my 5 year old is always tired" },
+      { ...person, existingConditions: "it is for my toddler" },
+    ])
+      await ask({}, body, (answer, response, { gateway, logs }) => {
+        assert.equal(response.status, 200);
+        assert.match(answer.summary, /aged 18 and over.*GP/);
+        assert.deepEqual(
+          [answer.first, answer.others, answer.nhsChecks, answer.total],
+          [[], [], [], 0],
+        );
+        assert.match(answer.medicalDisclaimer, /not medical advice/);
+        assert.deepEqual([gateway.length, logs.length], [0, 0]);
+      });
+    await ask(
+      {},
+      { ...person, age: 12, existingConditions: "I want to end my life" },
+      (answer) => {
+        assert.match(answer.urgentAdvice ?? "", /116 123/);
+        assert.match(answer.summary, /talking to someone matters more/);
+      },
+    );
+    await ask(
+      { gatewayKey: null },
+      { ...person, existingConditions: "my 25 year old son has asthma" },
+      (answer) => assert.equal(answer.first.length > 0, true),
+    );
+  },
+);
 
 Deno.test(
   "someone at risk gets help even past a limit or with the list down",

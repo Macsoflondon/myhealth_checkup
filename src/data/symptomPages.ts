@@ -22,7 +22,7 @@ export const symptomPages: SymptomPageData[] = [
     colorHex: "#e70d69",
     shortDescription: "Persistent tiredness that doesn't improve with rest",
     clinicalExplanation:
-      "Fatigue is one of the most common reasons people seek blood tests. It can stem from iron deficiency, underactive thyroid, vitamin D or B12 deficiency, diabetes, or hormonal imbalances. A targeted blood test can identify — or rule out — the most frequent underlying causes, giving you a clear direction for treatment.",
+      "Fatigue is one of the most common reasons people seek blood tests. It can stem from iron deficiency, underactive thyroid, vitamin D or B12 deficiency, diabetes, or hormonal imbalances. A blood test can help your GP look for these causes.",
     recommendedTests: [
       {
         name: "Full blood count",
@@ -150,7 +150,7 @@ export const symptomPages: SymptomPageData[] = [
     colorHex: "#22c0d4",
     shortDescription: "Unexplained weight gain or difficulty losing weight",
     clinicalExplanation:
-      "Unexplained weight gain can indicate thyroid dysfunction, insulin resistance, hormonal imbalances, or metabolic issues. If diet and exercise aren't producing expected results, blood tests can reveal whether an underlying medical condition is contributing — allowing targeted intervention rather than guesswork.",
+      "Unexplained weight gain can indicate thyroid dysfunction, insulin resistance, hormonal imbalances, or metabolic issues. If diet and exercise aren't producing expected results, blood tests can reveal whether an underlying medical condition is contributing. Discuss the result with your GP.",
     recommendedTests: [
       {
         name: "Thyroid function",
@@ -187,7 +187,7 @@ export const symptomPages: SymptomPageData[] = [
     colorHex: "#e70d69",
     shortDescription: "Reduced sex drive or changes in sexual function",
     clinicalExplanation:
-      "Low libido affects both men and women and frequently has a hormonal component. Testosterone deficiency, thyroid disorders, high prolactin, and chronic fatigue from anaemia or vitamin deficiency can all reduce sexual desire. Blood testing helps identify treatable causes so that appropriate support — medical or lifestyle — can be targeted effectively.",
+      "Low libido affects both men and women and frequently has a hormonal component. Testosterone deficiency, thyroid disorders, high prolactin, and chronic fatigue from anaemia or vitamin deficiency can all reduce sexual desire. Blood testing helps identify treatable causes to discuss with your GP.",
     recommendedTests: [
       {
         name: "Male hormone profile",

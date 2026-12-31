@@ -20,7 +20,8 @@ export const COMPARE_SELECT =
 const PANEL_VIEW_SELECT =
   "id, test_name, provider_id, category:category_primary, price, is_addon, image_url, url, url_verified, biomarker_count, turnaround_days_text, sample_type:sample_type_raw, collection_method, clinical_review_type, clinical_review_fee";
 
-const DEFAULT_LIMIT = 600;
+/** A panel is a handful of tests with one name. */
+const PANEL_LIMIT = 600;
 
 /**
  * Query builder for test-related database queries
@@ -40,7 +41,7 @@ export class TestQueryBuilder {
       .gt("price", 0)
       .not("test_name", "ilike", "blood draw appointment")
       .order("price", { ascending: true })
-      .limit(DEFAULT_LIMIT);
+      .limit(PANEL_LIMIT);
 
     if (panel.canonicals && panel.canonicals.length > 0) {
       query = query.in("category_primary", [...panel.canonicals]);
@@ -60,7 +61,9 @@ export class TestQueryBuilder {
    * Returns null when the category is not a plain slug (lower-case letters,
    * digits and single hyphens, at most 50 characters). The category comes
    * from the /compare URL, so nothing else may reach a filter string; callers
-   * treat null as an unknown category with no results.
+   * treat null as an unknown category with no results. The caller reads it a
+   * page at a time (allRows): a limit of 600 left out the 165 dearest of 765
+   * tests until 31/12/2026.
    */
   static buildCategoryQuery(category: string, providers: string[] = ["all"]) {
     if (category && !isSafeCategorySlug(category)) return null;
@@ -69,7 +72,7 @@ export class TestQueryBuilder {
       .select(COMPARE_SELECT)
       .eq("is_active", true)
       .order("price", { ascending: true })
-      .limit(DEFAULT_LIMIT);
+      .order("id", { ascending: true });
 
     if (category && category !== "all") {
       const nameFilter = getNameFilterForSlug(category);
@@ -138,7 +141,7 @@ export class TestQueryBuilder {
         ].join(","),
       )
       .order("price", { ascending: true })
-      .limit(DEFAULT_LIMIT);
+      .order("id", { ascending: true });
 
     if (category && category !== "all") {
       const listed = categoryListingFilter(category);

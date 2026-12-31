@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import ts from "typescript";
@@ -294,6 +295,43 @@ describe("no typed accreditation", () => {
           file !== "src/lib/provider-accreditation.ts" && !isMcp(file),
       )
       .filter(({ text: words }) => CLAIM.test(words));
+    expect(where(found)).toEqual([]);
+  });
+
+  it("no data file, function or public file makes the claim", () => {
+    const shown = execFileSync(
+      "git",
+      [
+        "ls-files",
+        "--cached",
+        "--others",
+        "--exclude-standard",
+        "src/data",
+        "supabase/functions",
+        "public",
+      ],
+      { encoding: "utf8" },
+    )
+      .split("\n")
+      .filter((file) => existsSync(file))
+      .filter((file) => !/_vendor|[._]test\.|\/testing\/|\/mcp\//.test(file));
+    const found = shown.flatMap((file) => {
+      const source = /\.(?:tsx?|json|txt|html|webmanifest)$/.test(file)
+        ? readFileSync(file, "utf8")
+        : "";
+      const texts = /\.tsx?$/.test(file)
+        ? shownText(file, source)
+        : source
+            .split("\n")
+            .map((words, index) => ({ file, line: index + 1, text: words }));
+      return (
+        texts
+          .filter(({ text: words }) => CLAIM.test(words))
+          // The public API tells a program when it may use the word.
+          .filter(({ text: words }) => !/^Only describe a provider/.test(words))
+      );
+    });
+    expect(shown.length).toBeGreaterThan(150);
     expect(where(found)).toEqual([]);
   });
 

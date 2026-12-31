@@ -3,6 +3,7 @@ import {
   ADVICE_NOTE,
   EMPTY_NOTE,
   PRICE_NOTE,
+  UNDER_AGE_NOTE,
   addAmounts,
   addFacts,
   noFacts,
@@ -104,6 +105,9 @@ describe("replyGuard", () => {
       "You can skip your smear test.",
       "This kit replaces your bowel screening.",
       "This test will tell you what is wrong.",
+      "This test will find out why you feel tired.",
+      "Your iron stores have probably run down.",
+      "People like you often have low iron.",
     ]) {
       const { text, closing } = shown(
         `Here is what I found. ${claim} Take care.`,
@@ -172,6 +176,42 @@ describe("replyGuard", () => {
       text: "",
       closing: EMPTY_NOTE,
     });
+    expect(shown("Bupa sells one too.").text).toBe("");
     expect(shown("")).toEqual({ text: "", closing: EMPTY_NOTE });
+  });
+
+  it("drops a price in words and a bare web address", () => {
+    expect(shown("Iron costs forty nine pounds.")).toEqual({
+      text: "",
+      closing: PRICE_NOTE,
+    });
+    expect(shown("See shop.example.co.uk/pay for more.").text).toBe(
+      "See  for more.",
+    );
+    const ours = "Go to myhealthcheckup.co.uk/faqs or 111.nhs.uk for help.";
+    expect(shown(ours).text).toBe(ours);
+  });
+
+  it("shows no test, price or provider when the chat is about a child", () => {
+    const facts = noFacts();
+    addFacts(facts, JSON.stringify({ page: PAGE, price: "£64.00" }));
+    for (const offer of [
+      `Try the [Iron Test](${PAGE}).`,
+      "It costs £64.00.",
+      "It costs sixty four pounds.",
+      "Medichecks takes children.",
+      "The Advanced Iron Blood Test measures ferritin.",
+      "You can order an iron test for her.",
+      "Compare them at [this page](/compare).",
+    ]) {
+      const guard = replyGuard(facts, { noTests: true });
+      expect(guard.push(`${offer} `) + guard.finish(), offer).toBe("");
+      expect(guard.closing(), offer).toBe(UNDER_AGE_NOTE);
+    }
+    const guard = replyGuard(facts, { noTests: true });
+    const sound =
+      "A GP is the right first step for a child. Ferritin shows iron stores.";
+    expect(guard.push(sound) + guard.finish()).toBe(sound);
+    expect(guard.closing()).toBeNull();
   });
 });

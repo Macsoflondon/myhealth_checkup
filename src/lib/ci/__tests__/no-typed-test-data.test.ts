@@ -27,7 +27,7 @@ describe("typed test data", () => {
 
   it("is read by no page, component, hook or helper", () => {
     const typedList =
-      /from\s+["']@\/data\/(?:[A-Za-z]*(?:Tests|TestDetails|TestData)|compare\/(?:realProviderData|mappedTestData|medichecksData|londonLabData))["']/;
+      /from\s+["'](?:@|\.{1,2}(?:\/\.\.)*)\/data\/(?:[A-Za-z]*(?:Tests|TestDetails|TestData)|compare\/(?:realProviderData|mappedTestData|medichecksData|londonLabData))["']/;
     const readers = sources("src").filter((path) =>
       typedList.test(readFileSync(path, "utf8")),
     );

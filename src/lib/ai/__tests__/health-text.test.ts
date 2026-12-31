@@ -3,7 +3,6 @@ import {
   DOCTOR_ADVICE,
   MEDICAL_DISCLAIMER,
   removeIdentifiers,
-  saysUnderAge,
   textProblems,
   tidyText,
   urgentAdvice,
@@ -147,34 +146,7 @@ describe("urgentAdvice", () => {
   ])("sends parents to a GP or 111 first for %j", (words) => {
     const advice = urgentAdvice(words);
     expect(advice?.level).toBe("child");
-    expect(advice?.text).toMatch(/GP.*111.*999.*age limit/);
-  });
-
-  it.each([
-    "I am 15 and tired",
-    "im 16 years old and tired",
-    "I'm a 14 year old girl with no energy",
-    "I'm 17",
-    "I am only fifteen years old",
-    "age 15, tired",
-    "Path: Female \u2192 Energy | User Context: 16 years old",
-  ])("sees that the writer of %j is under 18", (words) => {
-    expect(saysUnderAge(words)).toBe(true);
-  });
-
-  it.each([
-    "I am 45 years old",
-    "I am 18 and tired",
-    "I am 12 weeks pregnant",
-    "I am 17 stone",
-    "I'm 10 and a half stone",
-    "I have been tired since I was aged 15",
-    "my periods started at age 12",
-    "tests for people aged 16 to 60",
-    "my dad aged 70 had a stroke",
-    "I am 6 feet tall",
-  ])("does not take %j for someone under 18", (words) => {
-    expect(saysUnderAge(words)).toBe(false);
+    expect(advice?.text).toMatch(/for adults.*GP.*111.*999/);
   });
 
   it("puts the most serious advice first", () => {
@@ -182,6 +154,8 @@ describe("urgentAdvice", () => {
       "emergency",
     );
     expect(urgentAdvice("a lump, and I want to die")?.level).toBe("crisis");
+    expect(urgentAdvice("my 5 year old wants to die")?.level).toBe("crisis");
+    expect(urgentAdvice("my 5 year old has a lump")?.level).toBe("child");
   });
 
   it.each([

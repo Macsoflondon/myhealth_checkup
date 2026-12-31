@@ -7,6 +7,7 @@
 //
 // Imports only shared rules, so Deno and Vitest load it.
 import {
+  ADULT_AGE,
   DOCTOR_ADVICE,
   joinWords,
   MEDICAL_DISCLAIMER,
@@ -310,12 +311,32 @@ export function gapResponse(
   };
 }
 
-/** The answer for someone who may be at risk: help first, and no tests. */
-export function gapSupportResponse(profile: GapProfile): GapResponse {
+const AT_RISK =
+  "We have not suggested any tests, because talking to someone matters more right now.";
+
+function noTests(words: string, summary: string): GapResponse {
+  const urgent = urgentAdvice(words);
   return {
-    ...gapResponse(profile, [], null),
+    source: "rules",
+    urgentAdvice: urgent?.text ?? null,
+    summary: urgent?.level === "crisis" ? AT_RISK : summary,
     nhsChecks: [],
-    summary:
-      "We have not suggested any tests, because talking to someone matters more right now.",
+    first: [],
+    others: [],
+    covered: 0,
+    total: 0,
+    doctorAdvice: DOCTOR_ADVICE,
+    medicalDisclaimer: MEDICAL_DISCLAIMER,
   };
 }
+
+/** The answer for someone who may be at risk: help first, and no tests. */
+export const gapSupportResponse = ({ conditions }: GapProfile): GapResponse =>
+  noTests(conditions, AT_RISK);
+
+/** The answer when the check would be for someone under ADULT_AGE. */
+export const gapUnderAgeResponse = (words: string): GapResponse =>
+  noTests(
+    words,
+    `We have not suggested any tests. The tests listed here are for people aged ${ADULT_AGE} and over. For anyone younger, a GP is the right first step.`,
+  );

@@ -19,6 +19,11 @@ describe("site assistant guards", () => {
     expect(sanitiseUserText("x".repeat(1500))).toHaveLength(1000);
   });
 
+  it("sends a question about a child to a GP and not to a search", () => {
+    expect(ASSISTANT_INSTRUCTIONS).toMatch(/under 18, do not search/);
+    expect(ASSISTANT_INSTRUCTIONS).not.toContain("age limit");
+  });
+
   it("runs on Claude Sonnet and knows all nine providers", () => {
     expect(ASSISTANT_MODEL).toBe("claude-sonnet-5-6");
     for (const name of [

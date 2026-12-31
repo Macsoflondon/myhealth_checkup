@@ -23,6 +23,7 @@ import {
   testMarkers,
   type CatalogueTest,
 } from "../../../supabase/functions/_shared/test-match";
+import { isForUnder18 } from "../../../supabase/functions/_shared/under-age";
 
 export interface ListedTest extends CatalogueTest {
   turnaround_days_text: string | null;
@@ -253,6 +254,11 @@ export async function searchTests(
   if (typeof query !== "string" || query.trim() === "")
     return { error: "Give a test name or a biomarker to search for." };
   const text = query.slice(0, MAX_QUERY);
+  if (isForUnder18(query))
+    return {
+      error:
+        "No search was made. The tests listed are for adults. Say that a GP is the right first step for anyone under 18.",
+    };
   try {
     const [listed, soldOut] = await Promise.all([
       readTests(),

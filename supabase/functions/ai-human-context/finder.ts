@@ -285,7 +285,8 @@ function response(
   return {
     urgentAdvice: urgent,
     medicalDisclaimer: MEDICAL_DISCLAIMER,
-    generalGuidance: BOOKING_GUIDANCE,
+    // Nothing to book, so no advice on booking.
+    generalGuidance: over.recommendedTests.length > 0 ? BOOKING_GUIDANCE : "",
     whenToSeeDoctor: urgent ? `${urgent} ${DOCTOR_ADVICE}` : DOCTOR_ADVICE,
     hasRecommendations: over.recommendedTests.length > 0,
     ...over,
@@ -344,7 +345,7 @@ export function finderResponse(
 
 /**
  * The answer that puts help first and shows no tests: for someone who may be
- * at risk, and for an emergency, a child or a GP matter that names no test.
+ * at risk, and for an emergency or a GP matter that names no test.
  */
 export function supportResponse(text: string): FinderResponse {
   return response(
@@ -360,14 +361,13 @@ export function supportResponse(text: string): FinderResponse {
   );
 }
 
-/** The answer for someone who gave an age under 18. */
+/** Shown in place of tests when they would be for someone under ADULT_AGE. */
+export const UNDER_AGE_ANALYSIS = `We have not suggested any tests. The tests listed here are for people aged ${ADULT_AGE} and over. For anyone younger, a GP is the right first step.`;
+
+/** The answer when the test would be for someone under ADULT_AGE. */
 export function underAgeResponse(text: string): FinderResponse {
   return response(
-    {
-      source: "rules",
-      analysis: `We suggest tests to people aged ${ADULT_AGE} and over. Under ${ADULT_AGE}, speak to a GP before you order a test. For advice at any time, call NHS 111.`,
-      recommendedTests: [],
-    },
+    { source: "rules", analysis: UNDER_AGE_ANALYSIS, recommendedTests: [] },
     text,
   );
 }

@@ -7,8 +7,23 @@ import { describe, expect, it } from "vitest";
  * pages and the blog did so, and /test/general-health weighed 2.1 MB. A
  * loader waits for its query and returns nothing.
  */
-const RETURNED_QUERY =
-  /(?:return|=>)\s+(?:await\s+)?[\w.]*queryClient\s*\.\s*(?:ensure(?:Infinite)?QueryData|fetch(?:Infinite)?Query)\(/;
+const READ = String.raw`queryClient\s*\.\s*(?:ensure(?:Infinite)?QueryData|fetch(?:Infinite)?Query)\(`;
+/** Returned at once, or inside an object, a list or Promise.all. */
+const AT_ONCE = new RegExp(
+  String.raw`(?:return|=>)\s+(?!\{\s*\n)[^;]*?${READ}`,
+);
+/** Kept in a variable that is then returned, alone or in an object. */
+const returnsQuery = (code: string): boolean =>
+  AT_ONCE.test(code) ||
+  [
+    ...code.matchAll(
+      new RegExp(String.raw`const\s+(\w+)\s*=\s*await\s+[\w.]*${READ}`, "g"),
+    ),
+  ].some(([, name]) =>
+    new RegExp(
+      String.raw`return\s+(?:${name}\s*;|[{[](?:[^;]*?(?:[,:]|\.\.\.))?\s*${name}\s*[,}\]])`,
+    ).test(code),
+  );
 
 describe("route loaders", () => {
   it("never return a query's result", () => {
@@ -18,7 +33,7 @@ describe("route loaders", () => {
     expect(routes.length).toBeGreaterThan(100);
     expect(
       routes.filter((file) =>
-        RETURNED_QUERY.test(readFileSync(`src/routes/${file}`, "utf8")),
+        returnsQuery(readFileSync(`src/routes/${file}`, "utf8")),
       ),
     ).toEqual([]);
   });
@@ -28,10 +43,17 @@ describe("route loaders", () => {
       "return context.queryClient.ensureQueryData(query);",
       "loader: ({ context }) =>\n    context.queryClient.ensureQueryData(query),",
       "return await queryClient.fetchQuery(query)",
+      "return { rows: await context.queryClient.ensureQueryData(query) };",
+      "return Promise.all([context.queryClient.ensureQueryData(query)]);",
+      "const rows = await context.queryClient.ensureQueryData(q);\nreturn rows;",
+      "const rows = await context.queryClient.ensureQueryData(q);\nreturn { rows };",
     ])
-      expect(RETURNED_QUERY.test(code), code).toBe(true);
-    expect(
-      RETURNED_QUERY.test("await context.queryClient.ensureQueryData(query);"),
-    ).toBe(false);
+      expect(returnsQuery(code), code).toBe(true);
+    for (const code of [
+      "loader: async ({ context }) => {\n await context.queryClient.ensureQueryData(query);\n}",
+      // A few words worked out from the rows are not the rows.
+      "const hub = await context.queryClient.ensureQueryData(q);\nreturn { faqs: faqs(hub) };",
+    ])
+      expect(returnsQuery(code), code).toBe(false);
   });
 });
