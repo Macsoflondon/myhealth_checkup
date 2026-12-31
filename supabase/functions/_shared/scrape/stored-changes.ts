@@ -6,6 +6,18 @@ import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 
 type Columns = Record<string, unknown>;
 
+/**
+ * What a run says about a write the database refused. Its own words can name
+ * tables and values, so they go to the function log only.
+ */
+export function refusedWrite(
+  test: string | null,
+  error: { message: string },
+): string {
+  console.error(`[sync] not written: ${test ?? "a test"}: ${error.message}`);
+  return "not written: the database refused it";
+}
+
 /** Dates a sync sets on every read. They never make a test "changed". */
 const STAMPS: ReadonlySet<string> = new Set([
   "last_validated_at",

@@ -433,3 +433,66 @@ Deno.test("robots.txt is read first and obeyed", async () => {
   });
   assertEquals(named.asked, []);
 });
+
+Deno.test(
+  "a failure is answered in our own words, never the error's",
+  async () => {
+    const secret = "connect ECONNREFUSED 10.0.0.7 at Object.<anonymous>";
+    const answerOf = async (
+      site: (request: Request) => Response,
+      tests: FakeRow[] = [stored(RUNNER)],
+      failing: string[] = [],
+    ) => {
+      const database = fakeDatabase(
+        { provider_tests: tests, scrape_runs: [] },
+        { failing },
+      );
+      const response = await withFakeNetwork(
+        database,
+        (request) =>
+          new URL(request.url).pathname === "/robots.txt"
+            ? new Response("")
+            : site(request),
+        () => handler(syncRequest(`provider=${PROVIDER}`)),
+      );
+      const text = await response.text();
+      assertEquals(response.status, 502);
+      assertEquals(text.includes("ECONNREFUSED"), false);
+      assertEquals(
+        JSON.stringify(database.tables["scrape_runs"]).includes("ECONNREFUSED"),
+        false,
+      );
+      return JSON.parse(text).error;
+    };
+    assertEquals(
+      await answerOf(() => {
+        throw new Error(secret);
+      }),
+      `EDGE did not answer in full: ${ORIGIN}/blood-tests/`,
+    );
+    assertEquals(
+      await answerOf(() => new Response("", { status: 403 })),
+      `EDGE source HTTP 403: ${ORIGIN}/blood-tests/`,
+    );
+    assertEquals(
+      await answerOf((request) =>
+        new URL(request.url).pathname === "/blood-tests/"
+          ? new Response(`<a href="${RUNNER}">Test</a>`)
+          : new Response("<h1>No price</h1>"),
+      ),
+      `Missing product name or exact price: ${ORIGIN}${RUNNER}`,
+    );
+    assertEquals(
+      await answerOf(() => new Response(""), [], ["provider_tests"]),
+      "Cannot read EDGE catalogue",
+    );
+    assertEquals(
+      await answerOf(
+        () => new Response(`<a href="${RUNNER}">Test</a>`),
+        [stored(RUNNER, { is_active: false })],
+        ["product_change_log"],
+      ),
+      "Cannot read who switched the hidden EDGE tests off",
+    );
+  },
+);

@@ -51,6 +51,9 @@ export type ShopifyFeedPage = {
 export const FEED_TIMEOUT_MS = 20_000;
 
 export class ShopifyFeedUnavailable extends Error {
+  /** Both sources in our own words, for a run's log and its answer. */
+  readonly reason: string;
+
   constructor(
     readonly url: string,
     readonly directStatus: number,
@@ -58,7 +61,9 @@ export class ShopifyFeedUnavailable extends Error {
     readonly directReason: string,
     readonly fallbackReason: string,
   ) {
-    super(`products.json ${directReason}; database copy: ${fallbackReason}`);
+    const reason = `products.json ${directReason}; database copy: ${fallbackReason}`;
+    super(reason);
+    this.reason = reason;
     this.name = "ShopifyFeedUnavailable";
   }
 }
@@ -108,7 +113,8 @@ export async function fetchShopifyFeedPage(
   try {
     const { data, error } = await db.rpc("mhc_feed_page", { p_url: url });
     if (error) {
-      reason = `rpc failed: ${error.message}`.slice(0, 200);
+      console.error("[shopify-feed] mhc_feed_page:", error.message);
+      reason = "it could not be read";
     } else if (
       data &&
       typeof data === "object" &&
@@ -123,10 +129,8 @@ export async function fetchShopifyFeedPage(
       reason = "no successful fetch in the last two hours";
     }
   } catch (e) {
-    reason = `rpc threw: ${e instanceof Error ? e.message : String(e)}`.slice(
-      0,
-      200,
-    );
+    console.error("[shopify-feed] mhc_feed_page:", e);
+    reason = "it could not be read";
   }
   throw new ShopifyFeedUnavailable(url, directStatus, directReason, reason);
 }

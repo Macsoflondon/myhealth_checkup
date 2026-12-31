@@ -12,6 +12,7 @@ import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { DESCRIPTION_REMOVED } from "./description.ts";
 import type { ReviewItems } from "./review-items.ts";
 import type { RunOutcome } from "./run-outcome.ts";
+import { refusedWrite } from "./stored-changes.ts";
 
 type Columns = Record<string, unknown>;
 
@@ -177,7 +178,7 @@ export async function writeRemovals<
         run.outcome.problem({
           test: row.test_name,
           ...about,
-          message: `not written: ${error.message}`,
+          message: refusedWrite(row.test_name, error),
         });
         continue;
       }

@@ -173,22 +173,32 @@ Deno.serve(
       if (error) errors.push(`Change log write failed: ${row.test_name}`);
     };
 
+    /** Why the run stopped, in our own words. The detail goes to the log. */
+    let stopped: string | null = null;
+    const stop: (sentence: string) => never = (sentence) => {
+      stopped = sentence;
+      throw new Error(sentence);
+    };
+
     const fetchPage = async (pageUrl: string): Promise<string> => {
       if (Date.now() - started > RUN_BUDGET_MS) {
-        throw new Error("EDGE run time budget exceeded");
+        stop("EDGE run time budget exceeded");
       }
-      if (!(await allowed(pageUrl)))
-        throw new Error(unreadReason(ROBOTS_REFUSED));
+      if (!(await allowed(pageUrl))) stop(unreadReason(ROBOTS_REFUSED));
       await sleep(PAGE_PAUSE_MS);
-      const res = await fetch(pageUrl, {
-        signal: AbortSignal.timeout(20_000),
-        headers: { "User-Agent": USER_AGENT, Accept: "text/html" },
-      });
-      if (!res.ok) {
+      try {
+        const res = await fetch(pageUrl, {
+          signal: AbortSignal.timeout(20_000),
+          headers: { "User-Agent": USER_AGENT, Accept: "text/html" },
+        });
+        if (res.ok) return await limitedText(res);
         await res.body?.cancel();
-        throw new Error(`EDGE source HTTP ${res.status}`);
+        stopped = `EDGE source HTTP ${res.status}: ${pageUrl}`;
+      } catch (error) {
+        console.error(`[mhc-edge-sync] ${pageUrl}:`, getErrorMessage(error));
+        stopped = `EDGE did not answer in full: ${pageUrl}`;
       }
-      return await limitedText(res);
+      return stop(stopped);
     };
 
     try {
@@ -196,19 +206,17 @@ Deno.serve(
         .from("provider_tests")
         .select(STORED_COLUMNS)
         .eq("provider_id", PROVIDER_ID);
-      if (error) throw new Error("Cannot read EDGE catalogue");
+      if (error) stop("Cannot read EDGE catalogue");
       const stored = (existing ?? []) as unknown as ExistingRow[];
       if (!stored.length)
-        throw new Error("EDGE catalogue is empty; refresh not activated");
+        stop("EDGE catalogue is empty; refresh not activated");
 
       const urls = edgeLinks(
         await fetchPage(`${EDGE_ORIGIN}/blood-tests/`),
         "blood-tests",
       );
       if (!urls.length || urls.length > 100) {
-        throw new Error(
-          "Invalid EDGE product discovery; keeping last good catalogue",
-        );
+        stop("Invalid EDGE product discovery; keeping last good catalogue");
       }
       // A person's decision always wins: only a test a job switched off comes
       // back (listing-rules.ts).
@@ -218,11 +226,13 @@ Deno.serve(
         PROVIDER_ID,
         hidden.map((row) => row.id),
       );
-      if (!retired)
-        throw new Error("Cannot read who switched the hidden EDGE tests off");
+      if (!retired) stop("Cannot read who switched the hidden EDGE tests off");
       const comingBack: ExistingRow[] = [];
       for (const sourceUrl of urls) {
-        const product = parseEdgeProduct(await fetchPage(sourceUrl), sourceUrl);
+        const html = await fetchPage(sourceUrl);
+        stopped = `Missing product name or exact price: ${sourceUrl}`;
+        const product = parseEdgeProduct(html, sourceUrl);
+        stopped = null;
         const match = stored.find(
           (row) => row.url && productPath(row.url) === productPath(sourceUrl),
         );
@@ -230,7 +240,7 @@ Deno.serve(
           .split("/")
           .filter(Boolean)
           .at(-1);
-        if (!slug) throw new Error("Missing stable EDGE product slug");
+        if (!slug) stop("Missing stable EDGE product slug");
         if (match && !match.is_active) {
           if (!retired.has(match.id)) {
             review.add({
@@ -352,7 +362,11 @@ Deno.serve(
         }
       }
     } catch (e) {
-      errors.push(getErrorMessage(e).slice(0, 300));
+      console.error("[mhc-edge-sync] run stopped:", getErrorMessage(e));
+      errors.push(
+        stopped ??
+          "The EDGE sync stopped because of an error. Details are in the function logs.",
+      );
     }
 
     if (dry) return json({ dry: true, errors }, errors.length ? 502 : 200);

@@ -29,6 +29,7 @@ import {
 } from "../_shared/scrape/run-outcome.ts";
 import {
   changedColumns,
+  refusedWrite,
   stampChecked,
 } from "../_shared/scrape/stored-changes.ts";
 import { SYNC_USER_AGENT } from "../_shared/scrape/user-agent.ts";
@@ -538,8 +539,7 @@ Deno.serve(
       .select(STORED_COLUMNS)
       .eq("provider_id", providerId)
       .limit(CATALOGUE_LIMIT);
-    if (rowsError)
-      outcome.noSource(`catalogue read failed: ${rowsError.message}`);
+    if (rowsError) outcome.noSource("the stored catalogue could not be read");
     type CatalogueRow = {
       id: string;
       test_name: string;
@@ -932,7 +932,11 @@ Deno.serve(
             .eq("id", row.id)
             .eq("is_active", true)
             .select("id");
-          if (error) outcome.problem({ url, message: error.message });
+          if (error)
+            outcome.problem({
+              url,
+              message: refusedWrite(row.test_name, error),
+            });
           else if (updatedRows?.length) written++;
           if (error || !updatedRows?.length) continue;
         }

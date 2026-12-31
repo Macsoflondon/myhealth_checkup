@@ -701,11 +701,12 @@ async function runSource(
 
     return { providerId: source.providerId, found: deduped.length, upserted };
   } catch (error) {
+    console.error(`blog-aggregate: ${source.providerId}:`, String(error));
     return {
       providerId: source.providerId,
       found: 0,
       upserted: 0,
-      error: error instanceof Error ? error.message : "Unknown error",
+      error: "Its articles could not be read or stored.",
     };
   }
 }

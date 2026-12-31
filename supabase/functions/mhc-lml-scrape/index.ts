@@ -69,6 +69,7 @@ import {
 } from "../_shared/scrape/run-outcome.ts";
 import {
   changedColumns,
+  refusedWrite,
   stampChecked,
 } from "../_shared/scrape/stored-changes.ts";
 import { SYNC_USER_AGENT } from "../_shared/scrape/user-agent.ts";
@@ -324,7 +325,7 @@ Deno.serve(
           outcome.problem({
             test: row.test_name,
             url,
-            message: `not written: ${error.message}`,
+            message: refusedWrite(row.test_name, error),
           });
           return;
         }

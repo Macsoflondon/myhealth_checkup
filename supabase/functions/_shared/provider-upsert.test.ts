@@ -308,7 +308,8 @@ Deno.test("records errors for rows that fail every retry path", async () => {
   assertEquals(result.upsertedCount, 0);
   assertEquals(result.errors.length, 1);
   assertStringIncludes(result.errors[0], "p1-x");
-  assertStringIncludes(result.errors[0], "permanent failure");
+  // The database's own words are in the function log only.
+  assertEquals(result.errors[0], "row p1-x: the database refused it");
 });
 
 Deno.test("processes rows in chunks of the configured size", async () => {
