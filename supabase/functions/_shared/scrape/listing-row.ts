@@ -13,6 +13,7 @@ import {
   sampleTypeChange,
 } from "./collection-routes.ts";
 import { descriptionColumns } from "./description.ts";
+import { readMarkerEntries } from "./normaliseBiomarkers.ts";
 import { turnaroundColumns } from "./parseTurnaround.ts";
 import type { MeasurementType } from "./provider-markers.ts";
 import type { PublishedMarkers } from "./review-items.ts";
@@ -170,7 +171,9 @@ export function newListing(
   facts: ListingFacts,
   stamp: string,
 ): Columns & { provider_id: string; test_name: string } {
-  const { list, count } = facts.markers;
+  const { names, stated } = readMarkerEntries(facts.markers.list);
+  const list = names.length > 0 ? names : null;
+  const count = facts.markers.count ?? stated;
   const refreshed = refreshedColumns(facts, {}, stamp);
   const timed = "turnaround_days_text" in refreshed;
   const routed = "home_kit_available" in refreshed;
@@ -191,8 +194,9 @@ export function newListing(
         ? null
         : "Home test kit",
     measurement_type: facts.measures,
-    biomarkers_list: list ? [...list] : null,
-    biomarker_count: count ?? list?.length ?? null,
+    biomarkers_list: list,
+    biomarker_count:
+      count === null ? (list?.length ?? null) : Math.max(count, names.length),
     biomarkers_not_stated: !list,
     ...(timed
       ? {}

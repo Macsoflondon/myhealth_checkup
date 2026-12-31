@@ -165,7 +165,7 @@ Deno.test(
     };
     const medichecks = STORES["medichecks"]!.read(product, null);
     assertEquals(medichecks.reviewed, null);
-    assertEquals("gp_review_included" in (medichecks.extra?.(3) ?? {}), false);
+    assertEquals("gp_review_included" in (medichecks.extra?.() ?? {}), false);
     assertEquals(STORES["clinilabs"]!.read(product, null).reviewed, null);
     assertEquals(
       STORES["medichecks"]!.read(

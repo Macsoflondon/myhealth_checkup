@@ -163,6 +163,7 @@ async function lolaPageSync(
       test_name: row.test_name ?? "",
       url: row.url,
       biomarkers_list: row.biomarkers_list,
+      biomarker_count: row.biomarker_count ?? null,
     });
     const compared = new Set<string>();
     // The existing section mapping decides a new row's category.
@@ -195,17 +196,7 @@ async function lolaPageSync(
         wants: (handle) => due.has(handle),
         run: (row, published) => {
           compared.add(row.id);
-          const result = check.compare(asCompared(row), published);
-          return result.outcome === "fill"
-            ? {
-                biomarkers_list: result.list,
-                biomarkers_not_stated: false,
-                // The advertised count is never changed, only filled.
-                ...(row.biomarker_count == null
-                  ? { biomarker_count: published.count ?? result.list.length }
-                  : {}),
-              }
-            : {};
+          return check.compare(asCompared(row), published).columns;
         },
       },
       rename: (row, title, url) => {

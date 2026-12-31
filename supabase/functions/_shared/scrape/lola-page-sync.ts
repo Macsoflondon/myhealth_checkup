@@ -34,7 +34,6 @@ import type { CollectionColumns, FeeColumns } from "./collection-routes.ts";
 import {
   lolaCollectionColumns,
   lolaCollectionFields,
-  lolaPanelBiomarkers,
   lolaPriceModel,
 } from "./lola-catalogue.ts";
 import { JSON_LD_SCRIPT, scriptBodies } from "./html.ts";
@@ -296,6 +295,40 @@ const jsonString = (raw: string | undefined): string | null => {
   }
 };
 
+/**
+ * A text of the embedded data. The site moves a long one out of its record and
+ * leaves a reference ("$3a") to a row "3a:T9c4,<text>", whose length is in
+ * bytes. Undefined when the text it points at is not on the page. The rows are
+ * read in order: a text can hold what looks like the start of another row.
+ */
+function embeddedText(
+  data: string,
+  value: string | null,
+): string | null | undefined {
+  if (!value?.startsWith("$")) return value;
+  if (value.startsWith("$$")) return value.slice(1);
+  const wanted = /^\$([0-9a-f]+)$/.exec(value)?.[1];
+  if (!wanted) return undefined;
+  const text = /([0-9a-f]+):T([0-9a-f]+),/y;
+  for (let at = 0; at < data.length;) {
+    text.lastIndex = at;
+    const row = text.exec(data);
+    if (!row?.[1] || !row[2]) {
+      const end = data.indexOf("\n", at);
+      if (end < 0) return undefined;
+      at = end + 1;
+      continue;
+    }
+    const start = at + row[0].length;
+    const size = parseInt(row[2], 16);
+    const bytes = new TextEncoder().encode(data.slice(start, start + size));
+    const held = new TextDecoder().decode(bytes.slice(0, size));
+    if (row[1] === wanted) return held.trim() || null;
+    at = start + held.length;
+  }
+  return undefined;
+}
+
 /** The JSON array starting at `start` (a "["), or null when it never closes. */
 function jsonArrayAt(text: string, start: number): unknown[] | null {
   let depth = 0;
@@ -339,6 +372,11 @@ export interface LolaProductFacts {
   /** Lola's advertised marker count, when the page shows a biomarker list. */
   markerTotal: number | null;
   markers: string[];
+  /**
+   * The number the shop's menu gives this product ("69 markers"), read only
+   * when the page has no list of its own.
+   */
+  menuTotal: number | null;
   /** Verbatim, such as "Results in 2 working days". */
   turnaround: string | null;
 }
@@ -360,6 +398,9 @@ export function parseLolaProductFacts(
   ).exec(data);
   const title = jsonString(record?.[1]);
   if (!record || !title) return null;
+  const description = embeddedText(data, jsonString(record[2]));
+  // A description we cannot reach is not a missing one, so nothing is said.
+  if (description === undefined) return null;
   const tail = data.slice(record.index, record.index + record[0].length + 3000);
   const typeId = /"type_id":"(ptyp_[A-Za-z0-9]+)"/.exec(tail)?.[1];
   const type = typeId
@@ -412,9 +453,12 @@ export function parseLolaProductFacts(
     }
   }
 
-  // The marker list is trusted only when the page has exactly one.
+  // The marker list is trusted only when the page has exactly one. The kits
+  // that estimate ageing count measures, where the blood tests count markers.
   const markerBlocks = [
-    ...data.matchAll(/"unit":"biomarker","total":(\d{1,4}),"categories":\[/g),
+    ...data.matchAll(
+      /"unit":"(?:biomarker|marker|measure)","total":(\d{1,4}),"categories":\[/g,
+    ),
   ];
   let markerTotal: number | null = null;
   const markers: string[] = [];
@@ -438,6 +482,13 @@ export function parseLolaProductFacts(
     }
   }
 
+  const inMenu =
+    markerBlocks.length === 0
+      ? new RegExp(
+          String.raw`"href":"/products/${safeHandle}"[^{}]{0,600}?"line":"(\d{1,4}) markers?"`,
+        ).exec(data)?.[1]
+      : undefined;
+
   const timings = new Set<string>();
   for (const match of data.matchAll(
     /"icon":"results","label":"(Results in [^"\\]{1,60})"/g,
@@ -447,13 +498,14 @@ export function parseLolaProductFacts(
 
   return {
     title: title.slice(0, 200),
-    description: descriptionFromText(jsonString(record[2])),
+    description: descriptionFromText(description),
     isGiftCard: record[3] === "true",
     type,
     section,
     imageUrl,
     markerTotal: markerTotal && markerTotal > 0 ? markerTotal : null,
     markers,
+    menuTotal: inMenu ? Number(inMenu) || null : null,
     turnaround,
   };
 }
@@ -599,13 +651,8 @@ export function buildLolaNewRow(
   if (facts.description) row["description_generated_at"] = stamp;
   // The advertised count is stored as stated. The list is stored only when
   // it names exactly that many markers.
-  const panel = lolaPanelBiomarkers(facts.title);
-  const listed =
-    facts.markerTotal !== null && facts.markers.length === facts.markerTotal
-      ? facts.markers
-      : panel;
-  if (facts.markerTotal !== null) row["biomarker_count"] = facts.markerTotal;
-  else if (panel) row["biomarker_count"] = panel.length;
+  const { list: listed, count } = lolaPublishedMarkers(facts);
+  if (count !== null) row["biomarker_count"] = count;
   if (listed) row["biomarkers_list"] = listed;
   row["biomarkers_not_stated"] = !listed;
   const timing = facts.turnaround ? turnaroundColumns(facts.turnaround) : null;
@@ -670,8 +717,8 @@ export interface LolaRowPatch
   price: number;
   base_price: number;
   policy_source_url?: string;
-  biomarkers_list?: string[];
-  biomarker_count?: number;
+  biomarkers_list?: string[] | null;
+  biomarker_count?: number | null;
   biomarkers_not_stated?: boolean;
   in_stock?: boolean;
   /** Written only with a changed description. */
@@ -777,7 +824,7 @@ export interface LolaPageSyncDeps {
   /**
    * Compares a stored list with the page's. Called for the tests `wants`
    * names, because reading the marker list costs far more than the price.
-   * Returns the columns to write when the stored list was empty.
+   * Returns the columns to write, none when the stored list stands.
    */
   compare?: {
     wants: (handle: string) => boolean;
@@ -832,8 +879,10 @@ export function lolaPublishedMarkers(
   if (!facts || count === null)
     return {
       list: null,
-      count: null,
+      count: facts?.menuTotal ?? null,
       reason: "the page does not itemise what is measured",
+      // Lola counts them and names none: a list we hold is not Lola's.
+      ...(facts?.menuTotal ? { namesNone: true } : {}),
     };
   return facts.markers.length === count
     ? { list: facts.markers, count, reason: "" }

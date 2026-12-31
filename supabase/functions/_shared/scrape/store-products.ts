@@ -74,8 +74,8 @@ export interface StoreTest {
   /** The shop sections the provider files the test under. */
   sections: ShopSection[];
   imageUrl: string | null;
-  /** Columns only this store writes, given how many markers our list holds. */
-  extra?: (listed: number) => Record<string, unknown>;
+  /** Columns only this store writes. */
+  extra?: () => Record<string, unknown>;
 }
 
 export interface StoreRules {
@@ -373,14 +373,7 @@ const medichecks: StoreRules = {
       },
       measures: "biomarkers",
       sections: sectionsNamed([(product.product_type ?? "").trim()]),
-      extra: (listed) => ({
-        // The stored count follows our list. The feed's number is used only
-        // while we hold no list.
-        ...(listed > 0
-          ? { biomarker_count: listed }
-          : count === null
-            ? {}
-            : { biomarker_count: count }),
+      extra: () => ({
         // Tags that name no route prove nothing, so nothing is written.
         ...(Number.isFinite(charge)
           ? { phlebotomy_included: free, collection_fee: charge }
@@ -450,7 +443,7 @@ const clinilabs: StoreRules = {
       sample: clinilabsSample(shared.title),
       turnaround: null,
       markers: single
-        ? { list: [single], count: 1, reason: "" }
+        ? { list: [single], count: 1, reason: "", fromTitle: true }
         : {
             list: null,
             count: null,

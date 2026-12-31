@@ -13,6 +13,7 @@
 // named. A run that read nothing is an "error". Dry runs are not logged.
 import {
   BiomarkerComparison,
+  type PublishedMarkers,
   ReviewItems,
   storedMarkers,
 } from "../_shared/scrape/review-items.ts";
@@ -73,7 +74,8 @@ import {
   JSON_LD_SCRIPT,
   scriptBodies,
 } from "../_shared/scrape/html.ts";
-import { parseMedicalDiagnosisTestsIncluded } from "../_shared/scrape/biomarkerParsers.ts";
+import { medicalDiagnosisTestsIncluded } from "../_shared/scrape/biomarkerParsers.ts";
+import { readMarkerEntries } from "../_shared/scrape/normaliseBiomarkers.ts";
 import { checkMhcSyncSecret, syncRefusal } from "../_shared/mhc-auth.ts";
 import { turnaroundColumns } from "../_shared/scrape/parseTurnaround.ts";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
@@ -346,6 +348,26 @@ export function medicalDiagnosisMoved<
   return moved;
 }
 
+/**
+ * What the page's "Tests Included" names. An allergy profile lists "40
+ * Individual Allergens" or says so in its name: that is a number the provider
+ * states, never a biomarker.
+ */
+export function medicalDiagnosisMarkers(
+  html: string,
+  name: string | null,
+): PublishedMarkers {
+  const { names, stated } = readMarkerEntries(
+    medicalDiagnosisTestsIncluded(html),
+  );
+  const named = /\b(\d{1,4})\s+individual\s+allergens\b/i.exec(name ?? "")?.[1];
+  return {
+    list: names.length > 0 ? names : null,
+    count: stated ?? (named ? Number(named) : null),
+    reason: "the page does not itemise what is measured",
+  };
+}
+
 function parsePage(html: string) {
   let name: string | null = null;
   const og = html.match(/property="og:title"\s+content="([^"]+)"/i);
@@ -403,7 +425,7 @@ function parsePage(html: string) {
   // Read the provider's own "Tests Included" element whole. The previous
   // version searched a 6,000-character window after the first
   // case-insensitive "tests included", which on long pages is page furniture.
-  const bios: string[] = parseMedicalDiagnosisTestsIncluded(html);
+  const markers = medicalDiagnosisMarkers(html, name);
   const descriptionScraped = medicalDiagnosisDescription(html);
   const imageUrl = extractOgImage(html);
   return {
@@ -415,7 +437,7 @@ function parsePage(html: string) {
     taDays,
     taHours,
     sample,
-    bios,
+    markers,
     descriptionScraped,
   };
 }
@@ -776,17 +798,13 @@ Deno.serve(
           url,
           db_name: row.test_name,
           price: p.price,
-          biomarkers: p.bios.length,
+          biomarkers: p.markers.list?.length ?? 0,
           turnaround: p.taText,
           sample: p.sample,
-          sample_bios: p.bios.slice(0, 6),
+          sample_bios: p.markers.list?.slice(0, 6) ?? [],
           has_description: !!p.descriptionScraped,
         });
-      const compared = check.compare(row, {
-        list: p.bios.length > 0 ? p.bios : null,
-        count: null,
-        reason: "the page does not itemise what is measured",
-      });
+      const compared = check.compare(row, p.markers);
       if (!p.descriptionScraped) {
         undescribed++;
         if (row["description"])
@@ -815,16 +833,11 @@ Deno.serve(
           Object.assign(upd, wasPriceColumns(p.price, p.wasPrice));
         }
         upd.in_stock = !soldOut;
-        if (compared.outcome === "fill") {
-          upd.biomarker_count = compared.list.length;
-          upd.biomarkers_list = compared.list;
-          upd.biomarkers_not_stated = false;
-        } else if (storedMarkers(row.biomarkers_list).length === 0) {
-          // Page publishes no itemised list (e.g. Sputum, Stool Culture /
-          // Bacteria PCR). Never invent names; flag it instead. An existing
-          // list is left untouched.
+        // Some pages publish no itemised list (e.g. Sputum, Stool Culture /
+        // Bacteria PCR). Never invent names; flag it instead.
+        if (storedMarkers(row.biomarkers_list).length === 0)
           upd.biomarkers_not_stated = true;
-        }
+        Object.assign(upd, compared.columns);
         if (p.taText) {
           upd.turnaround_days_text = p.taText;
           upd.turnaround_days = p.taDays;
@@ -977,11 +990,7 @@ Deno.serve(
         sample: p.sample,
         turnaround: p.taText,
         description: p.descriptionScraped,
-        markers: {
-          list: p.bios.length > 0 ? p.bios : null,
-          count: null,
-          reason: "the page does not itemise what is measured",
-        },
+        markers: p.markers,
         measures: "biomarkers",
         reviewed: clinicianReview(p.descriptionScraped),
         sections: medicalDiagnosisSection(url),

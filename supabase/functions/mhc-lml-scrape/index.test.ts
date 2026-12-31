@@ -169,6 +169,7 @@ Deno.test(
       differ: 0,
       unreadable: 0,
       filled: 0,
+      replaced: 0,
       unreadable_tests: [],
     });
   },

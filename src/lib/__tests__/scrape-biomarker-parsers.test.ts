@@ -12,6 +12,7 @@ import {
 import {
   isBiomarkerNoise,
   normaliseBiomarkers,
+  readMarkerEntries,
 } from "../../../supabase/functions/_shared/scrape/normaliseBiomarkers";
 import { guardBiomarkerList } from "../../../supabase/functions/_shared/scrape/upsertWithProvenance";
 
@@ -46,6 +47,58 @@ describe("placeholder filter", () => {
   ])("drops %s", (s) => {
     expect(isBiomarkerNoise(s)).toBe(true);
     expect(normaliseBiomarkers([s, "Ferritin"])).toEqual(["Ferritin"]);
+  });
+});
+
+describe("the one filter every biomarker list passes", () => {
+  it("drops counts, services and menu words, and keeps the number they state", () => {
+    expect(
+      readMarkerEntries([
+        "Ferritin",
+        "Premium Report",
+        "40 Individual Allergens",
+        "35&nbsp;Biomarkers",
+        "Thyroid",
+        "Home",
+        "–",
+        "",
+        null,
+        7,
+      ]),
+    ).toEqual({ names: ["Ferritin"], stated: 40, cleaned: true });
+    expect(readMarkerEntries(["1 Biomarker"])).toEqual({
+      names: [],
+      stated: 1,
+      cleaned: true,
+    });
+  });
+
+  it("leaves real names alone, in the words and order they came in", () => {
+    const names = [
+      "K",
+      "22 other high-risk HPV types",
+      "17-OH Progesterone",
+      "Thyroid peroxidase antibodies",
+      "F-35 Potato",
+      "CA 125",
+      "1,25-dihydroxyvitamin D",
+      "3-Hydroxybutyrate",
+      "Test\u00a0name",
+    ];
+    expect(readMarkerEntries(names)).toEqual({
+      names,
+      stated: null,
+      cleaned: false,
+    });
+  });
+
+  it("reads anything that is not a list as no entries", () => {
+    for (const value of [null, undefined, "Ferritin", {}, 3])
+      expect(readMarkerEntries(value)).toEqual({
+        names: [],
+        stated: null,
+        cleaned: false,
+      });
   });
 });
 

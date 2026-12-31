@@ -18,6 +18,8 @@ create table public.provider_tests (
   provider_id text not null,
   test_name text not null,
   url text,
+  biomarkers_list jsonb,
+  biomarker_count integer,
   is_active boolean default true,
   price numeric(10, 2),
   -- As migration 20260805172440 created it.

@@ -23,7 +23,6 @@ import {
   collectionMethod,
   type CollectionRoutes,
 } from "../_shared/scrape/collection-routes.ts";
-import { parseRandoxWhatsIncluded } from "../_shared/scrape/biomarkerParsers.ts";
 import {
   DESCRIPTION_REMOVED,
   descriptionColumns,
@@ -60,7 +59,6 @@ import {
 import { deriveRandoxSample } from "../_shared/scrape/randoxSample.ts";
 import {
   BiomarkerComparison,
-  type PublishedMarkers,
   ReviewItems,
   storedMarkers,
 } from "../_shared/scrape/review-items.ts";
@@ -179,21 +177,6 @@ function resultTime(text: string): string | null {
   if (limit) return `Results typically within ${limit[1]} days`;
   const days = /(\d+)\s*working days/i.exec(text);
   return days ? `Results in ${days[1]} working days` : null;
-}
-
-/** The markers the page itemises. Panel names are never markers. */
-function publishedMarkers(html: string): PublishedMarkers {
-  const { biomarkers, panels } = parseRandoxWhatsIncluded(html);
-  return biomarkers.length > 0
-    ? { list: biomarkers, count: null, reason: "" }
-    : {
-        list: null,
-        count: null,
-        reason:
-          panels.length > 0
-            ? "the page names panels, not biomarkers"
-            : "the page does not itemise what is measured",
-      };
 }
 
 Deno.serve(
@@ -372,7 +355,7 @@ Deno.serve(
       outcome.read();
       const { price, inStock } = product;
       const text = htmlToText(page.text);
-      const markers = publishedMarkers(page.text);
+      const { markers } = product;
       const description = parseRandoxOwnDescription(page.text);
       const turnaround = resultTime(text);
       const sample = deriveRandoxSample(
@@ -541,18 +524,14 @@ Deno.serve(
           test_name: row.test_name,
           url,
           biomarkers_list: row.biomarkers_list,
+          biomarker_count: row.biomarker_count,
         },
         markers,
       );
-      if (compared.outcome === "fill") {
-        columns["biomarkers_list"] = compared.list;
-        columns["biomarkers_not_stated"] = false;
-        // The advertised count is never changed, only filled.
-        if (!row.biomarker_count)
-          columns["biomarker_count"] = compared.list.length;
-        filled++;
-      } else if (storedMarkers(row.biomarkers_list).length === 0)
+      if (storedMarkers(row.biomarkers_list).length === 0)
         columns["biomarkers_not_stated"] = true;
+      Object.assign(columns, compared.columns);
+      if (compared.outcome === "fill") filled++;
       seen.push({ test_name: row.test_name, url, price, in_stock: inStock });
       const changes = changedColumns(row, columns);
       if (!dry && changes) {

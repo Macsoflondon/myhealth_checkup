@@ -690,7 +690,7 @@ Deno.test(
 );
 
 Deno.test(
-  "lists are compared by marker, a different one is never overwritten, an empty one is filled",
+  "lists are compared by marker: the page's takes the place of a different one and fills an empty one",
   async () => {
     const { row, check, review, log } = await run(
       [
@@ -707,16 +707,25 @@ Deno.test(
       },
     );
     assertEquals(log["status"], "success");
-    assertEquals([check["part"], check["match"], check["differ"]], [1, 1, 1]);
-    assertEquals([check["filled"], check["unreadable"]], [1, 1]);
+    assertEquals([check["part"], check["match"], check["differ"]], [1, 2, 0]);
+    assertEquals(
+      [check["filled"], check["replaced"], check["unreadable"]],
+      [1, 1, 1],
+    );
     assertEquals(row("a-same")["biomarkers_list"], ["Vitamin D", "Ferritin"]);
-    assertEquals(row("b-other")["biomarkers_list"], ["Vitamin D"]);
+    assertEquals(row("b-other")["biomarkers_list"], ["Vitamin D", "Ferritin"]);
+    assertEquals(row("b-other")["biomarker_count"], 2);
     assertEquals(row("c-empty")["biomarkers_list"], ["Ferritin"]);
     assertEquals(row("c-empty")["biomarker_count"], 1);
     assertEquals(row("d-silent")["biomarkers_list"], ["Ferritin"]);
     assertEquals(
-      review.map((item) => [item["kind"], item["stored"], item["provider"]]),
-      [["biomarkers", ["Vitamin D"], ["Vitamin D", "Ferritin"]]],
+      review.map((item) => [item["test_id"], item["message"]]),
+      [
+        [
+          "b-other",
+          "Our list had 1 biomarkers and the provider's page lists 2. We now show the provider's list. Only theirs: Ferritin.",
+        ],
+      ],
     );
   },
 );
@@ -1522,5 +1531,44 @@ Deno.test(
         to: "Thyroid Profile I plus Premium Report",
       },
     ]);
+  },
+);
+
+Deno.test(
+  "a report and a number of allergens are never biomarkers, and the number is the count",
+  async () => {
+    const allergies = "Allergy Profile I (11 Individual Allergens) + IgE";
+    const { row } = await run(
+      [
+        { slug: "report", markers: ["Ferritin", "Premium Report"] },
+        { slug: "forty", markers: ["Ferritin", "40 Individual Allergens"] },
+        { slug: "twenty", markers: ["20 Individual Allergens"] },
+        {
+          slug: "named",
+          markers: ["11 Individual Allergens", "Ferritin"],
+          extra: { test_name: allergies },
+        },
+      ],
+      {
+        report: productPage("report", ["Ferritin", "Premium Report"]),
+        forty: productPage("forty", ["Ferritin", "40 Individual Allergens"]),
+        twenty: productPage("twenty", ["20 Individual Allergens"]),
+        // This page says the number in its name only.
+        named: productPage(allergies, ["Ferritin"]),
+      },
+    );
+    assertEquals(
+      ["report", "forty", "twenty", "named"].map((id) => [
+        row(id)["biomarkers_list"],
+        row(id)["biomarker_count"],
+      ]),
+      [
+        [["Ferritin"], 1],
+        [["Ferritin"], 40],
+        [null, 20],
+        [["Ferritin"], 11],
+      ],
+    );
+    assertEquals(row("twenty")["biomarkers_not_stated"], true);
   },
 );

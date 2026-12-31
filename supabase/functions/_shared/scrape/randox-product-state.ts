@@ -6,8 +6,10 @@
 // stored against the wrong test (AMH Test carried Everywoman Complete's text
 // until 19/12/2026). Pure: no Deno or network APIs, shared with the app tests.
 
+import { randoxIncluded } from "./biomarkerParsers.ts";
 import { descriptionFromText } from "./description.ts";
 import { decodeEntities, NG_STATE_SCRIPT, scriptBodies } from "./html.ts";
+import type { PublishedMarkers } from "./review-items.ts";
 
 const PRODUCT_KEYS = ["service-details", "htk-details"] as const;
 const MIN_LENGTH = 40;
@@ -50,6 +52,62 @@ export function parseRandoxOwnDescription(html: string): string | null {
   return text && text.length > MIN_LENGTH ? text : null;
 }
 
+/**
+ * "Up to 150 data points", "Over 45 biomarkers measured", "Measures 8 key
+ * hormones", "113 genes analysed", "14 common STIs tested". Not "plus 6
+ * supporting hormones": that number leaves out the ones named before it.
+ */
+const STATED_NUMBER =
+  /(?<!\bplus\s)\b(\d{1,4})\s+(?:[a-z]+\s+){0,3}?(?:data points?|biomarkers?|markers?|hormones?|genes?|variants?|pathogens?|STIs?|vitamins)\b/i;
+
+/** The number of markers the product's own selling points state, or null. */
+function statedNumber(record: Record<string, unknown>): number | null {
+  const points = record["service_points"];
+  for (const point of Array.isArray(points) ? points : []) {
+    const text = isRecord(point) ? point["text"] : null;
+    const number = Number(
+      typeof text === "string" ? STATED_NUMBER.exec(text)?.[1] : 0,
+    );
+    if (number > 0) return number;
+  }
+  return null;
+}
+
+/**
+ * What the product's own record says it measures. Randox marks each entry of
+ * "What's included" as a marker or as a panel. A panel ("Iron Status", "Heart
+ * Health") is a heading, never a biomarker. The one exception is a test of a
+ * single thing whose only entry is the name it is sold under: AMH Test, "AMH".
+ */
+function publishedMarkers(
+  record: Record<string, unknown>,
+  name: string,
+): PublishedMarkers {
+  const { biomarkers, panels } = randoxIncluded(record["whats_included"]);
+  const count = statedNumber(record);
+  if (biomarkers.length > 0) return { list: biomarkers, count, reason: "" };
+  const [only] = panels;
+  if (
+    panels.length === 1 &&
+    only &&
+    name.replace(/\s+(?:blood\s+)?test$/i, "").toLowerCase() ===
+      only.toLowerCase()
+  )
+    return { list: [only], count, reason: "" };
+  return panels.length > 0
+    ? {
+        list: null,
+        count,
+        reason: "the page names panels, not biomarkers",
+        namesNone: true,
+      }
+    : {
+        list: null,
+        count,
+        reason: "the page does not itemise what is measured",
+      };
+}
+
 /** What a Randox product page states about its own product. */
 export interface RandoxProduct {
   name: string;
@@ -58,6 +116,7 @@ export interface RandoxProduct {
   wasPrice: number | null;
   /** False when Randox marks it out of stock, null when it does not say. */
   inStock: boolean | null;
+  markers: PublishedMarkers;
 }
 
 /**
@@ -71,10 +130,12 @@ export function readRandoxProduct(html: string): RandoxProduct | null {
   const price = Number(record["price"]);
   const wasPrice = Number(record["was_price"]);
   const soldOut = record["out_of_stock"];
+  const title = decodeEntities(name).replace(/\s+/g, " ").trim();
   return {
-    name: decodeEntities(name).replace(/\s+/g, " ").trim(),
+    name: title,
     price: Number.isFinite(price) && price > 0 ? price : null,
     wasPrice: Number.isFinite(wasPrice) && wasPrice > 0 ? wasPrice : null,
     inStock: typeof soldOut === "boolean" ? !soldOut : null,
+    markers: publishedMarkers(record, title),
   };
 }

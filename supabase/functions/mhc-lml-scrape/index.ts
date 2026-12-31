@@ -288,17 +288,13 @@ Deno.serve(
           `our list holds ${row.measurement_type}, the page names only the panel`,
         );
       } else {
+        if (!listed) columns["biomarkers_not_stated"] = true;
         const compared = check.compare(
           { ...row, biomarkers_list: row.biomarkers_list, url },
           product.markers,
         );
-        if (compared.outcome === "fill") {
-          columns["biomarkers_list"] = compared.list;
-          columns["biomarkers_not_stated"] = false;
-          if (row.biomarker_count === null)
-            columns["biomarker_count"] = compared.list.length;
-          filled++;
-        } else if (!listed) columns["biomarkers_not_stated"] = true;
+        Object.assign(columns, compared.columns);
+        if (compared.outcome === "fill") filled++;
       }
       seen.push({
         test_name: row.test_name,
@@ -586,12 +582,8 @@ Deno.serve(
           { ...row, biomarkers_list: row.biomarkers_list, url },
           product.markers,
         );
-        if (compared.outcome === "fill") {
-          columns["biomarkers_list"] = compared.list;
-          columns["biomarkers_not_stated"] = false;
-          columns["biomarker_count"] = compared.list.length;
-          filled++;
-        }
+        Object.assign(columns, compared.columns);
+        if (compared.outcome === "fill") filled++;
         const result = dry
           ? null
           : await bringBackListing(

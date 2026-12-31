@@ -2,6 +2,7 @@
 # Checks the sync-data migrations on a throwaway database:
 #   20261231190000_clinician_review_only_when_stated.sql
 #   20261231190100_test_names_follow_the_provider.sql
+#   20261231190200_changed_biomarker_lists_are_logged.sql
 # For the first it sets up tests whose clinician review column was written each way it ever
 # was, runs the migration twice, runs the scenarios in sync-data.test.sql, and
 # then proves the correction stops, changing nothing, when it would touch
@@ -19,6 +20,7 @@ HERE=scripts/sql-tests
 MIG=supabase/migrations
 REVIEW="${MIG}/20261231190000_clinician_review_only_when_stated.sql"
 NAMES="${MIG}/20261231190100_test_names_follow_the_provider.sql"
+MARKERS="${MIG}/20261231190200_changed_biomarker_lists_are_logged.sql"
 
 PGOPTIONS="-c client_min_messages=warning" \
   psql -v ON_ERROR_STOP=1 -qc "drop database if exists ${DB}" -c "create database ${DB}"
@@ -141,8 +143,15 @@ echo "ok: run again without the fault, the same correction clears the claim and 
 # triggers goes first: from here on every log row must be one of ours.
 sql -c "drop trigger provider_tests_log_category_change on public.provider_tests" \
   -c "truncate public.product_change_log"
+sql <<'SQL'
+insert into public.provider_tests (provider_id, test_name, url, biomarker_count, biomarkers_list) values
+  ('goodbody-clinic', 'Guardant Reveal', 'https://goodbodyclinic.com/products/guardant-reveal-cancer-test', 3, null),
+  ('goodbody-clinic', 'Guardant360 CDx', 'https://goodbodyclinic.com/products/guardant360-cdx', 74, null),
+  ('randox', 'Another test of three', 'https://randoxhealth.com/products/guardant-reveal-cancer-test', 3, null);
+SQL
 for round in 1 2; do
   sql --single-transaction -f "${NAMES}"
+  sql --single-transaction -f "${MARKERS}"
 done
 echo "ok: the later migrations run twice"
 checks "${HERE}/sync-data-changes.test.sql"

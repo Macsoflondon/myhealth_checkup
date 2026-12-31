@@ -71,7 +71,11 @@ export function parseClinilabsBodyHtml(bodyHtml: string): string[] {
  * the first hit is page furniture, so the window either missed the list or
  * picked up the wrong one. This reads the element itself, whatever its size.
  */
-export function parseMedicalDiagnosisTestsIncluded(html: string): string[] {
+export const parseMedicalDiagnosisTestsIncluded = (html: string): string[] =>
+  normaliseBiomarkers(medicalDiagnosisTestsIncluded(html));
+
+/** The same element's entries as the page writes them, counts included. */
+export function medicalDiagnosisTestsIncluded(html: string): string[] {
   const container =
     /class="[^"]*\bqntm_product_exams_txt\b[^"]*"[^>]*>\s*<ul[^>]*>([\s\S]*?)<\/ul>/i.exec(
       html,
@@ -85,11 +89,9 @@ export function parseMedicalDiagnosisTestsIncluded(html: string): string[] {
     listHtml = heading?.[1] ?? null;
   }
   if (listHtml === null) return [];
-  // "Premium Report" is a service some profiles add, not something measured.
-  const raw = [...listHtml.matchAll(/<li[^>]*>([\s\S]*?)<\/li>/gi)]
-    .map((m) => textOf(m[1] ?? ""))
-    .filter((name) => !/^premium report$/i.test(name));
-  return normaliseBiomarkers(raw);
+  return [...listHtml.matchAll(/<li[^>]*>([\s\S]*?)<\/li>/gi)].map((m) =>
+    textOf(m[1] ?? ""),
+  );
 }
 
 export interface RandoxIncluded {
@@ -137,6 +139,11 @@ export function parseRandoxWhatsIncluded(html: string): RandoxIncluded {
   } catch {
     return { biomarkers: [], panels: [] };
   }
+  return randoxIncluded(parsed);
+}
+
+/** The same list, as the product's own record holds it. */
+export function randoxIncluded(parsed: unknown): RandoxIncluded {
   if (!Array.isArray(parsed)) return { biomarkers: [], panels: [] };
 
   const markers: string[] = [];

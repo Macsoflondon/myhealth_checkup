@@ -9,6 +9,7 @@ import {
   lolaStoredRowFee,
   lolaExcludedKind,
   lolaNewProductBlock,
+  lolaPublishedMarkers,
   parseLolaProductFacts,
   lolaCategoryFor,
   type LolaNewRow,
@@ -431,6 +432,11 @@ const productPage = (o: {
   timing?: string;
   ld?: unknown;
   record?: boolean;
+  unit?: string;
+  /** The shop's menu, on every page: product address and its line. */
+  menu?: Array<[string, string]>;
+  /** Rows of long text the record points at. */
+  rows?: string;
 }) => {
   const typeId = "ptyp_TYPE1";
   const parts: string[] = [];
@@ -456,7 +462,7 @@ const productPage = (o: {
     parts.push(
       JSON.stringify({
         heading: "What gets tested",
-        unit: "biomarker",
+        unit: o.unit ?? "biomarker",
         total: o.total ?? o.markers.length,
         categories: [
           {
@@ -467,6 +473,19 @@ const productPage = (o: {
         ],
       }),
     );
+  if (o.menu)
+    parts.push(
+      JSON.stringify({
+        links: o.menu.map(([handle, line]) => ({
+          label: handle,
+          href: `/products/${handle}`,
+          image: `https://shop.lolahealth.com/${handle}.png`,
+          line,
+          icon: "dna",
+        })),
+      }),
+    );
+  if (o.rows) parts.push(o.rows);
   if (o.timing)
     parts.push(
       JSON.stringify({ source: "text", icon: "results", label: o.timing }),
@@ -1257,6 +1276,7 @@ Deno.test(
       section: null,
       imageUrl: null,
       markerTotal: null,
+      menuTotal: null,
       markers: [],
       turnaround: null,
     });
@@ -1356,3 +1376,75 @@ Deno.test(
     assertEquals([report.updated, report.unchanged], [1, 2]);
   },
 );
+
+const MENU: Array<[string, string]> = [
+  ["trudiagnostic-truage-test", "69 markers"],
+  ["truage-truhealth", "173 markers"],
+  ["truhealth", "113 markers"],
+];
+const markersOf = (page: Parameters<typeof productPage>[0]) =>
+  lolaPublishedMarkers(parseLolaProductFacts(productPage(page), page.handle));
+
+Deno.test(
+  "a kit whose page itemises nothing takes the number the shop's menu gives it",
+  () => {
+    for (const [handle, line] of MENU) {
+      const published = markersOf({ handle, title: handle, menu: MENU });
+      assertEquals(
+        [published.list, published.count, published.namesNone],
+        [null, Number.parseInt(line), true],
+      );
+    }
+    // Another product's number is never taken, nor a menu line that is no count.
+    for (const menu of [MENU, [["iron", "From £49"]] as typeof MENU, []])
+      assertEquals(
+        markersOf({ handle: "iron", title: "Iron", menu }).count,
+        null,
+      );
+    // A page with its own list keeps to it.
+    const own = markersOf({
+      handle: "truhealth",
+      title: "TruHealth",
+      markers: ["LDL", "ApoB"],
+      menu: MENU,
+    });
+    assertEquals([own.list, own.count], [["LDL", "ApoB"], 2]);
+    // The kits count measures. A list is used when it adds up to its number.
+    const measures = (total: number) =>
+      markersOf({
+        handle: "truhealth",
+        title: "TruHealth",
+        markers: ["LDL", "ApoB"],
+        unit: "measure",
+        total,
+        menu: MENU,
+      });
+    assertEquals(measures(2).list, ["LDL", "ApoB"]);
+    assertEquals(
+      [measures(3).list, measures(3).count, measures(3).namesNone],
+      [null, 3, undefined],
+    );
+  },
+);
+
+Deno.test("a long Lola description is read where the page keeps it", () => {
+  const words = `Reads the markers’ levels, £ and all. ${"More words. ".repeat(90)}End.`;
+  // Its length is in bytes, and "£" is two of them.
+  const size = new TextEncoder().encode(words).length.toString(16);
+  const facts = (description: string, rows?: string) =>
+    parseLolaProductFacts(
+      productPage({ handle: "kit", title: "Kit", description, rows }),
+      "kit",
+    );
+  assertEquals(
+    facts("$3a", `\n13a:T3,abc3a:T${size},${words}4b:{"x":1}`)?.description,
+    words,
+  );
+  // A reference to nothing: the page could not be read, which removes nothing.
+  assertEquals(facts("$3a"), null);
+  // The site writes a text that starts with a dollar sign twice over.
+  assertEquals(
+    facts("$$5 off is not a price here.")?.description,
+    "$5 off is not a price here.",
+  );
+});

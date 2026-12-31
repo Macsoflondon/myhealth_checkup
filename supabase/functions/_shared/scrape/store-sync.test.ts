@@ -240,8 +240,9 @@ Deno.test(
       ],
       [null, 3, 2],
     );
-    // Our list decides the stored count.
-    assertEquals(result.row("own")["biomarker_count"], 2);
+    // The count is the number the tag states, and our two names stay.
+    assertEquals(result.row("own")["biomarker_count"], 3);
+    assertEquals(result.row("own")["biomarkers_list"], ["A", "B"]);
   },
 );
 

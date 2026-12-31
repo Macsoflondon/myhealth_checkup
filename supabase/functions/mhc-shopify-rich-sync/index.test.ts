@@ -430,7 +430,7 @@ Deno.test(
 );
 
 Deno.test(
-  "a different biomarker list is reported with both lists and never overwritten",
+  "a stored list that names other biomarkers is replaced with the provider's",
   async () => {
     const result = await run(
       [cortisol],
@@ -441,15 +441,21 @@ Deno.test(
         }),
       ],
     );
-    assertEquals(result.row("cortisol")?.["biomarkers_list"], [
-      "Cortisol",
-      "Iron",
-    ]);
+    const row = result.row("cortisol");
+    assertEquals(
+      [row?.["biomarkers_list"], row?.["biomarker_count"]],
+      [["Serum cortisol"], 1],
+    );
     const [item] = result.metadata["review_items"] as FakeRow[];
-    assertEquals(item?.["kind"], "biomarkers");
-    assertEquals(item?.["stored"], ["Cortisol", "Iron"]);
-    assertEquals(item?.["provider"], ["Serum cortisol"]);
-    assertEquals((result.metadata["biomarker_check"] as FakeRow)["differ"], 1);
+    assertEquals(
+      String(item?.["message"]).endsWith("Only ours: Iron."),
+      true,
+      String(item?.["message"]),
+    );
+    assertEquals(
+      (result.metadata["biomarker_check"] as FakeRow)["replaced"],
+      1,
+    );
     assertEquals(result.log["status"], "success");
   },
 );
@@ -488,7 +494,7 @@ Deno.test(
 );
 
 Deno.test(
-  "an empty list is filled from the Measures line or marked not stated, a stored one is kept",
+  "an empty list is filled from the Measures line or marked not stated, and names we do not know change nothing",
   async () => {
     const product = (handle: string, label: string, text: string) =>
       goodbodyProduct(
@@ -531,7 +537,9 @@ Deno.test(
     assertEquals(result.row("liver")?.["biomarker_count"], 3);
     assertEquals(result.row("allergy")?.["biomarkers_not_stated"], true);
     assertEquals(result.row("allergy")?.["biomarkers_list"], null);
-    assertEquals(result.row("allergy")?.["biomarker_count"], 300);
+    // The page's number and what it counts.
+    assertEquals(result.row("allergy")?.["biomarker_count"], 295);
+    assertEquals(result.row("allergy")?.["measurement_type"], "allergens");
     assertEquals(result.row("kept")?.["biomarkers_list"], ["Hand A", "Hand B"]);
     assertEquals("biomarkers_not_stated" in (result.row("kept") ?? {}), false);
   },

@@ -90,7 +90,7 @@ async function run(
 }
 
 Deno.test(
-  "price and stock come from the product's own record, and a stored list is kept",
+  "price, stock and biomarkers come from the product's own record",
   async () => {
     const result = await run(
       [
@@ -103,18 +103,24 @@ Deno.test(
     );
     const row = result.row("home/iron");
     assertEquals([row["price"], row["in_stock"]], [46, false]);
-    assertEquals(row["biomarkers_list"], ["Ferritin", "Iron"]);
+    assertEquals(
+      [row["biomarkers_list"], row["biomarker_count"]],
+      [["Ferritin"], 1],
+    );
     assertEquals(
       row["turnaround_days_text"],
       "Results typically within 2–3 days",
     );
     assertEquals(result.log["status"], "success");
-    assertEquals((result.metadata["biomarker_check"] as FakeRow)["differ"], 1);
+    assertEquals(
+      (result.metadata["biomarker_check"] as FakeRow)["replaced"],
+      1,
+    );
     assertEquals(
       (result.metadata["review_items"] as FakeRow[]).map(
         (item) => item["kind"],
       ),
-      ["stock", "biomarkers"],
+      ["stock", "listing"],
     );
   },
 );
@@ -543,5 +549,110 @@ Deno.test(
         to: "Everyman & Co Complete",
       },
     ]);
+  },
+);
+
+/** Entries of "What's included" as the site writes them on 29/12/2026. */
+const included = (panel: boolean, ...names: string[]) =>
+  names.map((description, id) => ({
+    id: `${id}`,
+    description,
+    is_panel: panel,
+  }));
+const points = (...texts: string[]) => texts.map((text) => ({ text }));
+
+Deno.test(
+  "a Randox panel is never a biomarker, and the count is the number the page states",
+  async () => {
+    const cases: Array<[string, string, FakeRow, unknown, number | null]> = [
+      // id, name, record, expected list, expected count
+      [
+        "clinic/everywoman-test",
+        "Everywoman Complete",
+        {
+          whats_included: included(true, "Bone Health", "Iron Status"),
+          service_points: points(
+            "Up to 150 data points linked to key health areas measured",
+            "Two rounds of testing 6 months apart",
+          ),
+        },
+        null,
+        150,
+      ],
+      [
+        "clinic/menopause-test",
+        "Menopause Test",
+        {
+          whats_included: included(true, "Bone Health", "Iron Status"),
+          service_points: points("Over 30 biomarkers measured"),
+        },
+        null,
+        30,
+      ],
+      // The page names one gene fewer than it counts. Both are kept.
+      [
+        "clinic/bowel",
+        "Bowel Cancer Risk Test",
+        {
+          whats_included: included(false, "APC", "Ferritin"),
+          service_points: points("3 genes analysed from a simple blood sample"),
+        },
+        ["APC", "Ferritin"],
+        3,
+      ],
+      // The number leaves out the two named before it.
+      [
+        "clinic/male",
+        "Male Hormone",
+        {
+          whats_included: included(false, "Ferritin", "Iron"),
+          service_points: points(
+            "Total and free testosterone, plus 6 supporting hormones",
+          ),
+        },
+        ["Ferritin", "Iron"],
+        2,
+      ],
+      // The only entry is the name the test is sold under.
+      [
+        "clinic/amh-test",
+        "AMH Test",
+        { whats_included: included(true, "AMH") },
+        ["AMH"],
+        1,
+      ],
+      // Nothing is itemised: what we hold may be right, so it stays.
+      ["home/bone", "Bone", { whats_included: [] }, ["Iron"], 1],
+    ];
+    const rows: FakeRow[] = cases.map(([id, name]) =>
+      storedTest(id, name, {
+        biomarkers_list: id.includes("amh") ? null : ["Iron"],
+        biomarker_count: id.includes("amh") ? null : 1,
+      }),
+    );
+    const pages = Object.fromEntries(
+      cases.map(([id, name, record]) => [id, page(name, record)]),
+    );
+    const ids = cases.map(([id]) => id);
+    const result = await run(rows, ids, pages);
+    for (const [id, , , list, count] of cases)
+      assertEquals(
+        [
+          id,
+          result.row(id)["biomarkers_list"],
+          result.row(id)["biomarker_count"],
+        ],
+        [id, list, count],
+      );
+    assertEquals(
+      result.row("clinic/everywoman-test")["biomarkers_not_stated"],
+      true,
+    );
+    // The next run finds every test as it is stored.
+    const again = await run(rows, ids, pages);
+    assertEquals(
+      [again.log["tests_updated"], again.log["tests_unchanged"]],
+      [0, 6],
+    );
   },
 );

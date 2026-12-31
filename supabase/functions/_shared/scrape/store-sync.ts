@@ -34,7 +34,6 @@ import { shopifyProductHandle } from "./product-url.ts";
 import {
   BiomarkerComparison,
   type ComparedTest,
-  type CompareOutcome,
   ReviewItems,
   storedMarkers,
 } from "./review-items.ts";
@@ -415,11 +414,11 @@ export async function runStoreSync(run: StoreRun): Promise<{
     row: StoredTest,
     test: StoreTest,
     price: number,
-  ): { columns: Record<string, unknown>; compared: CompareOutcome } => {
+  ): Record<string, unknown> => {
     const listed = storedMarkers(row.biomarkers_list);
     const columns: Record<string, unknown> = {
       ...refreshedColumns(factsOf(test, price, siteWidePictures), row, stamp),
-      ...test.extra?.(listed.length),
+      ...test.extra?.(),
     };
     // A stored logo or site-wide picture is removed. The card has a fallback.
     if (row.image_url && !productPicture(row.image_url, siteWidePictures))
@@ -432,21 +431,23 @@ export async function runStoreSync(run: StoreRun): Promise<{
       test_name: row.test_name,
       url: test.url,
       biomarkers_list: row.biomarkers_list,
+      biomarker_count: row.biomarker_count,
     };
     const compared = check.compare(asked, test.markers);
-    if (compared.outcome === "fill") {
-      columns["biomarkers_list"] = compared.list;
-      columns["biomarkers_not_stated"] = false;
-      columns["measurement_type"] = test.measures;
-      // The advertised count is never changed, only filled.
-      if (row.biomarker_count === null)
-        columns["biomarker_count"] = test.markers.count ?? compared.list.length;
-      filled++;
-    } else if (listed.length === 0 && store.pageInFeed) {
+    if (listed.length === 0 && store.pageInFeed) {
       columns["biomarkers_not_stated"] = true;
-      markedNotStated++;
+      if (compared.outcome !== "fill") markedNotStated++;
     }
-    return { columns, compared };
+    Object.assign(columns, compared.columns);
+    if (compared.outcome === "fill") filled++;
+    // What the number counts: allergens, conditions or biomarkers.
+    if (
+      compared.outcome === "fill" ||
+      compared.outcome === "replace" ||
+      (listed.length === 0 && test.measures !== "biomarkers")
+    )
+      columns["measurement_type"] = test.measures;
+    return columns;
   };
 
   // 1. Tests we list. A row that is not in the feed is left as it is: its
@@ -496,7 +497,7 @@ export async function runStoreSync(run: StoreRun): Promise<{
       continue;
     }
     outcome.read();
-    const { columns } = columnsFor(row, test, test.price);
+    const columns = columnsFor(row, test, test.price);
     const before = Number(row.price);
     if (before > 0 && Math.abs(test.price - before) / before > LARGE_PRICE_MOVE)
       review.add({
@@ -686,7 +687,7 @@ export async function runStoreSync(run: StoreRun): Promise<{
       continue;
     }
     if (row) {
-      const { columns } = columnsFor(row, test, test.price);
+      const columns = columnsFor(row, test, test.price);
       const result = dry
         ? null
         : await bringBackListing(
@@ -719,7 +720,7 @@ export async function runStoreSync(run: StoreRun): Promise<{
       ? null
       : await addListing(writer, {
           ...newListing(providerId, facts, stamp),
-          ...test.extra?.(test.markers.list?.length ?? 0),
+          ...test.extra?.(),
           ...store.newListingDefaults,
         });
     if (result && !result.added) {
