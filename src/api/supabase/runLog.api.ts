@@ -19,7 +19,8 @@ export interface PriceSyncRun {
   errors: unknown;
 }
 
-// scrape_runs also holds the weekly ratings refresh, which reads no prices.
+// scrape_runs also holds old runs: the first price functions, which no job
+// calls, and one ratings refresh (09/11/2026). None is a live price sync.
 const PRICE_SYNCS = "mhc-%";
 
 export async function fetchPriceSyncRuns(limit = 20): Promise<PriceSyncRun[]> {
