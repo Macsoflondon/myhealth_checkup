@@ -2,8 +2,7 @@
  * What an HTTP answer means, for a sentence an admin reads: "The page " and
  * these words. No status code: it says nothing to the reader.
  *
- * private.answer_in_words() (migration 20261231224531) says the same in the
- * database. src/lib/ci/__tests__/answer-words.test.ts holds the two together.
+ * private.answer_in_words() says the same in the database. src/lib/ci/__tests__/answer-words.test.ts holds the two together.
  */
 export function answerInWords(status: number): string {
   if ([401, 403].includes(status)) return "refused the request";

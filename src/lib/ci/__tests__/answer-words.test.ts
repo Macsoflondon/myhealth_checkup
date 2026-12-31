@@ -1,21 +1,23 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { answerInWords } from "../../../../supabase/functions/_shared/answer-words";
 
 // The functions and the database tell an admin what an answer meant in the
 // same words. Each keeps its own copy, because neither can call the other.
-const sql = readFileSync(
-  resolve(
-    import.meta.dirname,
-    "../../../../supabase/migrations/20261231224531_price_sync_queue_and_status.sql",
-  ),
-  "utf8",
-);
+// The newest migration that defines it counts, found by what it holds: a file's
+// version changes when the files are renumbered.
+const folder = resolve(import.meta.dirname, "../../../../supabase/migrations");
+const DEFINITION =
+  /create or replace function private\.answer_in_words\b[\s\S]*?\bas (\$\w*\$)([\s\S]*?)\1/gi;
 const body =
-  /function private\.answer_in_words[\s\S]*?\$\$([\s\S]*?)\$\$/.exec(
-    sql,
-  )?.[1] ?? "";
+  readdirSync(folder)
+    .filter((name) => name.endsWith(".sql"))
+    .sort()
+    .flatMap((name) => [
+      ...readFileSync(resolve(folder, name), "utf8").matchAll(DEFINITION),
+    ])
+    .at(-1)?.[2] ?? "";
 
 /** The database's answer, read from the lines of its case expression. */
 function inDatabase(status: number): string | undefined {

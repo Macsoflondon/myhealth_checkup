@@ -48,7 +48,7 @@ interface Project {
    * The next request to reach this step waits there. `reached` settles when it
    * does, `release` lets it go on.
    */
-  hold: (step: "email" | "password") => {
+  hold: (step: "email" | "claim" | "password") => {
     reached: Promise<void>;
     release: () => void;
   };
@@ -92,6 +92,13 @@ async function project(run: (p: Project) => Promise<void>) {
             });
             return new Response(null, { status: 201 });
           }
+          // A request that read the token and is about to spend it.
+          if (
+            method === "PATCH" &&
+            url.searchParams.has("id") &&
+            sent?.["used_at"]
+          )
+            await stop("claim");
           const found = tokens.filter((row) => passes(row, url.searchParams));
           if (method === "PATCH")
             for (const row of found) Object.assign(row, sent);
@@ -245,6 +252,26 @@ Deno.test(
       change.release();
       assertEquals((await first).status, 200);
       assertEquals(passwords, [GOOD]);
+    });
+  },
+);
+
+Deno.test(
+  "admin-recovery: two uses that both read the token as unused still change the password once",
+  async () => {
+    await project(async ({ issue, redeem, emailed, passwords, hold }) => {
+      await issue();
+      const one = hold("claim");
+      const first = redeem(emailed[0]!, GOOD);
+      await one.reached;
+      const two = hold("claim");
+      const second = redeem(emailed[0]!, "another-password-long");
+      await two.reached;
+      two.release();
+      assertEquals((await second).status, 200);
+      one.release();
+      assertEquals((await first).status, 401);
+      assertEquals(passwords, ["another-password-long"]);
     });
   },
 );
