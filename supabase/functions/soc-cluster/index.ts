@@ -159,7 +159,7 @@ async function collectSignals(
       title: `Edge function failure · ${r.function_name}`,
       summary:
         r.error_message ??
-        (r.http_status ? `HTTP ${r.http_status}` : "The function threw."),
+        "The function stopped with an error and gave no reason.",
       occurredAt: r.created_at,
       // A refused call may come from outside, whatever it calls itself.
       jobFailure:

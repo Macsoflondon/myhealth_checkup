@@ -268,7 +268,7 @@ const failure = (extra: Record<string, unknown>) => ({
   id: "new",
   function_name: "encrypt-sensitive-data",
   status: "error",
-  error_message: "HTTP 500",
+  error_message: "It had a fault and gave no reason.",
   http_status: 500,
   triggered_by: "public",
   created_at: ago(0.1),

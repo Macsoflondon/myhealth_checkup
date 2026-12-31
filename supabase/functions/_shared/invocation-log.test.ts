@@ -95,7 +95,7 @@ Deno.test("rows carry no body, URL or address, and bounded error text", () => {
       durationMs: 1,
       httpStatus: 401,
     }).error_message,
-    "HTTP 401",
+    "It refused the request and gave no reason.",
   );
   const thrown = buildInvocationRow({
     functionName: "f",
@@ -242,7 +242,7 @@ Deno.test(
       );
       assertEquals(
         failed.message,
-        "HTTP 500: 2 of 764 tests are not mapped. Ask [email]",
+        "2 of 764 tests are not mapped. Ask [email]",
       );
       assertEquals(
         JSON.parse(failed.text),
@@ -253,12 +253,12 @@ Deno.test(
       // No sentence to keep: not JSON, no error field, or not text.
       assertEquals(
         (await run(cron, () => new Response("boom", { status: 502 }))).message,
-        "HTTP 502",
+        "It had a fault and gave no reason.",
       );
       assertEquals(
         (await run(cron, () => Response.json({ ok: false }, { status: 502 })))
           .message,
-        "HTTP 502",
+        "It had a fault and gave no reason.",
       );
       assertEquals(
         (
@@ -266,12 +266,12 @@ Deno.test(
             Response.json({ error: { code: 1 } }, { status: 502 }),
           )
         ).message,
-        "HTTP 502",
+        "It had a fault and gave no reason.",
       );
       // A visitor's or an admin's answer is never read.
       assertEquals(
         (await run({}, () => Response.json(answer, { status: 500 }))).message,
-        "HTTP 500",
+        "It had a fault and gave no reason.",
       );
     } finally {
       globalThis.fetch = original;

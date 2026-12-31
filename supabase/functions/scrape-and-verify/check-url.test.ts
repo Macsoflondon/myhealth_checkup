@@ -181,7 +181,7 @@ Deno.test(
       assertEquals(lookups.length, 2);
       assertEquals(
         inserted.map((alert) => alert["message"]),
-        ["URL check failed (HTTP 404) for gone"],
+        ["URL check failed (the page was not found) for gone"],
       );
       const details = logs[0]?.["details"] as {
         ok: number;

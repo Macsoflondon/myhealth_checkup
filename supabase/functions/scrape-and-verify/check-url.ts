@@ -4,6 +4,7 @@
 // or a redirect away from the product page. Everything else that is not a success (5xx,
 // bot blocks, timeouts, network errors, repeated 429) is inconclusive: no
 // alert is raised and url_verified is left as it was.
+import { answerInWords } from "../_shared/answer-words.ts";
 import { productRedirectIssue } from "../_shared/scrape/product-url.ts";
 
 export const TIMEOUT_MS = 8000;
@@ -54,17 +55,22 @@ export function classifyResponse(
     return {
       ok: false,
       httpStatus: 429,
-      issue: "HTTP 429",
+      issue: `the page ${answerInWords(status)}`,
       hit429,
       rateLimited: true,
     };
   if (status === 404 || status === 410)
-    return { ok: false, httpStatus: status, issue: `HTTP ${status}`, hit429 };
+    return {
+      ok: false,
+      httpStatus: status,
+      issue: `the page ${answerInWords(status)}`,
+      hit429,
+    };
   if (status < 200 || status > 299)
     return {
       ok: false,
       httpStatus: status,
-      issue: `HTTP ${status}`,
+      issue: `the page ${answerInWords(status)}`,
       hit429,
       inconclusive: true,
     };

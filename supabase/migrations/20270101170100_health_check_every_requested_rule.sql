@@ -103,8 +103,8 @@ begin
       -- The empty request is refused with 400 by a working function; 500 means
       -- a missing setting. Whether real requests are answered is ai:<feature>.
       v_ok := v_resp.status_code in (200, 400, 401, 429);
-      v_detail := case when not v_ok then format('ai-human-context answered %s: %s', v_resp.status_code,
-        left(regexp_replace(coalesce(v_resp.content, ''), '\s+', ' ', 'g'), 200)) end;
+      v_detail := case when not v_ok then 'The AI test finder ' || private.answer_in_words(v_resp.status_code)
+        || coalesce(': ' || left(substring(v_resp.content from '"error"\s*:\s*"([^"\\]+)"'), 200), '.') end;
     else
       -- pg_net keeps a body only up to the first NUL, so a page is judged by its
       -- status and headers. x-mhc-degraded: the page loaded without its tests.
@@ -123,16 +123,16 @@ begin
       end if;
       v_detail := case
         when v_ok then null
-        when v_lovable then format('The %s answered %s: Lovable reports no published build. Republish the project in Lovable.',
-          case when v_probe.probe_id = 'sitemap' then 'sitemap' when v_probe.probe_id like 'page:%' then 'page' else 'host' end, v_resp.status_code)
+        when v_lovable then format('The %s did not load: Lovable reports no published build. Republish the project in Lovable.',
+          case when v_probe.probe_id = 'sitemap' then 'sitemap' when v_probe.probe_id like 'page:%' then 'page' else 'host' end)
         when v_probe.probe_id = 'sitemap' then case
-          when v_resp.status_code <> 200 then format('The sitemap answered %s.', v_resp.status_code)
+          when v_resp.status_code <> 200 then format('The sitemap %s.', private.answer_in_words(v_resp.status_code))
           when v_tests ~ '^\d{1,8}$' then format('The sitemap was built from %s tests, and %s are listed. Search engines may drop the pages it leaves out.', v_tests, v_listed)
           else 'The sitemap no longer says how many tests it was built from (x-mhc-sitemap-tests).' end
         when v_resp.status_code = 200
           then 'The page loaded, but its test catalogue failed to load (x-mhc-degraded), so it showed no tests.'
-        else format('The %s answered %s.',
-          case when v_probe.probe_id like 'page:%' then 'page' else 'host' end, v_resp.status_code)
+        else format('The %s %s.',
+          case when v_probe.probe_id like 'page:%' then 'page' else 'host' end, private.answer_in_words(v_resp.status_code))
       end;
     end if;
 
@@ -592,7 +592,7 @@ begin
             select 1 from public.system_health_probes p where p.probe_id = s.check_id));
 
   -- 11. One cause, one email. These rows show as down and are not emailed:
-  --  - a job whose sync answered "frozen" (423): price_sync_freeze says it. Also
+  --  - a job whose sync was stopped by a freeze: price_sync_freeze says it. Also
   --    after the release, until the job has run again.
   --  - prices and listed tests that aged during a freeze, and for seven hours
   --    after it, in which every sync runs once.
@@ -602,11 +602,11 @@ begin
   select coalesce(array_agg(s.check_id), '{}') into v_held
   from public.system_health_state s
   where s.status = 'down' and (
-    (s.check_id like 'cron:%' and s.detail like '%answered: HTTP 423%')
+    (s.check_id like 'cron:%' and s.detail like '%was stopped by the freeze on price syncs%')
     or ((s.check_id like 'price_sync:%' or s.check_id like 'listing_age:%')
         and exists (select 1 from public.engine_freezes f
                     where f.path = '*' and (f.active or f.unfrozen_at > v_now - interval '7 hours')))
-    or (s.check_id = 'cron:os-plugins-sync' and s.detail like '%answered: HTTP 502%'
+    or (s.check_id = 'cron:os-plugins-sync' and s.detail like '%did not do its work: The hourly sync is not complete.%'
         and (exists (select 1 from public.system_health_state d
                      where d.check_id like 'plugin:%' and d.status = 'down')
              or exists (select 1 from public.os_plugin_sync_log g

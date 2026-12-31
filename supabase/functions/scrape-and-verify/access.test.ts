@@ -174,7 +174,7 @@ Deno.test(
     );
     assertEquals(
       result.alerts.map((alert) => alert["message"]),
-      ["URL check failed (HTTP 404) for Test 1"],
+      ["URL check failed (the page was not found) for Test 1"],
     );
     const last = result.logs.at(-1);
     assertEquals(

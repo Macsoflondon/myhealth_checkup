@@ -49,6 +49,7 @@ prepare() {
     run "${MIGRATIONS}/20261229150100_scheduled_job_outcomes.sql"
     run "${MIGRATIONS}/20261229150200_system_health_check_reads_outcomes.sql"
   done
+  run_function "${MIGRATIONS}/20261231180000_price_sync_queue_and_status.sql" "private.answer_in_words"
   run "${MIGRATIONS}/20270101140200_price_syncs_read_the_freeze.sql"
   for _ in 1 2; do
     run "${MIGRATIONS}/20270101170000_health_check_reads_refusals_and_partial_fetches.sql"

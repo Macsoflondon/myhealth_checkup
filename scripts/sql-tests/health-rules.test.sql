@@ -90,7 +90,7 @@ create function pg_temp.hourly(p_http int, p_reason text) returns void language 
   insert into public.edge_function_logs (function_name, status, http_status, duration_ms, error_message, triggered_by, created_at)
   select 'os-plugins', case when p_http < 400 then 'success' else 'error' end, p_http, 1000, p_reason, 'cron', now() - a + interval '2 seconds' from unnest(array[interval '70 minutes', interval '10 minutes']) a $$;
 insert into public.os_plugin_sync_log (plugin_id, status, started_at, message) values ('search_console', 'error', now() - interval '70 minutes', '403'), ('search_console', 'error', now() - interval '10 minutes', '403');
-select pg_temp.hourly(502, 'HTTP 502: The hourly sync is not complete. Search Console: 403.');
+select pg_temp.hourly(502, 'The hourly sync is not complete. Search Console: 403.');
 select public.check_that(pg_temp.tick() = 1 and pg_temp.last_mail() = '[MHC] Down: AI OS plugin search_console', 'one email, from the plugin');
 select public.check_that(pg_temp.st('cron:os-plugins-sync') = 'down 2', 'the job still shows as down');
 insert into public.os_plugin_sync_log values ('search_console', 'ok', clock_timestamp(), null, 'manual');
@@ -170,7 +170,7 @@ select public.check_that(pg_temp.map_tick(200, '89') = 0 and pg_temp.st('sitemap
 select public.check_that(pg_temp.map_tick(200, '89') = 1 and pg_temp.why('sitemap') = 'The sitemap was built from 89 tests, and 100 are listed. Search engines may drop the pages it leaves out.', 'twice in a row is down');
 select pg_temp.day();
 select public.check_that(pg_temp.map_tick(200, null) = 1 and pg_temp.why('sitemap') = 'The sitemap no longer says how many tests it was built from (x-mhc-sitemap-tests).', 'a missing header is a fault now, with a reminder');
-select public.check_that(pg_temp.map_tick(503, null) = 0 and pg_temp.why('sitemap') = 'The sitemap answered 503.', 'and so is an error answer');
+select public.check_that(pg_temp.map_tick(503, null) = 0 and pg_temp.why('sitemap') = 'The sitemap had a fault.', 'and so is an error answer');
 select public.check_that(pg_temp.map_tick(200, 'many') = 0 and pg_temp.st('sitemap') like 'down%', 'and a header that is no number');
 select public.check_that(pg_temp.map_tick(200, '101') = 1 and pg_temp.last_mail() = '[MHC] Working again: Sitemap', 'a full sitemap ends it');
 
@@ -208,7 +208,7 @@ insert into public.engine_freezes (path, reason, created_at) values ('*', 'incid
 create function pg_temp.frozen_run() returns void language sql as $$
   insert into cron.job_run_details (jobid, status, start_time) select jobid, 'succeeded', now() - interval '20 minutes' from cron.job;
   insert into public.edge_function_logs (function_name, status, http_status, duration_ms, error_message, triggered_by, created_at)
-  values ('mhc-shopify-sync', 'error', 423, 100, 'HTTP 423: An admin has frozen the price syncs in Crux Control, Clinical safety. Nothing was read or written.', 'cron', now() - interval '20 minutes' + interval '1 second') $$;
+  values ('mhc-shopify-sync', 'error', 423, 100, 'An admin has frozen the price syncs in Crux Control, Clinical safety. Nothing was read or written.', 'cron', now() - interval '20 minutes' + interval '1 second') $$;
 select pg_temp.frozen_run();
 update public.scrape_runs set started_at = now() - interval '14 hours' where true;
 update public.provider_tests set last_validated_at = now() - interval '6 days' where true;

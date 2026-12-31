@@ -5,13 +5,15 @@
 //
 // A row holds the function name, outcome, HTTP status, duration and who
 // triggered it. It never holds a request body, a URL, a header value or an
-// address. error_message is "HTTP <status>" for an error status, or the thrown
-// error's message, with email addresses removed, at most 500 characters. When
-// a scheduled or server call fails, the "error" sentence of its JSON answer is
-// added ("HTTP 502: <sentence>"), so the health check can say what went wrong.
-// Nothing is kept from an answer to a visitor or an admin.
+// address. error_message is a sentence for an admin, so it names no status
+// code (http_status holds it). When a scheduled or server call fails it is the
+// "error" sentence of the function's JSON answer, so the health check can say
+// what went wrong. Otherwise it says what the status means. For a thrown error
+// it is the error's message. Email addresses are removed and it holds at most
+// 500 characters. Nothing is kept from an answer to a visitor or an admin.
 //
-// Imports one pure helper, so Deno tests and Vitest can both load it.
+// Imports pure helpers only, so Deno tests and Vitest can both load it.
+import { answerInWords } from "./answer-words.ts";
 import { safeErrorMessage } from "./safe-error.ts";
 
 export { safeErrorMessage };
@@ -143,8 +145,8 @@ export function buildInvocationRow(input: {
       : status === "error"
         ? safeErrorMessage(
             input.reason
-              ? `HTTP ${httpStatus}: ${input.reason}`
-              : `HTTP ${httpStatus}`,
+              ? input.reason
+              : `It ${answerInWords(httpStatus ?? 500)} and gave no reason.`,
           )
         : null,
     triggered_by: input.caller,
