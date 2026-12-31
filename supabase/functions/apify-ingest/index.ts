@@ -131,9 +131,11 @@ Deno.serve(async (req) => {
       },
     );
     if (!res.ok) {
-      const errorBody = await limitedText(res);
-      const message = `Apify dataset read failed [${res.status}]: ${errorBody.slice(0, 400)}`;
-      console.error(`[apify-ingest] ${message}`);
+      console.error(
+        `[apify-ingest] HTTP ${res.status}:`,
+        (await limitedText(res)).slice(0, 400),
+      );
+      const message = "Apify did not hand over the results of the run.";
       await supabase.from("scraper_alerts").insert({
         provider_id: providerId,
         alert_type: "scrape_failed",

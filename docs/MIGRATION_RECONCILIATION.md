@@ -367,6 +367,21 @@ Before this commit the repository and production held the same 536 versions (md5
   same 539 versions (md5 `63f71f0ba85a86391ad707379ea86764`). Both function bodies, the trigger,
   the policies and the table privileges on live match the migration (read-only check).
 
+## Update, 31 December 2026: approved public ratings and categories read rules
+
+- **New migration `20261231171300` limit_public_ratings_and_categories_reads.** Promotes
+  `docs/access-rules-review-2026-12-31.sql`, explicitly approved by the owner, with its
+  executable SQL and rollback unchanged. Public reads on `provider_ratings` return only scores
+  with at least one review checked within the last 60 days; public reads on `categories` return
+  only active rows while admins with two-step sign-in retain read access to all categories.
+- **Handoff only:** the agent has not applied this migration to live. The Supabase GitHub
+  integration applies it after the commit reaches GitHub; live verification follows separately.
+- **Live check, 31 December 2026:** the integration applied it. The three policies on live match the
+  migration, and signed-out reads return no hidden rating and no inactive category (read-only check).
+  No existing migration, existing row or biomarker key is changed.
+- **Test input:** `scripts/sql-tests/public-reads.test.sql` now loads the final migration,
+  through `scripts/sql-tests/run-public-reads.sh`, on a throwaway database.
+
 ## The numbers
 
 Measured 14 September 2026 against `supabase_migrations.schema_migrations`

@@ -33,18 +33,9 @@ export type ClinicalReviewType =
   | "not_included"
   | "not_available";
 
-export const COLLECTION_METHOD_LABELS: Record<CollectionMethod, string> = {
-  home_kit: "Home kit included",
-  clinic: "Clinic appointment included",
-  home_visit: "Home visit available",
-  mobile_phleb: "Mobile phlebotomy available",
-  third_party_phleb: "Third-party phlebotomy accepted",
-  self_arranged: "Self-arranged blood draw",
-  multiple: "Multiple options available",
-};
-
+/** A price of 0 is a missing one: no listed test is free. */
 export const formatPrice = (n: number | null | undefined): string =>
-  n == null || Number.isNaN(n) ? "—" : `£${n.toFixed(2)}`;
+  n == null || !(n > 0) ? "—" : `£${n.toFixed(2)}`;
 
 /** Money for fee labels: whole pounds stay whole (£35), others keep pence (£3.99). */
 export const formatFeeAmount = (n: number): string =>

@@ -295,7 +295,7 @@ import { z as z2 } from "npm:zod@^4.6.6";
 var countLabel = (count, singular, plural2 = `${singular}s`) => `${count.toLocaleString("en-GB")} ${count === 1 ? singular : plural2}`;
 
 // src/lib/count-wording.ts
-function measurementNoun(measurementType, category) {
+function measurementNoun(measurementType) {
   const type = (measurementType || "").toLowerCase();
   if (type === "cancers")
     return {
@@ -309,8 +309,16 @@ function measurementNoun(measurementType, category) {
       plural: "conditions",
       caption: "Screened for"
     };
-  if (type === "allergens" || /allerg/i.test(category || ""))
+  if (type === "allergens")
     return { singular: "allergen", plural: "allergens", caption: "Allergens" };
+  if (type === "foods")
+    return { singular: "food", plural: "foods", caption: "Tested" };
+  if (type === "foods_and_drinks")
+    return {
+      singular: "food or drink",
+      plural: "foods and drinks",
+      caption: "Tested"
+    };
   return { singular: "biomarker", plural: "biomarkers", caption: "Measured" };
 }
 var QUALIFIERS = {
@@ -319,15 +327,21 @@ var QUALIFIERS = {
   "at least": "At least"
 };
 function countWording(row) {
-  const foods = Number(row.food_count ?? 0);
-  if (foods > 0)
-    return row.measurement_type === "foods_and_drinks" ? countLabel(foods, "food or drink", "foods and drinks") : countLabel(foods, "food");
-  const count = Number(row.biomarker_count ?? 0);
-  const before = QUALIFIERS[String(row.biomarker_count_qualifier ?? "")];
-  if (!before || !(count > 0)) return null;
   const type = typeof row.measurement_type === "string" ? row.measurement_type : null;
-  const noun = measurementNoun(type);
-  return `${before} ${countLabel(count, noun.singular, noun.plural)}`;
+  const foods = Number(row.food_count ?? 0);
+  if (foods > 0) {
+    const eaten = measurementNoun(
+      type === "foods_and_drinks" ? "foods_and_drinks" : "foods"
+    );
+    return countLabel(foods, eaten.singular, eaten.plural);
+  }
+  const count = Number(row.biomarker_count ?? 0);
+  if (!(count > 0)) return null;
+  const noun = measurementNoun(type?.startsWith("foods") ? null : type);
+  const words = countLabel(count, noun.singular, noun.plural);
+  const before = QUALIFIERS[String(row.biomarker_count_qualifier ?? "")];
+  if (before) return `${before} ${words}`;
+  return noun.plural === "biomarkers" ? null : words;
 }
 
 // src/lib/mcp/tools/get-test.ts

@@ -1,4 +1,4 @@
--- Stand-ins plus scenario checks for docs/access-rules-review-2026-12-31.sql.
+-- Stand-ins plus scenario checks for migration 20261231171300.
 -- Run through run-public-reads.sh only. Never load into a real project.
 \set ON_ERROR_STOP 1
 do $$ begin create role anon nologin; exception when duplicate_object then null; end $$;
@@ -52,7 +52,7 @@ end $$;
 select check_reads('before the change, a visitor reads hidden rows', 'anon', '',
   :'all_ratings', 'active,inactive,unset');
 
-\ir ../../docs/access-rules-review-2026-12-31.sql
+\ir ../../supabase/migrations/20261231171300_limit_public_ratings_and_categories_reads.sql
 
 select check_reads('a visitor reads only what the site shows', 'anon', '', 'fresh', 'active');
 select check_reads('a signed-in member reads only what the site shows', 'authenticated',

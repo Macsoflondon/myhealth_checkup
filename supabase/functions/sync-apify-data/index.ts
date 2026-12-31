@@ -5,6 +5,7 @@ import {
   applyProviderRows,
   type ProviderDatasetRow,
 } from "../_shared/scrape/applyProviderRows.ts";
+import { GENERIC_ERROR_MESSAGE } from "../_shared/errors.ts";
 import { legacyGate } from "../_shared/legacy-gate.ts";
 import { limitedText } from "../_shared/limited-body.ts";
 
@@ -162,10 +163,13 @@ Deno.serve(async (req) => {
       },
     );
     if (!response.ok) {
-      const body = await limitedText(response);
+      console.error(
+        `[sync-apify-data] HTTP ${response.status}:`,
+        (await limitedText(response)).slice(0, 500),
+      );
       return new Response(
         JSON.stringify({
-          error: `Apify dataset read failed [${response.status}]: ${body.slice(0, 500)}`,
+          error: "Apify did not hand over the results of the run.",
         }),
         {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -244,7 +248,9 @@ Deno.serve(async (req) => {
       },
     );
   } catch (error) {
-    return new Response(JSON.stringify({ error: (error as Error).message }), {
+    // The caller still reads a 400, as before. The detail is in the log.
+    console.error("[sync-apify-data]", (error as Error).message);
+    return new Response(JSON.stringify({ error: GENERIC_ERROR_MESSAGE }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
       status: 400,
     });

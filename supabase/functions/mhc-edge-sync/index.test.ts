@@ -409,7 +409,7 @@ Deno.test(
           REDS,
           "delisted_auto",
           "mhc-edge-sync",
-          { is_active: false, reason: "the provider's page answers HTTP 404" },
+          { is_active: false, reason: "the page does not exist" },
         ],
       ],
     );
@@ -472,7 +472,7 @@ Deno.test(
     );
     assertEquals(
       await answerOf(() => new Response("", { status: 403 })),
-      `EDGE source HTTP 403: ${ORIGIN}/blood-tests/`,
+      `the provider refused to show us the page: ${ORIGIN}/blood-tests/`,
     );
     assertEquals(
       await answerOf((request) =>
@@ -480,11 +480,11 @@ Deno.test(
           ? new Response(`<a href="${RUNNER}">Test</a>`)
           : new Response("<h1>No price</h1>"),
       ),
-      `Missing product name or exact price: ${ORIGIN}${RUNNER}`,
+      `The page has no test name or no price: ${ORIGIN}${RUNNER}`,
     );
     assertEquals(
       await answerOf(() => new Response(""), [], ["provider_tests"]),
-      "Cannot read EDGE catalogue",
+      "The stored EDGE tests could not be read",
     );
     assertEquals(
       await answerOf(
@@ -492,7 +492,7 @@ Deno.test(
         [stored(RUNNER, { is_active: false })],
         ["product_change_log"],
       ),
-      "Cannot read who switched the hidden EDGE tests off",
+      "The record of who switched the hidden EDGE tests off could not be read",
     );
   },
 );

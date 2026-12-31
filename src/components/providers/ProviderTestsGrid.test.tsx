@@ -53,4 +53,17 @@ describe("the tests on a provider's page", () => {
     const { container } = show();
     await waitFor(() => expect(container).toBeEmptyDOMElement());
   });
+
+  it("counts tests and add-ons apart, and does not call them all available", async () => {
+    read.mockResolvedValue([
+      { id: "a", test_name: "Ferritin Blood Test", price: 39 },
+      { id: "b", test_name: "Iron", price: 9, is_addon: true },
+      { id: "c", test_name: "Zinc", price: 9, is_addon: true },
+    ]);
+    show();
+    expect(
+      await screen.findByText("1 test and 2 add-ons listed"),
+    ).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/tests available/);
+  });
 });

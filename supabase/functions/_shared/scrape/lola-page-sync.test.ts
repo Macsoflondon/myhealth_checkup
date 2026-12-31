@@ -256,7 +256,7 @@ Deno.test("with writes off the run reports and changes nothing", async () => {
       matched: 3,
       updated: 2,
       unchanged: 1,
-      failed: [{ handle: "shaky", reason: "HTTP 503" }],
+      failed: [{ handle: "shaky", reason: "the provider's site had a fault" }],
       extra: ["new-one"],
       pending: ["gone"],
     },
@@ -269,7 +269,7 @@ Deno.test("with writes off the run reports and changes nothing", async () => {
   );
   // A sitemap product with no readable page is listed with its reason.
   assertEquals(report.new_products.skipped, [
-    { handle: "new-one", reason: "HTTP 404" },
+    { handle: "new-one", reason: "the page does not exist" },
   ]);
   for (let i = 1; i < pages.length; i++)
     assertEquals((pages[i]?.at ?? 0) - (pages[i - 1]?.at ?? 0) >= 1500, true);
@@ -328,12 +328,15 @@ Deno.test(
     assertEquals(first.deactivated, []);
     assertEquals(
       one.delisting.pending.map((e) => [e.id, e.reason]),
-      [["gone", "not in sitemap, lands on a listing page"]],
+      [["gone", "not in sitemap, its address opens a list of products"]],
     );
     const second = deps(true, PAGES, one.delisting.pending_ids);
     const two = await runLolaPageSync(second.value);
     assertEquals(second.deactivated, [
-      { id: "gone", reason: "not in sitemap, lands on a listing page" },
+      {
+        id: "gone",
+        reason: "not in sitemap, its address opens a list of products",
+      },
     ]);
     assertEquals(
       two.delisting.deactivated.map((e) => e.id),
@@ -361,11 +364,11 @@ Deno.test(
     }
     assertEquals(
       lolaGoneReason({ status: 404, finalUrl: "x" }, "x"),
-      "HTTP 404",
+      "the page does not exist",
     );
     assertEquals(
       lolaGoneReason({ status: 410, finalUrl: "x" }, "x"),
-      "HTTP 410",
+      "the page does not exist",
     );
     assertEquals(
       lolaGoneReason(
@@ -389,7 +392,7 @@ Deno.test(
       report.failed_pages.find((page) => page.handle === "alpha"),
       {
         handle: "alpha",
-        reason: "HTTP 404 but still in the sitemap",
+        reason: "the page does not exist, but the sitemap still lists it",
       },
     );
   },
@@ -409,14 +412,17 @@ Deno.test(
   "a failed or empty sitemap reports an error and reads no pages",
   async () => {
     const none = deps(false, {});
-    assertEquals((await runLolaPageSync(none.value)).error, "sitemap HTTP 404");
+    assertEquals(
+      (await runLolaPageSync(none.value)).error,
+      "the sitemap could not be read: the page does not exist",
+    );
     assertEquals(none.fetched.length, 1);
     const empty = deps(false, {
       "https://lolahealth.com/sitemap.xml": "<urlset></urlset>",
     });
     assertEquals(
       (await runLolaPageSync(empty.value)).error,
-      "sitemap lists no product pages",
+      "the sitemap lists no product pages",
     );
     assertEquals(empty.fetched.length, 1);
   },
@@ -1646,7 +1652,10 @@ Deno.test(
     );
     // Gone on two runs, like any address that is no longer its own page.
     assertEquals(d.deactivated, [
-      { id: "other", reason: "not in sitemap, opens another product" },
+      {
+        id: "other",
+        reason: "not in sitemap, its address opens another product",
+      },
     ]);
     // The new address is the listed test, so it is not added beside it.
     assertEquals(inserted, []);

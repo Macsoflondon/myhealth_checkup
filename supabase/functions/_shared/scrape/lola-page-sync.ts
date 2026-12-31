@@ -46,7 +46,7 @@ import {
   type ResultTimeColumns,
   resultTimeColumns,
 } from "./parseTurnaround.ts";
-import { ROBOTS_REFUSED, unreadReason } from "./run-outcome.ts";
+import { unreadReason } from "./run-outcome.ts";
 
 export const LOLA_ORIGIN = "https://lolahealth.com";
 export const LOLA_SITEMAP_URL = `${LOLA_ORIGIN}/sitemap.xml`;
@@ -978,17 +978,15 @@ export function lolaGoneReason(
   handle: string,
   isSame: (landed: string) => boolean = () => false,
 ): string | null {
-  if (page.status === 404 || page.status === 410) return `HTTP ${page.status}`;
+  if (page.status === 404 || page.status === 410)
+    return unreadReason(page.status);
   if (page.status !== 200) return null;
   const landed = lolaHandle(page.finalUrl);
-  if (landed === null) return "lands on a listing page";
-  return landed === handle || isSame(landed) ? null : "opens another product";
+  if (landed === null) return "its address opens a list of products";
+  return landed === handle || isSame(landed)
+    ? null
+    : "its address opens another product";
 }
-
-const httpReason = (status: number): string =>
-  status === ROBOTS_REFUSED
-    ? unreadReason(status)
-    : `HTTP ${status || "fetch failed"}`;
 
 export async function runLolaPageSync(
   deps: LolaPageSyncDeps,
@@ -1033,7 +1031,7 @@ export async function runLolaPageSync(
   };
   const sitemap = await deps.fetchText(LOLA_SITEMAP_URL);
   if (sitemap.status !== 200) {
-    report.error = `sitemap ${httpReason(sitemap.status)}`;
+    report.error = `the sitemap could not be read: ${unreadReason(sitemap.status)}`;
     return report;
   }
   const listed = new Set(
@@ -1041,7 +1039,7 @@ export async function runLolaPageSync(
   );
   report.products_in_sitemap = listed.size;
   if (listed.size === 0) {
-    report.error = "sitemap lists no product pages";
+    report.error = "the sitemap lists no product pages";
     return report;
   }
   const targets = deps.rows
@@ -1120,7 +1118,7 @@ export async function runLolaPageSync(
     );
     if (gone) {
       if (listed.has(handle)) {
-        fail(handle, `${gone} but still in the sitemap`);
+        fail(handle, `${gone}, but the sitemap still lists it`);
         continue;
       }
       const entry: LolaDelistEntry = {
@@ -1143,7 +1141,7 @@ export async function runLolaPageSync(
     }
     if (page.status !== 200) {
       // 403, 429, 5xx and timeouts are inconclusive: the row is left alone.
-      fail(handle, httpReason(page.status));
+      fail(handle, unreadReason(page.status));
       continue;
     }
     // The same test at a new address: it is followed, and not added again.
@@ -1370,7 +1368,7 @@ export async function runLolaPageSync(
     const page = await deps.fetchText(`${LOLA_ORIGIN}/products/${handle}`);
     const gone = lolaGoneReason(page, handle);
     if (gone || page.status !== 200) {
-      skip(handle, gone ?? httpReason(page.status));
+      skip(handle, gone ?? unreadReason(page.status));
       continue;
     }
     const facts = parseLolaProductFacts(page.text, handle);

@@ -38,6 +38,7 @@ import {
   storedMarkers,
 } from "./review-items.ts";
 import { pageReader } from "./page-fetch.ts";
+import { Removals } from "./removals.ts";
 import { robotsGate } from "./robots.ts";
 import {
   HIDDEN_LATER,
@@ -76,6 +77,13 @@ const LARGE_PRICE_MOVE = 0.4;
 const GOOD_RUN_DAYS = 7;
 /** Product pages read for their result time in one run. */
 const MAX_TIME_PAGES = 10;
+/**
+ * Product pages read for a doctor's review in one run. Medichecks has 177 listed
+ * tests on one page of its feed, so four runs a day read each of them within two
+ * days. At one page each 1.5 seconds that is 36 seconds (Lola Health's 95 pages
+ * take 142).
+ */
+const MAX_REVIEW_PAGES = 24;
 /** No page is asked for a second time within a day. */
 const TIME_PAGE_GAP_MS = 86_400_000;
 /** The shared gap between two page requests (lola-page-sync.ts). */
@@ -256,11 +264,179 @@ interface PageTimes {
   };
 }
 
+/** The canonical address of a page, where it names one. */
+const canonicalOf = (html: string): string | null =>
+  /<link\b[^>]*\brel=["']canonical["'][^>]*\bhref=["']([^"']+)["']/i.exec(
+    html,
+  )?.[1] ?? null;
+
+/** scrape_runs.metadata.review_pages: how one run's page reading went. */
+interface ReviewPagesLog {
+  /** How the next run knows what it may read. */
+  asked: string[];
+  pages_read: number;
+  /** Pages that say a doctor reviews the results, or that none does. */
+  reviews_found: number;
+  included: number;
+  not_included: number;
+  /** Pages that were read and say neither. */
+  not_stated: number;
+  /** Not answered, another product's page, or in a shape we do not know. */
+  pages_unread: number;
+  problem?: string;
+}
+
+interface PageReviews {
+  /** What each page that was read says, by product. */
+  reviews: Map<string, boolean | null>;
+  log: ReviewPagesLog;
+}
+
+/** When each product's page was last asked for, from the run log. */
+async function lastAsked(
+  run: StoreRun,
+  key: "result_time_pages" | "review_pages",
+  now: number,
+): Promise<Map<string, number> | null> {
+  const { data, error } = await run.db
+    .from("scrape_runs")
+    .select("started_at, metadata")
+    .eq("provider_id", run.providerId)
+    .eq("scraper_function", run.functionName)
+    .gte("started_at", new Date(now - 4 * TIME_PAGE_GAP_MS).toISOString())
+    .order("started_at", { ascending: false })
+    .limit(100);
+  if (error) return null;
+  const askedAt = new Map<string, number>();
+  for (const row of (data ?? []) as Array<{
+    started_at: string;
+    metadata: Record<string, { asked?: unknown } | undefined> | null;
+  }>) {
+    const asked = row.metadata?.[key]?.asked;
+    for (const handle of Array.isArray(asked) ? asked : [])
+      if (typeof handle === "string")
+        askedAt.set(
+          handle,
+          Math.max(askedAt.get(handle) ?? 0, Date.parse(row.started_at)),
+        );
+  }
+  return askedAt;
+}
+
+/** The products due for a page read: none within a day, longest unread first. */
+function dueForReading<P extends { handle: string }>(
+  products: readonly P[],
+  askedAt: ReadonlyMap<string, number>,
+  now: number,
+  most: number,
+): P[] {
+  const last = ({ handle }: P) => askedAt.get(handle) ?? 0;
+  return products
+    .filter((product) => now - last(product) >= TIME_PAGE_GAP_MS)
+    .sort((a, b) => last(a) - last(b))
+    .slice(0, most);
+}
+
+/**
+ * Asks for each page in turn, spaced and robots.txt respected like every page
+ * sync, until the time is up. `seen` gets the page, or null when it did not
+ * answer or belongs to another product: that says nothing about this one.
+ */
+async function eachPage(
+  run: StoreRun,
+  due: ReadonlyArray<{ handle: string; url: string }>,
+  asked: string[],
+  seen: (handle: string, html: string | null) => void,
+): Promise<void> {
+  const fetchPage = pageReader(run.userAgent);
+  const from = Date.now();
+  let started = 0;
+  for (const { handle, url } of due) {
+    const wait = PAGE_GAP_MS - (Date.now() - started);
+    if (started > 0 && wait > 0)
+      await new Promise((resolve) =>
+        setTimeout(resolve, run.pageGapMs === undefined ? wait : run.pageGapMs),
+      );
+    if (Date.now() - from >= TIME_PAGES_BUDGET_MS) break;
+    started = Date.now();
+    asked.push(handle);
+    const page = await fetchPage(url);
+    const { domain } = run.store;
+    const own =
+      page.status === 200 &&
+      shopifyProductHandle(page.finalUrl, domain) === handle &&
+      [handle, null].includes(
+        shopifyProductHandle(canonicalOf(page.text), domain),
+      );
+    seen(handle, own ? page.text : null);
+  }
+}
+
+/**
+ * Reads what the product pages say about a doctor's review, for a shop whose
+ * feed leaves it out. The pages to ask for are logged before the first request,
+ * so a run that is cut off does not leave the next one asking for them again.
+ */
+async function readPageReviews(
+  run: StoreRun,
+  products: ReadonlyArray<{ handle: string; url: string }>,
+  runId: string | null,
+): Promise<PageReviews | null> {
+  const { pageReview } = run.store;
+  if (!pageReview || run.dry || products.length === 0) return null;
+  const reviews = new Map<string, boolean | null>();
+  const log: ReviewPagesLog = {
+    asked: [],
+    pages_read: 0,
+    reviews_found: 0,
+    included: 0,
+    not_included: 0,
+    not_stated: 0,
+    pages_unread: 0,
+  };
+  const now = Date.now();
+  const askedAt = await lastAsked(run, "review_pages", now);
+  if (!askedAt) {
+    log.problem =
+      "the run log could not be read, so no page was asked for a doctor's review";
+    return { reviews, log };
+  }
+  const due = dueForReading(products, askedAt, now, MAX_REVIEW_PAGES);
+  if (runId && due.length > 0) {
+    const { error } = await run.db
+      .from("scrape_runs")
+      .update({
+        metadata: { review_pages: { asked: due.map(({ handle }) => handle) } },
+      })
+      .eq("id", runId);
+    if (error) console.error(`[${run.functionName}] run log write failed`);
+  }
+  await eachPage(run, due, log.asked, (handle, html) => {
+    const said = html === null ? undefined : pageReview(html);
+    if (said === undefined) {
+      log.pages_unread++;
+      return;
+    }
+    log.pages_read++;
+    if (said === null) log.not_stated++;
+    else {
+      log.reviews_found++;
+      if (said) log.included++;
+      else log.not_included++;
+    }
+    reviews.set(handle, said);
+  });
+  // Nine of ten pages checked on 31/12/2026 state one.
+  const { asked, reviews_found } = log;
+  if (asked.length > FEW_TESTS && reviews_found < asked.length / 2)
+    log.problem = `${reviews_found} of ${asked.length} pages asked for say whether a doctor reviews the results: their words or their format may not be the ones we read`;
+  return { reviews, log };
+}
+
 /**
  * Reads the result time off the product pages of a shop whose feed leaves it
  * out: at most ten pages a run, a page at most once a day, the longest unread
- * first, spaced and robots.txt respected like every page sync. A page that
- * cannot be read changes nothing.
+ * first. A page that cannot be read changes nothing.
  */
 async function readPageTimes(
   run: StoreRun,
@@ -273,62 +449,23 @@ async function readPageTimes(
     log: { asked: [], pages_read: 0, times_found: 0, pages_refused: 0 },
   };
   const now = Date.now();
-  const { data, error } = await run.db
-    .from("scrape_runs")
-    .select("started_at, metadata")
-    .eq("provider_id", run.providerId)
-    .eq("scraper_function", run.functionName)
-    .gte("started_at", new Date(now - 4 * TIME_PAGE_GAP_MS).toISOString())
-    .order("started_at", { ascending: false })
-    .limit(100);
-  if (error) {
+  const askedAt = await lastAsked(run, "result_time_pages", now);
+  if (!askedAt) {
     read.log.problem =
       "the run log could not be read, so no page was asked for its result time";
     return read;
   }
-  const askedAt = new Map<string, number>();
-  for (const row of (data ?? []) as Array<{
-    started_at: string;
-    metadata: { result_time_pages?: { asked?: unknown } } | null;
-  }>) {
-    const asked = row.metadata?.result_time_pages?.asked;
-    for (const handle of Array.isArray(asked) ? asked : [])
-      if (typeof handle === "string")
-        askedAt.set(
-          handle,
-          Math.max(askedAt.get(handle) ?? 0, Date.parse(row.started_at)),
-        );
-  }
-  const last = (handle: string) => askedAt.get(handle) ?? 0;
-  const due = products
-    .filter(({ handle }) => now - last(handle) >= TIME_PAGE_GAP_MS)
-    .sort((a, b) => last(a.handle) - last(b.handle))
-    .slice(0, MAX_TIME_PAGES);
-  const fetchPage = pageReader(run.userAgent);
-  let started = 0;
-  for (const { handle, url } of due) {
-    const wait = PAGE_GAP_MS - (Date.now() - started);
-    if (started > 0 && wait > 0)
-      await new Promise((resolve) =>
-        setTimeout(resolve, run.pageGapMs === undefined ? wait : run.pageGapMs),
-      );
-    if (Date.now() - now >= TIME_PAGES_BUDGET_MS) break;
-    started = Date.now();
-    read.log.asked.push(handle);
-    const page = await fetchPage(url);
-    // A redirect to another product says nothing about this one.
-    if (
-      page.status !== 200 ||
-      shopifyProductHandle(page.finalUrl, run.store.domain) !== handle
-    ) {
+  const due = dueForReading(products, askedAt, now, MAX_TIME_PAGES);
+  await eachPage(run, due, read.log.asked, (handle, html) => {
+    if (html === null) {
       read.log.pages_refused++;
-      continue;
+      return;
     }
     read.log.pages_read++;
-    const time = pageResultTime(page.text);
+    const time = pageResultTime(html);
     if (time) read.log.times_found++;
     read.times.set(handle, time);
-  }
+  });
   // These shops print a time on their pages. Most pages without one mean that
   // the pages are not in the shape we read, not that the shop states none.
   const { pages_read, times_found } = read.log;
@@ -549,12 +686,23 @@ export async function runStoreSync(run: StoreRun): Promise<{
         Number(Boolean(a["turnaround_days_text"])) -
         Number(Boolean(b["turnaround_days_text"])),
     );
-  const pageTimes = await readPageTimes(
-    run,
-    toRead.map((row) => {
-      const handle = matches.get(row.id)!.product.handle.toLowerCase();
-      return { handle, url: `${store.domain}/products/${handle}` };
-    }),
+  const pageOf = (row: StoredTest) => {
+    const handle = matches.get(row.id)!.product.handle.toLowerCase();
+    return { handle, url: `${store.domain}/products/${handle}` };
+  };
+  const pageTimes = await readPageTimes(run, toRead.map(pageOf));
+  const inFeed = active.filter((row) => matches.has(row.id));
+  const pageReviews = await readPageReviews(run, inFeed.map(pageOf), runId);
+  // A page that stops saying it has changed. Most of them at once have a new
+  // layout, and the stored answers stay (removals.ts).
+  const reviewRemovals = new Removals<StoredTest>();
+  for (const row of inFeed) {
+    const said = pageReviews?.reviews.get(pageOf(row).handle);
+    if (said !== undefined)
+      reviewRemovals.take(row, { gp_review_included: said });
+  }
+  const reviewGone = new Set(
+    reviewRemovals.settle(outcome).map(({ row }) => row.id),
   );
   // A feed that suddenly states no time for over half of the tests that hold
   // one has changed its format: the stored times stay and the run says so.
@@ -591,6 +739,24 @@ export async function runStoreSync(run: StoreRun): Promise<{
     return row["turnaround_days_text"] ? undefined : (turnaround ?? undefined);
   };
 
+  /**
+   * The review to store. In a shop whose pages say it, the page that was read
+   * decides, then the feed's text. Where the page was not read in this run a
+   * stored answer stays, because a page gave it.
+   */
+  const reviewOf = (
+    row: StoredTest,
+    test: StoreTest,
+  ): boolean | null | undefined => {
+    if (!store.pageReview) return test.reviewed;
+    const held = row["gp_review_included"] ?? null;
+    const said = pageReviews?.reviews.get(test.handle.toLowerCase());
+    if (said === undefined) return held === null ? test.reviewed : undefined;
+    if (said !== null) return said;
+    if (test.reviewed !== null) return test.reviewed;
+    return held === null || reviewGone.has(row.id) ? null : undefined;
+  };
+
   /** The columns to write for a stored test, its list included when empty. */
   const columnsFor = (
     row: StoredTest,
@@ -600,7 +766,13 @@ export async function runStoreSync(run: StoreRun): Promise<{
     const listed = storedMarkers(row.biomarkers_list);
     const columns: Record<string, unknown> = {
       ...refreshedColumns(
-        withTime(factsOf(test, price, siteWidePictures), timeOf(row, test)),
+        {
+          ...withTime(
+            factsOf(test, price, siteWidePictures),
+            timeOf(row, test),
+          ),
+          reviewed: reviewOf(row, test),
+        },
         row,
         stamp,
       ),
@@ -977,6 +1149,7 @@ export async function runStoreSync(run: StoreRun): Promise<{
     biomarkers_not_stated_set: markedNotStated,
     without_description: undescribed,
     ...(pageTimes ? { result_time_pages: pageTimes.log } : {}),
+    ...(pageReviews ? { review_pages: pageReviews.log } : {}),
     ...outcome.metadata(),
     ...check.metadata(),
     ...review.metadata(),

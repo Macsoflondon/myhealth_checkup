@@ -140,7 +140,8 @@ export async function storeListingImage(
     });
     if (!response.ok) {
       await response.body?.cancel();
-      return { problem: `picture answered HTTP ${response.status}` };
+      console.warn(`[picture] HTTP ${response.status}: ${image.sourceUrl}`);
+      return { problem: "the picture could not be opened" };
     }
     const target = listingImageObject(
       image.providerId,

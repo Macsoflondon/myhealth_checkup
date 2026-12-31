@@ -3,7 +3,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";
 import { allRows } from "../_shared/all-rows.ts";
 import { getErrorMessage } from "../_shared/errors.ts";
 import {
-  noProductsAlert,
+  countAlerts,
+  nameFor,
   oneJobPerProvider,
   sortAlerts,
   type OpenAlert,
@@ -16,8 +17,6 @@ import {
 } from "../_shared/service-role-auth.ts";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
 
-// Threshold: trigger 'sudden_drop' alert when current count is <= (1 - DROP_PCT) * previous
-const DROP_PCT = 0.25;
 const NO_PRODUCTS_WINDOW_MS = 24 * 3600_000;
 
 Deno.serve(
@@ -66,6 +65,26 @@ Deno.serve(
         // goodbody, medichecks-firecrawl) fold into the provider they name.
         const providers = oneJobPerProvider(jobs ?? []);
 
+        // The name each provider's record holds, as the site shows it. A name we
+        // cannot read never holds an alert back.
+        const { data: records, error: recordsError } = await supabase
+          .from("provider_metadata")
+          .select("slug, provider_name");
+        if (recordsError)
+          console.error(
+            `Provider names could not be read: ${getErrorMessage(recordsError)}`,
+          );
+        const names = new Map(
+          (
+            (records ?? []) as Array<{
+              slug: string | null;
+              provider_name: string | null;
+            }>
+          ).flatMap(({ slug, provider_name }) =>
+            slug && provider_name ? [[slug, provider_name] as const] : [],
+          ),
+        );
+
         // Providers whose price sync saw at least one product in the last 24 hours.
         const since = new Date(
           Date.now() - NO_PRODUCTS_WINDOW_MS,
@@ -105,60 +124,16 @@ Deno.serve(
 
           counted.push({ providerId, jobId: job.provider_id, current });
 
-          // Rule 1: hard floor breach
-          if (typeof floor === "number" && current < floor) {
-            alerts.push({
-              provider_id: providerId,
-              alert_type: "below_floor",
-              severity: current === 0 ? "critical" : "warning",
-              message: `${providerId}: only ${current} active tests (expected ≥ ${floor}).`,
-              current_count: current,
-              previous_count: previous,
-              expected_min: floor,
-            });
-          }
-
-          // Rule 2: no data at all
-          if (current === 0) {
-            alerts.push({
-              provider_id: providerId,
-              alert_type: "no_data",
-              severity: "critical",
-              message: `${providerId}: zero active tests in catalogue.`,
-              current_count: 0,
-              previous_count: previous,
-              expected_min: floor,
-            });
-          }
-
-          // Rule 3: sudden drop vs previous run
-          if (
-            typeof previous === "number" &&
-            previous > 5 &&
-            current <= Math.floor(previous * (1 - DROP_PCT))
-          ) {
-            const pct = Math.round(((previous - current) / previous) * 100);
-            alerts.push({
-              provider_id: providerId,
-              alert_type: "sudden_drop",
-              severity: pct >= 50 ? "critical" : "warning",
-              message: `${providerId}: dropped ${pct}% (was ${previous}, now ${current}).`,
-              current_count: current,
-              previous_count: previous,
-              expected_min: floor,
-            });
-          }
-
-          // Rule 4: no price sync run saw a product in the last 24 hours.
-          if (!sawProducts.has(providerId))
-            alerts.push(
-              noProductsAlert(
-                providerId,
-                current,
-                previous ?? null,
-                typeof floor === "number" ? floor : null,
-              ),
-            );
+          alerts.push(
+            ...countAlerts({
+              providerId,
+              name: nameFor(providerId, names),
+              current,
+              previous: previous ?? null,
+              floor: typeof floor === "number" ? floor : null,
+              sawProducts: sawProducts.has(providerId),
+            }),
+          );
         }
 
         // One open alert per problem is enough, whatever its age. A repeat brings

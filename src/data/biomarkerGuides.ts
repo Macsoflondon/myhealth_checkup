@@ -202,7 +202,7 @@ export const biomarkerGuides: BiomarkerGuide[] = [
     howItWorks: [
       "Order a morning cortisol blood test or a multi-sample salivary kit.",
       "Collect according to instructions. Timing matters more than for most tests.",
-      "Results are typically returned in 2–4 working days with reference ranges.",
+      "Each test lists its own result time. A test's page says so where the provider includes a clinician's review.",
     ],
     faqs: [
       {
@@ -299,7 +299,7 @@ export const biomarkerGuides: BiomarkerGuide[] = [
     howItWorks: [
       "Order a finger-prick home kit or a clinic venous draw from a UK provider.",
       "Collect the sample and return it by post. Most kits include pre-paid return packaging.",
-      "Results are typically returned in 2–5 working days.",
+      "Each test lists its own result time. A test's page says so where the provider includes a clinician's review.",
     ],
     faqs: [
       {
@@ -350,7 +350,7 @@ export const biomarkerGuides: BiomarkerGuide[] = [
     howItWorks: [
       "Order a thyroid panel as a finger-prick home kit or clinic blood draw.",
       "Sample in the morning, ideally before any biotin-containing supplements.",
-      "Results are typically returned in 2–5 working days with reference ranges and clinician comments.",
+      "Each test lists its own result time. A test's page says so where the provider includes a clinician's review.",
     ],
     faqs: [
       {
@@ -405,7 +405,7 @@ export const biomarkerGuides: BiomarkerGuide[] = [
     howItWorks: [
       "Order a liver function panel as a finger-prick home kit or clinic venous draw.",
       "Avoid alcohol for 24–48 hours before testing for the most representative reading.",
-      "Results are typically returned in 2–4 working days with reference ranges.",
+      "Each test lists its own result time. A test's page says so where the provider includes a clinician's review.",
     ],
     faqs: [
       {
@@ -456,7 +456,7 @@ export const biomarkerGuides: BiomarkerGuide[] = [
     howItWorks: [
       "Order a kidney function panel as a finger-prick home kit or clinic blood draw.",
       "Stay normally hydrated in the 24 hours before testing. Avoid heavy protein loads or supplements.",
-      "Results are typically returned in 2–4 working days.",
+      "Each test lists its own result time. A test's page says so where the provider includes a clinician's review.",
     ],
     faqs: [
       {
@@ -499,7 +499,7 @@ export const biomarkerGuides: BiomarkerGuide[] = [
     howItWorks: [
       "Order CRP or hs-CRP as a standalone test or as part of a wellness panel.",
       "Avoid testing within 1–2 weeks of an acute illness or injury for a true baseline.",
-      "Results are typically returned in 2–4 working days.",
+      "Each test lists its own result time. A test's page says so where the provider includes a clinician's review.",
     ],
     faqs: [
       {
@@ -551,7 +551,7 @@ export const biomarkerGuides: BiomarkerGuide[] = [
     howItWorks: [
       "Order a targeted autoimmune panel based on your symptoms (joints, thyroid, gut, skin).",
       "Most panels require a venous blood draw at a clinic rather than a finger-prick.",
-      "Results are typically returned in 3–7 working days with clinician comments.",
+      "Each test lists its own result time. A test's page says so where the provider includes a clinician's review.",
     ],
     faqs: [
       {
@@ -602,7 +602,7 @@ export const biomarkerGuides: BiomarkerGuide[] = [
     howItWorks: [
       "Order a kit online. It arrives by post.",
       "Warm your hands, prick the side of a finger using the supplied lancet, and fill the small tube.",
-      "Post the sample using the included pre-paid envelope. Results are typically returned in 2–5 working days.",
+      "Post the sample using the included pre-paid envelope. Each test lists its own result time. A test's page says so where the provider includes a clinician's review.",
     ],
     faqs: [
       {
@@ -657,7 +657,7 @@ export const biomarkerGuides: BiomarkerGuide[] = [
     howItWorks: [
       "Pick the panel that matches your goal: cycle health, fertility or perimenopause.",
       "Collect at the recommended cycle day (often day 3 for LH/FSH, day 21 for progesterone).",
-      "Results are typically returned in 2–5 working days with clinician interpretation.",
+      "Each test lists its own result time. A test's page says so where the provider includes a clinician's review.",
     ],
     faqs: [
       {
@@ -734,7 +734,7 @@ export const biomarkerGuides: BiomarkerGuide[] = [
       },
       {
         q: "Which private blood tests include globulin?",
-        a: "Globulin is included in most UK liver function tests, general health MOTs and comprehensive wellness panels from providers such as Medichecks, Randox Health and London Medical Laboratory. Compare prices and biomarkers on our comparison hub before booking.",
+        a: "Globulin is included in most UK liver function tests, general health MOTs and comprehensive wellness panels. Compare prices and biomarkers on our comparison hub before booking.",
       },
     ],
     compareHref: "/compare?category=liver",

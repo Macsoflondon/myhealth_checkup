@@ -16,10 +16,15 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import type { ComparisonResult, EnhancedTestData } from "@/types/comparison";
-import { COLLECTION_METHOD_LABELS, formatPrice } from "@/lib/comparisonFormat";
+import { formatPrice } from "@/lib/comparisonFormat";
+import { measuredLabel } from "@/lib/measured-label";
 import { clinicalReviewCell } from "@/lib/clinical-review";
 import { useReviewFacts } from "@/hooks/queries/useReviewFacts";
-import { priceHeadline, type PricedTest } from "@/lib/collection-routes";
+import {
+  priceHeadline,
+  routeSummary,
+  type PricedTest,
+} from "@/lib/collection-routes";
 import { RoutePrices } from "./route-prices";
 import { getTestDetailUrl } from "@/utils/providerRoutes";
 import { TestCardImage } from "@/components/tests/test-card-image";
@@ -53,7 +58,15 @@ const NotStated = () => (
   </>
 );
 
-const Dash = () => <span className="text-muted-foreground">—</span>;
+/**
+ * How the sample is given, from the routes the row's prices come from. Null
+ * when none is stated. The table once looked the provider's own words up in a
+ * list of codes, found nothing, and drew a tick with no words beside it.
+ */
+const sampleRoutes = (test: EnhancedTestData): string | null =>
+  test.is_addon
+    ? "Same sample as the main test"
+    : routeSummary(test.collection_routes);
 
 export function EnhancedComparisonTable({
   result,
@@ -119,6 +132,7 @@ export function EnhancedComparisonTable({
                 size="icon"
                 className="absolute top-2 right-2 h-6 w-6"
                 onClick={() => onRemoveTest(test.id)}
+                aria-label={`Remove ${test.testName}`}
               >
                 <X className="h-4 w-4" />
               </Button>
@@ -169,7 +183,11 @@ export function EnhancedComparisonTable({
                 key={test.id}
                 className={`p-4 text-center text-lg font-semibold ${test.id === mostComprehensive ? "text-purple-600" : ""}`}
               >
-                {test.countLabel || test.biomarkerCount || <Dash />}
+                {measuredLabel({
+                  count_label: test.countLabel,
+                  biomarker_count: test.biomarkerCount,
+                  biomarkers_list: test.biomarkersList,
+                }) ?? <NotStated />}
               </div>
             ))}
           </div>
@@ -185,7 +203,7 @@ export function EnhancedComparisonTable({
                 key={test.id}
                 className={`p-4 text-center ${test.id === fastestResults ? "text-blue-600 font-semibold" : ""}`}
               >
-                {test.turnaround || <Dash />}
+                {test.turnaround || <NotStated />}
               </div>
             ))}
           </div>
@@ -198,14 +216,7 @@ export function EnhancedComparisonTable({
             </div>
             {tests.map((test) => (
               <div key={test.id} className="p-4 text-center text-sm">
-                {test.collectionMethod ? (
-                  <span className="inline-flex items-center gap-1.5 text-green-700">
-                    <Check className="w-4 h-4" />
-                    {COLLECTION_METHOD_LABELS[test.collectionMethod]}
-                  </span>
-                ) : (
-                  <Dash />
-                )}
+                {sampleRoutes(test) ?? <NotStated />}
               </div>
             ))}
           </div>
@@ -218,7 +229,11 @@ export function EnhancedComparisonTable({
             </div>
             {tests.map((test) => (
               <div key={test.id} className="p-4 text-center">
-                {formatPrice(test.basePrice)}
+                {(test.basePrice ?? 0) > 0 ? (
+                  formatPrice(test.basePrice)
+                ) : (
+                  <NotStated />
+                )}
               </div>
             ))}
           </div>
@@ -304,6 +319,7 @@ export function EnhancedComparisonTable({
                 <Button
                   className="w-full bg-[#e70d69] hover:bg-[#e70d69]/90"
                   onClick={() => onBookTest(test)}
+                  aria-label={`Book this test: ${test.testName}`}
                 >
                   Book this test
                 </Button>
