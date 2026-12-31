@@ -1,9 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { buildRouteHead } from "@/lib/seo/route-head";
-import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
+import HealthBlogPage from "@/pages/HealthBlogPage";
 import { providerArticlesQuery } from "@/lib/blog/article-query";
-
-const HealthBlogPage = lazy(() => import("@/pages/HealthBlogPage"));
 
 export const Route = createFileRoute("/blog/")({
   // Nothing is returned: the query cache already carries the articles in the HTML.

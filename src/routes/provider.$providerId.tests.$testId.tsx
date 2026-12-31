@@ -1,6 +1,6 @@
 import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { CatalogueRouteNotFound } from "@/components/common/catalogue-route-status";
-import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
+import ProviderTestDetailPage from "@/pages/ProviderTestDetailPage";
 import {
   getProviderName,
   normalizeProviderId,
@@ -17,10 +17,6 @@ import { statedBiomarkerCount } from "@/lib/resolve-test-fields";
 import { isTestAddon } from "@/lib/test-addon-status";
 import type { QueryClient } from "@tanstack/react-query";
 import type { PricedTestData } from "@/utils/testSlugLookup";
-
-const ProviderTestDetailPage = lazy(
-  () => import("@/pages/ProviderTestDetailPage"),
-);
 
 /**
  * Loads the test itself, so the server-rendered

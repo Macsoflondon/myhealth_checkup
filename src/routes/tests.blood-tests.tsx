@@ -5,13 +5,11 @@ import {
 } from "@/components/common/catalogue-route-status";
 import { buildCollectionHead } from "@/lib/seo/route-head";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
-import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
+import BloodTestsHubPage from "@/pages/BloodTestsHubPage";
 import {
   BLOOD_TESTS_HUB_META,
   BLOOD_TESTS_HUB_PATH,
 } from "@/data/bloodTestsHubContent";
-
-const BloodTestsHubPage = lazy(() => import("@/pages/BloodTestsHubPage"));
 
 /**
  * Blood tests hub (content plan keyword row "private blood test, full body

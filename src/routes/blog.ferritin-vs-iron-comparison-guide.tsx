@@ -1,10 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { buildArticleHead } from "@/lib/seo/route-head";
-import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
-
-const FerritinVsIronComparisonGuidePage = lazy(
-  () => import("@/pages/FerritinVsIronComparisonGuidePage"),
-);
+import FerritinVsIronComparisonGuidePage from "@/pages/FerritinVsIronComparisonGuidePage";
 
 export const Route = createFileRoute("/blog/ferritin-vs-iron-comparison-guide")(
   {

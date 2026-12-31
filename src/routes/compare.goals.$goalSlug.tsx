@@ -1,9 +1,7 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { CatalogueRouteNotFound } from "@/components/common/catalogue-route-status";
 import { buildRouteHead, notFoundHead } from "@/lib/seo/route-head";
-import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
-
-const GoalDetailPage = lazy(() => import("@/pages/GoalDetailPage"));
+import GoalDetailPage from "@/pages/GoalDetailPage";
 
 export const Route = createFileRoute("/compare/goals/$goalSlug")({
   // The page data loads with this route, not in every page's entry script.

@@ -5,9 +5,7 @@ import {
   DEFAULT_SHARE_IMAGE_URL,
   notFoundHead,
 } from "@/lib/seo/route-head";
-import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
-
-const SymptomDetailPage = lazy(() => import("@/pages/SymptomDetailPage"));
+import SymptomDetailPage from "@/pages/SymptomDetailPage";
 
 export const Route = createFileRoute("/compare/symptoms/$symptomSlug")({
   // The page data loads with this route, not in every page's entry script.

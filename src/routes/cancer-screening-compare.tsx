@@ -1,8 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { buildRouteHead } from "@/lib/seo/route-head";
-import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
-
-const CancerComparisonPage = lazy(() => import("@/pages/CancerComparisonPage"));
+import CancerComparisonPage from "@/pages/CancerComparisonPage";
 
 export const Route = createFileRoute("/cancer-screening-compare")({
   head: () =>

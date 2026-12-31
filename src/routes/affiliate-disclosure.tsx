@@ -1,10 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { buildRouteHead } from "@/lib/seo/route-head";
-import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
-
-const AffiliateDisclosurePage = lazy(
-  () => import("@/pages/AffiliateDisclosurePage"),
-);
+import AffiliateDisclosurePage from "@/pages/AffiliateDisclosurePage";
 
 export const Route = createFileRoute("/affiliate-disclosure")({
   head: () =>

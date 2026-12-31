@@ -1,10 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { buildRouteHead } from "@/lib/seo/route-head";
-import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
-
-const HiddenGapDetectorPage = lazy(
-  () => import("@/pages/HiddenGapDetectorPage"),
-);
+import HiddenGapDetectorPage from "@/pages/HiddenGapDetectorPage";
 
 export const Route = createFileRoute("/hidden-gap-detector")({
   head: () =>

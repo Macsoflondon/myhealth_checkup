@@ -1,8 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { buildRouteHead } from "@/lib/seo/route-head";
-import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
-
-const WellWomanTestPage = lazy(() => import("@/pages/WellWomanTestPage"));
+import WellWomanTestPage from "@/pages/WellWomanTestPage";
 
 export const Route = createFileRoute("/test/well-woman")({
   // The catalogue service loads with this route, not in every page's entry script.

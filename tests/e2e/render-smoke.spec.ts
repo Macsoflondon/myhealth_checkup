@@ -128,6 +128,51 @@ test("client-side navigation between comparison routes stays stable", async ({
 });
 
 /**
+ * The server's page stays on the screen while React takes over. Until
+ * 31/12/2026 the pages were loaded a second time inside the route's own chunk,
+ * so a visitor saw the page, then "Loading…" alone, then the page again.
+ */
+for (const path of [
+  "/compare",
+  "/tests/thyroid",
+  "/at-home-tests",
+  "/provider/medichecks",
+  "/contact",
+]) {
+  test(`${path} never blanks after the server's page is shown`, async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const seen = window as Window & { __headingGone?: number };
+      let shown = false;
+      const look = () => {
+        const there = document.querySelector("h1") !== null;
+        if (shown && !there) seen.__headingGone ??= performance.now();
+        shown ||= there;
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+    await page.goto(path, { waitUntil: "domcontentloaded" });
+    // React has taken over once a node carries its props.
+    await page.waitForFunction(() => {
+      const heading = document.querySelector("h1");
+      return (
+        heading !== null &&
+        Object.keys(heading).some((key) => key.startsWith("__reactProps"))
+      );
+    });
+    await settle(page);
+    expect(
+      await page.evaluate(
+        () => (window as Window & { __headingGone?: number }).__headingGone,
+      ),
+      "ms after the start when the main heading left the page",
+    ).toBeUndefined();
+  });
+}
+
+/**
  * How much HTML the longest listings may send. On 31/12/2026 /at-home-tests
  * sent 3.3 MB from this server and /test/general-health 2.7 MB: every card was
  * rendered at once, and a loader wrote its rows into the page twice.

@@ -1,8 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { buildRouteHead } from "@/lib/seo/route-head";
-import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
-
-const CookiePolicyPage = lazy(() => import("@/pages/CookiePolicyPage"));
+import CookiePolicyPage from "@/pages/CookiePolicyPage";
 
 export const Route = createFileRoute("/cookies")({
   head: () =>

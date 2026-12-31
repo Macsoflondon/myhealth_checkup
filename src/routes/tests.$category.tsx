@@ -8,9 +8,7 @@ import {
   CatalogueRouteNotFound,
 } from "@/components/common/catalogue-route-status";
 import { buildCollectionHead, notFoundHead } from "@/lib/seo/route-head";
-import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
-
-const CategoryLandingPage = lazy(() => import("@/pages/CategoryLandingPage"));
+import CategoryLandingPage from "@/pages/CategoryLandingPage";
 
 // Sentence case: capitalise only the first word of the slug.
 const toLabel = (slug: string): string => {
