@@ -21,9 +21,10 @@
 --     seen (first_seen_at), so the health check can tell a complaint nobody
 --     has been told about from one an admin has read.
 --  3. One audit_retention_policy row: complaints are deleted 24 months after
---     receipt by apply_audit_retention(), which runs weekly. /complaints and
---     /privacy-policy promised no period before; /complaints now states this
---     one. 731 days, so a record is never deleted short of 24 calendar months.
+--     receipt by apply_audit_retention(), the scheduled job that applies
+--     every row of that table. /complaints and /privacy-policy promised no
+--     period before; /complaints now states this one. 731 days, so a record
+--     is never deleted short of 24 calendar months.
 --
 -- Message text can hold health details the person typed. It is never logged
 -- and never leaves this table except to the support mailbox and the admin
