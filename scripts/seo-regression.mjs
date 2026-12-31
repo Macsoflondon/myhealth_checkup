@@ -69,6 +69,10 @@ for (const tag of ["og:image", "twitter:image"]) {
   if (rootRoute.includes(`"${tag}"`))
     fail.push(`__root.tsx must not override leaf-route ${tag}`);
 }
+if (/hreflang/i.test(rootRoute))
+  fail.push(
+    "__root.tsx must not set hreflang: buildRouteHead names each page itself",
+  );
 if (!rootRoute.includes("application/ld+json"))
   fail.push("__root.tsx missing Organization JSON-LD");
 

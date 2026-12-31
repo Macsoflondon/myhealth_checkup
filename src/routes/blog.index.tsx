@@ -6,8 +6,10 @@ import { providerArticlesQuery } from "@/lib/blog/article-query";
 const HealthBlogPage = lazy(() => import("@/pages/HealthBlogPage"));
 
 export const Route = createFileRoute("/blog/")({
-  loader: ({ context }) =>
-    context.queryClient.ensureQueryData(providerArticlesQuery),
+  // Nothing is returned: the query cache already carries the articles in the HTML.
+  loader: async ({ context }) => {
+    await context.queryClient.ensureQueryData(providerArticlesQuery);
+  },
   head: () =>
     buildRouteHead({
       title: "Health Resource Hub | YourHealth Checkup",

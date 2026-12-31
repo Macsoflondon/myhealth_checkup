@@ -13,6 +13,7 @@ import {
   readAllTests,
   renderSitemap,
   sitemapEntries,
+  SITEMAP_TEST_COLUMNS,
   type SitemapTest,
 } from "../src/lib/seo/sitemap";
 
@@ -30,7 +31,7 @@ const SUPABASE_KEY = process.env["VITE_SUPABASE_PUBLISHABLE_KEY"] ?? "";
 
 async function readPage(from: number, to: number): Promise<SitemapTest[]> {
   const response = await fetch(
-    `${SUPABASE_URL}/rest/v1/unified_provider_tests?select=id,provider_id&order=id`,
+    `${SUPABASE_URL}/rest/v1/unified_provider_tests?select=${SITEMAP_TEST_COLUMNS}&order=id`,
     {
       headers: {
         apikey: SUPABASE_KEY,

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import {
   HTML_FRESH_SECONDS,
@@ -7,6 +8,7 @@ import {
   hasCredentials,
   htmlCacheKey,
   isCacheablePublicPath,
+  platformWaitUntil,
   serveWithHtmlCache,
   type HtmlCacheStore,
 } from "../public-html-cache";
@@ -471,5 +473,203 @@ describe("public page cache: what became of a store", () => {
         "<html>cut short",
       ),
     ).toEqual(["unusable"]);
+  });
+});
+
+describe("public page cache: the store finishes on every host", () => {
+  const memoryStore = (delayMs = 0) => {
+    const pages = new Map<string, Response>();
+    const store: HtmlCacheStore = {
+      match: async (url) => pages.get(url)?.clone(),
+      put: async (url, response) => {
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+        pages.set(url, response);
+      },
+    };
+    return { pages, store };
+  };
+
+  it("finds waitUntil on the context, on the request, or on its runtime", () => {
+    const work = Promise.resolve();
+    const make = () => {
+      const seen: unknown[] = [];
+      const owner = {
+        seen,
+        waitUntil(this: { seen: unknown[] }, p: Promise<unknown>) {
+          this.seen.push(p);
+        },
+      };
+      return owner;
+    };
+    const ctx = make();
+    platformWaitUntil(get("/"), ctx)?.(work);
+    expect(ctx.seen).toEqual([work]);
+
+    // What Nitro's Cloudflare handler does: waitUntil goes on the request and
+    // the server entry is called with nothing else.
+    const seen: unknown[] = [];
+    const onRequest = Object.assign(get("/"), {
+      waitUntil: (p: Promise<unknown>) => void seen.push(p),
+    });
+    platformWaitUntil(onRequest, undefined)?.(work);
+    expect(seen).toEqual([work]);
+
+    const context = make();
+    const onRuntime = Object.assign(get("/"), {
+      waitUntil: undefined,
+      runtime: { name: "cloudflare", cloudflare: { context } },
+    });
+    platformWaitUntil(onRuntime, undefined)?.(work);
+    expect(context.seen).toEqual([work]);
+
+    expect(platformWaitUntil(get("/"), undefined)).toBeNull();
+    expect(platformWaitUntil(get("/"), {})).toBeNull();
+  });
+
+  it("stores the page before the response ends when nothing keeps work alive", async () => {
+    const { pages, store } = memoryStore(20);
+    const deps = {
+      store,
+      buildId: "b",
+      now: () => 0,
+      waitUntil: null,
+    };
+    const first = await serveWithHtmlCache(
+      get("/"),
+      async () => rendered("one"),
+      deps,
+    );
+    // The page itself is not held back: its bytes arrive before the store.
+    const reader = first.response.body!.getReader();
+    const chunk = await reader.read();
+    expect(new TextDecoder().decode(chunk.value)).toContain("one");
+    expect(pages.size).toBe(0);
+    expect((await reader.read()).done).toBe(true);
+    // The host may drop everything from here on.
+    expect(pages.size).toBe(1);
+    const second = await serveWithHtmlCache(
+      get("/"),
+      async () => rendered("two"),
+      deps,
+    );
+    expect(second.status).toBe("HIT");
+  });
+
+  it("ends the response within a second or so when the cache never answers", async () => {
+    vi.useFakeTimers();
+    try {
+      const { response } = await serveWithHtmlCache(
+        get("/"),
+        async () => rendered("one"),
+        {
+          store: {
+            match: async () => undefined,
+            put: () => new Promise<void>(() => undefined),
+          },
+          buildId: "b",
+          now: () => 0,
+          waitUntil: null,
+        },
+      );
+      const text = response.text();
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(await text).toContain("one");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("renders an old page again when nothing could refresh it afterwards", async () => {
+    const { store } = memoryStore();
+    let now = 0;
+    const visit = async (marker: string) => {
+      const result = await serveWithHtmlCache(
+        get("/"),
+        async () => rendered(marker),
+        { store, buildId: "b", now: () => now, waitUntil: null },
+      );
+      return { status: result.status, body: await result.response.text() };
+    };
+    await visit("one");
+    now = (HTML_FRESH_SECONDS + 1) * 1000;
+    const later = await visit("two");
+    expect(later.status).toBe("MISS");
+    expect(later.body).toContain("two");
+    expect((await visit("three")).body).toContain("two");
+  });
+
+  it("stores no header that makes a cache refuse or skip the copy", async () => {
+    const { pages, store } = memoryStore();
+    const { response } = await serveWithHtmlCache(
+      get("/"),
+      async () =>
+        rendered("one", "/", {
+          vary: "*",
+          expires: "0",
+          pragma: "no-cache",
+          "cdn-cache-control": "no-store",
+          "surrogate-control": "no-store",
+        }),
+      { store, buildId: "b", now: () => 0, waitUntil: null },
+    );
+    await response.text();
+    const [entry] = [...pages.values()];
+    expect(entry?.status).toBe(200);
+    expect(entry?.headers.get("cache-control")).toBe(
+      `public, max-age=${HTML_STALE_SECONDS}`,
+    );
+    for (const name of [
+      "vary",
+      "set-cookie",
+      "expires",
+      "pragma",
+      "cdn-cache-control",
+      "surrogate-control",
+    ])
+      expect(entry?.headers.has(name), name).toBe(false);
+  });
+
+  it("gives two visitors with different headers one key", () => {
+    const plain = htmlCacheKey(get("/faqs"), "b");
+    expect(plain).not.toBeNull();
+    for (const headers of [
+      { "user-agent": "a", "accept-language": "fr" },
+      { "accept-encoding": "br", cookie: "CookieConsent=1; __cf_bm=x" },
+      { "cf-ray": "1-LHR", "cf-connecting-ip": "192.0.2.1" },
+      { "x-forwarded-host": `${HOST}, inner.example` },
+    ] as Record<string, string>[])
+      expect(htmlCacheKey(get("/faqs", headers), "b")).toBe(plain);
+    expect(htmlCacheKey(get("/faqs?utm_source=x&gclid=1"), "b")).toBe(plain);
+  });
+
+  it("says a page that may not be stored was skipped", async () => {
+    const seen: string[] = [];
+    await serveWithHtmlCache(
+      get("/"),
+      async () => rendered("one", "/", { "x-mhc-degraded": "1" }),
+      {
+        store: memoryStore().store,
+        buildId: "b",
+        now: () => 0,
+        waitUntil: null,
+        onStore: (outcome) => void seen.push(outcome),
+      },
+    );
+    expect(seen).toEqual(["skipped"]);
+  });
+});
+
+describe("the live host's calling convention", () => {
+  // If a Nitro update starts passing the context, or stops putting waitUntil
+  // on the request, platformWaitUntil must be read again.
+  it("Nitro puts waitUntil on the request and passes the request alone", () => {
+    const read = (path: string) =>
+      readFileSync(`node_modules/nitro/dist/${path}`, "utf8");
+    expect(read("presets/cloudflare/runtime/_module-handler.mjs")).toContain(
+      "req.waitUntil = ctx.context?.waitUntil.bind(ctx.context)",
+    );
+    expect(read("runtime/internal/vite/ssr-renderer.mjs")).toContain(
+      'fetchViteEnv("ssr", req)',
+    );
   });
 });

@@ -5,8 +5,8 @@ import {
   createIsomorphicFn,
   getGlobalStartContext,
 } from "@tanstack/react-start";
-import { setResponseHeader } from "@tanstack/react-start/server";
 import { routeTree } from "./routeTree.gen";
+import { markRenderDegraded } from "./lib/render-degraded";
 import { installStaleAssetGuard } from "./lib/stale-asset-guard";
 
 /**
@@ -23,21 +23,6 @@ const getCspNonce = createIsomorphicFn()
     const el = document.querySelector<HTMLScriptElement>("script[nonce]");
     return el?.nonce || undefined;
   });
-
-/**
- * Tells the edge page cache (src/lib/server/public-html-cache.ts) not to keep
- * this render: a catalogue read failed, so the page shows an unavailable
- * state that the next visitor should not inherit.
- */
-const markRenderDegraded = createIsomorphicFn()
-  .server(() => {
-    try {
-      setResponseHeader("x-mhc-degraded", "1");
-    } catch {
-      // Outside a request there is no response to mark.
-    }
-  })
-  .client(() => undefined);
 
 export const getRouter = () => {
   // Recover automatically when this tab holds an asset map that no longer

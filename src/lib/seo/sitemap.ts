@@ -43,7 +43,12 @@ export interface SitemapEntry {
 export interface SitemapTest {
   id: string | null;
   provider_id: string | null;
+  /** An add-on's page asks not to be indexed, so it is not listed. */
+  is_addon?: boolean | null;
 }
+
+/** What a read of the listed tests must ask for. */
+export const SITEMAP_TEST_COLUMNS = "id,provider_id,is_addon";
 
 const listedPages: SitemapEntry[] = [
   {
@@ -554,16 +559,18 @@ export async function readAllTests(
  */
 function cataloguePages(tests: readonly SitemapTest[]): SitemapEntry[] {
   const listed = tests.filter(
-    (test): test is { id: string; provider_id: string } =>
+    (test): test is SitemapTest & { id: string; provider_id: string } =>
       Boolean(test.id && test.provider_id),
   );
   const providers = new Set(listed.map((test) => test.provider_id));
   return [
-    ...listed.map((test) => ({
-      path: `/provider/${encodeURIComponent(test.provider_id)}/tests/${encodeURIComponent(test.id)}`,
-      changefreq: "weekly" as const,
-      priority: "0.6",
-    })),
+    ...listed
+      .filter((test) => !test.is_addon)
+      .map((test) => ({
+        path: `/provider/${encodeURIComponent(test.provider_id)}/tests/${encodeURIComponent(test.id)}`,
+        changefreq: "weekly" as const,
+        priority: "0.6",
+      })),
     ...[...providers].map((id) => ({
       path: `/provider/${encodeURIComponent(id)}`,
       changefreq: "weekly" as const,

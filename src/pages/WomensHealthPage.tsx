@@ -9,23 +9,24 @@ const WomensHealthPage = () => (
     seoKeywords="women's health tests, hormone test, fertility test, menopause test, PCOS test, well woman test"
     canonicalUrl="https://myhealthcheckup.co.uk/tests/womens-health"
     headline="Women's health tests"
-    subtitle="Comprehensive female health screening — hormones, fertility, menopause, and PCOS — designed for women's unique needs."
-    benefitsTitle="Why choose women's health testing?"
+    subtitle="Compare women's health tests from UK providers: hormones, fertility, menopause and PCOS."
+    benefitsTitle="What women's health tests tell you"
     benefits={[
       {
         icon: Heart,
         title: "Hormone balance",
-        description: "Early detection of women's health conditions",
+        description: "Oestradiol, progesterone, FSH and LH, by test",
       },
       {
         icon: Baby,
         title: "Fertility planning",
-        description: "Comprehensive fertility and reproductive health insights",
+        description: "AMH and other hormones linked to egg reserve and cycle",
       },
       {
         icon: Users,
-        title: "Lifelong wellness",
-        description: "Monitor and optimise health throughout every life stage",
+        title: "After your result",
+        description:
+          "Take a result outside the range, or any symptom, to your GP",
       },
     ]}
     breadcrumbs={[{ label: "Home", href: "/" }, { label: "Women's Health" }]}

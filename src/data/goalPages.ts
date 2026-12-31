@@ -20,9 +20,10 @@ export const goalPages: GoalPageData[] = [
     name: "Longevity",
     icon: "🧬",
     colorHex: "#22c0d4",
-    shortDescription: "Optimise your health for a longer, healthier life",
+    shortDescription:
+      "Compare panels that cover heart, metabolic and organ markers",
     explanation:
-      "Longevity-focused testing goes beyond checking for illness — it tracks the biomarkers that predict long-term health outcomes. From cardiovascular risk and metabolic health to inflammation and organ function, regular monitoring lets you intervene early and make data-driven lifestyle adjustments. The goal is not just to live longer, but to extend your healthspan.",
+      "Longevity panels measure markers of cardiovascular risk, blood sugar, inflammation and organ function. Doctors use some of these to judge risk. No blood test can tell you how long you will live. Discuss a result outside the range with your GP.",
     recommendedTests: [
       {
         name: "Advanced Health Check",
@@ -164,9 +165,9 @@ export const goalPages: GoalPageData[] = [
     name: "Preventative Health",
     icon: "🛡️",
     colorHex: "#081129",
-    shortDescription: "Catch problems early before symptoms appear",
+    shortDescription: "Compare panels for a general check",
     explanation:
-      "Preventative health testing is the cornerstone of modern wellness. Many serious conditions — diabetes, cardiovascular disease, thyroid disorders, and some cancers — develop silently over years. Regular screening catches warning signs early, when intervention is most effective and least invasive. Think of it as a health MOT for your body.",
+      "Preventative panels measure markers linked to blood sugar, cholesterol, thyroid, liver and kidney function. A result outside the range is a reason to see your GP. A result inside it does not rule out illness, so keep your NHS screening appointments and report any symptom.",
     recommendedTests: [
       {
         name: "Well Man / Well Woman Check",
@@ -182,7 +183,7 @@ export const goalPages: GoalPageData[] = [
       },
       {
         name: "Cancer Screening Panel",
-        why: "Early-detection markers for common cancers including prostate, ovarian, and bowel",
+        why: "Measures tumour markers linked to prostate, ovarian and bowel cancer. A raised marker is not a diagnosis",
         keyBiomarkers: ["PSA", "CA-125", "CEA"],
         searchQuery: "cancer",
       },

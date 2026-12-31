@@ -6,7 +6,11 @@ import {
   type SendOptions,
   type SendResult,
 } from "../../../supabase/functions/_shared/email";
-import { escapeHtml, type ContactInput } from "./contact.shared";
+import {
+  CONTACT_REPLY_TIME,
+  escapeHtml,
+  type ContactInput,
+} from "./contact.shared";
 
 export interface ContactOutcome {
   /** The support mailbox's email was accepted. */
@@ -48,7 +52,7 @@ const acknowledgement = (to: string, reference: string): OutboundEmail => ({
   html: [
     "<p>Hello,</p>",
     `<p>Thank you for contacting YourHealth Checkup. Your reference is <strong>${reference}</strong>.</p>`,
-    "<p>We aim to reply within two business days. YourHealth Checkup compares tests. It does not provide medical care or clinical advice.</p>",
+    `<p>We aim to reply within ${CONTACT_REPLY_TIME}. YourHealth Checkup compares tests. It does not provide medical care or clinical advice.</p>`,
     "<p>YOURHEALTH CHECKUP LTD</p>",
   ].join("\n"),
 });

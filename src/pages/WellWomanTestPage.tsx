@@ -61,7 +61,7 @@ const WellWomanTestPage = () => {
     whyChooseItems: [
       "Tailored specifically for women's unique health needs",
       "Comprehensive hormone analysis for all life stages",
-      "Early detection of common female health issues",
+      "Hormones and general health markers in one panel",
       "Monitor fertility and reproductive health",
       "Track menopause transition and symptoms",
     ],

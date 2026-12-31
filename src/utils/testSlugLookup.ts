@@ -1,5 +1,6 @@
 import { publicCatalogueRead } from "@/services/public-catalogue-memo";
 import { supabase } from "@/integrations/supabase/client";
+import { isUuid } from "@/lib/is-uuid";
 import {
   fetchViewPricing,
   mergeViewPricing,
@@ -76,6 +77,9 @@ const SELECT_FIELDS = `
   what_is_tested, preparation_notes, test_limitations
 `;
 
+/** All the name match reads. A match then reads its one row whole. */
+const NAME_FIELDS = "id, test_name, provider_test_id, earlier_slugs";
+
 interface SlugMatchRow {
   test_name: string;
   provider_test_id?: string | null;
@@ -129,9 +133,6 @@ export function matchTestBySlug<T extends SlugMatchRow>(
 }
 
 /**
- * Finds a test by provider_test_id, UUID id, or slug generated from test_name
- */
-/**
  * A lookup that could not run (network, timeout, database error), as opposed
  * to one that ran and found nothing. Callers must not treat it as a miss:
  * the route would answer 404 for a real test during an outage.
@@ -143,93 +144,79 @@ class TestLookupError extends Error {
   }
 }
 
-/** PostgREST's "no rows" (or "more than one row") answer to single(). */
-const NO_SINGLE_ROW = "PGRST116";
-
-const throwIfFailed = (
-  error: { code?: string; message?: string } | null,
-): void => {
-  if (error && error.code !== NO_SINGLE_ROW) {
-    throw new TestLookupError(error.message || "Test lookup failed");
-  }
+const throwIfFailed = (error: { message?: string } | null): void => {
+  if (error) throw new TestLookupError(error.message || "Test lookup failed");
 };
+
+const listedTests = (providerId: string, columns: string) =>
+  supabase
+    .from("provider_tests")
+    .select(columns)
+    .eq("provider_id", providerId)
+    .eq("is_active", true);
+
+async function readTestById(
+  providerId: string,
+  id: string,
+): Promise<TestData | null> {
+  const { data, error } = await listedTests(providerId, SELECT_FIELDS)
+    .eq("id", id)
+    .maybeSingle();
+  throwIfFailed(error);
+  return data ? parseTestData(data as unknown as RawTestData) : null;
+}
 
 /**
  * Returns the test, or null only when every query ran and none matched.
  * Throws TestLookupError when any query failed.
+ *
+ * At most two reads for an id nobody lists and three for a name: the id, the
+ * provider's own reference in every form the address could mean, then the
+ * names. It used to take eight, the last with every column of every test.
  */
 async function findRawTestByIdOrSlug(
   providerId: string,
   testId: string,
 ): Promise<TestData | null> {
+  // An address with no letter or number names nothing.
+  if (!/[a-z0-9]/i.test(testId)) return null;
+
   // Internal links carry the row's UUID, so try that first: asking for it as
   // a provider_test_id only costs a failed round trip.
-  const uuidRegex =
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-  if (uuidRegex.test(testId)) {
-    const { data: uuidMatch, error: uuidError } = await supabase
-      .from("provider_tests")
-      .select(SELECT_FIELDS)
-      .eq("provider_id", providerId)
-      .eq("id", testId)
-      .eq("is_active", true)
-      .maybeSingle();
-    throwIfFailed(uuidError);
-
-    if (uuidMatch) {
-      return parseTestData(uuidMatch);
-    }
+  const byId = isUuid(testId);
+  if (byId) {
+    const test = await readTestById(providerId, testId);
+    if (test) return test;
   }
 
-  // Exact match on provider_test_id
-  const { data: exactMatch, error: exactError } = await supabase
-    .from("provider_tests")
-    .select(SELECT_FIELDS)
-    .eq("provider_id", providerId)
-    .eq("provider_test_id", testId)
-    .eq("is_active", true)
-    .maybeSingle();
-  throwIfFailed(exactError);
-
-  if (exactMatch) {
-    return parseTestData(exactMatch);
+  // The address as written wins over its variations, in their order.
+  const references = byId
+    ? [testId]
+    : [...new Set([testId, ...generateSlugVariations(testId)])].filter(Boolean);
+  const { data, error } = await listedTests(providerId, SELECT_FIELDS).in(
+    "provider_test_id",
+    references,
+  );
+  throwIfFailed(error);
+  const matches = (data ?? []) as unknown as RawTestData[];
+  for (const reference of references) {
+    const match = matches.find((row) => row.provider_test_id === reference);
+    if (match) return parseTestData(match);
   }
-
-  // Generate slug variations to try
-  const variations = generateSlugVariations(testId);
-
-  // Try each variation against provider_test_id
-  for (const variation of variations) {
-    const { data: variationMatch, error: variationError } = await supabase
-      .from("provider_tests")
-      .select(SELECT_FIELDS)
-      .eq("provider_id", providerId)
-      .eq("provider_test_id", variation)
-      .eq("is_active", true)
-      .single();
-    throwIfFailed(variationError);
-
-    if (variationMatch) {
-      return parseTestData(variationMatch);
-    }
-  }
+  // An id is no test's name.
+  if (byId) return null;
 
   // Fallback: match by slug generated from test_name
-  const { data: allTests, error: allError } = await supabase
-    .from("provider_tests")
-    .select(`${SELECT_FIELDS}, earlier_slugs`)
-    .eq("provider_id", providerId)
-    .eq("is_active", true);
-  throwIfFailed(allError);
-
-  if (allTests) {
-    const match = matchTestBySlug(testId, allTests);
-    if (match) {
-      return parseTestData(match);
-    }
-  }
-
-  return null;
+  const { data: names, error: namesError } = await listedTests(
+    providerId,
+    NAME_FIELDS,
+  );
+  throwIfFailed(namesError);
+  const named = matchTestBySlug(
+    testId,
+    (names ?? []) as unknown as (SlugMatchRow & { id: string })[],
+  );
+  return named ? readTestById(providerId, named.id) : null;
 }
 
 /**
@@ -254,6 +241,7 @@ export async function findTestByIdOrSlug(
 interface RawTestData {
   test_name?: string;
   provider_id?: string;
+  provider_test_id?: string | null;
   biomarkers_list?: unknown;
   conditions?: unknown;
   symptoms?: unknown;

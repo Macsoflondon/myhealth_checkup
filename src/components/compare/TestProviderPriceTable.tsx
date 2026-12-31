@@ -8,10 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Clock, ExternalLink, Home, Building2, TestTube } from "lucide-react";
-import {
-  buildProviderBookingUrl,
-  externalLinkProps,
-} from "@/utils/urlTracking";
+import { ProviderBookingLink } from "@/components/booking/ProviderBookingLink";
 import { getProviderLogo } from "@/constants/providers";
 import { canBookDirect } from "@/lib/booking-link-state";
 import {
@@ -40,11 +37,12 @@ interface TestProviderPriceTableProps {
 }
 
 const HeadlineRoute = ({ provider }: { provider: ProviderTestOption }) => {
-  const Icon =
-    provider.collection_routes?.[0]?.route === "home_kit" ? Home : Building2;
+  // No route stated, no picture of one: a building would say "clinic".
+  const route = provider.collection_routes?.[0]?.route;
+  const Icon = route === "clinic" ? Building2 : route ? Home : null;
   return (
     <>
-      <Icon className="mr-1 inline h-3 w-3" aria-hidden="true" />
+      {Icon && <Icon className="mr-1 inline h-3 w-3" aria-hidden="true" />}
       {priceHeadline(provider).shortLabel}
     </>
   );
@@ -86,7 +84,7 @@ export const TestProviderPriceTable: React.FC<TestProviderPriceTableProps> = ({
           Compare prices for {testName}
         </CardTitle>
         <p className="text-sm text-muted-foreground">
-          Compare this test across {providers.length} trusted UK providers
+          Compare this test across {countLabel(providers.length, "UK provider")}
         </p>
       </CardHeader>
       <CardContent>
@@ -170,7 +168,7 @@ export const TestProviderPriceTable: React.FC<TestProviderPriceTableProps> = ({
                   </td>
                   <td className="py-4 text-center">
                     <span className="text-sm font-medium">
-                      {provider.biomarkerCount || "-"}
+                      {provider.biomarkerCount || "Not stated"}
                     </span>
                   </td>
                   <td className="py-4 text-right">
@@ -183,18 +181,15 @@ export const TestProviderPriceTable: React.FC<TestProviderPriceTableProps> = ({
                           size="sm"
                           className="bg-primary hover:bg-primary/90"
                         >
-                          <a
-                            href={buildProviderBookingUrl(
-                              provider.url,
-                              provider.providerId,
-                              testName,
-                            )}
-                            {...externalLinkProps}
-                            data-affiliate-placement="comparison"
+                          <ProviderBookingLink
+                            url={provider.url}
+                            providerId={provider.providerId}
+                            testName={testName}
+                            placement="comparison"
                           >
                             Book Now
                             <ExternalLink className="h-3.5 w-3.5 ml-1" />
-                          </a>
+                          </ProviderBookingLink>
                         </Button>
                         <AffiliateCommissionNote className="mt-1 max-w-[200px]" />
                       </>
@@ -280,18 +275,15 @@ export const TestProviderPriceTable: React.FC<TestProviderPriceTableProps> = ({
                       asChild
                       className="w-full bg-primary hover:bg-primary/90"
                     >
-                      <a
-                        href={buildProviderBookingUrl(
-                          provider.url,
-                          provider.providerId,
-                          testName,
-                        )}
-                        {...externalLinkProps}
-                        data-affiliate-placement="comparison"
+                      <ProviderBookingLink
+                        url={provider.url}
+                        providerId={provider.providerId}
+                        testName={testName}
+                        placement="comparison"
                       >
                         Book
                         <ExternalLink className="h-4 w-4 ml-2" />
-                      </a>
+                      </ProviderBookingLink>
                     </Button>
                     <AffiliateCommissionNote className="mt-2 text-center" />
                   </>

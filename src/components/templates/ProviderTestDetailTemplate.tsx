@@ -1,23 +1,23 @@
 import { clinicalReviewNote } from "@/lib/clinical-review";
 import { normaliseMedicalAcronyms } from "@/lib/medical-acronyms";
+import { countLabel } from "@/lib/count-label";
 import { priceRows } from "@/lib/viewPricing";
 import type { CollectionFeeType } from "@/lib/comparisonFormat";
 import {
   describeBiomarkers,
-  displayBiomarkerCount,
   resolveTurnaround,
+  statedBiomarkerCount,
 } from "@/lib/resolve-test-fields";
 import { describeSampleType } from "@/lib/sampleType";
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import Footer from "@/components/layout/Footer";
 import Header from "@/components/layout/Header";
 import { Link, useNavigate } from "@/lib/router-compat";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { Helmet } from "react-helmet-async";
 import {
   CheckCircle2,
   Clock,
@@ -44,14 +44,11 @@ import { SectionHeading } from "@/components/ui/section-heading";
 import { ProviderConfig } from "@/constants/providerTestPageConfig";
 import { supabase } from "@/integrations/supabase/client";
 import {
-  useUrlValidation,
+  canBookDirect,
   getProviderFallbackUrl,
-} from "@/hooks/useUrlValidation";
-import { canBookDirect } from "@/lib/booking-link-state";
-import {
-  buildProviderBookingUrl,
-  externalLinkProps,
-} from "@/utils/urlTracking";
+} from "@/lib/booking-link-state";
+import { ProviderBookingLink } from "@/components/booking/ProviderBookingLink";
+import { layOutDescription } from "@/lib/provider-description";
 import { sanitiseProviderProse } from "../../../supabase/functions/_shared/scrape/prose";
 import {
   getRelatedTestLinks,
@@ -170,6 +167,8 @@ interface ProviderTestDetailTemplateProps {
   test: ProviderTestData | null;
   providerConfig: ProviderConfig;
   isLoading: boolean;
+  /** Asks for the test again after a read that failed. Set only then. */
+  onRetry?: () => void;
 }
 
 // Loading skeleton component
@@ -183,8 +182,16 @@ const LoadingSkeleton = () => (
   </div>
 );
 
-// Not found component
-const NotFoundState = ({ providerName }: { providerName: string }) => {
+// A page with no test on it: the test is gone, or it could not be read.
+const NoTestState = ({
+  title,
+  message,
+  children,
+}: {
+  title: string;
+  message: string;
+  children: ReactNode;
+}) => {
   const navigate = useNavigate();
 
   return (
@@ -196,14 +203,13 @@ const NotFoundState = ({ providerName }: { providerName: string }) => {
         </Button>
         <Card>
           <CardContent className="py-12 text-center">
-            <h2 className="type-section-title mb-4">Test not found</h2>
-            <p className="text-muted-foreground mb-6">
-              The {providerName} test you're looking for doesn't exist or has
-              been removed.
+            <h1 className="type-section-title mb-4">{title}</h1>
+            <p className="text-muted-foreground mb-6" role="status">
+              {message}
             </p>
-            <Button asChild>
-              <Link to="/compare">Browse all tests</Link>
-            </Button>
+            <div className="flex flex-wrap justify-center gap-3">
+              {children}
+            </div>
           </CardContent>
         </Card>
       </div>
@@ -211,7 +217,7 @@ const NotFoundState = ({ providerName }: { providerName: string }) => {
   );
 };
 
-// Booking Button Component with URL validation and fallback
+// The booking card's button, or the provider's website when there is no link
 const BookingButton = ({
   testUrl,
   urlVerified,
@@ -222,25 +228,15 @@ const BookingButton = ({
   urlVerified?: boolean | null;
   providerConfig: ProviderConfig;
 }) => {
-  const { isLoading } = useUrlValidation(testUrl);
   const fallbackUrl = getProviderFallbackUrl(providerConfig.id);
 
-  if (isLoading) {
-    return (
-      <div className="space-y-3">
-        <Skeleton className="h-11 w-full" />
-        <Skeleton className="h-4 w-48 mx-auto" />
-      </div>
-    );
-  }
-
-  // The provider's last automated check of this exact listing's link failed —
-  // go straight to their general catalogue rather than a known-broken URL.
-  if (urlVerified === false) {
+  // No usable address, or our last check of it failed: offer the provider's
+  // own website rather than a known-broken link.
+  if (!canBookDirect(testUrl, urlVerified)) {
     return (
       <div className="space-y-3">
         <p className="text-xs text-center text-muted-foreground">
-          This test's direct booking link needs checking.
+          We do not have a working booking link for this test.
         </p>
         {fallbackUrl && (
           <Button
@@ -267,20 +263,20 @@ const BookingButton = ({
   return (
     <div className="space-y-3">
       <Button size="lg" className="w-full" asChild>
-        <a
-          href={buildProviderBookingUrl(testUrl, providerConfig.id)}
-          {...externalLinkProps}
-          data-affiliate-placement="detail"
+        <ProviderBookingLink
+          url={testUrl}
+          providerId={providerConfig.id}
+          placement="detail"
           className="flex items-center justify-center"
         >
           Book
           <ExternalLink className="w-4 h-4 ml-2" />
-        </a>
+        </ProviderBookingLink>
       </Button>
 
       <AffiliateCommissionNote className="text-center" />
       <p className="text-xs text-center text-muted-foreground">
-        You'll be redirected to {providerConfig.name}'s secure booking platform
+        You book on the {providerConfig.name} website.
       </p>
 
       {/* Fallback option */}
@@ -329,11 +325,11 @@ const BiomarkersSection = ({
     linkedChips.length > 0
       ? linkedChips
       : (fallbackLabels ?? []).map((label) => ({ label, entry: null }));
-  const loading = chipsQ.isPending && providerTestId.length > 0;
 
-  if (!loading && chips.length === 0) {
-    return null;
-  }
+  // The route's loader reads the chips before the page renders. While they are
+  // still to come, or when that read failed, the row's own list stands in. No
+  // list at all shows no section, never a count of zero.
+  if (chips.length === 0) return null;
 
   const panel = describeBiomarkers({
     biomarkers_list: chips.map((c) => c.label),
@@ -344,7 +340,7 @@ const BiomarkersSection = ({
     panel.count === null && chips.length > 0
       ? `Biomarkers tested: ${panel.label}`
       : incomplete
-        ? `Biomarkers tested — showing ${chips.length} of ${biomarkerCount} published by the provider`
+        ? `Biomarkers tested: ${chips.length} of the ${biomarkerCount} the provider states`
         : `Biomarkers tested (${chips.length})`;
   const visibleChips = showAll ? chips : chips.slice(0, 5);
   const hiddenCount = chips.length - 5;
@@ -364,54 +360,46 @@ const BiomarkersSection = ({
           This test analyses the following biomarkers. Linked markers open in
           our biomarker library.
         </p>
-        {loading ? (
+        <TooltipProvider>
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-            {[...Array(6)].map((_, i) => (
-              <Skeleton key={i} className="h-10 w-full" />
-            ))}
-          </div>
-        ) : (
-          <TooltipProvider>
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-              {visibleChips.map((chip, index) => {
-                if (!chip.entry) {
-                  return (
-                    <div key={index} className={chipClass}>
+            {visibleChips.map((chip, index) => {
+              if (!chip.entry) {
+                return (
+                  <div key={index} className={chipClass}>
+                    <CheckCircle2 className="h-4 w-4 text-primary shrink-0" />
+                    <span className="text-sm truncate">{chip.label}</span>
+                  </div>
+                );
+              }
+              const entry = chip.entry;
+              return (
+                <Tooltip key={index}>
+                  <TooltipTrigger asChild>
+                    <a
+                      href={biomarkerLibraryHref(entry.slug)}
+                      className={`${chipClass} hover:border-primary`}
+                    >
                       <CheckCircle2 className="h-4 w-4 text-primary shrink-0" />
                       <span className="text-sm truncate">{chip.label}</span>
-                    </div>
-                  );
-                }
-                const entry = chip.entry;
-                return (
-                  <Tooltip key={index}>
-                    <TooltipTrigger asChild>
-                      <a
-                        href={biomarkerLibraryHref(entry.slug)}
-                        className={`${chipClass} hover:border-primary`}
-                      >
-                        <CheckCircle2 className="h-4 w-4 text-primary shrink-0" />
-                        <span className="text-sm truncate">{chip.label}</span>
-                        <Info className="h-3 w-3 text-muted-foreground shrink-0 ml-auto" />
-                      </a>
-                    </TooltipTrigger>
-                    <TooltipContent side="top" className="max-w-xs">
-                      <p className="font-semibold">{entry.name}</p>
-                      {entry.category && (
-                        <p className="text-xs text-muted-foreground">
-                          {entry.category}
-                        </p>
-                      )}
-                      {entry.description && (
-                        <p className="text-sm mt-1">{entry.description}</p>
-                      )}
-                    </TooltipContent>
-                  </Tooltip>
-                );
-              })}
-            </div>
-          </TooltipProvider>
-        )}
+                      <Info className="h-3 w-3 text-muted-foreground shrink-0 ml-auto" />
+                    </a>
+                  </TooltipTrigger>
+                  <TooltipContent side="top" className="max-w-xs">
+                    <p className="font-semibold">{entry.name}</p>
+                    {entry.category && (
+                      <p className="text-xs text-muted-foreground">
+                        {entry.category}
+                      </p>
+                    )}
+                    {entry.description && (
+                      <p className="text-sm mt-1">{entry.description}</p>
+                    )}
+                  </TooltipContent>
+                </Tooltip>
+              );
+            })}
+          </div>
+        </TooltipProvider>
         {hiddenCount > 0 && (
           <button
             type="button"
@@ -440,7 +428,7 @@ const SymptomsSection = ({
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Stethoscope className="h-5 w-5 text-primary" />
-          Symptoms This Test Addresses
+          Symptoms the provider lists
         </CardTitle>
       </CardHeader>
       <CardContent>
@@ -470,7 +458,7 @@ const ConditionsSection = ({
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <HeartPulse className="h-5 w-5 text-primary" />
-          Conditions This Test Can Detect
+          Conditions the provider lists
         </CardTitle>
       </CardHeader>
       <CardContent>
@@ -591,6 +579,7 @@ export default function ProviderTestDetailTemplate({
   test,
   providerConfig,
   isLoading,
+  onRetry,
 }: ProviderTestDetailTemplateProps) {
   const [otherProviders, setOtherProviders] = useState<ProviderTestOption[]>(
     [],
@@ -649,10 +638,7 @@ export default function ProviderTestDetailTemplate({
           is_addon: t.is_addon,
           collection_routes: t.collection_routes,
           turnaroundTime: resolveTurnaround(t),
-          biomarkerCount:
-            describeBiomarkers(t).count === null
-              ? undefined
-              : displayBiomarkerCount(t) || undefined,
+          biomarkerCount: statedBiomarkerCount(t) ?? undefined,
           url: t.url || undefined,
           url_verified: t.url_verified ?? null,
         };
@@ -675,7 +661,28 @@ export default function ProviderTestDetailTemplate({
     return (
       <>
         <Header />
-        <NotFoundState providerName={providerConfig.name} />
+        {onRetry ? (
+          <NoTestState
+            title="We could not load this test"
+            message="Our copy of the listing did not answer. Try again in a moment."
+          >
+            <Button onClick={onRetry}>Try again</Button>
+            <Button variant="outline" asChild>
+              <Link to={`/provider/${providerConfig.id}`}>
+                {providerConfig.name} tests
+              </Link>
+            </Button>
+          </NoTestState>
+        ) : (
+          <NoTestState
+            title="Test not found"
+            message={`We do not list this ${providerConfig.name} test. The provider may have removed it.`}
+          >
+            <Button asChild>
+              <Link to="/compare">Browse all tests</Link>
+            </Button>
+          </NoTestState>
+        )}
         <Footer />
       </>
     );
@@ -686,8 +693,8 @@ export default function ProviderTestDetailTemplate({
     ? test.biomarkers_list.map(normaliseMedicalAcronyms)
     : null;
 
-  // Title, description, og:* , canonical and Product JSON-LD come from the
-  // route's server-rendered head(); this template only adds noindex for add-ons.
+  // Title, description, og:*, canonical, robots and Product JSON-LD come from
+  // the route's server-rendered head().
   const displayName = getTestDisplayName(test.test_name);
   const relatedTestLinks = getRelatedTestLinks(test.test_name);
   const aboutCopy = buildTestAboutCopy({
@@ -697,8 +704,21 @@ export default function ProviderTestDetailTemplate({
     biomarkerCount: test.biomarker_count ?? null,
   });
 
-  const hasDiscount =
-    test.original_price && test.original_price > (test.price || 0);
+  // A was price shows only beside a price it is above.
+  const wasPrice =
+    test.price != null &&
+    test.price > 0 &&
+    test.original_price != null &&
+    test.original_price > test.price
+      ? { now: test.price, was: test.original_price }
+      : null;
+  const biomarkerCount = statedBiomarkerCount(test);
+  const biomarkerLabel =
+    biomarkerCount === null
+      ? describeBiomarkers(test).label
+      : countLabel(biomarkerCount, "biomarker");
+  const description = layOutDescription(test.description);
+  const bookable = canBookDirect(test.url, test.url_verified);
   const providerLogo =
     providerConfig.logo || getProviderLogo(providerConfig.id);
   const isAddon = isTestAddon({ ...test, provider_id: providerConfig.id });
@@ -708,13 +728,6 @@ export default function ProviderTestDetailTemplate({
 
   return (
     <>
-      {test.is_addon && (
-        <Helmet>
-          <meta name="robots" content="noindex, nofollow" />
-          <meta name="googlebot" content="noindex, nofollow" />
-        </Helmet>
-      )}
-
       <Header />
 
       <div className="min-h-screen bg-white py-12">
@@ -764,9 +777,24 @@ export default function ProviderTestDetailTemplate({
               Provider's test name: {test.test_name}
             </p>
           )}
-          <p className="text-xl text-muted-foreground mb-8">
-            {test.description}
-          </p>
+          {/* The provider's own words, laid out: see layOutDescription(). */}
+          {description.lead && (
+            <div className="mb-8 text-muted-foreground">
+              <p className="text-xl">{description.lead}</p>
+              {description.rest.length > 0 && (
+                <details className="mt-3">
+                  <summary className="inline-flex min-h-11 cursor-pointer items-center font-medium text-primary underline underline-offset-2">
+                    Read the rest of {providerConfig.name}'s description
+                  </summary>
+                  <div className="mt-2 space-y-3 leading-relaxed">
+                    {description.rest.map((paragraph, index) => (
+                      <p key={index}>{paragraph}</p>
+                    ))}
+                  </div>
+                </details>
+              )}
+            </div>
+          )}
 
           {/* Add-on Warning */}
           {isAddon && <AddonWarning providerName={providerConfig.name} />}
@@ -805,7 +833,7 @@ export default function ProviderTestDetailTemplate({
               <BiomarkersSection
                 providerTestId={test.id}
                 fallbackLabels={biomarkers}
-                biomarkerCount={displayBiomarkerCount(test)}
+                biomarkerCount={biomarkerCount}
               />
 
               {/* Provider's own detail, verbatim */}
@@ -847,8 +875,9 @@ export default function ProviderTestDetailTemplate({
                       is_addon: isAddon,
                       collection_routes: test.collection_routes,
                       turnaroundTime: resolveTurnaround(test),
-                      biomarkerCount: displayBiomarkerCount(test) || undefined,
+                      biomarkerCount: biomarkerCount ?? undefined,
                       url: test.url || undefined,
+                      url_verified: test.url_verified ?? null,
                     },
                     ...otherProviders,
                   ]}
@@ -904,46 +933,44 @@ export default function ProviderTestDetailTemplate({
                   </p>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  {test.price && (
-                    <>
-                      <div className="text-center py-2">
-                        <span className="text-3xl font-bold text-primary">
-                          {headline.text}
-                        </span>
-                        <p className="mt-1 font-semibold">{headline.label}</p>
-                        {headline.note && (
-                          <p className="text-sm text-muted-foreground mt-1">
-                            {headline.note}
-                          </p>
+                  <div className="text-center py-2">
+                    <span className="text-3xl font-bold text-primary">
+                      {headline.text}
+                    </span>
+                    {headline.amount !== null && (
+                      <p className="mt-1 font-semibold">{headline.label}</p>
+                    )}
+                    {headline.note && (
+                      <p className="text-sm text-muted-foreground mt-1">
+                        {headline.note}
+                      </p>
+                    )}
+                    {others.length > 0 && (
+                      <ul
+                        aria-label="Other ways to give your sample"
+                        className="mt-2 space-y-1 text-sm"
+                      >
+                        {others.map((offer) => (
+                          <li key={offer.route}>
+                            <strong>{routePriceText(offer)}</strong>{" "}
+                            {offer.label}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {wasPrice && (
+                      <p className="mt-2 text-sm text-muted-foreground">
+                        Test price £{wasPrice.now.toFixed(2)}, was{" "}
+                        <s>£{wasPrice.was.toFixed(2)}</s>
+                        {(test.discount_percentage ?? 0) > 0 && (
+                          <Badge className="ml-2 bg-green-600 text-white hover:bg-green-700">
+                            {test.discount_percentage}% OFF
+                          </Badge>
                         )}
-                        {others.length > 0 && (
-                          <ul
-                            aria-label="Other ways to give your sample"
-                            className="mt-2 space-y-1 text-sm"
-                          >
-                            {others.map((offer) => (
-                              <li key={offer.route}>
-                                <strong>{routePriceText(offer)}</strong>{" "}
-                                {offer.label}
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                        {hasDiscount && (
-                          <p className="mt-2 text-sm text-muted-foreground">
-                            Test price £{test.price.toFixed(2)}, was{" "}
-                            <s>£{test.original_price?.toFixed(2)}</s>
-                            {test.discount_percentage && (
-                              <Badge className="ml-2 bg-green-600 text-white hover:bg-green-700">
-                                {test.discount_percentage}% OFF
-                              </Badge>
-                            )}
-                          </p>
-                        )}
-                      </div>
-                      <Separator />
-                    </>
-                  )}
+                      </p>
+                    )}
+                  </div>
+                  <Separator />
 
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-muted-foreground">
@@ -988,6 +1015,11 @@ export default function ProviderTestDetailTemplate({
                       {describeSampleType(test.sample_type).label ??
                         "Not stated"}
                     </p>
+                  </div>
+                  <Separator />
+                  <div>
+                    <p className="font-semibold mb-1">Biomarkers</p>
+                    <p className="text-muted-foreground">{biomarkerLabel}</p>
                   </div>
                   {hasAccreditation && (
                     <>
@@ -1041,8 +1073,8 @@ export default function ProviderTestDetailTemplate({
           <Card className="bg-primary/5 border-primary/20">
             <CardContent className="py-8 text-center">
               <SectionHeading
-                title="Ready to take control"
-                gradientText=" of Your Health?"
+                title={soldOut ? SOLD_OUT_LABEL : "Book this test"}
+                gradientText={soldOut ? "" : ` with ${providerConfig.name}`}
                 className="mb-4"
               />
               <p className="text-muted-foreground mb-6 max-w-2xl mx-auto">
@@ -1052,16 +1084,15 @@ export default function ProviderTestDetailTemplate({
               </p>
               {soldOut ? (
                 <SoldOutNotice className="px-6 py-3 text-sm" />
-              ) : canBookDirect(test.url, test.url_verified) ? (
+              ) : bookable ? (
                 <Button size="lg" asChild>
-                  <a
-                    href={test.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    data-affiliate-placement="detail"
+                  <ProviderBookingLink
+                    url={test.url}
+                    providerId={providerConfig.id}
+                    placement="detail"
                   >
-                    Book your test now
-                  </a>
+                    Book this test
+                  </ProviderBookingLink>
                 </Button>
               ) : providerWebsite ? (
                 <Button variant="outline" size="lg" asChild>
@@ -1075,7 +1106,7 @@ export default function ProviderTestDetailTemplate({
                   </a>
                 </Button>
               ) : null}
-              {!soldOut && (
+              {!soldOut && bookable && (
                 <AffiliateCommissionNote className="mt-3 text-center" />
               )}
             </CardContent>

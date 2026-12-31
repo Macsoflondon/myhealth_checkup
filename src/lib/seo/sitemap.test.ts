@@ -40,6 +40,28 @@ describe("the list of addresses", () => {
     expect(new Set(paths).size).toBe(paths.length);
   });
 
+  it("leaves out an add-on, whose page asks not to be indexed", () => {
+    const paths = sitemapEntries([
+      { id: "a", provider_id: "lola-health", is_addon: true },
+      { id: "b", provider_id: "lola-health", is_addon: false },
+      { id: "c", provider_id: "lola-health", is_addon: null },
+    ]).map((entry) => entry.path);
+    expect(paths).toContain("/provider/lola-health");
+    expect(paths.filter((path) => path.includes("/tests/"))).not.toContain(
+      "/provider/lola-health/tests/a",
+    );
+    expect(paths).toContain("/provider/lola-health/tests/b");
+    expect(paths).toContain("/provider/lola-health/tests/c");
+    // Both readers must ask for the flag.
+    for (const file of [
+      "src/routes/sitemap[.]xml.ts",
+      "scripts/generate-sitemap.ts",
+    ])
+      expect(readFileSync(file, "utf8")).toMatch(
+        /select(\(|=\$\{)SITEMAP_TEST_COLUMNS/,
+      );
+  });
+
   it("gives a test page no date: the catalogue's dates move on every sync", () => {
     const test = sitemapEntries(catalogue(1)).find((entry) =>
       entry.path.endsWith("/test-0"),

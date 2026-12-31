@@ -667,8 +667,8 @@ export default function ProviderComparisonPage() {
                         {selectedProviders.map((providerId) => (
                           <td key={providerId} className="p-4 text-center">
                             <Button asChild size="sm">
-                              <Link to={`/provider/${providerId}/tests`}>
-                                View catalog
+                              <Link to={`/provider/${providerId}`}>
+                                View tests
                               </Link>
                             </Button>
                           </td>
