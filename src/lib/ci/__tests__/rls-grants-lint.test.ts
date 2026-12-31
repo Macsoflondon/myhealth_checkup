@@ -71,6 +71,16 @@ describe("row level security lint", () => {
     expect(code).toBe(1);
   });
 
+  it.each([
+    "/* grant select on notes to authenticated;\nalter table notes enable row level security; */",
+    "-- alter table notes enable row level security; grant select on notes to authenticated;",
+  ])("does not read a rule that is commented out: %s", (comment) => {
+    const { code, output } = lint(`create table notes (id int);\n${comment}`);
+    expect(output).toContain("public.notes — missing GRANT");
+    expect(output).toContain("public.notes — missing ENABLE ROW LEVEL");
+    expect(code).toBe(1);
+  });
+
   it("leaves temporary tables and other schemas alone", () => {
     const { code, output } = lint(
       `create temp table scratch (id int);

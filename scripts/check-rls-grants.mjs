@@ -86,7 +86,11 @@ for (const file of files) {
   if (BASELINE_FILES.has(file)) continue;
   const sql = readFileSync(join(DIR, file), "utf8");
   violations.push(...appendOnlyViolations(file, sql));
-  const stripped = sql.replace(/--[^\n]*\n/g, "\n");
+  // Without its comments, a block or the last line of the file included: a
+  // grant that is commented out grants nothing.
+  const stripped = sql
+    .replace(/\/\*[\s\S]*?\*\//g, " ")
+    .replace(/--[^\n]*/g, "");
   // public.name, "public"."name" or a bare name, which lands in public. A name
   // followed by a dot is a schema other than public, and is not checked.
   // `create temp table` does not match, and `create table as` names nothing: it
