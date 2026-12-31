@@ -1,3 +1,5 @@
+import { formatFeeAmount } from "./comparisonFormat";
+
 /**
  * What a test page may say about a clinician reviewing the results. It says
  * something only when the listed row states it: a review the provider's page
@@ -19,9 +21,6 @@ export interface ClinicalReviewNote {
 
 /** Review types that say the test comes with no review. */
 const NO_REVIEW = new Set(["not_included", "not_available"]);
-
-const pounds = (value: number): string =>
-  `£${Number.isInteger(value) ? value : value.toFixed(2)}`;
 
 export function clinicalReviewNote(
   test: ClinicalReviewFacts,
@@ -45,7 +44,7 @@ export function clinicalReviewNote(
   if (fee !== null && fee > 0)
     return {
       label: "Clinical review available",
-      description: `${providerName} offers a clinical review for ${pounds(fee)} more.`,
+      description: `${providerName} offers a clinical review for ${formatFeeAmount(fee)} more.`,
     };
   if (type !== null && type !== "included")
     return {
