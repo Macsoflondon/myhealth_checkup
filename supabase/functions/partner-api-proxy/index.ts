@@ -182,15 +182,15 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const token = await fetchToken(cfg);
+    await fetchToken(cfg);
     // Downstream call would go here with Authorization: Bearer <token>
+    // The token never leaves this function, not even in part.
     // and (when supported) a Deno.createHttpClient({ cert, key }) client for mTLS.
     return new Response(
       JSON.stringify({
         ok: true,
         partner,
         token_acquired: true,
-        token_preview: `${token.slice(0, 8)}…`,
         mtls_configured: Boolean(cfg.mtlsCertPem && cfg.mtlsKeyPem),
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } },

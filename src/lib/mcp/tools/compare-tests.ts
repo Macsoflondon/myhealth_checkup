@@ -4,6 +4,7 @@ import {
   anonClient,
   biomarkerNames,
   fail,
+  failRead,
   ok,
   PRICE_NOTE,
   withAccreditation,
@@ -74,7 +75,7 @@ export default defineTool({
         "id, test_name, provider_name, price, collection_fee_type, collection_fee_amount, clinical_review_type, clinical_review_fee, total_expected_cost, turnaround_days_text, sample_type, collection_method, location_options, in_stock, biomarker_count, biomarkers_list, lab_ukas_accredited, lab_cqc_regulated, lab_iso15189, updated_at",
       )
       .in("id", ids);
-    if (error) return fail(error.message);
+    if (error) return failRead("compare_tests", error);
     const byId = new Map(((data ?? []) as CompareRow[]).map((r) => [r.id, r]));
     const missing = ids.filter((id) => !byId.has(id));
     if (missing.length > 0)

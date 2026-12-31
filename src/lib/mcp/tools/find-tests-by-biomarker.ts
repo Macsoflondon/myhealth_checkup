@@ -2,7 +2,7 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import {
   anonClient,
-  fail,
+  failRead,
   ok,
   PRICE_NOTE,
   withAccreditation,
@@ -42,7 +42,7 @@ export default defineTool({
         p_limit: limit,
       },
     );
-    if (error) return fail(error.message);
+    if (error) return failRead("find_tests_by_biomarker", error);
     const result = (data ?? { total_matches: 0, tests: [] }) as {
       total_matches?: number;
       tests?: Array<Record<string, unknown> & { provider_id?: string }>;
@@ -57,7 +57,7 @@ export default defineTool({
     if (providerIds.length > 0) {
       const { data: provs, error: pErr } =
         await anonClient().rpc("mcp_list_providers");
-      if (pErr) return fail(pErr.message);
+      if (pErr) return failRead("find_tests_by_biomarker", pErr);
       for (const p of (provs ?? []) as Array<
         AccreditationFlags & { provider_id: string }
       >)

@@ -1,6 +1,14 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
-import { fail, ok, PRICE_NOTE, toNumber, userClient, UUID_RE } from "../shared";
+import {
+  fail,
+  failRead,
+  ok,
+  PRICE_NOTE,
+  toNumber,
+  userClient,
+  UUID_RE,
+} from "../shared";
 
 type FavouriteRow = {
   id: string;
@@ -40,7 +48,7 @@ export default defineTool({
       .select("id, test_id, name, provider, category, price, created_at")
       .order("created_at", { ascending: false })
       .limit(limit);
-    if (error) return fail(error.message);
+    if (error) return failRead("list_my_favourites", error);
     const favourites = (data ?? []) as FavouriteRow[];
 
     const ids = favourites
@@ -52,7 +60,7 @@ export default defineTool({
         .from("unified_provider_tests")
         .select("id, price, total_expected_cost, updated_at")
         .in("id", ids);
-      if (catError) return fail(catError.message);
+      if (catError) return failRead("list_my_favourites", catError);
       for (const r of (rows ?? []) as CatalogueRow[]) current.set(r.id, r);
     }
 

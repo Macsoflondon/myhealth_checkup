@@ -1,5 +1,5 @@
 import { defineTool } from "@lovable.dev/mcp-js";
-import { anonClient, fail, ok, toNumber } from "../shared";
+import { anonClient, failRead, ok, toNumber } from "../shared";
 
 type CategoryRow = {
   slug: string;
@@ -21,7 +21,7 @@ export default defineTool({
   },
   handler: async () => {
     const { data, error } = await anonClient().rpc("mcp_list_categories");
-    if (error) return fail(error.message);
+    if (error) return failRead("list_categories", error);
     const categories = ((data ?? []) as CategoryRow[]).map((c) => ({
       slug: c.slug,
       name: c.name,

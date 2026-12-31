@@ -53,6 +53,27 @@ export function fail(message: string): ToolTextResult {
   };
 }
 
+export const READ_FAILED =
+  "This could not be done just now. Please try again in a minute.";
+
+/** What a fault says, for the function's own log. Never for the caller. */
+export function faultDetail(error: unknown): string {
+  const message =
+    error !== null && typeof error === "object" && "message" in error
+      ? error.message
+      : error;
+  return truncate(
+    typeof message === "string" ? message : "unknown fault",
+    500,
+  )!;
+}
+
+/** A fixed sentence for the caller. The fault itself goes to the log. */
+export function failRead(tool: string, error: unknown): ToolTextResult {
+  console.error(`[mcp] ${tool} failed: ${faultDetail(error)}`);
+  return fail(READ_FAILED);
+}
+
 /** Escapes LIKE wildcards so user keywords match literally. */
 export function escapeLike(value: string): string {
   return value.replace(/\\/g, "\\\\").replace(/%/g, "\\%").replace(/_/g, "\\_");

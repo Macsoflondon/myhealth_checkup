@@ -2,7 +2,7 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import {
   anonClient,
-  fail,
+  failRead,
   ilikeContains,
   ok,
   PRICE_NOTE,
@@ -91,7 +91,7 @@ export default defineTool({
       .order(sort.column, { ascending: sort.ascending, nullsFirst: false })
       .order("id", { ascending: true })
       .range(args.offset, args.offset + args.limit - 1);
-    if (error) return fail(error.message);
+    if (error) return failRead("search_tests", error);
     return ok({
       total_matches: count ?? 0,
       offset: args.offset,

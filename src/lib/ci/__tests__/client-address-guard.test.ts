@@ -102,8 +102,6 @@ const keepsTheAddressAsARecord = new Map([
     "newsletter_subscribers.consent_ip",
   ],
   ["supabase/functions/csp-report/index.ts", "csp_reports.ip_address"],
-  // Written by the MCP plugin from src/lib/mcp: it carries the helper.
-  ["supabase/functions/mcp-public/index.ts", "a bundled copy of the helper"],
 ]);
 
 const readsWholeAddress = (source: string): boolean =>
@@ -142,12 +140,4 @@ it("a limit by address starts from clientRateAddress, never from the whole addre
     .filter((path) => !keepsTheAddressAsARecord.has(path))
     .filter((path) => readsWholeAddress(readFileSync(path, "utf8")));
   expect(violations).toEqual([]);
-});
-
-it("the bundled MCP function carries the /64 rule of its source", () => {
-  const bundle = readFileSync("supabase/functions/mcp-public/index.ts", "utf8");
-  expect(bundle).toContain("function clientRateAddress(headers)");
-  expect(bundle).toMatch(
-    /async function clientKeyFor\(headers, secret\) \{\s*const address = clientRateAddress\(headers\);/,
-  );
 });

@@ -204,9 +204,7 @@ verify_jwt = false
 [functions.public-api]
 verify_jwt = false
 
-# Public MCP server (anonymous, read-only catalogue tools only)
-# Security: no favourites or admin tools, anon-key reads under RLS,
-# in-function rate limit of 60 requests/min per IP.
+# Retired 2026-12-31, answers HTTP 410. The public MCP server is public-api/mcp.
 [functions.mcp-public]
 verify_jwt = false
 
