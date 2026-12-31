@@ -761,9 +761,11 @@ Deno.test(
       { a: productPage("A", ["Ferritin"]) },
       { query: "provider=medical-diagnosis&offset=0&limit=30&dry=1" },
     );
+    // The call log row is there, and nothing else was written.
+    assertEquals(dry.database.writes, []);
     assertEquals(
-      dry.database.writes.map((write) => write.table),
-      ["edge_function_logs"],
+      dry.database.tables["edge_function_logs"]?.map((row) => row["status"]),
+      ["success"],
     );
     assertEquals(dry.body["matched"], 1);
   },
