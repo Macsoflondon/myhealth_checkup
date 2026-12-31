@@ -39,12 +39,12 @@ const WORDED_AMOUNT = new RegExp(
 );
 /** "It costs 49", "the price is 49": a price with no sign. */
 const BARE_AMOUNT =
-  /\b(?:costs?|pay|priced (?:at|from)|yours for|comes? in at|cheapest at|prices? (?:is|are|starts? at)|charges?) (?:you )?(?:just |only |about |around |from )?(\d[\d,]*(?:\.\d{1,2})?)\b(?! ?(?:%|per ?cent|hours?|days?|weeks?|months?|times|tests?|markers?|biomarkers?))|(?<![\d.£])(?=\d+\.\d\d\b)(\d+\.\d{2})\b/gi;
+  /\b(?:costs?|pay|priced (?:at|from)|yours for|as little as|takes|comes? in at|cheapest at|prices? (?:is|are|starts? at)|charges?) (?:you )?(?:just |only |about |around |from )?(\d[\d,]*(?:\.\d{1,2})?)\b(?! ?(?:%|per ?cent|hours?|days?|weeks?|months?|times|tests?|markers?|biomarkers?))|(?<![\d.£])(?=\d+\.\d\d\b)(\d+\.\d{2})\b/gi;
 /** The site's prices are in pounds. */
 const OTHER_MONEY = /(?!£)\p{Sc}|\b(?:euros?|dollars?)\b/iu;
 /** A sentence about how long results take. */
 const ABOUT_TIMES =
-  /\bresults?\b|\bturnaround\b|\bhear back\b|\breports? back\b|\blab(?:oratory)? takes?\b/i;
+  /\bresults?\b|\bturnaround\b|\bhear back\b|\breports? back\b|\blab(?:oratory)? takes?\b|\bget(?:s|ting)? back to you\b/i;
 const NUMBERS: Record<string, number> = {
   a: 1,
   an: 1,
@@ -60,7 +60,7 @@ const NUMBERS: Record<string, number> = {
   ten: 10,
 };
 const TIME =
-  /\b(\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)(?:(?: ?- ?| to | or | and )(\d+|one|two|three|four|five|six|seven|eight|nine|ten))?[ -]?(?:working |business |calendar )?(hour|hr|day|week)s?\b|\b(\d+)hrs\b|\b(?:next|same)[ -](?:working |business )?day\b|\b(?:tomorrow|tonight|by (?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/gi;
+  /\b(\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)(?:(?: ?- ?| to | or | and )(\d+|one|two|three|four|five|six|seven|eight|nine|ten))?[ -]?(?:working |business |calendar )?(hour|hr|day|week)s?\b|\bwithin the (?:day|week)\b|\b\d+h\b|\b(?:next|same)[ -](?:working |business )?day\b|\b(?:tomorrow|tonight|by (?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/gi;
 /** Words that offer a test, for a chat about someone under 18. */
 const OFFER =
   /\b(?:order|buy|book|purchase|choose|compare)\w*\b[^.!?\n]{0,60}\b(?:tests?|kits?|profiles?|panels?)\b|\b(?:tests?|kits?|profiles?|panels?)\b[^.!?\n]{0,40}\b(?:costs?|priced?|cheap\w*|from [a-z]+ (?:health|clinic))\b/i;

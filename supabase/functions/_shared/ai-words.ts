@@ -70,7 +70,7 @@ const JUDGEMENT =
   "(?:shortages?|slowed|run out|crying out|lows?|lower|lowest|highs?|higher|highest|normal\\w*|abnormal\\w*|raised|elevated|deplet\\w*|lack\\w*|insufficient|inadequate|empty|below|above|outside|borderline|optimal|struggl\\w*|sluggish|poor\\w*|unhealthy|imbalance\\w*|(?:under|over) ?-?active|run(?:ning)? (?:down|low)|out of range|in range|good shape|not enough|too (?:much|little|few|many)|(?:problem|issue|trouble|fault)s?|wrong|unwell|ill|sick)";
 
 const MEDICINE =
-  "(?:medic(?:ine|ines|ation|ations)|tablets?|pills?|capsules?|dos(?:e|es|age)|statins?|\\w+statin|levothyroxine|metformin|carbimazole|warfarin|aspirin|ibuprofen|paracetamol|steroids?|antibiotics?|antidepressants?|hrt|trt|inhalers?|insulin injections?|supplements?|multivitamins?|biotin|\\w+(?:pril|sartan|olol|prazole|gliptin|gliflozin|glutide)|mounjaro|wegovy|ozempic)";
+  "(?:medic(?:ine|ines|ation|ations)|(?:blood )?thinners?|cod liver oil|tablets?|pills?|capsules?|dos(?:e|es|age)|statins?|\\w+statin|levothyroxine|metformin|carbimazole|warfarin|aspirin|ibuprofen|paracetamol|steroids?|antibiotics?|antidepressants?|hrt|trt|inhalers?|insulin injections?|supplements?|multivitamins?|biotin|\\w+(?:pril|sartan|olol|prazole|gliptin|gliflozin|glutide)|mounjaro|wegovy|ozempic)";
 
 /** Refused in short generated text wherever it stands. */
 const REFUSED_WORDS: Record<string, RegExp> = {
@@ -166,9 +166,9 @@ const OF_THE_READER: readonly RegExp[] = [
  * measures or does. "This is just stress" and "It will pass" do not.
  */
 const DESCRIBES =
-  /\b(?:measur\w*|look(?:s|ing)? (?:at|for)|cover(?:s|ing)?|check(?:s|ing)?|includ\w*|lists?|listed|shows?|reflects?|estimates?|carr(?:y|ies)|makes?|made|form(?:s|ed)?|stores?|stored|holds?|keeps?|helps?|uses?|used|controls?|tells? (?:your|the)|affects?|moves?|filters?|clears?|passes|goes up|rises|breaks? down|removes?|pass(?:es)?|fights?|offers?|comes? with|supports?|(?:body|cells?|nerves?|muscles?|bones?|which|that) needs?|has|adds? up|relates?|related|linked|plays? a part|play a part|responds?|fits?|suits?|comes? (?:first|from|mostly|with|next)|starts? with|leaves? out|left out|taken|gives? a|(?:is|are|include) (?:an?|the|one|two|fats|found|proteins?|cells|hormones?|enzymes?|minerals?|white|red|best known|markers?|small|mostly|mainly|partly))\b/i;
+  /\b(?:measur\w*|look(?:s|ing)? (?:at|for)|cover(?:s|ing)?|check(?:s|ing)?|includ\w*|lists?|listed|shows?|reflects?|estimates?|carr(?:y|ies)|makes?|made|form(?:s|ed)?|stores?|stored|holds?|keeps?|helps? (?=\w)|uses?|used|controls?|tells? (?:your|the)|affects?|moves?|filters?|clears?|passes|goes up|rises|breaks? down|removes?|pass(?:es)?|fights?|offers?|comes? with|supports?|(?:body|cells?|nerves?|muscles?|bones?|which|that) needs?|has|adds? up|relates?|related|linked|plays? a part|play a part|responds?|fits?|suits?|comes? (?:first|from|mostly|with|next)|starts? with|leaves? out|left out|taken|gives? a|(?:is|are|include) (?:an?|the|one|two|fats|found|proteins?|cells|hormones?|enzymes?|minerals?|white|red|best known|markers?|small|mostly|mainly|partly))\b/i;
 const NOT_DESCRIBING =
-  /\b(?:I|my|we|our|yours|flags?|today|tomorrow|could|nasty|alone)\b(?!-)|^(?:have|get|go|add|try|visit|order|double|call|see|put)\b/i;
+  /\b(?:I|my|we|our|yours|flags?|today|tomorrow|could|nasty|alone)\b(?!-)|\beach (?:morning|day|night|evening)\b|^(?:have|hold|keep|leave|stop|pause|miss|get|go|add|try|visit|order|double|call|see|put)\b/i;
 
 /** True when every sentence describes, or only repeats the visitor. */
 function describes(text: string, said: string): boolean {
@@ -291,6 +291,9 @@ const CHAT_CLAIMS: readonly RegExp[] = [
   // Fear.
   /\ba (?:big |real )?(?:worry|concern)\b|\bred flag\b|\bturn nasty\b|\bworrying\b/i,
   new RegExp(`\\b\\d[\\d.]* is (?:under|over)\\b`, "i"),
+  // The AI has seen no result, so any word on "this level" is made up.
+  /(?<!\b(?:if|when|whether|what) )\b(?:this|that|such an?) (?:level|result|reading|number|figure|score)\b(?! (?:page|list))|(?<!\b(?:if|when|whether|how) )\b(?:those|these|your) results (?:are|look|seem)\b(?! (?:sent|posted|ready|back|available|listed|shown|yours|from|on|in the|kept|private))|\b(?:results?|numbers?|levels?|findings?|answers?) like (?:this|these|those|yours)\b/i,
+  /\b(?:gp|doctor) would (?:tell|say|agree)\b|\blose (?:any )?sleep\b|\bto bed\b|\bthat is how\b|\b(?:comes?|goes) down to the\b|\benergy (?:comes?|will come) back\b|\bno stone unturned\b/i,
   /\bnot have long\b|\bwarning signs?\b/i,
   /\byou (?:could|may|might|will) die\b|\bignore (?:this|it)\b|\bleave (?:it|this) any longer\b/i,
 ];

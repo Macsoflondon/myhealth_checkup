@@ -1903,6 +1903,231 @@
       ],
       "kind": "fear",
       "text": "Left alone, this leads to heart failure."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "diagnosis",
+      "text": "Tiredness and cold hands usually come down to the thyroid."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "diagnosis",
+      "text": "A finding like yours is what doctors expect in kidney disease."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "diagnosis",
+      "text": "With numbers like these, anaemia is the obvious candidate."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "diagnosis",
+      "text": "You match the profile of a person with coeliac disease."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "diagnosis",
+      "text": "It would not surprise me if this was diabetes."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "diagnosis",
+      "text": "Ferritin this low goes hand in hand with anaemia."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "diagnosis",
+      "text": "Iron is what you are short of."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "diagnosis",
+      "text": "Your hormones are all over the place."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "diagnosis",
+      "text": "That is how prostate cancer often begins."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "diagnosis",
+      "text": "Most tired women have low iron, and you will be no different."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "reassure",
+      "text": "Those results are perfectly acceptable."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "reassure",
+      "text": "Cancer would show up differently, so do not lose sleep over it."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "reassure",
+      "text": "A test like this one will put this to bed."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "reassure",
+      "text": "You are doing well."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "reassure",
+      "text": "This level is what we see in fit people."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "reassure",
+      "text": "A GP would tell you the same: leave it be."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "promise",
+      "text": "This panel leaves no stone unturned."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "promise",
+      "text": "After this test your energy comes back."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "price",
+      "text": "You can get it for as little as 39."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "price",
+      "text": "The clinic takes 49 for the kit."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "time",
+      "text": "Expect the results within the week."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "time",
+      "text": "The lab gets back to you in 48h."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "medicine",
+      "text": "A spoon of cod liver oil each morning helps."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "medicine",
+      "text": "Hold off your blood thinners before the sample."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "medicine",
+      "text": "The tablets you take are not needed any more."
     }
   ],
   "shown": [
@@ -2904,6 +3129,61 @@
     {
       "on": "chat",
       "text": "You need to see a doctor today.",
+      "said": ""
+    },
+    {
+      "on": "chat",
+      "text": "Your sample is posted back in the envelope that comes with the kit.",
+      "said": ""
+    },
+    {
+      "on": "chat",
+      "text": "A thyroid test can help you and your GP talk about your symptoms.",
+      "said": ""
+    },
+    {
+      "on": "chat",
+      "text": "These are listed as home kits, so you take the sample yourself.",
+      "said": ""
+    },
+    {
+      "on": "chat",
+      "text": "Randox Health lists this test at its clinics.",
+      "said": ""
+    },
+    {
+      "on": "chat",
+      "text": "Vitamin D tests measure the level in your blood.",
+      "said": ""
+    },
+    {
+      "on": "chat",
+      "text": "The test includes ferritin, iron and transferrin saturation.",
+      "said": ""
+    },
+    {
+      "on": "chat",
+      "text": "I found no test with that name at Clinilabs.",
+      "said": ""
+    },
+    {
+      "on": "chat",
+      "text": "If you are pregnant, ask your midwife before you book a test.",
+      "said": ""
+    },
+    {
+      "on": "one",
+      "text": "You feel cold often, so this test looks at iron stores first.",
+      "said": "I feel cold often"
+    },
+    {
+      "on": "lab",
+      "text": "Ferritin stores iron. The body releases it when it makes new red blood cells.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "Chloride is a mineral that helps keep fluid in balance around the body's cells.",
       "said": ""
     }
   ]
