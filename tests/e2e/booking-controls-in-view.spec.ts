@@ -38,21 +38,34 @@ test("the price comparison on a test page shows every Book control whole", async
 }) => {
   test.setTimeout(90_000);
   await page.goto("/tests/thyroid", { waitUntil: "domcontentloaded" });
-  // The table groups the tests that more than one provider sells: open the
-  // first such group and go to the page of the first test in it.
-  const group = page
-    .getByRole("row")
-    .filter({ hasText: /Click to compare [2-9] provider/ })
-    .first();
-  const testPage = page.getByRole("table").locator('a[href*="/tests/"]');
-  // A click before React has taken over the page is lost.
-  await expect(async () => {
-    if ((await testPage.count()) === 0) await group.click();
-    await expect(testPage.first()).toBeVisible({ timeout: 1_500 });
-  }).toPass({ timeout: 30_000 });
-  const address = (await testPage.first().getAttribute("href"))!;
+  const addresses = await page
+    .locator('a[href^="/provider/"][href*="/tests/"]')
+    .evaluateAll((all) => [
+      ...new Set(all.map((link) => link.getAttribute("href")!)),
+    ]);
+  const id = (address: string) =>
+    /\/tests\/([0-9a-f]{8}-[0-9a-f-]{27})$/.exec(address)?.[1];
+  const [first, second] = addresses.filter(id);
+  expect(second, "two test pages linked from /tests/thyroid").toBeTruthy();
 
-  await page.goto(address, { waitUntil: "domcontentloaded" });
+  // Which tests are the same test changes with the listings, so this test says
+  // it: the first two on the page are one group. Their rows are the real ones.
+  await page.route("**/rest/v1/comparison_test_groups*", (route) => {
+    const asksForGroup = route
+      .request()
+      .url()
+      .includes(`provider_test_id=eq.${id(first!)}`);
+    const sibling = {
+      provider_test_id: id(second!),
+      provider_id: second!.split("/")[2],
+    };
+    return route.fulfill({
+      contentType: "application/json",
+      headers: { "access-control-allow-origin": "*" },
+      body: JSON.stringify(asksForGroup ? [{ group_key: "g" }] : [sibling]),
+    });
+  });
+  await page.goto(first!, { waitUntil: "domcontentloaded" });
   // The page asks for the other providers once it runs.
   const compared = page.getByRole("heading", { name: /^Compare prices for/ });
   await expect(compared).toBeVisible({ timeout: 20_000 });
