@@ -688,9 +688,13 @@ async function runSource(
 
     let upserted = 0;
     if (deduped.length > 0) {
+      // These articles were read, not only listed: the health check reports a
+      // provider whose articles are listed and cannot be read.
+      const now = new Date().toISOString();
       const rows = deduped.map((post) => ({
         ...post,
-        last_seen_at: new Date().toISOString(),
+        last_seen_at: now,
+        article_read_at: now,
       }));
       const { error } = await supabase
         .from("provider_blog_posts")

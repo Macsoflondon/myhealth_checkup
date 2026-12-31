@@ -1,4 +1,4 @@
--- Scenario checks for system_health_check() up to migration 20261229150200:
+-- Scenario checks for system_health_check() (rules added later: health-rules.test.sql):
 -- probes, price sync, plugins, AI requests, alert routing and delivery, and
 -- when an email goes out. Scheduled jobs are in scheduled-jobs.test.sql.
 -- Run with scripts/sql-tests/run-system-health.sh.
@@ -51,14 +51,14 @@ create function pg_temp.state(p_id text) returns public.system_health_state lang
 -- Run 1: nothing to evaluate from probes yet; everything else healthy.
 select public.system_health_check() as run1 \gset
 select public.check_that(pg_temp.mails() = 0, 'run 1 sends nothing');
-select public.check_that((select count(*) from public.system_health_probes) = 5, 'run 1 requests five probes');
+select public.check_that((select count(*) from public.system_health_probes) = 6, 'run 1 requests six probes');
 select public.check_that((select count(*) from public.system_health_state where check_id like 'price_sync:%') = 9, 'run 1 checks all nine providers');
 select public.check_that((pg_temp.state('price_sync:sports-blood-tests')).status = 'ok', 'run 1 EDGE has a price sync check');
 select public.check_that((select count(*) from public.system_health_state where status = 'down') = 0, 'run 1 nothing down');
 select public.check_that(not exists (select 1 from public.system_health_state where check_id = 'plugin:site_status'), 'site_status plugin left to probes');
 select public.check_that((pg_temp.state('alert_routing')).status = 'ok', 'run 1 every alert type has a recipient');
 select public.check_that((pg_temp.state('catalogue_copy')).status = 'ok', 'run 1 the catalogue copy is fresh');
-select public.check_that((select (:'run1'::jsonb->>'checked')::int) = 13, 'run 1 checks 9 providers, os sync, 1 plugin, the catalogue copy and routing');
+select public.check_that((select (:'run1'::jsonb->>'checked')::int) = 17, 'run 1 checks 9 providers, os sync, 1 plugin, the catalogue copy, totals, flags, the freeze, complaints and routing');
 
 -- Run 2: site 200, AI engine 500 (first failure, threshold 2): no email.
 select public.fake_answer(200, '<html><title>Compare private blood tests</title></html>', 500);
@@ -288,13 +288,13 @@ select public.system_health_check();
 select public.check_that((select count(*) from net.requests) = :requests_before and (select count(*) from public.system_health_probes) = 0, 'without the service key no request is made');
 insert into vault.secrets values ('service_role_key');
 select public.system_health_check();
-select public.check_that((select count(*) from net.requests) = :requests_before + 5, 'with it the five probes are back');
+select public.check_that((select count(*) from net.requests) = :requests_before + 6, 'with it the six probes are back');
 
 -- Checks whose subject is gone.
 insert into public.system_health_state (check_id, label, status) values
-  ('cron:security-scan-snapshot-hourly', 'x', 'ok'), ('price_sync:thyrocare', 'x', 'down'), ('plugin:stripe', 'x', 'ok'), ('page:https://old.test/', 'x', 'down');
+  ('cron:security-scan-snapshot-hourly', 'x', 'ok'), ('price_sync:thyrocare', 'x', 'down'), ('plugin:never_synced', 'x', 'ok'), ('page:https://old.test/', 'x', 'down');
 select public.system_health_check();
-select public.check_that((select count(*) from public.system_health_state where check_id in ('cron:security-scan-snapshot-hourly', 'price_sync:thyrocare', 'plugin:stripe', 'page:https://old.test/')) = 0, 'rows of removed jobs, providers, plugins and pages go');
+select public.check_that((select count(*) from public.system_health_state where check_id in ('cron:security-scan-snapshot-hourly', 'price_sync:thyrocare', 'plugin:never_synced', 'page:https://old.test/')) = 0, 'rows of removed jobs, providers, plugins and pages go');
 
 select public.check_that((select count(*) from cron.job where jobname = 'system-health-check' and schedule = '*/10 * * * *') = 1, 'cron job scheduled every ten minutes');
 select public.check_that(not has_function_privilege('authenticated', 'public.system_health_check()', 'execute') and has_function_privilege('service_role', 'public.system_health_check()', 'execute'), 'only the service role may run the health check');

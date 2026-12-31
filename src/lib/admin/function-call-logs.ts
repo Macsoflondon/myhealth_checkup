@@ -91,6 +91,12 @@ export const UNLOGGED_FUNCTIONS = {
     "sync-apify-data",
     "trigger-all-scrapers",
   ],
+  /**
+   * Asked every few minutes by an uptime service. Its 503 says that the health
+   * check has stopped: a row for each poll, or an incident for each 503, would
+   * add nothing.
+   */
+  outsideWatch: ["health-check-age"],
   /** Written by Lovable's plugin on each build, so a wrapper would be lost. */
   generated: ["mcp"],
 } as const satisfies Record<string, readonly string[]>;
@@ -104,4 +110,4 @@ export const FUNCTION_COUNT = LOGGED_FUNCTIONS.length + unlogged;
 /** For a tile that counts calls or failures. */
 export const CALL_LOG_HINT = `${LOGGED_FUNCTIONS.length} of ${FUNCTION_COUNT} functions keep a call log`;
 /** The same under a set of tiles, with why the others keep none. */
-export const CALL_LOG_NOTE = `${CALL_LOG_HINT}, and only their calls are counted here. ${UNLOGGED_FUNCTIONS.retired.length} of the others are retired and ${UNLOGGED_FUNCTIONS.switchedOff.length} are old price functions that are switched off. The connection for AI assistants (mcp) keeps no log, so its failures do not show here.`;
+export const CALL_LOG_NOTE = `${CALL_LOG_HINT}, and only their calls are counted here. ${UNLOGGED_FUNCTIONS.retired.length} of the others are retired and ${UNLOGGED_FUNCTIONS.switchedOff.length} are old price functions that are switched off. One only tells an outside uptime service that the health checks still run. The connection for AI assistants (mcp) keeps no log, so its failures do not show here.`;
