@@ -40,9 +40,16 @@ describe("server functions that keep a call log", () => {
   });
 
   it("gives a reason for every other function", () => {
-    const { retired, switchedOff, generated } = UNLOGGED_FUNCTIONS;
+    const { retired, switchedOff, outsideWatch, generated } =
+      UNLOGGED_FUNCTIONS;
     expect(
-      [...LOGGED_FUNCTIONS, ...retired, ...switchedOff, ...generated].sort(),
+      [
+        ...LOGGED_FUNCTIONS,
+        ...retired,
+        ...switchedOff,
+        ...outsideWatch,
+        ...generated,
+      ].sort(),
     ).toEqual(folders);
     for (const name of retired) {
       expect(source(name), name).toMatch(/\b410\b/);
@@ -50,6 +57,14 @@ describe("server functions that keep a call log", () => {
     }
     for (const name of switchedOff)
       expect(source(name), name).toMatch(/legacy-gate\.ts/);
+    // One read of one time, and no write that a log would have to explain.
+    for (const name of outsideWatch) {
+      expect(source(name).match(/\.from\(/g), name).toHaveLength(1);
+      expect(source(name), name).toMatch(/\.select\("last_checked_at"\)/);
+      expect(source(name), name).not.toMatch(
+        /\.(insert|update|upsert|delete|rpc)\(/,
+      );
+    }
     for (const name of generated)
       expect(source(name), name).toMatch(/AUTO-GENERATED/);
   });
