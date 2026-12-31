@@ -47,6 +47,10 @@ export function CategoryPillDropdown({
   const panelRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
   const pendingEntry = useRef<"first" | "last" | null>(null);
+  // True from a press on the panel until the pointer is released. Safari does
+  // not focus a link on click, so the press blurs the trigger with nowhere to
+  // go; closing then would remove the link before its click arrives.
+  const pressingPanel = useRef(false);
   const closeTimer = useRef<number | null>(null);
   const [open, setOpen] = useState(false);
   const [anchor, setAnchor] = useState<{ left: number; top: number } | null>(
@@ -111,15 +115,14 @@ export function CategoryPillDropdown({
       (wrapRef.current?.contains(next) || panelRef.current?.contains(next))
     )
       return;
+    if (pressingPanel.current) return;
     setOpen(false);
   };
   const enterMenu = (event: KeyboardEvent<HTMLAnchorElement>) => {
     if (!hasDropdown) return;
-    if (
-      event.key === "ArrowDown" ||
-      event.key === "ArrowUp" ||
-      (event.key === "Tab" && !event.shiftKey && open)
-    ) {
+    // Arrows enter the menu. Tab leaves it closed and moves on, so crossing
+    // the toolbar takes one stop per category.
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       const edge = event.key === "ArrowUp" ? "last" : "first";
       if (open && panelRef.current) {
@@ -153,10 +156,10 @@ export function CategoryPillDropdown({
             : (index + direction + links.length) % links.length;
       links[next]?.focus();
     } else if (event.key === "Tab") {
+      // Tab leaves the menu from any item: back to its trigger, or on to
+      // the stop after it.
       event.preventDefault();
-      const next = links[index + (event.shiftKey ? -1 : 1)];
-      if (next) next.focus();
-      else if (event.shiftKey) leaveMenu();
+      if (event.shiftKey) leaveMenu();
       else {
         // The portal sits at the end of body; exit beside its trigger, not there.
         const trigger = wrapRef.current?.querySelector(
@@ -207,10 +210,18 @@ export function CategoryPillDropdown({
       }
     };
     const onScrollOrResize = () => measure();
+    const onRelease = () => {
+      pressingPanel.current = false;
+    };
+    window.addEventListener("pointerup", onRelease);
+    window.addEventListener("pointercancel", onRelease);
     window.addEventListener("keydown", onKey);
     window.addEventListener("resize", onScrollOrResize);
     window.addEventListener("scroll", onScrollOrResize, true);
     return () => {
+      pressingPanel.current = false;
+      window.removeEventListener("pointerup", onRelease);
+      window.removeEventListener("pointercancel", onRelease);
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("resize", onScrollOrResize);
       window.removeEventListener("scroll", onScrollOrResize, true);
@@ -293,6 +304,9 @@ export function CategoryPillDropdown({
             onKeyDown={navigateMenu}
             onFocus={openNow}
             onBlur={onBlur}
+            onPointerDown={() => {
+              pressingPanel.current = true;
+            }}
             aria-label={`${displayLabel(item.name)} subcategories`}
             onMouseEnter={openNow}
             onMouseLeave={scheduleClose}

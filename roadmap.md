@@ -1,5 +1,10 @@
 # Roadmap
 
+## 31 December security scan: selected findings
+
+- [x] Guest use of the paid AI test finder reviewed: owner's decision, with the per-address limits and the shared 1,000-a-day ceiling confirmed in code.
+- [ ] Outdated ratings and inactive categories: `docs/access-rules-review-2026-12-31.sql` waits for the owner's approval. Mark both findings fixed only after checking live. Tests: `scripts/sql-tests/run-public-reads.sh`.
+
 ## 31 December category toolbar
 
 - [x] Fix desktop category keyboard entry, arrow movement, forward/reverse Tab and Escape. Every category checked on homepage, comparison and legacy privacy header at 1024/1280/1771px, including Enter destinations; More and phone drawer regressions passed. All 2,655 unit tests pass; changed-file lint and compilation clean. Open panels intentionally overlap page content; native Safari and screen-reader testing remain unverified.
