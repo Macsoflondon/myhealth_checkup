@@ -104,6 +104,8 @@ export interface ProviderTestData {
   provider_test_id?: string;
   biomarkers_list?: string[] | null;
   biomarker_count?: number | null;
+  /** The provider's own words for its count, such as "Up to 150 biomarkers". */
+  count_label?: string | null;
   image_url?: string | null;
   gallery_image_urls?: string[] | null;
   is_addon?: boolean;
@@ -332,6 +334,8 @@ const BiomarkersSection = ({
 
   const panel = describeBiomarkers({
     biomarkers_list: chips.map((c) => c.label),
+    // These are the names we hold, so the names are what is counted here.
+    biomarker_count: chips.length,
   });
   const incomplete =
     typeof biomarkerCount === "number" && biomarkerCount > chips.length;
@@ -638,6 +642,7 @@ export default function ProviderTestDetailTemplate({
           collection_routes: t.collection_routes,
           turnaroundTime: resolveTurnaround(t),
           biomarkerCount: statedBiomarkerCount(t) ?? undefined,
+          countLabel: t.count_label,
           url: t.url || undefined,
           url_verified: t.url_verified ?? null,
         };
@@ -715,7 +720,7 @@ export default function ProviderTestDetailTemplate({
   const biomarkerLabel =
     biomarkerCount === null
       ? describeBiomarkers(test).label
-      : countLabel(biomarkerCount, "biomarker");
+      : (test.count_label ?? countLabel(biomarkerCount, "biomarker"));
   const description = layOutDescription(test.description);
   const bookable = canBookDirect(test.url, test.url_verified);
   const providerLogo =
@@ -875,6 +880,7 @@ export default function ProviderTestDetailTemplate({
                       collection_routes: test.collection_routes,
                       turnaroundTime: resolveTurnaround(test),
                       biomarkerCount: biomarkerCount ?? undefined,
+                      countLabel: test.count_label,
                       url: test.url || undefined,
                       url_verified: test.url_verified ?? null,
                     },

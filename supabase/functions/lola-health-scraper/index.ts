@@ -2,11 +2,10 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";
 import { getErrorMessage, internalErrorResponse } from "../_shared/errors.ts";
 import {
-  lolaPanelBiomarkers,
   lolaPriceModel,
   lolaCollectionFields,
-  lolaTurnaround,
 } from "../_shared/scrape/lola-catalogue.ts";
+import { lolaPanelBiomarkers, lolaTurnaround } from "./typed-facts.ts";
 import {
   parseTurnaround,
   upsertWithProvenance,

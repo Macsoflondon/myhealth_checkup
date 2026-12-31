@@ -6049,6 +6049,7 @@ export type Database = {
         Row: {
           base_price: number | null
           biomarker_count: number | null
+          biomarker_count_qualifier: string | null
           biomarkers_list: Json | null
           biomarkers_not_stated: boolean | null
           canonical_category: string | null
@@ -6076,6 +6077,7 @@ export type Database = {
           discount_percentage: number | null
           earlier_slugs: string[]
           field_completeness_score: number | null
+          food_count: number | null
           gallery_image_urls: string[]
           gender_specific: string | null
           goals: string[] | null
@@ -6145,6 +6147,7 @@ export type Database = {
         Insert: {
           base_price?: number | null
           biomarker_count?: number | null
+          biomarker_count_qualifier?: string | null
           biomarkers_list?: Json | null
           biomarkers_not_stated?: boolean | null
           canonical_category?: string | null
@@ -6172,6 +6175,7 @@ export type Database = {
           discount_percentage?: number | null
           earlier_slugs?: string[]
           field_completeness_score?: number | null
+          food_count?: number | null
           gallery_image_urls?: string[]
           gender_specific?: string | null
           goals?: string[] | null
@@ -6240,6 +6244,7 @@ export type Database = {
         Update: {
           base_price?: number | null
           biomarker_count?: number | null
+          biomarker_count_qualifier?: string | null
           biomarkers_list?: Json | null
           biomarkers_not_stated?: boolean | null
           canonical_category?: string | null
@@ -6267,6 +6272,7 @@ export type Database = {
           discount_percentage?: number | null
           earlier_slugs?: string[]
           field_completeness_score?: number | null
+          food_count?: number | null
           gallery_image_urls?: string[]
           gender_specific?: string | null
           goals?: string[] | null
@@ -9213,6 +9219,7 @@ export type Database = {
       unified_provider_tests: {
         Row: {
           biomarker_count: number | null
+          biomarker_count_qualifier: string | null
           biomarkers_list: Json | null
           biomarkers_listed: number | null
           body_system: string | null
@@ -9226,6 +9233,7 @@ export type Database = {
           collection_method: string | null
           description: string | null
           discount_percentage: number | null
+          food_count: number | null
           home_kit_available: boolean | null
           id: string | null
           image_url: string | null
@@ -9236,6 +9244,7 @@ export type Database = {
           lab_iso15189: boolean | null
           lab_ukas_accredited: boolean | null
           location_options: Json | null
+          measurement_type: string | null
           original_price: number | null
           popularity_rank: number | null
           price: number | null

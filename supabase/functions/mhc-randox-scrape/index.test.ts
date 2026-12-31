@@ -18,9 +18,14 @@ const page = (name: string, extra: FakeRow = {}) =>
       out_of_stock: false,
       description: `${name} explained by Randox in its own words, at length.`,
       whats_included: [{ id: "1", description: "Ferritin", is_panel: false }],
+      service_points: [
+        {
+          text: "Your results are typically ready within 2-3 days of our laboratory receiving your sample. Some results are available in as little as 6 hours",
+        },
+      ],
       ...extra,
     },
-  })}</script></head><body><p>From £999</p><p>Results within 2 to 3 days</p></body></html>`;
+  })}</script></head><body><p>From £999</p><p>Results within 9 days</p></body></html>`;
 
 const storedTest = (path: string, name: string, extra: FakeRow = {}) => ({
   id: path,
@@ -648,11 +653,104 @@ Deno.test(
       result.row("clinic/everywoman-test")["biomarkers_not_stated"],
       true,
     );
+    // The word beside the number is stored, and only where there is one.
+    assertEquals(
+      ids.map((id) => result.row(id)["biomarker_count_qualifier"] ?? null),
+      ["up to", "over", null, null, null, null],
+    );
     // The next run finds every test as it is stored.
     const again = await run(rows, ids, pages);
     assertEquals(
       [again.log["tests_updated"], again.log["tests_unchanged"]],
       [0, 6],
     );
+  },
+);
+
+Deno.test(
+  "a result time comes from the product's record, in its own unit and range",
+  async () => {
+    const points = (...texts: string[]) => ({
+      service_points: texts.map((text) => ({ text })),
+    });
+    const consultation =
+      "We will contact you within 6 weeks to arrange your results consultation";
+    // The sentences of the pages saved on 29/12/2026, and one worked example
+    // of a time that belongs to the description.
+    const cases: Array<[string, FakeRow, string | null, number | null]> = [
+      [
+        "clinic/amh-test",
+        points("Results within 24 hours from receipt of sample at lab"),
+        "Results within 24 hours",
+        1,
+      ],
+      [
+        "home/psa",
+        points("Results in 2-3 working days from receipt of sample at lab"),
+        "Results in 2–3 working days",
+        3,
+      ],
+      [
+        "home/gut",
+        points("Results within 4-5 weeks of sample arrival at our lab"),
+        "Results within 4–5 weeks",
+        35,
+      ],
+      [
+        "clinic/told",
+        {
+          ...points("Simple blood sample"),
+          description:
+            "Randox tests your blood. Your results arrive in the app within 24 hours of reaching our lab.",
+        },
+        "Results within 24 hours",
+        1,
+      ],
+      // Neither a consultation nor an add-on is this test's result time.
+      ["clinic/cancer", points(consultation), null, null],
+      [
+        "clinic/addon",
+        {
+          ...points("Simple blood sample"),
+          addon_services: [{ description: "Results within 2 weeks" }],
+        },
+        null,
+        null,
+      ],
+    ];
+    const paths = cases.map(([path]) => path);
+    const pages = Object.fromEntries(
+      cases.map(([path, extra]) => [path, page(path, extra)]),
+    );
+    const first = await run(
+      paths.map((path) =>
+        storedTest(path, path, {
+          turnaround_days_text: "Results in 3 working days",
+          turnaround_days: 3,
+          turnaround_unit: "days",
+        }),
+      ),
+      paths,
+      pages,
+    );
+    for (const [path, , text, days] of cases) {
+      const row = first.row(path);
+      assertEquals(
+        [
+          row["turnaround_days_text"],
+          row["turnaround_raw"],
+          row["turnaround_days"],
+          row["turnaround_not_stated"],
+        ],
+        [text, text, days, text === null],
+        path,
+      );
+    }
+    const second = await run(
+      paths.map((path) => storedTest(path, path, first.row(path))),
+      paths,
+      pages,
+    );
+    assertEquals(second.log["tests_updated"], 0);
   },
 );

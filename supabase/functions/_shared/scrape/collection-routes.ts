@@ -111,12 +111,15 @@ export function bloodSampleType(routes: CollectionRoutes): string | null {
 const takesFingerPrick = (text: string): boolean =>
   /finger|capillary|quickdraw/i.test(text);
 const takesBloodDraw = (text: string): boolean =>
-  /venous|phlebotomy|^\s*blood\s*$/i.test(text);
+  /venous|phlebotomy/i.test(text);
+/** "Blood" alone says nothing of how it is taken. */
+const saysOnlyBlood = (text: string): boolean =>
+  /^\s*(?:whole\s+)?blood(?:\s+sample)?\s*$/i.test(text);
 
 /**
  * The sample type to store, or null to leave the stored one alone. Wording
  * that says the same thing ("Venous blood") or more ("... and cheek swab") is
- * never replaced.
+ * never replaced. A bare "Blood" gives way to anything, and replaces nothing.
  */
 export function sampleTypeChange(
   stored: string | null | undefined,
@@ -124,6 +127,8 @@ export function sampleTypeChange(
 ): string | null {
   if (!provided) return null;
   if (!stored?.trim()) return provided;
+  if (saysOnlyBlood(provided)) return null;
+  if (saysOnlyBlood(stored)) return provided;
   return takesFingerPrick(stored) === takesFingerPrick(provided) &&
     takesBloodDraw(stored) === takesBloodDraw(provided)
     ? null

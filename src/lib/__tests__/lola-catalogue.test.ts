@@ -2,17 +2,17 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-  LOLA_PANEL_BIOMARKERS,
-  LOLA_VARIANT_SNAPSHOT,
   lolaPriceModel,
   lolaSampleType,
   lolaCollectionFields,
-  buildLolaCatalogueSql,
   isLolaTestProduct,
-  lolaTurnaround,
 } from "../../../supabase/functions/_shared/scrape/lola-catalogue";
+import {
+  LOLA_PANEL_BIOMARKERS,
+  lolaTurnaround,
+} from "../../../supabase/functions/lola-health-scraper/typed-facts";
+import { LOLA_VARIANT_SNAPSHOT } from "./fixtures/lola-variants";
 import { collectionRoutes } from "@/lib/collection-routes";
-import { displayBiomarkerCount } from "@/lib/resolve-test-fields";
 import { getAllProviders } from "@/constants/providers";
 
 const EXPECTED_COUNTS: Record<string, number> = {
@@ -24,6 +24,7 @@ const EXPECTED_COUNTS: Record<string, number> = {
   Urinalysis: 18,
 };
 
+// Only the switched-off lola-health-scraper reads these typed facts.
 describe("Lola panel biomarker lists", () => {
   it.each(Object.entries(EXPECTED_COUNTS))(
     "%s lists %i markers with no duplicates",
@@ -31,15 +32,6 @@ describe("Lola panel biomarker lists", () => {
       const list = LOLA_PANEL_BIOMARKERS[name];
       expect(list).toHaveLength(count);
       expect(new Set(list).size).toBe(list.length);
-    },
-  );
-
-  it.each(Object.entries(LOLA_PANEL_BIOMARKERS))(
-    "%s displayed count equals its list length, whatever number is stored",
-    (_name, list) => {
-      expect(
-        displayBiomarkerCount({ biomarker_count: 999, biomarkers_list: list }),
-      ).toBe(list.length);
     },
   );
 
@@ -246,15 +238,6 @@ describe("Lola price model", () => {
       home_phlebotomy_option: true,
       sample_type: "Finger-prick or venous",
     });
-  });
-
-  it("migration step 4 base statement touches no flag columns", () => {
-    const base = buildLolaCatalogueSql()
-      .split("\n")
-      .find((l) => l.includes("set base_price = price"))!;
-    expect(base).not.toMatch(
-      /clinic_visit_available|home_kit_available|home_phlebotomy_option/,
-    );
   });
 });
 

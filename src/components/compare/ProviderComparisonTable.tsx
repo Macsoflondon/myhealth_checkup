@@ -76,6 +76,7 @@ const biomarkerInfo = (t: CompareTestData) =>
   describeBiomarkers({
     biomarker_count: t.biomarkerCount,
     biomarkers_list: t.biomarkersList,
+    count_label: t.countLabel,
   });
 
 const biomarkerCount = (t: CompareTestData): number | null =>

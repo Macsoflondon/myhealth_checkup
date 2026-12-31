@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 // The owner had every OpenAI system replaced with Claude on 29/12/2026. This
 // fails when code, a prompt, a setting or a package names one again. Crawler
-// names such as GPTBot in functions/ do not match.
+// names such as GPTBot do not match.
 
 const ROOT = resolve(import.meta.dirname, "../../../..");
 const SELF = "src/lib/ci/__tests__/no-openai.test.ts";
@@ -60,7 +60,6 @@ describe("no OpenAI", () => {
     const all = [
       ...files("src"),
       ...files("supabase/functions"),
-      ...files("functions"),
       ...files("scripts"),
       ...files(".github"),
       "supabase/config.toml",

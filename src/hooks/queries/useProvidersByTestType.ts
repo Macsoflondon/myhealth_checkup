@@ -14,6 +14,8 @@ export interface ProviderTestRow extends PricedTest {
   /** The listing's own words about its results. Undefined when it gives none. */
   turnaround?: string;
   biomarkerCount?: number;
+  /** The provider's own words for its count, such as "Up to 150 biomarkers". */
+  countLabel?: string | null;
   sampleType?: string;
   homeKitAvailable: boolean;
   clinicVisitAvailable: boolean;
@@ -69,6 +71,7 @@ export const providersByCategoryQueryOptions = (
         sanitiseTurnaroundText(row.turnaround_raw) ??
         undefined,
       biomarkerCount: row.biomarker_count || undefined,
+      countLabel: row.count_label,
       sampleType: row.sample_type || undefined,
       homeKitAvailable: row.home_kit_available || false,
       clinicVisitAvailable: row.clinic_visit_available || false,

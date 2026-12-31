@@ -16,6 +16,8 @@ const {
   medicalDiagnosisCandidates,
   medicalDiagnosisSection,
   medicalDiagnosisUnpriced,
+  medicalDiagnosisDrawFee,
+  medicalDiagnosisResultTime,
 } = await import("./index.ts");
 Deno.test(
   "stored URL matches renamed profiles and reports the scheduled batch position",
@@ -1570,5 +1572,148 @@ Deno.test(
       ],
     );
     assertEquals(row("twenty")["biomarkers_not_stated"], true);
+  },
+);
+
+/** The result time row of a saved page (TORCH, 28/12/2026). */
+const resultTimeRow = (value: string) => `
+			<div class="row qntm_product_page_details_row">
+				<div class="col-sm-5 qntm_product_page_tat_heading">Turnaround Time:</div>
+				<div class="col-sm-7 qntm_product_page_tat_txt">${value}</div>
+			</div>
+			<div class="row qntm_product_page_details_row">
+				<div class="col-sm-5 qntm_product_specialinstructions_heading">Special Instructions:</div>
+				<div class="col-sm-7 qntm_product_specialinstructions_txt">Fast for 12 hours</div>`;
+
+Deno.test("a result time keeps the unit the page states", () => {
+  for (const [value, expected] of [
+    ["5 days", "Results in 5 days"],
+    ["1 day", "Results in 1 day"],
+    ["5 working days", "Results in 5 working days"],
+    ["4 hours", "Results in 4 hours"],
+    ["4 h", "Results in 4 hours"],
+    ["4h", "Results in 4 hours"],
+    ["24 hrs", "Results in 24 hours"],
+    ["5 d", "Results in 5 days"],
+    ["2-3 weeks", "Results in 2\u20133 weeks"],
+    ["Same day", "Same-day results"],
+    // The instruction in the next row is not the result time.
+    ["", null],
+    ["Ask us", null],
+    ["0 days", null],
+  ] as const)
+    assertEquals(
+      medicalDiagnosisResultTime(resultTimeRow(value)),
+      expected,
+      value,
+    );
+  assertEquals(medicalDiagnosisResultTime("<p>Results in 5 days</p>"), null);
+});
+
+Deno.test(
+  "a stored result time follows the page, and a second run writes nothing",
+  async () => {
+    const page = (name: string, value: string) =>
+      productPage(name, ["Ferritin"]).replace(
+        "<p>Turnaround Time: 2 days</p>",
+        resultTimeRow(value),
+      );
+    const stored = {
+      turnaround_days_text: "Results in 5 working days",
+      turnaround_raw: "Results in 5 working days",
+      turnaround_days: 5,
+      turnaround_hours: 120,
+      turnaround_unit: "days",
+      turnaround_not_stated: false,
+    };
+    const part = [
+      { slug: "a-days", markers: ["Ferritin"], extra: stored },
+      { slug: "b-hours", markers: ["Ferritin"] },
+      { slug: "c-silent", markers: ["Ferritin"], extra: stored },
+    ];
+    const pages = {
+      "a-days": page("a-days", "5 days"),
+      "b-hours": page("b-hours", "4 h"),
+      "c-silent": page("c-silent", ""),
+    };
+    const first = await run(part, pages);
+    const time = (id: string) => {
+      const row = first.row(id);
+      return [
+        row["turnaround_days_text"],
+        row["turnaround_raw"],
+        row["turnaround_days"],
+        row["turnaround_hours"],
+        row["turnaround_unit"],
+        row["turnaround_not_stated"],
+      ];
+    };
+    assertEquals(first.log["tests_updated"], 3);
+    const five = "Results in 5 days";
+    assertEquals(time("a-days"), [five, five, 5, 120, "days", false]);
+    const four = "Results in 4 hours";
+    assertEquals(time("b-hours"), [four, four, 1, 4, "hours", false]);
+    assertEquals(time("c-silent"), [
+      null,
+      null,
+      null,
+      null,
+      "not_stated",
+      true,
+    ]);
+    const second = await run(
+      part.map(({ slug, markers }) => ({
+        slug,
+        markers,
+        extra: first.row(slug),
+      })),
+      pages,
+    );
+    assertEquals(second.log["tests_updated"], 0);
+    assertEquals(second.log["tests_unchanged"], 3);
+  },
+);
+
+/** The notice under a product (TORCH, saved 28/12/2026). */
+const FEE_NOTICE = `<div class="mkdf-column-content mkdf-grid-col-12 qntm_phlebotomy_genetic_notices">
+	<p class="qntm_phlebotomy_text text-center0">Phlebotomy service fee: &pound;24.</p>
+	<p class="qntm_genetic_text text-center0">Clinical indications listed are for general informational purposes only.</p></div>`;
+
+Deno.test(
+  "the blood draw fee is the one the page states, or none",
+  async () => {
+    assertEquals(medicalDiagnosisDrawFee(FEE_NOTICE), 24);
+    assertEquals(medicalDiagnosisDrawFee("<p>Phlebotomy available.</p>"), null);
+    const sample = (kind: string) =>
+      `<div>Sample Requirements:</div><div><img title="${kind} Sample"></div>`;
+    const page = (name: string, kind: string, notice: string) =>
+      productPage(name, ["Ferritin"]).replace(
+        "</body>",
+        `${sample(kind)}${notice}</body>`,
+      );
+    const pages = {
+      "a-states": page("a-states", "Blood", FEE_NOTICE),
+      "b-premium": page("b-premium", "Blood", ""),
+      "c-dearer": page("c-dearer", "Blood", FEE_NOTICE.replace("24", "30")),
+      "d-swab": page("d-swab", "Swab", ""),
+    };
+    const part = Object.keys(pages).map((slug) => ({
+      slug,
+      markers: ["Ferritin"],
+      extra: {
+        sample_type: slug === "d-swab" ? "Swab" : "Blood",
+        clinic_phlebotomy_cost: slug === "d-swab" ? null : 24,
+      },
+    }));
+    const first = await run(part, pages);
+    assertEquals(
+      Object.keys(pages).map((id) => first.row(id)["clinic_phlebotomy_cost"]),
+      [24, null, 30, null],
+    );
+    const second = await run(
+      part.map((test) => ({ ...test, extra: first.row(test.slug) })),
+      pages,
+    );
+    assertEquals(second.log["tests_updated"], 0);
   },
 );

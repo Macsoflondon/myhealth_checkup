@@ -18,6 +18,7 @@ import {
   scriptBodies,
 } from "./html.ts";
 import { productPicture } from "./listing-image.ts";
+import type { MeasurementType } from "./provider-markers.ts";
 import { resultTimeFromPage } from "./result-time.ts";
 import type { PublishedMarkers } from "./review-items.ts";
 
@@ -85,6 +86,8 @@ export interface LmlProduct {
   turnaround: string | null;
   description: string | null;
   markers: PublishedMarkers;
+  /** "allergens" when the page itemises the allergens it tests. */
+  measures: MeasurementType;
   /** What the page says about a clinician reviewing the results. */
   reviewed: boolean | null;
   imageUrl: string | null;
@@ -159,6 +162,38 @@ function lmlMarkers(html: string, text: string): PublishedMarkers {
   return { list, count, reason: "" };
 }
 
+/**
+ * The allergens an allergy panel itemises under "What allergens are tested
+ * for?": a paragraph for each group's name, then one with its allergens. The
+ * page counts more than it names ("295 allergens", 170 names), because several
+ * molecules of one source are tested. Null on every other page.
+ */
+function lmlAllergens(html: string, text: string): PublishedMarkers | null {
+  const section =
+    /<h3\b[^>]*>\s*What allergens are tested for\?\s*<\/h3>([\s\S]*?)(?=<h[1-3]\b|$)/i.exec(
+      html,
+    )?.[1];
+  if (!section) return null;
+  const list: string[] = [];
+  const seen = new Set<string>();
+  for (const group of section.matchAll(
+    /<p\b[^>]*>\s*<strong>[\s\S]*?<\/strong>\s*<\/p>\s*<p\b[^>]*>([\s\S]*?)<\/p>/gi,
+  )) {
+    // "Corn, cereal" is one name: each allergen starts with a capital.
+    for (const entry of htmlToText(group[1] ?? "").split(/,(?!\s*[a-z])\s*/)) {
+      const name = entry.trim();
+      const key = name.toLowerCase();
+      if (!name || seen.has(key)) continue;
+      seen.add(key);
+      list.push(name);
+    }
+  }
+  const stated = /\b(\d{1,4}) allergens\b/i.exec(text)?.[1];
+  return list.length > 0
+    ? { list, count: stated ? Number(stated) : null, reason: "" }
+    : null;
+}
+
 /** "Results available 30 days after receipt" beats the badge on every page. */
 function lmlTurnaround(text: string): string | null {
   const own =
@@ -204,6 +239,7 @@ export function readLmlProduct(html: string): LmlProduct | null {
   if (kit !== undefined) routes.kit = kit;
   if (clinic !== undefined) routes.clinic = clinic;
   if (nurse !== undefined) routes.nurse = nurse;
+  const allergens = lmlAllergens(html, text);
   const own = typeof description === "string" ? htmlToText(description) : "";
   const image =
     /<img\b[^>]*\bid="main-image"[^>]*\bsrc="(https:\/\/[^"]+)"/i.exec(
@@ -229,7 +265,8 @@ export function readLmlProduct(html: string): LmlProduct | null {
       own.length > 20 && typeof description === "string"
         ? descriptionFromHtml(description)
         : null,
-    markers: lmlMarkers(html, text),
+    markers: allergens ?? lmlMarkers(html, text),
+    measures: allergens ? "allergens" : "biomarkers",
     // The page's own line, such as "Includes doctors analysis".
     reviewed: clinicianReview(text),
     // The product's main picture, unless its name says it is a logo.

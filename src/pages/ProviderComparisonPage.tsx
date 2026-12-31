@@ -1,4 +1,4 @@
-import { countLabel } from "@/lib/count-label";
+import { measuredLabel } from "@/lib/measured-label";
 import {
   COLLECTION_NOT_STATED,
   TURNAROUND_NOT_STATED,
@@ -777,10 +777,8 @@ export default function ProviderComparisonPage() {
                                         priceClassName="text-primary"
                                       />
                                       <div className="text-xs text-muted-foreground">
-                                        {countLabel(
-                                          test.biomarker_count || 0,
-                                          "biomarker",
-                                        )}
+                                        {measuredLabel(test) ??
+                                          "Biomarkers not stated"}
                                       </div>
                                       {isSoldOut(test.id) && <SoldOutNotice />}
                                     </div>

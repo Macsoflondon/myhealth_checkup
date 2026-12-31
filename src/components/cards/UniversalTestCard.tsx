@@ -102,6 +102,8 @@ export interface UniversalTestData {
   /** What the count actually measures: biomarkers | cancers | allergens | conditions */
   measurement_type?: string | null;
   biomarker_count?: number | null;
+  /** The provider's own words for its count, such as "Up to 150 biomarkers". */
+  count_label?: string | null;
   biomarkers_list?: { value: string }[] | string[] | null;
 
   symptoms?: string[] | null;
@@ -129,6 +131,7 @@ const summaryFor = (test: UniversalTestData, providerName?: string) =>
     providerName: providerName ?? null,
     measurementCount: test.biomarker_count ?? null,
     measurementType: test.measurement_type ?? null,
+    measurementLabel: test.count_label ?? null,
     sampleType:
       describeCardSample(test).token === "capillary"
         ? describeCardSample(test).label
@@ -221,6 +224,7 @@ function toCompareData(t: UniversalTestData): CompareTestData {
     },
     providerLogo: logo,
     biomarkerCount: t.biomarker_count ?? undefined,
+    countLabel: t.count_label ?? null,
     url: t.url || undefined,
   };
 }
@@ -406,7 +410,8 @@ export const UniversalTestDetailModal: React.FC<{
                   `${noun.plural.charAt(0).toUpperCase()}${noun.plural.slice(1)} not published`}
               </div>
               <div style={{ color: "rgba(255,255,255,0.5)", fontSize: 12 }}>
-                {test.biomarker_count != null && test.biomarker_count > 0
+                {test.count_label ||
+                (test.biomarker_count != null && test.biomarker_count > 0)
                   ? noun.caption
                   : "By this provider"}
               </div>

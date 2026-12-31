@@ -823,6 +823,8 @@ export const canBeBoughtAlone = (test: CatalogueTest): boolean =>
  */
 export function costWithSample(test: CatalogueTest): number | null {
   const total = listedPrice(test);
+  // The provider sells a blood draw and does not state its fee.
+  if (test.collection_fee_type === "varies") return null;
   if (total === null || test.collection_fee_type !== "self_arranged")
     return total;
   const draw = test.collection_fee_amount;

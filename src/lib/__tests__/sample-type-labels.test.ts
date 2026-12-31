@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { describeSampleType, sampleTypeLabel } from "@/lib/sampleType";
 
-/** Every token unified_provider_tests.sample_type can hold (20261229130000). */
+/** Every token unified_provider_tests.sample_type can hold (20261231195100). */
 const TOKENS = [
   "capillary",
   "nail",
@@ -19,7 +19,7 @@ const TOKENS = [
   "other",
 ];
 const migration = readFileSync(
-  "supabase/migrations/20261229130000_collection_routes_and_fees.sql",
+  "supabase/migrations/20261231195100_listing_count_wording_and_no_guessed_sample.sql",
   "utf8",
 );
 const bundles = ["mcp"].map(

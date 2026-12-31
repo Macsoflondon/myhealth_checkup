@@ -132,9 +132,11 @@ async function lolaPageSync(
           "clinic_phlebotomy_cost, home_phlebotomy_cost",
           "collection_fee_type, collection_fee_amount",
           "home_kit_available, clinic_visit_available, home_phlebotomy_option",
-          "biomarkers_list, biomarker_count, is_active",
+          "biomarkers_list, biomarker_count, biomarker_count_qualifier, is_active",
           // What the product record states, compared a quarter at a time.
           "gp_review_included, description, description_scraped, description_source",
+          "turnaround_days_text, turnaround_raw, turnaround_days",
+          "turnaround_hours, turnaround_unit, turnaround_not_stated",
         ].join(", "),
       )
       .eq("provider_id", LOLA)
@@ -164,6 +166,7 @@ async function lolaPageSync(
       url: row.url,
       biomarkers_list: row.biomarkers_list,
       biomarker_count: row.biomarker_count ?? null,
+      biomarker_count_qualifier: row.biomarker_count_qualifier,
     });
     const compared = new Set<string>();
     // The existing section mapping decides a new row's category.

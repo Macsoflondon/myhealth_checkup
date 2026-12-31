@@ -26,6 +26,8 @@ export interface ProviderTestOption extends PricedTest {
   providerName: string;
   turnaroundTime: string;
   biomarkerCount?: number;
+  /** The provider's own words for its count, such as "Up to 150 biomarkers". */
+  countLabel?: string | null;
   url?: string;
   url_verified?: boolean | null;
 }
@@ -168,7 +170,9 @@ export const TestProviderPriceTable: React.FC<TestProviderPriceTableProps> = ({
                   </td>
                   <td className="py-4 text-center">
                     <span className="text-sm font-medium">
-                      {provider.biomarkerCount || "Not stated"}
+                      {provider.countLabel ||
+                        provider.biomarkerCount ||
+                        "Not stated"}
                     </span>
                   </td>
                   <td className="py-4 text-right">
@@ -260,9 +264,11 @@ export const TestProviderPriceTable: React.FC<TestProviderPriceTableProps> = ({
                   <div className="text-center p-2 bg-muted/50 rounded">
                     <TestTube className="h-4 w-4 mx-auto mb-1 text-muted-foreground" />
                     <span className="text-xs">
-                      {provider.biomarkerCount
-                        ? countLabel(provider.biomarkerCount, "biomarker")
-                        : "Biomarkers not stated"}
+                      {provider.countLabel
+                        ? provider.countLabel
+                        : provider.biomarkerCount
+                          ? countLabel(provider.biomarkerCount, "biomarker")
+                          : "Biomarkers not stated"}
                     </span>
                   </div>
                 </div>

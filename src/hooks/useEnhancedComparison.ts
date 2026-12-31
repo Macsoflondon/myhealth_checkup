@@ -31,6 +31,7 @@ export interface RawTestRow {
   provider_id?: string;
   sample_type?: string | null;
   biomarker_count?: number | null;
+  count_label?: string | null;
   biomarkers_list?: unknown;
   turnaround_days_text?: string | null;
   home_kit_available?: boolean | null;
@@ -120,6 +121,7 @@ export function transformRawTestToEnhanced(
     is_addon: test.is_addon ?? null,
     collection_routes: test.collection_routes,
     biomarkerCount: test.biomarker_count ?? null,
+    countLabel: test.count_label ?? null,
     biomarkersList: (test.biomarkers_list as string[] | null) ?? null,
     description: test.description || "",
     url: test.url ?? null,

@@ -29,6 +29,7 @@ export interface LiveTestRow {
   url_verified?: boolean | null;
   /** Authoritative stored biomarker total (provider_tests.biomarker_count). */
   biomarker_count?: number | null;
+  count_label?: string | null;
   biomarkers_list?: unknown;
   /** Real scraped turnaround, when the provider stated one. */
   turnaround_days_text?: string | null;
@@ -123,11 +124,12 @@ export class TestDataTransformer {
     if (typeof test.price !== "number" || !Number.isFinite(test.price))
       return null;
     const biomarkersList = toBiomarkerNames(test.biomarkers_list);
-    // The stored count is the source of truth; never estimate it from copy.
+    // The stored count is the source of truth; never estimate it from copy, or
+    // from the number of names we hold.
     const biomarkerCount =
       typeof test.biomarker_count === "number" && test.biomarker_count > 0
         ? test.biomarker_count
-        : biomarkersList.length;
+        : 0;
     return {
       id: test.id,
       name: test.test_name,
@@ -146,6 +148,7 @@ export class TestDataTransformer {
       providerLogo: PROVIDER_LOGOS[test.provider_id] || "/placeholder.svg",
       available: test.is_active ?? true,
       biomarkerCount,
+      countLabel: test.count_label ?? null,
       biomarkersList,
       turnaroundDays:
         turnaroundInDays(test.turnaround_days_text) ??

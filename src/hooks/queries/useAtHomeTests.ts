@@ -19,6 +19,7 @@ export interface AtHomeTest {
   sample_type: string | null;
   turnaround_days_text: string | null;
   biomarker_count: number | null;
+  count_label?: string | null;
   biomarkers_list: { value: string }[] | null;
   description: string | null;
   who_should_test: string | null;

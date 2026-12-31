@@ -79,6 +79,7 @@ const pricing = (id: string, price: number): ViewPricing => ({
   collection_fee_note: null,
   total_expected_cost: price,
   price_checked_at: null,
+  count_label: null,
   collection_routes: [
     { ...kit, total: price },
     {

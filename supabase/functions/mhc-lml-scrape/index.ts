@@ -104,6 +104,7 @@ const STORED_COLUMNS = [
   "test_name",
   "is_active",
   "biomarker_count",
+  "biomarker_count_qualifier",
   "biomarkers_list",
   "measurement_type",
   "image_url",
@@ -136,7 +137,6 @@ const factsOf = (
   handle: lmlHandle(url) ?? "",
   url,
   price,
-  measures: "biomarkers",
   sections,
 });
 
@@ -282,7 +282,10 @@ Deno.serve(
           });
       }
       const listed = storedMarkers(row.biomarkers_list).length > 0;
-      if (listed && (row.measurement_type ?? "biomarkers") !== "biomarkers") {
+      if (
+        listed &&
+        (row.measurement_type ?? "biomarkers") !== product.measures
+      ) {
         check.notCompared(
           { ...row, url },
           `our list holds ${row.measurement_type}, the page names only the panel`,
@@ -295,6 +298,7 @@ Deno.serve(
         );
         Object.assign(columns, compared.columns);
         if (compared.outcome === "fill") filled++;
+        if (!listed) columns["measurement_type"] = product.measures;
       }
       seen.push({
         test_name: row.test_name,

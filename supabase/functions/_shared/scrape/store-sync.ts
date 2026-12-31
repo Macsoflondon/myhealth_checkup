@@ -37,6 +37,7 @@ import {
   ReviewItems,
   storedMarkers,
 } from "./review-items.ts";
+import { pageReader } from "./page-fetch.ts";
 import { robotsGate } from "./robots.ts";
 import {
   HIDDEN_LATER,
@@ -65,6 +66,13 @@ const MISSING_LIMIT = 0.25;
 const LARGE_PRICE_MOVE = 0.4;
 /** How long a page's last good run is what the next one is measured by. */
 const GOOD_RUN_DAYS = 7;
+/** Product pages read for their result time in one run. */
+const MAX_TIME_PAGES = 10;
+/** No page is asked for a second time within a day. */
+const TIME_PAGE_GAP_MS = 86_400_000;
+/** The shared gap between two page requests (lola-page-sync.ts). */
+const PAGE_GAP_MS = 1500;
+const TIME_PAGES_BUDGET_MS = 60_000;
 /** This many tests moving to another page of the feed is ordinary. */
 const FEW_TESTS = 3;
 
@@ -81,6 +89,8 @@ export interface StoreRun {
   lastPage?: number;
   /** Reads everything, writes nothing and returns what a run would do. */
   dry: boolean;
+  /** The gap between two page requests, for tests. */
+  pageGapMs?: number;
 }
 
 interface StoredTest {
@@ -105,6 +115,8 @@ const STORED_COLUMNS = [
   "total_expected_cost",
   "is_active",
   "biomarker_count",
+  "biomarker_count_qualifier",
+  "food_count",
   "biomarkers_list",
   "measurement_type",
   "image_url",
@@ -220,6 +232,101 @@ async function pageInDoubt(
     : null;
 }
 
+interface PageTimes {
+  /** What each page that was read states, by product. */
+  times: Map<string, string | null>;
+  /** For the run log. `asked` is how the next run knows what it may read. */
+  log: {
+    asked: string[];
+    pages_read: number;
+    times_found: number;
+    pages_refused: number;
+    problem?: string;
+  };
+}
+
+/**
+ * Reads the result time off the product pages of a shop whose feed leaves it
+ * out: at most ten pages a run, a page at most once a day, the longest unread
+ * first, spaced and robots.txt respected like every page sync. A page that
+ * cannot be read changes nothing.
+ */
+async function readPageTimes(
+  run: StoreRun,
+  products: ReadonlyArray<{ handle: string; url: string }>,
+): Promise<PageTimes | null> {
+  const { pageResultTime } = run.store;
+  if (!pageResultTime || run.dry || products.length === 0) return null;
+  const read: PageTimes = {
+    times: new Map(),
+    log: { asked: [], pages_read: 0, times_found: 0, pages_refused: 0 },
+  };
+  const now = Date.now();
+  const { data, error } = await run.db
+    .from("scrape_runs")
+    .select("started_at, metadata")
+    .eq("provider_id", run.providerId)
+    .eq("scraper_function", run.functionName)
+    .gte("started_at", new Date(now - 4 * TIME_PAGE_GAP_MS).toISOString())
+    .order("started_at", { ascending: false })
+    .limit(100);
+  if (error) {
+    read.log.problem =
+      "the run log could not be read, so no page was asked for its result time";
+    return read;
+  }
+  const askedAt = new Map<string, number>();
+  for (const row of (data ?? []) as Array<{
+    started_at: string;
+    metadata: { result_time_pages?: { asked?: unknown } } | null;
+  }>) {
+    const asked = row.metadata?.result_time_pages?.asked;
+    for (const handle of Array.isArray(asked) ? asked : [])
+      if (typeof handle === "string")
+        askedAt.set(
+          handle,
+          Math.max(askedAt.get(handle) ?? 0, Date.parse(row.started_at)),
+        );
+  }
+  const last = (handle: string) => askedAt.get(handle) ?? 0;
+  const due = products
+    .filter(({ handle }) => now - last(handle) >= TIME_PAGE_GAP_MS)
+    .sort((a, b) => last(a.handle) - last(b.handle))
+    .slice(0, MAX_TIME_PAGES);
+  const fetchPage = pageReader(run.userAgent);
+  let started = 0;
+  for (const { handle, url } of due) {
+    const wait = PAGE_GAP_MS - (Date.now() - started);
+    if (started > 0 && wait > 0)
+      await new Promise((resolve) =>
+        setTimeout(resolve, run.pageGapMs === undefined ? wait : run.pageGapMs),
+      );
+    if (Date.now() - now >= TIME_PAGES_BUDGET_MS) break;
+    started = Date.now();
+    read.log.asked.push(handle);
+    const page = await fetchPage(url);
+    // A redirect to another product says nothing about this one.
+    if (
+      page.status !== 200 ||
+      shopifyProductHandle(page.finalUrl, run.store.domain) !== handle
+    ) {
+      read.log.pages_refused++;
+      continue;
+    }
+    read.log.pages_read++;
+    const time = pageResultTime(page.text);
+    if (time) read.log.times_found++;
+    read.times.set(handle, time);
+  }
+  // Every page of the shop prints a time. Several without one mean that the
+  // pages are not in the shape we read, not that the shop states none.
+  if (read.log.pages_read > FEW_TESTS && read.log.times_found === 0) {
+    read.times.clear();
+    read.log.problem = `${read.log.pages_read} pages were read and none states a result time: their format may have changed, so no stored result time was removed`;
+  }
+  return read;
+}
+
 type Match = { product: StoreProduct; method: "url" | "exact" };
 
 /**
@@ -284,6 +391,14 @@ const factsOf = (
   // The product's own picture, or none: never a logo or a site-wide image.
   imageUrl: productPicture(test.imageUrl, siteWide),
 });
+
+/** The facts with this result time, or with none said when undefined. */
+function withTime(
+  { turnaround: _feed, ...facts }: ListingFacts,
+  turnaround: string | null | undefined,
+): ListingFacts {
+  return turnaround === undefined ? facts : { ...facts, turnaround };
+}
 
 const moved = (stored: unknown, next: unknown): boolean =>
   Math.abs(Number(stored ?? 0) - Number(next ?? 0)) >= 0.005;
@@ -409,6 +524,48 @@ export async function runStoreSync(run: StoreRun): Promise<{
   /** Listed tests the feed gives no description for. */
   let undescribed = 0;
 
+  const pageTimes = await readPageTimes(
+    run,
+    active.flatMap((row) => {
+      const handle = matches.get(row.id)?.product.handle.toLowerCase();
+      return handle
+        ? [{ handle, url: `${store.domain}/products/${handle}` }]
+        : [];
+    }),
+  );
+  // A feed that suddenly states no time for over half of the tests that hold
+  // one has changed its format: the stored times stay and the run says so.
+  const timed = active.filter(
+    (row) => row["turnaround_days_text"] && matches.has(row.id),
+  );
+  const untimed = store.pageResultTime
+    ? 0
+    : timed.filter((row) => {
+        const product = matches.get(row.id)?.product;
+        return product && store.read(product, names).turnaround === null;
+      }).length;
+  const keepTimes = untimed > FEW_TESTS && untimed > timed.length / 2;
+  if (keepTimes)
+    outcome.problem({
+      message: `${untimed} of ${timed.length} tests no longer have a result time in the feed: its format may have changed, so no stored result time was removed`,
+    });
+
+  /**
+   * The result time to store. A page beats the feed. When the page was not
+   * read in this run a stored time stays, because the page gave it.
+   */
+  const timeOf = (
+    row: StoredTest,
+    test: StoreTest,
+  ): string | null | undefined => {
+    const { turnaround } = test;
+    if (!store.pageResultTime)
+      return turnaround === null && keepTimes ? undefined : turnaround;
+    const page = pageTimes?.times.get(test.handle.toLowerCase());
+    if (page !== undefined) return page ?? turnaround ?? null;
+    return row["turnaround_days_text"] ? undefined : (turnaround ?? undefined);
+  };
+
   /** The columns to write for a stored test, its list included when empty. */
   const columnsFor = (
     row: StoredTest,
@@ -417,7 +574,11 @@ export async function runStoreSync(run: StoreRun): Promise<{
   ): Record<string, unknown> => {
     const listed = storedMarkers(row.biomarkers_list);
     const columns: Record<string, unknown> = {
-      ...refreshedColumns(factsOf(test, price, siteWidePictures), row, stamp),
+      ...refreshedColumns(
+        withTime(factsOf(test, price, siteWidePictures), timeOf(row, test)),
+        row,
+        stamp,
+      ),
       ...test.extra?.(),
     };
     // A stored logo or site-wide picture is removed. The card has a fallback.
@@ -432,6 +593,7 @@ export async function runStoreSync(run: StoreRun): Promise<{
       url: test.url,
       biomarkers_list: row.biomarkers_list,
       biomarker_count: row.biomarker_count,
+      biomarker_count_qualifier: row["biomarker_count_qualifier"],
     };
     const compared = check.compare(asked, test.markers);
     if (listed.length === 0 && store.pageInFeed) {
@@ -447,6 +609,9 @@ export async function runStoreSync(run: StoreRun): Promise<{
       (listed.length === 0 && test.measures !== "biomarkers")
     )
       columns["measurement_type"] = test.measures;
+    // Kept apart from the biomarker count: older pages, the assistant and the
+    // public API would call 200 foods "200 biomarkers".
+    if (test.foodCount !== undefined) columns["food_count"] = test.foodCount;
     return columns;
   };
 
@@ -481,7 +646,7 @@ export async function runStoreSync(run: StoreRun): Promise<{
       feed_title: test.title,
       url: test.url,
       base_price: test.price,
-      turnaround_text: test.turnaround,
+      turnaround_text: test.turnaround ?? null,
     });
     if (test.price === null) {
       // The shop lists it and sells no priced option: an answer, not a fault.
@@ -782,6 +947,7 @@ export async function runStoreSync(run: StoreRun): Promise<{
     biomarker_lists_filled: filled,
     biomarkers_not_stated_set: markedNotStated,
     without_description: undescribed,
+    ...(pageTimes ? { result_time_pages: pageTimes.log } : {}),
     ...outcome.metadata(),
     ...check.metadata(),
     ...review.metadata(),
