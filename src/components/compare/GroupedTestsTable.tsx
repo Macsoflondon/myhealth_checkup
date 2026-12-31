@@ -473,8 +473,10 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
                             </TableCell>
 
                             <TableCell>
-                              {test.biomarkerCount ? (
-                                <span>{test.biomarkerCount}</span>
+                              {test.countLabel || test.biomarkerCount ? (
+                                <span>
+                                  {test.countLabel || test.biomarkerCount}
+                                </span>
                               ) : (
                                 <span className="text-muted-foreground">-</span>
                               )}

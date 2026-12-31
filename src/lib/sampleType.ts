@@ -131,6 +131,9 @@ export function describeSampleType(
   if (token === "multiple" && /blood/i.test(text) && /urine|swab/i.test(text)) {
     label = "Blood and urine or swab";
   }
+  if (token === "multiple" && /finger/i.test(text)) {
+    label = "Finger-prick or venous";
+  }
   return {
     token,
     label,

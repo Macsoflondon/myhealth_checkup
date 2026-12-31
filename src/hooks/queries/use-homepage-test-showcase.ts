@@ -16,6 +16,7 @@ export function useHomepagePopularShowcase() {
         collection_routes: test.collection_routes,
         category: test.category ?? "",
         biomarker_count: test.biomarker_count ?? 0,
+        count_label: test.count_label,
         turnaround_time: test.turnaround_days_text ?? "",
         turnaround_days_text: test.turnaround_days_text ?? undefined,
         sample_type: test.sample_type ?? "",

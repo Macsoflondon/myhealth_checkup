@@ -1,5 +1,4 @@
 import {
-  displayBiomarkerCount,
   TURNAROUND_NOT_STATED,
   turnaroundSortDays,
 } from "@/lib/resolve-test-fields";
@@ -57,6 +56,7 @@ export interface ProviderTestRow {
   url_verified?: boolean | null;
   image_url: string | null;
   biomarker_count: number | null;
+  count_label?: string | null;
   biomarkers_list?: unknown;
   turnaround_days_text: string | null;
   is_popular: boolean | null;
@@ -117,10 +117,9 @@ export function mapProviderTestRow(
     price: `${headline.text} (${headline.shortLabel})`,
     turnaround,
     turnaroundDays,
-    biomarkerCount: displayBiomarkerCount({
-      biomarker_count: row.biomarker_count,
-      biomarkers_list: biomarkers,
-    }),
+    // The number the provider states. A card names its list beside it.
+    biomarkerCount: row.biomarker_count ?? 0,
+    countLabel: row.count_label ?? null,
     title: row.test_name,
     desc: row.description || `${row.test_name} from ${providerName}.`,
     detailsDeferred:

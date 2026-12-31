@@ -341,6 +341,8 @@ interface TestHeadInput {
   /** The collection route that price buys, e.g. "Clinic blood draw". */
   readonly priceRoute?: string | null;
   readonly biomarkerCount?: number | null;
+  /** The provider's own words for it, such as "Up to 150 biomarkers". */
+  readonly biomarkerLabel?: string | null;
   /** The listing says the provider has sold the test out. */
   readonly soldOut?: boolean;
   /** False for an add-on, which nobody can buy on its own. */
@@ -359,6 +361,7 @@ export const buildTestHead = ({
   priceGbp,
   priceRoute,
   biomarkerCount,
+  biomarkerLabel,
   soldOut,
   indexable,
 }: TestHeadInput) => {
@@ -393,6 +396,7 @@ export const buildTestHead = ({
         priceGbp,
         priceRoute,
         biomarkerCount,
+        biomarkerLabel,
         soldOut,
       }),
     ),

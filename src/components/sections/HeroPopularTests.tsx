@@ -16,6 +16,7 @@ export function toUniversalTest(
     price: test.price,
     collection_routes: test.collectionRoutes,
     biomarker_count: test.biomarkerCount,
+    count_label: test.countLabel,
     url: test.url,
     url_verified: test.urlVerified,
     category: test.canonicalCategory,

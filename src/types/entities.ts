@@ -25,6 +25,8 @@ export interface CompareTestData extends Test {
   dataSource?: "live" | "cache" | "database";
   lastUpdated?: string;
   biomarkerCount?: number;
+  /** The provider's own words for its count, such as "Up to 150 biomarkers". */
+  countLabel?: string | null;
   biomarkersList?: string[];
   turnaroundDays?: number;
   userRating?: number;

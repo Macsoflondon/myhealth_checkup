@@ -65,9 +65,8 @@ export async function getHomepageComparisonPanels(): Promise<
         .returns<UnpricedRow[]>();
       if (error) throw error;
       // A sold-out test is never a provider's cheapest price.
-      const panels = buildHomepageComparisonPanels(
-        await withoutSoldOut(await priceRows(data ?? [])),
-      );
+      const rows = await withoutSoldOut(await priceRows(data ?? []));
+      const panels = buildHomepageComparisonPanels(rows);
       const ids = [
         ...new Set(panels.flatMap((panel) => panel.rows.map((row) => row.id))),
       ];
@@ -78,8 +77,12 @@ export async function getHomepageComparisonPanels(): Promise<
         .select("id, biomarkers_list, biomarker_count")
         .in("id", ids);
       if (markerError) throw markerError;
+      const worded = new Map(rows.map((row) => [row.id, row.count_label]));
       const markers = new Map(
-        (markerRows ?? []).map((row) => [row.id, describeBiomarkers(row)]),
+        (markerRows ?? []).map((row) => [
+          row.id,
+          describeBiomarkers({ ...row, count_label: worded.get(row.id) }),
+        ]),
       );
       return panels.map((panel) => ({
         ...panel,
@@ -138,10 +141,7 @@ export function buildHomepageComparisonPanels(
           !row.test_name
         )
           return [];
-        const markers = describeBiomarkers({
-          ...row,
-          biomarker_count: row.biomarkers_listed ?? row.biomarker_count,
-        });
+        const markers = describeBiomarkers(row);
         return [
           {
             id: row.id,

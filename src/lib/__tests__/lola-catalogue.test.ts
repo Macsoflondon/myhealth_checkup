@@ -13,7 +13,6 @@ import {
 } from "../../../supabase/functions/lola-health-scraper/typed-facts";
 import { LOLA_VARIANT_SNAPSHOT } from "./fixtures/lola-variants";
 import { collectionRoutes } from "@/lib/collection-routes";
-import { displayBiomarkerCount } from "@/lib/resolve-test-fields";
 import { getAllProviders } from "@/constants/providers";
 
 const EXPECTED_COUNTS: Record<string, number> = {
@@ -33,15 +32,6 @@ describe("Lola panel biomarker lists", () => {
       const list = LOLA_PANEL_BIOMARKERS[name];
       expect(list).toHaveLength(count);
       expect(new Set(list).size).toBe(list.length);
-    },
-  );
-
-  it.each(Object.entries(LOLA_PANEL_BIOMARKERS))(
-    "%s displayed count equals its list length, whatever number is stored",
-    (_name, list) => {
-      expect(
-        displayBiomarkerCount({ biomarker_count: 999, biomarkers_list: list }),
-      ).toBe(list.length);
     },
   );
 

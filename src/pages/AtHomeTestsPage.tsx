@@ -90,7 +90,8 @@ const toCategoryTestItem = (test: AtHomeTest): CategoryTestItem => {
     price: `${headline.text} (${headline.shortLabel})`,
     turnaround: test.turnaround_days_text || TURNAROUND_NOT_STATED,
     turnaroundDays: turnaroundSortDays(test.turnaround_days_text),
-    biomarkerCount: test.biomarker_count || biomarkers.length || 0,
+    biomarkerCount: test.biomarker_count ?? 0,
+    countLabel: test.count_label ?? null,
     title: cleanName(test.test_name),
     desc:
       test.description ||

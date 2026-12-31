@@ -38,9 +38,10 @@ export function EducationalProviderDetails({
     <div className="min-w-0 space-y-2 text-xs text-on-dark-muted break-words">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span>
-          {provider.biomarkers === null
-            ? "Not stated"
-            : countLabel(provider.biomarkers, "biomarker")}
+          {provider.countLabel ??
+            (provider.biomarkers === null
+              ? "Not stated"
+              : countLabel(provider.biomarkers, "biomarker"))}
         </span>
         <span className="min-w-0 break-words">{provider.turnaround}</span>
         <span className="min-w-0 break-words">{provider.collection}</span>

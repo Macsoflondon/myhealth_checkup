@@ -168,7 +168,7 @@ const CompareTests = () => {
           categoryColor={resolveCategoryColor(test)}
           name={test.name}
           description={description || "Comprehensive health screening test"}
-          biomarkers={test.biomarkerCount || biomarkers.length}
+          biomarkers={test.biomarkerCount || 0}
           results={test.features?.turnaround || TURNAROUND_NOT_STATED}
           collection={test.features?.collection || "Home kit"}
           price={test.price}
@@ -188,6 +188,7 @@ const CompareTests = () => {
             category: test.category ?? null,
             sample_type: test.features?.collection ?? null,
             biomarker_count: test.biomarkerCount ?? null,
+            count_label: test.countLabel ?? null,
             url: test.url ?? null,
             url_verified: test.url_verified ?? null,
             image_url: test.image_is_stock ? null : test.image_url,

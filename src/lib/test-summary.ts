@@ -14,6 +14,8 @@ export interface TestSummaryInput {
   readonly measurementCount?: number | null;
   /** biomarkers | cancers | allergens | conditions */
   readonly measurementType?: string | null;
+  /** The provider's own words for its count, such as "Up to 150 biomarkers". */
+  readonly measurementLabel?: string | null;
   readonly sampleType?: string | null;
   readonly collectionMethod?: string | null;
   readonly turnaroundText?: string | null;
@@ -50,6 +52,8 @@ const describeCollection = (raw: string): string => {
     return softLower(raw);
   const info = describeSampleType(raw);
   if (info.token === "finger_prick") return "a finger-prick blood sample";
+  if (/^finger-prick or venous$/i.test(info.label ?? ""))
+    return "a finger-prick or venous blood sample";
   if (info.token === "multiple") return softLower(info.label ?? raw);
   if (info.token && info.label) {
     const label = softLower(info.label);
@@ -83,11 +87,12 @@ export const buildTestSummary = (input: TestSummaryInput): string => {
     ? `${name} is a private ${category ? `${lowerFirst(category)} ` : ""}test from ${provider}`
     : `${name} is a private ${category ? `${lowerFirst(category)} ` : ""}test`;
 
-  sentences.push(
-    count && count > 0
-      ? `${opening}, covering ${count} ${measurementLabel(count, input.measurementType)}.`
-      : `${opening}.`,
-  );
+  const covered =
+    lowerFirst(tidy(input.measurementLabel)) ||
+    (count && count > 0
+      ? `${count} ${measurementLabel(count, input.measurementType)}`
+      : "");
+  sentences.push(covered ? `${opening}, covering ${covered}.` : `${opening}.`);
 
   const rawCollection = tidy(input.collectionMethod) || tidy(input.sampleType);
   // Feeds store bare tokens ("venous", "finger-prick"), which read badly in a
@@ -127,7 +132,7 @@ export const buildTestSummary = (input: TestSummaryInput): string => {
 
   // A lone opening sentence with no count or logistics adds nothing beyond the
   // card title, so treat it as no summary at all.
-  if (sentences.length === 1 && !(count && count > 0)) return "";
+  if (sentences.length === 1 && !covered) return "";
 
   return sentences.join(" ");
 };

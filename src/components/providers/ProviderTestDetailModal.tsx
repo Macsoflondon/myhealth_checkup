@@ -38,7 +38,7 @@ import {
   routePriceText,
   routeSummary,
 } from "@/lib/collection-routes";
-import { measurementNoun } from "@/lib/measured-label";
+import { measuredLabel, measurementNoun } from "@/lib/measured-label";
 
 interface ProviderTestDetailModalProps {
   test: ProviderTestCardData | null;
@@ -103,10 +103,7 @@ export default function ProviderTestDetailModal({
   const biomarkers = parseBiomarkersList(test.biomarkers_list);
   const turnaround =
     sanitiseTurnaroundText(test.turnaround_days_text) || TURNAROUND_NOT_STATED;
-  const displayedBiomarkerCount =
-    test.biomarker_count && test.biomarker_count > 0
-      ? test.biomarker_count
-      : biomarkers.length;
+  const measured = measuredLabel(test);
 
   const priced = { ...test, is_addon: isAddon };
   const headline = priceHeadline(priced);
@@ -134,7 +131,8 @@ export default function ProviderTestDetailModal({
         collection: collectionDetail,
       },
       providerLogo: "",
-      biomarkerCount: displayedBiomarkerCount,
+      biomarkerCount: test.biomarker_count ?? undefined,
+      countLabel: test.count_label ?? null,
       url: test.url || undefined,
       url_verified: test.url_verified ?? null,
     };
@@ -201,15 +199,13 @@ export default function ProviderTestDetailModal({
               )}
             </div>
 
-            {displayedBiomarkerCount > 0 && (
+            {measured && (
               <div className="flex items-center gap-2.5">
                 <span className="w-9 h-9 rounded-full border border-[#22c0d4]/40 flex items-center justify-center text-[#22c0d4]">
                   <TestTube2 className="w-4 h-4" />
                 </span>
                 <div className="leading-tight">
-                  <p className="text-sm font-semibold text-white">
-                    {displayedBiomarkerCount} {countNoun}
-                  </p>
+                  <p className="text-sm font-semibold text-white">{measured}</p>
                   <p className="text-xs text-white/78">
                     {countNoun === "biomarkers" ? "Measured" : "Screened for"}
                   </p>

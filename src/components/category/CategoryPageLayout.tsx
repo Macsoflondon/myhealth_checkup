@@ -47,7 +47,10 @@ export interface CategoryTestItem {
   price: string;
   turnaround: string;
   turnaroundDays: number;
+  /** The number the provider states, 0 when it states none. */
   biomarkerCount: number;
+  /** The provider's own words for it, when a bare number would misstate it. */
+  countLabel?: string | null;
   title: string;
   desc: string;
   detailsDeferred?: boolean;

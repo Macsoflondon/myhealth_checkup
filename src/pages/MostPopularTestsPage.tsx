@@ -172,6 +172,7 @@ const MostPopularTestsPage = () => {
         turnaround: t.turnaround_time || TURNAROUND_NOT_STATED,
         turnaroundDays: turnaroundSortDays(t.turnaround_time),
         biomarkerCount: t.biomarker_count || 0,
+        countLabel: t.count_label ?? null,
         title: cleanName(t.test_name),
         desc: t.description || "",
         biomarkers: t.markers || [],
