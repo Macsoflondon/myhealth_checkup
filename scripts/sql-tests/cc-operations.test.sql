@@ -1,0 +1,107 @@
+-- Scenarios for migrations 20270101140100 and 20270101140200. Raises on the
+-- first wrong answer.
+create function public.check_that(p_ok boolean, p_label text) returns void
+language plpgsql as $$
+begin
+  if p_ok is distinct from true then raise exception 'FAIL %', p_label; end if;
+  raise notice 'ok: %', p_label;
+end $$;
+create function public.breaks(p_sql text, p_state text) returns boolean
+language plpgsql as $$
+begin
+  execute p_sql;
+  return false;
+exception when others then
+  return sqlstate = p_state;
+end $$;
+-- Everything that decides who may do what with a table, in one text.
+create function public.access_of(p_table text) returns text
+language sql as $$
+  select concat_ws(' | ',
+    c.relrowsecurity::text,
+    (select string_agg(a.grantee::regrole::text || ':' || a.privilege_type, ','
+              order by a.grantee::regrole::text || ':' || a.privilege_type)
+       from aclexplode(c.relacl) a where a.grantee <> 0),
+    (select string_agg(concat_ws(':', p.policyname, p.permissive, p.cmd, p.roles::text, p.qual, p.with_check), ',' order by p.policyname)
+       from pg_policies p where p.schemaname = 'public' and p.tablename = p_table),
+    (select count(*)::text from pg_index i where i.indrelid = c.oid),
+    (select string_agg(pg_get_constraintdef(k.oid), ',' order by k.contype::text, pg_get_constraintdef(k.oid))
+       from pg_constraint k where k.conrelid = c.oid and k.contype in ('p', 'f')))
+  from pg_class c where c.oid = ('public.' || p_table)::regclass
+$$;
+create function public.parts() returns bigint language sql as $$
+  select count(*) from pg_inherits i join pg_class c on c.oid = i.inhparent and c.relkind = 'p' $$;
+create temp table was as select public.parts() as n;
+
+-- ── 1. Yearly partitions ───────────────────────────────────────────────────
+select check_that((select count(*) from private.ensure_yearly_partitions(2026)) = 0
+  and public.parts() = (select n from was), 'in 2026 every partition to 2028 exists, so nothing is made');
+select check_that(
+  breaks($$insert into public.ai_operation_logs (note, created_at) values ('x', '2029-01-01 00:00:00+00')$$, '23514'),
+  'without a partition a write for 2029 fails, which is the fault this closes');
+
+create temp table made as select array_agg(m order by m) as names from private.ensure_yearly_partitions(2027) m;
+select check_that(
+  (select names from made) = array['ai_operation_logs_2029', 'funnel_events_2029', 'platform_metrics_2029', 'user_events_2029'],
+  'in 2027 the missing year of each of the four tables is made and named');
+insert into public.ai_operation_logs (note, created_at) values
+  ('first moment', '2029-01-01 00:00:00+00'), ('last moment', '2029-12-31 23:59:59.999+00');
+insert into public.funnel_events (note, created_at) values ('q', '2029-06-01');
+insert into public.platform_metrics (note, recorded_at) values ('m', '2029-06-01');
+insert into public.user_events (note, created_at) values ('u', '2029-06-01');
+select check_that(
+  (select count(*) from public.ai_operation_logs_2029) = 2
+  and (select count(*) from public.funnel_events_2029) = 1
+  and (select count(*) from public.platform_metrics_2029) = 1
+  and (select count(*) from public.user_events_2029) = 1,
+  'a write for that year succeeds in every table, from its first moment to its last');
+select check_that(
+  (select bool_and(access_of(t || '_2029') = access_of(t || '_2028') and access_of(t || '_2029') like '%__deny_all_api%')
+     from unnest(array['ai_operation_logs', 'funnel_events', 'platform_metrics', 'user_events']) t),
+  'the new partition has the security, policies, rights, indexes and keys of the one before it');
+select check_that(
+  not has_table_privilege('anon', 'public.user_events_2029', 'insert, update, delete, truncate'),
+  'a visitor does not get the rights a new table is given by default');
+
+select check_that((select count(*) from private.ensure_yearly_partitions(2027)) = 0, 'a second run makes nothing');
+select check_that((select count(*) from private.ensure_yearly_partitions(2029)) = 8, 'a run that was missed for a year makes what is owed');
+
+-- The boundary is midnight UTC whatever the session's time zone.
+set timezone = 'Pacific/Auckland';
+select check_that((select count(*) from private.ensure_yearly_partitions(2030)) = 4, 'another time zone makes the same partitions');
+insert into public.user_events (note, created_at) values ('edge', '2032-12-31 23:59:59+00');
+select check_that((select count(*) from public.user_events_2032 where note = 'edge') = 1, 'and splits them at midnight UTC');
+reset timezone;
+
+-- A table of that name that is no partition is said, not passed over.
+create table public.user_events_2033 (id uuid);
+select check_that(breaks('select private.ensure_yearly_partitions(2031)', 'P0001'), 'a stray table of that name is an error');
+select check_that(to_regclass('public.ai_operation_logs_2033') is null, 'and nothing is half made');
+select check_that(breaks('select private.ensure_yearly_partitions(null)', '22023'), 'no year is refused');
+select check_that(
+  not has_function_privilege('service_role', 'private.ensure_yearly_partitions(integer)', 'execute')
+  and not has_function_privilege('authenticated', 'private.ensure_yearly_partitions(integer)', 'execute'),
+  'only the owner may run it');
+select check_that(
+  (select count(*) = 1 and min(schedule) = '10 2 1 * *' and min(command) like '%run_logged_cleanup(''ensure_yearly_partitions''%'
+     from cron.job where jobname = 'ensure-yearly-partitions-monthly'),
+  'one monthly job runs it through the logged-job helper');
+
+-- ── 2. The freeze the price syncs read ─────────────────────────────────────
+set role service_role;
+select check_that(public.price_syncs_frozen() = false, 'no row: the syncs run');
+reset role;
+insert into public.engine_freezes (path, reason) values ('something-else', 'a freeze of another path');
+select check_that(public.price_syncs_frozen() = false, 'a freeze of another path stops no sync');
+insert into public.engine_freezes (path, reason) values ('*', 'Wrong prices');
+set role service_role;
+select check_that(public.price_syncs_frozen() = true, 'an active freeze stops them');
+reset role;
+update public.engine_freezes set active = false where path = '*';
+select check_that(public.price_syncs_frozen() = false, 'a released freeze lets them run');
+select check_that(
+  not has_function_privilege('anon', 'public.price_syncs_frozen()', 'execute')
+  and not has_function_privilege('authenticated', 'public.price_syncs_frozen()', 'execute'),
+  'a visitor cannot ask whether the syncs are frozen');
+
+do $$ begin raise notice 'ALL PASSED'; end $$;
