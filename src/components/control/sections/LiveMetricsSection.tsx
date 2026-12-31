@@ -27,7 +27,7 @@ export default function LiveMetricsSection() {
               <StatCard
                 label="Provider clicks"
                 value={formatInt(m.provider_clicks)}
-                hint="Automated traffic left out"
+                hint="Clicks marked as automated on arrival left out. Provider clicks also leaves out page sweeps."
               />
               <StatCard
                 label="Server function calls"
