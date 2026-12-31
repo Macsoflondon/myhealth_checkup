@@ -65,12 +65,17 @@ import {
   categoryMenuIconFor,
   textSafeAccent,
 } from "@/components/header/menuIcons";
+import { readableOnOwnTint } from "@/lib/contrast";
 import { categoryLabel } from "@/lib/category-label";
 
 // ─── Design tokens (kept inline to mirror AtHomeTestsPage exactly) ───────────
 const UTC_NAVY = "#081129";
 const UTC_TURQUOISE = "#22c0d4";
 const UTC_PINK = "#e70d69";
+/** Pink for small text on a pink tint, where UTC_PINK is 4.22:1. */
+const UTC_PINK_ON_TINT = "#c40a5a";
+/** How much of its colour a category label has behind it. */
+const CATEGORY_TINT = 0.1;
 const UTC_TINT = "#f0f4fa";
 
 // ─── Universal test data ─────────────────────────────────────────────────────
@@ -509,7 +514,7 @@ export const UniversalTestDetailModal: React.FC<{
                   key={i}
                   style={{
                     background: "#fff5f9",
-                    color: UTC_PINK,
+                    color: UTC_PINK_ON_TINT,
                     border: `1px solid ${UTC_PINK}30`,
                     fontFamily: "Montserrat,sans-serif",
                     fontSize: 12,
@@ -561,7 +566,7 @@ export const UniversalTestDetailModal: React.FC<{
             style={{
               fontFamily: "Montserrat,sans-serif",
               fontSize: 12,
-              color: "#64748b",
+              color: "#475569",
               margin: 0,
             }}
           >
@@ -580,7 +585,7 @@ export const UniversalTestDetailModal: React.FC<{
             className="flex items-center justify-center gap-2 rounded-full"
             style={{
               background: inCompare ? UTC_TURQUOISE : "#fff",
-              color: inCompare ? "#fff" : UTC_NAVY,
+              color: UTC_NAVY,
               border: `2px solid ${UTC_TURQUOISE}`,
               fontFamily: "'Montserrat',sans-serif",
               fontWeight: 700,
@@ -715,7 +720,10 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
   const categoryName = categoryLabel(test.category);
   const categoryMeta = categoryMenuIconFor(test.category);
   const categoryColor = test.category_color || categoryMeta.color;
-  const categoryLabelColor = textSafeAccent(categoryColor);
+  const categoryLabelColor = readableOnOwnTint(
+    textSafeAccent(categoryColor),
+    CATEGORY_TINT,
+  );
   const CategoryIcon = categoryMeta.Icon;
   const summary = summaryFor(test, meta.displayName);
   const shownPrice = priceHeadline(test);
@@ -1038,7 +1046,7 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
                   aria-hidden={!test.is_popular}
                   style={{
                     background: "#fff5f9",
-                    color: UTC_PINK,
+                    color: UTC_PINK_ON_TINT,
                     border: `1px solid ${UTC_PINK}30`,
                     fontFamily: "'Montserrat',sans-serif",
                     fontSize: 12,

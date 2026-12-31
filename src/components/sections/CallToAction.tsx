@@ -34,7 +34,7 @@ const CallToAction = ({ className }: CallToActionProps) => {
             <Button
               size="lg"
               onClick={() => navigate("/find-test")}
-              className="inline-flex items-center justify-center gap-1.5 flex-1 sm:flex-none sm:w-64 min-w-0 px-4 bg-[#22c0d4] hover:bg-[#e70d69] text-white text-sm sm:text-base font-semibold rounded-xl shadow-lg transition-colors duration-300 whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-1.5 flex-1 sm:flex-none sm:w-64 min-w-0 px-4 bg-brand-turquoise hover:bg-brand-pink text-brand-navy hover:text-white text-sm sm:text-base font-semibold rounded-xl shadow-lg transition-colors duration-300 whitespace-nowrap"
             >
               <span className="truncate">Find your perfect test</span>
               <ArrowRight className="w-4 h-4 shrink-0" />
@@ -42,7 +42,7 @@ const CallToAction = ({ className }: CallToActionProps) => {
             <Button
               size="lg"
               onClick={() => navigate("/compare")}
-              className="inline-flex items-center justify-center gap-1.5 flex-1 sm:flex-none sm:w-64 min-w-0 px-4 bg-[#e70d69] hover:bg-[#22c0d4] text-white text-sm sm:text-base font-semibold rounded-xl shadow-lg transition-colors duration-300 whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-1.5 flex-1 sm:flex-none sm:w-64 min-w-0 px-4 bg-brand-pink hover:bg-brand-turquoise text-white hover:text-brand-navy text-sm sm:text-base font-semibold rounded-xl shadow-lg transition-colors duration-300 whitespace-nowrap"
             >
               <span className="truncate">Browse all tests</span>
               <ArrowRight className="w-4 h-4 shrink-0" />

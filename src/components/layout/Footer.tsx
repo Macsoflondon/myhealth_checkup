@@ -197,7 +197,10 @@ const StayInformedSection = () => {
                 {loading ? "Subscribing…" : "Subscribe"}
               </button>
               {error && (
-                <p role="alert" className="text-xs text-brand-pink mt-1">
+                <p
+                  role="alert"
+                  className="text-xs text-brand-pink-on-dark mt-1"
+                >
                   {error}
                 </p>
               )}

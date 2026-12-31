@@ -58,13 +58,13 @@ const StartJourneySection = () => {
                   turquoise to pink, pink to turquoise, white to navy. */}
               <Link
                 to="/find-test"
-                className={`flex-1 h-[60px] inline-flex items-center justify-center px-6 bg-brand-turquoise hover:bg-brand-pink text-white font-semibold text-base rounded-full shadow-[0_8px_28px_-8px_rgba(34,192,212,0.5)] hover:shadow-[0_10px_32px_-8px_rgba(231,13,105,0.6)] transition-all active:scale-[0.98] whitespace-nowrap ${BUTTON_BORDER}`}
+                className={`flex-1 h-[60px] inline-flex items-center justify-center px-6 bg-brand-turquoise hover:bg-brand-pink text-brand-navy hover:text-white font-semibold text-base rounded-full shadow-[0_8px_28px_-8px_rgba(34,192,212,0.5)] hover:shadow-[0_10px_32px_-8px_rgba(231,13,105,0.6)] transition-all active:scale-[0.98] whitespace-nowrap ${BUTTON_BORDER}`}
               >
                 Find your test
               </Link>
               <Link
                 to="/compare/goals"
-                className={`flex-1 h-[60px] inline-flex items-center justify-center px-6 bg-brand-pink hover:bg-brand-turquoise text-white font-semibold text-base rounded-full shadow-[0_8px_28px_-8px_rgba(231,13,105,0.45)] hover:shadow-[0_10px_32px_-8px_rgba(34,192,212,0.6)] transition-all active:scale-[0.98] whitespace-nowrap ${BUTTON_BORDER}`}
+                className={`flex-1 h-[60px] inline-flex items-center justify-center px-6 bg-brand-pink hover:bg-brand-turquoise text-white hover:text-brand-navy font-semibold text-base rounded-full shadow-[0_8px_28px_-8px_rgba(231,13,105,0.45)] hover:shadow-[0_10px_32px_-8px_rgba(34,192,212,0.6)] transition-all active:scale-[0.98] whitespace-nowrap ${BUTTON_BORDER}`}
               >
                 Compare by goal
               </Link>

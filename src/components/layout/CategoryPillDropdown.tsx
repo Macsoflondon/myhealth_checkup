@@ -334,7 +334,7 @@ export function CategoryPillDropdown({
                         onClick={() => setOpen(false)}
                         className={`flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-[13px] font-medium font-[Montserrat] no-underline transition-colors ${
                           active
-                            ? "text-[#e70d69]"
+                            ? "text-[#c40a5a]"
                             : "text-[#081129] hover:bg-white"
                         }`}
                         style={
