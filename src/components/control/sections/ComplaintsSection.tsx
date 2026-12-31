@@ -23,10 +23,23 @@ const CATEGORY_LABELS: Record<string, string> = {
   other: "Other",
 };
 
-const replyLink = (complaint: Complaint): string =>
-  `mailto:${complaint.email}?subject=${encodeURIComponent(
+/**
+ * A reply to the person, with the reference in its subject. The address is
+ * what they typed, so each half is encoded: a "?" or "&" in it must not add
+ * a recipient or text to the admin's email.
+ */
+function replyLink(complaint: Complaint): string {
+  const at = complaint.email.lastIndexOf("@");
+  const address =
+    at < 0
+      ? encodeURIComponent(complaint.email)
+      : `${encodeURIComponent(complaint.email.slice(0, at))}@${encodeURIComponent(
+          complaint.email.slice(at + 1),
+        )}`;
+  return `mailto:${address}?subject=${encodeURIComponent(
     `Your message to YourHealth Checkup (reference ${complaint.reference})`,
   )}`;
+}
 
 function ComplaintCard({ complaint }: { complaint: Complaint }) {
   const untold =

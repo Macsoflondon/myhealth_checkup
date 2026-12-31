@@ -67,6 +67,22 @@ describe("Complaints section", () => {
     );
   });
 
+  it("an address cannot add a recipient or text to the admin's reply", async () => {
+    const typed = "a?bcc=other%40example.test&body=Pay@example.test";
+    api.rpc.mockResolvedValue(list([complaint({ email: typed })]));
+    renderControl(<ComplaintsSection />);
+    const href = (
+      await screen.findByRole("link", { name: typed })
+    ).getAttribute("href")!;
+    // One recipient, and the only field is the subject.
+    const link = new URL(href);
+    expect(decodeURIComponent(link.pathname)).toBe(typed);
+    expect([...link.searchParams.keys()]).toEqual(["subject"]);
+    expect(
+      href.startsWith("mailto:a%3Fbcc%3Dother%2540example.test%26body"),
+    ).toBe(true);
+  });
+
   it("never offers a person's words for translation", async () => {
     api.rpc.mockResolvedValue(list([complaint()]));
     renderControl(<ComplaintsSection />);
