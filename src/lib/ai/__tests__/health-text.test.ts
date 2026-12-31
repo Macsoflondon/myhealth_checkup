@@ -242,8 +242,6 @@ describe("generated text", () => {
   });
 
   it.each([
-    "You said your dad has type 2 diabetes, so this test looks at HbA1c, your average blood sugar.",
-    "You have a family history of diabetes and want to keep an eye on it.",
     "This checks TSH, the hormone that controls your thyroid, and ferritin, which shows iron stores.",
     "You told us you feel tired and do not eat meat. These tests measure ferritin, vitamin B12 and folate.",
     "You want to know why you feel tired, so these tests look at iron stores and thyroid hormones.",
@@ -253,6 +251,38 @@ describe("generated text", () => {
     "You want to find out why you feel tired, so this test looks at iron stores.",
   ])("allows %j", (text) => {
     expect(usableText(text, { max: 400 })).toBe(text);
+  });
+
+  it("lets a text repeat what the visitor said, and add nothing to it", () => {
+    const allows = (text: string, said: string) =>
+      usableText(text, { max: 400, said }) === text;
+    const dad =
+      "You said your dad has type 2 diabetes, so this test looks at HbA1c, your average blood sugar.";
+    expect(allows(dad, "my dad has type 2 diabetes")).toBe(true);
+    expect(allows(dad, "I feel tired")).toBe(false);
+    const family =
+      "You have a family history of diabetes and want to keep an eye on it. This test measures HbA1c.";
+    expect(allows(family, "Path: Male, family history of diabetes")).toBe(true);
+    expect(allows(family, "I feel tired")).toBe(false);
+    const own = "You said you have diabetes. This test measures HbA1c.";
+    expect(allows(own, "I have type 1 diabetes")).toBe(true);
+    for (const asked of ["am I at risk of diabetes", "do I have diabetes?"])
+      expect(allows(own, asked), asked).toBe(false);
+    // The repeat ends at the comma: what follows is the AI's own claim.
+    expect(
+      allows(
+        "You said you feel tired, which is anaemia. This test measures ferritin.",
+        "I feel tired, is it anaemia",
+      ),
+    ).toBe(false);
+  });
+
+  it("lets a text name a listed test whose name holds a condition", () => {
+    const text = "The Diabetes Check measures HbA1c, your average blood sugar.";
+    expect(usableText(text, { max: 400 })).toBeNull();
+    expect(usableText(text, { max: 400, names: ["Diabetes Check"] })).toBe(
+      text,
+    );
   });
 
   it("replaces long dashes and refuses the wrong length or type", () => {

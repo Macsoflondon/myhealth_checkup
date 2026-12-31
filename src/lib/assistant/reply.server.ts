@@ -323,6 +323,8 @@ async function* writeReply(
       {
         searches,
         left_out_price: guard.leftOut.price,
+        left_out_time: guard.leftOut.time,
+        left_out_other: guard.leftOut.other,
         left_out_advice: guard.leftOut.advice,
         left_out_tests: guard.leftOut.tests,
       },

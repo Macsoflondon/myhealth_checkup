@@ -13,6 +13,7 @@ import {
   ADULT_AGE,
   DOCTOR_ADVICE,
   MEDICAL_DISCLAIMER,
+  textProblems,
   usableText,
 } from "../_shared/health-text.ts";
 import { namesNoOtherProvider, testNamesIn } from "../_shared/test-match.ts";
@@ -252,6 +253,23 @@ function markerText(value: unknown): string | null {
 }
 
 /**
+ * The library's own description without the sentences that would judge a
+ * reading. The library says "Abnormal levels can indicate anaemia", which is
+ * a fact on its own page and a hint at a diagnosis beside someone's result.
+ */
+function libraryText(description: string | null | undefined): string {
+  return (description ?? "")
+    .trim()
+    .split(/(?<=[.!?])\s+(?=[A-Z0-9])/)
+    .filter((sentence) =>
+      // A library entry may be a phrase: "An enzyme found in muscle."
+      textProblems(sentence).every((problem) => problem === "off_subject"),
+    )
+    .join(" ")
+    .trim();
+}
+
+/**
  * The answer: the model's words where they pass the rules, ours otherwise.
  * `answer` is unchecked. A ref it was not given is ignored.
  */
@@ -278,8 +296,8 @@ export function analysisResponse(
       const info = infoFor(name);
       const about =
         words.get(refOf(index)) ??
-        (info?.description?.trim() ||
-          "We do not hold a description of this marker. The laboratory that ran the test can tell you what it measures.");
+        (libraryText(info?.description) ||
+          "We do not hold a plain description of this marker. The laboratory that ran the test can tell you what it measures.");
       return {
         name,
         value,

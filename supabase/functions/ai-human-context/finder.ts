@@ -18,6 +18,7 @@ import {
 } from "../_shared/health-text.ts";
 import { sampleTypeLabel } from "../_shared/sample-label.ts";
 import {
+  givenNames,
   markerLabel,
   namesOnlyGivenTests,
   namesOnlyListedMarkers,
@@ -154,8 +155,9 @@ function wordsAbout(
   max: number,
   tests: readonly CatalogueTest[],
   catalogue: readonly CatalogueTest[],
+  said: string,
 ): string | null {
-  const text = usableText(value, { max });
+  const text = usableText(value, { max, said, names: givenNames(tests) });
   return text &&
     namesOnlyListedMarkers(text, tests) &&
     namesOnlyGivenTests(text, tests, [], catalogue)
@@ -165,11 +167,13 @@ function wordsAbout(
 
 /**
  * Checks an answer against the shortlist. Null when no valid test is left.
- * The catalogue is where the names of the rarer markers come from.
+ * The catalogue is where the names of the rarer markers come from. `said` is
+ * the visitor's own words, the only ones a text may repeat about them.
  */
 export function readFinderAnswer(
   shortlist: readonly MatchedTest[],
   catalogue: readonly CatalogueTest[] = [],
+  said = "",
 ) {
   const byRef = new Map(
     shortlist.map((match, index) => [refOf(index), match] as const),
@@ -187,7 +191,7 @@ export function readFinderAnswer(
       }
       reasons.set(
         match,
-        wordsAbout(item["reason"], 400, [match.test], catalogue),
+        wordsAbout(item["reason"], 400, [match.test], catalogue, said),
       );
     }
     if (reasons.size === 0) return null;
@@ -197,6 +201,7 @@ export function readFinderAnswer(
       700,
       picks.map(([{ test }]) => test),
       catalogue,
+      said,
     );
     return {
       summary,

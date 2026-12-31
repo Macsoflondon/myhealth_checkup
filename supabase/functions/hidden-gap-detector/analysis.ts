@@ -15,6 +15,7 @@ import {
   usableText,
 } from "../_shared/health-text.ts";
 import {
+  givenNames,
   markerLabel,
   namesOnlyGivenTests,
   namesOnlyListedMarkers,
@@ -151,10 +152,15 @@ function areaText(
   max: number,
   areas: readonly Area[],
   catalogue: readonly CatalogueTest[],
+  said: string,
 ): string | null {
-  const text = usableText(value, { max });
   const tests = areas.flatMap(({ matches }) => matches.map(({ test }) => test));
   const markers = areas.flatMap((area) => area.markers);
+  const text = usableText(value, {
+    max,
+    said,
+    names: givenNames(tests, markers),
+  });
   return text &&
     namesOnlyListedMarkers(text, tests, markers) &&
     namesOnlyGivenTests(text, tests, markers, catalogue)
@@ -167,11 +173,13 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 /**
  * Checks an answer against the areas. Null when no valid area is left. The
- * catalogue is where the names of the rarer markers come from.
+ * catalogue is where the names of the rarer markers come from. `said` is the
+ * visitor's own words, the only ones a text may repeat about them.
  */
 export function readGapAnswer(
   areas: readonly Area[],
   catalogue: readonly CatalogueTest[] = [],
+  said = "",
 ) {
   const byId = new Map(areas.map((area) => [area.id, area]));
   return (value: unknown): GapAnswer | null => {
@@ -195,7 +203,7 @@ export function readGapAnswer(
       dropped += Math.max(0, refs.length - listed.length);
       choices.push({
         area,
-        why: areaText(item["why"], 400, [area], catalogue),
+        why: areaText(item["why"], 400, [area], catalogue, said),
         tests: listed.slice(0, TESTS_SHOWN),
       });
     }
@@ -205,6 +213,7 @@ export function readGapAnswer(
       500,
       choices.map(({ area }) => area),
       catalogue,
+      said,
     );
     return {
       summary,

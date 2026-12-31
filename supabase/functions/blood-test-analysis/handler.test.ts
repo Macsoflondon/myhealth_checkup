@@ -151,7 +151,7 @@ Deno.test(
         );
         assert.match(
           String(answer.biomarkerAnalysis[1].explanation),
-          /We do not hold a description/,
+          /We do not hold a plain description/,
         );
       },
     );
