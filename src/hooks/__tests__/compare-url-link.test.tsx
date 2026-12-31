@@ -107,14 +107,69 @@ describe("a shared comparison link", () => {
     expect(result.current.selected.map((t) => t.id)).toEqual(["a"]);
   });
 
-  it("keeps the stored tests when their refresh fails", async () => {
-    compareStore.set([test("a"), test("b")]);
-    getTestsByIds.mockRejectedValue(new Error("down"));
+  it("waits for the read before it shows a test the browser kept", async () => {
+    compareStore.set([{ ...test("a"), price: 12 }]);
+    let answer: (rows: CompareTestData[]) => void = () => {};
+    getTestsByIds.mockImplementation(
+      () => new Promise<CompareTestData[]>((resolve) => (answer = resolve)),
+    );
     const { result } = open("");
     await waitFor(() => expect(getTestsByIds).toHaveBeenCalled());
-    await act(async () => {});
-    expect(result.current.selected).toHaveLength(2);
+    // The kept row holds an old price. Nothing shows until the read answers.
+    expect(result.current.selected).toEqual([]);
+    expect(result.current.isHydrating).toBe(true);
+    expect(result.current.loadFailed).toBe(false);
+
+    await act(async () => answer([test("a")]));
+    await waitFor(() => expect(result.current.isHydrating).toBe(false));
+    expect(result.current.selected.map((t) => t.price)).toEqual([59]);
+  });
+
+  it("says the read failed, and never shows the kept price in its place", async () => {
+    compareStore.set([
+      { ...test("a"), price: 12 },
+      { ...test("b"), price: 12 },
+    ]);
+    getTestsByIds.mockRejectedValue(new Error("down"));
+    const { result } = open("");
+    await waitFor(() => expect(result.current.loadFailed).toBe(true));
+    expect(result.current.selected).toEqual([]);
+    expect(result.current.isHydrating).toBe(false);
     expect(result.current.missingIds).toEqual([]);
+    // The choice itself is not lost: the tests are still selected.
+    expect(compareStore.getAll().map((t) => t.id)).toEqual(["a", "b"]);
+
+    getTestsByIds.mockImplementation(async (ids: string[]) => ids.map(test));
+    act(() => result.current.retry());
+    await waitFor(() => expect(result.current.selected).toHaveLength(2));
+    expect(result.current.loadFailed).toBe(false);
+    expect(result.current.selected.map((t) => t.price)).toEqual([59, 59]);
+  });
+
+  it("keeps showing the tests read in this visit when one is removed", async () => {
+    compareStore.set([test("a"), test("b")]);
+    const { result } = open("");
+    await waitFor(() => expect(result.current.selected).toHaveLength(2));
+
+    // The next read fails. The row that stays was read a moment ago.
+    getTestsByIds.mockRejectedValue(new Error("down"));
+    act(() => compareStore.remove("b"));
+    await waitFor(() => expect(getTestsByIds).toHaveBeenCalledTimes(2));
+    await act(async () => {});
+    expect(result.current.selected.map((t) => t.id)).toEqual(["a"]);
+    expect(result.current.loadFailed).toBe(false);
+    expect(result.current.isHydrating).toBe(false);
+  });
+
+  it("does not show a kept row that another tab wrote over a read one", async () => {
+    compareStore.set([{ ...test("a"), price: 12 }]);
+    const { result } = open("");
+    await waitFor(() =>
+      expect(result.current.selected.map((t) => t.price)).toEqual([59]),
+    );
+
+    act(() => compareStore.set([{ ...test("a"), price: 12 }]));
+    expect(result.current.selected.map((t) => t.price)).toEqual([59]);
   });
 
   it("reports a panel that could not be read", async () => {
