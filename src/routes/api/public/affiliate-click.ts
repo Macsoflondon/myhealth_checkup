@@ -122,12 +122,23 @@ export function clickLabel(
 }
 
 async function lookupTest(admin: Admin, testId: string) {
-  const { data } = await admin
+  const { data, error } = await admin
     .from("provider_tests")
     .select("id, provider_id, url, is_active")
     .eq("id", testId)
     .maybeSingle();
-  return data && data.is_active !== false ? data : null;
+  if (error) throw new Error("the test could not be read");
+  return data;
+}
+
+/** Undefined when the read failed, which is not the same as no such test. */
+async function findTest(deps: AffiliateBeaconDeps, testId: string) {
+  try {
+    return await deps.lookupTest(testId);
+  } catch {
+    console.error("affiliate-click: the test could not be read");
+    return undefined;
+  }
 }
 
 async function record(admin: Admin, row: AffiliateClickRow): Promise<boolean> {
@@ -146,9 +157,12 @@ export type AffiliateClickRow = {
 };
 
 export type AffiliateBeaconDeps = {
-  lookupTest: (
-    testId: string,
-  ) => Promise<{ id: string; provider_id: string; url: string | null } | null>;
+  lookupTest: (testId: string) => Promise<{
+    id: string;
+    provider_id: string;
+    url: string | null;
+    is_active?: boolean | null;
+  } | null>;
   admit: (request: Request) => Promise<ClickDecision>;
   insert: (row: AffiliateClickRow) => Promise<boolean>;
 };
@@ -199,7 +213,10 @@ export async function handleAffiliateBeacon(
   if (parsed.data.test_id !== null) {
     if (!isCatalogueTestId(parsed.data.test_id))
       return new Response(null, { status: 400 });
-    const test = await deps.lookupTest(parsed.data.test_id);
+    const test = await findTest(deps, parsed.data.test_id);
+    if (test === undefined) return new Response(null, { status: 503 });
+    // A page opened before the test was taken off the list still books it, so
+    // that click is counted for it too.
     if (!test || test.provider_id !== provider_id)
       return new Response(null, { status: 400 });
     testId = test.id;
@@ -268,12 +285,21 @@ export async function handleAffiliateRedirectWith(
   const testId = params.get("test");
   if (!isCatalogueTestId(testId))
     return new Response("Unknown test", { status: 400 });
-  const test = await deps.lookupTest(testId);
-  const destination = test
-    ? verifiedProviderUrl(test.url, test.provider_id)
-    : null;
+  const test = await findTest(deps, testId);
+  if (test === undefined)
+    return new Response(
+      "We could not open the booking page just now. Please try again.",
+      { status: 503, headers: { "retry-after": "10" } },
+    );
+  const destination =
+    test && test.is_active !== false
+      ? verifiedProviderUrl(test.url, test.provider_id)
+      : null;
   if (!test || !destination)
-    return new Response("Unknown test", { status: 404 });
+    return new Response(
+      "This test is no longer listed. You can compare others at https://myhealthcheckup.co.uk/compare",
+      { status: 404 },
+    );
 
   const pl = params.get("pl");
   const placement = isAffiliatePlacement(pl) ? pl : "card";
