@@ -30,6 +30,8 @@ insert into public.provider_tests (id, provider_id, test_name, biomarkers_list, 
   (pg_temp.u(2), 'randox', 'Kidney', '["Urea"]', 1, '2026-12-29 00:16:00+00');
 insert into public.scrape_runs (id, provider_id, metadata) values (pg_temp.u(50), 'medical-diagnosis', jsonb_build_object('review_items', jsonb_build_array(
   jsonb_build_object('kind', 'price', 'test_id', pg_temp.u(1)),
+  -- Another test's list comes first: it is never the one used.
+  jsonb_build_object('kind', 'biomarkers', 'test_id', pg_temp.u(4), 'provider', '["Zinc"]'::jsonb),
   jsonb_build_object('kind', 'biomarkers', 'test_id', pg_temp.u(1), 'provider', '["Creatinine", "Urea", "Malti"]'::jsonb),
   jsonb_build_object('kind', 'biomarkers', 'test_id', pg_temp.u(2), 'provider', '["Creatinine"]'::jsonb),
   jsonb_build_object('kind', 'biomarkers', 'test_id', pg_temp.u(3), 'provider', null))));
