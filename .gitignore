@@ -39,7 +39,7 @@ supabase/.temp/
 # folder left in the tree leaks into the SSR CSS pass and gives the server
 # HTML a stylesheet hash the client build never emitted.
 .output/
-.wrangler/state/
+.wrangler/
 
 # The sitemap the checks in scripts/ read. The site serves its own.
 .cache/

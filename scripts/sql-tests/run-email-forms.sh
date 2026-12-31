@@ -33,3 +33,16 @@ done
 PGOPTIONS="-c client_min_messages=notice" \
   psql -d "${DB}" -q -v ON_ERROR_STOP=1 -f "${HERE}/email-forms.test.sql" 2>&1 \
   | grep -E "ok:|FAIL|ERROR|ALL PASSED"
+
+# Two sign-ups naming one address at the same moment, in two sessions. The second
+# waits for the first, so one link works and the other is the one it replaced.
+one() { psql -d "${DB}" -qAtX -v ON_ERROR_STOP=1 -c "$1"; }
+ask() { echo "select count(*) from public.newsletter_request_confirmation('race@example.test', 'footer', repeat('$1', 64), now() + interval '7 days')"; }
+one "begin; $(ask a); select pg_sleep(1); commit;" >/dev/null &
+first=$!
+sleep 0.3
+one "$(ask b)" >/dev/null
+wait "${first}"
+held="$(one "select left(confirm_token_hash, 1) || left(previous_confirm_token_hash, 1) || confirm_requests_count from public.newsletter_subscribers where email = 'race@example.test'")"
+[ "${held}" = "ba2" ] || { echo "FAIL: two sign-ups at once left '${held}'"; exit 1; }
+echo "ok: two sign-ups at once leave one working link and the one it replaced"

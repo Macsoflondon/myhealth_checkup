@@ -95,7 +95,12 @@ Deno.test("a report is stored with no address and no email", async () => {
   // One keyed hash names the network, for the limit and in the row.
   assertMatch(counted[0].p_client_key, /^[0-9a-f]{64}$/);
   assertEquals(stored[0].ip_address, counted[0].p_client_key);
-  assertEquals(stored[0].user_agent, "Mozilla/5.0 ([email])");
+  // The browser's name is kept nowhere: nothing reads it.
+  assertEquals(stored[0].user_agent, null);
+  assertEquals(
+    seen.some((call) => call.body.includes("Mozilla")),
+    false,
+  );
   assertEquals(
     seen.some((call) => call.body.includes("203.0.113.7")),
     false,
