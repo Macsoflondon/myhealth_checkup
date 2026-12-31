@@ -37,6 +37,7 @@
 -- LIVE DATA. What the first run deletes, counted on 31/12/2026 at 00:10 UTC:
 --   security_scan_snapshots  2,284 rows, 26/04/2026 to 02/10/2026. Each repeats
 --                            the scan before it. NEW: nothing deleted them before.
+--                            About 96 more reach 90 days each day until the merge.
 --   csp_reports              324 rows older than 30 days  (as Sunday's job would)
 --   cron_run_log             108 rows older than 90 days  (as Sunday's job would)
 --   web_vitals                71 rows older than 90 days  (as Sunday's job would)
