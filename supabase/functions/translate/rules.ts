@@ -70,12 +70,30 @@ function samePrices(source: string, translation: string): boolean {
   );
 }
 
+/** Any sign of money but the pound, and the words for the likeliest two. */
+const OTHER_MONEY =
+  /(?!\u00a3|\uffe1)\p{Sc}|\b(?:euros?|dollars?|dollari|d\u00f3lar(?:es)?)\b|\u6b27\u5143|\u7f8e\u5143|\u30e6\u30fc\u30ed|\u30c9\u30eb/iu;
+/** Words that a translation may write as a figure: "two days", "March". */
+const NUMBER_WORDS =
+  /\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\w+teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|first|second|third|half|once|twice|dozen|jan\w*|feb\w*|mar(?:ch)?|apr\w*|may|june?|july?|aug\w*|sep\w*|oct\w*|nov\w*|dec\w*)\b/i;
+
+/** "2 days" cannot come back as "3 jours", nor £45 as 45 euros. */
+function sameFigures(source: string, translation: string): boolean {
+  if (OTHER_MONEY.test(translation) && !OTHER_MONEY.test(source)) return false;
+  if (NUMBER_WORDS.test(source)) return true;
+  const before = numbersIn(source);
+  return [...numbersIn(westernDigits(translation))].every((figure) =>
+    before.has(figure),
+  );
+}
+
 const same = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((part, i) => part === b[i]);
 
 /**
  * The model's answer when it can stand for this text, or null: a text of a
- * sane length with the same placeholders, tags, web addresses and prices.
+ * sane length with the same placeholders, tags, web addresses, prices and
+ * figures.
  */
 export function usableTranslation(
   source: string,
@@ -92,7 +110,9 @@ export function usableTranslation(
   if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(text)) return null;
   return [PLACEHOLDER, TAG, BRACKET, ADDRESS, DOMAIN].every((pattern) =>
     same(sorted(source, pattern), sorted(text, pattern)),
-  ) && samePrices(source, text)
+  ) &&
+    samePrices(source, text) &&
+    sameFigures(source, text)
     ? text
     : null;
 }
