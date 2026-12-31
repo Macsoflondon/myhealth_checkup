@@ -65,7 +65,7 @@ Deno.test("a message that only mentions weakness is not enough", () => {
   );
 });
 
-Deno.test("unknown with the message for any other error", () => {
+Deno.test("unknown for any other error, and never in its own words", () => {
   const result = classifyProbe({
     error: {
       code: "signup_disabled",
@@ -74,10 +74,8 @@ Deno.test("unknown with the message for any other error", () => {
     userId: null,
   });
   assertEquals(result.status, "unknown");
-  assertEquals(
-    result.detail,
-    "Probe inconclusive: Signups not allowed for this instance",
-  );
+  assertEquals(result.detail.includes("Signups"), false);
+  assertEquals(result.detail.includes("for another reason"), true);
 });
 
 Deno.test("disabled when no error and a user was created", () => {

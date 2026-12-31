@@ -248,8 +248,15 @@ for (const [name, body, scenario, expected] of cases)
   Deno.test(`admin-recovery: ${name}`, async () => {
     const result = await attempt(body, scenario);
     assertEquals(result.status, expected, JSON.stringify(result.body));
-    // Refused calls create no token and change no password.
-    if (expected === 403) assertEquals(result.work, []);
+    // Refused calls create no token and change no password. An admin whose
+    // request was refused for the account it named leaves a change log row.
+    if (expected === 403)
+      assertEquals(
+        result.work,
+        name === "no token is issued for a suspended admin"
+          ? ["POST database.test/rest/v1/admin_activity_log"]
+          : [],
+      );
     // Each one leaves exactly one row, saying what it was.
     assertEquals(
       result.logged.map((row) => row.status),

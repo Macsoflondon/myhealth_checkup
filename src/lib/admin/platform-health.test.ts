@@ -196,6 +196,38 @@ describe("platformHealth", () => {
     expect(to("cron:mhc-lml")).toBe("/control/automations");
   });
 
+  it("names the provider and the plugin, never their ids", () => {
+    const { reasons } = platformHealth(
+      figures({
+        checks: [
+          check("result_times:lola-health", {
+            label: "Result times read from pages: lola-health",
+            status: "down",
+            detail: "The last two page reads for lola-health found none.",
+          }),
+          check("plugin:search_console", {
+            label: "AI OS plugin search_console",
+            status: "down",
+            detail: null,
+          }),
+          check("provider_blogs", {
+            status: "down",
+            detail:
+              "Nothing new or old read from: lola-health (last read 07/12/2026), randox (never read).",
+          }),
+        ],
+      }),
+      [],
+      NOW,
+    );
+    const text = reasons.map((r) => `${r.label} ${r.detail}`).join(" ");
+    expect(text).toContain("pages: Lola Health");
+    expect(text).toContain("reads for Lola Health found none");
+    expect(text).toContain("Google Search Console");
+    expect(text).toContain("from: Lola Health (last read 07/12/2026)");
+    expect(text).not.toMatch(/lola-health|search_console|randox/);
+  });
+
   it("names a check that failed but does not count yet", () => {
     const health = platformHealth(
       figures({ checks: [check("site:a", { consecutive_failures: 1 })] }),

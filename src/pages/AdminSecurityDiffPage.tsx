@@ -210,7 +210,7 @@ function Scans({
                       size="sm"
                       variant="outline"
                       pending={reviewing === snap.id}
-                      disabled={reviewing !== null}
+                      disabled={reviewing !== null && reviewing !== snap.id}
                       title="Mark this change as reviewed?"
                       description="It leaves the list of changes to review, with your account and the time beside it. This cannot be undone here. It changes no setting."
                       confirmLabel="I have reviewed it"

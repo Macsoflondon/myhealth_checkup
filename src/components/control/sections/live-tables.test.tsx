@@ -200,7 +200,7 @@ describe("Crawls tab", () => {
     confirm("Check links");
     expect(
       await screen.findByRole("button", { name: "Checking links" }),
-    ).toBeDisabled();
+    ).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByText(/The check is running/)).toBeInTheDocument();
     // The figures stay those of the last check that has any.
     expect(screen.getByText("644 of 739")).toBeInTheDocument();
@@ -438,7 +438,7 @@ describe("Audits tab", () => {
     expect(await screen.findByText(/Running since/)).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Check pictures" }),
-    ).toBeDisabled();
+    ).toHaveAttribute("aria-disabled", "true");
     second.unmount();
     answer({ ok: true, checked: 1, counts: { ok: 1 } });
     await new Promise((resolve) => setTimeout(resolve, 0));

@@ -34,10 +34,37 @@ describe("jobStatus", () => {
       detail: "Its result is not known until the health checks are read.",
     });
     expect(jobStatus(job, []).detail).toMatch(/no health check covers it/);
-    expect(jobStatus(job, [check()])).toMatchObject({
+    const at = Date.parse("2026-12-29T12:59:00Z");
+    expect(jobStatus(job, [check()], at)).toMatchObject({
       tone: "ok",
       label: "Working",
     });
+  });
+
+  it("does not call a job working once the health checks have stopped", () => {
+    const later = Date.parse("2026-12-29T13:16:00Z");
+    expect(jobStatus(job, [check()], later)).toMatchObject({
+      tone: "idle",
+      label: "Not known",
+    });
+    // A failure found before they stopped still stands.
+    expect(
+      jobStatus(job, [check({ status: "down", detail: "HTTP 401" })], later),
+    ).toMatchObject({ tone: "error", label: "Failing" });
+    // A weekly job's own row is old while the checks run.
+    expect(
+      jobStatus(
+        job,
+        [
+          check({ last_checked_at: "2026-12-24T05:10:00Z" }),
+          check({
+            check_id: "cron:other",
+            last_checked_at: "2026-12-29T13:10:00Z",
+          }),
+        ],
+        later,
+      ),
+    ).toMatchObject({ tone: "ok", label: "Working" });
   });
 
   it("judges the health check job by how fresh its checks are", () => {

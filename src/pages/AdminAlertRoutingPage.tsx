@@ -229,6 +229,18 @@ const AdminAlertRoutingPage = () => {
   // Nothing is said of a list that has not been read.
   const unrouted = recipients.data ? unroutedAlertTypes(recipients.data) : [];
 
+  // What saving the open form would leave unsent that someone receives now.
+  const silencedBySaving =
+    editing && recipients.data
+      ? unroutedAlertTypes([
+          ...recipients.data.filter((row) => row.id !== editing.id),
+          {
+            enabled: form.watch("enabled"),
+            alert_types: form.watch("alert_types"),
+          },
+        ]).filter((type) => !unrouted.includes(type))
+      : [];
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-end gap-2">
@@ -328,6 +340,12 @@ const AdminAlertRoutingPage = () => {
                 />
                 <Label htmlFor="enabled">Enabled</Label>
               </div>
+              {silencedBySaving.length > 0 && (
+                <p role="status" className="text-sm text-destructive">
+                  After this, no one receives{" "}
+                  {silencedBySaving.map(alertTypeLabel).join(", ")}.
+                </p>
+              )}
               <DialogFooter>
                 <Button
                   type="button"
@@ -482,7 +500,10 @@ const AdminAlertRoutingPage = () => {
                             }
                             confirmLabel="Send the test email"
                             pending={testingId === r.id}
-                            disabled={!r.enabled || testingId !== null}
+                            disabled={
+                              !r.enabled ||
+                              (testingId !== null && testingId !== r.id)
+                            }
                             icon={<Send className="mr-1 h-4 w-4" />}
                             onConfirm={() => void sendTestAlert(r)}
                           >

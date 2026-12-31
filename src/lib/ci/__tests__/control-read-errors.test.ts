@@ -254,7 +254,7 @@ const READING_FUNCTIONS = [
   "os_revenue_summary",
 ];
 /** A line of history that failed to be written goes to the console only. */
-const HISTORY_LINES = ["logEvent", "logFreeze", "logRefusedChange", "logRun"];
+const HISTORY_LINES = ["logEvent", "logFreeze", "logRefusedChange"];
 
 const functionName = (node: ts.Node): string => {
   const parent = node.parent;

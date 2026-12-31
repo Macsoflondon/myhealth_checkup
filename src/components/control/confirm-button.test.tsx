@@ -80,10 +80,11 @@ describe("ConfirmButton", () => {
     expect(onConfirm).toHaveBeenCalledTimes(2);
   });
 
-  it("is switched off while the action runs", () => {
+  it("does nothing while the action runs, and says so", () => {
     setup(true);
-    expect(
-      screen.getByRole("button", { name: "Check links now" }),
-    ).toBeDisabled();
+    const button = screen.getByRole("button", { name: "Check links now" });
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(button);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 });

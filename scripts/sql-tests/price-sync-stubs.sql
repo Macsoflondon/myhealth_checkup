@@ -77,3 +77,10 @@ create table public.provider_tests (id serial primary key, provider_id text, is_
 insert into public.provider_tests (provider_id, is_active)
 select p, a from unnest(array['randox','randox','randox','medichecks']) p, unnest(array[true]) a;
 insert into public.provider_tests (provider_id, is_active) values ('randox', false);
+create table public.provider_metadata (slug text, provider_name text not null);
+insert into public.provider_metadata values ('randox', 'Randox Health');
+create table public.admin_activity_log (
+  id uuid primary key default gen_random_uuid(), admin_user_id uuid, action text not null,
+  resource_type text not null, resource_id text, resource_name text, old_value jsonb,
+  new_value jsonb, success boolean, error_message text, created_at timestamptz not null default now()
+);

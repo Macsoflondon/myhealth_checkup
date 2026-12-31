@@ -9,6 +9,7 @@ import type {
 } from "@/api/supabase/control-figures.api";
 import type { PriceSyncStatusRow } from "@/api/supabase/priceSync.api";
 import { formatAgo, formatDateTime, providerName } from "@/lib/os/format";
+import { getOsPlugin } from "../../../supabase/functions/_shared/os/catalog";
 
 interface HealthReason {
   id: string;
@@ -104,6 +105,32 @@ function pageFor(checkId: string, group: Group): string {
   return PAGE[checkId.split(":")[0]!] ?? COST[group].to;
 }
 
+/** The database names a provider or a plugin by its id. An admin reads its name. */
+export function inWords(check: HealthCheck): HealthCheck {
+  const [kind, id] = check.check_id.split(/:(.*)/s);
+  // "lola-health (last read 07/12/2026), london-health-company (never read)".
+  if (kind === "provider_blogs")
+    return {
+      ...check,
+      detail:
+        check.detail?.replace(
+          /[a-z][a-z-]*(?= \((?:last|never) read)/g,
+          providerName,
+        ) ?? null,
+    };
+  if (!id) return check;
+  const name = /^(price_sync|listing_age|result_times)$/.test(kind!)
+    ? providerName(id)
+    : kind === "plugin"
+      ? (getOsPlugin(id)?.name ?? id)
+      : id;
+  return {
+    ...check,
+    label: check.label.replaceAll(id, name),
+    detail: check.detail?.replaceAll(id, name) ?? null,
+  };
+}
+
 export interface SyncState {
   tone: "ok" | "warn" | "error" | "idle";
   label: string;
@@ -176,7 +203,9 @@ export function platformHealth(
       });
   }
 
-  const problems = figures.checks.filter((check) => check.status !== "ok");
+  const problems = figures.checks
+    .filter((check) => check.status !== "ok")
+    .map(inWords);
   for (const check of problems) {
     const group = groupOf(check.check_id);
     reasons.push({
@@ -243,9 +272,11 @@ export function platformHealth(
             ? "warn"
             : "bad",
     reasons: reasons.sort((a, b) => b.points - a.points),
-    watching: figures.checks.filter(
-      (check) => check.status === "ok" && check.consecutive_failures > 0,
-    ),
+    watching: figures.checks
+      .filter(
+        (check) => check.status === "ok" && check.consecutive_failures > 0,
+      )
+      .map(inWords),
     checksRun: figures.checks.length,
     lastCheckedAt,
     silent,
