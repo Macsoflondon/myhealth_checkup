@@ -39,7 +39,8 @@ import {
   catalogueOutcome,
   type ShopifyCatalogue,
 } from "./shopify-catalogue.ts";
-import { verifyAdminCaller } from "../_shared/admin-access.ts";
+import { recordedRun } from "../_shared/admin-activity.ts";
+import { signedInAdmin } from "../_shared/admin-access.ts";
 import { internalErrorResponse } from "../_shared/errors.ts";
 import {
   authAdminProbe,
@@ -296,6 +297,61 @@ export async function runVerification(
   }
 }
 
+/** Starts one run in the background, or names the one at work. */
+async function startRun(
+  supabaseUrl: string,
+  serviceKey: string,
+  providerFilter: string | null,
+): Promise<Response> {
+  const supabase = createClient(supabaseUrl, serviceKey, {
+    auth: { persistSession: false },
+  });
+  const deadline = Date.now() + CHECK_START_BUDGET_MS;
+  try {
+    const { data: running, error: runningError } = await supabase
+      .from("scrape_run_log")
+      .select("id")
+      .eq("trigger_source", "url-verification")
+      .eq("status", "running")
+      .gte("started_at", new Date(Date.now() - RUN_LIMIT_MS).toISOString())
+      .order("started_at", { ascending: false })
+      .limit(1)
+      .abortSignal(AbortSignal.timeout(TIMEOUT_MS));
+    if (runningError) throw new Error("Unable to read earlier runs");
+    const current: unknown = running?.[0]?.id;
+    if (typeof current === "string")
+      return json(
+        { started: true, already_running: true, run_id: current },
+        202,
+      );
+
+    const { data: runRow, error } = await supabase
+      .from("scrape_run_log")
+      .insert({
+        status: "running",
+        trigger_source: "url-verification",
+        started_at: new Date().toISOString(),
+        details: { scope: providerFilter ?? "all" },
+      })
+      .select("id")
+      .abortSignal(AbortSignal.timeout(TIMEOUT_MS))
+      .single();
+    const runId: unknown = runRow?.id;
+    if (error || typeof runId !== "string")
+      throw new Error("Unable to start verification run");
+    EdgeRuntime.waitUntil(
+      runVerification(supabase, runId, providerFilter, deadline).catch(() => {
+        console.error(
+          "[scrape-and-verify] background run log finalisation failed",
+        );
+      }),
+    );
+    return json({ started: true, already_running: false, run_id: runId }, 202);
+  } catch (error) {
+    return internalErrorResponse("scrape-and-verify start", error, {});
+  }
+}
+
 Deno.serve(
   withAdminCors(
     withInvocationLog("scrape-and-verify", async (req) => {
@@ -305,6 +361,7 @@ Deno.serve(
         return json({ error: "The link check is not configured." }, 503);
 
       const authHeader = req.headers.get("Authorization") ?? "";
+      let adminId: string | null = null;
       if (
         !(await isServiceRoleCaller(
           authHeader,
@@ -312,8 +369,10 @@ Deno.serve(
           authAdminProbe(supabaseUrl),
         ))
       ) {
-        const refusal = await verifyAdminCaller(authHeader);
-        if (refusal) return json({ error: refusal.error }, refusal.status);
+        const caller = await signedInAdmin(authHeader);
+        if ("error" in caller)
+          return json({ error: caller.error }, caller.status);
+        adminId = caller.userId;
       }
       if (typeof EdgeRuntime === "undefined")
         return json({ error: "The link check cannot run here." }, 503);
@@ -322,58 +381,9 @@ Deno.serve(
       if (providerFilter !== null && !/^[a-z0-9-]{1,60}$/.test(providerFilter))
         return json({ error: "provider is not a provider id" }, 400);
 
-      const supabase = createClient(supabaseUrl, serviceKey, {
-        auth: { persistSession: false },
-      });
-      const deadline = Date.now() + CHECK_START_BUDGET_MS;
-      try {
-        const { data: running, error: runningError } = await supabase
-          .from("scrape_run_log")
-          .select("id")
-          .eq("trigger_source", "url-verification")
-          .eq("status", "running")
-          .gte("started_at", new Date(Date.now() - RUN_LIMIT_MS).toISOString())
-          .order("started_at", { ascending: false })
-          .limit(1)
-          .abortSignal(AbortSignal.timeout(TIMEOUT_MS));
-        if (runningError) throw new Error("Unable to read earlier runs");
-        const current: unknown = running?.[0]?.id;
-        if (typeof current === "string")
-          return json(
-            { started: true, already_running: true, run_id: current },
-            202,
-          );
-
-        const { data: runRow, error } = await supabase
-          .from("scrape_run_log")
-          .insert({
-            status: "running",
-            trigger_source: "url-verification",
-            started_at: new Date().toISOString(),
-            details: { scope: providerFilter ?? "all" },
-          })
-          .select("id")
-          .abortSignal(AbortSignal.timeout(TIMEOUT_MS))
-          .single();
-        const runId: unknown = runRow?.id;
-        if (error || typeof runId !== "string")
-          throw new Error("Unable to start verification run");
-        EdgeRuntime.waitUntil(
-          runVerification(supabase, runId, providerFilter, deadline).catch(
-            () => {
-              console.error(
-                "[scrape-and-verify] background run log finalisation failed",
-              );
-            },
-          ),
-        );
-        return json(
-          { started: true, already_running: false, run_id: runId },
-          202,
-        );
-      } catch (error) {
-        return internalErrorResponse("scrape-and-verify start", error, {});
-      }
+      return await recordedRun("link_check_started", adminId, () =>
+        startRun(supabaseUrl, serviceKey, providerFilter),
+      );
     }),
   ),
 );

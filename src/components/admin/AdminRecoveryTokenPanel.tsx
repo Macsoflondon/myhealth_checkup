@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { recorded } from "@/api/supabase/auditTrail.api";
 import { errorText } from "@/lib/admin/read-error";
 import { edgeInvoke } from "@/lib/edgeInvoke";
 import { ConfirmButton } from "@/components/control/confirm-button";
@@ -38,21 +37,12 @@ export const AdminRecoveryTokenPanel = () => {
     setLoading(true);
     setIssuedToken(null);
     try {
-      const data = await recorded(
-        // The token's row names no address: whose account it was for is in
-        // the protected call log, by id.
-        "recovery_token_sent",
-        "Another admin's account",
-        async () => {
-          const answer = await edgeInvoke<IssueResponse>("admin-recovery", {
-            action: "issue",
-            email,
-          });
-          if (!answer?.success)
-            throw new Error(answer?.error ?? "The server gave no reason.");
-          return answer;
-        },
-      );
+      const data = await edgeInvoke<IssueResponse>("admin-recovery", {
+        action: "issue",
+        email,
+      });
+      if (!data?.success)
+        throw new Error(data?.error ?? "The server gave no reason.");
       setIssuedToken(email);
       setExpiresInMinutes(data.expiresInMinutes ?? 15);
       toast.success("Recovery token emailed to the administrator.");

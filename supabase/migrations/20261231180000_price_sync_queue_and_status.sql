@@ -16,6 +16,8 @@
 --
 -- WHAT IT DOES
 --   Adds three columns to mhc_manual_runs and replaces three functions.
+--   private.record_price_sync_request() writes who asked for a sync, and what
+--   was queued or left out, to the change log in the same transaction.
 --   mhc_process_manual_runs() copies each answer onto its row within a minute.
 --   admin_price_sync_status() also gives last_cycle.prices_changed.
 --
@@ -29,6 +31,7 @@
 --   mhc_process_manual_runs() from 20261018130000 again, then:
 --   alter table public.mhc_manual_runs drop column if exists status_code,
 --     drop column if exists timed_out, drop column if exists answered_at;
+--   drop function if exists private.record_price_sync_request(text, jsonb);
 
 alter table public.mhc_manual_runs
   add column if not exists status_code integer,
@@ -98,6 +101,27 @@ $$;
 revoke all on function public.mhc_process_manual_runs() from public, anon, authenticated;
 grant execute on function public.mhc_process_manual_runs() to service_role;
 
+-- The change log row of a request, in the request's own transaction: it is
+-- there when the request was taken and gone when it failed.
+create schema if not exists private;
+create or replace function private.record_price_sync_request(p_provider text, p_result jsonb)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  insert into public.admin_activity_log
+    (admin_user_id, action, resource_type, resource_id, resource_name, new_value, success, error_message)
+  select auth.uid(), 'price_sync_requested', 'price_sync', p_provider,
+    case when p_provider is null then 'Every provider'
+      else coalesce((select m.provider_name from public.provider_metadata m where m.slug = p_provider limit 1), p_provider) end,
+    p_result, q.jobs > 0,
+    case when q.jobs = 0 then 'Nothing was queued.'
+      || case when p_provider is null then '' else coalesce(' ' || (p_result -> 'skipped' -> 0 ->> 'reason'), '') end end
+  from (select jsonb_array_length(p_result -> 'queued') as jobs) q;
+$$;
+revoke all on function private.record_price_sync_request(text, jsonb) from public, anon, authenticated;
+
 CREATE OR REPLACE FUNCTION public.admin_request_price_sync(p_provider text DEFAULT NULL::text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -118,6 +142,7 @@ declare
   v_pending integer;
   v_last_request timestamptz;
   v_last_run timestamptz;
+  v_result jsonb;
 begin
   if public.has_role(v_uid, 'admin') is distinct from true then
     raise exception 'Admin role required' using errcode = '42501';
@@ -168,7 +193,9 @@ begin
   end loop;
 
   if cardinality(v_eligible) = 0 then
-    return jsonb_build_object('queued', v_queued, 'skipped', v_skipped, 'feeds_refreshing', false);
+    v_result := jsonb_build_object('queued', v_queued, 'skipped', v_skipped, 'feeds_refreshing', false);
+    perform private.record_price_sync_request(p_provider, v_result);
+    return v_result;
   end if;
 
   if exists (
@@ -232,7 +259,9 @@ begin
 
   perform public.mhc_process_manual_runs();
 
-  return jsonb_build_object('queued', v_queued, 'skipped', v_skipped, 'feeds_refreshing', v_feed_refresh);
+  v_result := jsonb_build_object('queued', v_queued, 'skipped', v_skipped, 'feeds_refreshing', v_feed_refresh);
+  perform private.record_price_sync_request(p_provider, v_result);
+  return v_result;
 end;
 $function$;
 
