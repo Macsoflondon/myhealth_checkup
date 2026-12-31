@@ -37,6 +37,7 @@ import {
 import { SoldOutNotice } from "@/components/tests/SoldOutNotice";
 import { useSoldOutTests } from "@/hooks/queries/useSoldOutTests";
 import { compareStore, useCompareItems } from "@/stores/compareStore";
+import { MAX_COMPARE_IDS } from "@/lib/compareUrl";
 import type { CompareTestData } from "@/types";
 import { normalizeBiomarkers } from "@/utils/normalize-biomarkers";
 import { stripCollectionFeeText } from "@/lib/resolve-test-fields";
@@ -49,6 +50,10 @@ import { TestCardImage } from "@/components/tests/test-card-image";
 import { resolveTestCardImage } from "@/lib/resolve-test-card-image";
 import { describeSampleType } from "@/lib/sampleType";
 import { providerDescriptionExcerpt } from "@/lib/provider-description-excerpt";
+
+/** The words of a Compare button that can take no more tests. */
+const COMPARE_FULL_TEXT = "Compare full";
+const COMPARE_FULL_REASON = `Compare full: you can compare ${MAX_COMPARE_IDS} tests. Remove one to add this one.`;
 
 /** Largest rendered width of the card's product image, in CSS pixels. */
 const CARD_IMAGE_DISPLAY_WIDTH = 325;
@@ -225,6 +230,7 @@ export const UniversalTestDetailModal: React.FC<{
   const biomarkers = normalizeBiomarkers(test.biomarkers_list);
   const compareItems = useCompareItems();
   const inCompare = compareItems.some((c) => c.id === baseTestId(test.id));
+  const compareFull = !inCompare && compareItems.length >= MAX_COMPARE_IDS;
   const handleCompareToggle = () => compareStore.toggle(toCompareData(test));
   const noun = measurementNoun(test.measurement_type, test.category);
   const headline = priceHeadline(test);
@@ -588,6 +594,9 @@ export const UniversalTestDetailModal: React.FC<{
           <div className="flex flex-col sm:flex-row gap-2">
             <button
               onClick={handleCompareToggle}
+              aria-disabled={compareFull || undefined}
+              aria-label={compareFull ? COMPARE_FULL_REASON : undefined}
+              title={compareFull ? COMPARE_FULL_REASON : undefined}
               className="flex items-center justify-center gap-2 rounded-full"
               style={{
                 background: inCompare ? UTC_TURQUOISE : "#fff",
@@ -602,7 +611,11 @@ export const UniversalTestDetailModal: React.FC<{
                 transition: "all 150ms",
               }}
             >
-              {inCompare ? "\u2713 In Compare" : "+ Compare"}
+              {inCompare
+                ? "\u2713 In compare"
+                : compareFull
+                  ? COMPARE_FULL_TEXT
+                  : "+ Compare"}
             </button>
             {soldOut ? (
               <SoldOutNotice className="flex-1 px-6 py-3.5 text-[15px]" />
@@ -714,6 +727,7 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
   const biomarkers = normalizeBiomarkers(test.biomarkers_list);
   const compareItems = useCompareItems();
   const inCompare = compareItems.some((c) => c.id === baseTestId(test.id));
+  const compareFull = !inCompare && compareItems.length >= MAX_COMPARE_IDS;
   // The database's label for the test, so one test reads the same everywhere.
   // The menu gives the colour and the icon only.
   const categoryName = categoryLabel(test.category);
@@ -1332,10 +1346,16 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
               <button
                 onClick={handleCompare}
                 aria-pressed={inCompare}
+                aria-disabled={compareFull || undefined}
                 aria-label={
-                  inCompare ? "Remove from compare" : "Add to compare"
+                  inCompare
+                    ? `Added: remove ${test.test_name} from compare`
+                    : compareFull
+                      ? COMPARE_FULL_REASON
+                      : `Compare ${test.test_name}`
                 }
-                className="hover-scale"
+                title={compareFull ? COMPARE_FULL_REASON : undefined}
+                className="hover-scale aria-disabled:opacity-60"
                 style={{
                   background: inCompare ? UTC_NAVY : "rgba(8,17,41,0.06)",
                   color: inCompare ? "#fff" : UTC_NAVY,
@@ -1355,7 +1375,11 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
                 }}
               >
                 {inCompare ? <CheckCircle size={14} /> : <Scale size={14} />}
-                {inCompare ? "Added" : "Compare"}
+                {inCompare
+                  ? "Added"
+                  : compareFull
+                    ? COMPARE_FULL_TEXT
+                    : "Compare"}
               </button>
               {soldOut ? (
                 <SoldOutNotice className="h-11" />

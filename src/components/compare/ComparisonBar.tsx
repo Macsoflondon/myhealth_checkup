@@ -12,29 +12,84 @@ import {
   Scale,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { priceHeadline } from "@/lib/collection-routes";
+import { MAX_COMPARE_IDS } from "@/lib/compareUrl";
+import { viewPricingQueryOptions, type ViewPricing } from "@/lib/viewPricing";
 import { useDraggable } from "@/hooks";
 import { useLocation } from "@/lib/router-compat";
 
 interface ComparisonBarProps {
   selectedTests: CompareTestData[];
   onRemoveTest: (testId: string) => void;
+  /** The new order. The owner of the selection keeps it, so Compare follows it. */
+  onReorder: (tests: CompareTestData[]) => void;
   onCompare: () => void;
   onClearAll: () => void;
 }
 
+/** The price read now, or words that say why there is none. Never the kept one. */
+const TrayPrice = ({
+  test,
+  rows,
+  failed,
+  settled,
+}: {
+  test: CompareTestData;
+  rows: ViewPricing[] | undefined;
+  failed: boolean;
+  /** True once the read covers this selection. */
+  settled: boolean;
+}) => {
+  const row = rows?.find((entry) => entry.id === test.id);
+  const headline = row
+    ? priceHeadline({
+        price: row.price,
+        is_addon: test.is_addon,
+        collection_routes: row.collection_routes,
+      })
+    : null;
+  return (
+    <>
+      <span
+        aria-hidden="true"
+        className="text-muted-foreground hidden sm:inline"
+      >
+        •
+      </span>
+      {headline ? (
+        <>
+          <span className="text-brand-pink font-semibold hidden sm:inline">
+            {headline.text}
+          </span>
+          <span className="text-muted-foreground hidden sm:inline">
+            {headline.shortLabel}
+          </span>
+        </>
+      ) : (
+        <span className="text-muted-foreground hidden sm:inline">
+          {failed
+            ? "Price not loaded"
+            : settled
+              ? "No longer listed"
+              : "Checking price"}
+        </span>
+      )}
+    </>
+  );
+};
+
 export const ComparisonBar = ({
   selectedTests,
   onRemoveTest,
+  onReorder,
   onCompare,
   onClearAll,
 }: ComparisonBarProps) => {
-  const [orderedTests, setOrderedTests] = React.useState(selectedTests);
   const [mobileCollapsed, setMobileCollapsed] = React.useState(true);
   const [hasReached, setHasReached] = React.useState(false);
 
   React.useEffect(() => {
-    setOrderedTests(selectedTests);
     // Auto-expand when first test added
     if (selectedTests.length === 1) setMobileCollapsed(false);
   }, [selectedTests]);
@@ -101,9 +156,24 @@ export const ComparisonBar = ({
 
   const { onDragStart, onDragEnd, onDragOver, onDrop, draggedOverIndex } =
     useDraggable({
-      items: orderedTests,
-      onReorder: setOrderedTests,
+      items: selectedTests,
+      onReorder,
     });
+  const move = (index: number, by: -1 | 1) => {
+    const to = index + by;
+    if (to < 0 || to >= selectedTests.length) return;
+    const next = [...selectedTests];
+    next.splice(to, 0, ...next.splice(index, 1));
+    onReorder(next);
+  };
+
+  // The selection is kept in the browser for as long as the visitor likes, so
+  // the price in it can be weeks old. The tray prints the price it reads now.
+  const pricing = useQuery({
+    ...viewPricingQueryOptions(selectedTests.map((test) => test.id)),
+    enabled: selectedTests.length > 0,
+    placeholderData: keepPreviousData,
+  });
 
   const isEmpty = selectedTests.length === 0;
 
@@ -151,13 +221,13 @@ export const ComparisonBar = ({
           onClick={() => setMobileCollapsed(false)}
           className="w-full flex items-center justify-between px-4 py-3 text-brand-navy"
           aria-expanded="false"
-          aria-label={`Expand comparison tray, ${selectedTests.length} of 5 selected`}
+          aria-label={`Expand comparison tray, ${selectedTests.length} of ${MAX_COMPARE_IDS} selected`}
         >
           <span className="flex items-center gap-2 font-bold text-sm">
             <Scale className="h-4 w-4" />
             Comparing
             <Badge className="bg-brand-navy text-white">
-              {selectedTests.length}/5
+              {selectedTests.length}/{MAX_COMPARE_IDS}
             </Badge>
           </span>
           <ChevronUp className="h-5 w-5" />
@@ -179,7 +249,7 @@ export const ComparisonBar = ({
                 Comparing
               </span>
               <Badge className="bg-brand-navy text-white">
-                {selectedTests.length}/5
+                {selectedTests.length}/{MAX_COMPARE_IDS}
               </Badge>
               <button
                 onClick={() => setMobileCollapsed(true)}
@@ -191,7 +261,7 @@ export const ComparisonBar = ({
             </div>
 
             <div className="compare-tray-pills flex gap-2 overflow-x-auto flex-1 scrollbar-hide -mx-1 px-1">
-              {orderedTests.map((test, index) => (
+              {selectedTests.map((test, index) => (
                 <div
                   key={test.id}
                   draggable
@@ -205,19 +275,34 @@ export const ComparisonBar = ({
                     draggedOverIndex === index && "drag-over",
                   )}
                 >
-                  <GripVertical className="drag-handle h-3 w-3 shrink-0 text-muted-foreground" />
+                  <button
+                    type="button"
+                    aria-label={`Move ${test.name}. Use the left and right arrow keys.`}
+                    onKeyDown={(e) => {
+                      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight")
+                        return;
+                      e.preventDefault();
+                      move(index, e.key === "ArrowLeft" ? -1 : 1);
+                    }}
+                    onClick={() =>
+                      move(index, index === selectedTests.length - 1 ? -1 : 1)
+                    }
+                    className="inline-flex h-6 w-6 shrink-0 cursor-grab items-center justify-center rounded-full"
+                  >
+                    <GripVertical
+                      aria-hidden="true"
+                      className="h-3 w-3 text-muted-foreground"
+                    />
+                  </button>
                   <span className="font-medium truncate max-w-[110px] sm:max-w-[150px]">
                     {test.name}
                   </span>
-                  <span className="text-muted-foreground hidden sm:inline">
-                    •
-                  </span>
-                  <span className="text-brand-pink font-semibold hidden sm:inline">
-                    {priceHeadline(test).text}
-                  </span>
-                  <span className="text-muted-foreground hidden sm:inline">
-                    {priceHeadline(test).shortLabel}
-                  </span>
+                  <TrayPrice
+                    test={test}
+                    rows={pricing.data}
+                    failed={pricing.isError}
+                    settled={pricing.isSuccess && !pricing.isPlaceholderData}
+                  />
                   <Button
                     variant="ghost"
                     size="icon"
@@ -244,10 +329,10 @@ export const ComparisonBar = ({
             </Button>
             <Button
               onClick={onCompare}
-              disabled={orderedTests.length < 2}
+              disabled={selectedTests.length < 2}
               className={cn(
                 "gap-2 bg-brand-navy hover:bg-brand-navy/90 text-white font-heading font-bold whitespace-nowrap",
-                orderedTests.length < 2 && "opacity-50 cursor-not-allowed",
+                selectedTests.length < 2 && "opacity-50 cursor-not-allowed",
               )}
             >
               Compare Now
@@ -256,7 +341,12 @@ export const ComparisonBar = ({
           </div>
         </div>
 
-        {orderedTests.length === 1 && (
+        {selectedTests.length >= MAX_COMPARE_IDS && (
+          <p className="text-xs text-muted-foreground mt-2 text-center">
+            You can compare {MAX_COMPARE_IDS} tests. Remove one to add another.
+          </p>
+        )}
+        {selectedTests.length === 1 && (
           <p className="text-xs text-muted-foreground mt-2 text-center">
             Tip: add at least one more test to compare side-by-side.
           </p>
