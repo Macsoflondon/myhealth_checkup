@@ -164,4 +164,65 @@ describe("Complaints section", () => {
     // A failed read shows no figure at all.
     expect(screen.queryByText("0")).toBeNull();
   });
+
+  const openErase = async (reason: string) => {
+    fireEvent.click(await screen.findByText("Erase this complaint"));
+    fireEvent.change(screen.getByLabelText(/^Reason, at least 10/), {
+      target: { value: reason },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Erase" }));
+  };
+  const REASON = "The person asked us to by email";
+
+  it("erases one complaint, only with a reason and a second press", async () => {
+    let rows = [complaint()];
+    api.rpc.mockImplementation(async (name: string) => {
+      if (name !== "admin_erase_complaint") return list(rows);
+      rows = [];
+      return { data: { erased: true }, error: null };
+    });
+    renderControl(<ComplaintsSection />);
+    await openErase("   short   ");
+    expect(screen.getByRole("button", { name: "Erase" })).toBeDisabled();
+    await openErase(` ${REASON} `);
+    expect(
+      await screen.findByText(
+        "This deletes the complaint for good. It cannot be undone.",
+      ),
+    ).toBeTruthy();
+    expect(api.rpc).not.toHaveBeenCalledWith(
+      "admin_erase_complaint",
+      expect.anything(),
+    );
+    fireEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "Erase",
+      }),
+    );
+    // Gone from the list once the database has it.
+    expect(await screen.findByText(/Nothing has come through/)).toBeTruthy();
+    expect(api.rpc).toHaveBeenCalledWith("admin_erase_complaint", {
+      p_id: "c1",
+      p_reason: REASON,
+    });
+  });
+
+  it("keeps the complaint on screen and says why it was not erased", async () => {
+    api.rpc.mockImplementation(async (name: string) =>
+      name === "admin_erase_complaint"
+        ? { data: null, error: { message: "permission denied", code: "42501" } }
+        : list([complaint()]),
+    );
+    renderControl(<ComplaintsSection />);
+    await openErase(REASON);
+    fireEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", {
+        name: "Erase",
+      }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Not erased. The database refused this change. Sign in again with your two-step code.",
+    );
+    expect(screen.getByText("MHC-AAA-1111")).toBeTruthy();
+  });
 });
