@@ -209,6 +209,75 @@ select check_that(
   and (select count(*) from public.consumer_complaints) = 5,
   'the shared clean-up deletes a complaint after 24 months and nothing younger');
 
+-- ── 4b. An admin erases one complaint ──────────────────────────────────────
+insert into public.consumer_complaints (id, reference, category, name, email, order_ref, message, consent_given_at) values
+  ('00000000-0000-0000-0000-0000000000e1', 'MHC-ERASE-1', 'data_protection', 'Zoe Quill-Hart', 'zoe@example.test', 'ORD-9',
+   'Please erase this. I have a rare condition.', now()),
+  ('00000000-0000-0000-0000-0000000000e2', 'MHC-ERASE-2', 'complaint', '李', 'li@example.test', null, 'Another person, twenty characters.', now());
+create temp table before_erase as
+  select (select count(*) from public.consumer_complaints) as complaints,
+         (select count(*) from public.admin_activity_log) as logged;
+create function pg_temp.erase(p_id text, p_reason text) returns text language sql as $$
+  select format('select public.admin_erase_complaint(%L, %L)', p_id, p_reason) $$;
+\set one '00000000-0000-0000-0000-0000000000e1'
+\set why 'The person asked us to erase it by email.'
+
+set role anon;
+select check_that(refused(pg_temp.erase(:'one', :'why')), 'a visitor cannot call the erase function');
+set role service_role;
+select check_that(refused(pg_temp.erase(:'one', :'why')), 'the functions'' role cannot erase a complaint');
+set role authenticated;
+select as_user(null, null);
+select check_that(refused(pg_temp.erase(:'one', :'why')), 'erase: a signed-out caller is refused');
+select as_user('member', 'aal2');
+select check_that(refused(pg_temp.erase(:'one', :'why')), 'erase: a member who is not an admin is refused');
+select as_user('admin', 'aal1');
+select check_that(refused(pg_temp.erase(:'one', :'why')), 'erase: an admin without two-step sign-in is refused');
+select as_user('admin', 'aal2');
+select check_that(
+  breaks(pg_temp.erase(:'one', 'too short'), '22023')
+  and breaks(pg_temp.erase(:'one', '  a              b  '), '22023')
+  and breaks(pg_temp.erase(:'one', repeat('x', 501)), '22023')
+  and breaks('select public.admin_erase_complaint(''00000000-0000-0000-0000-0000000000e1'', null)', '22023'),
+  'a reason under 10 or over 500 characters is refused, padding not counted');
+select check_that(
+  breaks(pg_temp.erase(:'one', 'Asked by ZOE@example.test today'), '22023')
+  and breaks(pg_temp.erase(:'one', 'Asked by zoe on the phone'), '22023')
+  and breaks(pg_temp.erase(:'one', 'Mrs Hart wrote to support'), '22023')
+  and breaks(pg_temp.erase(:'one', 'Erase mhc-erase-1 as asked'), '22023'),
+  'a reason that names the person is refused');
+reset role;
+select check_that(
+  (select complaints from before_erase) = (select count(*) from public.consumer_complaints)
+  and (select logged from before_erase) = (select count(*) from public.admin_activity_log),
+  'a refused erase deletes nothing and logs nothing');
+
+set role authenticated;
+select check_that(
+  public.admin_erase_complaint(:'one', :'why') = jsonb_build_object('erased', true, 'id', :'one'),
+  'an admin with two-step sign-in erases it');
+select check_that(breaks(pg_temp.erase(:'one', :'why'), 'P0002'), 'a second call answers not found');
+select check_that(breaks('select public.admin_erase_complaint(null, ''ten characters'')', 'P0002'), 'no id erases nothing');
+reset role;
+select check_that(
+  not exists (select 1 from public.consumer_complaints where id = :'one')
+  and exists (select 1 from public.consumer_complaints where reference = 'MHC-ERASE-2')
+  and (select count(*) from public.consumer_complaints) = (select complaints - 1 from before_erase),
+  'that row is gone and every other stays');
+select check_that(
+  (select count(*) from public.admin_activity_log) = (select logged + 1 from before_erase)
+  and (select l.admin_user_id = '00000000-0000-0000-0000-000000000001' and l.resource_id = :'one'
+        and l.new_value = jsonb_build_object('reason', :'why') and l.success and l.old_value is null
+        and row_to_json(l)::text !~* 'zoe|quill|hart|ord-9|rare condition|mhc-erase'
+      from public.admin_activity_log l where l.action = 'complaint_erased'),
+  'the change log holds the id, the reason and the admin, and nothing about the person');
+-- A short name cannot make every reason impossible.
+set role authenticated;
+select check_that(
+  (public.admin_erase_complaint('00000000-0000-0000-0000-0000000000e2', 'Asked for in writing') ->> 'erased')::boolean,
+  'a person with a one-character name can be erased too');
+reset role;
+
 -- ── 5. Newsletter: the people already subscribed ───────────────────────────
 select check_that(
   (select count(*) = 2 and bool_and(n.status = 'active' and n.confirm_token_hash is null
