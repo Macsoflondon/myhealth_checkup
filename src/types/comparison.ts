@@ -54,9 +54,6 @@ export interface EnhancedTestData {
   biomarkerCount: number | null;
   biomarkersList: string[] | null;
 
-  // Quality
-  accreditations: string[];
-
   // Meta
   description: string;
   url: string | null;

@@ -9,7 +9,6 @@ import MainLayout from "@/layouts/MainLayout";
 import PageHeading from "@/components/ui/page-heading";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -23,10 +22,13 @@ import {
 } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { RoutePrices } from "@/components/compare/route-prices";
+import {
+  AccreditationChips,
+  NoAccreditationShown,
+} from "@/components/providers/AccreditationBadges";
 import { wholePrice } from "@/lib/collection-routes";
 import { priceRows, type ViewPricingFields } from "@/lib/viewPricing";
 import {
-  PROVIDER_DETAILS,
   PROVIDER_COLLECTION_METHODS,
   getAllProviders,
   getProviderLogo,
@@ -56,9 +58,6 @@ interface ProviderTestRow {
   collection_method: string | null;
   turnaround_days_text: string | null;
   turnaround_raw: string | null;
-  lab_ukas_accredited: boolean | null;
-  lab_cqc_regulated: boolean | null;
-  lab_iso15189: boolean | null;
 }
 
 type ProviderTestData = ProviderTestRow & ViewPricingFields;
@@ -154,7 +153,7 @@ export default function ProviderComparisonPage() {
       const { data, error } = await supabase
         .from("provider_tests")
         .select(
-          "id, provider_id, test_name, price, category, biomarker_count, home_kit_available, clinic_visit_available, sample_type, collection_method, turnaround_days_text, turnaround_raw, lab_ukas_accredited, lab_cqc_regulated, lab_iso15189",
+          "id, provider_id, test_name, price, category, biomarker_count, home_kit_available, clinic_visit_available, sample_type, collection_method, turnaround_days_text, turnaround_raw",
         )
         .eq("is_active", true)
         .or("is_addon.is.null,is_addon.eq.false")
@@ -240,10 +239,8 @@ export default function ProviderComparisonPage() {
 
   /** Real per-test values rolled up per provider, with the static list only as a fallback. */
   const providerFacts = useMemo(() => {
-    const facts: Record<
-      string,
-      { turnaround: string; collection: string; accreditations: string[] }
-    > = {};
+    const facts: Record<string, { turnaround: string; collection: string }> =
+      {};
 
     providers.forEach((provider) => {
       const rows = (allTests ?? []).filter(
@@ -261,22 +258,7 @@ export default function ProviderComparisonPage() {
         PROVIDER_COLLECTION_METHODS[provider.id] ??
         "N/A";
 
-      const liveAccreditations: string[] = [];
-      if (rows.some((t) => t.lab_ukas_accredited))
-        liveAccreditations.push("UKAS accredited");
-      if (rows.some((t) => t.lab_cqc_regulated))
-        liveAccreditations.push("CQC Regulated");
-      if (rows.some((t) => t.lab_iso15189))
-        liveAccreditations.push("ISO 15189");
-
-      facts[provider.id] = {
-        turnaround,
-        collection,
-        accreditations:
-          liveAccreditations.length > 0
-            ? liveAccreditations
-            : (PROVIDER_DETAILS[provider.id]?.accreditations ?? []),
-      };
+      facts[provider.id] = { turnaround, collection };
     });
 
     return facts;
@@ -651,39 +633,25 @@ export default function ProviderComparisonPage() {
                         ))}
                       </tr>
 
-                      {/* Accreditations */}
+                      {/* From the accreditation record, never from the
+                          tests or a typed list. */}
                       <tr className="border-b bg-muted/30">
                         <td className="p-4 font-medium">
                           <div className="flex items-center gap-2">
                             <Shield className="h-4 w-4 text-primary" />
-                            Accreditations
+                            Accreditation and registration
                           </div>
                         </td>
-                        {selectedProviders.map((providerId) => {
-                          const accreditations =
-                            providerFacts[providerId]?.accreditations ?? [];
-                          return (
-                            <td key={providerId} className="p-4 text-center">
-                              <div className="flex flex-wrap gap-1 justify-center">
-                                {accreditations.length > 0 ? (
-                                  accreditations.map((acc) => (
-                                    <Badge
-                                      key={acc}
-                                      variant="outline"
-                                      className="text-xs"
-                                    >
-                                      {acc}
-                                    </Badge>
-                                  ))
-                                ) : (
-                                  <span className="text-muted-foreground">
-                                    N/A
-                                  </span>
-                                )}
-                              </div>
-                            </td>
-                          );
-                        })}
+                        {selectedProviders.map((providerId) => (
+                          <td key={providerId} className="p-4 text-center">
+                            <div className="flex flex-wrap gap-x-3 gap-y-1 justify-center text-xs">
+                              <AccreditationChips
+                                providerId={providerId}
+                                fallback={<NoAccreditationShown />}
+                              />
+                            </div>
+                          </td>
+                        ))}
                       </tr>
 
                       {/* View catalog */}

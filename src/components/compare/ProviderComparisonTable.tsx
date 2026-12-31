@@ -2,6 +2,8 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Check } from "lucide-react";
 import type { CompareTestData } from "@/types";
 import { canBookDirect } from "@/lib/booking-link-state";
+import { SoldOutNotice } from "@/components/tests/SoldOutNotice";
+import { useSoldOutTests } from "@/hooks/queries/useSoldOutTests";
 import { PROVIDER_LOGOS } from "@/constants/providers";
 import {
   COLLECTION_METHOD_LABELS,
@@ -234,8 +236,10 @@ const PaidReviewPill = ({ test }: { test: CompareTestData }) => {
   );
 };
 
-const BookCell = ({ test }: { test: CompareTestData }) =>
-  canBookDirect(test.url, test.url_verified) ? (
+const BookCell = ({ test }: { test: CompareTestData }) => {
+  const soldOut = useSoldOutTests().isSoldOut(test.id);
+  if (soldOut) return <SoldOutNotice className="whitespace-nowrap" />;
+  return canBookDirect(test.url, test.url_verified) ? (
     <a
       href={test.url}
       target="_blank"
@@ -257,6 +261,7 @@ const BookCell = ({ test }: { test: CompareTestData }) =>
       Unavailable
     </button>
   );
+};
 
 const ProviderCell = ({ test }: { test: CompareTestData }) => {
   const logo = resolveLogo(test);
@@ -297,6 +302,7 @@ export const ProviderComparisonTable = ({
   tests,
 }: ProviderComparisonTableProps) => {
   const [sortKey, setSortKey] = useState<SortKey>("cost");
+  const { isSoldOut } = useSoldOutTests();
 
   // One test per provider, first selected wins.
   const rows = useMemo(() => {
@@ -313,12 +319,14 @@ export const ProviderComparisonTable = ({
   const sorted = useMemo(
     () =>
       [...rows].sort((a, b) => {
-        const aOff = a.available === false;
-        const bOff = b.available === false;
+        // A test nobody can buy today, unavailable or sold out, comes last
+        // whatever the order asked for.
+        const aOff = a.available === false || isSoldOut(a.id);
+        const bOff = b.available === false || isSoldOut(b.id);
         if (aOff !== bOff) return aOff ? 1 : -1;
         return compareBy(sortKey, a, b) || lowestPrice(a) - lowestPrice(b);
       }),
-    [rows, sortKey],
+    [rows, sortKey, isSoldOut],
   );
 
   const activePhrase =

@@ -8,13 +8,13 @@ import type {
   SavedComparison,
 } from "@/types/comparison";
 import { PROVIDER_NAMES, PROVIDER_LOGOS } from "@/constants/providers";
+import { useSoldOutTests } from "@/hooks/queries/useSoldOutTests";
 import {
   priceHeadline,
   wholePrice,
   type RouteOffer,
 } from "@/lib/collection-routes";
 import {
-  resolveAccreditationsFromRow,
   sanitiseTurnaroundText,
   turnaroundInDays,
 } from "@/lib/resolve-test-fields";
@@ -47,9 +47,6 @@ export interface RawTestRow {
   clinical_review_type?: string | null;
   clinical_review_fee?: number | null;
   updated_at?: string | null;
-  lab_ukas_accredited?: boolean | null;
-  lab_cqc_regulated?: boolean | null;
-  lab_iso15189?: boolean | null;
 }
 
 /**
@@ -61,7 +58,9 @@ export interface RawTestRow {
  * function used to default a missing biomarker count/list by keyword-
  * matching the test's free-text description, default turnaround to a flat
  * 3 days, and hardcode `["UKAS", "CQC"]` as every test's accreditations
- * regardless of its real `lab_*` flags (2026-10-23 test-card audit, pass 4).
+ * (2026-10-23 test-card audit, pass 4). It carries no accreditation at all
+ * since 31/12/2026: the comparison table reads the accreditation record by
+ * provider (useProviderAccreditations).
  */
 export function transformRawTestToEnhanced(
   rawTest: RawTestRow,
@@ -122,7 +121,6 @@ export function transformRawTestToEnhanced(
     collection_routes: test.collection_routes,
     biomarkerCount: test.biomarker_count ?? null,
     biomarkersList: (test.biomarkers_list as string[] | null) ?? null,
-    accreditations: resolveAccreditationsFromRow(test) ?? [],
     description: test.description || "",
     url: test.url ?? null,
     urlVerified: test.url_verified ?? null,
@@ -131,8 +129,54 @@ export function transformRawTestToEnhanced(
   };
 }
 
+/**
+ * Which of the tests compared is cheapest, fastest and widest. A test wins
+ * only on a figure it states: the lowest price that covers taking the sample,
+ * a stated result time, a stated count. A sold-out test wins nothing, because
+ * nobody can buy it.
+ */
+export function comparisonAwards(
+  tests: readonly EnhancedTestData[],
+  isSoldOut: (testId: string) => boolean = () => false,
+): Pick<
+  ComparisonResult,
+  "bestValue" | "fastestResults" | "mostComprehensive"
+> {
+  const onSale = tests.filter((test) => !isSoldOut(test.id));
+  const winner = (
+    figure: (test: EnhancedTestData) => number | null | undefined,
+    beats: (a: number, b: number) => boolean,
+  ): string | null => {
+    let best: { id: string; value: number } | null = null;
+    for (const test of onSale) {
+      const value = figure(test);
+      if (value == null || !Number.isFinite(value)) continue;
+      if (!best || beats(value, best.value)) best = { id: test.id, value };
+    }
+    return best?.id ?? null;
+  };
+  return {
+    bestValue: winner(
+      (test) => test.wholePrice,
+      (a, b) => a < b,
+    ),
+    fastestResults: winner(
+      (test) => test.turnaroundDays,
+      (a, b) => a < b,
+    ),
+    mostComprehensive: winner(
+      (test) =>
+        test.biomarkerCount != null && test.biomarkerCount > 0
+          ? test.biomarkerCount
+          : null,
+      (a, b) => a > b,
+    ),
+  };
+}
+
 export function useEnhancedComparison() {
   const { user } = useAuth();
+  const { isSoldOut } = useSoldOutTests();
   const [selectedTests, setSelectedTests] = useState<EnhancedTestData[]>([]);
   const [savedComparisons, setSavedComparisons] = useState<SavedComparison[]>(
     [],
@@ -170,30 +214,9 @@ export function useEnhancedComparison() {
   const comparisonResult = useMemo((): ComparisonResult | null => {
     if (selectedTests.length < 2) return null;
 
-    // Lowest price that covers taking the sample. A test with no such price
-    // never wins: a price without the blood draw is not comparable.
-    const lowestWhole = Math.min(
-      ...selectedTests.map((test) => test.wholePrice ?? Infinity),
-    );
-    const bestValue = selectedTests.find(
-      (test) => test.wholePrice === lowestWhole,
-    );
-
-    // Find fastest results — same null-coercion trap as above.
-    const fastestResults = selectedTests.reduce(
-      (fastest, test) =>
-        test.turnaroundDays != null &&
-        test.turnaroundDays < (fastest?.turnaroundDays ?? Infinity)
-          ? test
-          : fastest,
-      selectedTests[0],
-    );
-
-    // Find most comprehensive
-    const mostComprehensive = selectedTests.reduce(
-      (most, test) =>
-        (test.biomarkerCount ?? 0) > (most?.biomarkerCount ?? 0) ? test : most,
-      selectedTests[0],
+    const { bestValue, fastestResults, mostComprehensive } = comparisonAwards(
+      selectedTests,
+      isSoldOut,
     );
 
     // Calculate biomarker overlap — a null biomarkersList means no real list
@@ -224,13 +247,13 @@ export function useEnhancedComparison() {
 
     return {
       tests: selectedTests,
-      bestValue: bestValue?.id || null,
-      fastestResults: fastestResults?.id || null,
-      mostComprehensive: mostComprehensive?.id || null,
+      bestValue,
+      fastestResults,
+      mostComprehensive,
       biomarkerOverlap: [...overlap],
       uniqueBiomarkers,
     };
-  }, [selectedTests]);
+  }, [selectedTests, isSoldOut]);
 
   // Save comparison
   const saveComparison = useCallback(

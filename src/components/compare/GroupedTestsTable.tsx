@@ -29,6 +29,9 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { canBookDirect } from "@/lib/booking-link-state";
+import { SoldOutNotice } from "@/components/tests/SoldOutNotice";
+import { SOLD_OUT_LABEL } from "@/lib/stock";
+import { useSoldOutTests } from "@/hooks/queries/useSoldOutTests";
 import { ProviderTestRow } from "@/hooks/queries/useProvidersByTestType";
 import { getProviderLogo, getProviderName } from "@/constants/providers";
 import { priceHeadline, wholePrice } from "@/lib/collection-routes";
@@ -54,6 +57,8 @@ interface TestGroup {
   highestPrice: number | null;
   /** Lowest price that covers taking the sample. */
   bestWholePrice: number | null;
+  /** True when every provider's test in the group is sold out. */
+  allSoldOut: boolean;
   avgBiomarkers: number;
 }
 
@@ -73,6 +78,7 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
   const [sortField, setSortField] = useState<SortField>("providers");
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
+  const { isSoldOut } = useSoldOutTests();
 
   // Group tests by normalised name
   const groupedTests = useMemo((): TestGroup[] => {
@@ -95,8 +101,10 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
     // Convert to array with computed stats
     const groupArray: TestGroup[] = Array.from(groups.entries()).map(
       ([key, providers]) => {
-        const prices = numbers(providers.map(shownPrice));
-        const wholePrices = numbers(providers.map(wholePrice));
+        // A sold-out test sets no lowest price and comes last in its group.
+        const onSale = providers.filter((test) => !isSoldOut(test.id));
+        const prices = numbers(onSale.map(shownPrice));
+        const wholePrices = numbers(onSale.map(wholePrice));
         const biomarkers = providers
           .map((p) => p.biomarkerCount || 0)
           .filter((b) => b > 0);
@@ -106,12 +114,15 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
           displayName: providers[0].testName,
           category: providers[0].category,
           providers: providers.sort(
-            (a, b) => (shownPrice(a) ?? Infinity) - (shownPrice(b) ?? Infinity),
+            (a, b) =>
+              Number(isSoldOut(a.id)) - Number(isSoldOut(b.id)) ||
+              (shownPrice(a) ?? Infinity) - (shownPrice(b) ?? Infinity),
           ),
           lowestPrice: prices.length > 0 ? Math.min(...prices) : null,
           highestPrice: prices.length > 0 ? Math.max(...prices) : null,
           bestWholePrice:
             wholePrices.length > 0 ? Math.min(...wholePrices) : null,
+          allSoldOut: onSale.length === 0,
           avgBiomarkers:
             biomarkers.length > 0
               ? Math.round(
@@ -144,7 +155,7 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
     });
 
     return groupArray;
-  }, [tests, sortField, sortDirection]);
+  }, [tests, sortField, sortDirection, isSoldOut]);
 
   const toggleSort = (field: SortField) => {
     if (sortField === field) {
@@ -325,9 +336,11 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
                       <TableCell>
                         <div className="flex items-center gap-2">
                           <span className="font-bold text-green-600 dark:text-green-400">
-                            {group.lowestPrice == null
-                              ? "Price not stated"
-                              : `£${group.lowestPrice.toFixed(2)}`}
+                            {group.allSoldOut
+                              ? SOLD_OUT_LABEL
+                              : group.lowestPrice == null
+                                ? "Price not stated"
+                                : `£${group.lowestPrice.toFixed(2)}`}
                           </span>
                           {group.highestPrice != null &&
                             group.lowestPrice !== group.highestPrice && (
@@ -389,8 +402,11 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
                     {isExpanded &&
                       group.providers.map((test) => {
                         const whole = wholePrice(test);
+                        const soldOut = isSoldOut(test.id);
                         const isCheapest =
-                          whole != null && whole === group.bestWholePrice;
+                          !soldOut &&
+                          whole != null &&
+                          whole === group.bestWholePrice;
                         const isFavorite = favoriteIds.includes(test.id);
 
                         return (
@@ -499,26 +515,31 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
                                   />
                                 </Button>
 
-                                {canBookDirect(test.url, test.urlVerified) ? (
-                                  <Button
-                                    size="sm"
-                                    className="bg-primary hover:bg-primary/90 gap-1"
-                                    onClick={(e) => e.stopPropagation()}
-                                    asChild
-                                  >
-                                    <a
-                                      href={test.url}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      data-affiliate-placement="comparison"
-                                      data-affiliate-test-id={test.id}
+                                {soldOut ? (
+                                  <SoldOutNotice />
+                                ) : canBookDirect(
+                                    test.url,
+                                    test.urlVerified,
+                                  ) ? (
+                                  <>
+                                    <Button
+                                      size="sm"
+                                      className="bg-primary hover:bg-primary/90 gap-1"
+                                      onClick={(e) => e.stopPropagation()}
+                                      asChild
                                     >
-                                      Order
-                                    </a>
-                                  </Button>
-                                ) : null}
-                                {canBookDirect(test.url, test.urlVerified) ? (
-                                  <AffiliateCommissionNote className="mt-1 max-w-[180px]" />
+                                      <a
+                                        href={test.url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        data-affiliate-placement="comparison"
+                                        data-affiliate-test-id={test.id}
+                                      >
+                                        Order
+                                      </a>
+                                    </Button>
+                                    <AffiliateCommissionNote className="mt-1 max-w-[180px]" />
+                                  </>
                                 ) : (
                                   <Button
                                     size="sm"

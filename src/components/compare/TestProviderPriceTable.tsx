@@ -20,6 +20,8 @@ import {
   type PricedTest,
 } from "@/lib/collection-routes";
 import { RoutePrices } from "./route-prices";
+import { SoldOutNotice } from "@/components/tests/SoldOutNotice";
+import { useSoldOutTests } from "@/hooks/queries/useSoldOutTests";
 
 export interface ProviderTestOption extends PricedTest {
   id: string;
@@ -53,19 +55,28 @@ export const TestProviderPriceTable: React.FC<TestProviderPriceTableProps> = ({
   providers,
   className = "",
 }) => {
+  const { isSoldOut } = useSoldOutTests();
   if (providers.length === 0) {
     return null;
   }
 
   const shown = (provider: ProviderTestOption) =>
     priceHeadline(provider).amount ?? Infinity;
-  const sortedProviders = [...providers].sort((a, b) => shown(a) - shown(b));
-  // A price that leaves out the blood draw never counts as the lowest.
+  // Cheapest first. A sold-out test goes last: it is not a price anyone can
+  // pay today.
+  const sortedProviders = [...providers].sort(
+    (a, b) =>
+      Number(isSoldOut(a.id)) - Number(isSoldOut(b.id)) || shown(a) - shown(b),
+  );
+  // A price that leaves out the blood draw never counts as the lowest, and
+  // neither does the price of a sold-out test.
   const lowestPrice = Math.min(
-    ...providers.map((provider) => wholePrice(provider) ?? Infinity),
+    ...providers
+      .filter((provider) => !isSoldOut(provider.id))
+      .map((provider) => wholePrice(provider) ?? Infinity),
   );
   const isLowest = (provider: ProviderTestOption) =>
-    wholePrice(provider) === lowestPrice;
+    !isSoldOut(provider.id) && wholePrice(provider) === lowestPrice;
 
   return (
     <Card className={className}>
@@ -163,33 +174,31 @@ export const TestProviderPriceTable: React.FC<TestProviderPriceTableProps> = ({
                     </span>
                   </td>
                   <td className="py-4 text-right">
-                    {canBookDirect(provider.url, provider.url_verified) ? (
-                      <Button
-                        asChild
-                        size="sm"
-                        className="bg-primary hover:bg-primary/90"
-                      >
-                        <a
-                          href={buildProviderBookingUrl(
-                            provider.url,
-                            provider.providerId,
-                            testName,
-                          )}
-                          {...externalLinkProps}
-                          data-affiliate-placement="comparison"
+                    {isSoldOut(provider.id) ? (
+                      <SoldOutNotice />
+                    ) : canBookDirect(provider.url, provider.url_verified) ? (
+                      <>
+                        <Button
+                          asChild
+                          size="sm"
+                          className="bg-primary hover:bg-primary/90"
                         >
-                          Book Now
-                          <ExternalLink className="h-3.5 w-3.5 ml-1" />
-                        </a>
-                      </Button>
-                    ) : null}
-                    {canBookDirect(provider.url, provider.url_verified) && (
-                      <AffiliateCommissionNote className="mt-1 max-w-[200px]" />
-                    )}
-                    {canBookDirect(
-                      provider.url,
-                      provider.url_verified,
-                    ) ? null : (
+                          <a
+                            href={buildProviderBookingUrl(
+                              provider.url,
+                              provider.providerId,
+                              testName,
+                            )}
+                            {...externalLinkProps}
+                            data-affiliate-placement="comparison"
+                          >
+                            Book Now
+                            <ExternalLink className="h-3.5 w-3.5 ml-1" />
+                          </a>
+                        </Button>
+                        <AffiliateCommissionNote className="mt-1 max-w-[200px]" />
+                      </>
+                    ) : (
                       <Button asChild variant="outline" size="sm">
                         <Link to={`/provider/${provider.providerId}`}>
                           View provider
@@ -263,29 +272,30 @@ export const TestProviderPriceTable: React.FC<TestProviderPriceTableProps> = ({
                   </div>
                 </div>
 
-                {canBookDirect(provider.url, provider.url_verified) ? (
-                  <Button
-                    asChild
-                    className="w-full bg-primary hover:bg-primary/90"
-                  >
-                    <a
-                      href={buildProviderBookingUrl(
-                        provider.url,
-                        provider.providerId,
-                        testName,
-                      )}
-                      {...externalLinkProps}
-                      data-affiliate-placement="comparison"
+                {isSoldOut(provider.id) ? (
+                  <SoldOutNotice className="w-full py-2" />
+                ) : canBookDirect(provider.url, provider.url_verified) ? (
+                  <>
+                    <Button
+                      asChild
+                      className="w-full bg-primary hover:bg-primary/90"
                     >
-                      Book
-                      <ExternalLink className="h-4 w-4 ml-2" />
-                    </a>
-                  </Button>
-                ) : null}
-                {canBookDirect(provider.url, provider.url_verified) && (
-                  <AffiliateCommissionNote className="mt-2 text-center" />
-                )}
-                {canBookDirect(provider.url, provider.url_verified) ? null : (
+                      <a
+                        href={buildProviderBookingUrl(
+                          provider.url,
+                          provider.providerId,
+                          testName,
+                        )}
+                        {...externalLinkProps}
+                        data-affiliate-placement="comparison"
+                      >
+                        Book
+                        <ExternalLink className="h-4 w-4 ml-2" />
+                      </a>
+                    </Button>
+                    <AffiliateCommissionNote className="mt-2 text-center" />
+                  </>
+                ) : (
                   <Button asChild variant="outline" className="w-full">
                     <Link to={`/provider/${provider.providerId}`}>
                       View {provider.providerName}

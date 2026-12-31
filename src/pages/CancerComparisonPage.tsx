@@ -2,6 +2,8 @@ import { countLabel } from "@/lib/count-label";
 import { priceHeadline } from "@/lib/collection-routes";
 import { openAffiliateUrl } from "@/lib/affiliate/affiliate-tracking";
 import { canBookDirect } from "@/lib/booking-link-state";
+import { useSoldOutTests } from "@/hooks/queries/useSoldOutTests";
+import { SoldOutNotice } from "@/components/tests/SoldOutNotice";
 import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getCancerTests } from "@/services/cancer-tests";
@@ -88,6 +90,7 @@ export default function CancerComparisonPage() {
     saveComparison,
     transformToEnhanced,
   } = useEnhancedComparison();
+  const { isSoldOut } = useSoldOutTests();
 
   const { data: cancerTests = [], isLoading } = useQuery({
     queryKey: ["cancer-comparison-tests"],
@@ -119,6 +122,7 @@ export default function CancerComparisonPage() {
     selectedTests.some((t) => t.id === testId);
 
   const handleBookTest = (test: EnhancedTestData) => {
+    if (isSoldOut(test.id)) return;
     if (canBookDirect(test.url, test.urlVerified)) {
       openAffiliateUrl(test.url, { placement: "comparison", testId: test.id });
     }
@@ -139,10 +143,6 @@ export default function CancerComparisonPage() {
           subtitle="Compare cancer screening blood tests from trusted UK providers. Find the right test for prostate, ovarian, bowel, and other cancer markers."
         >
           <div className="flex flex-wrap gap-4 justify-center mt-6">
-            <Badge variant="outline" className="text-white border-white/30">
-              <Shield className="h-4 w-4 mr-1" />
-              UKAS accredited labs
-            </Badge>
             {filteredTests.length > 0 && (
               <Badge variant="outline" className="text-white border-white/30">
                 {[...new Set(filteredTests.map((t) => t.providerId))].length}{" "}
@@ -361,18 +361,22 @@ export default function CancerComparisonPage() {
                                 View details
                               </Link>
                             </Button>
-                            {canBookDirect(test.url, test.urlVerified) && (
-                              <Button
-                                variant="default"
-                                size="sm"
-                                aria-label={`Book ${test.testName} on ${test.provider}'s website (opens in a new tab)`}
-                                onClick={() => handleBookTest(test)}
-                              >
-                                <ExternalLink className="h-4 w-4" />
-                                <span className="sr-only sm:not-sr-only sm:ml-1">
-                                  Book
-                                </span>
-                              </Button>
+                            {isSoldOut(test.id) ? (
+                              <SoldOutNotice />
+                            ) : (
+                              canBookDirect(test.url, test.urlVerified) && (
+                                <Button
+                                  variant="default"
+                                  size="sm"
+                                  aria-label={`Book ${test.testName} on ${test.provider}'s website (opens in a new tab)`}
+                                  onClick={() => handleBookTest(test)}
+                                >
+                                  <ExternalLink className="h-4 w-4" />
+                                  <span className="sr-only sm:not-sr-only sm:ml-1">
+                                    Book
+                                  </span>
+                                </Button>
+                              )
                             )}
                           </div>
                         </CardContent>

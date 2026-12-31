@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { CompareTestData } from "@/types";
 import type { RouteOffer } from "@/lib/collection-routes";
 import { ProviderComparisonTable } from "../ProviderComparisonTable";
+import { TestProviders } from "@/test/test-providers";
 
 const route = (
   key: RouteOffer["route"],
@@ -82,7 +83,9 @@ const providerOrder = (): string[] =>
 
 describe("ProviderComparisonTable", () => {
   it("orders rows by the lowest price shown by default, not-offered last", () => {
-    render(<ProviderComparisonTable tests={tests} />);
+    render(<ProviderComparisonTable tests={tests} />, {
+      wrapper: TestProviders,
+    });
     expect(providerOrder()).toEqual(["Charlie", "Bravo", "Alpha", "Delta"]);
     const pressed = screen.getByRole("button", { name: "Lowest price" });
     expect(pressed.getAttribute("aria-pressed")).toBe("true");
@@ -90,14 +93,18 @@ describe("ProviderComparisonTable", () => {
   });
 
   it("reorders by biomarker count, highest first, when Biomarkers is clicked", () => {
-    render(<ProviderComparisonTable tests={tests} />);
+    render(<ProviderComparisonTable tests={tests} />, {
+      wrapper: TestProviders,
+    });
     fireEvent.click(screen.getByRole("button", { name: "Biomarkers" }));
     expect(providerOrder()).toEqual(["Bravo", "Charlie", "Alpha", "Delta"]);
     expect(screen.getByText(/Sorted by biomarker count\./)).toBeTruthy();
   });
 
   it("sorts by fastest results and by sample method", () => {
-    render(<ProviderComparisonTable tests={tests} />);
+    render(<ProviderComparisonTable tests={tests} />, {
+      wrapper: TestProviders,
+    });
     fireEvent.click(screen.getByRole("button", { name: "Fastest results" }));
     expect(providerOrder()).toEqual(["Charlie", "Bravo", "Alpha", "Delta"]);
     fireEvent.click(screen.getByRole("button", { name: "Sample method" }));
@@ -106,7 +113,9 @@ describe("ProviderComparisonTable", () => {
   });
 
   it("shows one row per provider, no placeholders, and marks unavailable tests", () => {
-    render(<ProviderComparisonTable tests={tests} />);
+    render(<ProviderComparisonTable tests={tests} />, {
+      wrapper: TestProviders,
+    });
     expect(screen.getAllByRole("rowheader")).toHaveLength(4);
     expect(screen.queryByText("Select a test")).toBeNull();
     expect(screen.queryByText("Add test")).toBeNull();
@@ -118,5 +127,25 @@ describe("ProviderComparisonTable", () => {
     const bravo = screen.getByText("Bravo").closest("tr") as HTMLElement;
     expect(within(bravo).getByText("£95.00")).toBeTruthy();
     expect(within(bravo).getByText("£60.00")).toBeTruthy();
+  });
+
+  it("puts a sold-out test after every test on sale and gives it no booking link", () => {
+    render(
+      <TestProviders soldOut={["c"]}>
+        <ProviderComparisonTable tests={tests} />
+      </TestProviders>,
+    );
+    // Charlie is the cheapest test on offer. Sold out, it no longer leads
+    // the order: it joins Delta, which is not offered, below the two on sale.
+    expect(providerOrder()).toEqual(["Bravo", "Alpha", "Delta", "Charlie"]);
+    const charlie = screen.getByText("Charlie").closest("tr") as HTMLElement;
+    expect(within(charlie).getByTestId("sold-out-notice").textContent).toBe(
+      "Sold out at the provider",
+    );
+    expect(
+      within(charlie).queryByRole("link", { name: /Book now/ }),
+    ).toBeNull();
+    const bravo = screen.getByText("Bravo").closest("tr") as HTMLElement;
+    expect(within(bravo).queryByTestId("sold-out-notice")).toBeNull();
   });
 });
