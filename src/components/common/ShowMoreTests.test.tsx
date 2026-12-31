@@ -79,7 +79,7 @@ describe("a long category page", () => {
               title: `t${index}`,
               desc: "",
               biomarkers: [],
-              tag: "Thyroid",
+              category: "Thyroid",
             }) satisfies CategoryTestItem,
         )}
         benefitsTitle="b"

@@ -56,7 +56,6 @@ export function DesktopCategoryToolbar() {
                   item={item}
                   color={color}
                   Icon={Icon}
-                  compact
                   dense
                   displayName={
                     SHORT_NAMES[item.name] ?? displayLabel(item.name)

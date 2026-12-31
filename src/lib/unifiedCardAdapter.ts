@@ -46,13 +46,17 @@ export function toUnifiedCardProps(
   overrides: UnifiedCardOverrides,
 ): UnifiedTestCardProps {
   return {
-    category: test.category ?? "Health",
+    category: test.category ?? null,
     categoryColor: test.categoryColor ?? undefined,
-    name: cleanTestName(test.test_name),
-    description: test.description ?? "",
-    biomarkers: test.biomarker_count ?? 0,
-    results: test.turnaround_days_text ?? "Not stated",
-    collection: test.sample_type ?? "Not stated",
+    // The stored name, as every other list passes it: pictures, the exclusion
+    // rule, the compare tray and the details all look it up. The tidied one is
+    // the card's heading only.
+    name: test.test_name,
+    headline: cleanTestName(test.test_name),
+    description: test.description,
+    biomarkers: test.biomarker_count ?? null,
+    results: test.turnaround_days_text ?? null,
+    collection: test.sample_type ?? null,
     homeKitAvailable: test.home_kit_available ?? null,
     clinicVisitAvailable: test.clinic_visit_available ?? null,
 

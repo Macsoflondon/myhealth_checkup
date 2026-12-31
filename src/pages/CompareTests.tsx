@@ -1,4 +1,3 @@
-import { TURNAROUND_NOT_STATED } from "@/lib/resolve-test-fields";
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import { useState, useCallback, useEffect } from "react";
 import { useSearchParams, useNavigate, Link } from "@/lib/router-compat";
@@ -155,7 +154,9 @@ const CompareTests = () => {
 
   const renderCard = (test: CompareTestData) => {
     const detail = details[test.id];
-    const description = detail?.description ?? test.description;
+    const description = detail
+      ? detail.description
+      : test.description || undefined;
     const biomarkers = detail
       ? normalizeBiomarkers(detail.biomarkersList)
       : (test.biomarkersList ?? []);
@@ -164,13 +165,13 @@ const CompareTests = () => {
       <div key={test.id} className="w-full">
         <UnifiedTestCard
           imageSizes="(min-width: 1280px) 187px, (min-width: 1024px) calc((100vw - 136px) / 3 - 58px), (min-width: 640px) calc((100vw - 68px) / 2 - 58px), calc(100vw - 90px)"
-          category={test.category || "Health"}
+          category={test.category || null}
           categoryColor={resolveCategoryColor(test)}
           name={test.name}
-          description={description || "Comprehensive health screening test"}
-          biomarkers={test.biomarkerCount || biomarkers.length}
-          results={test.features?.turnaround || TURNAROUND_NOT_STATED}
-          collection={test.features?.collection || "Home kit"}
+          description={description}
+          biomarkers={test.biomarkerCount || biomarkers.length || null}
+          results={test.features?.turnaround || null}
+          collection={test.features?.collection || null}
           price={test.price}
           routes={test.collection_routes}
           provider={test.provider}

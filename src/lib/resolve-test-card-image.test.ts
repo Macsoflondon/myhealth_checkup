@@ -117,7 +117,7 @@ describe("resolveTestCardImage", () => {
       title: "PCOS Blood Test",
       desc: "Provider description",
       biomarkers: [],
-      tag: "Women's Health",
+      category: "Women's Health",
       badgeColor: "#7C3AED",
     });
     expect(adapted.image_url).toBeNull();

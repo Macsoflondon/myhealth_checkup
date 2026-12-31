@@ -49,7 +49,7 @@ export function mappedCategoryTestsQueryOptions(
     enabled: !!slug,
     queryFn: (): Promise<CategoryTestItem[]> =>
       publicCatalogueRead(
-        JSON.stringify(["mapped-routes", slug, badgeColor]),
+        JSON.stringify(["mapped-routes-2", slug, badgeColor]),
         async () => {
           if (!slug) return [];
           const idsBySlug = await fetchMappedTestIds([slug]);

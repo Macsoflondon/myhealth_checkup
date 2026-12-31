@@ -101,7 +101,7 @@ describe("mapProviderTestRow collection-label honesty", () => {
       clinic_visit_available: false,
     };
     const item = mapProviderTestRow(row, "#000000");
-    expect(item.collection).toBe("Not stated");
+    expect(item.collection).toBeNull();
   });
 
   it("neither flag set (both null) also reads as unknown", () => {
@@ -111,7 +111,7 @@ describe("mapProviderTestRow collection-label honesty", () => {
       clinic_visit_available: null,
     };
     const item = mapProviderTestRow(row, "#000000");
-    expect(item.collection).toBe("Not stated");
+    expect(item.collection).toBeNull();
   });
 
   it("home_kit_available alone true still says 'Home Kit'", () => {

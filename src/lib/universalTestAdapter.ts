@@ -31,6 +31,7 @@ export interface SearchTestRow {
   url: string | null;
   url_verified: boolean | null;
   image_url: string | null;
+  measurement_type: string | null;
   sample_type: string | null;
   turnaround_days_text: string | null;
   home_kit_available: boolean | null;
@@ -54,12 +55,13 @@ export function fromSearchRow(t: SearchTestRow): UniversalTestData {
     collection_routes: t.collection_routes,
     turnaround_days_text: t.turnaround_days_text,
     sample_type: t.sample_type,
+    measurement_type: t.measurement_type,
     biomarker_count: t.biomarker_count,
     biomarkers_list: t.biomarkers_list,
     url: t.url,
     image_url: t.image_url,
-    home_kit_available: t.home_kit_available ?? false,
-    clinic_visit_available: t.clinic_visit_available ?? false,
+    home_kit_available: t.home_kit_available,
+    clinic_visit_available: t.clinic_visit_available,
     is_addon: isTestAddon(t),
     purchase_notes: t.purchase_notes ?? null,
     url_verified: t.url_verified,
@@ -88,46 +90,11 @@ export function fromProviderTest(t: ProviderTestCardData): UniversalTestData {
     url: t.url,
     image_url: t.image_url ?? null,
     is_popular: !!t.is_popular,
-    home_kit_available: t.home_kit_available ?? undefined,
-    clinic_visit_available: t.clinic_visit_available ?? undefined,
+    home_kit_available: t.home_kit_available ?? null,
+    clinic_visit_available: t.clinic_visit_available ?? null,
     is_addon: isTestAddon(t),
     purchase_notes: t.purchase_notes ?? null,
     url_verified: t.url_verified,
-  };
-}
-
-/** Adapter: Medichecks card props → UniversalTestData */
-export function fromMedichecksTest(t: {
-  id: string;
-  testName: string;
-  description: string | null;
-  tagline?: string | null;
-  isNew?: boolean;
-  turnaroundDays?: number | null;
-  biomarkerCount: number | null;
-  price: number | null;
-  collectionRoutes: readonly RouteOffer[];
-  sampleType: string | null;
-  slug: string;
-  imageUrl?: string | null;
-}): UniversalTestData {
-  return {
-    id: t.id,
-    provider_id: "medichecks",
-    test_name: t.testName,
-    category: "General Wellness",
-    category_color: resolvedCategoryColor("General Wellness"),
-    description: t.description,
-    price: t.price,
-    collection_routes: t.collectionRoutes,
-    turnaround_days_text: t.turnaroundDays
-      ? `${t.turnaroundDays} working days`
-      : null,
-    sample_type: t.sampleType,
-    biomarker_count: t.biomarkerCount,
-    url: `/medichecks/${t.slug}`,
-    image_url: t.imageUrl ?? null,
-    is_popular: !!t.isNew,
   };
 }
 
@@ -138,8 +105,8 @@ export function fromCategoryTestItem(t: CategoryTestItem): UniversalTestData {
     provider_id:
       t.providerId || (t.provider || "").toLowerCase().replace(/\s+/g, "-"),
     test_name: t.title,
-    category: t.tag,
-    category_color: t.badgeColor || resolvedCategoryColor(t.tag),
+    category: t.category,
+    category_color: t.badgeColor || resolvedCategoryColor(t.category),
     description: t.desc,
     price: t.testPrice,
     collection_routes: t.routes,
@@ -161,12 +128,13 @@ export function fromCategoryTestItem(t: CategoryTestItem): UniversalTestData {
 
 /** Generic shim for the legacy UnifiedTestCard prop bag */
 export interface LegacyUnifiedProps {
-  category: string;
+  category: string | null;
   name: string;
-  description: string;
-  biomarkers: number;
-  results: string;
-  collection: string;
+  /** Undefined until the provider's words are read, null when none. */
+  description: string | null | undefined;
+  biomarkers: number | null;
+  results: string | null;
+  collection: string | null;
   /** The test alone. null means genuinely unpriced, never defaulted to 0 here. */
   price: number | null;
   /** The routes this card covers, cheapest first. Null when not known. */
@@ -194,7 +162,10 @@ export function fromLegacyUnified(p: LegacyUnifiedProps): UniversalTestData {
       p.categoryColor ??
       fromDetails?.category_color ??
       resolvedCategoryColor(p.category),
-    description: p.description || fromDetails?.description || null,
+    description:
+      p.description === undefined
+        ? undefined
+        : p.description || fromDetails?.description || null,
     price: p.price,
     collection_routes: p.routes,
     turnaround_days_text: p.results,

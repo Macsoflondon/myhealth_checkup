@@ -14,6 +14,7 @@ const row = (over: Partial<SearchTestRow>): SearchTestRow => ({
   url: null,
   url_verified: null,
   image_url: null,
+  measurement_type: null,
   sample_type: null,
   turnaround_days_text: null,
   home_kit_available: null,

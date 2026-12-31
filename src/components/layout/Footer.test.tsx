@@ -130,4 +130,14 @@ describe("Footer", () => {
       ),
     ).toBeTruthy();
   });
+
+  it("offers no sign-in: member accounts are not open, and admins go direct", () => {
+    const { container } = render(<Footer />);
+    expect(container.textContent).not.toMatch(/sign in|log in/i);
+    expect(
+      [...container.querySelectorAll("a")]
+        .map((link) => link.getAttribute("href") ?? link.getAttribute("to"))
+        .filter((href) => /admin|control|auth/.test(href ?? "")),
+    ).toEqual([]);
+  });
 });

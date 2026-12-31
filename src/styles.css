@@ -1699,7 +1699,7 @@ html {
   --accessible-turquoise: var(--color-brand-turquoise-text);
 }
 .public-accessibility
-  :where(main, footer)
+  :where(main, footer, [role="dialog"])
   :is(p, span, a, summary, div, h3, h4):is(
     [class~="text-primary"],
     [class~="text-brand-turquoise"],
@@ -1715,12 +1715,12 @@ html {
   color: var(--accessible-turquoise);
 }
 .public-accessibility
-  :where(main, footer)
+  :where(main, footer, [role="dialog"])
   :is(a, button):is([class~="bg-brand-turquoise"], [class~="bg-[#22c0d4]"]) {
   color: var(--color-brand-navy);
 }
 .public-accessibility
-  :where(main, footer)
+  :where(main, footer, [role="dialog"])
   :is(a, button):is([class~="bg-brand-turquoise"], [class~="bg-[#22c0d4]"]):is(
     [class~="hover:bg-brand-pink"],
     [class~="hover:bg-[#e70d69]"]
@@ -1728,14 +1728,16 @@ html {
   color: var(--color-on-dark);
 }
 .public-accessibility
-  :where(main, footer)
+  :where(main, footer, [role="dialog"])
   label:has(input[type="checkbox"], [role="checkbox"]) {
   display: inline-flex;
   align-items: center;
   min-height: 24px;
   cursor: pointer;
 }
-.public-accessibility :where(main, footer) input[type="checkbox"] {
+.public-accessibility
+  :where(main, footer, [role="dialog"])
+  input[type="checkbox"] {
   width: 20px;
   height: 20px;
   flex-shrink: 0;
@@ -1748,7 +1750,7 @@ html {
 @layer base {
   :where(
     .public-accessibility
-      :where(main, footer)
+      :where(main, footer, [role="dialog"])
       :is(a, button):not(
         [data-testid="brand-bar"] *,
         [data-testid="sticky-menu-trigger"] *
@@ -1769,7 +1771,7 @@ html {
 }
 
 .public-accessibility
-  :where(main, footer)
+  :where(main, footer, [role="dialog"])
   :is(p, span, a, div):is(
     [class*="text-[#081129]/50"],
     [class*="text-[#081129]/40"],
@@ -1796,6 +1798,10 @@ html {
   animation-play-state: running;
 }
 .performance-marquee:hover {
+  animation-play-state: paused;
+}
+/* A strip also waits while the keyboard is on one of its links or buttons. */
+.performance-marquee:has(:focus-visible) {
   animation-play-state: paused;
 }
 /* Owner's request: the provider and test strips keep moving for visitors who

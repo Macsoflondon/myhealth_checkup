@@ -1,6 +1,5 @@
 import {
   displayBiomarkerCount,
-  TURNAROUND_NOT_STATED,
   turnaroundSortDays,
 } from "@/lib/resolve-test-fields";
 import { isTestAddon } from "@/lib/test-addon-status";
@@ -88,7 +87,6 @@ export function mapProviderTestRow(
     collection_routes: listing.routes,
   });
   const biomarkers = normalizeBiomarkers(row.biomarkers_list);
-  const turnaround = row.turnaround_days_text || TURNAROUND_NOT_STATED;
   const turnaroundDays = turnaroundSortDays(row.turnaround_days_text);
   // Neither flag true falls through to "Home Kit" below only by omission —
   // that previously claimed home-kit availability for a row with no real
@@ -102,37 +100,39 @@ export function mapProviderTestRow(
         ? "Home Kit"
         : row.clinic_visit_available
           ? "Clinic"
-          : "Not stated");
+          : null);
 
   return {
     id: listing.listingId,
     providerId: row.provider_id,
     popular: !!row.is_popular,
-    badge: row.category || undefined,
+    category: row.category || row.canonical_category || null,
     badgeColor,
     provider: providerName,
     testPrice,
     routes: listing.routes,
-    priceNum: headline.amount ?? 0,
+    priceNum: headline.amount,
     price: `${headline.text} (${headline.shortLabel})`,
-    turnaround,
+    turnaround: row.turnaround_days_text || null,
     turnaroundDays,
-    biomarkerCount: displayBiomarkerCount({
-      biomarker_count: row.biomarker_count,
-      biomarkers_list: biomarkers,
-    }),
+    biomarkerCount:
+      displayBiomarkerCount({
+        biomarker_count: row.biomarker_count,
+        biomarkers_list: biomarkers,
+      }) || null,
     title: row.test_name,
-    desc: row.description || `${row.test_name} from ${providerName}.`,
+    desc: row.description === undefined ? undefined : row.description || null,
     detailsDeferred:
       row.description === undefined && row.biomarkers_list === undefined,
     biomarkers,
-    tag: "All",
     collection,
     url: row.url || undefined,
     url_verified: row.url_verified ?? null,
     imageUrl: row.image_url || undefined,
     isAddon,
     purchaseNotes: row.purchase_notes ?? null,
+    homeKitAvailable: row.home_kit_available,
+    clinicVisitAvailable: row.clinic_visit_available,
   };
 }
 

@@ -31,6 +31,8 @@ describe("UniversalTestDetailModal provider link", () => {
       .getAllByRole("link")
       .find((a) => a.getAttribute("href") === test.url);
     expect(link).toBeDefined();
+    // A provider may pay us for a booking, so the link says it is sponsored.
+    expect(link).toHaveAttribute("rel", "noopener noreferrer sponsored");
 
     fireEvent.click(link!);
 
