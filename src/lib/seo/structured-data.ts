@@ -176,6 +176,8 @@ interface TestSchemaInput {
   /** The collection route that price buys, e.g. "Clinic blood draw". */
   readonly priceRoute?: string | null;
   readonly biomarkerCount?: number | null;
+  /** The provider's own words for it, such as "Up to 150 biomarkers". */
+  readonly biomarkerLabel?: string | null;
   /** The listing says the provider has sold the test out. */
   readonly soldOut?: boolean;
 }
@@ -190,6 +192,7 @@ export const buildTestSchema = ({
   priceGbp,
   priceRoute,
   biomarkerCount,
+  biomarkerLabel,
   soldOut = false,
 }: TestSchemaInput): readonly JsonLdNode[] => {
   const test: JsonLdNode = {
@@ -214,10 +217,15 @@ export const buildTestSchema = ({
     isRelatedTo: { "@id": `${url}#medical-test` },
   };
 
-  if (biomarkerCount != null && biomarkerCount > 0) {
+  const measured =
+    biomarkerLabel ||
+    (biomarkerCount != null && biomarkerCount > 0
+      ? countLabel(biomarkerCount, "biomarker")
+      : null);
+  if (measured) {
     test.subjectOf = {
       "@type": "CreativeWork",
-      name: `${countLabel(biomarkerCount, "biomarker")} measured`,
+      name: `${measured} measured`,
     };
   }
 

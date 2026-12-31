@@ -125,6 +125,7 @@ export const ProviderTestsGrid = ({
             home_kit_available: t.home_kit_available ?? null,
             clinic_visit_available: t.clinic_visit_available ?? null,
             biomarker_count: t.biomarker_count ?? null,
+            count_label: t.count_label,
             url: t.url ?? null,
             url_verified: t.url_verified ?? null,
             image_url: t.image_url ?? null,

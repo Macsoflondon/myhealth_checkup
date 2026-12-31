@@ -1,6 +1,7 @@
 import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1.0.19";
 import {
   BiomarkerComparison,
+  type ComparedTest,
   MAX_REVIEW_ITEMS,
   type PublishedMarkers,
   ReviewItems,
@@ -401,5 +402,46 @@ Deno.test(
     const single = { list: ["HDL"], count: 1, fromTitle: true };
     assertEquals(columnsAfter(["HDL", "TSH"], 2, single), ["differ", {}, 1]);
     assertEquals(columnsAfter(null, null, single)[0], "fill");
+  },
+);
+
+Deno.test(
+  "the word beside a number is stored with it, and goes with it",
+  () => {
+    const compare = (
+      stored: Partial<ComparedTest>,
+      published: Partial<PublishedMarkers>,
+    ) =>
+      new BiomarkerComparison(new ReviewItems(), null).compare(
+        {
+          id: "t",
+          test_name: "T",
+          url: null,
+          biomarkers_list: null,
+          ...stored,
+        },
+        { list: null, count: null, reason: "x", ...published },
+      ).columns;
+    assertEquals(compare({}, { count: 150, qualifier: "up to" }), {
+      biomarker_count: 150,
+      biomarker_count_qualifier: "up to",
+    });
+    const held = { biomarker_count: 150, biomarker_count_qualifier: "up to" };
+    // The same page again changes nothing, and an unread number leaves both.
+    assertEquals(compare(held, { count: 150, qualifier: "up to" }), {});
+    assertEquals(compare(held, {}), {});
+    // The provider now states the number alone.
+    assertEquals(compare(held, { count: 150 }), {
+      biomarker_count_qualifier: null,
+    });
+    // More names than the number: the count is ours, so it has no word.
+    assertEquals(
+      compare({}, { list: ["A", "B", "C"], count: 2, qualifier: "up to" }),
+      {
+        biomarkers_list: ["A", "B", "C"],
+        biomarkers_not_stated: false,
+        biomarker_count: 3,
+      },
+    );
   },
 );

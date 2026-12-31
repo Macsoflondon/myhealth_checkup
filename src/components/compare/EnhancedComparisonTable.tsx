@@ -160,7 +160,7 @@ export function EnhancedComparisonTable({
                 key={test.id}
                 className={`p-4 text-center text-lg font-semibold ${test.id === mostComprehensive ? "text-purple-600" : ""}`}
               >
-                {test.biomarkerCount || <Dash />}
+                {test.countLabel || test.biomarkerCount || <Dash />}
               </div>
             ))}
           </div>

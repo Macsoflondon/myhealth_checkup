@@ -51,7 +51,7 @@ import {
   isGone,
   pageReader,
 } from "../_shared/scrape/page-fetch.ts";
-import { turnaroundColumns } from "../_shared/scrape/parseTurnaround.ts";
+import { resultTimeColumns } from "../_shared/scrape/parseTurnaround.ts";
 import {
   parseRandoxOwnDescription,
   readRandoxProduct,
@@ -102,6 +102,7 @@ const STORED_COLUMNS = [
   "test_name",
   "is_active",
   "biomarker_count",
+  "biomarker_count_qualifier",
   "biomarkers_list",
   "url_verified",
   "collection_method",
@@ -167,16 +168,6 @@ async function productUrls(
     .filter((url) => PRODUCT_PAGE.test(url) && !NOT_PRODUCTS.test(url))
     .sort();
   return { urls, problem: urls.length > 0 ? "" : "it lists no products" };
-}
-
-/** The result time the page states, in the catalogue's wording. */
-function resultTime(text: string): string | null {
-  const range = /within\s*(\d+)\s*(?:to|[-–])\s*(\d+)\s*days/i.exec(text);
-  if (range) return `Results typically within ${range[1]}–${range[2]} days`;
-  const limit = /within\s*(\d+)\s*days/i.exec(text);
-  if (limit) return `Results typically within ${limit[1]} days`;
-  const days = /(\d+)\s*working days/i.exec(text);
-  return days ? `Results in ${days[1]} working days` : null;
 }
 
 Deno.serve(
@@ -357,7 +348,7 @@ Deno.serve(
       const text = htmlToText(page.text);
       const { markers } = product;
       const description = parseRandoxOwnDescription(page.text);
-      const turnaround = resultTime(text);
+      const { turnaround } = product;
       const sample = deriveRandoxSample(
         url,
         text,
@@ -500,12 +491,8 @@ Deno.serve(
         columns["collection_method"] = collectionMethod(routesOf(url), sample);
       }
       if (inStock !== null) columns["in_stock"] = inStock;
-      const time = turnaround ? turnaroundColumns(turnaround) : null;
-      if (time)
-        Object.assign(columns, time, {
-          turnaround_days_text: turnaround,
-          turnaround_not_stated: false,
-        });
+      // The record's own time, or not stated: never one from an older run.
+      Object.assign(columns, resultTimeColumns(turnaround));
       if (sample) columns["sample_type"] = sample;
       // The product record's own words, or empty.
       Object.assign(columns, descriptionColumns(description, stamp));
@@ -525,6 +512,7 @@ Deno.serve(
           url,
           biomarkers_list: row.biomarkers_list,
           biomarker_count: row.biomarker_count,
+          biomarker_count_qualifier: row["biomarker_count_qualifier"],
         },
         markers,
       );

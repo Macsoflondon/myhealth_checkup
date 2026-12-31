@@ -41,7 +41,9 @@ describe("describeBiomarkers", () => {
       "Platelets",
       "MPV",
     ];
-    expect(describeBiomarkers({ biomarkers_list: list })).toEqual({
+    expect(
+      describeBiomarkers({ biomarker_count: 15, biomarkers_list: list }),
+    ).toEqual({
       count: 15,
       label: "15 biomarkers",
     });
@@ -86,9 +88,10 @@ describe("describeBiomarkers", () => {
     });
   });
   it("singular label for one marker", () => {
-    expect(describeBiomarkers({ biomarkers_list: ["Ferritin"] }).label).toBe(
-      "1 biomarker",
-    );
+    expect(
+      describeBiomarkers({ biomarker_count: 1, biomarkers_list: ["Ferritin"] })
+        .label,
+    ).toBe("1 biomarker");
   });
 });
 

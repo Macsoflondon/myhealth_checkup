@@ -27,6 +27,7 @@ export interface SearchTestRow {
   description: string | null;
   biomarkers_list: { value: string }[] | string[] | null;
   biomarker_count: number | null;
+  count_label?: string | null;
   price: number | null;
   url: string | null;
   url_verified: boolean | null;
@@ -57,6 +58,7 @@ export function fromSearchRow(t: SearchTestRow): UniversalTestData {
     sample_type: t.sample_type,
     measurement_type: t.measurement_type,
     biomarker_count: t.biomarker_count,
+    count_label: t.count_label,
     biomarkers_list: t.biomarkers_list,
     url: t.url,
     image_url: t.image_url,
@@ -85,6 +87,7 @@ export function fromProviderTest(t: ProviderTestCardData): UniversalTestData {
     measurement_type: t.measurement_type,
     who_should_test: t.who_should_test,
     biomarker_count: t.biomarker_count,
+    count_label: t.count_label,
     biomarkers_list: t.biomarkers_list as
       string[] | { value: string }[] | undefined,
     url: t.url,
@@ -113,6 +116,7 @@ export function fromCategoryTestItem(t: CategoryTestItem): UniversalTestData {
     turnaround_days_text: t.turnaround,
     sample_type: t.collection ?? null,
     biomarker_count: t.biomarkerCount,
+    count_label: t.countLabel ?? null,
     biomarkers_list: (t.biomarkers || []).map((v) => ({ value: v })),
     url: t.url,
     image_url: t.imageUrl ?? null,
@@ -174,6 +178,7 @@ export function fromLegacyUnified(p: LegacyUnifiedProps): UniversalTestData {
     measurement_type: fromDetails?.measurement_type ?? null,
     who_should_test: fromDetails?.who_should_test ?? null,
     biomarker_count: fromDetails?.biomarker_count ?? p.biomarkers,
+    count_label: fromDetails?.count_label ?? null,
     biomarkers_list:
       (p.markers && p.markers.length > 0
         ? p.markers.map((v) => ({ value: v }))

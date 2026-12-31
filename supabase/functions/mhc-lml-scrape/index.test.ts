@@ -554,3 +554,56 @@ Deno.test(
     ]);
   },
 );
+
+Deno.test(
+  "an allergy panel stores the allergens its page itemises, and its number",
+  async () => {
+    // The shape of Allergy Complete, saved on 28/12/2026, with fewer names.
+    const page = productPage("Allergy Complete", "249.00", {
+      markers: ["Allergy Complete - ALEX Explorer"],
+    }).replace(
+      "</body>",
+      `<h3>What allergens are tested for?</h3><p>Please see the table below for the full list of allergens.</p>
+<p><strong>Moulds &amp; Yeast</strong></p><p><i>Alternaria alternata</i>,&nbsp;<i>Aspergillus fumigatus</i>, Baker's yeast</p>
+<p><strong>Legumes &amp; Nuts</strong></p><p>Almond, Walnut</p>
+<p><strong>Tree Pollens</strong></p><p>Hazel, Walnut</p>
+<p><strong>Cereals &amp; Seeds</strong></p><p>Corn flour, Corn, cereal, Cultivated rye&nbsp;</p>
+<h3>Included in the test:</h3><ul><li>ELISA-based IgE multiplex test of 295 allergens from only a finger prick sample of blood</li><li>Total IgE</li></ul></body>`,
+    );
+    const pages = {
+      "/product-category/all": listing("allergy", "iron"),
+      "/product/allergy": page,
+      "/product/iron": productPage("Iron", "39.00"),
+    };
+    const first = await run(
+      [
+        storedTest("allergy", "allergy", "Allergy Complete", {
+          measurement_type: "allergens",
+          biomarkers_list: ["Alternaria alternata", "Almond"],
+          biomarker_count: 295,
+        }),
+        storedTest("iron", "iron", "Iron", { measurement_type: "biomarkers" }),
+      ],
+      pages,
+    );
+    const names = [
+      "Alternaria alternata",
+      "Aspergillus fumigatus",
+      "Baker's yeast",
+      "Almond",
+      "Walnut",
+      "Hazel",
+      "Corn flour",
+      "Corn, cereal",
+      "Cultivated rye",
+    ];
+    const row = first.row("allergy");
+    assertEquals(
+      [row["biomarkers_list"], row["biomarker_count"], row["measurement_type"]],
+      [names, 295, "allergens"],
+    );
+    assertEquals(first.row("iron")["biomarkers_list"], ["Ferritin"]);
+    const second = await run([row, first.row("iron")], pages);
+    assertEquals(second.log["tests_updated"], 0);
+  },
+);

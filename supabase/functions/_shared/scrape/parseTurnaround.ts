@@ -60,6 +60,9 @@ export function parseTurnaround(
     if (DAY_WORDS.test(tail)) {
       return { raw, hours: hi * 24, days: hi, unit: "days" };
     }
+    if (/(week|wk)/i.test(tail)) {
+      return { raw, hours: hi * 24 * 7, days: hi * 7, unit: "days" };
+    }
   }
 
   // Single number: "3 hours", "up to 10 working days", "within 2 days"
@@ -116,4 +119,33 @@ export function turnaroundColumns(
     turnaround_hours: r.hours,
     turnaround_unit: r.unit,
   };
+}
+
+/** Every column that holds a result time. */
+export interface ResultTimeColumns {
+  turnaround_days_text: string | null;
+  turnaround_raw: string | null;
+  turnaround_days: number | null;
+  turnaround_hours: number | null;
+  turnaround_unit: "hours" | "days" | "not_stated";
+  turnaround_not_stated: boolean;
+}
+
+/**
+ * The columns for what a page that was read says about its result time. A page
+ * that states none empties them, so a time from an older run, or one we once
+ * assumed, never stays. A page that could not be read must not call this.
+ */
+export function resultTimeColumns(stated: string | null): ResultTimeColumns {
+  const time = stated ? turnaroundColumns(stated) : null;
+  return time
+    ? { turnaround_days_text: stated, ...time, turnaround_not_stated: false }
+    : {
+        turnaround_days_text: null,
+        turnaround_raw: null,
+        turnaround_days: null,
+        turnaround_hours: null,
+        turnaround_unit: "not_stated",
+        turnaround_not_stated: true,
+      };
 }

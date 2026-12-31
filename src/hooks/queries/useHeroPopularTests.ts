@@ -12,6 +12,7 @@ export interface HeroPopularTest {
   price: number | null;
   collectionRoutes: readonly RouteOffer[];
   biomarkerCount: number | null;
+  countLabel: string | null;
   url: string | null;
   /** provider_tests.url_verified: null = never checked, true = passed, false = last check failed. */
   urlVerified: boolean | null;
@@ -115,6 +116,7 @@ export function mapHeroRows(
       collectionRoutes: row.collection_routes,
       biomarkerCount:
         typeof row.biomarker_count === "number" ? row.biomarker_count : null,
+      countLabel: typeof row.count_label === "string" ? row.count_label : null,
       url: typeof row.url === "string" ? row.url : null,
       urlVerified:
         typeof row.url_verified === "boolean" ? row.url_verified : null,

@@ -61,6 +61,7 @@ export interface PopularTest {
   provider_name: string;
   price: number | null;
   biomarker_count: number | null;
+  count_label?: string | null;
   category: string | null;
   turnaround_time: string;
   sample_type: string;
@@ -187,6 +188,7 @@ export const popularTestsQueryOptions = (
             providerDisplayNames[test.provider_id] || test.provider_id,
           price: test.price ?? null,
           biomarker_count: test.biomarker_count ?? null,
+          count_label: test.count_label,
           category: test.category ?? null,
           turnaround_time: test.turnaround_days_text || "",
           sample_type: test.sample_type || "",
@@ -252,6 +254,7 @@ export const popularTestsQueryOptions = (
             price: test.price ?? null,
             collection_routes: test.collection_routes,
             biomarker_count: test.biomarker_count ?? null,
+            count_label: test.count_label,
             category: test.category ?? null,
             turnaround_time: test.turnaround_days_text || "",
             sample_type: test.sample_type || "",

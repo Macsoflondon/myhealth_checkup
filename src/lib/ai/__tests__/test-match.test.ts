@@ -203,6 +203,10 @@ describe("matching a request to tests", () => {
       });
     const rows = [
       own("no-draw-price", 10, null),
+      // The provider states no fee for its draw, so its price is not whole.
+      row("unstated", "Ferritin Blood Test", 12, ["Ferritin"], {
+        collection_fee_type: "varies",
+      }),
       own("own-draw", 40, 35),
       row("whole", "Ferritin Blood Test", 60, ["Ferritin"]),
     ];
@@ -214,6 +218,7 @@ describe("matching a request to tests", () => {
       ["whole", 60],
       ["own-draw", 75],
       ["no-draw-price", null],
+      ["unstated", null],
     ]);
     expect(costs("ferritin under £65")).toEqual([["whole", 60]]);
   });

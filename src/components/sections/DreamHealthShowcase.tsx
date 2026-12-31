@@ -33,6 +33,7 @@ const toUniversalTest = (t: PopularTest): UniversalTestData => ({
   sample_type: t.sample_type ?? null,
   measurement_type: t.measurement_type ?? null,
   biomarker_count: t.biomarker_count ?? null,
+  count_label: t.count_label ?? null,
   biomarkers_list: t.markers ?? null,
   turnaround_days_text: t.turnaround_days_text ?? null,
   image_url: t.image_url ?? null,

@@ -233,3 +233,58 @@ Deno.test("only the sync secret header opens it", async () => {
   assertEquals((await ask(syncRequest("provider=medichecks"))).status, 400);
   assertEquals([asked, database.writes.length], [0, 0]);
 });
+
+Deno.test("a second run with the same pages writes no test", async () => {
+  const pages = {
+    [RUNNER]: productPage("Male Runners", "£129", {
+      list: "Results within 2 working days",
+    }),
+    [REDS]: productPage("RED-S", "£129", { list: "Results in 4 working days" }),
+  };
+  const first = await run(pages, [
+    stored(RUNNER),
+    // The database's rule put this test in another section than its address.
+    stored(REDS, { canonical_category: "mens-health" }),
+  ]);
+  assertEquals(first.body.tests_updated, 2);
+  assertEquals(first.tests[1]?.["canonical_category"], "mens-health");
+  // numeric columns can come back as text.
+  const held = first.tests.map((row) => ({ ...row, price: "129.00" }));
+  const second = await run(pages, held);
+  assertEquals(second.body, {
+    ok: true,
+    provider: PROVIDER,
+    tests_seen: 2,
+    tests_new: 0,
+    tests_updated: 0,
+    tests_deactivated: 0,
+    errors: [],
+  });
+  assertEquals(second.runs[0]?.["tests_unchanged"], 2);
+  // One statement marks both as checked, and nothing else is written.
+  const writes = second.writes.filter(({ table }) => table !== "scrape_runs");
+  assertEquals(
+    writes.map(({ table, method, ids, body }) => [
+      table,
+      method,
+      ids.length,
+      Object.keys(body),
+    ]),
+    [["provider_tests", "PATCH", 2, ["scraped_at"]]],
+  );
+  // One price moves: that test alone is written.
+  const third = await run(
+    {
+      ...pages,
+      [RUNNER]: productPage("Male Runners", "£125", {
+        list: "Results within 2 working days",
+      }),
+    },
+    second.tests,
+  );
+  assertEquals(third.body.tests_updated, 1);
+  assertEquals(
+    third.tests.map((row) => Number(row["price"])),
+    [125, 129],
+  );
+});

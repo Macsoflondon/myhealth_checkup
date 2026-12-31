@@ -1,7 +1,4 @@
-import {
-  displayBiomarkerCount,
-  turnaroundSortDays,
-} from "@/lib/resolve-test-fields";
+import { turnaroundSortDays } from "@/lib/resolve-test-fields";
 import { isTestAddon } from "@/lib/test-addon-status";
 import { CategoryTestItem } from "@/components/category/CategoryPageLayout";
 import { normalizeBiomarkers } from "@/utils/normalize-biomarkers";
@@ -56,6 +53,7 @@ export interface ProviderTestRow {
   url_verified?: boolean | null;
   image_url: string | null;
   biomarker_count: number | null;
+  count_label?: string | null;
   biomarkers_list?: unknown;
   turnaround_days_text: string | null;
   is_popular: boolean | null;
@@ -115,11 +113,9 @@ export function mapProviderTestRow(
     price: `${headline.text} (${headline.shortLabel})`,
     turnaround: row.turnaround_days_text || null,
     turnaroundDays,
-    biomarkerCount:
-      displayBiomarkerCount({
-        biomarker_count: row.biomarker_count,
-        biomarkers_list: biomarkers,
-      }) || null,
+    // The number the provider states. A card names its list beside it.
+    biomarkerCount: row.biomarker_count || null,
+    countLabel: row.count_label ?? null,
     title: row.test_name,
     desc: row.description === undefined ? undefined : row.description || null,
     detailsDeferred:

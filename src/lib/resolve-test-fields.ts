@@ -1,3 +1,4 @@
+import { countLabel } from "@/lib/count-label";
 import { describeSampleType } from "@/lib/sampleType";
 
 /**
@@ -142,20 +143,12 @@ export const resolveCollection = (row: CollectionRowFields): string => {
 };
 
 export interface BiomarkerCountRowFields {
+  /** The number the provider states. */
   biomarker_count?: number | null;
   biomarkers_list?: unknown;
+  /** The provider's own words for its count (countWording), when it has some. */
+  count_label?: string | null;
 }
-
-/**
- * The biomarker count to display. When the row carries a list, the count is
- * its length, so the badge can never disagree with the markers shown. The
- * stored number is only used for rows with no list at all.
- */
-export const displayBiomarkerCount = (row: BiomarkerCountRowFields): number => {
-  const list = row.biomarkers_list;
-  if (Array.isArray(list) && list.length > 0) return list.length;
-  return row.biomarker_count ?? 0;
-};
 
 /**
  * Turnaround text fit for display. Some provider feeds captured fragments such
@@ -208,16 +201,27 @@ const listEntries = (list: unknown): string[] => {
 };
 
 /**
- * Biomarker count and display label. When any listed entry is a panel the
- * provider has not itemised, the count is null and the label is the
+ * Biomarker count and display label. The count is the number the provider
+ * states, in its own words where it has some ("Up to 150 biomarkers", "200
+ * foods and drinks"), and never the length of the list we hold: a page can
+ * count more than it names. Names without a stated number are called names
+ * ("3 biomarkers named") and give no count. When any listed entry is a panel
+ * the provider has not itemised, the count is null and the label is the
  * provider's own entries, so a panel never shows as a bare number.
  */
 export const describeBiomarkers = (
   row: BiomarkerCountRowFields,
 ): { count: number | null; label: string } => {
   const entries = listEntries(row.biomarkers_list);
+  const stated =
+    row.biomarker_count != null && row.biomarker_count > 0
+      ? // The syncs never store a number below the names they store.
+        Math.max(row.biomarker_count, entries.length)
+      : null;
+  if (row.count_label) return { count: stated, label: row.count_label };
   const panels = entries.filter(isPanelEntry).length;
-  if (panels > 0) {
+  // A number above the entries counts what is inside the panels.
+  if (panels > 0 && (stated ?? 0) <= entries.length) {
     if (entries.length <= 3) {
       return { count: null, label: entries.join(" + ") };
     }
@@ -226,16 +230,14 @@ export const describeBiomarkers = (
       label: `${entries.length} tests listed, including ${panels} ${panels === 1 ? "panel" : "panels"}`,
     };
   }
-  const count =
-    entries.length > 0
-      ? entries.length
-      : row.biomarker_count != null && row.biomarker_count > 0
-        ? row.biomarker_count
-        : null;
-  if (count === null) return { count: null, label: "Not stated by provider" };
+  if (stated !== null)
+    return { count: stated, label: countLabel(stated, "biomarker") };
   return {
-    count,
-    label: `${count} ${count === 1 ? "biomarker" : "biomarkers"}`,
+    count: null,
+    label:
+      entries.length > 0
+        ? `${countLabel(entries.length, "biomarker")} named`
+        : "Not stated by provider",
   };
 };
 
@@ -246,7 +248,4 @@ export const describeBiomarkers = (
  */
 export const statedBiomarkerCount = (
   row: BiomarkerCountRowFields,
-): number | null => {
-  const listed = describeBiomarkers(row).count;
-  return listed === null ? null : Math.max(listed, row.biomarker_count ?? 0);
-};
+): number | null => describeBiomarkers(row).count;

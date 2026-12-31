@@ -14,7 +14,7 @@ import {
 } from "./collection-routes.ts";
 import { descriptionColumns } from "./description.ts";
 import { readMarkerEntries } from "./normaliseBiomarkers.ts";
-import { turnaroundColumns } from "./parseTurnaround.ts";
+import { resultTimeColumns } from "./parseTurnaround.ts";
 import type { MeasurementType } from "./provider-markers.ts";
 import type { PublishedMarkers } from "./review-items.ts";
 
@@ -43,10 +43,17 @@ export interface ListingFacts {
    */
   wasPrice: number | null;
   sample: string | null;
-  turnaround: string | null;
+  /**
+   * Null when what was read states no result time: a stored one is then
+   * removed. Absent when the source does not hold it, or was not read in this
+   * run: a stored one then stays.
+   */
+  turnaround?: string | null;
   description: string | null;
   markers: PublishedMarkers;
   measures: MeasurementType;
+  /** The number of foods it states, which is no number of biomarkers. */
+  foodCount?: number | null;
   /**
    * What the page says about a clinician reviewing the results: true when it
    * states one, false when it states there is none (clinician-review.ts).
@@ -140,12 +147,8 @@ export function refreshedColumns(
   if (facts.inStock !== null) columns["in_stock"] = facts.inStock;
   const sample = sampleTypeChange(stored.sample_type, facts.sample);
   if (sample) columns["sample_type"] = sample;
-  const time = facts.turnaround ? turnaroundColumns(facts.turnaround) : null;
-  if (time) {
-    columns["turnaround_days_text"] = facts.turnaround;
-    columns["turnaround_not_stated"] = false;
-    Object.assign(columns, time);
-  }
+  if (facts.turnaround !== undefined)
+    Object.assign(columns, resultTimeColumns(facts.turnaround));
   // The provider's own words, or empty: a stored description the page no
   // longer gives is removed.
   Object.assign(columns, descriptionColumns(facts.description, stamp));
@@ -175,7 +178,7 @@ export function newListing(
   const list = names.length > 0 ? names : null;
   const count = facts.markers.count ?? stated;
   const refreshed = refreshedColumns(facts, {}, stamp);
-  const timed = "turnaround_days_text" in refreshed;
+  const timed = typeof refreshed["turnaround_days_text"] === "string";
   const routed = "home_kit_available" in refreshed;
   const [section] = facts.sections;
   return {
@@ -197,10 +200,13 @@ export function newListing(
     biomarkers_list: list,
     biomarker_count:
       count === null ? (list?.length ?? null) : Math.max(count, names.length),
+    biomarker_count_qualifier:
+      count !== null && count >= names.length
+        ? (facts.markers.qualifier ?? null)
+        : null,
+    food_count: facts.foodCount ?? null,
     biomarkers_not_stated: !list,
-    ...(timed
-      ? {}
-      : { turnaround_unit: "not_stated", turnaround_not_stated: true }),
+    ...(timed ? {} : resultTimeColumns(null)),
     ...(section
       ? {
           source_section: section.key,

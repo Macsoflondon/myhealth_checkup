@@ -39,6 +39,7 @@ export type PricedCatalogueRow = CatalogueRow & {
   /** Whether the provider's page states a review. Null when it says neither. */
   gp_review_included?: boolean | null;
   collection_routes: readonly RouteOffer[];
+  count_label?: string | null;
 };
 
 const PANELS: readonly EducationalPanel[] = [
@@ -62,6 +63,8 @@ export interface EducationalProvider {
   testPrice: number | null;
   turnaround: string;
   biomarkers: number | null;
+  /** The provider's own words for its count, such as "Up to 150 biomarkers". */
+  countLabel?: string | null;
   biomarkerNames: string[];
   collection: string;
   checkedAt: string | null;
@@ -226,6 +229,7 @@ export function selectEducationalProviders(
           turnaround:
             displayTurnaround(row.turnaround_days_text) ?? "Not stated",
           biomarkers: describeBiomarkers(row).count,
+          countLabel: row.count_label ?? null,
           biomarkerNames: catalogueMarkerNames(row.biomarkers_list),
           collection: routeSummary(row.collection_routes) ?? "Not stated",
           checkedAt: row.price_checked_at ?? row.updated_at,

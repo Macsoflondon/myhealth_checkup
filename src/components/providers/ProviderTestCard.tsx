@@ -15,6 +15,7 @@ export interface ProviderTestCardData {
   measurement_type?: string | null;
   who_should_test?: string | null;
   biomarker_count?: number | null;
+  count_label?: string | null;
   is_popular?: boolean | null;
   url?: string | null;
   /** provider_tests.url_verified: null = never checked, true = passed, false = last check failed. */
