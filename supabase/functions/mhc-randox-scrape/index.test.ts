@@ -490,20 +490,33 @@ Deno.test(
 );
 
 Deno.test(
-  "a stored was price is removed: Randox's product record holds one price",
+  "the was price is the one in Randox's product record, and only above the price",
   async () => {
     // 27 listed Randox tests held a was price equal to their price.
-    const rows = [
-      storedTest("home/iron", "Iron", {
-        price: 46,
-        original_price: 46,
-        was_price: 46,
-      }),
-    ];
-    const result = await run(rows, ["home/iron"], {
-      "home/iron": page("Iron"),
-    });
-    const row = result.row("home/iron");
-    assertEquals([row["original_price"], row["was_price"]], [null, null]);
+    const rows = ["absent", "zero", "equal", "below", "above"].map((id) =>
+      storedTest(`home/${id}`, id, { original_price: 46, was_price: 46 }),
+    );
+    const result = await run(
+      rows,
+      rows.map((row) => String(row["id"])),
+      {
+        "home/absent": page("absent"),
+        "home/zero": page("zero", { was_price: 0 }),
+        "home/equal": page("equal", { was_price: 46 }),
+        "home/below": page("below", { was_price: 40 }),
+        "home/above": page("above", { was_price: 59 }),
+      },
+    );
+    assertEquals(
+      rows.map((row: FakeRow) => [row["original_price"], row["was_price"]]),
+      [
+        [null, null],
+        [null, null],
+        [null, null],
+        [null, null],
+        [59, 59],
+      ],
+    );
+    assertEquals(result.log["status"], "success");
   },
 );

@@ -404,8 +404,7 @@ Deno.serve(
             handle: slugOf(url),
             url,
             price,
-            // The product record holds one price and no was price.
-            wasPrice: null,
+            wasPrice: product.wasPrice,
             inStock,
             routes: routesOf(url),
             fee: null,
@@ -502,8 +501,8 @@ Deno.serve(
         ...collectionColumns(routesOf(url)),
         // From the product's own record, never from a cross-sell on the page.
         gp_review_included: clinicianReview(description),
-        // The record holds no was price, so a stored one is from an older run.
-        ...wasPriceColumns(price, null),
+        // The record's own was price, or empty: never one from an older run.
+        ...wasPriceColumns(price, product.wasPrice),
       };
       if (isHomeKit(row.url) !== isHomeKit(url)) {
         // The test went from the clinic to a home kit, or back. A sample the

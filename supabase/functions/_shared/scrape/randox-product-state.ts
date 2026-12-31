@@ -54,6 +54,8 @@ export function parseRandoxOwnDescription(html: string): string | null {
 export interface RandoxProduct {
   name: string;
   price: number | null;
+  /** The record's own "was_price", or null: Randox writes 0 for none. */
+  wasPrice: number | null;
   /** False when Randox marks it out of stock, null when it does not say. */
   inStock: boolean | null;
 }
@@ -67,10 +69,12 @@ export function readRandoxProduct(html: string): RandoxProduct | null {
   const name = record?.["name"];
   if (!record || typeof name !== "string" || !name.trim()) return null;
   const price = Number(record["price"]);
+  const wasPrice = Number(record["was_price"]);
   const soldOut = record["out_of_stock"];
   return {
     name: decodeEntities(name).replace(/\s+/g, " ").trim(),
     price: Number.isFinite(price) && price > 0 ? price : null,
+    wasPrice: Number.isFinite(wasPrice) && wasPrice > 0 ? wasPrice : null,
     inStock: typeof soldOut === "boolean" ? !soldOut : null,
   };
 }
