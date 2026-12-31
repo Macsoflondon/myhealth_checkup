@@ -231,7 +231,7 @@ create function pg_temp.cleaned(p_log text, p_status text, p_error text default 
 select pg_temp.ran('apply-audit-retention-daily', '1 hour'), pg_temp.ran('cleanup-expired-recommendations-daily', '1 hour'), pg_temp.ran('ensure-yearly-partitions-monthly', '1 hour'),
   pg_temp.cleaned('apply-audit-retention', 'success'), pg_temp.cleaned('cleanup_expired_recommendations', 'error', 'boom'), pg_temp.cleaned('ensure_yearly_partitions', 'error', 'no partition');
 select public.system_health_check();
-select public.check_that((select string_agg(check_id || ' ' || status, ', ' order by check_id) from public.system_health_state where check_id ~ '^cron:(apply|cleanup-expired|ensure)')
+select public.check_that((select string_agg(check_id || ' ' || status, ', ' order by check_id collate "C") from public.system_health_state where check_id ~ '^cron:(apply|cleanup-expired|ensure)')
   = 'cron:apply-audit-retention-daily ok, cron:cleanup-expired-recommendations-daily down, cron:ensure-yearly-partitions-monthly down', 'each new job is judged by its own run, the monthly one too');
 update cron.job_run_details set start_time = start_time - interval '37 hours' where true;
 update public.system_health_state set last_run_at = last_run_at - interval '37 hours' where true;

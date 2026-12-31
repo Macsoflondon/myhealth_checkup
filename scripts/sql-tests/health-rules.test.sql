@@ -38,7 +38,7 @@ create function pg_temp.day() returns void language sql as $$ select public.time
 -- no plugin row, no blog post, no listed test and no recorded email.
 select public.check_that(pg_temp.tick() = 0, 'the first run of a healthy copy sends nothing');
 select public.check_that((select count(*) from public.system_health_state where status = 'down') = 0, 'and nothing is down');
-select public.check_that((select string_agg(check_id, ', ' order by check_id) from public.system_health_state
+select public.check_that((select string_agg(check_id, ', ' order by check_id collate "C") from public.system_health_state
   where check_id not like 'price\_sync:%') = 'accreditation_flags, alert_routing, catalogue_copy, catalogue_totals, complaints_unnotified, os_plugins_sync, price_sync_freeze',
   'a check without evidence stores no row');
 
@@ -270,7 +270,7 @@ select public.check_that(pg_temp.tick() = 1 and pg_temp.why('provider_blogs') = 
 insert into public.provider_blog_posts (provider_id, last_seen_at) values ('clinilabs', '2026-12-01');
 select public.check_that(pg_temp.tick() = 0 and pg_temp.why('provider_blogs') = 'Nothing new or old read from: clinilabs (last read 01/12/2026). The articles are listed, but none could be read: lola-health (never read).', 'both faults can stand side by side, each provider under one');
 delete from public.provider_blog_posts where provider_id = 'clinilabs';
-update public.provider_blog_posts set article_read_at = now() where ctid = (select min(ctid) from public.provider_blog_posts where provider_id = 'lola-health');
+update public.provider_blog_posts set article_read_at = now() where ctid = (select ctid from public.provider_blog_posts where provider_id = 'lola-health' order by ctid limit 1);
 select public.check_that(pg_temp.tick() = 1 and pg_temp.st('provider_blogs') = 'ok 0', 'one article read ends it');
 
 -- 13. Yearly partitions.

@@ -260,9 +260,10 @@ describe("the page behind each check", () => {
     .filter((file) => file.endsWith(".sql"))
     .sort()
     .map((file) => readFileSync(`${MIGRATIONS}/${file}`, "utf8"))
-    .findLast((sql) =>
+    .filter((sql) =>
       /create or replace function public\.system_health_check\(\)/i.test(sql),
-    )!;
+    )
+    .at(-1)!;
   // 'check_id', 'price_sync:' || ...   The probes name theirs in the list of
   // requests: 'site:' || u, 'page:' || u, 'sitemap', 'ai_engine'.
   const ids = [

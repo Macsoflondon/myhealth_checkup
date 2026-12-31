@@ -102,7 +102,7 @@ echo "ok: no scheduled job calls out after any migration from ${FEEDS} on"
 # missing column only when it runs. run-system-health.sh has stand-ins; this is the
 # whole schema. Twice: the second run reads back what the first one stored.
 sql -c "select public.system_health_check()" -c "select public.system_health_check()" >/dev/null
-[ "$(sql -c "select string_agg(check_id || ' ' || status, ', ' order by check_id) from public.system_health_state
+[ "$(sql -c "select string_agg(check_id || ' ' || status, ', ' order by check_id collate \"C\") from public.system_health_state
   where check_id in ('accreditation_flags', 'catalogue_totals', 'complaints_unnotified', 'email_sender', 'price_sync_freeze', 'sitemap', 'yearly_partitions')")" \
   = "accreditation_flags ok, catalogue_totals ok, complaints_unnotified ok, price_sync_freeze ok, yearly_partitions ok" ] \
   || { echo "FAIL: the health check on the full schema"; sql -c "select check_id, status, detail from public.system_health_state order by 1"; exit 1; }
