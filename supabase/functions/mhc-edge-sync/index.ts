@@ -80,6 +80,7 @@ const STORED_COLUMNS = [
   "turnaround_hours",
   "turnaround_unit",
   "turnaround_not_stated",
+  "gp_review_included",
 ].join(", ");
 
 const json = (body: unknown, status = 200) =>
@@ -287,6 +288,11 @@ Deno.serve(
             ? { biomarker_count: product.biomarkerCount }
             : {}),
           ...resultTimeColumns(product.resultTime),
+          // Written on every page that has the list, so a review it no longer
+          // names does not stay claimed.
+          ...(product.reviewed === undefined
+            ? {}
+            : { gp_review_included: product.reviewed }),
           // Collection, cost and accreditation fields are kept, not inferred.
           // The database rules own the category of a test we already hold.
           ...(match

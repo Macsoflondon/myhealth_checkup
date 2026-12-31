@@ -59,6 +59,31 @@ function edgeResultTime(html: string): string | null {
   return stated.find((time) => time.latest === latest)?.text ?? null;
 }
 
+/** "A review by a sports doctor", the whole entry of the list. */
+const REVIEW_ENTRY =
+  /^(?:a |free )?(?:review by (?:a|our) (?:[a-z-]+ ){0,2}doctor|(?:[a-z-]+ )?doctor['\u2019]?s? review)$/i;
+
+/**
+ * Whether the product's list of what is included names a review by a doctor:
+ * true, or null when the list leaves it out. Undefined when the page has no
+ * such list, which is the one that states the result time. The cards of other
+ * products and the FAQs say it too, and are not read.
+ */
+function edgeReview(html: string): true | null | undefined {
+  const from = html.search(/id=["']p-price-normal["']/i);
+  if (from < 0) return undefined;
+  for (const list of html
+    .slice(from)
+    .matchAll(/<ul\b[^>]*>([\s\S]*?)<\/ul>/gi)) {
+    const entries = [
+      ...(list[1] ?? "").matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/gi),
+    ].map((entry) => htmlToText(entry[1] ?? ""));
+    if (entries.some((entry) => RESULT_TIME.test(entry)))
+      return entries.some((entry) => REVIEW_ENTRY.test(entry)) || null;
+  }
+  return undefined;
+}
+
 export function parseEdgeProduct(html: string, url: string) {
   const name = htmlToText(
     html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1] ?? "",
@@ -96,6 +121,7 @@ export function parseEdgeProduct(html: string, url: string) {
     markers,
     biomarkerCount: advertised ? Number(advertised) : null,
     resultTime: edgeResultTime(html),
+    reviewed: edgeReview(html),
   };
 }
 
