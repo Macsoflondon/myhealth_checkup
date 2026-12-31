@@ -37,8 +37,8 @@ Deno.test(
         "Free delivery",
       ],
       ["Bespoke doctor’s report", "Free delivery"],
-      ["✓ Bespoke doctor’s report"],
-      ["• Doctor's report"],
+      ["✓ Bespoke doctor’s report", "✓ Free delivery"],
+      ["• Doctor's report", "• Free delivery"],
     ])
       assertEquals(
         medichecksPageReview(medichecksShell(summary(...bullets))),
@@ -94,6 +94,92 @@ Deno.test(
     );
   },
 );
+
+Deno.test("a list that is not broken into lines is read the same", () => {
+  const joined = (...bullets: string[]) =>
+    medichecksShell(
+      `<h1>Advanced Vitamins Blood Test</h1><div>${bullets
+        .map((bullet) => `<span>${bullet}</span>`)
+        .join("")}</div><p>How do you want to take your sample?</p>`,
+    );
+  const beside = ["Results estimated in 8 working days", "Free delivery"];
+  assertEquals(
+    medichecksPageReview(
+      joined(beside[0]!, "Bespoke doctor’s report", beside[1]!),
+    ),
+    true,
+  );
+  assertEquals(medichecksPageReview(joined(...beside)), null);
+  assertEquals(
+    medichecksPageReview(joined(...beside, "Bespoke doctor’s report", "£10")),
+    null,
+  );
+});
+
+Deno.test("the bullet of another product, or of an extra, says nothing", () => {
+  const own = summary(
+    "Results estimated in 2 working days",
+    "Convenient testing options",
+    "Free delivery",
+  );
+  const card =
+    "<div><h3>Advanced Vitamins</h3><p>£79</p><ul><li>Results estimated in 8 working days</li><li>Bespoke doctor’s report</li><li>Free delivery</li></ul></div>";
+  for (const [what, main] of [
+    [
+      "a card under a heading we do not know",
+      `${own}<h2>Go further</h2>${card}`,
+    ],
+    ["a card with no heading", own + card],
+    [
+      "an extra with its price",
+      `${own}<ul><li>Bespoke doctor’s report</li><li>£10</li></ul>`,
+    ],
+    [
+      "an extra, its price first",
+      `${own}<p>£10</p><p>Bespoke doctor’s report</p>`,
+    ],
+    [
+      "the bullet with nothing beside it",
+      "<h1>Iron</h1><p>Bespoke doctor’s report</p>",
+    ],
+    [
+      "an extra at the end of the list",
+      summary("Free delivery", "Bespoke doctor’s report").replace(
+        "</ul>",
+        "<li>Add for £10</li></ul>",
+      ),
+    ],
+    ["a cross", summary("✗ Bespoke doctor’s report", "✓ Free delivery")],
+    ["struck out", summary("<s>Bespoke doctor’s report</s>", "Free delivery")],
+  ] as const)
+    assertEquals(medichecksPageReview(medichecksShell(main)), null, what);
+  // An announcement above the list is not the list.
+  assertEquals(
+    medichecksPageReview(
+      medichecksShell(
+        `<p>Free delivery on orders over £50</p><a>Reviews</a>${summary("Bespoke doctor’s report", "Free delivery")}`,
+      ),
+    ),
+    true,
+  );
+});
+
+Deno.test("advice and paid reviews are no statement", () => {
+  for (const words of [
+    "Have your results reviewed by a doctor for £29.",
+    "Upgrade to have your results reviewed by a doctor.",
+    "You can have your results reviewed by one of our doctors.",
+    "We recommend that abnormal results are reviewed by your GP.",
+    "Results outside the range must be reviewed by your own doctor.",
+    "Your doctor will review your results at your next appointment.",
+    "Doctor's report included from £20.",
+  ])
+    assertEquals(
+      medichecksPageReview(medichecksShell(`<p>${words}</p>`)),
+      null,
+      words,
+    );
+});
 
 Deno.test("a review counts only where the page says it plainly", () => {
   for (const words of [
