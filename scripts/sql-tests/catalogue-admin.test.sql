@@ -98,8 +98,14 @@ select pg_temp.check(public.admin_test_mapper_counts() = '{"listed": 7, "alone":
 select pg_temp.sign_in(901, 'aal2');
 select pg_temp.check(pg_temp.move(11, 101, 102) like '42501%' and pg_temp.refusal('select public.admin_test_mapper_counts()') like '42501%', 'a member can neither move a test nor read the counts');
 select pg_temp.sign_in(900, 'aal1');
-select pg_temp.check(pg_temp.move(11, 101, 102) like '42501%', 'an admin without two-step sign-in cannot move a test');
+select pg_temp.check(pg_temp.move(11, 101, 102) like '42501%' and pg_temp.refusal('select public.admin_test_mapper_counts()') like '42501%', 'an admin without two-step sign-in can neither move a test nor read the counts');
 select pg_temp.sign_in(900, 'aal2');
+insert into public.provider_tests (id, provider_id, test_name, is_active) values (pg_temp.u(17), 'randox', 'Ended', true);
+insert into public.provider_test_mapping (test_master_id, provider_id, provider_test_id, provider_test_name, provider_test_uuid, current_price, availability_status) values
+  (pg_temp.u(103), 'randox', 'en', 'Ended', pg_temp.u(17), 5, 'discontinued');
+select pg_temp.check(public.admin_test_mapper_counts() = '{"listed": 8, "alone": 3, "grouped": 2, "unlinked": 3}', 'a test whose only link has ended has no master test');
+delete from public.provider_test_mapping where provider_test_uuid = pg_temp.u(17);
+delete from public.provider_tests where id = pg_temp.u(17);
 select public.begin_promotion_run() as run2 \gset
 select pg_temp.check(pg_temp.move(11, 101, 102) like '22023 The promotion job%', 'nothing moves while the promotion job works');
 update public.scrape_run_log set status = 'completed' where id = :'run2';
