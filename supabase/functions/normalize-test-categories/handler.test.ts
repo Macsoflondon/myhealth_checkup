@@ -162,3 +162,19 @@ Deno.test("a test with no page yet can be confirmed", () => {
     { ...change, from: null },
   ]);
 });
+
+Deno.test(
+  "the database's own refusal never names a table or function",
+  async () => {
+    const { handler } = setUp({
+      data: null,
+      error: {
+        code: "42501",
+        message: "permission denied for function secret_function",
+      },
+    });
+    const res = await handler(post({}));
+    assertEquals(res.status, 500);
+    assertEquals((await res.text()).includes("secret_function"), false);
+  },
+);

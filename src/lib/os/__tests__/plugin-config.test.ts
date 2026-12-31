@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   checkSecretValue,
   configToForm,
-  errorText,
   formatList,
   formatMap,
   formToConfig,
@@ -322,16 +321,6 @@ describe("summariseSync", () => {
     ).toBe("3 synced, 2 skipped, 1 failed");
     expect(summariseSync([{ status: "skipped" }])).toBe("1 skipped");
     expect(summariseSync([])).toBe("No plugins to sync.");
-  });
-});
-
-describe("errorText", () => {
-  it("uses the error message, with a fallback for anything else", () => {
-    expect(errorText(new Error("os-plugins [502]: Vault read failed"))).toBe(
-      "os-plugins [502]: Vault read failed",
-    );
-    expect(errorText("nope")).toBe("Something went wrong.");
-    expect(errorText(new Error(""))).toBe("Something went wrong.");
   });
 });
 

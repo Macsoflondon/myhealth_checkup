@@ -9,15 +9,16 @@
 //
 // Pure: no Deno or network APIs.
 
-const CLINICIAN = String.raw`(?:doctor|GP|clinician)`;
+const CLINICIAN = String.raw`(?:doctor|GP|clinician|oncologist)`;
 /** "GP report", "doctor's review", "doctors analysis". */
 const REVIEW_NOUN = String.raw`(?:GP|doctor['’]?s?|clinician['’]?s?)\s+(?:report|review|analysis)`;
 
 const STATED: readonly RegExp[] = [
   new RegExp(String.raw`\b${REVIEW_NOUN}\b`, "i"),
-  // "reviewed by a doctor", "reviewed by a UK-registered doctor".
+  // "reviewed by a doctor", "reviewed by a UK-registered doctor", "reviewed
+  // with you by our consultant oncologist".
   new RegExp(
-    String.raw`\breviewed by (?:a|an|our|your)\s+(?:[\w-]+\s+){0,2}${CLINICIAN}s?\b`,
+    String.raw`\breviewed (?:with you )?by (?:a|an|our|your|the)\s+(?:[\w-]+\s+){0,2}${CLINICIAN}s?\b`,
     "i",
   ),
   new RegExp(String.raw`\b${CLINICIAN}-reviewed\b`, "i"),
@@ -40,7 +41,7 @@ const DENIED: readonly RegExp[] = [
     "i",
   ),
   new RegExp(
-    String.raw`\bnot\s+reviewed by (?:a|an|our|your)\s+(?:[\w-]+\s+){0,2}${CLINICIAN}s?\b`,
+    String.raw`\bnot\s+reviewed (?:with you )?by (?:a|an|our|your|the)\s+(?:[\w-]+\s+){0,2}${CLINICIAN}s?\b`,
     "i",
   ),
 ];

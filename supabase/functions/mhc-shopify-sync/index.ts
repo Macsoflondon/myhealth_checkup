@@ -122,6 +122,12 @@ async function lolaPageSync(
   };
   let report: LolaPageSyncReport | null = null;
   let alertsClosed = 0;
+  /** Why the run stopped, in our own words. The detail goes to the log. */
+  let stopped: string | null = null;
+  const stop: (sentence: string) => never = (sentence) => {
+    stopped = sentence;
+    throw new Error(sentence);
+  };
   try {
     const { data, error } = await supabase
       .from("provider_tests")
@@ -142,7 +148,7 @@ async function lolaPageSync(
       .eq("provider_id", LOLA)
       .order("last_validated_at", { ascending: true, nullsFirst: true })
       .limit(CATALOGUE_LIMIT);
-    if (error) throw new Error("the stored catalogue could not be read");
+    if (error) stop("the stored catalogue could not be read");
     type Stored = LolaStoredRow & Record<string, unknown>;
     const stored = (data ?? []) as unknown as Stored[];
     const active = stored.filter((row) => row["is_active"] !== false);
@@ -176,7 +182,7 @@ async function lolaPageSync(
       .select("source_section, canonical_category, needs_review")
       .eq("provider_id", LOLA)
       .limit(500);
-    if (sectionError) throw new Error("the category rules could not be read");
+    if (sectionError) stop("the category rules could not be read");
     for (const section of (sections ?? []) as Array<{
       source_section: string;
       canonical_category: string;
@@ -325,7 +331,8 @@ async function lolaPageSync(
       if (!compared.has(row.id))
         check.notCompared(asCompared(row), "its page was not read in this run");
   } catch (e) {
-    outcome.noSource(getErrorMessage(e));
+    console.error(`[${FUNCTION_NAME}] Lola run stopped:`, getErrorMessage(e));
+    outcome.noSource(stopped ?? "the run stopped because of an error");
   }
   if (report) {
     if (report.error) outcome.noSource(report.error);
@@ -346,6 +353,7 @@ async function lolaPageSync(
     // The report names at most 50 pages. The count beside them is exact.
     for (const page of report.failed_pages)
       outcome.unread({ test: page.handle, message: page.reason });
+    for (const message of report.doubts) outcome.problem({ message });
     if (report.not_reached > 0)
       outcome.unread({
         message: `${report.not_reached} pages were not read in time. The next run starts with them.`,

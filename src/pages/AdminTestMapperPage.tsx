@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, ExternalLink, Loader2, Sparkles } from "lucide-react";
+import { Download, ExternalLink, Sparkles } from "lucide-react";
 import {
   fetchMapperCounts,
   moveTest,
@@ -32,6 +32,8 @@ import { formatGbp, formatInt } from "@/lib/os/format";
 
 const COUNTS_KEY = ["control", "test-mapper-counts"];
 const STEPS = [5, 10, 20];
+const ASKING =
+  "This makes one request to Claude with the names and biomarkers of the tests. It can take a minute and uses Lovable AI credits. It changes nothing.";
 
 function downloadCsv(suggestions: readonly MatchSuggestion[]) {
   const csv = [
@@ -321,18 +323,27 @@ export default function AdminTestMapperPage() {
               ))}
             </select>
           </div>
-          <Button disabled={busy} onClick={() => run(null)}>
-            {busy ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            ) : (
-              <Sparkles className="mr-2 h-4 w-4" />
-            )}
+          <ConfirmButton
+            pending={busy}
+            icon={<Sparkles aria-hidden />}
+            title={`Compare the first ${step} tests?`}
+            description={ASKING}
+            confirmLabel="Compare them"
+            onConfirm={() => run(null)}
+          >
             {busy ? "Comparing tests" : "Suggest matches"}
-          </Button>
+          </ConfirmButton>
           {next && (
-            <Button variant="outline" disabled={busy} onClick={() => run(next)}>
+            <ConfirmButton
+              variant="outline"
+              disabled={busy}
+              title={`Compare the next ${step} tests?`}
+              description={ASKING}
+              confirmLabel="Compare them"
+              onConfirm={() => run(next)}
+            >
               Next {step} tests
-            </Button>
+            </ConfirmButton>
           )}
           {rows.length > 0 && (
             <Button
@@ -345,10 +356,6 @@ export default function AdminTestMapperPage() {
             </Button>
           )}
         </div>
-        <p className="text-xs text-muted-foreground">
-          Each press makes one request to Claude, which can take a minute and
-          uses Lovable AI credits. It changes nothing.
-        </p>
 
         {suggest.error && (
           <Alert variant="destructive">

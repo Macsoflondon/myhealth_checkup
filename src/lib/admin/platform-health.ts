@@ -29,6 +29,8 @@ export interface PlatformHealth {
   watching: HealthCheck[];
   checksRun: number;
   lastCheckedAt: string | null;
+  /** The checks have stopped, so every stored "ok" is only the last one known. */
+  silent: boolean;
 }
 
 type Group = "site" | "page" | "provider" | "job" | "ai" | "other";
@@ -41,6 +43,25 @@ const COST: Record<Group, { each: number; most: number; to: string }> = {
   job: { each: 8, most: 40, to: "/control/automations" },
   ai: { each: 10, most: 20, to: "/control/clinical-safety" },
   other: { each: 8, most: 24, to: "/control/plugins" },
+};
+
+/**
+ * Checks whose page is not their group's. platform-health.test.ts fails for a
+ * new check that would send an admin to Plugins without being about a plugin.
+ */
+const PAGE: Readonly<Record<string, string>> = {
+  accreditation_flags: "/control/accreditation-record",
+  alert_delivery: "/control/alert-routing",
+  alert_routing: "/control/alert-routing",
+  catalogue_copy: "/control/automations",
+  catalogue_totals: "/control/test-dashboard",
+  complaints_unnotified: "/control/complaints",
+  email_sender: "/control/alert-routing",
+  price_sync_freeze: "/control/clinical-safety",
+  provider_blogs: "/control/automations",
+  result_times: "/control/scrapers",
+  sitemap: "/control/seo-status",
+  yearly_partitions: "/control/automations",
 };
 
 const INCIDENT_COST = {
@@ -72,7 +93,7 @@ const SILENT_CHECKS_COST = 30;
 function groupOf(checkId: string): Group {
   if (checkId.startsWith("site:")) return "site";
   if (checkId.startsWith("page:")) return "page";
-  if (checkId.startsWith("price_sync:")) return "provider";
+  if (/^(price_sync|listing_age):/.test(checkId)) return "provider";
   if (checkId.startsWith("cron:")) return "job";
   if (checkId.startsWith("ai")) return "ai";
   return "other";
@@ -80,9 +101,7 @@ function groupOf(checkId: string): Group {
 
 /** The page that shows more about one check. */
 function pageFor(checkId: string, group: Group): string {
-  if (checkId.startsWith("alert_")) return "/control/alert-routing";
-  if (checkId === "catalogue_copy") return "/control/automations";
-  return COST[group].to;
+  return PAGE[checkId.split(":")[0]!] ?? COST[group].to;
 }
 
 export interface SyncState {
@@ -198,7 +217,10 @@ export function platformHealth(
         : latest,
     null,
   );
-  if (lastCheckedAt && now - Date.parse(lastCheckedAt) > SILENT_CHECKS_MS)
+  const silent =
+    lastCheckedAt !== null &&
+    now - Date.parse(lastCheckedAt) > SILENT_CHECKS_MS;
+  if (silent)
     reasons.push({
       id: "checks-silent",
       label: "The health checks have stopped",
@@ -226,5 +248,6 @@ export function platformHealth(
     ),
     checksRun: figures.checks.length,
     lastCheckedAt,
+    silent,
   };
 }

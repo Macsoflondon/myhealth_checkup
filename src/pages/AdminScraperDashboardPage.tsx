@@ -8,11 +8,13 @@ import {
 } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Clock, Sparkles } from "lucide-react";
+import { recorded } from "@/api/supabase/auditTrail.api";
 import { edgeInvoke } from "@/lib/edgeInvoke";
 import {
   describePopularRefresh,
   type PopularRefreshResponse,
 } from "@/lib/admin/popular-refresh";
+import { errorText } from "@/lib/admin/read-error";
 import { useToast } from "@/hooks/use-toast";
 import { LeakedPasswordProtectionStatus } from "@/components/admin/LeakedPasswordProtectionStatus";
 import { ScraperAlertsPanel } from "@/components/admin/ScraperAlertsPanel";
@@ -33,15 +35,16 @@ const AdminScraperDashboardPage: React.FC = () => {
     setIsRefreshingPopular(true);
     setPopularResult(null);
     try {
-      const data = await edgeInvoke<PopularRefreshResponse>(
-        "scrape-popular-tests",
-        {},
+      const data = await recorded(
+        "popular_tests_refreshed",
+        "Medichecks, Goodbody Clinic and Lola Health",
+        () => edgeInvoke<PopularRefreshResponse>("scrape-popular-tests", {}),
       );
       const summary = describePopularRefresh(data);
       setPopularResult(summary);
       toast({ title: "Popular tests refreshed", description: summary });
     } catch (error) {
-      const msg = error instanceof Error ? error.message : "Unknown error";
+      const msg = errorText(error);
       setPopularResult(`Failed: ${msg}`);
       toast({
         title: "Refresh failed",

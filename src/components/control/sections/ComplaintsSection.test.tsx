@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { toReadError } from "@/lib/admin/read-error";
 import { renderControl } from "@/test/render-control";
@@ -7,6 +7,9 @@ const api = vi.hoisted(() => ({ rpc: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: { rpc: api.rpc },
 }));
+
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+vi.mock("sonner", () => ({ toast }));
 
 import ComplaintsSection from "./ComplaintsSection";
 
@@ -199,7 +202,13 @@ describe("Complaints section", () => {
         name: "Erase",
       }),
     );
-    // Gone from the list once the database has it.
+    // Said, and gone from the list, once the database has it.
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        "Complaint erased",
+        expect.anything(),
+      ),
+    );
     expect(await screen.findByText(/Nothing has come through/)).toBeTruthy();
     expect(api.rpc).toHaveBeenCalledWith("admin_erase_complaint", {
       p_id: "c1",

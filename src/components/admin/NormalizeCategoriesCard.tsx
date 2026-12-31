@@ -36,6 +36,7 @@ import {
   describeReview,
   testCount,
 } from "@/lib/admin/category-review";
+import { errorText } from "@/lib/admin/read-error";
 import { CategorySelect } from "./CategorySelect";
 
 /**
@@ -139,13 +140,14 @@ export function NormalizeCategoriesCard() {
 
         {review.error && (
           <Alert variant="destructive">
-            <AlertDescription>{review.error.message}</AlertDescription>
+            <AlertDescription>{errorText(review.error)}</AlertDescription>
           </Alert>
         )}
         {confirm.error && (
           <Alert variant="destructive">
             <AlertDescription>
-              {confirm.error.message} Check the list again to see what changed.
+              {errorText(confirm.error)} Check the list again to see what
+              changed.
             </AlertDescription>
           </Alert>
         )}

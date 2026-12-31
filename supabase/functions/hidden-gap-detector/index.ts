@@ -132,7 +132,7 @@ Deno.serve(
             // As in the test finder: a short choice the code checks, inside 8 s.
             thinking: "off",
             maxTokens: 2_000,
-            parse: readGapAnswer(areas),
+            parse: readGapAnswer(areas, tests),
           },
           describe: ({ choices, dropped, replaced }) => ({
             areas_chosen: choices.length,

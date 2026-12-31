@@ -189,9 +189,19 @@ function Health({
           label="Health checks"
           value={`${figures.checks.length - down} of ${figures.checks.length}`}
           tone={
-            down > 0 ? "bad" : figures.checks.length > 0 ? "good" : "default"
+            down > 0
+              ? "bad"
+              : health.silent
+                ? "warn"
+                : figures.checks.length > 0
+                  ? "good"
+                  : "default"
           }
-          hint="Pass now"
+          hint={
+            health.silent
+              ? `Passed as of ${formatDateTime(health.lastCheckedAt)}`
+              : "Pass now"
+          }
         />
         <StatCard
           label="Open incidents"

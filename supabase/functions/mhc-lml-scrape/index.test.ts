@@ -607,3 +607,63 @@ Deno.test(
     assertEquals(second.log["tests_updated"], 0);
   },
 );
+
+Deno.test(
+  "pages without their badge and text empty no stored fact, and the run says so",
+  async () => {
+    const slugs = ["a", "b", "c", "d", "e"];
+    const pages = (change: (html: string) => string) =>
+      Object.fromEntries(
+        slugs.map((slug) => [
+          `/product/${slug}`,
+          change(productPage(slug, "39.00")),
+        ]),
+      );
+    const rows = () => slugs.map((slug) => storedTest(slug, slug, slug));
+    const first = await run(
+      rows(),
+      pages((html) => html),
+    );
+    const held = slugs.map((slug) => ({ ...first.row(slug) }));
+    assertEquals(held[0]?.["turnaround_days_text"], "Next day results");
+    const second = await run(
+      held.map((row) => ({ ...row })),
+      pages((html) =>
+        html
+          .replace("Next Day Results", "Fast")
+          .replace('"description"', '"summary"'),
+      ),
+    );
+    for (const [index, slug] of slugs.entries())
+      assertEquals(
+        [
+          second.row(slug)["turnaround_days_text"],
+          second.row(slug)["description"],
+        ],
+        [held[index]?.["turnaround_days_text"], held[index]?.["description"]],
+      );
+    assertEquals(second.log["status"], "partial");
+    // One page that says less than before has changed, and is counted once.
+    const third = await run(
+      held.map((row) => ({ ...row })),
+      {
+        "/product-category/all": listing(...slugs),
+        ...pages((html) => html),
+        "/product/b": productPage("b", "39.00").replace(
+          "Next Day Results",
+          "Fast",
+        ),
+      },
+    );
+    assertEquals(third.row("b")["turnaround_days_text"], null);
+    assertEquals("last_validated_at" in third.row("b"), true);
+    assertEquals(
+      [
+        third.log["status"],
+        third.log["tests_updated"],
+        third.log["tests_unchanged"],
+      ],
+      ["success", 1, 4],
+    );
+  },
+);

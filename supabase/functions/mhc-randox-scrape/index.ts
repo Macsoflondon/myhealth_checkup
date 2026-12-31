@@ -23,10 +23,7 @@ import {
   collectionMethod,
   type CollectionRoutes,
 } from "../_shared/scrape/collection-routes.ts";
-import {
-  DESCRIPTION_REMOVED,
-  descriptionColumns,
-} from "../_shared/scrape/description.ts";
+import { descriptionColumns } from "../_shared/scrape/description.ts";
 import { htmlToText } from "../_shared/scrape/html.ts";
 import {
   type ListingFacts,
@@ -54,8 +51,10 @@ import {
 import { resultTimeColumns } from "../_shared/scrape/parseTurnaround.ts";
 import {
   parseRandoxOwnDescription,
+  randoxRemoved,
   readRandoxProduct,
 } from "../_shared/scrape/randox-product-state.ts";
+import { Removals } from "../_shared/scrape/removals.ts";
 import { deriveRandoxSample } from "../_shared/scrape/randoxSample.ts";
 import {
   BiomarkerComparison,
@@ -71,7 +70,9 @@ import {
 } from "../_shared/scrape/run-outcome.ts";
 import {
   changedColumns,
+  refusedWrite,
   stampChecked,
+  writeRemovals,
 } from "../_shared/scrape/stored-changes.ts";
 import { SYNC_USER_AGENT } from "../_shared/scrape/user-agent.ts";
 
@@ -257,6 +258,7 @@ Deno.serve(
     let written = 0;
     /** Read, and found exactly as stored. */
     const unchanged: string[] = [];
+    const removals = new Removals<StoredTest>();
     let filled = 0;
     const renamed: Rename[] = [];
     /** Listed tests whose page gives no description. */
@@ -282,7 +284,10 @@ Deno.serve(
         notAdded.push({ url, title, reason });
       const answeredElsewhere =
         page.status === 200 && slugOf(page.finalUrl) !== slugOf(url);
-      if (isGone(page.status) || answeredElsewhere) {
+      // Only a listed test that is withdrawn counts as gone: the sitemap keeps
+      // products Randox withdrew long ago, and they say nothing new.
+      const withdrawn = Boolean(row) && randoxRemoved(page.text);
+      if (isGone(page.status) || answeredElsewhere || withdrawn) {
         outcome.gone();
         const reason = answeredElsewhere
           ? "the address now opens another page"
@@ -496,15 +501,7 @@ Deno.serve(
       if (sample) columns["sample_type"] = sample;
       // The product record's own words, or empty.
       Object.assign(columns, descriptionColumns(description, stamp));
-      if (!description) {
-        undescribed++;
-        if (row["description"])
-          review.add({
-            kind: "listing",
-            message: DESCRIPTION_REMOVED,
-            ...about,
-          });
-      }
+      if (!description) undescribed++;
       const compared = check.compare(
         {
           id: row.id,
@@ -521,7 +518,8 @@ Deno.serve(
       Object.assign(columns, compared.columns);
       if (compared.outcome === "fill") filled++;
       seen.push({ test_name: row.test_name, url, price, in_stock: inStock });
-      const changes = changedColumns(row, columns);
+      // What the page no longer states is removed once the window is read.
+      const changes = removals.take(row, changedColumns(row, columns));
       if (!dry && changes) {
         const { error } = await supabase
           .from("provider_tests")
@@ -531,7 +529,7 @@ Deno.serve(
           outcome.problem({
             test: row.test_name,
             url,
-            message: `not written: ${error.message}`,
+            message: refusedWrite(row.test_name, error),
           });
           continue;
         }
@@ -549,6 +547,15 @@ Deno.serve(
       if (rename) written++;
       else unchanged.push(row.id);
     }
+    const removed = await writeRemovals(removals, {
+      db: supabase,
+      outcome,
+      review,
+      dry,
+    });
+    /** Tests where a removal was the only change: written, and still stamped. */
+    const onlyRemoved = removed.filter((id) => unchanged.includes(id)).length;
+    written += onlyRemoved;
     const unmarked = await stampChecked(supabase, PROVIDER, unchanged, {
       last_validated_at: stamp,
     });
@@ -590,7 +597,7 @@ Deno.serve(
         tests_new: added.length,
         tests_updated: written,
         tests_deactivated: 0,
-        tests_unchanged: unchanged.length,
+        tests_unchanged: unchanged.length - onlyRemoved,
         errors: outcome.errors,
         metadata,
       });

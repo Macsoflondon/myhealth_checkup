@@ -12,6 +12,8 @@ const handler = await captureHandler(() => import("./index.ts"));
 const KEY = "test-only-key"; // set by withFakeNetwork
 const LOLA = "https://lolahealth.com";
 const LONDON = "https://londonhealthcompany.co.uk";
+const sameHost = (a: string, b: string): boolean =>
+  new URL(a).hostname === new URL(b).hostname;
 
 const feed = (...entries: string[]) =>
   `<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><title>Blog</title>${entries.join("")}</feed>`;
@@ -69,7 +71,7 @@ async function run(
       asked.push({ url: request.url, at: Date.now() });
       const page = pages[request.url];
       if (page !== undefined) return new Response(page);
-      if (request.url.endsWith("/biomarkers/"))
+      if (new URL(request.url).pathname.endsWith("/biomarkers/"))
         return new Response("<p>No articles</p>");
       if (/\.atom$|\/feed$|sitemap(?:_index)?\.xml$/.test(request.url))
         return new Response(feed());
@@ -167,9 +169,14 @@ Deno.test("reads Lola Health's articles from its sitemap", async () => {
     ["Held", "https://cdn.shopify.com/s/held.jpg"],
   );
   assertEquals(String(kept?.["last_seen_at"]) > "2026-12-07T04:00:00Z", true);
+  // Each of the three was read, so each says when.
+  assertEquals(
+    posts.map((post) => post["article_read_at"] === post["last_seen_at"]),
+    [true, true, true],
+  );
 
   // Each page asked for once, one at a time, 1.5 seconds apart.
-  const lola = asked.filter(({ url }) => url.startsWith(LOLA));
+  const lola = asked.filter(({ url }) => sameHost(url, LOLA));
   assertEquals(lola.length, 5);
   lola.slice(1).forEach(({ at: when }, i) => {
     assertEquals(when - (lola[i]?.at ?? 0) >= 1450, true);
@@ -267,7 +274,9 @@ Deno.test(
       );
       assertEquals(status, 200);
       const read = new Set(
-        asked.map(({ url }) => url).filter((url) => url.includes("/listed-")),
+        asked
+          .map(({ url }) => url)
+          .filter((url) => new URL(url).pathname.includes("/listed-")),
       );
       assertEquals(read.size, 30);
       const stale = posts.filter((post) => post["last_seen_at"] === old);
@@ -281,6 +290,11 @@ Deno.test(
       );
       // Nothing is deleted.
       assertEquals(posts.length, 44);
+      // Listed is not read: no page answered, and the health check says so.
+      assertEquals(
+        posts.filter((post) => post["article_read_at"]),
+        [],
+      );
     } finally {
       globalThis.setTimeout = originalTimeout;
     }
@@ -333,9 +347,7 @@ Deno.test(
       // All 60 are listed. The one in neither list ages, and is not deleted.
       assertEquals(stale(posts), ["taken-down"]);
       assertEquals(posts.length, 61);
-      const shop = asked
-        .map(({ url }) => url)
-        .filter((u) => u.startsWith(SHOP));
+      const shop = asked.map(({ url }) => url).filter((u) => sameHost(u, SHOP));
       assertEquals(shop.sort(), Object.keys(pages).sort());
       assertEquals(
         body.providers.find(

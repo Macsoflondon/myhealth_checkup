@@ -55,6 +55,7 @@ import { ScraperAlertsPanel } from "@/components/admin/ScraperAlertsPanel";
 import LogsSection from "@/components/control/sections/LogsSection";
 import NotificationsSection from "@/components/control/sections/NotificationsSection";
 import { CategoryVerificationPanel } from "@/components/admin/CategoryVerificationPanel";
+import { actionPattern } from "@/lib/admin/change-log-labels";
 import AdminAffiliatePage from "../AdminAffiliatePage";
 import AdminAuditConsolePage from "../AdminAuditConsolePage";
 import AdminChangeLogPage from "../AdminChangeLogPage";
@@ -230,6 +231,41 @@ describe("Test catalogue table", () => {
     expect(screen.queryByText("Zinc")).toBeNull();
     expect(screen.getByText("Iron")).toBeInTheDocument();
   });
+
+  it("names its search and its two filters", async () => {
+    await show();
+    expect(
+      screen.getByLabelText("Search tests, categories and providers"),
+    ).toBeInTheDocument();
+    for (const name of ["Category", "Provider"])
+      expect(screen.getByRole("combobox", { name })).toBeInTheDocument();
+  });
+});
+
+describe("Cards on category pages", () => {
+  it("names providers, pages and gaps in words", async () => {
+    stub(() => ({
+      data: [
+        {
+          id: "t1",
+          provider_id: "lola-health",
+          test_name: "Iron",
+          canonical_category: null,
+          source_section: "wellness",
+          category: "Iron",
+          url: "https://lolahealth.com/iron",
+          image_url: null,
+        },
+      ],
+      error: null,
+    }));
+    const { container } = renderControl(<CategoryVerificationPanel />);
+    expect(await screen.findByText("With a link: 1")).toBeInTheDocument();
+    expect(screen.getAllByText(/Lola Health: Iron/)).toHaveLength(2);
+    expect(container.textContent).not.toMatch(
+      /UNMAPPED|lola-health|Renderable|section=|category=/,
+    );
+  });
 });
 
 describe("Audit console", () => {
@@ -258,6 +294,13 @@ describe("Audit console", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(/newest 500 rows are read for protected calls/),
+    ).toBeInTheDocument();
+    // Not found among the rows read is not the same as not there.
+    fireEvent.change(screen.getByLabelText(/Search action/), {
+      target: { value: "not in any row" },
+    });
+    expect(
+      screen.getByText(/Older rows of this period were not searched/),
     ).toBeInTheDocument();
   });
 
@@ -357,6 +400,31 @@ describe("System logs", () => {
   });
 });
 
+describe("System logs search", () => {
+  it("finds an action by the words on screen, and a job by its name", async () => {
+    const q = stub(() => none);
+    renderControl(<LogsSection />);
+    fireEvent.change(await screen.findByLabelText("Search"), {
+      target: { value: "Alert acknowledged" },
+    });
+    await waitFor(() =>
+      expect(q.callsOn("unified_audit_log")).toContainEqual([
+        "filter",
+        ["action", "imatch", actionPattern("Alert acknowledged")],
+      ]),
+    );
+    fireEvent.change(screen.getByLabelText("Search in"), {
+      target: { value: "target_id" },
+    });
+    await waitFor(() =>
+      expect(q.callsOn("unified_audit_log")).toContainEqual([
+        "ilike",
+        ["target_id", "%Alert acknowledged%"],
+      ]),
+    );
+  });
+});
+
 describe("Change log", () => {
   const change = (over: object) => ({
     id: "c1",
@@ -399,15 +467,15 @@ describe("Change log", () => {
     fireEvent.change(search, { target: { value: "turned off" } });
     await waitFor(() =>
       expect(q.callsOn("admin_activity_log")).toContainEqual([
-        "in",
-        ["action", ["os_plugin_turned_off"]],
+        "filter",
+        ["action", "imatch", actionPattern("turned off")],
       ]),
     );
     fireEvent.change(search, { target: { value: "not_known_here" } });
     await waitFor(() =>
       expect(q.callsOn("admin_activity_log")).toContainEqual([
-        "ilike",
-        ["action", "%not\\_known\\_here%"],
+        "filter",
+        ["action", "imatch", actionPattern("not_known_here")],
       ]),
     );
     expect(
@@ -478,6 +546,16 @@ describe("Security diff", () => {
     ).toBeInTheDocument();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Mark as reviewed" }));
+    });
+    const updates = () =>
+      q
+        .callsOn("security_scan_snapshots")
+        .filter(([method]) => method === "update");
+    expect(updates()).toEqual([]);
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole("button", { name: "I have reviewed it" }),
+      );
     });
     expect(q.callsOn("security_scan_snapshots")).toContainEqual([
       "update",
@@ -610,6 +688,6 @@ describe("Affiliate imports", () => {
         name: "Import rows",
       }),
     );
-    expect(await screen.findByText(/Imported 1 rows/)).toBeInTheDocument();
+    expect(await screen.findByText(/Imported 1 row:/)).toBeInTheDocument();
   });
 });

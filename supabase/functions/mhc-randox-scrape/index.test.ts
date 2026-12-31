@@ -68,7 +68,7 @@ async function run(
   const response = await withFakeNetwork(
     database,
     (request) => {
-      if (request.url.endsWith("/sitemap.xml"))
+      if (new URL(request.url).pathname === "/sitemap.xml")
         return options.sitemap
           ? new Response("", { status: options.sitemap })
           : new Response(
@@ -752,5 +752,91 @@ Deno.test(
       pages,
     );
     assertEquals(second.log["tests_updated"], 0);
+  },
+);
+
+// The page Randox answers, with status 200, for a product it has withdrawn
+// (home/food-sensitivity-test, saved on 29/12/2026).
+const WITHDRAWN = `<html><head><title>Randox Health</title></head><body><app-product-page><div class="grid"><h1 _ngcontent-ng-c2603351088>Product Not Found</h1><p _ngcontent-ng-c2603351088>This product has been removed and no longer exists.</p></div></app-product-page><script id="ng-state" type="application/json">{"1":{"b":[]}}</script></body></html>`;
+
+Deno.test(
+  "a listed test Randox has withdrawn is gone, so it does not hold up the others",
+  async () => {
+    const result = await run(
+      [storedTest("home/a", "A"), storedTest("home/b", "B")],
+      ["home/a", "home/b", "home/never-listed"],
+      {
+        "home/a": page("A"),
+        "home/b": WITHDRAWN,
+        "home/never-listed": WITHDRAWN,
+      },
+    );
+    // Not a "success", and the delisting job hides nothing of Randox's.
+    assertEquals([result.log["status"], result.log["errors"]], ["success", []]);
+    assertEquals(result.metadata["pages_gone"], 1);
+    assertEquals("last_validated_at" in result.row("home/b"), false);
+    assertEquals(
+      (result.metadata["review_items"] as FakeRow[]).map((item) => [
+        item["test_id"],
+        item["message"],
+      ]),
+      [
+        [
+          "home/b",
+          "Randox: the page no longer exists. The listing is hidden after 72 hours, once a full round of syncs has read the provider's pages.",
+        ],
+      ],
+    );
+    // A page with no product and no such words is one we could not read.
+    const unread = await run(
+      [storedTest("home/a", "A"), storedTest("home/b", "B")],
+      ["home/a", "home/b"],
+      { "home/a": page("A"), "home/b": "<html>be right back</html>" },
+    );
+    assertEquals(unread.log["status"], "partial");
+  },
+);
+
+Deno.test(
+  "records in another shape empty no stored fact, and the run says so",
+  async () => {
+    const paths = ["home/a", "home/b", "home/c", "home/d", "home/e"];
+    const first = await run(
+      paths.map((path) => storedTest(path, path)),
+      paths,
+      Object.fromEntries(paths.map((path) => [path, page(path)])),
+    );
+    const held = paths.map((path) => ({ ...first.row(path) }));
+    // Randox renames three fields and marks every marker as a panel.
+    const reshaped = (path: string) =>
+      page(path, {
+        description: undefined,
+        summary: "The words are under another name now.",
+        service_points: undefined,
+        whats_included: [
+          { id: "1", description: "Ferritin", is_panel: true },
+          { id: "2", description: "Iron", is_panel: true },
+        ],
+      });
+    const second = await run(
+      held.map((row) => ({ ...row })),
+      paths,
+      Object.fromEntries(paths.map((path) => [path, reshaped(path)])),
+    );
+    for (const [index, path] of paths.entries())
+      for (const column of [
+        "description",
+        "turnaround_days_text",
+        "turnaround_days",
+        "biomarkers_list",
+        "biomarker_count",
+      ])
+        assertEquals(second.row(path)[column], held[index]?.[column], column);
+    assertEquals(second.log["status"], "partial");
+    assertEquals((second.log["errors"] as FakeRow[]).length, 3);
+    assertEquals(
+      [second.log["tests_updated"], second.log["tests_unchanged"]],
+      [0, 5],
+    );
   },
 );

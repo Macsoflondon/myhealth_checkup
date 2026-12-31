@@ -377,9 +377,9 @@ begin
         'prices_changed', r.prices_changed) end,
       'next_scheduled_at', case when p.first_minute is null then null else (
         select min(t) from (values
-          (date_trunc('hour', now()) - make_interval(hours => extract(hour from now() at time zone 'UTC')::integer % 6)
+          (date_trunc('hour', now(), 'UTC') - make_interval(hours => extract(hour from now() at time zone 'UTC')::integer % 6)
             + make_interval(mins => p.first_minute)),
-          (date_trunc('hour', now()) - make_interval(hours => extract(hour from now() at time zone 'UTC')::integer % 6)
+          (date_trunc('hour', now(), 'UTC') - make_interval(hours => extract(hour from now() at time zone 'UTC')::integer % 6)
             + make_interval(hours => 6, mins => p.first_minute))
         ) v(t) where t > now()) end,
       'queued_jobs', coalesce(m.queued_jobs, 0),

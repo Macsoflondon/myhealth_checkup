@@ -73,4 +73,36 @@ describe("Affiliate imports", () => {
     expect(screen.getAllByText(/no reference\./)).toHaveLength(20);
     await waitFor(() => expect(screen.getByText(/1 row ready/)).toBeTruthy());
   });
+
+  it("reads the chosen file again when its provider is chosen after it", async () => {
+    renderControl(<AdminAffiliatePage />);
+    const provider = screen.getByLabelText("Provider for this file");
+    upload("reference,date\nR1,01/02/2026");
+    expect(await screen.findByText(/Choose a provider/)).toBeTruthy();
+    fireEvent.change(provider, { target: { value: "medichecks" } });
+    expect(await screen.findByText(/1 row ready/)).toBeTruthy();
+    expect(screen.queryByText(/Choose a provider/)).toBeNull();
+    // The rows follow the provider on screen, not the one chosen before it.
+    fireEvent.change(provider, { target: { value: "lola-health" } });
+    fireEvent.click(screen.getByRole("button", { name: "Import rows" }));
+    expect(screen.getByRole("alertdialog").textContent).toContain(
+      "Lola Health.",
+    );
+    const figures = await db.rpc();
+    db.rpc.mockImplementation((name: string) =>
+      Promise.resolve(
+        name === "import_affiliate_conversions"
+          ? { data: { imported: 1, matched: 0, unmatched: 1 }, error: null }
+          : figures,
+      ),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Import rows" }));
+    expect(
+      (await screen.findByRole("status", { name: "Import result" }))
+        .textContent,
+    ).toContain("Imported 1 row:");
+    expect(db.rpc).toHaveBeenCalledWith("import_affiliate_conversions", {
+      p_rows: [expect.objectContaining({ provider_id: "lola-health" })],
+    });
+  });
 });

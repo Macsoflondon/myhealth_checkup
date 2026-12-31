@@ -29,6 +29,10 @@ import {
   edgeLinks,
   parseEdgeProduct,
 } from "../_shared/scrape/edge-source.ts";
+import { readRetired } from "../_shared/scrape/listing-writes.ts";
+import { ReviewItems } from "../_shared/scrape/review-items.ts";
+import { robotsGate } from "../_shared/scrape/robots.ts";
+import { ROBOTS_REFUSED, unreadReason } from "../_shared/scrape/run-outcome.ts";
 import { turnaroundColumns } from "../_shared/scrape/parseTurnaround.ts";
 import {
   changedColumns,
@@ -40,6 +44,8 @@ import { withInvocationLog } from "../_shared/invocation-log.ts";
 const PROVIDER_ID = "sports-blood-tests";
 const USER_AGENT =
   "Mozilla/5.0 (compatible; myhealthcheckup-sync/1.0; +https://myhealthcheckup.co.uk)";
+/** The part of that name a robots.txt group would use. */
+const ROBOTS_NAME = "myhealthcheckup-sync";
 const PAGE_PAUSE_MS = 250;
 const RUN_BUDGET_MS = 100_000;
 
@@ -141,21 +147,58 @@ Deno.serve(
     let testsNew = 0;
     let testsUpdated = 0;
     let testsDeactivated = 0;
+    const review = new ReviewItems();
+    const allowed = robotsGate(ROBOTS_NAME);
+
+    /** A listing record that could not be written, as the run's error. */
+    const record = async (
+      row: ExistingRow,
+      type: "delisted_auto" | "relisted_auto",
+      reason?: string,
+    ): Promise<void> => {
+      const active = type === "relisted_auto";
+      const { error } = await supabase.from("product_change_log").insert({
+        provider_test_id: row.id,
+        provider_id: PROVIDER_ID,
+        change_type: type,
+        old_value: {
+          is_active: !active,
+          test_name: row.test_name,
+          price: row["price"],
+          url: row.url,
+        },
+        new_value: { is_active: active, ...(reason ? { reason } : {}) },
+        changed_by: "mhc-edge-sync",
+      });
+      if (error) errors.push(`Change log write failed: ${row.test_name}`);
+    };
+
+    /** Why the run stopped, in our own words. The detail goes to the log. */
+    let stopped: string | null = null;
+    const stop: (sentence: string) => never = (sentence) => {
+      stopped = sentence;
+      throw new Error(sentence);
+    };
 
     const fetchPage = async (pageUrl: string): Promise<string> => {
       if (Date.now() - started > RUN_BUDGET_MS) {
-        throw new Error("EDGE run time budget exceeded");
+        stop("EDGE run time budget exceeded");
       }
+      if (!(await allowed(pageUrl))) stop(unreadReason(ROBOTS_REFUSED));
       await sleep(PAGE_PAUSE_MS);
-      const res = await fetch(pageUrl, {
-        signal: AbortSignal.timeout(20_000),
-        headers: { "User-Agent": USER_AGENT, Accept: "text/html" },
-      });
-      if (!res.ok) {
+      try {
+        const res = await fetch(pageUrl, {
+          signal: AbortSignal.timeout(20_000),
+          headers: { "User-Agent": USER_AGENT, Accept: "text/html" },
+        });
+        if (res.ok) return await limitedText(res);
         await res.body?.cancel();
-        throw new Error(`EDGE source HTTP ${res.status}`);
+        stopped = `EDGE source HTTP ${res.status}: ${pageUrl}`;
+      } catch (error) {
+        console.error(`[mhc-edge-sync] ${pageUrl}:`, getErrorMessage(error));
+        stopped = `EDGE did not answer in full: ${pageUrl}`;
       }
-      return await limitedText(res);
+      return stop(stopped);
     };
 
     try {
@@ -163,22 +206,33 @@ Deno.serve(
         .from("provider_tests")
         .select(STORED_COLUMNS)
         .eq("provider_id", PROVIDER_ID);
-      if (error) throw new Error("Cannot read EDGE catalogue");
+      if (error) stop("Cannot read EDGE catalogue");
       const stored = (existing ?? []) as unknown as ExistingRow[];
       if (!stored.length)
-        throw new Error("EDGE catalogue is empty; refresh not activated");
+        stop("EDGE catalogue is empty; refresh not activated");
 
       const urls = edgeLinks(
         await fetchPage(`${EDGE_ORIGIN}/blood-tests/`),
         "blood-tests",
       );
       if (!urls.length || urls.length > 100) {
-        throw new Error(
-          "Invalid EDGE product discovery; keeping last good catalogue",
-        );
+        stop("Invalid EDGE product discovery; keeping last good catalogue");
       }
+      // A person's decision always wins: only a test a job switched off comes
+      // back (listing-rules.ts).
+      const hidden = stored.filter((row) => !row.is_active);
+      const retired = await readRetired(
+        supabase,
+        PROVIDER_ID,
+        hidden.map((row) => row.id),
+      );
+      if (!retired) stop("Cannot read who switched the hidden EDGE tests off");
+      const comingBack: ExistingRow[] = [];
       for (const sourceUrl of urls) {
-        const product = parseEdgeProduct(await fetchPage(sourceUrl), sourceUrl);
+        const html = await fetchPage(sourceUrl);
+        stopped = `Missing product name or exact price: ${sourceUrl}`;
+        const product = parseEdgeProduct(html, sourceUrl);
+        stopped = null;
         const match = stored.find(
           (row) => row.url && productPath(row.url) === productPath(sourceUrl),
         );
@@ -186,7 +240,21 @@ Deno.serve(
           .split("/")
           .filter(Boolean)
           .at(-1);
-        if (!slug) throw new Error("Missing stable EDGE product slug");
+        if (!slug) stop("Missing stable EDGE product slug");
+        if (match && !match.is_active) {
+          if (!retired.has(match.id)) {
+            review.add({
+              kind: "listing",
+              message:
+                "On sale at the provider, but switched off here by a person. It stays off.",
+              url: sourceUrl,
+              test_id: match.id,
+              test_name: match.test_name,
+            });
+            continue;
+          }
+          comingBack.push(match);
+        }
         if (!match) testsNew++;
         const row: ProviderTestRow = {
           provider_id: PROVIDER_ID,
@@ -253,6 +321,8 @@ Deno.serve(
         scraped_at: new Date().toISOString(),
       });
       if (unmarked) errors.push(unmarked);
+      if (applied.errors.length === 0)
+        for (const row of comingBack) await record(row, "relisted_auto");
 
       // Only a fully read and written catalogue may remove a listing, and only
       // when its own page confirms removal. A missing index link is not proof.
@@ -266,6 +336,7 @@ Deno.serve(
           )
             continue;
           if (!row.url || !productPath(row.url)) continue;
+          if (!(await allowed(row.url))) continue;
           await sleep(PAGE_PAUSE_MS);
           const res = await fetch(row.url, {
             signal: AbortSignal.timeout(20_000),
@@ -280,11 +351,22 @@ Deno.serve(
             .eq("provider_test_id", row.provider_test_id);
           if (deactivateError)
             errors.push("Could not deactivate removed EDGE test");
-          else testsDeactivated++;
+          else {
+            testsDeactivated++;
+            await record(
+              row,
+              "delisted_auto",
+              `the provider's page answers HTTP ${res.status}`,
+            );
+          }
         }
       }
     } catch (e) {
-      errors.push(getErrorMessage(e).slice(0, 300));
+      console.error("[mhc-edge-sync] run stopped:", getErrorMessage(e));
+      errors.push(
+        stopped ??
+          "The EDGE sync stopped because of an error. Details are in the function logs.",
+      );
     }
 
     if (dry) return json({ dry: true, errors }, errors.length ? 502 : 200);
@@ -301,6 +383,7 @@ Deno.serve(
       tests_deactivated: testsDeactivated,
       tests_unchanged: unchanged.length,
       errors: errors.map((message) => ({ message })),
+      metadata: review.metadata(),
     });
     if (logError)
       console.error("[mhc-edge-sync] run log failed", logError.message);

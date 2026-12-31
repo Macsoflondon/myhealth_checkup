@@ -66,31 +66,38 @@ export default defineTool({
   },
   handler: async (args) => {
     const sort = SORTS[args.sort];
-    let q = anonClient()
-      .from("unified_provider_tests")
-      .select(LISTING_COLUMNS, { count: "exact" });
-    if (args.query) {
-      const operand = ilikeContains(args.query);
-      q = q.or(`test_name.ilike.${operand},description.ilike.${operand}`);
-    }
-    if (args.category) q = q.eq("category_primary", args.category);
-    if (args.provider) {
-      const operand = ilikeContains(args.provider);
-      q = q.or(`provider_id.ilike.${operand},provider_name.ilike.${operand}`);
-    }
-    if (args.max_price != null)
-      q = q.lte("total_expected_cost", args.max_price);
-    if (args.min_biomarkers != null)
-      q = q.gte("biomarker_count", args.min_biomarkers);
-    if (args.collection === "home_kit") q = q.eq("home_kit_available", true);
-    if (args.collection === "clinic_visit")
-      q = q.eq("clinic_visit_available", true);
-    if (!args.include_addons) q = q.eq("is_addon", false);
+    const read = (columns: string, head = false) => {
+      let q = anonClient()
+        .from("unified_provider_tests")
+        .select(columns, { count: "exact", head });
+      if (args.query) {
+        const operand = ilikeContains(args.query);
+        q = q.or(`test_name.ilike.${operand},description.ilike.${operand}`);
+      }
+      if (args.category) q = q.eq("category_primary", args.category);
+      if (args.provider) {
+        const operand = ilikeContains(args.provider);
+        q = q.or(`provider_id.ilike.${operand},provider_name.ilike.${operand}`);
+      }
+      if (args.max_price != null)
+        q = q.lte("total_expected_cost", args.max_price);
+      if (args.min_biomarkers != null)
+        q = q.gte("biomarker_count", args.min_biomarkers);
+      if (args.collection === "home_kit") q = q.eq("home_kit_available", true);
+      if (args.collection === "clinic_visit")
+        q = q.eq("clinic_visit_available", true);
+      if (!args.include_addons) q = q.eq("is_addon", false);
+      return q;
+    };
 
-    const { data, error, count } = await q
+    const page = await read(LISTING_COLUMNS)
       .order(sort.column, { ascending: sort.ascending, nullsFirst: false })
       .order("id", { ascending: true })
       .range(args.offset, args.offset + args.limit - 1);
+    // The database refuses a page that starts past the last match. That is an
+    // empty page of the same search, not a fault.
+    const pastEnd = page.error?.code === "PGRST103";
+    const { data, error, count } = pastEnd ? await read("id", true) : page;
     if (error) return failRead("search_tests", error);
     return ok({
       total_matches: count ?? 0,

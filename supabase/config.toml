@@ -168,6 +168,10 @@ verify_jwt = false
 [functions.security-alert-notify]
 verify_jwt = false
 
+# The age of the newest health check, for an uptime service (no auth, no data)
+[functions.health-check-age]
+verify_jwt = false
+
 # SOC clustering + baselines + patterns (called by pg_cron)
 [functions.soc-cluster]
 verify_jwt = false
@@ -255,7 +259,7 @@ verify_jwt = false
 [functions.randox-kit-images]
 verify_jwt = false
 
-# Provider star ratings (Trustpilot), run every 3 hours by pg_cron via
+# Provider star ratings (Trustpilot), run daily by pg_cron via
 # call_edge_with_service_role. Security: service-role bearer checked in code.
 [functions.refresh-trustpilot-ratings]
 verify_jwt = false

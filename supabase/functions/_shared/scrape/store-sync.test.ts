@@ -55,9 +55,9 @@ async function run(
   const result = await withFakeNetwork(
     database,
     (request) =>
-      request.url.includes("/products.json")
+      new URL(request.url).pathname === "/products.json"
         ? (options.feed?.() ?? Response.json({ products }))
-        : request.url.endsWith("/robots.txt")
+        : new URL(request.url).pathname === "/robots.txt"
           ? new Response("", { status: 404 })
           : productPage(request.url),
     () =>
@@ -1000,6 +1000,16 @@ Deno.test(
         String(error["message"]).includes("no stored description was removed"),
       ),
       true,
+    );
+    // A review and a number of foods come from the same text, and stay too.
+    const emptied = await run(
+      "clinilabs",
+      ["a", "b", "c", "d", "bare"].map((id) => product(id, "")),
+      catalogue().map((row) => ({ ...row, gp_review_included: true })),
+    );
+    assertEquals(
+      ["a", "b", "c", "d"].map((id) => emptied.row(id)["gp_review_included"]),
+      [true, true, true, true],
     );
   },
 );

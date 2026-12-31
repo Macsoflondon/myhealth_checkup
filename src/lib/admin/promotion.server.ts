@@ -31,8 +31,12 @@ export async function runPromotionJob(
     });
     const body: unknown = await response.json().catch(() => null);
     result = toPromotionResult(response.status, body);
-  } catch {
+  } catch (error) {
     result = toPromotionResult(null, null);
+    // Given up after two minutes: the job itself may be at work still.
+    if ((error as { name?: unknown } | null)?.name === "TimeoutError")
+      result.message =
+        "No answer came within two minutes. The job may still be running: its result appears in the list below.";
   }
 
   // The audit row is best effort: a failed log write never hides the result.

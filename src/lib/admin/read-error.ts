@@ -73,10 +73,25 @@ export const toWriteError = (error: Failure): Error => {
 export const actionErrorText = (error: unknown): string =>
   errorText(error instanceof Error ? toError("action", error) : error);
 
-/** edgeInvoke puts "scrape-and-verify [503]: " before what a function said. */
-const FUNCTION_PREFIX = /^[a-z0-9-]+ \[\d{3}\]: /;
+/**
+ * edgeInvoke puts "scrape-and-verify [503]: " before what a function said, and
+ * "scrape-and-verify: " before its own words when no answer came.
+ */
+const FUNCTION_PREFIX = /^(?:[a-z0-9-]+ \[\d{3}\]|[a-z0-9]+(?:-[a-z0-9]+)+): /;
 
-export const errorText = (error: unknown): string =>
-  error instanceof Error && error.message
-    ? error.message.replace(FUNCTION_PREFIX, "")
-    : "No reason was given.";
+/** What an admin reads when a call failed before our own code could answer. */
+function transportText(message: string): string | null {
+  if (/^(?:Network|Relay) error\b/.test(message))
+    return "The server could not be reached. Check your connection and try again.";
+  // An error page of the host, not a sentence of ours.
+  if (/^\s*</.test(message))
+    return "The server answered with an error page. Try again in a few minutes.";
+  return null;
+}
+
+export const errorText = (error: unknown): string => {
+  if (!(error instanceof Error) || !error.message)
+    return "No reason was given.";
+  const message = error.message.replace(FUNCTION_PREFIX, "");
+  return transportText(message) ?? message;
+};

@@ -116,6 +116,7 @@ export default function LogsSection() {
             >
               <option value="action">Action</option>
               <option value="target_table">Target</option>
+              <option value="target_id">Target name or id</option>
             </select>
           </div>
           <div className="min-w-0 flex-1 basis-52">
@@ -128,7 +129,11 @@ export default function LogsSection() {
               maxLength={80}
               onChange={(e) => setTyped(e.target.value)}
               placeholder={
-                column === "action" ? "error" : "newsletter-subscribe"
+                column === "action"
+                  ? "error"
+                  : column === "target_table"
+                    ? "newsletter-subscribe"
+                    : "cleanup-role-audit-log"
               }
               className="mt-1 h-10"
             />

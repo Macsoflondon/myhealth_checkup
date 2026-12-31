@@ -419,23 +419,6 @@ const handleRedeem = async (
   }
   const parties = { targetUserId: record.target_user_id };
 
-  // Burn the token first so a concurrent replay cannot reuse it.
-  const { data: burned, error: burnErr } = await admin
-    .from("admin_recovery_tokens")
-    .update({ used_at: nowIso, redeemed_ip: clientIp(req) })
-    .eq("id", record.id)
-    .is("used_at", null)
-    .select("id")
-    .maybeSingle();
-  if (burnErr) throw burnErr;
-  if (!burned)
-    return refuse(
-      401,
-      "Recovery token is invalid, expired or already used",
-      "token_already_used",
-      parties,
-    );
-
   // Defence in depth: the account must still be an active admin at redemption time.
   if (!(await isActiveAdmin(admin, record.target_user_id)))
     return refuse(
@@ -454,6 +437,25 @@ const handleRedeem = async (
       parties,
     );
 
+  // Spend the token before the password changes, so a concurrent replay cannot
+  // reuse it. Everything that can be checked without it was checked above: a
+  // read that failed there leaves the token as it was.
+  const { data: burned, error: burnErr } = await admin
+    .from("admin_recovery_tokens")
+    .update({ used_at: nowIso, redeemed_ip: clientIp(req) })
+    .eq("id", record.id)
+    .is("used_at", null)
+    .select("id")
+    .maybeSingle();
+  if (burnErr) throw burnErr;
+  if (!burned)
+    return refuse(
+      401,
+      "Recovery token is invalid, expired or already used",
+      "token_already_used",
+      parties,
+    );
+
   const { error: updErr } = await admin.auth.admin.updateUserById(
     record.target_user_id,
     {
@@ -461,7 +463,39 @@ const handleRedeem = async (
       email_confirm: true,
     },
   );
-  if (updErr) throw updErr;
+  if (updErr) {
+    // 400 and 422: the sign-in service read the password and did not take it
+    // (too long, too easy to guess, or known from a data leak). Nothing
+    // changed, so the token is given back: it is the admin's only way in.
+    const passwordRefused = updErr.status === 400 || updErr.status === 422;
+    let kept = false;
+    if (passwordRefused) {
+      const { data: restored, error: restoreErr } = await admin
+        .from("admin_recovery_tokens")
+        .update({ used_at: null, redeemed_ip: null })
+        .eq("id", record.id)
+        .eq("used_at", nowIso)
+        .select("id")
+        .maybeSingle();
+      kept = !restoreErr && Boolean(restored);
+    }
+    const next = kept
+      ? "Your token still works until it expires: choose another password."
+      : "Ask for a new recovery token and try again.";
+    return passwordRefused
+      ? refuse(
+          400,
+          `That password was not accepted. It may be over 72 characters, easy to guess or known from a data leak. ${next}`,
+          "password_refused",
+          parties,
+        )
+      : refuse(
+          500,
+          `The password could not be changed. ${next}`,
+          "password_not_changed",
+          parties,
+        );
+  }
 
   // The password is new from here on. A device that stays would still lock
   // the admin out, so each removal is checked and the answer counts what is

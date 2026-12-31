@@ -11,6 +11,12 @@
 --     The text is 20261001090000, which is what live runs on 31/12/2026, with
 --     these columns and no other change.
 --
+-- A total leaves the blood draw out when collection_fee_type is self_arranged
+-- (122 of 765 listed tests on 31/12/2026) or varies. The offers view and the
+-- search gave that total with nothing to say so. Both now carry the fee's type
+-- and amount, last: collection_fee_type and collection_fee_gbp in the view,
+-- collection_fee_type and collection_fee_amount in the search.
+--
 -- Changes no data and no existing column or field. create or replace keeps the
 -- access of all three. public-api asks for the columns, so this runs first.
 --
@@ -90,7 +96,9 @@ select distinct on (c.id, t.id)
   t.in_stock,
   t.biomarker_count_qualifier,
   t.measurement_type,
-  t.food_count
+  t.food_count,
+  t.collection_fee_type,
+  t.collection_fee_gbp
 from public.provider_test_biomarkers ptb
 join public.biomarker_hub h on h.id = ptb.biomarker_id
 join public.biomarker_hub c on c.id = coalesce(h.canonical_id, h.id) and c.status <> 'duplicate'
@@ -111,6 +119,7 @@ AS $$
            u.total_expected_cost, u.biomarker_count, u.turnaround_days_text,
            u.sample_type, u.url, u.updated_at,
            u.biomarker_count_qualifier, u.measurement_type, u.food_count,
+           u.collection_fee_type, u.collection_fee_amount,
            (SELECT jsonb_agg(e) FROM jsonb_array_elements_text(u.biomarkers_list) e, pattern
              WHERE lower(e) LIKE pattern.p ESCAPE '\') AS matched_biomarkers
     FROM public.unified_provider_tests u

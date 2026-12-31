@@ -53,6 +53,15 @@ export class StoreReadError extends Error {
   }
 }
 
+/** The database's own words go to the function's log, ours to the caller. */
+function storeFault(
+  message: string,
+  cause: { message: string } | null,
+): StoreReadError {
+  console.error(`[os-plugins] ${message}`, cause?.message ?? "no answer");
+  return new StoreReadError(message);
+}
+
 class TimeLimitError extends Error {
   constructor(message: string) {
     super(message);
@@ -99,7 +108,11 @@ function secretList(state: PluginState): string[] {
 
 /** Error text safe for the sync log and the dashboard. */
 function failureMessage(e: unknown, secrets: string[]): string {
-  const raw = errorText(e, "The plugin failed without a message.");
+  console.error(
+    "[os-plugins] a plugin failed:",
+    e instanceof Error ? redact(`${e.name}: ${e.message}`, secrets) : "unknown",
+  );
+  const raw = errorText(e, "The plugin stopped on a fault in our code.");
   return clip(redact(raw, secrets));
 }
 
@@ -126,9 +139,7 @@ export async function createRuntime(db: ServiceDb): Promise<Runtime> {
     .from("os_plugin_settings")
     .select("plugin_id, enabled, config");
   if (error) {
-    throw new StoreReadError(
-      `Could not read plugin settings: ${clip(error.message, 200)}`,
-    );
+    throw storeFault("Could not read the plugin settings.", error);
   }
   const settings = new Map<string, PluginSettings>();
   for (const row of (data ?? []) as Record<string, unknown>[]) {
@@ -236,9 +247,7 @@ async function beginSync(
   });
   const row = (Array.isArray(data) ? data[0] : null) as Claim | null;
   if (error || !row) {
-    throw new StoreReadError(
-      `Could not open the sync log: ${clip(error?.message ?? "no answer", 200)}`,
-    );
+    throw storeFault("Could not open the sync log.", error);
   }
   return row;
 }
@@ -313,7 +322,7 @@ async function saveDatasets(
     .from("os_plugin_snapshots")
     .upsert(rows, { onConflict: "plugin_id,dataset" });
   if (error) {
-    throw new Error(`Could not save the results: ${clip(error.message, 300)}`);
+    throw storeFault("Could not save the results.", error);
   }
   return warnings;
 }
@@ -390,9 +399,7 @@ async function loadPrevious(
     .select("plugin_id, dataset, payload")
     .in("plugin_id", ids);
   if (error) {
-    throw new StoreReadError(
-      `Could not read the previous results: ${clip(error.message, 200)}`,
-    );
+    throw storeFault("Could not read the previous results.", error);
   }
   for (const row of (data ?? []) as Record<string, unknown>[]) {
     if (typeof row.plugin_id !== "string" || typeof row.dataset !== "string") {

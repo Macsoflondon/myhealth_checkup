@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { recorded } from "@/api/supabase/auditTrail.api";
 import { fetchImageCheck } from "@/api/supabase/imageCheck.api";
 import {
   fetchPageReads,
@@ -50,7 +51,8 @@ export const useRunLog = (trigger: RunLogTrigger) =>
 export function useStartLinkCheck() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: startLinkCheck,
+    mutationFn: () =>
+      recorded("link_check_started", "Every listed test", startLinkCheck),
     onSettled: () =>
       queryClient.invalidateQueries({
         queryKey: runLogKey("url-verification"),

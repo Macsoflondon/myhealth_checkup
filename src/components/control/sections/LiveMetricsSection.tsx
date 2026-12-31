@@ -27,7 +27,7 @@ export default function LiveMetricsSection() {
               <StatCard
                 label="Provider clicks"
                 value={formatInt(m.provider_clicks)}
-                hint="Automated traffic left out"
+                hint="Automated clicks and page sweeps left out"
               />
               <StatCard
                 label="Server function calls"
@@ -41,9 +41,9 @@ export default function LiveMetricsSection() {
                 hint={CALL_LOG_HINT}
               />
               <StatCard
-                label="Requests counted by rate limits"
+                label="Counts made by rate limits"
                 value={formatInt(m.limited_requests)}
-                hint={`From ${formatInt(m.limited_callers)} ${m.limited_callers === 1 ? "caller" : "callers"}`}
+                hint="One request can count towards several limits"
               />
               <StatCard
                 label="Blocked by the browser"

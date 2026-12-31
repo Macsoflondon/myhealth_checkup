@@ -193,7 +193,9 @@ export default function AdminAuditConsolePage() {
                   emptyText={
                     rows.length === 0
                       ? "Nothing was recorded in this period."
-                      : "No row matches this search."
+                      : cut.length > 0
+                        ? "No row that was read matches. Older rows of this period were not searched. System logs searches every row."
+                        : "No row matches this search."
                   }
                   columns={[
                     { key: "when", label: "When" },

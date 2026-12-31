@@ -256,7 +256,9 @@ Deno.test(
         [true, "page-sync", true, "finished", "success"],
       );
       assert(
-        !env.external.some((href) => href.includes("products.json")),
+        !env.external.some((href) =>
+          new URL(href).pathname.endsWith("/products.json"),
+        ),
         "no Shopify feed request",
       );
       assert(Date.now() - started >= 1500, "page requests are spaced");

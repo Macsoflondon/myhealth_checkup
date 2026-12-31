@@ -5,7 +5,7 @@
  * intended side-by-side view); afterwards the store drives the URL, keeping
  * the address bar shareable as the user adds or removes tests.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "@/lib/router-compat";
 import { CompareService } from "@/services/CompareService";
@@ -24,14 +24,15 @@ import { useTestDetailsByIds } from "@/hooks/queries/useTestDetailsByIds";
 import { normalizeBiomarkers } from "@/utils/normalize-biomarkers";
 
 interface CompareUrlSync {
+  /** The chosen tests as read in this visit, never the copy the browser kept. */
   selected: CompareTestData[];
-  /** True while ids from the URL are being resolved into full test rows. */
+  /** True while the chosen tests are being read. */
   isHydrating: boolean;
   /** Ids present in the URL that no longer resolve to a live test. */
   missingIds: string[];
-  /** True when the link's tests could not be read, which is not "none". */
+  /** True when the chosen tests could not be read, which is not "none". */
   loadFailed: boolean;
-  /** Reads the link's tests again after a failure. */
+  /** Reads the chosen tests again after a failure. */
   retry: () => void;
   /** True when a ?panel= comparison drives the view (rows not in the store). */
   isPanelView: boolean;
@@ -112,6 +113,22 @@ export function useCompareUrlSync(): CompareUrlSync {
   // that no longer resolve, and the visitor would never learn why.
   const [missingIds, setMissingIds] = useState<string[]>([]);
 
+  // The browser keeps the selection for as long as the visitor likes, so a
+  // kept row can hold a price that is weeks old. The kept rows say which
+  // tests were chosen and in what order. The rows shown are these, read now.
+  const [readNow, setReadNow] = useState<ReadonlyMap<string, CompareTestData>>(
+    () => new Map(),
+  );
+  const markRead = useCallback(
+    (rows: CompareTestData[]) =>
+      setReadNow((prev) => {
+        const next = new Map(prev);
+        for (const row of rows) next.set(row.id, row);
+        return next;
+      }),
+    [],
+  );
+
   // URL -> store (once, on arrival with ids). A failed read leaves `fetched`
   // empty-handed, so the link stays unhandled and the address keeps its ids.
   useEffect(() => {
@@ -124,6 +141,7 @@ export function useCompareUrlSync(): CompareUrlSync {
       .filter((t): t is CompareTestData => Boolean(t));
 
     hydratedFromUrl.current = true;
+    markRead(fetched ?? []);
     setMissingIds(urlIds.filter((id) => !ordered.some((t) => t.id === id)));
     if (
       ordered.length > 0 &&
@@ -134,11 +152,11 @@ export function useCompareUrlSync(): CompareUrlSync {
     ) {
       compareStore.set(ordered);
     }
-  }, [urlIds, unresolvedIds, fetched, selected, storeIds]);
+  }, [urlIds, unresolvedIds, fetched, selected, storeIds, markRead]);
 
-  // Stored rows are only a fast first paint: once the selection is settled,
-  // re-fetch every id and replace the snapshot with live data so corrected
-  // biomarker counts, turnaround and clinical review always win.
+  // Once the selection is settled, read every chosen test again and replace
+  // the kept rows, so the next page that reads the selection finds the price,
+  // biomarker count and turnaround the catalogue lists now.
   const refreshedFor = useRef<string>("");
   const refreshIds = useMemo(
     () => (storeIds.length > 0 ? storeIds : []),
@@ -146,7 +164,12 @@ export function useCompareUrlSync(): CompareUrlSync {
   );
   const refreshKey = refreshIds.join(",");
 
-  const { data: refreshed } = useQuery({
+  const {
+    data: refreshed,
+    isError: refreshFailed,
+    isFetching: isRefreshing,
+    refetch: refetchRefresh,
+  } = useQuery({
     queryKey: ["compare", "refresh", refreshKey],
     queryFn: () => CompareService.getTestsByIds(refreshIds),
     enabled: refreshIds.length > 0 && !shouldLoadPanel,
@@ -167,7 +190,8 @@ export function useCompareUrlSync(): CompareUrlSync {
       setMissingIds((prev) => [...new Set([...prev, ...gone])]);
     if (selected.length > 0)
       compareStore.set(selected.flatMap((t) => byId.get(t.id) ?? []));
-  }, [refreshed, refreshKey, selected]);
+    markRead(refreshed);
+  }, [refreshed, refreshKey, selected, markRead]);
 
   // Store -> URL (after hydration, or immediately when the URL carries no ids).
   // While a panel drives the view the slug alone stays the shareable source of
@@ -189,13 +213,29 @@ export function useCompareUrlSync(): CompareUrlSync {
     );
   }, [storeIds, urlIds, panelSlug, setSearchParams]);
 
+  // A chosen test with no row read in this visit is not shown: the page waits
+  // for the read, and says so when the read fails.
+  const shown = useMemo(
+    () => selected.flatMap((test) => readNow.get(test.id) ?? []),
+    [selected, readNow],
+  );
+  const awaitsRead = !shouldLoadPanel && shown.length < selected.length;
+  const refreshBroke = awaitsRead && refreshFailed && !isRefreshing;
+  const linkBroke = shouldHydrate && linkFailed;
+
   return {
-    selected: shouldLoadPanel ? hydratedPanel : selected,
+    selected: shouldLoadPanel ? hydratedPanel : shown,
     isHydrating:
-      (shouldHydrate && isFetching) || (shouldLoadPanel && isPanelFetching),
+      (shouldHydrate && isFetching) ||
+      (shouldLoadPanel && isPanelFetching) ||
+      (awaitsRead && !refreshBroke && !linkBroke),
     missingIds,
-    loadFailed: shouldLoadPanel ? panelFailed : shouldHydrate && linkFailed,
-    retry: () => void (shouldLoadPanel ? refetchPanel() : refetchLink()),
+    loadFailed: shouldLoadPanel ? panelFailed : linkBroke || refreshBroke,
+    retry: () => {
+      if (shouldLoadPanel) void refetchPanel();
+      else if (linkBroke) void refetchLink();
+      else void refetchRefresh();
+    },
     isPanelView: shouldLoadPanel,
   };
 }

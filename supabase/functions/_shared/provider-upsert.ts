@@ -140,6 +140,11 @@ export async function upsertProviderTests(
   // per-row upsert so one bad row doesn't fail an entire 50-row chunk.
   let upsertedCount = 0;
   const errors: string[] = [];
+  /** The database's own words go to the log, never to the caller. */
+  const refused = (row: ProviderTestRow, detail: string) => {
+    console.error(`[provider-upsert] row ${row.provider_test_id}: ${detail}`);
+    errors.push(`row ${row.provider_test_id}: the database refused it`);
+  };
 
   async function upsertOne(row: ProviderTestRow): Promise<boolean> {
     const { error } = await supabase
@@ -161,12 +166,10 @@ export async function upsertProviderTests(
         .from("provider_tests")
         .upsert([renamed], { onConflict: "provider_id,provider_test_id" });
       if (!retry.error) return true;
-      errors.push(
-        `row ${row.provider_test_id}: ${getErrorMessage(retry.error)}`,
-      );
+      refused(row, getErrorMessage(retry.error));
       return false;
     }
-    errors.push(`row ${row.provider_test_id}: ${msg}`);
+    refused(row, msg);
     return false;
   }
 

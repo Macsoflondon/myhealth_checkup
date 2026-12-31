@@ -3741,7 +3741,6 @@ export type Database = {
         }
         Update: {
           answered_at?: string | null
-
           error?: string | null
           id?: never
           job_name?: string
@@ -5131,6 +5130,7 @@ export type Database = {
       }
       provider_blog_posts: {
         Row: {
+          article_read_at: string | null
           category: string
           created_at: string
           excerpt: string
@@ -5148,6 +5148,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          article_read_at?: string | null
           category?: string
           created_at?: string
           excerpt?: string
@@ -5164,6 +5165,7 @@ export type Database = {
           url: string
         }
         Update: {
+          article_read_at?: string | null
           category?: string
           created_at?: string
           excerpt?: string
@@ -8665,6 +8667,8 @@ export type Database = {
           biomarker_id: string | null
           biomarker_name: string | null
           clinic_visit_available: boolean | null
+          collection_fee_gbp: number | null
+          collection_fee_type: string | null
           food_count: number | null
           home_kit_available: boolean | null
           in_stock: boolean | null

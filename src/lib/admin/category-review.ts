@@ -5,7 +5,7 @@ import type {
 } from "@/api/supabase/categoryRules.api";
 
 /** Shared by every query that reads tests waiting for a page. */
-export const CATEGORY_REVIEW_KEY = ["category-review"] as const;
+export const CATEGORY_REVIEW_KEY = ["control", "category-review"] as const;
 
 export const testCount = (count: number) =>
   `${count} ${count === 1 ? "test" : "tests"}`;

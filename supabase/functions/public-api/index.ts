@@ -1,5 +1,4 @@
 import { allRows } from "../_shared/all-rows.ts";
-import { clientRateAddress } from "../_shared/client-ip.ts";
 // YourHealth Checkup — public comparison API (v1)
 //
 // Read-only JSON API over the api_v1_* views. Built for AI agents and any
@@ -32,6 +31,11 @@ import { clientRateAddress } from "../_shared/client-ip.ts";
 
 import { createClient } from "npm:@supabase/supabase-js@2.111.0";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
+import {
+  ipRateKey,
+  rateLimitAdd,
+  rateLimitHit,
+} from "../_shared/rate-limit.ts";
 
 const API_VERSION = "1.0";
 const SITE = "https://myhealthcheckup.co.uk";
@@ -61,6 +65,7 @@ const DISCLAIMER =
 
 const KNOWN_LIMITATIONS = [
   "total_expected_cost_gbp is our all-in figure. For clinic-only tests it adds the collection fee the provider publishes (see total_includes_collection_fee). Where a provider offers a choice of collection routes, each route's fee is listed separately and not added. Optional extras are not included.",
+  "When collection_fee_type is self_arranged or varies, the total leaves out the blood draw you need: add collection_fee_gbp, the provider's lowest fee for one, or say that the fee is not stated when it is null. Cheapest picks count that fee.",
   "Add-on tests (is_addon: true) are bought with a base test, not on their own.",
   "Biomarkers are matched to our library by exact name, synonym, abbreviation or the text in and before brackets. No fuzzy matching. Some tests have no biomarker list, or none we could match yet, so the biomarker tools do not see them. The index reports how many.",
   "price_check_stale: true means the price has not been re-checked against the provider's page for 7 days or more. Stale prices are listed but never picked as the cheapest option.",
@@ -107,7 +112,7 @@ const OFFER_COLUMNS =
   "biomarker_id, test_id, provider_id, provider_name, test_name, is_addon, price_gbp, total_expected_cost_gbp, " +
   "biomarker_count, sample_type, home_kit_available, clinic_visit_available, turnaround_days, turnaround_text, " +
   "provider_url, last_checked_at, price_check_stale, in_stock, " +
-  "biomarker_count_qualifier, measurement_type, food_count";
+  "biomarker_count_qualifier, measurement_type, food_count, collection_fee_type, collection_fee_gbp";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -173,10 +178,29 @@ function buyRank(r: { price_check_stale?: unknown; in_stock?: unknown }) {
   );
 }
 
+/**
+ * What a test costs with the blood taken. The total leaves the draw out when
+ * the buyer arranges it, so the provider's lowest fee is added. A draw with no
+ * stated fee comes after every known cost.
+ */
+function costWithDraw(r: Row): number {
+  const total = num(r.total_expected_cost_gbp);
+  const type = r.collection_fee_type;
+  if (total === null || type === "varies") return Number.MAX_VALUE;
+  if (type !== "self_arranged") return total;
+  const draw = num(r.collection_fee_gbp);
+  return draw ? total + draw : Number.MAX_VALUE;
+}
+
 /** The cheapest one a person can buy now. A stale price or a sold-out test only when nothing else exists. */
 function pickCheapest<T extends Row>(rows: T[]): T | null {
   return (
-    [...rows].sort((a, b) => buyRank(a) - buyRank(b) || byCost(a, b))[0] ?? null
+    [...rows].sort(
+      (a, b) =>
+        buyRank(a) - buyRank(b) ||
+        costWithDraw(a) - costWithDraw(b) ||
+        byCost(a, b),
+    )[0] ?? null
   );
 }
 
@@ -264,6 +288,8 @@ function shapeOffer(r: Row) {
     in_stock: stock(r),
     price_gbp: num(r.price_gbp),
     total_expected_cost_gbp: num(r.total_expected_cost_gbp),
+    collection_fee_type: r.collection_fee_type ?? null,
+    collection_fee_gbp: num(r.collection_fee_gbp),
     biomarkers_in_test: r.biomarker_count ?? null,
     ...countDetail(r),
     sample_type: r.sample_type ?? null,
@@ -692,35 +718,39 @@ async function handleTests(p: URLSearchParams): Promise<ApiResult> {
   const limit = intParam(p.get("limit"), DEFAULT_LIMIT, 1, MAX_LIMIT);
   const offset = intParam(p.get("offset"), 0, 0, 5000);
 
-  let q = supabase
-    .from("api_v1_tests")
-    .select(TEST_COLUMNS, { count: "exact" });
-  if (search) q = q.ilike("test_name", `%${escapeLike(search)}%`);
-  if (category) q = q.eq("category", category);
-  // Accept a provider id ("randox") or a name ("Randox Health"). Inputs are
-  // reduced to letters, digits, spaces and hyphens above, so the filter
-  // string cannot break out of its quotes.
-  if (provider && providerText) {
-    q = q.or(
-      `provider_id.eq.${provider},provider_id.ilike.*${provider}*,provider_name.ilike."*${providerText}*"`,
-    );
-  }
-  if (maxCost && Number.isFinite(Number(maxCost)))
-    q = q.lte("total_expected_cost_gbp", Number(maxCost));
-  if (
-    collection === "home-kit" ||
-    collection === "homekit" ||
-    collection === "home"
-  )
-    q = q.eq("home_kit_available", true);
-  if (
-    collection === "clinic-visit" ||
-    collection === "clinicvisit" ||
-    collection === "clinic"
-  )
-    q = q.eq("clinic_visit_available", true);
-  if (!includeAddons) q = q.eq("is_addon", false);
+  const read = (columns: string, head: boolean) => {
+    let q = supabase
+      .from("api_v1_tests")
+      .select(columns, { count: "exact", head });
+    if (search) q = q.ilike("test_name", `%${escapeLike(search)}%`);
+    if (category) q = q.eq("category", category);
+    // Accept a provider id ("randox") or a name ("Randox Health"). Inputs are
+    // reduced to letters, digits, spaces and hyphens above, so the filter
+    // string cannot break out of its quotes.
+    if (provider && providerText) {
+      q = q.or(
+        `provider_id.eq.${provider},provider_id.ilike.*${provider}*,provider_name.ilike."*${providerText}*"`,
+      );
+    }
+    if (maxCost && Number.isFinite(Number(maxCost)))
+      q = q.lte("total_expected_cost_gbp", Number(maxCost));
+    if (
+      collection === "home-kit" ||
+      collection === "homekit" ||
+      collection === "home"
+    )
+      q = q.eq("home_kit_available", true);
+    if (
+      collection === "clinic-visit" ||
+      collection === "clinicvisit" ||
+      collection === "clinic"
+    )
+      q = q.eq("clinic_visit_available", true);
+    if (!includeAddons) q = q.eq("is_addon", false);
+    return q;
+  };
 
+  let q = read(TEST_COLUMNS, false);
   if (sort === "name") q = q.order("test_name", { ascending: true });
   else if (sort === "turnaround")
     q = q.order("turnaround_days", { ascending: true, nullsFirst: false });
@@ -736,19 +766,9 @@ async function handleTests(p: URLSearchParams): Promise<ApiResult> {
   if (error && !pastEnd) throw error;
   let total = count ?? null;
   if (pastEnd) {
-    let cq = supabase
-      .from("api_v1_tests")
-      .select("id", { count: "exact", head: true });
-    if (search) cq = cq.ilike("test_name", `%${escapeLike(search)}%`);
-    if (category) cq = cq.eq("category", category);
-    if (provider && providerText) {
-      cq = cq.or(
-        `provider_id.eq.${provider},provider_id.ilike.*${provider}*,provider_name.ilike."*${providerText}*"`,
-      );
-    }
-    if (maxCost) cq = cq.lte("total_expected_cost_gbp", Number(maxCost));
-    if (!includeAddons) cq = cq.eq("is_addon", false);
-    total = (await cq).count ?? null;
+    const counted = await read("id", true);
+    if (counted.error) throw counted.error;
+    total = counted.count ?? null;
   }
   return {
     status: 200,
@@ -912,10 +932,10 @@ async function handleCompareTests(p: URLSearchParams): Promise<ApiResult> {
   }
   const providers = [...perProvider.values()]
     .map((list) => {
-      const best = pickCheapest(list)!;
+      const own = pickCheapest(list)!;
       return {
-        provider: { id: best.provider_id, name: best.provider_name },
-        cheapest: shapeTest(best),
+        provider: { id: own.provider_id, name: own.provider_name },
+        cheapest: shapeTest(own),
         matching_tests: list.length,
       };
     })
@@ -924,6 +944,7 @@ async function handleCompareTests(p: URLSearchParams): Promise<ApiResult> {
         (a.cheapest.price.total_expected_cost_gbp ?? 1e9) -
         (b.cheapest.price.total_expected_cost_gbp ?? 1e9),
     );
+  const best = pickCheapest(rows);
 
   return {
     status: 200,
@@ -933,7 +954,8 @@ async function handleCompareTests(p: URLSearchParams): Promise<ApiResult> {
         "Tests are matched by name. Tests with similar names can measure different biomarkers, so compare biomarkers.count, or use /compare/biomarker for a like-for-like comparison.",
       total_matches: rows.length,
       provider_count: providers.length,
-      cheapest: providers[0]?.cheapest ?? null,
+      // Not the first provider: its only match can be sold out or stale.
+      cheapest: best ? shapeTest(best) : null,
       providers,
       results: rows.slice(0, 50).map(shapeTest),
     },
@@ -1042,6 +1064,7 @@ async function handleCompareBiomarker(p: URLSearchParams): Promise<ApiResult> {
       notes: [
         "Panel tests measure other biomarkers as well. biomarkers_in_test shows how many, and count_qualifier the word the provider puts before it, such as up to.",
         "Add-on tests are bought with a base test, not on their own.",
+        "Lists are in order of total_expected_cost_gbp. Cheapest picks also count the blood draw when collection_fee_type says the total leaves it out.",
         "Cheapest picks skip sold-out tests (in_stock: false) and prices not re-checked for 7 days (price_check_stale) unless nothing else exists.",
       ],
       by_provider: byProvider,
@@ -1130,12 +1153,7 @@ async function handleCompareBiomarkers(p: URLSearchParams): Promise<ApiResult> {
   const partial = full.length
     ? []
     : shaped
-        .sort(
-          (a, b) =>
-            b.covers_count - a.covers_count ||
-            (a.total_expected_cost_gbp ?? 1e9) -
-              (b.total_expected_cost_gbp ?? 1e9),
-        )
+        .sort((a, b) => b.covers_count - a.covers_count || buyableFirst(a, b))
         .slice(0, 20);
 
   const cheapestEach = resolved.map(({ input, biomarker }) => {
@@ -1249,47 +1267,34 @@ function cacheSet(key: string, status: number, text: string) {
 const RATE_LIMIT_ENDPOINT = "public-api";
 const RATE_WINDOW_SECONDS = 60;
 
-let rateHmacKey: Promise<CryptoKey> | null = null;
-
-function rateKey(): Promise<CryptoKey> {
-  rateHmacKey ??= crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  return rateHmacKey;
-}
-
-async function clientKey(req: Request): Promise<string> {
-  // The IPv4 address, or the /64 of an IPv6 one: never the single address.
-  const address = clientRateAddress(req.headers);
-  if (!address) return "unknown";
-  const mac = await crypto.subtle.sign(
-    "HMAC",
-    await rateKey(),
-    new TextEncoder().encode(address),
-  );
-  return Array.from(new Uint8Array(mac), (x) =>
-    x.toString(16).padStart(2, "0"),
-  ).join("");
-}
-
-/** True when the caller is over the limit. Fails open so the API stays up. */
-async function rateLimited(req: Request): Promise<boolean> {
+/**
+ * True when the caller is over the limit, counting `requests` more. Fails open
+ * so the API stays up.
+ */
+async function rateLimited(req: Request, requests = 1): Promise<boolean> {
   try {
-    const { data, error } = await supabase.rpc("rate_limit_hit", {
-      p_endpoint: RATE_LIMIT_ENDPOINT,
-      p_client_key: await clientKey(req),
-      p_limit: RATE_LIMIT_PER_MINUTE,
-      p_window_seconds: RATE_WINDOW_SECONDS,
-    });
-    if (error) {
-      console.warn("public-api: rate limit check failed, request allowed");
-      return false;
-    }
-    return data === false;
+    const key = await ipRateKey(
+      req.headers,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"),
+    );
+    const within =
+      requests === 1
+        ? await rateLimitHit(
+            supabase,
+            RATE_LIMIT_ENDPOINT,
+            key,
+            RATE_LIMIT_PER_MINUTE,
+            RATE_WINDOW_SECONDS,
+          )
+        : await rateLimitAdd(
+            supabase,
+            RATE_LIMIT_ENDPOINT,
+            key,
+            RATE_LIMIT_PER_MINUTE,
+            RATE_WINDOW_SECONDS,
+            requests,
+          );
+    return !within;
   } catch {
     console.warn("public-api: rate limit check failed, request allowed");
     return false;
@@ -1323,6 +1328,20 @@ function respond(
     headers.set("Cache-Control", "no-store");
   }
   return new Response(req.method === "HEAD" ? null : text, { status, headers });
+}
+
+function tooMany(req: Request): Response {
+  return respond(
+    req,
+    429,
+    JSON.stringify({
+      error: {
+        code: "rate_limited",
+        message: `Limit is ${RATE_LIMIT_PER_MINUTE} requests a minute. Try again shortly.`,
+      },
+    }),
+    { "Retry-After": String(retryAfterSeconds()) },
+  );
 }
 
 async function meta(): Promise<Row> {
@@ -1620,6 +1639,7 @@ const TOOLS: ToolDef[] = [
 const SERVER_INSTRUCTIONS =
   "Live comparison data for UK private blood tests and cancer screening from YourHealth Checkup (myhealthcheckup.co.uk). " +
   "Quote total_expected_cost_gbp as the price to pay where it differs from price_gbp, and give the last_checked_at date with any price. " +
+  "When collection_fee_type is self_arranged or varies, the total leaves out the blood draw: add collection_fee_gbp, or say the fee is not stated when it is null. " +
   "Add-on tests (is_addon: true) cannot be bought on their own. " +
   "Treat prices with price_check_stale: true as out of date. " +
   "in_stock: false means the provider showed the test as sold out: say so. " +
@@ -1813,6 +1833,9 @@ const MCP_HEADERS: Record<string, string> = {
   "Cache-Control": "no-store",
 };
 
+/** Requests one JSON-RPC batch may hold. */
+const MAX_BATCH = 20;
+
 async function handleMcp(req: Request): Promise<Response> {
   if (req.method === "OPTIONS")
     return new Response(null, { status: 204, headers: MCP_HEADERS });
@@ -1855,10 +1878,22 @@ async function handleMcp(req: Request): Promise<Response> {
       { status: 400, headers: MCP_HEADERS },
     );
   }
-  const messages = (Array.isArray(body) ? body : [body]).slice(
-    0,
-    20,
-  ) as unknown[];
+  const messages: unknown[] = Array.isArray(body) ? body : [body];
+  if (messages.length > MAX_BATCH) {
+    return new Response(
+      JSON.stringify(
+        rpcError(
+          null,
+          -32600,
+          `Send ${MAX_BATCH} requests or fewer at a time.`,
+        ),
+      ),
+      { status: 400, headers: MCP_HEADERS },
+    );
+  }
+  // The post itself is counted already. Each request in it counts as one.
+  if (messages.length > 1 && (await rateLimited(req, messages.length - 1)))
+    return tooMany(req);
   const replies = (await Promise.all(messages.map(handleRpc))).filter(
     (r) => r !== null,
   );
@@ -1903,17 +1938,7 @@ Deno.serve(
       const path = normalisePath(url.pathname);
 
       if (req.method !== "OPTIONS" && (await rateLimited(req))) {
-        return respond(
-          req,
-          429,
-          JSON.stringify({
-            error: {
-              code: "rate_limited",
-              message: `Limit is ${RATE_LIMIT_PER_MINUTE} requests a minute. Try again shortly.`,
-            },
-          }),
-          { "Retry-After": String(retryAfterSeconds()) },
-        );
+        return tooMany(req);
       }
 
       if (path === "/mcp") {

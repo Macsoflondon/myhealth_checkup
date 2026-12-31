@@ -30,9 +30,8 @@ export function createVaultReader(db: RpcClient): VaultReader {
       p_plugin: scope,
     });
     if (error) {
-      throw new VaultReadError(
-        `Could not read stored credentials from Vault: ${error.message.slice(0, 200)}`,
-      );
+      console.error("[os-plugins] Vault could not be read:", error.message);
+      throw new VaultReadError("Could not read the stored credentials.");
     }
     const out: Record<string, string> = {};
     if (data && typeof data === "object" && !Array.isArray(data)) {

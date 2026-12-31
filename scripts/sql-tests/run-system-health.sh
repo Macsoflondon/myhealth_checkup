@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Replays the system health migrations on a throwaway database with stubbed
 # pg_net, pg_cron and alert delivery, then runs the scenario checks in
-# system-health.test.sql and scheduled-jobs.test.sql.
+# system-health.test.sql, scheduled-jobs.test.sql and health-rules.test.sql.
 #
 # Needs a disposable PostgreSQL 14+ server you can create databases on.
 # Point libpq at it with the usual variables, e.g.
@@ -49,9 +49,14 @@ prepare() {
     run "${MIGRATIONS}/20261229150100_scheduled_job_outcomes.sql"
     run "${MIGRATIONS}/20261229150200_system_health_check_reads_outcomes.sql"
   done
+  run "${MIGRATIONS}/20270101140200_price_syncs_read_the_freeze.sql"
+  for _ in 1 2; do
+    run "${MIGRATIONS}/20270101170000_health_check_reads_refusals_and_partial_fetches.sql"
+    run "${MIGRATIONS}/20270101170100_health_check_every_requested_rule.sql"
+  done
 }
 
-for suite in system-health scheduled-jobs; do
+for suite in system-health scheduled-jobs health-rules; do
   prepare
   echo "== ${suite}"
   PGOPTIONS="-c client_min_messages=notice" \

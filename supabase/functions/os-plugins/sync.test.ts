@@ -66,7 +66,7 @@ async function sync(caller: "cron" | "admin", site: Site = {}) {
     if (table === "os_get_plugin_secrets") return reply({});
     if (table === "os_plugin_settings")
       return site.settingsDown
-        ? reply({ message: "down" }, 500)
+        ? reply({ message: "relation secret_table is broken" }, 500)
         : reply(site.settings ?? []);
     if (table === "os_begin_plugin_sync") {
       seen.order.push(`claim ${body.p_plugin}`);
@@ -231,4 +231,20 @@ Deno.test("a suspended admin is refused", async () => {
     accountStatus: "suspended",
   });
   assert.deepEqual([status, order.length], [403, 0]);
+});
+
+Deno.test("a fault is answered in our words, not the runtime's", async () => {
+  const store = await sync("cron", { settingsDown: true });
+  assert.deepEqual(
+    [store.status, store.answer.error],
+    [502, "Could not read the plugin settings."],
+  );
+  const page = await sync("admin", {
+    page: () => Promise.reject(new TypeError("internal detail at file.ts:12")),
+  });
+  assert.match(
+    String(resultOf(page.answer, "site_status")?.message),
+    /Could not reach .*: network error/,
+  );
+  assert.equal(JSON.stringify(page.answer).includes("internal detail"), false);
 });

@@ -18,6 +18,7 @@ import {
   analysisMessage,
   analysisResponse,
   checkInput,
+  isNamed,
   type MarkerInfo,
 } from "./analysis.ts";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
@@ -110,27 +111,12 @@ Deno.serve(
         }
 
         const names = [...new Set(input.readings.map(({ name }) => name))];
-        // Only letters, digits, spaces and hyphens reach the filter, so a name is
-        // always a literal search term.
-        const terms = names
-          .map((name) =>
-            name
-              .toLowerCase()
-              .replace(/[^\p{L}\p{N} -]/gu, " ")
-              .replace(/\s+/g, " ")
-              .trim(),
+        const { data: library, error: libraryError } = await supabase
+          .from("biomarkers_library")
+          .select(
+            "biomarker_name, description, unit_of_measurement, normal_range_male, normal_range_female",
           )
-          .filter((term) => term.length > 0);
-        const { data: library, error: libraryError } = terms.length
-          ? await supabase
-              .from("biomarkers_library")
-              .select(
-                "biomarker_name, description, unit_of_measurement, normal_range_male, normal_range_female",
-              )
-              .or(
-                terms.map((term) => `biomarker_name.ilike.%${term}%`).join(","),
-              )
-          : { data: [], error: null };
+          .or(names.map(isNamed).join(","));
         if (libraryError)
           console.warn(`[${FUNCTION}] marker descriptions could not be read`);
         const info = new Map(

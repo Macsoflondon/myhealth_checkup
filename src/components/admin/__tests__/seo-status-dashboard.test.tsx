@@ -64,6 +64,24 @@ describe("SEO status tab", () => {
     ).toBeInTheDocument();
   });
 
+  it("says a file could not be read, and prints no error page", async () => {
+    vi.stubGlobal("fetch", async (path: string) =>
+      path === "/sitemap.xml"
+        ? new Response("<html>Bad gateway</html>", { status: 502 })
+        : Promise.reject(new TypeError("Failed to fetch")),
+    );
+    render(<SeoStatusDashboard />);
+    expect(
+      await screen.findByText(
+        "The sitemap could not be read: the site answered 502.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText(/robots\.txt could not be read: no answer came/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/html|HTTP 0/)).toBeNull();
+  });
+
   it("shows agents that share rules as one group", async () => {
     render(<SeoStatusDashboard />);
     expect(await screen.findByText("User-agent: A")).toBeInTheDocument();

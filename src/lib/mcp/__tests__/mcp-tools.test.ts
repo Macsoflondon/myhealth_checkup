@@ -604,6 +604,56 @@ describe("favourites", () => {
     expect(f.updated_at).toBe("2026-09-30");
   });
 
+  it("search_tests answers an empty page past the last match, with the total", async () => {
+    state.tables.unified_provider_tests = [
+      {
+        data: null,
+        error: {
+          code: "PGRST103",
+          message: "Requested range not satisfiable",
+        } as { message: string },
+      },
+      { data: null, count: 3 },
+    ];
+    const r = await run(searchTests, {
+      sort: "price_asc",
+      limit: 5,
+      offset: 50,
+    });
+    expect(r.isError).toBeUndefined();
+    expect(r.structuredContent).toMatchObject({
+      total_matches: 3,
+      offset: 50,
+      results: [],
+    });
+  });
+
+  it("a saved test says when its total leaves out the blood draw", async () => {
+    state.tables.favorites = [
+      { data: [{ id: "f", test_id: T1, price: 19, created_at: "x" }] },
+    ];
+    state.tables.unified_provider_tests = [
+      {
+        data: [
+          {
+            id: T1,
+            price: 19,
+            total_expected_cost: 19,
+            collection_fee_type: "self_arranged",
+            collection_fee_amount: 35,
+          },
+        ],
+      },
+    ];
+    const { favourites, note } = (await run(listMyFavourites, { limit: 10 }))
+      .structuredContent as { favourites: unknown[]; note: string };
+    expect(favourites[0]).toMatchObject({
+      collection_fee_type: "self_arranged",
+      collection_fee_amount: 35,
+    });
+    expect(note).toMatch(/self_arranged or varies.*leaves out the blood draw/);
+  });
+
   it("remove_favourite scopes the delete to the caller", async () => {
     state.tables.favorites = [{ data: [{ id: "f" }] }];
     const r = await run(removeFavourite, { test_id: T1 });

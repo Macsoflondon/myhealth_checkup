@@ -27,6 +27,7 @@ import {
   Database,
 } from "lucide-react";
 import { edgeInvoke } from "@/lib/edgeInvoke";
+import { errorText } from "@/lib/admin/read-error";
 import { logger } from "@/lib/logger";
 import { formatDateTimeYear } from "@/lib/os/format";
 
@@ -124,9 +125,7 @@ const AdminEncryptionStatusPage: React.FC = () => {
         setError(
           timedOut
             ? "The audit timed out. Try re-running the check."
-            : e instanceof Error
-              ? e.message
-              : "Failed to load encryption status",
+            : errorText(e),
         );
       }
     } finally {
