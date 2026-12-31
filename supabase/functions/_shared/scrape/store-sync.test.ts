@@ -1001,6 +1001,16 @@ Deno.test(
       ),
       true,
     );
+    // A review and a number of foods come from the same text, and stay too.
+    const emptied = await run(
+      "clinilabs",
+      ["a", "b", "c", "d", "bare"].map((id) => product(id, "")),
+      catalogue().map((row) => ({ ...row, gp_review_included: true })),
+    );
+    assertEquals(
+      ["a", "b", "c", "d"].map((id) => emptied.row(id)["gp_review_included"]),
+      [true, true, true, true],
+    );
   },
 );
 

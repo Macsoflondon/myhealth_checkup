@@ -598,9 +598,12 @@ export async function runStoreSync(run: StoreRun): Promise<{
     // A stored logo or site-wide picture is removed. The card has a fallback.
     if (row.image_url && !productPicture(row.image_url, siteWidePictures))
       columns["image_url"] = null;
-    if (!test.description && keepDescriptions)
+    // A review and a number of foods are read from the same text.
+    const unread = !test.description && keepDescriptions;
+    if (unread)
       for (const column of Object.keys(descriptionColumns(null, stamp)))
         delete columns[column];
+    if (unread && test.reviewed === null) delete columns["gp_review_included"];
     const asked: ComparedTest = {
       id: row.id,
       test_name: row.test_name,
@@ -625,7 +628,8 @@ export async function runStoreSync(run: StoreRun): Promise<{
       columns["measurement_type"] = test.measures;
     // Kept apart from the biomarker count: older pages, the assistant and the
     // public API would call 200 foods "200 biomarkers".
-    if (test.foodCount !== undefined) columns["food_count"] = test.foodCount;
+    if (test.foodCount !== undefined && !(unread && test.foodCount === null))
+      columns["food_count"] = test.foodCount;
     return columns;
   };
 
