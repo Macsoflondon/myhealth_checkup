@@ -21,11 +21,16 @@ select word_check(
    from public.found_before b, (select public.mcp_find_tests_by_biomarker('e', null, 100) as j) n),
   'the search finds the same tests in the same order with the same fields');
 
+-- Every one of the four columns is set on both rows: the two tests are whichever
+-- sort first by a random id, and an earlier scenario left some rows with a unit
+-- or a food count of their own.
 update public.provider_tests
-set biomarker_count = 150, biomarker_count_qualifier = 'up to', biomarkers_list = '["Zz marker"]'
+set biomarker_count = 150, biomarker_count_qualifier = 'up to', measurement_type = 'biomarkers',
+    food_count = null, biomarkers_list = '["Zz marker"]'
 where id = (select id from public.api_v1_tests where not is_addon order by id limit 1);
 update public.provider_tests
-set biomarker_count = null, food_count = 200, measurement_type = 'foods_and_drinks', biomarkers_list = '["Zz food"]'
+set biomarker_count = null, biomarker_count_qualifier = null, measurement_type = 'foods_and_drinks',
+    food_count = 200, biomarkers_list = '["Zz food"]'
 where id = (select id from public.api_v1_tests where not is_addon order by id offset 1 limit 1);
 select cache.refresh_unified_provider_tests(true);
 insert into public.biomarker_hub (id, name, status) values ('00000000-0000-4000-8000-000000000001', 'Zz', 'active');
