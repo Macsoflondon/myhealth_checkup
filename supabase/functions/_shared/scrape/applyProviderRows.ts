@@ -30,7 +30,6 @@ export interface ProviderDatasetRow {
   clinic_phlebotomy_cost?: number | string | null;
   home_nurse_fee?: number | string | null;
   home_phlebotomy_cost?: number | string | null;
-  gp_review_included?: boolean | null;
   biomarkers_list?: string[] | null;
   biomarker_count?: number | null;
   turnaround_raw?: string | null;
@@ -200,8 +199,9 @@ export async function applyProviderRows(
       });
     if (clinicFee !== null) patch.clinic_phlebotomy_cost = clinicFee;
     if (homeFee !== null) patch.home_phlebotomy_cost = homeFee;
-    if (typeof item.gp_review_included === "boolean")
-      patch.gp_review_included = item.gp_review_included;
+    // A dataset's gp_review_included is never copied: a clinician review is
+    // stored only when our own reader finds it on the provider's page
+    // (clinician-review.ts).
     if (
       Array.isArray(item.biomarkers_list) &&
       item.biomarkers_list.length > 0

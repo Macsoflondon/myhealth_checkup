@@ -6,6 +6,7 @@
 // Nothing is guessed. What a page does not state stays null, and the listing
 // then says so.
 import type { BiomarkerNames } from "./biomarker-names.ts";
+import { clinicianReview } from "./clinician-review.ts";
 import {
   bloodSampleType,
   type CollectionRoutes,
@@ -13,6 +14,7 @@ import {
   ownDrawFee,
   round2,
 } from "./collection-routes.ts";
+import { descriptionFromHtml } from "./description.ts";
 import { htmlToText } from "./html.ts";
 import { notATestTitle, sectionKey } from "./listing-rules.ts";
 import type { ShopSection } from "./listing-row.ts";
@@ -30,6 +32,8 @@ export interface StoreVariant {
   title?: string | null;
   option1?: string | null;
   price: string;
+  /** Shopify's "was" price for this option, when the shop sets one. */
+  compare_at_price?: string | number | null;
   available?: boolean;
 }
 
@@ -50,6 +54,11 @@ export interface StoreTest {
   url: string;
   /** The lowest price of its options, or null when none is priced. */
   price: number | null;
+  /**
+   * The compare-at price of the cheapest option, when the feed holds one
+   * above its price. Null when it holds none.
+   */
+  wasPrice: number | null;
   /** True when any option can be bought, null when the feed does not say. */
   inStock: boolean | null;
   routes: CollectionRoutes;
@@ -60,13 +69,13 @@ export interface StoreTest {
   description: string | null;
   markers: PublishedMarkers;
   measures: MeasurementType;
-  /** True when the page says a clinician reviews the results. */
-  reviewed: boolean;
+  /** What the page says about a clinician reviewing the results. */
+  reviewed: boolean | null;
   /** The shop sections the provider files the test under. */
   sections: ShopSection[];
   imageUrl: string | null;
-  /** Columns only this store writes, given how many markers our list holds. */
-  extra?: (listed: number) => Record<string, unknown>;
+  /** Columns only this store writes. */
+  extra?: () => Record<string, unknown>;
 }
 
 export interface StoreRules {
@@ -87,10 +96,6 @@ export interface StoreRules {
   ): StoreTest;
 }
 
-const DESCRIPTION_LENGTH = 4000;
-const REVIEWED =
-  /\breviewed by (?:a|our) (?:doctor|GP|clinician)\b|\bGP report\b|\bdoctor['’]s report\b|\bclinician consultation, results review\b|\bexplained by a (?:Goodbody )?clinician\b/i;
-
 const plain = (html: string | null | undefined): string =>
   html ? htmlToText(html) : "";
 const optionName = (variant: StoreVariant): string =>
@@ -99,6 +104,25 @@ const priceOf = (variant: StoreVariant): number => Number(variant.price);
 const isPriced = (variant: StoreVariant): boolean =>
   Number.isFinite(priceOf(variant)) && priceOf(variant) > 0;
 
+/**
+ * The was price beside the price we show: the compare-at price of the
+ * cheapest option. Where several options share that price, the lowest
+ * compare-at above it, so the saving shown is never the larger one.
+ */
+function comparePrice(
+  variants: readonly StoreVariant[],
+  price: number | null,
+): number | null {
+  if (price === null) return null;
+  const stated = variants
+    .filter((variant) => isPriced(variant) && priceOf(variant) - price < 0.005)
+    .map((variant) => variant.compare_at_price)
+    .filter((value) => value !== null && value !== undefined && value !== "")
+    .map(Number)
+    .filter((value) => Number.isFinite(value) && value - price >= 0.005);
+  return stated.length > 0 ? Math.min(...stated) : null;
+}
+
 function common(product: StoreProduct, domain: string) {
   const variants = product.variants ?? [];
   const prices = variants.filter(isPriced).map(priceOf);
@@ -106,18 +130,20 @@ function common(product: StoreProduct, domain: string) {
     (variant) => typeof variant.available === "boolean",
   );
   const text = plain(product.body_html);
+  const price = prices.length > 0 ? Math.min(...prices) : null;
   return {
     text,
     title: product.title.replace(/\s+/g, " ").trim(),
     handle: product.handle,
     url: `${domain}/products/${product.handle}`,
-    price: prices.length > 0 ? Math.min(...prices) : null,
+    price,
+    wasPrice: comparePrice(variants, price),
     inStock:
       stated.length > 0
         ? stated.some((variant) => variant.available === true)
         : null,
-    description: text ? text.slice(0, DESCRIPTION_LENGTH) : null,
-    reviewed: REVIEWED.test(text),
+    description: descriptionFromHtml(product.body_html),
+    reviewed: clinicianReview(text),
     imageUrl: (product.images ?? [])[0]?.src ?? null,
   };
 }
@@ -346,17 +372,8 @@ const medichecks: StoreRules = {
             : "the feed states a number only",
       },
       measures: "biomarkers",
-      reviewed: true,
       sections: sectionsNamed([(product.product_type ?? "").trim()]),
-      extra: (listed) => ({
-        gp_review_included: true,
-        // The stored count follows our list. The feed's number is used only
-        // while we hold no list.
-        ...(listed > 0
-          ? { biomarker_count: listed }
-          : count === null
-            ? {}
-            : { biomarker_count: count }),
+      extra: () => ({
         // Tags that name no route prove nothing, so nothing is written.
         ...(Number.isFinite(charge)
           ? { phlebotomy_included: free, collection_fee: charge }
@@ -426,7 +443,7 @@ const clinilabs: StoreRules = {
       sample: clinilabsSample(shared.title),
       turnaround: null,
       markers: single
-        ? { list: [single], count: 1, reason: "" }
+        ? { list: [single], count: 1, reason: "", fromTitle: true }
         : {
             list: null,
             count: null,

@@ -58,6 +58,8 @@ export function fakeDatabase(
     failing?: string[];
     /** Called on insert: return false to act like the exclusion trigger. */
     accept?: (table: string, row: FakeRow) => boolean;
+    /** Called on update: the database's error code for a change it refuses. */
+    refuse?: (table: string, patch: FakeRow) => string | null;
   } = {},
 ): FakeDatabase {
   let created = 0;
@@ -138,6 +140,9 @@ export function fakeDatabase(
         return give(added);
       }
       const [patch] = bodies;
+      const code = options.refuse?.(table, patch ?? {});
+      if (code)
+        return Response.json({ code, message: "refused" }, { status: 409 });
       const changed = rows.filter((row) => matches(row, url.searchParams));
       for (const row of changed) Object.assign(row, patch);
       database.writes.push({

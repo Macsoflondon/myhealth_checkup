@@ -2,6 +2,7 @@ import { assertEquals } from "jsr:@std/assert@1.0.19";
 import {
   automaticallyRetired,
   notATestTitle,
+  providerRename,
   sameNameKey,
   sectionKey,
 } from "./listing-rules.ts";
@@ -86,3 +87,44 @@ Deno.test("a section key is the one the database derives", () => {
   assertEquals(sectionKey("Men's Health & Vitamins"), "men-s-health-vitamins");
   assertEquals(sectionKey(" Cancer "), "cancer");
 });
+
+Deno.test(
+  "a rename is another name, not another way to write the same one",
+  () => {
+    assertEquals(
+      providerRename(
+        "Essential Health MOT (16 Biomarkers)",
+        " Essential Health Check  Blood Test: 16 Biomarkers ",
+      ),
+      "Essential Health Check Blood Test: 16 Biomarkers",
+    );
+    assertEquals(
+      providerRename("Everyman", "Everyman Complete"),
+      "Everyman Complete",
+    );
+    // A stored name that is empty takes the provider's.
+    assertEquals(
+      providerRename(null, "Iron | Ferritin — Test"),
+      "Iron | Ferritin — Test",
+    );
+    for (const [stored, stated] of [
+      ["Women's Hormones", "Women’s Hormones"],
+      [
+        "Gastrointestinal Screen - Viruses",
+        "Gastrointestinal Screen – Viruses",
+      ],
+      ["Omega-3 and -6  Blood Test", "Omega-3 and -6 Blood Test"],
+      ["Vitamin D Quickdraw Test", "Vitamin D QuickDraw Test"],
+      // The page states no name, or something that is not one.
+      ["Iron", null],
+      ["Iron", ""],
+      ["Iron", " — "],
+      ["Iron", "x".repeat(201)],
+      // sanitize_popular_provider_tests() would cut these endings off again.
+      ["Vital Check", "Vital Check | Lola Health"],
+      ["Vital Check", "Vital Check - 56 Biomarkers"],
+      ["Vital Check", "Vital Check - A Comprehensive Blood Test"],
+    ] as const)
+      assertEquals(providerRename(stored, stated), null, String(stated));
+  },
+);

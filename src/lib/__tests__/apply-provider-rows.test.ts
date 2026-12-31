@@ -42,6 +42,15 @@ const apply = async (item: ProviderDatasetRow, found: Row[] = [LISTED]) => {
 };
 
 describe("applyProviderRows", () => {
+  it("never copies a clinician review from an outside dataset", async () => {
+    // Only the syncs' own reader may say a page states one.
+    for (const claimed of [true, false]) {
+      const { write } = await apply({ price: 49, gp_review_included: claimed });
+      expect(write).toMatchObject({ price: 49 });
+      expect(write).not.toHaveProperty("gp_review_included");
+    }
+  });
+
   it.each([
     [49, 49],
     ["49.5", 49.5],

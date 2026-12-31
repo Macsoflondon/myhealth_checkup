@@ -17,6 +17,7 @@ import { withInvocationLog } from "../_shared/invocation-log.ts";
 import { checkMhcSyncSecret, syncRefusal } from "../_shared/mhc-auth.ts";
 import { loadBiomarkerNames } from "../_shared/scrape/biomarker-names.ts";
 import { collectionColumns } from "../_shared/scrape/collection-routes.ts";
+import { DESCRIPTION_REMOVED } from "../_shared/scrape/description.ts";
 import {
   type ListingFacts,
   newListing,
@@ -25,12 +26,21 @@ import {
   refreshedColumns,
   type ShopSection,
 } from "../_shared/scrape/listing-row.ts";
-import { notATestTitle, sameNameKey } from "../_shared/scrape/listing-rules.ts";
+import {
+  productPicture,
+  sharedPictures,
+} from "../_shared/scrape/listing-image.ts";
+import {
+  notATestTitle,
+  type Rename,
+  sameNameKey,
+} from "../_shared/scrape/listing-rules.ts";
 import {
   addListing,
   bringBackListing,
   CATALOGUE_CUT,
   CATALOGUE_LIMIT,
+  followRename,
   keepListingImage,
   type ListingWriter,
   readRetired,
@@ -173,6 +183,8 @@ Deno.serve(
     if (cut) outcome.problem({ message: CATALOGUE_CUT });
     const active = stored.filter((row) => row.is_active !== false);
     const hidden = stored.filter((row) => row.is_active === false);
+    // An address many stored tests share is the shop's picture, not a test's.
+    const siteWidePictures = sharedPictures(stored.map((row) => row.image_url));
     const withPage = active.filter((row) => lmlHandle(row.url) !== null);
     const slice = withPage.slice(offset, offset + limit);
     for (const row of active) {
@@ -201,7 +213,10 @@ Deno.serve(
       if (problem) outcome.problem({ message: problem });
     };
     let filled = 0;
+    const renamed: Rename[] = [];
     let pictures = 0;
+    /** Listed tests whose page gives no description. */
+    let undescribed = 0;
     const seen: Array<Record<string, unknown>> = [];
     const gone: StoredTest[] = [];
     const moved: Array<{
@@ -240,6 +255,9 @@ Deno.serve(
         ...refreshedColumns(facts, row, stamp),
         url_verified: true,
       };
+      // A stored logo or site-wide picture is removed. The card has a fallback.
+      const kept = productPicture(row.image_url, siteWidePictures);
+      if (row.image_url && !kept) columns["image_url"] = null;
       const before = Number(row.price);
       if (
         before > 0 &&
@@ -252,6 +270,17 @@ Deno.serve(
           test_id: row.id,
           test_name: row.test_name,
         });
+      if (!product.description) {
+        undescribed++;
+        if (row["description"])
+          review.add({
+            kind: "listing",
+            message: DESCRIPTION_REMOVED,
+            url,
+            test_id: row.id,
+            test_name: row.test_name,
+          });
+      }
       const listed = storedMarkers(row.biomarkers_list).length > 0;
       if (listed && (row.measurement_type ?? "biomarkers") !== "biomarkers") {
         check.notCompared(
@@ -259,17 +288,13 @@ Deno.serve(
           `our list holds ${row.measurement_type}, the page names only the panel`,
         );
       } else {
+        if (!listed) columns["biomarkers_not_stated"] = true;
         const compared = check.compare(
           { ...row, biomarkers_list: row.biomarkers_list, url },
           product.markers,
         );
-        if (compared.outcome === "fill") {
-          columns["biomarkers_list"] = compared.list;
-          columns["biomarkers_not_stated"] = false;
-          if (row.biomarker_count === null)
-            columns["biomarker_count"] = compared.list.length;
-          filled++;
-        } else if (!listed) columns["biomarkers_not_stated"] = true;
+        Object.assign(columns, compared.columns);
+        if (compared.outcome === "fill") filled++;
       }
       seen.push({
         test_name: row.test_name,
@@ -278,9 +303,8 @@ Deno.serve(
         turnaround: product.turnaround,
         ...collectionColumns(product.routes),
       });
-      if (dry) return;
       const changes = changedColumns(row, columns);
-      if (changes) {
+      if (!dry && changes) {
         const { error } = await supabase
           .from("provider_tests")
           .update(changes)
@@ -294,11 +318,24 @@ Deno.serve(
           return;
         }
         written++;
-      } else unchanged.push(row.id);
+      }
+      const rename = await followRename(supabase, row, product.name, {
+        review,
+        outcome,
+        url,
+        stamps: { last_validated_at: stamp },
+        dry,
+      });
+      if (rename) renamed.push(rename);
+      if (dry) return;
+      if (!changes) {
+        if (rename) written++;
+        else unchanged.push(row.id);
+      }
       if (
         product.imageUrl &&
         pictures < MAX_PICTURES &&
-        (!row.image_url || row.image_url === product.imageUrl)
+        (!kept || row.image_url === product.imageUrl)
       ) {
         pictures++;
         const problem = await keepListingImage(
@@ -483,16 +520,16 @@ Deno.serve(
         continue;
       }
       const name = sameNameKey(product.name);
-      const renamed = gone.find((row) => sameNameKey(row.test_name) === name);
-      if (renamed) {
-        gone.splice(gone.indexOf(renamed), 1);
+      const relocated = gone.find((row) => sameNameKey(row.test_name) === name);
+      if (relocated) {
+        gone.splice(gone.indexOf(relocated), 1);
         moved.push({
-          id: renamed.id,
-          test_name: renamed.test_name,
-          from: renamed.url ?? "",
+          id: relocated.id,
+          test_name: relocated.test_name,
+          from: relocated.url ?? "",
           to: url,
         });
-        await refresh(renamed, product, url);
+        await refresh(relocated, product, url);
         continue;
       }
       const notATest =
@@ -545,12 +582,8 @@ Deno.serve(
           { ...row, biomarkers_list: row.biomarkers_list, url },
           product.markers,
         );
-        if (compared.outcome === "fill") {
-          columns["biomarkers_list"] = compared.list;
-          columns["biomarkers_not_stated"] = false;
-          columns["biomarker_count"] = compared.list.length;
-          filled++;
-        }
+        Object.assign(columns, compared.columns);
+        if (compared.outcome === "fill") filled++;
         const result = dry
           ? null
           : await bringBackListing(
@@ -651,8 +684,10 @@ Deno.serve(
       moved,
       added,
       brought_back: broughtBack,
+      renamed,
       not_added: notAdded.slice(0, 50),
       biomarker_lists_filled: filled,
+      without_description: undescribed,
       ...outcome.metadata(),
       ...check.metadata(),
       ...review.metadata(),

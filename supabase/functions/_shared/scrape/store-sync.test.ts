@@ -26,14 +26,20 @@ async function run(
     runs?: FakeRow[];
     /** Answers the feed request instead of the products. */
     feed?: () => Response;
+    /** The database's error code for an update it refuses. */
+    refuse?: (table: string, patch: FakeRow) => string | null;
+    dry?: boolean;
   } = {},
 ) {
-  const database = fakeDatabase({
-    provider_tests: rows,
-    biomarker_hub: HUB,
-    product_change_log: options.changes ?? [],
-    scrape_runs: options.runs ?? [],
-  });
+  const database = fakeDatabase(
+    {
+      provider_tests: rows,
+      biomarker_hub: HUB,
+      product_change_log: options.changes ?? [],
+      scrape_runs: options.runs ?? [],
+    },
+    options.refuse ? { refuse: options.refuse } : {},
+  );
   const result = await withFakeNetwork(
     database,
     (request) =>
@@ -49,7 +55,7 @@ async function run(
         userAgent: "test",
         page: options.page ?? null,
         ...(options.lastPage ? { lastPage: options.lastPage } : {}),
-        dry: false,
+        dry: options.dry ?? false,
       }),
   );
   const log = database.tables["scrape_runs"]?.at(-1) ?? {};
@@ -234,8 +240,9 @@ Deno.test(
       ],
       [null, 3, 2],
     );
-    // Our list decides the stored count.
-    assertEquals(result.row("own")["biomarker_count"], 2);
+    // The count is the number the tag states, and our two names stay.
+    assertEquals(result.row("own")["biomarker_count"], 3);
+    assertEquals(result.row("own")["biomarkers_list"], ["A", "B"]);
   },
 );
 
@@ -832,5 +839,334 @@ Deno.test(
       [result.status, result.httpStatus, asked],
       ["error", 502, ["/robots.txt"]],
     );
+  },
+);
+
+Deno.test(
+  "a clinician review is stored as the feed states it: stated, denied or not stated",
+  async () => {
+    const product = (handle: string, words: string) => ({
+      handle,
+      title: handle,
+      product_type: "Blood Test",
+      tags: [],
+      body_html: `<p>${words}</p>`,
+      variants: [{ title: "Default Title", price: "49.00", available: true }],
+      images: [],
+    });
+    const rows = [
+      // Claimed by the old column default; this feed states nothing.
+      stored("silent", "clinilabs", { gp_review_included: true }),
+      stored("stated", "clinilabs", { gp_review_included: null }),
+      stored("denied", "clinilabs", { gp_review_included: true }),
+      stored("kept", "clinilabs", { gp_review_included: true }),
+    ];
+    const products = [
+      product("silent", "Checks your iron. No GP referral is needed."),
+      product("stated", "Every result is reviewed by a doctor."),
+      product(
+        "denied",
+        "A wellness readout. It does not include a doctor review.",
+      ),
+      product("kept", "Results come with a GP report."),
+    ];
+    const first = await run("clinilabs", products, rows);
+    assertEquals(
+      ["silent", "stated", "denied", "kept"].map(
+        (id) => first.row(id)["gp_review_included"],
+      ),
+      [null, true, false, true],
+    );
+    // What was read is what is stored, so the next run writes no test.
+    const again = await run("clinilabs", products, rows);
+    assertEquals(
+      [again.log["tests_updated"], again.log["tests_unchanged"]],
+      [0, 4],
+    );
+  },
+);
+
+Deno.test(
+  "Medichecks: a stored review claim is cleared, since its feed states none",
+  async () => {
+    const rows = [
+      stored("thyroid", "medichecks", { gp_review_included: true }),
+    ];
+    const result = await run(
+      "medichecks",
+      [medichecks("thyroid", [KIT, BLOOD, "info_biomarkers_2"])],
+      rows,
+      { page: 1 },
+    );
+    assertEquals(result.row("thyroid")["gp_review_included"], null);
+  },
+);
+
+Deno.test(
+  "a stored description the feed does not give is removed, unless the feed describes almost nothing",
+  async () => {
+    const product = (handle: string, body: string) => ({
+      handle,
+      title: handle,
+      product_type: "Blood Test",
+      tags: [],
+      body_html: body,
+      variants: [{ title: "Default Title", price: "49.00", available: true }],
+      images: [],
+    });
+    const about = (id: string) => ({
+      description: `About ${id}, in the provider's words.`,
+      description_scraped: `About ${id}, in the provider's words.`,
+      description_source: "scraped_verbatim",
+    });
+    const catalogue = () => [
+      ...["a", "b", "c", "d"].map((id) => stored(id, "clinilabs", about(id))),
+      // Nobody at the provider wrote this: four Clinilabs tests held such a line.
+      stored("bare", "clinilabs", {
+        description: "bare from Clinilabs.",
+        description_scraped: null,
+        description_source: null,
+      }),
+    ];
+    const feed = ["a", "b", "c", "d"].map((id) =>
+      product(id, `<p>About ${id}, in the provider&#39;s words.</p>`),
+    );
+    const result = await run(
+      "clinilabs",
+      [...feed, product("bare", "")],
+      catalogue(),
+    );
+    const bare = result.row("bare");
+    assertEquals(
+      [
+        bare["description"],
+        bare["description_scraped"],
+        bare["description_source"],
+      ],
+      [null, null, null],
+    );
+    assertEquals(
+      result.row("a")["description"],
+      "About a, in the provider's words.",
+    );
+    assertEquals(result.metadata["without_description"], 1);
+    assertEquals(
+      (result.metadata["review_items"] as FakeRow[]).map((item) => [
+        item["test_id"],
+        item["message"],
+      ]),
+      [
+        [
+          "bare",
+          "The provider gives no description of this test, so the stored one was removed.",
+        ],
+      ],
+    );
+    assertEquals(result.log["status"], "success");
+
+    // A feed that suddenly describes one test in five has changed its format.
+    const doubted = await run(
+      "clinilabs",
+      [feed[0]!, ...["b", "c", "d", "bare"].map((id) => product(id, ""))],
+      catalogue(),
+    );
+    assertEquals(
+      ["b", "c", "d", "bare"].map((id) => doubted.row(id)["description"]),
+      [
+        "About b, in the provider's words.",
+        "About c, in the provider's words.",
+        "About d, in the provider's words.",
+        "bare from Clinilabs.",
+      ],
+    );
+    assertEquals(doubted.log["status"], "partial");
+    assertEquals(
+      (doubted.log["errors"] as FakeRow[]).some((error) =>
+        String(error["message"]).includes("no stored description was removed"),
+      ),
+      true,
+    );
+  },
+);
+
+Deno.test(
+  "the was price is written from the feed, and one the feed does not show is removed",
+  async () => {
+    const product = (
+      handle: string,
+      price: string,
+      compare: string | null,
+    ) => ({
+      handle,
+      title: handle,
+      product_type: "Blood Test",
+      tags: [],
+      body_html: "<p>The provider's own words about this test.</p>",
+      variants: [
+        {
+          title: "Default Title",
+          price,
+          compare_at_price: compare,
+          available: true,
+        },
+      ],
+      images: [],
+    });
+    const rows = [
+      // Missing: the feed has held 135 beside 99 and nothing was stored.
+      stored("missing", "clinilabs", { price: 99, original_price: null }),
+      // Stale: the provider ended the offer, the stored was price stayed.
+      stored("stale", "clinilabs", {
+        price: 39,
+        original_price: 55,
+        was_price: 55,
+      }),
+      // Equal to the price: no reduction at all.
+      stored("equal", "clinilabs", { price: 89, original_price: 89 }),
+      stored("below", "clinilabs", { price: 89, original_price: null }),
+      stored("right", "clinilabs", {
+        price: 35,
+        original_price: 45,
+        was_price: 45,
+      }),
+    ];
+    const feed = [
+      product("missing", "99.00", "135.00"),
+      product("stale", "39.00", null),
+      product("equal", "89.00", "89.00"),
+      product("below", "89.00", "79.00"),
+      product("right", "35.00", "45.00"),
+    ];
+    const first = await run("clinilabs", feed, rows);
+    assertEquals(
+      ["missing", "stale", "equal", "below", "right"].map((id) => [
+        first.row(id)["original_price"],
+        first.row(id)["was_price"],
+      ]),
+      [
+        [135, 135],
+        [null, null],
+        [null, null],
+        [null, null],
+        [45, 45],
+      ],
+    );
+    // No price moved, so no history row is written for a was price.
+    assertEquals(first.database.tables["provider_test_history"] ?? [], []);
+    const again = await run("clinilabs", feed, rows);
+    assertEquals(
+      [again.log["tests_updated"], again.log["tests_unchanged"]],
+      [0, 5],
+    );
+  },
+);
+
+const renamedFeed = [
+  medichecks("mot", [KIT], { title: "Essential Health Check" }),
+  medichecks("same", [KIT], { title: "Women’s  Hormones" }),
+  medichecks("card", [KIT], { title: "Iron Gift Card" }),
+];
+const renamedRows = () => [
+  stored("mot", "medichecks", { test_name: "Essential Health MOT" }),
+  stored("same", "medichecks", { test_name: "Women's Hormones" }),
+  stored("card", "medichecks", { test_name: "Iron" }),
+];
+const nameWrites = (result: Awaited<ReturnType<typeof run>>) =>
+  result.database.writes
+    .filter(({ method, body }) => method === "PATCH" && "test_name" in body)
+    .map(({ ids, body }) => [ids[0], body["test_name"]]);
+
+Deno.test("a product the provider renamed is renamed here, once", async () => {
+  const rows = renamedRows();
+  const result = await run("medichecks", renamedFeed, rows);
+  assertEquals(nameWrites(result), [["mot", "Essential Health Check"]]);
+  assertEquals(result.metadata["renamed"], [
+    {
+      test_id: "mot",
+      from: "Essential Health MOT",
+      to: "Essential Health Check",
+    },
+  ]);
+  // The row is the same one, at the same address.
+  assertEquals(
+    result.row("mot")["url"],
+    "https://www.medichecks.com/products/mot",
+  );
+  const kept = (result.metadata["review_items"] as FakeRow[]).find(
+    ({ message }) => String(message).includes("The stored name stays"),
+  );
+  assertEquals(
+    [kept?.["test_id"], kept?.["message"]],
+    [
+      "card",
+      'The provider now calls this test "Iron Gift Card". The stored name stays: the new one reads as a gift card.',
+    ],
+  );
+  // Nothing is left to do: the next run writes no test.
+  const again = await run("medichecks", renamedFeed, rows);
+  assertEquals(nameWrites(again), []);
+  assertEquals(
+    [again.log["tests_updated"], again.log["tests_unchanged"]],
+    [0, 3],
+  );
+});
+
+Deno.test(
+  "a rename alone counts as an update, and a dry run only names it",
+  async () => {
+    const rows = renamedRows();
+    await run("medichecks", renamedFeed, rows);
+    const later = [
+      medichecks("mot", [KIT], { title: "Essential MOT" }),
+      ...renamedFeed.slice(1),
+    ];
+    const dry = await run("medichecks", later, rows, { dry: true });
+    assertEquals(dry.body["renamed"], [
+      { test_id: "mot", from: "Essential Health Check", to: "Essential MOT" },
+    ]);
+    assertEquals(dry.database.writes, []);
+    const result = await run("medichecks", later, rows);
+    assertEquals(
+      [result.log["tests_updated"], result.log["tests_unchanged"]],
+      [1, 2],
+    );
+    assertEquals(typeof result.row("mot")["last_validated_at"], "string");
+  },
+);
+
+Deno.test(
+  "a name the database refuses stays out, and the price is still stored",
+  async () => {
+    for (const [code, reason] of [
+      ["23505", "another listed test of this provider has that name"],
+      ["23514", "that name is on the owner's exclusion list"],
+      ["57014", null],
+    ] as const) {
+      const rows = [
+        stored("mot", "medichecks", {
+          test_name: "Essential Health MOT",
+          price: 40,
+        }),
+      ];
+      const result = await run("medichecks", renamedFeed.slice(0, 1), rows, {
+        refuse: (_table, patch) => ("test_name" in patch ? code : null),
+      });
+      const row = result.row("mot");
+      assertEquals(
+        [row["test_name"], row["price"]],
+        ["Essential Health MOT", 49],
+      );
+      assertEquals(result.metadata["renamed"], []);
+      const said = (result.metadata["review_items"] as FakeRow[]).some(
+        ({ message }) =>
+          reason !== null && String(message).endsWith(`${reason}.`),
+      );
+      assertEquals(said, reason !== null);
+      // Only a write that failed for no known reason is a problem of the run.
+      assertEquals(
+        result.log["status"],
+        reason === null ? "partial" : "success",
+      );
+    }
   },
 );

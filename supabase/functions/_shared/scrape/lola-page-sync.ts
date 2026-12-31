@@ -28,15 +28,17 @@
 // else is listed with its reason and never inserted.
 //
 // Imports nothing from Deno, npm or esm.sh, so Vitest can load it too.
+import { clinicianReview } from "./clinician-review.ts";
+import { DESCRIPTION_REMOVED, descriptionFromText } from "./description.ts";
 import type { CollectionColumns, FeeColumns } from "./collection-routes.ts";
 import {
   lolaCollectionColumns,
   lolaCollectionFields,
-  lolaPanelBiomarkers,
   lolaPriceModel,
 } from "./lola-catalogue.ts";
 import { JSON_LD_SCRIPT, scriptBodies } from "./html.ts";
-import { sectionKey } from "./listing-rules.ts";
+import { productPicture } from "./listing-image.ts";
+import { type Rename, sectionKey } from "./listing-rules.ts";
 import type { PublishedMarkers, ReviewItem } from "./review-items.ts";
 import { turnaroundColumns } from "./parseTurnaround.ts";
 import { ROBOTS_REFUSED, unreadReason } from "./run-outcome.ts";
@@ -293,6 +295,40 @@ const jsonString = (raw: string | undefined): string | null => {
   }
 };
 
+/**
+ * A text of the embedded data. The site moves a long one out of its record and
+ * leaves a reference ("$3a") to a row "3a:T9c4,<text>", whose length is in
+ * bytes. Undefined when the text it points at is not on the page. The rows are
+ * read in order: a text can hold what looks like the start of another row.
+ */
+function embeddedText(
+  data: string,
+  value: string | null,
+): string | null | undefined {
+  if (!value?.startsWith("$")) return value;
+  if (value.startsWith("$$")) return value.slice(1);
+  const wanted = /^\$([0-9a-f]+)$/.exec(value)?.[1];
+  if (!wanted) return undefined;
+  const text = /([0-9a-f]+):T([0-9a-f]+),/y;
+  for (let at = 0; at < data.length;) {
+    text.lastIndex = at;
+    const row = text.exec(data);
+    if (!row?.[1] || !row[2]) {
+      const end = data.indexOf("\n", at);
+      if (end < 0) return undefined;
+      at = end + 1;
+      continue;
+    }
+    const start = at + row[0].length;
+    const size = parseInt(row[2], 16);
+    const bytes = new TextEncoder().encode(data.slice(start, start + size));
+    const held = new TextDecoder().decode(bytes.slice(0, size));
+    if (row[1] === wanted) return held.trim() || null;
+    at = start + held.length;
+  }
+  return undefined;
+}
+
 /** The JSON array starting at `start` (a "["), or null when it never closes. */
 function jsonArrayAt(text: string, start: number): unknown[] | null {
   let depth = 0;
@@ -336,6 +372,11 @@ export interface LolaProductFacts {
   /** Lola's advertised marker count, when the page shows a biomarker list. */
   markerTotal: number | null;
   markers: string[];
+  /**
+   * The number the shop's menu gives this product ("69 markers"), read only
+   * when the page has no list of its own.
+   */
+  menuTotal: number | null;
   /** Verbatim, such as "Results in 2 working days". */
   turnaround: string | null;
 }
@@ -357,6 +398,9 @@ export function parseLolaProductFacts(
   ).exec(data);
   const title = jsonString(record?.[1]);
   if (!record || !title) return null;
+  const description = embeddedText(data, jsonString(record[2]));
+  // A description we cannot reach is not a missing one, so nothing is said.
+  if (description === undefined) return null;
   const tail = data.slice(record.index, record.index + record[0].length + 3000);
   const typeId = /"type_id":"(ptyp_[A-Za-z0-9]+)"/.exec(tail)?.[1];
   const type = typeId
@@ -368,7 +412,7 @@ export function parseLolaProductFacts(
   let imageUrl: string | null = null;
   try {
     if (image && LOLA_HOSTS.has(new URL(image).hostname.toLowerCase()))
-      imageUrl = image;
+      imageUrl = productPicture(image);
   } catch {
     imageUrl = null;
   }
@@ -409,9 +453,12 @@ export function parseLolaProductFacts(
     }
   }
 
-  // The marker list is trusted only when the page has exactly one.
+  // The marker list is trusted only when the page has exactly one. The kits
+  // that estimate ageing count measures, where the blood tests count markers.
   const markerBlocks = [
-    ...data.matchAll(/"unit":"biomarker","total":(\d{1,4}),"categories":\[/g),
+    ...data.matchAll(
+      /"unit":"(?:biomarker|marker|measure)","total":(\d{1,4}),"categories":\[/g,
+    ),
   ];
   let markerTotal: number | null = null;
   const markers: string[] = [];
@@ -435,6 +482,13 @@ export function parseLolaProductFacts(
     }
   }
 
+  const inMenu =
+    markerBlocks.length === 0
+      ? new RegExp(
+          String.raw`"href":"/products/${safeHandle}"[^{}]{0,600}?"line":"(\d{1,4}) markers?"`,
+        ).exec(data)?.[1]
+      : undefined;
+
   const timings = new Set<string>();
   for (const match of data.matchAll(
     /"icon":"results","label":"(Results in [^"\\]{1,60})"/g,
@@ -444,13 +498,14 @@ export function parseLolaProductFacts(
 
   return {
     title: title.slice(0, 200),
-    description: jsonString(record[2])?.slice(0, 4000) ?? null,
+    description: descriptionFromText(description),
     isGiftCard: record[3] === "true",
     type,
     section,
     imageUrl,
     markerTotal: markerTotal && markerTotal > 0 ? markerTotal : null,
     markers,
+    menuTotal: inMenu ? Number(inMenu) || null : null,
     turnaround,
   };
 }
@@ -503,6 +558,29 @@ export function lolaCategoryFor(
   return hit && !hit.needs_review && hit.canonical_category
     ? hit.canonical_category
     : null;
+}
+
+/** What Lola's product record states beyond the price, as stored columns. */
+export interface LolaStatedColumns {
+  /** True, false or not stated: see clinician-review.ts. */
+  gp_review_included: boolean | null;
+  /** The record's own description, or empty: see description.ts. */
+  description_scraped: string | null;
+  description: string | null;
+  description_source: string | null;
+}
+
+/**
+ * The columns a product record states, for a new row and for a stored one.
+ * A stored row is compared with them once a day, with its marker list.
+ */
+export function lolaStatedColumns(facts: LolaProductFacts): LolaStatedColumns {
+  return {
+    gp_review_included: clinicianReview(facts.description),
+    description_scraped: facts.description,
+    description: facts.description,
+    description_source: facts.description ? "scraped_verbatim" : null,
+  };
 }
 
 /**
@@ -558,6 +636,7 @@ export function buildLolaNewRow(
     updated_at: stamp,
   };
   if (page.inStock !== null) row["in_stock"] = page.inStock;
+  Object.assign(row, lolaStatedColumns(facts));
   if (facts.imageUrl) row["image_url"] = facts.imageUrl;
   // The section is stored as Lola states it. The category is set only from a
   // confirmed section mapping, never guessed from the name.
@@ -569,21 +648,11 @@ export function buildLolaNewRow(
     row["canonical_category"] = category;
     row["category"] = facts.section?.name ?? category;
   }
-  if (facts.description) {
-    row["description_scraped"] = facts.description;
-    row["description"] = facts.description;
-    row["description_source"] = "scraped_verbatim";
-    row["description_generated_at"] = stamp;
-  }
+  if (facts.description) row["description_generated_at"] = stamp;
   // The advertised count is stored as stated. The list is stored only when
   // it names exactly that many markers.
-  const panel = lolaPanelBiomarkers(facts.title);
-  const listed =
-    facts.markerTotal !== null && facts.markers.length === facts.markerTotal
-      ? facts.markers
-      : panel;
-  if (facts.markerTotal !== null) row["biomarker_count"] = facts.markerTotal;
-  else if (panel) row["biomarker_count"] = panel.length;
+  const { list: listed, count } = lolaPublishedMarkers(facts);
+  if (count !== null) row["biomarker_count"] = count;
   if (listed) row["biomarkers_list"] = listed;
   row["biomarkers_not_stated"] = !listed;
   const timing = facts.turnaround ? turnaroundColumns(facts.turnaround) : null;
@@ -627,6 +696,12 @@ export interface LolaStoredRow {
   home_phlebotomy_option?: boolean | null;
   biomarkers_list?: unknown;
   biomarker_count?: number | null;
+  gp_review_included?: boolean | null;
+  description_scraped?: string | null;
+  description?: string | null;
+  description_source?: string | null;
+  original_price?: number | null;
+  was_price?: number | null;
 }
 
 /**
@@ -635,14 +710,22 @@ export interface LolaStoredRow {
  * list was empty.
  */
 export interface LolaRowPatch
-  extends Partial<CollectionColumns>, Partial<FeeColumns> {
+  extends
+    Partial<CollectionColumns>,
+    Partial<FeeColumns>,
+    Partial<LolaStatedColumns> {
   price: number;
   base_price: number;
   policy_source_url?: string;
-  biomarkers_list?: string[];
-  biomarker_count?: number;
+  biomarkers_list?: string[] | null;
+  biomarker_count?: number | null;
   biomarkers_not_stated?: boolean;
   in_stock?: boolean;
+  /** Written only with a changed description. */
+  description_generated_at?: string | null;
+  /** Only ever null: Lola's offers hold one price, so a stored was price is old. */
+  original_price?: null;
+  was_price?: null;
   last_validated_at: string;
   scraped_at: string;
 }
@@ -667,6 +750,8 @@ export interface LolaPageSyncReport {
   rows_checked: number;
   /** Stored rows whose page gave a one-off price: the run's tests_seen. */
   matched: number;
+  /** Tests whose product record was read and gives no description. */
+  without_description: number;
   /** Matched rows by collection fee type after this run; "not_stated" when unset. */
   fee_types: Record<string, number>;
   updated: number;
@@ -695,6 +780,8 @@ export interface LolaPageSyncReport {
     not_reached: number;
   };
   price_changes: LolaPriceChange[];
+  /** Tests the provider gave a new name, read with the marker lists. */
+  renamed: Rename[];
   /** Price moves over 40 per cent, and tests added without a category. */
   review_items: ReviewItem[];
   failed_pages: Array<{ handle: string; reason: string }>;
@@ -737,7 +824,7 @@ export interface LolaPageSyncDeps {
   /**
    * Compares a stored list with the page's. Called for the tests `wants`
    * names, because reading the marker list costs far more than the price.
-   * Returns the columns to write when the stored list was empty.
+   * Returns the columns to write, none when the stored list stands.
    */
   compare?: {
     wants: (handle: string) => boolean;
@@ -749,6 +836,15 @@ export interface LolaPageSyncDeps {
       "biomarkers_list" | "biomarker_count" | "biomarkers_not_stated"
     >;
   };
+  /**
+   * Stores the name Lola's product record gives a test when it is another one.
+   * With writes off it only says what it would do.
+   */
+  rename?: (
+    row: LolaStoredRow,
+    title: string,
+    url: string,
+  ) => Promise<Rename | null>;
   /** Row ids the previous run found gone. */
   previousPendingIds: string[];
   /** Called only when writes is true, for a row whose page says something new. */
@@ -783,8 +879,10 @@ export function lolaPublishedMarkers(
   if (!facts || count === null)
     return {
       list: null,
-      count: null,
+      count: facts?.menuTotal ?? null,
       reason: "the page does not itemise what is measured",
+      // Lola counts them and names none: a list we hold is not Lola's.
+      ...(facts?.menuTotal ? { namesNone: true } : {}),
     };
   return facts.markers.length === count
     ? { list: facts.markers, count, reason: "" }
@@ -838,6 +936,7 @@ export async function runLolaPageSync(
     products_in_sitemap: 0,
     rows_checked: 0,
     matched: 0,
+    without_description: 0,
     fee_types: {},
     updated: 0,
     unchanged: 0,
@@ -858,6 +957,7 @@ export async function runLolaPageSync(
       not_reached: 0,
     },
     price_changes: [],
+    renamed: [],
     review_items: [],
     failed_pages: [],
     without_price: [],
@@ -1032,14 +1132,54 @@ export async function runLolaPageSync(
         test_id: row.id,
         ...(row.test_name ? { test_name: row.test_name } : {}),
       });
+    // The product record is read for this run's quarter only: it costs far
+    // more than the price.
+    const facts = deps.compare?.wants(handle)
+      ? parseLolaProductFacts(page.text, handle)
+      : null;
     const markers = deps.compare?.wants(handle)
-      ? deps.compare.run(
-          row,
-          lolaPublishedMarkers(parseLolaProductFacts(page.text, handle)),
-        )
+      ? deps.compare.run(row, lolaPublishedMarkers(facts))
       : {};
+    // What the record states is written where it differs from the stored row,
+    // "not stated" included. A page with no record states nothing.
+    const stated: Partial<LolaStatedColumns> = {};
+    if (facts) {
+      const now = lolaStatedColumns(facts);
+      for (const column of Object.keys(now) as Array<keyof LolaStatedColumns>)
+        if ((row[column] ?? null) !== now[column])
+          Object.assign(stated, { [column]: now[column] });
+      if (!facts.description) {
+        report.without_description++;
+        if (row.description && report.review_items.length < 50)
+          report.review_items.push({
+            kind: "listing",
+            message: DESCRIPTION_REMOVED,
+            url: `${LOLA_ORIGIN}/products/${handle}`,
+            test_id: row.id,
+            ...(row.test_name ? { test_name: row.test_name } : {}),
+          });
+      }
+    }
+    // The page's offers hold one price each and no was price, so a stored one
+    // was kept from an older run and is removed.
+    const staleWasPrice = row.original_price != null || row.was_price != null;
+    const rename =
+      facts && deps.rename
+        ? await deps.rename(
+            row,
+            facts.title,
+            `${LOLA_ORIGIN}/products/${handle}`,
+          )
+        : null;
+    if (rename) report.renamed.push(rename);
     const changed =
-      priceMoved || stockMoved || feeMoved || Object.keys(markers).length > 0;
+      rename !== null ||
+      priceMoved ||
+      stockMoved ||
+      feeMoved ||
+      staleWasPrice ||
+      Object.keys(markers).length > 0 ||
+      Object.keys(stated).length > 0;
     if (changed) report.updated++;
     else report.unchanged++;
     if (!deps.writes) continue;
@@ -1055,8 +1195,13 @@ export async function runLolaPageSync(
       last_validated_at: stamp,
       scraped_at: stamp,
       ...markers,
+      ...stated,
       ...fee,
     };
+    if ("description" in stated)
+      patch.description_generated_at = stated.description ? stamp : null;
+    if (staleWasPrice)
+      Object.assign(patch, { original_price: null, was_price: null });
     // The page the fee was read from.
     if (fee?.home_kit_available !== undefined)
       patch.policy_source_url = `${LOLA_ORIGIN}/products/${handle}`;

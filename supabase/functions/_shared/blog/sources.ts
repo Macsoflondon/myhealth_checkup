@@ -20,7 +20,26 @@ export interface BlogSource {
   pathFilter?: string;
   /** sitemap-og only: cap on how many article pages are fetched per run. */
   maxPages?: number;
+  /**
+   * atom/rss only: where the provider lists all its articles. A feed holds the
+   * newest 30 at most, so an older article that is still live is not in it.
+   */
+  listing?: BlogListing;
 }
+
+/** The part of a site's sitemap that lists its articles. */
+export interface BlogListing {
+  /** The sitemap index. */
+  sitemap: string;
+  /** What the address path of each part that lists articles starts with. */
+  part: string;
+}
+
+/** Every Shopify shop lists its articles in /sitemap_blogs_1.xml and on. */
+const shopifyListing = (origin: string): BlogListing => ({
+  sitemap: `${origin}/sitemap.xml`,
+  part: "/sitemap_blogs_",
+});
 
 const MEDICHECKS_BLOG_HANDLES = [
   "autoimmune-disease",
@@ -63,12 +82,14 @@ export const BLOG_SOURCES: BlogSource[] = [
     urls: MEDICHECKS_BLOG_HANDLES.map(
       (handle) => `https://www.medichecks.com/blogs/${handle}.atom`,
     ),
+    listing: shopifyListing("https://www.medichecks.com"),
   },
   {
     providerId: "goodbody-clinic",
     providerName: "Goodbody Clinic",
     type: "atom",
     urls: ["https://goodbodyclinic.com/blogs/goodbody-health-hub.atom"],
+    listing: shopifyListing("https://goodbodyclinic.com"),
   },
   {
     providerId: "lola-health",
@@ -89,18 +110,25 @@ export const BLOG_SOURCES: BlogSource[] = [
       "https://londonhealthcompany.co.uk/blogs/news.atom",
       "https://londonhealthcompany.co.uk/blogs/health-medical-information.atom",
     ],
+    listing: shopifyListing("https://londonhealthcompany.co.uk"),
   },
   {
     providerId: "clinilabs",
     providerName: "Clinilabs",
     type: "atom",
     urls: ["https://www.clinilabs.co.uk/blogs/health-hub.atom"],
+    listing: shopifyListing("https://www.clinilabs.co.uk"),
   },
   {
     providerId: "medical-diagnosis",
     providerName: "Medical Diagnosis",
     type: "rss",
     urls: ["https://www.medical-diagnosis.co.uk/feed"],
+    // The plugin that writes its product-sitemap.xml lists its posts here.
+    listing: {
+      sitemap: "https://www.medical-diagnosis.co.uk/sitemap_index.xml",
+      part: "/post-sitemap",
+    },
   },
 ];
 

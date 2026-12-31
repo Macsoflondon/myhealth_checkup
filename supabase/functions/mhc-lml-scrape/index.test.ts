@@ -169,6 +169,7 @@ Deno.test(
       differ: 0,
       unreadable: 0,
       filled: 0,
+      replaced: 0,
       unreadable_tests: [],
     });
   },
@@ -442,5 +443,114 @@ Deno.test(
         .map((write) => [[...write.ids].sort(), Object.keys(write.body)]),
       [[["iron", "other"], ["last_validated_at"]]],
     );
+  },
+);
+
+Deno.test(
+  "a clinician review is what the page states: stated, denied or not stated",
+  async () => {
+    const withLine = (name: string, line: string) =>
+      productPage(name, "39.00").replace("<h1>", `<p>${line}</p><h1>`);
+    const rows = [
+      storedTest("silent", "silent", "Silent", { gp_review_included: true }),
+      storedTest("stated", "stated", "Stated", { gp_review_included: null }),
+      storedTest("denied", "denied", "Denied", { gp_review_included: true }),
+    ];
+    const result = await run(rows, {
+      "/product-category/all": listing("silent", "stated", "denied"),
+      "/product/silent": productPage("Silent", "39.00"),
+      "/product/stated": withLine("Stated", "Includes doctors analysis"),
+      "/product/denied": withLine(
+        "Denied",
+        "Results are not reviewed by a doctor.",
+      ),
+    });
+    assertEquals(
+      ["silent", "stated", "denied"].map(
+        (id) => result.row(id)["gp_review_included"],
+      ),
+      [null, true, false],
+    );
+  },
+);
+
+Deno.test(
+  "a stored description the product record does not give is removed",
+  async () => {
+    const rows = [
+      storedTest("bare", "bare", "Bare", {
+        description: "Words that were never on this product's page.",
+        description_scraped: "Words that were never on this product's page.",
+        description_source: "scraped_verbatim",
+      }),
+      storedTest("told", "told", "Told", { description: "Older words." }),
+    ];
+    const result = await run(rows, {
+      "/product-category/all": listing("bare", "told"),
+      // A record whose description is a label, not a description.
+      "/product/bare": productPage("Bare", "39.00", { description: "Bare" }),
+      "/product/told": productPage("Told", "39.00", {
+        description: "<p>Checks iron &amp; ferritin in one sample.</p>",
+      }),
+    });
+    const bare = result.row("bare");
+    assertEquals(
+      [
+        bare["description"],
+        bare["description_scraped"],
+        bare["description_source"],
+      ],
+      [null, null, null],
+    );
+    assertEquals(
+      result.row("told")["description"],
+      "Checks iron & ferritin in one sample.",
+    );
+    assertEquals(result.metadata["without_description"], 1);
+  },
+);
+
+Deno.test(
+  "a stored was price is removed: the product record holds one price, and no other is read",
+  async () => {
+    const rows = [
+      storedTest("iron", "iron", "Iron Profile", {
+        original_price: 59,
+        was_price: 59,
+      }),
+    ];
+    // The fixture page prints "Was £999.00" above the product, as a page can
+    // for another product. It is not this product's record and is not read.
+    const result = await run(rows, {
+      "/product-category/all": listing("iron"),
+      "/product/iron": productPage("Iron Profile", "39.00"),
+    });
+    const row = result.row("iron");
+    assertEquals(
+      [row["price"], row["original_price"], row["was_price"]],
+      [39, null, null],
+    );
+  },
+);
+
+Deno.test(
+  "a test the shop renamed takes the name in its product record",
+  async () => {
+    const rows = [
+      storedTest("iron", "iron", "Iron Check"),
+      storedTest("same", "same", "Men's Health"),
+    ];
+    const result = await run(rows, {
+      "/product-category/all": listing("iron", "same"),
+      "/product/iron": productPage("Iron Status Profile", "39.00"),
+      "/product/same": productPage("Men’s Health", "39.00"),
+    });
+    assertEquals(
+      ["iron", "same"].map((id) => result.row(id)["test_name"]),
+      ["Iron Status Profile", "Men's Health"],
+    );
+    assertEquals(result.metadata["renamed"], [
+      { test_id: "iron", from: "Iron Check", to: "Iron Status Profile" },
+    ]);
   },
 );

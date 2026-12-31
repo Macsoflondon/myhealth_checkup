@@ -7,5 +7,5 @@
 - The next run starts at this run's offset + limit, so a window that failed is logged with limit 0 and read again.
 - The address says how the sample is given: `/product/home/` is a kit, `/product/clinic/` an appointment, and both are in the price. A listing that follows its test from one to the other takes the new flags, sample and wording. Why: it would show a clinic visit for a kit.
 - A switched-off test is left alone and listed for a person. Why: Randox gives three addresses to one product (Signature), so a job cannot tell which old listing should return.
-- A stored biomarker list is never overwritten: an empty one is filled, a different one becomes a review item. Panel names are never stored as biomarkers. Why: hand corrections are the source of truth.
+- Biomarkers come from the product's own record: its list ("What's included"), where a panel ("Iron Status") is a heading and never a biomarker, and the number in its selling points ("Up to 150 data points", "Over 45 biomarkers measured"), stored as that number. The shared rule is in `../AGENTS.md`. Why: the count was never read, and four panels showed headings as their biomarkers.
 - The sync never writes a category, and never writes a picture (`randox-kit-images` does). Why: categories are never guessed from a name.

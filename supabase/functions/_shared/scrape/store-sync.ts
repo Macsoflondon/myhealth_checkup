@@ -7,18 +7,25 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { loadBiomarkerNames } from "./biomarker-names.ts";
 import {
+  DESCRIPTION_REMOVED,
+  descriptionColumns,
+  descriptionFromHtml,
+} from "./description.ts";
+import {
   type ListingFacts,
   newListing,
   notStated,
   REFRESHED_COLUMNS,
   refreshedColumns,
 } from "./listing-row.ts";
-import { sameNameKey } from "./listing-rules.ts";
+import { productPicture, sharedPictures } from "./listing-image.ts";
+import { type Rename, sameNameKey } from "./listing-rules.ts";
 import {
   addListing,
   bringBackListing,
   CATALOGUE_CUT,
   CATALOGUE_LIMIT,
+  followRename,
   keepListingImage,
   type ListingWriter,
   readRetired,
@@ -27,7 +34,6 @@ import { shopifyProductHandle } from "./product-url.ts";
 import {
   BiomarkerComparison,
   type ComparedTest,
-  type CompareOutcome,
   ReviewItems,
   storedMarkers,
 } from "./review-items.ts";
@@ -103,8 +109,7 @@ const STORED_COLUMNS = [
   "measurement_type",
   "image_url",
   "source_section",
-  // Only Medichecks' tags state these three.
-  "gp_review_included",
+  // Only Medichecks' tags state these two.
   "phlebotomy_included",
   "collection_fee",
   ...REFRESHED_COLUMNS,
@@ -268,10 +273,16 @@ function matchTests(
   return { matches, taken };
 }
 
-const factsOf = (test: StoreTest, price: number): ListingFacts => ({
+const factsOf = (
+  test: StoreTest,
+  price: number,
+  siteWide: ReadonlySet<string>,
+): ListingFacts => ({
   ...test,
   name: test.title,
   price,
+  // The product's own picture, or none: never a logo or a site-wide image.
+  imageUrl: productPicture(test.imageUrl, siteWide),
 });
 
 const moved = (stored: unknown, next: unknown): boolean =>
@@ -342,6 +353,26 @@ export async function runStoreSync(run: StoreRun): Promise<{
     outcome.problem({
       message: `${lacking.length} of ${tests.length} tests in the feed do not say how the sample is taken: its format may have changed`,
     });
+  // A feed that suddenly describes under half of its tests has changed its
+  // format: emptying every stored description on its word would be a fault of
+  // ours. The stored ones stay and the run says so.
+  const described = tests.filter((product) =>
+    descriptionFromHtml(product.body_html),
+  );
+  const keepDescriptions =
+    tests.length > FEW_TESTS && described.length < tests.length / 2;
+  if (keepDescriptions)
+    outcome.problem({
+      message: `${tests.length - described.length} of ${tests.length} tests in the feed have no description: its format may have changed, so no stored description was removed`,
+    });
+  // A picture the feed gives to many products, or many stored tests hold, is
+  // the shop's and not a test's.
+  const siteWidePictures = new Set([
+    ...sharedPictures(
+      tests.map((product) => (product.images ?? [])[0]?.src ?? null),
+    ),
+    ...sharedPictures(stored.map((row) => row.image_url)),
+  ]);
   const { matches, taken } = matchTests(
     active,
     feed.products,
@@ -374,38 +405,49 @@ export async function runStoreSync(run: StoreRun): Promise<{
   let filled = 0;
   let markedNotStated = 0;
   let pictures = 0;
+  const renamed: Rename[] = [];
+  /** Listed tests the feed gives no description for. */
+  let undescribed = 0;
 
   /** The columns to write for a stored test, its list included when empty. */
   const columnsFor = (
     row: StoredTest,
     test: StoreTest,
     price: number,
-  ): { columns: Record<string, unknown>; compared: CompareOutcome } => {
+  ): Record<string, unknown> => {
     const listed = storedMarkers(row.biomarkers_list);
     const columns: Record<string, unknown> = {
-      ...refreshedColumns(factsOf(test, price), row, stamp),
-      ...test.extra?.(listed.length),
+      ...refreshedColumns(factsOf(test, price, siteWidePictures), row, stamp),
+      ...test.extra?.(),
     };
+    // A stored logo or site-wide picture is removed. The card has a fallback.
+    if (row.image_url && !productPicture(row.image_url, siteWidePictures))
+      columns["image_url"] = null;
+    if (!test.description && keepDescriptions)
+      for (const column of Object.keys(descriptionColumns(null, stamp)))
+        delete columns[column];
     const asked: ComparedTest = {
       id: row.id,
       test_name: row.test_name,
       url: test.url,
       biomarkers_list: row.biomarkers_list,
+      biomarker_count: row.biomarker_count,
     };
     const compared = check.compare(asked, test.markers);
-    if (compared.outcome === "fill") {
-      columns["biomarkers_list"] = compared.list;
-      columns["biomarkers_not_stated"] = false;
-      columns["measurement_type"] = test.measures;
-      // The advertised count is never changed, only filled.
-      if (row.biomarker_count === null)
-        columns["biomarker_count"] = test.markers.count ?? compared.list.length;
-      filled++;
-    } else if (listed.length === 0 && store.pageInFeed) {
+    if (listed.length === 0 && store.pageInFeed) {
       columns["biomarkers_not_stated"] = true;
-      markedNotStated++;
+      if (compared.outcome !== "fill") markedNotStated++;
     }
-    return { columns, compared };
+    Object.assign(columns, compared.columns);
+    if (compared.outcome === "fill") filled++;
+    // What the number counts: allergens, conditions or biomarkers.
+    if (
+      compared.outcome === "fill" ||
+      compared.outcome === "replace" ||
+      (listed.length === 0 && test.measures !== "biomarkers")
+    )
+      columns["measurement_type"] = test.measures;
+    return columns;
   };
 
   // 1. Tests we list. A row that is not in the feed is left as it is: its
@@ -455,7 +497,7 @@ export async function runStoreSync(run: StoreRun): Promise<{
       continue;
     }
     outcome.read();
-    const { columns } = columnsFor(row, test, test.price);
+    const columns = columnsFor(row, test, test.price);
     const before = Number(row.price);
     if (before > 0 && Math.abs(test.price - before) / before > LARGE_PRICE_MOVE)
       review.add({
@@ -482,9 +524,19 @@ export async function runStoreSync(run: StoreRun): Promise<{
         test_id: row.id,
         test_name: row.test_name,
       });
-    if (dry) continue;
+    if (!test.description) {
+      undescribed++;
+      if (row["description"] && !keepDescriptions)
+        review.add({
+          kind: "listing",
+          message: DESCRIPTION_REMOVED,
+          url: test.url,
+          test_id: row.id,
+          test_name: row.test_name,
+        });
+    }
     const changes = changedColumns(row, columns);
-    if (changes) {
+    if (!dry && changes) {
       // The database works the total out when it stores the row, so it is read back.
       const { data: saved, error } = await db
         .from("provider_tests")
@@ -519,16 +571,31 @@ export async function runStoreSync(run: StoreRun): Promise<{
         if (history.error)
           console.error(`[${functionName}] price history write failed`);
       }
-    } else unchanged.push(row.id);
+    }
+    const rename = await followRename(db, row, test.title, {
+      review,
+      outcome,
+      url: test.url,
+      stamps: { last_validated_at: stamp },
+      dry,
+    });
+    if (rename) renamed.push(rename);
+    if (dry) continue;
+    if (!changes) {
+      if (rename) written++;
+      else unchanged.push(row.id);
+    }
     // A picture is copied when none is stored, or when an earlier copy failed
     // and the listing still points at the provider's own address.
+    const picture = productPicture(test.imageUrl, siteWidePictures);
     if (
-      test.imageUrl &&
+      picture &&
       pictures < MAX_PICTURES &&
-      (!row.image_url || row.image_url === test.imageUrl)
+      (!productPicture(row.image_url, siteWidePictures) ||
+        row.image_url === picture)
     ) {
       pictures++;
-      const problem = await keepListingImage(writer, row.id, test.imageUrl);
+      const problem = await keepListingImage(writer, row.id, picture);
       if (problem) outcome.problem({ test: row.test_name, message: problem });
     }
   }
@@ -620,7 +687,7 @@ export async function runStoreSync(run: StoreRun): Promise<{
       continue;
     }
     if (row) {
-      const { columns } = columnsFor(row, test, test.price);
+      const columns = columnsFor(row, test, test.price);
       const result = dry
         ? null
         : await bringBackListing(
@@ -648,12 +715,12 @@ export async function runStoreSync(run: StoreRun): Promise<{
       broughtBack.push({ id: row.id, test_name: row.test_name, url: test.url });
       continue;
     }
-    const facts = factsOf(test, test.price);
+    const facts = factsOf(test, test.price, siteWidePictures);
     const result = dry
       ? null
       : await addListing(writer, {
           ...newListing(providerId, facts, stamp),
-          ...test.extra?.(test.markers.list?.length ?? 0),
+          ...test.extra?.(),
           ...store.newListingDefaults,
         });
     if (result && !result.added) {
@@ -710,9 +777,11 @@ export async function runStoreSync(run: StoreRun): Promise<{
     ...(run.page === null ? { missing } : {}),
     added,
     brought_back: broughtBack,
+    renamed,
     not_added: notAdded.slice(0, MAX_NAMED),
     biomarker_lists_filled: filled,
     biomarkers_not_stated_set: markedNotStated,
+    without_description: undescribed,
     ...outcome.metadata(),
     ...check.metadata(),
     ...review.metadata(),

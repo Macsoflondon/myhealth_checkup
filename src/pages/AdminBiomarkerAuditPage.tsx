@@ -67,8 +67,9 @@ export default function AdminBiomarkerAuditPage() {
     <div className="space-y-6">
       <p className="max-w-prose text-sm text-muted-foreground">
         Every price sync reads the provider's own page and compares its
-        biomarkers with the list we show. It fills a list that is empty. It
-        never changes one we hold: you see the difference here and decide.
+        biomarkers with the list we show. When the page names other biomarkers,
+        the sync stores the page's list and the change log keeps ours. A
+        difference it cannot settle is shown here for you to decide.
       </p>
       {error ? (
         <ErrorNote error={error} />

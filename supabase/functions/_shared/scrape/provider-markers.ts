@@ -53,7 +53,14 @@ export function splitMarkerList(text: string): string[] {
       QUALIFIER.test(segments[index + 1] ?? "");
     items.push(...(last ? splitTopLevel(segment, /^\s+and\s+/) : [segment]));
   }
-  return items.map(tidyMarker).filter(Boolean);
+  return items
+    .map((item) =>
+      // "NAD+ (the oxidised form)" and "the NAD+ to NADH ratio".
+      tidyMarker(
+        item.replace(/^the\s+/i, "").replace(/\s*\(the\s[^()]*\)\s*$/i, ""),
+      ),
+    )
+    .filter(Boolean);
 }
 
 /** Capitalises a leading all-lower-case word; leaves eGFR, hCG, hs-CRP, p-Tau alone. */

@@ -137,9 +137,45 @@ Deno.test(
       read(facts({ Results: "emailed with a GP report" })).reviewed,
       true,
     );
+    // A page that says nothing about a review states none: null, not false.
     assertEquals(
       read(facts({ Results: "see your GP if you are worried" })).reviewed,
+      null,
+    );
+    assertEquals(
+      read(
+        facts({ Results: "emailed to you. It does not include a GP report" }),
+      ).reviewed,
       false,
+    );
+  },
+);
+
+Deno.test(
+  "Medichecks and Clinilabs: no review is claimed for the provider",
+  () => {
+    // Until 31/12/2026 every Medichecks test was stored as reviewed.
+    const product = {
+      title: "Thyroid Function Blood Test",
+      handle: "thyroid-function-blood-test",
+      product_type: "Tests",
+      tags: ["collection_method_blood_delivery", "info_biomarkers_3"],
+      body_html: "<p>Check your thyroid hormones.</p>",
+      variants: [{ title: "Default Title", price: "39.00", available: true }],
+    };
+    const medichecks = STORES["medichecks"]!.read(product, null);
+    assertEquals(medichecks.reviewed, null);
+    assertEquals("gp_review_included" in (medichecks.extra?.() ?? {}), false);
+    assertEquals(STORES["clinilabs"]!.read(product, null).reviewed, null);
+    assertEquals(
+      STORES["medichecks"]!.read(
+        {
+          ...product,
+          body_html: "<p>Every result is reviewed by a doctor.</p>",
+        },
+        null,
+      ).reviewed,
+      true,
     );
   },
 );
@@ -308,5 +344,73 @@ Deno.test(
       names,
     );
     assertEquals(unpriced.routes, { clinic: 0 });
+  },
+);
+
+Deno.test(
+  "the was price is the feed's compare-at price, only when it is above the price",
+  () => {
+    const clinilabs = STORES["clinilabs"]!;
+    const one = (compare: string | number | null | undefined) =>
+      clinilabs.read(
+        {
+          title: "Ozempic, Wegovy and Mounjaro Blood Test",
+          handle: "ozempic",
+          variants: [
+            {
+              title: "Default Title",
+              price: "99.00",
+              ...(compare === undefined ? {} : { compare_at_price: compare }),
+            },
+          ],
+        },
+        null,
+      ).wasPrice;
+    // Above, as the feed held it on 30/12/2026.
+    assertEquals(one("135.00"), 135);
+    assertEquals(one(135), 135);
+    // Equal, below, absent, empty and unreadable are all "no was price".
+    for (const none of ["99.00", "98.99", "0.00", null, undefined, "", "soon"])
+      assertEquals(one(none), null, String(none));
+  },
+);
+
+Deno.test(
+  "with several options the was price belongs to the cheapest one, never another's",
+  () => {
+    const read = (variants: StoreProduct["variants"]) =>
+      goodbody.read({ title: "A Blood Test", handle: "a", variants }, names)
+        .wasPrice;
+    assertEquals(
+      read([
+        { option1: CLINIC, price: "89.00", compare_at_price: "120.00" },
+        { option1: NURSE, price: "129.00", compare_at_price: "400.00" },
+      ]),
+      120,
+    );
+    // The dearer option is reduced, the price we show is not.
+    assertEquals(
+      read([
+        { option1: CLINIC, price: "89.00", compare_at_price: null },
+        { option1: NURSE, price: "129.00", compare_at_price: "160.00" },
+      ]),
+      null,
+    );
+    // Two options at the lowest price: the smaller saving is the one shown.
+    assertEquals(
+      read([
+        { option1: CLINIC, price: "89.00", compare_at_price: "150.00" },
+        { option1: OWN, price: "89.00", compare_at_price: "99.00" },
+      ]),
+      99,
+    );
+    // An option with no price is not on sale and lends no was price.
+    assertEquals(
+      read([
+        { option1: CLINIC, price: "0.00", compare_at_price: "150.00" },
+        { option1: NURSE, price: "129.00" },
+      ]),
+      null,
+    );
   },
 );

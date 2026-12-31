@@ -71,7 +71,7 @@ async function run(
       if (page !== undefined) return new Response(page);
       if (request.url.endsWith("/biomarkers/"))
         return new Response("<p>No articles</p>");
-      if (/\.atom$|\/feed$|sitemap\.xml$/.test(request.url))
+      if (/\.atom$|\/feed$|sitemap(?:_index)?\.xml$/.test(request.url))
         return new Response(feed());
       return null;
     },
@@ -274,6 +274,72 @@ Deno.test(
       );
       // Nothing is deleted.
       assertEquals(posts.length, 44);
+    } finally {
+      globalThis.setTimeout = originalTimeout;
+    }
+  },
+);
+
+Deno.test(
+  "an older article stays shown while the shop's sitemap lists it, though its feed holds 30",
+  async () => {
+    const SHOP = "https://goodbodyclinic.com";
+    const old = "2026-12-01T04:00:00Z";
+    const at = (slug: string) => `${SHOP}/blogs/goodbody-health-hub/${slug}`;
+    const slugs = Array.from({ length: 60 }, (_, i) => `article-${i}`);
+    const stored = (): FakeRow[] =>
+      [...slugs, "taken-down"].map((slug) => ({
+        id: slug,
+        provider_id: "goodbody-clinic",
+        provider_name: "Goodbody Clinic",
+        title: slug,
+        excerpt:
+          "A summary the provider wrote, long enough to stand on its own.",
+        url: at(slug),
+        image_url: "https://cdn.shopify.com/s/held.jpg",
+        category: "Wellness",
+        published_at: "2026-04-06",
+        source_type: "atom",
+        source_url: null,
+        last_seen_at: old,
+      }));
+    const newest = feed(
+      ...slugs
+        .slice(0, 30)
+        .map((slug) => atomEntry(at(slug), slug, "2026-04-06T00:00:00Z")),
+    );
+    const part = `${SHOP}/sitemap_blogs_1.xml`;
+    const pages = {
+      [`${SHOP}/blogs/goodbody-health-hub.atom`]: newest,
+      [`${SHOP}/sitemap.xml`]: `<sitemapindex><sitemap><loc>${SHOP}/sitemap_products_1.xml</loc></sitemap><sitemap><loc>${part}</loc></sitemap></sitemapindex>`,
+      [part]: sitemap(...slugs.map(at)),
+    };
+    const stale = (posts: FakeRow[]) =>
+      posts
+        .filter((post) => post["last_seen_at"] === old)
+        .map((post) => post["id"]);
+    const originalTimeout = globalThis.setTimeout;
+    globalThis.setTimeout = ((run: () => void) =>
+      originalTimeout(run, 0)) as typeof setTimeout;
+    try {
+      const { posts, asked, body } = await run(pages, stored());
+      // All 60 are listed. The one in neither list ages, and is not deleted.
+      assertEquals(stale(posts), ["taken-down"]);
+      assertEquals(posts.length, 61);
+      const shop = asked
+        .map(({ url }) => url)
+        .filter((u) => u.startsWith(SHOP));
+      assertEquals(shop.sort(), Object.keys(pages).sort());
+      assertEquals(
+        body.providers.find(
+          (p: { providerId: string }) => p.providerId === "goodbody-clinic",
+        ),
+        { providerId: "goodbody-clinic", found: 30 },
+      );
+      // A sitemap that cannot be read leaves the feed's 30 stamped.
+      const { [part]: _part, ...without } = pages;
+      const unread = await run(without, stored());
+      assertEquals(stale(unread.posts).length, 31);
     } finally {
       globalThis.setTimeout = originalTimeout;
     }

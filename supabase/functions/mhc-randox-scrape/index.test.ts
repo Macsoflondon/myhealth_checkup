@@ -90,7 +90,7 @@ async function run(
 }
 
 Deno.test(
-  "price and stock come from the product's own record, and a stored list is kept",
+  "price, stock and biomarkers come from the product's own record",
   async () => {
     const result = await run(
       [
@@ -103,18 +103,24 @@ Deno.test(
     );
     const row = result.row("home/iron");
     assertEquals([row["price"], row["in_stock"]], [46, false]);
-    assertEquals(row["biomarkers_list"], ["Ferritin", "Iron"]);
+    assertEquals(
+      [row["biomarkers_list"], row["biomarker_count"]],
+      [["Ferritin"], 1],
+    );
     assertEquals(
       row["turnaround_days_text"],
       "Results typically within 2–3 days",
     );
     assertEquals(result.log["status"], "success");
-    assertEquals((result.metadata["biomarker_check"] as FakeRow)["differ"], 1);
+    assertEquals(
+      (result.metadata["biomarker_check"] as FakeRow)["replaced"],
+      1,
+    );
     assertEquals(
       (result.metadata["review_items"] as FakeRow[]).map(
         (item) => item["kind"],
       ),
-      ["stock", "biomarkers"],
+      ["stock", "listing"],
     );
   },
 );
@@ -402,5 +408,251 @@ Deno.test(
     );
     assertEquals([result.log["status"], result.log["errors"]], ["success", []]);
     assertEquals("last_validated_at" in result.row("home/b"), false);
+  },
+);
+
+Deno.test(
+  "a clinician review comes from the product's own description: stated, denied or not stated",
+  async () => {
+    const rows = [
+      storedTest("home/silent", "Silent", { gp_review_included: true }),
+      storedTest("home/stated", "Stated", { gp_review_included: null }),
+      storedTest("home/denied", "Denied", { gp_review_included: true }),
+    ];
+    const result = await run(
+      rows,
+      ["home/silent", "home/stated", "home/denied"],
+      {
+        // A cross-sell elsewhere on the page says nothing about this product.
+        "home/silent": page("Silent").replace(
+          "<body>",
+          "<body><p>Everyman: every result is reviewed by a doctor.</p>",
+        ),
+        "home/stated": page("Stated", {
+          description:
+            "A full check of your iron stores. Every result is reviewed by a doctor.",
+        }),
+        "home/denied": page("Denied", {
+          description:
+            "A wellness readout of your iron stores. It does not include a doctor review.",
+        }),
+      },
+    );
+    assertEquals(
+      ["home/silent", "home/stated", "home/denied"].map(
+        (id) => result.row(id)["gp_review_included"],
+      ),
+      [null, true, false],
+    );
+  },
+);
+
+Deno.test(
+  "a stored description the product record does not give is removed",
+  async () => {
+    const rows = [
+      storedTest("home/iron", "Iron", {
+        description:
+          "A cross-sell's words, stored against this test by mistake.",
+        description_scraped:
+          "A cross-sell's words, stored against this test by mistake.",
+        description_source: "scraped_verbatim",
+      }),
+      storedTest("home/zinc", "Zinc", {
+        description:
+          "Zinc &amp; copper, as it was stored before the text was decoded.",
+      }),
+    ];
+    const result = await run(rows, ["home/iron", "home/zinc"], {
+      "home/iron": page("Iron", { description: "Iron." }),
+      "home/zinc": page("Zinc", {
+        description:
+          "Zinc &amp; copper, as Randox writes it in its own record.",
+      }),
+    });
+    const iron = result.row("home/iron");
+    assertEquals(
+      [
+        iron["description"],
+        iron["description_scraped"],
+        iron["description_source"],
+      ],
+      [null, null, null],
+    );
+    assertEquals(
+      result.row("home/zinc")["description"],
+      "Zinc & copper, as Randox writes it in its own record.",
+    );
+    assertEquals(result.metadata["without_description"], 1);
+    assertEquals(
+      (result.metadata["review_items"] as FakeRow[]).map(
+        (item) => item["message"],
+      ),
+      [
+        "The provider gives no description of this test, so the stored one was removed.",
+      ],
+    );
+  },
+);
+
+Deno.test(
+  "the was price is the one in Randox's product record, and only above the price",
+  async () => {
+    // 27 listed Randox tests held a was price equal to their price.
+    const rows = ["absent", "zero", "equal", "below", "above"].map((id) =>
+      storedTest(`home/${id}`, id, { original_price: 46, was_price: 46 }),
+    );
+    const result = await run(
+      rows,
+      rows.map((row) => String(row["id"])),
+      {
+        "home/absent": page("absent"),
+        "home/zero": page("zero", { was_price: 0 }),
+        "home/equal": page("equal", { was_price: 46 }),
+        "home/below": page("below", { was_price: 40 }),
+        "home/above": page("above", { was_price: 59 }),
+      },
+    );
+    assertEquals(
+      rows.map((row: FakeRow) => [row["original_price"], row["was_price"]]),
+      [
+        [null, null],
+        [null, null],
+        [null, null],
+        [null, null],
+        [59, 59],
+      ],
+    );
+    assertEquals(result.log["status"], "success");
+  },
+);
+
+Deno.test(
+  "a test Randox renamed takes the name in its product record",
+  async () => {
+    const rows = [
+      storedTest("clinic/everyman", "Everyman"),
+      storedTest("home/d", "Vitamin D Quickdraw Test"),
+    ];
+    const result = await run(rows, ["clinic/everyman", "home/d"], {
+      "clinic/everyman": page("Everyman &amp; Co Complete"),
+      "home/d": page("Vitamin D QuickDraw Test"),
+    });
+    assertEquals(
+      rows.map((row) => row.test_name),
+      ["Everyman & Co Complete", "Vitamin D Quickdraw Test"],
+    );
+    assertEquals(result.metadata["renamed"], [
+      {
+        test_id: "clinic/everyman",
+        from: "Everyman",
+        to: "Everyman & Co Complete",
+      },
+    ]);
+  },
+);
+
+/** Entries of "What's included" as the site writes them on 29/12/2026. */
+const included = (panel: boolean, ...names: string[]) =>
+  names.map((description, id) => ({
+    id: `${id}`,
+    description,
+    is_panel: panel,
+  }));
+const points = (...texts: string[]) => texts.map((text) => ({ text }));
+
+Deno.test(
+  "a Randox panel is never a biomarker, and the count is the number the page states",
+  async () => {
+    const cases: Array<[string, string, FakeRow, unknown, number | null]> = [
+      // id, name, record, expected list, expected count
+      [
+        "clinic/everywoman-test",
+        "Everywoman Complete",
+        {
+          whats_included: included(true, "Bone Health", "Iron Status"),
+          service_points: points(
+            "Up to 150 data points linked to key health areas measured",
+            "Two rounds of testing 6 months apart",
+          ),
+        },
+        null,
+        150,
+      ],
+      [
+        "clinic/menopause-test",
+        "Menopause Test",
+        {
+          whats_included: included(true, "Bone Health", "Iron Status"),
+          service_points: points("Over 30 biomarkers measured"),
+        },
+        null,
+        30,
+      ],
+      // The page names one gene fewer than it counts. Both are kept.
+      [
+        "clinic/bowel",
+        "Bowel Cancer Risk Test",
+        {
+          whats_included: included(false, "APC", "Ferritin"),
+          service_points: points("3 genes analysed from a simple blood sample"),
+        },
+        ["APC", "Ferritin"],
+        3,
+      ],
+      // The number leaves out the two named before it.
+      [
+        "clinic/male",
+        "Male Hormone",
+        {
+          whats_included: included(false, "Ferritin", "Iron"),
+          service_points: points(
+            "Total and free testosterone, plus 6 supporting hormones",
+          ),
+        },
+        ["Ferritin", "Iron"],
+        2,
+      ],
+      // The only entry is the name the test is sold under.
+      [
+        "clinic/amh-test",
+        "AMH Test",
+        { whats_included: included(true, "AMH") },
+        ["AMH"],
+        1,
+      ],
+      // Nothing is itemised: what we hold may be right, so it stays.
+      ["home/bone", "Bone", { whats_included: [] }, ["Iron"], 1],
+    ];
+    const rows: FakeRow[] = cases.map(([id, name]) =>
+      storedTest(id, name, {
+        biomarkers_list: id.includes("amh") ? null : ["Iron"],
+        biomarker_count: id.includes("amh") ? null : 1,
+      }),
+    );
+    const pages = Object.fromEntries(
+      cases.map(([id, name, record]) => [id, page(name, record)]),
+    );
+    const ids = cases.map(([id]) => id);
+    const result = await run(rows, ids, pages);
+    for (const [id, , , list, count] of cases)
+      assertEquals(
+        [
+          id,
+          result.row(id)["biomarkers_list"],
+          result.row(id)["biomarker_count"],
+        ],
+        [id, list, count],
+      );
+    assertEquals(
+      result.row("clinic/everywoman-test")["biomarkers_not_stated"],
+      true,
+    );
+    // The next run finds every test as it is stored.
+    const again = await run(rows, ids, pages);
+    assertEquals(
+      [again.log["tests_updated"], again.log["tests_unchanged"]],
+      [0, 6],
+    );
   },
 );

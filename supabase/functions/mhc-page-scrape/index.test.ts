@@ -9,7 +9,9 @@ import {
 
 const handler = await captureHandler(() => import("./index.ts"));
 const {
+  medicalDiagnosisDescription,
   medicalDiagnosisPrice,
+  medicalDiagnosisWasPrice,
   medicalDiagnosisProductPage,
   medicalDiagnosisCandidates,
   medicalDiagnosisSection,
@@ -688,7 +690,7 @@ Deno.test(
 );
 
 Deno.test(
-  "lists are compared by marker, a different one is never overwritten, an empty one is filled",
+  "lists are compared by marker: the page's takes the place of a different one and fills an empty one",
   async () => {
     const { row, check, review, log } = await run(
       [
@@ -705,16 +707,25 @@ Deno.test(
       },
     );
     assertEquals(log["status"], "success");
-    assertEquals([check["part"], check["match"], check["differ"]], [1, 1, 1]);
-    assertEquals([check["filled"], check["unreadable"]], [1, 1]);
+    assertEquals([check["part"], check["match"], check["differ"]], [1, 2, 0]);
+    assertEquals(
+      [check["filled"], check["replaced"], check["unreadable"]],
+      [1, 1, 1],
+    );
     assertEquals(row("a-same")["biomarkers_list"], ["Vitamin D", "Ferritin"]);
-    assertEquals(row("b-other")["biomarkers_list"], ["Vitamin D"]);
+    assertEquals(row("b-other")["biomarkers_list"], ["Vitamin D", "Ferritin"]);
+    assertEquals(row("b-other")["biomarker_count"], 2);
     assertEquals(row("c-empty")["biomarkers_list"], ["Ferritin"]);
     assertEquals(row("c-empty")["biomarker_count"], 1);
     assertEquals(row("d-silent")["biomarkers_list"], ["Ferritin"]);
     assertEquals(
-      review.map((item) => [item["kind"], item["stored"], item["provider"]]),
-      [["biomarkers", ["Vitamin D"], ["Vitamin D", "Ferritin"]]],
+      review.map((item) => [item["test_id"], item["message"]]),
+      [
+        [
+          "b-other",
+          "Our list had 1 biomarkers and the provider's page lists 2. We now show the provider's list. Only theirs: Ferritin.",
+        ],
+      ],
     );
   },
 );
@@ -926,7 +937,61 @@ Deno.test("a sale shows the new price, never the old one", () => {
     medicalDiagnosisPrice(`${womensPriceFixture}Sample Requirements${sale}`),
     156,
   );
+  // The struck-through price is the was price. A page not on sale has none.
+  assertEquals(medicalDiagnosisWasPrice(sale), 156);
+  assertEquals(
+    medicalDiagnosisWasPrice(womensPriceFixture + "Sample Requirements"),
+    null,
+  );
+  assertEquals(
+    medicalDiagnosisWasPrice(`${womensPriceFixture}Sample Requirements${sale}`),
+    null,
+  );
+  assertEquals(
+    medicalDiagnosisWasPrice(sale.replace(amount("156.00"), "Ask us")),
+    null,
+  );
 });
+
+Deno.test(
+  "a sale's struck-through price is stored as the was price, and removed when the sale ends",
+  async () => {
+    const amount = (value: string) =>
+      `<span class="woocommerce-Price-amount amount"><bdi><span class="woocommerce-Price-currencySymbol">&pound;</span>${value}</bdi></span>`;
+    const onSale = (name: string, was: string, now: string) =>
+      `<body class="single-product"><div id="product-1" class="product instock"><h1>${name}</h1><div>Price:</div><div><del aria-hidden="true">${amount(was)}</del> <ins aria-hidden="true">${amount(now)}</ins></div><div>Sample Requirements: Blood</div><p>Turnaround Time: 2 days</p><div class="qntm_product_exams_txt"><ul><li>Ferritin</li></ul></div></div></body>`;
+    const listed = (slug: string, extra: FakeRow) => ({
+      slug,
+      markers: ["Ferritin"],
+      extra,
+    });
+    const result = await run(
+      [
+        listed("sale", { original_price: null }),
+        listed("ended", { original_price: 180, was_price: 180 }),
+        // Struck through at the price itself: no reduction.
+        listed("same", { original_price: 156 }),
+      ],
+      {
+        sale: onSale("sale", "156.00", "120.00"),
+        ended: productPage("ended", ["Ferritin"]),
+        same: onSale("same", "120.00", "120.00"),
+      },
+    );
+    assertEquals(
+      ["sale", "ended", "same"].map((id) => [
+        result.row(id)["price"],
+        result.row(id)["original_price"],
+        result.row(id)["was_price"],
+      ]),
+      [
+        [120, 156, 156],
+        [156, null, null],
+        [120, null, null],
+      ],
+    );
+  },
+);
 
 Deno.test(
   "an empty price row is a test the provider does not sell now; many at once are in doubt",
@@ -1198,3 +1263,312 @@ Deno.test("the section of the shop comes from the address", () => {
   ]);
   assertEquals(medicalDiagnosisSection(`${PROFILES}/lone-page/`), []);
 });
+
+Deno.test(
+  "a clinician review comes from the product's own description: stated, denied or not stated",
+  async () => {
+    const described = (name: string, words: string) =>
+      `<head><meta property="og:description" content="${words}"></head>${productPage(name, ["Ferritin"])}`;
+    const listed = (slug: string, review: boolean | null) => ({
+      slug,
+      markers: ["Ferritin"],
+      extra: { gp_review_included: review },
+    });
+    const result = await run(
+      [listed("stated", null), listed("denied", true), listed("silent", true)],
+      {
+        stated: described(
+          "stated",
+          "A profile of forty markers. Every result is reviewed by a doctor before it is sent to you.",
+        ),
+        denied: described(
+          "denied",
+          "A profile of forty markers for a wellness readout. It does not include a doctor review.",
+        ),
+        silent: described(
+          "silent",
+          "A profile of forty markers that checks the liver, the kidneys and the thyroid.",
+        ),
+      },
+    );
+    assertEquals(
+      ["stated", "denied", "silent"].map(
+        (id) => result.row(id)["gp_review_included"],
+      ),
+      [true, false, null],
+    );
+  },
+);
+
+/** A real product page that gives no description of its product. */
+const NO_DESCRIPTION_PAGE = await Deno.readTextFile(
+  new URL("./fixtures/stool-culture-no-description.html", import.meta.url),
+);
+const withHead = (page: string, tags: string) =>
+  page.replace("</head>", `${tags}</head>`);
+
+Deno.test(
+  "a description comes only from the product's own places, never from the page's text",
+  () => {
+    // No og:description and no product record: the page's menu, its company
+    // blurb and its disclaimer are not about the product.
+    assertEquals(medicalDiagnosisDescription(NO_DESCRIPTION_PAGE), null);
+    // The page's own tag, encoded twice as the site writes it.
+    assertEquals(
+      medicalDiagnosisDescription(
+        withHead(
+          NO_DESCRIPTION_PAGE,
+          '<meta property="og:description" content="Finds the bacteria behind a gut infection in children&amp;#8217;s &amp;#038; adults&amp;#8217; stool samples." />',
+        ),
+      ),
+      "Finds the bacteria behind a gut infection in children’s & adults’ stool samples.",
+    );
+    // The product's own record, when the tag is missing.
+    const record = JSON.stringify({
+      "@context": "https://schema.org/",
+      "@type": "Product",
+      name: "Stool Culture / Bacteria PCR",
+      description:
+        "<p>Finds the bacteria behind a gut infection &amp; names them.</p>",
+    });
+    assertEquals(
+      medicalDiagnosisDescription(
+        withHead(
+          NO_DESCRIPTION_PAGE,
+          `<script type="application/ld+json">${record}</script>`,
+        ),
+      ),
+      "Finds the bacteria behind a gut infection & names them.",
+    );
+    // A "description" in any other script says nothing about the product.
+    assertEquals(
+      medicalDiagnosisDescription(
+        withHead(
+          NO_DESCRIPTION_PAGE,
+          '<script>var shop = {"description":"Private blood tests for everyone in London and across the United Kingdom, every day."};</script>',
+        ),
+      ),
+      null,
+    );
+    // The company's blurb in the page's own tag is not a description either.
+    assertEquals(
+      medicalDiagnosisDescription(
+        withHead(
+          NO_DESCRIPTION_PAGE,
+          '<meta property="og:description" content="Medical Diagnosis is a private clinical pathology laboratory based in North London." />',
+        ),
+      ),
+      null,
+    );
+  },
+);
+
+Deno.test(
+  "a stored description the page does not give is removed, and the run says how many had none",
+  async () => {
+    // What the catalogue held for this test until 31/12/2026: the site's menu.
+    const menu =
+      "Medical Diagnosis is a private clinical pathology laboratory based in North London. Recent Posts Tired All The Time? --> Home All Tests Allergy Anaemia Kid&#8217;s Health Checks Sports &#038; Fitness 0 No products in the cart.";
+    const part = [
+      {
+        slug: "stool-culture-bacteria-pcr",
+        markers: null,
+        extra: {
+          description: menu,
+          description_scraped: menu,
+          description_source: "scraped_verbatim",
+          description_generated_at: "2026-09-02T10:12:19Z",
+        },
+      },
+      {
+        slug: "described",
+        markers: ["Ferritin"],
+        extra: {
+          description: "An older text about this profile, since edited.",
+          description_scraped:
+            "An older text about this profile, since edited.",
+          description_source: "scraped_verbatim",
+        },
+      },
+    ];
+    const pages = {
+      "stool-culture-bacteria-pcr": NO_DESCRIPTION_PAGE,
+      described: `<head><meta property="og:description" content="Checks your iron stores &amp;#038; names what is low, in plain words."></head>${productPage("described", ["Ferritin"])}`,
+    };
+    const result = await run(part, pages);
+    const cleared = result.row("stool-culture-bacteria-pcr");
+    assertEquals(
+      [
+        cleared["description"],
+        cleared["description_scraped"],
+        cleared["description_source"],
+        cleared["description_generated_at"],
+        cleared["price"],
+      ],
+      [null, null, null, null, 95],
+    );
+    assertEquals(
+      result.row("described")["description"],
+      "Checks your iron stores & names what is low, in plain words.",
+    );
+    const metadata = (result.log["metadata"] ?? {}) as FakeRow;
+    assertEquals(metadata["without_description"], 1);
+    assertEquals(
+      result.review
+        .filter((item) => String(item["message"]).includes("description"))
+        .map((item) => [item["test_id"], item["message"]]),
+      [
+        [
+          "stool-culture-bacteria-pcr",
+          "The provider gives no description of this test, so the stored one was removed.",
+        ],
+      ],
+    );
+    assertEquals(result.log["status"], "success");
+    // Read again, both are as stored: nothing but the check stamp is written.
+    const again = await run(
+      part.map(({ slug, markers }) => ({
+        slug,
+        markers,
+        extra: { ...result.row(slug) },
+      })),
+      pages,
+    );
+    assertEquals(
+      again.database.writes
+        .filter(
+          (write) =>
+            write.table === "provider_tests" && "description" in write.body,
+        )
+        .map((write) => write.ids),
+      [],
+    );
+  },
+);
+
+Deno.test(
+  "the site's logo is never a test's picture: a stored one is removed, a product's own is kept",
+  async () => {
+    const LOGO =
+      "https://www.medical-diagnosis.co.uk/wp-content/uploads/2018/11/md_logo.png";
+    const OWN =
+      "https://www.medical-diagnosis.co.uk/wp-content/uploads/2026/01/thyroid-profile.jpg";
+    // A default image whose name says nothing, held by six stored tests.
+    const DEFAULT =
+      "https://www.medical-diagnosis.co.uk/wp-content/uploads/2026/02/share.jpg";
+    const withImage = (name: string, image: string) =>
+      `<head><meta property="og:image" content="${image}"></head>${productPage(name, ["Ferritin"])}`;
+    const listed = (slug: string, image: string | null) => ({
+      slug,
+      markers: ["Ferritin"],
+      extra: { image_url: image },
+    });
+    const defaults = ["d1", "d2", "d3", "d4", "d5", "d6"];
+    const result = await run(
+      [
+        listed("logo", LOGO),
+        listed("fresh", null),
+        listed("still-logo", null),
+        listed("kept", OWN),
+        ...defaults.map((slug) => listed(slug, DEFAULT)),
+      ],
+      {
+        logo: withImage("logo", LOGO),
+        fresh: withImage("fresh", OWN),
+        "still-logo": withImage("still-logo", LOGO),
+        kept: withImage("kept", LOGO),
+        ...Object.fromEntries(
+          defaults.map((slug) => [slug, withImage(slug, DEFAULT)]),
+        ),
+        // The pictures themselves answer when asked.
+        [LOGO]: "png",
+        [OWN]: "jpg",
+        [DEFAULT]: "jpg",
+      },
+    );
+    assertEquals(
+      ["logo", "fresh", "still-logo", "kept", ...defaults].map(
+        (id) => result.row(id)["image_url"],
+      ),
+      [null, OWN, null, OWN, ...defaults.map(() => null)],
+    );
+    const metadata = (result.log["metadata"] ?? {}) as FakeRow;
+    assertEquals(metadata["pictures_removed"], 7);
+    // The logo is never asked for: nothing would be stored from it.
+    assertEquals(result.read.includes(LOGO), false);
+  },
+);
+
+Deno.test(
+  "a test Medical Diagnosis renamed takes the page's name",
+  async () => {
+    const listed = (slug: string, test_name: string) => ({
+      slug,
+      markers: ["Ferritin"],
+      extra: { test_name },
+    });
+    const result = await run(
+      [
+        listed("thyroid", "Thyroid Profile I"),
+        listed("mix", "3 Hormones - Mix&Match"),
+      ],
+      {
+        thyroid: productPage("Thyroid Profile I plus Premium Report", [
+          "Ferritin",
+        ]),
+        // The site encodes its names twice.
+        mix: `<head><meta property="og:title" content="3 Hormones &amp;#8211; Mix&amp;#038;Match"></head>${productPage("x", ["Ferritin"])}`,
+      },
+    );
+    assertEquals(
+      ["thyroid", "mix"].map((id) => result.row(id)["test_name"]),
+      ["Thyroid Profile I plus Premium Report", "3 Hormones - Mix&Match"],
+    );
+    assertEquals((result.log["metadata"] as FakeRow)["renamed"], [
+      {
+        test_id: "thyroid",
+        from: "Thyroid Profile I",
+        to: "Thyroid Profile I plus Premium Report",
+      },
+    ]);
+  },
+);
+
+Deno.test(
+  "a report and a number of allergens are never biomarkers, and the number is the count",
+  async () => {
+    const allergies = "Allergy Profile I (11 Individual Allergens) + IgE";
+    const { row } = await run(
+      [
+        { slug: "report", markers: ["Ferritin", "Premium Report"] },
+        { slug: "forty", markers: ["Ferritin", "40 Individual Allergens"] },
+        { slug: "twenty", markers: ["20 Individual Allergens"] },
+        {
+          slug: "named",
+          markers: ["11 Individual Allergens", "Ferritin"],
+          extra: { test_name: allergies },
+        },
+      ],
+      {
+        report: productPage("report", ["Ferritin", "Premium Report"]),
+        forty: productPage("forty", ["Ferritin", "40 Individual Allergens"]),
+        twenty: productPage("twenty", ["20 Individual Allergens"]),
+        // This page says the number in its name only.
+        named: productPage(allergies, ["Ferritin"]),
+      },
+    );
+    assertEquals(
+      ["report", "forty", "twenty", "named"].map((id) => [
+        row(id)["biomarkers_list"],
+        row(id)["biomarker_count"],
+      ]),
+      [
+        [["Ferritin"], 1],
+        [["Ferritin"], 40],
+        [null, 20],
+        [["Ferritin"], 11],
+      ],
+    );
+    assertEquals(row("twenty")["biomarkers_not_stated"], true);
+  },
+);

@@ -102,3 +102,40 @@ export function sectionKey(label: string): string {
     .replace(/[^a-z0-9-]+/g, "-")
     .replace(/^-+|-+$/g, "");
 }
+
+/** A listed test that took its provider's new name. */
+export interface Rename {
+  test_id: string;
+  from: string;
+  to: string;
+}
+
+/** The longest name stored. A longer one is a page title, not a product name. */
+const NAME_LIMIT = 200;
+
+/**
+ * Endings the hourly job sanitize_popular_provider_tests() cuts off a stored
+ * name. They are cut here too, or the job and the sync would rename the test
+ * back and forth.
+ */
+const SHOP_ENDING =
+  /\s*\|\s*(?:Book Online today|Lola Health).*$|\s*[—-]\s*\d+\s*Biomarkers.*$|\s*-\s*A Comprehensive Blood Test.*$/i;
+
+/**
+ * The name to store when the provider now calls a listed test something else,
+ * or null when the stored name stands. Another dash, apostrophe, space or
+ * capital is the same name.
+ */
+export function providerRename(
+  stored: string | null | undefined,
+  stated: string | null | undefined,
+): string | null {
+  const name = (stated ?? "")
+    .replace(/\s+/g, " ")
+    .replace(SHOP_ENDING, "")
+    .trim();
+  const key = sameNameKey(name);
+  return !key || name.length > NAME_LIMIT || key === sameNameKey(stored)
+    ? null
+    : name;
+}

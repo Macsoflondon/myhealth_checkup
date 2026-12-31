@@ -13,5 +13,5 @@ These rules hold for Goodbody Clinic and London Health Company (this function), 
 - A switched-off test comes back only when the change log shows that a job switched it off and no person ever did (`automaticallyRetired`). A switched-off test with no log entry counts as a person's decision. Why: a sync must never undo the owner.
 - Nothing is added when the feed, the stored catalogue or the change log could not be read whole. Why: a half read would add tests twice.
 - The sync never writes a category. It stores the provider's own section in `source_section` and the database rules choose. A test with no rule becomes a review item. Why: categories are never guessed from a name.
-- A stored biomarker list is never overwritten. An empty one is filled, a different one becomes a review item with both lists. Why: hand corrections are the source of truth.
+- Biomarker lists and counts follow the shared rule in `../AGENTS.md`: the provider's list replaces a different stored one. Clinilabs publishes no list in its feed, so its title only fills an empty one. Why: a stored list nobody corrected stayed wrong for good.
 - The run is "error" when the feed cannot be read or is empty, and "partial" when a feed page, a price or a write is missing. Why: the delisting job acts only after a "success".

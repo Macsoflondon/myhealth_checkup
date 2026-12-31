@@ -17,24 +17,34 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
 import { checkMhcSyncSecret, syncRefusal } from "../_shared/mhc-auth.ts";
 import { loadBiomarkerNames } from "../_shared/scrape/biomarker-names.ts";
+import { clinicianReview } from "../_shared/scrape/clinician-review.ts";
 import {
   collectionColumns,
   collectionMethod,
   type CollectionRoutes,
 } from "../_shared/scrape/collection-routes.ts";
-import { parseRandoxWhatsIncluded } from "../_shared/scrape/biomarkerParsers.ts";
+import {
+  DESCRIPTION_REMOVED,
+  descriptionColumns,
+} from "../_shared/scrape/description.ts";
 import { htmlToText } from "../_shared/scrape/html.ts";
 import {
   type ListingFacts,
   newListing,
   notStated,
   REFRESHED_COLUMNS,
+  wasPriceColumns,
 } from "../_shared/scrape/listing-row.ts";
-import { notATestTitle, sameNameKey } from "../_shared/scrape/listing-rules.ts";
+import {
+  notATestTitle,
+  type Rename,
+  sameNameKey,
+} from "../_shared/scrape/listing-rules.ts";
 import {
   addListing,
   CATALOGUE_CUT,
   CATALOGUE_LIMIT,
+  followRename,
 } from "../_shared/scrape/listing-writes.ts";
 import {
   type FetchedPage,
@@ -49,7 +59,6 @@ import {
 import { deriveRandoxSample } from "../_shared/scrape/randoxSample.ts";
 import {
   BiomarkerComparison,
-  type PublishedMarkers,
   ReviewItems,
   storedMarkers,
 } from "../_shared/scrape/review-items.ts";
@@ -170,21 +179,6 @@ function resultTime(text: string): string | null {
   return days ? `Results in ${days[1]} working days` : null;
 }
 
-/** The markers the page itemises. Panel names are never markers. */
-function publishedMarkers(html: string): PublishedMarkers {
-  const { biomarkers, panels } = parseRandoxWhatsIncluded(html);
-  return biomarkers.length > 0
-    ? { list: biomarkers, count: null, reason: "" }
-    : {
-        list: null,
-        count: null,
-        reason:
-          panels.length > 0
-            ? "the page names panels, not biomarkers"
-            : "the page does not itemise what is measured",
-      };
-}
-
 Deno.serve(
   withInvocationLog(FUNCTION_NAME, async (req) => {
     const params = new URL(req.url).searchParams;
@@ -273,6 +267,9 @@ Deno.serve(
     /** Read, and found exactly as stored. */
     const unchanged: string[] = [];
     let filled = 0;
+    const renamed: Rename[] = [];
+    /** Listed tests whose page gives no description. */
+    let undescribed = 0;
 
     // Without the exclusions or our own list, a listed or excluded product
     // could be added by mistake.
@@ -358,7 +355,7 @@ Deno.serve(
       outcome.read();
       const { price, inStock } = product;
       const text = htmlToText(page.text);
-      const markers = publishedMarkers(page.text);
+      const { markers } = product;
       const description = parseRandoxOwnDescription(page.text);
       const turnaround = resultTime(text);
       const sample = deriveRandoxSample(
@@ -396,6 +393,7 @@ Deno.serve(
             handle: slugOf(url),
             url,
             price,
+            wasPrice: product.wasPrice,
             inStock,
             routes: routesOf(url),
             fee: null,
@@ -404,7 +402,7 @@ Deno.serve(
             description,
             markers,
             measures: "biomarkers",
-            reviewed: false,
+            reviewed: clinicianReview(description),
             sections: [
               isHomeKit(url)
                 ? { key: "home", label: "Home tests" }
@@ -490,6 +488,10 @@ Deno.serve(
         price_not_stated: false,
         last_validated_at: stamp,
         ...collectionColumns(routesOf(url)),
+        // From the product's own record, never from a cross-sell on the page.
+        gp_review_included: clinicianReview(description),
+        // The record's own was price, or empty: never one from an older run.
+        ...wasPriceColumns(price, product.wasPrice),
       };
       if (isHomeKit(row.url) !== isHomeKit(url)) {
         // The test went from the clinic to a home kit, or back. A sample the
@@ -505,49 +507,59 @@ Deno.serve(
           turnaround_not_stated: false,
         });
       if (sample) columns["sample_type"] = sample;
-      if (description)
-        Object.assign(columns, {
-          description_scraped: description,
-          description,
-          description_source: "scraped_verbatim",
-          description_generated_at: stamp,
-        });
+      // The product record's own words, or empty.
+      Object.assign(columns, descriptionColumns(description, stamp));
+      if (!description) {
+        undescribed++;
+        if (row["description"])
+          review.add({
+            kind: "listing",
+            message: DESCRIPTION_REMOVED,
+            ...about,
+          });
+      }
       const compared = check.compare(
         {
           id: row.id,
           test_name: row.test_name,
           url,
           biomarkers_list: row.biomarkers_list,
+          biomarker_count: row.biomarker_count,
         },
         markers,
       );
-      if (compared.outcome === "fill") {
-        columns["biomarkers_list"] = compared.list;
-        columns["biomarkers_not_stated"] = false;
-        // The advertised count is never changed, only filled.
-        if (!row.biomarker_count)
-          columns["biomarker_count"] = compared.list.length;
-        filled++;
-      } else if (storedMarkers(row.biomarkers_list).length === 0)
+      if (storedMarkers(row.biomarkers_list).length === 0)
         columns["biomarkers_not_stated"] = true;
+      Object.assign(columns, compared.columns);
+      if (compared.outcome === "fill") filled++;
       seen.push({ test_name: row.test_name, url, price, in_stock: inStock });
-      if (dry) continue;
       const changes = changedColumns(row, columns);
-      if (!changes) {
-        unchanged.push(row.id);
-        continue;
+      if (!dry && changes) {
+        const { error } = await supabase
+          .from("provider_tests")
+          .update(changes)
+          .eq("id", row.id);
+        if (error) {
+          outcome.problem({
+            test: row.test_name,
+            url,
+            message: `not written: ${error.message}`,
+          });
+          continue;
+        }
+        written++;
       }
-      const { error } = await supabase
-        .from("provider_tests")
-        .update(changes)
-        .eq("id", row.id);
-      if (error)
-        outcome.problem({
-          test: row.test_name,
-          url,
-          message: `not written: ${error.message}`,
-        });
-      else written++;
+      const rename = await followRename(supabase, row, product.name, {
+        review,
+        outcome,
+        url,
+        stamps: { last_validated_at: stamp },
+        dry,
+      });
+      if (rename) renamed.push(rename);
+      if (dry || changes) continue;
+      if (rename) written++;
+      else unchanged.push(row.id);
     }
     const unmarked = await stampChecked(supabase, PROVIDER, unchanged, {
       last_validated_at: stamp,
@@ -570,8 +582,10 @@ Deno.serve(
       limit:
         window.length === 0 ? 0 : reached < window.length ? reached : limit,
       added,
+      renamed,
       not_added: notAdded.slice(0, 50),
       biomarker_lists_filled: filled,
+      without_description: undescribed,
       ...outcome.metadata(),
       ...check.metadata(),
       ...review.metadata(),
