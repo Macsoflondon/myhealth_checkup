@@ -3741,7 +3741,6 @@ export type Database = {
         }
         Update: {
           answered_at?: string | null
-
           error?: string | null
           id?: never
           job_name?: string
