@@ -20,6 +20,7 @@ import {
   defaultPerformanceRange,
   rangeProblem,
 } from "@/lib/affiliate/performance-range";
+import { errorText } from "@/lib/admin/read-error";
 import { placementName, providerName } from "@/lib/os/format";
 
 /** Row problems listed under the import. The rest are counted. */
@@ -152,7 +153,7 @@ export default function AdminAffiliatePage() {
       void qc.invalidateQueries({ queryKey: ["control", "os", "revenue"] });
     },
     onError: (e: unknown) =>
-      setMessages([e instanceof Error ? e.message : "Import failed."]),
+      setMessages([`Nothing was imported. ${errorText(e)}`]),
   });
 
   const readRows = (text: string, forProvider: string) => {

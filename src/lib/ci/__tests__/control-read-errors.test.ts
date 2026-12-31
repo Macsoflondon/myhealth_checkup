@@ -126,6 +126,28 @@ describe("Crux Control reads", () => {
     expect(ignoredErrors(readFileSync(file, "utf8"))).toEqual([]);
   });
 
+  // edgeInvoke's message starts with the function's name and its status.
+  it("prints no error's message as it came", () => {
+    const raw = /\berr(?:or)?\.message\b|\be\.message\b/;
+    const allowed = [
+      // The sign-in service's own sentence, before the dashboard opens.
+      "src/components/admin/AdminMFAGuard.tsx",
+      // A failed fetch of the site's own files, not of a function.
+      "src/components/admin/SeoStatusDashboard.tsx",
+      "src/components/admin/AdminRecoveryTokenPanel.tsx",
+    ];
+    expect(
+      FILES.filter(
+        (file) => file.endsWith(".tsx") && !allowed.includes(file),
+      ).flatMap((file) =>
+        readFileSync(file, "utf8")
+          .split("\n")
+          .filter((line) => raw.test(line))
+          .map((line) => `${file}: ${line.trim()}`),
+      ),
+    ).toEqual([]);
+  });
+
   it("puts a failure in an admin's words, never the database's raw text", () => {
     const raw = /new Error\(\s*\w*[eE]rror\.message\s*\)/;
     expect(

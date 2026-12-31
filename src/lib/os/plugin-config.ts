@@ -405,11 +405,6 @@ export const TRIGGER_LABEL: Record<PluginSyncLogRow["trigger"], string> = {
   test: "Connection test",
 };
 
-/** A thrown value as one line of text for a toast or an inline note. */
-export function errorText(e: unknown): string {
-  return e instanceof Error && e.message ? e.message : "Something went wrong.";
-}
-
 /** "3 synced, 4 skipped, 1 failed" (zero counts left out). */
 export function summariseSync(
   results: readonly Pick<OsSyncResult, "status">[],

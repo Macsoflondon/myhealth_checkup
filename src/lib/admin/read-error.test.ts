@@ -91,3 +91,24 @@ describe("a refusal names what was refused", () => {
     expect(actionErrorText(null)).toBe("No reason was given.");
   });
 });
+
+describe("what a failed call to a server function reads as", () => {
+  it.each([
+    ["scrape-and-verify [503]: The check is busy.", "The check is busy."],
+    [
+      "indexnow-submit: No answer came within 150 seconds.",
+      "No answer came within 150 seconds.",
+    ],
+    [
+      "os-plugins: Network error reaching os-plugins: Failed to send a request to the Edge Function",
+      "The server could not be reached. Check your connection and try again.",
+    ],
+    [
+      "os-plugins [502]: <html><body>Bad gateway</body></html>",
+      "The server answered with an error page. Try again in a few minutes.",
+    ],
+    ["Medichecks: no answer", "Medichecks: no answer"],
+  ])("%s", (message, shown) => {
+    expect(errorText(new Error(message))).toBe(shown);
+  });
+});
