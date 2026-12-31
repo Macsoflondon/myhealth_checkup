@@ -435,7 +435,7 @@ export function tidyText(text: string): string {
 /** The text with each given name, longest first, read as "ferritin". */
 function withoutNames(text: string, names: readonly string[]): string {
   let out = text;
-  for (const name of [...names].sort((a, b) => b.length - a.length))
+  for (const name of names.map(tidyText).sort((a, b) => b.length - a.length))
     if (name.length > 3)
       out = out.replace(
         new RegExp(

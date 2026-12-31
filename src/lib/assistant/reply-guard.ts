@@ -221,7 +221,16 @@ export function replyGuard(
 
   const isUnsafe = (written: string): boolean => {
     // One line, so a phrase broken over two lines is read as one.
-    const piece = foldText(written);
+    // A listed test's own name is the provider's, not a claim: "Root Cause Test".
+    const piece = foldText(
+      written.replace(
+        /\[([^\][]*)\]\(([^()\s]*)\)/g,
+        (link: string, _: string, target: string) =>
+          [...facts.pages].some((page) => target.endsWith(page))
+            ? `[this test](${target})`
+            : link,
+      ),
+    );
     // A company the site does not list, a "best" provider, letters that hide
     // a word, or raw HTML.
     if (
