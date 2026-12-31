@@ -282,8 +282,10 @@ Deno.serve(
       const page = await fetchPage(url);
       const skip = (title: string, reason: string) =>
         notAdded.push({ url, title, reason });
+      // The whole path: a home kit's address that opens the clinic test of the
+      // same name holds another price and another way to give the sample.
       const answeredElsewhere =
-        page.status === 200 && slugOf(page.finalUrl) !== slugOf(url);
+        page.status === 200 && productPath(page.finalUrl) !== productPath(url);
       // Only a listed test that is withdrawn counts as gone: the sitemap keeps
       // products Randox withdrew long ago, and they say nothing new.
       const withdrawn = Boolean(row) && randoxRemoved(page.text);
