@@ -31,9 +31,18 @@ export async function prefetchPublicListing(
   dynamicCategory?: string,
 ) {
   if (path === "/at-home-tests") {
-    const { atHomeTestsQueryOptions } =
-      await import("@/hooks/queries/useAtHomeTests");
-    await queryClient.ensureQueryData(atHomeTestsQueryOptions(queryClient));
+    const [{ atHomeTestsQueryOptions }, { atHomeCards }] = await Promise.all([
+      import("@/hooks/queries/useAtHomeTests"),
+      import("@/lib/at-home-cards"),
+    ]);
+    const kits = await queryClient.ensureQueryData(
+      atHomeTestsQueryOptions(queryClient),
+    );
+    await queryClient.ensureQueryData(
+      testDetailsQueryOptions(
+        firstScreenDetailIds(atHomeCards(kits, subcategory)),
+      ),
+    );
     return;
   }
   if (path === "/popular-tests") {
