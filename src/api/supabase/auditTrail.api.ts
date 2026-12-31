@@ -6,7 +6,7 @@ import {
   type Cursor,
   type Page,
 } from "@/api/supabase/older-rows";
-import { actionsMatching } from "@/lib/admin/change-log-labels";
+import { actionPattern } from "@/lib/admin/change-log-labels";
 import { likeLiteral, UUID_PATTERN } from "@/lib/admin/control-data";
 import { toReadError, toWriteError } from "@/lib/admin/read-error";
 
@@ -64,7 +64,7 @@ export async function fetchLog(options: {
 }
 
 /** Where a search in System logs looks. */
-export type LogColumn = "action" | "target_table";
+export type LogColumn = "action" | "target_table" | "target_id";
 
 /**
  * One page of the log. The source, the dates and the search are asked of the
@@ -88,7 +88,10 @@ export async function fetchLogPage(options: {
   if (options.until) query = query.lt("event_time", options.until);
   const text = options.find?.text.trim();
   if (options.find && text)
-    query = query.ilike(options.find.column, `%${likeLiteral(text)}%`);
+    query =
+      options.find.column === "action"
+        ? query.filter("action", "imatch", actionPattern(text))
+        : query.ilike(options.find.column, `%${likeLiteral(text)}%`);
   const { data, error, count } = await olderRows(
     query,
     "event_time",
@@ -209,10 +212,9 @@ export async function fetchActivity(options: {
       query = query.eq(column, text);
     } else {
       // An action is found by its words on this page as well as by its name.
-      const known = column === "action" ? actionsMatching(text) : [];
       query =
-        known.length > 0
-          ? query.in("action", known)
+        column === "action"
+          ? query.filter("action", "imatch", actionPattern(text))
           : query.ilike(column, pattern);
     }
   }

@@ -55,6 +55,7 @@ import { ScraperAlertsPanel } from "@/components/admin/ScraperAlertsPanel";
 import LogsSection from "@/components/control/sections/LogsSection";
 import NotificationsSection from "@/components/control/sections/NotificationsSection";
 import { CategoryVerificationPanel } from "@/components/admin/CategoryVerificationPanel";
+import { actionPattern } from "@/lib/admin/change-log-labels";
 import AdminAffiliatePage from "../AdminAffiliatePage";
 import AdminAuditConsolePage from "../AdminAuditConsolePage";
 import AdminChangeLogPage from "../AdminChangeLogPage";
@@ -357,6 +358,31 @@ describe("System logs", () => {
   });
 });
 
+describe("System logs search", () => {
+  it("finds an action by the words on screen, and a job by its name", async () => {
+    const q = stub(() => none);
+    renderControl(<LogsSection />);
+    fireEvent.change(await screen.findByLabelText("Search"), {
+      target: { value: "Alert acknowledged" },
+    });
+    await waitFor(() =>
+      expect(q.callsOn("unified_audit_log")).toContainEqual([
+        "filter",
+        ["action", "imatch", actionPattern("Alert acknowledged")],
+      ]),
+    );
+    fireEvent.change(screen.getByLabelText("Search in"), {
+      target: { value: "target_id" },
+    });
+    await waitFor(() =>
+      expect(q.callsOn("unified_audit_log")).toContainEqual([
+        "ilike",
+        ["target_id", "%Alert acknowledged%"],
+      ]),
+    );
+  });
+});
+
 describe("Change log", () => {
   const change = (over: object) => ({
     id: "c1",
@@ -399,15 +425,15 @@ describe("Change log", () => {
     fireEvent.change(search, { target: { value: "turned off" } });
     await waitFor(() =>
       expect(q.callsOn("admin_activity_log")).toContainEqual([
-        "in",
-        ["action", ["os_plugin_turned_off"]],
+        "filter",
+        ["action", "imatch", actionPattern("turned off")],
       ]),
     );
     fireEvent.change(search, { target: { value: "not_known_here" } });
     await waitFor(() =>
       expect(q.callsOn("admin_activity_log")).toContainEqual([
-        "ilike",
-        ["action", "%not\\_known\\_here%"],
+        "filter",
+        ["action", "imatch", actionPattern("not_known_here")],
       ]),
     );
     expect(
