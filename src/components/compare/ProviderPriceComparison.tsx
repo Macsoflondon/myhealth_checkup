@@ -12,6 +12,7 @@ import {
   EducationalProviderPrice,
 } from "./educational-provider-details";
 import type { EducationalProvider } from "@/services/educational-test-catalogue";
+import { externalLinkProps } from "@/utils/urlTracking";
 
 export function ProviderPriceComparison({
   providers,
@@ -64,11 +65,7 @@ export function ProviderPriceComparison({
                   className="min-h-11 bg-brand-turquoise text-brand-navy hover:bg-brand-pink hover:text-on-dark"
                   asChild
                 >
-                  <a
-                    href={provider.bookingUrl}
-                    target="_blank"
-                    rel="noopener sponsored"
-                  >
+                  <a href={provider.bookingUrl} {...externalLinkProps}>
                     Book
                     <ExternalLink className="ml-1 h-3 w-3" />
                   </a>

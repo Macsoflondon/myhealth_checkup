@@ -8,6 +8,7 @@ import {
   EducationalProviderPrice,
 } from "./educational-provider-details";
 import type { EducationalProvider } from "@/services/educational-test-catalogue";
+import { externalLinkProps } from "@/utils/urlTracking";
 
 /** The full list stands beside this one, under "Price comparison". */
 const SIDEBAR_TESTS = 5;
@@ -48,11 +49,7 @@ export function ProviderComparisonSidebar({
               className="min-h-11 w-full bg-brand-turquoise text-brand-navy hover:bg-brand-pink hover:text-on-dark"
               asChild
             >
-              <a
-                href={provider.bookingUrl}
-                target="_blank"
-                rel="noopener sponsored"
-              >
+              <a href={provider.bookingUrl} {...externalLinkProps}>
                 Book
                 <ExternalLink className="ml-2 h-4 w-4" />
               </a>
