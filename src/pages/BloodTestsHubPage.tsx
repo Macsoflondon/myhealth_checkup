@@ -170,7 +170,7 @@ function GroupTable({ group }: { group: HubGroup }) {
               </td>
               <td className="col-span-2 align-top text-slate-700 md:table-cell md:px-4 md:py-3">
                 <CellLabel>Biomarkers</CellLabel>
-                {row.biomarkerCount ?? "Not stated"}
+                {row.countLabel ?? row.biomarkerCount ?? "Not stated"}
               </td>
               <td className="col-span-2 align-top text-slate-700 md:table-cell md:px-4 md:py-3">
                 <CellLabel>Sample</CellLabel>

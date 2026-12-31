@@ -33,6 +33,8 @@ export interface HubTestRow {
   provider: string;
   testName: string;
   biomarkerCount: number | null;
+  /** The provider's own words for its count, such as "Up to 150 biomarkers". */
+  countLabel?: string | null;
   /** All-in price: the test, taking the sample and any review you must pay. */
   total: number;
   /** True when the provider states a lowest collection fee, not a fixed one. */
@@ -205,7 +207,11 @@ const ROW_COLUMNS =
   "id, provider_id, test_name, biomarker_count, turnaround_days_text, sample_type, url";
 
 type HubPriceFields =
-  "price" | "collection_routes" | "collection_fee_note" | "price_checked_at";
+  | "price"
+  | "collection_routes"
+  | "collection_fee_note"
+  | "price_checked_at"
+  | "count_label";
 type HubListingRow = Omit<HubViewRow, HubPriceFields>;
 
 export interface HubViewRow {
@@ -217,6 +223,7 @@ export interface HubViewRow {
   collection_routes: readonly RouteOffer[];
   collection_fee_note: string | null;
   biomarker_count: number | null;
+  count_label?: string | null;
   turnaround_days_text: string | null;
   sample_type: string | null;
   url: string | null;
@@ -226,9 +233,10 @@ export interface HubViewRow {
 /** The sample each route takes, so a clinic price never says finger-prick. */
 function sampleFor(offer: RouteOffer, sampleType: string | null): string {
   if (offer.route !== "home_kit") return "Venous blood draw";
-  return sampleType === "capillary"
-    ? "Capillary (home device)"
-    : "Finger-prick";
+  if (sampleType === "capillary") return "Capillary (home device)";
+  return sampleType === "finger_prick" || sampleType === "multiple"
+    ? "Finger-prick"
+    : "Not stated";
 }
 
 /** "Results in 3 working days (estimated)" reads as "3 working days (estimated)". */
@@ -290,6 +298,8 @@ function toListedTest(row: HubViewRow): ListedTest | null {
           provider,
           testName,
           biomarkerCount,
+          // Only when a bare number would misstate it.
+          ...(row.count_label ? { countLabel: row.count_label } : {}),
           total: offer.total,
           isFrom: offer.cost === "from",
           priceNote: routeNote(offer, price),
@@ -444,6 +454,6 @@ async function loadHub(): Promise<BloodTestsHub> {
 export const bloodTestsHubQueryOptions = queryOptions({
   queryKey: ["blood-tests-hub"],
   queryFn: () =>
-    publicCatalogueRead("blood-tests-hub-v2", loadHub, { shared: true }),
+    publicCatalogueRead("blood-tests-hub-v3", loadHub, { shared: true }),
   staleTime: 5 * 60 * 1000,
 });
