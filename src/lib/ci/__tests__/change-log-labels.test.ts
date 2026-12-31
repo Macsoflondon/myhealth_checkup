@@ -95,9 +95,9 @@ function fromTypeScript(source: string): Written[] {
     ),
   ].map((match) => {
     const field = (name: string) => {
-      const found = new RegExp(`\\b${name}(?::\\s*([^\\n]+?))?,\\s*\\n`).exec(
-        match[1]!,
-      );
+      const found = new RegExp(
+        `\\b${name}(?::\\s*([^\\n]+?))?,\\s*(?:\\n|$)`,
+      ).exec(match[1]!);
       return found ? (found[1] ?? name) : "";
     };
     return {
