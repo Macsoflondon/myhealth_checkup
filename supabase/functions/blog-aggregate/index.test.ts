@@ -268,7 +268,10 @@ Deno.test(
           // which does not make it listed.
           held("clinilabs", "https://www.clinilabs.co.uk/blogs/health-hub/x", {
             image_url: null,
-            published_at: new Date().toISOString().slice(0, 10),
+            // Days from either end of "recent", so midnight changes nothing.
+            published_at: new Date(Date.now() - 3 * 86_400_000)
+              .toISOString()
+              .slice(0, 10),
           }),
         ],
       );
