@@ -611,7 +611,7 @@ export const biomarkerGuides: BiomarkerGuide[] = [
       },
       {
         q: "What if I can't get enough blood?",
-        a: "Most providers will send a replacement kit free of charge if the lab can't process your sample due to insufficient volume or haemolysis.",
+        a: "That depends on the provider. Check its terms before you order, or ask whether it replaces a kit when the lab cannot use your sample.",
       },
     ],
     compareHref: "/at-home-tests",

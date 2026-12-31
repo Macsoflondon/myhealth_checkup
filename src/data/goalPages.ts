@@ -69,7 +69,8 @@ export const goalPages: GoalPageData[] = [
         searchQuery: "vitamin",
       },
     ],
-    topTip: "Test annually. Track trends over time rather than one result.",
+    topTip:
+      "Look at the trend over several results, not at one. Ask your GP how often to test.",
   },
   {
     slug: "performance",
@@ -206,6 +207,6 @@ export const goalPages: GoalPageData[] = [
       },
     ],
     topTip:
-      "Start annual testing from age 30. Share results with your GP to build a longitudinal health record.",
+      "If you are 40 to 74 and live in England, ask your GP surgery about the free NHS Health Check first.",
   },
 ];
