@@ -131,7 +131,10 @@ const summaryFor = (test: UniversalTestData, providerName?: string) =>
     providerName: providerName ?? null,
     measurementCount: test.biomarker_count ?? null,
     measurementType: test.measurement_type ?? null,
-    measurementLabel: test.count_label ?? null,
+    // The words beside it on the card, so a panel is no "1 biomarker" here.
+    measurementLabel: test.biomarker_count
+      ? measuredLabel(test)
+      : (test.count_label ?? null),
     sampleType:
       describeCardSample(test).token === "capillary"
         ? describeCardSample(test).label
@@ -245,7 +248,7 @@ export const UniversalTestDetailModal: React.FC<{
   const inCompare = compareItems.some((c) => c.id === baseTestId(test.id));
   const compareFull = !inCompare && compareItems.length >= MAX_COMPARE_IDS;
   const handleCompareToggle = () => compareStore.toggle(toCompareData(test));
-  const noun = measurementNoun(test.measurement_type, test.category);
+  const noun = measurementNoun(test.measurement_type);
   const headline = priceHeadline(test);
   const others = otherRoutes(test);
   const hasAccreditation = useHasAccreditation(test.provider_id);
@@ -495,6 +498,7 @@ export const UniversalTestDetailModal: React.FC<{
         <BiomarkerChipList
           biomarkers={biomarkers}
           publishedCount={test.biomarker_count}
+          countLabel={test.count_label}
           noun={noun.plural}
         />
 

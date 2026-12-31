@@ -21,6 +21,7 @@ interface TestData {
   provider_test_id?: string;
   biomarkers_list?: string[] | null;
   biomarker_count?: number | null;
+  measurement_type?: string | null;
   image_url?: string | null;
   gallery_image_urls?: string[] | null;
   is_addon?: boolean;
@@ -71,7 +72,7 @@ function generateSlugVariations(slug: string): string[] {
 
 const SELECT_FIELDS = `
   id, test_name, category, canonical_category, category_ids, description, url, url_verified, price, provider_test_id,
-  biomarkers_list, biomarker_count, image_url, gallery_image_urls, is_addon, 
+  biomarkers_list, biomarker_count, measurement_type, image_url, gallery_image_urls, is_addon, 
   original_price, discount_percentage, symptoms, conditions, who_should_test,
   sample_type, collection_method, home_kit_available,
   clinic_visit_available, turnaround_days_text,

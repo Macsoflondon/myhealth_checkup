@@ -174,11 +174,16 @@ export const isPanelEntry = (name: string): boolean => {
   const n = name.trim();
   if (!n) return false;
   if (/\b(full blood count|complete blood count|fbc)\b/i.test(n)) return true;
+  // An entry that counts what is inside it: "20 Individual Allergens", "22
+  // other high-risk HPV types", "Allergen macroarray panel — 300 components".
+  if (/^\d+\s+(?:[\w-]+\s+){0,4}(?:allergens|types)$/i.test(n)) return true;
+  if (/\bpanel\b.*\b\d+ components\b/i.test(n)) return true;
   // The entry itself must be a panel name ("Liver Profile", "UK allergy
   // panel"), not a longer phrase that merely contains the word, so reject
   // clauses joined by separators or connecting words.
   const core = n.replace(/\s*\([^)]*\)\s*$/, "");
-  if (!/\b(profile|panel)$/i.test(core)) return false;
+  // Some panels are numbered: "Allergy profile 4".
+  if (!/\b(profile|panel)(?:\s+\d+)?$/i.test(core)) return false;
   if (
     /[+,;:/]|\s[-–—]\s|\b(and|with|of|for|from|in|including|via)\b/i.test(core)
   )

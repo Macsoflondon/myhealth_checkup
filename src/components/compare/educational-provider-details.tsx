@@ -57,6 +57,7 @@ export function EducationalProviderDetails({
         <BiomarkerChipList
           biomarkers={provider.biomarkerNames}
           publishedCount={provider.biomarkers}
+          countLabel={provider.countLabel}
         />
       </details>
       <p>
