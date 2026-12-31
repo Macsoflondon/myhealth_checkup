@@ -88,9 +88,13 @@ const page = (over: Partial<ProviderTestData> = {}, soldOut: string[] = []) => {
   );
   return view.container.querySelector(".min-h-screen") as HTMLElement;
 };
+const isProvider = (href: string) => {
+  const { protocol, hostname } = new URL(href);
+  return protocol === "https:" && hostname === "provider.example";
+};
 const bookingLinks = (body: HTMLElement) =>
   [...body.querySelectorAll<HTMLAnchorElement>("a[href]")].filter((link) =>
-    link.href.startsWith("https://provider.example/"),
+    isProvider(link.href),
   );
 
 beforeEach(() => {
