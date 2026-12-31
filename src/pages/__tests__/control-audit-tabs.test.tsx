@@ -231,6 +231,15 @@ describe("Test catalogue table", () => {
     expect(screen.queryByText("Zinc")).toBeNull();
     expect(screen.getByText("Iron")).toBeInTheDocument();
   });
+
+  it("names its search and its two filters", async () => {
+    await show();
+    expect(
+      screen.getByLabelText("Search tests, categories and providers"),
+    ).toBeInTheDocument();
+    for (const name of ["Category", "Provider"])
+      expect(screen.getByRole("combobox", { name })).toBeInTheDocument();
+  });
 });
 
 describe("Audit console", () => {
@@ -259,6 +268,13 @@ describe("Audit console", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(/newest 500 rows are read for protected calls/),
+    ).toBeInTheDocument();
+    // Not found among the rows read is not the same as not there.
+    fireEvent.change(screen.getByLabelText(/Search action/), {
+      target: { value: "not in any row" },
+    });
+    expect(
+      screen.getByText(/Older rows of this period were not searched/),
     ).toBeInTheDocument();
   });
 
