@@ -2,6 +2,10 @@
 
 ## 31 December category toolbar
 
+- [x] Fix desktop overflow with readable wrapping; Home tests and More remain visible at 1024/1280/1536/1771/1920px on homepage and comparison page.
+- [x] Phone subcategory and Close controls measure at least 44px; additional navigation labels wrap; menu and backdrop paint above the assistant and sticky header. Verified at 375/390px, including focus containment and sticky focus return.
+- [x] Independent subagent reviewed the approach and final diff; repeated browser checks and changed-file lint passed. Desktop category keyboard-menu behaviour from the audit remains outside this request.
+
 - [x] Add a non-clickable Compare label and directional arrow before Most popular; restore More after Home tests using existing navigation sections.
 - [x] Verify homepage and comparison page at 1280/1771px, keyboard opening and Escape focus return, and unchanged phone menu at 375px. Four toolbar destination tests and changed-file lint pass; automatic compilation is clean.
 - Verification limitation: the existing JavaScript smoke suite cannot launch its missing Chromium binary; Python Chromium checks passed. DOM sanity flagged existing comparison-card clipping on phones, outside this toolbar change.

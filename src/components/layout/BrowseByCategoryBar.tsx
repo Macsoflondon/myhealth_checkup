@@ -95,6 +95,8 @@ export default function BrowseByCategoryBar({
       <SheetContent
         side="right"
         id="mobile-menu"
+        overlayClassName="z-[1300]"
+        closeButtonClassName="min-w-11 min-h-11 top-2"
         // Opened from the floating trigger mid-page: return focus there
         // without scrolling, instead of to the brand-bar trigger at the top.
         onCloseAutoFocus={(event) => {
@@ -104,7 +106,7 @@ export default function BrowseByCategoryBar({
             stickyTriggerRef.current?.focus({ preventScroll: true }),
           );
         }}
-        className="w-[85vw] max-w-[340px] bg-[#f7f7f8] border-l border-[#081129]/10 p-0 flex flex-col"
+        className="z-[1301] w-[85vw] max-w-[340px] bg-[#f7f7f8] border-l border-[#081129]/10 p-0 flex flex-col"
       >
         <SheetHeader className="px-4 py-4 border-b border-[#081129]/10 text-left">
           <SheetTitle className="text-[#081129] text-base font-[Montserrat] font-semibold">
@@ -168,7 +170,7 @@ export default function BrowseByCategoryBar({
                                 cur === item.name ? null : item.name,
                               )
                             }
-                            className="shrink-0 px-3 flex items-center justify-center border-l border-[#081129]/10 text-[#081129]/60"
+                            className="min-w-11 min-h-11 shrink-0 px-3 flex items-center justify-center border-l border-[#081129]/10 text-[#081129]/60"
                           >
                             <ChevronDown
                               className={`w-4 h-4 transition-transform ${isExpanded ? "rotate-180" : ""}`}
@@ -230,7 +232,7 @@ export default function BrowseByCategoryBar({
                             strokeWidth={2}
                           />
                         </span>
-                        <span className="text-sm font-semibold text-[#081129] font-[Montserrat] truncate">
+                        <span className="min-w-0 whitespace-normal break-words text-sm font-semibold text-[#081129] font-[Montserrat]">
                           {displayLabel(item.name)}
                         </span>
                       </Link>
