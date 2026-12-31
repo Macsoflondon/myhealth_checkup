@@ -228,7 +228,11 @@ function toFoundTest(
       )
       .slice(0, 8),
     biomarkers: labels.slice(0, MAX_LABELS),
-    biomarker_count: test.biomarker_count,
+    // A list that names a panel counts lines, not biomarkers: only the words go.
+    biomarker_count:
+      pricing.count_label && countWording(test) === null
+        ? null
+        : test.biomarker_count,
     biomarker_count_qualifier: test.biomarker_count_qualifier ?? null,
     measurement_type: test.measurement_type ?? null,
     food_count: test.food_count ?? null,

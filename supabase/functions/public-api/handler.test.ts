@@ -332,6 +332,7 @@ Deno.test(
           count_qualifier: "up to",
           count_unit: "biomarkers",
           food_count: null,
+          panel_label: null,
           listed: ["Ferritin"],
         },
         {
@@ -339,6 +340,7 @@ Deno.test(
           count_qualifier: null,
           count_unit: "foods_and_drinks",
           food_count: 200,
+          panel_label: null,
           listed: [],
         },
         {
@@ -346,6 +348,7 @@ Deno.test(
           count_qualifier: null,
           count_unit: null,
           food_count: null,
+          panel_label: null,
           listed: ["Ferritin"],
         },
       ],
@@ -553,3 +556,26 @@ Deno.test(
     }
   },
 );
+
+Deno.test("a list that names a panel comes with the words for it", async () => {
+  const words = "5 tests listed, including 1 panel";
+  const marker = biomarker(1);
+  const tables = {
+    api_v1_tests: [
+      {
+        id: "p",
+        test_name: "p",
+        is_addon: false,
+        biomarkers: ["Full Blood Count"],
+        biomarker_count: 5,
+        panel_label: words,
+      },
+    ],
+    api_v1_biomarkers: [marker],
+    api_v1_biomarker_offers: [offer("p", marker, 10, { panel_label: words })],
+  };
+  const list = await api(tables, "/tests");
+  assert.equal(list.body.results[0].biomarkers.panel_label, words);
+  const found = await api(tables, `/compare/biomarker?biomarker=${marker.id}`);
+  assert.equal(found.body.offers[0].panel_label, words);
+});

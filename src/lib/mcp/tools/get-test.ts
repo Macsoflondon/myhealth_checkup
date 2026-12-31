@@ -14,7 +14,7 @@ import { countWording, measurementNoun } from "../../count-wording";
 import { sampleTypeLabel } from "../../sampleType";
 
 export const TEST_DETAIL_COLUMNS =
-  "id, provider_id, provider_name, test_name, description, is_addon, category_primary, price, original_price, collection_fee_type, collection_fee_amount, clinical_review_type, clinical_review_fee, total_expected_cost, biomarker_count, biomarker_count_qualifier, measurement_type, food_count, biomarkers_list, biomarkers_listed, turnaround_days_text, sample_type, collection_method, location_options, home_kit_available, clinic_visit_available, in_stock, url, url_verified, lab_ukas_accredited, lab_cqc_regulated, lab_iso15189, scraped_at, updated_at";
+  "id, provider_id, provider_name, test_name, description, is_addon, category_primary, price, original_price, collection_fee_type, collection_fee_amount, clinical_review_type, clinical_review_fee, total_expected_cost, biomarker_count, biomarker_count_qualifier, measurement_type, food_count, panel_label, biomarkers_list, biomarkers_listed, turnaround_days_text, sample_type, collection_method, location_options, home_kit_available, clinic_visit_available, in_stock, url, url_verified, lab_ukas_accredited, lab_cqc_regulated, lab_iso15189, scraped_at, updated_at";
 
 export type TestDetail = {
   price: unknown;
@@ -23,6 +23,7 @@ export type TestDetail = {
   biomarker_count_qualifier?: unknown;
   measurement_type?: unknown;
   food_count?: unknown;
+  panel_label?: unknown;
   biomarkers_listed: unknown;
   url_verified: boolean | null;
   collection_fee_type: string | null;
@@ -53,6 +54,10 @@ export function testLimitations(t: TestDetail): string[] {
       `Only ${listed} of ${stated} are listed by name; the list is incomplete.`,
     );
   }
+  if (typeof t.panel_label === "string" && t.panel_label)
+    out.push(
+      `The list names a panel that is not itemised, so biomarker_count is not a number of biomarkers. Say "${t.panel_label}".`,
+    );
   if (t.url_verified === null)
     out.push("The booking link has not been checked yet.");
   else if (t.url_verified === false)
@@ -67,7 +72,7 @@ export default defineTool({
   name: "get_test",
   title: "Get test details",
   description:
-    "Fetch the full record for one test by id: provider description (verbatim), full biomarker list, biomarker count with the word the provider puts before it (biomarker_count_qualifier), what it counts (measurement_type) and the number of foods (food_count), price, collection and clinical review fees, total expected cost, turnaround, sample and collection method, location options, accreditation flags (true only when our record confirms that scheme) with accreditation_status, provider URL, scraped_at and updated_at, plus a limitations list stating any missing or unverified data.",
+    "Fetch the full record for one test by id: provider description (verbatim), full biomarker list, biomarker count with the word the provider puts before it (biomarker_count_qualifier), what it counts (measurement_type) and the number of foods (food_count), the words to say in place of the count when the list names a panel (panel_label), price, collection and clinical review fees, total expected cost, turnaround, sample and collection method, location options, accreditation flags (true only when our record confirms that scheme) with accreditation_status, provider URL, scraped_at and updated_at, plus a limitations list stating any missing or unverified data.",
   inputSchema: {
     id: z.string().uuid().describe("Test UUID returned by search_tests."),
   },

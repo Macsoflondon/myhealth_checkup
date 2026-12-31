@@ -264,4 +264,23 @@ describe("searchTests", () => {
       Zinc: [1, null, null, null, "1 biomarker"],
     });
   });
+
+  it("gives no number for a list that names a panel, only the words", async () => {
+    const words = "Zinc + Full Blood Count";
+    const panel = row("p", "medical-diagnosis", "Zinc Mix", 60, [
+      "Zinc",
+      "Full Blood Count",
+    ]);
+    const priced: unknown = await fetchViewPricing(["p"]);
+    const [pricing] = (priced as Map<string, object>).values();
+    fetchViewPricing.mockResolvedValue(
+      new Map([["p", { ...pricing, count_label: words }]]),
+    );
+    const answer = await searchTests({ query: "zinc" }, () =>
+      Promise.resolve([panel]),
+    );
+    const [found] = "tests" in answer ? answer.tests : [];
+    expect(found?.biomarker_count).toBeNull();
+    expect(found?.count_in_words).toBe(words);
+  });
 });

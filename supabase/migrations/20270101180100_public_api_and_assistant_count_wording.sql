@@ -5,7 +5,7 @@
 -- number of foods (food_count). The site's cards use them. The public API and
 -- find_tests_by_biomarker gave the bare number, so "up to 150" read as 150.
 --
---   api_v1_tests, api_v1_biomarker_offers: three new columns, last.
+--   api_v1_tests, api_v1_biomarker_offers: the new columns, last.
 --     The text is 20270101160100 with these columns and no other change.
 --   mcp_find_tests_by_biomarker(): the same three beside each test.
 --     The text is 20261001090000, which is what live runs on 31/12/2026, with
@@ -16,6 +16,11 @@
 -- search gave that total with nothing to say so. Both now carry the fee's type
 -- and amount, last: collection_fee_type and collection_fee_gbp in the view,
 -- collection_fee_type and collection_fee_amount in the search.
+--
+-- A list can name a panel nobody has itemised ("Full Blood Count"). Its number
+-- counts lines, not biomarkers, so the site shows the listing's panel_label
+-- ("21 tests listed, including 1 panel") in its place: 47 of 765 listed tests on
+-- 31/12/2026. The two views and the search carry it, last.
 --
 -- Changes no data and no existing column or field. create or replace keeps the
 -- access of all three. public-api asks for the columns, so this runs first.
@@ -62,7 +67,8 @@ select
   u.in_stock,
   pt.biomarker_count_qualifier,
   pt.measurement_type,
-  pt.food_count
+  pt.food_count,
+  u.panel_label
 from public.provider_tests pt
 left join public.unified_provider_tests u on u.id = pt.id
 left join public.provider_metadata pm on pm.slug = pt.provider_id
@@ -98,7 +104,8 @@ select distinct on (c.id, t.id)
   t.measurement_type,
   t.food_count,
   t.collection_fee_type,
-  t.collection_fee_gbp
+  t.collection_fee_gbp,
+  t.panel_label
 from public.provider_test_biomarkers ptb
 join public.biomarker_hub h on h.id = ptb.biomarker_id
 join public.biomarker_hub c on c.id = coalesce(h.canonical_id, h.id) and c.status <> 'duplicate'
@@ -119,7 +126,7 @@ AS $$
            u.total_expected_cost, u.biomarker_count, u.turnaround_days_text,
            u.sample_type, u.url, u.updated_at,
            u.biomarker_count_qualifier, u.measurement_type, u.food_count,
-           u.collection_fee_type, u.collection_fee_amount,
+           u.collection_fee_type, u.collection_fee_amount, u.panel_label,
            (SELECT jsonb_agg(e) FROM jsonb_array_elements_text(u.biomarkers_list) e, pattern
              WHERE lower(e) LIKE pattern.p ESCAPE '\') AS matched_biomarkers
     FROM public.unified_provider_tests u

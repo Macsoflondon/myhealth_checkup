@@ -72,6 +72,7 @@ const KNOWN_LIMITATIONS = [
   "accreditation.schemes lists only what our record confirms for a provider (UKAS, CQC, ISO 15189), with its register reference and the date checked. An empty list means we hold no confirmed entry, not that the provider has none.",
   "in_stock: false means the provider showed the test as sold out when we last checked. null means we do not know. A sold-out test is never picked as the cheapest option while another is on sale.",
   "count_qualifier is the word the provider puts before its biomarker count: up to, over or at least. null means it states the number alone. count_unit says what the number counts: biomarkers, allergens, conditions, cancers, foods, or foods_and_drinks. For a food test the number is in food_count.",
+  "panel_label is set when a test's list names a panel that the provider has not itemised, such as a full blood count. The count then counts the lines of the list, not the biomarkers, so quote panel_label in place of the number.",
 ];
 
 // ---------------------------------------------------------------------------
@@ -106,13 +107,13 @@ const TEST_COLUMNS =
   "clinical_review_type, clinical_review_fee_gbp, sample_type, home_kit_available, clinic_visit_available, " +
   "location_options, turnaround_days, turnaround_text, biomarker_count, biomarkers, gender_specific, " +
   "provider_url, provider_url_verified, last_checked_at, price_check_stale, in_stock, " +
-  "biomarker_count_qualifier, measurement_type, food_count";
+  "biomarker_count_qualifier, measurement_type, food_count, panel_label";
 
 const OFFER_COLUMNS =
   "biomarker_id, test_id, provider_id, provider_name, test_name, is_addon, price_gbp, total_expected_cost_gbp, " +
   "biomarker_count, sample_type, home_kit_available, clinic_visit_available, turnaround_days, turnaround_text, " +
   "provider_url, last_checked_at, price_check_stale, in_stock, " +
-  "biomarker_count_qualifier, measurement_type, food_count, collection_fee_type, collection_fee_gbp";
+  "biomarker_count_qualifier, measurement_type, food_count, collection_fee_type, collection_fee_gbp, panel_label";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -215,6 +216,7 @@ function countDetail(r: Row) {
     count_qualifier: r.biomarker_count_qualifier ?? null,
     count_unit: r.measurement_type ?? null,
     food_count: num(r.food_count),
+    panel_label: r.panel_label ?? null,
   };
 }
 
@@ -1652,6 +1654,7 @@ const SERVER_INSTRUCTIONS =
   "Treat prices with price_check_stale: true as out of date. " +
   "in_stock: false means the provider showed the test as sold out: say so. " +
   "Say a biomarker count with its count_qualifier, such as 'up to 150', and name what count_unit says it counts. " +
+  "When panel_label is set, say those words in place of the count. " +
   "Only describe a provider as accredited for a scheme listed in accreditation.schemes. " +
   "compare_biomarker returns other_possible_matches; mention them when the user's term could mean more than one biomarker. " +
   "Tell users to confirm the final price on the provider's page. " +
