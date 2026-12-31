@@ -54,7 +54,7 @@ import {
   randoxRemoved,
   readRandoxProduct,
 } from "../_shared/scrape/randox-product-state.ts";
-import { Removals, writeRemovals } from "../_shared/scrape/removals.ts";
+import { Removals } from "../_shared/scrape/removals.ts";
 import { deriveRandoxSample } from "../_shared/scrape/randoxSample.ts";
 import {
   BiomarkerComparison,
@@ -72,6 +72,7 @@ import {
   changedColumns,
   refusedWrite,
   stampChecked,
+  writeRemovals,
 } from "../_shared/scrape/stored-changes.ts";
 import { SYNC_USER_AGENT } from "../_shared/scrape/user-agent.ts";
 

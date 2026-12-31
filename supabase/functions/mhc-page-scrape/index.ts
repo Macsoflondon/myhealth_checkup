@@ -19,7 +19,7 @@ import {
 } from "../_shared/scrape/review-items.ts";
 import { loadBiomarkerNames } from "../_shared/scrape/biomarker-names.ts";
 import { isGone, pageReader } from "../_shared/scrape/page-fetch.ts";
-import { Removals, writeRemovals } from "../_shared/scrape/removals.ts";
+import { Removals } from "../_shared/scrape/removals.ts";
 import {
   HIDDEN_LATER,
   NO_PRICE,
@@ -31,6 +31,7 @@ import {
   changedColumns,
   refusedWrite,
   stampChecked,
+  writeRemovals,
 } from "../_shared/scrape/stored-changes.ts";
 import { SYNC_USER_AGENT } from "../_shared/scrape/user-agent.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";

@@ -7,12 +7,8 @@
 // hold a fact would lose it, none does and the run says so. Until 31/12/2026
 // only the store feeds had such a rule (store-sync.ts).
 //
-// Imports types only from npm, so Vitest can load it too.
-import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
-import { DESCRIPTION_REMOVED } from "./description.ts";
-import type { ReviewItems } from "./review-items.ts";
+// Imports nothing from Deno, npm or esm.sh, so Vitest can load it too.
 import type { RunOutcome } from "./run-outcome.ts";
-import { refusedWrite } from "./stored-changes.ts";
 
 type Columns = Record<string, unknown>;
 
@@ -149,49 +145,4 @@ export class Removals<Row extends object> {
     this.lost.clear();
     return [...byRow.values()];
   }
-}
-
-/**
- * Writes the removals that stand and answers the ids it wrote. Says in the
- * run's review items which descriptions went.
- */
-export async function writeRemovals<
-  Row extends { id: string; test_name: string; url: string | null },
->(
-  removals: Removals<Row>,
-  run: {
-    db: SupabaseClient;
-    outcome: RunOutcome;
-    review: ReviewItems;
-    dry: boolean;
-  },
-): Promise<string[]> {
-  const written: string[] = [];
-  for (const { row, columns, facts } of removals.settle(run.outcome)) {
-    const about = row.url ? { url: row.url } : {};
-    if (!run.dry) {
-      const { error } = await run.db
-        .from("provider_tests")
-        .update(columns)
-        .eq("id", row.id);
-      if (error) {
-        run.outcome.problem({
-          test: row.test_name,
-          ...about,
-          message: refusedWrite(row.test_name, error),
-        });
-        continue;
-      }
-      written.push(row.id);
-    }
-    if (facts.includes("description"))
-      run.review.add({
-        kind: "listing",
-        message: DESCRIPTION_REMOVED,
-        ...about,
-        test_id: row.id,
-        test_name: row.test_name,
-      });
-  }
-  return written;
 }

@@ -3,6 +3,10 @@
 // nothing else, so a run writes the tests that changed and reports only those
 // as updated. Until 31/12/2026 every run wrote every row.
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
+import { DESCRIPTION_REMOVED } from "./description.ts";
+import type { Removals } from "./removals.ts";
+import type { ReviewItems } from "./review-items.ts";
+import type { RunOutcome } from "./run-outcome.ts";
 
 type Columns = Record<string, unknown>;
 
@@ -93,4 +97,49 @@ export async function stampChecked(
   return failed > 0
     ? `${failed} unchanged tests could not be marked as checked`
     : null;
+}
+
+/**
+ * Writes the removals that stand and answers the ids it wrote. Says in the
+ * run's review items which descriptions went.
+ */
+export async function writeRemovals<
+  Row extends { id: string; test_name: string; url: string | null },
+>(
+  removals: Removals<Row>,
+  run: {
+    db: SupabaseClient;
+    outcome: RunOutcome;
+    review: ReviewItems;
+    dry: boolean;
+  },
+): Promise<string[]> {
+  const written: string[] = [];
+  for (const { row, columns, facts } of removals.settle(run.outcome)) {
+    const about = row.url ? { url: row.url } : {};
+    if (!run.dry) {
+      const { error } = await run.db
+        .from("provider_tests")
+        .update(columns)
+        .eq("id", row.id);
+      if (error) {
+        run.outcome.problem({
+          test: row.test_name,
+          ...about,
+          message: refusedWrite(row.test_name, error),
+        });
+        continue;
+      }
+      written.push(row.id);
+    }
+    if (facts.includes("description"))
+      run.review.add({
+        kind: "listing",
+        message: DESCRIPTION_REMOVED,
+        ...about,
+        test_id: row.id,
+        test_name: row.test_name,
+      });
+  }
+  return written;
 }
