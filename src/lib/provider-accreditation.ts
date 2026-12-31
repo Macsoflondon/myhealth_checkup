@@ -284,15 +284,40 @@ export function accreditationDetails(
   );
 }
 
+export interface AccreditationCounts {
+  /** Providers the record shows with a UKAS-accredited laboratory. */
+  ukas: number;
+  /** Providers the record shows with a CQC registration that covers testing. */
+  cqc: number;
+}
+
 /** How many providers the record shows with each badge. Counted, never typed. */
 export function accreditationCounts(
   record: readonly ProviderAccreditation[] | null | undefined,
-): { laboratory: number; cqc: number } {
-  const laboratory = new Set<string>();
+): AccreditationCounts {
+  const ukas = new Set<string>();
   const cqc = new Set<string>();
   for (const row of record ?? []) {
     if (row.scheme === "cqc") cqc.add(row.providerId);
-    else laboratory.add(row.providerId);
+    if (row.scheme === "ukas") ukas.add(row.providerId);
   }
-  return { laboratory: laboratory.size, cqc: cqc.size };
+  return { ukas: ukas.size, cqc: cqc.size };
+}
+
+/**
+ * The counts as sentences, for a page that speaks about the providers as a
+ * group. A count of none gives no sentence, so nothing is said about a
+ * scheme the record shows for nobody, or while the record is unread.
+ */
+export function accreditationCountLines(counts: AccreditationCounts): string[] {
+  const lines: string[] = [];
+  if (counts.ukas > 0)
+    lines.push(
+      `${counts.ukas} ${counts.ukas === 1 ? "provider uses" : "providers use"} a UKAS-accredited laboratory`,
+    );
+  if (counts.cqc > 0)
+    lines.push(
+      `${counts.cqc} ${counts.cqc === 1 ? "provider is" : "providers are"} registered with the CQC`,
+    );
+  return lines;
 }

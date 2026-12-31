@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { detailedProviders } from "@/data/compare/detailedProviders";
 import { PROVIDER_NAMES } from "@/constants/provider-names";
-import { getProviderName, normalizeProviderId } from "@/constants/providers";
+import {
+  getProviderDetails,
+  getProviderName,
+  normalizeProviderId,
+} from "@/constants/providers";
 import {
   getProviderProfileRoute,
   getTestDetailUrl,
@@ -37,9 +40,8 @@ describe("Provider navigation", () => {
     "links %s to its registered profile and test route",
     (id) => {
       expect(getProviderProfileRoute(id)).toBe(`/provider/${id}`);
-      expect(
-        detailedProviders.find((provider) => provider.id === id),
-      ).toBeDefined();
+      // The profile page reads who the provider is from here.
+      expect(getProviderDetails(id)?.id).toBe(id);
       expect(getTestDetailUrl(id, "test-id")).toBe(
         `/provider/${id}/tests/test-id`,
       );

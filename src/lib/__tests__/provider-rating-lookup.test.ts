@@ -4,7 +4,10 @@ import {
   formatCheckedDate,
   formatReviewCount,
 } from "@/lib/provider-rating-lookup";
-import { providerPageDescription } from "@/lib/seo/provider-page-description";
+import {
+  providerPageDescription,
+  providerPageTitle,
+} from "@/lib/seo/provider-page-description";
 import { normalizeProviderId, PROVIDER_NAMES } from "@/constants/providers";
 import {
   MAX_RATING_AGE_DAYS,
@@ -118,7 +121,7 @@ describe("a rating too old to trust, or with no check date", () => {
 describe("providerPageDescription", () => {
   it("gives a rating with its source and date, never cut off", () => {
     expect(providerPageDescription("Medichecks", rows[0]!)).toBe(
-      "Medichecks private health tests compared: prices, accreditation, turnaround. Rated 4.5/5 from 2,759 Trustpilot reviews, checked 09/11/2026.",
+      "Medichecks private health tests compared: prices, sample options, result times. Rated 4.5/5 from 2,759 Trustpilot reviews, checked 09/11/2026.",
     );
     for (const name of Object.values(PROVIDER_NAMES)) {
       const long = { ...rows[0]!, reviewCount: 28_400 };
@@ -126,9 +129,19 @@ describe("providerPageDescription", () => {
         providerPageDescription(name, long).length,
         name,
       ).toBeLessThanOrEqual(160);
-      expect(providerPageDescription(name, null)).not.toMatch(
-        /rated|reviews,/i,
+      expect(providerPageDescription(name, null)).not.toMatch(/rated|review/i);
+      expect(providerPageDescription(name, null).length).toBeLessThanOrEqual(
+        160,
       );
+      // No promise about what a provider holds: the record decides that.
+      expect(providerPageDescription(name, long)).not.toMatch(
+        /accredit|UKAS|CQC/i,
+      );
+      expect(providerPageDescription(name, null)).not.toMatch(
+        /accredit|UKAS|CQC/i,
+      );
+      // The site holds no reviews of its own, so the title promises none.
+      expect(providerPageTitle(name)).toBe(`${name} tests and prices`);
     }
   });
 });

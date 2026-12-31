@@ -9,7 +9,7 @@ export const Route = createFileRoute("/trusted-providers")({
     buildRouteHead({
       title: "Trusted UK test providers",
       description:
-        "Profiles of the UKAS-accredited and CQC-regulated providers we compare, including how each collects samples and reports results.",
+        "The UK private test providers we compare. Each profile shows its tests, prices and Trustpilot rating, and any accreditation the public registers confirm.",
       path: "/trusted-providers",
     }),
   component: TrustedProvidersPage,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   accreditationBadges,
+  accreditationCountLines,
   accreditationCounts,
   accreditationDetails,
   accreditationsFor,
@@ -261,11 +262,28 @@ describe("reading the record for one provider", () => {
   });
 
   it("counts the providers with each badge from the record", () => {
-    expect(accreditationCounts(record)).toEqual({ laboratory: 2, cqc: 1 });
-    expect(accreditationCounts([])).toEqual({ laboratory: 0, cqc: 0 });
-    expect(
-      accreditationCounts(shown({}, { scheme: "iso15189" })).laboratory,
-    ).toBe(1);
+    expect(accreditationCounts(record)).toEqual({ ukas: 2, cqc: 1 });
+    expect(accreditationCounts([])).toEqual({ ukas: 0, cqc: 0 });
+    expect(accreditationCounts(undefined)).toEqual({ ukas: 0, cqc: 0 });
+    // One provider, however many of its rows are shown.
+    expect(accreditationCounts(shown({}, { scheme: "iso15189" })).ukas).toBe(1);
+    // An ISO 15189 row alone is not a UKAS accreditation.
+    expect(accreditationCounts(shown({ scheme: "iso15189" })).ukas).toBe(0);
+  });
+
+  it("words the counts, and says nothing about a scheme the record shows for nobody", () => {
+    expect(accreditationCountLines({ ukas: 4, cqc: 5 })).toEqual([
+      "4 providers use a UKAS-accredited laboratory",
+      "5 providers are registered with the CQC",
+    ]);
+    expect(accreditationCountLines({ ukas: 1, cqc: 1 })).toEqual([
+      "1 provider uses a UKAS-accredited laboratory",
+      "1 provider is registered with the CQC",
+    ]);
+    expect(accreditationCountLines({ ukas: 0, cqc: 2 })).toEqual([
+      "2 providers are registered with the CQC",
+    ]);
+    expect(accreditationCountLines({ ukas: 0, cqc: 0 })).toEqual([]);
   });
 });
 

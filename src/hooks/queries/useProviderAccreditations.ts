@@ -7,6 +7,7 @@ import {
   accreditationDetails,
   accreditationsFor,
   type AccreditationBadge,
+  type AccreditationCounts,
   type AccreditationDetail,
   type ProviderAccreditation,
 } from "@/lib/provider-accreditation";
@@ -29,7 +30,7 @@ export interface ProviderAccreditationLookup {
   /** The detail lines for a dialog, a test page or a provider page. */
   detailsFor: (providerId: string | null | undefined) => AccreditationDetail[];
   /** How many providers the record shows with each badge. */
-  counts: { laboratory: number; cqc: number };
+  counts: AccreditationCounts;
   isLoading: boolean;
 }
 

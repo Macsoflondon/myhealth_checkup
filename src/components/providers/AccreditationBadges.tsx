@@ -12,6 +12,8 @@ interface ProviderProps {
 interface ChipProps extends ProviderProps {
   /** What a table cell shows in place of a badge. A card passes nothing. */
   fallback?: ReactNode;
+  /** Print the whole phrase where there is room for it, as on a provider page. */
+  full?: boolean;
 }
 
 /** The mark a comparison table puts in a cell with no badge. */
@@ -33,6 +35,7 @@ export function AccreditationChips({
   providerId,
   className,
   fallback = null,
+  full = false,
 }: ChipProps) {
   const { badgesFor } = useProviderAccreditations();
   const badges = badgesFor(providerId);
@@ -51,8 +54,14 @@ export function AccreditationChips({
           )}
         >
           <CheckCircle size={11} aria-hidden="true" className="shrink-0" />
-          <span aria-hidden="true">{badge.short}</span>
-          <span className="sr-only">{badge.label}</span>
+          {full ? (
+            <span>{badge.label}</span>
+          ) : (
+            <>
+              <span aria-hidden="true">{badge.short}</span>
+              <span className="sr-only">{badge.label}</span>
+            </>
+          )}
         </span>
       ))}
     </>

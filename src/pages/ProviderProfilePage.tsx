@@ -1,21 +1,13 @@
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import { useParams, Link } from "@/lib/router-compat";
 import { Helmet } from "react-helmet-async";
+import { useQuery } from "@tanstack/react-query";
 import MainLayout from "@/layouts/MainLayout";
 import PageHeading from "@/components/ui/page-heading";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Phone,
-  Shield,
-  Clock,
-  Users,
-  CheckCircle,
-  Building2,
-} from "lucide-react";
+import { Phone, Shield, Users } from "lucide-react";
 import { ProviderLogo } from "@/components/providers/ProviderLogo";
-import { detailedProviders } from "@/data/compare/detailedProviders";
 import {
   buildProviderWebsiteUrl,
   externalLinkProps,
@@ -24,16 +16,40 @@ import { getBranding } from "@/data/providerBranding";
 import QuizCTABanner from "@/components/sections/QuizCTABanner";
 import { ProviderRatingBadge } from "@/components/providers/ProviderRatingBadge";
 import { useProviderRatings } from "@/hooks/queries/useProviderRatings";
-import { providerPageDescription } from "@/lib/seo/provider-page-description";
+import {
+  providerPageDescription,
+  providerPageTitle,
+} from "@/lib/seo/provider-page-description";
+import { withBrand } from "@/lib/seo/route-head";
 import { ProviderTestsGrid } from "@/components/providers/ProviderTestsGrid";
-import { normalizeProviderId } from "@/constants/providers";
+import { getProviderDetails, normalizeProviderId } from "@/constants/providers";
+import { getProviderContact } from "@/constants/providerContacts";
+import {
+  AccreditationChips,
+  AccreditationDetailList,
+  useHasAccreditation,
+} from "@/components/providers/AccreditationBadges";
+import {
+  providerListingFactsQuery,
+  providerListingLines,
+} from "@/services/provider-listing-facts";
 
+/**
+ * A provider's page. Everything on it comes from one of four places: who the
+ * provider is (name, logo, website), the accreditation record, its rating and
+ * its listed tests. Nothing about what it offers or holds is typed here.
+ */
 const ProviderProfilePage = () => {
   const { providerId } = useParams();
   const { getRating } = useProviderRatings();
 
   const canonicalProviderId = normalizeProviderId(providerId ?? "");
-  const provider = detailedProviders.find((p) => p.id === canonicalProviderId);
+  const provider = getProviderDetails(canonicalProviderId);
+  const hasAccreditation = useHasAccreditation(canonicalProviderId);
+  const { data: listingFacts } = useQuery({
+    ...providerListingFactsQuery(canonicalProviderId),
+    enabled: Boolean(provider),
+  });
 
   if (!provider) {
     return (
@@ -54,33 +70,37 @@ const ProviderProfilePage = () => {
   }
 
   const brand = getBranding(provider.name);
+  const contact = getProviderContact(provider.id);
+  const listing = providerListingLines(listingFacts);
 
   const providerRatingData = getRating(provider.id) ?? getRating(provider.name);
   const websiteUrl = provider.website
     ? buildProviderWebsiteUrl(provider.website, provider.id)
     : null;
+  const title = withBrand(providerPageTitle(provider.name));
+  const description = providerPageDescription(
+    provider.name,
+    providerRatingData,
+  );
+  const iconColour = brand
+    ? { color: brand.primary }
+    : { color: "hsl(var(--primary))" };
 
   return (
     <MainLayout>
       <Helmet>
-        <title>{`${provider.name} reviews and tests | YourHealth Checkup`}</title>
-        <meta
-          name="description"
-          content={providerPageDescription(provider.name, providerRatingData)}
-        />
+        <title>{title}</title>
+        <meta name="description" content={description} />
         <link
           rel="canonical"
           href={`https://myhealthcheckup.co.uk/provider/${provider.id}`}
         />
         <meta property="og:type" content="website" />
         <meta property="og:site_name" content="YourHealth Checkup" />
-        <meta
-          property="og:title"
-          content={`${provider.name} reviews and tests | YourHealth Checkup`}
-        />
+        <meta property="og:title" content={title} />
         <meta
           property="og:description"
-          content={`${provider.name} private health tests reviewed and compared. Browse the full test range, prices and accreditations.`}
+          content={providerPageDescription(provider.name, null)}
         />
         <meta
           property="og:url"
@@ -118,18 +138,13 @@ const ProviderProfilePage = () => {
 
             <div className="flex-1 w-full">
               <h1
-                className="text-2xl md:text-3xl lg:text-4xl font-bold mb-1"
+                className="text-2xl md:text-3xl lg:text-4xl font-bold mb-2"
                 style={{ color: brand ? "#ffffff" : "hsl(var(--foreground))" }}
               >
                 {provider.name}
               </h1>
-              {brand && (
-                <p className="text-white/90 text-sm md:text-base italic mb-2">
-                  {brand.tagline}
-                </p>
-              )}
 
-              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-4 mb-4">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap items-start sm:items-center gap-2 sm:gap-4">
                 <ProviderRatingBadge
                   provider={provider.id}
                   className={
@@ -138,125 +153,40 @@ const ProviderProfilePage = () => {
                       : "text-sm text-foreground"
                   }
                 />
-
-                {provider.accreditation && (
-                  <Badge
-                    variant="secondary"
-                    className="gap-1 text-xs bg-green-100 text-green-800"
-                  >
-                    <Shield className="w-3 h-3" />
-                    Accredited
-                  </Badge>
-                )}
-                {(provider as { cqcRegistrationNumber?: string })
-                  .cqcRegistrationNumber && (
-                  <Badge
-                    variant="secondary"
-                    className="gap-1 text-xs bg-blue-100 text-blue-800 font-mono"
-                    title="CQC registration number — verifiable on the Care Quality Commission public register"
-                  >
-                    <Shield className="w-3 h-3" />
-                    CQC:{" "}
-                    {
-                      (provider as { cqcRegistrationNumber?: string })
-                        .cqcRegistrationNumber
-                    }
-                  </Badge>
-                )}
-              </div>
-
-              <p
-                className="text-base md:text-lg mb-6"
-                style={{
-                  color: brand
-                    ? "rgba(255,255,255,0.9)"
-                    : "hsl(var(--muted-foreground))",
-                }}
-              >
-                {provider.description}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Trust Signals Banner — solid provider colour so white heading remains readable */}
-        <div
-          className="rounded-xl p-4 md:p-6 mb-6 md:mb-8 border shadow-[0_8px_30px_rgba(255,255,255,0.2)]"
-          style={
-            brand
-              ? {
-                  backgroundColor: brand.primary,
-                  borderColor: "rgba(255,255,255,0.25)",
-                }
-              : {
-                  backgroundColor: "hsl(var(--primary))",
-                  borderColor: "rgba(255,255,255,0.25)",
-                }
-          }
-        >
-          <h2 className="font-semibold text-on-dark mb-4 flex items-center gap-2">
-            <Shield className="w-5 h-5" style={{ color: "#ffffff" }} />
-            Trust & Accreditation
-          </h2>
-          <div className="grid sm:grid-cols-2 md:grid-cols-4 gap-4">
-            <div className="flex items-center gap-3 p-3 bg-card rounded-lg">
-              <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
-              <div>
-                <p className="text-sm font-medium">Lab Accredited</p>
-                <p className="text-xs text-muted-foreground">
-                  {provider.accreditation || "UKAS ISO 15189"}
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-3 p-3 bg-card rounded-lg">
-              <Building2 className="w-5 h-5 flex-shrink-0 text-brand-navy" />
-              <div>
-                <p className="text-sm font-medium">CQC Regulated</p>
-                <p className="text-xs text-muted-foreground">
-                  {provider.clinics || "Registered clinics"}
-                </p>
-              </div>
-            </div>
-            {providerRatingData && (
-              <div className="flex items-center gap-3 p-3 bg-card rounded-lg">
-                <ProviderRatingBadge
-                  provider={provider.id}
-                  className="text-sm"
-                />
-              </div>
-            )}
-            <div className="flex items-center gap-3 p-3 bg-card rounded-lg">
-              <Clock
-                className="w-5 h-5 flex-shrink-0"
-                style={
-                  brand
-                    ? { color: "#ffffff" }
-                    : { color: "hsl(var(--secondary))" }
-                }
-              />
-              <div>
-                <p className="text-sm font-medium">Depends on the test</p>
-                <p className="text-xs text-muted-foreground">
-                  Each test shows its own result time
-                </p>
+                {/* From the accreditation record. Nothing shows for a
+                    provider the record does not show. */}
+                <span className="inline-flex flex-wrap gap-2 text-xs">
+                  <AccreditationChips
+                    providerId={provider.id}
+                    full
+                    className="rounded-full bg-green-100 px-2.5 py-1 text-green-800"
+                  />
+                </span>
               </div>
             </div>
           </div>
         </div>
+
+        {hasAccreditation && (
+          <Card className="mb-6 md:mb-8">
+            <CardHeader className="pb-4">
+              <CardTitle className="flex items-center gap-2 text-lg">
+                <Shield className="w-5 h-5" style={iconColour} />
+                Accreditation and registration
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <AccreditationDetailList providerId={provider.id} />
+            </CardContent>
+          </Card>
+        )}
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-8">
           <div className="lg:col-span-1 flex flex-col gap-4">
             <Card className="flex flex-col flex-1">
               <CardHeader className="pb-4">
                 <CardTitle className="flex items-center gap-2 text-lg">
-                  <Phone
-                    className="w-5 h-5"
-                    style={
-                      brand
-                        ? { color: brand.primary }
-                        : { color: "hsl(var(--primary))" }
-                    }
-                  />
+                  <Phone className="w-5 h-5" style={iconColour} />
                   Contact Information
                 </CardTitle>
               </CardHeader>
@@ -279,29 +209,29 @@ const ProviderProfilePage = () => {
                     </a>
                   </div>
                 )}
-                {provider.phone && (
+                {contact.phone && (
                   <div className="min-h-[44px] flex flex-col justify-center">
                     <p className="font-medium text-foreground text-sm md:text-base mb-1">
                       Phone
                     </p>
                     <a
-                      href={`tel:${provider.phone}`}
+                      href={`tel:${contact.phone.replace(/\s+/g, "")}`}
                       className="inline-flex min-h-11 items-center text-muted-foreground text-sm md:text-base hover:text-primary touch-manipulation"
                     >
-                      {provider.phone}
+                      {contact.phone}
                     </a>
                   </div>
                 )}
-                {provider.email && (
+                {contact.email && (
                   <div className="min-h-[44px] flex flex-col justify-center">
                     <p className="font-medium text-foreground text-sm md:text-base mb-1">
                       Email
                     </p>
                     <a
-                      href={`mailto:${provider.email}`}
+                      href={`mailto:${contact.email}`}
                       className="inline-flex min-h-11 items-center text-muted-foreground text-sm md:text-base break-all hover:text-primary touch-manipulation"
                     >
-                      {provider.email}
+                      {contact.email}
                     </a>
                   </div>
                 )}
@@ -312,36 +242,39 @@ const ProviderProfilePage = () => {
             <Card className="flex flex-col flex-1">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
-                  <Users
-                    className="w-5 h-5"
-                    style={
-                      brand
-                        ? { color: brand.primary }
-                        : { color: "hsl(var(--primary))" }
-                    }
-                  />
-                  Service Information
+                  <Users className="w-5 h-5" style={iconColour} />
+                  Tests we list
                 </CardTitle>
               </CardHeader>
-              <CardContent className="space-y-4 flex-1">
-                {provider.tests && (
+              <CardContent
+                className="space-y-4 flex-1"
+                data-testid="provider-listing-facts"
+              >
+                {/* Counted from this provider's listed tests. */}
+                {listing && (
                   <div>
-                    <p className="font-medium text-foreground">
-                      Available Tests
-                    </p>
-                    <p className="text-muted-foreground">{provider.tests}</p>
+                    <p className="font-medium text-foreground">Listed here</p>
+                    <p className="text-muted-foreground">{listing.range}</p>
                   </div>
                 )}
-                {provider.sampleCollection && (
+                {listing && listing.collection.length > 0 && (
                   <div>
                     <p className="font-medium text-foreground">
-                      Sample Collection
+                      Where you give a sample
                     </p>
-                    <p className="text-muted-foreground">
-                      {provider.sampleCollection}
-                    </p>
+                    {listing.collection.map((line) => (
+                      <p key={line} className="text-muted-foreground">
+                        {line}
+                      </p>
+                    ))}
                   </div>
                 )}
+                <div>
+                  <p className="font-medium text-foreground">Result times</p>
+                  <p className="text-muted-foreground">
+                    Each test shows its own result time.
+                  </p>
+                </div>
               </CardContent>
             </Card>
           </div>

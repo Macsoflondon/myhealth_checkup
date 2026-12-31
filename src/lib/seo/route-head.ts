@@ -1,6 +1,10 @@
 import { getTestDisplayName } from "@/lib/test-display-name";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 import {
+  providerPageDescription,
+  providerPageTitle,
+} from "@/lib/seo/provider-page-description";
+import {
   buildBreadcrumbSchema,
   buildProviderSchema,
   buildTestSchema,
@@ -294,8 +298,8 @@ export const buildProviderHead = ({
 }: ProviderHeadInput) => {
   const path = `/provider/${providerId}`;
   const url = canonicalUrl(path);
-  const title = `${providerName} reviews and tests | YourHealth Checkup`;
-  const description = `${providerName} private health tests reviewed and compared. Browse the full test range, prices, accreditations and typical turnaround times.`;
+  const title = providerPageTitle(providerName);
+  const description = providerPageDescription(providerName, null);
   const base = buildRouteHead({ title, description, path });
 
   return {

@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
@@ -13,7 +13,7 @@ import {
 } from "../../../supabase/functions/_shared/scrape/lola-catalogue";
 import { collectionRoutes } from "@/lib/collection-routes";
 import { displayBiomarkerCount } from "@/lib/resolve-test-fields";
-import { detailedProviders } from "@/data/compare/detailedProviders";
+import { getAllProviders } from "@/constants/providers";
 
 const EXPECTED_COUNTS: Record<string, number> = {
   "Vital Check 56": 55,
@@ -78,7 +78,10 @@ describe("Lola turnaround", () => {
   it("types no result time for a provider as a whole", () => {
     // The profile page used to print one typed sentence per provider. Each
     // test row carries its own result time, and that is what the site shows.
-    for (const provider of detailedProviders)
+    // The typed table itself went on 31/12/2026: what is left says who a
+    // provider is and nothing else.
+    expect(existsSync("src/data/compare/detailedProviders.ts")).toBe(false);
+    for (const provider of getAllProviders())
       expect(provider, provider.id).not.toHaveProperty("turnaroundTime");
   });
 });
@@ -101,11 +104,24 @@ describe("Lola accreditation wording", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("Lola is described with UKAS-accredited laboratories (ISO 15189)", () => {
-    const lola = detailedProviders.find((p) => p.id === "lola-health");
-    expect(lola?.accreditation).toBe(
-      "UKAS-accredited laboratories (ISO 15189)",
-    );
+  it("no file under src types an accreditation for Lola", () => {
+    // This test used to require the typed sentence "UKAS-accredited
+    // laboratories (ISO 15189)". Lola names no laboratory, so the record
+    // holds that as a claim and the site shows nothing. Whatever the record
+    // shows later, it is the record that shows it.
+    const offenders = walk("src")
+      .filter((f) => /\.(ts|tsx|json)$/.test(f))
+      .filter((f) => !/\.test\.tsx?$/.test(f))
+      .filter((f) =>
+        readFileSync(f, "utf8")
+          .split("\n")
+          .some(
+            (line) =>
+              /lola/i.test(line) &&
+              /UKAS|ISO[ -]?15189|accredited|CQC/i.test(line),
+          ),
+      );
+    expect(offenders).toEqual([]);
   });
 });
 

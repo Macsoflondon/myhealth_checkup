@@ -6,67 +6,19 @@ import Footer from "@/components/layout/Footer";
 
 import PageBanner from "@/components/sections/PageBanner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Shield, Award, Users, TrendingUp } from "lucide-react";
+import { providers } from "@/constants/providers";
+import { getProviderProfileRoute } from "@/utils/providerRoutes";
+import { AccreditationChips } from "@/components/providers/AccreditationBadges";
 const PartnersPage = () => {
   // One alphabetical list with no tiers (23/12/2026). Tier names such as
   // "Premium Partners" implied a ranking or paid status, and the platform has
-  // no pay-to-rank.
-  const partnerTiers = [
-    {
-      name: "Providers we list",
-      description: "In alphabetical order. The order is not a ranking.",
-      partners: [
-        {
-          name: "Clinilabs",
-          specialty: "Clinic blood tests and specialist pathology",
-          accreditation: "ISO 15189",
-        },
-        {
-          name: "EDGE",
-          specialty: "Sport-specific home blood tests",
-          accreditation: "UKAS",
-        },
-        {
-          name: "Goodbody Clinic",
-          specialty: "Blood tests at pharmacy clinics",
-          accreditation: "CQC",
-        },
-        {
-          name: "Lola Health",
-          specialty: "At-home blood testing",
-          accreditation: "UKAS",
-        },
-        {
-          name: "London Health Company",
-          specialty: "Blood tests at London clinics",
-          accreditation: "CQC",
-        },
-        {
-          name: "London Medical Laboratory",
-          specialty: "Home kits and in-store blood tests",
-          accreditation: "CQC",
-        },
-        {
-          name: "Medical Diagnosis",
-          specialty: "Diagnostic blood tests at clinics",
-          accreditation: "UKAS",
-        },
-        {
-          name: "Medichecks",
-          specialty: "Home and clinic blood tests",
-          accreditation: "UKAS",
-        },
-        {
-          name: "Randox Health",
-          specialty: "Clinic health checks and home kits",
-          accreditation: "UKAS",
-        },
-      ],
-    },
-  ];
-  const accreditations = [
+  // no pay-to-rank. The list is the roster itself. Each card shows what the
+  // accreditation record holds for the provider: a typed badge and a typed
+  // line about each provider stood here until 31/12/2026.
+  const partners = [...providers].sort((a, b) => a.name.localeCompare(b.name));
+  const registers = [
     {
       name: "UKAS",
       description: "United Kingdom Accreditation Service",
@@ -76,11 +28,6 @@ const PartnersPage = () => {
       name: "CQC",
       description: "Care Quality Commission",
       icon: Award,
-    },
-    {
-      name: "MHRA",
-      description: "Medicines and Healthcare Regulatory Agency",
-      icon: Shield,
     },
     {
       name: "ISO 15189",
@@ -96,7 +43,7 @@ const PartnersPage = () => {
         <PageBanner
           title="Our Healthcare"
           accent="Partners"
-          subtitle="We list accredited UK test providers side by side. This page shows who we list and how a provider can join."
+          subtitle="We list UK test providers side by side. This page shows who we list and how a provider can join."
         />
 
         {/* Partner Standards */}
@@ -104,14 +51,15 @@ const PartnersPage = () => {
           <div className="container mx-auto px-4">
             <div className="text-center mb-12">
               <h2 className="text-3xl font-bold mb-4 text-[#081129]">
-                Our partnership standards
+                The registers we check
               </h2>
               <p className="text-[#081129] font-medium text-base">
-                Each provider meets the standards that apply to its service
+                We record what each public register shows for a provider. Its
+                page shows what we hold a reference for.
               </p>
             </div>
-            <div className="grid md:grid-cols-4 gap-4">
-              {accreditations.map((accreditation, index) => (
+            <div className="grid md:grid-cols-3 gap-4">
+              {registers.map((accreditation, index) => (
                 <Card
                   key={index}
                   className="text-center p-3 bg-[#081129] shadow-white shadow-lg"
@@ -137,50 +85,41 @@ const PartnersPage = () => {
                 Partner network
               </h2>
               <p className="text-xl text-[#081129]">
-                Blood tests and screening from accredited UK providers
+                Blood tests and screening from UK providers
               </p>
             </div>
-            <div className="space-y-12">
-              {partnerTiers.map((tier, tierIndex) => (
-                <div key={tierIndex}>
-                  <div className="text-center mb-8">
-                    <h3 className="font-bold mb-2 text-2xl text-[#081129]">
-                      {tier.name}
-                    </h3>
-                    <p className="font-medium text-[#081129]">
-                      {tier.description}
-                    </p>
-                  </div>
-                  <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {tier.partners.map((partner, partnerIndex) => (
-                      <Card key={partnerIndex} className="relative rounded-3xl">
-                        <CardHeader>
-                          <div className="flex justify-between items-start">
-                            <CardTitle className="text-lg">
-                              {partner.name}
-                            </CardTitle>
-                            <Badge variant="secondary" className="text-xs">
-                              {partner.accreditation}
-                            </Badge>
-                          </div>
-                        </CardHeader>
-                        <CardContent className="bg-white">
-                          <p className="mb-4 text-[#081129] text-sm font-semibold">
-                            {partner.specialty}
-                          </p>
-                          <Button
-                            asChild
-                            variant="outline"
-                            size="sm"
-                            className="w-full"
-                          >
-                            <Link to="/trusted-providers">View tests</Link>
-                          </Button>
-                        </CardContent>
-                      </Card>
-                    ))}
-                  </div>
-                </div>
+            <div className="text-center mb-8">
+              <h3 className="font-bold mb-2 text-2xl text-[#081129]">
+                Providers we list
+              </h3>
+              <p className="font-medium text-[#081129]">
+                In alphabetical order. The order is not a ranking.
+              </p>
+            </div>
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {partners.map((partner) => (
+                <Card key={partner.id} className="relative rounded-3xl">
+                  <CardHeader>
+                    <CardTitle className="text-lg">{partner.name}</CardTitle>
+                  </CardHeader>
+                  <CardContent className="bg-white">
+                    {/* From the accreditation record. A provider the record
+                        does not show has nothing here. */}
+                    <div className="mb-4 flex min-h-5 flex-wrap gap-x-4 gap-y-1 text-sm">
+                      <AccreditationChips providerId={partner.id} full />
+                    </div>
+                    <Button
+                      asChild
+                      variant="outline"
+                      size="sm"
+                      className="w-full"
+                    >
+                      <Link to={getProviderProfileRoute(partner.id)}>
+                        View tests
+                      </Link>
+                    </Button>
+                  </CardContent>
+                </Card>
               ))}
             </div>
           </div>
@@ -214,18 +153,20 @@ const PartnersPage = () => {
                     </h3>
                   </div>
                   <p className="text-muted-foreground">
-                    Appear beside other accredited providers, with your prices
-                    and biomarkers shown in full.
+                    Appear beside other UK providers, with your prices and
+                    biomarkers shown in full.
                   </p>
                 </Card>
                 <Card className="p-6">
                   <div className="flex items-center gap-4 mb-4">
                     <Shield className="h-8 w-8 text-[#081129]" />
-                    <h3 className="text-xl font-semibold">Quality assurance</h3>
+                    <h3 className="text-xl font-semibold">
+                      Your register entries
+                    </h3>
                   </div>
                   <p className="text-muted-foreground">
-                    Join providers that use UKAS-accredited laboratories or
-                    CQC-regulated clinics.
+                    Your page shows the UKAS and CQC register entries we hold a
+                    reference for.
                   </p>
                 </Card>
                 <Card className="p-6">
@@ -236,8 +177,8 @@ const PartnersPage = () => {
                     </h3>
                   </div>
                   <p className="text-muted-foreground">
-                    Appear beside other accredited UK providers on an
-                    independent comparison platform.
+                    Appear beside other UK providers on an independent
+                    comparison platform.
                   </p>
                 </Card>
               </div>
@@ -258,14 +199,16 @@ const PartnersPage = () => {
               </p>
               <div className="grid md:grid-cols-2 gap-6 mb-8">
                 <Card className="p-6">
-                  <h3 className="font-semibold mb-2">
-                    Partnership requirements
-                  </h3>
+                  <h3 className="font-semibold mb-2">What we ask for</h3>
                   <ul className="text-sm text-muted-foreground space-y-1">
-                    <li>• Analysis in a UKAS-accredited laboratory</li>
-                    <li>• CQC registration for clinic services</li>
-                    <li>• Proven quality standards</li>
-                    <li>• Customer service excellence</li>
+                    <li>
+                      • The laboratory that analyses your samples, with its UKAS
+                      reference
+                    </li>
+                    <li>
+                      • Your CQC registration, if you run clinics in England
+                    </li>
+                    <li>• A published price for each test</li>
                   </ul>
                 </Card>
                 <Card className="p-6">
