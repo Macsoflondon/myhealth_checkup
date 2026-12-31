@@ -1,0 +1,24 @@
+// What the forms accept as an email address before anything is stored or
+// sent. One rule for every function that emails an address a caller typed.
+
+// A name, one @, and a domain with a dot. The characters that would let a
+// second address or a display name in are no part of one address.
+const ONE_ADDRESS =
+  /^[^\s@<>(),;:"[\]\\]+@[^\s@<>(),;:"[\]\\]+\.[^\s@<>(),;:"[\]\\.]{2,}$/;
+/** The longest address a mailbox can have. */
+const LONGEST = 254;
+
+/**
+ * True for text that is one email address. An address that is too long is
+ * refused, never cut: a cut address is someone else's. A control character
+ * or half a character is no part of an address, and the database cannot
+ * store a NUL.
+ */
+export function isEmailAddress(value: string): boolean {
+  if (value.length > LONGEST || !value.isWellFormed()) return false;
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code < 0x20 || code === 0x7f) return false;
+  }
+  return ONE_ADDRESS.test(value);
+}

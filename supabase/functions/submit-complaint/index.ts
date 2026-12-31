@@ -18,6 +18,7 @@ import {
   sendEmail,
   SUPPORT_ADDRESS,
 } from "../_shared/email.ts";
+import { isEmailAddress } from "../_shared/email-address.ts";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
 import {
   ipRateKey,
@@ -44,7 +45,7 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const MESSAGE_MAX = 5000;
 
 /** Shown when nothing reached us, with another way to get it to us. */
 const NOT_RECEIVED =
@@ -75,16 +76,20 @@ const esc = (s: string) =>
   );
 
 /**
- * Text from the form, safe to store: a value that is not text is empty, a
- * broken character or a NUL cannot reach the database, and the limit counts
- * characters the way the table's own check does.
+ * Text from the form, safe to store: a value that is not text is empty, and a
+ * broken character or a NUL cannot reach the database.
  */
-const text = (value: unknown, max: number): string =>
+const clean = (value: unknown): string =>
   typeof value === "string"
-    ? [...value.toWellFormed().replaceAll("\u0000", "").trim()]
-        .slice(0, max)
-        .join("")
+    ? value.toWellFormed().replaceAll("\u0000", "").trim()
     : "";
+
+/** Its length as the table's own checks count it: characters, not code units. */
+const size = (value: string): number => [...value].length;
+
+/** A short field: one line, cut at the table's limit for it. */
+const line = (value: unknown, max: number): string =>
+  [...clean(value).replace(/\s+/g, " ")].slice(0, max).join("");
 
 const newReference = (): string => {
   const random = crypto.getRandomValues(new Uint32Array(1))[0]!;
@@ -123,25 +128,33 @@ Deno.serve(
           400,
         );
 
-      const name = text(body.name, 120);
-      const email = text(body.email, 254).toLowerCase();
-      const category = text(body.category, 40).toLowerCase();
-      const providerName = text(body.providerName, 160);
-      const orderRef = text(body.orderRef, 64);
-      const message = text(body.message, 5000);
+      const name = line(body.name, 120);
+      // The address and the message are never cut: a cut address is someone
+      // else's, and a cut message is not what the person sent.
+      const email =
+        typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+      const category = line(body.category, 40).toLowerCase();
+      const providerName = line(body.providerName, 160);
+      const orderRef = line(body.orderRef, 64);
+      const message = clean(body.message);
       const consent = body.consent === true;
 
       if (!name) return json({ error: "Please enter your name." }, 400);
-      if (!email || !EMAIL_RE.test(email))
+      if (!isEmailAddress(email))
         return json({ error: "Please enter a valid email address." }, 400);
       if (!ALLOWED_CATEGORIES.has(category))
         return json({ error: "Please choose a valid category." }, 400);
-      if ([...message].length < 20)
+      if (size(message) < 20)
         return json(
           {
             error:
               "Please provide at least 20 characters describing the issue.",
           },
+          400,
+        );
+      if (size(message) > MESSAGE_MAX)
+        return json(
+          { error: "Please keep your message to 5,000 characters or fewer." },
           400,
         );
       if (!consent)
@@ -296,12 +309,10 @@ Deno.serve(
           );
           return json({ ok: true, reference, acknowledged });
         }
-        const result = await sendEmail(
-          {
-            to: [SUPPORT_ADDRESS],
-            replyTo: email,
-            subject: `[${reference}] ${category.toUpperCase()} from ${name}`,
-            html: `
+        const notice = {
+          to: [SUPPORT_ADDRESS],
+          subject: `[${reference}] ${category.toUpperCase()} from ${name}`,
+          html: `
       <h2>New ${esc(category)} submission</h2>
       <p><strong>Reference:</strong> ${reference}</p>
       <p><strong>Received:</strong> ${new Date().toISOString()}</p>
@@ -324,9 +335,15 @@ Deno.serve(
         Control, Complaints.
       </p>
     `,
-          },
-          sender,
-        );
+        };
+        let result = await sendEmail({ ...notice, replyTo: email }, sender);
+        // An address the email service will not take as a reply address must
+        // not cost the mailbox its copy: the address is in the email itself.
+        if (
+          result.outcome === "refused" &&
+          (result.status === 400 || result.status === 422)
+        )
+          result = await sendEmail(notice, sender);
         if (result.outcome === "sent") await stamp("notified_at");
         else
           console.error(

@@ -390,6 +390,23 @@ Deno.test(
         { ...complaint, email: "nobody" },
         "Please enter a valid email address.",
       ],
+      // More than one address, or a name around one, is not an address.
+      ...[
+        "a@example.test,b@example.test",
+        "a@example.test, b@example.test",
+        "someone <a@example.test>",
+        "a@example.test>,<b",
+        '"a b"@example.test',
+        "a@b@example.test",
+        "a@example",
+        "a@example.",
+        "@example.test",
+        // Cut at the limit this would be another person's address.
+        `${"a".repeat(245)}@example.community`,
+      ].map((email): [unknown, string] => [
+        { ...complaint, email },
+        "Please enter a valid email address.",
+      ]),
       [{ ...complaint, category: "spam" }, "Please choose a valid category."],
       [
         { ...complaint, message: ["an", "array"] },
@@ -399,6 +416,11 @@ Deno.test(
       [
         { ...complaint, message: "😀".repeat(10) },
         "Please provide at least 20 characters describing the issue.",
+      ],
+      // A message is stored whole or not at all.
+      [
+        { ...complaint, message: "m".repeat(5001) },
+        "Please keep your message to 5,000 characters or fewer.",
       ],
       [
         { ...complaint, consent: "yes" },
@@ -430,29 +452,74 @@ Deno.test(
   async () => {
     const result = await submit({
       ...complaint,
-      name: `  Zoë — O'Neil | ${"n".repeat(200)}`,
+      // Line breaks and a tab in a field that is one line.
+      name: `  Zoë — O'Neil\r\nBcc: x@example.test\t| ${"n".repeat(200)}`,
       providerName: "p".repeat(161),
       orderRef: "o".repeat(65),
-      // A NUL, half an emoji and a whole one.
-      message: `Twenty characters, a nul \u0000 and \ud83d half a face 😀`,
+      // A NUL, half an emoji, a whole one, and a line break that stays.
+      message: `Twenty characters, a nul \u0000 and \ud83d half a face 😀\nSecond line.`,
     });
     assertEquals(result.status, 200);
     const row = result.stored!;
     assertEquals([...String(row["name"])].length, 120);
-    assert(String(row["name"]).startsWith("Zoë — O'Neil | n"));
+    assert(
+      String(row["name"]).startsWith("Zoë — O'Neil Bcc: x@example.test | n"),
+    );
     assertEquals(
       [String(row["provider_name"]).length, String(row["order_ref"]).length],
       [160, 64],
     );
     assertEquals(
       row["message"],
-      "Twenty characters, a nul  and \ufffd half a face 😀",
+      "Twenty characters, a nul  and \ufffd half a face 😀\nSecond line.",
     );
-    // The name is escaped in the email to support.
-    assertStringIncludes(
-      String(result.emails.at(-1)!.body["html"]),
-      "Zoë — O&#39;Neil | n",
+    // The name is escaped in the email to support, and its subject is one line.
+    const toSupport = result.emails.at(-1)!.body;
+    assertStringIncludes(String(toSupport["html"]), "Zoë — O&#39;Neil Bcc");
+    assertEquals(/[\r\n\t]/.test(String(toSupport["subject"])), false);
+    // A message of exactly the limit is stored whole.
+    const longest = await submit({ ...complaint, message: "m".repeat(5000) });
+    assertEquals(
+      [longest.status, String(longest.stored!["message"]).length],
+      [200, 5000],
     );
+    // A long address that is within the limit is not cut either.
+    const address = `${"a".repeat(240)}@example.test`;
+    const long = await submit({ ...complaint, email: address });
+    assertEquals([long.status, long.stored!["email"]], [200, address]);
+  },
+);
+
+Deno.test(
+  "a reply address the email service will not take does not cost the mailbox its copy",
+  async () => {
+    const invalid = {
+      status: 422,
+      body: { name: "validation_error", message: "Invalid `reply_to` field." },
+    };
+    const result = await submit(complaint, { toSupport: [invalid, SENT] });
+    assertEquals(result.status, 200);
+    const [first, second] = result.emails
+      .filter((step) => step.what === "email support")
+      .map((step) => step.body);
+    assertEquals(first!["reply_to"], "consumer@example.test");
+    assertEquals("reply_to" in second!, false);
+    // The same email otherwise, and it carries the address in its text.
+    assertEquals(
+      [second!["subject"], second!["html"]],
+      [first!["subject"], first!["html"]],
+    );
+    assertStringIncludes(String(second!["html"]), "consumer@example.test");
+    assertEquals(result.order.at(-1), "stamp notified_at");
+
+    // Refused again: nothing is stamped, and nothing is tried a third time.
+    const twice = await submit(complaint, { toSupport: [invalid] });
+    assertEquals(
+      twice.order.filter((what) => what === "email support").length,
+      2,
+    );
+    assertEquals(twice.order.includes("stamp notified_at"), false);
+    assertEquals([twice.status, twice.body["acknowledged"]], [200, true]);
   },
 );
 
