@@ -130,6 +130,29 @@ describe("the rows behind SOC watch", () => {
     ]);
   });
 
+  it("does not call a call that failed refused", async () => {
+    const call = (id: string, status: string) => ({
+      id,
+      function_name: "admin-recovery",
+      status,
+      caller_id: null,
+      ip_address: null,
+      created_at: "2026-12-31T09:00:00Z",
+    });
+    stub({
+      protected_call_log: {
+        data: [call("1", "denied"), call("2", "error")],
+        error: null,
+        count: 2,
+      },
+    });
+    const { signals } = await fetchSocSignals(7);
+    expect(signals.map((signal) => signal.title)).toEqual([
+      "Protected call refused",
+      "Protected call failed",
+    ]);
+  });
+
   it("names a source it could not read, and fails when it could read none", async () => {
     stub({
       csp_reports: { data: null, error: { message: "timeout" }, count: null },

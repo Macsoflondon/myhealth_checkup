@@ -243,14 +243,33 @@ export function parseConversionsCsv(
     if (!provider) return void errors.push(`Row ${line}: no provider.`);
     if (!Object.hasOwn(AFFILIATE_PROVIDERS, provider))
       return void errors.push(`Row ${line}: unknown provider "${provider}".`);
+    // An amount left out is unknown. One that cannot be read is a problem to
+    // name: stored as unknown, it would also wipe the amount a row already has.
+    const amount = (
+      key: "order_value_gbp" | "commission_gbp",
+    ): { value: number | null; unread: boolean } => {
+      const raw = get(key);
+      const value = parseMoney(raw);
+      return { value, unread: raw !== "" && value === null };
+    };
+    const orderValue = amount("order_value_gbp");
+    const commission = amount("commission_gbp");
+    if (orderValue.unread)
+      return void errors.push(
+        `Row ${line}: order value "${get("order_value_gbp")}" is not an amount in pounds.`,
+      );
+    if (commission.unread)
+      return void errors.push(
+        `Row ${line}: commission "${get("commission_gbp")}" is not an amount in pounds.`,
+      );
     const click = get("click_id");
     rows.push({
       click_id: click || null,
       provider_id: provider,
       network_reference: reference,
       status,
-      order_value_gbp: parseMoney(get("order_value_gbp")),
-      commission_gbp: parseMoney(get("commission_gbp")),
+      order_value_gbp: orderValue.value,
+      commission_gbp: commission.value,
       converted_at: convertedAt,
     });
   });

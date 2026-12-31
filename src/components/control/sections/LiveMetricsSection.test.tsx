@@ -46,6 +46,13 @@ describe("Live metrics tab", () => {
     await pass(10);
     expect(screen.getByText("13:00:00")).toBeInTheDocument();
     expect(screen.getByText("3")).toBeInTheDocument();
+    // The count holds page sweeps, which Provider clicks takes out later.
+    expect(
+      screen.getByText(/Provider clicks also leaves out page sweeps/),
+    ).toBeInTheDocument();
+    // A visitor's limit and the limit for everybody both count one request.
+    expect(screen.getByText(/count towards several limits/)).toBeTruthy();
+    expect(screen.queryByText(/callers?$/)).toBeNull();
     // The failures tile says how many functions it can speak for.
     expect(screen.getByText(CALL_LOG_HINT)).toBeInTheDocument();
     await pass(30_010);

@@ -1,4 +1,6 @@
 import { allRows } from "../../../supabase/functions/_shared/all-rows";
+import { providerName } from "@/lib/os/format";
+import { alertSubject, alertWords } from "./alert-words";
 import {
   EXPORT_DATASETS,
   EXPORT_ROW_CAP,
@@ -308,7 +310,7 @@ export async function runAdminSearch(
         hit(
           r,
           text(r["test_name"]),
-          `${text(r["provider_id"])}${r["price"] != null ? `, £${Number(r["price"]).toFixed(2)}` : ""}`,
+          `${providerName(text(r["provider_id"]))}${r["price"] != null ? `, £${Number(r["price"]).toFixed(2)}` : ""}`,
         ),
       ),
     },
@@ -334,7 +336,7 @@ export async function runAdminSearch(
         hit(
           r,
           text(r["message"]),
-          `${text(r["provider_id"])}, ${text(r["alert_type"])}, ${text(r["severity"])}, ${r["acknowledged"] ? "acknowledged" : "open"}`,
+          `${alertSubject(text(r["provider_id"]))}, ${alertWords(text(r["alert_type"]))}, ${text(r["severity"])}, ${r["acknowledged"] ? "acknowledged" : "open"}`,
         ),
       ),
     },
@@ -347,7 +349,7 @@ export async function runAdminSearch(
         hit(
           r,
           text(r["title"]),
-          `${text(r["source"])}, ${text(r["severity"])}, ${text(r["status"])}`,
+          `${text(r["source"]).replace(/-/g, " ")}, ${text(r["severity"])}, ${text(r["status"])}`,
         ),
       ),
     },

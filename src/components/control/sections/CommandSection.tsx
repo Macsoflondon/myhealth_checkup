@@ -51,6 +51,7 @@ import {
   type Insight,
   type InsightInput,
 } from "@/lib/os/insights";
+import { errorText } from "@/lib/admin/read-error";
 import { previousCovered } from "@/lib/os/range";
 import type {
   ClicksSummary,
@@ -102,7 +103,7 @@ const LINK_LABELS: Record<string, string> = {
 };
 
 const LIMITATIONS = [
-  "Insights come from fixed rules in src/lib/os/insights.ts. They flag problems and changes; they do not explain causes.",
+  "Insights come from fixed rules. They flag problems and changes. They do not explain causes.",
   "Provider clicks and commission are live and include today so far. Google Analytics and Search Console figures cover complete days up to their last hourly sync.",
   "Google Analytics 4 (GA4) user totals add up each day's users, so someone who visits on two days counts twice.",
   ...(getOsPlugin("ai_briefing")?.limitations ?? []),
@@ -381,13 +382,7 @@ function sentence(text: string): string {
 }
 
 /** An error's message as one sentence. */
-function errorSentence(error: unknown): string {
-  return sentence(
-    error instanceof Error && error.message.trim() !== ""
-      ? error.message
-      : "Something went wrong",
-  );
-}
+const errorSentence = (error: unknown): string => sentence(errorText(error));
 
 // ---------------------------------------------------------------------------
 // Insight list
@@ -954,7 +949,7 @@ function DataSourcesPanel({
         </Button>
       }
       source={{
-        label: "Plugin status from the os-plugins function",
+        label: "Plugin status, read from the server",
         updatedAt: status.data?.checked_at,
       }}
     >

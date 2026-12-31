@@ -1,9 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { recorded } from "@/api/supabase/auditTrail.api";
 import {
   fetchPriceSyncStatus,
   requestPriceSync,
 } from "@/api/supabase/priceSync.api";
+import { providerName } from "@/lib/os/format";
 import { describeSyncRequest } from "@/lib/admin/price-sync-message";
 
 // Under "control", so an action elsewhere in Crux Control reads it again.
@@ -25,7 +27,11 @@ export function useRequestPriceSync() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (providerId: string | undefined) =>
-      requestPriceSync(providerId),
+      recorded(
+        "price_sync_requested",
+        providerId ? providerName(providerId) : "Every provider",
+        () => requestPriceSync(providerId),
+      ),
     onSuccess: (result) => {
       const { ok, message } = describeSyncRequest(result);
       if (ok) toast.success("Price sync queued", { description: message });

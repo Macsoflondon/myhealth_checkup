@@ -24,6 +24,12 @@ const SITE_HOSTS = new Set([
   "www.myhealthcheckup.co.uk",
 ]);
 
+/** Why a file could not be read, never the page that came in its place. */
+const unread = (file: string, status: number): string =>
+  status === 0
+    ? `${file} could not be read: no answer came. Check your connection.`
+    : `${file} could not be read: the site answered ${status}.`;
+
 async function fetchText(
   url: string,
 ): Promise<{ ok: boolean; status: number; text: string }> {
@@ -31,12 +37,8 @@ async function fetchText(
     const res = await fetch(url, { cache: "no-store" });
     const text = await res.text();
     return { ok: res.ok, status: res.status, text };
-  } catch (err) {
-    return {
-      ok: false,
-      status: 0,
-      text: err instanceof Error ? err.message : String(err),
-    };
+  } catch {
+    return { ok: false, status: 0, text: "" };
   }
 }
 
@@ -81,13 +83,13 @@ export function SeoStatusDashboard() {
       if (cancelled) return;
       setSitemapErr(null);
       if (sm.ok) setSitemapUrls(parseSitemap(sm.text));
-      else setSitemapErr(`HTTP ${sm.status}: ${sm.text.slice(0, 200)}`);
+      else setSitemapErr(unread("The sitemap", sm.status));
 
       const rb = await fetchText("/robots.txt");
       if (cancelled) return;
       setRobotsErr(null);
       if (rb.ok) setRobotsText(rb.text);
-      else setRobotsErr(`HTTP ${rb.status}: ${rb.text.slice(0, 200)}`);
+      else setRobotsErr(unread("robots.txt", rb.status));
     })();
     return () => {
       cancelled = true;
@@ -174,7 +176,11 @@ export function SeoStatusDashboard() {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
-            {sitemapErr && <p className="text-red-600">{sitemapErr}</p>}
+            {sitemapErr && (
+              <p role="alert" className="text-red-600">
+                {sitemapErr}
+              </p>
+            )}
             {sitemapPaths && (
               <>
                 <p>
@@ -206,7 +212,11 @@ export function SeoStatusDashboard() {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
-            {robotsErr && <p className="text-red-600">{robotsErr}</p>}
+            {robotsErr && (
+              <p role="alert" className="text-red-600">
+                {robotsErr}
+              </p>
+            )}
             {robots && (
               <>
                 <p>

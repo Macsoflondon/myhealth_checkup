@@ -126,6 +126,39 @@ describe("Crux Control reads", () => {
     expect(ignoredErrors(readFileSync(file, "utf8"))).toEqual([]);
   });
 
+  // edgeInvoke's message starts with the function's name and its status.
+  it("prints no error's message as it came", () => {
+    const raw = /\berr(?:or)?\.message\b|\be\.message\b/;
+    const allowed = [
+      // The sign-in service's own sentence, before the dashboard opens.
+      "src/components/admin/AdminMFAGuard.tsx",
+      // A failed fetch of the site's own files, not of a function.
+      "src/components/admin/SeoStatusDashboard.tsx",
+    ];
+    expect(
+      FILES.filter(
+        (file) => file.endsWith(".tsx") && !allowed.includes(file),
+      ).flatMap((file) =>
+        readFileSync(file, "utf8")
+          .split("\n")
+          .filter((line) => raw.test(line))
+          .map((line) => `${file}: ${line.trim()}`),
+      ),
+    ).toEqual([]);
+  });
+
+  // An action reads every key under "control" again. A key outside it keeps
+  // old rows on screen.
+  it("keeps every read under one key", () => {
+    const outside =
+      /(?:queryKey:\s*|_KEY(?::[^=]+)?\s*=\s*)\[\s*["'](?!control["'])/;
+    expect(outside.test('queryKey: ["soc-watch", days]')).toBe(true);
+    expect(outside.test('const A_KEY = ["control", "a"]')).toBe(false);
+    expect(
+      FILES.filter((file) => outside.test(readFileSync(file, "utf8"))),
+    ).toEqual([]);
+  });
+
   it("puts a failure in an admin's words, never the database's raw text", () => {
     const raw = /new Error\(\s*\w*[eE]rror\.message\s*\)/;
     expect(
@@ -167,7 +200,7 @@ const READING_FUNCTIONS = [
   "os_revenue_summary",
 ];
 /** A line of history that failed to be written goes to the console only. */
-const HISTORY_LINES = ["logEvent", "logFreeze", "logRefusedChange"];
+const HISTORY_LINES = ["logEvent", "logFreeze", "logRefusedChange", "logRun"];
 
 const functionName = (node: ts.Node): string => {
   const parent = node.parent;

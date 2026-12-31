@@ -14,6 +14,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { errorText } from "@/lib/admin/read-error";
 import { cn } from "@/lib/utils";
 import { formatAgo, formatDateTime, type Delta } from "@/lib/os/format";
 
@@ -257,16 +258,12 @@ export function LoadingRows({ rows = 4 }: { rows?: number }) {
 }
 
 export function ErrorNote({ error }: { error: unknown }) {
-  const message =
-    error instanceof Error
-      ? error.message
-      : "Something went wrong loading this.";
   return (
     <div
       role="alert"
       className="rounded-lg border border-rose-600/30 bg-rose-600/5 p-3 text-xs text-rose-800 dark:text-rose-300"
     >
-      {message}
+      {errorText(error)}
     </div>
   );
 }
