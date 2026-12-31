@@ -3,7 +3,8 @@
 # copy does, on its own throwaway PostgreSQL 17, and checks migration 20261228101344 and
 # the replay adaptations in 20261216030325, 20261014120000 and 20261214043659. It starts
 # and removes its own server, which has no network listener, never runs pg_cron jobs and
-# has a stand-in for pg_net that queues requests without sending them. Needs nix and `patch`.
+# has a stand-in for pg_net that queues requests without sending them. It also runs the
+# health check on the finished schema. Needs nix and `patch`.
 #   bash scripts/sql-tests/run-preview-replay.sh
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -96,6 +97,17 @@ replay "${TMP}/adapted" 0 "${LAST}" "${FEEDS}"; finished
 sql -f "${HERE}/preview-replay-policies.sql"
 echo "ok: all $(ls "${TMP}"/adapted/*.sql | wc -l) migrations run, and the four policies match live"
 echo "ok: no scheduled job calls out after any migration from ${FEEDS} on"
+
+# The health check reads tables of every part of the platform, and plpgsql finds a
+# missing column only when it runs. run-system-health.sh has stand-ins; this is the
+# whole schema. Twice: the second run reads back what the first one stored.
+sql -c "select public.system_health_check()" -c "select public.system_health_check()" >/dev/null
+[ "$(sql -c "select string_agg(check_id || ' ' || status, ', ' order by check_id) from public.system_health_state
+  where check_id in ('accreditation_flags', 'catalogue_totals', 'complaints_unnotified', 'email_sender', 'price_sync_freeze', 'sitemap', 'yearly_partitions')")" \
+  = "accreditation_flags ok, catalogue_totals ok, complaints_unnotified ok, price_sync_freeze ok, yearly_partitions ok" ] \
+  || { echo "FAIL: the health check on the full schema"; sql -c "select check_id, status, detail from public.system_health_state order by 1"; exit 1; }
+echo "ok: the health check runs on the full schema, and calls nobody without the service key"
+jobs ""
 
 echo "4. Live: the adapted policy block changes nothing, and the feeds still run"
 sql -c "delete from vault.secrets where name = 'biomarker_lock_key'"
