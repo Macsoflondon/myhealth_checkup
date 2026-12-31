@@ -166,7 +166,7 @@ Deno.serve(
                 .eq("alert_type", alertType)
                 .eq("acknowledged", false)
                 .select("id");
-              if (error) return jsonResp({ error: error.message }, 500);
+              if (error) throw new Error(error.message);
               detail.ids = (data ?? []).map((row) => String(row.id));
               affected = data?.length ?? 0;
               break;
@@ -224,7 +224,7 @@ Deno.serve(
                   ? rows.is("entity_name", null)
                   : rows.eq("entity_name", entName);
               const { data, error } = await rows.select("id");
-              if (error) return jsonResp({ error: error.message }, 500);
+              if (error) throw new Error(error.message);
               detail.ids = (data ?? []).map((row) => String(row.id));
               affected = data?.length ?? 0;
               break;
@@ -250,10 +250,11 @@ Deno.serve(
             }
           }
         } catch (error) {
+          console.error("soc-action:", error);
           return jsonResp(
             {
               error:
-                error instanceof Error ? error.message : "The action failed.",
+                "The alerts could not be read or changed. Refresh the list, then try again.",
             },
             500,
           );

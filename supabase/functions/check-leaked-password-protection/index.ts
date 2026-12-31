@@ -24,7 +24,6 @@
  */
 import { withAdminCors } from "../_shared/admin-cors.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { getErrorMessage } from "../_shared/errors.ts";
 import { classifyProbe, type Status } from "./classify.ts";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
 
@@ -97,7 +96,8 @@ Deno.serve(
             const { error: deleteErr } =
               await admin.auth.admin.deleteUser(probeUserId);
             if (deleteErr) {
-              detail += ` The probe user ${probeUserId} could not be deleted (${deleteErr.message}) and must be removed by hand.`;
+              console.error("leaked password check: delete failed", deleteErr);
+              detail += ` The probe user ${probeUserId} could not be deleted and must be removed by hand.`;
             }
           }
 
@@ -109,10 +109,11 @@ Deno.serve(
 
           return json(result, 200);
         } catch (err) {
+          console.error("leaked password check failed", err);
           return json(
             {
               status: "unknown" as Status,
-              detail: `Probe failed: ${getErrorMessage(err)}`,
+              detail: "The check did not finish. Try again.",
               checked_at: new Date().toISOString(),
             },
             500,

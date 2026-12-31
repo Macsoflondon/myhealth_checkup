@@ -23,6 +23,8 @@ async function act(
     events?: Array<{ detail: Record<string, unknown> }>;
     /** The incident's history cannot be written. */
     historyDown?: boolean;
+    /** The alerts cannot be changed. */
+    alertsDown?: boolean;
     /** Ids the database says it changed. */
     changed?: string[];
     /** The incident's entity. */
@@ -70,6 +72,11 @@ async function act(
         (table === "scraper_alerts" || table === "operational_alerts") &&
         method === "PATCH"
       ) {
+        if (options.alertsDown)
+          return Response.json(
+            { message: 'column "secret_column" does not exist' },
+            { status: 500 },
+          );
         const query = Object.fromEntries(url.searchParams.entries());
         patches.push({ table, query, body: JSON.parse(bodyText) });
         const asked = (query["id"] ?? "")
@@ -267,3 +274,26 @@ Deno.test("a change the history did not keep is not called done", async () => {
     "The action changed 1 alert, but the incident's history did not keep it. Undo will not find them.",
   );
 });
+
+Deno.test(
+  "a database fault is answered in our words, not its own",
+  async () => {
+    for (const [action, events] of [
+      ["acknowledge_scraper_alerts_for_entity", []],
+      [
+        "reverse_acknowledge_scraper_alerts_for_entity",
+        [{ detail: { ids: ["a1"] } }],
+      ],
+    ] as const) {
+      const { status, body } = await act(action, {
+        alertsDown: true,
+        events: [...events],
+      });
+      assertEquals(status, 500);
+      assertEquals(
+        body.error,
+        "The alerts could not be read or changed. Refresh the list, then try again.",
+      );
+    }
+  },
+);

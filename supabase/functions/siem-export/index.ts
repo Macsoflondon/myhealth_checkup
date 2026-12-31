@@ -71,6 +71,9 @@ interface Destination {
   secret: string;
 }
 
+/** A reason in our own words, safe to answer with. */
+class ExportError extends Error {}
+
 async function sign(secret: string, body: string): Promise<string> {
   const encoder = new TextEncoder();
   const key = await crypto.subtle.importKey(
@@ -110,12 +113,12 @@ async function ship(
       signal: AbortSignal.timeout(WEBHOOK_TIMEOUT_MS),
     });
   } catch {
-    throw new Error("the webhook did not answer");
+    throw new ExportError("the webhook did not answer");
   }
   // Only the status is kept: the answer is another company's text.
   await response.body?.cancel();
   if (!response.ok)
-    throw new Error(`the webhook answered HTTP ${response.status}`);
+    throw new ExportError(`the webhook answered HTTP ${response.status}`);
 }
 
 async function exportSource(
@@ -130,7 +133,8 @@ async function exportSource(
     .eq("source", source)
     .maybeSingle();
   // Without the cursor everything would be sent again.
-  if (cursorError || !cursor) throw new Error("its cursor could not be read");
+  if (cursorError || !cursor)
+    throw new ExportError("its cursor could not be read");
   let at = (cursor["last_exported_at"] as string | null) ?? START;
   let id = (cursor["last_exported_id"] as string | null) ?? NO_ID;
   const settled = new Date(Date.now() - SETTLE_MS).toISOString();
@@ -148,7 +152,7 @@ async function exportSource(
       .order(time, { ascending: true })
       .order("id", { ascending: true })
       .limit(BATCH_SIZE);
-    if (error) throw new Error("its rows could not be read");
+    if (error) throw new ExportError("its rows could not be read");
     const rows = (data ?? []) as unknown as Array<Record<string, unknown>>;
     const last = rows.at(-1);
     if (last) {
@@ -166,7 +170,7 @@ async function exportSource(
         last_error: null,
       })
       .eq("source", source);
-    if (saveError) throw new Error("its cursor could not be saved");
+    if (saveError) throw new ExportError("its cursor could not be saved");
     if (rows.length < BATCH_SIZE) break;
   }
   return sent;
@@ -216,7 +220,8 @@ Deno.serve(
       try {
         results.push({ source, exported: await exportSource(db, to, source) });
       } catch (error) {
-        const reason = error instanceof Error ? error.message : "it failed";
+        const reason =
+          error instanceof ExportError ? error.message : "it failed";
         results.push({ source, error: reason });
         // Best effort: the answer below carries the reason too.
         const { error: noteError } = await db

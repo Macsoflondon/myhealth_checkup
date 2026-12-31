@@ -12,6 +12,8 @@ import { createShareToken } from "./share-token.ts";
 const handler = await captureHandler(() => import("./index.ts"));
 const GRANT = "44444444-4444-4444-8444-444444444444";
 const JOB = "55555555-5555-4555-8555-555555555555";
+/** The readings cannot be read. */
+let resultsDown = false;
 const RESULT = {
   id: "66666666-6666-4666-8666-666666666666",
   biomarker_name: "Ferritin-marker",
@@ -90,6 +92,11 @@ async function call(
         return Response.json({ id: USER_ID, aud: "authenticated" });
       if (name === "clinical_consent_records")
         return Response.json([{ id: "c1", expires_at: null }]);
+      if (name === "biomarker_readings" && resultsDown)
+        return Response.json(
+          { message: "relation secret_table is broken" },
+          { status: 500 },
+        );
       if (name === "biomarker_readings") return Response.json([RESULT]);
       if (name === "uploaded_test_results") return Response.json([]);
       if (name === "data_sharing_grants" && method === "GET")
@@ -206,5 +213,24 @@ Deno.test("each download of a finished export is recorded first", async () => {
       recorded,
     );
     assertEquals(refused.text.includes("Ferritin-marker"), false);
+  }
+});
+
+Deno.test("a database fault is answered with a code of ours", async () => {
+  resultsDown = true;
+  try {
+    const download = await call("/", "yes");
+    assertEquals(
+      [download.status, JSON.parse(download.text)],
+      [500, { error: "export_failed" }],
+    );
+    const job = await call("/$export", "yes", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${TOKEN}` },
+      body: "{}",
+    });
+    assertEquals(job.jobs.at(-1)?.["error_message"], "export_failed");
+  } finally {
+    resultsDown = false;
   }
 });

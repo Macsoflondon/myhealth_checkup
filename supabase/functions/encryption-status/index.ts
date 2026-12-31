@@ -212,8 +212,9 @@ Deno.serve(
                 decryption_probe.success = true;
               } catch (e) {
                 decryption_probe.success = false;
+                console.error("encryption-status: the probe failed", e);
                 decryption_probe.error =
-                  e instanceof Error ? e.message : "Decryption failed";
+                  "The active key could not read the stored value.";
               }
             }
           }

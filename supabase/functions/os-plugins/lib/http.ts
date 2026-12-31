@@ -37,13 +37,25 @@ export class HttpError extends Error {
   }
 }
 
+const isRuntimeError = (e: Error): boolean =>
+  e instanceof TypeError ||
+  e instanceof RangeError ||
+  e instanceof ReferenceError ||
+  e instanceof SyntaxError ||
+  e instanceof URIError ||
+  e instanceof DOMException;
+
 /**
  * Text for a caught value that is safe to store or show: an Error's message,
  * otherwise a fixed fallback. The raw value is never stringified, so a stack
- * trace or an object dump cannot reach a response or the sync log.
+ * trace or an object dump cannot reach a response or the sync log. An error
+ * the runtime raised itself (a TypeError, a failed fetch) speaks of our code,
+ * not to an admin, so it gives the fallback too.
  */
 export function errorText(e: unknown, fallback: string): string {
-  return e instanceof Error && e.message ? e.message : fallback;
+  return e instanceof Error && e.message && !isRuntimeError(e)
+    ? e.message
+    : fallback;
 }
 
 /** Removes query strings and token-like substrings from text bound for logs. */

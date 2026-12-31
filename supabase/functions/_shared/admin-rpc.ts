@@ -68,7 +68,11 @@ export async function runAdminRpc(
         { error: "A test id in the request is not valid." },
         400,
       );
-    if (error.code === NOT_ALLOWED)
+    // PostgreSQL uses the same code for its own refusal, which names a table.
+    if (
+      error.code === NOT_ALLOWED &&
+      !/^permission denied/i.test(error.message)
+    )
       return adminJson({ error: `${error.message}.` }, 403);
     return internalErrorResponse(context, error, {});
   } catch (error) {
