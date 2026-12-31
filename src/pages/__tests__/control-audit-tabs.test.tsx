@@ -242,6 +242,32 @@ describe("Test catalogue table", () => {
   });
 });
 
+describe("Cards on category pages", () => {
+  it("names providers, pages and gaps in words", async () => {
+    stub(() => ({
+      data: [
+        {
+          id: "t1",
+          provider_id: "lola-health",
+          test_name: "Iron",
+          canonical_category: null,
+          source_section: "wellness",
+          category: "Iron",
+          url: "https://lolahealth.com/iron",
+          image_url: null,
+        },
+      ],
+      error: null,
+    }));
+    const { container } = renderControl(<CategoryVerificationPanel />);
+    expect(await screen.findByText("With a link: 1")).toBeInTheDocument();
+    expect(screen.getAllByText(/Lola Health: Iron/)).toHaveLength(2);
+    expect(container.textContent).not.toMatch(
+      /UNMAPPED|lola-health|Renderable|section=|category=/,
+    );
+  });
+});
+
 describe("Audit console", () => {
   const row = (source: string, n: number) => ({
     source,
