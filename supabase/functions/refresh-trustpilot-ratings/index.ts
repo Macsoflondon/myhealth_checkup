@@ -9,7 +9,7 @@
 // its own checked_at, and the site stops showing it once it is too old
 // (src/services/provider-ratings-service.ts).
 //
-// Without a key it asks nothing, marks the rows "no_key" and answers 200 with
+// Without a key it asks nothing, marks the rows "no_key" and answers 503 with
 // configured: false. With a key, any provider it could not read is an error
 // answer that names it.
 //

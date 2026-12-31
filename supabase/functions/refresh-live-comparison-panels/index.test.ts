@@ -36,7 +36,10 @@ const panel = (id: string, sourceTestName: string) => ({
   ],
 });
 
-async function refresh(tests: unknown[], refuse: string[] = []) {
+async function refresh(
+  tests: unknown[] | (() => Response),
+  refuse: string[] = [],
+) {
   const saved: Array<{ id: string; rows: Array<{ price: string }> }> = [];
   let result: { status: number; body: Record<string, unknown> } | undefined;
   await withFakeSupabase(
@@ -64,7 +67,8 @@ async function refresh(tests: unknown[], refuse: string[] = []) {
     },
     {},
     (url, method) => {
-      if (url.pathname.endsWith("/provider_tests")) return Response.json(tests);
+      if (url.pathname.endsWith("/provider_tests"))
+        return typeof tests === "function" ? tests() : Response.json(tests);
       if (!url.pathname.endsWith("/live_comparison_panels")) return null;
       if (method === "GET")
         return Response.json([panel("a", "Iron"), panel("b", "Thyroid")]);
@@ -105,3 +109,18 @@ Deno.test("an empty list of tests changes no panel", async () => {
   const result = await refresh([]);
   assertEquals([result.status, result.saved], [500, []]);
 });
+
+Deno.test(
+  "a failed read is answered in our words and changes nothing",
+  async () => {
+    const result = await refresh(() =>
+      Response.json(
+        { message: 'relation "secret_table" does not exist', code: "42P01" },
+        { status: 400 },
+      ),
+    );
+    assertEquals(result.status, 500);
+    assertEquals(JSON.stringify(result.body).includes("secret_table"), false);
+    assertEquals(result.saved, []);
+  },
+);
