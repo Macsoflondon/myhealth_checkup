@@ -12,8 +12,8 @@ const DIR = "src/locales";
 const FIGURE = /\p{Nd}/u;
 
 const strings = (value: unknown, path = ""): [string, string][] =>
-  typeof value === "string"
-    ? [[path, value]]
+  typeof value === "string" || typeof value === "number"
+    ? [[path, String(value)]]
     : Object.entries((value ?? {}) as Record<string, unknown>).flatMap(
         ([key, inner]) => strings(inner, path ? `${path}.${key}` : key),
       );

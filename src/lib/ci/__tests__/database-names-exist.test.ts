@@ -54,17 +54,26 @@ function databaseNames(file: string, source: string): Use[] {
     (comment) => comment.replace(/[^\n]/g, " "),
   );
   return [
-    ...code.matchAll(/\.(from|rpc)\(\s*["'`]([A-Za-z_0-9-]+)["'`]/g),
+    ...code.matchAll(
+      /\.(from|rpc)\s*(?:<[^()]*>)?\(\s*(?:["'`]([A-Za-z_0-9-]+)["'`]|([A-Z][A-Z0-9_]*)\s*[,)])/g,
+    ),
   ].flatMap((match) => {
     const before = code.slice(0, match.index).trimEnd();
     // A storage bucket, or a table in a schema the types do not describe.
     if (/\.storage$|\.schema\([^)]*\)$/.test(before)) return [];
+    // A name kept in a constant of the same file.
+    const name =
+      match[2] ??
+      new RegExp(`\\bconst ${match[3]}\\s*=\\s*["'\`]([\\w-]+)["'\`]`).exec(
+        code,
+      )?.[1];
+    if (!name) return [];
     return [
       {
         file,
         line: before.split("\n").length,
         kind: match[1] as Use["kind"],
-        name: match[2]!,
+        name,
       },
     ];
   });
@@ -116,11 +125,16 @@ describe("database names in the code", () => {
         "await supabase\n  .rpc('match_biomarker', {});",
         'supabase.storage.from("test-results");',
         'supabase.schema("private").from("os_plugin_config");',
+        'const OLD_TABLE = "gone_table";',
+        "supabase.from(OLD_TABLE);",
+        'supabase.rpc<unknown>("gone_function");',
       ].join("\n"),
     );
     expect(unknown(found)).toEqual([
       "example.ts:2 from biomarker_libary",
       "example.ts:3 rpc match_biomarker",
+      "example.ts:8 from gone_table",
+      "example.ts:9 rpc gone_function",
     ]);
   });
 });

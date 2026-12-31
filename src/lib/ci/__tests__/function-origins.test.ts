@@ -19,10 +19,7 @@ const PUBLIC = [
   "hidden-gap-detector",
   "newsletter-subscribe",
   "public-api",
-  "quiz-recommendations",
-  "sports-test-recommendations",
   "submit-complaint",
-  "test-recommendations",
   "translate",
   "web-vitals-ingest",
 ];
@@ -43,8 +40,8 @@ const KEPT_OLD = [
   "sync-apify-data",
   "trigger-all-scrapers",
 ];
-/** Not in Crux Control: read by other servers, and owned by edge-public. */
-const OTHER = ["partner-api-proxy", "price-alert-checker"];
+/** Not in Crux Control: a partner's own page may read it. */
+const OTHER = ["partner-api-proxy"];
 
 const code = (name: string): string =>
   readdirSync(join(ROOT, name), { recursive: true, encoding: "utf8" })
@@ -55,7 +52,9 @@ const functions = readdirSync(ROOT).filter(
   (name) => !name.startsWith("_") && existsSync(join(ROOT, name, "index.ts")),
 );
 const anyOrigin = (source: string): boolean =>
-  /["']Access-Control-Allow-Origin["']\s*:\s*["']\*["']/.test(source) ||
+  // Written any way: "*", the caller's own origin, or headers.set(). Taking
+  // the header away is not giving it.
+  /(?<!delete\(\s*)["'`]Access-Control-Allow-Origin["'`]/i.test(source) ||
   /\bcorsHeaders\b/.test(source);
 /** Retired: it answers 410 and holds nothing to read. */
 const retired = (source: string): boolean =>
@@ -69,6 +68,8 @@ describe("who may read an edge function's answer", () => {
     });
     const allowed = [...PUBLIC, ...KEPT_OLD, ...OTHER];
     expect(open.filter((name) => !allowed.includes(name))).toEqual([]);
+    // A function that stopped leaves the list.
+    expect(allowed.filter((name) => !open.includes(name))).toEqual([]);
   });
 
   it("every function Crux Control calls names the site's origin", () => {

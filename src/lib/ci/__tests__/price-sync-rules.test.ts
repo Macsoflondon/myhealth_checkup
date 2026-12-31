@@ -49,7 +49,7 @@ describe("the live price syncs", () => {
   });
 
   it.each(SYNCS)("%s never reads the catalogue with its own limit", (name) => {
-    expect(source[name]).not.toMatch(/\.limit\(1000\)/);
+    expect(source[name]).not.toMatch(/\.limit\(\s*[\d_]{4,}\s*\)/);
   });
 
   it("reads robots.txt before a feed or a page", () => {

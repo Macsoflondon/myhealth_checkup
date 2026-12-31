@@ -20,12 +20,48 @@ function sourceFiles(dir: string): string[] {
   });
 }
 
-const lines = sourceFiles(join(ROOT, "src")).flatMap((path) => {
+interface Line {
+  file: string;
+  line: number;
+  text: string;
+}
+const lines: Line[] = [
+  ...sourceFiles(join(ROOT, "src")),
+  ...sourceFiles(join(ROOT, "supabase/functions")),
+].flatMap((path) => {
   const file = relative(ROOT, path).replaceAll("\\", "/");
   return readFileSync(path, "utf8")
     .split("\n")
     .map((text, index) => ({ file, line: index + 1, text }));
 });
+
+/** The words of a line, without what a formatter puts round them. */
+const words = (text: string) =>
+  text
+    .replace(/^\s*(?:\/\/|\*)\s?/, "")
+    .replace(/<\/?[a-zA-Z][^>]*>|\{["'`]\s["'`]\}/g, " ")
+    .replace(/^\s*\+?\s*["'`]|["'`]\s*\+?\s*$/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+/**
+ * Every place that makes a claim. A formatter wraps a sentence at 80
+ * characters, so a claim is looked for across a line's end as well: until
+ * 31/12/2026 "Trusted by" on one line and "thousands" on the next passed.
+ */
+const joined = lines.map(({ file, text }, index) => {
+  const next = lines[index + 1];
+  return next?.file === file ? `${words(text)} ${words(next.text)}` : "";
+});
+const stating = (claim: RegExp): Line[] =>
+  lines.flatMap((here, index) => {
+    if (claim.test(here.text)) return [here];
+    const text = joined[index]!;
+    // A claim that stands whole on the next line is found there.
+    return claim.test(text) && !claim.test(words(lines[index + 1]!.text))
+      ? [{ ...here, text }]
+      : [];
+  });
 
 describe("claims no record backs", () => {
   it("names no security certificate as held by us or by every provider", () => {
@@ -37,8 +73,8 @@ describe("claims no record backs", () => {
     const certificate = /ISO[ -]?27001|AES-256|SOC ?2|HIPAA/i;
     const attributed =
       /\bstates?\b|provider-stated|do not claim|not certified/i;
-    const found = lines
-      .filter(({ text }) => certificate.test(text) && !attributed.test(text))
+    const found = stating(certificate)
+      .filter(({ text }) => !attributed.test(text))
       // The Trust Centre's denial runs over two lines.
       .filter(({ file }) => file !== "src/pages/TrustCentrePage.tsx")
       .map(({ file, line }) => `${file}:${line}`);
@@ -53,10 +89,14 @@ describe("claims no record backs", () => {
     // the week" that showed the first test of each provider by name.
     const claim =
       /trusted by thousands|thousands of (?:customers|people|users|patients)|customers served|average rating|highest[- ]rated tests|best[- ]selling|best selling|join thousands|\d[\d,]*\+ (?:customers|users|people|reviews|tests compared)|\d\.\d ?\u2605|of the week/i;
-    const found = lines
-      .filter(({ text }) => claim.test(text))
-      // The reviews route explains in a comment that the site holds none.
-      .filter(({ file }) => file !== "src/routes/reviews.tsx")
+    const found = stating(claim)
+      // The reviews route explains in a comment that the site holds none, and
+      // the second file quotes the heading of a provider's own page.
+      .filter(
+        ({ file }) =>
+          file !== "src/routes/reviews.tsx" &&
+          file !== "supabase/functions/_shared/scrape/popular-lists.ts",
+      )
       .map(({ file, line }) => `${file}:${line}`);
     expect(found).toEqual([]);
   });
@@ -72,9 +112,7 @@ describe("claims no record backs", () => {
     // A test page says what its own row records.
     const claim =
       /all results are reviewed|every result is reviewed|results reviewed by qualified|reviewed by qualified healthcare professionals|identical laboratory standards|same laboratory standards|same standards as the NHS/i;
-    const found = lines
-      .filter(({ text }) => claim.test(text))
-      .map(({ file, line }) => `${file}:${line}`);
+    const found = stating(claim).map(({ file, line }) => `${file}:${line}`);
     expect(found).toEqual([]);
   });
 
@@ -85,9 +123,7 @@ describe("claims no record backs", () => {
     // "clinically validated" and every laboratory "trusted ... accurate".
     const claim =
       /(?:many|most) (?:\w+ ){0,3}(?:include|offer)s? (?:a )?(?:GP|doctor|clinician|clinical)[- ]review|clinician-reviewed reports?|every clinically validated|ranges are clinically validated|(?:trusted|certified|validated) (?:UK )?lab(?:s|orator)/i;
-    const found = lines
-      .filter(({ text }) => claim.test(text))
-      .map(({ file, line }) => `${file}:${line}`);
+    const found = stating(claim).map(({ file, line }) => `${file}:${line}`);
     expect(found).toEqual([]);
   });
 
@@ -96,36 +132,50 @@ describe("claims no record backs", () => {
     // and the web manifest said "real-time" until 30/12/2026.
     const claim =
       /real[- ]?time (?:pric|rate|cost)|pric\w* (?:are |is )?(?:updated |shown |displayed )?(?:in )?real[- ]?time|live price feed|always see current/i;
-    const found = lines
-      .filter(({ text }) => claim.test(text))
-      .map(({ file, line }) => `${file}:${line}`);
+    const found = stating(claim).map(({ file, line }) => `${file}:${line}`);
     expect(found).toEqual([]);
     expect(readFileSync("public/manifest.json", "utf8")).not.toMatch(
       /real[- ]?time/i,
     );
   });
 
-  it("types no price into a category page's title or description", () => {
+  /**
+   * Pages known to type a provider's price, each to be fixed. Take the entry
+   * out with the price: an entry that no longer types one fails below.
+   */
+  const TYPES_A_PRICE = new Set([
+    // Medichecks' ferritin test is typed as 29 and sold at 39.
+    "src/pages/FerritinVsIronComparisonGuidePage.tsx",
+    // Medichecks' Ultimate Performance is typed as 99 and sold at 199.
+    "src/pages/PrivateBloodTestCostGuidePage.tsx",
+  ]);
+  /** An amount that is no test's price. */
+  const NOT_A_TEST_PRICE: Record<string, RegExp> = {
+    "src/pages/AboutUsPage.tsx": /worth over \u00a3500/,
+  };
+
+  it("types no test price into a page, a component or its data", () => {
     // Ten category titles said "from \u00a339", "from \u00a349" and so on.
     // None matched the cheapest listed test: hormones said 39 where it was
     // 27, men's health 49 where it was 19. A price on a page comes from the
     // catalogue.
-    const typedPrice = /\u00a3\s?\d/;
-    const inCategoryContent = lines
-      .filter(({ file }) => file === "src/data/categoryContent.ts")
-      .filter(({ text }) => typedPrice.test(text))
-      .map(({ line }) => `src/data/categoryContent.ts:${line}`);
-    expect(inCategoryContent).toEqual([]);
-    const inPageHeads = lines
-      .filter(({ file }) => /^src\/(pages|routes)\//.test(file))
-      .filter(({ text }) =>
-        /\b(?:seoTitle|seoDescription|subtitle|title|description)\s*[:=]/.test(
-          text,
+    const typing = lines
+      .filter(({ file }) =>
+        /^src\/(?:pages|routes|data|components|constants|lib\/seo)\//.test(
+          file,
         ),
       )
-      .filter(({ text }) => typedPrice.test(text))
-      .map(({ file, line }) => `${file}:${line}`);
-    expect(inPageHeads).toEqual([]);
+      .filter(({ file }) => !/^src\/components\/(?:control|admin)\//.test(file))
+      .filter(({ text }) => !/^\s*(?:\/\/|\*|\/\*)/.test(text))
+      .filter(({ text }) => /\u00a3\s?\d/.test(text))
+      .filter(({ file, text }) => !NOT_A_TEST_PRICE[file]?.test(text));
+    expect(
+      typing
+        .filter(({ file }) => !TYPES_A_PRICE.has(file))
+        .map(({ file, line, text }) => `${file}:${line} ${text.trim()}`),
+    ).toEqual([]);
+    const still = new Set(typing.map(({ file }) => file));
+    expect([...TYPES_A_PRICE].filter((file) => !still.has(file))).toEqual([]);
   });
 
   /**
@@ -168,13 +218,13 @@ describe("claims no record backs", () => {
     // Rules that recognise other people's words.
     "src/lib/blog/topic-relevance.ts": /\|early detection\|/,
     "src/lib/assistant/reply-guard.ts": /most accurate/,
+    "supabase/functions/_shared/health-text.ts": /silent killer|peace of mind/,
     // How to prepare for a test.
     "src/data/categoryContent.ts": /for (?:the )?most accurate results/i,
   };
 
   it("promises no health outcome and does not sell by fear", () => {
-    const found = lines
-      .filter(({ text }) => OUTCOME_PROMISE.test(text))
+    const found = stating(OUTCOME_PROMISE)
       .filter(({ text }) => !/^\s*(?:\/\/|\*|\/\*)/.test(text))
       .filter(
         ({ file, text }) =>

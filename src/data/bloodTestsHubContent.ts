@@ -73,7 +73,7 @@ export const HUB_SECTIONS: readonly HubSection[] = [
     id: "sample",
     heading: "Finger-prick or blood draw",
     paragraphs: [
-      "A finger-prick kit lets you collect a few drops of blood at home and post them to the lab. Some kits use a small device on your upper arm instead; labs call both capillary samples. A venous sample comes from a vein in your arm and needs a phlebotomist at a clinic or a home visit. Some biomarkers need more blood than a home kit gives, so providers ask for a venous sample.",
+      "A finger-prick kit lets you collect a few drops of blood at home and post them to the lab. Some kits use a small device on your upper arm instead. Labs call both capillary samples. A venous sample comes from a vein in your arm and needs a phlebotomist at a clinic or a home visit. Some biomarkers need more blood than a home kit gives, so providers ask for a venous sample.",
       "A home sample can fail if the blood clots or the tube arrives underfilled. Our [finger-prick blood test guide](/guides/finger-prick-blood-test) explains how to collect a good sample.",
     ],
   },

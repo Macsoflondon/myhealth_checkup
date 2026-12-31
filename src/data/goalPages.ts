@@ -69,8 +69,7 @@ export const goalPages: GoalPageData[] = [
         searchQuery: "vitamin",
       },
     ],
-    topTip:
-      "Test annually. Track trends over time rather than single snapshots — longevity is about trajectory, not a single result.",
+    topTip: "Test annually. Track trends over time rather than one result.",
   },
   {
     slug: "performance",
@@ -83,7 +82,7 @@ export const goalPages: GoalPageData[] = [
     recommendedTests: [
       {
         name: "Sports Performance Panel",
-        why: "Tailored for athletes — covers hormones, iron, inflammation, and metabolic markers",
+        why: "For athletes. Covers hormones, iron, inflammation, and metabolic markers",
         keyBiomarkers: [
           "Testosterone",
           "Cortisol",
@@ -114,7 +113,7 @@ export const goalPages: GoalPageData[] = [
       },
       {
         name: "Thyroid Function",
-        why: "Thyroid controls metabolic rate — dysfunction impairs performance and recovery",
+        why: "Thyroid controls metabolic rate. A thyroid problem can affect performance and recovery",
         keyBiomarkers: ["TSH", "Free T4", "Free T3"],
         searchQuery: "thyroid",
       },
@@ -130,7 +129,7 @@ export const goalPages: GoalPageData[] = [
     shortDescription:
       "Understand what's working against your weight loss goals",
     explanation:
-      "If you're eating well and exercising but not losing weight, there may be a medical reason. Thyroid disorders, insulin resistance, hormonal imbalances, and chronic inflammation can all make weight loss significantly harder. Testing identifies these barriers so you can work with your body — not against it.",
+      "If you're eating well and exercising but not losing weight, there may be a medical reason. Thyroid disorders, insulin resistance, hormonal imbalances, and chronic inflammation can all make weight loss significantly harder. Testing identifies these barriers so you can discuss them with your GP.",
     recommendedTests: [
       {
         name: "Thyroid Function",
@@ -189,13 +188,13 @@ export const goalPages: GoalPageData[] = [
       },
       {
         name: "Diabetes Check",
-        why: "1 in 3 UK adults has pre-diabetes — most don't know it",
+        why: "Shows your average blood sugar over 2 to 3 months",
         keyBiomarkers: ["HbA1c", "Fasting Glucose"],
         searchQuery: "diabetes",
       },
       {
         name: "Heart Health Check",
-        why: "Cardiovascular disease is the UK's biggest killer — a simple blood test assesses your risk",
+        why: "Measures cholesterol and triglycerides, which doctors use to judge cardiovascular risk",
         keyBiomarkers: [
           "Total Cholesterol",
           "LDL",

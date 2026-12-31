@@ -293,7 +293,15 @@ select public.check_that((select count(*) from net.requests) = :requests_before 
 -- Checks whose subject is gone.
 insert into public.system_health_state (check_id, label, status) values
   ('cron:security-scan-snapshot-hourly', 'x', 'ok'), ('price_sync:thyrocare', 'x', 'down'), ('plugin:never_synced', 'x', 'ok'), ('page:https://old.test/', 'x', 'down');
+-- One retired while it worked, one while it was down and had been emailed about.
+insert into public.system_health_state (check_id, label, status, alert_count, failing_since, last_alerted_at) values
+  ('cron:refresh-live-comparison-panels-6h', 'Retired while it worked', 'ok', 0, null, null),
+  ('cron:retired-while-down', 'Retired while down', 'down', 2, now() - interval '3 days', now() - interval '2 days');
 select public.system_health_check();
+select public.check_that(
+  not exists (select 1 from public.system_health_state where check_id in ('cron:refresh-live-comparison-panels-6h', 'cron:retired-while-down'))
+  and not exists (select 1 from public.sent_alerts a where a.body::text ~* 'live-comparison-panels|retired while'),
+  'a retired job is forgotten and no email names it');
 select public.check_that((select count(*) from public.system_health_state where check_id in ('cron:security-scan-snapshot-hourly', 'price_sync:thyrocare', 'plugin:never_synced', 'page:https://old.test/')) = 0, 'rows of removed jobs, providers, plugins and pages go');
 
 select public.check_that((select count(*) from cron.job where jobname = 'system-health-check' and schedule = '*/10 * * * *') = 1, 'cron job scheduled every ten minutes');

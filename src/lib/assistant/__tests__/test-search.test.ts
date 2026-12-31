@@ -192,6 +192,13 @@ describe("searchTests", () => {
     expect(JSON.stringify(answer).length).toBeLessThan(5_000);
   });
 
+  it("makes no search for a child", async () => {
+    const read = vi.fn(async () => TESTS);
+    const answer = await searchTests({ query: "toddler iron test" }, read);
+    expect(answer).toMatchObject({ error: expect.stringMatching(/GP/) });
+    expect(read).not.toHaveBeenCalled();
+  });
+
   it("does not offer a test its provider has sold out", async () => {
     soldOutIds.mockResolvedValueOnce(["cheap"]);
     const answer = await searchTests({ query: "ferritin" }, read);

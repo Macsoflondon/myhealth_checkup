@@ -59,6 +59,18 @@ describe("what a Crux Control section downloads", () => {
     );
   });
 
+  it("each is loaded on demand, never with the dashboard itself", () => {
+    // One static import would put that section in every section's download.
+    for (const file of [
+      "src/components/control/sectionRegistry.ts",
+      "src/pages/ControlPage.tsx",
+    ])
+      expect(
+        [...reached(file)].filter((name) => sections.includes(name)),
+        file,
+      ).toEqual([]);
+  });
+
   it("the Command centre leaves the biomarker audit out", () => {
     const command = [...reached(join(DIR, "CommandSection.tsx"))];
     expect(command.filter((file) => /biomarker/i.test(file))).toEqual([]);

@@ -34,6 +34,7 @@
 - Service-role-only functions check the caller with `_shared/service-role-auth.ts`. Why: the site server's key string differs from the functions' own, and both must pass while a forged token must not.
 - Claude is called only through `_shared/claude.ts`, `_shared/claude-stream.ts` and, for visitors, `_shared/public-ai.ts`. Visitor and catalogue text goes in the user message as JSON, never in the system prompt. Why: text in the system prompt is obeyed.
 - Generated text reaches a visitor only through `usableText` (`_shared/health-text.ts`), and a test only by an id from the shortlist it was given. Why: an answer once kept one test's reason beside another test.
+- A tool that suggests tests asks `isForUnder18` (`_shared/under-age.ts`) of the visitor's words first, and shows GP advice with no test, price or provider when it says yes. Why: the listed tests are sold to adults, and a parent can ask for a child. Cases both ways: `src/lib/ai/__tests__/under-age.test.ts`.
 - `ai_operation_logs` holds one row for each AI request, written by `_shared/ai-log.ts`, with no words from a visitor or an answer. Why: the health check judges each feature by its newest row.
 - `ai-test-mapper` suggests and saves in two steps, and `os-plugins` writes a briefing only when asked with a range. Why: both spent credits or wrote rows without anyone confirming.
 - Compare tests on `costWithSample` (`_shared/test-match.ts`), not the listed total. Why: 203 of 739 totals leave out the blood draw.

@@ -11,6 +11,7 @@ import { describe, expect, it } from "vitest";
 const FUNCTIONS = join(process.cwd(), "supabase/functions");
 const FOLDERS = [
   "_shared/scrape",
+  "promote-provider-tests",
   ...readdirSync(FUNCTIONS).filter((name) => name.startsWith("mhc-")),
 ];
 
@@ -27,20 +28,29 @@ const STILL_SEND = [
 const WRITES =
   /\btotal_expected_cost\s*:(?!\s*(?:number|string|unknown|null)\b)|\.total_expected_cost\s*=(?!=)|\["total_expected_cost"\]\s*=(?!=)/;
 
-const files = FOLDERS.flatMap((folder) =>
-  readdirSync(join(FUNCTIONS, folder), { recursive: true, encoding: "utf8" })
-    .filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"))
-    .map((name) => join(folder, name)),
-);
-const writers = files.filter((file) =>
-  WRITES.test(
-    // Comments mention the column too.
-    readFileSync(join(FUNCTIONS, file), "utf8").replace(
-      /^\s*(?:\/\/|\*|\/\*).*$/gm,
-      "",
-    ),
+/** `{ price, total_expected_cost }`. In a select list the name is text. */
+const writesShort = (source: string) =>
+  /[{,]\s*total_expected_cost\s*[,}]/.test(
+    source.replace(/"[^"\n]*"|`[^`]*`/g, '""'),
+  );
+
+const files = [
+  // EDGE's sync writes through it.
+  "_shared/provider-upsert.ts",
+  ...FOLDERS.flatMap((folder) =>
+    readdirSync(join(FUNCTIONS, folder), { recursive: true, encoding: "utf8" })
+      .filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"))
+      .map((name) => join(folder, name)),
   ),
-);
+];
+const writers = files.filter((file) => {
+  // Comments mention the column too.
+  const code = readFileSync(join(FUNCTIONS, file), "utf8").replace(
+    /^\s*(?:\/\/|\*|\/\*).*$/gm,
+    "",
+  );
+  return WRITES.test(code) || writesShort(code);
+});
 
 describe("the stored total belongs to the database", () => {
   it("reads the price syncs", () => {
@@ -68,6 +78,7 @@ describe("the stored total belongs to the database", () => {
 
   it("recognises a write and leaves a type alone", () => {
     expect(WRITES.test("total_expected_cost: price,")).toBe(true);
+    expect(writesShort("{ price, total_expected_cost }")).toBe(true);
     expect(WRITES.test("upd.total_expected_cost = p.price + fee;")).toBe(true);
     expect(WRITES.test('patch["total_expected_cost"] = total;')).toBe(true);
     expect(WRITES.test("total_expected_cost?: number | string | null;")).toBe(

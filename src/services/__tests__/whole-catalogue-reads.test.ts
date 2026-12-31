@@ -11,6 +11,7 @@ vi.mock("@/integrations/supabase/client", () => ({
 import { CANCER_SEARCH_TERMS } from "@/data/compare/cancerBiomarkers";
 import { fetchLibraryCategories } from "@/services/BiomarkerLibraryService";
 import { CANCER_FILTER, getCancerTests } from "@/services/cancer-tests";
+import { CompareService } from "@/services/CompareService";
 import { getSimilarCatalogueTests } from "@/services/educational-test-catalogue";
 
 const argsOf = (calls: StubCall[], method: string) =>
@@ -107,5 +108,30 @@ describe("reads of the whole catalogue", () => {
       ["provider_id", "medichecks"],
     ]);
     expect(argsOf(first!.calls, "select")).not.toEqual([["*"]]);
+  });
+
+  it("the compare page lists every test, the dearest too", async () => {
+    // It read the 600 cheapest of 765 until 31/12/2026, so nothing from £154
+    // up was on it and "price: high to low" opened with the wrong test.
+    answerWith(
+      Array.from({ length: 1001 }, (_, i) => ({
+        id: `t${String(i).padStart(4, "0")}`,
+        test_name: `Test ${i}`,
+        provider_id: "medichecks",
+        price: 10 + i,
+      })),
+    );
+    const all = await CompareService.getTestsByCategory("all");
+    expect(all).toHaveLength(1001);
+    expect(all.at(-1)?.price).toBe(1010);
+    expect(await CompareService.searchTests("test")).toHaveLength(1001);
+    for (const calls of stub.queries
+      .filter(({ calls }) => argsOf(calls, "range").length > 0)
+      .map((query) => query.calls))
+      // Two tests at one price keep their places from page to page.
+      expect(argsOf(calls, "order").at(-1)).toEqual([
+        "id",
+        { ascending: true },
+      ]);
   });
 });
