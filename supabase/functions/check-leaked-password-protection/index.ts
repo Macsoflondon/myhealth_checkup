@@ -84,6 +84,9 @@ Deno.serve(
               email_confirm: false,
             });
 
+          // The answer names the code only. The cause is kept here.
+          if (createErr)
+            console.error("leaked password check: refused", createErr);
           const probeUserId = created?.user?.id ?? null;
           const classification = classifyProbe({
             error: createErr,

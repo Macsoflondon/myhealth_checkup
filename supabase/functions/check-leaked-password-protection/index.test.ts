@@ -52,12 +52,16 @@ Deno.test("a probe account that stays is named, the cause is not", async () => {
   assertEquals(JSON.stringify(body).includes("secret_table"), false);
 });
 
-Deno.test("a fault of the runtime is answered in our words", async () => {
+Deno.test("a request that failed is answered in our words", async () => {
   const { status, body } = await check(() => {
     throw new RangeError("secret_function is not defined");
   });
   assertEquals(
     [status, body["status"], body["detail"]],
-    [500, "unknown", "The check did not finish. Try again."],
+    [
+      200,
+      "unknown",
+      "We cannot tell. The sign-in server did not answer the test. Try again.",
+    ],
   );
 });

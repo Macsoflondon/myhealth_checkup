@@ -65,20 +65,33 @@ Deno.test("a message that only mentions weakness is not enough", () => {
   );
 });
 
-Deno.test("unknown with the message for any other error", () => {
-  const result = classifyProbe({
-    error: {
-      code: "signup_disabled",
-      message: "Signups not allowed for this instance",
-    },
-    userId: null,
-  });
-  assertEquals(result.status, "unknown");
-  assertEquals(
-    result.detail,
-    "Probe inconclusive: Signups not allowed for this instance",
-  );
-});
+Deno.test(
+  "unknown with the code, never the message, for any other error",
+  () => {
+    const result = classifyProbe({
+      error: {
+        code: "signup_disabled",
+        message: "Signups not allowed for this instance",
+      },
+      userId: null,
+    });
+    assertEquals(result.status, "unknown");
+    assertEquals(
+      result.detail,
+      "We cannot tell. The sign-in server refused the test account (signup_disabled).",
+    );
+    assertEquals(
+      classifyProbe({
+        error: {
+          name: "AuthRetryableFetchError",
+          message: "secret.host failed",
+        },
+        userId: null,
+      }).detail,
+      "We cannot tell. The sign-in server did not answer the test. Try again.",
+    );
+  },
+);
 
 Deno.test("disabled when no error and a user was created", () => {
   assertEquals(
