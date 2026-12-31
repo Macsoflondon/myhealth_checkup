@@ -14,9 +14,10 @@ vi.mock("@/integrations/supabase/client.server", () => ({
         Promise.resolve(db.reads[table] ?? { data: null, error: null });
       const reader: Record<string, unknown> = {
         maybeSingle: read,
-        limit: read,
+        range: read,
       };
-      for (const method of ["select", "eq"]) reader[method] = () => reader;
+      for (const method of ["select", "eq", "order"])
+        reader[method] = () => reader;
       const write = (method: string) => () => {
         db.writes.push(`${method} ${table}`);
         return Promise.resolve({ data: null, error: null });

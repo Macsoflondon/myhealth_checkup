@@ -21,7 +21,13 @@ describe("category menu accents", () => {
     ["sports-performance", "Sports & Fitness", "#2563EB"],
     ["fertility", "Fertility - Prenatal", "#C026D3"],
     ["at-home", "At Home Test Kits", "#C2410C"],
-    ["unknown-category", "General Wellness", "#22c0d4"],
+    ["Vitamins & Minerals", "General Wellness", "#22c0d4"],
+    ["Liver Function", "General Wellness", "#22c0d4"],
+    ["Kidney Function", "General Wellness", "#22c0d4"],
+    ["Sexual Health", null, "#22c0d4"],
+    ["Genetic Testing", null, "#22c0d4"],
+    ["unknown-category", null, "#22c0d4"],
+    ["", null, "#22c0d4"],
   ])("resolves %s to %s", (input, expectedName, expectedColour) => {
     expect(resolveCategoryMenuName(input)).toBe(expectedName);
     expect(categoryMenuIconFor(input).color).toBe(expectedColour);

@@ -48,6 +48,7 @@ import {
   getProviderFallbackUrl,
 } from "@/lib/booking-link-state";
 import { ProviderBookingLink } from "@/components/booking/ProviderBookingLink";
+import { externalLinkProps } from "@/utils/urlTracking";
 import { layOutDescription } from "@/lib/provider-description";
 import { sanitiseProviderProse } from "../../../supabase/functions/_shared/scrape/prose";
 import {
@@ -249,8 +250,7 @@ const BookingButton = ({
           >
             <a
               href={fallbackUrl}
-              target="_blank"
-              rel="noopener noreferrer"
+              {...externalLinkProps}
               className="flex items-center justify-center"
             >
               Visit the {providerConfig.name} website
@@ -295,8 +295,7 @@ const BookingButton = ({
           >
             <a
               href={fallbackUrl}
-              target="_blank"
-              rel="noopener noreferrer"
+              {...externalLinkProps}
               className="flex items-center justify-center text-xs"
             >
               Visit the {providerConfig.name} website
@@ -1102,11 +1101,7 @@ export default function ProviderTestDetailTemplate({
                 </Button>
               ) : providerWebsite ? (
                 <Button variant="outline" size="lg" asChild>
-                  <a
-                    href={providerWebsite}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
+                  <a href={providerWebsite} {...externalLinkProps}>
                     Visit the {providerConfig.name} website
                     <span className="sr-only"> (opens in a new tab)</span>
                   </a>

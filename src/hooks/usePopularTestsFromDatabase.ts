@@ -6,6 +6,7 @@ import {
   type QueryClient,
 } from "@tanstack/react-query";
 import { loadViewPricing, mergeActiveRows } from "@/lib/viewPricing";
+import { normalizeBiomarkers } from "@/utils/normalize-biomarkers";
 import { supabase } from "@/integrations/supabase/client";
 
 const PROVIDER_BASE_URLS: Record<string, string> = {
@@ -58,10 +59,10 @@ export interface PopularTest {
   test_name: string;
   provider_id: string;
   provider_name: string;
-  price: number;
-  biomarker_count: number;
+  price: number | null;
+  biomarker_count: number | null;
   count_label?: string | null;
-  category: string;
+  category: string | null;
   turnaround_time: string;
   sample_type: string;
   url: string;
@@ -69,7 +70,8 @@ export interface PopularTest {
   url_verified?: boolean | null;
   popularity_rank?: number;
   markers?: string[];
-  description?: string;
+  /** The provider's words. Undefined until they are read, null when none. */
+  description?: string | null;
   image_url?: string;
   turnaround_days_text?: string;
   /** Every route with its own whole price, cheapest first. */
@@ -94,10 +96,9 @@ const providerDisplayNames: Record<string, string> = {
 
 /** Extract clean biomarker names from the biomarkers_list JSON field */
 function parseMarkers(raw: unknown): string[] {
-  if (!raw || !Array.isArray(raw)) return [];
-  // Filter to clean, short biomarker names (skip descriptions, headers, noise)
-  return (raw as string[])
-    .filter((m) => typeof m === "string" && m.length > 1 && m.length < 50)
+  // Headers and page text a price sync once stored. Never by length: the
+  // listed tests hold 33 names of 50 characters or more.
+  return normalizeBiomarkers(raw)
     .filter((m) => !/^\d+\s*Biomarkers/i.test(m))
     .filter((m) => !/cholesterol levels|ensure that|dedicated home/i.test(m));
 }
@@ -185,10 +186,10 @@ export const popularTestsQueryOptions = (
           provider_id: test.provider_id,
           provider_name:
             providerDisplayNames[test.provider_id] || test.provider_id,
-          price: test.price || 0,
-          biomarker_count: test.biomarker_count || 0,
+          price: test.price ?? null,
+          biomarker_count: test.biomarker_count ?? null,
           count_label: test.count_label,
-          category: test.category || "General Health",
+          category: test.category ?? null,
           turnaround_time: test.turnaround_days_text || "",
           sample_type: test.sample_type || "",
           collection_method: (test as any).collection_method || undefined,
@@ -197,7 +198,7 @@ export const popularTestsQueryOptions = (
           url_verified: (test as any).url_verified ?? null,
           popularity_rank: test.popularity_rank || undefined,
           markers: parseMarkers(test.biomarkers_list),
-          description: test.description || undefined,
+          description: test.description || (lean ? undefined : null),
           image_url: (test as any).image_url || undefined,
           turnaround_days_text: (test as any).turnaround_days_text || undefined,
           collection_routes: test.collection_routes,
@@ -250,11 +251,11 @@ export const popularTestsQueryOptions = (
             test_name: test.test_name,
             provider_id: test.provider_id,
             provider_name: providerDisplayNames[providerId] || providerId,
-            price: test.price || 0,
+            price: test.price ?? null,
             collection_routes: test.collection_routes,
-            biomarker_count: test.biomarker_count || 0,
+            biomarker_count: test.biomarker_count ?? null,
             count_label: test.count_label,
-            category: test.category || "General Health",
+            category: test.category ?? null,
             turnaround_time: test.turnaround_days_text || "",
             sample_type: test.sample_type || "",
             collection_method: (test as any).collection_method || undefined,
@@ -262,7 +263,7 @@ export const popularTestsQueryOptions = (
             url: test.url || "",
             url_verified: (test as any).url_verified ?? null,
             markers: parseMarkers(test.biomarkers_list),
-            description: test.description || undefined,
+            description: test.description || (lean ? undefined : null),
             image_url: test.image_url ?? undefined,
           });
         }

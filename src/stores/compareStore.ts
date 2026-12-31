@@ -5,6 +5,7 @@
 import { useSyncExternalStore } from "react";
 import type { CompareTestData } from "@/types";
 import { baseTestId } from "@/lib/collectionVariants";
+import { MAX_COMPARE_IDS } from "@/lib/compareUrl";
 
 // Version suffix: bumping it discards older cached snapshots, whose price was
 // sometimes the test alone and sometimes the total, with no collection route.
@@ -13,6 +14,9 @@ const STORAGE_KEY = "mhc:compare:v3";
 /** Placeholder "not listed" columns are view-only and never selectable. */
 const isPlaceholderTest = (t: CompareTestData): boolean =>
   t.available === false || t.id.startsWith("unlisted-");
+
+/** What add() did. "full" means the test was left out: say so to the visitor. */
+export type CompareAddResult = "added" | "already" | "full" | "not_selectable";
 
 let items: CompareTestData[] = load();
 const listeners = new Set<() => void>();
@@ -28,13 +32,15 @@ function load(): CompareTestData[] {
     // resolve against the catalogue — normalise them back to real row ids.
     const parsed = JSON.parse(raw) as CompareTestData[];
     const seen = new Set<string>();
-    return parsed.filter((t) => {
-      if (isPlaceholderTest(t)) return false;
-      t.id = baseTestId(t.id);
-      if (seen.has(t.id)) return false;
-      seen.add(t.id);
-      return true;
-    });
+    return parsed
+      .filter((t) => {
+        if (isPlaceholderTest(t)) return false;
+        t.id = baseTestId(t.id);
+        if (seen.has(t.id)) return false;
+        seen.add(t.id);
+        return true;
+      })
+      .slice(0, MAX_COMPARE_IDS);
   } catch {
     return [];
   }
@@ -69,11 +75,13 @@ export const compareStore = {
   has(id: string): boolean {
     return items.some((t) => t.id === id);
   },
-  add(test: CompareTestData) {
-    if (isPlaceholderTest(test)) return;
-    if (items.some((t) => t.id === test.id)) return;
+  add(test: CompareTestData): CompareAddResult {
+    if (isPlaceholderTest(test)) return "not_selectable";
+    if (items.some((t) => t.id === test.id)) return "already";
+    if (items.length >= MAX_COMPARE_IDS) return "full";
     items = [...items, test];
     emit();
+    return "added";
   },
   remove(id: string) {
     const next = items.filter((t) => t.id !== id);
@@ -81,12 +89,13 @@ export const compareStore = {
     items = next;
     emit();
   },
-  toggle(test: CompareTestData) {
-    if (this.has(test.id)) this.remove(test.id);
-    else this.add(test);
+  toggle(test: CompareTestData): CompareAddResult | "removed" {
+    if (!this.has(test.id)) return this.add(test);
+    this.remove(test.id);
+    return "removed";
   },
   set(next: CompareTestData[]) {
-    items = next.filter((t) => !isPlaceholderTest(t));
+    items = next.filter((t) => !isPlaceholderTest(t)).slice(0, MAX_COMPARE_IDS);
     emit();
   },
   clear() {

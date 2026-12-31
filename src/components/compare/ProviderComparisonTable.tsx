@@ -24,6 +24,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { externalLinkProps } from "@/utils/urlTracking";
 
 const PROVIDER_NAME_TO_ID: Record<string, string> = {
   medichecks: "medichecks",
@@ -243,8 +244,7 @@ const BookCell = ({ test }: { test: CompareTestData }) => {
   return canBookDirect(test.url, test.url_verified) ? (
     <a
       href={test.url}
-      target="_blank"
-      rel="noopener noreferrer sponsored"
+      {...externalLinkProps}
       className="inline-block whitespace-nowrap rounded-full bg-brand-pink px-4 py-2.5 text-center font-heading text-[13px] font-bold text-white transition-colors hover:bg-[#c40a5a]"
     >
       Book now
@@ -445,7 +445,7 @@ export const ProviderComparisonTable = ({
                   {cell(
                     test,
                     <span className="font-data font-medium">
-                      {formatPrice(test.price)}
+                      {test.price == null ? <Dash /> : formatPrice(test.price)}
                     </span>,
                   )}
                   {cell(test, <CollectionFeeCell test={test} />)}

@@ -199,3 +199,20 @@ export const excerptTestDescription = (
   const wordEnd = window.lastIndexOf(" ");
   return `${full.slice(0, wordEnd > 0 ? wordEnd : maxLength).trimEnd()}…`;
 };
+
+/**
+ * The words for a card's description, and whose they are. Null when the
+ * provider's description has not been read yet (undefined), so a server page
+ * does not show one text and the loaded page another. `fromListing` is true
+ * for a sentence built from the listing's own data: a page labels it, because
+ * the space is for the provider's words.
+ */
+export const cardDescription = (
+  description: string | null | undefined,
+  input: TestSummaryInput,
+): { text: string; fromListing: boolean } | null => {
+  if (description === undefined) return null;
+  const text = excerptTestDescription(description, input);
+  if (!text) return null;
+  return { text, fromListing: isGenericDescription(description) };
+};

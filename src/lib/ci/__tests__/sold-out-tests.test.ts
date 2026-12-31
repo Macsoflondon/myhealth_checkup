@@ -35,7 +35,8 @@ describe("sold-out tests", () => {
         /\bcanBookDirect\(|\bopenAffiliateUrl\(/.test(read(file)) &&
         !file.startsWith("src/lib/"),
     );
-    expect(deciding.length).toBeGreaterThanOrEqual(7);
+    // Seven until 31/12/2026, when the home page's second details dialog went.
+    expect(deciding.length).toBeGreaterThanOrEqual(6);
     expect(
       deciding.filter((file) => !/useSoldOutTests\(\)/.test(read(file))),
     ).toEqual([]);

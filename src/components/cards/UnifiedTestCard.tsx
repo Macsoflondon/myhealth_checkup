@@ -7,14 +7,20 @@ import type { RouteOffer } from "@/lib/collection-routes";
 export interface UnifiedTestCardProps {
   priority?: boolean | "eager";
   imageSizes?: string;
-  category: string;
+  /** The database's label or slug. Null when the test has none. */
+  category: string | null;
   categoryColor?: string;
   badge?: string;
+  /** The stored name of the test, unchanged. */
   name: string;
-  description: string;
-  biomarkers: number;
-  results: string;
-  collection: string;
+  /** The name as the card's heading words it. */
+  headline?: string;
+  /** Undefined until the provider's words are read, null when none. */
+  description: string | null | undefined;
+  /** Null in the next three when the listing does not state it. */
+  biomarkers: number | null;
+  results: string | null;
+  collection: string | null;
   rating?: number;
   reviews?: number;
   /** The test alone. null means the provider gives no price, never £0.00. */
@@ -45,6 +51,7 @@ export function UnifiedTestCard(props: UnifiedTestCardProps) {
   return (
     <UniversalTestCard
       test={data}
+      headline={props.headline}
       className={props.className}
       priority={props.priority}
       imageSizes={props.imageSizes}

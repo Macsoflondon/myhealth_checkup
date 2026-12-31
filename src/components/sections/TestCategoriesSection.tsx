@@ -8,7 +8,6 @@ const categories = [
   {
     tag: "Blood Testing",
     tagVariant: "pink" as const,
-    count: "1,400+ Tests",
     title: "Blood tests & panels",
     description:
       "Individual biomarkers to comprehensive wellness panels, with a sample taken at a clinic or at home.",
@@ -20,7 +19,6 @@ const categories = [
   {
     tag: "Cancer Screening",
     tagVariant: "teal" as const,
-    count: "40 Screens",
     title: "Cancer Screening",
     description:
       "Multi-cancer early detection tests, tumour markers, and targeted screening for bowel, prostate, ovarian, and other cancers.",
@@ -32,7 +30,6 @@ const categories = [
   {
     tag: "Wellness",
     tagVariant: "pink" as const,
-    count: "600+ Panels",
     title: "Wellness & longevity",
     centerTitle: true,
     description:
@@ -45,7 +42,6 @@ const categories = [
   {
     tag: "At Home Test Kits",
     tagVariant: "teal" as const,
-    count: "300+ Kits",
     title: "At-home test kits",
     description:
       "Finger-prick and sample collection kits delivered to your door. No clinic visit needed.",
@@ -129,12 +125,12 @@ const TestCategoriesSection = () => {
                     cat.tagVariant === "teal"
                       ? {
                           background: "rgba(34,192,212,0.18)",
-                          color: "#22c0d4",
+                          color: "var(--color-brand-turquoise)",
                           border: "1px solid rgba(34,192,212,0.35)",
                         }
                       : {
                           background: "rgba(231,13,105,0.18)",
-                          color: "#e70d69",
+                          color: "var(--color-brand-pink-on-dark)",
                           border: "1px solid rgba(231,13,105,0.35)",
                         }
                   }

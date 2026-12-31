@@ -254,13 +254,6 @@ function RootShell({ children }: { children: React.ReactNode }) {
         <div id="app-root" style={{ display: "contents" }}>
           {children}
         </div>
-        {/* Static, crawlable medical disclaimer + reviewer attribution (E-E-A-T). */}
-        <p hidden id="static-medical-disclaimer" data-purpose="seo-eeat">
-          <strong>Medical disclaimer:</strong> This site provides comparison
-          information only and does not constitute medical advice. Consult your
-          GP for medical guidance. Clinical content reviewed by Nathanial Smith,
-          Registered Healthcare Professional (HCPC reg. PA43353).
-        </p>
         <Scripts />
       </body>
     </html>

@@ -22,34 +22,47 @@ export interface ClinicalReviewNote {
 /** Review types that say the test comes with no review. */
 const NO_REVIEW = new Set(["not_included", "not_available"]);
 
-export function clinicalReviewNote(
+/**
+ * What the row states: a review that is included, or one that is offered and
+ * its fee when the fee is stated and above 0. Null: nothing is stated, or the
+ * provider says there is none. A fee of 0 on its own states nothing.
+ */
+export function clinicalReviewFact(
   test: ClinicalReviewFacts,
-  providerName: string,
-): ClinicalReviewNote | null {
+): { included: true } | { included: false; fee: number | null } | null {
   const type = test.clinical_review_type ?? null;
+  const stored = test.clinical_review_fee;
   const fee =
-    typeof test.clinical_review_fee === "number" &&
-    Number.isFinite(test.clinical_review_fee)
-      ? test.clinical_review_fee
+    typeof stored === "number" && Number.isFinite(stored) && stored > 0
+      ? stored
       : null;
   const none = type !== null && NO_REVIEW.has(type);
   const stated = type === "included" || test.gp_review_included === true;
   // The provider's own "no review" wins over an older record that says yes.
   if (stated && !none && test.gp_review_included !== false)
+    return { included: true };
+  if (none) return null;
+  return fee !== null || (type !== null && type !== "included")
+    ? { included: false, fee }
+    : null;
+}
+
+export function clinicalReviewNote(
+  test: ClinicalReviewFacts,
+  providerName: string,
+): ClinicalReviewNote | null {
+  const fact = clinicalReviewFact(test);
+  if (!fact) return null;
+  if (fact.included)
     return {
       label: "Clinical review included",
       description: `${providerName} says a clinician reviews your results.`,
     };
-  if (none) return null;
-  if (fee !== null && fee > 0)
-    return {
-      label: "Clinical review available",
-      description: `${providerName} offers a clinical review for ${formatFeeAmount(fee)} more.`,
-    };
-  if (type !== null && type !== "included")
-    return {
-      label: "Clinical review available",
-      description: `Ask ${providerName} what its clinical review costs.`,
-    };
-  return null;
+  return {
+    label: "Clinical review available",
+    description:
+      fact.fee === null
+        ? `Ask ${providerName} what its clinical review costs.`
+        : `${providerName} offers a clinical review for ${formatFeeAmount(fact.fee)} more.`,
+  };
 }

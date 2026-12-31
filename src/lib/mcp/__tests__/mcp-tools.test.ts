@@ -702,14 +702,21 @@ describe("admin tools", () => {
     expect(r.structuredContent).toBeUndefined();
   });
 
-  it("get_business_summary leaves out sign-ups nobody confirmed", async () => {
+  it("get_business_summary counts confirmed subscribers only", async () => {
     state.rpc.has_role = { data: true };
     await run(getBusinessSummary, { days: 30 });
-    expect(state.calls).toContainEqual({
-      table: "newsletter_subscribers",
-      method: "neq",
-      args: ["status", "pending"],
-    });
+    // Every count of the table asks for one status: active.
+    const calls = state.calls.filter(
+      (call) => call.table === "newsletter_subscribers",
+    );
+    expect(calls.filter((call) => call.method === "select")).toHaveLength(1);
+    expect(calls.filter((call) => /^n?eq$/.test(call.method))).toEqual([
+      {
+        table: "newsletter_subscribers",
+        method: "eq",
+        args: ["status", "active"],
+      },
+    ]);
   });
 
   it("get_price_movements passes provider, direction and threshold to SQL", async () => {

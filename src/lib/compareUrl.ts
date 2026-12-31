@@ -19,7 +19,7 @@ export function parseComparePanel(
 }
 
 /** Maximum tests a comparison view supports. */
-const MAX_COMPARE_IDS = 5;
+export const MAX_COMPARE_IDS = 5;
 
 const isValidId = (id: string): boolean => /^[A-Za-z0-9_-]{1,64}$/.test(id);
 

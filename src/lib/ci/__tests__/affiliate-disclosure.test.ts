@@ -10,17 +10,13 @@ import { describe, expect, it } from "vitest";
  * results showed Book buttons and no word about commission.
  */
 const ROOT = process.cwd();
-const CARD = /<(?:UniversalTestCard|UnifiedTestCard|MedichecksTestCard)\b/;
+const CARD = /<(?:UniversalTestCard|UnifiedTestCard)\b/;
 const NOTE = /<AffiliateCommissionNote\b/;
 
 /** Files that render a card but are not the screen that lists it. */
 const SHOWN_BY: Record<string, { file: string; says: RegExp }> = {
   // Wrappers around the card itself.
   "src/components/cards/UnifiedTestCard.tsx": {
-    file: "src/components/cards/UniversalTestCard.tsx",
-    says: NOTE,
-  },
-  "src/components/providers/medichecks/MedichecksTestCard.tsx": {
     file: "src/components/cards/UniversalTestCard.tsx",
     says: NOTE,
   },

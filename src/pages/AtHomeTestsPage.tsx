@@ -1,7 +1,4 @@
-import {
-  TURNAROUND_NOT_STATED,
-  turnaroundSortDays,
-} from "@/lib/resolve-test-fields";
+import { turnaroundSortDays } from "@/lib/resolve-test-fields";
 import React, { useMemo } from "react";
 import { Helmet } from "react-helmet-async";
 import { Link, useSearchParams } from "@/lib/router-compat";
@@ -31,7 +28,6 @@ import { AT_HOME_SECTIONS, findAtHomeSection } from "@/config/atHomeSections";
 import { SubcategoryChips } from "@/components/category/SubcategoryChips";
 import { normalizeBiomarkers } from "@/utils/normalize-biomarkers";
 import { categoryMenuIconFor } from "@/components/header/menuIcons";
-import { describeSampleType } from "@/lib/sampleType";
 import { priceHeadline } from "@/lib/collection-routes";
 import { homeKitFirst } from "@/lib/collectionVariants";
 
@@ -64,15 +60,7 @@ const HERO_BENEFITS = [
   },
 ] as const;
 
-const cleanName = (name: string) =>
-  name
-    .replace(/\s*[-–|].*$/, "")
-    .replace(/\s+Blood Test$/i, "")
-    .replace(/\s+for Enhanced Health$/i, "")
-    .replace(/\s*\| Book Online today$/i, "");
-
 const toCategoryTestItem = (test: AtHomeTest): CategoryTestItem => {
-  const tag = test.category || "General Health";
   // This page is about home kits, so the kit price leads.
   const routes = homeKitFirst(test.collection_routes);
   const headline = priceHeadline({ ...test, collection_routes: routes });
@@ -81,24 +69,21 @@ const toCategoryTestItem = (test: AtHomeTest): CategoryTestItem => {
     id: test.id,
     providerId: test.provider_id,
     popular: test.is_popular,
-    badge: tag,
     badgeColor: categoryMenuIconFor("At Home Test Kits").color,
     provider: test.provider_id,
     testPrice: test.price,
     routes,
-    priceNum: headline.amount ?? 0,
+    priceNum: headline.amount,
     price: `${headline.text} (${headline.shortLabel})`,
-    turnaround: test.turnaround_days_text || TURNAROUND_NOT_STATED,
+    turnaround: test.turnaround_days_text || null,
     turnaroundDays: turnaroundSortDays(test.turnaround_days_text),
-    biomarkerCount: test.biomarker_count ?? 0,
+    biomarkerCount: test.biomarker_count || null,
     countLabel: test.count_label ?? null,
-    title: cleanName(test.test_name),
-    desc:
-      test.description ||
-      `At-home test (${describeSampleType(test.sample_type).label ?? "self-collected sample"}).`,
+    title: test.test_name,
+    desc: test.description || null,
     biomarkers,
-    tag,
-    collection: test.sample_type || "At-home kit",
+    category: test.category || test.canonical_category || null,
+    collection: test.sample_type || null,
     url_verified: test.url_verified,
     url: test.url || undefined,
     imageUrl: test.image_url || undefined,
@@ -210,15 +195,7 @@ const AtHomeTestsPage: React.FC = () => {
         .filter((t) => section.categories.includes(t.canonical_category ?? ""))
         .map(toCategoryTestItem);
     }
-    // Landing view: every kit, tagged by health area so the top filter pills
-    // match the shared category layout.
-    return atHomeTests.map((t) => {
-      const area = AT_HOME_SECTIONS.find((def) =>
-        def.categories.includes(t.canonical_category ?? ""),
-      );
-      const item = toCategoryTestItem(t);
-      return area ? { ...item, tag: area.label, badge: area.label } : item;
-    });
+    return atHomeTests.map(toCategoryTestItem);
   }, [atHomeTests, section]);
 
   if (isLoading || (isFetching && !atHomeTests)) {

@@ -47,7 +47,7 @@ export function BiomarkerChipList({
         <p className="text-sm italic text-[#081129]/50 leading-relaxed">
           {countOnly
             ? `The provider lists ${countLabel(publishedCount, noun.replace(/s$/, ""), noun)} for this test. We are still collecting ${publishedCount === 1 ? "its name" : "the individual names"}.`
-            : `${title} not published by this provider.`}
+            : `We have no list of ${noun} recorded for this test.`}
         </p>
       </div>
     );

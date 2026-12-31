@@ -8,7 +8,7 @@ interface Test {
   id: string;
   name: string;
   provider: string;
-  price: number;
+  price: number | null;
   category: string;
   description: string;
   available: boolean;

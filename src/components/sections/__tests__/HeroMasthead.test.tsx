@@ -342,7 +342,7 @@ describe("HeroMasthead", () => {
     ).toBeNull();
   });
 
-  it("shows live text for each still and keeps the stage link", () => {
+  it("shows live text for each still, and links nowhere", () => {
     setMedia([]);
     setSlowConnection(true);
     render(<HeroMasthead />);
@@ -350,10 +350,39 @@ describe("HeroMasthead", () => {
     expect(screen.getByText("Health checks for")).toBeTruthy();
     expect(screen.getByText("Cancer screening,")).toBeTruthy();
     expect(screen.getByText("Home test kits,")).toBeTruthy();
-    expect(
-      screen
-        .getByRole("link", { name: /visit myhealthcheckup\.co\.uk/ })
-        .getAttribute("href"),
-    ).toBe("https://myhealthcheckup.co.uk");
+    // The stage linked to the live home page: a reload there, and a way out
+    // of every preview.
+    expect(stage().querySelector("a")).toBeNull();
   });
+
+  it.each([
+    ["phone", [], 0],
+    ["desktop", ["(min-width: 768px)"], 1],
+  ] as const)(
+    "falls back to the stills on a %s when no video file loads",
+    (_screen, media, last) => {
+      setMedia(media);
+      setSlowConnection(false);
+      vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+      vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(
+        () => undefined,
+      );
+      const { container } = render(<HeroMasthead />);
+      tick(2000);
+      const sources = container.querySelectorAll("video source");
+      expect(sources).toHaveLength(last + 1);
+      // The browser reports a file it cannot load on its source element. Until
+      // 31/12/2026 the first refusal ended the video with the second file untried.
+      sources.forEach((source, i) => {
+        expect(stage().dataset["heroMode"]).toBe("video");
+        if (i < last) fireEvent(source, new Event("error"));
+      });
+      expect(stage().dataset["heroMode"]).toBe("video");
+      fireEvent(sources[last]!, new Event("error"));
+      expect(stage().dataset["heroMode"]).toBe("stills");
+      expect(container.querySelector("video")).toBeNull();
+      tick(HERO_STILL_HOLD_MS + 200);
+      expect(stage().dataset["heroStep"]).toBe("preventative-screening");
+    },
+  );
 });

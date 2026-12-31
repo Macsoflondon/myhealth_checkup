@@ -1,4 +1,3 @@
-import { TURNAROUND_NOT_STATED } from "@/lib/resolve-test-fields";
 import React from "react";
 import { toSentenceCase, withoutTestsSuffix } from "@/lib/display-label";
 import { Sparkles } from "lucide-react";
@@ -119,14 +118,13 @@ export const RecommendedTestsCarousel: React.FC<
             return (
               <CarouselItem key={test.id} className="pl-4 basis-auto">
                 <UnifiedTestCard
-                  category={test.category || category || "Health"}
+                  category={test.category || category || null}
                   categoryColor={accentColor}
                   name={test.name}
-                  // Empty lets the card write a factual summary from the data.
-                  description={test.description || ""}
-                  biomarkers={test.biomarkerCount || 0}
-                  results={test.features?.turnaround || TURNAROUND_NOT_STATED}
-                  collection={test.features?.collection || "Home kit"}
+                  description={test.description || null}
+                  biomarkers={test.biomarkerCount || null}
+                  results={test.features?.turnaround || null}
+                  collection={test.features?.collection || null}
                   price={test.price}
                   routes={test.collection_routes}
                   provider={test.provider}

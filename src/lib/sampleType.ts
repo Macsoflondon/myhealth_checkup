@@ -114,6 +114,13 @@ const KIT_LABELS: Partial<Record<SampleToken, string>> = {
   semen: "semen sample",
 };
 
+/**
+ * True for words that say capillary blood and name no device. The listing's
+ * bare token stands for QuickDraw: every row behind it names that device.
+ */
+const namesNoDevice = (text: string): boolean =>
+  !/quick\s?draw/i.test(text) && text.trim().toLowerCase() !== "capillary";
+
 export function describeSampleType(
   raw: string | null | undefined,
 ): SampleTypeInfo {
@@ -128,6 +135,9 @@ export function describeSampleType(
     };
   }
   let label = LABELS[token];
+  if (token === "capillary" && namesNoDevice(text)) {
+    label = "Capillary blood sample";
+  }
   if (token === "multiple" && /blood/i.test(text) && /urine|swab/i.test(text)) {
     label = "Blood and urine or swab";
   }
@@ -147,6 +157,8 @@ export function homeKitSampleLabel(
   raw: string | null | undefined,
 ): string | null {
   const { token } = describeSampleType(raw);
+  if (token === "capillary" && namesNoDevice(raw ?? ""))
+    return "capillary blood";
   return token ? (KIT_LABELS[token] ?? null) : null;
 }
 

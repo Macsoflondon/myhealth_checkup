@@ -14,13 +14,6 @@ const asksTooMuch = (source: string) =>
     (match) => Number((match[1] ?? "").replaceAll("_", "")) > 1_000,
   );
 
-/** Reads of other packages that still ask for more. The list may only shrink. */
-const known = new Set([
-  "src/lib/admin/control-data.server.ts",
-  "src/services/educational-test-catalogue.ts",
-  "supabase/functions/scraper-health-check/index.ts",
-]);
-
 const files = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name).replaceAll("\\", "/");
@@ -41,6 +34,5 @@ it("no read asks for more rows than the database will send", () => {
   const found = [...files("src"), ...files("supabase/functions")].filter(
     (path) => asksTooMuch(readFileSync(path, "utf8")),
   );
-  expect(found.filter((path) => !known.has(path))).toEqual([]);
-  expect([...known].filter((path) => !found.includes(path))).toEqual([]);
+  expect(found).toEqual([]);
 });

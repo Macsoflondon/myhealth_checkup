@@ -13,10 +13,12 @@ import { CategoryFilters } from "./CategoryFilters";
 import CategoryPageBottom from "@/components/sections/CategoryPageBottom";
 import { UniversalTestCard } from "@/components/cards/UniversalTestCard";
 import { LucideIcon } from "lucide-react";
-import { Search } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Link } from "@/lib/router-compat";
 import { categoryMenuIconFor } from "@/components/header/menuIcons";
 
 import type { RouteOffer } from "@/lib/collection-routes";
+import { categoryLabel } from "@/lib/category-label";
 import { fromCategoryTestItem } from "@/lib/universalTestAdapter";
 import { baseTestId } from "@/lib/collectionVariants";
 import { soldOutLast } from "@/lib/stock";
@@ -31,7 +33,6 @@ export interface CategoryTestItem {
   id: string | number;
   providerId?: string;
   popular?: boolean;
-  badge?: string;
   badgeColor: string;
   provider: string;
   /** The provider's price for the test alone. */
@@ -42,21 +43,23 @@ export interface CategoryTestItem {
    */
   routes: readonly RouteOffer[] | null;
   /** The headline price: the cheapest route on this card. Used to sort. */
-  priceNum: number;
+  priceNum: number | null;
   /** The headline price and its route in words. */
   price: string;
-  turnaround: string;
+  turnaround: string | null;
   turnaroundDays: number;
-  /** The number the provider states, 0 when it states none. */
-  biomarkerCount: number;
+  /** The number the provider states, null when it states none. */
+  biomarkerCount: number | null;
   /** The provider's own words for it, when a bare number would misstate it. */
   countLabel?: string | null;
   title: string;
-  desc: string;
+  /** The provider's own words: undefined until they are read, null when none. */
+  desc: string | null | undefined;
   detailsDeferred?: boolean;
   biomarkers: string[];
-  tag: string;
-  collection?: string;
+  /** The database's label (or slug) for the test. Null when it has none. */
+  category: string | null;
+  collection?: string | null;
   url?: string;
   /** provider_tests.url_verified: null = never checked, true = passed, false = last check failed. */
   url_verified?: boolean | null;
@@ -93,7 +96,12 @@ export interface CategoryPageLayoutProps {
   subtitle: string;
   /* Test data */
   tests: CategoryTestItem[];
-  /** Parent navigation category used by card accent pills on category-specific routes. */
+  /**
+   * How the read behind `tests` stands, for a page that does not show its own
+   * loading and error screens. An empty list alone reads as "no tests".
+   */
+  read?: { loading: boolean; failed: boolean; retry: () => void };
+  /** Menu entry whose colour the cards of this page take. It names nothing. */
   categoryAccent?: string;
   /* Bottom section */
   benefitsTitle: string;
@@ -105,6 +113,17 @@ export interface CategoryPageLayoutProps {
   subsectionNav?: React.ReactNode;
 }
 
+/** Orders by price, with a test that has none after every one that does. */
+const unpricedLast = (
+  a: CategoryTestItem,
+  b: CategoryTestItem,
+  compare: (x: number, y: number) => number,
+): number => {
+  if (a.priceNum == null || b.priceNum == null)
+    return Number(a.priceNum == null) - Number(b.priceNum == null);
+  return compare(a.priceNum, b.priceNum);
+};
+
 export function CategoryPageLayout({
   seoTitle,
   seoDescription,
@@ -113,6 +132,7 @@ export function CategoryPageLayout({
   headline,
   subtitle,
   tests,
+  read,
   categoryAccent,
   benefitsTitle,
   benefits,
@@ -148,7 +168,7 @@ export function CategoryPageLayout({
         return detail
           ? {
               ...test,
-              desc: detail.description || test.desc,
+              desc: detail.description,
               biomarkers: normalizeBiomarkers(detail.biomarkersList),
             }
           : test;
@@ -160,13 +180,15 @@ export function CategoryPageLayout({
     const sorted = [...hydratedTests];
     switch (sort) {
       case "price-asc":
-        sorted.sort((a, b) => a.priceNum - b.priceNum);
+        sorted.sort((a, b) => unpricedLast(a, b, (x, y) => x - y));
         break;
       case "price-desc":
-        sorted.sort((a, b) => b.priceNum - a.priceNum);
+        sorted.sort((a, b) => unpricedLast(a, b, (x, y) => y - x));
         break;
       case "biomarkers":
-        sorted.sort((a, b) => b.biomarkerCount - a.biomarkerCount);
+        sorted.sort(
+          (a, b) => (b.biomarkerCount ?? 0) - (a.biomarkerCount ?? 0),
+        );
         break;
       case "turnaround":
         sorted.sort((a, b) => a.turnaroundDays - b.turnaroundDays);
@@ -220,10 +242,12 @@ export function CategoryPageLayout({
                 item: {
                   "@type": "Product",
                   name: t.title,
-                  description: t.desc,
-                  category: t.tag,
+                  ...(t.desc ? { description: t.desc } : {}),
+                  ...(categoryLabel(t.category)
+                    ? { category: categoryLabel(t.category) }
+                    : {}),
                   brand: { "@type": "Brand", name: t.provider },
-                  ...(t.priceNum > 0
+                  ...(t.priceNum != null && t.priceNum > 0
                     ? {
                         offers: {
                           "@type": "Offer",
@@ -282,7 +306,6 @@ export function CategoryPageLayout({
                     className="w-full h-full"
                     test={{
                       ...fromCategoryTestItem(test),
-                      category: categoryAccent ?? test.tag,
                       category_color: categoryAccent
                         ? categoryMenuIconFor(categoryAccent).color
                         : test.badgeColor,
@@ -299,14 +322,36 @@ export function CategoryPageLayout({
               />
 
               {filtered.length === 0 && (
-                <div className="text-center py-16 text-muted-foreground">
-                  <Search className="h-8 w-8 mx-auto mb-3 opacity-40" />
-                  <div className="text-base font-semibold text-foreground mb-1">
-                    No tests found
-                  </div>
-                  <div className="text-sm">
-                    Try a different search term or filter
-                  </div>
+                <div className="text-center py-16 text-slate-700">
+                  {read?.failed ? (
+                    <>
+                      <p role="alert" className="text-base font-semibold">
+                        We could not load these tests.
+                      </p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="mt-4"
+                        disabled={read.loading}
+                        onClick={read.retry}
+                      >
+                        Try again
+                      </Button>
+                    </>
+                  ) : read?.loading ? (
+                    <p role="status" className="text-base font-semibold">
+                      Loading tests
+                    </p>
+                  ) : (
+                    <>
+                      <p className="text-base font-semibold">
+                        We list no tests here at the moment.
+                      </p>
+                      <Button asChild variant="outline" className="mt-4">
+                        <Link to="/compare">Browse all tests</Link>
+                      </Button>
+                    </>
+                  )}
                 </div>
               )}
             </div>

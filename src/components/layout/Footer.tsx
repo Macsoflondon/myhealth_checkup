@@ -146,13 +146,6 @@ const StayInformedSection = () => {
             </SocialIcon>
           </div>
 
-          <Link
-            to="/admin/login"
-            className="mt-4 inline-flex min-h-11 items-center rounded-full border border-brand-turquoise/35 px-4 text-sm text-on-dark-muted hover:text-brand-turquoise transition-colors"
-          >
-            Sign in
-          </Link>
-
           {/* Copyright + Medical Disclaimer — pushed to bottom of column */}
           <div className="mt-6 sm:mt-auto w-full space-y-2 px-1">
             <p className="text-xs text-white/78 leading-snug text-center break-words">
@@ -204,7 +197,10 @@ const StayInformedSection = () => {
                 {loading ? "Subscribing…" : "Subscribe"}
               </button>
               {error && (
-                <p role="alert" className="text-xs text-brand-pink mt-1">
+                <p
+                  role="alert"
+                  className="text-xs text-brand-pink-on-dark mt-1"
+                >
                   {error}
                 </p>
               )}
@@ -240,7 +236,15 @@ const StayInformedSection = () => {
             Medical disclaimer:
           </span>{" "}
           This site provides comparison information only and does not constitute
-          medical advice.{" "}
+          medical advice. Clinical content reviewed by Nathanial Smith,
+          registered healthcare professional (HCPC registration PA43353).{" "}
+          <Link
+            to="/about/medical-review"
+            className="inline-block py-1.5 underline hover:text-brand-pink transition-colors"
+          >
+            About our reviewer
+          </Link>
+          {" \u00b7 "}
           <Link
             to="/legal"
             className="inline-block py-1.5 underline hover:text-brand-pink transition-colors"

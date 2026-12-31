@@ -98,7 +98,13 @@ describe("category slug guard", () => {
       TestQueryBuilder.buildCategoryQuery("zz-unknown-topic"),
     ).not.toBeNull();
     expect(calls.or).toHaveLength(1);
-    expect(calls.or[0]).toContain("category.ilike.%zz-unknown-topic%");
+    // Each column once: the name was searched for twice until 31/12/2026.
+    expect(calls.or[0]?.split(",")).toEqual([
+      "category.ilike.%zz-unknown-topic%",
+      "canonical_category.ilike.%zz-unknown-topic%",
+      "test_name.ilike.%zz-unknown-topic%",
+      "description.ilike.%zz-unknown-topic%",
+    ]);
     expect(calls.or[0]).not.toMatch(/[()]/);
   });
 

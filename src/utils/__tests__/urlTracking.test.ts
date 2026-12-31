@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { toHttpsUrl } from "../urlTracking";
+import { buildProviderBookingUrl, toHttpsUrl } from "../urlTracking";
 
 describe("toHttpsUrl", () => {
   it("keeps a bare host unchanged apart from the protocol", () => {
@@ -36,5 +36,42 @@ describe("toHttpsUrl", () => {
     for (const input of inputs) {
       expect(toHttpsUrl(input)).not.toContain("https://https");
     }
+  });
+});
+
+describe("the test name a provider receives", () => {
+  const content = (name: string | undefined, url = "https://a.example/p?v=1") =>
+    new URL(buildProviderBookingUrl(url, "randox", name)).searchParams.get(
+      "utm_content",
+    );
+
+  it.each([
+    "Iron Blood Test",
+    "Vitamin B12 & Folate",
+    "Omega 3/6 Ratio",
+    "Omega-3 100% Check",
+    "Everyman™ Complete",
+    "Müllerian Hormone (AMH)",
+    "A+B = C? #1 | D — E",
+    "%20 is not a space",
+  ])("decodes once to %s", (name) => {
+    expect(content(name)).toBe(name);
+    // A page address that cannot be parsed takes the other path.
+    const [, query] = buildProviderBookingUrl("/p", "randox", name).split("?");
+    expect(new URLSearchParams(query).get("utm_content")).toBe(name);
+  });
+
+  it("cuts a long name at 50 characters and never inside one", () => {
+    const name = "x".repeat(49) + "🧬" + "y".repeat(20);
+    expect(content(name)).toBe("x".repeat(49) + "🧬");
+  });
+
+  it("leaves the field out when there is no name, and keeps the page's own", () => {
+    expect(content(undefined)).toBeNull();
+    expect(content("")).toBeNull();
+    const url = new URL(
+      buildProviderBookingUrl("https://a.example/p?v=1", "randox", "A B"),
+    );
+    expect(url.searchParams.get("v")).toBe("1");
   });
 });
