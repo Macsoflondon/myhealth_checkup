@@ -72,6 +72,8 @@ const EMAIL_NOT_SENT =
 const CANNOT_SEND_NOW =
   "We cannot send confirmation emails at the moment. Please try again later.";
 const FAILED = "Subscription failed. Please try again.";
+const ENTERED_TODAY =
+  "This address has been entered several times today. Please check your inbox, or try again tomorrow.";
 
 type Supabase = SupabaseClient;
 
@@ -180,7 +182,8 @@ async function signUp(
   // Five sign-ups an hour from one address, and three an hour naming one
   // mailbox whoever asks, so the form cannot be used to fill someone's
   // inbox. Both keys are keyed hashes: no address of either kind is stored.
-  // Neither depends on the mailbox's status.
+  // Neither depends on the mailbox's status. The database adds five a day
+  // for one mailbox.
   if (
     !(await within(
       supabase,
@@ -236,10 +239,16 @@ async function signUp(
       ).toISOString(),
     },
   );
-  if (error || typeof unsubscribeToken !== "string") {
+  if (
+    error ||
+    (unsubscribeToken !== null && typeof unsubscribeToken !== "string")
+  ) {
     console.error("newsletter-subscribe: the sign-up could not be stored");
     return json({ error: FAILED }, 500);
   }
+  // The database refuses the sixth sign-up naming one mailbox in 24 hours,
+  // whatever its status, and changes nothing. No email goes.
+  if (unsubscribeToken === null) return json({ error: ENTERED_TODAY }, 429);
 
   const result = await sendEmail(
     {

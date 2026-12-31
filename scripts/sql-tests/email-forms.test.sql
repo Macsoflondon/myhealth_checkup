@@ -212,7 +212,8 @@ select check_that(
 -- ── 5. Newsletter: the people already subscribed ───────────────────────────
 select check_that(
   (select count(*) = 2 and bool_and(n.status = 'active' and n.confirm_token_hash is null
-      and n.confirm_expires_at is null and n.confirmed_at is null and n.consent_ip is not null)
+      and n.confirm_expires_at is null and n.confirmed_at is null and n.consent_ip is not null
+      and n.confirm_requests_count = 0 and n.confirm_requests_since is null)
      and count(distinct n.unsubscribe_token) = 2
      from public.newsletter_subscribers n),
   'the two people already subscribed stay active, each with their own unsubscribe token');
@@ -356,6 +357,56 @@ select check_that(
   breaks($$select public.newsletter_request_confirmation('b@example.test', 'footer', repeat('4', 64), now() + interval '7 days');
            select public.newsletter_request_confirmation('c@example.test', 'footer', repeat('4', 64), now() + interval '7 days')$$, '23505'),
   'two addresses never hold the same token');
+
+-- ── 8. Newsletter: five sign-ups a day for one address, whoever asks ───────
+-- Each sign-up sends one email to the address named, so this is the most
+-- confirmation emails a mailbox can get in a day.
+create temp table capped (n integer primary key, token uuid);
+grant all on capped to public;
+insert into capped
+select g, public.newsletter_request_confirmation(
+  'capped@example.test', 'footer', lpad(to_hex(g), 64, 'c'), now() + interval '7 days')
+from generate_series(1, 6) g;
+select check_that(
+  (select count(distinct token) = 1 and count(token) = 5 from capped where n <= 5)
+  and (select token is null from capped where n = 6),
+  'the sixth sign-up naming one address in 24 hours is refused');
+select check_that(
+  (select n.confirm_requests_count = 5 and n.confirm_token_hash = lpad(to_hex(5), 64, 'c')
+      and n.confirm_requests_since > now() - interval '1 minute' and n.status = 'pending'
+     from public.newsletter_subscribers n where n.email = 'capped@example.test'),
+  'a refused sign-up changes nothing, so the newest link still works');
+insert into steps (step, ok) select 'capped confirms', public.newsletter_confirm(lpad(to_hex(5), 64, 'c'), null, null);
+insert into capped
+select 7, public.newsletter_request_confirmation(
+  'capped@example.test', 'footer', lpad(to_hex(7), 64, 'c'), now() + interval '7 days');
+select check_that(
+  (select ok from steps where step = 'capped confirms')
+  and (select token is null from capped where n = 7)
+  and (select n.status = 'active' and n.confirm_token_hash is null
+     from public.newsletter_subscribers n where n.email = 'capped@example.test'),
+  'the limit is the same for an address that is already subscribed');
+-- A day later the count starts again.
+reset role;
+update public.newsletter_subscribers
+   set confirm_requests_since = now() - interval '24 hours 1 second'
+ where email = 'capped@example.test';
+set role service_role;
+insert into capped
+select 8, public.newsletter_request_confirmation(
+  'capped@example.test', 'footer', lpad(to_hex(8), 64, 'c'), now() + interval '7 days');
+select check_that(
+  (select token = (select token from capped where n = 1) from capped where n = 8)
+  and (select n.confirm_requests_count = 1 and n.confirm_requests_since > now() - interval '1 minute'
+      and n.confirm_token_hash = lpad(to_hex(8), 64, 'c') and n.status = 'active'
+     from public.newsletter_subscribers n where n.email = 'capped@example.test'),
+  'after 24 hours the address can be named again');
+-- Someone who subscribed before the confirmation step started from nothing
+-- and has signed up once above.
+select check_that(
+  (select n.confirm_requests_count = 1 and n.confirm_requests_since > now() - interval '1 minute'
+     from public.newsletter_subscribers n where n.email = 'first@example.test'),
+  'an address from before the confirmation step is counted from its first new sign-up');
 reset role;
 
 do $$ begin raise notice 'ALL PASSED'; end $$;

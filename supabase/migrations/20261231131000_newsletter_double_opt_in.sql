@@ -10,7 +10,9 @@
 --     confirmed_at and unsubscribe_token. A sign-up is stored as pending with
 --     the SHA-256 of a random token; the token itself exists only in the
 --     email. The status default becomes pending, and a check holds the status
---     to pending, active or unsubscribed.
+--     to pending, active or unsubscribed. confirm_requests_since and
+--     confirm_requests_count hold how many sign-ups named the address in the
+--     last 24 hours.
 --  2. Three functions, for the service role only, hold the rules in one place:
 --       newsletter_request_confirmation  a sign-up: a new address is stored
 --           pending; an address already there keeps its status and gets the
@@ -22,6 +24,11 @@
 --     A sign-up never changes a status, so an opt-out stays in force until
 --     the mailbox owner confirms, and the answer to a sign-up cannot tell a
 --     caller whether an address is subscribed.
+--  3. One address can be named in five sign-ups in 24 hours, whoever asks and
+--     whatever its status, so it gets at most five confirmation emails a day.
+--     The sixth sign-up is refused and changes nothing. Otherwise anyone
+--     could have us email a person who never asked, or who unsubscribed, as
+--     often as the hourly limits allow (72 times a day).
 --
 -- Live rows (30/12/2026): 2, both active, both lower case, none unsubscribed.
 -- They stay active. Each gets its own unsubscribe token. confirmed_at stays
@@ -37,7 +44,8 @@
 --     drop constraint newsletter_subscribers_confirm_token_check,
 --     alter column status set default 'active',
 --     drop column confirm_token_hash, drop column confirm_expires_at,
---     drop column confirmed_at, drop column unsubscribe_token;
+--     drop column confirmed_at, drop column unsubscribe_token,
+--     drop column confirm_requests_since, drop column confirm_requests_count;
 -- Tests: scripts/sql-tests/run-email-forms.sh
 
 alter table public.newsletter_subscribers
@@ -45,7 +53,9 @@ alter table public.newsletter_subscribers
   add column if not exists confirm_expires_at timestamptz,
   add column if not exists confirmed_at timestamptz,
   -- A new value for every row, the two that exist included.
-  add column if not exists unsubscribe_token uuid not null default gen_random_uuid();
+  add column if not exists unsubscribe_token uuid not null default gen_random_uuid(),
+  add column if not exists confirm_requests_since timestamptz,
+  add column if not exists confirm_requests_count integer not null default 0;
 
 -- A row written without a status must never count as a subscriber.
 alter table public.newsletter_subscribers alter column status set default 'pending';
@@ -83,11 +93,15 @@ comment on column public.newsletter_subscribers.confirmed_at is
   'When the link in the confirmation email was last followed. Null for addresses that signed up before 31/12/2026.';
 comment on column public.newsletter_subscribers.unsubscribe_token is
   'The token in the unsubscribe link of every email to this address.';
+comment on column public.newsletter_subscribers.confirm_requests_count is
+  'Sign-ups naming this address since confirm_requests_since. Five in 24 hours is the limit.';
 comment on column public.newsletter_subscribers.consent_ip is
   'The address the consent came from: the sign-up before 31/12/2026, the confirmation since.';
 
--- A sign-up. Returns the unsubscribe token for the email. The status of an
--- address already in the table is left alone, whatever it is.
+-- A sign-up. Returns the unsubscribe token for the email, or null when the
+-- address has had its five sign-ups in the last 24 hours: nothing changes
+-- then, and no email must go. The status of an address already in the table
+-- is left alone, whatever it is.
 create or replace function public.newsletter_request_confirmation(
   p_email text, p_source text, p_token_hash text, p_expires_at timestamptz)
 returns uuid
@@ -110,12 +124,24 @@ begin
   end if;
 
   insert into public.newsletter_subscribers as s
-    (email, source, status, confirm_token_hash, confirm_expires_at)
+    (email, source, status, confirm_token_hash, confirm_expires_at,
+     confirm_requests_since, confirm_requests_count)
   values (v_email, coalesce(nullif(left(btrim(p_source), 64), ''), 'footer'),
-          'pending', p_token_hash, p_expires_at)
+          'pending', p_token_hash, p_expires_at, now(), 1)
   on conflict (email) do update
     set confirm_token_hash = excluded.confirm_token_hash,
-        confirm_expires_at = excluded.confirm_expires_at
+        confirm_expires_at = excluded.confirm_expires_at,
+        -- The count starts again 24 hours after its first sign-up.
+        confirm_requests_since = case
+          when s.confirm_requests_since > now() - interval '24 hours'
+          then s.confirm_requests_since else now() end,
+        confirm_requests_count = case
+          when s.confirm_requests_since > now() - interval '24 hours'
+          then s.confirm_requests_count + 1 else 1 end
+    -- The sixth in 24 hours changes nothing, so the newest link still works.
+    where s.confirm_requests_count < 5
+       or s.confirm_requests_since is null
+       or s.confirm_requests_since <= now() - interval '24 hours'
   returning s.unsubscribe_token into v_unsubscribe;
   return v_unsubscribe;
 end;
@@ -173,7 +199,7 @@ end;
 $function$;
 
 comment on function public.newsletter_request_confirmation(text, text, text, timestamptz) is
-  'Newsletter sign-up: stores a new address as pending, or gives an address already there a new confirmation token without changing its status. Service role only.';
+  'Newsletter sign-up: stores a new address as pending, or gives an address already there a new confirmation token without changing its status. Null, and no change, for the sixth sign-up naming one address in 24 hours. Service role only.';
 comment on function public.newsletter_confirm(text, inet, text) is
   'Makes the address holding this confirmation token active. Once, before the token runs out. Service role only.';
 comment on function public.newsletter_unsubscribe(uuid) is

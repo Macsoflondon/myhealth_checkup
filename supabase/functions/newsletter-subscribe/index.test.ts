@@ -38,6 +38,8 @@ interface Scenario {
   confirmed?: boolean;
   unsubscribed?: boolean;
   databaseDown?: boolean;
+  /** The database refuses the sign-up: the mailbox has had its five today. */
+  enteredToday?: boolean;
   /** Counters that answer "over the limit". */
   over?: string[];
   raw?: string;
@@ -127,7 +129,7 @@ async function post(body: unknown, scenario: Scenario = {}) {
           { status: 500 },
         );
       if (rpc === "newsletter_request_confirmation")
-        return Response.json(UNSUBSCRIBE_TOKEN);
+        return Response.json(scenario.enteredToday ? null : UNSUBSCRIBE_TOKEN);
       if (rpc === "newsletter_confirm")
         return Response.json(scenario.confirmed ?? true);
       if (rpc === "newsletter_unsubscribe")
@@ -353,6 +355,21 @@ Deno.test(
   },
 );
 
+Deno.test(
+  "the sixth sign-up naming one mailbox in a day sends nothing",
+  async () => {
+    const result = await post(signUp, { enteredToday: true });
+    assertEquals(result.status, 429);
+    assertEquals(result.body, {
+      error:
+        "This address has been entered several times today. Please check your inbox, or try again tomorrow.",
+    });
+    // The database was asked, said no, and no email went.
+    assertEquals(result.order.at(-1), "call newsletter_request_confirmation");
+    assertEquals(result.emails, []);
+  },
+);
+
 Deno.test("the link in the email makes the address active, once", async () => {
   const confirmed = await post({ action: "confirm", token: CONFIRM_TOKEN });
   assertEquals(
@@ -537,6 +554,7 @@ Deno.test(
       [signUp, { resend: [NOT_VERIFIED, OWNER_ONLY] }],
       [signUp, { databaseDown: true }],
       [signUp, { resendKey: null }],
+      [signUp, { enteredToday: true }],
       [{ action: "confirm", token: CONFIRM_TOKEN }, { confirmed: false }],
       [{ action: "confirm", token: CONFIRM_TOKEN }, { databaseDown: true }],
       [

@@ -3715,6 +3715,8 @@ export type Database = {
       newsletter_subscribers: {
         Row: {
           confirm_expires_at: string | null
+          confirm_requests_count: number
+          confirm_requests_since: string | null
           confirm_token_hash: string | null
           confirmed_at: string | null
           consent_ip: unknown
@@ -3732,6 +3734,8 @@ export type Database = {
         ComputedFields: never
         Insert: {
           confirm_expires_at?: string | null
+          confirm_requests_count?: number
+          confirm_requests_since?: string | null
           confirm_token_hash?: string | null
           confirmed_at?: string | null
           consent_ip?: unknown
@@ -3748,6 +3752,8 @@ export type Database = {
         }
         Update: {
           confirm_expires_at?: string | null
+          confirm_requests_count?: number
+          confirm_requests_since?: string | null
           confirm_token_hash?: string | null
           confirmed_at?: string | null
           consent_ip?: unknown
