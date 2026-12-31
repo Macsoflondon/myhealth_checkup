@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import type { FocusEvent, KeyboardEvent } from "react";
 import { displayLabel } from "@/lib/display-label";
 import { createPortal } from "react-dom";
 import { Link, useLocation } from "@/lib/router-compat";
@@ -43,6 +44,9 @@ export function CategoryPillDropdown({
   const hasDropdown = Boolean(item.hasDropdown && item.dropdownItems?.length);
 
   const wrapRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const menuId = useId();
+  const pendingEntry = useRef<"first" | "last" | null>(null);
   const closeTimer = useRef<number | null>(null);
   const [open, setOpen] = useState(false);
   const [anchor, setAnchor] = useState<{ left: number; top: number } | null>(
@@ -79,14 +83,129 @@ export function CategoryPillDropdown({
 
   const scheduleClose = () => {
     if (closeTimer.current) window.clearTimeout(closeTimer.current);
-    closeTimer.current = window.setTimeout(() => setOpen(false), 120);
+    closeTimer.current = window.setTimeout(() => {
+      if (
+        !panelRef.current?.contains(document.activeElement) &&
+        !wrapRef.current?.contains(document.activeElement)
+      )
+        setOpen(false);
+    }, 120);
   };
 
-  // Close on route change / Escape / scroll / resize.
+  const menuLinks = () =>
+    Array.from(
+      panelRef.current?.querySelectorAll<HTMLAnchorElement>(
+        '[role="menuitem"]',
+      ) ?? [],
+    );
+  const leaveMenu = useCallback(() => {
+    wrapRef.current
+      ?.querySelector<HTMLAnchorElement>('[data-testid="category-pill"]')
+      ?.focus();
+    setOpen(false);
+  }, []);
+  const onBlur = (event: FocusEvent) => {
+    const next = event.relatedTarget;
+    if (
+      next instanceof Node &&
+      (wrapRef.current?.contains(next) || panelRef.current?.contains(next))
+    )
+      return;
+    setOpen(false);
+  };
+  const enterMenu = (event: KeyboardEvent<HTMLAnchorElement>) => {
+    if (!hasDropdown) return;
+    if (
+      event.key === "ArrowDown" ||
+      event.key === "ArrowUp" ||
+      (event.key === "Tab" && !event.shiftKey && open)
+    ) {
+      event.preventDefault();
+      const edge = event.key === "ArrowUp" ? "last" : "first";
+      if (open && panelRef.current) {
+        const links = menuLinks();
+        (edge === "last" ? links.at(-1) : links[0])?.focus();
+      } else {
+        pendingEntry.current = edge;
+        openNow();
+      }
+    } else if (event.key === "Tab") {
+      setOpen(false);
+    }
+  };
+  const navigateMenu = (event: KeyboardEvent<HTMLDivElement>) => {
+    const links = menuLinks();
+    const index = links.findIndex((link) => link === document.activeElement);
+    if (index < 0) return;
+    const direction =
+      event.key === "ArrowDown" || event.key === "ArrowRight"
+        ? 1
+        : event.key === "ArrowUp" || event.key === "ArrowLeft"
+          ? -1
+          : 0;
+    if (direction || event.key === "Home" || event.key === "End") {
+      event.preventDefault();
+      const next =
+        event.key === "Home"
+          ? 0
+          : event.key === "End"
+            ? links.length - 1
+            : (index + direction + links.length) % links.length;
+      links[next]?.focus();
+    } else if (event.key === "Tab") {
+      event.preventDefault();
+      const next = links[index + (event.shiftKey ? -1 : 1)];
+      if (next) next.focus();
+      else if (event.shiftKey) leaveMenu();
+      else {
+        // The portal sits at the end of body; exit beside its trigger, not there.
+        const trigger = wrapRef.current?.querySelector(
+          '[data-testid="category-pill"]',
+        );
+        const stops = Array.from(
+          document.querySelectorAll<HTMLElement>(
+            "a[href], button, input, select, textarea, [tabindex]",
+          ),
+        ).filter(
+          (node) =>
+            node.tabIndex >= 0 &&
+            !node.hasAttribute("disabled") &&
+            node.getClientRects().length > 0 &&
+            !panelRef.current?.contains(node),
+        );
+        setOpen(false);
+        stops[stops.findIndex((node) => node === trigger) + 1]?.focus();
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (!open || !pendingEntry.current) return;
+    const links = menuLinks();
+    (pendingEntry.current === "last" ? links.at(-1) : links[0])?.focus();
+    pendingEntry.current = null;
+  }, [open]);
+  useEffect(
+    () => () => {
+      if (closeTimer.current) window.clearTimeout(closeTimer.current);
+    },
+    [],
+  );
+
+  // Close on route change / Escape; keep the anchor aligned on scroll / resize.
   useEffect(() => setOpen(false), [location.key]);
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (
+        e.key === "Escape" &&
+        (panelRef.current?.contains(e.target as Node) ||
+          wrapRef.current?.contains(e.target as Node))
+      ) {
+        e.preventDefault();
+        leaveMenu();
+      }
+    };
     const onScrollOrResize = () => measure();
     window.addEventListener("keydown", onKey);
     window.addEventListener("resize", onScrollOrResize);
@@ -96,7 +215,7 @@ export function CategoryPillDropdown({
       window.removeEventListener("resize", onScrollOrResize);
       window.removeEventListener("scroll", onScrollOrResize, true);
     };
-  }, [open]);
+  }, [open, leaveMenu]);
 
   const highlighted = isActiveParent || open;
 
@@ -107,7 +226,7 @@ export function CategoryPillDropdown({
       onMouseEnter={openNow}
       onMouseLeave={scheduleClose}
       onFocus={openNow}
-      onBlur={scheduleClose}
+      onBlur={onBlur}
     >
       <Link
         to={item.path}
@@ -116,7 +235,9 @@ export function CategoryPillDropdown({
         aria-current={isActiveParent ? "page" : undefined}
         aria-haspopup={hasDropdown ? "menu" : undefined}
         aria-expanded={hasDropdown ? open : undefined}
-        className={`group inline-flex items-center rounded-full no-underline transition-colors duration-200 shrink-0 ${
+        aria-controls={hasDropdown && open ? menuId : undefined}
+        onKeyDown={enterMenu}
+        className={`group inline-flex items-center rounded-full no-underline transition-colors duration-200 shrink-0 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-turquoise ${
           dense
             ? "gap-1 px-1 py-2 2xl:px-2"
             : "gap-0.5 px-1 py-2 2xl:gap-1 2xl:px-2 2xl:py-2.5"
@@ -166,7 +287,12 @@ export function CategoryPillDropdown({
         hasDropdown &&
         createPortal(
           <div
+            ref={panelRef}
+            id={menuId}
             role="menu"
+            onKeyDown={navigateMenu}
+            onFocus={openNow}
+            onBlur={onBlur}
             aria-label={`${displayLabel(item.name)} subcategories`}
             onMouseEnter={openNow}
             onMouseLeave={scheduleClose}
@@ -180,7 +306,7 @@ export function CategoryPillDropdown({
               zIndex: 9999,
               width: panelWidth,
             }}
-            className="overflow-hidden rounded-2xl border border-black/10 bg-white shadow-[0_24px_60px_rgba(8,17,41,0.22)] animate-in fade-in-0 slide-in-from-top-1 duration-150"
+            className="overflow-hidden rounded-2xl border border-black/10 bg-white shadow-[0_24px_60px_rgba(8,17,41,0.22)] animate-in fade-in-0 slide-in-from-top-1 duration-150 [&_a:focus-visible]:outline-hidden [&_a:focus-visible]:ring-2 [&_a:focus-visible]:ring-inset [&_a:focus-visible]:ring-brand-turquoise"
           >
             {visualGrid ? (
               <ul className="grid grid-cols-5 gap-2.5 p-3">
