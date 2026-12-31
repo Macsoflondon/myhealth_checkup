@@ -82,7 +82,12 @@ export const TestResultUploader = ({
         notes: notes || undefined,
       });
 
-      if (error) throw error;
+      if (error) {
+        // A file no record names could not be found or deleted later.
+        if (fileUrl)
+          await supabase.storage.from("test-results").remove([fileUrl]);
+        throw error;
+      }
 
       toast.success("Test result uploaded");
 
