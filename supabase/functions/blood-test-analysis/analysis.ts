@@ -10,12 +10,13 @@
 //
 // Imports only shared rules, so Deno and Vitest load it.
 import {
+  ADULT_AGE,
   DOCTOR_ADVICE,
   MEDICAL_DISCLAIMER,
   usableText,
 } from "../_shared/health-text.ts";
 
-export const AGE_MIN = 18;
+export const AGE_MIN = ADULT_AGE;
 export const AGE_MAX = 120;
 export const MAX_READINGS = 50;
 

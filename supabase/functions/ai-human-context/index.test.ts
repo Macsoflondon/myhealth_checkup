@@ -33,6 +33,7 @@ const good = {
 };
 
 interface Answer {
+  analysis: string;
   source: string;
   urgentAdvice: string | null;
   recommendedTests: { testName: string; price: number; provider: string }[];
@@ -187,6 +188,7 @@ Deno.test(
       (answer, _, seen) => {
         assert.deepEqual(answer.recommendedTests, []);
         assert.match(answer.urgentAdvice ?? "", /116 123/);
+        assert.match(answer.analysis, /talking to someone matters more/);
         assert.deepEqual([seen.gateway.length, seen.logs.length], [0, 0]);
       },
     );
@@ -203,6 +205,7 @@ Deno.test(
     ] as const)
       await ask({}, { query_text: words }, (answer, _, { gateway, logs }) => {
         assert.match(answer.urgentAdvice ?? "", advice);
+        assert.match(answer.analysis, /this needs medical advice first/);
         assert.deepEqual(answer.recommendedTests, []);
         assert.deepEqual([gateway.length, logs.length], [0, 0]);
       });
@@ -271,6 +274,42 @@ Deno.test(
         assert.match(answer.urgentAdvice, /999.*111.*116 123/);
         assert.deepEqual(answer.recommendedTests, []);
         assert.deepEqual([gateway, logs, otherWrites], [[], [], []]);
+      },
+    );
+  },
+);
+
+Deno.test(
+  "someone under 18 is pointed to a GP, with no test and no AI call",
+  async () => {
+    for (const age of [1, 16, 17])
+      await ask({}, { query_text: words, age }, (answer, response, seen) => {
+        assert.equal(response.status, 200);
+        assert.deepEqual(answer.recommendedTests, []);
+        assert.match(answer.analysis, /aged 18 and over.*GP/);
+        assert.deepEqual([seen.gateway.length, seen.logs.length], [0, 0]);
+      });
+    await ask(
+      { gateway: () => claudeReply(good) },
+      { query_text: words, age: 18 },
+      (answer) => assert.equal(answer.recommendedTests.length > 0, true),
+    );
+  },
+);
+
+Deno.test(
+  "each call to the model has a ceiling on tokens and a time limit",
+  async () => {
+    await ask(
+      { gateway: () => claudeReply(good) },
+      { query_text: words },
+      (_, __, { gateway, limits }) => {
+        assert.ok(gateway[0].max_tokens <= 2_000);
+        assert.deepEqual(limits, [
+          "ai-human-context",
+          "ai-human-context-daily",
+          "ai-human-context-paid-global-daily",
+        ]);
       },
     );
   },

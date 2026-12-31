@@ -10,7 +10,11 @@ import { readAiPause } from "../_shared/ai-log.ts";
 import { catalogueReader } from "../_shared/catalogue.ts";
 import { CLAUDE_HAIKU, resolveClaudeAccess } from "../_shared/claude.ts";
 import { corsHeaders } from "../_shared/cors.ts";
-import { removeIdentifiers, urgentAdvice } from "../_shared/health-text.ts";
+import {
+  ADULT_AGE,
+  removeIdentifiers,
+  urgentAdvice,
+} from "../_shared/health-text.ts";
 import { canUsePersonalHealthRecordHistory } from "../_shared/personal-health-records.ts";
 import {
   reservePaidCall,
@@ -35,6 +39,7 @@ import {
   finderShortlist,
   readFinderAnswer,
   supportResponse,
+  underAgeResponse,
   type FinderRequest,
 } from "./finder.ts";
 
@@ -42,7 +47,7 @@ const requestSchema = z.object({
   // Keep in step with MAX_QUERY_LENGTH in src/components/testFinder/TestFinderQuiz.tsx.
   query_text: z.string().trim().min(3).max(2_400),
   gender: z.enum(["male", "female", "other"]).nullable().optional(),
-  age: z.number().int().min(16).max(120).nullable().optional(),
+  age: z.number().int().min(1).max(120).nullable().optional(),
   method_preference: z.enum(["home", "clinic", "either"]).nullable().optional(),
 });
 
@@ -97,6 +102,9 @@ Deno.serve(async (req) => {
   // Someone at risk gets help before any limit, setting or read can refuse them.
   const urgent = urgentAdvice(request.text);
   if (urgent?.level === "crisis") return json(supportResponse(request.text));
+  // The same youngest age as the gap detector. No test is suggested below it.
+  if (request.age !== null && request.age < ADULT_AGE)
+    return json(underAgeResponse(request.text));
 
   const url = Deno.env.get("SUPABASE_URL") ?? "";
   const anonKey =

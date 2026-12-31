@@ -15,6 +15,7 @@ import {
 } from "../_shared/health-text.ts";
 import {
   markerLabel,
+  namesOnlyGivenTests,
   namesOnlyListedMarkers,
   type MatchedTest,
 } from "../_shared/test-match.ts";
@@ -149,12 +150,11 @@ function areaText(
   areas: readonly Area[],
 ): string | null {
   const text = usableText(value, { max });
+  const tests = areas.flatMap(({ matches }) => matches.map(({ test }) => test));
+  const markers = areas.flatMap((area) => area.markers);
   return text &&
-    namesOnlyListedMarkers(
-      text,
-      areas.flatMap(({ matches }) => matches.map(({ test }) => test)),
-      areas.flatMap(({ markers }) => markers),
-    )
+    namesOnlyListedMarkers(text, tests, markers) &&
+    namesOnlyGivenTests(text, tests, markers)
     ? text
     : null;
 }

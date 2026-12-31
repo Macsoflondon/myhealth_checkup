@@ -1,7 +1,9 @@
 // Input rules for hidden-gap-detector: each field must match a fixed list or a
 // bounded whole number, and the one free-text field is stripped and cut.
 //
-// Imports nothing, so it can be unit-tested without the function runtime.
+// Imports only a shared constant, so it can be unit-tested without the
+// function runtime.
+import { ADULT_AGE } from "../_shared/health-text.ts";
 
 export const GENDERS = ["male", "female", "other"] as const;
 export const LIFESTYLES = [
@@ -11,7 +13,7 @@ export const LIFESTYLES = [
   "active",
   "very-active",
 ] as const;
-export const AGE_MIN = 18;
+export const AGE_MIN = ADULT_AGE;
 export const AGE_MAX = 100;
 export const CONDITIONS_MAX = 200;
 

@@ -9,6 +9,7 @@
 //
 // Imports only shared rules, so Deno and Vitest load it.
 import {
+  ADULT_AGE,
   DOCTOR_ADVICE,
   joinWords,
   MEDICAL_DISCLAIMER,
@@ -18,9 +19,11 @@ import {
 import { sampleTypeLabel } from "../_shared/sample-label.ts";
 import {
   markerLabel,
+  namesOnlyGivenTests,
   namesOnlyListedMarkers,
   onePerProvider,
   type MarkerId,
+  type CatalogueTest,
   type MatchedTest,
   type MatchResult,
 } from "../_shared/test-match.ts";
@@ -145,6 +148,20 @@ export interface FinderAnswer {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+/** Checked words that name only these tests and what they list, or null. */
+function wordsAbout(
+  value: unknown,
+  max: number,
+  tests: readonly CatalogueTest[],
+): string | null {
+  const text = usableText(value, { max });
+  return text &&
+    namesOnlyListedMarkers(text, tests) &&
+    namesOnlyGivenTests(text, tests)
+    ? text
+    : null;
+}
+
 /** Checks an answer against the shortlist. Null when no valid test is left. */
 export function readFinderAnswer(shortlist: readonly MatchedTest[]) {
   const byRef = new Map(
@@ -161,23 +178,15 @@ export function readFinderAnswer(shortlist: readonly MatchedTest[]) {
         dropped++;
         continue;
       }
-      const reason = usableText(item["reason"], { max: 400 });
-      reasons.set(
-        match,
-        reason && namesOnlyListedMarkers(reason, [match.test]) ? reason : null,
-      );
+      reasons.set(match, wordsAbout(item["reason"], 400, [match.test]));
     }
     if (reasons.size === 0) return null;
     const picks = [...reasons].slice(0, MAX_PICKS);
-    const words = usableText(value["summary"], { max: 700 });
-    const summary =
-      words &&
-      namesOnlyListedMarkers(
-        words,
-        picks.map(([{ test }]) => test),
-      )
-        ? words
-        : null;
+    const summary = wordsAbout(
+      value["summary"],
+      700,
+      picks.map(([{ test }]) => test),
+    );
     return {
       summary,
       picks: shortlist.flatMap((match) =>
@@ -322,13 +331,30 @@ export function finderResponse(
   );
 }
 
-/** The answer for someone who may be at risk: help first, and no tests. */
+/**
+ * The answer that puts help first and shows no tests: for someone who may be
+ * at risk, and for an emergency, a child or a GP matter that names no test.
+ */
 export function supportResponse(text: string): FinderResponse {
   return response(
     {
       source: "rules",
       analysis:
-        "We have not suggested any tests, because talking to someone matters more right now.",
+        urgentAdvice(text)?.level === "crisis"
+          ? "We have not suggested any tests, because talking to someone matters more right now."
+          : "We have not suggested any tests, because this needs medical advice first.",
+      recommendedTests: [],
+    },
+    text,
+  );
+}
+
+/** The answer for someone who gave an age under 18. */
+export function underAgeResponse(text: string): FinderResponse {
+  return response(
+    {
+      source: "rules",
+      analysis: `We suggest tests to people aged ${ADULT_AGE} and over. Under ${ADULT_AGE}, speak to a GP before you order a test. For advice at any time, call NHS 111.`,
       recommendedTests: [],
     },
     text,

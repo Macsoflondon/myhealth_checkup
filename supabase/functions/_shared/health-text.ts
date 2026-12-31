@@ -15,6 +15,12 @@
 export const MEDICAL_DISCLAIMER =
   "This information is for educational purposes only and is not medical advice. YourHealth Checkup does not provide medical care, diagnosis, or treatment. Always discuss symptoms or test results with your GP or another qualified healthcare professional.";
 
+/**
+ * The youngest age the AI tools suggest tests to. The providers sell to
+ * adults, and a health question from someone younger is one for a GP.
+ */
+export const ADULT_AGE = 18;
+
 /** Shown with every set of results. */
 export const DOCTOR_ADVICE =
   "Speak to your GP if a symptom is new, getting worse or does not go away. Call NHS 111 if you need medical help quickly and it is not an emergency. Call 999 for severe or sudden symptoms.";

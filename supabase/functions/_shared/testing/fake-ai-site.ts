@@ -27,6 +27,8 @@ export interface Recorded {
   gateway: GatewayRequest[];
   logs: Record<string, unknown>[];
   prompts: Record<string, unknown>[];
+  /** The limits counted, by name, in order. */
+  limits: string[];
   /** Any other write, as "METHOD table". */
   otherWrites: string[];
 }
@@ -78,6 +80,7 @@ export async function withFakeSite(
     gateway: [],
     logs: [],
     prompts: [],
+    limits: [],
     otherWrites: [],
   };
   const env: Record<string, string | null> = {
@@ -108,6 +111,7 @@ export async function withFakeSite(
     const body = init?.body ? JSON.parse(String(init.body)) : null;
     if (url.pathname.endsWith("/messages")) {
       if (!site.gateway) throw new Error("a call to Claude was not expected");
+      if (!init?.signal) throw new Error("a call to Claude has no time limit");
       recorded.gateway.push(body as GatewayRequest);
       return await site.gateway(body as GatewayRequest);
     }
@@ -115,6 +119,8 @@ export async function withFakeSite(
       return site.catalogueDown
         ? new Response("down", { status: 500 })
         : Response.json(site.catalogue);
+    if (table === "rate_limit_hit" || table === "daily_limit_hit")
+      recorded.limits.push(String(body?.p_endpoint));
     if (table === "rate_limit_hit")
       return Response.json(!site.minuteLimitReached);
     if (table === "daily_limit_hit") {
