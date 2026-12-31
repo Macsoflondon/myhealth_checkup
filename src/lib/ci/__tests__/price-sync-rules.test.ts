@@ -54,6 +54,8 @@ describe("the live price syncs", () => {
       "mhc-shopify-sync",
     ])
       expect(source[name], name).toContain("pageReader(");
+    for (const name of OTHERS)
+      expect(read(`${name}/index.ts`), name).toContain("robotsGate(");
   });
 });
 

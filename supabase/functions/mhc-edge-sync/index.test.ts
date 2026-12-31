@@ -53,8 +53,13 @@ async function run(
   pages: Record<string, string | number>,
   tests: FakeRow[] = [stored(RUNNER), stored(REDS)],
   query = `provider=${PROVIDER}`,
+  options: { changes?: FakeRow[]; robots?: string } = {},
 ) {
-  const database = fakeDatabase({ provider_tests: tests, scrape_runs: [] });
+  const database = fakeDatabase({
+    provider_tests: tests,
+    scrape_runs: [],
+    product_change_log: options.changes ?? [],
+  });
   const asked: string[] = [];
   const index = Object.keys(pages)
     .filter((path) => typeof pages[path] === "string")
@@ -64,6 +69,8 @@ async function run(
     database,
     (request) => {
       const { pathname } = new URL(request.url);
+      if (pathname === "/robots.txt")
+        return new Response(options.robots ?? "User-agent: *\nAllow: /");
       asked.push(pathname);
       const page = pathname === "/blood-tests/" ? index : pages[pathname];
       if (typeof page === "number") return new Response("", { status: page });
@@ -77,6 +84,7 @@ async function run(
     tests: database.tables["provider_tests"] ?? [],
     runs: database.tables["scrape_runs"] ?? [],
     writes: database.writes,
+    database,
     asked,
   };
 }
@@ -329,4 +337,99 @@ Deno.test("a second run with the same pages writes no test", async () => {
     third.tests.map((row) => Number(row["price"])),
     [125, 129],
   );
+});
+
+Deno.test(
+  "a test a person switched off stays off; one a job switched off comes back",
+  async () => {
+    const pages = {
+      [RUNNER]: productPage("Male Runners", "£129"),
+      [REDS]: productPage("RED-S", "£129"),
+    };
+    const off = () => [
+      stored(RUNNER, { is_active: false }),
+      stored(REDS, { is_active: false }),
+    ];
+    const change = (id: string, change_type: string) => ({
+      provider_id: PROVIDER,
+      provider_test_id: id,
+      change_type,
+      created_at: "2026-12-01T00:00:00Z",
+    });
+    const { tests, body, runs, database } = await run(pages, off(), undefined, {
+      changes: [
+        change(RUNNER, "delisted_manual"),
+        change(REDS, "delisted_auto"),
+      ],
+    });
+    assertEquals(
+      tests.map((row) => [row["is_active"], row["price"]]),
+      [
+        [false, 1],
+        [true, 129],
+      ],
+    );
+    assertEquals([body.ok, body.tests_updated], [true, 1]);
+    const items = (runs[0]?.["metadata"] as FakeRow)["review_items"];
+    assertEquals(
+      (items as FakeRow[]).map((item) => item["test_id"]),
+      [RUNNER],
+    );
+    const log = database.tables["product_change_log"] ?? [];
+    assertEquals(
+      log.slice(2).map((row) => [row["provider_test_id"], row["change_type"]]),
+      [[REDS, "relisted_auto"]],
+    );
+    // Hidden before logging began: nobody can say who, so it stays off.
+    const unknown = await run(pages, off());
+    assertEquals(
+      unknown.tests.map((row) => row["is_active"]),
+      [false, false],
+    );
+  },
+);
+
+Deno.test(
+  "a test whose page is gone leaves a record of who switched it off",
+  async () => {
+    const { database, tests } = await run({
+      [RUNNER]: productPage("Male Runners", "£129"),
+      [REDS]: 404,
+    });
+    assertEquals(tests[1]?.["is_active"], false);
+    assertEquals(
+      (database.tables["product_change_log"] ?? []).map((row) => [
+        row["provider_test_id"],
+        row["change_type"],
+        row["changed_by"],
+        row["new_value"],
+      ]),
+      [
+        [
+          REDS,
+          "delisted_auto",
+          "mhc-edge-sync",
+          { is_active: false, reason: "the provider's page answers HTTP 404" },
+        ],
+      ],
+    );
+  },
+);
+
+Deno.test("robots.txt is read first and obeyed", async () => {
+  const pages = { [RUNNER]: productPage("Male Runners", "£129") };
+  const closed = await run(pages, undefined, undefined, {
+    robots: "User-agent: *\nDisallow: /blood-tests/",
+  });
+  assertEquals([closed.status, closed.asked], [502, []]);
+  assertEquals(
+    closed.body.errors[0],
+    "the provider's robots.txt asks automated readers not to open it",
+  );
+  // A group that names us counts, though our full name starts with Mozilla.
+  const named = await run(pages, undefined, undefined, {
+    robots:
+      "User-agent: *\nAllow: /\n\nUser-agent: myhealthcheckup-sync\nDisallow: /",
+  });
+  assertEquals(named.asked, []);
 });
