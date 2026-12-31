@@ -32,11 +32,16 @@ describe("a provider's contact details", () => {
       ...typedFiles("src/data/compare"),
       "src/data/providerBranding.ts",
       "src/pages/ProviderProfilePage.tsx",
+      "src/pages/ContactPage.tsx",
       "src/components/templates/ProviderTestDetailTemplate.tsx",
     ]
       .filter((file) => !file.endsWith("providerContacts.ts"))
       .filter((file) => {
-        const text = readFileSync(file, "utf8");
+        // Our own address is no provider's.
+        const text = readFileSync(file, "utf8").replaceAll(
+          "support@myhealthcheckup.co.uk",
+          "",
+        );
         return PHONE.test(text) || EMAIL.test(text);
       });
     expect(elsewhere).toEqual([]);
