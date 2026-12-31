@@ -47,16 +47,57 @@ function setup() {
 }
 
 describe("category keyboard navigation", () => {
-  it("Tab enters the portalled menu, progresses and Shift+Tab returns to its trigger", async () => {
-    const { trigger, user } = setup();
+  it("Tab from the trigger passes the menu and closes it", async () => {
+    const { user } = setup();
+    expect(screen.getByRole("menu")).toBeInTheDocument();
     await user.tab();
-    expect(screen.getByRole("menuitem", { name: "Hormones" })).toHaveFocus();
-    await user.tab();
-    expect(screen.getByRole("menuitem", { name: "Fertility" })).toHaveFocus();
-    await user.tab({ shift: true });
-    await user.tab({ shift: true });
+    expect(screen.getByRole("button", { name: "After" })).toHaveFocus();
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+
+  it("Shift+Tab inside the menu returns to its trigger from any item", () => {
+    const { trigger } = setup();
+    fireEvent.keyDown(trigger, { key: "ArrowDown" });
+    const first = screen.getByRole("menuitem", { name: "Hormones" });
+    fireEvent.keyDown(first, { key: "ArrowDown" });
+    const second = screen.getByRole("menuitem", { name: "Fertility" });
+    expect(second).toHaveFocus();
+    fireEvent.keyDown(second, { key: "Tab", shiftKey: true });
     expect(trigger).toHaveFocus();
     expect(trigger).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("Tab inside the menu leaves it from the first item, without stepping through the rest", () => {
+    const { trigger } = setup();
+    const after = screen.getByRole("button", { name: "After" });
+    vi.spyOn(after, "getClientRects").mockReturnValue({
+      length: 1,
+    } as DOMRectList);
+    vi.spyOn(trigger, "getClientRects").mockReturnValue({
+      length: 1,
+    } as DOMRectList);
+    fireEvent.keyDown(trigger, { key: "ArrowDown" });
+    fireEvent.keyDown(screen.getByRole("menuitem", { name: "Hormones" }), {
+      key: "Tab",
+    });
+    expect(after).toHaveFocus();
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+
+  it("a press on a menu link keeps the menu open when the trigger loses focus to nothing", () => {
+    // Safari: a click does not focus a link, so the trigger blurs with no
+    // related target before the click arrives.
+    const { trigger } = setup();
+    const link = screen.getByRole("menuitem", { name: "Hormones" });
+    fireEvent.pointerDown(link);
+    fireEvent.blur(trigger, { relatedTarget: null });
+    expect(
+      screen.getByRole("menuitem", { name: "Hormones" }),
+    ).toBeInTheDocument();
+    fireEvent.pointerUp(link);
+    // Released: a later blur to nothing closes the menu again.
+    fireEvent.blur(trigger, { relatedTarget: null });
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 
   it("ArrowDown enters first, all arrows move, and Home/End reach the boundaries", () => {
