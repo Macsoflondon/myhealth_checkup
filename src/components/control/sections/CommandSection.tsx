@@ -47,6 +47,7 @@ import {
   buildFacts,
   buildInsights,
   latestSiteChecks,
+  siteChecksOld,
   toInsightInputs,
   type Insight,
   type InsightInput,
@@ -732,18 +733,28 @@ function headlineTiles({
       Date.parse(b.checked_at) > Date.parse(a.checked_at) ? b : a,
     );
     const checked = `checked ${formatAgo(newest.checked_at, now)}`;
+    const old = siteChecksOld(checks, now);
     siteTile = {
       key: "site",
       label: siteLabel,
       to: PLUGINS_HREF,
-      value:
-        failing === 0 ? "Up" : failing === checks.length ? "Down" : "Problem",
+      value: old ? (
+        <QuietValue>Not known</QuietValue>
+      ) : failing === 0 ? (
+        "Up"
+      ) : failing === checks.length ? (
+        "Down"
+      ) : (
+        "Problem"
+      ),
       hint: (
         <span className="inline-flex flex-wrap items-center gap-1.5">
-          <StatusPill tone={failing === 0 ? "ok" : "error"}>
-            {failing === 0
-              ? "Serving pages"
-              : `${formatInt(failing)} of ${formatInt(checks.length)} addresses failing`}
+          <StatusPill tone={failing > 0 ? "error" : old ? "warn" : "ok"}>
+            {old
+              ? "The checks have stopped"
+              : failing === 0
+                ? "Serving pages"
+                : `${formatInt(failing)} of ${formatInt(checks.length)} addresses failing`}
           </StatusPill>
           <span title={formatDateTime(newest.checked_at)}>{checked}</span>
         </span>

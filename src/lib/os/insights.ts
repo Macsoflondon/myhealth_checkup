@@ -307,6 +307,16 @@ export function latestSiteChecks(
   );
 }
 
+/** No check has run for STALE_SYNC_HOURS: the last one says nothing of now. */
+export const siteChecksOld = (
+  checks: readonly SiteCheck[],
+  now: Date,
+): boolean =>
+  checks.every(
+    (c) =>
+      now.getTime() - (timeOf(c.checked_at) ?? 0) > STALE_SYNC_HOURS * HOUR_MS,
+  );
+
 function syncPluginStates(
   status: OsStatusResponse | null | undefined,
 ): SyncState[] {
@@ -394,11 +404,7 @@ function derive(input: InsightInput): Derived {
     failing: checks
       .map((check, i) => ({ check, n: i + 1 }))
       .filter((x) => !x.check.ok),
-    siteChecksOld: checks.every(
-      (c) =>
-        input.now.getTime() - (timeOf(c.checked_at) ?? 0) >
-        STALE_SYNC_HOURS * HOUR_MS,
-    ),
+    siteChecksOld: siteChecksOld(checks, input.now),
     syncPlugins,
     notConnected: syncPlugins
       .filter((s) => !s.status.ready)
@@ -1057,7 +1063,11 @@ function notConnectedRule(ctx: RuleContext): Insight[] {
       id: "plugins.not_connected",
       severity: "info",
       title: `${plural(missing.length, "data source", "data sources")} not connected`,
-      detail: `${listText(missing.map((p) => p.name))}. Add their credentials and settings in Plugins to bring their figures into the dashboard.`,
+      detail: `${listText(missing.map((p) => p.name))}. Add their credentials and settings in Plugins to bring their figures into the dashboard.${
+        missing.some((p) => p.id === "ga4")
+          ? " The site does not load a Google Analytics tag yet, so ask your developer to add one before you connect it: without it there are no visits to show."
+          : ""
+      }`,
       fact_ids: cite(ctx, [
         "plugins.not_connected",
         "plugins.not_connected_names",

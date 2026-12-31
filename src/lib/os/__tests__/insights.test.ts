@@ -889,6 +889,18 @@ describe("instructions the owner can follow", () => {
     expect(text).not.toMatch(/subIdParam|\bsrc\/|\.ts\b/);
   });
 
+  it("says that Google Analytics has nothing to show before the site has its tag", () => {
+    const of = (ready: string[]) =>
+      byId(
+        buildInsights(base({ pluginStatus: pluginStatus(ready) })),
+        "plugins.not_connected",
+      )?.detail;
+    expect(of(["site_status", "search_console"])).toContain(
+      "does not load a Google Analytics tag yet",
+    );
+    expect(of(["site_status", "ga4"])).not.toContain("Analytics tag");
+  });
+
   it("does not say the site is down now when no check has run for hours", () => {
     const input = base({
       clicks: clicksSummary({ last_click_at: ago(5 * DAY) }),
