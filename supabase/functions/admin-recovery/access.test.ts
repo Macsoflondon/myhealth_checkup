@@ -39,6 +39,10 @@ interface Scenario {
   factors?: string[];
   stuck?: string[];
   factorsUnreadable?: boolean;
+  /** What the sign-in service answers a password change with. */
+  passwordAnswer?: { status: number; body: unknown };
+  /** The issuer's account status cannot be read. */
+  issuerUnreadable?: boolean;
   /** No session on the request. */
   signedOut?: boolean;
 }
@@ -61,6 +65,8 @@ async function attempt(body: unknown, scenario: Scenario = {}) {
   const logged: Logged[] = [];
   const counted: Counted[] = [];
   const removed: string[] = [];
+  /** Each change to a token row, in order. */
+  const tokenChanges: Record<string, unknown>[] = [];
   /** Every request the handler made, as "METHOD last-path-part". */
   const seen: string[] = [];
   let answered: { status: number; body: Record<string, unknown> } | undefined;
@@ -80,6 +86,11 @@ async function attempt(body: unknown, scenario: Scenario = {}) {
           seen.push(
             `${init?.method ?? "GET"} ${url.pathname.split("/").pop() ?? ""}`,
           );
+        if (
+          url.pathname.endsWith("/admin_recovery_tokens") &&
+          init?.method === "PATCH"
+        )
+          tokenChanges.push(JSON.parse(String(init.body)));
         if (url.pathname.endsWith("/protected_call_log"))
           logged.push(JSON.parse(String(init?.body)));
         if (url.pathname.endsWith("/rpc/rate_limit_hit")) {
@@ -129,6 +140,20 @@ async function attempt(body: unknown, scenario: Scenario = {}) {
             ? []
             : [{ role: "admin" }],
         );
+      if (
+        scenario.issuerUnreadable &&
+        url.pathname.endsWith("/user_profiles") &&
+        url.searchParams.get("user_id") === `eq.${USER_ID}`
+      )
+        return Response.json({ message: "down" }, { status: 500 });
+      if (
+        scenario.passwordAnswer &&
+        method === "PUT" &&
+        url.pathname.endsWith(`/admin/users/${OTHER_ID}`)
+      )
+        return Response.json(scenario.passwordAnswer.body, {
+          status: scenario.passwordAnswer.status,
+        });
       if (url.pathname.endsWith("/user_profiles"))
         return Response.json([
           {
@@ -177,7 +202,7 @@ async function attempt(body: unknown, scenario: Scenario = {}) {
       return null;
     },
   );
-  return { ...answered!, logged, counted, removed, work, seen };
+  return { ...answered!, logged, counted, removed, tokenChanges, work, seen };
 }
 
 const issue = { action: "issue", email: target.email };
@@ -469,5 +494,60 @@ Deno.test(
       unread.logged.map((row) => [row.status, row.details["reason"]]),
       [["error", "devices_not_read"]],
     );
+  },
+);
+
+Deno.test(
+  "admin-recovery: a password the sign-in service refuses gives the token back",
+  async () => {
+    const refused = await attempt(redeem, {
+      factors: [DEVICE.a],
+      passwordAnswer: {
+        status: 422,
+        body: { code: 422, error_code: "weak_password", msg: "too weak" },
+      },
+    });
+    assertEquals(refused.status, 400);
+    assertEquals(refused.body, {
+      error:
+        "That password was not accepted. It may be over 72 characters, easy to guess or known from a data leak. Your token still works until it expires: choose another password.",
+    });
+    // Spent, then given back. No device is touched.
+    assertEquals(
+      refused.tokenChanges.map((change) => change["used_at"] === null),
+      [false, true],
+    );
+    assertEquals(refused.removed, []);
+    assertEquals(
+      refused.logged.map((row) => [row.status, row.details["reason"]]),
+      [["denied", "password_refused"]],
+    );
+  },
+);
+
+Deno.test(
+  "admin-recovery: a fault while the password changes keeps the token spent and says so",
+  async () => {
+    // The change may have gone through, so the token stays single use.
+    const fault = await attempt(redeem, {
+      passwordAnswer: { status: 500, body: { msg: "down" } },
+    });
+    assertEquals(
+      [fault.status, fault.body["error"]],
+      [
+        500,
+        "The password could not be changed. Ask for a new recovery token and try again.",
+      ],
+    );
+    assertEquals(fault.tokenChanges.length, 1);
+  },
+);
+
+Deno.test(
+  "admin-recovery: a check that cannot be made does not spend the token",
+  async () => {
+    const result = await attempt(redeem, { issuerUnreadable: true });
+    assertEquals([result.status, result.tokenChanges], [500, []]);
+    assertEquals(result.work, []);
   },
 );
