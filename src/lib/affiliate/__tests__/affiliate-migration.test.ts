@@ -1,16 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { newestDefinition } from "@/test/migration-file";
 
-const sql = readFileSync(
-  resolve(
-    process.cwd(),
-    "supabase/migrations/20261001120000_affiliate_click_tracking.sql",
-  ),
-  "utf8",
-);
+// scripts/sql-tests/run-ai-os.sh runs both functions. This holds their shape.
+describe("affiliate functions, as the newest migration leaves them", () => {
+  const sql = newestDefinition("public.import_affiliate_conversions");
+  const rate = newestDefinition("public.affiliate_performance");
 
-describe("affiliate migration matches live database", () => {
   it("keeps a valid click id when deduplicating conversions", () => {
     expect(sql).toContain(
       "max(click_raw) over (partition by provider_id, network_reference) as click_raw",
@@ -22,9 +17,9 @@ describe("affiliate migration matches live database", () => {
   });
 
   it("bases conversion rate on attributed conversions only", () => {
-    expect(sql).toContain("as attributed");
-    expect(sql).toContain("sum(attributed)::numeric / sum(clicks)");
-    expect(sql).not.toMatch(/conversions::numeric \/ clicks/);
-    expect(sql).not.toMatch(/sum\(conversions\)::numeric/);
+    expect(rate).toContain("as attributed");
+    expect(rate).toContain("sum(attributed)::numeric / sum(clicks)");
+    expect(rate).not.toMatch(/conversions::numeric \/ clicks/);
+    expect(rate).not.toMatch(/sum\(conversions\)::numeric/);
   });
 });
