@@ -132,7 +132,7 @@ async function lolaPageSync(
           "home_kit_available, clinic_visit_available, home_phlebotomy_option",
           "biomarkers_list, biomarker_count, is_active",
           // What the product record states, compared a quarter at a time.
-          "gp_review_included",
+          "gp_review_included, description, description_scraped, description_source",
         ].join(", "),
       )
       .eq("provider_id", LOLA)

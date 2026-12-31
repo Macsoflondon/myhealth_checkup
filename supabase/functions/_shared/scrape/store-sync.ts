@@ -7,6 +7,11 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { loadBiomarkerNames } from "./biomarker-names.ts";
 import {
+  DESCRIPTION_REMOVED,
+  descriptionColumns,
+  descriptionFromHtml,
+} from "./description.ts";
+import {
   type ListingFacts,
   newListing,
   notStated,
@@ -341,6 +346,18 @@ export async function runStoreSync(run: StoreRun): Promise<{
     outcome.problem({
       message: `${lacking.length} of ${tests.length} tests in the feed do not say how the sample is taken: its format may have changed`,
     });
+  // A feed that suddenly describes under half of its tests has changed its
+  // format: emptying every stored description on its word would be a fault of
+  // ours. The stored ones stay and the run says so.
+  const described = tests.filter((product) =>
+    descriptionFromHtml(product.body_html),
+  );
+  const keepDescriptions =
+    tests.length > FEW_TESTS && described.length < tests.length / 2;
+  if (keepDescriptions)
+    outcome.problem({
+      message: `${tests.length - described.length} of ${tests.length} tests in the feed have no description: its format may have changed, so no stored description was removed`,
+    });
   const { matches, taken } = matchTests(
     active,
     feed.products,
@@ -373,6 +390,8 @@ export async function runStoreSync(run: StoreRun): Promise<{
   let filled = 0;
   let markedNotStated = 0;
   let pictures = 0;
+  /** Listed tests the feed gives no description for. */
+  let undescribed = 0;
 
   /** The columns to write for a stored test, its list included when empty. */
   const columnsFor = (
@@ -385,6 +404,9 @@ export async function runStoreSync(run: StoreRun): Promise<{
       ...refreshedColumns(factsOf(test, price), row, stamp),
       ...test.extra?.(listed.length),
     };
+    if (!test.description && keepDescriptions)
+      for (const column of Object.keys(descriptionColumns(null, stamp)))
+        delete columns[column];
     const asked: ComparedTest = {
       id: row.id,
       test_name: row.test_name,
@@ -481,6 +503,17 @@ export async function runStoreSync(run: StoreRun): Promise<{
         test_id: row.id,
         test_name: row.test_name,
       });
+    if (!test.description) {
+      undescribed++;
+      if (row["description"] && !keepDescriptions)
+        review.add({
+          kind: "listing",
+          message: DESCRIPTION_REMOVED,
+          url: test.url,
+          test_id: row.id,
+          test_name: row.test_name,
+        });
+    }
     if (dry) continue;
     const changes = changedColumns(row, columns);
     if (changes) {
@@ -712,6 +745,7 @@ export async function runStoreSync(run: StoreRun): Promise<{
     not_added: notAdded.slice(0, MAX_NAMED),
     biomarker_lists_filled: filled,
     biomarkers_not_stated_set: markedNotStated,
+    without_description: undescribed,
     ...outcome.metadata(),
     ...check.metadata(),
     ...review.metadata(),

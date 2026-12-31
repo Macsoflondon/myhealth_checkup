@@ -14,6 +14,7 @@ import {
   ownDrawFee,
   round2,
 } from "./collection-routes.ts";
+import { descriptionFromHtml } from "./description.ts";
 import { htmlToText } from "./html.ts";
 import { notATestTitle, sectionKey } from "./listing-rules.ts";
 import type { ShopSection } from "./listing-row.ts";
@@ -88,8 +89,6 @@ export interface StoreRules {
   ): StoreTest;
 }
 
-const DESCRIPTION_LENGTH = 4000;
-
 const plain = (html: string | null | undefined): string =>
   html ? htmlToText(html) : "";
 const optionName = (variant: StoreVariant): string =>
@@ -115,7 +114,7 @@ function common(product: StoreProduct, domain: string) {
       stated.length > 0
         ? stated.some((variant) => variant.available === true)
         : null,
-    description: text ? text.slice(0, DESCRIPTION_LENGTH) : null,
+    description: descriptionFromHtml(product.body_html),
     reviewed: clinicianReview(text),
     imageUrl: (product.images ?? [])[0]?.src ?? null,
   };

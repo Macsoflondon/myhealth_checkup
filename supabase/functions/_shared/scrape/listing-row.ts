@@ -12,6 +12,7 @@ import {
   type FeeColumns,
   sampleTypeChange,
 } from "./collection-routes.ts";
+import { descriptionColumns } from "./description.ts";
 import { turnaroundColumns } from "./parseTurnaround.ts";
 import type { MeasurementType } from "./provider-markers.ts";
 import type { PublishedMarkers } from "./review-items.ts";
@@ -117,12 +118,9 @@ export function refreshedColumns(
     columns["turnaround_not_stated"] = false;
     Object.assign(columns, time);
   }
-  if (facts.description) {
-    columns["description_scraped"] = facts.description;
-    columns["description"] = facts.description;
-    columns["description_source"] = "scraped_verbatim";
-    columns["description_generated_at"] = stamp;
-  }
+  // The provider's own words, or empty: a stored description the page no
+  // longer gives is removed.
+  Object.assign(columns, descriptionColumns(facts.description, stamp));
   return columns;
 }
 

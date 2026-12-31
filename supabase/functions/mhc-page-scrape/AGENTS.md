@@ -5,3 +5,4 @@
 - A hidden test comes back only under the shared rule (`readRetired`), however long ago a job hid it. One a person switched off becomes a review item while it is on sale. Why: this sync had its own rule, which forgot a hidden test after 14 days.
 - A price row that is empty (no amount, no basket button) is a test the provider does not sell now, not an unreadable page. Why: Sputum and Lupus Anticoagulant stay in the shop like that.
 - During a sale the price is the one inside `<ins>`. Why: the old price comes first on the page.
+- A description comes from the page's og:description, else from its product record (`medicalDiagnosisDescription`). The text between the title and the price is never read. Why: on a page with neither it is the site's menu and company blurb.

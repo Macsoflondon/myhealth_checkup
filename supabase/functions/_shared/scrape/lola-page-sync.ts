@@ -29,6 +29,7 @@
 //
 // Imports nothing from Deno, npm or esm.sh, so Vitest can load it too.
 import { clinicianReview } from "./clinician-review.ts";
+import { DESCRIPTION_REMOVED, descriptionFromText } from "./description.ts";
 import type { CollectionColumns, FeeColumns } from "./collection-routes.ts";
 import {
   lolaCollectionColumns,
@@ -445,7 +446,7 @@ export function parseLolaProductFacts(
 
   return {
     title: title.slice(0, 200),
-    description: jsonString(record[2])?.slice(0, 4000) ?? null,
+    description: descriptionFromText(jsonString(record[2])),
     isGiftCard: record[3] === "true",
     type,
     section,
@@ -510,6 +511,10 @@ export function lolaCategoryFor(
 export interface LolaStatedColumns {
   /** True, false or not stated: see clinician-review.ts. */
   gp_review_included: boolean | null;
+  /** The record's own description, or empty: see description.ts. */
+  description_scraped: string | null;
+  description: string | null;
+  description_source: string | null;
 }
 
 /**
@@ -517,7 +522,12 @@ export interface LolaStatedColumns {
  * A stored row is compared with them once a day, with its marker list.
  */
 export function lolaStatedColumns(facts: LolaProductFacts): LolaStatedColumns {
-  return { gp_review_included: clinicianReview(facts.description) };
+  return {
+    gp_review_included: clinicianReview(facts.description),
+    description_scraped: facts.description,
+    description: facts.description,
+    description_source: facts.description ? "scraped_verbatim" : null,
+  };
 }
 
 /**
@@ -585,12 +595,7 @@ export function buildLolaNewRow(
     row["canonical_category"] = category;
     row["category"] = facts.section?.name ?? category;
   }
-  if (facts.description) {
-    row["description_scraped"] = facts.description;
-    row["description"] = facts.description;
-    row["description_source"] = "scraped_verbatim";
-    row["description_generated_at"] = stamp;
-  }
+  if (facts.description) row["description_generated_at"] = stamp;
   // The advertised count is stored as stated. The list is stored only when
   // it names exactly that many markers.
   const panel = lolaPanelBiomarkers(facts.title);
@@ -644,6 +649,9 @@ export interface LolaStoredRow {
   biomarkers_list?: unknown;
   biomarker_count?: number | null;
   gp_review_included?: boolean | null;
+  description_scraped?: string | null;
+  description?: string | null;
+  description_source?: string | null;
 }
 
 /**
@@ -663,6 +671,8 @@ export interface LolaRowPatch
   biomarker_count?: number;
   biomarkers_not_stated?: boolean;
   in_stock?: boolean;
+  /** Written only with a changed description. */
+  description_generated_at?: string | null;
   last_validated_at: string;
   scraped_at: string;
 }
@@ -687,6 +697,8 @@ export interface LolaPageSyncReport {
   rows_checked: number;
   /** Stored rows whose page gave a one-off price: the run's tests_seen. */
   matched: number;
+  /** Tests whose product record was read and gives no description. */
+  without_description: number;
   /** Matched rows by collection fee type after this run; "not_stated" when unset. */
   fee_types: Record<string, number>;
   updated: number;
@@ -858,6 +870,7 @@ export async function runLolaPageSync(
     products_in_sitemap: 0,
     rows_checked: 0,
     matched: 0,
+    without_description: 0,
     fee_types: {},
     updated: 0,
     unchanged: 0,
@@ -1065,8 +1078,20 @@ export async function runLolaPageSync(
     const stated: Partial<LolaStatedColumns> = {};
     if (facts) {
       const now = lolaStatedColumns(facts);
-      if ((row.gp_review_included ?? null) !== now.gp_review_included)
-        stated.gp_review_included = now.gp_review_included;
+      for (const column of Object.keys(now) as Array<keyof LolaStatedColumns>)
+        if ((row[column] ?? null) !== now[column])
+          Object.assign(stated, { [column]: now[column] });
+      if (!facts.description) {
+        report.without_description++;
+        if (row.description && report.review_items.length < 50)
+          report.review_items.push({
+            kind: "listing",
+            message: DESCRIPTION_REMOVED,
+            url: `${LOLA_ORIGIN}/products/${handle}`,
+            test_id: row.id,
+            ...(row.test_name ? { test_name: row.test_name } : {}),
+          });
+      }
     }
     const changed =
       priceMoved ||
@@ -1092,6 +1117,8 @@ export async function runLolaPageSync(
       ...stated,
       ...fee,
     };
+    if ("description" in stated)
+      patch.description_generated_at = stated.description ? stamp : null;
     // The page the fee was read from.
     if (fee?.home_kit_available !== undefined)
       patch.policy_source_url = `${LOLA_ORIGIN}/products/${handle}`;

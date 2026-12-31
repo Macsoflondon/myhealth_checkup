@@ -440,3 +440,51 @@ Deno.test(
     );
   },
 );
+
+Deno.test(
+  "a stored description the product record does not give is removed",
+  async () => {
+    const rows = [
+      storedTest("home/iron", "Iron", {
+        description:
+          "A cross-sell's words, stored against this test by mistake.",
+        description_scraped:
+          "A cross-sell's words, stored against this test by mistake.",
+        description_source: "scraped_verbatim",
+      }),
+      storedTest("home/zinc", "Zinc", {
+        description:
+          "Zinc &amp; copper, as it was stored before the text was decoded.",
+      }),
+    ];
+    const result = await run(rows, ["home/iron", "home/zinc"], {
+      "home/iron": page("Iron", { description: "Iron." }),
+      "home/zinc": page("Zinc", {
+        description:
+          "Zinc &amp; copper, as Randox writes it in its own record.",
+      }),
+    });
+    const iron = result.row("home/iron");
+    assertEquals(
+      [
+        iron["description"],
+        iron["description_scraped"],
+        iron["description_source"],
+      ],
+      [null, null, null],
+    );
+    assertEquals(
+      result.row("home/zinc")["description"],
+      "Zinc & copper, as Randox writes it in its own record.",
+    );
+    assertEquals(result.metadata["without_description"], 1);
+    assertEquals(
+      (result.metadata["review_items"] as FakeRow[]).map(
+        (item) => item["message"],
+      ),
+      [
+        "The provider gives no description of this test, so the stored one was removed.",
+      ],
+    );
+  },
+);

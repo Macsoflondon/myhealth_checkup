@@ -51,9 +51,16 @@ import { normalisedProductPath } from "../_shared/scrape/product-url.ts";
 import { sitemapBatch } from "../_shared/scrape/sitemap-batch.ts";
 import { clinicianReview } from "../_shared/scrape/clinician-review.ts";
 import {
+  DESCRIPTION_REMOVED,
+  descriptionColumns,
+  descriptionFromHtml,
+  descriptionFromText,
+} from "../_shared/scrape/description.ts";
+import {
   decodeEntities,
-  decodeProviderText,
   htmlToText,
+  JSON_LD_SCRIPT,
+  scriptBodies,
 } from "../_shared/scrape/html.ts";
 import { parseMedicalDiagnosisTestsIncluded } from "../_shared/scrape/biomarkerParsers.ts";
 import { checkMhcSyncSecret, syncRefusal } from "../_shared/mhc-auth.ts";
@@ -112,34 +119,18 @@ function looseKey(text: string): string {
 const slugKey = (url: string): string =>
   looseKey(url.replace(/\/+$/, "").split("/").pop() ?? "");
 
-// 2026-09-01, v4: v3's JSON-LD match was picking up this site's generic
-// sitewide Organization/company description ("Medical Diagnosis is a
-// private clinical pathology laboratory...") instead of a test-specific one
-// — real text, valid length, but identical on every single page and useless
-// as a per-test summary. Exclude it explicitly so these pages fall back to
-// the position-bounded per-page slice, which does carry real per-test copy.
+// The site prints one company description on every page ("Medical Diagnosis is
+// a private clinical pathology laboratory..."). It is real text about the
+// provider and says nothing about a test, so it is never a description.
 const GENERIC_COMPANY_BOILERPLATE = /private clinical pathology laboratory/i;
+/** Shorter than this is a label or a repeated title, not a description. */
+const DESCRIPTION_MIN_LENGTH = 40;
 
-function extractJsonLdDescription(html: string): string | null {
-  const matches = [
-    ...html.matchAll(/"description"\s*:\s*"((?:[^"\\]|\\.)*)"/gi),
-  ];
-  let best: string | null = null;
-  for (const m of matches) {
-    // The record can carry character references ("&amp;", "&#8217;"):
-    // stored as written, cards printed them as text.
-    const val = decodeProviderText(
-      m[1].replace(/\\\//g, "/").replace(/\\n/g, " ").replace(/\\"/g, '"'),
-    )
-      .replace(/\s+/g, " ")
-      .trim();
-    if (GENERIC_COMPANY_BOILERPLATE.test(val)) continue;
-    if (val.length > 40 && (!best || val.length > best.length)) best = val;
-  }
-  return best && best.length > 40 ? best.slice(0, 4000) : null;
-}
-// 2026-10-28: the provider's own og:description carries the full verbatim
-// product copy. Prefer it; the position-bounded slice captured site menus.
+const isDescription = (text: string | null): text is string =>
+  text !== null &&
+  text.length >= DESCRIPTION_MIN_LENGTH &&
+  !GENERIC_COMPANY_BOILERPLATE.test(text);
+
 function decodeAttr(s: string): string {
   return s
     .replace(/&#(\d+);/g, (_, n: string) => String.fromCharCode(Number(n)))
@@ -149,60 +140,62 @@ function decodeAttr(s: string): string {
     .replace(/&gt;/g, ">")
     .replace(/&amp;/g, "&");
 }
+
+/**
+ * The page's og:description: the provider's own copy for this product. The
+ * tag is encoded twice ("&amp;#038;"), which descriptionFromText reads.
+ */
 function extractOgDescription(html: string): string | null {
   const m = html.match(/property="og:description"\s+content="([^"]+)"/i);
-  if (!m) return null;
-  // Medical Diagnosis encodes this tag twice ("&amp;#038;"), which left
-  // "&#038;", "&#47;" and "&#8217;" in 40 stored descriptions.
-  const val = decodeProviderText(m[1])
-    .replace(/[ \t]+/g, " ")
-    .trim();
-  if (val.length < 40 || GENERIC_COMPANY_BOILERPLATE.test(val)) return null;
-  return val.slice(0, 4000);
+  const text = m ? descriptionFromText(m[1], { keepLines: true }) : null;
+  return isDescription(text) ? text : null;
 }
+
+type Json = Record<string, unknown>;
+const isObject = (value: unknown): value is Json =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
+
+/** The description of the page's own product record (schema.org Product). */
+function extractProductRecordDescription(html: string): string | null {
+  for (const script of scriptBodies(html, JSON_LD_SCRIPT)) {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(script);
+    } catch {
+      continue;
+    }
+    const tops = Array.isArray(parsed) ? parsed : [parsed];
+    for (const top of tops) {
+      if (!isObject(top)) continue;
+      const graph = Array.isArray(top["@graph"]) ? top["@graph"] : [];
+      for (const node of [top, ...graph]) {
+        if (!isObject(node)) continue;
+        const types = Array.isArray(node["@type"])
+          ? node["@type"]
+          : [node["@type"]];
+        if (!types.includes("Product")) continue;
+        const raw = node["description"];
+        const text = typeof raw === "string" ? descriptionFromHtml(raw) : null;
+        if (isDescription(text)) return text;
+      }
+    }
+  }
+  return null;
+}
+
 function extractOgImage(html: string): string | null {
   const m = html.match(/property="og:image"\s+content="(https:\/\/[^"]+)"/i);
   return m ? decodeAttr(m[1]) : null;
 }
-function looksLikePageFurniture(s: string): boolean {
-  return /No products in the cart|Recent Posts|Kid&#8217;s Health|--!?>/i.test(
-    s,
-  );
-}
-function extractDescriptionScraped(
-  html: string,
-  name: string | null,
-): string | null {
-  const ogDesc = extractOgDescription(html);
-  if (ogDesc) return ogDesc;
-  const jsonLd = extractJsonLdDescription(html);
-  if (jsonLd) return stripTags(jsonLd).slice(0, 4000);
-  const text = stripTags(html);
-  let startIdx = 0;
-  if (name) {
-    const idx = text.indexOf(name);
-    if (idx >= 0) startIdx = idx + name.length;
-  }
-  const landmarks = [
-    "Price:",
-    "Turnaround Time",
-    "Sample Requirements",
-    "Tests Included",
-    "Special Instructions",
-    "Status:",
-  ];
-  let endIdx = text.length;
-  for (const lm of landmarks) {
-    const i = text.indexOf(lm, startIdx);
-    if (i >= 0 && i < endIdx) endIdx = i;
-  }
-  const slice = text.slice(startIdx, endIdx).trim();
-  return slice &&
-    slice.length > 20 &&
-    !GENERIC_COMPANY_BOILERPLATE.test(slice) &&
-    !looksLikePageFurniture(slice)
-    ? slice.slice(0, 4000)
-    : null;
+
+/**
+ * The product's own description, or null. Only two places count: the page's
+ * og:description and its product record. The text between the title and the
+ * price was read here until 31/12/2026: on a page with neither it is the
+ * site's menu, which is what Stool Culture / Bacteria PCR stored.
+ */
+export function medicalDiagnosisDescription(html: string): string | null {
+  return extractOgDescription(html) ?? extractProductRecordDescription(html);
 }
 
 export function medicalDiagnosisPrice(html: string): number | null {
@@ -377,7 +370,7 @@ function parsePage(html: string) {
   // version searched a 6,000-character window after the first
   // case-insensitive "tests included", which on long pages is page furniture.
   const bios: string[] = parseMedicalDiagnosisTestsIncluded(html);
-  const descriptionScraped = extractDescriptionScraped(html, name);
+  const descriptionScraped = medicalDiagnosisDescription(html);
   const imageUrl = extractOgImage(html);
   return {
     imageUrl,
@@ -611,7 +604,9 @@ Deno.serve(
       matched = 0,
       outOfStock = 0,
       nameSkips = 0,
-      reached = 0;
+      reached = 0,
+      /** Listed tests whose page gives no description of the product. */
+      undescribed = 0;
     const deadline = Date.now() + TIME_BUDGET_MS;
     for (const url of slice) {
       if (Date.now() >= deadline) break;
@@ -750,6 +745,17 @@ Deno.serve(
         count: null,
         reason: "the page does not itemise what is measured",
       });
+      if (!p.descriptionScraped) {
+        undescribed++;
+        if (row["description"])
+          review.add({
+            kind: "listing",
+            message: DESCRIPTION_REMOVED,
+            url,
+            test_id: row.id,
+            test_name: row.test_name,
+          });
+      }
       if (!dry) {
         const upd: Record<string, unknown> = {
           url,
@@ -797,12 +803,12 @@ Deno.serve(
             // Unreachable image: leave image_url empty so the neutral fallback shows.
           }
         }
-        if (p.descriptionScraped) {
-          upd.description_scraped = p.descriptionScraped;
-          upd.description = p.descriptionScraped;
-          upd.description_source = "scraped_verbatim";
-          upd.description_generated_at = new Date().toISOString();
-        }
+        // The product's own words, or empty: a stored description the page
+        // no longer gives is removed.
+        Object.assign(
+          upd,
+          descriptionColumns(p.descriptionScraped, new Date().toISOString()),
+        );
         if (!row.is_active) {
           const result = await bringBackListing(writer, row, {
             ...upd,
@@ -1004,6 +1010,7 @@ Deno.serve(
           relisted,
           ...unlistedMetadata,
           out_of_stock: outOfStock,
+          without_description: undescribed,
           name_extraction_failures: nameSkips,
           sitemap_fetch_failures: fetchFailures,
           sitemaps_tried: sitemapsTried,
@@ -1032,6 +1039,7 @@ Deno.serve(
           relisted,
           ...unlistedMetadata,
           out_of_stock: outOfStock,
+          without_description: undescribed,
           status: outcome.status,
           errors: outcome.errors,
           ...outcome.metadata(),

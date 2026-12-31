@@ -472,3 +472,39 @@ Deno.test(
     );
   },
 );
+
+Deno.test(
+  "a stored description the product record does not give is removed",
+  async () => {
+    const rows = [
+      storedTest("bare", "bare", "Bare", {
+        description: "Words that were never on this product's page.",
+        description_scraped: "Words that were never on this product's page.",
+        description_source: "scraped_verbatim",
+      }),
+      storedTest("told", "told", "Told", { description: "Older words." }),
+    ];
+    const result = await run(rows, {
+      "/product-category/all": listing("bare", "told"),
+      // A record whose description is a label, not a description.
+      "/product/bare": productPage("Bare", "39.00", { description: "Bare" }),
+      "/product/told": productPage("Told", "39.00", {
+        description: "<p>Checks iron &amp; ferritin in one sample.</p>",
+      }),
+    });
+    const bare = result.row("bare");
+    assertEquals(
+      [
+        bare["description"],
+        bare["description_scraped"],
+        bare["description_source"],
+      ],
+      [null, null, null],
+    );
+    assertEquals(
+      result.row("told")["description"],
+      "Checks iron & ferritin in one sample.",
+    );
+    assertEquals(result.metadata["without_description"], 1);
+  },
+);

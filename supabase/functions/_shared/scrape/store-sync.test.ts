@@ -894,3 +894,90 @@ Deno.test(
     assertEquals(result.row("thyroid")["gp_review_included"], null);
   },
 );
+
+Deno.test(
+  "a stored description the feed does not give is removed, unless the feed describes almost nothing",
+  async () => {
+    const product = (handle: string, body: string) => ({
+      handle,
+      title: handle,
+      product_type: "Blood Test",
+      tags: [],
+      body_html: body,
+      variants: [{ title: "Default Title", price: "49.00", available: true }],
+      images: [],
+    });
+    const about = (id: string) => ({
+      description: `About ${id}, in the provider's words.`,
+      description_scraped: `About ${id}, in the provider's words.`,
+      description_source: "scraped_verbatim",
+    });
+    const catalogue = () => [
+      ...["a", "b", "c", "d"].map((id) => stored(id, "clinilabs", about(id))),
+      // Nobody at the provider wrote this: four Clinilabs tests held such a line.
+      stored("bare", "clinilabs", {
+        description: "bare from Clinilabs.",
+        description_scraped: null,
+        description_source: null,
+      }),
+    ];
+    const feed = ["a", "b", "c", "d"].map((id) =>
+      product(id, `<p>About ${id}, in the provider&#39;s words.</p>`),
+    );
+    const result = await run(
+      "clinilabs",
+      [...feed, product("bare", "")],
+      catalogue(),
+    );
+    const bare = result.row("bare");
+    assertEquals(
+      [
+        bare["description"],
+        bare["description_scraped"],
+        bare["description_source"],
+      ],
+      [null, null, null],
+    );
+    assertEquals(
+      result.row("a")["description"],
+      "About a, in the provider's words.",
+    );
+    assertEquals(result.metadata["without_description"], 1);
+    assertEquals(
+      (result.metadata["review_items"] as FakeRow[]).map((item) => [
+        item["test_id"],
+        item["message"],
+      ]),
+      [
+        [
+          "bare",
+          "The provider gives no description of this test, so the stored one was removed.",
+        ],
+      ],
+    );
+    assertEquals(result.log["status"], "success");
+
+    // A feed that suddenly describes one test in five has changed its format.
+    const doubted = await run(
+      "clinilabs",
+      [feed[0]!, ...["b", "c", "d", "bare"].map((id) => product(id, ""))],
+      catalogue(),
+    );
+    assertEquals(
+      ["b", "c", "d", "bare"].map((id) => doubted.row(id)["description"]),
+      [
+        "About b, in the provider's words.",
+        "About c, in the provider's words.",
+        "About d, in the provider's words.",
+        "bare from Clinilabs.",
+      ],
+    );
+    assertEquals(doubted.log["status"], "partial");
+    assertEquals(
+      (doubted.log["errors"] as FakeRow[]).some((error) =>
+        String(error["message"]).includes("no stored description was removed"),
+      ),
+      true,
+    );
+  },
+);

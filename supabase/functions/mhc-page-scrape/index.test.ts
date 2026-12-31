@@ -9,6 +9,7 @@ import {
 
 const handler = await captureHandler(() => import("./index.ts"));
 const {
+  medicalDiagnosisDescription,
   medicalDiagnosisPrice,
   medicalDiagnosisProductPage,
   medicalDiagnosisCandidates,
@@ -1231,6 +1232,152 @@ Deno.test(
         (id) => result.row(id)["gp_review_included"],
       ),
       [true, false, null],
+    );
+  },
+);
+
+/** A real product page that gives no description of its product. */
+const NO_DESCRIPTION_PAGE = await Deno.readTextFile(
+  new URL("./fixtures/stool-culture-no-description.html", import.meta.url),
+);
+const withHead = (page: string, tags: string) =>
+  page.replace("</head>", `${tags}</head>`);
+
+Deno.test(
+  "a description comes only from the product's own places, never from the page's text",
+  () => {
+    // No og:description and no product record: the page's menu, its company
+    // blurb and its disclaimer are not about the product.
+    assertEquals(medicalDiagnosisDescription(NO_DESCRIPTION_PAGE), null);
+    // The page's own tag, encoded twice as the site writes it.
+    assertEquals(
+      medicalDiagnosisDescription(
+        withHead(
+          NO_DESCRIPTION_PAGE,
+          '<meta property="og:description" content="Finds the bacteria behind a gut infection in children&amp;#8217;s &amp;#038; adults&amp;#8217; stool samples." />',
+        ),
+      ),
+      "Finds the bacteria behind a gut infection in children’s & adults’ stool samples.",
+    );
+    // The product's own record, when the tag is missing.
+    const record = JSON.stringify({
+      "@context": "https://schema.org/",
+      "@type": "Product",
+      name: "Stool Culture / Bacteria PCR",
+      description:
+        "<p>Finds the bacteria behind a gut infection &amp; names them.</p>",
+    });
+    assertEquals(
+      medicalDiagnosisDescription(
+        withHead(
+          NO_DESCRIPTION_PAGE,
+          `<script type="application/ld+json">${record}</script>`,
+        ),
+      ),
+      "Finds the bacteria behind a gut infection & names them.",
+    );
+    // A "description" in any other script says nothing about the product.
+    assertEquals(
+      medicalDiagnosisDescription(
+        withHead(
+          NO_DESCRIPTION_PAGE,
+          '<script>var shop = {"description":"Private blood tests for everyone in London and across the United Kingdom, every day."};</script>',
+        ),
+      ),
+      null,
+    );
+    // The company's blurb in the page's own tag is not a description either.
+    assertEquals(
+      medicalDiagnosisDescription(
+        withHead(
+          NO_DESCRIPTION_PAGE,
+          '<meta property="og:description" content="Medical Diagnosis is a private clinical pathology laboratory based in North London." />',
+        ),
+      ),
+      null,
+    );
+  },
+);
+
+Deno.test(
+  "a stored description the page does not give is removed, and the run says how many had none",
+  async () => {
+    // What the catalogue held for this test until 31/12/2026: the site's menu.
+    const menu =
+      "Medical Diagnosis is a private clinical pathology laboratory based in North London. Recent Posts Tired All The Time? --> Home All Tests Allergy Anaemia Kid&#8217;s Health Checks Sports &#038; Fitness 0 No products in the cart.";
+    const part = [
+      {
+        slug: "stool-culture-bacteria-pcr",
+        markers: null,
+        extra: {
+          description: menu,
+          description_scraped: menu,
+          description_source: "scraped_verbatim",
+          description_generated_at: "2026-09-02T10:12:19Z",
+        },
+      },
+      {
+        slug: "described",
+        markers: ["Ferritin"],
+        extra: {
+          description: "An older text about this profile, since edited.",
+          description_scraped:
+            "An older text about this profile, since edited.",
+          description_source: "scraped_verbatim",
+        },
+      },
+    ];
+    const pages = {
+      "stool-culture-bacteria-pcr": NO_DESCRIPTION_PAGE,
+      described: `<head><meta property="og:description" content="Checks your iron stores &amp;#038; names what is low, in plain words."></head>${productPage("described", ["Ferritin"])}`,
+    };
+    const result = await run(part, pages);
+    const cleared = result.row("stool-culture-bacteria-pcr");
+    assertEquals(
+      [
+        cleared["description"],
+        cleared["description_scraped"],
+        cleared["description_source"],
+        cleared["description_generated_at"],
+        cleared["price"],
+      ],
+      [null, null, null, null, 95],
+    );
+    assertEquals(
+      result.row("described")["description"],
+      "Checks your iron stores & names what is low, in plain words.",
+    );
+    const metadata = (result.log["metadata"] ?? {}) as FakeRow;
+    assertEquals(metadata["without_description"], 1);
+    assertEquals(
+      result.review
+        .filter((item) => String(item["message"]).includes("description"))
+        .map((item) => [item["test_id"], item["message"]]),
+      [
+        [
+          "stool-culture-bacteria-pcr",
+          "The provider gives no description of this test, so the stored one was removed.",
+        ],
+      ],
+    );
+    assertEquals(result.log["status"], "success");
+    // Read again, both are as stored: nothing but the check stamp is written.
+    const again = await run(
+      part.map(({ slug, markers }) => ({
+        slug,
+        markers,
+        extra: { ...result.row(slug) },
+      })),
+      pages,
+    );
+    assertEquals(
+      again.database.writes
+        .filter(
+          (write) =>
+            write.table === "provider_tests" && "description" in write.body,
+        )
+        .map((write) => write.ids),
+      [],
     );
   },
 );

@@ -24,6 +24,10 @@ import {
   type CollectionRoutes,
 } from "../_shared/scrape/collection-routes.ts";
 import { parseRandoxWhatsIncluded } from "../_shared/scrape/biomarkerParsers.ts";
+import {
+  DESCRIPTION_REMOVED,
+  descriptionColumns,
+} from "../_shared/scrape/description.ts";
 import { htmlToText } from "../_shared/scrape/html.ts";
 import {
   type ListingFacts,
@@ -274,6 +278,8 @@ Deno.serve(
     /** Read, and found exactly as stored. */
     const unchanged: string[] = [];
     let filled = 0;
+    /** Listed tests whose page gives no description. */
+    let undescribed = 0;
 
     // Without the exclusions or our own list, a listed or excluded product
     // could be added by mistake.
@@ -508,13 +514,17 @@ Deno.serve(
           turnaround_not_stated: false,
         });
       if (sample) columns["sample_type"] = sample;
-      if (description)
-        Object.assign(columns, {
-          description_scraped: description,
-          description,
-          description_source: "scraped_verbatim",
-          description_generated_at: stamp,
-        });
+      // The product record's own words, or empty.
+      Object.assign(columns, descriptionColumns(description, stamp));
+      if (!description) {
+        undescribed++;
+        if (row["description"])
+          review.add({
+            kind: "listing",
+            message: DESCRIPTION_REMOVED,
+            ...about,
+          });
+      }
       const compared = check.compare(
         {
           id: row.id,
@@ -575,6 +585,7 @@ Deno.serve(
       added,
       not_added: notAdded.slice(0, 50),
       biomarker_lists_filled: filled,
+      without_description: undescribed,
       ...outcome.metadata(),
       ...check.metadata(),
       ...review.metadata(),

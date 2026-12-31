@@ -1109,29 +1109,39 @@ Deno.test(
   },
 );
 
+/** A stored Lola test whose description is what its page says. */
+const described = (handle: string, words: string, extra = {}) =>
+  row(handle, handle, 49, {
+    description: words,
+    description_scraped: words,
+    description_source: "scraped_verbatim",
+    ...extra,
+  });
+const lolaSitemap = (...handles: string[]) =>
+  handles.map((handle) => `<loc>${u(handle)}</loc>`).join("");
+
 Deno.test(
   "a clinician review is what Lola's product record states, for this run's quarter",
   async () => {
-    const page = (handle: string, description: string) =>
-      productPage({ handle, title: handle, description });
-    const d = deps(true, {
-      "https://lolahealth.com/sitemap.xml": ["kept", "no", "silent", "later"]
-        .map((handle) => `<loc>${u(handle)}</loc>`)
-        .join(""),
-      [u("kept")]: page(
-        "kept",
-        "Your doctor's review accompanies your result with the clinical interpretation.",
-      ),
+    const words = {
+      kept: "Your doctor's review accompanies your result with the clinical interpretation.",
       // Lola's own words on its TruAge tests.
-      [u("no")]: page(
-        "no",
-        "The report is a wellness readout, and it does not include a doctor review.",
+      no: "The report is a wellness readout, and it does not include a doctor review.",
+      silent: "Measures 12 markers of heart health.",
+      later: "Measures 12 markers of liver health.",
+    };
+    const handles = Object.keys(words) as Array<keyof typeof words>;
+    const d = deps(true, {
+      "https://lolahealth.com/sitemap.xml": lolaSitemap(...handles),
+      ...Object.fromEntries(
+        handles.map((handle) => [
+          u(handle),
+          productPage({ handle, title: handle, description: words[handle] }),
+        ]),
       ),
-      [u("silent")]: page("silent", "Measures 12 markers of heart health."),
-      [u("later")]: page("later", "Measures 12 markers of heart health."),
     });
-    d.value.rows = ["kept", "no", "silent", "later"].map((handle) =>
-      row(handle, handle, 49, { gp_review_included: true }),
+    d.value.rows = handles.map((handle) =>
+      described(handle, words[handle], { gp_review_included: true }),
     );
     // "later" belongs to another quarter: its record is not read in this run.
     Object.assign(d.value, {
@@ -1148,8 +1158,91 @@ Deno.test(
         ["silent", null],
       ],
     );
+    // Only what differs is written.
+    assertEquals(
+      d.updates.every(({ patch }) => !("description" in patch)),
+      true,
+    );
     assertEquals(d.checked, [["kept", "later"]]);
     assertEquals([report.updated, report.unchanged], [2, 2]);
+  },
+);
+
+Deno.test(
+  "a stored Lola description follows the product record: rewritten, removed, or left",
+  async () => {
+    const record = (handle: string, description: string | null) =>
+      `<script type="application/ld+json">${JSON.stringify({
+        "@type": "Product",
+        name: handle,
+        offers: offer("49.00", "once"),
+      })}</script><script>self.__next_f.push([1,${JSON.stringify(
+        JSON.stringify({
+          id: "prod_1",
+          title: handle,
+          subtitle: null,
+          description,
+          handle,
+          is_giftcard: false,
+        }),
+      )}])</script>`;
+    const d = deps(true, {
+      "https://lolahealth.com/sitemap.xml": lolaSitemap(
+        "same",
+        "edited",
+        "gone",
+        "norecord",
+      ),
+      [u("same")]: record("same", "Checks iron &amp; ferritin."),
+      [u("edited")]: record("edited", "Lola's new words about this test."),
+      [u("gone")]: record("gone", null),
+      // A page with a price and no product record states nothing.
+      [u("norecord")]: ld({
+        "@type": "Product",
+        offers: offer("49.00", "once"),
+      }),
+    });
+    d.value.rows = [
+      described("same", "Checks iron & ferritin."),
+      described("edited", "Lola's old words about this test."),
+      // A placeholder nobody at Lola wrote.
+      described("gone", "gone from Lola Health."),
+      described("norecord", "Kept, because the page could not say otherwise."),
+    ];
+    Object.assign(d.value, {
+      compare: { wants: () => true, run: () => ({}) },
+    });
+    const report = await runLolaPageSync(d.value);
+    assertEquals(
+      d.updates.map(({ id, patch }) => [
+        id,
+        patch["description"],
+        patch["description_scraped"],
+        patch["description_source"],
+        typeof patch["description_generated_at"],
+      ]),
+      [
+        [
+          "edited",
+          "Lola's new words about this test.",
+          "Lola's new words about this test.",
+          undefined,
+          "string",
+        ],
+        ["gone", null, null, null, "object"],
+      ],
+    );
+    assertEquals(d.checked, [["same", "norecord"]]);
+    assertEquals(report.without_description, 1);
+    assertEquals(
+      report.review_items.map((item) => [item.test_id, item.message]),
+      [
+        [
+          "gone",
+          "The provider gives no description of this test, so the stored one was removed.",
+        ],
+      ],
+    );
   },
 );
 

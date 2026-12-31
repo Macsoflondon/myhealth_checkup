@@ -10,6 +10,7 @@ import {
   type FeeColumns,
   ownDrawFee,
 } from "./collection-routes.ts";
+import { descriptionFromHtml } from "./description.ts";
 import {
   decodeEntities,
   htmlToText,
@@ -23,7 +24,6 @@ export const LML_ORIGIN = "https://www.londonmedicallaboratory.com";
 /** The shop's list of every product. The site has no sitemap. */
 export const LML_LIST_URL = `${LML_ORIGIN}/product-category/all`;
 export const LML_SECTIONS_URL = `${LML_ORIGIN}/product-category/list`;
-const DESCRIPTION_LENGTH = 4000;
 
 /** The product part of an address, lower case, or null for another page. */
 export function lmlHandle(url: string | null | undefined): string | null {
@@ -220,7 +220,11 @@ export function readLmlProduct(html: string): LmlProduct | null {
     fee: ownDrawFee(routes),
     sample: lmlSample(routes, own, text),
     turnaround: lmlTurnaround(text),
-    description: own.length > 20 ? own.slice(0, DESCRIPTION_LENGTH) : null,
+    // The product record's own text. A few words are a label, not a description.
+    description:
+      own.length > 20 && typeof description === "string"
+        ? descriptionFromHtml(description)
+        : null,
     markers: lmlMarkers(html, text),
     // The page's own line, such as "Includes doctors analysis".
     reviewed: clinicianReview(text),

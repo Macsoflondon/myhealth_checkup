@@ -17,6 +17,7 @@ import { withInvocationLog } from "../_shared/invocation-log.ts";
 import { checkMhcSyncSecret, syncRefusal } from "../_shared/mhc-auth.ts";
 import { loadBiomarkerNames } from "../_shared/scrape/biomarker-names.ts";
 import { collectionColumns } from "../_shared/scrape/collection-routes.ts";
+import { DESCRIPTION_REMOVED } from "../_shared/scrape/description.ts";
 import {
   type ListingFacts,
   newListing,
@@ -202,6 +203,8 @@ Deno.serve(
     };
     let filled = 0;
     let pictures = 0;
+    /** Listed tests whose page gives no description. */
+    let undescribed = 0;
     const seen: Array<Record<string, unknown>> = [];
     const gone: StoredTest[] = [];
     const moved: Array<{
@@ -252,6 +255,17 @@ Deno.serve(
           test_id: row.id,
           test_name: row.test_name,
         });
+      if (!product.description) {
+        undescribed++;
+        if (row["description"])
+          review.add({
+            kind: "listing",
+            message: DESCRIPTION_REMOVED,
+            url,
+            test_id: row.id,
+            test_name: row.test_name,
+          });
+      }
       const listed = storedMarkers(row.biomarkers_list).length > 0;
       if (listed && (row.measurement_type ?? "biomarkers") !== "biomarkers") {
         check.notCompared(
@@ -653,6 +667,7 @@ Deno.serve(
       brought_back: broughtBack,
       not_added: notAdded.slice(0, 50),
       biomarker_lists_filled: filled,
+      without_description: undescribed,
       ...outcome.metadata(),
       ...check.metadata(),
       ...review.metadata(),
