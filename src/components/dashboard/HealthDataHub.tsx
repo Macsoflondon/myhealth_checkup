@@ -192,9 +192,8 @@ export const HealthDataHub = () => {
                     AI blood test analysis
                   </h3>
                   <p className="text-muted-foreground mb-4">
-                    Get instant AI-powered explanations of your biomarker
-                    readings. Understand what your results mean, track trends
-                    over time, and receive personalised health recommendations.
+                    Read an AI explanation of what each biomarker in your blood
+                    test measures.
                   </p>
                   <Button
                     asChild
@@ -285,11 +284,11 @@ export const HealthDataHub = () => {
                   </div>
                   <div>
                     <h4 className="font-semibold mb-1 text-brand-navy">
-                      Get AI-powered insights
+                      Read an AI explanation
                     </h4>
                     <p className="text-sm text-muted-foreground">
-                      Use our AI analysis tool to understand your results and
-                      receive personalised recommendations.
+                      Our analysis tool explains what each biomarker in your
+                      results measures.
                     </p>
                   </div>
                 </div>
@@ -321,7 +320,7 @@ export const HealthDataHub = () => {
           ) : favorites.length === 0 ? (
             <Card>
               <CardContent className="pt-6 text-center">
-                <p>You haven't saved any favorites yet.</p>
+                <p>You haven't saved any tests yet.</p>
                 <Button className="mt-4" onClick={() => navigate("/compare")}>
                   Browse tests
                 </Button>
@@ -356,6 +355,7 @@ export const HealthDataHub = () => {
                       <Button
                         variant="ghost"
                         size="sm"
+                        aria-label={`Remove ${favorite.name} from saved tests`}
                         onClick={() => removeFavorite(favorite)}
                         className="shrink-0 hover:bg-destructive/10"
                       >

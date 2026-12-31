@@ -77,7 +77,9 @@ export function DataSharingGrantsPanel() {
       if (error) throw error;
       const share = (data as { share_url?: string })?.share_url ?? "";
       await navigator.clipboard.writeText(share).catch(() => {});
-      toast.success("Grant created — share link copied to clipboard");
+      toast.success(
+        "Grant created. We copied the share link to your clipboard.",
+      );
       setOpen(false);
       setForm({
         recipient_email: "",

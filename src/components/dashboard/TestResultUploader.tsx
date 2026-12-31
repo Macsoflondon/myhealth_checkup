@@ -84,7 +84,7 @@ export const TestResultUploader = ({
 
       if (error) throw error;
 
-      toast.success("Test result uploaded successfully");
+      toast.success("Test result uploaded");
 
       // Reset form
       setTestName("");

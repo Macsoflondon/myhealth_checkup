@@ -98,11 +98,11 @@ export function useDashboardData() {
       queryClient.invalidateQueries({
         queryKey: dashboardQueryKeys.favorites(userId || ""),
       });
-      toast.success("Removed from favorites");
+      toast.success("Removed from saved tests");
     },
     onError: (error) => {
       logger.error("Error removing favorite:", error);
-      toast.error("Failed to remove favorite");
+      toast.error("We could not remove this test. Try again.");
     },
   });
 

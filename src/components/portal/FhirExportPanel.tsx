@@ -161,7 +161,7 @@ export function FhirExportPanel() {
         throw new Error(`kickoff failed (${kickoff.status})`);
       const statusUrl = kickoff.headers.get("content-location");
       if (!statusUrl) throw new Error("no Content-Location header");
-      toast.info("Export queued — polling for completion…");
+      toast.info("We are preparing your export.");
       // Poll up to 30s
       for (let i = 0; i < 30; i++) {
         await new Promise((r) => setTimeout(r, 1000));
@@ -184,7 +184,7 @@ export function FhirExportPanel() {
           a.click();
           a.remove();
           URL.revokeObjectURL(objectUrl);
-          toast.success("Async FHIR export complete");
+          toast.success("Your export is in your downloads.");
           return;
         }
         if (s.status !== 202) {
