@@ -22,6 +22,10 @@ vi.mock("@/hooks/queries/useSoldOutTests", () => ({
   useSoldOutTests: () => ({ isSoldOut: () => false }),
 }));
 
+vi.mock("@/components/providers/ProviderRatingBadge", () => ({
+  ProviderRatingBadge: () => null,
+  default: () => null,
+}));
 vi.mock("@tanstack/react-router", async (original) => ({
   ...(await original<typeof import("@tanstack/react-router")>()),
   Link: ({ children }: { children?: ReactNode }) => <a href="/x">{children}</a>,
