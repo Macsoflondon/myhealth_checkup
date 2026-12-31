@@ -346,3 +346,71 @@ Deno.test(
     assertEquals(unpriced.routes, { clinic: 0 });
   },
 );
+
+Deno.test(
+  "the was price is the feed's compare-at price, only when it is above the price",
+  () => {
+    const clinilabs = STORES["clinilabs"]!;
+    const one = (compare: string | number | null | undefined) =>
+      clinilabs.read(
+        {
+          title: "Ozempic, Wegovy and Mounjaro Blood Test",
+          handle: "ozempic",
+          variants: [
+            {
+              title: "Default Title",
+              price: "99.00",
+              ...(compare === undefined ? {} : { compare_at_price: compare }),
+            },
+          ],
+        },
+        null,
+      ).wasPrice;
+    // Above, as the feed held it on 30/12/2026.
+    assertEquals(one("135.00"), 135);
+    assertEquals(one(135), 135);
+    // Equal, below, absent, empty and unreadable are all "no was price".
+    for (const none of ["99.00", "98.99", "0.00", null, undefined, "", "soon"])
+      assertEquals(one(none), null, String(none));
+  },
+);
+
+Deno.test(
+  "with several options the was price belongs to the cheapest one, never another's",
+  () => {
+    const read = (variants: StoreProduct["variants"]) =>
+      goodbody.read({ title: "A Blood Test", handle: "a", variants }, names)
+        .wasPrice;
+    assertEquals(
+      read([
+        { option1: CLINIC, price: "89.00", compare_at_price: "120.00" },
+        { option1: NURSE, price: "129.00", compare_at_price: "400.00" },
+      ]),
+      120,
+    );
+    // The dearer option is reduced, the price we show is not.
+    assertEquals(
+      read([
+        { option1: CLINIC, price: "89.00", compare_at_price: null },
+        { option1: NURSE, price: "129.00", compare_at_price: "160.00" },
+      ]),
+      null,
+    );
+    // Two options at the lowest price: the smaller saving is the one shown.
+    assertEquals(
+      read([
+        { option1: CLINIC, price: "89.00", compare_at_price: "150.00" },
+        { option1: OWN, price: "89.00", compare_at_price: "99.00" },
+      ]),
+      99,
+    );
+    // An option with no price is not on sale and lends no was price.
+    assertEquals(
+      read([
+        { option1: CLINIC, price: "0.00", compare_at_price: "150.00" },
+        { option1: NURSE, price: "129.00" },
+      ]),
+      null,
+    );
+  },
+);

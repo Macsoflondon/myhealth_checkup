@@ -508,3 +508,26 @@ Deno.test(
     assertEquals(result.metadata["without_description"], 1);
   },
 );
+
+Deno.test(
+  "a stored was price is removed: the product record holds one price, and no other is read",
+  async () => {
+    const rows = [
+      storedTest("iron", "iron", "Iron Profile", {
+        original_price: 59,
+        was_price: 59,
+      }),
+    ];
+    // The fixture page prints "Was £999.00" above the product, as a page can
+    // for another product. It is not this product's record and is not read.
+    const result = await run(rows, {
+      "/product-category/all": listing("iron"),
+      "/product/iron": productPage("Iron Profile", "39.00"),
+    });
+    const row = result.row("iron");
+    assertEquals(
+      [row["price"], row["original_price"], row["was_price"]],
+      [39, null, null],
+    );
+  },
+);

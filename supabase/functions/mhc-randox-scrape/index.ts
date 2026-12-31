@@ -34,6 +34,7 @@ import {
   newListing,
   notStated,
   REFRESHED_COLUMNS,
+  wasPriceColumns,
 } from "../_shared/scrape/listing-row.ts";
 import { notATestTitle, sameNameKey } from "../_shared/scrape/listing-rules.ts";
 import {
@@ -403,6 +404,8 @@ Deno.serve(
             handle: slugOf(url),
             url,
             price,
+            // The product record holds one price and no was price.
+            wasPrice: null,
             inStock,
             routes: routesOf(url),
             fee: null,
@@ -499,6 +502,8 @@ Deno.serve(
         ...collectionColumns(routesOf(url)),
         // From the product's own record, never from a cross-sell on the page.
         gp_review_included: clinicianReview(description),
+        // The record holds no was price, so a stored one is from an older run.
+        ...wasPriceColumns(price, null),
       };
       if (isHomeKit(row.url) !== isHomeKit(url)) {
         // The test went from the clinic to a home kit, or back. A sample the

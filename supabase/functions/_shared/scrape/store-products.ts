@@ -32,6 +32,8 @@ export interface StoreVariant {
   title?: string | null;
   option1?: string | null;
   price: string;
+  /** Shopify's "was" price for this option, when the shop sets one. */
+  compare_at_price?: string | number | null;
   available?: boolean;
 }
 
@@ -52,6 +54,11 @@ export interface StoreTest {
   url: string;
   /** The lowest price of its options, or null when none is priced. */
   price: number | null;
+  /**
+   * The compare-at price of the cheapest option, when the feed holds one
+   * above its price. Null when it holds none.
+   */
+  wasPrice: number | null;
   /** True when any option can be bought, null when the feed does not say. */
   inStock: boolean | null;
   routes: CollectionRoutes;
@@ -97,6 +104,25 @@ const priceOf = (variant: StoreVariant): number => Number(variant.price);
 const isPriced = (variant: StoreVariant): boolean =>
   Number.isFinite(priceOf(variant)) && priceOf(variant) > 0;
 
+/**
+ * The was price beside the price we show: the compare-at price of the
+ * cheapest option. Where several options share that price, the lowest
+ * compare-at above it, so the saving shown is never the larger one.
+ */
+function comparePrice(
+  variants: readonly StoreVariant[],
+  price: number | null,
+): number | null {
+  if (price === null) return null;
+  const stated = variants
+    .filter((variant) => isPriced(variant) && priceOf(variant) - price < 0.005)
+    .map((variant) => variant.compare_at_price)
+    .filter((value) => value !== null && value !== undefined && value !== "")
+    .map(Number)
+    .filter((value) => Number.isFinite(value) && value - price >= 0.005);
+  return stated.length > 0 ? Math.min(...stated) : null;
+}
+
 function common(product: StoreProduct, domain: string) {
   const variants = product.variants ?? [];
   const prices = variants.filter(isPriced).map(priceOf);
@@ -104,12 +130,14 @@ function common(product: StoreProduct, domain: string) {
     (variant) => typeof variant.available === "boolean",
   );
   const text = plain(product.body_html);
+  const price = prices.length > 0 ? Math.min(...prices) : null;
   return {
     text,
     title: product.title.replace(/\s+/g, " ").trim(),
     handle: product.handle,
     url: `${domain}/products/${product.handle}`,
-    price: prices.length > 0 ? Math.min(...prices) : null,
+    price,
+    wasPrice: comparePrice(variants, price),
     inStock:
       stated.length > 0
         ? stated.some((variant) => variant.available === true)

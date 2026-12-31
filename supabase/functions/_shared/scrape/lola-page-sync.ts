@@ -652,6 +652,8 @@ export interface LolaStoredRow {
   description_scraped?: string | null;
   description?: string | null;
   description_source?: string | null;
+  original_price?: number | null;
+  was_price?: number | null;
 }
 
 /**
@@ -673,6 +675,9 @@ export interface LolaRowPatch
   in_stock?: boolean;
   /** Written only with a changed description. */
   description_generated_at?: string | null;
+  /** Only ever null: Lola's offers hold one price, so a stored was price is old. */
+  original_price?: null;
+  was_price?: null;
   last_validated_at: string;
   scraped_at: string;
 }
@@ -1093,10 +1098,14 @@ export async function runLolaPageSync(
           });
       }
     }
+    // The page's offers hold one price each and no was price, so a stored one
+    // was kept from an older run and is removed.
+    const staleWasPrice = row.original_price != null || row.was_price != null;
     const changed =
       priceMoved ||
       stockMoved ||
       feeMoved ||
+      staleWasPrice ||
       Object.keys(markers).length > 0 ||
       Object.keys(stated).length > 0;
     if (changed) report.updated++;
@@ -1119,6 +1128,8 @@ export async function runLolaPageSync(
     };
     if ("description" in stated)
       patch.description_generated_at = stated.description ? stamp : null;
+    if (staleWasPrice)
+      Object.assign(patch, { original_price: null, was_price: null });
     // The page the fee was read from.
     if (fee?.home_kit_available !== undefined)
       patch.policy_source_url = `${LOLA_ORIGIN}/products/${handle}`;

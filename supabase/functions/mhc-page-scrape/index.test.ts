@@ -11,6 +11,7 @@ const handler = await captureHandler(() => import("./index.ts"));
 const {
   medicalDiagnosisDescription,
   medicalDiagnosisPrice,
+  medicalDiagnosisWasPrice,
   medicalDiagnosisProductPage,
   medicalDiagnosisCandidates,
   medicalDiagnosisSection,
@@ -927,7 +928,61 @@ Deno.test("a sale shows the new price, never the old one", () => {
     medicalDiagnosisPrice(`${womensPriceFixture}Sample Requirements${sale}`),
     156,
   );
+  // The struck-through price is the was price. A page not on sale has none.
+  assertEquals(medicalDiagnosisWasPrice(sale), 156);
+  assertEquals(
+    medicalDiagnosisWasPrice(womensPriceFixture + "Sample Requirements"),
+    null,
+  );
+  assertEquals(
+    medicalDiagnosisWasPrice(`${womensPriceFixture}Sample Requirements${sale}`),
+    null,
+  );
+  assertEquals(
+    medicalDiagnosisWasPrice(sale.replace(amount("156.00"), "Ask us")),
+    null,
+  );
 });
+
+Deno.test(
+  "a sale's struck-through price is stored as the was price, and removed when the sale ends",
+  async () => {
+    const amount = (value: string) =>
+      `<span class="woocommerce-Price-amount amount"><bdi><span class="woocommerce-Price-currencySymbol">&pound;</span>${value}</bdi></span>`;
+    const onSale = (name: string, was: string, now: string) =>
+      `<body class="single-product"><div id="product-1" class="product instock"><h1>${name}</h1><div>Price:</div><div><del aria-hidden="true">${amount(was)}</del> <ins aria-hidden="true">${amount(now)}</ins></div><div>Sample Requirements: Blood</div><p>Turnaround Time: 2 days</p><div class="qntm_product_exams_txt"><ul><li>Ferritin</li></ul></div></div></body>`;
+    const listed = (slug: string, extra: FakeRow) => ({
+      slug,
+      markers: ["Ferritin"],
+      extra,
+    });
+    const result = await run(
+      [
+        listed("sale", { original_price: null }),
+        listed("ended", { original_price: 180, was_price: 180 }),
+        // Struck through at the price itself: no reduction.
+        listed("same", { original_price: 156 }),
+      ],
+      {
+        sale: onSale("sale", "156.00", "120.00"),
+        ended: productPage("ended", ["Ferritin"]),
+        same: onSale("same", "120.00", "120.00"),
+      },
+    );
+    assertEquals(
+      ["sale", "ended", "same"].map((id) => [
+        result.row(id)["price"],
+        result.row(id)["original_price"],
+        result.row(id)["was_price"],
+      ]),
+      [
+        [120, 156, 156],
+        [156, null, null],
+        [120, null, null],
+      ],
+    );
+  },
+);
 
 Deno.test(
   "an empty price row is a test the provider does not sell now; many at once are in doubt",

@@ -36,6 +36,11 @@ export interface ListingFacts {
   routes: CollectionRoutes;
   /** Null when the provider's fee rules say it all: nothing is then stored. */
   fee: FeeColumns | null;
+  /**
+   * The price the provider shows as the one before a reduction (a Shopify
+   * compare-at price, a struck-through price), or null when it shows none.
+   */
+  wasPrice: number | null;
   sample: string | null;
   turnaround: string | null;
   description: string | null;
@@ -85,7 +90,28 @@ export const REFRESHED_COLUMNS = [
   "description_source",
   "biomarkers_not_stated",
   "gp_review_included",
+  "original_price",
+  "was_price",
 ] as const;
+
+/**
+ * The was price as stored: what the provider shows now, and only when it is
+ * above the price. Empty otherwise, so one from an older run never stays. It
+ * is never worked out. Both columns hold it: the site and the listing read
+ * original_price, Crux Control lists was_price.
+ */
+export function wasPriceColumns(
+  price: number,
+  wasPrice: number | null | undefined,
+): { original_price: number | null; was_price: number | null } {
+  const was =
+    typeof wasPrice === "number" &&
+    Number.isFinite(wasPrice) &&
+    wasPrice - price >= 0.005
+      ? Math.round(wasPrice * 100) / 100
+      : null;
+  return { original_price: was, was_price: was };
+}
 
 /**
  * The columns every run refreshes from the provider's page. The total is not
@@ -108,6 +134,7 @@ export function refreshedColumns(
     // Written on every read, as stated or not stated: a review the page no
     // longer states must not stay claimed.
     gp_review_included: facts.reviewed,
+    ...wasPriceColumns(facts.price, facts.wasPrice),
   };
   if (facts.inStock !== null) columns["in_stock"] = facts.inStock;
   const sample = sampleTypeChange(stored.sample_type, facts.sample);

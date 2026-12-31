@@ -127,6 +127,7 @@ async function lolaPageSync(
       .select(
         [
           "id, url, test_name, price, total_expected_cost, in_stock",
+          "original_price, was_price",
           "clinic_phlebotomy_cost, home_phlebotomy_cost",
           "collection_fee_type, collection_fee_amount",
           "home_kit_available, clinic_visit_available, home_phlebotomy_option",

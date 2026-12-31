@@ -37,6 +37,7 @@ import {
   notStated,
   REFRESHED_COLUMNS,
   type ShopSection,
+  wasPriceColumns,
 } from "../_shared/scrape/listing-row.ts";
 import { notATestTitle, sameNameKey } from "../_shared/scrape/listing-rules.ts";
 import {
@@ -198,16 +199,20 @@ export function medicalDiagnosisDescription(html: string): string | null {
   return extractOgDescription(html) ?? extractProductRecordDescription(html);
 }
 
-export function medicalDiagnosisPrice(html: string): number | null {
+/** The page's price row, up to the next heading. */
+function priceRow(html: string): string | null {
   const pIdx = html.search(/Price:/i);
   if (pIdx < 0) return null;
-  const section =
+  return (
     html
       .slice(pIdx)
-      .split(/Sample Requirements|Turnaround Time|Tests Included/i)[0] ?? "";
-  // A sale prints <del>old price</del> <ins>new price</ins>.
-  const sale = section.match(/<ins\b[^>]*>([\s\S]*?)<\/ins>/i);
-  const amount = (sale?.[1] ?? section).match(
+      .split(/Sample Requirements|Turnaround Time|Tests Included/i)[0] ?? ""
+  );
+}
+
+/** The one amount a fragment of the price row prints, in pounds. */
+function amountIn(fragment: string): number | null {
+  const amount = fragment.match(
     /<span\b[^>]*class=["'][^"']*\bwoocommerce-Price-amount\b[^"']*["'][^>]*>([\s\S]*?)<\/bdi>\s*<\/span>/i,
   );
   if (!amount) return null;
@@ -216,6 +221,24 @@ export function medicalDiagnosisPrice(html: string): number | null {
   );
   const price = match ? Number(match[1]?.replace(/,/g, "")) : NaN;
   return Number.isFinite(price) && price > 0 ? price : null;
+}
+
+export function medicalDiagnosisPrice(html: string): number | null {
+  const section = priceRow(html);
+  if (section === null) return null;
+  // A sale prints <del>old price</del> <ins>new price</ins>.
+  const sale = section.match(/<ins\b[^>]*>([\s\S]*?)<\/ins>/i);
+  return amountIn(sale?.[1] ?? section);
+}
+
+/**
+ * The struck-through price of a sale, from the same row: the amount inside
+ * <del>. Null when the row strikes none through, which is every page that
+ * is not on sale.
+ */
+export function medicalDiagnosisWasPrice(html: string): number | null {
+  const struck = priceRow(html)?.match(/<del\b[^>]*>([\s\S]*?)<\/del>/i);
+  return struck ? amountIn(struck[1] ?? "") : null;
 }
 
 /**
@@ -337,6 +360,7 @@ function parsePage(html: string) {
     }
   }
   const price = medicalDiagnosisPrice(html);
+  const wasPrice = medicalDiagnosisWasPrice(html);
   let taText: string | null = null,
     taDays: number | null = null,
     taHours: number | null = null;
@@ -376,6 +400,7 @@ function parsePage(html: string) {
     imageUrl,
     name,
     price,
+    wasPrice,
     taText,
     taDays,
     taHours,
@@ -769,6 +794,8 @@ Deno.serve(
           upd.price = p.price;
           upd.base_price = p.price;
           upd.price_not_stated = false;
+          // The struck-through price of a sale, or empty: never an older one.
+          Object.assign(upd, wasPriceColumns(p.price, p.wasPrice));
         }
         upd.in_stock = !soldOut;
         if (compared.outcome === "fill") {
@@ -901,6 +928,7 @@ Deno.serve(
         handle: url.replace(/\/+$/, "").split("/").pop() ?? "",
         url,
         price: p.price,
+        wasPrice: p.wasPrice,
         inStock: !medicalDiagnosisOutOfStock(page.text),
         // Every sample is given at its clinic.
         routes: { clinic: 0 },

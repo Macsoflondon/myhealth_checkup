@@ -1283,3 +1283,37 @@ Deno.test(
     );
   },
 );
+
+Deno.test(
+  "a stored Lola was price is removed: its offers hold one price each",
+  async () => {
+    const d = deps(true, PAGES);
+    d.value.rows = [
+      row("p", "panel", 200, {
+        collection_fee_type: "self_arranged",
+        collection_fee_amount: 35,
+        clinic_phlebotomy_cost: 35,
+        home_phlebotomy_cost: 35,
+        home_kit_available: false,
+        clinic_visit_available: true,
+        home_phlebotomy_option: true,
+        original_price: 249,
+        was_price: 249,
+      }),
+      // Another test, with nothing to remove, is only marked as checked.
+      row("b", "beta", 50),
+    ];
+    const report = await runLolaPageSync(d.value);
+    const panel = d.updates.find(({ id }) => id === "p")?.patch ?? {};
+    assertEquals(
+      [panel["original_price"], panel["was_price"], panel["price"]],
+      [null, null, 200],
+    );
+    assertEquals(
+      d.updates.map(({ id }) => id),
+      ["p"],
+    );
+    assertEquals(d.checked, [["b"]]);
+    assertEquals([report.updated, report.unchanged], [1, 1]);
+  },
+);

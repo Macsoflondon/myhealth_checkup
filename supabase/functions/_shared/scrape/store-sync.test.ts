@@ -981,3 +981,75 @@ Deno.test(
     );
   },
 );
+
+Deno.test(
+  "the was price is written from the feed, and one the feed does not show is removed",
+  async () => {
+    const product = (
+      handle: string,
+      price: string,
+      compare: string | null,
+    ) => ({
+      handle,
+      title: handle,
+      product_type: "Blood Test",
+      tags: [],
+      body_html: "<p>The provider's own words about this test.</p>",
+      variants: [
+        {
+          title: "Default Title",
+          price,
+          compare_at_price: compare,
+          available: true,
+        },
+      ],
+      images: [],
+    });
+    const rows = [
+      // Missing: the feed has held 135 beside 99 and nothing was stored.
+      stored("missing", "clinilabs", { price: 99, original_price: null }),
+      // Stale: the provider ended the offer, the stored was price stayed.
+      stored("stale", "clinilabs", {
+        price: 39,
+        original_price: 55,
+        was_price: 55,
+      }),
+      // Equal to the price: no reduction at all.
+      stored("equal", "clinilabs", { price: 89, original_price: 89 }),
+      stored("below", "clinilabs", { price: 89, original_price: null }),
+      stored("right", "clinilabs", {
+        price: 35,
+        original_price: 45,
+        was_price: 45,
+      }),
+    ];
+    const feed = [
+      product("missing", "99.00", "135.00"),
+      product("stale", "39.00", null),
+      product("equal", "89.00", "89.00"),
+      product("below", "89.00", "79.00"),
+      product("right", "35.00", "45.00"),
+    ];
+    const first = await run("clinilabs", feed, rows);
+    assertEquals(
+      ["missing", "stale", "equal", "below", "right"].map((id) => [
+        first.row(id)["original_price"],
+        first.row(id)["was_price"],
+      ]),
+      [
+        [135, 135],
+        [null, null],
+        [null, null],
+        [null, null],
+        [45, 45],
+      ],
+    );
+    // No price moved, so no history row is written for a was price.
+    assertEquals(first.database.tables["provider_test_history"] ?? [], []);
+    const again = await run("clinilabs", feed, rows);
+    assertEquals(
+      [again.log["tests_updated"], again.log["tests_unchanged"]],
+      [0, 5],
+    );
+  },
+);

@@ -75,6 +75,8 @@ export function lmlSections(html: string): LmlSection[] {
 export interface LmlProduct {
   name: string;
   price: number | null;
+  /** Always null: the product record holds one price, and no was price. */
+  wasPrice: null;
   inStock: boolean | null;
   routes: CollectionRoutes;
   fee: FeeColumns;
@@ -212,6 +214,7 @@ export function readLmlProduct(html: string): LmlProduct | null {
       Number.isFinite(price) && price > 0 && (currency ?? "GBP") === "GBP"
         ? price
         : null,
+    wasPrice: null,
     inStock:
       typeof availability === "string"
         ? /(?:InStock|PreOrder|BackOrder)$/i.test(availability)

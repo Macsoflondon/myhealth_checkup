@@ -488,3 +488,22 @@ Deno.test(
     );
   },
 );
+
+Deno.test(
+  "a stored was price is removed: Randox's product record holds one price",
+  async () => {
+    // 27 listed Randox tests held a was price equal to their price.
+    const rows = [
+      storedTest("home/iron", "Iron", {
+        price: 46,
+        original_price: 46,
+        was_price: 46,
+      }),
+    ];
+    const result = await run(rows, ["home/iron"], {
+      "home/iron": page("Iron"),
+    });
+    const row = result.row("home/iron");
+    assertEquals([row["original_price"], row["was_price"]], [null, null]);
+  },
+);
