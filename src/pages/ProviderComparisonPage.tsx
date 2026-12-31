@@ -497,7 +497,9 @@ export default function ProviderComparisonPage() {
                           <Skeleton className="h-4 w-16 mt-1" />
                         ) : allTests === undefined ? null : (
                           <p className="text-xs text-muted-foreground">
-                            {countLabel(stats?.test_count ?? 0, "test")}
+                            {stats
+                              ? countLabel(stats.test_count, "test")
+                              : "No tests listed"}
                           </p>
                         )}
                       </div>

@@ -139,6 +139,18 @@ describe("copy on member pages", () => {
     ).toEqual([]);
   });
 
+  it("no public page prints today's date as the day it was updated", () => {
+    expect(
+      readdirSync("src/pages").filter(
+        (name) =>
+          name.endsWith(".tsx") &&
+          /updated[^<]{0,80}new Date\(\)/is.test(
+            readFileSync(join("src/pages", name), "utf8"),
+          ),
+      ),
+    ).toEqual([]);
+  });
+
   // The page once said saved questions were encrypted and could be deleted
   // at any time. It offers no delete, and nothing here can show encryption.
   it("the recommendations page promises nothing about how questions are kept", () => {

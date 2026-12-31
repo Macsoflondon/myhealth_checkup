@@ -1,3 +1,6 @@
+import { providers } from "@/constants/providers";
+import { useProviderRatings } from "@/hooks/queries/useProviderRatings";
+
 interface CategoryFiltersProps {
   sort: string;
   onSortChange: (sort: string) => void;
@@ -10,6 +13,9 @@ export function CategoryFilters({
   onSortChange,
   resultCount,
 }: CategoryFiltersProps) {
+  // With no rating recent enough to show, that order would change nothing.
+  const { getRating } = useProviderRatings();
+  const hasRatings = providers.some(({ id }) => getRating(id) !== null);
   return (
     <div className="mb-5">
       {/* Sort + result count row */}
@@ -25,7 +31,7 @@ export function CategoryFilters({
           className="min-h-11 max-w-full rounded-lg px-3 py-2 text-base sm:text-sm font-semibold cursor-pointer outline-hidden border-2 border-brand-turquoise bg-background text-brand-turquoise-text"
         >
           <option value="popular">Most popular</option>
-          <option value="rating">Highest rated</option>
+          {hasRatings && <option value="rating">Highest rated</option>}
           <option value="price-asc">Price: Low → High</option>
           <option value="price-desc">Price: High → Low</option>
           <option value="biomarkers">Most biomarkers</option>
