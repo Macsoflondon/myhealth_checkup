@@ -5,7 +5,7 @@ import { canBookDirect } from "@/lib/booking-link-state";
 import { SoldOutNotice } from "@/components/tests/SoldOutNotice";
 import { useSoldOutTests } from "@/hooks/queries/useSoldOutTests";
 import { PROVIDER_LOGOS } from "@/constants/providers";
-import { formatFeeAmount } from "@/lib/comparisonFormat";
+import { formatFeeAmount, formatPrice } from "@/lib/comparisonFormat";
 import {
   otherRoutes,
   priceHeadline,
@@ -67,9 +67,6 @@ const SORT_OPTIONS: ReadonlyArray<{
   { key: "speed", label: "Fastest results", phrase: "fastest results" },
   { key: "sample", label: "Sample method", phrase: "sample method" },
 ];
-
-const formatPrice = (price: number): string =>
-  price == null || Number.isNaN(price) ? "—" : `£${price.toFixed(2)}`;
 
 const Dash = () => (
   <span className="text-[#64748b]">
@@ -459,7 +456,11 @@ export const ProviderComparisonTable = ({
                   {cell(
                     test,
                     <span className="font-data font-medium">
-                      {test.price == null ? <Dash /> : formatPrice(test.price)}
+                      {(test.price ?? 0) > 0 ? (
+                        formatPrice(test.price)
+                      ) : (
+                        <Dash />
+                      )}
                     </span>,
                   )}
                   {cell(test, <CollectionFeeCell test={test} />)}

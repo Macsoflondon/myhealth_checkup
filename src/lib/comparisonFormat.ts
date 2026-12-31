@@ -33,8 +33,9 @@ export type ClinicalReviewType =
   | "not_included"
   | "not_available";
 
+/** A price of 0 is a missing one: no listed test is free. */
 export const formatPrice = (n: number | null | undefined): string =>
-  n == null || Number.isNaN(n) ? "—" : `£${n.toFixed(2)}`;
+  n == null || !(n > 0) ? "—" : `£${n.toFixed(2)}`;
 
 /** Money for fee labels: whole pounds stay whole (£35), others keep pence (£3.99). */
 export const formatFeeAmount = (n: number): string =>

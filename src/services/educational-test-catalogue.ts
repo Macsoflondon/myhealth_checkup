@@ -140,7 +140,8 @@ export function matchesEducationalPanel(
 }
 
 export function formatCatalogueMoney(value: number | null): string {
-  return value === null
+  // A price of 0 is a missing one: no listed test is free.
+  return value === null || !(value > 0)
     ? "Not stated"
     : new Intl.NumberFormat("en-GB", {
         style: "currency",

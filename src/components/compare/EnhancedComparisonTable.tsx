@@ -229,10 +229,10 @@ export function EnhancedComparisonTable({
             </div>
             {tests.map((test) => (
               <div key={test.id} className="p-4 text-center">
-                {test.basePrice == null ? (
-                  <NotStated />
-                ) : (
+                {(test.basePrice ?? 0) > 0 ? (
                   formatPrice(test.basePrice)
+                ) : (
+                  <NotStated />
                 )}
               </div>
             ))}

@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import type { ReactElement, ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { queryStub } from "@/test/query-stub";
@@ -48,7 +48,13 @@ import {
   fromSearchRow,
 } from "@/lib/universalTestAdapter";
 import { TestDataTransformer } from "@/services/transformers/testDataTransformer";
-import { HARD_ROWS, MEASURED, type ListedRow } from "@/test/hard-rows";
+import {
+  HARD_ROWS,
+  LONG_NAME,
+  MEASURED,
+  listedRow,
+  type ListedRow,
+} from "@/test/hard-rows";
 import { TestProviders } from "@/test/test-providers";
 
 /** Every surface that shows a test, given one listed row. */
@@ -191,5 +197,56 @@ describe("a name that is a group of things is not one biomarker", () => {
       expect(text, name).toContain(biomarkers_list.join(" + "));
       expect(text, name).not.toContain(wrong);
     }
+  });
+});
+
+const VISIBLE = Object.entries(SURFACES).filter(
+  ([name]) => name !== "structured data",
+);
+
+describe.each(VISIBLE)("%s, for a row with little in it", (name, surface) => {
+  it("states no price, count, time or stock it does not hold", () => {
+    for (const key of ["empty", "zeroPrice"] as const) {
+      const element = surface(HARD_ROWS[key]);
+      if (!element) continue;
+      const text = textOf(element);
+      expect(text, key).not.toMatch(/£0(?:\.00)?\b|NaN|undefined|\bnull\b/);
+      expect(text, key).not.toMatch(/\d+ (?:working )?days?\b|same day/i);
+      expect(text, key).not.toMatch(/sold out|in stock|clinical review/i);
+      expect(text, key).not.toMatch(/UKAS|CQC|ISO 15189/);
+      expect(text, key).toMatch(/not stated/i);
+    }
+  });
+
+  it("shows a sold-out test as sold out and gives it no booking link", () => {
+    // A guide leaves a sold-out test out of its list before this component.
+    if (name === "guide comparison") return;
+    const row = listedRow({ in_stock: false, biomarker_count: 5 });
+    render(<TestProviders soldOut={[row.id]}>{surface(row)}</TestProviders>);
+    expect(document.body.textContent).toContain("Sold out at the provider");
+    const booking = [...document.querySelectorAll("a")].filter(
+      (a) => a.href && new URL(a.href).pathname === "/products/plain-test",
+    );
+    expect(booking).toEqual([]);
+    expect(
+      screen.queryByRole("button", { name: /^Book(?! this test)/ }),
+    ).toBeNull();
+    cleanup();
+  });
+
+  it("shows a long name with its own marks, and marks each paid link", () => {
+    const row = listedRow({ test_name: LONG_NAME, biomarker_count: 5 });
+    render(<TestProviders>{surface(row)}</TestProviders>);
+    // The guide shows the name beside this component, not in it.
+    if (name !== "guide comparison")
+      expect(document.body.textContent).toContain(LONG_NAME.slice(0, 60));
+    for (const a of document.querySelectorAll("a")) {
+      if (!a.href || new URL(a.href).hostname !== "www.clinilabs.co.uk")
+        continue;
+      expect(a.rel).toBe("noopener noreferrer sponsored");
+      const seen = [...new URL(a.href).searchParams.keys()];
+      expect(new Set(seen).size).toBe(seen.length);
+    }
+    cleanup();
   });
 });
