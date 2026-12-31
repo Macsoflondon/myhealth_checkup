@@ -102,8 +102,12 @@ const SIZE = {
   },
 } as const;
 
+/** The provider's own words for its result time. "Typical" was ours. */
+const resultWords = (turnaround: string): string =>
+  /^results?\b/i.test(turnaround) ? turnaround : `Results: ${turnaround}`;
+
 /**
- * Biomarker count and typical turnaround for one row, with an explicit
+ * Biomarker count and result time for one row, with an explicit
  * "not stated" line when a provider listing carries neither.
  */
 const rowMeta = (row: CatalogueComparisonRow): string =>
@@ -113,9 +117,7 @@ const rowMeta = (row: CatalogueComparisonRow): string =>
       ? "Biomarkers not stated"
       : countLabel(row.biomarkers, "biomarker"))
   } · ${
-    row.turnaround
-      ? `Typical results: ${row.turnaround}`
-      : "Turnaround not stated"
+    row.turnaround ? resultWords(row.turnaround) : "Result time not stated"
   }`;
 
 /**

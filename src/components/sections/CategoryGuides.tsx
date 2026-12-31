@@ -20,6 +20,7 @@ const formatDate = (value: string): string => {
     day: "numeric",
     month: "short",
     year: "numeric",
+    timeZone: "Europe/London",
   });
 };
 

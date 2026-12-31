@@ -89,8 +89,8 @@ const page = (over: Partial<ProviderTestData> = {}, soldOut: string[] = []) => {
   return view.container.querySelector(".min-h-screen") as HTMLElement;
 };
 const bookingLinks = (body: HTMLElement) =>
-  [...body.querySelectorAll<HTMLAnchorElement>("a[href]")].filter((link) =>
-    link.href.startsWith("https://provider.example/"),
+  [...body.querySelectorAll<HTMLAnchorElement>("a[href]")].filter(
+    (link) => new URL(link.href).hostname === "provider.example",
   );
 
 beforeEach(() => {

@@ -353,3 +353,43 @@ describe("turnaroundLabel", () => {
     expect(turnaroundLabel(input)).toBe(expected);
   });
 });
+
+describe("the count in a hub table", () => {
+  it("keeps the provider's own words, and a bare number otherwise", () => {
+    const hub = summariseHub(
+      [
+        view({
+          provider_id: "randox",
+          test_name: "General Health",
+          biomarker_count: 150,
+          count_label: "Up to 150 biomarkers",
+          total: 40,
+        }),
+        view({
+          provider_id: "clinilabs",
+          test_name: "General Health",
+          biomarker_count: 35,
+          count_label: null,
+          total: 50,
+        }),
+      ],
+      [],
+    );
+    const rows = hub.groups.find((g) => g.key === "full-body")?.rows ?? [];
+    expect(rows.map((r) => r.countLabel ?? r.biomarkerCount)).toEqual([
+      "Up to 150 biomarkers",
+      35,
+    ]);
+  });
+
+  it("does not call a home sample finger-prick when the listing says venous", () => {
+    const rows = summariseHub(
+      [
+        view({ provider_id: "randox", sample_type: "venous", total: 40 }),
+        view({ provider_id: "clinilabs", total: 50 }),
+      ],
+      [],
+    ).groups[0]!.rows;
+    expect(rows.map((r) => r.sample)).toEqual(["Not stated", "Finger-prick"]);
+  });
+});
