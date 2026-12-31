@@ -146,6 +146,11 @@ values
   -- A review nobody can avoid, and one that is a choice.
   ('00000000-0000-4000-a000-000000000006', 'medichecks', 's6', 'Review included', 40, 'Finger-prick', false, true, null, 'mandatory', 15, 1, false, null, null, null),
   ('00000000-0000-4000-a000-000000000007', 'medichecks', 's7', 'Review optional', 40, 'Finger-prick', false, true, null, 'optional', 15, 1, false, null, null, null),
+  -- Every other word the rule knows, each with a fee beside it.
+  ('00000000-0000-4000-a000-000000000009', 'medichecks', 's9', 'Review not included', 40, 'Finger-prick', false, true, null, 'not_included', 15, 1, false, null, null, null),
+  ('00000000-0000-4000-a000-000000000010', 'medichecks', 's10', 'Review not available', 40, 'Finger-prick', false, true, null, 'not_available', 15, 1, false, null, null, null),
+  ('00000000-0000-4000-a000-000000000011', 'medichecks', 's11', 'Review by a GP', 40, 'Finger-prick', false, true, null, 'gp_included', 15, 1, false, null, null, null),
+  ('00000000-0000-4000-a000-000000000012', 'medichecks', 's12', 'Review with no fee stated', 40, 'Finger-prick', false, true, null, 'mandatory', null, 1, false, null, null, null),
   -- No sample stated: the mapping row says.
   ('00000000-0000-4000-a000-000000000008', 'clinilabs', 's8', 'Sample from the mapping', 70, null, true, false, null, null, null, 1, false, null, null, null);
 select cache.refresh_unified_provider_tests(true);
@@ -171,8 +176,8 @@ begin
 end $$;
 
 select pg_temp.assert_totals(
-  'a fee rule (130), a fee on the row (80), neither (50), no price and price 0 (empty), a review that is included (55) or optional (40): stored and listed agree, whatever the writer sent',
-  '{"s1": 130, "s2": 80, "s3": 50, "s4": null, "s5": null, "s6": 55, "s7": 40, "s8": 100}');
+  'a fee rule (130), a fee on the row (80), neither (50), no price and price 0 (empty), a review that is included (55, by a GP too), optional, not included, not available or without a fee (40): stored and listed agree, whatever the writer sent',
+  '{"s1": 130, "s2": 80, "s3": 50, "s4": null, "s5": null, "s6": 55, "s7": 40, "s8": 100, "s9": 40, "s10": 40, "s11": 55, "s12": 40}');
 
 -- An update of an input, and an update that tries to set the total itself.
 update public.provider_tests set clinic_phlebotomy_cost = 25 where provider_test_id = 's2';
