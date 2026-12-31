@@ -32,9 +32,12 @@ run supabase/migrations/20261011150000_os_conversions_keep_click_on_move.sql
 run supabase/migrations/20261011150000_os_conversions_keep_click_on_move.sql
 run "${HERE}/ai-os-growth-stubs.sql"
 run supabase/migrations/20261212061707_rate_limit_hit_shared_counter.sql
-for migration in supabase/migrations/2026123117*.sql \
-  supabase/migrations/20270101193000_live_metrics_counts_qualified_clicks.sql \
-  supabase/migrations/20270101197000_import_keeps_amounts_left_out.sql; do
+# Each file by its name. A pattern on the version alone ("2026123117*") once
+# took in another author's migration written in the same hour.
+for name in affiliate_click_limits os_plugin_sync_claims growth_changes_in_change_log \
+  affiliate_performance_rate affiliate_click_offsite_label \
+  live_metrics_counts_qualified_clicks import_keeps_amounts_left_out; do
+  migration="$(ls supabase/migrations/*_"${name}".sql)"
   run "${migration}"
   run "${migration}"
 done

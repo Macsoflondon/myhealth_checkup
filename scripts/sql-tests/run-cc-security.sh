@@ -29,9 +29,12 @@ run() {
 }
 
 run "${HERE}/cc-security-stubs.sql"
+# Each file by its name, in the order they run. A pattern on the version alone
+# would take in any other migration written in the same hour.
 for pass in 1 2; do
-  for file in "${MIGRATIONS}"/2027010115*.sql; do
-    run "${file}"
+  for name in automations_key_goes_to_this_project_only soc_signal_counts rate_limit_counts_rows \
+    refused_call_log_keeps_no_address incident_counts_for_the_heat_map; do
+    run "$(ls "${MIGRATIONS}"/*_"${name}".sql)"
   done
 done
 PGOPTIONS="-c client_min_messages=notice" \
