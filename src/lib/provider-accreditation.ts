@@ -212,7 +212,7 @@ const closingFacts = (
 ): AccreditationDetail["facts"] => {
   const checked = formatRecordDate(row.checkedOn);
   return [
-    ...(row.scopeNote ? [{ term: "Covers", value: row.scopeNote }] : []),
+    ...(row.scopeNote ? [{ term: "Note", value: row.scopeNote }] : []),
     ...(checked ? [{ term: "Checked", value: checked }] : []),
   ];
 };

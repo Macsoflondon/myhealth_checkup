@@ -217,7 +217,7 @@ describe("the detail lines", () => {
     expect(cqc.facts).toEqual([
       { term: "Registered name", value: "Randox Health London Ltd" },
       { term: "CQC reference", value: "Provider ID 1-2087566821" },
-      { term: "Covers", value: "Clinics in England" },
+      { term: "Note", value: "Clinics in England" },
     ]);
     expect(cqc.links).toEqual([]);
   });
