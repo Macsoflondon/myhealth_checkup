@@ -30,12 +30,17 @@ import {
   productPicture,
   sharedPictures,
 } from "../_shared/scrape/listing-image.ts";
-import { notATestTitle, sameNameKey } from "../_shared/scrape/listing-rules.ts";
+import {
+  notATestTitle,
+  type Rename,
+  sameNameKey,
+} from "../_shared/scrape/listing-rules.ts";
 import {
   addListing,
   bringBackListing,
   CATALOGUE_CUT,
   CATALOGUE_LIMIT,
+  followRename,
   keepListingImage,
   type ListingWriter,
   readRetired,
@@ -208,6 +213,7 @@ Deno.serve(
       if (problem) outcome.problem({ message: problem });
     };
     let filled = 0;
+    const renamed: Rename[] = [];
     let pictures = 0;
     /** Listed tests whose page gives no description. */
     let undescribed = 0;
@@ -301,9 +307,8 @@ Deno.serve(
         turnaround: product.turnaround,
         ...collectionColumns(product.routes),
       });
-      if (dry) return;
       const changes = changedColumns(row, columns);
-      if (changes) {
+      if (!dry && changes) {
         const { error } = await supabase
           .from("provider_tests")
           .update(changes)
@@ -317,7 +322,20 @@ Deno.serve(
           return;
         }
         written++;
-      } else unchanged.push(row.id);
+      }
+      const rename = await followRename(supabase, row, product.name, {
+        review,
+        outcome,
+        url,
+        stamps: { last_validated_at: stamp },
+        dry,
+      });
+      if (rename) renamed.push(rename);
+      if (dry) return;
+      if (!changes) {
+        if (rename) written++;
+        else unchanged.push(row.id);
+      }
       if (
         product.imageUrl &&
         pictures < MAX_PICTURES &&
@@ -506,16 +524,16 @@ Deno.serve(
         continue;
       }
       const name = sameNameKey(product.name);
-      const renamed = gone.find((row) => sameNameKey(row.test_name) === name);
-      if (renamed) {
-        gone.splice(gone.indexOf(renamed), 1);
+      const relocated = gone.find((row) => sameNameKey(row.test_name) === name);
+      if (relocated) {
+        gone.splice(gone.indexOf(relocated), 1);
         moved.push({
-          id: renamed.id,
-          test_name: renamed.test_name,
-          from: renamed.url ?? "",
+          id: relocated.id,
+          test_name: relocated.test_name,
+          from: relocated.url ?? "",
           to: url,
         });
-        await refresh(renamed, product, url);
+        await refresh(relocated, product, url);
         continue;
       }
       const notATest =
@@ -674,6 +692,7 @@ Deno.serve(
       moved,
       added,
       brought_back: broughtBack,
+      renamed,
       not_added: notAdded.slice(0, 50),
       biomarker_lists_filled: filled,
       without_description: undescribed,

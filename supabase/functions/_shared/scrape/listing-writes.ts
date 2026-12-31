@@ -6,7 +6,12 @@ import {
   automaticallyRetired,
   LISTING_CHANGE_TYPES,
   type ListingChange,
+  notATestTitle,
+  providerRename,
+  type Rename,
 } from "./listing-rules.ts";
+import type { ReviewItems } from "./review-items.ts";
+import type { RunOutcome } from "./run-outcome.ts";
 
 export interface ListingWriter {
   db: SupabaseClient;
@@ -21,6 +26,8 @@ const ID_CHUNK = 100;
 /** The most rows the database's REST endpoint gives in one answer. */
 const PAGE_SIZE = 1000;
 const UNIQUE_VIOLATION = "23505";
+/** What the exclusion trigger answers when a name is on the owner's list. */
+const CHECK_VIOLATION = "23514";
 
 /** The rows a sync asks for when it reads a provider's stored catalogue. */
 export const CATALOGUE_LIMIT = PAGE_SIZE;
@@ -237,4 +244,70 @@ export async function bringBackListing(
     category: updated.canonical_category ?? null,
     problems: problem ? [problem] : [],
   };
+}
+
+/** Why a name the provider now uses was not stored. */
+const NOT_RENAMED = {
+  taken: "another listed test of this provider has that name",
+  excluded: "that name is on the owner's exclusion list",
+} as const;
+
+/**
+ * Follows a provider that renamed a listed test: stores the new name and
+ * returns the change, or null when the stored name stands. It is its own
+ * statement, so a name the database refuses never keeps a price from being
+ * stored. The row stays, and with it the page address, the master test and the
+ * picture. The database records the old name and keeps links made from it.
+ */
+export async function followRename(
+  db: SupabaseClient,
+  row: { id: string; test_name: string | null },
+  stated: string | null | undefined,
+  run: {
+    review: ReviewItems;
+    outcome: RunOutcome;
+    url: string;
+    /** The check dates, so a test that only got a new name counts as read. */
+    stamps: Record<string, unknown>;
+    dry: boolean;
+  },
+): Promise<Rename | null> {
+  const from = row.test_name ?? "";
+  const to = providerRename(from, stated);
+  if (!to) return null;
+  const about = { url: run.url, test_id: row.id, test_name: from };
+  const kept = (reason: string) =>
+    run.review.add({
+      kind: "listing",
+      message: `The provider now calls this test "${to}". The stored name stays: ${reason}.`,
+      ...about,
+    });
+  const other = notATestTitle(to);
+  if (other && !notATestTitle(from)) {
+    kept(`the new one reads as ${other}`);
+    return null;
+  }
+  if (!run.dry) {
+    const { data, error } = await db
+      .from("provider_tests")
+      .update({ test_name: to, ...run.stamps })
+      .eq("id", row.id)
+      .eq("is_active", true)
+      .select("id");
+    if (error) {
+      if (error.code === UNIQUE_VIOLATION) kept(NOT_RENAMED.taken);
+      else if (error.code === CHECK_VIOLATION) kept(NOT_RENAMED.excluded);
+      else
+        run.outcome.problem({
+          test: from,
+          url: run.url,
+          message: "the provider's new name could not be stored",
+        });
+      return null;
+    }
+    // Switched off, or gone, since the run read it.
+    if (!(data ?? []).length) return null;
+    row.test_name = to;
+  }
+  return { test_id: row.id, from, to };
 }

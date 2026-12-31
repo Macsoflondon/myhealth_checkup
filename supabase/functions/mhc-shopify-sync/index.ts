@@ -23,6 +23,7 @@ import {
   addListing,
   CATALOGUE_CUT,
   CATALOGUE_LIMIT,
+  followRename,
 } from "../_shared/scrape/listing-writes.ts";
 import {
   type LolaCategoryMap,
@@ -206,6 +207,16 @@ async function lolaPageSync(
               }
             : {};
         },
+      },
+      rename: (row, title, url) => {
+        const now = new Date().toISOString();
+        return followRename(supabase, row, title, {
+          review,
+          outcome,
+          url,
+          stamps: { last_validated_at: now, scraped_at: now },
+          dry: !writes,
+        });
       },
       insert: async (row: LolaNewRow) => {
         if (!writes || cut) return false;

@@ -6005,6 +6005,7 @@ export type Database = {
           description_scraped: string | null
           description_source: string | null
           discount_percentage: number | null
+          earlier_slugs: string[]
           field_completeness_score: number | null
           gallery_image_urls: string[]
           gender_specific: string | null
@@ -6100,6 +6101,7 @@ export type Database = {
           description_scraped?: string | null
           description_source?: string | null
           discount_percentage?: number | null
+          earlier_slugs?: string[]
           field_completeness_score?: number | null
           gallery_image_urls?: string[]
           gender_specific?: string | null
@@ -6194,6 +6196,7 @@ export type Database = {
           description_scraped?: string | null
           description_source?: string | null
           discount_percentage?: number | null
+          earlier_slugs?: string[]
           field_completeness_score?: number | null
           gallery_image_urls?: string[]
           gender_specific?: string | null

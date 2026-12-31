@@ -39,7 +39,7 @@ import {
 } from "./lola-catalogue.ts";
 import { JSON_LD_SCRIPT, scriptBodies } from "./html.ts";
 import { productPicture } from "./listing-image.ts";
-import { sectionKey } from "./listing-rules.ts";
+import { type Rename, sectionKey } from "./listing-rules.ts";
 import type { PublishedMarkers, ReviewItem } from "./review-items.ts";
 import { turnaroundColumns } from "./parseTurnaround.ts";
 import { ROBOTS_REFUSED, unreadReason } from "./run-outcome.ts";
@@ -733,6 +733,8 @@ export interface LolaPageSyncReport {
     not_reached: number;
   };
   price_changes: LolaPriceChange[];
+  /** Tests the provider gave a new name, read with the marker lists. */
+  renamed: Rename[];
   /** Price moves over 40 per cent, and tests added without a category. */
   review_items: ReviewItem[];
   failed_pages: Array<{ handle: string; reason: string }>;
@@ -787,6 +789,15 @@ export interface LolaPageSyncDeps {
       "biomarkers_list" | "biomarker_count" | "biomarkers_not_stated"
     >;
   };
+  /**
+   * Stores the name Lola's product record gives a test when it is another one.
+   * With writes off it only says what it would do.
+   */
+  rename?: (
+    row: LolaStoredRow,
+    title: string,
+    url: string,
+  ) => Promise<Rename | null>;
   /** Row ids the previous run found gone. */
   previousPendingIds: string[];
   /** Called only when writes is true, for a row whose page says something new. */
@@ -897,6 +908,7 @@ export async function runLolaPageSync(
       not_reached: 0,
     },
     price_changes: [],
+    renamed: [],
     review_items: [],
     failed_pages: [],
     without_price: [],
@@ -1102,7 +1114,17 @@ export async function runLolaPageSync(
     // The page's offers hold one price each and no was price, so a stored one
     // was kept from an older run and is removed.
     const staleWasPrice = row.original_price != null || row.was_price != null;
+    const rename =
+      facts && deps.rename
+        ? await deps.rename(
+            row,
+            facts.title,
+            `${LOLA_ORIGIN}/products/${handle}`,
+          )
+        : null;
+    if (rename) report.renamed.push(rename);
     const changed =
+      rename !== null ||
       priceMoved ||
       stockMoved ||
       feeMoved ||

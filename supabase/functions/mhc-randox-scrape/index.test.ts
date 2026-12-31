@@ -520,3 +520,28 @@ Deno.test(
     assertEquals(result.log["status"], "success");
   },
 );
+
+Deno.test(
+  "a test Randox renamed takes the name in its product record",
+  async () => {
+    const rows = [
+      storedTest("clinic/everyman", "Everyman"),
+      storedTest("home/d", "Vitamin D Quickdraw Test"),
+    ];
+    const result = await run(rows, ["clinic/everyman", "home/d"], {
+      "clinic/everyman": page("Everyman &amp; Co Complete"),
+      "home/d": page("Vitamin D QuickDraw Test"),
+    });
+    assertEquals(
+      rows.map((row) => row.test_name),
+      ["Everyman & Co Complete", "Vitamin D Quickdraw Test"],
+    );
+    assertEquals(result.metadata["renamed"], [
+      {
+        test_id: "clinic/everyman",
+        from: "Everyman",
+        to: "Everyman & Co Complete",
+      },
+    ]);
+  },
+);

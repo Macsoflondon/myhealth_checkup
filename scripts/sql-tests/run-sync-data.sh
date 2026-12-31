@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Checks the sync-data migrations on a throwaway database:
 #   20261231190000_clinician_review_only_when_stated.sql
-# It sets up tests whose clinician review column was written each way it ever
+#   20261231190100_test_names_follow_the_provider.sql
+# For the first it sets up tests whose clinician review column was written each way it ever
 # was, runs the migration twice, runs the scenarios in sync-data.test.sql, and
 # then proves the correction stops, changing nothing, when it would touch
 # another column or write a log row.
@@ -17,6 +18,7 @@ DB="${SYNC_DATA_TEST_DB:-sync_data_test}"
 HERE=scripts/sql-tests
 MIG=supabase/migrations
 REVIEW="${MIG}/20261231190000_clinician_review_only_when_stated.sql"
+NAMES="${MIG}/20261231190100_test_names_follow_the_provider.sql"
 
 PGOPTIONS="-c client_min_messages=warning" \
   psql -v ON_ERROR_STOP=1 -qc "drop database if exists ${DB}" -c "create database ${DB}"
@@ -134,4 +136,14 @@ echo "ok: a correction that would change another column, or write a log row, is 
 sql --single-transaction -f "${REVIEW}"
 checks "${HERE}/sync-data.test.sql" >/dev/null
 echo "ok: run again without the fault, the same correction clears the claim and every scenario holds"
+
+# The records a changed test leaves, on the same tests. The stand-in for noisy
+# triggers goes first: from here on every log row must be one of ours.
+sql -c "drop trigger provider_tests_log_category_change on public.provider_tests" \
+  -c "truncate public.product_change_log"
+for round in 1 2; do
+  sql --single-transaction -f "${NAMES}"
+done
+echo "ok: the later migrations run twice"
+checks "${HERE}/sync-data-changes.test.sql"
 echo "SYNC DATA SUITE: ALL PASSED"

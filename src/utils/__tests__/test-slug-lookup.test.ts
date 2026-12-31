@@ -39,6 +39,30 @@ describe("matchTestBySlug", () => {
     expect(matchTestBySlug("ferritin", [other, ferritin])).toBe(ferritin);
   });
 
+  it("opens a renamed test at an address made from its earlier name", () => {
+    const renamed = {
+      test_name: "Essential Health Check Blood Test: 16 Biomarkers",
+      provider_test_id: "general-health-blood-test-15",
+      earlier_slugs: ["essential-health-mot-16-biomarkers"],
+    };
+    const partial = { test_name: "A", provider_test_id: "essential-health" };
+    const old = "essential-health-mot-16-biomarkers";
+    expect(matchTestBySlug(old, [partial, renamed])).toBe(renamed);
+    expect(matchTestBySlug(old.toUpperCase(), [partial, renamed])).toBe(
+      renamed,
+    );
+    // A test that has the name now comes before one that had it.
+    const now = { test_name: "Essential Health MOT (16 Biomarkers)" };
+    expect(matchTestBySlug(old, [renamed, now])).toBe(now);
+    // Rows read before the column existed.
+    expect(
+      matchTestBySlug("zzz", [
+        { test_name: "A", earlier_slugs: null },
+        { test_name: "B" },
+      ]),
+    ).toBeNull();
+  });
+
   it("prefers the shortest provider_test_id on partial matches", () => {
     const short = { test_name: "A", provider_test_id: "x-ferritin" };
     const long = { test_name: "B", provider_test_id: "x-ferritin-long" };

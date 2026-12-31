@@ -7,10 +7,17 @@ do $$ begin create role anon nologin; exception when duplicate_object then null;
 do $$ begin create role authenticated nologin; exception when duplicate_object then null; end $$;
 do $$ begin create role service_role nologin bypassrls; exception when duplicate_object then null; end $$;
 
+create schema auth;
+create function auth.uid() returns uuid language sql stable as $$
+  select nullif(current_setting('test.uid', true), '')::uuid
+$$;
+grant usage on schema auth to public;
+
 create table public.provider_tests (
   id uuid primary key default gen_random_uuid(),
   provider_id text not null,
   test_name text not null,
+  url text,
   is_active boolean default true,
   price numeric(10, 2),
   -- As migration 20260805172440 created it.

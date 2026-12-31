@@ -26,14 +26,20 @@ async function run(
     runs?: FakeRow[];
     /** Answers the feed request instead of the products. */
     feed?: () => Response;
+    /** The database's error code for an update it refuses. */
+    refuse?: (table: string, patch: FakeRow) => string | null;
+    dry?: boolean;
   } = {},
 ) {
-  const database = fakeDatabase({
-    provider_tests: rows,
-    biomarker_hub: HUB,
-    product_change_log: options.changes ?? [],
-    scrape_runs: options.runs ?? [],
-  });
+  const database = fakeDatabase(
+    {
+      provider_tests: rows,
+      biomarker_hub: HUB,
+      product_change_log: options.changes ?? [],
+      scrape_runs: options.runs ?? [],
+    },
+    options.refuse ? { refuse: options.refuse } : {},
+  );
   const result = await withFakeNetwork(
     database,
     (request) =>
@@ -49,7 +55,7 @@ async function run(
         userAgent: "test",
         page: options.page ?? null,
         ...(options.lastPage ? { lastPage: options.lastPage } : {}),
-        dry: false,
+        dry: options.dry ?? false,
       }),
   );
   const log = database.tables["scrape_runs"]?.at(-1) ?? {};
@@ -1051,5 +1057,115 @@ Deno.test(
       [again.log["tests_updated"], again.log["tests_unchanged"]],
       [0, 5],
     );
+  },
+);
+
+const renamedFeed = [
+  medichecks("mot", [KIT], { title: "Essential Health Check" }),
+  medichecks("same", [KIT], { title: "Women’s  Hormones" }),
+  medichecks("card", [KIT], { title: "Iron Gift Card" }),
+];
+const renamedRows = () => [
+  stored("mot", "medichecks", { test_name: "Essential Health MOT" }),
+  stored("same", "medichecks", { test_name: "Women's Hormones" }),
+  stored("card", "medichecks", { test_name: "Iron" }),
+];
+const nameWrites = (result: Awaited<ReturnType<typeof run>>) =>
+  result.database.writes
+    .filter(({ method, body }) => method === "PATCH" && "test_name" in body)
+    .map(({ ids, body }) => [ids[0], body["test_name"]]);
+
+Deno.test("a product the provider renamed is renamed here, once", async () => {
+  const rows = renamedRows();
+  const result = await run("medichecks", renamedFeed, rows);
+  assertEquals(nameWrites(result), [["mot", "Essential Health Check"]]);
+  assertEquals(result.metadata["renamed"], [
+    {
+      test_id: "mot",
+      from: "Essential Health MOT",
+      to: "Essential Health Check",
+    },
+  ]);
+  // The row is the same one, at the same address.
+  assertEquals(
+    result.row("mot")["url"],
+    "https://www.medichecks.com/products/mot",
+  );
+  const kept = (result.metadata["review_items"] as FakeRow[]).find(
+    ({ message }) => String(message).includes("The stored name stays"),
+  );
+  assertEquals(
+    [kept?.["test_id"], kept?.["message"]],
+    [
+      "card",
+      'The provider now calls this test "Iron Gift Card". The stored name stays: the new one reads as a gift card.',
+    ],
+  );
+  // Nothing is left to do: the next run writes no test.
+  const again = await run("medichecks", renamedFeed, rows);
+  assertEquals(nameWrites(again), []);
+  assertEquals(
+    [again.log["tests_updated"], again.log["tests_unchanged"]],
+    [0, 3],
+  );
+});
+
+Deno.test(
+  "a rename alone counts as an update, and a dry run only names it",
+  async () => {
+    const rows = renamedRows();
+    await run("medichecks", renamedFeed, rows);
+    const later = [
+      medichecks("mot", [KIT], { title: "Essential MOT" }),
+      ...renamedFeed.slice(1),
+    ];
+    const dry = await run("medichecks", later, rows, { dry: true });
+    assertEquals(dry.body["renamed"], [
+      { test_id: "mot", from: "Essential Health Check", to: "Essential MOT" },
+    ]);
+    assertEquals(dry.database.writes, []);
+    const result = await run("medichecks", later, rows);
+    assertEquals(
+      [result.log["tests_updated"], result.log["tests_unchanged"]],
+      [1, 2],
+    );
+    assertEquals(typeof result.row("mot")["last_validated_at"], "string");
+  },
+);
+
+Deno.test(
+  "a name the database refuses stays out, and the price is still stored",
+  async () => {
+    for (const [code, reason] of [
+      ["23505", "another listed test of this provider has that name"],
+      ["23514", "that name is on the owner's exclusion list"],
+      ["57014", null],
+    ] as const) {
+      const rows = [
+        stored("mot", "medichecks", {
+          test_name: "Essential Health MOT",
+          price: 40,
+        }),
+      ];
+      const result = await run("medichecks", renamedFeed.slice(0, 1), rows, {
+        refuse: (_table, patch) => ("test_name" in patch ? code : null),
+      });
+      const row = result.row("mot");
+      assertEquals(
+        [row["test_name"], row["price"]],
+        ["Essential Health MOT", 49],
+      );
+      assertEquals(result.metadata["renamed"], []);
+      const said = (result.metadata["review_items"] as FakeRow[]).some(
+        ({ message }) =>
+          reason !== null && String(message).endsWith(`${reason}.`),
+      );
+      assertEquals(said, reason !== null);
+      // Only a write that failed for no known reason is a problem of the run.
+      assertEquals(
+        result.log["status"],
+        reason === null ? "partial" : "success",
+      );
+    }
   },
 );

@@ -1489,3 +1489,38 @@ Deno.test(
     assertEquals(result.read.includes(LOGO), false);
   },
 );
+
+Deno.test(
+  "a test Medical Diagnosis renamed takes the page's name",
+  async () => {
+    const listed = (slug: string, test_name: string) => ({
+      slug,
+      markers: ["Ferritin"],
+      extra: { test_name },
+    });
+    const result = await run(
+      [
+        listed("thyroid", "Thyroid Profile I"),
+        listed("mix", "3 Hormones - Mix&Match"),
+      ],
+      {
+        thyroid: productPage("Thyroid Profile I plus Premium Report", [
+          "Ferritin",
+        ]),
+        // The site encodes its names twice.
+        mix: `<head><meta property="og:title" content="3 Hormones &amp;#8211; Mix&amp;#038;Match"></head>${productPage("x", ["Ferritin"])}`,
+      },
+    );
+    assertEquals(
+      ["thyroid", "mix"].map((id) => result.row(id)["test_name"]),
+      ["Thyroid Profile I plus Premium Report", "3 Hormones - Mix&Match"],
+    );
+    assertEquals((result.log["metadata"] as FakeRow)["renamed"], [
+      {
+        test_id: "thyroid",
+        from: "Thyroid Profile I",
+        to: "Thyroid Profile I plus Premium Report",
+      },
+    ]);
+  },
+);

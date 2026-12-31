@@ -36,11 +36,16 @@ import {
   REFRESHED_COLUMNS,
   wasPriceColumns,
 } from "../_shared/scrape/listing-row.ts";
-import { notATestTitle, sameNameKey } from "../_shared/scrape/listing-rules.ts";
+import {
+  notATestTitle,
+  type Rename,
+  sameNameKey,
+} from "../_shared/scrape/listing-rules.ts";
 import {
   addListing,
   CATALOGUE_CUT,
   CATALOGUE_LIMIT,
+  followRename,
 } from "../_shared/scrape/listing-writes.ts";
 import {
   type FetchedPage,
@@ -279,6 +284,7 @@ Deno.serve(
     /** Read, and found exactly as stored. */
     const unchanged: string[] = [];
     let filled = 0;
+    const renamed: Rename[] = [];
     /** Listed tests whose page gives no description. */
     let undescribed = 0;
 
@@ -548,23 +554,33 @@ Deno.serve(
       } else if (storedMarkers(row.biomarkers_list).length === 0)
         columns["biomarkers_not_stated"] = true;
       seen.push({ test_name: row.test_name, url, price, in_stock: inStock });
-      if (dry) continue;
       const changes = changedColumns(row, columns);
-      if (!changes) {
-        unchanged.push(row.id);
-        continue;
+      if (!dry && changes) {
+        const { error } = await supabase
+          .from("provider_tests")
+          .update(changes)
+          .eq("id", row.id);
+        if (error) {
+          outcome.problem({
+            test: row.test_name,
+            url,
+            message: `not written: ${error.message}`,
+          });
+          continue;
+        }
+        written++;
       }
-      const { error } = await supabase
-        .from("provider_tests")
-        .update(changes)
-        .eq("id", row.id);
-      if (error)
-        outcome.problem({
-          test: row.test_name,
-          url,
-          message: `not written: ${error.message}`,
-        });
-      else written++;
+      const rename = await followRename(supabase, row, product.name, {
+        review,
+        outcome,
+        url,
+        stamps: { last_validated_at: stamp },
+        dry,
+      });
+      if (rename) renamed.push(rename);
+      if (dry || changes) continue;
+      if (rename) written++;
+      else unchanged.push(row.id);
     }
     const unmarked = await stampChecked(supabase, PROVIDER, unchanged, {
       last_validated_at: stamp,
@@ -587,6 +603,7 @@ Deno.serve(
       limit:
         window.length === 0 ? 0 : reached < window.length ? reached : limit,
       added,
+      renamed,
       not_added: notAdded.slice(0, 50),
       biomarker_lists_filled: filled,
       without_description: undescribed,

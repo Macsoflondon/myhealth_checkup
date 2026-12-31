@@ -79,12 +79,15 @@ const SELECT_FIELDS = `
 interface SlugMatchRow {
   test_name: string;
   provider_test_id?: string | null;
+  /** Address forms of names the test had before (kept by the database). */
+  earlier_slugs?: string[] | null;
 }
 
 /**
  * Pure slug matching over an already-fetched row list. Order matters:
- * exact name slug first, then name variations, and only then a guarded
- * partial match on provider_test_id. Rows with a null/blank provider_test_id
+ * exact name slug first, then name variations, then a name the test had before
+ * its provider renamed it, and only then a guarded partial match on
+ * provider_test_id. Rows with a null/blank provider_test_id
  * are skipped (testId.includes("") would otherwise match every one of them),
  * and partial matches prefer the shortest provider_test_id so the result is
  * deterministic rather than array-order dependent. Returns null when nothing
@@ -104,6 +107,11 @@ export function matchTestBySlug<T extends SlugMatchRow>(
     );
     if (nameMatch) return nameMatch;
   }
+
+  const earlierMatch = rows.find((t) =>
+    t.earlier_slugs?.includes(variations[0]),
+  );
+  if (earlierMatch) return earlierMatch;
 
   const partialCandidates = rows
     .filter((t) => {
@@ -209,7 +217,7 @@ async function findRawTestByIdOrSlug(
   // Fallback: match by slug generated from test_name
   const { data: allTests, error: allError } = await supabase
     .from("provider_tests")
-    .select(SELECT_FIELDS)
+    .select(`${SELECT_FIELDS}, earlier_slugs`)
     .eq("provider_id", providerId)
     .eq("is_active", true);
   throwIfFailed(allError);

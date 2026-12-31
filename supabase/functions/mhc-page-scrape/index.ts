@@ -39,12 +39,17 @@ import {
   type ShopSection,
   wasPriceColumns,
 } from "../_shared/scrape/listing-row.ts";
-import { notATestTitle, sameNameKey } from "../_shared/scrape/listing-rules.ts";
+import {
+  notATestTitle,
+  type Rename,
+  sameNameKey,
+} from "../_shared/scrape/listing-rules.ts";
 import {
   addListing,
   bringBackListing,
   CATALOGUE_CUT,
   CATALOGUE_LIMIT,
+  followRename,
   type ListingWriter,
   readRetired,
 } from "../_shared/scrape/listing-writes.ts";
@@ -63,6 +68,7 @@ import {
 } from "../_shared/scrape/description.ts";
 import {
   decodeEntities,
+  decodeProviderText,
   htmlToText,
   JSON_LD_SCRIPT,
   scriptBodies,
@@ -630,6 +636,7 @@ Deno.serve(
     const results: Record<string, unknown>[] = [];
     /** Read, and found exactly as stored. */
     const unchanged: string[] = [];
+    const renamed: Rename[] = [];
     const added: Array<{ test_name: string; url: string; price: number }> = [];
     const notAdded: Array<{ url: string; title: string; reason: string }> = [];
     let written = 0,
@@ -745,7 +752,7 @@ Deno.serve(
         continue;
       }
       outcome.read();
-      const name = sameNameKey(decodeEntities(p.name));
+      const name = sameNameKey(decodeProviderText(p.name));
       const row = stored ?? moved.get(name);
       if (!row) continue;
       if (!stored) {
@@ -869,18 +876,34 @@ Deno.serve(
           continue;
         }
         const changes = changedColumns(row, upd);
-        if (!changes) {
-          unchanged.push(row.id);
-          continue;
+        if (changes) {
+          const { data: updatedRows, error } = await supabase
+            .from("provider_tests")
+            .update(changes)
+            .eq("id", row.id)
+            .eq("is_active", true)
+            .select("id");
+          if (error) outcome.problem({ url, message: error.message });
+          else if (updatedRows?.length) written++;
+          if (error || !updatedRows?.length) continue;
         }
-        const { data: updatedRows, error } = await supabase
-          .from("provider_tests")
-          .update(changes)
-          .eq("id", row.id)
-          .eq("is_active", true)
-          .select("id");
-        if (error) outcome.problem({ url, message: error.message });
-        else if (updatedRows?.length) written++;
+        const now = new Date().toISOString();
+        const rename = await followRename(
+          supabase,
+          row,
+          decodeProviderText(p.name),
+          {
+            review,
+            outcome,
+            url,
+            stamps: { last_validated_at: now, scraped_at: now },
+            dry,
+          },
+        );
+        if (rename) renamed.push(rename);
+        if (changes) continue;
+        if (rename) written++;
+        else unchanged.push(row.id);
       }
     }
     const checkedAt = new Date().toISOString();
@@ -908,7 +931,7 @@ Deno.serve(
         continue;
       }
       const p = parsePage(page.text);
-      const name = decodeEntities(p.name ?? "").trim();
+      const name = decodeProviderText(p.name ?? "").trim();
       if (!name || !medicalDiagnosisProductPage(page.text, page.finalUrl)) {
         skip(name, "the page is not a product page we can read");
         continue;
@@ -1058,6 +1081,7 @@ Deno.serve(
           out_of_stock: outOfStock,
           without_description: undescribed,
           pictures_removed: picturesRemoved,
+          renamed,
           name_extraction_failures: nameSkips,
           sitemap_fetch_failures: fetchFailures,
           sitemaps_tried: sitemapsTried,

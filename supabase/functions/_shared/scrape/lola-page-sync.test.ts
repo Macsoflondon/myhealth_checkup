@@ -1317,3 +1317,42 @@ Deno.test(
     assertEquals([report.updated, report.unchanged], [1, 1]);
   },
 );
+
+Deno.test(
+  "a renamed Lola test is handed on in its quarter and counts as updated",
+  async () => {
+    const pageOf = (handle: string, title: string) =>
+      productPage({ handle, title, description: "Lola's own words." });
+    const d = deps(true, {
+      "https://lolahealth.com/sitemap.xml": lolaSitemap("due", "same", "later"),
+      [u("due")]: pageOf("due", "Vital Check 56"),
+      [u("same")]: pageOf("same", "same"),
+      [u("later")]: pageOf("later", "Another name"),
+    });
+    d.value.rows = ["due", "same", "later"].map((handle) =>
+      described(handle, "Lola's own words."),
+    );
+    const asked: string[][] = [];
+    Object.assign(d.value, {
+      compare: {
+        wants: (handle: string) => handle !== "later",
+        run: () => ({}),
+      },
+      rename: (r: { id: string }, title: string, url: string) => {
+        asked.push([r.id, title, url]);
+        return Promise.resolve(
+          title === r.id ? null : { test_id: r.id, from: r.id, to: title },
+        );
+      },
+    });
+    const report = await runLolaPageSync(d.value);
+    assertEquals(asked, [
+      ["due", "Vital Check 56", u("due")],
+      ["same", "same", u("same")],
+    ]);
+    assertEquals(report.renamed, [
+      { test_id: "due", from: "due", to: "Vital Check 56" },
+    ]);
+    assertEquals([report.updated, report.unchanged], [1, 2]);
+  },
+);

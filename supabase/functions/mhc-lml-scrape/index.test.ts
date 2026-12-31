@@ -531,3 +531,25 @@ Deno.test(
     );
   },
 );
+
+Deno.test(
+  "a test the shop renamed takes the name in its product record",
+  async () => {
+    const rows = [
+      storedTest("iron", "iron", "Iron Check"),
+      storedTest("same", "same", "Men's Health"),
+    ];
+    const result = await run(rows, {
+      "/product-category/all": listing("iron", "same"),
+      "/product/iron": productPage("Iron Status Profile", "39.00"),
+      "/product/same": productPage("Men’s Health", "39.00"),
+    });
+    assertEquals(
+      ["iron", "same"].map((id) => result.row(id)["test_name"]),
+      ["Iron Status Profile", "Men's Health"],
+    );
+    assertEquals(result.metadata["renamed"], [
+      { test_id: "iron", from: "Iron Check", to: "Iron Status Profile" },
+    ]);
+  },
+);

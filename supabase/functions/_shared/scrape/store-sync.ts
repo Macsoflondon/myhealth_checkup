@@ -19,12 +19,13 @@ import {
   refreshedColumns,
 } from "./listing-row.ts";
 import { productPicture, sharedPictures } from "./listing-image.ts";
-import { sameNameKey } from "./listing-rules.ts";
+import { type Rename, sameNameKey } from "./listing-rules.ts";
 import {
   addListing,
   bringBackListing,
   CATALOGUE_CUT,
   CATALOGUE_LIMIT,
+  followRename,
   keepListingImage,
   type ListingWriter,
   readRetired,
@@ -405,6 +406,7 @@ export async function runStoreSync(run: StoreRun): Promise<{
   let filled = 0;
   let markedNotStated = 0;
   let pictures = 0;
+  const renamed: Rename[] = [];
   /** Listed tests the feed gives no description for. */
   let undescribed = 0;
 
@@ -532,9 +534,8 @@ export async function runStoreSync(run: StoreRun): Promise<{
           test_name: row.test_name,
         });
     }
-    if (dry) continue;
     const changes = changedColumns(row, columns);
-    if (changes) {
+    if (!dry && changes) {
       // The database works the total out when it stores the row, so it is read back.
       const { data: saved, error } = await db
         .from("provider_tests")
@@ -569,7 +570,20 @@ export async function runStoreSync(run: StoreRun): Promise<{
         if (history.error)
           console.error(`[${functionName}] price history write failed`);
       }
-    } else unchanged.push(row.id);
+    }
+    const rename = await followRename(db, row, test.title, {
+      review,
+      outcome,
+      url: test.url,
+      stamps: { last_validated_at: stamp },
+      dry,
+    });
+    if (rename) renamed.push(rename);
+    if (dry) continue;
+    if (!changes) {
+      if (rename) written++;
+      else unchanged.push(row.id);
+    }
     // A picture is copied when none is stored, or when an earlier copy failed
     // and the listing still points at the provider's own address.
     const picture = productPicture(test.imageUrl, siteWidePictures);
@@ -762,6 +776,7 @@ export async function runStoreSync(run: StoreRun): Promise<{
     ...(run.page === null ? { missing } : {}),
     added,
     brought_back: broughtBack,
+    renamed,
     not_added: notAdded.slice(0, MAX_NAMED),
     biomarker_lists_filled: filled,
     biomarkers_not_stated_set: markedNotStated,
