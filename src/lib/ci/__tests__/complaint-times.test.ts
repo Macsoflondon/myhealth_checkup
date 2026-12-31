@@ -17,11 +17,16 @@ const NEAR = 200;
 
 /** A stated time that is not one: why, and the words around it. */
 const NOT_A_COMPLAINT_TIME = [
-  // Our own reply to an accessibility request, beside the complaint times.
-  /accessibility: \[/,
   // How many messages one person may send, and how long we keep them.
   /24 months|last hour|24 hours a day/,
 ];
+
+/** The plan for an accessibility request, typed beside the complaint times. */
+const OTHER_TIMES = new Set([
+  "src/components/compliance/SupportSLA.tsx: 1 business day",
+  "src/components/compliance/SupportSLA.tsx: 2 business days",
+  "src/components/compliance/SupportSLA.tsx: 15 business days",
+]);
 
 const files = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -77,7 +82,8 @@ describe("how long a complaint takes", () => {
         typedComplaintTimes(readFileSync(file, "utf8")).map(
           (time) => `${file}: ${time}`,
         ),
-      );
+      )
+      .filter((entry) => !OTHER_TIMES.has(entry));
     expect(found.join("\n")).toBe("");
   });
 
