@@ -7,7 +7,7 @@ vi.mock("@/integrations/supabase/client", () => ({
 }));
 
 import { fetchProviderAccreditations } from "./provider-accreditation-service";
-import { fetchSoldOutTestIds } from "./sold-out-tests";
+import { fetchSoldOutTestIds, SOLD_OUT_PAGE_SIZE } from "./sold-out-tests";
 
 const answerWith = (rows: unknown, error: unknown = null) => {
   const stub = queryStub(() => ({ data: rows, error }));
@@ -99,5 +99,54 @@ describe("fetchSoldOutTestIds", () => {
   it("throws when the read fails", async () => {
     answerWith(null, { message: "column in_stock does not exist" });
     await expect(fetchSoldOutTestIds()).rejects.toBeTruthy();
+  });
+
+  // The API answers with at most 1,000 rows and says nothing about the rest.
+  const fullPage = Array.from({ length: SOLD_OUT_PAGE_SIZE }, (_, index) => ({
+    id: `test-${index}`,
+    in_stock: false,
+  }));
+  const firstRowAsked = (calls: [string, unknown[]][]) =>
+    calls.find(([method]) => method === "range")?.[1][0];
+
+  it("reads past the first thousand rows, a page at a time, in id order", async () => {
+    const stub = queryStub((_, calls) => ({
+      data:
+        firstRowAsked(calls) === 0
+          ? fullPage
+          : [{ id: "the-last-one", in_stock: false }],
+      error: null,
+    }));
+    db.from.mockImplementation(stub.from);
+
+    const ids = await fetchSoldOutTestIds();
+    expect(ids).toHaveLength(SOLD_OUT_PAGE_SIZE + 1);
+    expect(ids.at(-1)).toBe("the-last-one");
+    const calls = stub.callsOn("unified_provider_tests");
+    expect(
+      calls.filter(([method]) => method === "range").map(([, args]) => args),
+    ).toEqual([
+      [0, 999],
+      [1000, 1999],
+    ]);
+    expect(calls).toContainEqual(["order", ["id", { ascending: true }]]);
+  });
+
+  it("asks once when the list fits in one page", async () => {
+    const stub = answerWith([{ id: "a", in_stock: false }]);
+    await fetchSoldOutTestIds();
+    expect(stub.queries).toHaveLength(1);
+  });
+
+  it("fails the whole read when a later page fails, so no part list is used", async () => {
+    const stub = queryStub((_, calls) =>
+      firstRowAsked(calls) === 0
+        ? { data: fullPage, error: null }
+        : { data: null, error: { message: "timeout" } },
+    );
+    db.from.mockImplementation(stub.from);
+    await expect(fetchSoldOutTestIds()).rejects.toMatchObject({
+      message: "timeout",
+    });
   });
 });

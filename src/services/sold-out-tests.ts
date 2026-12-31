@@ -3,19 +3,30 @@ import { baseTestId } from "@/lib/collectionVariants";
 import { soldOutIds } from "@/lib/stock";
 import { publicCatalogueRead } from "@/services/public-catalogue-memo";
 
+/** The API answers with at most this many rows, whatever limit is asked for. */
+export const SOLD_OUT_PAGE_SIZE = 1000;
+
 /**
  * The ids of the listed tests their provider has sold out
  * (unified_provider_tests.in_stock is false). A test of unknown stock is not
- * in the list.
+ * in the list. Read a page at a time, in id order, so a long list is never
+ * cut short without saying so. A failed page fails the whole read.
  */
 export function fetchSoldOutTestIds(): Promise<string[]> {
   return publicCatalogueRead("sold-out-tests", async () => {
-    const { data, error } = await supabase
-      .from("unified_provider_tests")
-      .select("id, in_stock")
-      .eq("in_stock", false);
-    if (error) throw error;
-    return soldOutIds(data ?? []);
+    const ids: string[] = [];
+    for (let from = 0; ; from += SOLD_OUT_PAGE_SIZE) {
+      const { data, error } = await supabase
+        .from("unified_provider_tests")
+        .select("id, in_stock")
+        .eq("in_stock", false)
+        .order("id", { ascending: true })
+        .range(from, from + SOLD_OUT_PAGE_SIZE - 1);
+      if (error) throw error;
+      const page = data ?? [];
+      ids.push(...soldOutIds(page));
+      if (page.length < SOLD_OUT_PAGE_SIZE) return ids;
+    }
   });
 }
 

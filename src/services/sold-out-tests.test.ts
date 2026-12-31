@@ -34,6 +34,7 @@ describe("the rows a ranking may choose from", () => {
   });
 
   it("keeps a row with no id", async () => {
-    expect(await withoutSoldOut([{ price: 5 }], read)).toEqual([{ price: 5 }]);
+    const noId: { id?: string; price: number }[] = [{ price: 5 }];
+    expect(await withoutSoldOut(noId, read)).toEqual([{ price: 5 }]);
   });
 });
