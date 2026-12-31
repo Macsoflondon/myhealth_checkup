@@ -225,3 +225,23 @@ Deno.test(
     );
   },
 );
+
+Deno.test(
+  "a text may repeat what this person typed, and add nothing",
+  async () => {
+    const summary =
+      "You said your dad has diabetes. These areas fit that best.";
+    for (const [existingConditions, kept] of [
+      ["my dad has diabetes", true],
+      ["always cold", false],
+    ] as const)
+      await ask(
+        { gateway: () => claudeReply({ ...good, summary }) },
+        { ...person, existingConditions },
+        (answer) => {
+          assert.equal(answer.source, "ai");
+          assert.equal(answer.summary === summary, kept, existingConditions);
+        },
+      );
+  },
+);

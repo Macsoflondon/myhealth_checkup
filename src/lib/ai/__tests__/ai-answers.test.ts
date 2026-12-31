@@ -106,6 +106,26 @@ describe("honest sentences", () => {
   });
 });
 
+describe("the finder's words", () => {
+  it("may say that tests fit, and may not name the bowel test FIT", () => {
+    const fits = "These tests fit your request, and they measure ferritin.";
+    expect(shownOn("one", fits)).toBe(fits);
+    expect(shownOn("one", "This test measures ferritin and FIT.")).toBeNull();
+  });
+});
+
+describe("the blood report's words", () => {
+  it("name no provider and no test, because the model is given none", () => {
+    for (const text of [
+      "Medichecks measures ferritin, the protein that stores iron.",
+      "The Advanced Iron Blood Test measures ferritin.",
+    ])
+      expect(shownOn("lab", text), text).toBeNull();
+    const plain = "Ferritin is the protein that stores iron.";
+    expect(shownOn("lab", plain)).toBe(plain);
+  });
+});
+
 describe("the library's description beside a reading", () => {
   const beside = (description: string | null) =>
     analysisResponse(

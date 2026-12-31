@@ -390,3 +390,23 @@ Deno.test(
     );
   },
 );
+
+Deno.test(
+  "a text may repeat what this visitor said, and add nothing",
+  async () => {
+    const summary =
+      "You said your dad has diabetes. These tests measure ferritin and TSH.";
+    for (const [query_text, kept] of [
+      ["I feel tired and my dad has diabetes", true],
+      ["I feel tired", false],
+    ] as const)
+      await ask(
+        { gateway: () => claudeReply({ ...good, summary }) },
+        { query_text },
+        (answer) => {
+          assert.equal(answer.source, "ai");
+          assert.equal(answer.analysis === summary, kept, query_text);
+        },
+      );
+  },
+);

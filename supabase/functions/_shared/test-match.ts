@@ -729,11 +729,14 @@ export function namesOnlyListedMarkers(
     ...also,
     ...tests.flatMap((test) => [...testMarkers(test)]),
   ]);
-  // "Your body needs it to make red blood cells" claims no blood count.
-  const claimed = text.replace(
-    /\b(?:mak(?:e|es|ing)|form(?:s|ing)?|build(?:s|ing)?|produc(?:e|es|ing)) (?:new )?red (?:blood )?cells?\b/gi,
-    "",
-  );
+  // "Your body needs it to make red blood cells" claims no blood count, and
+  // "these tests fit what you said" is not the bowel test called FIT.
+  const claimed = text
+    .replace(
+      /\b(?:mak(?:e|es|ing)|form(?:s|ing)?|build(?:s|ing)?|produc(?:e|es|ing)) (?:new )?red (?:blood )?cells?\b/gi,
+      "",
+    )
+    .replace(/\b[Ff]it\b/g, "");
   return [...testMarkers({ test_name: "", biomarkers_list: [claimed] })].every(
     (id) =>
       listed.has(id) || (COVERED_BY[id] ?? []).some((near) => listed.has(near)),

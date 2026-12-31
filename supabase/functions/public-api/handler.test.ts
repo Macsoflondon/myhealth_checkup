@@ -35,7 +35,10 @@ function database(tables: Tables) {
       Number(url.searchParams.get("limit") ?? 1_000),
     );
     const range = { "content-range": `*/${rows.length}` };
-    if (init?.method === "HEAD") return new Response(null, { headers: range });
+    if (init?.method === "HEAD")
+      return tables["count fails"]
+        ? new Response(null, { status: 500 })
+        : new Response(null, { headers: range });
     // A range that starts past the last row, when the count is asked for.
     if (
       offset > rows.length &&
@@ -529,3 +532,24 @@ Deno.test("an eleventh biomarker is refused, not dropped", async () => {
   assert.equal(status, 400);
   assert.equal(body.error.code, "too_many_biomarkers");
 });
+
+Deno.test(
+  "a page past the end whose count fails is an error, not a null total",
+  async () => {
+    const original = console.error;
+    console.error = () => {};
+    try {
+      const { status, body } = await api(
+        {
+          api_v1_tests: [{ id: "a", test_name: "a", is_addon: false }],
+          "count fails": [{}],
+        },
+        "/tests?offset=50",
+      );
+      assert.equal(status, 500);
+      assert.equal(body.error.code, "internal_error");
+    } finally {
+      console.error = original;
+    }
+  },
+);
