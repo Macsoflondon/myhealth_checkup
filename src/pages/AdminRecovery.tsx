@@ -101,7 +101,8 @@ const AdminRecovery = () => {
             Recovery tokens expire after 15 minutes and can only be used once,
             for the administrator account they were issued to. This resets that
             account's password and clears its multi-factor devices. No account
-            privileges are granted here, and every attempt is logged.
+            privileges are granted here. One network may make 10 attempts an
+            hour, and each is logged.
           </AlertDescription>
         </Alert>
 

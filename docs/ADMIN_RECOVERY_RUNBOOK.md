@@ -18,8 +18,9 @@ Rules the function keeps:
 - A token whose email was not accepted never works, and the screen names the cause.
 - A token the admin already holds stays valid until a newer one has been emailed.
 - Every token email leaves a row in `alert_deliveries`. Crux Control shows it under **Notification centre → Latest alert emails** as "Admin recovery token", with the address it was sent from.
-- Every attempt to issue or redeem leaves a row in `protected_call_log`: allowed, denied or error, with the action and a reason word. It holds no token, password or email address. Crux Control shows the rows under **Security → Audit console**, and SOC watch reads the denied ones.
-- One network address may make ten attempts at each action in an hour. Ten failed attempts on one account in an hour are also the limit. The next one is refused with "Too many …" and logged once. A valid token is never refused for failures made by someone else.
+- One network address may make ten attempts at each action in an hour. Each leaves a row in `protected_call_log`: allowed, denied or error, with the action and a reason word. It holds no token, password or email address. Crux Control shows the rows under **Security → Audit console**, and SOC watch reads the denied ones.
+- A request past the ten is refused with "Too many recovery attempts from this network" before anything is looked up. The first such refusal in the hour is logged (reason `too_many_attempts`). The ones after it are not, so a flood of requests cannot fill the log.
+- Ten failed attempts on one account in an hour are also the limit, whatever network they come from. Each failure after that is refused with "Too many failed recovery attempts for this account" and logged (reason `too_many_failed_attempts`). A valid token is never refused for failures made by someone else.
 - When a two-step device cannot be removed, the answer says how many are left. The password is already changed and the token is spent, so ask for a new token and redeem again.
 
 ## 2. What must be true first: the sending domain
@@ -46,11 +47,12 @@ A drill that stops at step 3 or step 4 is a finding. Treat it as an incident unt
 
 ## 4. When recovery fails
 
-| What you see                                                 | What to do                                                                                                                                                          |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| "The recovery email was not sent, so no token was issued: …" | The sentence names the cause. Fix it and issue again. A token that arrived earlier still works until it expires.                                                    |
-| "Recovery token is invalid, expired or already used"         | Ask for a new token. Only the newest emailed token works, once, for 15 minutes.                                                                                     |
-| "Too many recovery attempts from this network"               | Wait an hour or use another network. The limit is ten attempts an hour from one address.                                                                            |
-| "The password was changed, but N of M two-step devices …"    | Ask for a new token and redeem again. The first token is spent.                                                                                                     |
-| "Target account is not an active admin"                      | The account is suspended or has lost the admin role. Recovery restores access. It never grants it.                                                                  |
-| The email service is down and no admin can sign in           | The project owner resets the password and removes the two-step devices for the account in the Supabase dashboard (Authentication, Users). Record it as an incident. |
+| What you see                                                 | What to do                                                                                                                                                            |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "The recovery email was not sent, so no token was issued: …" | The sentence names the cause. Fix it and issue again. A token that arrived earlier still works until it expires.                                                      |
+| "Recovery token is invalid, expired or already used"         | Ask for a new token. Only the newest emailed token works, once, for 15 minutes.                                                                                       |
+| "Too many recovery attempts from this network"               | Wait an hour or use another network. The limit is ten attempts an hour from one address.                                                                              |
+| "Too many failed recovery attempts for this account"         | The token or email you entered did not match, and the account has had ten failed attempts this hour. A correct token still works. Check both, or ask for a new token. |
+| "The password was changed, but N of M two-step devices …"    | Ask for a new token and redeem again. The first token is spent.                                                                                                       |
+| "Target account is not an active admin"                      | The account is suspended or has lost the admin role. Recovery restores access. It never grants it.                                                                    |
+| The email service is down and no admin can sign in           | The project owner resets the password and removes the two-step devices for the account in the Supabase dashboard (Authentication, Users). Record it as an incident.   |

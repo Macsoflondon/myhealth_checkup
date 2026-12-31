@@ -5,10 +5,11 @@
 // redeem: whoever holds that token resets the account's password and removes
 //         its two-step devices. No role is granted here.
 //
-// Every attempt at either leaves a row in protected_call_log (what was tried
-// and why it ended as it did, never a token, a password or an email address),
-// which SOC watch reads. One address may make ten attempts at each in an
-// hour; the eleventh is refused before anything is looked up.
+// One address may make ten attempts at each in an hour. Each of them leaves a
+// row in protected_call_log (what was tried and why it ended as it did, never
+// a token, a password or an email address), which SOC watch reads. A request
+// past the ten is refused before anything is looked up, and the first such
+// refusal in the hour leaves a row.
 import { logProtectedCall } from "../_shared/audit.ts";
 import { clientIp as trustedClientIp } from "../_shared/client-ip.ts";
 import { isActiveAdmin, readAalClaim } from "../_shared/admin-access.ts";
@@ -129,38 +130,35 @@ const withinLimit = async (
   }
 };
 
-/**
- * Refuses an attempt over a limit. The first refusal in the hour is logged;
- * the ones after it are covered by that row, so a flood of requests cannot
- * fill the log.
- */
-const tooMany = async (
-  req: Request,
-  admin: Admin,
-  action: Action,
-  counter: string,
-  key: string,
-  sentence: string,
-): Promise<Response> => {
-  const first = await withinLimit(admin, `${counter}-refused`, key, 1);
-  if (first)
-    return finish(
-      req,
-      admin,
-      action,
-      429,
-      { error: sentence },
-      "too_many_attempts",
-    );
-  return json({ error: sentence }, 429);
-};
-
 /** The caller's address as the limiter counts it: a keyed hash, never the address. */
 const addressKey = (req: Request): Promise<string> =>
   ipRateKey(req.headers, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"));
 
-const TOO_MANY_FROM_ADDRESS =
-  "Too many recovery attempts from this network. Try again in an hour.";
+/**
+ * Refuses a request from an address that has used its ten attempts. Nothing
+ * stops such requests from arriving, so only the first refusal in the hour is
+ * logged: a row for each would let one caller fill the log.
+ */
+const refuseAddress = async (
+  req: Request,
+  admin: Admin,
+  action: Action,
+  address: string,
+): Promise<Response> => {
+  const body = {
+    error:
+      "Too many recovery attempts from this network. Try again in an hour.",
+  };
+  const first = await withinLimit(
+    admin,
+    `admin-recovery-${action}-refused`,
+    address,
+    1,
+  );
+  return first
+    ? finish(req, admin, action, 429, body, "too_many_attempts")
+    : json(body, 429);
+};
 
 /** Resolve an auth user by email using paged admin listing. */
 const findUserByEmail = async (
@@ -405,15 +403,18 @@ const handleRedeem = async (
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
       `admin-recovery-account:${email.toLowerCase()}`,
     );
-    const counter = "admin-recovery-redeem-account";
-    if (!(await withinLimit(admin, counter, account, ATTEMPTS_PER_HOUR)))
-      return tooMany(
-        req,
+    if (
+      !(await withinLimit(
         admin,
-        "redeem",
-        counter,
+        "admin-recovery-redeem-account",
         account,
+        ATTEMPTS_PER_HOUR,
+      ))
+    )
+      return refuse(
+        429,
         "Too many failed recovery attempts for this account. Try again in an hour.",
+        "too_many_failed_attempts",
       );
     return refuse(
       401,
@@ -540,17 +541,16 @@ Deno.serve(async (req) => {
     // Ten attempts an hour from one address at each action, counted before
     // anything is looked up. This also bounds what one address can write to
     // the log.
-    const counter = `admin-recovery-${action}`;
     const address = await addressKey(req);
-    if (!(await withinLimit(admin, counter, address, ATTEMPTS_PER_HOUR)))
-      return await tooMany(
-        req,
+    if (
+      !(await withinLimit(
         admin,
-        action,
-        counter,
+        `admin-recovery-${action}`,
         address,
-        TOO_MANY_FROM_ADDRESS,
-      );
+        ATTEMPTS_PER_HOUR,
+      ))
+    )
+      return await refuseAddress(req, admin, action, address);
     try {
       return action === "issue"
         ? await handleIssue(req, admin, body)

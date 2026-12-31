@@ -375,30 +375,31 @@ Deno.test(
     });
     assertEquals(JSON.stringify(wrong.counted).includes("example.com"), false);
 
-    // The eleventh in the hour is refused, and logged once.
-    const eleventh = await attempt(redeem, {
-      token: "unknown",
-      over: [counter],
-    });
-    assertEquals(eleventh.status, 429);
-    assertEquals(eleventh.body, {
-      error:
-        "Too many failed recovery attempts for this account. Try again in an hour.",
-    });
-    assertEquals(
-      eleventh.logged.map((row) => row.details["reason"]),
-      ["too_many_attempts"],
-    );
-    const twelfth = await attempt(redeem, {
-      token: "unknown",
-      over: [counter, `${counter}-refused`],
-    });
-    assertEquals([twelfth.status, twelfth.logged], [429, []]);
+    // The eleventh failure in the hour is refused, and so is each one after
+    // it. Each is logged: the address limit has already let it through, so
+    // these rows cannot outnumber that limit.
+    for (const _later of ["eleventh", "twelfth"]) {
+      const refused = await attempt(redeem, {
+        token: "unknown",
+        over: [counter],
+      });
+      assertEquals(refused.status, 429);
+      assertEquals(refused.body, {
+        error:
+          "Too many failed recovery attempts for this account. Try again in an hour.",
+      });
+      assertEquals(
+        refused.logged.map((row) => [row.status, row.details]),
+        [["denied", { action: "redeem", reason: "too_many_failed_attempts" }]],
+      );
+      assertEquals(
+        refused.counted.map((hit) => hit.endpoint),
+        ["admin-recovery-redeem", counter],
+      );
+    }
 
     // The holder of the real token still gets in: the count is of failures.
-    const holder = await attempt(redeem, {
-      over: [counter, `${counter}-refused`],
-    });
+    const holder = await attempt(redeem, { over: [counter] });
     assertEquals(holder.status, 200);
     assertEquals(
       holder.counted.map((hit) => hit.endpoint),
