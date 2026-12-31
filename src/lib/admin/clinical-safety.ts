@@ -9,7 +9,7 @@ export const SAFETY_SEVERITIES: readonly SafetySeverity[] = [
 
 export interface SafetyEvent {
   id: string;
-  source: "soc_incident" | "ai_operation" | "engine_run";
+  source: "soc_incident" | "ai_operation";
   severity: SafetySeverity;
   title: string;
   detail: string | null;
@@ -75,22 +75,6 @@ export function aiFailureEvent(row: {
     at: row.created_at,
   };
 }
-
-export const engineRunEvent = (row: {
-  id: string;
-  skill: string;
-  scope: string | null;
-  status: string;
-  current_stage: string;
-  started_at: string;
-}): SafetyEvent => ({
-  id: `run-${row.id}`,
-  source: "engine_run",
-  severity: row.status === "blocked" ? "critical" : "high",
-  title: `${row.skill}: ${row.status} at ${row.current_stage}`,
-  detail: row.scope,
-  at: row.started_at,
-});
 
 export function countBySeverity(
   events: readonly SafetyEvent[],

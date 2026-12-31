@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/use-auth";
 import {
   fetchClinicalSafety,
+  freezePriceSyncs,
+  releasePriceSyncs,
   SAFETY_DAYS,
   type ClinicalSafety,
 } from "@/api/supabase/clinicalSafety.api";
+import { ConfirmButton } from "@/components/control/confirm-button";
 import { ReadState } from "@/components/control/read-state";
+import { errorText } from "@/lib/admin/read-error";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -19,7 +21,6 @@ import {
   ShieldAlert,
   Activity,
   Brain,
-  ServerCog,
   Volume2,
   VolumeX,
   Lock,
@@ -43,6 +44,8 @@ const severityStyle: Record<SafetySeverity, string> = {
 };
 
 const REFRESH_MS = 30_000;
+const REASON_LENGTH = 10;
+const SHORT_REASON = `Give a reason of at least ${REASON_LENGTH} characters`;
 
 export function ClinicalSafetyDashboard() {
   const [soundOn, setSoundOn] = useState(false);
@@ -72,7 +75,7 @@ export function ClinicalSafetyDashboard() {
 }
 
 function Dashboard({
-  data: { events, matching, freezes },
+  data: { events, matching, freeze },
   updatedAt,
   onChanged,
   soundOn,
@@ -84,7 +87,6 @@ function Dashboard({
   soundOn: boolean;
   onSoundChange: (on: boolean) => void;
 }) {
-  const { user } = useAuth();
   const [filter, setFilter] = useState<Set<SafetySeverity>>(
     new Set(SAFETY_SEVERITIES),
   );
@@ -138,30 +140,33 @@ function Dashboard({
   const filtered = events.filter((e) => filter.has(e.severity));
   const counts = countBySeverity(events);
 
-  const globalFreeze = freezes.find((f) => f.path === "*");
-
-  const logAdmin = async (
-    action: string,
-    meta: Record<string, unknown>,
-    success = true,
-    err?: string,
-  ) => {
-    const { error } = await supabase.from("admin_activity_log").insert({
-      admin_user_id: user?.id ?? null,
-      action,
-      resource_type: "clinical_safety",
-      resource_id: null,
-      resource_name: "emergency_override",
-      new_value: meta as never,
-      success,
-      error_message: err ?? null,
-    });
-    if (error)
+  /** Runs a freeze or a release and says what happened. */
+  const change = async (
+    run: () => Promise<{ logged: boolean }>,
+    done: string,
+    failed: string,
+  ): Promise<boolean> => {
+    setLoading(true);
+    try {
+      const { logged } = await run();
       toast({
-        title: "The change log was not written",
-        description: error.message,
+        title: done,
+        description: logged
+          ? "The change log has it."
+          : "The change log could not be written. Note the time and the reason.",
+      });
+      onChanged();
+      return true;
+    } catch (error) {
+      toast({
+        title: failed,
+        description: errorText(error),
         variant: "destructive",
       });
+      return false;
+    } finally {
+      setLoading(false);
+    }
   };
 
   const triggerEmergencyFreeze = async () => {
@@ -169,84 +174,31 @@ function Dashboard({
       toast({ title: "Type FREEZE ALL to confirm", variant: "destructive" });
       return;
     }
-    if (emergencyReason.trim().length < 10) {
-      toast({
-        title: "Give a reason of at least 10 characters",
-        variant: "destructive",
-      });
+    if (emergencyReason.trim().length < REASON_LENGTH) {
+      toast({ title: SHORT_REASON, variant: "destructive" });
       return;
     }
-    setLoading(true);
-    const reason = `[EMERGENCY ${new Date().toISOString()}] ${emergencyReason.trim()}`;
-    const { error } = await supabase.from("engine_freezes").upsert(
-      {
-        path: "*",
-        reason,
-        active: true,
-        created_by: user?.id ?? null,
-        unfrozen_at: null,
-        unfrozen_by: null,
-        unfreeze_reason: null,
-      },
-      { onConflict: "path" },
-    );
-    await logAdmin("emergency_freeze", { reason }, !error, error?.message);
-    setLoading(false);
-    if (error) {
-      toast({
-        title: "Freeze failed",
-        description: error.message,
-        variant: "destructive",
-      });
-      return;
+    if (
+      await change(
+        () => freezePriceSyncs(emergencyReason.trim()),
+        "The price syncs are frozen",
+        "The freeze was not set",
+      )
+    ) {
+      setEmergencyReason("");
+      setConfirmText("");
     }
-    toast({
-      title: "Freeze recorded",
-      description:
-        "Price syncs, scheduled jobs and server functions do not read it and carry on.",
-    });
-    setEmergencyReason("");
-    setConfirmText("");
-    onChanged();
   };
 
   const releaseFreeze = async () => {
-    if (unfreezeReason.trim().length < 10) {
-      toast({
-        title: "Give a reason of at least 10 characters",
-        variant: "destructive",
-      });
-      return;
-    }
-    setLoading(true);
-    const { error } = await supabase
-      .from("engine_freezes")
-      .update({
-        active: false,
-        unfrozen_at: new Date().toISOString(),
-        unfrozen_by: user?.id ?? null,
-        unfreeze_reason: unfreezeReason.trim(),
-      })
-      .eq("path", "*")
-      .eq("active", true);
-    await logAdmin(
-      "emergency_unfreeze",
-      { reason: unfreezeReason.trim() },
-      !error,
-      error?.message,
-    );
-    setLoading(false);
-    if (error) {
-      toast({
-        title: "Release failed",
-        description: error.message,
-        variant: "destructive",
-      });
-      return;
-    }
-    toast({ title: "Global freeze released" });
-    setUnfreezeReason("");
-    onChanged();
+    if (
+      await change(
+        () => releasePriceSyncs(unfreezeReason.trim()),
+        "The price syncs run again from their next time",
+        "The freeze was not released",
+      )
+    )
+      setUnfreezeReason("");
   };
 
   const toggleSev = (s: SafetySeverity) => {
@@ -260,8 +212,8 @@ function Dashboard({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="min-w-0 flex-1 basis-60 text-sm text-muted-foreground">
-          Incidents open now, with AI calls and engine runs that failed in the
-          last {SAFETY_DAYS} days. Last updated at{" "}
+          Incidents open now, with AI calls that failed in the last{" "}
+          {SAFETY_DAYS} days. Last updated at{" "}
           {formatTime(new Date(updatedAt).toISOString(), { seconds: true })}.
           {matching > events.length
             ? ` The newest ${events.length} of ${matching} are counted.`
@@ -285,14 +237,16 @@ function Dashboard({
         </Button>
       </div>
 
-      {globalFreeze && (
+      {freeze && (
         <Alert className="border-red-600 bg-red-50 dark:bg-red-950/30">
           <Lock className="h-4 w-4" />
           <AlertTitle className="text-red-700 dark:text-red-300">
-            Execution engine freeze active
+            The price syncs are frozen
           </AlertTitle>
           <AlertDescription className="space-y-3">
-            <div className="text-sm">{globalFreeze.reason}</div>
+            <p className="break-words text-sm">
+              Since {formatDateTimeYear(freeze.created_at)}. {freeze.reason}
+            </p>
             <div className="flex flex-wrap gap-2">
               <Input
                 placeholder="Why it can be released"
@@ -301,13 +255,18 @@ function Dashboard({
                 onChange={(e) => setUnfreezeReason(e.target.value)}
                 className="max-w-md"
               />
-              <Button
+              <ConfirmButton
                 variant="outline"
-                onClick={releaseFreeze}
-                disabled={loading}
+                icon={<Unlock aria-hidden />}
+                pending={loading}
+                disabled={unfreezeReason.trim().length < REASON_LENGTH}
+                title="Let the price syncs run again?"
+                description="Each provider's sync runs at its next time and can change prices on the site."
+                confirmLabel="Release the freeze"
+                onConfirm={() => void releaseFreeze()}
               >
-                <Unlock className="mr-2 h-4 w-4" /> Release
-              </Button>
+                Release
+              </ConfirmButton>
             </div>
           </AlertDescription>
         </Alert>
@@ -339,7 +298,7 @@ function Dashboard({
             {filtered.length === 0 && (
               <p className="text-sm text-muted-foreground">
                 {events.length === 0
-                  ? `No incident is open, and no AI call or engine run failed in the last ${SAFETY_DAYS} days.`
+                  ? `No incident is open, and no AI call failed in the last ${SAFETY_DAYS} days.`
                   : "No signal has the severities you picked."}
               </p>
             )}
@@ -355,9 +314,6 @@ function Dashboard({
                   <div className="flex items-center gap-2 text-sm font-medium">
                     {e.source === "ai_operation" && (
                       <Brain className="h-3 w-3" />
-                    )}
-                    {e.source === "engine_run" && (
-                      <ServerCog className="h-3 w-3" />
                     )}
                     {e.source === "soc_incident" && (
                       <ShieldAlert className="h-3 w-3" />
@@ -378,7 +334,7 @@ function Dashboard({
           </CardContent>
         </Card>
 
-        <Card className={globalFreeze ? "border-brand-navy" : "border-red-300"}>
+        <Card className={freeze ? "border-brand-navy" : "border-red-300"}>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <AlertTriangle className="h-4 w-4 text-red-600" /> Emergency
@@ -387,10 +343,11 @@ function Dashboard({
           </CardHeader>
           <CardContent className="space-y-3">
             <p className="text-xs text-muted-foreground">
-              Records a freeze for execution engine skills to check. Nothing
-              else reads it: price syncs, scheduled jobs and server functions
-              keep running and keep writing. The change log records who froze it
-              and why.
+              Stops every price sync from its next run, on schedule or started
+              by hand, so no sync can write a price or hide a test. A run under
+              way finishes. The site keeps the last stored prices. Test
+              matching, clean-up jobs and the AI tools carry on. The change log
+              records who froze the syncs and why.
             </p>
             <Textarea
               placeholder="Why are you freezing it? At least 10 characters"
@@ -398,25 +355,23 @@ function Dashboard({
               value={emergencyReason}
               onChange={(e) => setEmergencyReason(e.target.value)}
               rows={3}
-              disabled={!!globalFreeze}
+              disabled={!!freeze}
             />
             <Input
               placeholder='Type "FREEZE ALL" to confirm'
               aria-label="Type FREEZE ALL to confirm"
               value={confirmText}
               onChange={(e) => setConfirmText(e.target.value)}
-              disabled={!!globalFreeze}
+              disabled={!!freeze}
             />
             <Button
               variant="destructive"
               className="w-full"
               onClick={triggerEmergencyFreeze}
-              disabled={loading || !!globalFreeze}
+              disabled={loading || !!freeze}
             >
               <Lock className="mr-2 h-4 w-4" />
-              {globalFreeze
-                ? "Freeze already active"
-                : "Freeze the execution engine"}
+              {freeze ? "The price syncs are frozen" : "Freeze the price syncs"}
             </Button>
           </CardContent>
         </Card>
