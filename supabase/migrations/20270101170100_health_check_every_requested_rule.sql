@@ -9,6 +9,9 @@
 --    stays blocked, a freeze left on, a year with no partition, a page reader that
 --    finds nothing, blog articles that cannot be read, or stored totals and
 --    accreditation flags that left their rule.
+--  - Nothing told the owner that a sync has kept facts it could not find on the
+--    pages: such a run is "partial", which counted as a sign of life for good.
+--  - The emails named a provider by its id ("sports-blood-tests" is EDGE).
 --
 -- New checks (detail and rule beside each one below):
 --   sitemap, listing_age:<provider>, result_times:<provider>, price_sync_freeze,
@@ -23,6 +26,11 @@
 -- onboarding@resend.dev. That is one email, with no reminder. The sitemap check
 -- waits until the published site has sent its new header once.
 --
+-- A price sync that was incomplete on each of the last three days is down, and says
+-- the newest run's own reason. result_times:<provider> also judges the pages read
+-- for a doctor's review. Read on 31/12/2026: one incomplete run in three days, so
+-- neither emails at the release.
+--
 -- Live data: no row changes here. The first run adds rows to system_health_state.
 -- The live definition replaced here was the one of 20261229150200.
 --
@@ -32,7 +40,25 @@
 --     'yearly_partitions', 'email_sender', 'complaints_unnotified')
 --     or check_id like 'listing_age:%' or check_id like 'result_times:%';
 --   delete from public.system_health_probes where probe_id = 'sitemap';
+--   drop function if exists private.provider_in_words(text);
 -- Tests: scripts/sql-tests/run-system-health.sh
+
+-- The name a person knows a provider by, from the record the site shows, or its id
+-- as words when it has none. The checks below are emailed to the owner.
+create schema if not exists private;
+create or replace function private.provider_in_words(p_provider text)
+returns text
+language sql
+stable
+security definer
+set search_path = ''
+as $words$
+  select coalesce(
+    (select m.provider_name from public.provider_metadata m
+      where m.slug = p_provider and btrim(m.provider_name) <> '' limit 1),
+    initcap(replace(p_provider, '-', ' ')));
+$words$;
+revoke all on function private.provider_in_words(text) from public, anon, authenticated;
 
 create or replace function public.system_health_check()
 returns jsonb
@@ -182,23 +208,38 @@ begin
 
   -- 3. Price sync: every provider that has a sync job needs a run that read
   -- something in the last 13 hours. How each single run went is cron:<job>. Only
-  -- a live sync counts, not an old price function or the picture sync.
+  -- a live sync counts, not an old price function or the picture sync. A run that
+  -- read only part of its pages, or kept facts it no longer finds on them, is
+  -- "partial". One is ordinary. One on each of the last three days is not: the
+  -- kept facts grow old, and no withdrawn test of that provider is hidden.
   select coalesce(jsonb_agg(jsonb_build_object(
            'check_id', 'price_sync:' || p.provider_id,
-           'label', 'Price sync: ' || p.provider_id,
-           'ok', s.last_good is not null and s.last_good > v_now - interval '13 hours',
+           'label', 'Price sync: ' || private.provider_in_words(p.provider_id),
+           'ok', s.last_good is not null and s.last_good > v_now - interval '13 hours' and s.partial_days < 3,
            'detail', case when s.last_good is null or s.last_good <= v_now - interval '13 hours'
              then format('No successful sync since %s.',
-               coalesce(to_char(s.last_good at time zone 'Europe/London', 'DD/MM/YYYY HH24:MI'), 'records began')) end,
+               coalesce(to_char(s.last_good at time zone 'Europe/London', 'DD/MM/YYYY HH24:MI'), 'records began'))
+             when s.partial_days >= 3
+             then format('A sync was incomplete on each of the last three days. The newest reason: %s. Until a full sync succeeds, tests the provider has withdrawn stay listed.',
+               coalesce(rtrim(w.reason, '.'), 'none was recorded')) end,
            'threshold', 1) order by p.provider_id), '[]')
     into v_more
   from (select distinct j.provider_id from public.mhc_price_sync_jobs() j) p
   left join lateral (
-    select max(q.started_at) as last_good from public.scrape_runs q
+    select max(q.started_at) as last_good,
+           count(distinct ceil(extract(epoch from v_now - q.started_at) / 86400)) filter (
+             where q.status = 'partial' and q.started_at > v_now - interval '3 days' and q.started_at < v_now) as partial_days
+    from public.scrape_runs q
     where q.provider_id = p.provider_id and q.status in ('success', 'partial')
       and q.scraper_function like 'mhc-%' and q.scraper_function <> 'mhc-image-sync'
       and q.started_at > v_now - interval '30 days'
-  ) s on true;
+  ) s on true
+  left join lateral (
+    select left(q.errors #>> '{0,message}', 300) as reason from public.scrape_runs q
+    where q.provider_id = p.provider_id and q.status = 'partial'
+      and q.scraper_function like 'mhc-%' and q.scraper_function <> 'mhc-image-sync'
+    order by q.started_at desc limit 1
+  ) w on s.partial_days >= 3;
   v_results := v_results || v_more;
 
   -- 4. Scheduled jobs: what each one really did.
@@ -227,7 +268,7 @@ begin
   -- delisting job hides nothing without a whole good sync.
   select coalesce(jsonb_agg(jsonb_build_object(
            'check_id', 'listing_age:' || q.provider_id,
-           'label', 'Age of listed tests: ' || q.provider_id,
+           'label', 'Age of listed tests: ' || private.provider_in_words(q.provider_id),
            'ok', q.old = 0,
            'detail', case when q.old > 0
              then format('%s of %s listed tests have not been checked for over five days. The oldest was last checked on %s. The provider may be refusing our price sync.',
@@ -244,27 +285,40 @@ begin
   ) q;
   v_results := v_results || v_more;
 
-  -- The page readers for result times, for each provider that has one: down when
-  -- the last two runs that read more than five pages found no time on any.
+  -- The page readers, for each provider that has one: result times, and for one
+  -- shop whether a doctor reviews the results. Down when the last two runs that
+  -- asked for more than five pages found none on any. No provider has both.
   select coalesce(jsonb_agg(jsonb_build_object(
            'check_id', 'result_times:' || q.provider_id,
-           'label', 'Result times read from pages: ' || q.provider_id,
+           'label', format('%s read from pages: %s',
+             case when q.reviews then 'Doctor reviews' else 'Result times' end, private.provider_in_words(q.provider_id)),
            'ok', case when q.found > 0 then true when q.runs = 2 then false end,
-           'detail', format('The last two page reads for %s found no result time on %s pages. The page layout has probably changed. No stored time was removed.',
-             q.provider_id, q.pages),
+           'detail', format('The last two page reads for %s found no %s on %s pages. The page layout has probably changed. Nothing stored was removed.',
+             private.provider_in_words(q.provider_id),
+             case when q.reviews then 'word of a doctor''s review' else 'result time' end, q.pages),
            'threshold', 1)), '[]')
     into v_more
   from (
-    select n.provider_id, count(*) as runs, sum(n.pages) as pages, sum(n.found) as found
+    select n.provider_id, bool_or(n.reviews) as reviews, count(*) as runs, sum(n.pages) as pages, sum(n.found) as found
     from (
-      select s.provider_id, x.pages, x.found,
+      select s.provider_id, x.reviews, x.pages, x.found,
              row_number() over (partition by s.provider_id order by s.started_at desc) as k
       from public.scrape_runs s
       cross join lateral (
-        select case when s.metadata #>> '{result_time_pages,pages_read}' ~ '^\d{1,6}$'
+        select false as reviews,
+               case when s.metadata #>> '{result_time_pages,pages_read}' ~ '^\d{1,6}$'
                  then (s.metadata #>> '{result_time_pages,pages_read}')::integer end as pages,
                case when s.metadata #>> '{result_time_pages,times_found}' ~ '^\d{1,6}$'
                  then (s.metadata #>> '{result_time_pages,times_found}')::integer end as found
+        union all
+        -- A page in a layout we do not know counts as unread here.
+        select true,
+               case when s.metadata #>> '{review_pages,pages_read}' ~ '^\d{1,6}$'
+                     and s.metadata #>> '{review_pages,pages_unread}' ~ '^\d{1,6}$'
+                 then (s.metadata #>> '{review_pages,pages_read}')::integer
+                    + (s.metadata #>> '{review_pages,pages_unread}')::integer end,
+               case when s.metadata #>> '{review_pages,reviews_found}' ~ '^\d{1,6}$'
+                 then (s.metadata #>> '{review_pages,reviews_found}')::integer end
       ) x
       where s.started_at > v_now - interval '14 days' and s.scraper_function like 'mhc-%'
         and x.pages > 5 and x.found is not null
@@ -437,9 +491,9 @@ begin
            'threshold', 1)), '[]')
     into v_more
   from (
-    select string_agg(format('%s (last read %s)', b.provider_id, to_char(b.seen at time zone 'Europe/London', 'DD/MM/YYYY')),
+    select string_agg(format('%s (last read %s)', private.provider_in_words(b.provider_id), to_char(b.seen at time zone 'Europe/London', 'DD/MM/YYYY')),
              ', ' order by b.provider_id) filter (where b.quiet) as quiet,
-           string_agg(format('%s (%s)', b.provider_id,
+           string_agg(format('%s (%s)', private.provider_in_words(b.provider_id),
              coalesce('last read ' || to_char(b.article_read at time zone 'Europe/London', 'DD/MM/YYYY'), 'never read')),
              ', ' order by b.provider_id) filter (where not b.quiet
                and coalesce(b.article_read, b.first_run) < v_now - interval '3 days') as unread

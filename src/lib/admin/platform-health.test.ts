@@ -196,6 +196,30 @@ describe("platformHealth", () => {
     expect(to("cron:mhc-lml")).toBe("/control/automations");
   });
 
+  it("leaves a name the database already wrote as it is", () => {
+    const { reasons } = platformHealth(
+      figures({
+        checks: [
+          check("provider_blogs", {
+            status: "down",
+            detail:
+              "Nothing new or old read from: Lola Health (last read 07/12/2026).",
+          }),
+          check("price_sync:randox", {
+            label: "Price sync: Randox Health",
+            status: "down",
+            detail: "A sync was incomplete on each of the last three days.",
+          }),
+        ],
+      }),
+      [],
+      NOW,
+    );
+    const text = reasons.map((r) => `${r.label} ${r.detail}`).join(" ");
+    expect(text).toContain("from: Lola Health (last read");
+    expect(text).toContain("Price sync: Randox Health A sync");
+  });
+
   it("names the provider and the plugin, never their ids", () => {
     const { reasons } = platformHealth(
       figures({

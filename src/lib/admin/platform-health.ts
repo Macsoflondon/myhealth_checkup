@@ -105,7 +105,10 @@ function pageFor(checkId: string, group: Group): string {
   return PAGE[checkId.split(":")[0]!] ?? COST[group].to;
 }
 
-/** The database names a provider or a plugin by its id. An admin reads its name. */
+/**
+ * The database names a plugin by its id, and a provider too in a row written
+ * before migration 20270101170100. An admin reads the name.
+ */
 export function inWords(check: HealthCheck): HealthCheck {
   const [kind, id] = check.check_id.split(/:(.*)/s);
   // "lola-health (last read 07/12/2026), london-health-company (never read)".
@@ -114,7 +117,7 @@ export function inWords(check: HealthCheck): HealthCheck {
       ...check,
       detail:
         check.detail?.replace(
-          /[a-z][a-z-]*(?= \((?:last|never) read)/g,
+          /(?<![A-Za-z])[a-z][a-z-]*(?= \((?:last|never) read)/g,
           providerName,
         ) ?? null,
     };

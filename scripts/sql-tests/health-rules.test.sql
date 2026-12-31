@@ -250,7 +250,7 @@ create function pg_temp.pages(p_provider text, p_ago interval, p_read int, p_fou
 select pg_temp.pages('london-health-company', '20 hours', 10, 0), pg_temp.pages('london-health-company', '14 hours', 4, 0);
 select public.check_that(pg_temp.tick() = 0 and pg_temp.st('result_times:london-health-company') = 'no row', 'one empty read of enough pages gives no verdict');
 select pg_temp.pages('london-health-company', '8 hours', 8, 0), pg_temp.pages('london-health-company', '2 hours', 0, 0), pg_temp.pages('clinilabs', '8 hours', 10, 0), pg_temp.pages('clinilabs', '2 hours', 10, 1);
-select public.check_that(pg_temp.tick() = 1 and pg_temp.why('result_times:london-health-company') = 'The last two page reads for london-health-company found no result time on 18 pages. The page layout has probably changed. No stored time was removed.', 'two are down, and runs that read few pages are left out');
+select public.check_that(pg_temp.tick() = 1 and pg_temp.why('result_times:london-health-company') = 'The last two page reads for London Health Company found no result time on 18 pages. The page layout has probably changed. Nothing stored was removed.', 'two are down, and runs that read few pages are left out');
 select public.check_that(pg_temp.st('result_times:clinilabs') = 'ok 0', 'one time found is enough');
 select pg_temp.day();
 select public.check_that(pg_temp.tick() = 1 and pg_temp.last_mail() like '[MHC] Still down: Result times%', 'with a reminder');
@@ -259,6 +259,38 @@ select public.check_that(pg_temp.tick() = 1 and pg_temp.st('result_times:london-
 insert into public.scrape_runs (provider_id, status, started_at, metadata) values ('randox', 'success', now(), '{"result_time_pages": {"pages_read": "ten"}}'), ('randox', 'success', now(), '{"result_time_pages": null}'), ('randox', 'success', now(), null);
 select public.check_that(pg_temp.tick() = 0 and pg_temp.st('result_times:randox') = 'no row', 'a log of another shape is not read');
 
+-- 11b. The page reader for a doctor's review. A page in an unknown layout counts.
+create function pg_temp.reviews(p_ago interval, p_read int, p_unread int, p_found int) returns void language sql as $$
+  insert into public.scrape_runs (provider_id, status, started_at, metadata) values ('medichecks', 'success', now() - p_ago,
+    jsonb_build_object('review_pages', jsonb_build_object('asked', '[]'::jsonb, 'pages_read', p_read, 'pages_unread', p_unread, 'reviews_found', p_found))) $$;
+select pg_temp.reviews('8 hours', 24, 0, 0), pg_temp.reviews('3 hours', 3, 0, 0);
+select public.check_that(pg_temp.tick() = 0 and pg_temp.st('result_times:medichecks') = 'no row', 'one run whose pages say nothing of a review gives no verdict');
+select pg_temp.reviews('2 hours', 0, 15, 0);
+select public.check_that(pg_temp.tick() = 1 and pg_temp.last_mail() = '[MHC] Down: Doctor reviews read from pages: Medichecks'
+  and pg_temp.why('result_times:medichecks') = 'The last two page reads for Medichecks found no word of a doctor''s review on 39 pages. The page layout has probably changed. Nothing stored was removed.', 'two are down, and the email says of what');
+select pg_temp.reviews('1 minute', 20, 4, 17);
+select public.check_that(pg_temp.tick() = 1 and pg_temp.st('result_times:medichecks') = 'ok 0', 'a read that finds one ends it');
+
+-- 11c. A sync that is incomplete day after day.
+create function pg_temp.partial(p_ago interval, p_message text) returns void language sql as $$
+  insert into public.scrape_runs (provider_id, status, started_at, errors) values ('sports-blood-tests', 'partial', now() - p_ago,
+    case when p_message is null then '[]' else jsonb_build_array(jsonb_build_object('message', p_message)) end) $$;
+delete from public.scrape_runs where provider_id = 'sports-blood-tests';
+insert into public.scrape_runs (provider_id, status, started_at) values ('sports-blood-tests', 'success', now() - interval '1 hour');
+select pg_temp.partial('50 hours', 'old'), pg_temp.partial('49 hours', 'old'), pg_temp.partial('26 hours', 'old'), pg_temp.partial('80 hours', 'older');
+insert into public.scrape_runs (provider_id, status, started_at, scraper_function) values ('sports-blood-tests', 'partial', now() - interval '3 hours', 'mhc-image-sync');
+select public.check_that(pg_temp.tick() = 0 and pg_temp.st('price_sync:sports-blood-tests') = 'ok 0', 'incomplete runs on two of the last three days are ordinary');
+select pg_temp.partial('2 hours', '25 of 25 pages no longer state the description: their format may have changed, so none was removed.');
+select public.check_that(pg_temp.tick() = 1 and pg_temp.last_mail() = '[MHC] Down: Price sync: EDGE'
+  and pg_temp.why('price_sync:sports-blood-tests') = 'A sync was incomplete on each of the last three days. The newest reason: 25 of 25 pages no longer state the description: their format may have changed, so none was removed. Until a full sync succeeds, tests the provider has withdrawn stay listed.', 'on each of three days it is down, a good run between them or not, and the email names the provider and the reason');
+delete from public.scrape_runs where provider_id = 'sports-blood-tests' and status = 'partial';
+select public.check_that(pg_temp.tick() = 1 and pg_temp.st('price_sync:sports-blood-tests') = 'ok 0', 'whole again, it works');
+select pg_temp.partial('50 hours', 'old'), pg_temp.partial('26 hours', 'old'), pg_temp.partial('2 hours', null);
+select public.check_that(pg_temp.tick() = 1 and pg_temp.why('price_sync:sports-blood-tests') like '%The newest reason: none was recorded.%', 'a run that gave no reason is said too');
+delete from public.scrape_runs where provider_id = 'sports-blood-tests' and status = 'partial';
+select pg_temp.tick();
+select public.check_that((select count(*) from public.system_health_state where label ~ '[a-z]-[a-z]' and check_id ~ '^(price_sync|listing_age|result_times):') = 0, 'no label holds a provider''s id');
+
 -- 12. Blog articles that are listed and cannot be read.
 insert into public.provider_blog_posts (provider_id, last_seen_at) values ('lola-health', now()), ('lola-health', now()), ('sports-blood-tests', now());
 select public.check_that(pg_temp.tick() = 0 and pg_temp.st('provider_blogs') = 'ok 0', 'before the new daily job has run, unread articles are not a fault');
@@ -266,9 +298,9 @@ insert into public.edge_function_logs (function_name, status, http_status, trigg
 select public.check_that(pg_temp.tick() = 0, 'nor in its first three days');
 insert into public.edge_function_logs (function_name, status, http_status, triggered_by, created_at) values ('blog-aggregate', 'success', 202, 'cron', now() - interval '4 days');
 update public.provider_blog_posts set article_read_at = now() where provider_id = 'sports-blood-tests';
-select public.check_that(pg_temp.tick() = 1 and pg_temp.why('provider_blogs') = 'The articles are listed, but none could be read: lola-health (never read).', 'then it is, for the provider it concerns');
+select public.check_that(pg_temp.tick() = 1 and pg_temp.why('provider_blogs') = 'The articles are listed, but none could be read: Lola Health (never read).', 'then it is, for the provider it concerns');
 insert into public.provider_blog_posts (provider_id, last_seen_at) values ('clinilabs', '2026-12-01');
-select public.check_that(pg_temp.tick() = 0 and pg_temp.why('provider_blogs') = 'Nothing new or old read from: clinilabs (last read 01/12/2026). The articles are listed, but none could be read: lola-health (never read).', 'both faults can stand side by side, each provider under one');
+select public.check_that(pg_temp.tick() = 0 and pg_temp.why('provider_blogs') = 'Nothing new or old read from: Clinilabs (last read 01/12/2026). The articles are listed, but none could be read: Lola Health (never read).', 'both faults can stand side by side, each provider under one');
 delete from public.provider_blog_posts where provider_id = 'clinilabs';
 update public.provider_blog_posts set article_read_at = now() where ctid = (select ctid from public.provider_blog_posts where provider_id = 'lola-health' order by ctid limit 1);
 select public.check_that(pg_temp.tick() = 1 and pg_temp.st('provider_blogs') = 'ok 0', 'one article read ends it');
