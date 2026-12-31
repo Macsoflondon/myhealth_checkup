@@ -130,6 +130,27 @@ describe("GitHub workflows", () => {
     expect(hidden).toEqual([]);
   });
 
+  it("gives a secret only to the step that needs it, and the token read access only", () => {
+    // A job's own env reaches every step, package installs included. Whether a
+    // secret is set may be said there; the secret may not.
+    const shared = workflows.flatMap(({ file, code }) =>
+      code
+        .split("\n")
+        .filter((line) => /^ {0,7}\S.*\$\{\{\s*secrets\./.test(line))
+        .filter((line) => !/secrets\.\w+ != ''\s*\}\}$/.test(line))
+        .map((line) => `${file}: ${line.trim()}`),
+    );
+    expect(shared).toEqual([]);
+    expect(naming(/secrets\.SUPABASE_DB_URL \}\}/)).toEqual([
+      "migration-parity.yml",
+    ]);
+    const loose = workflows
+      .filter(({ code }) => !/^permissions:\n {2}contents: read\n/m.test(code))
+      .map(({ file }) => file);
+    expect(loose).toEqual([]);
+    expect(naming(/:\s*write\b|write-all|pull_request_target/)).toEqual([]);
+  });
+
   it("builds main as well as each pull request", () => {
     const build = workflows.find(({ file }) => file === "build-check.yml")!;
     expect(build.code).toMatch(/^ {2}pull_request:/m);
