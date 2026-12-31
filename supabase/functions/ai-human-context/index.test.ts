@@ -200,7 +200,7 @@ Deno.test(
   async () => {
     for (const [words, advice] of [
       ["I think I took too many tablets", /call 999.*NHS 111/],
-      ["my baby has a rash", /GP or call NHS 111/],
+      ["my baby has a rash", /for adults.*GP.*NHS 111/],
       ["yellow eyes and dark urine", /urgent appointment/],
     ] as const)
       await ask({}, { query_text: words }, (answer, _, { gateway, logs }) => {
@@ -304,6 +304,34 @@ Deno.test(
       { query_text: words, age: 18 },
       (answer) => assert.equal(answer.recommendedTests.length > 0, true),
     );
+  },
+);
+
+Deno.test(
+  "a test for a child is never suggested, whoever asks and whatever else the words say",
+  async () => {
+    for (const [query_text, advice] of [
+      ["my 5 year old is tired", /for adults.*GP.*111.*999/],
+      ["I am 40 and tired. I need an iron test for my son, he is 10", /GP/],
+      ["Path: Female → Energy | User Context: it is for my toddler", /GP/],
+      ["my 17 year old is tired and has chest pain", /call 999/],
+    ] as const)
+      await ask({}, { query_text, age: 40 }, (answer, response, seen) => {
+        assert.equal(response.status, 200, query_text);
+        assert.deepEqual(answer.recommendedTests, [], query_text);
+        assert.match(answer.urgentAdvice ?? "", advice);
+        assert.match(answer.analysis, /aged 18 and over.*GP/);
+        assert.equal(/alpha|beta|£/.test(JSON.stringify(answer)), false);
+        assert.deepEqual([seen.gateway.length, seen.logs.length], [0, 0]);
+      });
+    for (const query_text of [
+      "my 25 year old son is tired",
+      "tired since my baby was born",
+      "tired and trying for a baby",
+    ])
+      await ask({ gatewayKey: null }, { query_text }, (answer) =>
+        assert.equal(answer.recommendedTests.length > 0, true, query_text),
+      );
   },
 );
 

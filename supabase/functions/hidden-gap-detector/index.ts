@@ -23,6 +23,7 @@ import {
 import { askClaudeForVisitor } from "../_shared/public-ai.ts";
 import { ipRateKey } from "../_shared/rate-limit.ts";
 import { invalidJsonResponse, readJsonBody } from "../_shared/request-body.ts";
+import { isForUnder18 } from "../_shared/under-age.ts";
 import { signedInUserId } from "../_shared/signed-in-user.ts";
 import {
   SUGGESTION_COLUMNS,
@@ -36,10 +37,15 @@ import {
   gapMessage,
   gapResponse,
   gapSupportResponse,
+  gapUnderAgeResponse,
   readGapAnswer,
 } from "./analysis.ts";
 import { gapAreas } from "./rules.ts";
-import { validateGapRequest, type GapProfile } from "./validate.ts";
+import {
+  underAgeRequest,
+  validateGapRequest,
+  type GapProfile,
+} from "./validate.ts";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
 
 const LIMIT_MESSAGES = {
@@ -70,6 +76,9 @@ Deno.serve(
 
       const body = await readJsonBody(req);
       if (!body.ok) return invalidJsonResponse(corsHeaders);
+      // An age under 18 gets the GP message, not a complaint about the form.
+      const child = underAgeRequest(body.value);
+      if (child !== null) return json(gapUnderAgeResponse(child));
       const checked = validateGapRequest(body.value);
       if (!checked.ok) return json({ error: checked.error }, 400);
 
@@ -81,6 +90,9 @@ Deno.serve(
       // Someone at risk gets help before any limit, setting or read can refuse them.
       if (urgentAdvice(profile.conditions)?.level === "crisis")
         return json(gapSupportResponse(profile));
+      // The age is the visitor's own. The words can be about their child.
+      if (isForUnder18(profile.conditions))
+        return json(gapUnderAgeResponse(profile.conditions));
 
       const url = Deno.env.get("SUPABASE_URL") ?? "";
       const anonKey =
