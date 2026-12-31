@@ -23,6 +23,8 @@ export const RESEND_TEST_SENDER = "onboarding@resend.dev";
 export const SUPPORT_ADDRESS = "support@myhealthcheckup.co.uk";
 /** The name shown beside it. */
 export const BRAND_SENDER_NAME = "YourHealth Checkup";
+/** The name on emails to our own administrators about the platform. */
+export const ALERT_SENDER_NAME = `${BRAND_SENDER_NAME} alerts`;
 const TIMEOUT_MS = 15_000;
 const RETRY_WAIT_MS = 2_000;
 

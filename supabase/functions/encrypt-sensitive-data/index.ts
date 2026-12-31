@@ -126,249 +126,256 @@ const SENSITIVE_FIELDS: readonly string[] = SENSITIVE_USER_PROFILE_FIELDS;
 
 Deno.serve(
   withAdminCors(
-    withInvocationLog("encrypt-sensitive-data", async (req) => {
-      try {
-        // Verify authentication
-        const authHeader = req.headers.get("Authorization");
-        if (!authHeader) {
-          return new Response(
-            JSON.stringify({ error: "Authorization header required" }),
-            {
-              status: 401,
-              headers: { "Content-Type": "application/json" },
-            },
-          );
-        }
-
-        const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-        const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
-
-        // Create client with user's JWT to verify authentication
-        const supabase = createClient(supabaseUrl, supabaseAnonKey, {
-          global: { headers: { Authorization: authHeader } },
-        });
-
-        // Verify the user is authenticated
-        const {
-          data: { user },
-          error: authError,
-        } = await supabase.auth.getUser();
-        if (authError || !user) {
-          console.error("Auth error:", authError);
-          return new Response(JSON.stringify({ error: "Unauthorized" }), {
-            status: 401,
-            headers: { "Content-Type": "application/json" },
-          });
-        }
-
-        const body = await req.json();
-        const { action, data, fields } = body;
-
-        if (
-          !action ||
-          !["encrypt", "decrypt", "encryptFields", "decryptFields"].includes(
-            action,
-          )
-        ) {
-          return new Response(
-            JSON.stringify({
-              error:
-                "Invalid action. Must be one of: encrypt, decrypt, encryptFields, decryptFields",
-            }),
-            {
-              status: 400,
-              headers: { "Content-Type": "application/json" },
-            },
-          );
-        }
-
-        // For decrypt actions we must prove the caller owns the ciphertext.
-        // The set of ciphertexts the signed-in user may decrypt is what their
-        // own user_profiles row holds. Anything else is refused, so this
-        // endpoint cannot decrypt a stolen value for someone else.
-        let allowedCiphertexts: Set<string> | null = null;
-        if (action === "decrypt" || action === "decryptFields") {
-          const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-          const admin = createClient(supabaseUrl, serviceKey, {
-            auth: { persistSession: false },
-          });
-          allowedCiphertexts = new Set<string>();
-
-          const { data: profileRows, error: profileError } = await admin
-            .from("user_profiles")
-            .select(SENSITIVE_USER_PROFILE_FIELDS.join(","))
-            .eq("user_id", user.id);
-          // A failed read is not "owns nothing": that returned every stored
-          // value as empty, and a later save could then write the blanks back.
-          if (profileError) {
-            console.error(
-              "encrypt-sensitive-data: the ownership read failed",
-              profileError.message,
-            );
+    withInvocationLog(
+      "encrypt-sensitive-data",
+      async (req) => {
+        try {
+          // Verify authentication
+          const authHeader = req.headers.get("Authorization");
+          if (!authHeader) {
             return new Response(
-              JSON.stringify({
-                error: "Could not check who owns this data. Nothing was read.",
-              }),
+              JSON.stringify({ error: "Authorization header required" }),
               {
-                status: 500,
+                status: 401,
                 headers: { "Content-Type": "application/json" },
               },
             );
           }
-          for (const row of (profileRows ?? []) as unknown as Array<
-            Record<string, unknown>
-          >) {
-            for (const f of SENSITIVE_USER_PROFILE_FIELDS) {
-              const v = row?.[f];
-              if (typeof v === "string" && v.startsWith("enc:"))
-                allowedCiphertexts.add(v);
-            }
+
+          const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+          const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
+
+          // Create client with user's JWT to verify authentication
+          const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+            global: { headers: { Authorization: authHeader } },
+          });
+
+          // Verify the user is authenticated
+          const {
+            data: { user },
+            error: authError,
+          } = await supabase.auth.getUser();
+          if (authError || !user) {
+            console.error("Auth error:", authError);
+            return new Response(JSON.stringify({ error: "Unauthorized" }), {
+              status: 401,
+              headers: { "Content-Type": "application/json" },
+            });
           }
-        }
 
-        const isOwned = (v: unknown): v is string =>
-          typeof v === "string" &&
-          (!v.startsWith("enc:") || (allowedCiphertexts?.has(v) ?? false));
+          const body = await req.json();
+          const { action, data, fields } = body;
 
-        let result: unknown;
+          if (
+            !action ||
+            !["encrypt", "decrypt", "encryptFields", "decryptFields"].includes(
+              action,
+            )
+          ) {
+            return new Response(
+              JSON.stringify({
+                error:
+                  "Invalid action. Must be one of: encrypt, decrypt, encryptFields, decryptFields",
+              }),
+              {
+                status: 400,
+                headers: { "Content-Type": "application/json" },
+              },
+            );
+          }
 
-        switch (action) {
-          case "encrypt":
-            if (typeof data !== "string") {
-              return new Response(
-                JSON.stringify({
-                  error: "Data must be a string for encrypt action",
-                }),
-                {
-                  status: 400,
-                  headers: { "Content-Type": "application/json" },
-                },
+          // For decrypt actions we must prove the caller owns the ciphertext.
+          // The set of ciphertexts the signed-in user may decrypt is what their
+          // own user_profiles row holds. Anything else is refused, so this
+          // endpoint cannot decrypt a stolen value for someone else.
+          let allowedCiphertexts: Set<string> | null = null;
+          if (action === "decrypt" || action === "decryptFields") {
+            const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+            const admin = createClient(supabaseUrl, serviceKey, {
+              auth: { persistSession: false },
+            });
+            allowedCiphertexts = new Set<string>();
+
+            const { data: profileRows, error: profileError } = await admin
+              .from("user_profiles")
+              .select(SENSITIVE_USER_PROFILE_FIELDS.join(","))
+              .eq("user_id", user.id);
+            // A failed read is not "owns nothing": that returned every stored
+            // value as empty, and a later save could then write the blanks back.
+            if (profileError) {
+              console.error(
+                "encrypt-sensitive-data: the ownership read failed",
+                profileError.message,
               );
-            }
-            result = await encryptField(data);
-            break;
-
-          case "decrypt":
-            if (typeof data !== "string") {
-              return new Response(
-                JSON.stringify({
-                  error: "Data must be a string for decrypt action",
-                }),
-                {
-                  status: 400,
-                  headers: { "Content-Type": "application/json" },
-                },
-              );
-            }
-            if (data.startsWith("enc:") && !allowedCiphertexts!.has(data)) {
               return new Response(
                 JSON.stringify({
                   error:
-                    "Forbidden: ciphertext is not owned by the authenticated user",
+                    "Could not check who owns this data. Nothing was read.",
                 }),
                 {
-                  status: 403,
+                  status: 500,
                   headers: { "Content-Type": "application/json" },
                 },
               );
             }
-            result = await decryptField(data);
-            break;
-
-          case "encryptFields": {
-            if (typeof data !== "object" || data === null) {
-              return new Response(
-                JSON.stringify({
-                  error: "Data must be an object for encryptFields action",
-                }),
-                {
-                  status: 400,
-                  headers: { "Content-Type": "application/json" },
-                },
-              );
-            }
-            const fieldsToEncrypt = fields || SENSITIVE_FIELDS;
-            const encrypted: Record<string, unknown> = { ...data };
-            for (const field of fieldsToEncrypt) {
-              if (
-                field in encrypted &&
-                encrypted[field] !== null &&
-                encrypted[field] !== undefined
-              ) {
-                const value = encrypted[field];
-                if (Array.isArray(value)) {
-                  encrypted[field] = await encryptField(JSON.stringify(value));
-                } else if (typeof value === "string") {
-                  encrypted[field] = await encryptField(value);
-                }
+            for (const row of (profileRows ?? []) as unknown as Array<
+              Record<string, unknown>
+            >) {
+              for (const f of SENSITIVE_USER_PROFILE_FIELDS) {
+                const v = row?.[f];
+                if (typeof v === "string" && v.startsWith("enc:"))
+                  allowedCiphertexts.add(v);
               }
             }
-            result = encrypted;
-            break;
           }
 
-          case "decryptFields": {
-            if (typeof data !== "object" || data === null) {
-              return new Response(
-                JSON.stringify({
-                  error: "Data must be an object for decryptFields action",
-                }),
-                {
-                  status: 400,
-                  headers: { "Content-Type": "application/json" },
-                },
-              );
-            }
-            const fieldsToDecrypt = fields || SENSITIVE_FIELDS;
-            const decrypted: Record<string, unknown> = { ...data };
-            for (const field of fieldsToDecrypt) {
-              if (
-                field in decrypted &&
-                decrypted[field] !== null &&
-                decrypted[field] !== undefined
-              ) {
-                const value = decrypted[field];
-                if (typeof value !== "string") continue;
-                if (!isOwned(value)) {
-                  // Silently drop blobs the caller doesn't own rather than leak existence.
-                  decrypted[field] = null;
-                  continue;
+          const isOwned = (v: unknown): v is string =>
+            typeof v === "string" &&
+            (!v.startsWith("enc:") || (allowedCiphertexts?.has(v) ?? false));
+
+          let result: unknown;
+
+          switch (action) {
+            case "encrypt":
+              if (typeof data !== "string") {
+                return new Response(
+                  JSON.stringify({
+                    error: "Data must be a string for encrypt action",
+                  }),
+                  {
+                    status: 400,
+                    headers: { "Content-Type": "application/json" },
+                  },
+                );
+              }
+              result = await encryptField(data);
+              break;
+
+            case "decrypt":
+              if (typeof data !== "string") {
+                return new Response(
+                  JSON.stringify({
+                    error: "Data must be a string for decrypt action",
+                  }),
+                  {
+                    status: 400,
+                    headers: { "Content-Type": "application/json" },
+                  },
+                );
+              }
+              if (data.startsWith("enc:") && !allowedCiphertexts!.has(data)) {
+                return new Response(
+                  JSON.stringify({
+                    error:
+                      "Forbidden: ciphertext is not owned by the authenticated user",
+                  }),
+                  {
+                    status: 403,
+                    headers: { "Content-Type": "application/json" },
+                  },
+                );
+              }
+              result = await decryptField(data);
+              break;
+
+            case "encryptFields": {
+              if (typeof data !== "object" || data === null) {
+                return new Response(
+                  JSON.stringify({
+                    error: "Data must be an object for encryptFields action",
+                  }),
+                  {
+                    status: 400,
+                    headers: { "Content-Type": "application/json" },
+                  },
+                );
+              }
+              const fieldsToEncrypt = fields || SENSITIVE_FIELDS;
+              const encrypted: Record<string, unknown> = { ...data };
+              for (const field of fieldsToEncrypt) {
+                if (
+                  field in encrypted &&
+                  encrypted[field] !== null &&
+                  encrypted[field] !== undefined
+                ) {
+                  const value = encrypted[field];
+                  if (Array.isArray(value)) {
+                    encrypted[field] = await encryptField(
+                      JSON.stringify(value),
+                    );
+                  } else if (typeof value === "string") {
+                    encrypted[field] = await encryptField(value);
+                  }
                 }
-                const decryptedValue = await decryptField(value);
-                try {
-                  const parsed = JSON.parse(decryptedValue);
-                  if (Array.isArray(parsed)) {
-                    decrypted[field] = parsed;
+              }
+              result = encrypted;
+              break;
+            }
+
+            case "decryptFields": {
+              if (typeof data !== "object" || data === null) {
+                return new Response(
+                  JSON.stringify({
+                    error: "Data must be an object for decryptFields action",
+                  }),
+                  {
+                    status: 400,
+                    headers: { "Content-Type": "application/json" },
+                  },
+                );
+              }
+              const fieldsToDecrypt = fields || SENSITIVE_FIELDS;
+              const decrypted: Record<string, unknown> = { ...data };
+              for (const field of fieldsToDecrypt) {
+                if (
+                  field in decrypted &&
+                  decrypted[field] !== null &&
+                  decrypted[field] !== undefined
+                ) {
+                  const value = decrypted[field];
+                  if (typeof value !== "string") continue;
+                  if (!isOwned(value)) {
+                    // Silently drop blobs the caller doesn't own rather than leak existence.
+                    decrypted[field] = null;
                     continue;
                   }
-                } catch {
-                  // Not JSON, treat as string
+                  const decryptedValue = await decryptField(value);
+                  try {
+                    const parsed = JSON.parse(decryptedValue);
+                    if (Array.isArray(parsed)) {
+                      decrypted[field] = parsed;
+                      continue;
+                    }
+                  } catch {
+                    // Not JSON, treat as string
+                  }
+                  decrypted[field] = decryptedValue;
                 }
-                decrypted[field] = decryptedValue;
               }
+              result = decrypted;
+              break;
             }
-            result = decrypted;
-            break;
           }
-        }
 
-        console.log(
-          `Encryption action '${action}' completed for user ${user.id}`,
-        );
+          console.log(
+            `Encryption action '${action}' completed for user ${user.id}`,
+          );
 
-        return new Response(JSON.stringify({ success: true, data: result }), {
-          headers: { "Content-Type": "application/json" },
-        });
-      } catch (error) {
-        console.error("Encryption service error:", error);
-        return new Response(
-          JSON.stringify({ error: "Encryption operation failed" }),
-          {
-            status: 500,
+          return new Response(JSON.stringify({ success: true, data: result }), {
             headers: { "Content-Type": "application/json" },
-          },
-        );
-      }
-    }),
+          });
+        } catch (error) {
+          console.error("Encryption service error:", error);
+          return new Response(
+            JSON.stringify({ error: "Encryption operation failed" }),
+            {
+              status: 500,
+              headers: { "Content-Type": "application/json" },
+            },
+          );
+        }
+      },
+      "visitors",
+    ),
   ),
 );

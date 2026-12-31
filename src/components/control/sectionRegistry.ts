@@ -209,7 +209,8 @@ export const CONTROL_SECTIONS: ControlSection[] = [
     slug: "overview",
     title: "Platform health",
     short: "Platform health",
-    description: "Platform health score, services, build and environment.",
+    description:
+      "The health score, open incidents and alerts, price syncs and the size of the catalogue.",
     icon: Gauge,
     status: "live",
     group: "operations",
@@ -220,7 +221,8 @@ export const CONTROL_SECTIONS: ControlSection[] = [
     slug: "live",
     title: "Live operational metrics",
     short: "Live metrics",
-    description: "Rate limits, CSP reports and audit events in the last hour.",
+    description:
+      "Provider clicks, server function calls and failures, rate limits and blocked content in the last hour.",
     icon: Activity,
     status: "beta",
     group: "operations",
@@ -242,7 +244,7 @@ export const CONTROL_SECTIONS: ControlSection[] = [
     slug: "automations",
     title: "Automation centre",
     short: "Automations",
-    description: "Cron jobs, background workers and scheduled tasks.",
+    description: "Each scheduled job, when it runs and what its last run did.",
     icon: Bot,
     status: "live",
     group: "operations",
@@ -254,7 +256,7 @@ export const CONTROL_SECTIONS: ControlSection[] = [
     title: "Audit centre",
     short: "Audits",
     description:
-      "SEO, security, accessibility, performance and content audits.",
+      "Checks you can run now: test pictures, security findings, leaked passwords, the sitemap and IndexNow.",
     icon: ClipboardCheck,
     status: "live",
     group: "operations",
@@ -276,7 +278,8 @@ export const CONTROL_SECTIONS: ControlSection[] = [
     slug: "logs",
     title: "System logs",
     short: "Logs",
-    description: "Searchable error, API, cron, crawler and auth logs.",
+    description:
+      "Data changes, role changes, admin actions, server functions, clean-up jobs and AI calls. Search by day and by word.",
     icon: ScrollText,
     status: "live",
     group: "operations",
@@ -287,7 +290,8 @@ export const CONTROL_SECTIONS: ControlSection[] = [
     slug: "notifications",
     title: "Notification centre",
     short: "Alerts",
-    description: "Prioritised alerts from every subsystem.",
+    description:
+      "Alerts from the test count check, the link check and refused calls, and the alert emails we sent.",
     icon: Bell,
     status: "live",
     group: "operations",
@@ -345,7 +349,7 @@ export const CONTROL_SECTIONS: ControlSection[] = [
     title: "Clinical safety",
     short: "Clinical safety",
     description:
-      "Live severity stream, SOC incidents, AI decisions and the execution engine.",
+      "Open security incidents and failed AI calls, read again each 30 seconds, and the freeze that stops the price syncs.",
     icon: Stethoscope,
     status: "live",
     group: "operations",
@@ -356,7 +360,8 @@ export const CONTROL_SECTIONS: ControlSection[] = [
     slug: "change-log",
     title: "Change log",
     short: "Change log",
-    description: "Every action an admin took, newest first.",
+    description:
+      "What admins changed, sent or opened, newest first. Security scans and picture checks keep their own records.",
     icon: History,
     status: "live",
     group: "operations",

@@ -25,6 +25,7 @@ import {
 import { hmacHex, ipRateKey, rateLimitHit } from "../_shared/rate-limit.ts";
 import { invalidJsonResponse, readJsonBody } from "../_shared/request-body.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";
+import { withInvocationLog } from "../_shared/invocation-log.ts";
 
 const TOKEN_TTL_MINUTES = 15;
 const MIN_PASSWORD_LENGTH = 12;
@@ -511,58 +512,64 @@ const handleRedeem = async (
 };
 
 Deno.serve(
-  withAdminCors(async (req) => {
-    if (req.method !== "POST")
-      return json({ error: "Method not allowed" }, 405);
+  withAdminCors(
+    withInvocationLog(
+      "admin-recovery",
+      async (req) => {
+        if (req.method !== "POST")
+          return json({ error: "Method not allowed" }, 405);
 
-    // Read before any client, limit or log write: a body that is not JSON, or
-    // names no action of ours, is not an attempt and leaves nothing behind.
-    const parsed = await readJsonBody(req);
-    if (!parsed.ok) return invalidJsonResponse({});
-    const body =
-      parsed.value !== null && typeof parsed.value === "object"
-        ? (parsed.value as Record<string, unknown>)
-        : {};
-    const action = body.action;
-    if (action !== "issue" && action !== "redeem")
-      return json(
-        { error: 'Unknown action. Expected "issue" or "redeem".' },
-        400,
-      );
+        // Read before any client, limit or log write: a body that is not JSON, or
+        // names no action of ours, is not an attempt and leaves nothing behind.
+        const parsed = await readJsonBody(req);
+        if (!parsed.ok) return invalidJsonResponse({});
+        const body =
+          parsed.value !== null && typeof parsed.value === "object"
+            ? (parsed.value as Record<string, unknown>)
+            : {};
+        const action = body.action;
+        if (action !== "issue" && action !== "redeem")
+          return json(
+            { error: 'Unknown action. Expected "issue" or "redeem".' },
+            400,
+          );
 
-    try {
-      const admin = serviceClient();
-      // Ten attempts an hour from one address at each action, counted before
-      // anything is looked up. This also bounds what one address can write to
-      // the log.
-      const address = await addressKey(req);
-      if (
-        !(await withinLimit(
-          admin,
-          `admin-recovery-${action}`,
-          address,
-          ATTEMPTS_PER_HOUR,
-        ))
-      )
-        return await refuseAddress(req, admin, action, address);
-      try {
-        return action === "issue"
-          ? await handleIssue(req, admin, body)
-          : await handleRedeem(req, admin, body);
-      } catch (err) {
-        console.error("admin-recovery error:", err);
-        return await finish(
-          req,
-          admin,
-          action,
-          500,
-          { error: "Internal error" },
-          "internal_error",
-        );
-      }
-    } catch (err) {
-      console.error("admin-recovery error:", err);
-      return json({ error: "Internal error" }, 500);
-    }
-  }),
+        try {
+          const admin = serviceClient();
+          // Ten attempts an hour from one address at each action, counted before
+          // anything is looked up. This also bounds what one address can write to
+          // the log.
+          const address = await addressKey(req);
+          if (
+            !(await withinLimit(
+              admin,
+              `admin-recovery-${action}`,
+              address,
+              ATTEMPTS_PER_HOUR,
+            ))
+          )
+            return await refuseAddress(req, admin, action, address);
+          try {
+            return action === "issue"
+              ? await handleIssue(req, admin, body)
+              : await handleRedeem(req, admin, body);
+          } catch (err) {
+            console.error("admin-recovery error:", err);
+            return await finish(
+              req,
+              admin,
+              action,
+              500,
+              { error: "Internal error" },
+              "internal_error",
+            );
+          }
+        } catch (err) {
+          console.error("admin-recovery error:", err);
+          return json({ error: "Internal error" }, 500);
+        }
+      },
+      "admins",
+    ),
+  ),
 );

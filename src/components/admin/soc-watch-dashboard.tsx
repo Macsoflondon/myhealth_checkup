@@ -251,7 +251,7 @@ function Figures({
           tone={cron.failing_now > 0 ? "bad" : "good"}
           hint={
             <Link to="/control/automations" className={linkClass}>
-              {`${formatInt(cron.runs)} runs, ${formatInt(cron.not_started)} did not start, ${period}`}
+              {`${formatInt(cron.runs)} runs, ${formatInt(cron.not_started)} failed in the database, ${period}`}
             </Link>
           }
         />

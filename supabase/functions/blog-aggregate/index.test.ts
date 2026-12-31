@@ -89,6 +89,7 @@ async function run(
     body: await response.json(),
     posts: database.tables["provider_blog_posts"] ?? [],
     writes: database.writes,
+    callLog: database.tables["edge_function_logs"] ?? [],
     asked,
   };
 }
@@ -201,6 +202,12 @@ Deno.test(
   "only a POST with the service role credential starts it",
   async () => {
     assertEquals((await run({}, [], `Bearer ${KEY}`, "GET")).status, 405);
+    const { callLog: logged } = await run({}, [], `Bearer ${KEY}`);
+    // Each call leaves its row, so the health check can judge the job by it.
+    assertEquals(
+      logged.map((row) => [row["function_name"], row["http_status"]]).at(-1),
+      ["blog-aggregate", 200],
+    );
     for (const wrong of ["", "Bearer wrong", KEY]) {
       const refused = await run({}, [], wrong);
       assertEquals(refused.status, 401);

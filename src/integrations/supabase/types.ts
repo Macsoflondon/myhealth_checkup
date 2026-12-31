@@ -9490,6 +9490,10 @@ export type Database = {
           schedule: string
         }[]
       }
+      admin_erase_complaint: {
+        Args: { p_id: string; p_reason: string }
+        Returns: Json
+      }
       admin_function_stats: {
         Args: { p_hours?: number }
         Returns: {
@@ -9853,6 +9857,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      price_syncs_frozen: { Args: Record<PropertyKey, never>; Returns: boolean }
       provider_test_name_key: { Args: { p_name: string }; Returns: string }
       provider_test_product_key: { Args: { p_url: string }; Returns: string }
       provider_test_product_path: { Args: { u: string }; Returns: string }

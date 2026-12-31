@@ -1,15 +1,12 @@
 import { ListChecks } from "lucide-react";
-import { AlertList } from "@/components/control/alert-list";
 import { ConfirmButton } from "@/components/control/confirm-button";
-import { ReadState } from "@/components/control/read-state";
+import { PagedAlerts } from "@/components/control/paged-alerts";
 import { Panel } from "@/components/os/ui";
-import { useAlerts, useCheckTestCounts } from "@/hooks/os/use-alerts";
+import { useCheckTestCounts } from "@/hooks/os/use-alerts";
 import { errorText } from "@/lib/admin/read-error";
-import { formatInt } from "@/lib/os/format";
 
 /** Open price sync alerts, and the check that raises them. */
 export function ScraperAlertsPanel() {
-  const alerts = useAlerts();
   const check = useCheckTestCounts();
   return (
     <Panel
@@ -43,18 +40,7 @@ export function ScraperAlertsPanel() {
             {check.data.raised === 1 ? "alert" : "alerts"}.
           </p>
         )}
-        <ReadState query={alerts} what="The alerts">
-          {({ openTotal, open }) => (
-            <>
-              {openTotal > open.length && (
-                <p className="text-xs text-muted-foreground">
-                  The newest {open.length} of {formatInt(openTotal)} are listed.
-                </p>
-              )}
-              <AlertList alerts={open} emptyTitle="No alert is open" />
-            </>
-          )}
-        </ReadState>
+        <PagedAlerts acknowledged={false} emptyTitle="No alert is open" />
       </div>
     </Panel>
   );

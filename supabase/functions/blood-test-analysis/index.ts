@@ -20,6 +20,7 @@ import {
   checkInput,
   type MarkerInfo,
 } from "./analysis.ts";
+import { withInvocationLog } from "../_shared/invocation-log.ts";
 
 const FUNCTION = "blood-test-analysis";
 /** The site names this model's maker to the account holder before they send. */
@@ -39,156 +40,167 @@ const json = (body: unknown, status = 200) =>
     },
   });
 
-Deno.serve(async (req) => {
-  if (req.method === "OPTIONS")
-    return new Response("ok", { headers: corsHeaders });
-  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+Deno.serve(
+  withInvocationLog(
+    "blood-test-analysis",
+    async (req) => {
+      if (req.method === "OPTIONS")
+        return new Response("ok", { headers: corsHeaders });
+      if (req.method !== "POST")
+        return json({ error: "Method not allowed" }, 405);
 
-  const authorization = req.headers.get("Authorization");
-  if (!authorization) return json({ error: "Please sign in first." }, 401);
-  const body = await readJsonBody(req);
-  if (!body.ok) return invalidJsonResponse(corsHeaders);
+      const authorization = req.headers.get("Authorization");
+      if (!authorization) return json({ error: "Please sign in first." }, 401);
+      const body = await readJsonBody(req);
+      if (!body.ok) return invalidJsonResponse(corsHeaders);
 
-  try {
-    const url = Deno.env.get("SUPABASE_URL")!;
-    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const auth = { persistSession: false, autoRefreshToken: false };
-    // Reads run with the caller's own token, so row security applies.
-    const supabase = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, {
-      auth,
-      global: { headers: { Authorization: authorization } },
-    });
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser(authorization.replace(/^Bearer\s+/i, ""));
-    if (authError || !user)
-      return json({ error: "Please sign in again." }, 401);
-
-    const checked = checkInput(body.value);
-    if (!checked.ok) return json({ error: checked.error }, 400);
-    const { input } = checked;
-
-    // A limit that cannot be counted refuses the call: it is what bounds the
-    // spending.
-    const limits = createClient(url, serviceKey, { auth });
-    try {
-      const account = await hmacHex(serviceKey, user.id);
-      if (!(await rateLimitHit(limits, FUNCTION, account, MINUTE_LIMIT)))
-        return json(
-          { error: "Please wait a minute before you try again." },
-          429,
+      try {
+        const url = Deno.env.get("SUPABASE_URL")!;
+        const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+        const auth = { persistSession: false, autoRefreshToken: false };
+        // Reads run with the caller's own token, so row security applies.
+        const supabase = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, {
+          auth,
+          global: { headers: { Authorization: authorization } },
+        });
+        const {
+          data: { user },
+          error: authError,
+        } = await supabase.auth.getUser(
+          authorization.replace(/^Bearer\s+/i, ""),
         );
-      if (
-        !(await dailyLimitHit(
-          limits,
-          `${FUNCTION}-daily`,
-          account,
-          DAILY_LIMIT,
-        ))
-      )
-        return json(
-          {
-            error:
-              "You have reached today's limit for this tool. Please try again tomorrow.",
-          },
-          429,
-        );
-    } catch {
-      console.error(`[${FUNCTION}] the limit could not be counted`);
-      return json(
-        { error: "This tool is not available just now. Please try again." },
-        503,
-      );
-    }
+        if (authError || !user)
+          return json({ error: "Please sign in again." }, 401);
 
-    const names = [...new Set(input.readings.map(({ name }) => name))];
-    // Only letters, digits, spaces and hyphens reach the filter, so a name is
-    // always a literal search term.
-    const terms = names
-      .map((name) =>
-        name
-          .toLowerCase()
-          .replace(/[^\p{L}\p{N} -]/gu, " ")
-          .replace(/\s+/g, " ")
-          .trim(),
-      )
-      .filter((term) => term.length > 0);
-    const { data: library, error: libraryError } = terms.length
-      ? await supabase
-          .from("biomarkers_library")
-          .select(
-            "biomarker_name, description, unit_of_measurement, normal_range_male, normal_range_female",
+        const checked = checkInput(body.value);
+        if (!checked.ok) return json({ error: checked.error }, 400);
+        const { input } = checked;
+
+        // A limit that cannot be counted refuses the call: it is what bounds the
+        // spending.
+        const limits = createClient(url, serviceKey, { auth });
+        try {
+          const account = await hmacHex(serviceKey, user.id);
+          if (!(await rateLimitHit(limits, FUNCTION, account, MINUTE_LIMIT)))
+            return json(
+              { error: "Please wait a minute before you try again." },
+              429,
+            );
+          if (
+            !(await dailyLimitHit(
+              limits,
+              `${FUNCTION}-daily`,
+              account,
+              DAILY_LIMIT,
+            ))
           )
-          .or(terms.map((term) => `biomarker_name.ilike.%${term}%`).join(","))
-      : { data: [], error: null };
-    if (libraryError)
-      console.warn(`[${FUNCTION}] marker descriptions could not be read`);
-    const info = new Map(
-      ((library ?? []) as MarkerInfo[]).map((entry) => [
-        entry.biomarker_name.toLowerCase(),
-        entry,
-      ]),
-    );
-    const infoFor = (name: string) => info.get(name.toLowerCase());
+            return json(
+              {
+                error:
+                  "You have reached today's limit for this tool. Please try again tomorrow.",
+              },
+              429,
+            );
+        } catch {
+          console.error(`[${FUNCTION}] the limit could not be counted`);
+          return json(
+            { error: "This tool is not available just now. Please try again." },
+            503,
+          );
+        }
 
-    // Stage 1 keeps previousValues empty and never reads stored health history.
-    const historicalData = canUsePersonalHealthRecordHistory(user.id)
-      ? (
-          await supabase
-            .from("biomarker_readings")
-            .select("biomarker_name, value, recorded_at")
-            .eq("user_id", user.id)
-            .in("biomarker_name", names)
-            .order("recorded_at", { ascending: false })
-            .limit(100)
-        ).data
-      : [];
-    const previousFor = (name: string) =>
-      (historicalData ?? [])
-        .filter(
-          (row) =>
-            String(row.biomarker_name).toLowerCase() === name.toLowerCase(),
-        )
-        .slice(0, 5)
-        .map((row) => ({
-          value: Number(row.value),
-          date: String(row.recorded_at),
-        }));
+        const names = [...new Set(input.readings.map(({ name }) => name))];
+        // Only letters, digits, spaces and hyphens reach the filter, so a name is
+        // always a literal search term.
+        const terms = names
+          .map((name) =>
+            name
+              .toLowerCase()
+              .replace(/[^\p{L}\p{N} -]/gu, " ")
+              .replace(/\s+/g, " ")
+              .trim(),
+          )
+          .filter((term) => term.length > 0);
+        const { data: library, error: libraryError } = terms.length
+          ? await supabase
+              .from("biomarkers_library")
+              .select(
+                "biomarker_name, description, unit_of_measurement, normal_range_male, normal_range_female",
+              )
+              .or(
+                terms.map((term) => `biomarker_name.ilike.%${term}%`).join(","),
+              )
+          : { data: [], error: null };
+        if (libraryError)
+          console.warn(`[${FUNCTION}] marker descriptions could not be read`);
+        const info = new Map(
+          ((library ?? []) as MarkerInfo[]).map((entry) => [
+            entry.biomarker_name.toLowerCase(),
+            entry,
+          ]),
+        );
+        const infoFor = (name: string) => info.get(name.toLowerCase());
 
-    const answer = await askGateway(
-      {
-        model: MODEL,
-        system: ANALYSIS_SYSTEM,
-        user: analysisMessage(input, infoFor),
-        schema: ANALYSIS_SCHEMA,
-        maxTokens: MAX_TOKENS,
-        timeoutMs: TIMEOUT_MS,
-      },
-      Deno.env.get("LOVABLE_API_KEY"),
-    );
-    if (!answer.ok)
-      console.warn(`[${FUNCTION}] our own words used: ${answer.failure}`);
-    const result = analysisResponse(
-      input,
-      infoFor,
-      previousFor,
-      answer.ok ? answer.value : null,
-    );
+        // Stage 1 keeps previousValues empty and never reads stored health history.
+        const historicalData = canUsePersonalHealthRecordHistory(user.id)
+          ? (
+              await supabase
+                .from("biomarker_readings")
+                .select("biomarker_name, value, recorded_at")
+                .eq("user_id", user.id)
+                .in("biomarker_name", names)
+                .order("recorded_at", { ascending: false })
+                .limit(100)
+            ).data
+          : [];
+        const previousFor = (name: string) =>
+          (historicalData ?? [])
+            .filter(
+              (row) =>
+                String(row.biomarker_name).toLowerCase() === name.toLowerCase(),
+            )
+            .slice(0, 5)
+            .map((row) => ({
+              value: Number(row.value),
+              date: String(row.recorded_at),
+            }));
 
-    // Stage 2 only: stage 1 answers are stateless and write no health query.
-    if (canUsePersonalHealthRecordHistory(user.id)) {
-      await supabase.from("health_queries").insert({
-        user_id: user.id,
-        query_text: `Blood test analysis: ${names.join(", ")}`,
-        ai_response: result,
-        age: input.age,
-        gender: input.gender,
-      });
-    }
+        const answer = await askGateway(
+          {
+            model: MODEL,
+            system: ANALYSIS_SYSTEM,
+            user: analysisMessage(input, infoFor),
+            schema: ANALYSIS_SCHEMA,
+            maxTokens: MAX_TOKENS,
+            timeoutMs: TIMEOUT_MS,
+          },
+          Deno.env.get("LOVABLE_API_KEY"),
+        );
+        if (!answer.ok)
+          console.warn(`[${FUNCTION}] our own words used: ${answer.failure}`);
+        const result = analysisResponse(
+          input,
+          infoFor,
+          previousFor,
+          answer.ok ? answer.value : null,
+        );
 
-    return json(result);
-  } catch (error) {
-    return internalErrorResponse(FUNCTION, error, corsHeaders);
-  }
-});
+        // Stage 2 only: stage 1 answers are stateless and write no health query.
+        if (canUsePersonalHealthRecordHistory(user.id)) {
+          await supabase.from("health_queries").insert({
+            user_id: user.id,
+            query_text: `Blood test analysis: ${names.join(", ")}`,
+            ai_response: result,
+            age: input.age,
+            gender: input.gender,
+          });
+        }
+
+        return json(result);
+      } catch (error) {
+        return internalErrorResponse(FUNCTION, error, corsHeaders);
+      }
+    },
+    "visitors",
+  ),
+);

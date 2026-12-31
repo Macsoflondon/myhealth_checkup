@@ -81,7 +81,12 @@ function flattenWebVitals(summary: unknown): WebVitalsSummary {
       });
     }
   }
-  rows.sort((a, b) => b.poor - a.poor || b.p75 - a.p75);
+  // p75 is a time for one measure and a score for another, so it cannot break
+  // a tie: the share of poor loads can.
+  const share = (row: WebVitalRow) => row.poor / Math.max(row.samples, 1);
+  rows.sort(
+    (a, b) => b.poor - a.poor || share(b) - share(a) || b.samples - a.samples,
+  );
   return { totalSamples: toNumber(summary["total_samples"]) ?? 0, rows };
 }
 

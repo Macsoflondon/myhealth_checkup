@@ -66,7 +66,10 @@ Deno.test(
     assertEquals([result.outcome, result.sender], ["sent", RESEND_TEST_SENDER]);
     assertEquals(
       fake.mails.map((mail) => mail.from),
-      [`MHC Alerts <${FROM}>`, `MHC Alerts <${RESEND_TEST_SENDER}>`],
+      [
+        `YourHealth Checkup alerts <${FROM}>`,
+        `YourHealth Checkup alerts <${RESEND_TEST_SENDER}>`,
+      ],
     );
   },
 );

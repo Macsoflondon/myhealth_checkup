@@ -3,12 +3,13 @@
 // result is a row in public.provider_image_audit under one run_id.
 //
 // Called weekly by the cron job verify-provider-images-weekly, and by an admin
-// with two-step sign-in from Crux Control. It takes about five seconds. It
+// with two-step sign-in from Crux Control. It takes about half a minute. It
 // answers 500 when a result could not be stored: a check nobody can read back
 // has not been done. Optional ?provider=<provider_id> checks one provider.
 import { withAdminCors } from "../_shared/admin-cors.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { verifyAdminCaller } from "../_shared/admin-access.ts";
+import { allowedPicture } from "./hosts.ts";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
 import {
   authAdminProbe,
@@ -22,27 +23,6 @@ const PLACEHOLDER_PATTERNS = [
   /no[-_ ]image/i,
   /default/i,
 ];
-
-// Expected hostnames per provider (anything outside flags as wrong_host).
-const PROVIDER_HOST_ALLOWLIST: Record<string, RegExp[]> = {
-  randox: [
-    /randoxhealth\.com/i,
-    /randox\.com/i,
-    /blob\.core\.windows\.net/i,
-    /azurefd\.net/i,
-  ],
-  medichecks: [/medichecks\.com/i, /cloudinary\.com/i],
-  "goodbody-clinic": [/goodbodyclinic\.com/i],
-  clinilabs: [/clinilabs\./i, /cdn\.shopify\.com/i],
-  "lola-health": [/lola\.health/i, /lolahealth\./i],
-  "london-health-company": [/londonhealthcompany\.com/i, /londonhealth\./i],
-  "london-medical-laboratory": [/londonmedicallaboratory\.com/i, /lml\./i],
-  "medical-diagnosis": [/medical-diagnosis\.co\.uk/i],
-  "sports-blood-tests": [/sportsbloodtests\.co\.uk/i],
-};
-
-// Self-hosted Supabase Storage mirrors are valid for every provider.
-const UNIVERSAL_STORAGE_HOST = /clvuioagsgfadynuvodj\.supabase\.co\/storage/i;
 
 interface Row {
   id: string;
@@ -69,6 +49,44 @@ interface Result {
   issue?: string;
 }
 
+const MOST_REDIRECTS = 3;
+
+const wrongHost = (row: Row, what: "address" | "redirect"): Result => ({
+  status: "wrong_host",
+  issue:
+    what === "address"
+      ? `host not in allowlist for ${row.provider_id}`
+      : `redirects to a host not in allowlist for ${row.provider_id}`,
+});
+
+/**
+ * Asks for a picture and follows each redirect only to a place its provider's
+ * pictures may be. Null when one leads elsewhere: that address is not opened.
+ */
+async function askWithin(
+  providerId: string,
+  start: URL,
+  method: "HEAD" | "GET",
+): Promise<Response | null> {
+  let url = start;
+  for (let hop = 0; ; hop++) {
+    const res = await fetch(url, {
+      method,
+      ...(method === "GET" ? { headers: { Range: "bytes=0-0" } } : {}),
+      redirect: "manual",
+      signal: AbortSignal.timeout(8000),
+    });
+    // Only the status and the type are read.
+    await res.body?.cancel();
+    const target = res.headers.get("location");
+    if (res.status < 300 || res.status > 399 || !target) return res;
+    if (hop >= MOST_REDIRECTS) throw new Error("too many redirects");
+    const next = allowedPicture(providerId, target, url);
+    if (!next) return null;
+    url = next;
+  }
+}
+
 async function checkOne(row: Row): Promise<Result> {
   const url = row.image_url?.trim();
   if (!url) return { status: "missing", issue: "image_url is null/empty" };
@@ -80,34 +98,15 @@ async function checkOne(row: Row): Promise<Result> {
     };
   }
 
-  if (UNIVERSAL_STORAGE_HOST.test(url)) {
-    // Self-hosted Supabase Storage mirror — valid regardless of provider.
-  } else {
-    const allow = PROVIDER_HOST_ALLOWLIST[row.provider_id];
-    if (allow && !allow.some((re) => re.test(url))) {
-      return {
-        status: "wrong_host",
-        issue: `host not in allowlist for ${row.provider_id}`,
-      };
-    }
-  }
+  const place = allowedPicture(row.provider_id, url);
+  if (!place) return wrongHost(row, "address");
 
   try {
-    const ctrl = AbortSignal.timeout(8000);
-    let res = await fetch(url, {
-      method: "HEAD",
-      redirect: "follow",
-      signal: ctrl,
-    });
-    // Some CDNs don't allow HEAD — fall back to ranged GET.
-    if (res.status === 405 || res.status === 403) {
-      res = await fetch(url, {
-        method: "GET",
-        headers: { Range: "bytes=0-0" },
-        redirect: "follow",
-        signal: AbortSignal.timeout(8000),
-      });
-    }
+    let res = await askWithin(row.provider_id, place, "HEAD");
+    // Some CDNs don't allow HEAD: fall back to a GET of one byte.
+    if (res?.status === 405 || res?.status === 403)
+      res = await askWithin(row.provider_id, place, "GET");
+    if (!res) return wrongHost(row, "redirect");
     const ct = res.headers.get("content-type") ?? "";
     if (!res.ok) {
       return {

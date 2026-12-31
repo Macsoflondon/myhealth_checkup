@@ -1,18 +1,30 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { fetchAlerts, setAlertAcknowledged } from "@/api/supabase/alerts.api";
+import {
+  fetchAlertPage,
+  fetchAlertTotals,
+  setAlertAcknowledged,
+} from "@/api/supabase/alerts.api";
+import { usePagedRead } from "./use-paged-read";
 import { errorText } from "@/lib/admin/read-error";
 import { edgeInvoke } from "@/lib/edgeInvoke";
 
 const ALERTS_KEY = ["control", "alerts"] as const;
 
-export const useAlerts = () =>
+export const useAlertTotals = () =>
   useQuery({
-    queryKey: ALERTS_KEY,
-    queryFn: fetchAlerts,
+    queryKey: [...ALERTS_KEY, "totals"],
+    queryFn: fetchAlertTotals,
     staleTime: 30_000,
     refetchInterval: 60_000,
   });
+
+const ALERTS_A_PAGE = 50;
+
+export const useAlertList = (acknowledged: boolean) =>
+  usePagedRead([...ALERTS_KEY, "list", acknowledged], (before) =>
+    fetchAlertPage(acknowledged, before, ALERTS_A_PAGE),
+  );
 
 /** Puts an acknowledged alert back on the open list. */
 export function useReopenAlert() {

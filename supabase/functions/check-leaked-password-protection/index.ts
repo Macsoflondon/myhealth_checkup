@@ -26,6 +26,7 @@ import { withAdminCors } from "../_shared/admin-cors.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { getErrorMessage } from "../_shared/errors.ts";
 import { classifyProbe, type Status } from "./classify.ts";
+import { withInvocationLog } from "../_shared/invocation-log.ts";
 
 interface ProbeResult {
   status: Status;
@@ -34,87 +35,93 @@ interface ProbeResult {
 }
 
 Deno.serve(
-  withAdminCors(async (req) => {
-    try {
-      const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
-      const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-      const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
+  withAdminCors(
+    withInvocationLog(
+      "check-leaked-password-protection",
+      async (req) => {
+        try {
+          const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+          const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+          const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
 
-      // --- 1. Verify caller is an admin -------------------------------------
-      const authHeader = req.headers.get("Authorization") ?? "";
-      const token = authHeader.replace("Bearer ", "").trim();
-      if (!token) {
-        return json({ error: "Missing Authorization header" }, 401);
-      }
+          // --- 1. Verify caller is an admin -------------------------------------
+          const authHeader = req.headers.get("Authorization") ?? "";
+          const token = authHeader.replace("Bearer ", "").trim();
+          if (!token) {
+            return json({ error: "Missing Authorization header" }, 401);
+          }
 
-      const userClient = createClient(SUPABASE_URL, ANON_KEY, {
-        global: { headers: { Authorization: `Bearer ${token}` } },
-      });
-      const { data: userData, error: userErr } =
-        await userClient.auth.getUser();
-      if (userErr || !userData.user) {
-        return json({ error: "Invalid session" }, 401);
-      }
+          const userClient = createClient(SUPABASE_URL, ANON_KEY, {
+            global: { headers: { Authorization: `Bearer ${token}` } },
+          });
+          const { data: userData, error: userErr } =
+            await userClient.auth.getUser();
+          if (userErr || !userData.user) {
+            return json({ error: "Invalid session" }, 401);
+          }
 
-      const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
-      // Use has_role RPC via user-scoped client so AAL2/MFA is enforced.
-      const { data: isAdmin, error: roleErr } = await userClient.rpc(
-        "has_role",
-        {
-          _user_id: userData.user.id,
-          _role: "admin",
-        },
-      );
-      if (roleErr || !isAdmin) {
-        return json({ error: "Forbidden: admin role required" }, 403);
-      }
+          const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
+          // Use has_role RPC via user-scoped client so AAL2/MFA is enforced.
+          const { data: isAdmin, error: roleErr } = await userClient.rpc(
+            "has_role",
+            {
+              _user_id: userData.user.id,
+              _role: "admin",
+            },
+          );
+          if (roleErr || !isAdmin) {
+            return json({ error: "Forbidden: admin role required" }, 403);
+          }
 
-      // --- 2. Probe through the admin API with a known-leaked password ------
-      // Random ephemeral email so we never collide with a real account.
-      const probeEmail = `lpp-probe-${crypto.randomUUID()}@probe.invalid`;
-      const probePassword = "Password123!"; // appears in HIBP breach lists
+          // --- 2. Probe through the admin API with a known-leaked password ------
+          // Random ephemeral email so we never collide with a real account.
+          const probeEmail = `lpp-probe-${crypto.randomUUID()}@probe.invalid`;
+          const probePassword = "Password123!"; // appears in HIBP breach lists
 
-      const { data: created, error: createErr } =
-        await admin.auth.admin.createUser({
-          email: probeEmail,
-          password: probePassword,
-          email_confirm: false,
-        });
+          const { data: created, error: createErr } =
+            await admin.auth.admin.createUser({
+              email: probeEmail,
+              password: probePassword,
+              email_confirm: false,
+            });
 
-      const probeUserId = created?.user?.id ?? null;
-      const classification = classifyProbe({
-        error: createErr,
-        userId: probeUserId,
-      });
-      let detail = classification.detail;
+          const probeUserId = created?.user?.id ?? null;
+          const classification = classifyProbe({
+            error: createErr,
+            userId: probeUserId,
+          });
+          let detail = classification.detail;
 
-      // Never leave the probe account behind, whatever the classification.
-      if (probeUserId) {
-        const { error: deleteErr } =
-          await admin.auth.admin.deleteUser(probeUserId);
-        if (deleteErr) {
-          detail += ` The probe user ${probeUserId} could not be deleted (${deleteErr.message}) and must be removed by hand.`;
+          // Never leave the probe account behind, whatever the classification.
+          if (probeUserId) {
+            const { error: deleteErr } =
+              await admin.auth.admin.deleteUser(probeUserId);
+            if (deleteErr) {
+              detail += ` The probe user ${probeUserId} could not be deleted (${deleteErr.message}) and must be removed by hand.`;
+            }
+          }
+
+          const result: ProbeResult = {
+            status: classification.status,
+            detail,
+            checked_at: new Date().toISOString(),
+          };
+
+          return json(result, 200);
+        } catch (err) {
+          return json(
+            {
+              status: "unknown" as Status,
+              detail: `Probe failed: ${getErrorMessage(err)}`,
+              checked_at: new Date().toISOString(),
+            },
+            500,
+          );
         }
-      }
-
-      const result: ProbeResult = {
-        status: classification.status,
-        detail,
-        checked_at: new Date().toISOString(),
-      };
-
-      return json(result, 200);
-    } catch (err) {
-      return json(
-        {
-          status: "unknown" as Status,
-          detail: `Probe failed: ${getErrorMessage(err)}`,
-          checked_at: new Date().toISOString(),
-        },
-        500,
-      );
-    }
-  }),
+      },
+      "admins",
+    ),
+  ),
 );
 
 function json(body: unknown, status: number) {

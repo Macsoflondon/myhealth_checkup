@@ -5,6 +5,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { z } from "npm:zod";
 import { beaconAllowed, overLimitResponse } from "./limit.ts";
+import { withInvocationLog } from "../_shared/invocation-log.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -25,78 +26,87 @@ const SampleSchema = z.object({
 });
 const BodySchema = z.object({ samples: z.array(SampleSchema).min(1).max(20) });
 
-Deno.serve(async (req) => {
-  if (req.method === "OPTIONS")
-    return new Response(null, { headers: corsHeaders });
-  if (req.method !== "POST") {
-    return new Response(JSON.stringify({ error: "method not allowed" }), {
-      status: 405,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
-  }
+Deno.serve(
+  withInvocationLog(
+    "web-vitals-ingest",
+    async (req) => {
+      if (req.method === "OPTIONS")
+        return new Response(null, { headers: corsHeaders });
+      if (req.method !== "POST") {
+        return new Response(JSON.stringify({ error: "method not allowed" }), {
+          status: 405,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
 
-  const url = Deno.env.get("SUPABASE_URL");
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!url || !serviceKey) {
-    return new Response(JSON.stringify({ error: "server not configured" }), {
-      status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
-  }
+      const url = Deno.env.get("SUPABASE_URL");
+      const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+      if (!url || !serviceKey) {
+        return new Response(
+          JSON.stringify({ error: "server not configured" }),
+          {
+            status: 500,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          },
+        );
+      }
 
-  const supabase = createClient(url, serviceKey, {
-    auth: { persistSession: false },
-  });
-  // 30 beacons a minute per address; the key is a keyed hash, never the IP.
-  if (!(await beaconAllowed(supabase, req.headers, serviceKey))) {
-    return overLimitResponse(corsHeaders);
-  }
+      const supabase = createClient(url, serviceKey, {
+        auth: { persistSession: false },
+      });
+      // 30 beacons a minute per address; the key is a keyed hash, never the IP.
+      if (!(await beaconAllowed(supabase, req.headers, serviceKey))) {
+        return overLimitResponse(corsHeaders);
+      }
 
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    body = null;
-  }
-  // Drop individual out-of-range samples rather than rejecting the whole beacon.
-  const rawSamples = Array.isArray((body as { samples?: unknown })?.samples)
-    ? (body as { samples: unknown[] }).samples
-    : [];
-  const clamped = rawSamples.map((s) => {
-    if (typeof s !== "object" || s === null) return s;
-    const v = (s as { value?: unknown }).value;
-    return typeof v === "number" && Number.isFinite(v)
-      ? { ...s, value: Math.min(Math.max(v, 0), 60_000) }
-      : s;
-  });
-  const parsed = BodySchema.safeParse({ samples: clamped });
-  if (!parsed.success) {
-    return new Response(
-      JSON.stringify({ error: parsed.error.flatten().fieldErrors }),
-      {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      },
-    );
-  }
+      let body: unknown;
+      try {
+        body = await req.json();
+      } catch {
+        body = null;
+      }
+      // Drop individual out-of-range samples rather than rejecting the whole beacon.
+      const rawSamples = Array.isArray((body as { samples?: unknown })?.samples)
+        ? (body as { samples: unknown[] }).samples
+        : [];
+      const clamped = rawSamples.map((s) => {
+        if (typeof s !== "object" || s === null) return s;
+        const v = (s as { value?: unknown }).value;
+        return typeof v === "number" && Number.isFinite(v)
+          ? { ...s, value: Math.min(Math.max(v, 0), 60_000) }
+          : s;
+      });
+      const parsed = BodySchema.safeParse({ samples: clamped });
+      if (!parsed.success) {
+        return new Response(
+          JSON.stringify({ error: parsed.error.flatten().fieldErrors }),
+          {
+            status: 400,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          },
+        );
+      }
 
-  const { error } = await supabase
-    .from("web_vitals")
-    .insert(parsed.data.samples);
-  if (error) {
-    console.error("web-vitals-ingest insert failed", { code: error.code });
-    return new Response(
-      JSON.stringify({ error: "Unable to record measurement." }),
-      {
-        status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      },
-    );
-  }
-  return new Response(
-    JSON.stringify({ ok: true, count: parsed.data.samples.length }),
-    {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      const { error } = await supabase
+        .from("web_vitals")
+        .insert(parsed.data.samples);
+      if (error) {
+        console.error("web-vitals-ingest insert failed", { code: error.code });
+        return new Response(
+          JSON.stringify({ error: "Unable to record measurement." }),
+          {
+            status: 500,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          },
+        );
+      }
+      return new Response(
+        JSON.stringify({ ok: true, count: parsed.data.samples.length }),
+        {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        },
+      );
     },
-  );
-});
+    "visitors",
+  ),
+);

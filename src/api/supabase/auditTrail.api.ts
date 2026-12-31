@@ -1,6 +1,14 @@
 /** The audit trail behind System logs, Audit console and Change log. */
 import { supabase } from "@/integrations/supabase/client";
-import { toReadError } from "@/lib/admin/read-error";
+import {
+  olderRows,
+  toPage,
+  type Cursor,
+  type Page,
+} from "@/api/supabase/older-rows";
+import { actionsMatching } from "@/lib/admin/change-log-labels";
+import { likeLiteral, UUID_PATTERN } from "@/lib/admin/control-data";
+import { toReadError, toWriteError } from "@/lib/admin/read-error";
 
 /** What unified_audit_log joins together. */
 export const LOG_SOURCES = [
@@ -53,6 +61,47 @@ export async function fetchLog(options: {
   if (error) throw toReadError(error);
   const rows = (data ?? []) as LogRow[];
   return { total: count ?? rows.length, rows };
+}
+
+/** Where a search in System logs looks. */
+export type LogColumn = "action" | "target_table";
+
+/**
+ * One page of the log. The source, the dates and the search are asked of the
+ * database, so a row counts however old it is.
+ */
+export async function fetchLogPage(options: {
+  source: LogSource | "all";
+  /** From this moment. */
+  since?: string;
+  /** Up to, and not counting, this moment. */
+  until?: string;
+  find?: { column: LogColumn; text: string };
+  before: Cursor | null;
+  limit: number;
+}): Promise<Page<LogRow>> {
+  let query = supabase
+    .from("unified_audit_log")
+    .select(COLUMNS, options.before ? undefined : { count: "exact" });
+  if (options.source !== "all") query = query.eq("source", options.source);
+  if (options.since) query = query.gte("event_time", options.since);
+  if (options.until) query = query.lt("event_time", options.until);
+  const text = options.find?.text.trim();
+  if (options.find && text)
+    query = query.ilike(options.find.column, `%${likeLiteral(text)}%`);
+  const { data, error, count } = await olderRows(
+    query,
+    "event_time",
+    options.before,
+    options.limit,
+  );
+  if (error) throw toReadError(error);
+  return toPage(
+    (data ?? []) as LogRow[],
+    count,
+    options.limit,
+    (row) => row.event_time,
+  );
 }
 
 /** The sources Audit console searches and exports. */
@@ -110,7 +159,7 @@ export async function logAuditExport(
     new_value: detail,
     success: true,
   });
-  if (error) throw toReadError(error);
+  if (error) throw toWriteError(error);
 }
 
 export interface ActivityRow {
@@ -127,20 +176,87 @@ export interface ActivityRow {
   created_at: string;
 }
 
-export async function fetchActivity(
-  days: number,
-  limit = 500,
-): Promise<{ total: number; rows: ActivityRow[] }> {
-  const { data, error, count } = await supabase
+/** Where a search in the change log looks. */
+export type ActivityColumn =
+  "action" | "resource_name" | "resource_id" | "admin_user_id";
+
+const ACTIVITY_COLUMNS =
+  "id, action, admin_user_id, resource_type, resource_id, resource_name, old_value, new_value, success, error_message, created_at";
+
+/** One page of the change log. Every filter is asked of the database. */
+export async function fetchActivity(options: {
+  days: number;
+  resourceType?: string;
+  find?: { column: ActivityColumn; text: string };
+  before: Cursor | null;
+  limit: number;
+  now?: number;
+}): Promise<Page<ActivityRow>> {
+  const since = (options.now ?? Date.now()) - options.days * 86_400_000;
+  let query = supabase
     .from("admin_activity_log")
-    .select(
-      "id, action, admin_user_id, resource_type, resource_id, resource_name, old_value, new_value, success, error_message, created_at",
-      { count: "exact" },
-    )
-    .gte("created_at", new Date(Date.now() - days * 86_400_000).toISOString())
-    .order("created_at", { ascending: false })
-    .limit(limit);
+    .select(ACTIVITY_COLUMNS, options.before ? undefined : { count: "exact" })
+    .gte("created_at", new Date(since).toISOString());
+  if (options.resourceType)
+    query = query.eq("resource_type", options.resourceType);
+  const text = options.find?.text.trim();
+  if (options.find && text) {
+    const { column } = options.find;
+    const pattern = `%${likeLiteral(text)}%`;
+    if (column === "admin_user_id") {
+      if (!UUID_PATTERN.test(text))
+        throw new Error("Paste the whole admin id to search by it.");
+      query = query.eq(column, text);
+    } else {
+      // An action is found by its words on this page as well as by its name.
+      const known = column === "action" ? actionsMatching(text) : [];
+      query =
+        known.length > 0
+          ? query.in("action", known)
+          : query.ilike(column, pattern);
+    }
+  }
+  const { data, error, count } = await olderRows(
+    query,
+    "created_at",
+    options.before,
+    options.limit,
+  );
   if (error) throw toReadError(error);
-  const rows = (data ?? []) as ActivityRow[];
-  return { total: count ?? rows.length, rows };
+  return toPage(
+    (data ?? []) as ActivityRow[],
+    count,
+    options.limit,
+    (row) => row.created_at,
+  );
+}
+
+/**
+ * The newest IndexNow send, from its change log row (action
+ * indexnow_submitted, written by indexnow-submit). Null: none is recorded.
+ */
+export interface IndexNowSend {
+  at: string;
+  submitted: number | null;
+  total: number | null;
+}
+
+export async function fetchLastIndexNowSend(): Promise<IndexNowSend | null> {
+  const { data, error } = await supabase
+    .from("admin_activity_log")
+    .select("created_at, new_value")
+    .eq("action", "indexnow_submitted")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw toReadError(error);
+  if (!data) return null;
+  const figures = (data.new_value ?? {}) as Record<string, unknown>;
+  const count = (key: string) =>
+    typeof figures[key] === "number" ? figures[key] : null;
+  return {
+    at: data.created_at,
+    submitted: count("submitted"),
+    total: count("total"),
+  };
 }

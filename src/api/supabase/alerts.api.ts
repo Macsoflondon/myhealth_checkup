@@ -1,7 +1,13 @@
 /** Alerts the price syncs, link check and clean-up jobs raise. */
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
-import { toReadError } from "@/lib/admin/read-error";
+import {
+  olderRows,
+  toPage,
+  type Cursor,
+  type Page,
+} from "@/api/supabase/older-rows";
+import { toReadError, toWriteError } from "@/lib/admin/read-error";
 
 export type AlertRow = Pick<
   Database["public"]["Tables"]["scraper_alerts"]["Row"],
@@ -17,49 +23,49 @@ export type AlertRow = Pick<
   | "created_at"
 >;
 
-export interface Alerts {
+export interface AlertTotals {
   /** Every alert nobody has acknowledged, however many are listed. */
   openTotal: number;
   /** Open alerts that are critical or high. */
   urgentTotal: number;
-  /** The newest 200 open alerts. */
-  open: AlertRow[];
-  /** The newest 50 that were acknowledged. */
-  closed: AlertRow[];
 }
 
 const COLUMNS =
   "id, provider_id, alert_type, severity, message, current_count, previous_count, expected_min, acknowledged, created_at";
 
-export async function fetchAlerts(): Promise<Alerts> {
-  const newest = { ascending: false };
-  const [open, urgent, closed] = await Promise.all([
-    supabase
-      .from("scraper_alerts")
-      .select(COLUMNS, { count: "exact" })
-      .eq("acknowledged", false)
-      .order("created_at", newest)
-      .limit(200),
+/** Counted in the database. */
+export async function fetchAlertTotals(): Promise<AlertTotals> {
+  const count = () =>
     supabase
       .from("scraper_alerts")
       .select("id", { count: "exact", head: true })
-      .eq("acknowledged", false)
-      .in("severity", ["critical", "high"]),
+      .eq("acknowledged", false);
+  const [open, urgent] = await Promise.all([
+    count(),
+    count().in("severity", ["critical", "high"]),
+  ]);
+  const error = open.error ?? urgent.error;
+  if (error) throw toReadError(error);
+  return { openTotal: open.count ?? 0, urgentTotal: urgent.count ?? 0 };
+}
+
+/** One page of the open alerts, or of the acknowledged ones, newest first. */
+export async function fetchAlertPage(
+  acknowledged: boolean,
+  before: Cursor | null,
+  limit: number,
+): Promise<Page<AlertRow>> {
+  const { data, error, count } = await olderRows(
     supabase
       .from("scraper_alerts")
-      .select(COLUMNS)
-      .eq("acknowledged", true)
-      .order("created_at", newest)
-      .limit(50),
-  ]);
-  const error = open.error ?? urgent.error ?? closed.error;
+      .select(COLUMNS, before ? undefined : { count: "exact" })
+      .eq("acknowledged", acknowledged),
+    "created_at",
+    before,
+    limit,
+  );
   if (error) throw toReadError(error);
-  return {
-    openTotal: open.count ?? (open.data ?? []).length,
-    urgentTotal: urgent.count ?? 0,
-    open: open.data ?? [],
-    closed: closed.data ?? [],
-  };
+  return toPage<AlertRow>(data ?? [], count, limit, (row) => row.created_at);
 }
 
 /**
@@ -76,11 +82,5 @@ export async function setAlertAcknowledged(
     p_id: id,
     p_on: acknowledged,
   });
-  if (!error) return;
-  // The function refuses a session without the admin role or two-step sign-in.
-  if (error.code === "42501")
-    throw new Error(
-      "The database refused this change. Sign in again with your two-step code.",
-    );
-  throw toReadError(error);
+  if (error) throw toWriteError(error);
 }

@@ -52,11 +52,37 @@ describe("alertRecipientsApi", () => {
       error: null,
     });
     expect(rpc).toHaveBeenCalledWith("admin_alert_recipient_addresses");
-    rpc.mockResolvedValue({ data: null, error: { message: "denied" } });
+    rpc.mockResolvedValue({
+      data: null,
+      error: { message: "denied", code: "42501" },
+    });
+    // The page shows this sentence, so it is the admin's, not the database's.
     expect(await alertRecipientsApi.allowedAddresses()).toEqual({
       data: [],
-      error: { message: "denied" },
+      error: new Error(
+        "The database refused this read. Sign in again with your two-step code.",
+      ),
     });
+  });
+
+  it("says a refused change was a change", async () => {
+    answers["security_alert_recipients"] = {
+      data: null,
+      error: { message: "permission denied", code: "42501" },
+    };
+    const refused = new Error(
+      "The database refused this change. Sign in again with your two-step code.",
+    );
+    expect((await alertRecipientsApi.create(input)).error).toEqual(refused);
+    expect((await alertRecipientsApi.update("r1", input)).error).toEqual(
+      refused,
+    );
+    expect((await alertRecipientsApi.toggle("r1", true)).error).toEqual(
+      refused,
+    );
+    expect((await alertRecipientsApi.remove("r1", "a@b.co")).error).toEqual(
+      refused,
+    );
   });
 
   it("leaves the change log to the database when a change works", async () => {

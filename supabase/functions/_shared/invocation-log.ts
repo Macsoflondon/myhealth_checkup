@@ -16,6 +16,13 @@ import { safeErrorMessage } from "./safe-error.ts";
 
 export { safeErrorMessage };
 
+/**
+ * Who a function is for. "visitors": the public site, signed in or not.
+ * "admins": Crux Control. Neither has a schedule, so a call that says it is
+ * pg_cron is not believed. Left out: the function has a schedule.
+ */
+export type Audience = "visitors" | "admins";
+
 export type TriggeredBy = "cron" | "admin" | "public" | "service";
 
 export interface InvocationLogRow {
@@ -36,15 +43,23 @@ declare const EdgeRuntime:
  *  - cron: pg_cron calls arrive through pg_net, or carry a sync secret header
  *    (a refused one is relabelled: see callerAfterAnswer)
  *  - service: another server holding the service role key
- *  - admin: a signed-in user's token (these functions only accept admins)
- *  - public: everything else
+ *  - admin: a signed-in user's token, for a function that only accepts admins
+ *  - public: everything else, and a signed-in user of a function that serves
+ *    visitors and members
  */
-export function triggeredBy(req: Request, serviceRoleKey: string): TriggeredBy {
+export function triggeredBy(
+  req: Request,
+  serviceRoleKey: string,
+  audience?: Audience,
+): TriggeredBy {
+  if (serviceRoleKey && holdsServiceKey(req, serviceRoleKey) && audience)
+    return "service";
   const agent = req.headers.get("user-agent") ?? "";
   if (
-    /^pg_net\b/i.test(agent) ||
-    req.headers.has("x-mhc-sync-secret") ||
-    req.headers.has("x-cron-secret")
+    !audience &&
+    (/^pg_net\b/i.test(agent) ||
+      req.headers.has("x-mhc-sync-secret") ||
+      req.headers.has("x-cron-secret"))
   )
     return "cron";
   const auth = req.headers.get("authorization") ?? "";
@@ -56,8 +71,9 @@ export function triggeredBy(req: Request, serviceRoleKey: string): TriggeredBy {
   try {
     const padded = payload.replace(/-/g, "+").replace(/_/g, "/");
     const claims = JSON.parse(atob(padded)) as { role?: unknown };
-    if (claims.role === "service_role") return "service";
-    if (claims.role === "authenticated") return "admin";
+    if (claims.role === "service_role") return audience ? "public" : "service";
+    if (claims.role === "authenticated")
+      return audience === "visitors" ? "public" : "admin";
   } catch {
     // Not a readable token: treated as an anonymous caller.
   }
@@ -67,7 +83,7 @@ export function triggeredBy(req: Request, serviceRoleKey: string): TriggeredBy {
 /**
  * The label kept once the answer is known. "cron", and "service" read from an
  * unverified token, rest on headers anyone can send. A 401 or 403 means the
- * function did not accept them, so the call is a refused visitor and not a
+ * function did not accept them, and a 405 that it stopped before it looked, so the call is a refused visitor and not a
  * failed scheduled run. A caller holding the real service role key stays
  * "service": its refusal is a fault of ours.
  */
@@ -76,7 +92,7 @@ export function callerAfterAnswer(
   httpStatus: number,
   provenService: boolean,
 ): TriggeredBy {
-  const refused = httpStatus === 401 || httpStatus === 403;
+  const refused = [401, 403, 405].includes(httpStatus);
   const claimed = caller === "cron" || caller === "service";
   return refused && claimed && !provenService ? "public" : caller;
 }
@@ -192,13 +208,44 @@ function record(row: InvocationLogRow | Promise<InvocationLogRow>): void {
   }
 }
 
+/**
+ * The most rows one running copy of a function writes in a minute for visitors.
+ * Without it one caller could fill the log: a refused call costs the caller
+ * nothing. The busiest page sends well under this. Scheduled, server and admin
+ * calls are always written.
+ */
+export const VISITOR_ROWS_A_MINUTE = 120;
+
+export function visitorRowBudget(
+  limit: number = VISITOR_ROWS_A_MINUTE,
+  now: () => number = Date.now,
+): (caller: TriggeredBy) => boolean {
+  let minute = -1;
+  let used = 0;
+  return (caller) => {
+    if (caller !== "public") return true;
+    const current = Math.floor(now() / 60_000);
+    if (current !== minute) {
+      minute = current;
+      used = 0;
+    }
+    used += 1;
+    return used <= limit;
+  };
+}
+
 type Handler = (req: Request) => Response | Promise<Response>;
 
-/** Wraps a Deno.serve handler. CORS preflights are not logged. */
+/**
+ * Wraps a Deno.serve handler. CORS preflights are not logged. A function with
+ * no schedule names its audience (see Audience).
+ */
 export function withInvocationLog(
   functionName: string,
   handler: Handler,
+  audience?: Audience,
 ): (req: Request) => Promise<Response> {
+  const mayWrite = visitorRowBudget();
   return async (req) => {
     if (req.method === "OPTIONS") return await handler(req);
     const started = Date.now();
@@ -206,7 +253,7 @@ export function withInvocationLog(
     let provenService = false;
     try {
       const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-      caller = triggeredBy(req, key);
+      caller = triggeredBy(req, key, audience);
       provenService = holdsServiceKey(req, key);
     } catch {
       // Keep the default label.
@@ -214,6 +261,7 @@ export function withInvocationLog(
     try {
       const response = await handler(req);
       caller = callerAfterAnswer(caller, response.status, provenService);
+      if (!mayWrite(caller)) return response;
       const facts = {
         functionName,
         caller,
@@ -231,14 +279,15 @@ export function withInvocationLog(
       );
       return response;
     } catch (error) {
-      record(
-        buildInvocationRow({
-          functionName,
-          caller,
-          durationMs: Date.now() - started,
-          thrown: error,
-        }),
-      );
+      if (mayWrite(caller))
+        record(
+          buildInvocationRow({
+            functionName,
+            caller,
+            durationMs: Date.now() - started,
+            thrown: error,
+          }),
+        );
       throw error;
     }
   };

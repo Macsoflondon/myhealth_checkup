@@ -2,6 +2,7 @@ import {
   LIVE_METRICS_SECONDS,
   useLiveMetrics,
 } from "@/hooks/os/use-control-figures";
+import { CALL_LOG_HINT, CALL_LOG_NOTE } from "@/lib/admin/function-call-logs";
 import { formatInt, formatTime } from "@/lib/os/format";
 import { ReadState } from "../read-state";
 import { SectionShell, StatCard } from "../SectionShell";
@@ -37,7 +38,7 @@ export default function LiveMetricsSection() {
                 label="Function failures"
                 value={formatInt(m.function_failures)}
                 tone={m.function_failures > 0 ? "bad" : "good"}
-                hint="Only functions that keep a call log are counted"
+                hint={CALL_LOG_HINT}
               />
               <StatCard
                 label="Requests counted by rate limits"
@@ -55,6 +56,7 @@ export default function LiveMetricsSection() {
                 value={formatInt(m.audit_events)}
               />
             </div>
+            <p className="text-xs text-muted-foreground">{CALL_LOG_NOTE}</p>
           </div>
         )}
       </ReadState>

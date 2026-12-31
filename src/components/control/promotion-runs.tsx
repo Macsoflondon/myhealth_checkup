@@ -2,7 +2,7 @@ import { RefreshCw } from "lucide-react";
 import { DataTable, Panel, StatusPill } from "@/components/os/ui";
 import { useRunLog, useRunPromotion } from "@/hooks/os/use-run-log";
 import { describePromotionRun } from "@/lib/admin/promotion-result";
-import { errorText, toReadError } from "@/lib/admin/read-error";
+import { actionErrorText } from "@/lib/admin/read-error";
 import { formatDateTime } from "@/lib/os/format";
 import { ConfirmButton } from "./confirm-button";
 import { ReadState } from "./read-state";
@@ -34,7 +34,7 @@ export function PromotionRuns() {
       {promote.isError ? (
         <p role="alert" className="mb-3 text-sm text-rose-700">
           The run did not start, or its answer did not arrive.{" "}
-          {errorText(toReadError(promote.error))}
+          {actionErrorText(promote.error)}
         </p>
       ) : (
         promote.data && (

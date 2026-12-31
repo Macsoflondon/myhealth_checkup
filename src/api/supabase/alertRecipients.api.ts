@@ -1,3 +1,4 @@
+import { toReadError, toWriteError } from "@/lib/admin/read-error";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import type { ApiResponse } from "./base";
@@ -35,7 +36,7 @@ export interface AllowedAddress {
  */
 async function allowedAddresses(): Promise<ApiResponse<AllowedAddress[]>> {
   const { data, error } = await supabase.rpc("admin_alert_recipient_addresses");
-  return { data: data ?? [], error };
+  return { data: data ?? [], error: error && toReadError(error) };
 }
 
 async function list(): Promise<ApiResponse<AlertRecipient[]>> {
@@ -44,7 +45,7 @@ async function list(): Promise<ApiResponse<AlertRecipient[]>> {
     .select("*")
     .order("enabled", { ascending: false })
     .order("email", { ascending: true });
-  return { data: data ?? [], error };
+  return { data: data ?? [], error: error && toReadError(error) };
 }
 
 async function create(
@@ -62,7 +63,7 @@ async function create(
     .select()
     .single();
   if (error) await logRefusedChange("insert", null, payload, error);
-  return { data, error };
+  return { data, error: error && toWriteError(error) };
 }
 
 async function update(
@@ -82,7 +83,7 @@ async function update(
     .select()
     .single();
   if (error) await logRefusedChange("update", id, payload, error);
-  return { data, error };
+  return { data, error: error && toWriteError(error) };
 }
 
 async function remove(id: string, email: string): Promise<ApiResponse<null>> {
@@ -91,7 +92,7 @@ async function remove(id: string, email: string): Promise<ApiResponse<null>> {
     .delete()
     .eq("id", id);
   if (error) await logRefusedChange("delete", id, { email }, error);
-  return { data: null, error };
+  return { data: null, error: error && toWriteError(error) };
 }
 
 async function toggle(
@@ -105,7 +106,7 @@ async function toggle(
     .select()
     .single();
   if (error) await logRefusedChange("update", id, { enabled }, error);
-  return { data, error };
+  return { data, error: error && toWriteError(error) };
 }
 
 /**

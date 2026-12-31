@@ -6,7 +6,7 @@
  * each call to the change log and marks the complaints it returns as seen.
  */
 import { supabase } from "@/integrations/supabase/client";
-import { toReadError } from "@/lib/admin/read-error";
+import { toReadError, toWriteError } from "@/lib/admin/read-error";
 
 export interface Complaint {
   id: string;
@@ -52,4 +52,23 @@ export async function fetchComplaints(
   if (data === null || data === undefined)
     throw new Error("The database gave an empty answer.");
   return data as unknown as ComplaintsList;
+}
+
+/** The shortest reason admin_erase_complaint() takes. */
+export const ERASE_REASON_LENGTH = 10;
+
+/**
+ * Erases one complaint for good. The database function checks the admin role
+ * and the two-step sign-in, refuses a reason that names the person, and
+ * records the id and the reason in the change log.
+ */
+export async function eraseComplaint(
+  id: string,
+  reason: string,
+): Promise<void> {
+  const { error } = await supabase.rpc("admin_erase_complaint", {
+    p_id: id,
+    p_reason: reason,
+  });
+  if (error) throw toWriteError(error);
 }

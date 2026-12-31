@@ -75,9 +75,11 @@ async function attempt(body: unknown, scenario: Scenario = {}) {
         const url = new URL(
           input instanceof Request ? input.url : String(input),
         );
-        seen.push(
-          `${init?.method ?? "GET"} ${url.pathname.split("/").pop() ?? ""}`,
-        );
+        // The call log is written after the answer: not a step of the work.
+        if (!url.pathname.endsWith("/edge_function_logs"))
+          seen.push(
+            `${init?.method ?? "GET"} ${url.pathname.split("/").pop() ?? ""}`,
+          );
         if (url.pathname.endsWith("/protected_call_log"))
           logged.push(JSON.parse(String(init?.body)));
         if (url.pathname.endsWith("/rpc/rate_limit_hit")) {

@@ -1,5 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
-import { toReadError } from "@/lib/admin/read-error";
+import { toReadError, toWriteError } from "@/lib/admin/read-error";
 
 export interface Finding {
   key: string;
@@ -71,7 +71,7 @@ export async function acknowledgeScan(id: string): Promise<void> {
     })
     .eq("id", id)
     .select("id");
-  if (error) throw toReadError(error);
+  if (error) throw toWriteError(error);
   // Row security answers a refused update with no rows and no error.
   if ((data ?? []).length === 0)
     throw new Error("Nothing changed. Sign in again with your two-step code.");

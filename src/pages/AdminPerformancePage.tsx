@@ -47,7 +47,7 @@ export default function AdminPerformancePage() {
 
       <Panel
         title={`Page speed for visitors, ${vitalsPeriod}`}
-        subtitle="Measured in visitors' browsers (Core Web Vitals). The 40 busiest pages, those with the most poor loads first."
+        subtitle="Measured in visitors' browsers (Core Web Vitals). Each page has up to six measures. This lists the 40 measures with the most poor loads among the 40 busiest pages."
       >
         <ReadState query={vitals} what="Page speed">
           {(summary) => (

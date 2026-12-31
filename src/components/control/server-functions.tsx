@@ -1,5 +1,6 @@
 import { DataTable } from "@/components/os/ui";
 import { useFunctionStats } from "@/hooks/os/use-control-figures";
+import { CALL_LOG_HINT, CALL_LOG_NOTE } from "@/lib/admin/function-call-logs";
 import { formatDateTime, formatInt } from "@/lib/os/format";
 import { Link } from "@/lib/router-compat";
 import { ReadState } from "./read-state";
@@ -40,7 +41,7 @@ export function ServerFunctions({
               <StatCard
                 label={`Calls, ${period}`}
                 value={formatInt(total("calls"))}
-                hint={`${functions.length} functions called. A function with no call log is not counted`}
+                hint={`To ${formatInt(functions.length)} functions. ${CALL_LOG_HINT}`}
               />
               <StatCard
                 label={`Failures, ${period}`}
@@ -106,6 +107,7 @@ export function ServerFunctions({
                 },
               }))}
             />
+            <p className="text-xs text-muted-foreground">{CALL_LOG_NOTE}</p>
           </div>
         );
       }}

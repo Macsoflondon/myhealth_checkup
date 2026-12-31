@@ -28,6 +28,8 @@ export interface AccountRecord {
   limits: Record<string, unknown>[];
   /** Every write, as the table and the rows sent. */
   writes: { table: string; body: unknown }[];
+  /** Rows of the call log, one for each call. Never the words of a request. */
+  callLog: Record<string, unknown>[];
 }
 
 /** A chat completion that answers through the one tool it was offered. */
@@ -55,6 +57,7 @@ export async function withFakeAccountSite(
     signals: [],
     limits: [],
     writes: [],
+    callLog: [],
   };
   const env: Record<string, string> = {
     SUPABASE_URL: "https://database.test",
@@ -103,7 +106,9 @@ export async function withFakeAccountSite(
       );
     }
     if (method === "GET") return Response.json(site.tables?.[table] ?? []);
-    record.writes.push({ table, body });
+    if (table === "edge_function_logs")
+      record.callLog.push(body as Record<string, unknown>);
+    else record.writes.push({ table, body });
     return new Response(null, { status: 201 });
   };
   try {

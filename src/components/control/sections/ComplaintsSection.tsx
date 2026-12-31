@@ -1,16 +1,21 @@
 import { COMPLAINT_TIMES } from "../../../../supabase/functions/_shared/complaint-times";
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { RefreshCw } from "lucide-react";
+import { useId, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { RefreshCw, Trash2 } from "lucide-react";
 import {
   COMPLAINTS_LISTED,
   COMPLAINTS_LISTED_MOST,
+  ERASE_REASON_LENGTH,
+  eraseComplaint,
   fetchComplaints,
   type Complaint,
 } from "@/api/supabase/complaints.api";
 import { StatusPill } from "@/components/os/ui";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { errorText } from "@/lib/admin/read-error";
 import { formatDateTimeYear, formatInt } from "@/lib/os/format";
+import { ConfirmButton } from "../confirm-button";
 import { ReadState } from "../read-state";
 import { SectionShell, StatCard } from "../SectionShell";
 
@@ -40,6 +45,65 @@ function replyLink(complaint: Complaint): string {
   return `mailto:${address}?subject=${encodeURIComponent(
     `Your message to YourHealth Checkup (reference ${complaint.reference})`,
   )}`;
+}
+
+/** Erases this one complaint, with the reason the change log keeps. */
+function EraseComplaint({ complaint }: { complaint: Complaint }) {
+  const queryClient = useQueryClient();
+  const [reason, setReason] = useState("");
+  const id = useId();
+  const erase = useMutation({
+    mutationFn: () => eraseComplaint(complaint.id, reason.trim()),
+    // The list and its totals are counted again, and so is the change log.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["control"] }),
+  });
+  return (
+    <details className="mt-3 border-t pt-2">
+      <summary className="min-h-11 cursor-pointer py-3 text-xs text-muted-foreground">
+        Erase this complaint
+      </summary>
+      <div className="space-y-2">
+        <label htmlFor={id} className="block text-xs font-medium">
+          Reason, at least {ERASE_REASON_LENGTH} characters
+        </label>
+        <div className="flex flex-wrap gap-2">
+          <Input
+            id={id}
+            value={reason}
+            maxLength={500}
+            aria-describedby={`${id}-help`}
+            onChange={(e) => setReason(e.target.value)}
+            className="h-10 min-w-0 flex-1 basis-60"
+          />
+          <ConfirmButton
+            size="sm"
+            variant="outline"
+            className="h-10"
+            destructive
+            icon={<Trash2 aria-hidden />}
+            pending={erase.isPending}
+            disabled={reason.trim().length < ERASE_REASON_LENGTH}
+            title={`Erase complaint ${complaint.reference}?`}
+            description="This deletes the complaint for good. It cannot be undone."
+            confirmLabel="Erase"
+            onConfirm={() => erase.mutate()}
+          >
+            Erase
+          </ConfirmButton>
+        </div>
+        <p id={`${id}-help`} className="text-xs text-muted-foreground">
+          The change log keeps your reason. Leave out the person&apos;s name,
+          email address and reference. The email in the support mailbox is a
+          separate copy: delete it there too.
+        </p>
+        {erase.isError && (
+          <p role="alert" className="break-words text-sm text-rose-700">
+            Not erased. {errorText(erase.error)}
+          </p>
+        )}
+      </div>
+    </details>
+  );
 }
 
 function ComplaintCard({ complaint }: { complaint: Complaint }) {
@@ -111,6 +175,7 @@ function ComplaintCard({ complaint }: { complaint: Complaint }) {
           </StatusPill>
         )}
       </div>
+      <EraseComplaint complaint={complaint} />
     </li>
   );
 }

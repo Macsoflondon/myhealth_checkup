@@ -29,6 +29,8 @@ export interface Recorded {
   prompts: Record<string, unknown>[];
   /** The limits counted, by name, in order. */
   limits: string[];
+  /** Rows of the call log, one for each call. */
+  callLog: Record<string, unknown>[];
   /** Any other write, as "METHOD table". */
   otherWrites: string[];
 }
@@ -81,6 +83,7 @@ export async function withFakeSite(
     logs: [],
     prompts: [],
     limits: [],
+    callLog: [],
     otherWrites: [],
   };
   const env: Record<string, string | null> = {
@@ -142,6 +145,10 @@ export async function withFakeSite(
     }
     if (table === "ai_prompt_versions") {
       recorded.prompts.push(body as Record<string, unknown>);
+      return new Response(null, { status: 201 });
+    }
+    if (table === "edge_function_logs") {
+      recorded.callLog.push(body as Record<string, unknown>);
       return new Response(null, { status: 201 });
     }
     recorded.otherWrites.push(`${method} ${table}`);
