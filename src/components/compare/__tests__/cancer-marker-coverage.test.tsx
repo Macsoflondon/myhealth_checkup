@@ -91,4 +91,27 @@ describe("the cancer markers a test is said to include", () => {
     expect(screen.getByText("Not listed")).toBeTruthy();
     expect(screen.getByText("Not stated")).toBeTruthy();
   });
+
+  it("names each test, so two of one provider can be told apart", () => {
+    const test = (id: string, testName: string) =>
+      ({
+        id,
+        testName,
+        provider: "Clinilabs",
+        biomarkersList: null,
+        biomarkerCount: null,
+      }) as unknown as EnhancedTestData;
+    render(
+      <CancerBiomarkerGroup
+        selectedTests={[test("a", "PSA test"), test("b", "CA 125 test")]}
+        cancerTypeFilter="ovarian"
+      />,
+    );
+    expect(screen.getAllByText("PSA test").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("CA 125 test").length).toBeGreaterThan(0);
+    // The label was pink on the same pink: nobody could read it.
+    const badge = screen.getAllByText("Ovarian")[0]!;
+    const [ground] = badge.className.match(/(?<= |^)bg-([\w-]+)/) ?? [];
+    expect(badge.className).not.toContain(ground!.replace("bg-", " text-"));
+  });
 });

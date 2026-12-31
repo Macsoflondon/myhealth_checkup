@@ -20,8 +20,7 @@ interface CancerBiomarkerGroupProps {
 
 const CANCER_TYPE_COLORS: Record<string, string> = {
   prostate: "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300",
-  ovarian:
-    "bg-brand-pink text-brand-pink dark:bg-brand-pink/30 dark:text-brand-pink",
+  ovarian: "bg-pink-100 text-pink-800 dark:bg-pink-900/30 dark:text-pink-300",
   bowel:
     "bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300",
   breast:
@@ -211,6 +210,9 @@ export function CancerBiomarkerGroup({
                       />
                       <span className="min-w-0">
                         <span className="block truncate">{test.provider}</span>
+                        <span className="block break-words text-xs">
+                          {test.testName}
+                        </span>
                         <span className="block text-xs font-semibold">
                           {COVERAGE_WORDS[coverage]}
                         </span>

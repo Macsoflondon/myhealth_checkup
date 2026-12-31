@@ -137,6 +137,9 @@ export function transformRawTestToEnhanced(
  * a stated result time, a stated count. Nothing wins when two tests share the
  * best figure, or when only one of the tests states it: there is no other to
  * be faster than. A sold-out test wins nothing, because nobody can buy it.
+ * "Most Comprehensive" ranks plain counts of biomarkers only: with a test that
+ * counts cancer types, states "Up to 150" or names a panel among them, the
+ * numbers do not compare and nothing wins.
  */
 export function comparisonAwards(
   tests: readonly EnhancedTestData[],
@@ -172,13 +175,15 @@ export function comparisonAwards(
       (test) => test.turnaroundDays,
       (a, b) => a < b,
     ),
-    mostComprehensive: winner(
-      (test) =>
-        test.biomarkerCount != null && test.biomarkerCount > 0
-          ? test.biomarkerCount
-          : null,
-      (a, b) => a > b,
-    ),
+    mostComprehensive: tests.some((test) => test.countLabel)
+      ? null
+      : winner(
+          (test) =>
+            test.biomarkerCount != null && test.biomarkerCount > 0
+              ? test.biomarkerCount
+              : null,
+          (a, b) => a > b,
+        ),
   };
 }
 

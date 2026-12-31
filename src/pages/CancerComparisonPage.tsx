@@ -1,4 +1,4 @@
-import { countLabel } from "@/lib/count-label";
+import { measuredLabel } from "@/lib/measured-label";
 import { priceHeadline } from "@/lib/collection-routes";
 import { openAffiliateUrl } from "@/lib/affiliate/affiliate-tracking";
 import { canBookDirect } from "@/lib/booking-link-state";
@@ -227,7 +227,7 @@ export default function CancerComparisonPage() {
                             variant="secondary"
                             className="flex items-center gap-1"
                           >
-                            {test.provider}
+                            {test.provider}: {test.testName}
                             <button
                               type="button"
                               onClick={() => removeFromComparison(test.id)}
@@ -323,9 +323,11 @@ export default function CancerComparisonPage() {
                         <CardContent>
                           <div className="flex flex-wrap gap-2 mb-4 text-xs">
                             <Badge variant="outline">
-                              {test.biomarkerCount != null
-                                ? countLabel(test.biomarkerCount, "biomarker")
-                                : "Biomarkers not stated"}
+                              {measuredLabel({
+                                count_label: test.countLabel,
+                                biomarker_count: test.biomarkerCount,
+                                biomarkers_list: test.biomarkersList,
+                              }) ?? "Biomarkers not stated"}
                             </Badge>
                             <Badge variant="outline">
                               {test.turnaround || "Turnaround not stated"}

@@ -206,6 +206,20 @@ describe("which test wins cheapest, fastest and widest", () => {
     });
   });
 
+  it("ranks no test as most comprehensive when a count is not plain biomarkers", () => {
+    // TruCheck counts 18 cancer types; "Up to 150" is a ceiling.
+    for (const countLabel of [
+      "18 cancer types",
+      "Up to 150 biomarkers",
+      "5 tests listed, including 1 panel",
+    ])
+      expect(
+        comparisonAwards([dear, { ...cheap, countLabel }]).mostComprehensive,
+        countLabel,
+      ).toBeNull();
+    expect(comparisonAwards([dear, cheap]).mostComprehensive).toBe("cheap");
+  });
+
   it("gives no award when every test compared is sold out", () => {
     expect(comparisonAwards([dear, cheap], () => true)).toEqual({
       bestValue: null,
