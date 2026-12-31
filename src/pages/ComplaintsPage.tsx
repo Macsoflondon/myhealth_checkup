@@ -314,7 +314,9 @@ const ComplaintsPage: React.FC = () => {
                             "Please include any relevant dates, links, or order details."
                           )}
                         </span>
-                        <span>{form.message.length}/5000</span>
+                        <span className="shrink-0 pl-3">
+                          {form.message.length}/5000
+                        </span>
                       </div>
                     </div>
 

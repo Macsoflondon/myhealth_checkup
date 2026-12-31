@@ -745,7 +745,7 @@ export default function ProviderTestDetailTemplate({
               alt={providerConfig.name}
               loading="lazy"
               decoding="async"
-              className="h-12 mb-4"
+              className="mb-4 h-12 w-auto max-w-[160px] object-contain"
               onError={(event) => {
                 const fallback = getProviderLogo(providerConfig.id);
                 if (event.currentTarget.src !== fallback)
@@ -977,12 +977,12 @@ export default function ProviderTestDetailTemplate({
                   </div>
                   <Separator />
 
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-3">
                     <span className="text-sm text-muted-foreground">
                       Turnaround Time
                     </span>
                     <div className="flex items-center">
-                      <Clock className="h-4 w-4 mr-2 text-primary" />
+                      <Clock className="mr-2 h-4 w-4 shrink-0 text-primary" />
                       <span className="font-semibold">
                         {resolveTurnaround(test)}
                       </span>

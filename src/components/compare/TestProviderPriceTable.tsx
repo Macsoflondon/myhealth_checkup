@@ -89,9 +89,12 @@ export const TestProviderPriceTable: React.FC<TestProviderPriceTableProps> = ({
           Compare this test across {countLabel(providers.length, "UK provider")}
         </p>
       </CardHeader>
-      <CardContent>
-        {/* Desktop Table View */}
-        <div className="hidden md:block overflow-x-auto">
+      {/* The table needs 768px of its own. On the test page the card is about
+          650px wide on every desktop, where the table's Book column was cut
+          off, so the width of this card decides, not that of the screen. */}
+      <CardContent className="@container">
+        {/* Wide card: a table */}
+        <div className="hidden @3xl:block overflow-x-auto">
           <table className="w-full">
             <thead>
               <tr className="border-b text-left">
@@ -127,6 +130,7 @@ export const TestProviderPriceTable: React.FC<TestProviderPriceTableProps> = ({
                         <AvatarImage
                           src={getProviderLogo(provider.providerId)}
                           alt={provider.providerName}
+                          className="object-contain"
                         />
                         <AvatarFallback>
                           {provider.providerName.slice(0, 2).toUpperCase()}
@@ -141,7 +145,7 @@ export const TestProviderPriceTable: React.FC<TestProviderPriceTableProps> = ({
                         </Link>
                         <ProviderRatingBadge
                           provider={provider.providerId}
-                          className="block text-xs text-muted-foreground"
+                          className="text-xs text-muted-foreground"
                         />
                       </div>
                     </div>
@@ -211,8 +215,8 @@ export const TestProviderPriceTable: React.FC<TestProviderPriceTableProps> = ({
           </table>
         </div>
 
-        {/* Mobile Card View */}
-        <div className="md:hidden space-y-4">
+        {/* Narrower: one card for each provider */}
+        <div className="@3xl:hidden space-y-4">
           {sortedProviders.map((provider) => (
             <Card key={provider.id} className="relative overflow-hidden">
               {isLowest(provider) && (
@@ -226,6 +230,7 @@ export const TestProviderPriceTable: React.FC<TestProviderPriceTableProps> = ({
                     <AvatarImage
                       src={getProviderLogo(provider.providerId)}
                       alt={provider.providerName}
+                      className="object-contain"
                     />
                     <AvatarFallback>
                       {provider.providerName.slice(0, 2).toUpperCase()}
@@ -240,7 +245,7 @@ export const TestProviderPriceTable: React.FC<TestProviderPriceTableProps> = ({
                     </Link>
                     <ProviderRatingBadge
                       provider={provider.providerId}
-                      className="block text-xs text-muted-foreground"
+                      className="text-xs text-muted-foreground"
                     />
                   </div>
                   <div className="ml-auto min-w-0 text-right">

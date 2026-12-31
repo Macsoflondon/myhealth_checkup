@@ -269,8 +269,8 @@ const CompareTests = () => {
                     Compare by goal
                   </h2>
                   <p className="text-sm sm:text-base text-[#081129]/80 mt-1.5">
-                    Know what you want to achieve — longevity, performance,
-                    weight loss, prevention — and see which tests get you there.
+                    Pick longevity, performance, weight loss, prevention or
+                    another goal, and see the tests linked to it.
                   </p>
                   <span className="inline-flex items-center gap-1 text-sm font-semibold text-[#22c0d4] group-hover:text-[#e70d69] transition-colors mt-3">
                     Browse goals{" "}
@@ -294,8 +294,9 @@ const CompareTests = () => {
                     Compare by symptom
                   </h2>
                   <p className="text-sm sm:text-base text-[#081129]/80 mt-1.5">
-                    Tired, low mood, unexplained weight change — see the tests
-                    and biomarkers commonly used to investigate each symptom.
+                    Pick tiredness, low mood, weight change or another symptom,
+                    and see the tests and biomarkers commonly used to
+                    investigate it.
                   </p>
                   <span className="inline-flex items-center gap-1 text-sm font-semibold text-[#e70d69] group-hover:text-[#22c0d4] transition-colors mt-3">
                     Browse symptoms{" "}

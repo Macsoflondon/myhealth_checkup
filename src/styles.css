@@ -1716,7 +1716,11 @@ html {
 }
 .public-accessibility
   :where(main, footer, [role="dialog"])
-  :is(a, button):is([class~="bg-brand-turquoise"], [class~="bg-[#22c0d4]"]) {
+  :is(a, button):is(
+    [class~="bg-primary"],
+    [class~="bg-brand-turquoise"],
+    [class~="bg-[#22c0d4]"]
+  ) {
   color: var(--color-brand-navy);
 }
 .public-accessibility

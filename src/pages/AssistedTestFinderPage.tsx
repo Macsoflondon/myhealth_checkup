@@ -15,7 +15,7 @@ const AssistedTestFinderPage = () => {
         <Header />
         <StandardPageHero
           title="Assisted test finder"
-          strapline="A short, private questionnaire — no account required. We'll suggest tests that fit your goals and pre-fill the comparison filters."
+          strapline="A short, private questionnaire. You need no account. We'll suggest tests that fit your goals and pre-fill the comparison filters."
         />
         <main className="flex-1 container mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
           <div className="max-w-2xl mx-auto">

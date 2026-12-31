@@ -159,7 +159,7 @@ const ContactPage = () => {
                                   <Input
                                     placeholder="Enter your first name"
                                     maxLength={100}
-                                    className="placeholder:text-[#22c0d4]"
+                                    className="placeholder:text-brand-turquoise-text"
                                     {...field}
                                   />
                                 </FormControl>
@@ -177,7 +177,7 @@ const ContactPage = () => {
                                   <Input
                                     placeholder="Enter your last name"
                                     maxLength={100}
-                                    className="placeholder:text-[#22c0d4]"
+                                    className="placeholder:text-brand-turquoise-text"
                                     {...field}
                                   />
                                 </FormControl>
@@ -197,7 +197,7 @@ const ContactPage = () => {
                                   type="email"
                                   placeholder="Enter your email"
                                   maxLength={255}
-                                  className="placeholder:text-[#22c0d4]"
+                                  className="placeholder:text-brand-turquoise-text"
                                   {...field}
                                 />
                               </FormControl>
@@ -216,7 +216,7 @@ const ContactPage = () => {
                                   type="tel"
                                   placeholder="Enter your phone number"
                                   maxLength={20}
-                                  className="placeholder:text-[#22c0d4]"
+                                  className="placeholder:text-brand-turquoise-text"
                                   {...field}
                                 />
                               </FormControl>
@@ -234,7 +234,7 @@ const ContactPage = () => {
                                 <Input
                                   placeholder="What's this about?"
                                   maxLength={200}
-                                  className="placeholder:text-[#22c0d4]"
+                                  className="placeholder:text-brand-turquoise-text"
                                   {...field}
                                 />
                               </FormControl>
@@ -251,7 +251,7 @@ const ContactPage = () => {
                               <FormControl>
                                 <Textarea
                                   placeholder="Tell us how we can help you..."
-                                  className="min-h-[120px] text-base bg-white placeholder:text-[#22c0d4]"
+                                  className="min-h-[120px] text-base bg-white placeholder:text-brand-turquoise-text"
                                   maxLength={2000}
                                   {...field}
                                 />
