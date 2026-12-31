@@ -26,9 +26,12 @@ run() {
 
 run "${HERE}/supabase-stubs.sql"
 run "${HERE}/db-housekeeping-stubs.sql"
+# Each file by its name, in the order they run. A pattern on the version alone
+# would take in any other migration written in the same hour.
 for pass in 1 2; do
-  for file in supabase/migrations/2026123112*.sql; do
-    run "${file}"
+  for name in retention_one_rule_per_table hourly_and_weekly_cleanups housekeeping_indexes \
+    catalogue_takes_listed_providers_only profile_deletes_name_the_record; do
+    run "$(ls supabase/migrations/*_"${name}".sql)"
   done
 done
 PGOPTIONS="-c client_min_messages=notice" \
