@@ -41,6 +41,8 @@ import { useSoldOutTests } from "@/hooks/queries/useSoldOutTests";
 import { ProviderTestRow } from "@/hooks/queries/useProvidersByTestType";
 import { getProviderLogo, getProviderName } from "@/constants/providers";
 import { priceHeadline, wholePrice } from "@/lib/collection-routes";
+import { clinicalReviewCell } from "@/lib/clinical-review";
+import { useReviewFacts } from "@/hooks/queries/useReviewFacts";
 import { RoutePrices } from "./route-prices";
 
 interface GroupedTestsTableProps {
@@ -85,6 +87,10 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
   const { isSoldOut } = useSoldOutTests();
+  // The rows of an open group are the only ones that show a review.
+  const { reviewOf } = useReviewFacts(
+    expandedGroups.size > 0 ? tests.map((test) => test.id) : [],
+  );
   const tableId = useId();
   const { shown, showMore } = useShownTests(title);
 
@@ -413,6 +419,7 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
                     {isExpanded &&
                       group.providers.map((test) => {
                         const whole = wholePrice(test);
+                        const review = clinicalReviewCell(reviewOf(test.id));
                         const soldOut = isSoldOut(test.id);
                         const isCheapest =
                           !soldOut &&
@@ -468,14 +475,15 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
                                     <XIcon className="h-3 w-3 text-muted-foreground/50" />
                                   )}
                                 </span>
-                                <span className="flex items-center gap-1">
-                                  <Stethoscope className="h-3 w-3" />
-                                  {test.gpReviewIncluded ? (
-                                    <Check className="h-3 w-3 text-green-600" />
-                                  ) : (
-                                    <XIcon className="h-3 w-3 text-muted-foreground/50" />
-                                  )}
-                                </span>
+                                {review && (
+                                  <span className="flex items-center gap-1">
+                                    <Stethoscope
+                                      className="h-3 w-3"
+                                      aria-hidden="true"
+                                    />
+                                    Clinical review: {review.label}
+                                  </span>
+                                )}
                               </div>
                             </TableCell>
 

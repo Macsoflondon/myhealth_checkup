@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clinicalReviewNote } from "./clinical-review";
+import { clinicalReviewCell, clinicalReviewNote } from "./clinical-review";
 
 const note = (test: Parameters<typeof clinicalReviewNote>[0]) =>
   clinicalReviewNote(test, "Lola Health");
@@ -73,5 +73,30 @@ describe("the clinical review section of a test page", () => {
       { clinical_review_type: "included" },
     ])
       expect(note(test)?.description).not.toMatch(/no extra cost|commentary/i);
+  });
+});
+
+describe("a comparison table's review cell", () => {
+  it.each([
+    [{ gp_review_included: true }, "Included"],
+    [{ clinical_review_type: "included" }, "Included"],
+    [{ clinical_review_type: "gp_included" }, "Included"],
+    [{ gp_review_included: false }, "Not included"],
+    [
+      { gp_review_included: false, clinical_review_type: "included" },
+      "Not included",
+    ],
+    [{ clinical_review_type: "not_available" }, "Not included"],
+    [
+      { clinical_review_type: "optional", clinical_review_fee: 49 },
+      "Optional (+£49)",
+    ],
+    [{ clinical_review_type: "optional", clinical_review_fee: 0 }, "Optional"],
+    [{ gp_review_included: null }, undefined],
+    [{ clinical_review_fee: 0 }, undefined],
+    [{}, undefined],
+    [null, undefined],
+  ])("%o reads %s", (facts, label) => {
+    expect(clinicalReviewCell(facts)?.label).toBe(label);
   });
 });

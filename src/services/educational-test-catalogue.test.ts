@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { formatClinicalReview } from "@/lib/comparisonFormat";
 import {
   matchesEducationalPanel,
   selectEducationalProviders,
@@ -215,10 +214,6 @@ describe("educational catalogue matching", () => {
       "general-health",
     );
     expect(provider?.review).toBe(words);
-  });
-  it("never prints a review fee of £0 in a comparison table", () => {
-    expect(formatClinicalReview("optional", 0).label).toBe("Optional");
-    expect(formatClinicalReview("optional", 49).label).toBe("Optional (+£49)");
   });
   it("excludes add-ons from standalone panel comparisons", () => {
     expect(

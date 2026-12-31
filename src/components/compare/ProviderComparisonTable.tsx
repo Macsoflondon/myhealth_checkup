@@ -7,7 +7,6 @@ import { useSoldOutTests } from "@/hooks/queries/useSoldOutTests";
 import { PROVIDER_LOGOS } from "@/constants/providers";
 import {
   COLLECTION_METHOD_LABELS,
-  formatClinicalReview,
   formatFeeAmount,
 } from "@/lib/comparisonFormat";
 import {
@@ -23,6 +22,11 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import {
+  clinicalReviewCell,
+  type ClinicalReviewFacts,
+} from "@/lib/clinical-review";
+import { useReviewFacts } from "@/hooks/queries/useReviewFacts";
 import { cn } from "@/lib/utils";
 import { externalLinkProps } from "@/utils/urlTracking";
 
@@ -220,20 +224,27 @@ const RoutePrices = ({ test }: { test: CompareTestData }) => {
   );
 };
 
-const PaidReviewPill = ({ test }: { test: CompareTestData }) => {
-  const review = formatClinicalReview(
-    test.clinicalReviewType,
-    test.clinicalReviewFee,
-  );
-  if (!review.isAvailable || review.isIncluded) return null;
-  return (
+/** A line under the price, or nothing when the provider states no review. */
+const ReviewLine = ({
+  test,
+  facts,
+}: {
+  test: CompareTestData;
+  facts: ClinicalReviewFacts | null;
+}) => {
+  const review = clinicalReviewCell(facts);
+  if (!review) return null;
+  const label = `Clinical review: ${review.label}`;
+  return label.includes("Optional") ? (
     <div className="mt-1.5">
       <NotedPill
-        label={`Clinical review: ${review.label}`}
+        label={label}
         note={test.clinicalReviewNote}
         className="bg-[#fef3c7] text-[#92400e]"
       />
     </div>
+  ) : (
+    <span className="mt-1.5 block text-[13px]">{label}</span>
   );
 };
 
@@ -315,6 +326,7 @@ export const ProviderComparisonTable = ({
     }
     return picked;
   }, [tests]);
+  const { reviewOf } = useReviewFacts(rows.map((test) => test.id));
 
   const sorted = useMemo(
     () =>
@@ -454,7 +466,7 @@ export const ProviderComparisonTable = ({
                     ) : (
                       <>
                         <RoutePrices test={test} />
-                        <PaidReviewPill test={test} />
+                        <ReviewLine test={test} facts={reviewOf(test.id)} />
                       </>
                     )}
                   </td>

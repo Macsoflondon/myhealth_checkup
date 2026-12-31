@@ -42,7 +42,6 @@ describe("every test is one link away without a script", () => {
       collection_routes: [],
       homeKitAvailable: true,
       clinicVisitAvailable: false,
-      gpReviewIncluded: false,
     }));
     const html = renderToStaticMarkup(
       <TestProviders>

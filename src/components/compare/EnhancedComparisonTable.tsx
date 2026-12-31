@@ -16,11 +16,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import type { ComparisonResult, EnhancedTestData } from "@/types/comparison";
-import {
-  COLLECTION_METHOD_LABELS,
-  formatPrice,
-  formatClinicalReview,
-} from "@/lib/comparisonFormat";
+import { COLLECTION_METHOD_LABELS, formatPrice } from "@/lib/comparisonFormat";
+import { clinicalReviewCell } from "@/lib/clinical-review";
+import { useReviewFacts } from "@/hooks/queries/useReviewFacts";
 import { priceHeadline, type PricedTest } from "@/lib/collection-routes";
 import { RoutePrices } from "./route-prices";
 import { getTestDetailUrl } from "@/utils/providerRoutes";
@@ -45,6 +43,16 @@ const priced = (test: EnhancedTestData): PricedTest => ({
   collection_routes: test.collection_routes,
 });
 
+/** Says no more than the provider does: nothing. */
+const NotStated = () => (
+  <>
+    <span aria-hidden="true" className="text-muted-foreground">
+      —
+    </span>
+    <span className="sr-only">Not stated</span>
+  </>
+);
+
 const Dash = () => <span className="text-muted-foreground">—</span>;
 
 export function EnhancedComparisonTable({
@@ -55,6 +63,7 @@ export function EnhancedComparisonTable({
   const { tests, bestValue, fastestResults, mostComprehensive } = result;
   const { badgesFor } = useProviderAccreditations();
   const { isSoldOut } = useSoldOutTests();
+  const { reviewOf } = useReviewFacts(tests.map((test) => test.id));
 
   const getBadges = (test: EnhancedTestData) => {
     const badges = [];
@@ -242,26 +251,18 @@ export function EnhancedComparisonTable({
               Clinical review
             </div>
             {tests.map((test) => {
-              const r = formatClinicalReview(
-                test.clinicalReviewType,
-                test.clinicalReviewFee,
-              );
-              if (!r.isAvailable)
-                return (
-                  <div key={test.id} className="p-4 text-center">
-                    <Dash />
-                  </div>
-                );
+              const review = clinicalReviewCell(reviewOf(test.id));
               return (
                 <div key={test.id} className="p-4 text-center text-sm">
-                  {r.isIncluded ? (
+                  {!review ? (
+                    <NotStated />
+                  ) : review.included ? (
                     <span className="text-green-700 inline-flex items-center gap-1">
-                      <Check className="w-4 h-4" /> {r.label}
+                      <Check className="w-4 h-4" aria-hidden="true" />{" "}
+                      {review.label}
                     </span>
                   ) : (
-                    <span className="inline-flex items-center px-2 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-medium">
-                      {r.label}
-                    </span>
+                    review.label
                   )}
                 </div>
               );

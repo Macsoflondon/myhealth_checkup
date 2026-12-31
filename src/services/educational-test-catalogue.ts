@@ -12,6 +12,7 @@ import {
 } from "@/lib/affiliate/click-redirect";
 import { getProviderDisplayName } from "@/utils/providerRoutes";
 import { allRows } from "../../supabase/functions/_shared/all-rows";
+import { fetchReviewFacts } from "@/services/review-facts";
 import { withoutSoldOut } from "@/services/sold-out-tests";
 import {
   otherRoutes,
@@ -154,34 +155,19 @@ function reviewText(row: PricedCatalogueRow): string | null {
     : `Clinical review: ${formatCatalogueMoney(fact.fee)} more`;
 }
 
-const REVIEW_CHUNK = 200;
-
 /**
- * Rows with what each provider's page states about a review. The listing view
- * does not carry it. When it cannot be read, the rows keep no review facts at
- * all: a stored type could then hide a provider's own "no review".
+ * Rows with what each provider's page states about a review. When it cannot
+ * be read, the rows keep no review facts at all: a stored type could then
+ * hide a provider's own "no review".
  */
 async function withReviewFacts(
   rows: readonly PricedCatalogueRow[],
 ): Promise<PricedCatalogueRow[]> {
-  const ids = rows.flatMap((row) => row.id ?? []);
-  const chunks: string[][] = [];
-  for (let i = 0; i < ids.length; i += REVIEW_CHUNK)
-    chunks.push(ids.slice(i, i + REVIEW_CHUNK));
-  const answers = await Promise.all(
-    chunks.map((chunk) =>
-      supabase
-        .from("provider_tests")
-        .select("id, gp_review_included, clinical_review_type")
-        .in("id", chunk),
-    ),
-  );
-  const unread = answers.some(({ error }) => error);
-  const stated = new Map(
-    answers.flatMap(({ data }) => (data ?? []).map((row) => [row.id, row])),
+  const stated = await fetchReviewFacts(rows.map((row) => row.id)).catch(
+    () => null,
   );
   return rows.map((row) => {
-    const facts = unread ? undefined : stated.get(row.id ?? "");
+    const facts = stated?.[row.id ?? ""];
     return {
       ...row,
       gp_review_included: facts?.gp_review_included ?? null,

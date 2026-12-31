@@ -43,24 +43,6 @@ export const COLLECTION_METHOD_LABELS: Record<CollectionMethod, string> = {
   multiple: "Multiple options available",
 };
 
-const REVIEW_LABELS: Record<ClinicalReviewType, string> = {
-  included: "Included",
-  optional: "Optional",
-  gp_included: "GP review included",
-  consultant_included: "Consultant review included",
-  clinician_included: "Clinician review included",
-  not_included: "Not included",
-  not_available: "Not available",
-};
-
-/** True for review types that come baked into the test price. */
-const REVIEW_INCLUDED_TYPES: ClinicalReviewType[] = [
-  "included",
-  "gp_included",
-  "consultant_included",
-  "clinician_included",
-];
-
 export const formatPrice = (n: number | null | undefined): string =>
   n == null || Number.isNaN(n) ? "—" : `£${n.toFixed(2)}`;
 
@@ -93,21 +75,4 @@ export function formatCollectionFee(
   if (type === "from")
     return { label: `from ${formatFeeAmount(amount)}`, isFree: false };
   return { label: `+${formatFeeAmount(amount)}`, isFree: false };
-}
-
-/**
- * Format clinical review cell. "+£49" appended when optional with a known fee.
- * A stored fee of 0 is no fee anyone stated, so it is not shown.
- */
-export function formatClinicalReview(
-  type: ClinicalReviewType | null | undefined,
-  fee: number | null | undefined,
-): { label: string; isIncluded: boolean; isAvailable: boolean } {
-  if (!type) return { label: "—", isIncluded: false, isAvailable: false };
-  const isIncluded = REVIEW_INCLUDED_TYPES.includes(type);
-  const isAvailable = type !== "not_available" && type !== "not_included";
-  let label = REVIEW_LABELS[type];
-  if (type === "optional" && fee != null && fee > 0)
-    label = `Optional (+${formatFeeAmount(fee)})`;
-  return { label, isIncluded, isAvailable };
 }
