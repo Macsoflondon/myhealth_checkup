@@ -6,7 +6,8 @@
 // runner addresses. Supabase edge functions are accepted. The logic follows
 // scripts/edge-price-sync.ts: discover products from /blood-tests/, parse each
 // page with the shared EDGE parser (a Deno copy of src/lib/edge-source.ts),
-// store the result time it states, upsert through _shared/provider-upsert.ts,
+// store the result time it states, upsert the tests that changed through
+// _shared/provider-upsert.ts, mark the others as checked in one statement,
 // and deactivate a listing only
 // when the whole catalogue was read and written and its own page answers 404
 // or 410. Each run is logged to scrape_runs as "mhc-edge-sync".
@@ -29,6 +30,10 @@ import {
   parseEdgeProduct,
 } from "../_shared/scrape/edge-source.ts";
 import { turnaroundColumns } from "../_shared/scrape/parseTurnaround.ts";
+import {
+  changedColumns,
+  stampChecked,
+} from "../_shared/scrape/stored-changes.ts";
 import { limitedText } from "../_shared/limited-body.ts";
 
 const PROVIDER_ID = "sports-blood-tests";
@@ -38,11 +43,37 @@ const PAGE_PAUSE_MS = 250;
 const RUN_BUDGET_MS = 100_000;
 
 type ExistingRow = {
+  id: string;
   provider_test_id: string | null;
   url: string | null;
   is_active: boolean;
   test_name: string;
-};
+} & Record<string, unknown>;
+
+/** What a run writes, read back so that an unchanged test is not written. */
+const STORED_COLUMNS = [
+  "id",
+  "provider_test_id",
+  "test_name",
+  "is_active",
+  "price",
+  "base_price",
+  "url",
+  "scrape_source_url",
+  "price_not_stated",
+  "description",
+  "description_scraped",
+  "description_source",
+  "biomarkers_list",
+  "biomarkers_not_stated",
+  "biomarker_count",
+  "turnaround_days_text",
+  "turnaround_raw",
+  "turnaround_days",
+  "turnaround_hours",
+  "turnaround_unit",
+  "turnaround_not_stated",
+].join(", ");
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -104,6 +135,10 @@ Deno.serve(async (req: Request) => {
   const startedAt = new Date(started).toISOString();
   const errors: string[] = [];
   const rows: ProviderTestRow[] = [];
+  /** The tests that are new, or whose page says something else than we hold. */
+  const changed: ProviderTestRow[] = [];
+  /** Read, and found exactly as stored. */
+  const unchanged: string[] = [];
   let testsNew = 0;
   let testsUpdated = 0;
   let testsDeactivated = 0;
@@ -127,10 +162,10 @@ Deno.serve(async (req: Request) => {
   try {
     const { data: existing, error } = await supabase
       .from("provider_tests")
-      .select("provider_test_id,url,is_active,test_name")
+      .select(STORED_COLUMNS)
       .eq("provider_id", PROVIDER_ID);
     if (error) throw new Error("Cannot read EDGE catalogue");
-    const stored = (existing ?? []) as ExistingRow[];
+    const stored = (existing ?? []) as unknown as ExistingRow[];
     if (!stored.length)
       throw new Error("EDGE catalogue is empty; refresh not activated");
 
@@ -154,7 +189,7 @@ Deno.serve(async (req: Request) => {
         .at(-1);
       if (!slug) throw new Error("Missing stable EDGE product slug");
       if (!match) testsNew++;
-      rows.push({
+      const row: ProviderTestRow = {
         provider_id: PROVIDER_ID,
         provider_test_id: match?.provider_test_id ?? `${PROVIDER_ID}-${slug}`,
         test_name: product.name,
@@ -179,12 +214,21 @@ Deno.serve(async (req: Request) => {
           ? { biomarker_count: product.biomarkerCount }
           : {}),
         ...resultTimeColumns(product.resultTime),
-        canonical_category: sourceUrl.includes("/hormones/")
-          ? "hormones"
-          : "sports-performance",
         // Collection, cost and accreditation fields are kept, not inferred.
-        ...(!match ? { data_status: "partial" } : {}),
-      });
+        // The database rules own the category of a test we already hold.
+        ...(match
+          ? {}
+          : {
+              canonical_category: sourceUrl.includes("/hormones/")
+                ? "hormones"
+                : "sports-performance",
+              data_status: "partial",
+            }),
+      };
+      rows.push(row);
+      const { provider_id: _provider, ...columns } = row;
+      if (match && !changedColumns(match, columns)) unchanged.push(match.id);
+      else changed.push(row);
     }
 
     if (dry) {
@@ -201,11 +245,15 @@ Deno.serve(async (req: Request) => {
     const applied = await upsertProviderTests(
       supabase as unknown as SupabaseLike,
       PROVIDER_ID,
-      rows,
+      changed,
       `${PROVIDER_ID}-`,
     );
     errors.push(...applied.errors);
     testsUpdated = Math.max(0, applied.upsertedCount - testsNew);
+    const unmarked = await stampChecked(supabase, PROVIDER_ID, unchanged, {
+      scraped_at: new Date().toISOString(),
+    });
+    if (unmarked) errors.push(unmarked);
 
     // Only a fully read and written catalogue may remove a listing, and only
     // when its own page confirms removal. A missing index link is not proof.
@@ -252,6 +300,7 @@ Deno.serve(async (req: Request) => {
     tests_new: errors.length ? 0 : testsNew,
     tests_updated: testsUpdated,
     tests_deactivated: testsDeactivated,
+    tests_unchanged: unchanged.length,
     errors: errors.map((message) => ({ message })),
   });
   if (logError)
