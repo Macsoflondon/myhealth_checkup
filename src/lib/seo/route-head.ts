@@ -325,6 +325,8 @@ interface TestHeadInput {
   /** The collection route that price buys, e.g. "Clinic blood draw". */
   readonly priceRoute?: string | null;
   readonly biomarkerCount?: number | null;
+  /** The listing says the provider has sold the test out. */
+  readonly soldOut?: boolean;
 }
 
 /**
@@ -339,6 +341,7 @@ export const buildTestHead = ({
   priceGbp,
   priceRoute,
   biomarkerCount,
+  soldOut,
 }: TestHeadInput) => {
   const path = `/provider/${providerId}/tests/${testId}`;
   const url = canonicalUrl(path);
@@ -371,6 +374,7 @@ export const buildTestHead = ({
         priceGbp,
         priceRoute,
         biomarkerCount,
+        soldOut,
       }),
     ),
   };

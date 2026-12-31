@@ -49,6 +49,7 @@ describe("sold-out tests", () => {
       "src/services/CompareService.ts",
       "src/hooks/queries/useRecommendedTests.ts",
       "src/lib/assistant/test-search.server.ts",
+      "src/services/homepage-test-showcase.ts",
     ];
     expect(
       ranking.filter(
@@ -66,6 +67,21 @@ describe("sold-out tests", () => {
       "src/pages/ProviderComparisonPage.tsx",
     ])
       expect(read(file), file).toMatch(/isSoldOut\(/);
+  });
+
+  it("a list sorted by price ends with the sold-out tests, and no page data calls one in stock", () => {
+    for (const file of [
+      "src/hooks/queries/useCompareTestsData.ts",
+      "src/components/category/CategoryPageLayout.tsx",
+    ])
+      expect(read(file), file).toMatch(/soldOutLast\(/);
+    const inStock = files.filter((file) =>
+      /schema\.org\/InStock/.test(read(file)),
+    );
+    for (const file of inStock)
+      // The hidden gap detector's own free tool is not a listed test.
+      if (file !== "src/pages/HiddenGapDetectorPage.tsx")
+        expect(read(file), file).toMatch(/schema\.org\/SoldOut/);
   });
 
   it("the stock list is read apart from the prices, so a missing column cannot take the prices down", () => {

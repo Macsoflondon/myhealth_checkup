@@ -176,6 +176,8 @@ interface TestSchemaInput {
   /** The collection route that price buys, e.g. "Clinic blood draw". */
   readonly priceRoute?: string | null;
   readonly biomarkerCount?: number | null;
+  /** The listing says the provider has sold the test out. */
+  readonly soldOut?: boolean;
 }
 
 /** MedicalTest, source-priced Product and BreadcrumbList for a test page. */
@@ -188,6 +190,7 @@ export const buildTestSchema = ({
   priceGbp,
   priceRoute,
   biomarkerCount,
+  soldOut = false,
 }: TestSchemaInput): readonly JsonLdNode[] => {
   const test: JsonLdNode = {
     "@context": "https://schema.org",
@@ -224,6 +227,7 @@ export const buildTestSchema = ({
       price: priceGbp.toFixed(2),
       priceCurrency: "GBP",
       ...(priceRoute ? { description: priceRoute } : {}),
+      ...(soldOut ? { availability: "https://schema.org/SoldOut" } : {}),
       url,
       seller: { "@type": "Organization", name: providerName },
     };

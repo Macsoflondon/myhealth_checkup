@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { inStockOnly, isSoldOut, soldOutIds, SOLD_OUT_LABEL } from "./stock";
+import {
+  inStockOnly,
+  isSoldOut,
+  soldOutIds,
+  soldOutLast,
+  SOLD_OUT_LABEL,
+} from "./stock";
 
 describe("stock, as the listing gives it", () => {
   it("is sold out only when in_stock is false", () => {
@@ -29,6 +35,19 @@ describe("stock, as the listing gives it", () => {
         { in_stock: false },
       ]),
     ).toEqual(["a"]);
+  });
+
+  it("moves the sold-out test to the end and keeps the order of the rest", () => {
+    const rows = [
+      { id: "sold", in_stock: false },
+      { id: "in", in_stock: true },
+      { id: "unknown", in_stock: null },
+    ];
+    expect(soldOutLast(rows, isSoldOut).map((row) => row.id)).toEqual([
+      "in",
+      "unknown",
+      "sold",
+    ]);
   });
 
   it("uses one label everywhere", () => {

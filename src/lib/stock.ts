@@ -28,3 +28,18 @@ export function soldOutIds(
       : [],
   );
 }
+
+/**
+ * The same order with the sold-out tests moved to the end. A listing keeps
+ * them, so a visitor who looks for one finds it, but "lowest price first"
+ * never opens with a price nobody can pay today.
+ */
+export function soldOutLast<T>(
+  rows: readonly T[],
+  soldOut: (row: T) => boolean,
+): T[] {
+  return [
+    ...rows.filter((row) => !soldOut(row)),
+    ...rows.filter((row) => soldOut(row)),
+  ];
+}

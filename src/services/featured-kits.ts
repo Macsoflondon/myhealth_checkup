@@ -12,6 +12,8 @@ import { publicCatalogueRead } from "./public-catalogue-memo";
 
 /** What the wheel shows for one kit. Every value is the listed test's own. */
 export interface FeaturedKitFacts {
+  /** The listed test's id, to ask whether it is sold out. */
+  id: string;
   /** "£79.00": the cheapest route. */
   text: string;
   /** The collection route that price buys. */
@@ -60,6 +62,7 @@ export async function getFeaturedKits(
       if (!slug || !wanted.includes(slug)) continue;
       const { text, label } = priceHeadline(test);
       out[slug] = {
+        id: test.id,
         text,
         label,
         others: otherRoutes(test).map(

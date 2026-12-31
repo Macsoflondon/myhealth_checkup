@@ -9,6 +9,7 @@ import {
 import { buildTestHead, notFoundHead } from "@/lib/seo/route-head";
 import { priceHeadline } from "@/lib/collection-routes";
 import { fetchTestSeoSummary } from "@/lib/seo/test-seo.functions";
+import type { QueryClient } from "@tanstack/react-query";
 import type { PricedTestData } from "@/utils/testSlugLookup";
 
 const ProviderTestDetailPage = lazy(
@@ -55,6 +56,26 @@ const loadTest = async (
   }
 };
 
+/**
+ * Whether the listing marks the test sold out, for the page's structured
+ * data. The root route reads the same list, so this makes no second request.
+ * A failed read says nothing: stock that is not known changes nothing.
+ */
+const loadSoldOut = async (
+  queryClient: QueryClient,
+  testId: string | undefined,
+): Promise<boolean> => {
+  if (!testId) return false;
+  try {
+    const { soldOutTestsQuery } =
+      await import("@/hooks/queries/useSoldOutTests");
+    const ids = await queryClient.ensureQueryData(soldOutTestsQuery);
+    return ids.includes(testId);
+  } catch {
+    return false;
+  }
+};
+
 /** The offer in the page's structured data is the price the page shows. */
 const shownPrice = (test: PricedTestData | null) => {
   if (!test) return { priceGbp: null, priceRoute: null };
@@ -83,7 +104,7 @@ export const Route = createFileRoute("/provider/$providerId/tests/$testId")({
       throw notFound();
     }
   },
-  loader: async ({ params }) => {
+  loader: async ({ context, params }) => {
     const providerId = normalizeProviderId(params.providerId);
     const [seo, lookup] = await Promise.all([
       fetchTestSeoSummary({ data: { testId: params.testId } }).catch(
@@ -92,7 +113,12 @@ export const Route = createFileRoute("/provider/$providerId/tests/$testId")({
       loadTest(providerId, params.testId),
     ]);
     if (lookup.status === "missing") throw notFound();
-    return { seo, test: lookup.status === "found" ? lookup.test : null };
+    const test = lookup.status === "found" ? lookup.test : null;
+    return {
+      seo,
+      test,
+      soldOut: await loadSoldOut(context.queryClient, test?.id),
+    };
   },
   head: ({ params, loaderData }) =>
     !loaderData
@@ -110,6 +136,7 @@ export const Route = createFileRoute("/provider/$providerId/tests/$testId")({
             loaderData.test?.test_name ??
             humanise(params.testId),
           ...shownPrice(loaderData.test),
+          soldOut: loaderData.soldOut,
           biomarkerCount:
             loaderData.seo?.biomarkerCount ??
             loaderData.test?.biomarker_count ??

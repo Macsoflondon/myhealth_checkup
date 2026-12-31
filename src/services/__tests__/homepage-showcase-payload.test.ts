@@ -46,6 +46,11 @@ vi.mock("@/lib/viewPricing", () => ({
   priceRows: async (rows: object[]) =>
     rows.map((row) => ({ ...row, collection_routes: [] })),
 }));
+const stock = vi.hoisted(() => ({ soldOut: new Set<string>() }));
+vi.mock("@/services/sold-out-tests", () => ({
+  withoutSoldOut: async (rows: { id: string }[]) =>
+    rows.filter((row) => !stock.soldOut.has(row.id)),
+}));
 import { getHomepageShowcaseTests } from "../homepage-test-showcase";
 
 describe("homepage showcase projection", () => {
@@ -56,6 +61,14 @@ describe("homepage showcase projection", () => {
     expect(
       selects.every((columns) => !columns.split(", ").includes("description")),
     ).toBe(true);
+  });
+  it("gives a sold-out test no place on the home page", async () => {
+    // Each provider's one test here carries the provider's id.
+    stock.soldOut = new Set(["medichecks"]);
+    const shown = await getHomepageShowcaseTests();
+    stock.soldOut = new Set();
+    expect(shown).toHaveLength(8);
+    expect(shown.map((test) => test.id)).not.toContain("medichecks");
   });
   it("omits biomarker arrays from the showcase query", async () => {
     selects.length = 0;

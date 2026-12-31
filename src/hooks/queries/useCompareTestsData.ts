@@ -17,6 +17,8 @@ import {
   type CollectionRouteKey,
 } from "@/lib/collection-routes";
 import { describeSampleType } from "@/lib/sampleType";
+import { soldOutLast } from "@/lib/stock";
+import { useSoldOutTests } from "@/hooks/queries/useSoldOutTests";
 
 // Query keys
 const compareQueryKeys = {
@@ -32,7 +34,6 @@ export interface CompareFilters {
   selectedCategory: string;
   sampleMethod: string;
   fastingRequired: string;
-  gpReview: boolean;
   sortBy: string;
 }
 
@@ -43,7 +44,6 @@ export const defaultFilters: CompareFilters = {
   selectedCategory: "",
   sampleMethod: "all",
   fastingRequired: "any",
-  gpReview: false,
   sortBy: "price-asc",
 };
 
@@ -98,13 +98,6 @@ function applyLocalFilters(
     });
   }
 
-  // GP Review filter
-  if (filters.gpReview) {
-    filtered = filtered.filter((test) =>
-      ["Medichecks", "Randox"].includes(test.provider),
-    );
-  }
-
   return filtered;
 }
 
@@ -131,6 +124,7 @@ function sortTests(
 
 export function useCompareTestsData(filters: CompareFilters) {
   const location = useLocation();
+  const { isSoldOut } = useSoldOutTests();
 
   // Get category from URL on mount
   const urlCategory = useMemo(() => {
@@ -199,8 +193,10 @@ export function useCompareTestsData(filters: CompareFilters) {
     if (!testsQuery.data) return [];
     const clean = testsQuery.data.filter((test) => !isJunkTestName(test.name));
     const filtered = applyLocalFilters(clean, filters);
-    return sortTests(filtered, filters.sortBy);
-  }, [testsQuery.data, filters]);
+    return soldOutLast(sortTests(filtered, filters.sortBy), (test) =>
+      isSoldOut(test.id),
+    );
+  }, [testsQuery.data, filters, isSoldOut]);
 
   // Clear cache
   const clearCache = useCallback(() => {
