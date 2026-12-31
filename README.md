@@ -18,7 +18,7 @@ Changes made via Lovable will be committed automatically to this repo.
 
 If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Lovable.
 
-The only requirement is having Node.js & npm installed - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
+You need Node.js 22 and [bun](https://bun.sh) 1.4.4. `bun.lock` is the only lockfile: `npm install` ignores it and writes a second one, which the unit tests refuse.
 
 Follow these steps:
 
@@ -30,7 +30,7 @@ git clone <YOUR_GIT_URL>
 cd <YOUR_PROJECT_NAME>
 
 # Step 3: Install the necessary dependencies.
-npm i
+bun install --frozen-lockfile
 
 # Step 4: Start the development server with auto-reloading and an instant preview.
 npm run dev
@@ -54,22 +54,25 @@ npm run dev
 
 This project is built with:
 
-- Vite
-- TypeScript
-- React
-- shadcn-ui
-- Tailwind CSS
+- TanStack Start and TanStack Router (React 19, pages rendered on the server)
+- Vite and TypeScript
+- Tailwind CSS and shadcn-ui
+- Supabase (database, sign-in, edge functions)
 
 ## Environment variables
 
-Create a `.env` file in the project root with the following keys:
+None are needed to run the site. The committed `.env` holds the public Supabase address and publishable key. The server's own secrets are set in Lovable and in Supabase, never in this repository.
 
-```bash
-VITE_SUPABASE_URL=<your-supabase-url>
-VITE_SUPABASE_KEY=<your-supabase-key>
+## Checks before you push
+
+```sh
+npx tsc --noEmit -p tsconfig.json
+npm run lint
+npx vitest run
+npm run build
 ```
 
-These variables are used by the Supabase client in `src/integrations/supabase/client.ts`.
+The build also writes `src/routeTree.gen.ts` and `supabase/functions/mcp/index.ts`. Commit them when they change. Browser tests: `tests/e2e/README.md`. Database changes: `docs/MIGRATION_HISTORY.md`.
 
 ## How can I deploy this project?
 

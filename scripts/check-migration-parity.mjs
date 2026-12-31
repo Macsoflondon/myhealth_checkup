@@ -1,18 +1,13 @@
 #!/usr/bin/env node
 /**
- * Migration parity check.
+ * Migration parity check, the half that needs no database.
  *
- * Every file in supabase/migrations/ must have a matching row in
- * supabase_migrations.schema_migrations (by 14-digit version prefix), and
- * vice-versa. Divergence means either:
- *   - someone applied a migration to prod without committing the file
- *     (create a marker in supabase/migrations/ — see docs/MIGRATION_HISTORY.md)
- *   - or a repo file was never pushed (run it via the migration tool)
+ * Holds the files in supabase/migrations/ to their shape: a 14-digit version,
+ * no version twice, none that the exclusion registry leaves out.
  *
- * Requires SUPABASE_DB_URL for the psql call in CI, or falls back to the
- * anon REST endpoint if psql isn't available. In the sandbox this is invoked
- * via the supabase read tool; here we just enforce the local filesystem shape
- * and leave the remote check to CI (`.github/workflows/migration-parity.yml`).
+ * scripts/check-remote-migration-parity.mjs compares them with what production
+ * has applied (`.github/workflows/migration-parity.yml` runs both). A version
+ * production has and the repository lacks: docs/MIGRATION_HISTORY.md, rule 3.
  */
 import { readdirSync, readFileSync, existsSync } from "node:fs";
 import { parseExclusionRegistry } from "./lib/migration-parity-core.mjs";

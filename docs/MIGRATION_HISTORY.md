@@ -8,7 +8,7 @@ Supabase migration history for this project (`clvuioagsgfadynuvodj`) was reconci
 - **Remote**: every applied migration is a row in `supabase_migrations.schema_migrations` (columns: `version`, `name`, `statements`).
 - **Invariant**: for every file there is exactly one remote row whose `version` matches the 14-digit prefix of the filename, and vice-versa.
 
-CI enforces the invariant via `.github/workflows/migration-parity.yml`, which runs `scripts/check-migration-parity.mjs` (local shape) and a `psql` diff (remote parity) on every PR that touches `supabase/migrations/**`.
+CI enforces the invariant via `.github/workflows/migration-parity.yml`, which runs `scripts/check-migration-parity.mjs` (the files' shape) and `scripts/check-remote-migration-parity.mjs` (the files against production) on every pull request that touches `supabase/migrations/**`, on `main` and each day.
 
 ## History (pre-2026-07-05)
 
@@ -39,22 +39,17 @@ Migration files are append-only. If you need to change something, write a new mi
 
 Do not run ad-hoc SQL against production. Anything applied outside the migration flow becomes an orphan and re-introduces drift. If you must (recovery / hotfix), immediately create a marker file — see below.
 
-### 3. Backfilling an out-of-band migration
+### 3. When production has a migration the repository lacks
 
-When a migration exists in `schema_migrations` but not in the repo, create a marker file:
+Commit the statements production ran, word for word, as `supabase/migrations/<version>_<name>.sql` with the version and name production recorded. They are in `supabase_migrations.schema_migrations.statements`. Production has that version, so it never runs the file again. A preview copy does run it, and an empty marker in its place would build a different database. `docs/MIGRATION_RECONCILIATION.md` lists the files restored this way.
 
-```sql
--- supabase/migrations/<version>_<slug>.sql
---
--- Marker migration — historical parity only. No-op.
--- Applied out-of-band <date>. DDL preserved in schema_migrations.statements.
+### 4. When production overtakes a pull request
 
-SELECT 1 WHERE FALSE;
-```
+A migration that production applied while a pull request was open can sort after the pull request's own. Those would then run out of order, so the parity check fails and prints one `git mv` line for each file. Run the lines, search the repository for the old numbers, and push. Never rename a file production has applied.
 
-The filename's 14-digit prefix must exactly equal the remote `version`. This keeps `db push` idempotent without any risk of re-running the DDL.
+In a script or a test, find a migration by the words in its name (`ls supabase/migrations/*_<words>.sql`). Its number can still change until it is merged.
 
-### 4. Rollback of the 2026-07-05 reconciliation
+### 5. Rollback of the 2026-07-05 reconciliation
 
 Metadata-only, reversible from the snapshot:
 
@@ -76,6 +71,7 @@ DROP TABLE supabase_migrations.schema_migrations_backup_20260705;
 
 ```bash
 node scripts/check-migration-parity.mjs
+SUPABASE_DB_URL='<production, read only>' node scripts/check-remote-migration-parity.mjs
 ```
 
-Local check only validates filename shape and duplicate versions. For full repo↔remote parity, run the CI workflow or the equivalent `psql` diff shown in that workflow file.
+The first reads the files alone. Only the second can find drift.

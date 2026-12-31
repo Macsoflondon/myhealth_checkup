@@ -18,8 +18,8 @@
 - [ ] Open Supabase dashboard → **Database → Backups**. Confirm last 7 daily backups exist.
 - [ ] Note the timestamp of the backup under test (`BACKUP_TS`).
 - [ ] Create a fresh empty Supabase project (`mhc-restore-test-YYYYQX`). Capture its DB connection string into env var `RESTORE_DB_URL`.
-- [ ] Capture source row counts: `bash scripts/backup-restore-test.sh capture`
-- [ ] Ensure `psql`, `pg_restore`, `jq` installed locally.
+- [ ] Capture source row counts: `SOURCE_DB_URL='<prod read-only connection>' bash scripts/backup-restore-test.sh capture`
+- [ ] Ensure `psql`, `pg_restore` and `python3` are installed locally.
 
 ## 3. Restore procedure (T-day)
 
@@ -37,7 +37,7 @@
    - Diff against the pre-flight capture
    - Verify RLS is enabled on every `public.*` table
    - Verify critical functions exist (`has_role`, `apply_audit_retention`, `cleanup_old_rate_limits`)
-   - Emit `evidence/restore-test-YYYY-QX.json`
+   - Write `evidence/backups/YYYY-QX/restore-test-YYYY-QX.json`
 
 ## 4. Acceptance criteria
 
