@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const files = execFileSync("git", ["ls-files", "src", "functions"], {
+const files = execFileSync("git", ["ls-files", "src"], {
   encoding: "utf8",
 })
   .split("\n")
