@@ -1,0 +1,62 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { expect, it } from "vitest";
+
+/**
+ * An email leaves through sendEmail (supabase/functions/_shared/email.ts):
+ * a time limit on the request, one retry for a busy service, Resend's test
+ * address only after "domain is not verified", and the real outcome. A
+ * caller that talks to the email service itself has none of that, and a
+ * refused email then reads as sent.
+ *
+ * These files still call the service themselves. Each belongs to other
+ * work. No file may join them.
+ */
+const callsTheServiceItself = new Map([
+  ["supabase/functions/_shared/email.ts", "the sender itself"],
+  ["supabase/functions/price-alert-checker/index.ts", "price alert emails"],
+  [
+    "supabase/functions/run-all-scrapers/index.ts",
+    "an old price function that no job calls",
+  ],
+  ["src/lib/contact/contact.server.ts", "the contact form"],
+]);
+
+const callsEmailService = (source: string): boolean =>
+  /api\.resend\.com|["'](?:npm:|https:\/\/esm\.sh\/)resend[@"'/]/.test(source);
+
+function files(directory: string): string[] {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    if (entry.name === "node_modules" || entry.name === "_vendor") return [];
+    const path = join(directory, entry.name).replaceAll("\\", "/");
+    if (entry.isDirectory()) return files(path);
+    return /\.[cm]?[jt]sx?$/.test(path) &&
+      !/\.(test|spec)\.[cm]?[jt]sx?$|_test\.ts$/.test(path)
+      ? [path]
+      : [];
+  });
+}
+
+it("guard recognises a call to the email service", () => {
+  expect(callsEmailService('fetch("https://api.resend.com/emails")')).toBe(
+    true,
+  );
+  expect(
+    callsEmailService('import { Resend } from "https://esm.sh/resend@2.0.0";'),
+  ).toBe(true);
+  expect(callsEmailService('import { Resend } from "npm:resend";')).toBe(true);
+  expect(
+    callsEmailService('import { sendEmail } from "../_shared/email.ts";'),
+  ).toBe(false);
+  expect(callsEmailService("// Resend refused the email")).toBe(false);
+});
+
+it("no function or server file calls the email service itself, apart from the listed ones", () => {
+  const callers = [...files("src"), ...files("supabase/functions")].filter(
+    (path) => callsEmailService(readFileSync(path, "utf8")),
+  );
+  expect(callers).toContain("supabase/functions/_shared/email.ts");
+  expect(callers.filter((path) => !callsTheServiceItself.has(path))).toEqual(
+    [],
+  );
+});
