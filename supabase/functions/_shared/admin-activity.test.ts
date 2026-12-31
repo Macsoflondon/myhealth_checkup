@@ -166,7 +166,7 @@ const WORKED: [(typeof RUNS)[number], number, Row][] = [
       "popular_tests_refreshed",
       "edge_function",
       "Medichecks, Goodbody Clinic and Lola Health",
-      "FIRECRAWL_API_KEY missing",
+      "The key for Firecrawl, the service that opens the pages, is not set in the edge function secrets.",
     ),
   ],
 ];

@@ -49,6 +49,8 @@ async function run(
     runs?: FakeRow[];
     query?: string;
     sitemap?: number;
+    /** Where an address lands after a redirect. */
+    landed?: Record<string, string>;
     accept?: (table: string, row: FakeRow) => boolean;
   } = {},
 ) {
@@ -74,10 +76,18 @@ async function run(
           : new Response(
               `<urlset>${paths.map((path) => `<url><loc>${ORIGIN}/${path}</loc></url>`).join("")}</urlset>`,
             );
-      const found = pages[request.url.replace(`${ORIGIN}/`, "")];
-      return typeof found === "string"
-        ? new Response(found)
-        : new Response("", { status: found ?? 404 });
+      const path = request.url.replace(`${ORIGIN}/`, "");
+      const found = pages[path];
+      const response =
+        typeof found === "string"
+          ? new Response(found)
+          : new Response("", { status: found ?? 404 });
+      const landed = options.landed?.[path];
+      if (landed)
+        Object.defineProperty(response, "url", {
+          value: `${ORIGIN}/${landed}`,
+        });
+      return response;
     },
     () => handler(syncRequest(options.query ?? "limit=40")),
   );
@@ -257,6 +267,53 @@ Deno.test(
     assertEquals(collection(same), clinic);
   },
 );
+
+Deno.test(
+  "an address that opens another page gives no price, a clinic test of the same name included",
+  async () => {
+    for (const landed of ["clinic/iron", "clinic/other"]) {
+      const result = await run(
+        [storedTest("home/iron", "Iron"), storedTest("home/b", "B")],
+        ["home/iron", "home/b"],
+        { "home/iron": page("Iron", { price: 120 }), "home/b": page("B") },
+        { landed: { "home/iron": landed } },
+      );
+      assertEquals(result.row("home/iron")["price"], 40, landed);
+      assertEquals(result.metadata["pages_gone"], 1);
+    }
+    // The same address in other letters, or with a last slash, is the same.
+    const same = await run(
+      [storedTest("home/iron", "Iron")],
+      ["home/iron"],
+      { "home/iron": page("Iron") },
+      { landed: { "home/iron": "home/Iron/?ref=1" } },
+    );
+    assertEquals(same.row("home/iron")["price"], 46);
+  },
+);
+
+Deno.test("prices in another unit are not written", async () => {
+  const ids = ["home/a", "home/b", "home/c", "home/d"];
+  const pages = (price: number, only = ids) =>
+    Object.fromEntries(
+      ids.map((id) => [id, page(id, only.includes(id) ? { price } : {})]),
+    );
+  const rows = () => ids.map((id) => storedTest(id, id));
+  const pence = await run(rows(), ids, pages(4600));
+  assertEquals(
+    ids.map((id) => pence.row(id)["price"]),
+    [40, 40, 40, 40],
+  );
+  assertEquals(pence.log["status"], "partial");
+  assertEquals("last_validated_at" in pence.row("home/a"), false);
+  // One test sold in another form is followed.
+  const one = await run(rows(), ids, pages(160, ["home/a"]));
+  assertEquals(
+    ids.map((id) => one.row(id)["price"]),
+    [160, 46, 46, 46],
+  );
+  assertEquals(one.log["status"], "success");
+});
 
 Deno.test("each run reads the next window and wraps round", async () => {
   const last = (offset: number, limit: number) => ({

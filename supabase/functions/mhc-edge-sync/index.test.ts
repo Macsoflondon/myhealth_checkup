@@ -174,6 +174,63 @@ Deno.test(
   },
 );
 
+Deno.test(
+  "a doctor's review is stored as the list of what is included states it",
+  async () => {
+    // The list and the card below it as on the pages saved on 29/12/2026.
+    const page = (...entries: string[]) =>
+      productPage("Male Runners", "£129", {}).replace(
+        "<ul></ul>",
+        `<ul class="remove-marker">${entries
+          .map((entry) => `<li><i class="fa-check"></i>${entry}</li>`)
+          .join("")}</ul>`,
+      ) +
+      `<p>Once the blood sample has been analysed one of our doctors will review your results.</p>
+       <h2>Other Sports Tests</h2><p class="mb-0">Sports doctor review</p>`;
+    const time =
+      "Results within 2 working days, once your blood sample arrives at the lab";
+    const reviewAfter = async (html: string, held: boolean | null) => {
+      const { tests } = await run({ [RUNNER]: html }, [
+        stored(RUNNER, { gp_review_included: held }),
+      ]);
+      return tests[0]?.["gp_review_included"];
+    };
+    const stating = page(time, "A review by a sports doctor");
+    assertEquals(await reviewAfter(stating, null), true);
+    // The list is there and leaves it out: not stated, whatever a card says.
+    assertEquals(await reviewAfter(page(time), true), null);
+    assertEquals(
+      await reviewAfter(page(time, "Add a review by a sports doctor"), null),
+      null,
+    );
+    // No such list: the page was not read for it, and a stored answer stays.
+    assertEquals(await reviewAfter(page(), true), true);
+  },
+);
+
+Deno.test("the count is never below the names shown", async () => {
+  const page = productPage("Male Runners", "£129");
+  const listOf = async (html: string) => {
+    const { tests } = await run({ [RUNNER]: html }, [
+      stored(RUNNER, { biomarkers_list: ["Ferritin"], biomarker_count: 1 }),
+    ]);
+    return [tests[0]?.["biomarkers_list"], tests[0]?.["biomarker_count"]];
+  };
+  const named = ["Ferritin", "Vitamin D"];
+  assertEquals(await listOf(page), [named, 2]);
+  assertEquals(await listOf(page.replace("<span>2<", "<span>1<")), [named, 2]);
+  assertEquals(await listOf(page.replace("<span>2<", "<span>5<")), [named, 5]);
+  // The page's number is gone and its list has grown.
+  assertEquals(await listOf(page.replace("biomarker-pill", "x")), [named, 2]);
+  // The database takes a menu word out of a stored list, so none is sent.
+  assertEquals(
+    await listOf(
+      page.replace("<li>Ferritin<", "<li>Thyroid</li><li>Ferritin<"),
+    ),
+    [named, 2],
+  );
+});
+
 Deno.test("only a page that is gone switches a test off", async () => {
   const pages = { [RUNNER]: productPage("Male Runners", "£129") };
   for (const [answer, active] of [

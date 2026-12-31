@@ -89,7 +89,7 @@ select public.check_that(jsonb_array_length(pg_temp.last_mail()->'lines') = 1, '
 update public.scrape_runs set started_at = now() - interval '14 hours' where provider_id = 'medichecks';
 select public.fake_answer(200, '<html>real</html>', 500, 404, '<html>no published build</html>');
 select public.system_health_check();
-select public.check_that(pg_temp.last_mail()->>'subject' = '[MHC] Down: Price sync: medichecks', 'run 5 alerts the stale provider');
+select public.check_that(pg_temp.last_mail()->>'subject' = '[MHC] Down: Price sync: Medichecks', 'run 5 alerts the stale provider');
 
 -- Run 6: www recovers, Medichecks syncs: one recovery email naming both.
 insert into public.scrape_runs values ('medichecks', 'partial', now());
@@ -226,7 +226,7 @@ select public.system_health_check();
 select public.check_that((select count(*) from public.system_health_state where check_id = 'provider_blogs') = 0, 'no blog posts, no verdict');
 insert into public.provider_blog_posts values ('medichecks', now()), ('lola-health', now() - interval '22 days');
 select public.system_health_check();
-select public.check_that((pg_temp.state('provider_blogs')).status = 'down' and (pg_temp.state('provider_blogs')).detail like 'Nothing new or old read from: lola-health (last read %).', 'a provider blog that gives nothing is named');
+select public.check_that((pg_temp.state('provider_blogs')).status = 'down' and (pg_temp.state('provider_blogs')).detail like 'Nothing new or old read from: Lola Health (last read %).', 'a provider blog that gives nothing is named');
 select pg_temp.mails() as before_blogs \gset
 update public.system_health_state set last_alerted_at = now() - interval '9 days' where check_id = 'provider_blogs';
 select public.system_health_check();

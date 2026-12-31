@@ -29,6 +29,7 @@ import {
   POPULAR_SOURCES,
   type PopularSource,
 } from "../_shared/scrape/popular-lists.ts";
+import { unreadReason } from "../_shared/scrape/run-outcome.ts";
 
 const USER_AGENT =
   "myhealthcheckup-comparison-bot/1.0 (+https://myhealthcheckup.co.uk)";
@@ -36,6 +37,7 @@ const PAGE_TIMEOUT_MS = 75_000;
 
 interface ProviderResult {
   provider: string;
+  name: string;
   /** Tests labelled from this run. */
   matched: number;
   tests: string[];
@@ -60,7 +62,10 @@ async function readPage(
       headers: { "User-Agent": USER_AGENT, Accept: "text/html" },
       signal,
     });
-    if (!res.ok) throw new StatedError(`page answered ${res.status}`);
+    if (!res.ok) {
+      await res.body?.cancel();
+      throw notOpened(source, res.status);
+    }
     return await res.text();
   }
   const res = await fetch("https://api.firecrawl.dev/v2/scrape", {
@@ -81,20 +86,28 @@ async function readPage(
   });
   if (!res.ok) {
     await res.body?.cancel();
-    throw new StatedError(`Firecrawl answered ${res.status}`);
+    console.error(`[${source.providerId}] Firecrawl answered ${res.status}`);
+    throw new StatedError(
+      "Firecrawl, the service that opens the page, refused the request",
+    );
   }
   const page = (await res.json()) as {
     data?: { rawHtml?: string; metadata?: { statusCode?: number } };
   };
   const status = page.data?.metadata?.statusCode;
-  if (status !== undefined && status >= 400)
-    throw new StatedError(`page answered ${status}`);
+  if (status !== undefined && status >= 400) throw notOpened(source, status);
   if (!page.data?.rawHtml) throw new StatedError("Firecrawl returned no page");
   return page.data.rawHtml;
 }
 
 /** A cause in our own words, safe to answer with. */
 class StatedError extends Error {}
+
+/** Why a provider's page was not opened. The code it answered is in the log. */
+function notOpened(source: PopularSource, status: number): StatedError {
+  console.error(`[${source.providerId}] HTTP ${status}: ${source.url}`);
+  return new StatedError(unreadReason(status));
+}
 
 /** Our words for the answer. The database's code goes to the log. */
 function notSaved(error: { code?: string }): StatedError {
@@ -126,6 +139,7 @@ async function refreshProvider(
   const provider = source.providerId;
   const result: ProviderResult = {
     provider,
+    name: source.name,
     matched: 0,
     tests: [],
     unmatched: [],
@@ -191,7 +205,14 @@ async function refresh(
   try {
     const firecrawlKey = Deno.env.get("FIRECRAWL_API_KEY");
     if (!firecrawlKey)
-      return json({ success: false, error: "FIRECRAWL_API_KEY missing" }, 500);
+      return json(
+        {
+          success: false,
+          error:
+            "The key for Firecrawl, the service that opens the pages, is not set in the edge function secrets.",
+        },
+        500,
+      );
 
     const supabase = createClient(supabaseUrl, serviceKey);
 
@@ -216,8 +237,8 @@ async function refresh(
         providers,
         ...(failed.length > 0 && {
           error: `Not refreshed: ${failed
-            .map((result) => `${result.provider} (${result.error})`)
-            .join(", ")}`,
+            .map((result) => `${result.name} (${result.error})`)
+            .join(", ")}.`,
         }),
       },
       failed.length === 0 ? 200 : 502,

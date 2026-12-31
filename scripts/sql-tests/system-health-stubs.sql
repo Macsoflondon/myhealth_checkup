@@ -65,6 +65,9 @@ end $$;
 
 create table public.scrape_runs (provider_id text, status text, started_at timestamptz, tests_seen integer default 12, errors jsonb default '[]',
   scraper_function text not null default 'mhc-shopify-sync', metadata jsonb default '{}');
+-- Holds one provider's name, so the others show their id as words.
+create table public.provider_metadata (slug text, provider_name text);
+insert into public.provider_metadata values ('sports-blood-tests', 'EDGE'), ('lola-health', ' ');
 create table public.os_plugin_settings (plugin_id text primary key, enabled boolean);
 create table public.os_plugin_sync_log (plugin_id text, status text, started_at timestamptz, message text, trigger text not null default 'cron');
 create table public.edge_function_logs (function_name text, status text, http_status integer, duration_ms integer, error_message text, triggered_by text, created_at timestamptz default now());

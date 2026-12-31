@@ -33,7 +33,9 @@ import {
   wasPriceColumns,
 } from "../_shared/scrape/listing-row.ts";
 import {
+  inOtherUnit,
   notATestTitle,
+  pricesInDoubt,
   type Rename,
   sameNameKey,
 } from "../_shared/scrape/listing-rules.ts";
@@ -264,6 +266,11 @@ Deno.serve(
     /** Listed tests whose page gives no description. */
     let undescribed = 0;
 
+    /** Listed tests whose page gave a price. */
+    let priced = 0;
+    /** Writes that wait: their price may be in another unit. */
+    const heldBack: Array<() => Promise<void>> = [];
+
     // Without the exclusions or our own list, a listed or excluded product
     // could be added by mistake.
     const canAdd = !exclusionError && !cut && stored.length > 0;
@@ -282,8 +289,10 @@ Deno.serve(
       const page = await fetchPage(url);
       const skip = (title: string, reason: string) =>
         notAdded.push({ url, title, reason });
+      // The whole path: a home kit's address that opens the clinic test of the
+      // same name holds another price and another way to give the sample.
       const answeredElsewhere =
-        page.status === 200 && slugOf(page.finalUrl) !== slugOf(url);
+        page.status === 200 && productPath(page.finalUrl) !== productPath(url);
       // Only a listed test that is withdrawn counts as gone: the sitemap keeps
       // products Randox withdrew long ago, and they say nothing new.
       const withdrawn = Boolean(row) && randoxRemoved(page.text);
@@ -518,35 +527,44 @@ Deno.serve(
       Object.assign(columns, compared.columns);
       if (compared.outcome === "fill") filled++;
       seen.push({ test_name: row.test_name, url, price, in_stock: inStock });
-      // What the page no longer states is removed once the window is read.
-      const changes = removals.take(row, changedColumns(row, columns));
-      if (!dry && changes) {
-        const { error } = await supabase
-          .from("provider_tests")
-          .update(changes)
-          .eq("id", row.id);
-        if (error) {
-          outcome.problem({
-            test: row.test_name,
-            url,
-            message: refusedWrite(row.test_name, error),
-          });
-          continue;
+      const listed = row;
+      const write = async (): Promise<void> => {
+        // What the page no longer states is removed once the window is read.
+        const changes = removals.take(listed, changedColumns(listed, columns));
+        if (!dry && changes) {
+          const { error } = await supabase
+            .from("provider_tests")
+            .update(changes)
+            .eq("id", listed.id);
+          if (error) {
+            outcome.problem({
+              test: listed.test_name,
+              url,
+              message: refusedWrite(listed.test_name, error),
+            });
+            return;
+          }
+          written++;
         }
-        written++;
-      }
-      const rename = await followRename(supabase, row, product.name, {
-        review,
-        outcome,
-        url,
-        stamps: { last_validated_at: stamp },
-        dry,
-      });
-      if (rename) renamed.push(rename);
-      if (dry || changes) continue;
-      if (rename) written++;
-      else unchanged.push(row.id);
+        const rename = await followRename(supabase, listed, product.name, {
+          review,
+          outcome,
+          url,
+          stamps: { last_validated_at: stamp },
+          dry,
+        });
+        if (rename) renamed.push(rename);
+        if (dry || changes) return;
+        if (rename) written++;
+        else unchanged.push(listed.id);
+      };
+      priced++;
+      if (inOtherUnit(before, price)) heldBack.push(write);
+      else await write();
     }
+    const priceDoubt = pricesInDoubt(heldBack.length, priced);
+    if (priceDoubt) outcome.problem({ message: priceDoubt });
+    else for (const write of heldBack) await write();
     const removed = await writeRemovals(removals, {
       db: supabase,
       outcome,

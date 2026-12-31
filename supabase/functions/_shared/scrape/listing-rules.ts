@@ -139,3 +139,23 @@ export function providerRename(
     ? null
     : name;
 }
+
+/**
+ * No sale moves a price this many times over, up or down. One test can be sold
+ * in another form. Most of them at once are in another unit, such as pence.
+ */
+export const OTHER_UNIT = 3;
+const FEW_PRICES = 3;
+
+export const inOtherUnit = (held: number, next: number): boolean =>
+  held > 0 && next > 0 && Math.max(next / held, held / next) > OTHER_UNIT;
+
+/**
+ * Why none of these prices is written, or null when they may be: more than
+ * three, and more than half of those read, look like another unit.
+ */
+export function pricesInDoubt(moved: number, read: number): string | null {
+  return moved > FEW_PRICES && moved > read / 2
+    ? `${moved} of ${read} prices are over ${OTHER_UNIT} times higher or lower than the ones we hold: their format may have changed, so these tests were left as they are`
+    : null;
+}
