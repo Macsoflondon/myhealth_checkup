@@ -1680,7 +1680,7 @@ const AdditionalContextStep = ({
       <button
         type="button"
         onClick={onSubmit}
-        className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-gradient-to-r from-[#22c0d4] to-[#0a2540] hover:from-[#1aa8bb] hover:to-[#081129] text-white font-semibold text-sm px-8 py-3.5 rounded-full transition-all shadow-lg hover:shadow-xl active:scale-95"
+        className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-[#081129] hover:bg-[#0a2540] text-white font-semibold text-sm px-8 py-3.5 rounded-full transition-all shadow-lg hover:shadow-xl active:scale-95"
         style={{ fontFamily: "'Montserrat', sans-serif" }}
       >
         <Brain className="w-4 h-4" />
