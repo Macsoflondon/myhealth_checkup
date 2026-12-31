@@ -36,7 +36,7 @@
 - Lola add-on presentation and homepage eligibility share a source-backed status resolver; explicit provider add-on categories or opening descriptions override a conflicting false flag without altering stored catalogue data.
 
 - Homepage pools exclude upper identities below; unranked rows get no popularity badges. Why: avoid repeated kits.
-- Launch /auth redirects to admin login, linked only in the footer. Why: withdraw member registration without weakening admin/MFA.
+- Public member sign-in is withdrawn: /auth and every account address (`ProtectedRoute`) show `MemberAccountsPage`, and no public page links to /admin/login. Why: member registration waits for launch, and a visitor has no use for the admin sign-in.
 - The shared provider roster includes EDGE, and both homepage showcases render the complete selected set without a separate eight-card cap; configured provider identity never supplies fabricated catalogue rows or accreditation. Why: roster counts and card eligibility must agree without claiming activation is verified.
 
 - Public assistant history uses only the dedicated server-only CHAT_SIGNING_SECRET for bounded-age reply proofs; validate every supplied assistant reply before truncation, reject invalid history with HTTP 400 and timestamp/endpoint/reason-only logs, and reset client history so untrusted roles never reach the model.
