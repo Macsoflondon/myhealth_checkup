@@ -9,6 +9,7 @@ import { UniversalTestCard } from "@/components/cards/UniversalTestCard";
 import { PROVIDER_CARD_COLUMNS } from "@/services/provider-grid-tests";
 import { fromProviderTest } from "@/lib/universalTestAdapter";
 import MainLayout from "@/layouts/MainLayout";
+import { ReadFailed } from "@/components/common/ReadFailed";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   CollectionHeader,
@@ -27,7 +28,13 @@ const MedichecksMensHealthPage = () => {
   const [sortBy, setSortBy] = useState<MedichecksSortOption>("most-biomarkers");
   const [currentPage, setCurrentPage] = useState(1);
 
-  const { data: tests, isLoading } = useQuery({
+  const {
+    data: tests,
+    isLoading,
+    isError,
+    isFetching,
+    refetch,
+  } = useQuery({
     queryKey: ["medichecks-mens-health-tests"],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -80,9 +87,9 @@ const MedichecksMensHealthPage = () => {
     <MainLayout>
       <div className="min-h-screen bg-background">
         <CollectionHeader
-          title="Men's Health Checks and Blood Tests"
-          intro="Support your wellbeing with our Men's Health collection. Our range of health checks can help you learn more about what your body needs now, and how to set yourself up for the future. Whether you're looking to optimise your performance, check fertility, or monitor key hormones, we have a test for you."
-          breadcrumb={["Men's Health Checks And Blood Tests"]}
+          title="Medichecks men's health blood tests"
+          intro="These are the men's health tests we list from Medichecks. Each shows its price, what it measures and how you give the sample. You book with Medichecks, on its own website."
+          breadcrumb={["Medichecks men's health blood tests"]}
         />
 
         <section className="py-6 md:py-8">
@@ -90,7 +97,7 @@ const MedichecksMensHealthPage = () => {
             <SortControl
               value={sortBy}
               onChange={setSortBy}
-              resultCount={sortedTests.length}
+              resultCount={tests?.length}
             />
 
             {isLoading ? (
@@ -114,6 +121,12 @@ const MedichecksMensHealthPage = () => {
                   </div>
                 ))}
               </div>
+            ) : isError && !tests ? (
+              <ReadFailed
+                message="We could not load these tests just now."
+                busy={isFetching}
+                onRetry={() => void refetch()}
+              />
             ) : (
               <>
                 <AffiliateCommissionNote className="mb-4" />

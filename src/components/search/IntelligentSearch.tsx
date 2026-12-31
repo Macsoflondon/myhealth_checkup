@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
+import { ReadFailed } from "@/components/common/ReadFailed";
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import { Search, TrendingUp, X } from "lucide-react";
 import { useSearchParams } from "@/lib/router-compat";
@@ -55,12 +56,14 @@ const IntelligentSearch = () => {
     setActiveQuery(q);
   }, [searchParams]);
 
-  const { data: rawResults = [], isFetching } = useSearchTestsQuery(
-    activeQuery,
-    {
-      enabled: activeQuery.trim().length >= 2,
-    },
-  );
+  const {
+    data: rawResults = [],
+    isFetching,
+    isError,
+    refetch,
+  } = useSearchTestsQuery(activeQuery, {
+    enabled: activeQuery.trim().length >= 2,
+  });
 
   const results = useMemo(() => {
     const arr = rawResults.map(fromSearchRow);
@@ -101,7 +104,9 @@ const IntelligentSearch = () => {
   const isLoading = isFetching && activeQuery.length >= 2;
   const hasQuery = activeQuery.trim().length >= 2;
   const hasResults = hasQuery && results.length > 0;
-  const noResults = hasQuery && !isLoading && results.length === 0;
+  // A search that could not run is not a search that found nothing.
+  const failed = hasQuery && isError && results.length === 0;
+  const noResults = hasQuery && !isLoading && !failed && results.length === 0;
 
   return (
     <div className="mx-auto max-w-6xl p-6">
@@ -210,6 +215,14 @@ const IntelligentSearch = () => {
             ))}
           </div>
         </div>
+      )}
+
+      {failed && !isLoading && (
+        <ReadFailed
+          message="We could not search the tests just now."
+          busy={isFetching}
+          onRetry={() => void refetch()}
+        />
       )}
 
       {noResults && (
