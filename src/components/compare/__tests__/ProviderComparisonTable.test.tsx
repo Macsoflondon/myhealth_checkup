@@ -72,7 +72,6 @@ const tests: CompareTestData[] = [
     available: false,
     biomarkerCount: 99,
   }),
-  make({ id: "e", provider: "Alpha", name: "Second Alpha test", price: 1 }),
 ];
 
 const providerOrder = (): string[] =>
@@ -112,14 +111,13 @@ describe("ProviderComparisonTable", () => {
     expect(providerOrder()).toEqual(["Charlie", "Alpha", "Bravo", "Delta"]);
   });
 
-  it("shows one row per provider, no placeholders, and marks unavailable tests", () => {
+  it("shows no placeholders, and marks unavailable tests", () => {
     render(<ProviderComparisonTable tests={tests} />, {
       wrapper: TestProviders,
     });
     expect(screen.getAllByRole("rowheader")).toHaveLength(4);
     expect(screen.queryByText("Select a test")).toBeNull();
     expect(screen.queryByText("Add test")).toBeNull();
-    expect(screen.queryByText("Second Alpha test")).toBeNull();
     expect(screen.getByText("Alpha panel")).toBeTruthy();
     const delta = screen.getByText("Delta").closest("tr");
     expect(delta).not.toBeNull();
@@ -127,6 +125,22 @@ describe("ProviderComparisonTable", () => {
     const bravo = screen.getByText("Bravo").closest("tr") as HTMLElement;
     expect(within(bravo).getByText("£95.00")).toBeTruthy();
     expect(within(bravo).getByText("£60.00")).toBeTruthy();
+  });
+
+  it("shows every test the visitor chose, two of one provider included", () => {
+    // Until 31/12/2026 the second was left out and nothing said so.
+    const second = make({
+      id: "e",
+      provider: "Alpha",
+      name: "Second Alpha test",
+      price: 1,
+    });
+    render(<ProviderComparisonTable tests={[...tests, second]} />, {
+      wrapper: TestProviders,
+    });
+    expect(screen.getAllByRole("rowheader")).toHaveLength(5);
+    expect(screen.getByText("Alpha panel")).toBeTruthy();
+    expect(screen.getByText("Second Alpha test")).toBeTruthy();
   });
 
   it("puts a sold-out test after every test on sale and gives it no booking link", () => {
