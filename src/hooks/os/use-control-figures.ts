@@ -74,7 +74,7 @@ export const usePriceChanges = (days: number) =>
     ...live(5 * MINUTE),
   });
 
-/** The routes with the most poor page loads. Summarised by whole days. */
+/** Every measure of the 40 busiest pages, most poor loads first, by whole days. */
 export const useWebVitals = (days: number) =>
   useQuery({
     queryKey: ["control", "web-vitals", days],

@@ -119,6 +119,48 @@ describe("Runtime performance tab", () => {
     expect(await screen.findByText("0.271")).toBeInTheDocument();
   });
 
+  it("lists the worst measures, not the busiest pages, and says so", async () => {
+    // 50 busy pages with one good and one bad measure each.
+    const by_route = Array.from({ length: 50 }, (_, i) => ({
+      route: `/page-${i}`,
+      metrics: {
+        LCP: { samples: 100, p75: 9000, poor_share: i < 30 ? 0.4 : 0 },
+        CLS: { samples: 20, p75: 0.3, poor_share: i < 30 ? 0.05 : 0 },
+      },
+    }));
+    answers({ mcp_web_vitals_summary: { total_samples: 6000, by_route } });
+    renderControl(<AdminPerformancePage />);
+    expect(
+      await screen.findByText(/40 measures with the most poor loads/),
+    ).toBeInTheDocument();
+    await screen.findByText("6,000 measurements");
+    expect(screen.getAllByText(/^\/page-/)).toHaveLength(40);
+    expect(screen.getAllByText("LCP")).toHaveLength(30);
+  });
+
+  it("breaks a tie by the share of poor loads, not by unlike units", async () => {
+    answers({
+      mcp_web_vitals_summary: {
+        total_samples: 210,
+        by_route: [
+          {
+            route: "/slow",
+            metrics: { LCP: { samples: 200, p75: 9000, poor_share: 0.05 } },
+          },
+          {
+            route: "/jumpy",
+            metrics: { CLS: { samples: 10, p75: 0.4, poor_share: 1 } },
+          },
+        ],
+      },
+    });
+    renderControl(<AdminPerformancePage />);
+    await screen.findByText("/jumpy");
+    expect(
+      screen.getAllByText(/^\/(jumpy|slow)$/).map((cell) => cell.textContent),
+    ).toEqual(["/jumpy", "/slow"]);
+  });
+
   it("asks the database for the chosen period", async () => {
     renderControl(<AdminPerformancePage />);
     await screen.findByText("4,000");
