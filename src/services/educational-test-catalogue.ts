@@ -11,6 +11,7 @@ import {
   verifiedProviderUrl,
 } from "@/lib/affiliate/click-redirect";
 import { getProviderDisplayName } from "@/utils/providerRoutes";
+import { withoutSoldOut } from "@/services/sold-out-tests";
 import {
   otherRoutes,
   priceHeadline,
@@ -203,11 +204,15 @@ export const educationalCatalogueQuery = queryOptions({
     if (error) throw error;
     // Projected public fields are sufficient; unused view fields are not required by selectors.
     const rows = (data ?? []) as CatalogueRow[];
-    return priceRows(
-      rows.filter(
-        (row) =>
-          !row.is_addon &&
-          PANELS.some((panel) => matchesEducationalPanel(row, panel)),
+    // Each row of a guide's comparison carries a booking link, so a test the
+    // provider has sold out is left out of it.
+    return withoutSoldOut(
+      await priceRows(
+        rows.filter(
+          (row) =>
+            !row.is_addon &&
+            PANELS.some((panel) => matchesEducationalPanel(row, panel)),
+        ),
       ),
     );
   },

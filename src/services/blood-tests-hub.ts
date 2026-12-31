@@ -1,6 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { publicCatalogueRead } from "./public-catalogue-memo";
+import { withoutSoldOut } from "./sold-out-tests";
 import { PROVIDER_NAMES, normalizeProviderId } from "@/constants/providers";
 import {
   routeNote,
@@ -424,8 +425,11 @@ async function loadHub(): Promise<BloodTestsHub> {
   ]);
   if (counted.error) throw counted.error;
   if (candidates.error) throw candidates.error;
+  // A sold-out test is never a provider's cheapest: nobody can buy it today.
   const hub = summariseHub(
-    await priceRows((candidates.data ?? []) as unknown as HubListingRow[]),
+    await withoutSoldOut(
+      await priceRows((candidates.data ?? []) as unknown as HubListingRow[]),
+    ),
     (counted.data ?? []).map((row) => row.provider_id),
   );
   // An empty catalogue is an outage, not a result: fail so the page is not

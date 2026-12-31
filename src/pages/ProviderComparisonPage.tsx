@@ -25,6 +25,8 @@ import {
 } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { RoutePrices } from "@/components/compare/route-prices";
+import { useSoldOutTests } from "@/hooks/queries/useSoldOutTests";
+import { SoldOutNotice } from "@/components/tests/SoldOutNotice";
 import {
   AccreditationChips,
   NoAccreditationShown,
@@ -147,6 +149,7 @@ export default function ProviderComparisonPage() {
   };
 
   const providers = getAllProviders();
+  const { isSoldOut } = useSoldOutTests();
 
   // Fetch all standalone (non add-on) provider tests
   const { data: allTests, isLoading } = useQuery({
@@ -218,7 +221,9 @@ export default function ProviderComparisonPage() {
         s.categories.push(test.category);
       }
 
-      const price = wholePrice(test);
+      // A sold-out test counts as listed and sets no price: nobody can pay
+      // it today.
+      const price = isSoldOut(test.id) ? null : wholePrice(test);
       if (price !== null) {
         s.min_price = Math.min(s.min_price ?? price, price);
         s.max_price = Math.max(s.max_price ?? price, price);
@@ -228,7 +233,7 @@ export default function ProviderComparisonPage() {
     // Calculate averages
     Object.keys(stats).forEach((providerId) => {
       const prices = allTests
-        .filter((t) => t.provider_id === providerId)
+        .filter((t) => t.provider_id === providerId && !isSoldOut(t.id))
         .flatMap((t) => wholePrice(t) ?? []);
       if (prices.length > 0) {
         const total = prices.reduce((sum, price) => sum + price, 0);
@@ -237,7 +242,7 @@ export default function ProviderComparisonPage() {
     });
 
     return stats;
-  }, [allTests]);
+  }, [allTests, isSoldOut]);
 
   /** Real per-test values rolled up per provider, with the static list only as a fallback. */
   const providerFacts = useMemo(() => {
@@ -777,6 +782,7 @@ export default function ProviderComparisonPage() {
                                           "biomarker",
                                         )}
                                       </div>
+                                      {isSoldOut(test.id) && <SoldOutNotice />}
                                     </div>
                                   ) : (
                                     <div className="flex items-center justify-center">
