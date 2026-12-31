@@ -2,13 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   fromCategoryTestItem,
   fromLegacyUnified,
-  fromMedichecksTest,
   fromProviderTest,
 } from "@/lib/universalTestAdapter";
 import type { CategoryTestItem } from "@/components/category/CategoryPageLayout";
 
 describe("universal card category accents", () => {
-  it("resolves provider and Medichecks cards through the shared map", () => {
+  it("resolves provider cards through the shared map", () => {
     expect(
       fromProviderTest({
         id: "provider",
@@ -18,18 +17,6 @@ describe("universal card category accents", () => {
         collection_routes: null,
       }).category_color,
     ).toBe("#2563EB");
-    expect(
-      fromMedichecksTest({
-        id: "medichecks",
-        testName: "Health check",
-        description: null,
-        biomarkerCount: 1,
-        price: 20,
-        collectionRoutes: [],
-        sampleType: "Blood",
-        slug: "health-check",
-      }).category_color,
-    ).toBe("#22c0d4");
   });
 
   it("preserves category-page and legacy colour overrides", () => {

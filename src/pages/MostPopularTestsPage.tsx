@@ -1,7 +1,4 @@
-import {
-  TURNAROUND_NOT_STATED,
-  turnaroundSortDays,
-} from "@/lib/resolve-test-fields";
+import { turnaroundSortDays } from "@/lib/resolve-test-fields";
 import React, { useMemo } from "react";
 import { Helmet } from "react-helmet-async";
 import { Link } from "@/lib/router-compat";
@@ -56,13 +53,6 @@ const HERO_BENEFITS: [BenefitItem, BenefitItem, BenefitItem] = [
     description: "We read each provider's price every six hours",
   },
 ];
-
-const cleanName = (name: string) =>
-  name
-    .replace(/\s*[-–|].*$/, "")
-    .replace(/\s+Blood Test$/i, "")
-    .replace(/\s+for Enhanced Health$/i, "")
-    .replace(/\s*\| Book Online today$/i, "");
 
 /** Wrapper that renders the standard hero + a content slot (skeleton / error / empty). */
 const StatusShell: React.FC<{ children: React.ReactNode }> = ({ children }) => (
@@ -165,16 +155,16 @@ const MostPopularTestsPage = () => {
         provider: t.provider_name,
         testPrice: t.price,
         routes: t.collection_routes,
-        priceNum: headline.amount ?? 0,
+        priceNum: headline.amount,
         price: `${headline.text} (${headline.shortLabel})`,
-        turnaround: t.turnaround_time || TURNAROUND_NOT_STATED,
+        turnaround: t.turnaround_time || null,
         turnaroundDays: turnaroundSortDays(t.turnaround_time),
-        biomarkerCount: t.biomarker_count || 0,
-        title: cleanName(t.test_name),
-        desc: t.description || "",
+        biomarkerCount: t.biomarker_count || null,
+        title: t.test_name,
+        desc: t.description || null,
         biomarkers: t.markers || [],
         category: t.category || null,
-        collection: t.sample_type || "",
+        collection: t.sample_type || null,
         url: t.url || undefined,
         url_verified: t.url_verified ?? null,
         imageUrl: t.image_url,

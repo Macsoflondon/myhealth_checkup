@@ -6,12 +6,13 @@ import { Helmet } from "react-helmet-async";
 import { supabase } from "@/integrations/supabase/client";
 import { priceHeadline } from "@/lib/collection-routes";
 import { priceRows } from "@/lib/viewPricing";
+import { UniversalTestCard } from "@/components/cards/UniversalTestCard";
+import { fromProviderTest } from "@/lib/universalTestAdapter";
 import MainLayout from "@/layouts/MainLayout";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   CollectionHeader,
   SortControl,
-  MedichecksTestCard,
   CollectionPagination,
   type MedichecksSortOption,
 } from "@/components/providers/medichecks";
@@ -34,9 +35,9 @@ const MedichecksMensHealthPage = () => {
         .select("*")
         .eq("provider_id", "medichecks")
         .eq("is_active", true)
-        .or(
-          "category.ilike.%men%,category.ilike.%male%,category.ilike.%testosterone%,category.ilike.%prostate%,category.ilike.%fertility%",
-        );
+        // The page itself, not words in a label: "men" also matched "Women's
+        // Health", so eight women's tests were listed here.
+        .eq("canonical_category", "mens-health");
 
       if (error) throw error;
       return priceRows(data ?? []);
@@ -69,13 +70,6 @@ const MedichecksMensHealthPage = () => {
     const start = (currentPage - 1) * ITEMS_PER_PAGE;
     return sortedTests.slice(start, start + ITEMS_PER_PAGE);
   }, [sortedTests, currentPage]);
-
-  const generateTestSlug = (testName: string) => {
-    return testName
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)/g, "");
-  };
 
   const handlePageChange = (page: number) => {
     setCurrentPage(page);
@@ -133,17 +127,9 @@ const MedichecksMensHealthPage = () => {
                 <AffiliateCommissionNote className="mb-4" />
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
                   {paginatedTests.map((test) => (
-                    <MedichecksTestCard
+                    <UniversalTestCard
                       key={test.id}
-                      id={test.id}
-                      testName={test.test_name}
-                      description={test.description}
-                      biomarkerCount={test.biomarker_count}
-                      price={test.price}
-                      collectionRoutes={test.collection_routes}
-                      sampleType={test.sample_type}
-                      imageUrl={test.image_url}
-                      slug={generateTestSlug(test.test_name)}
+                      test={fromProviderTest(test)}
                     />
                   ))}
                 </div>

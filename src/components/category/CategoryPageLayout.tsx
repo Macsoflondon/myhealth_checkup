@@ -38,19 +38,20 @@ export interface CategoryTestItem {
    */
   routes: readonly RouteOffer[] | null;
   /** The headline price: the cheapest route on this card. Used to sort. */
-  priceNum: number;
+  priceNum: number | null;
   /** The headline price and its route in words. */
   price: string;
-  turnaround: string;
+  turnaround: string | null;
   turnaroundDays: number;
-  biomarkerCount: number;
+  biomarkerCount: number | null;
   title: string;
-  desc: string;
+  /** The provider's own words. Null when it gives none. */
+  desc: string | null;
   detailsDeferred?: boolean;
   biomarkers: string[];
   /** The database's label (or slug) for the test. Null when it has none. */
   category: string | null;
-  collection?: string;
+  collection?: string | null;
   url?: string;
   /** provider_tests.url_verified: null = never checked, true = passed, false = last check failed. */
   url_verified?: boolean | null;
@@ -98,6 +99,17 @@ export interface CategoryPageLayoutProps {
   /** Optional subsection navigation rendered under the hero. */
   subsectionNav?: React.ReactNode;
 }
+
+/** Orders by price, with a test that has none after every one that does. */
+const unpricedLast = (
+  a: CategoryTestItem,
+  b: CategoryTestItem,
+  compare: (x: number, y: number) => number,
+): number => {
+  if (a.priceNum == null || b.priceNum == null)
+    return Number(a.priceNum == null) - Number(b.priceNum == null);
+  return compare(a.priceNum, b.priceNum);
+};
 
 export function CategoryPageLayout({
   seoTitle,
@@ -152,13 +164,15 @@ export function CategoryPageLayout({
     const sorted = [...hydratedTests];
     switch (sort) {
       case "price-asc":
-        sorted.sort((a, b) => a.priceNum - b.priceNum);
+        sorted.sort((a, b) => unpricedLast(a, b, (x, y) => x - y));
         break;
       case "price-desc":
-        sorted.sort((a, b) => b.priceNum - a.priceNum);
+        sorted.sort((a, b) => unpricedLast(a, b, (x, y) => y - x));
         break;
       case "biomarkers":
-        sorted.sort((a, b) => b.biomarkerCount - a.biomarkerCount);
+        sorted.sort(
+          (a, b) => (b.biomarkerCount ?? 0) - (a.biomarkerCount ?? 0),
+        );
         break;
       case "turnaround":
         sorted.sort((a, b) => a.turnaroundDays - b.turnaroundDays);
@@ -212,12 +226,12 @@ export function CategoryPageLayout({
                 item: {
                   "@type": "Product",
                   name: t.title,
-                  description: t.desc,
+                  ...(t.desc ? { description: t.desc } : {}),
                   ...(categoryLabel(t.category)
                     ? { category: categoryLabel(t.category) }
                     : {}),
                   brand: { "@type": "Brand", name: t.provider },
-                  ...(t.priceNum > 0
+                  ...(t.priceNum != null && t.priceNum > 0
                     ? {
                         offers: {
                           "@type": "Offer",

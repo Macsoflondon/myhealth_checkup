@@ -444,7 +444,7 @@ export const ProviderComparisonTable = ({
                   {cell(
                     test,
                     <span className="font-data font-medium">
-                      {formatPrice(test.price)}
+                      {test.price == null ? <Dash /> : formatPrice(test.price)}
                     </span>,
                   )}
                   {cell(test, <CollectionFeeCell test={test} />)}

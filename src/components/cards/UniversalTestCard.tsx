@@ -103,8 +103,9 @@ export interface UniversalTestData {
   image_is_stock?: boolean | null;
 
   is_popular?: boolean;
-  home_kit_available?: boolean;
-  clinic_visit_available?: boolean;
+  /** Null when the listing does not say. */
+  home_kit_available?: boolean | null;
+  clinic_visit_available?: boolean | null;
   is_addon?: boolean;
   purchase_notes?: string | null;
 }
@@ -116,7 +117,10 @@ const summaryFor = (test: UniversalTestData, providerName?: string): string =>
     providerName: providerName ?? null,
     measurementCount: test.biomarker_count ?? null,
     measurementType: test.measurement_type ?? null,
-    sampleType: test.sample_type ?? null,
+    sampleType:
+      describeCardSample(test).token === "capillary"
+        ? describeCardSample(test).label
+        : (test.sample_type ?? null),
     collectionMethod: test.collection_method ?? null,
     turnaroundText: displayTurnaround(test.turnaround_days_text),
     category: categoryLabel(test.category),
@@ -127,13 +131,26 @@ const summaryFor = (test: UniversalTestData, providerName?: string): string =>
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 // normalizeBiomarkers now lives in @/utils/normalize-biomarkers (shared).
 
+/**
+ * The view gives every capillary sample one token. The device is named only
+ * when the listing's own words name it.
+ */
+function describeCardSample(t: UniversalTestData) {
+  const info = describeSampleType(t.sample_type);
+  if (info.token !== "capillary") return info;
+  return describeSampleType(
+    [t.sample_type, t.collection_method].find((text) =>
+      /quick\s?draw/i.test(text ?? ""),
+    ) ?? "Capillary blood",
+  );
+}
+
 /** Short, honest sample/collection descriptor for the compact card. */
 function collectionLabel(t: UniversalTestData): string {
   if (t.is_addon) return "Same sample as the main test";
   const summary = routeSummary(t.collection_routes);
   if (summary) return summary;
-  const info = describeSampleType(t.sample_type);
-  if (info.token === "capillary") return "QuickDraw device (no finger-prick)";
+  const info = describeCardSample(t);
   if (info.token === "venous") return "Venous draw";
   if (info.token && info.label) return info.label;
   if (t.home_kit_available && t.clinic_visit_available) return "Home or clinic";
@@ -152,7 +169,7 @@ function collectionDetail(t: UniversalTestData): string {
   const method = stripCollectionFeeText(t.collection_method);
   if (method) return method;
 
-  const info = describeSampleType(t.sample_type);
+  const info = describeCardSample(t);
   const sample =
     info.token === "finger_prick"
       ? "Finger-prick blood sample"
@@ -180,7 +197,7 @@ function toCompareData(t: UniversalTestData): CompareTestData {
     id: baseTestId(t.id),
     name: t.test_name,
     provider: meta.displayName,
-    price: t.price ?? 0,
+    price: t.price ?? null,
     collection_routes: t.collection_routes,
     is_addon: t.is_addon,
     category: t.category || "",

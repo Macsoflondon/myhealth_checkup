@@ -58,9 +58,9 @@ export interface PopularTest {
   test_name: string;
   provider_id: string;
   provider_name: string;
-  price: number;
-  biomarker_count: number;
-  category: string;
+  price: number | null;
+  biomarker_count: number | null;
+  category: string | null;
   turnaround_time: string;
   sample_type: string;
   url: string;
@@ -184,9 +184,9 @@ export const popularTestsQueryOptions = (
           provider_id: test.provider_id,
           provider_name:
             providerDisplayNames[test.provider_id] || test.provider_id,
-          price: test.price || 0,
-          biomarker_count: test.biomarker_count || 0,
-          category: test.category || "General Health",
+          price: test.price ?? null,
+          biomarker_count: test.biomarker_count ?? null,
+          category: test.category ?? null,
           turnaround_time: test.turnaround_days_text || "",
           sample_type: test.sample_type || "",
           collection_method: (test as any).collection_method || undefined,
@@ -248,10 +248,10 @@ export const popularTestsQueryOptions = (
             test_name: test.test_name,
             provider_id: test.provider_id,
             provider_name: providerDisplayNames[providerId] || providerId,
-            price: test.price || 0,
+            price: test.price ?? null,
             collection_routes: test.collection_routes,
-            biomarker_count: test.biomarker_count || 0,
-            category: test.category || "General Health",
+            biomarker_count: test.biomarker_count ?? null,
+            category: test.category ?? null,
             turnaround_time: test.turnaround_days_text || "",
             sample_type: test.sample_type || "",
             collection_method: (test as any).collection_method || undefined,

@@ -123,10 +123,10 @@ export default function ProviderTestDetailModal({
       id: test.id,
       name: test.test_name,
       provider: providerName,
-      price: test.price ?? 0,
+      price: test.price ?? null,
       collection_routes: test.collection_routes,
       is_addon: isAddon,
-      category: test.category || "General Health",
+      category: test.category || "",
       description: test.description || "",
       available: true,
       features: {

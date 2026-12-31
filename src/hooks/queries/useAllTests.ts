@@ -1,7 +1,4 @@
-import {
-  TURNAROUND_NOT_STATED,
-  turnaroundSortDays,
-} from "@/lib/resolve-test-fields";
+import { turnaroundSortDays } from "@/lib/resolve-test-fields";
 import { useQuery } from "@tanstack/react-query";
 import { priceHeadline } from "@/lib/collection-routes";
 import { priceRows } from "@/lib/viewPricing";
@@ -47,7 +44,6 @@ export function useAllTests() {
         const biomarkers = Array.isArray(row.biomarkers_list)
           ? (row.biomarkers_list as unknown[]).map(String).slice(0, 6)
           : [];
-        const turnaround = row.turnaround_days_text || TURNAROUND_NOT_STATED;
         const turnaroundDays = turnaroundSortDays(row.turnaround_days_text);
         const badgeColor = categoryMenuIconFor(row.canonical_category).color;
 
@@ -59,13 +55,13 @@ export function useAllTests() {
           provider: providerName,
           testPrice: row.price,
           routes: row.collection_routes,
-          priceNum: headline.amount ?? 0,
+          priceNum: headline.amount,
           price: `${headline.text} (${headline.shortLabel})`,
-          turnaround,
+          turnaround: row.turnaround_days_text || null,
           turnaroundDays,
-          biomarkerCount: row.biomarker_count ?? biomarkers.length ?? 0,
+          biomarkerCount: row.biomarker_count || biomarkers.length || null,
           title: row.test_name,
-          desc: row.description || `${row.test_name} from ${providerName}.`,
+          desc: row.description || null,
           biomarkers,
           category: row.category || row.canonical_category,
           isAddon: !!row.is_addon,
