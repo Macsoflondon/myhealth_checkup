@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   compareSeverityThenTime,
   maskSensitiveIdentifier,
+  networkLabel,
   normaliseSocSeverity,
   severityFromHttpStatus,
 } from "../socWatchUtils";
@@ -29,6 +30,15 @@ describe("socWatchUtils", () => {
     expect(
       maskSensitiveIdentifier("7f0d79ec-0db6-4a31-b2fd-bbb9dbd902da"),
     ).toBe("7f0d79…02da");
+  });
+
+  it("shows a keyed network hash as a short reference and anything else as it is", () => {
+    const hash = "3fa9c2d4e1b0".padEnd(64, "a");
+    expect(networkLabel(hash)).toBe("Network 3fa9c2d4e1b0");
+    expect(networkLabel("203.0.113.9")).toBe("203.0.113.9");
+    expect(networkLabel(hash.toUpperCase())).toBe(hash.toUpperCase());
+    expect(networkLabel(null)).toBe("–");
+    expect(networkLabel("")).toBe("–");
   });
 
   it("orders higher severity before newer lower-severity records", () => {

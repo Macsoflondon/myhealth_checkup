@@ -14,6 +14,7 @@ import {
   edgeFailureSeverity,
   findAnomalies,
   findOpenIncident,
+  refusedCaller,
   incidentAlert,
   shouldNotifyIncident,
   higherSeverity,
@@ -626,5 +627,20 @@ Deno.test(
       [bare?.signals, bare?.last_seen_at, bare?.jobFailure],
       [[], NOW, false],
     );
+  },
+);
+
+Deno.test(
+  "a refused call is named by account, else by network, never by hash",
+  () => {
+    const hash = "3fa9c2d4e1b0".padEnd(64, "a");
+    assertEquals(refusedCaller({ caller_id: "u1", ip_address: hash }), "u1");
+    assertEquals(refusedCaller({ ip_address: hash }), "network:3fa9c2d4e1b0");
+    assertEquals(
+      refusedCaller({ caller_id: null, ip_address: null }),
+      "unknown",
+    );
+    // A row from before the hash, as soc_signal_counts() names it.
+    assertEquals(refusedCaller({ ip_address: "203.0.113.9" }), "203.0.113.9");
   },
 );

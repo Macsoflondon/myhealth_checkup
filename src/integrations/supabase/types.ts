@@ -9527,6 +9527,14 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      admin_soc_incident_counts: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          incidents: number
+          severity: string
+          source: string
+        }[]
+      }
       admin_soc_summary: { Args: { p_days?: number }; Returns: Json }
       affiliate_click_admit: {
         Args: {
@@ -9821,6 +9829,16 @@ export type Database = {
       provider_test_name_key: { Args: { p_name: string }; Returns: string }
       provider_test_product_key: { Args: { p_url: string }; Returns: string }
       provider_test_product_path: { Args: { u: string }; Returns: string }
+      rate_limit_add: {
+        Args: {
+          p_amount: number
+          p_client_key: string
+          p_endpoint: string
+          p_limit: number
+          p_window_seconds: number
+        }
+        Returns: boolean
+      }
       rate_limit_hit: {
         Args: {
           p_client_key: string
@@ -9932,6 +9950,14 @@ export type Database = {
         Returns: undefined
       }
       security_scan_facts: { Args: Record<PropertyKey, never>; Returns: Json }
+      soc_signal_counts: {
+        Args: { p_since: string }
+        Returns: {
+          entity: string
+          signals: number
+          source: string
+        }[]
+      }
       store_mfa_backup_codes: {
         Args: { p_codes: Json; p_user_id: string }
         Returns: number

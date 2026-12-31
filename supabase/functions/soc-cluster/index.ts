@@ -29,6 +29,7 @@ import {
   mergeIntoIncident,
   type OpenIncident,
   type RawSignal,
+  refusedCaller,
   SCRAPER_ALERTS_CLEARED_NOTE,
   scraperAlertsCleared,
   type Severity,
@@ -85,7 +86,7 @@ async function collectSignals(
     .limit(READ_LIMIT);
   note("protected_call_log", deniedError, denied);
   for (const r of denied ?? []) {
-    const entity = r.caller_id ?? r.ip_address ?? "unknown";
+    const entity = refusedCaller(r);
     signals.push({
       id: r.id,
       source: "protected-call",
@@ -578,7 +579,7 @@ async function detectPatterns(
     { fns: Set<string>; ids: string[]; last: string }
   >();
   for (const d of denials ?? []) {
-    const key = d.caller_id ?? d.ip_address ?? "anon";
+    const key = refusedCaller(d);
     const rec = grouped.get(key) ?? {
       fns: new Set<string>(),
       ids: [] as string[],

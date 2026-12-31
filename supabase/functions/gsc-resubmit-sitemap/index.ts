@@ -7,7 +7,7 @@
 // took the sitemap. google holds what Search Console says about it, or null
 // when that could not be read.
 import { verifyAdminCaller } from "../_shared/admin-access.ts";
-import { logProtectedCall } from "../_shared/audit.ts";
+import { logProtectedCall, logRefusedCall } from "../_shared/audit.ts";
 import {
   safeErrorMessage,
   withInvocationLog,
@@ -46,12 +46,15 @@ Deno.serve(
     ))
       ? null
       : await verifyAdminCaller(authHeader);
+    if (refusal) {
+      await logRefusedCall({ functionName: "gsc-resubmit-sitemap", req });
+      return json({ error: refusal.error }, refusal.status);
+    }
     await logProtectedCall({
       functionName: "gsc-resubmit-sitemap",
-      status: refusal ? "denied" : "allowed",
+      status: "allowed",
       req,
     });
-    if (refusal) return json({ error: refusal.error }, refusal.status);
 
     const lovableKey = Deno.env.get("LOVABLE_API_KEY");
     const connectorKey = Deno.env.get("GOOGLE_SEARCH_CONSOLE_API_KEY");

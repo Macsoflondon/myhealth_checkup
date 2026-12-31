@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { errorText } from "@/lib/admin/read-error";
 import { downloadCsv, namedColumns, toCsv } from "@/lib/os/csv";
 import { formatDateTimeYear, formatInt } from "@/lib/os/format";
+import { networkLabel } from "@/lib/socWatchUtils";
 
 const SOURCE_LABEL: Record<AuditSource, string> = {
   audit_logs: "Data changes",
@@ -200,7 +201,7 @@ export default function AdminAuditConsolePage() {
                     { key: "actor", label: "Actor" },
                     { key: "action", label: "Action and detail" },
                     { key: "target", label: "Target" },
-                    { key: "ip", label: "IP" },
+                    { key: "ip", label: "Address or network" },
                   ]}
                   rows={matching.slice(0, limit).map((row) => ({
                     key: `${row.source}:${row.id}`,
@@ -237,7 +238,9 @@ export default function AdminAuditConsolePage() {
                         </span>
                       ),
                       ip: (
-                        <code className="text-xs">{row.ip_address ?? "–"}</code>
+                        <code className="text-xs">
+                          {networkLabel(row.ip_address)}
+                        </code>
                       ),
                     },
                   }))}

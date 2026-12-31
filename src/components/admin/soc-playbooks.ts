@@ -23,7 +23,7 @@ const socPlaybooks: Record<string, SocPlaybook> = {
       "Confirm the caller is not a legitimate admin whose token expired.",
       "Check the function referenced — a spike on a single function usually means a client bug or automated probe.",
       "If the caller_id is a UUID, look up the user in role_audit_log to check recent role changes.",
-      "If the ip_address is external and volume is high, add a Cloudflare rule or WAF block outside this app.",
+      "An entity that starts with network: is a keyed reference, not an address. To block the caller, find its address in the Supabase edge logs for the same minute and add a Cloudflare rule.",
       "Resolve the incident with a note describing the caller, likely intent, and any external action taken.",
     ],
     actions: [],

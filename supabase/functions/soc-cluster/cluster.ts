@@ -70,6 +70,23 @@ export function edgeFailureSeverity(row: {
   return row.status === "error" ? "high" : "info";
 }
 
+/**
+ * Who a refused call came from, as an incident names it: the account, else
+ * the network by the first twelve characters of its keyed hash.
+ * public.soc_signal_counts() names it the same way: keep the two in step.
+ */
+export function refusedCaller(row: {
+  caller_id?: string | null;
+  ip_address?: string | null;
+}): string {
+  if (row.caller_id) return row.caller_id;
+  const network = row.ip_address;
+  if (!network) return "unknown";
+  return /^[0-9a-f]{64}$/.test(network)
+    ? `network:${network.slice(0, 12)}`
+    : network;
+}
+
 export function hourBucket(iso: string): string {
   const d = new Date(iso);
   return `${d.getUTCFullYear()}-${d.getUTCMonth() + 1}-${d.getUTCDate()}T${d.getUTCHours()}`;
@@ -184,7 +201,8 @@ export function findAnomalies(input: {
         .map((signal) => ({ id: signal.id, at: signal.occurredAt }))
         .slice(0, MAX_SAMPLE_IDS),
       jobFailure:
-        behind.length > 0 && behind.every((signal) => signal.jobFailure === true),
+        behind.length > 0 &&
+        behind.every((signal) => signal.jobFailure === true),
     });
   }
   return anomalies;
