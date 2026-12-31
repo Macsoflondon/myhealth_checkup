@@ -10,6 +10,8 @@ const list = vi.fn();
 const allowedAddresses = vi.fn();
 const create = vi.fn();
 const update = vi.fn();
+const toggle = vi.fn();
+const remove = vi.fn();
 const recent = vi.fn();
 const send = vi.fn();
 vi.mock("@tanstack/react-start", async (original) => ({
@@ -23,7 +25,14 @@ vi.mock("@/api/supabase/alertRecipients.api", async () => ({
   ...(await vi.importActual<typeof import("@/lib/admin/alert-types")>(
     "@/lib/admin/alert-types",
   )),
-  alertRecipientsApi: { list, allowedAddresses, create, update },
+  alertRecipientsApi: {
+    list,
+    allowedAddresses,
+    create,
+    update,
+    toggle,
+    remove,
+  },
 }));
 vi.mock("@/api/supabase/alertDeliveries.api", () => ({
   alertDeliveriesApi: { recent },
@@ -93,6 +102,41 @@ describe("AdminAlertRoutingPage", () => {
     );
   });
 
+  it("asks before it silences the only recipient, and says what that means", async () => {
+    toggle.mockResolvedValue({ data: null, error: null });
+    show();
+    await userEvent.click(
+      await screen.findByRole("button", {
+        name: "Turn off alerts to owner@example.test",
+      }),
+    );
+    expect(toggle).not.toHaveBeenCalled();
+    expect(screen.getByRole("alertdialog")).toHaveTextContent(
+      "No one else receives alerts, so nobody is told when something fails.",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Turn off" }));
+    await waitFor(() => expect(toggle).toHaveBeenCalledWith("1", false));
+  });
+
+  it("removes a recipient only after the question is answered", async () => {
+    remove.mockResolvedValue({ data: null, error: null });
+    show();
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Remove owner@example.test" }),
+    );
+    expect(remove).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Remove" }));
+    await waitFor(() =>
+      expect(remove).toHaveBeenCalledWith("1", "owner@example.test"),
+    );
+  });
+
+  it("names the alert types in words", async () => {
+    show();
+    expect(await screen.findByText("Scheduled job failed")).toBeTruthy();
+    expect(screen.queryByText("cron_failure")).toBeNull();
+  });
+
   it("warns about every type that reaches nobody", async () => {
     list.mockResolvedValue({
       data: [recipient(["system_down", "system_recovered"])],
@@ -115,8 +159,12 @@ describe("AdminAlertRoutingPage", () => {
     cleanup();
     list.mockResolvedValue({ data: null, error: new Error("down") });
     show();
-    await screen.findByText("The recipients could not be loaded.");
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(
+      await screen.findByText(/The recipients could not be loaded\. down/),
+    ).toBeTruthy();
+    expect(screen.queryByText(/No one receives/)).toBeNull();
+    // Not known is not none.
+    expect(screen.queryByText(/\(0\)/)).toBeNull();
   });
 
   it("shows the real outcome and reason of each alert email", async () => {
