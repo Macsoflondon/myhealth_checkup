@@ -7,7 +7,9 @@
  * request's migrations only after the merge. A test that failed after the
  * database said it has no such column, table or function is listed as "needs
  * the migrations": not passed, not proven. The full run on main proves it.
- * Any other failure fails the job, and on main every failure does.
+ * That holds only for an object a migration of the pull request names. One
+ * nobody adds is a fault, and so is a test that never ran. Any other failure
+ * fails the job, and on main every failure does.
  *
  * Usage: node scripts/browser-test-verdict.mjs <command that runs the tests>
  */
@@ -16,19 +18,57 @@ import { appendFileSync, existsSync, readFileSync, rmSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { ANNOTATION } from "../tests/e2e/helpers/missing-objects-shared.mjs";
 
-/** @param {any} report @param {string} event */
-export function judge(report, event) {
+/**
+ * The names in the database's sentence about an object it does not have. None
+ * for another sentence with the same code: "operator does not exist: text =
+ * uuid" and "missing FROM-clause entry" are faults no migration mends.
+ *
+ * @param {string} reason the code and the database's sentence
+ * @returns {string[]}
+ */
+export function missingNames(reason) {
+  const found = [
+    /^42703 column (\S+) does not exist/,
+    /^42703 column (\S+) of relation \S+ does not exist/,
+    /^42P01 relation (\S+) does not exist/,
+    /^42883 function ([^\s(]+)\(.*does not exist/,
+    /^PGRST202 Could not find the function ([^\s(]+)/,
+    /^PGRST204 Could not find the (\S+) column/,
+    /^PGRST205 Could not find the table (\S+)/,
+    /^PGRST200 Could not find a relationship between (\S+) and (\S+)/,
+  ]
+    .map((sentence) => sentence.exec(reason))
+    .find(Boolean);
+  return (found?.slice(1) ?? []).map((name) =>
+    name.replace(/["']/g, "").split(".").at(-1),
+  );
+}
+
+/**
+ * @param {any} report
+ * @param {string} event
+ * @param {string} added the SQL of the migrations the pull request adds
+ */
+export function judge(report, event, added = "") {
+  const words = new Set(added.replace(/--[^\n]*/g, "").match(/\w+/g));
+  const isAdded = (reason) =>
+    missingNames(reason).some((name) => words.has(name));
   const failed = [];
   const waiting = [];
+  const notRun = [];
   const count = { passed: 0, flaky: 0, skipped: 0 };
   const visit = (suite) => {
     for (const spec of suite.specs ?? [])
       for (const test of spec.tests) {
+        const name = `${spec.file}: ${spec.title}`;
         if (test.status === "expected") count.passed += 1;
         else if (test.status === "flaky") count.flaky += 1;
-        else if (test.status === "skipped") count.skipped += 1;
-        else {
-          const name = `${spec.file}: ${spec.title}`;
+        else if (test.status === "skipped") {
+          // A test that asks to be skipped expects it. One that was cut off,
+          // or that waited for a set-up that broke, still expects to pass.
+          if (test.expectedStatus === "skipped") count.skipped += 1;
+          else notRun.push(name);
+        } else {
           // Every try must have met the missing object. One try that failed
           // without it has some other fault.
           const reasons = test.results.map((result) =>
@@ -36,9 +76,21 @@ export function judge(report, event) {
               .filter(({ type }) => type === ANNOTATION)
               .map(({ description }) => description),
           );
-          if (reasons.length > 0 && reasons.every((list) => list.length > 0))
-            waiting.push({ name, reasons: [...new Set(reasons.flat())] });
-          else failed.push(name);
+          const all = [...new Set(reasons.flat())];
+          const error = test.results.at(-1)?.error?.message ?? "";
+          if (
+            reasons.length > 0 &&
+            reasons.every((list) => list.length > 0) &&
+            (event !== "pull_request" || all.every(isAdded))
+          )
+            waiting.push({ name, error, reasons: all });
+          else
+            failed.push({
+              name,
+              error,
+              // Said beside the failure, so nobody waits for a merge to mend it.
+              unknown: all.filter((reason) => !isAdded(reason)),
+            });
         }
       }
     for (const child of suite.suites ?? []) visit(child);
@@ -50,25 +102,71 @@ export function judge(report, event) {
   const ok =
     ran > 0 &&
     failed.length === 0 &&
+    notRun.length === 0 &&
     errors.length === 0 &&
     (waiting.length === 0 || event === "pull_request");
-  return { ok, ran, failed, waiting, errors, ...count };
+  return { ok, ran, failed, waiting, notRun, errors, ...count };
+}
+
+/**
+ * The migrations a pull request adds. GitHub checks out the merge of the pull
+ * request into main, so its first parent is main (fetch-depth: 2 in e2e.yml).
+ */
+function addedMigrations() {
+  const git = spawnSync(
+    "git",
+    [
+      "diff",
+      "--no-renames",
+      "--name-only",
+      "--diff-filter=A",
+      "HEAD^1",
+      "HEAD",
+      "--",
+      "supabase/migrations/*.sql",
+    ],
+    { encoding: "utf8" },
+  );
+  if (git.status !== 0)
+    throw new Error(
+      `the pull request's migrations could not be read: ${git.stderr}`,
+    );
+  return git.stdout
+    .split("\n")
+    .filter(Boolean)
+    .map((file) => readFileSync(file, "utf8"))
+    .join("\n");
 }
 
 /** @param {ReturnType<typeof judge>} result @param {string} event */
 export function summary(result, event) {
-  const { ok, ran, failed, waiting, errors, passed, flaky, skipped } = result;
-  const clean = (text) => text.replace(/[\r\n`]+/g, " ").slice(0, 300);
+  const { ok, ran, failed, waiting, notRun, errors } = result;
+  const { passed, flaky, skipped } = result;
+  const clean = (text) =>
+    text
+      // Playwright colours its messages.
+      // eslint-disable-next-line no-control-regex
+      .replace(/\u001b\[[0-9;]*m/g, "")
+      .replace(/[\r\n`]+/g, " ")
+      .slice(0, 300);
   const lines = [
     `## Browser tests: ${ok ? (waiting.length ? "no fault found, not all proven" : "passed") : "failed"}`,
     "",
-    `${passed} passed, ${flaky} passed on the second try, ${skipped} skipped, ${failed.length} failed, ${waiting.length} need the migrations.`,
+    `${passed} passed, ${flaky} passed on the second try, ${skipped} skipped, ${failed.length} failed, ${notRun.length} never ran, ${waiting.length} need the migrations.`,
   ];
   if (ran === 0) lines.push("", "No test ran.");
   if (errors.length) lines.push("", "### The run itself failed", "");
   for (const message of errors) lines.push(`- \`${clean(message)}\``);
   if (failed.length) lines.push("", "### Failed", "");
-  for (const name of failed) lines.push(`- ${name}`);
+  for (const { name, error, unknown } of failed) {
+    lines.push(`- ${name}: \`${clean(error)}\``);
+    if (unknown.length)
+      lines.push(
+        `  - The live database lacks this, and no migration here adds it: \`${clean(unknown.join("; "))}\``,
+      );
+  }
+  if (notRun.length) lines.push("", "### Never ran", "");
+  for (const name of notRun) lines.push(`- ${name}`);
   if (waiting.length) {
     lines.push(
       "",
@@ -79,8 +177,11 @@ export function summary(result, event) {
         : "The live database still lacks something this commit reads. Check that its migrations ran, then run this job again.",
       "",
     );
-    for (const { name, reasons } of waiting)
-      lines.push(`- ${name}: \`${clean(reasons.join("; "))}\``);
+    for (const { name, error, reasons } of waiting)
+      lines.push(
+        `- ${name}: \`${clean(reasons.join("; "))}\``,
+        `  - How it failed: \`${clean(error)}\``,
+      );
   }
   return `${lines.join("\n")}\n`;
 }
@@ -100,11 +201,19 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     console.error(`${file} is not there: the browser tests did not finish.`);
     process.exit(1);
   }
-  const result = judge(JSON.parse(readFileSync(file, "utf8")), event);
-  // The run failed for a reason its own list does not hold.
-  if (run.status !== 0 && !result.failed.length && !result.waiting.length) {
+  const result = judge(
+    JSON.parse(readFileSync(file, "utf8")),
+    event,
+    event === "pull_request" ? addedMigrations() : "",
+  );
+  // Playwright ends with 1 when a test failed and with 0 when none did. Any
+  // other end (stopped, killed) is a run nobody can judge.
+  const expected = result.failed.length || result.waiting.length ? 1 : 0;
+  if (run.status !== expected) {
     result.ok = false;
-    result.errors.push(`the test command ended with ${run.status}`);
+    result.errors.push(
+      `the test command ended with ${run.status ?? run.signal}`,
+    );
   }
   const text = summary(result, event);
   console.log(text);

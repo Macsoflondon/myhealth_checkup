@@ -19,7 +19,10 @@ jobs:
       matrix:
         project: [chromium-desktop, chromium-mobile]
     steps:
+      # A pull request is checked out as its merge into main. The commit before
+      # it is main, so the judge below can tell which migrations are new.
       - uses: actions/checkout@v7
+        with: { fetch-depth: 2 }
 
       - uses: actions/setup-node@v7
         with: { node-version: "22" }
@@ -66,9 +69,9 @@ jobs:
       # The pages read the live database, which gets a pull request's
       # migrations only after the merge. The script runs the tests and judges
       # the result: a test that failed for a column, table or function the
-      # database does not have yet is listed in the job summary as "needs the
-      # migrations". Any other failure fails the job. On main every failure
-      # does.
+      # database does not have yet, and a migration here adds, is listed in the
+      # job summary as "needs the migrations". Any other failure fails the job,
+      # and so does a test that never ran. On main every failure does.
       - name: Run every browser test
         run: node scripts/browser-test-verdict.mjs bunx playwright test --project=${{ matrix.project }}
 

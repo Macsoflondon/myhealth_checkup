@@ -1,8 +1,21 @@
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore -- plain scripts without types
-import { judge, summary } from "../../../../scripts/browser-test-verdict.mjs";
+import {
+  judge as judgeRun,
+  missingNames,
+  summary,
+} from "../../../../scripts/browser-test-verdict.mjs";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore -- plain scripts without types
 import { missingObject } from "../../../../tests/e2e/helpers/missing-objects-shared.mjs";
@@ -16,10 +29,23 @@ const missing = {
   type: "needs the migrations",
   description: "42703 column in_stock does not exist",
 };
+/** The SQL of the migrations the pull request adds. */
+const ADDED = "alter table public.tests add column in_stock boolean;";
+const judge = (run: object, event: string, added = ADDED) =>
+  judgeRun(run, event, added);
 const test = (title: string, status: string, ...tries: object[][]) => ({
   file: "a.spec.ts",
   title,
-  tests: [{ status, results: tries.map((annotations) => ({ annotations })) }],
+  tests: [
+    {
+      status,
+      expectedStatus: "passed",
+      results: tries.map((annotations) => ({
+        annotations,
+        error: { message: "\u001b[31mExpected: 200\u001b[39m" },
+      })),
+    },
+  ],
 });
 const report = (...specs: object[]) => ({ suites: [{ specs }], errors: [] });
 const passed = test("opens", "expected", []);
@@ -52,8 +78,51 @@ describe("the verdict on a browser test run", () => {
     const other = test("menu", "unexpected", [], []);
     const excused = test("stock", "unexpected", [missing]);
     expect(judge(report(passed, excused, other), "pull_request")).toMatchObject(
-      { ok: false, failed: ["a.spec.ts: menu"] },
+      { ok: false, failed: [{ name: "a.spec.ts: menu" }] },
     );
+  });
+
+  it("fails for a column no migration of the pull request adds", () => {
+    // A misspelt column reads the same as one that waits for the merge.
+    const run = report(passed, test("stock", "unexpected", [missing]));
+    for (const added of ["", "-- in_stock comes later\nselect 1;"]) {
+      const result = judge(run, "pull_request", added);
+      expect(result).toMatchObject({ ok: false, waiting: [] });
+      expect(summary(result, "pull_request")).toContain(
+        "no migration here adds it: `42703 column in_stock does not exist`",
+      );
+    }
+    const both = [
+      missing,
+      { ...missing, description: "42703 column in_stok does not exist" },
+    ];
+    expect(
+      judge(report(passed, test("stock", "unexpected", both)), "pull_request")
+        .ok,
+    ).toBe(false);
+  });
+
+  it("fails when a test never ran, and lets a chosen skip pass", () => {
+    // Playwright calls both "skipped": a test behind a set-up that broke, or
+    // cut off, still expects to pass.
+    const cutOff = test("second", "skipped", []);
+    const result = judge(report(passed, cutOff), "pull_request");
+    expect(result).toMatchObject({ ok: false, notRun: ["a.spec.ts: second"] });
+    expect(summary(result, "pull_request")).toContain("### Never ran");
+    const chosen = {
+      ...cutOff,
+      tests: [{ ...cutOff.tests[0]!, expectedStatus: "skipped" }],
+    };
+    expect(judge(report(passed, chosen), "pull_request")).toMatchObject({
+      ok: true,
+      skipped: 1,
+    });
+  });
+
+  it("shows how each test failed, so another fault beside a missing column is seen", () => {
+    const run = report(test("stock", "unexpected", [missing]));
+    const text = summary(judge(run, "pull_request"), "pull_request");
+    expect(text).toContain("How it failed: `Expected: 200`");
   });
 
   it("fails when one try failed without a missing object", () => {
@@ -68,7 +137,110 @@ describe("the verdict on a browser test run", () => {
   });
 });
 
+describe("the command", () => {
+  /** A made-up pull request: main, then a merge that adds one migration. */
+  function run(script: string, event = "pull_request") {
+    const dir = mkdtempSync(join(tmpdir(), "browser-verdict-"));
+    try {
+      const git = (...args: string[]) =>
+        spawnSync(
+          "git",
+          [
+            "-c",
+            "commit.gpgsign=false",
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@example.test",
+            ...args,
+          ],
+          { cwd: dir, encoding: "utf8" },
+        );
+      git("init", "-q");
+      git("commit", "-q", "--allow-empty", "-m", "main");
+      mkdirSync(join(dir, "supabase/migrations"), { recursive: true });
+      writeFileSync(join(dir, "supabase/migrations/1_stock.sql"), ADDED);
+      git("add", ".");
+      git("commit", "-q", "-m", "merge");
+      mkdirSync(join(dir, "test-results"));
+      // Left by an earlier run.
+      const file = "test-results/results.json";
+      writeFileSync(join(dir, file), JSON.stringify(report(passed)));
+      writeFileSync(
+        join(dir, "waiting.json"),
+        JSON.stringify(report(passed, test("stock", "unexpected", [missing]))),
+      );
+      writeFileSync(join(dir, "passed.json"), JSON.stringify(report(passed)));
+      const done = spawnSync(
+        "node",
+        [
+          join(process.cwd(), "scripts/browser-test-verdict.mjs"),
+          ...["bash", "-c", script.replaceAll("RESULT", file)],
+        ],
+        {
+          cwd: dir,
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            GITHUB_EVENT_NAME: event,
+            GITHUB_STEP_SUMMARY: "",
+          },
+        },
+      );
+      return done.status;
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  it("passes a clean run, and one that waits for its own migration", () => {
+    expect(run("cp passed.json RESULT")).toBe(0);
+    expect(run("cp waiting.json RESULT; exit 1")).toBe(0);
+    expect(run("cp waiting.json RESULT; exit 1", "push")).toBe(1);
+  });
+
+  it("fails without a result of this run, or with half of one", () => {
+    expect(run("true")).toBe(1);
+    expect(run("echo '{\"suites\": [' > RESULT")).toBe(1);
+  });
+
+  it("fails a run that was stopped, whatever its result file says", () => {
+    expect(run("cp waiting.json RESULT; exit 130")).toBe(1);
+    expect(run("cp waiting.json RESULT; kill -9 $$")).toBe(1);
+    expect(run("cp passed.json RESULT; exit 1")).toBe(1);
+  });
+}, 60_000);
+
 describe("a missing database object", () => {
+  it.each([
+    ["42703 column v.in_stock does not exist", ["in_stock"]],
+    ['42703 column "in_stock" does not exist', ["in_stock"]],
+    ['42P01 relation "public.facts" does not exist', ["facts"]],
+    ["42883 function public.f(text) does not exist", ["f"]],
+    [
+      "PGRST202 Could not find the function public.f(a, b) in the schema cache",
+      ["f"],
+    ],
+    [
+      "PGRST202 Could not find the function public.f without parameters in the schema cache",
+      ["f"],
+    ],
+    [
+      "PGRST204 Could not find the 'c' column of 't' in the schema cache",
+      ["c"],
+    ],
+    ["PGRST205 Could not find the table 'public.t' in the schema cache", ["t"]],
+    [
+      "PGRST200 Could not find a relationship between 'a' and 'b' in the schema cache",
+      ["a", "b"],
+    ],
+    // Faults with the same codes that no migration mends.
+    ["42883 operator does not exist: text = uuid", []],
+    ['42P01 missing FROM-clause entry for table "t"', []],
+  ])("%s", (reason, names) => {
+    expect(missingNames(reason)).toEqual(names);
+  });
+
   const read = (status: number, body: string, path = "/rest/v1/x") =>
     missingObject(`https://db.test${path}`, status, async () => body);
 
@@ -104,6 +276,8 @@ describe("the browser test workflow", () => {
     expect(workflow).toContain(
       "NODE_OPTIONS: --import ./tests/e2e/helpers/missing-objects.mjs",
     );
+    // The commit before the merge says which migrations are new.
+    expect(workflow).toContain("fetch-depth: 2");
     expect(readFileSync("playwright.config.ts", "utf8")).toContain(
       '["json", { outputFile: "test-results/results.json" }]',
     );
