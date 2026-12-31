@@ -1,6 +1,7 @@
 -- What each scheduled job really did: private.scheduled_job_outcomes(), the
 -- emails that follow, the watch on the health check itself, and the logging
--- faults fixed with them (migrations 20261229150100 and 20261229150200).
+-- faults fixed with them (migrations 20261229150100, 20261229150200 and
+-- 20270101170000).
 -- Run with scripts/sql-tests/run-system-health.sh.
 \set ON_ERROR_STOP 1
 
@@ -117,9 +118,32 @@ select public.check_that(pg_temp.job('mhc-lola') like 'true false 0%', 'a full s
 select pg_temp.fresh(), pg_temp.ran('mhc-medichecks-p1', '62 minutes'), pg_temp.ran('mhc-medichecks-p2', '60 minutes'), pg_temp.logged('mhc-medichecks-sync', '62 minutes'), pg_temp.logged('mhc-medichecks-sync', '60 minutes'),
   pg_temp.synced('medichecks', '62 minutes', 'success', 0), pg_temp.synced('medichecks', '60 minutes', 'error', 0);
 select public.check_that(pg_temp.job('mhc-medichecks-p1') like 'true%' and pg_temp.job('mhc-medichecks-p2') like 'false true 1%', 'page 2 failing does not touch page 1, which may hold no listed test');
--- EDGE syncs from outside this repository and writes no function log.
+-- EDGE kept no call log until 01/2027. A run from before its first log row is
+-- judged by its sync record alone; after that the log counts as well.
 select pg_temp.fresh(), pg_temp.ran('mhc-edge', '1 hour'), pg_temp.synced('sports-blood-tests', '1 hour', 'success', 12);
 select public.check_that(pg_temp.job('mhc-edge') like 'true%', 'EDGE is judged by its sync record alone');
+select pg_temp.logged('mhc-edge-sync', '30 minutes', 401, 0, null, 'public');
+select public.check_that(pg_temp.job('mhc-edge') like 'true%', 'a log row newer than the run changes nothing');
+select pg_temp.logged('mhc-edge-sync', '7 hours');
+select public.check_that(pg_temp.job('mhc-edge') like 'false true 1 |%The function mhc-edge-sync never finished%', 'once it keeps a log, a run without a row is a failure');
+select pg_temp.logged('mhc-edge-sync', '1 hour');
+select public.check_that(pg_temp.job('mhc-edge') like 'true%', 'and a run with one is ok');
+-- An old price function, or the picture sync, at the same minute is not the sync.
+select pg_temp.fresh(), pg_temp.ran('mhc-lola', '1 hour'), pg_temp.logged('mhc-shopify-sync', '1 hour'), pg_temp.synced('lola-health', '1 hour');
+update public.scrape_runs set scraper_function = 'lola-health-scraper' where true;
+select public.check_that(pg_temp.job('mhc-lola') like 'false true 1 |%left no record of its run.', 'a run of an old price function does not stand in for the sync');
+update public.scrape_runs set scraper_function = 'mhc-image-sync' where true;
+select public.check_that(pg_temp.job('mhc-lola') like 'false%', 'nor does the picture sync');
+
+-- Refused calls: the log files them under "public".
+select pg_temp.fresh(), pg_temp.ran('promote-provider-tests-6h', '1 hour'), pg_temp.logged('promote-provider-tests', '1 hour', 401, 0, null, 'public');
+select public.check_that(pg_temp.job('promote-provider-tests-6h') like 'false true 1 |%The function promote-provider-tests refused the call (HTTP 401).', 'a refused job says so');
+select pg_temp.logged('promote-provider-tests', '1 hour', 200, 16);
+select public.check_that(pg_temp.job('promote-provider-tests-6h') like 'true%', 'a stranger''s refused call beside a good one is not the job''s');
+select pg_temp.fresh(), pg_temp.ran('promote-provider-tests-6h', '1 hour'), pg_temp.logged('promote-provider-tests', '3 hours', 403, 0, null, 'public'), pg_temp.logged('promote-provider-tests', '1 hour', 500, 0, null, 'public');
+select public.check_that(pg_temp.job('promote-provider-tests-6h') like 'false true 1 |%never finished%', 'a refusal at another time, or a visitor''s error, is not the cause');
+select pg_temp.fresh(), pg_temp.ran('promote-provider-tests-6h', '4 minutes'), pg_temp.logged('promote-provider-tests', '4 minutes', 401, 0, null, 'public');
+select public.check_that(pg_temp.job('promote-provider-tests-6h') like 'none%', 'nor is it judged while the real call may be running');
 
 -- The link check answers at once and records its result later.
 create function pg_temp.links(p_ago interval, p_status text, p_problem text default null) returns void language sql as $$
@@ -143,6 +167,13 @@ insert into public.provider_blog_posts values ('medichecks', now() - interval '5
 select public.check_that(pg_temp.job('aggregate-provider-blogs') like 'true%', 'a blog run that read posts is ok');
 delete from public.provider_blog_posts where true;
 select public.check_that(pg_temp.job('aggregate-provider-blogs') like 'false true%It read no provider blog.', 'no blog read at all is a failure');
+-- Its log row says that it started (202). The posts say that it finished.
+select pg_temp.logged('blog-aggregate', '6 hours', 202, 0);
+select public.check_that(pg_temp.job('aggregate-provider-blogs') like 'false true%It read no provider blog.', 'a logged start without a post is still a failure');
+insert into public.provider_blog_posts values ('medichecks', now() - interval '5 hours 59 minutes');
+select public.check_that(pg_temp.job('aggregate-provider-blogs') like 'true%', 'a logged start with posts is ok');
+select pg_temp.fresh(), pg_temp.ran('aggregate-provider-blogs', '6 hours'), pg_temp.logged('blog-aggregate', '30 hours', 202, 0);
+select public.check_that(pg_temp.job('aggregate-provider-blogs') like 'false true 1 |%The function blog-aggregate never finished%', 'posts seen that day do not hide a call that never came');
 
 -- Feed copies.
 select pg_temp.fresh(), pg_temp.ran('mhc-shopify-prefetch', '1 hour');
@@ -155,6 +186,60 @@ delete from net._http_response where id in (901, 902);
 update cron.job_run_details set start_time = start_time - interval '5 hours' where true;
 update public.mhc_feed_requests set requested_at = requested_at - interval '5 hours' where true;
 select public.check_that(pg_temp.job('mhc-shopify-prefetch') like 'none%', 'answers pg_net has purged give no verdict');
+-- Two partial fetches in a row. The first can no longer be read when the second is
+-- judged, so the stored state carries it.
+create function pg_temp.fetch(p_bad int) returns void language sql as $$
+  delete from cron.job_run_details where true; delete from public.mhc_feed_requests where true; delete from net._http_response where id in (901, 902);
+  select pg_temp.ran('mhc-shopify-prefetch', '10 minutes');
+  insert into public.mhc_feed_requests values ('a', 901, now() - interval '10 minutes'), ('b', 902, now() - interval '10 minutes');
+  insert into net._http_response (id, status_code) values (901, 200), (902, p_bad) $$;
+create function pg_temp.feed_state() returns text language sql as $$
+  select status || ' ' || consecutive_failures from public.system_health_state where check_id = 'cron:mhc-shopify-prefetch' $$;
+select pg_temp.fresh(), pg_temp.fetch(429);
+select public.system_health_check(), public.system_health_check(), public.system_health_check();
+select public.check_that(pg_temp.feed_state() = 'ok 1', 'one partial fetch, judged three times, counts once');
+update public.system_health_state set failing_since = failing_since - interval '6 hours', last_run_at = last_run_at - interval '6 hours' where check_id = 'cron:mhc-shopify-prefetch';
+select pg_temp.fetch(429);
+select public.system_health_check();
+select public.check_that(pg_temp.feed_state() = 'down 2', 'a second partial fetch in a row is down');
+select public.system_health_check();
+select public.check_that(pg_temp.feed_state() = 'down 2', 'and stays down');
+update public.system_health_state set failing_since = failing_since - interval '6 hours', last_run_at = last_run_at - interval '6 hours' where check_id = 'cron:mhc-shopify-prefetch';
+select pg_temp.fetch(200);
+select public.system_health_check();
+select public.check_that(pg_temp.feed_state() = 'ok 0', 'one full fetch ends it');
+update public.system_health_state set alert_count = 0, failing_since = null where check_id = 'cron:mhc-shopify-prefetch';
+select pg_temp.fetch(429);
+select public.system_health_check();
+select public.check_that(pg_temp.feed_state() = 'ok 1', 'and the next partial one is the first again');
+
+-- The jobs of this release. Six clean-up jobs are gone, three are new, and one
+-- runs once a month.
+select pg_temp.fresh();
+delete from cron.job where jobname in ('cleanup-csp-reports-weekly', 'cleanup-protected-call-log');
+insert into public.system_health_state (check_id, label, status, last_run_at)
+select 'cron:' || j, 'x', 'ok', now() - interval '20 days' from unnest(array['apply-audit-retention-weekly', 'cleanup-csp-reports-weekly', 'cleanup-cron-log-weekly',
+  'cleanup-protected-call-log', 'cleanup-role-audit-log', 'cleanup-edge-function-logs-weekly']) j;
+insert into cron.job (jobname, schedule, command) values
+  ('apply-audit-retention-daily', '15 3 * * *', 'select public.run_logged_cleanup(''apply-audit-retention'', ''select 1'')'),
+  ('cleanup-expired-recommendations-daily', '37 3 * * *', 'select public.run_logged_cleanup(''cleanup_expired_recommendations'', ''select 1'')'),
+  ('ensure-yearly-partitions-monthly', '10 2 1 * *', 'select public.run_logged_cleanup(''ensure_yearly_partitions'', ''select 1'')');
+select public.system_health_check();
+select public.check_that((select count(*) from public.system_health_state where check_id ~ '^cron:(cleanup-(csp|cron-log|protected|role|edge)|apply-audit-retention|cleanup-expired|ensure-yearly)') = 0, 'removed jobs leave no row, and a new job that has not run yet gets none');
+create function pg_temp.cleaned(p_log text, p_status text, p_error text default null) returns void language sql as $$
+  insert into public.cron_run_log (job_name, started_at, status, error_message) values (p_log, now() - interval '1 hour' + interval '1 second', p_status, p_error) $$;
+select pg_temp.ran('apply-audit-retention-daily', '1 hour'), pg_temp.ran('cleanup-expired-recommendations-daily', '1 hour'), pg_temp.ran('ensure-yearly-partitions-monthly', '1 hour'),
+  pg_temp.cleaned('apply-audit-retention', 'success'), pg_temp.cleaned('cleanup_expired_recommendations', 'error', 'boom'), pg_temp.cleaned('ensure_yearly_partitions', 'error', 'no partition');
+select public.system_health_check();
+select public.check_that((select string_agg(check_id || ' ' || status, ', ' order by check_id) from public.system_health_state where check_id ~ '^cron:(apply|cleanup-expired|ensure)')
+  = 'cron:apply-audit-retention-daily ok, cron:cleanup-expired-recommendations-daily down, cron:ensure-yearly-partitions-monthly down', 'each new job is judged by its own run, the monthly one too');
+update cron.job_run_details set start_time = start_time - interval '37 hours' where true;
+update public.system_health_state set last_run_at = last_run_at - interval '37 hours' where true;
+select public.check_that(pg_temp.job('apply-audit-retention-daily') like 'false true 1 | It has not started since%', 'a new daily job that stops starting is reported');
+select pg_temp.fresh();
+delete from public.sent_alerts where true; delete from private.alert_email_log where true; delete from public.alert_deliveries where true;
+delete from cron.job where jobname in ('apply-audit-retention-daily', 'cleanup-expired-recommendations-daily', 'ensure-yearly-partitions-monthly');
+insert into cron.job (jobname, schedule, command) values ('cleanup-csp-reports-weekly', '15 3 * * 0', 'select public.run_logged_cleanup(''cleanup_csp_reports'', ''DELETE FROM public.csp_reports'');');
 
 -- A clean-up that fails keeps its log row, sends nothing itself and is reported.
 select pg_temp.fresh(), pg_temp.ran('cleanup-csp-reports-weekly', '1 second');
