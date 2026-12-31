@@ -15,7 +15,7 @@ const HUB = [
 ];
 
 async function run(
-  providerId: "medichecks" | "clinilabs",
+  providerId: "medichecks" | "clinilabs" | "london-health-company",
   products: FakeRow[],
   rows: FakeRow[],
   options: {
@@ -29,6 +29,9 @@ async function run(
     /** The database's error code for an update it refuses. */
     refuse?: (table: string, patch: FakeRow) => string | null;
     dry?: boolean;
+    /** Product pages by handle: a text, or the status the shop answers. */
+    pages?: Record<string, string | number>;
+    asked?: string[];
   } = {},
 ) {
   const database = fakeDatabase(
@@ -40,12 +43,23 @@ async function run(
     },
     options.refuse ? { refuse: options.refuse } : {},
   );
+  const productPage = (url: string): Response | null => {
+    const handle = url.split("/products/")[1];
+    const page = handle ? options.pages?.[handle] : undefined;
+    if (!handle || page === undefined) return null;
+    options.asked?.push(handle);
+    return typeof page === "string"
+      ? new Response(page)
+      : new Response("", { status: page });
+  };
   const result = await withFakeNetwork(
     database,
     (request) =>
       request.url.includes("/products.json")
         ? (options.feed?.() ?? Response.json({ products }))
-        : null,
+        : request.url.endsWith("/robots.txt")
+          ? new Response("", { status: 404 })
+          : productPage(request.url),
     () =>
       runStoreSync({
         db: createClient("https://database.test", "test-only-key"),
@@ -56,6 +70,7 @@ async function run(
         page: options.page ?? null,
         ...(options.lastPage ? { lastPage: options.lastPage } : {}),
         dry: options.dry ?? false,
+        pageGapMs: 0,
       }),
   );
   const log = database.tables["scrape_runs"]?.at(-1) ?? {};
@@ -1168,5 +1183,209 @@ Deno.test(
         reason === null ? "partial" : "success",
       );
     }
+  },
+);
+
+const londonKit = (handle: string, body = "<p>A kit you use at home.</p>") => ({
+  handle,
+  title: handle,
+  product_type: "Blood Testing Kit",
+  tags: [],
+  body_html: body,
+  variants: [{ title: "Default Title", price: "29.00", available: true }],
+  images: [],
+});
+const londonRow = (id: string, time: string | null, extra: FakeRow = {}) => ({
+  id,
+  provider_id: "london-health-company",
+  test_name: id,
+  url: `https://londonhealthcompany.co.uk/products/${id}`,
+  price: 29,
+  is_active: true,
+  biomarker_count: 1,
+  biomarkers_list: ["Amylase"],
+  image_url: "https://database.test/kept.webp",
+  turnaround_days_text: time,
+  turnaround_not_stated: time === null,
+  ...extra,
+});
+
+Deno.test(
+  "London Health Company: the page gives the result time, once a day",
+  async () => {
+    const products = [
+      londonKit("folate"),
+      londonKit("ferritin"),
+      londonKit("food", "<p>Results within 7 working days.</p>"),
+      londonKit("refused"),
+      londonKit("silent"),
+      londonKit("new-time", "<p>Results within 3 working days.</p>"),
+    ];
+    const rows = [
+      londonRow("folate", null),
+      londonRow("ferritin", "Results within 3 working days"),
+      londonRow("food", "Results within 7 working days"),
+      londonRow("refused", "Results in 1\u20132 working days"),
+      londonRow("silent", "Results in 4 working days"),
+      londonRow("new-time", null),
+    ];
+    const states = "<p>Results in 1\u20132 working days</p>";
+    const pages = {
+      folate: states,
+      ferritin: states,
+      food: `${states}<p>Results within 7 working days of arrival.</p>`,
+      refused: 429,
+      silent: "<p>A kit you use at home.</p>",
+      "new-time": 500,
+    };
+    const asked: string[] = [];
+    const first = await run("london-health-company", products, rows, {
+      pages,
+      asked,
+    });
+    const time = (id: string) => first.row(id)["turnaround_days_text"];
+    assertEquals(time("folate"), "Results in 1\u20132 working days");
+    assertEquals(first.row("folate")["turnaround_days"], 2);
+    // The page beats an old stored time, and its own later time beats a badge.
+    assertEquals(time("ferritin"), "Results in 1\u20132 working days");
+    assertEquals(time("food"), "Results within 7 working days");
+    // A page that was refused changes nothing. One that states none empties.
+    assertEquals(time("refused"), "Results in 1\u20132 working days");
+    assertEquals(time("silent"), null);
+    // With no page and nothing stored, the feed's own words are used.
+    assertEquals(time("new-time"), "Results within 3 working days");
+    assertEquals(first.metadata["result_time_pages"], {
+      asked: ["folate", "ferritin", "food", "refused", "silent", "new-time"],
+      pages_read: 4,
+      times_found: 3,
+      pages_refused: 2,
+    });
+    assertEquals(first.status, "success");
+
+    // The next run of the day asks for no page and writes nothing.
+    asked.length = 0;
+    const runs = [
+      {
+        ...first.log,
+        provider_id: "london-health-company",
+        scraper_function: "test",
+      },
+    ];
+    const second = await run("london-health-company", products, rows, {
+      pages,
+      asked,
+      runs,
+    });
+    assertEquals(asked, []);
+    assertEquals(second.log["tests_updated"], 0);
+
+    // A day later they are due again. A dry run never asks.
+    const day = 86_400_000;
+    const old = [
+      { ...runs[0], started_at: new Date(Date.now() - day).toISOString() },
+    ];
+    await run("london-health-company", products, rows, {
+      pages,
+      asked,
+      runs: old,
+      dry: true,
+    });
+    assertEquals(asked, []);
+    await run("london-health-company", products, rows, {
+      pages,
+      asked,
+      runs: old,
+    });
+    assertEquals(asked.length, 6);
+  },
+);
+
+Deno.test("no more than ten pages are read in one run", async () => {
+  const ids = Array.from({ length: 12 }, (_, i) => `kit-${i}`);
+  const asked: string[] = [];
+  const pages = Object.fromEntries(ids.map((id) => [id, "<p>x</p>"]));
+  const rows = ids.map((id) => londonRow(id, null));
+  const first = await run(
+    "london-health-company",
+    ids.map((id) => londonKit(id)),
+    rows,
+    { pages, asked },
+  );
+  assertEquals(asked, ids.slice(0, 10));
+  asked.length = 0;
+  await run(
+    "london-health-company",
+    ids.map((id) => londonKit(id)),
+    rows,
+    {
+      pages,
+      asked,
+      runs: [
+        {
+          ...first.log,
+          provider_id: "london-health-company",
+          scraper_function: "test",
+        },
+      ],
+    },
+  );
+  assertEquals(asked, ids.slice(10));
+});
+
+Deno.test(
+  "Clinilabs: a feed that states no result time leaves the stored one",
+  async () => {
+    const product = (id: string, body: string) => ({
+      ...medichecks(id, []),
+      product_type: "Panel",
+      body_html: body,
+    });
+    const result = await run(
+      "clinilabs",
+      [
+        product("kept", "<p>Our own words.</p>"),
+        product("filled", "<p>With results in 5 days.</p>"),
+      ],
+      [
+        stored("kept", "clinilabs", { turnaround_days_text: "2 Days" }),
+        stored("filled", "clinilabs"),
+      ],
+    );
+    assertEquals(result.row("kept")["turnaround_days_text"], "2 Days");
+    assertEquals(result.row("filled")["turnaround_days_text"], "5 Days");
+    assertEquals(result.row("filled")["turnaround_days"], 5);
+  },
+);
+
+Deno.test(
+  "Medichecks: a test whose tag is gone loses its time, a whole feed does not",
+  async () => {
+    const ids = ["a", "b", "c", "d", "e", "f"];
+    const tags = (id: string, timed: boolean) =>
+      medichecks(id, [CLINIC, BLOOD, ...(timed ? ["info_results_4"] : [])]);
+    const rows = () =>
+      ids.map((id) =>
+        stored(id, "medichecks", {
+          turnaround_days_text: "Results in 4 working days (estimated)",
+        }),
+      );
+    const one = await run(
+      "medichecks",
+      ids.map((id) => tags(id, id !== "a")),
+      rows(),
+    );
+    assertEquals(one.row("a")["turnaround_days_text"], null);
+    assertEquals(one.row("a")["turnaround_not_stated"], true);
+    assertEquals(one.status, "success");
+    const all = await run(
+      "medichecks",
+      ids.map((id) => tags(id, false)),
+      rows(),
+    );
+    assertEquals(
+      all.row("a")["turnaround_days_text"],
+      "Results in 4 working days (estimated)",
+    );
+    assertEquals(all.status, "partial");
   },
 );

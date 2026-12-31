@@ -414,3 +414,33 @@ Deno.test(
     );
   },
 );
+
+Deno.test("Clinilabs: a result time is read where the text states one", () => {
+  const read = (body: string) =>
+    STORES["clinilabs"]!.read(
+      product([["x", "35.00"]], { body_html: body }),
+      null,
+    ).turnaround;
+  for (const [body, expected] of [
+    // Sentences of its feed, 30/12/2026.
+    [
+      "<p>Ferritin test in London: £35 test price, with same-day results when your sample is taken at our flagship Fitzrovia clinic by 4pm.</p>",
+      "Same Day",
+    ],
+    [
+      "<p>Book a same-day slot online at our clinic \u2014 samples taken by 4pm on a working day report the same day.</p>",
+      "Same Day",
+    ],
+    [
+      "<p>Taken in person at our flagship Fitzrovia clinic with results in 5 days and no GP referral needed.</p>",
+      "5 Days",
+    ],
+    ["<p>Results within 1 day.</p>", "1 Day"],
+    // An appointment, a fast and a supplement say nothing about results.
+    ["<p>Book a same-day slot at our Fitzrovia clinic.</p>", undefined],
+    ["<p>Fasting for 8\u201312 hours is recommended.</p>", undefined],
+    ["<p>Stop biotin 2 days before. HRT affects results.</p>", undefined],
+    ["", undefined],
+  ] as const)
+    assertEquals(read(body), expected, body);
+});

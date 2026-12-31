@@ -18,6 +18,7 @@ import { descriptionFromHtml } from "./description.ts";
 import { htmlToText } from "./html.ts";
 import { notATestTitle, sectionKey } from "./listing-rules.ts";
 import type { ShopSection } from "./listing-row.ts";
+import { londonHealthPageTime } from "./london-health-page.ts";
 import { parseLondonHealthMarkers } from "./london-health-markers.ts";
 import {
   clinilabsSingleMarker,
@@ -25,7 +26,12 @@ import {
   goodbodyPublished,
   type MeasurementType,
 } from "./provider-markers.ts";
-import { resultTimeFromFact, resultTimeFromPage } from "./result-time.ts";
+import {
+  resultTimeFromFact,
+  resultTimeFromPage,
+  statedTime,
+  timeWords,
+} from "./result-time.ts";
 import type { PublishedMarkers } from "./review-items.ts";
 
 export interface StoreVariant {
@@ -65,7 +71,8 @@ export interface StoreTest {
   /** Null when the provider's fee rules say it all. */
   fee: FeeColumns | null;
   sample: string | null;
-  turnaround: string | null;
+  /** Null when the source states none, absent when it does not hold it. */
+  turnaround?: string | null;
   description: string | null;
   markers: PublishedMarkers;
   measures: MeasurementType;
@@ -86,6 +93,11 @@ export interface StoreRules {
   newListingDefaults?: Record<string, unknown>;
   /** True when a test lacks what the feed normally states about each one. */
   lacksDetails?(product: StoreProduct): boolean;
+  /**
+   * The result time a product's own page states, for a shop whose feed leaves
+   * it out. The sync then reads each page at most once a day.
+   */
+  pageResultTime?(html: string): string | null;
   /** What the product is when it is not a test we list, or null. */
   notATest(product: StoreProduct): string | null;
   /** `storedCount` is the biomarker count we hold, when we hold one. */
@@ -261,6 +273,7 @@ const LONDON_HEALTH_TEST_TYPE = "blood testing kit";
 const londonHealth: StoreRules = {
   domain: LONDON_HEALTH,
   pageInFeed: true,
+  pageResultTime: londonHealthPageTime,
   notATest(product) {
     const named = notATestTitle(product.title);
     if (named) return named;
@@ -407,6 +420,35 @@ function clinilabsSample(title: string): string | null {
   return named.length === 1 ? (named[0]?.[1] ?? null) : null;
 }
 
+/**
+ * The result time the product's text states, in the words of the shop's own
+ * badge ("Same Day", "5 Days"), or undefined: the badge itself is on the page
+ * only. "Book a same-day slot" is an appointment and says nothing of results.
+ */
+function clinilabsResultTime(text: string): string | undefined {
+  for (const sentence of text.split(/(?<=[.!?])\s+/)) {
+    if (
+      /\bsame[- ]day results?\b|\breport(?:ed)? the same day\b|\bresults? (?:the )?same day\b/i.test(
+        sentence,
+      )
+    )
+      return "Same Day";
+    const said =
+      /\bresults? (?:are )?(?:usually |typically )?(?:ready |available )?(?:in|within) (?:about )?(\d[^.,;]*)/i.exec(
+        sentence,
+      )?.[1];
+    // The time has to follow at once: "results in 3 panels within 2 days" is not it.
+    const time = /^\d+\s*(?:(?:to|[-\u2013])\s*\d+\s*)?[a-z]/i.test(said ?? "")
+      ? statedTime(said)
+      : null;
+    if (time && said?.startsWith(String(time.low)))
+      return timeWords(time).replace(/\b[a-z]/g, (letter) =>
+        letter.toUpperCase(),
+      );
+  }
+  return undefined;
+}
+
 const clinilabs: StoreRules = {
   domain: CLINILABS,
   pageInFeed: false,
@@ -428,7 +470,8 @@ const clinilabs: StoreRules = {
     return null;
   },
   read(product, names, storedCount = null) {
-    const { text: _text, ...shared } = common(product, CLINILABS);
+    const { text, ...shared } = common(product, CLINILABS);
+    const turnaround = clinilabsResultTime(text);
     // Clinilabs also calls a few panels "Single Marker". Where we hold more
     // than one marker, its title counts as the marker only when it names one.
     const title = clinilabsSingleMarker(product);
@@ -441,7 +484,7 @@ const clinilabs: StoreRules = {
       routes: {},
       fee: null,
       sample: clinilabsSample(shared.title),
-      turnaround: null,
+      ...(turnaround ? { turnaround } : {}),
       markers: single
         ? { list: [single], count: 1, reason: "", fromTitle: true }
         : {
