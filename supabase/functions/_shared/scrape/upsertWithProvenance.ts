@@ -341,12 +341,13 @@ export async function upsertWithProvenance(
 
     return { ok: true, action, providerTestId, warnings };
   } catch (err) {
+    console.error("[upsert-with-provenance]", getErrorMessage(err));
     return {
       ok: false,
       action: "error",
       providerTestId: null,
       warnings,
-      error: getErrorMessage(err),
+      error: "the test could not be stored",
     };
   }
 }

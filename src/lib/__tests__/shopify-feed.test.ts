@@ -87,7 +87,7 @@ describe("fetchShopifyFeedPage", () => {
     await expect(
       fetchShopifyFeedPage(URL1, client, {}, slow as unknown as typeof fetch),
     ).rejects.toThrow(
-      "products.json gave no answer in 20 seconds; database copy: no successful fetch in the last two hours",
+      "the shop gave no answer in 20 seconds, and our own copy of the feed is over two hours old",
     );
     expect(slow).toHaveBeenCalledOnce();
   });
@@ -97,7 +97,7 @@ describe("fetchShopifyFeedPage", () => {
     await expect(
       fetchShopifyFeedPage(URL1, client, {}, respond(429, "")),
     ).rejects.toThrow(
-      "products.json HTTP 429; database copy: no successful fetch in the last two hours",
+      "the provider asked us to slow down, and our own copy of the feed is over two hours old",
     );
   });
 
@@ -112,7 +112,7 @@ describe("fetchShopifyFeedPage", () => {
     expect(err).toBeInstanceOf(ShopifyFeedUnavailable);
     expect(err.directStatus).toBe(503);
     // The database's own words are in the function log only.
-    expect(err.fallbackReason).toBe("it could not be read");
+    expect(err.fallbackReason).toBe("could not be read");
     expect(err.message).not.toContain("denied");
   });
 

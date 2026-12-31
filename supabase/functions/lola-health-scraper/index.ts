@@ -1,6 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- TODO: type properly; inherited from upstream merge 2026-07-10 */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";
-import { getErrorMessage, internalErrorResponse } from "../_shared/errors.ts";
+import {
+  GENERIC_ERROR_MESSAGE,
+  getErrorMessage,
+  internalErrorResponse,
+} from "../_shared/errors.ts";
 import {
   lolaPriceModel,
   lolaCollectionFields,
@@ -653,8 +657,8 @@ Deno.serve(async (req) => {
       },
     );
   } catch (error) {
-    const errMsg = getErrorMessage(error);
-    console.error("Lola Health scraper error:", errMsg);
+    console.error("Lola Health scraper error:", getErrorMessage(error));
+    const errMsg = GENERIC_ERROR_MESSAGE;
     const supabase = createClient(
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
