@@ -36,7 +36,7 @@ async function cutOff(page: Page, selector: string, text: RegExp) {
 test("the price comparison on a test page shows every Book control whole", async ({
   page,
 }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   await page.goto("/tests/thyroid", { waitUntil: "domcontentloaded" });
   const addresses = await page
     .locator('a[href^="/provider/"][href*="/tests/"]')
@@ -45,13 +45,16 @@ test("the price comparison on a test page shows every Book control whole", async
     ]);
   expect(addresses.length).toBeGreaterThan(0);
 
-  // Not every test is sold by two providers: look until one page compares.
+  // Not every test is sold by two providers, and the page asks for the others
+  // once it runs: look until one page compares.
   const compared = page.getByRole("heading", { name: /^Compare prices for/ });
-  for (const address of addresses.slice(0, 12)) {
-    const html = await (await page.request.get(address)).text();
-    if (!html.includes("Compare prices for")) continue;
+  for (const address of addresses.slice(0, 15)) {
     await page.goto(address, { waitUntil: "domcontentloaded" });
-    break;
+    const found = await compared
+      .waitFor({ timeout: 6_000 })
+      .then(() => true)
+      .catch(() => false);
+    if (found) break;
   }
   await expect(compared).toBeVisible();
   const { seen, cut } = await cutOff(
