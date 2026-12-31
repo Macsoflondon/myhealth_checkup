@@ -217,8 +217,10 @@ below are for a new project.
    `os-plugin-sync-log-retention` cron jobs), then
    `20261011150000_os_conversions_keep_click_on_move.sql` (replaces
    `os_upsert_network_conversions` so a moved conversion keeps its click), then
-   the `2026123117*` files (click limits, sync claims, Change log rows, the
-   conversion rate and the `offsite` label).
+   the five growth migrations of 31/12/2026, by name:
+   `*_affiliate_click_limits.sql`, `*_os_plugin_sync_claims.sql`,
+   `*_growth_changes_in_change_log.sql`, `*_affiliate_performance_rate.sql`
+   and `*_affiliate_click_offsite_label.sql`.
 2. Deploy the `os-plugins` edge function (`verify_jwt = false`; it checks the
    caller itself).
 3. Open `/control/plugins`, run **Test connection** on each plugin you set up,
