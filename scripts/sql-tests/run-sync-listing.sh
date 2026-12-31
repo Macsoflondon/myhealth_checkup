@@ -75,4 +75,27 @@ done
 sql -c "select cache.refresh_unified_provider_tests(false)"
 echo "ok: the three migrations run twice"
 checks "${HERE}/sync-listing.test.sql"
+
+# The public API's views and the assistant's biomarker search on that listing.
+sql <<'SQL'
+alter table public.provider_metadata add column if not exists website_url text;
+create table public.biomarker_hub (
+  id uuid primary key, name text, abbreviation text, category_consumer text,
+  canonical_id uuid, status text not null);
+create table public.provider_test_biomarkers (provider_test_id uuid, biomarker_id uuid);
+grant select on public.biomarker_hub, public.provider_test_biomarkers, public.provider_metadata, public.provider_tests to service_role;
+SQL
+sql --single-transaction -f "${MIG}/20270101160100_public_api_shown_accreditation_and_stock.sql"
+sed -n '/^CREATE OR REPLACE FUNCTION public.mcp_find_tests_by_biomarker/,/^GRANT EXECUTE/p' \
+  "${MIG}/20261001090000_mcp_server_upgrade.sql" | sql
+sql <<'SQL'
+update public.provider_tests set biomarkers_list = '["Ferritin"]' where jsonb_typeof(biomarkers_list) is distinct from 'array';
+select cache.refresh_unified_provider_tests(true);
+create table public.api_before as select a.id, to_jsonb(a) as j from public.api_v1_tests a;
+create table public.found_before as select public.mcp_find_tests_by_biomarker('e', null, 100) as j;
+SQL
+for round in 1 2; do
+  sql --single-transaction -f "${MIG}/20270101180100_public_api_and_assistant_count_wording.sql"
+done
+checks "${HERE}/count-wording.test.sql"
 echo "SYNC LISTING SUITE: ALL PASSED"

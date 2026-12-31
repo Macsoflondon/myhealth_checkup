@@ -1,0 +1,56 @@
+-- The word beside a count, what it counts and a number of foods reach the public
+-- API's views and the assistant's search (migration 20270101180100). Run by
+-- run-sync-listing.sh after its own checks. Raises on the first wrong answer.
+create function public.word_check(p_ok boolean, p_label text) returns void
+language plpgsql as $$
+begin
+  if p_ok is distinct from true then raise exception 'FAIL: %', p_label; end if;
+  raise notice 'ok: %', p_label;
+end $$;
+
+select word_check(
+  (select count(*) > 0 and bool_and(to_jsonb(a) - array['biomarker_count_qualifier', 'measurement_type', 'food_count'] = b.j)
+   from public.api_v1_tests a join public.api_before b using (id))
+  and (select count(*) from public.api_v1_tests) = (select count(*) from public.api_before),
+  'every column the API had keeps its value');
+select word_check(
+  (select b.j -> 'total_matches' = n.j -> 'total_matches' and jsonb_array_length(n.j -> 'tests') > 0 and not exists (
+     select 1 from jsonb_array_elements(b.j -> 'tests') with ordinality x(t, i)
+     join jsonb_array_elements(n.j -> 'tests') with ordinality y(t, i) using (i)
+     where y.t - array['biomarker_count_qualifier', 'measurement_type', 'food_count'] <> x.t)
+   from public.found_before b, (select public.mcp_find_tests_by_biomarker('e', null, 100) as j) n),
+  'the search finds the same tests in the same order with the same fields');
+
+update public.provider_tests
+set biomarker_count = 150, biomarker_count_qualifier = 'up to', biomarkers_list = '["Zz marker"]'
+where id = (select id from public.api_v1_tests where not is_addon order by id limit 1);
+update public.provider_tests
+set biomarker_count = null, food_count = 200, measurement_type = 'foods_and_drinks', biomarkers_list = '["Zz food"]'
+where id = (select id from public.api_v1_tests where not is_addon order by id offset 1 limit 1);
+select cache.refresh_unified_provider_tests(true);
+insert into public.biomarker_hub (id, name, status) values ('00000000-0000-4000-8000-000000000001', 'Zz', 'active');
+insert into public.provider_test_biomarkers (provider_test_id, biomarker_id)
+select id, '00000000-0000-4000-8000-000000000001' from public.api_v1_tests;
+
+select word_check(
+  (select array_agg((a.biomarker_count, a.biomarker_count_qualifier, a.measurement_type, a.food_count)::text order by a.food_count nulls first)
+     = array['(150,"up to",biomarkers,)', '(,,foods_and_drinks,200)']
+   from public.api_v1_tests a where a.biomarkers ->> 0 like 'Zz%'),
+  'a test in the API carries the word, the unit and the foods');
+select word_check(
+  (select count(*) > 0 and bool_and((o.biomarker_count_qualifier, o.measurement_type, o.food_count)
+     is not distinct from (t.biomarker_count_qualifier, t.measurement_type, t.food_count))
+   from public.api_v1_biomarker_offers o join public.api_v1_tests t on t.id = o.test_id),
+  'so does every biomarker offer');
+select word_check(
+  (select array_agg(t ->> 'biomarker_count_qualifier' order by t ->> 'food_count' nulls first) = array['up to', null]
+     and array_agg(t ->> 'food_count' order by t ->> 'food_count' nulls first) = array[null, '200']
+   from jsonb_array_elements(public.mcp_find_tests_by_biomarker('zz', null, 10) -> 'tests') t),
+  'and every test the assistant''s search finds');
+select word_check(
+  not has_table_privilege('anon', 'public.api_v1_tests', 'select')
+  and not has_table_privilege('authenticated', 'public.api_v1_biomarker_offers', 'select')
+  and has_table_privilege('service_role', 'public.api_v1_tests', 'select')
+  and has_function_privilege('anon', 'public.mcp_find_tests_by_biomarker(text, numeric, integer)', 'execute'),
+  'and nobody''s access changed');
+do $$ begin raise notice 'ALL PASSED'; end $$;

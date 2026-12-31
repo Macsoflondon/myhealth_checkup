@@ -27,6 +27,9 @@ type CompareRow = {
   location_options: unknown;
   in_stock: boolean | null;
   biomarker_count: number | null;
+  biomarker_count_qualifier: string | null;
+  measurement_type: string | null;
+  food_count: number | null;
   biomarkers_list: unknown;
   updated_at: string | null;
 };
@@ -57,7 +60,7 @@ export default defineTool({
   name: "compare_tests",
   title: "Compare tests side by side",
   description:
-    "Compare two to five tests by id side by side: price, collection fee, clinical review fee, total expected cost, turnaround, sample method, location options and biomarker counts, plus biomarkers shared by all tests and biomarkers unique to each. Tests are returned in the order given; nothing is ranked.",
+    "Compare two to five tests by id side by side: price, collection fee, clinical review fee, total expected cost, turnaround, sample method, location options and biomarker counts (biomarker_count_qualifier holds a word such as 'up to'), plus biomarkers shared by all tests and biomarkers unique to each. Tests are returned in the order given; nothing is ranked.",
   inputSchema: {
     test_ids: z.array(z.string().uuid()).min(2).max(5),
   },
@@ -72,7 +75,7 @@ export default defineTool({
     const { data, error } = await anonClient()
       .from("unified_provider_tests")
       .select(
-        "id, test_name, provider_name, price, collection_fee_type, collection_fee_amount, clinical_review_type, clinical_review_fee, total_expected_cost, turnaround_days_text, sample_type, collection_method, location_options, in_stock, biomarker_count, biomarkers_list, lab_ukas_accredited, lab_cqc_regulated, lab_iso15189, updated_at",
+        "id, test_name, provider_name, price, collection_fee_type, collection_fee_amount, clinical_review_type, clinical_review_fee, total_expected_cost, turnaround_days_text, sample_type, collection_method, location_options, in_stock, biomarker_count, biomarker_count_qualifier, measurement_type, food_count, biomarkers_list, lab_ukas_accredited, lab_cqc_regulated, lab_iso15189, updated_at",
       )
       .in("id", ids);
     if (error) return failRead("compare_tests", error);

@@ -11,7 +11,7 @@ import {
 import { sampleTypeLabel } from "../../sampleType";
 
 export const LISTING_COLUMNS =
-  "id, test_name, provider_id, provider_name, biomarker_count, price, collection_fee_type, collection_fee_amount, clinical_review_type, clinical_review_fee, total_expected_cost, turnaround_days_text, sample_type, collection_method, location_options, home_kit_available, clinic_visit_available, in_stock, url, lab_ukas_accredited, lab_cqc_regulated, lab_iso15189, updated_at";
+  "id, test_name, provider_id, provider_name, biomarker_count, biomarker_count_qualifier, measurement_type, food_count, price, collection_fee_type, collection_fee_amount, clinical_review_type, clinical_review_fee, total_expected_cost, turnaround_days_text, sample_type, collection_method, location_options, home_kit_available, clinic_visit_available, in_stock, url, lab_ukas_accredited, lab_cqc_regulated, lab_iso15189, updated_at";
 
 export const SORTS = {
   price_asc: { column: "total_expected_cost", ascending: true },
@@ -24,7 +24,7 @@ export default defineTool({
   name: "search_tests",
   title: "Search diagnostic tests",
   description:
-    "Search the YourHealth Checkup catalogue of UK private diagnostic tests. The keyword matches the test name or the provider's description. Filter by category slug (see list_categories), provider, maximum total expected cost, minimum biomarker count and collection method. Sorted only by the sort you choose (default price_asc, by total expected cost). Returns every listing field: name, biomarker count, price, collection and clinical review fees, total expected cost, turnaround, sample type, collection method, location options, home kit and clinic availability, provider URL, accreditation flags with accreditation_status and updated_at, plus total_matches.",
+    "Search the YourHealth Checkup catalogue of UK private diagnostic tests. The keyword matches the test name or the provider's description. Filter by category slug (see list_categories), provider, maximum total expected cost, minimum biomarker count and collection method. Sorted only by the sort you choose (default price_asc, by total expected cost). Returns every listing field: name, biomarker count, the word the provider puts before it (biomarker_count_qualifier, such as 'up to'), what it counts (measurement_type), the number of foods (food_count), price, collection and clinical review fees, total expected cost, turnaround, sample type, collection method, location options, home kit and clinic availability, provider URL, accreditation flags with accreditation_status and updated_at, plus total_matches.",
   inputSchema: {
     query: z
       .string()
