@@ -8,7 +8,6 @@ import {
   render,
   screen,
 } from "@testing-library/react";
-import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const invoke = vi.hoisted(() => vi.fn());
@@ -152,18 +151,6 @@ describe("ComplaintsPage", () => {
       "2 business days",
       "30 calendar days",
     ]);
-    // The acknowledgement and the email to support promise the same.
-    const emails = readFileSync(
-      "supabase/functions/submit-complaint/index.ts",
-      "utf8",
-    );
-    const promised = [
-      ...new Set(
-        [...emails.matchAll(/\d+ (?:business|working|calendar) days?/g)].map(
-          (found) => found[0],
-        ),
-      ),
-    ];
-    expect(promised.sort()).toEqual(times);
+    // The emails read the same three: src/lib/ci/__tests__/complaint-times.test.ts.
   });
 });

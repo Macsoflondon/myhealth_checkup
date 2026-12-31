@@ -1,3 +1,5 @@
+import { COMPLAINT_TIMES } from "../../../supabase/functions/_shared/complaint-times";
+import { CONTACT_REPLY_TIME } from "@/lib/contact/contact.shared";
 import React from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Clock, Mail, ShieldCheck } from "lucide-react";
@@ -9,9 +11,16 @@ type Props = {
 
 const targets = {
   default: [
-    { label: "Acknowledgement", time: "Within 1 business day" },
-    { label: "Substantive response", time: "Within 3 business days" },
-    { label: "Complex matters resolved", time: "Within 10 business days" },
+    { label: "Reply to a message", time: `Within ${CONTACT_REPLY_TIME}` },
+    {
+      label: "Complaint acknowledged",
+      time: `Within ${COMPLAINT_TIMES.acknowledge}`,
+    },
+    { label: "Complaint answered", time: `Within ${COMPLAINT_TIMES.answer}` },
+    {
+      label: "Final response to a complaint",
+      time: `Within ${COMPLAINT_TIMES.final}`,
+    },
   ],
   accessibility: [
     { label: "Acknowledgement", time: "Within 1 business day" },

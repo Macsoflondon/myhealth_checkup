@@ -1,3 +1,4 @@
+import { COMPLAINT_TIMES } from "../../supabase/functions/_shared/complaint-times";
 import React, { useState } from "react";
 import { Helmet } from "react-helmet-async";
 import { z } from "zod";
@@ -382,20 +383,20 @@ const ComplaintsPage: React.FC = () => {
                   <div>
                     <p className="font-semibold">Acknowledgement</p>
                     <p className="text-muted-foreground">
-                      Within <strong>2 business days</strong>.
+                      Within <strong>{COMPLAINT_TIMES.acknowledge}</strong>.
                     </p>
                   </div>
                   <div>
-                    <p className="font-semibold">Full response</p>
+                    <p className="font-semibold">Answer</p>
                     <p className="text-muted-foreground">
-                      Within <strong>10 business days</strong> for standard
-                      matters.
+                      Within <strong>{COMPLAINT_TIMES.answer}</strong>.
                     </p>
                   </div>
                   <div>
-                    <p className="font-semibold">Data protection requests</p>
+                    <p className="font-semibold">Final response</p>
                     <p className="text-muted-foreground">
-                      Up to <strong>30 calendar days</strong> (UK GDPR Art. 12).
+                      Within <strong>{COMPLAINT_TIMES.final}</strong>. This also
+                      covers a data protection request (UK GDPR Art. 12).
                     </p>
                   </div>
                 </CardContent>

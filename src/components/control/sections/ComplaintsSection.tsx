@@ -1,3 +1,4 @@
+import { COMPLAINT_TIMES } from "../../../../supabase/functions/_shared/complaint-times";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
@@ -161,7 +162,7 @@ export default function ComplaintsSection() {
                 label="No acknowledgement sent"
                 value={formatInt(list.not_acknowledged)}
                 tone={list.not_acknowledged > 0 ? "warn" : "good"}
-                hint="Acknowledge these by hand within 2 business days"
+                hint={`Acknowledge these by hand within ${COMPLAINT_TIMES.acknowledge}`}
               />
             </div>
 

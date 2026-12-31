@@ -1,0 +1,108 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { COMPLAINT_TIMES } from "../../../../supabase/functions/_shared/complaint-times";
+
+/**
+ * Every page, locale file and email that speaks of a complaint takes its
+ * times from COMPLAINT_TIMES. /complaints, /fair-trading, "How we rank" and
+ * the contact page each typed their own, and three of the four disagreed.
+ */
+const DURATION =
+  /\b(?:\d+|one|two|three|five|seven|ten|fourteen|twenty|thirty)\s+(?:business|working|calendar)?\s*(?:hours?|days?|weeks?)\b/gi;
+const COMPLAINT =
+  /complain|\bSLA\b|reclama[cç]|réclamation|beschwerde|klacht|skarg|reklamacj|reclamo|شكو|投诉|投訴|苦情/i;
+/** Text this near the word complaint is read as speaking of it. */
+const NEAR = 200;
+
+/** A stated time that is not one: why, and the words around it. */
+const NOT_A_COMPLAINT_TIME = [
+  // Our own reply to an accessibility request, beside the complaint times.
+  /accessibility: \[/,
+  // How many messages one person may send, and how long we keep them.
+  /24 months|last hour|24 hours a day/,
+];
+
+const files = (dir: string): string[] =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory())
+      return entry.name === "__tests__" || entry.name === "_vendor"
+        ? []
+        : files(path);
+    return /\.(tsx?|json|txt)$/.test(entry.name) &&
+      !/\.test\.|\.gen\.|types\.ts$/.test(entry.name)
+      ? [path]
+      : [];
+  });
+
+export const typedComplaintTimes = (text: string): string[] => {
+  // Comments speak of old wordings on purpose. Tags and quotes are no text.
+  const shown = text
+    .replace(/\/\*[\s\S]*?\*\/|(?<![:"'])\/\/.*$/gm, " ")
+    .replace(/<\/?[a-z][^>]*>|\{" "\}/gi, " ")
+    .replace(/\s+/g, " ");
+  return [...shown.matchAll(DURATION)].flatMap((found) => {
+    const around = shown.slice(
+      Math.max(0, found.index - NEAR),
+      found.index + NEAR,
+    );
+    return COMPLAINT.test(around) &&
+      !NOT_A_COMPLAINT_TIME.some((known) => known.test(around))
+      ? [found[0]]
+      : [];
+  });
+};
+
+describe("how long a complaint takes", () => {
+  it("is the one set the owner's policy gives", () => {
+    expect(COMPLAINT_TIMES).toEqual({
+      acknowledge: "2 business days",
+      answer: "10 business days",
+      final: "30 calendar days",
+    });
+  });
+
+  it("is typed nowhere else", () => {
+    const found = [
+      ...["pages", "components", "lib", "data", "constants", "locales"].flatMap(
+        (folder) => files(`src/${folder}`),
+      ),
+      ...files("src/routes"),
+      ...files("src/discovery"),
+      ...files("supabase/functions"),
+    ]
+      .filter((file) => !file.endsWith("complaint-times.ts"))
+      .flatMap((file) =>
+        typedComplaintTimes(readFileSync(file, "utf8")).map(
+          (time) => `${file}: ${time}`,
+        ),
+      );
+    expect(found.join("\n")).toBe("");
+  });
+
+  it("reaches every page and email that states one", () => {
+    for (const file of [
+      "src/pages/ComplaintsPage.tsx",
+      "src/components/compliance/FairTradingPolicy.tsx",
+      "src/components/compliance/HowWeRank.tsx",
+      "src/components/compliance/SupportSLA.tsx",
+      "src/components/control/sections/ComplaintsSection.tsx",
+      "supabase/functions/submit-complaint/index.ts",
+    ])
+      expect(readFileSync(file, "utf8"), file).toMatch(
+        /COMPLAINT_TIMES\.(acknowledge|answer|final)/,
+      );
+  });
+
+  it("would be seen if typed again, across a line or a tag, in words or figures", () => {
+    for (const text of [
+      "Complaints are acknowledged\n   within 10 working days and",
+      "<p>Complaint</p><p>Within <strong>5 business days</strong></p>",
+      "our complaints process. We respond fully within ten days",
+      '"complaints": "Beschwerden: 3 days"',
+    ])
+      expect(typedComplaintTimes(text), text).not.toEqual([]);
+    expect(typedComplaintTimes("Results arrive in 2 working days")).toEqual([]);
+  });
+});
