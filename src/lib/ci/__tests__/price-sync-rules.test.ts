@@ -1,0 +1,81 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+
+/** Rules the six live price syncs share. Each was broken in one of them. */
+const ROOT = process.cwd();
+const SYNCS = [
+  "mhc-lml-scrape",
+  "mhc-medichecks-sync",
+  "mhc-page-scrape",
+  "mhc-randox-scrape",
+  "mhc-shopify-rich-sync",
+  "mhc-shopify-sync",
+];
+/** EDGE's sync writes through provider-upsert.ts and is tested on its own. */
+const OTHERS = ["mhc-edge-sync"];
+const FUNCTIONS = join(ROOT, "supabase/functions");
+const read = (file: string) => readFileSync(join(FUNCTIONS, file), "utf8");
+const source = Object.fromEntries(
+  SYNCS.map((name) => [name, read(`${name}/index.ts`)]),
+);
+
+describe("the live price syncs", () => {
+  it("are all covered here", () => {
+    const folders = readdirSync(FUNCTIONS).filter((name) =>
+      name.startsWith("mhc-"),
+    );
+    expect([...SYNCS, ...OTHERS].sort()).toEqual(folders.sort());
+  });
+
+  it.each(SYNCS)("%s answers a refused call through syncRefusal", (name) => {
+    // It answers 503 when Vault cannot be read. A 401 there would send an
+    // alert that says "unauthorised" for our own fault.
+    expect(source[name]).toContain("syncRefusal(auth)");
+    expect(source[name]).not.toMatch(/(?:status: |, )401\b/);
+  });
+
+  it.each(SYNCS)("%s gives the one name that says how to reach us", (name) => {
+    expect(source[name]).toContain("SYNC_USER_AGENT");
+    expect(source[name]).not.toMatch(/myhealthcheckup-[a-z-]+\/\d/);
+  });
+
+  it.each(SYNCS)("%s never reads the catalogue with its own limit", (name) => {
+    expect(source[name]).not.toMatch(/\.limit\(1000\)/);
+  });
+
+  it("reads robots.txt before a feed or a page", () => {
+    expect(read("_shared/scrape/store-sync.ts")).toContain("robotsGate(");
+    expect(read("_shared/scrape/page-fetch.ts")).toContain("robotsGate(");
+    for (const name of [
+      "mhc-page-scrape",
+      "mhc-lml-scrape",
+      "mhc-randox-scrape",
+      "mhc-shopify-sync",
+    ])
+      expect(source[name], name).toContain("pageReader(");
+  });
+});
+
+describe("Medichecks' feed pages", () => {
+  it("the last page is the same for the sync, the jobs and the copies", () => {
+    const last = Number(
+      /LAST_PAGE = (\d+);/.exec(source["mhc-medichecks-sync"] ?? "")?.[1],
+    );
+    const migration = (name: string) =>
+      readFileSync(join(ROOT, "supabase/migrations", name), "utf8");
+    const jobs = [
+      ...migration("20261127031202_mhc_sync_secret_in_header.sql").matchAll(
+        /mhc-medichecks-sync\?page=(\d+)/g,
+      ),
+    ].map((match) => Number(match[1]));
+    const list = migration("20261228103300_price_sync_one_feed_page_list.sql");
+    const copies = [
+      ...list.matchAll(
+        /https:\/\/www\.medichecks\.com\/products\.json\?limit=250&page=(\d+)/g,
+      ),
+    ].map((match) => Number(match[1]));
+    expect(Math.max(...jobs)).toBe(last);
+    expect(Math.max(...copies)).toBe(last);
+  });
+});

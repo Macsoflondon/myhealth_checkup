@@ -14,25 +14,23 @@
 // is refused (401). No secret is committed here.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
-import { checkMhcSyncSecret } from "../_shared/mhc-auth.ts";
+import { checkMhcSyncSecret, syncRefusal } from "../_shared/mhc-auth.ts";
 import { loadBiomarkerNames } from "../_shared/scrape/biomarker-names.ts";
 import { collectionColumns } from "../_shared/scrape/collection-routes.ts";
 import {
   type ListingFacts,
   newListing,
   notStated,
+  REFRESHED_COLUMNS,
   refreshedColumns,
   type ShopSection,
 } from "../_shared/scrape/listing-row.ts";
-import {
-  LAB_COLUMNS,
-  notATestTitle,
-  sameNameKey,
-  sharedFacts,
-} from "../_shared/scrape/listing-rules.ts";
+import { notATestTitle, sameNameKey } from "../_shared/scrape/listing-rules.ts";
 import {
   addListing,
   bringBackListing,
+  CATALOGUE_CUT,
+  CATALOGUE_LIMIT,
   keepListingImage,
   type ListingWriter,
   readRetired,
@@ -46,7 +44,7 @@ import {
   lmlSections,
   readLmlProduct,
 } from "../_shared/scrape/lml-product.ts";
-import { fetchPage, isGone } from "../_shared/scrape/page-fetch.ts";
+import { isGone, pageReader } from "../_shared/scrape/page-fetch.ts";
 import {
   BiomarkerComparison,
   ReviewItems,
@@ -54,14 +52,19 @@ import {
 } from "../_shared/scrape/review-items.ts";
 import {
   HIDDEN_LATER,
+  NO_PRICE,
   runAnswer,
   RunOutcome,
   unreadReason,
 } from "../_shared/scrape/run-outcome.ts";
+import {
+  changedColumns,
+  stampChecked,
+} from "../_shared/scrape/stored-changes.ts";
+import { SYNC_USER_AGENT } from "../_shared/scrape/user-agent.ts";
 
 const FUNCTION_NAME = "mhc-lml-scrape";
 const PROVIDER = "london-medical-laboratory";
-const USER_AGENT = "myhealthcheckup-sync/1.0";
 const DEFAULT_LIMIT = 40;
 /** New product pages read in one run. */
 const MAX_NEW_PAGES = 15;
@@ -89,17 +92,15 @@ interface StoredTest {
 const STORED_COLUMNS = [
   "id",
   "test_name",
-  "url",
-  "price",
   "is_active",
   "biomarker_count",
   "biomarkers_list",
   "measurement_type",
-  "sample_type",
   "image_url",
   "source_section",
   "last_validated_at",
-  ...LAB_COLUMNS,
+  "url_verified",
+  ...REFRESHED_COLUMNS,
 ].join(", ");
 
 const json = (body: unknown, status = 200): Response =>
@@ -138,7 +139,8 @@ Deno.serve(
       return new Response("not configured", { status: 503 });
     const supabase = createClient(supabaseUrl, serviceRoleKey);
     const auth = await checkMhcSyncSecret(req, supabase, FUNCTION_NAME);
-    if (!auth.ok) return new Response("unauthorized", { status: 401 });
+    const refused = syncRefusal(auth);
+    if (refused) return refused;
 
     // ?dry=1 reads everything, writes nothing and returns what a run would do.
     const dry = params.get("dry") === "1";
@@ -148,12 +150,13 @@ Deno.serve(
     const stamp = startedAt;
     const deadline = Date.now() + TIME_BUDGET_MS;
     const outcome = new RunOutcome();
+    const fetchPage = pageReader(SYNC_USER_AGENT);
     const review = new ReviewItems();
     const writer: ListingWriter = {
       db: supabase,
       providerId: PROVIDER,
       changedBy: FUNCTION_NAME,
-      userAgent: USER_AGENT,
+      userAgent: SYNC_USER_AGENT,
     };
 
     // Oldest check first, so every page gets its turn when the catalogue is
@@ -163,9 +166,11 @@ Deno.serve(
       .select(STORED_COLUMNS)
       .eq("provider_id", PROVIDER)
       .order("last_validated_at", { ascending: true, nullsFirst: true })
-      .limit(1000);
+      .limit(CATALOGUE_LIMIT);
     if (readError) outcome.noSource("the stored catalogue could not be read");
     const stored = (data ?? []) as unknown as StoredTest[];
+    const cut = stored.length >= CATALOGUE_LIMIT;
+    if (cut) outcome.problem({ message: CATALOGUE_CUT });
     const active = stored.filter((row) => row.is_active !== false);
     const hidden = stored.filter((row) => row.is_active === false);
     const withPage = active.filter((row) => lmlHandle(row.url) !== null);
@@ -181,6 +186,20 @@ Deno.serve(
     const check = new BiomarkerComparison(review, names);
 
     let written = 0;
+    /** Read, and found exactly as stored. */
+    const unchanged: string[] = [];
+    let marked = 0;
+    /** Marks the tests found as stored since the last call as checked. */
+    const markChecked = async (): Promise<void> => {
+      const problem = await stampChecked(
+        supabase,
+        PROVIDER,
+        unchanged.slice(marked),
+        { last_validated_at: stamp },
+      );
+      marked = unchanged.length;
+      if (problem) outcome.problem({ message: problem });
+    };
     let filled = 0;
     let pictures = 0;
     const seen: Array<Record<string, unknown>> = [];
@@ -203,10 +222,14 @@ Deno.serve(
       url: string,
     ): Promise<void> => {
       if (product.price === null) {
-        outcome.unread({
+        // The product is there and is not for sale: an answer.
+        outcome.unpriced();
+        review.add({
+          kind: "listing",
+          message: NO_PRICE,
           url,
-          test: row.test_name,
-          message: "no price on the page",
+          test_id: row.id,
+          test_name: row.test_name,
         });
         check.notCompared({ ...row, url }, "the page shows no price");
         return;
@@ -256,19 +279,22 @@ Deno.serve(
         ...collectionColumns(product.routes),
       });
       if (dry) return;
-      const { error } = await supabase
-        .from("provider_tests")
-        .update(columns)
-        .eq("id", row.id);
-      if (error) {
-        outcome.problem({
-          test: row.test_name,
-          url,
-          message: `not written: ${error.message}`,
-        });
-        return;
-      }
-      written++;
+      const changes = changedColumns(row, columns);
+      if (changes) {
+        const { error } = await supabase
+          .from("provider_tests")
+          .update(changes)
+          .eq("id", row.id);
+        if (error) {
+          outcome.problem({
+            test: row.test_name,
+            url,
+            message: `not written: ${error.message}`,
+          });
+          return;
+        }
+        written++;
+      } else unchanged.push(row.id);
       if (
         product.imageUrl &&
         pictures < MAX_PICTURES &&
@@ -288,7 +314,7 @@ Deno.serve(
     // out (three of 37 on 29/12/2026), so every section is read as well.
     const listPage = readError
       ? { status: 0, text: "", finalUrl: LML_LIST_URL }
-      : await fetchPage(LML_LIST_URL, USER_AGENT);
+      : await fetchPage(LML_LIST_URL);
     const onSaleByHandle = new Map<string, string>();
     for (const url of lmlProductUrls(listPage.text))
       onSaleByHandle.set(lmlHandle(url) ?? "", url);
@@ -308,7 +334,7 @@ Deno.serve(
       if (Date.now() >= deadline) break;
       reached++;
       const url = row.url ?? "";
-      const page = await fetchPage(url, USER_AGENT);
+      const page = await fetchPage(url);
       const finalHandle = lmlHandle(page.finalUrl);
       const compared = { ...row, url };
       if (
@@ -360,11 +386,13 @@ Deno.serve(
         message: `${slice.length - reached} of ${slice.length} pages were not read in time`,
       });
 
+    await markChecked();
+
     // The sections are read after the listed tests, so a slow shop cannot
     // keep a listed price from being refreshed.
     const sectionsOf = new Map<string, ShopSection[]>();
     if (!readError) {
-      const sectionList = await fetchPage(LML_SECTIONS_URL, USER_AGENT);
+      const sectionList = await fetchPage(LML_SECTIONS_URL);
       const sections = lmlSections(sectionList.text);
       if (sections.length === 0)
         outcome.unread({
@@ -382,7 +410,7 @@ Deno.serve(
           });
           break;
         }
-        const page = await fetchPage(section.url, USER_AGENT);
+        const page = await fetchPage(section.url);
         // A section the shop has just removed is an answer, not a failure.
         if (isGone(page.status)) continue;
         if (page.status !== 200) {
@@ -412,7 +440,7 @@ Deno.serve(
     );
     for (const move of moved) listedHandles.add(lmlHandle(move.to));
     const unlisted = onSale.filter((url) => !listedHandles.has(lmlHandle(url)));
-    const canAdd = !readError && stored.length > 0;
+    const canAdd = !readError && !cut && stored.length > 0;
     if (!readError && stored.length === 0)
       outcome.problem({
         message: "the stored catalogue is empty, so nothing was added",
@@ -429,7 +457,6 @@ Deno.serve(
         message:
           "the change log could not be read, so no test was added or brought back",
       });
-    const labFacts = sharedFacts(active, LAB_COLUMNS);
 
     for (const [index, url] of (canAdd && retired ? unlisted : []).entries()) {
       const handle = lmlHandle(url) ?? "";
@@ -439,7 +466,7 @@ Deno.serve(
         skip("", "left for the next run");
         continue;
       }
-      const page = await fetchPage(url, USER_AGENT);
+      const page = await fetchPage(url);
       const product = page.status === 200 ? readLmlProduct(page.text) : null;
       if (!product) {
         if (isGone(page.status)) skip("", "the page does not exist");
@@ -548,10 +575,7 @@ Deno.serve(
       }
       const result = dry
         ? null
-        : await addListing(
-            writer,
-            newListing(PROVIDER, facts, labFacts, stamp),
-          );
+        : await addListing(writer, newListing(PROVIDER, facts, stamp));
       if (result && !result.added) {
         const reason =
           result.reason === "exists"
@@ -598,6 +622,7 @@ Deno.serve(
           test_name: product.name,
         });
     }
+    await markChecked();
     for (const move of moved)
       review.add({
         kind: "listing",
@@ -644,7 +669,7 @@ Deno.serve(
         tests_new: added.length,
         tests_updated: written + broughtBack.length,
         tests_deactivated: 0,
-        tests_unchanged: Math.max(0, seen.length - written),
+        tests_unchanged: unchanged.length,
         errors: outcome.errors,
         metadata,
       });

@@ -10,7 +10,7 @@
 // provider-test-images/randox/kit/. mhc-randox-scrape never writes image_url.
 // Auth: x-mhc-sync-secret header only, against Vault mhc_sync_secret; a ?secret= URL is refused (401).
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { checkMhcSyncSecret } from "../_shared/mhc-auth.ts";
+import { checkMhcSyncSecret, syncRefusal } from "../_shared/mhc-auth.ts";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
 
 const BLOB =
@@ -138,7 +138,8 @@ Deno.serve(
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
     const auth = await checkMhcSyncSecret(req, supabase, "randox-kit-images");
-    if (!auth.ok) return new Response("unauthorized", { status: 401 });
+    const refused = syncRefusal(auth);
+    if (refused) return refused;
 
     const { data: rows, error: readErr } = await supabase
       .from("provider_tests")

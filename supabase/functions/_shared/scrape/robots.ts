@@ -1,84 +1,115 @@
 /**
- * Minimal robots.txt allowance check + token-bucket rate limiter.
+ * What a provider's robots.txt asks automated readers to leave alone, and a
+ * token-bucket rate limiter.
  *
- * We deliberately keep robots parsing minimal: we look for User-agent: *
- * blocks and Disallow lines. Provider-specific User-agents (e.g. "Googlebot")
- * are ignored — we identify as a generic bot.
+ * The rules are RFC 9309's: the group that names our reader, else the group
+ * for "*". The longest matching rule wins, an Allow wins a tie, "*" stands for
+ * any characters and "$" ends the address. A file that cannot be read asks for
+ * nothing, so an outage there never stops a sync.
  */
 
 import { getErrorMessage } from "../errors.ts";
 
-interface RobotsCacheEntry {
-  fetchedAt: number;
-  disallow: string[];
-  allow: string[];
+interface RobotsRule {
+  allow: boolean;
+  path: string;
 }
 
-const ROBOTS_TTL_MS = 24 * 60 * 60 * 1000;
-const robotsCache = new Map<string, RobotsCacheEntry>();
+const ROBOTS_TIMEOUT_MS = 10_000;
 
-function parseRobots(txt: string): { disallow: string[]; allow: string[] } {
-  const lines = txt.split(/\r?\n/);
-  let inStarBlock = false;
-  const disallow: string[] = [];
-  const allow: string[] = [];
-  for (const rawLine of lines) {
-    const line = rawLine.replace(/#.*$/, "").trim();
-    if (!line) continue;
-    const m = line.match(/^([A-Za-z-]+)\s*:\s*(.+)$/);
-    if (!m) continue;
-    const key = m[1].toLowerCase();
-    const value = m[2].trim();
-    if (key === "user-agent") {
-      inStarBlock = value === "*";
-      continue;
+/** The rules that apply to a reader with this name. */
+export function robotsRules(text: string, userAgent: string): RobotsRule[] {
+  const product = userAgent.split("/")[0]?.trim().toLowerCase() ?? "";
+  const groups: Array<{ agents: string[]; rules: RobotsRule[] }> = [];
+  let naming = false;
+  for (const raw of text.split(/\r?\n/)) {
+    const [, key = "", value = ""] =
+      /^\s*([A-Za-z-]+)\s*:\s*(.*?)\s*$/.exec(raw.replace(/#.*$/, "")) ?? [];
+    const field = key.toLowerCase();
+    if (field === "user-agent") {
+      // Several names in a row share the rules that follow them.
+      if (!naming) groups.push({ agents: [], rules: [] });
+      naming = true;
+      groups.at(-1)?.agents.push(value.toLowerCase());
+    } else if (field === "allow" || field === "disallow") {
+      naming = false;
+      // "Disallow:" with nothing after it asks for nothing.
+      if (value)
+        groups.at(-1)?.rules.push({ allow: field === "allow", path: value });
     }
-    if (!inStarBlock) continue;
-    if (key === "disallow" && value) disallow.push(value);
-    if (key === "allow" && value) allow.push(value);
   }
-  return { disallow, allow };
+  const of = (name: string) =>
+    groups.filter(({ agents }) => agents.includes(name));
+  const own = product ? of(product) : [];
+  return (own.length > 0 ? own : of("*")).flatMap(({ rules }) => rules);
 }
 
-export async function isAllowedByRobots(url: string): Promise<boolean> {
-  try {
-    const u = new URL(url);
-    const origin = u.origin;
-    const cached = robotsCache.get(origin);
-    let entry = cached;
-    if (!entry || Date.now() - entry.fetchedAt > ROBOTS_TTL_MS) {
-      try {
-        const res = await fetch(`${origin}/robots.txt`, {
-          redirect: "follow",
-          signal: AbortSignal.timeout(10_000),
-        });
-        if (res.ok) {
-          const txt = await res.text();
-          const parsed = parseRobots(txt);
-          entry = { fetchedAt: Date.now(), ...parsed };
-        } else {
-          entry = { fetchedAt: Date.now(), disallow: [], allow: [] };
-        }
-        robotsCache.set(origin, entry);
-      } catch (err) {
-        console.warn(
-          `[robots] fetch failed for ${origin}:`,
-          getErrorMessage(err),
-        );
-        entry = { fetchedAt: Date.now(), disallow: [], allow: [] };
-        robotsCache.set(origin, entry);
-      }
-    }
-
-    const path = u.pathname + (u.search || "");
-    // Allow rules take precedence over Disallow (per Google/robots conventions).
-    if (entry.allow.some((p) => path.startsWith(p))) return true;
-    if (entry.disallow.some((p) => p === "/" || path.startsWith(p)))
-      return false;
-    return true;
-  } catch {
-    return true;
+/** Matches without building an expression from the provider's text. */
+function matchesRule(path: string, rule: string): boolean {
+  const ends = rule.endsWith("$");
+  const parts = (ends ? rule.slice(0, -1) : rule).split("*");
+  const [first = "", ...rest] = parts;
+  if (!path.startsWith(first)) return false;
+  let at = first.length;
+  for (const [index, part] of rest.entries()) {
+    if (ends && index === rest.length - 1)
+      return path.length - part.length >= at && path.endsWith(part);
+    const found = path.indexOf(part, at);
+    if (found < 0) return false;
+    at = found + part.length;
   }
+  return !ends || at === path.length;
+}
+
+/** Whether the rules leave this address open. */
+export function robotsAllow(
+  rules: readonly RobotsRule[],
+  url: string,
+): boolean {
+  const { pathname, search } = new URL(url);
+  const path = pathname + search;
+  let best: RobotsRule | null = null;
+  for (const rule of rules) {
+    if (!matchesRule(path, rule.path)) continue;
+    const longer = rule.path.length - (best?.path.length ?? -1);
+    if (longer > 0 || (longer === 0 && rule.allow)) best = rule;
+  }
+  return best?.allow ?? true;
+}
+
+/**
+ * Answers for the addresses of one run. Each host's robots.txt is read once,
+ * before its first page.
+ */
+export function robotsGate(
+  userAgent: string,
+): (url: string) => Promise<boolean> {
+  const hosts = new Map<string, Promise<RobotsRule[]>>();
+  const read = async (origin: string): Promise<RobotsRule[]> => {
+    try {
+      const response = await fetch(`${origin}/robots.txt`, {
+        headers: { "User-Agent": userAgent },
+        redirect: "follow",
+        signal: AbortSignal.timeout(ROBOTS_TIMEOUT_MS),
+      });
+      if (response.ok) return robotsRules(await response.text(), userAgent);
+      await response.body?.cancel();
+    } catch (error) {
+      console.warn(`[robots] ${origin}: ${getErrorMessage(error)}`);
+    }
+    return [];
+  };
+  return async (url) => {
+    let origin: string;
+    try {
+      ({ origin } = new URL(url));
+    } catch {
+      return true;
+    }
+    const rules = hosts.get(origin) ?? read(origin);
+    hosts.set(origin, rules);
+    return robotsAllow(await rules, url);
+  };
 }
 
 // -------------------- Token-bucket rate limiter --------------------

@@ -13,9 +13,10 @@
 // is refused (401). No secret is committed here.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
-import { checkMhcSyncSecret } from "../_shared/mhc-auth.ts";
+import { checkMhcSyncSecret, syncRefusal } from "../_shared/mhc-auth.ts";
 import { STORES } from "../_shared/scrape/store-products.ts";
 import { runStoreSync } from "../_shared/scrape/store-sync.ts";
+import { SYNC_USER_AGENT } from "../_shared/scrape/user-agent.ts";
 
 const FUNCTION_NAME = "mhc-shopify-rich-sync";
 const PROVIDERS = new Set(["goodbody-clinic", "london-health-company"]);
@@ -33,12 +34,9 @@ Deno.serve(
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
-    // Fail closed: an unreadable Vault secret answers 503; a wrong or missing
-    // secret header answers 401.
     const auth = await checkMhcSyncSecret(req, db, FUNCTION_NAME);
-    if (!auth.ok && auth.reason === "not_configured")
-      return new Response("sync secret not configured", { status: 503 });
-    if (!auth.ok) return new Response("unauthorized", { status: 401 });
+    const refused = syncRefusal(auth);
+    if (refused) return refused;
     const providerId = params.get("provider") ?? "";
     const store = PROVIDERS.has(providerId) ? STORES[providerId] : undefined;
     if (!store) return json({ ok: false, error: "unknown provider" }, 400);
@@ -47,7 +45,7 @@ Deno.serve(
       providerId,
       store,
       functionName: FUNCTION_NAME,
-      userAgent: "myhealthcheckup-sync/1.0",
+      userAgent: SYNC_USER_AGENT,
       page: null,
       // ?dry=1 writes nothing and returns what a run would do.
       dry: params.get("dry") === "1",

@@ -16,11 +16,14 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { getErrorMessage } from "../_shared/errors.ts";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
-import { checkMhcSyncSecret } from "../_shared/mhc-auth.ts";
+import { checkMhcSyncSecret, syncRefusal } from "../_shared/mhc-auth.ts";
 import { loadBiomarkerNames } from "../_shared/scrape/biomarker-names.ts";
 import { acknowledgeBrokenUrlAlertsFor } from "../_shared/scrape/broken-url-alerts.ts";
-import { LAB_COLUMNS, sharedFacts } from "../_shared/scrape/listing-rules.ts";
-import { addListing } from "../_shared/scrape/listing-writes.ts";
+import {
+  addListing,
+  CATALOGUE_CUT,
+  CATALOGUE_LIMIT,
+} from "../_shared/scrape/listing-writes.ts";
 import {
   type LolaCategoryMap,
   lolaHandle,
@@ -33,25 +36,27 @@ import {
   BiomarkerComparison,
   ReviewItems,
 } from "../_shared/scrape/review-items.ts";
-import { RunOutcome } from "../_shared/scrape/run-outcome.ts";
+import { pageReader } from "../_shared/scrape/page-fetch.ts";
+import { NO_PRICE, RunOutcome } from "../_shared/scrape/run-outcome.ts";
 import { STORES } from "../_shared/scrape/store-products.ts";
 import { runStoreSync } from "../_shared/scrape/store-sync.ts";
+import { stampChecked } from "../_shared/scrape/stored-changes.ts";
+import { SYNC_USER_AGENT } from "../_shared/scrape/user-agent.ts";
 
 declare const EdgeRuntime:
   { waitUntil: (task: Promise<unknown>) => void } | undefined;
 
 /**
  * Lola page sync writes are ON. Matched rows get price, base_price,
- * total_expected_cost, in_stock and fresh last_validated_at / scraped_at.
+ * in_stock and fresh last_validated_at / scraped_at when the page says
+ * something new, and only the two dates when it does not.
  * A page with collection variants also sets the collection fee type, the fee
- * amount and both draw costs; the total follows expectedTotal().
+ * amount and both draw costs. The database works the total out.
  * Eligible new blood tests are inserted; gift cards and MRI scans never
  * are (rule in ../_shared/scrape/lola-page-sync.ts). With this false
  * the sync writes nothing to provider_tests and only records what it found.
  */
 export const LOLA_PAGE_SYNC_WRITES = true;
-const SYNC_USER_AGENT =
-  "myhealthcheckup-comparison-bot/1.0 (+https://myhealthcheckup.co.uk)";
 const LOLA_PAGE_SYNC_BUDGET_MS = 300_000;
 const LOLA_PAGE_TIMEOUT_MS = 10_000;
 const FUNCTION_NAME = "mhc-shopify-sync";
@@ -124,20 +129,23 @@ async function lolaPageSync(
           "id, url, test_name, price, total_expected_cost, in_stock",
           "clinic_phlebotomy_cost, home_phlebotomy_cost",
           "collection_fee_type, collection_fee_amount",
-          "clinical_review_type, clinical_review_fee",
           "home_kit_available, clinic_visit_available, home_phlebotomy_option",
           "biomarkers_list, biomarker_count, is_active",
-          ...LAB_COLUMNS,
         ].join(", "),
       )
       .eq("provider_id", LOLA)
       .order("last_validated_at", { ascending: true, nullsFirst: true })
-      .limit(1000);
+      .limit(CATALOGUE_LIMIT);
     if (error) throw new Error("the stored catalogue could not be read");
     type Stored = LolaStoredRow & Record<string, unknown>;
     const stored = (data ?? []) as unknown as Stored[];
     const active = stored.filter((row) => row["is_active"] !== false);
-    const providerFacts = sharedFacts(active, LAB_COLUMNS);
+    const cut = stored.length >= CATALOGUE_LIMIT;
+    if (cut) outcome.problem({ message: CATALOGUE_CUT });
+    const readPage = pageReader(SYNC_USER_AGENT, {
+      timeoutMs: LOLA_PAGE_TIMEOUT_MS,
+      accept: "text/html,application/xml,*/*",
+    });
     // This run's quarter, by address, so each test falls in the same one.
     const due = new Map(
       active
@@ -172,32 +180,12 @@ async function lolaPageSync(
       };
     report = await runLolaPageSync({
       categoryMap,
-      fetchText: async (pageUrl) => {
-        try {
-          const res = await fetch(pageUrl, {
-            headers: {
-              "User-Agent": SYNC_USER_AGENT,
-              Accept: "text/html,application/xml,*/*",
-            },
-            redirect: "follow",
-            signal: AbortSignal.timeout(LOLA_PAGE_TIMEOUT_MS),
-          });
-          return {
-            status: res.status,
-            text: await res.text(),
-            finalUrl: res.url || pageUrl,
-          };
-        } catch {
-          return { status: 0, text: "", finalUrl: pageUrl };
-        }
-      },
+      fetchText: readPage,
       sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
       now: Date.now,
       deadline: Date.now() + LOLA_PAGE_SYNC_BUDGET_MS,
       rows: active,
-      inactiveUrls: stored
-        .filter((row) => row["is_active"] === false && row.url)
-        .map((row) => String(row.url)),
+      inactiveRows: stored.filter((row) => row["is_active"] === false),
       writes,
       compare: {
         wants: (handle) => due.has(handle),
@@ -217,8 +205,8 @@ async function lolaPageSync(
         },
       },
       insert: async (row: LolaNewRow) => {
-        if (!writes) return false;
-        const result = await addListing(writer, { ...row, ...providerFacts });
+        if (!writes || cut) return false;
+        const result = await addListing(writer, row);
         if (!result.added) {
           outcome.problem({
             test: row.test_name,
@@ -239,21 +227,35 @@ async function lolaPageSync(
       previousPendingIds: writes
         ? await lolaPreviousPending(supabase, runId)
         : [],
-      update: async (row, patch, changed) => {
+      checked: async (ids, at) =>
+        writes &&
+        (await stampChecked(supabase, LOLA, ids, {
+          last_validated_at: at,
+          scraped_at: at,
+        })) === null,
+      update: async (row, patch) => {
         if (!writes) return false;
-        const { error: updateError } = await supabase
+        // The database works the total out when it stores the row.
+        const { data: saved, error: updateError } = await supabase
           .from("provider_tests")
           .update(patch)
           .eq("id", row.id)
-          .eq("provider_id", LOLA);
+          .eq("provider_id", LOLA)
+          .select("total_expected_cost");
         if (updateError) return false;
-        if (changed) {
+        const [now] = (saved ?? []) as Array<{ total_expected_cost?: unknown }>;
+        const before = (row as Stored)["total_expected_cost"];
+        const moved = (a: unknown, b: unknown) =>
+          Math.abs(Number(a ?? 0) - Number(b ?? 0)) >= 0.005;
+        if (
+          moved(row.price, patch.price) ||
+          (now && moved(before, now.total_expected_cost))
+        ) {
           const history = await supabase.from("provider_test_history").insert({
             provider_test_id: row.id,
             provider_id: LOLA,
             test_name: row.test_name,
             price: patch.price,
-            total_expected_cost: patch.total_expected_cost,
             scrape_source_url: row.url,
           });
           if (history.error)
@@ -323,6 +325,16 @@ async function lolaPageSync(
     const { deactivated, pending } = report.delisting;
     for (let i = 0; i < deactivated.length + pending.length; i++)
       outcome.gone();
+    for (const page of report.without_price) {
+      outcome.unpriced();
+      review.add({
+        kind: "listing",
+        message: NO_PRICE,
+        url: `https://lolahealth.com/products/${page.handle}`,
+        test_id: page.id,
+        ...(page.test_name ? { test_name: page.test_name } : {}),
+      });
+    }
     // The report names at most 50 pages. The count beside them is exact.
     for (const page of report.failed_pages)
       outcome.unread({ test: page.handle, message: page.reason });
@@ -382,7 +394,8 @@ Deno.serve(
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
     const auth = await checkMhcSyncSecret(req, supabase, FUNCTION_NAME);
-    if (!auth.ok) return json({ error: "unauthorised" }, 401);
+    const refused = syncRefusal(auth);
+    if (refused) return refused;
     const provider = params.get("provider") ?? "";
     const dry = params.get("dry") === "1";
     if (provider !== LOLA) {

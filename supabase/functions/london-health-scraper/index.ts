@@ -17,6 +17,7 @@ import {
   sanitiseBiomarkerEntries,
 } from "../_shared/scrape/index.ts";
 import { legacyGate } from "../_shared/legacy-gate.ts";
+import { constantTimeEqual } from "../_shared/mhc-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -150,7 +151,12 @@ Deno.serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
 
   const _serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-  if ((req.headers.get("Authorization") ?? "") !== `Bearer ${_serviceKey}`) {
+  if (
+    !constantTimeEqual(
+      req.headers.get("Authorization") ?? "",
+      `Bearer ${_serviceKey}`,
+    )
+  ) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), {
       status: 401,
       headers: { ...corsHeaders, "Content-Type": "application/json" },

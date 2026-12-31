@@ -118,3 +118,28 @@ Deno.test(
     assertEquals(runAnswer("success", []), { httpStatus: 200 });
   },
 );
+
+Deno.test(
+  "a few tests without a price are not for sale; many are a page we misread",
+  () => {
+    const run = (read: number, unpriced: number) => {
+      const outcome = new RunOutcome();
+      for (let i = 0; i < read; i++) outcome.read();
+      for (let i = 0; i < unpriced; i++) outcome.unpriced();
+      return outcome;
+    };
+    // Or a test the provider no longer sells would keep every other delisting
+    // waiting for good.
+    assertEquals(run(30, 3).status, "success");
+    assertEquals(run(30, 3).metadata().pages_without_price, 3);
+    assertEquals(run(9, 4).status, "partial");
+    assertEquals(run(9, 4).errors, [
+      {
+        message:
+          "4 of 13 tests show no price, so the provider may have changed its pages",
+      },
+    ]);
+    assertEquals(run(0, 1).status, "error");
+    assertEquals("pages_without_price" in run(1, 0).metadata(), false);
+  },
+);

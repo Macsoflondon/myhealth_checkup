@@ -16,14 +16,9 @@ const FOLDERS = [
 
 /**
  * Files that still send a total. The database replaces it, so nothing stored
- * is wrong, but each compares its own figure with the stored one. Take a file
- * off this list when it stops.
+ * is wrong. Take a file off this list when it stops.
  */
 const STILL_SEND = [
-  // The Lola Health sync (sync-live package).
-  "_shared/scrape/lola-catalogue.ts",
-  "_shared/scrape/lola-page-sync.ts",
-  "mhc-shopify-sync/index.ts",
   // The history writer of the old price functions, which are kept switched off.
   "_shared/scrape/history.ts",
 ];
@@ -56,6 +51,9 @@ describe("the stored total belongs to the database", () => {
       "mhc-page-scrape/index.ts",
       "mhc-randox-scrape/index.ts",
       "mhc-lml-scrape/index.ts",
+      "_shared/scrape/lola-page-sync.ts",
+      "_shared/scrape/lola-catalogue.ts",
+      "mhc-shopify-sync/index.ts",
     ])
       expect(files).toContain(file);
   });

@@ -413,3 +413,34 @@ Deno.test("a section the shop has removed is not a failure", async () => {
   });
   assertEquals(result.log["status"], "success");
 });
+
+Deno.test(
+  "a run that finds every test as stored writes one stamp and reports no update",
+  async () => {
+    const rows = [
+      storedTest("iron", "iron", "Iron Profile"),
+      storedTest("other", "other", "Other Profile"),
+    ];
+    const pages = {
+      "/product-category/all": listing("iron", "other"),
+      "/product/iron": productPage("Iron Profile", "45.00"),
+      "/product/other": productPage("Other Profile", "39.00"),
+    };
+    const first = await run(rows, pages);
+    assertEquals(
+      [first.log["tests_updated"], first.log["tests_unchanged"]],
+      [2, 0],
+    );
+    const again = await run(rows, pages);
+    assertEquals(
+      [again.log["tests_updated"], again.log["tests_unchanged"]],
+      [0, 2],
+    );
+    assertEquals(
+      again.database.writes
+        .filter((write) => write.table === "provider_tests")
+        .map((write) => [[...write.ids].sort(), Object.keys(write.body)]),
+      [[["iron", "other"], ["last_validated_at"]]],
+    );
+  },
+);

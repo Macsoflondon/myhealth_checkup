@@ -39,7 +39,7 @@ export {
   type RunCounters,
 } from "./runs.ts";
 export {
-  isAllowedByRobots,
+  robotsGate,
   acquireRateToken,
   getProviderRateLimit,
   PROVIDER_RATE_LIMITS,

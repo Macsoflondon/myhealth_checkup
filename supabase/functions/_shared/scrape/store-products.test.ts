@@ -280,3 +280,33 @@ Deno.test(
     );
   },
 );
+
+Deno.test(
+  "Goodbody: one renamed option leaves the stored routes and fee alone",
+  () => {
+    const renamed = goodbody.read(
+      product([
+        ["Sort out your own draw", "1199.00"],
+        [CLINIC, "1249.00"],
+        [NURSE, "1279.00"],
+      ]),
+      names,
+    );
+    // Read from the two options left, the test would cost a clinic draw more
+    // although the provider still sells it without one.
+    assertEquals(
+      [renamed.routes, renamed.fee, renamed.sample],
+      [{}, null, null],
+    );
+    assertEquals(renamed.price, 1199);
+    // An option that is not priced is not for sale, so it hides nothing.
+    const unpriced = goodbody.read(
+      product([
+        ["Something else", "0.00"],
+        [CLINIC, "1249.00"],
+      ]),
+      names,
+    );
+    assertEquals(unpriced.routes, { clinic: 0 });
+  },
+);

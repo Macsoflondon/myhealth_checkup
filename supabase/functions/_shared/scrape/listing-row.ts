@@ -54,6 +54,34 @@ export interface StoredListing {
 
 type Columns = Record<string, unknown>;
 
+/** What refreshedColumns() writes, to read back and compare. */
+export const REFRESHED_COLUMNS = [
+  "url",
+  "scrape_source_url",
+  "price",
+  "base_price",
+  "price_not_stated",
+  "home_kit_available",
+  "clinic_visit_available",
+  "home_phlebotomy_option",
+  "clinic_phlebotomy_cost",
+  "home_phlebotomy_cost",
+  "collection_fee_type",
+  "collection_fee_amount",
+  "in_stock",
+  "sample_type",
+  "turnaround_raw",
+  "turnaround_days",
+  "turnaround_hours",
+  "turnaround_unit",
+  "turnaround_days_text",
+  "turnaround_not_stated",
+  "description_scraped",
+  "description",
+  "description_source",
+  "biomarkers_not_stated",
+] as const;
+
 /**
  * The columns every run refreshes from the provider's page. The total is not
  * among them: the database works it out when it stores the row.
@@ -108,7 +136,6 @@ const NO_ROUTE_STATED = {
 export function newListing(
   providerId: string,
   facts: ListingFacts,
-  labFacts: Record<string, boolean>,
   stamp: string,
 ): Columns & { provider_id: string; test_name: string } {
   const { list, count } = facts.markers;
@@ -149,7 +176,6 @@ export function newListing(
         }
       : {}),
     ...(facts.imageUrl ? { image_url: facts.imageUrl } : {}),
-    ...labFacts,
     is_addon: false,
     is_active: true,
     data_status:

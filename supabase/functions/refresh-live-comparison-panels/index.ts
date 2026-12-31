@@ -7,6 +7,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { corsHeaders } from "../_shared/cors.ts";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
+import { constantTimeEqual } from "../_shared/mhc-auth.ts";
 
 const PAGE_SIZE = 1000;
 
@@ -204,7 +205,7 @@ Deno.serve(
 
     // Auth: service-role bearer only (called by pg_cron / internal jobs).
     const authHeader = req.headers.get("Authorization") ?? "";
-    if (authHeader !== `Bearer ${serviceKey}`) {
+    if (!constantTimeEqual(authHeader, `Bearer ${serviceKey}`)) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
         status: 401,
         headers: { ...corsHeaders, "Content-Type": "application/json" },

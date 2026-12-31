@@ -134,12 +134,14 @@ const deps = (
   previousPendingIds: string[] = [],
 ) => {
   const fetched: Array<{ url: string; at: number }> = [];
-  const updates: Array<{ id: string; patch: unknown; changed: boolean }> = [];
+  const updates: Array<{ id: string; patch: Record<string, unknown> }> = [];
+  const checked: string[][] = [];
   const deactivated: Array<{ id: string; reason: string }> = [];
   let clock = 0;
   return {
     fetched,
     updates,
+    checked,
     deactivated,
     value: {
       fetchText: (url: string) => {
@@ -171,8 +173,13 @@ const deps = (
       ],
       writes,
       previousPendingIds,
-      update: (r: { id: string }, patch: unknown, changed: boolean) => {
-        updates.push({ id: r.id, patch, changed });
+      update: (r: { id: string }, patch: object) => {
+        updates.push({ id: r.id, patch: { ...patch } });
+        return Promise.resolve(true);
+      },
+      checked: (ids: string[], stamp: string) => {
+        assertEquals(Number.isNaN(Date.parse(stamp)), false);
+        checked.push(ids);
         return Promise.resolve(true);
       },
       deactivate: (r: { id: string }, reason: string) => {
@@ -228,7 +235,7 @@ const PAGES: Record<string, string | Page> = {
 Deno.test("with writes off the run reports and changes nothing", async () => {
   const d = deps(false, PAGES, ["gone"]);
   const report = await runLolaPageSync(d.value);
-  assertEquals([d.updates, d.deactivated], [[], []]);
+  assertEquals([d.updates, d.checked, d.deactivated], [[], [], []]);
   assertEquals(
     {
       listed: report.products_in_sitemap,
@@ -266,25 +273,15 @@ Deno.test("with writes off the run reports and changes nothing", async () => {
 });
 
 Deno.test(
-  "writes refresh price, base price, total, stock and timestamps; fee fields only from collection variants",
+  "writes refresh price, base price, stock and timestamps; fee fields only from collection variants; never a total",
   async () => {
     const d = deps(true, PAGES);
     const report = await runLolaPageSync(d.value);
-    const byId = Object.fromEntries(
-      d.updates.map((u) => [
-        u.id,
-        u as { patch: Record<string, unknown>; changed: boolean },
-      ]),
-    );
-    // Lowest one-off variant. Self-arranged is free, so the total is the price.
+    const byId = Object.fromEntries(d.updates.map((u) => [u.id, u]));
+    // Lowest one-off variant. The database works the total out.
     assertEquals(
-      [
-        byId["p"]?.patch["price"],
-        byId["p"]?.patch["base_price"],
-        byId["p"]?.patch["total_expected_cost"],
-        byId["p"]?.changed,
-      ],
-      [200, 200, 200, true],
+      [byId["p"]?.patch["price"], byId["p"]?.patch["base_price"]],
+      [200, 200],
     );
     assertEquals(
       [
@@ -296,9 +293,9 @@ Deno.test(
       ],
       ["self_arranged", 35, 35, 35, "https://lolahealth.com/products/panel"],
     );
-    assertEquals([byId["a"]?.patch["price"], byId["a"]?.changed], [110, true]);
-    // An unchanged row still gets fresh timestamps.
-    assertEquals([byId["b"]?.patch["price"], byId["b"]?.changed], [50, false]);
+    assertEquals(byId["a"]?.patch["price"], 110);
+    // An unchanged row is marked as checked and nothing else is written.
+    assertEquals([byId["b"], d.checked], [undefined, [["b"]]]);
     // A single-option page states no collection options: no fee field written.
     for (const update of d.updates.filter((u) => u.id !== "p"))
       assertEquals(Object.keys(update.patch as object).sort(), [
@@ -307,20 +304,13 @@ Deno.test(
         "last_validated_at",
         "price",
         "scraped_at",
-        "total_expected_cost",
-        "updated_at",
       ]);
     assertEquals([report.matched, report.updated, report.unchanged], [3, 2, 1]);
     assertEquals(
-      report.price_changes.map((c) => [
-        c.handle,
-        c.price_from,
-        c.price_to,
-        c.total_to,
-      ]),
+      report.price_changes.map((c) => [c.handle, c.price_from, c.price_to]),
       [
-        ["alpha", 100, 110, 110],
-        ["panel", 190, 200, 200],
+        ["alpha", 100, 110],
+        ["panel", 190, 200],
       ],
     );
     assertEquals(report.fee_types, { not_stated: 2, self_arranged: 1 });
@@ -596,7 +586,7 @@ const newDeps = (writes: boolean) => {
     value: {
       ...d.value,
       rows: [row("a", "alpha", 110)],
-      inactiveUrls: [u("old-kit")],
+      inactiveRows: [{ id: "off", url: u("old-kit"), test_name: "Old Kit" }],
       insert: (r: LolaNewRow) => {
         inserted.push(r);
         return Promise.resolve(true);
@@ -620,13 +610,12 @@ Deno.test(
         e.handle,
         e.test_name,
         e.price,
-        e.total_expected_cost,
         e.is_addon,
         e.biomarkers,
       ]),
       [
-        ["apo-b", "Apolipoprotein B", 49, 49, true, 1],
-        ["new-panel", "New Panel 3", 100, 100, false, 3],
+        ["apo-b", "Apolipoprotein B", 49, true, 1],
+        ["new-panel", "New Panel 3", 100, false, 3],
       ],
     );
     // Two gift cards and two scans are excluded by address, with no request.
@@ -637,7 +626,6 @@ Deno.test(
       "lola-health-gift-card",
       "brain-mri-scan",
       "mrcp-scan",
-      "old-kit",
     ])
       assertEquals(requested.includes(handle), false, handle);
     assertEquals(fresh.skipped, [
@@ -652,7 +640,23 @@ Deno.test(
         reason: 'listed under "Tests and kits", not Blood tests',
       },
     ]);
+    // The switched-off kit is on sale again: read last, never added, and a
+    // person is told.
+    assertEquals(requested.at(-1), "old-kit");
     assertEquals(fresh.inactive_in_catalogue, ["old-kit"]);
+    assertEquals(
+      report.review_items.filter((item) => item.kind === "listing"),
+      [
+        {
+          kind: "listing",
+          message:
+            "On sale at the provider, but switched off here. The sync leaves it off.",
+          url: u("old-kit"),
+          test_id: "off",
+          test_name: "Old Kit",
+        },
+      ],
+    );
     assertEquals(report.failed_pages, []);
     // Stored rows are read before any new product, still 1.5 seconds apart.
     assertEquals(requested.slice(1, 3), ["alpha", "apo-b"]);
@@ -671,7 +675,11 @@ Deno.test("a new row carries only what the page states", async () => {
       id: addOn?.provider_test_id,
       url: addOn?.url,
       addon: addOn?.is_addon,
-      price: [addOn?.price, addOn?.["base_price"], addOn?.total_expected_cost],
+      price: [
+        addOn?.price,
+        addOn?.["base_price"],
+        "total_expected_cost" in addOn!,
+      ],
       fees: [
         addOn?.["clinic_phlebotomy_cost"],
         addOn?.["home_phlebotomy_cost"],
@@ -698,7 +706,7 @@ Deno.test("a new row carries only what the page states", async () => {
       id: "apo-b",
       url: u("apo-b"),
       addon: true,
-      price: [49, 49, 49],
+      price: [49, 49, false],
       // Its page states no draw cost, and 0 would say it is included.
       fees: [null, null],
       markers: [1, ["Apolipoprotein B"], false],
@@ -716,7 +724,7 @@ Deno.test("a new row carries only what the page states", async () => {
   assertEquals(
     {
       // Lowest one-off variant, never the subscription; fees from the variants.
-      price: [panel?.price, panel?.total_expected_cost],
+      price: panel?.price,
       fee: [panel?.["collection_fee_type"], panel?.["collection_fee_amount"]],
       fees: [
         panel?.["clinic_phlebotomy_cost"],
@@ -737,7 +745,7 @@ Deno.test("a new row carries only what the page states", async () => {
       status: panel?.["data_status"],
     },
     {
-      price: [100, 100],
+      price: 100,
       fee: ["self_arranged", 35],
       fees: [35, 35],
       flags: [true, true, false],
@@ -1020,46 +1028,77 @@ Deno.test(
   },
 );
 
+const storedPanel = row("p", "panel", 200, {
+  collection_fee_type: "self_arranged",
+  collection_fee_amount: 35,
+  clinic_phlebotomy_cost: 35,
+  home_phlebotomy_cost: 35,
+  home_kit_available: false,
+  clinic_visit_available: true,
+  home_phlebotomy_option: true,
+});
+
 Deno.test(
-  "the stored total follows the comparison's rule, mandatory review included",
+  "a stored total that differs from the page's sum is the database's business",
   async () => {
-    const run = async (extra: Record<string, unknown>) => {
+    // The old sync compared its own total and rewrote such a row for ever.
+    for (const extra of [
+      { total_expected_cost: 999 },
+      { clinical_review_type: "gp_included", clinical_review_fee: 20 },
+    ]) {
       const d = deps(true, PAGES);
-      d.value.rows = [row("p", "panel", 200, extra)];
-      await runLolaPageSync(d.value);
-      return (d.updates[0]?.patch ?? {}) as Record<string, unknown>;
-    };
-    // Self-arranged adds nothing; an optional review adds nothing.
+      d.value.rows = [{ ...storedPanel, ...extra }];
+      const report = await runLolaPageSync(d.value);
+      assertEquals([d.updates, d.checked], [[], [["p"]]]);
+      assertEquals([report.updated, report.unchanged], [0, 1]);
+    }
+  },
+);
+
+Deno.test(
+  "unchanged tests are marked 25 at a time, and a refusal is a failed page",
+  async () => {
+    const many = Array.from({ length: 60 }, (_, i) => row(`${i}`, `t${i}`, 50));
+    const page = ld({ "@type": "Product", offers: offer("50.00", "once") });
+    const d = deps(true, {
+      "https://lolahealth.com/sitemap.xml": many
+        .map(({ url }) => `<loc>${url}</loc>`)
+        .join(""),
+      ...Object.fromEntries(many.map(({ url }) => [url, page])),
+    });
+    d.value.rows = many;
+    d.value.deadline = Infinity;
+    const report = await runLolaPageSync(d.value);
     assertEquals(
-      (
-        await run({ clinical_review_type: "optional", clinical_review_fee: 49 })
-      )["total_expected_cost"],
-      200,
+      d.checked.map((ids) => ids.length),
+      [25, 25, 10],
     );
-    // A mandatory paid review is part of the total.
+    assertEquals([report.updated, report.unchanged], [0, 60]);
+    d.value.checked = () => Promise.resolve(false);
+    assertEquals((await runLolaPageSync(d.value)).pages_failed, 60);
+  },
+);
+
+Deno.test(
+  "a product page without a price is not for sale; one we cannot read has failed",
+  async () => {
+    const url = "https://lolahealth.com/products/";
+    const record = `<script>self.__next_f.push([1,${JSON.stringify(
+      '{"id":"prod_1","title":"Alpha","subtitle":null,"description":null,"handle":"alpha","is_giftcard":false}',
+    )}])</script>`;
+    const d = deps(true, {
+      ...PAGES,
+      [`${url}alpha`]: record,
+      [`${url}beta`]: "<html>Something else</html>",
+    });
+    const report = await runLolaPageSync(d.value);
     assertEquals(
-      (
-        await run({
-          clinical_review_type: "gp_included",
-          clinical_review_fee: 20,
-        })
-      )["total_expected_cost"],
-      220,
+      report.without_price.map((entry) => entry.id),
+      ["a"],
     );
-    // A row already holding the new values is unchanged.
-    const d = deps(true, PAGES);
-    d.value.rows = [
-      row("p", "panel", 200, {
-        collection_fee_type: "self_arranged",
-        collection_fee_amount: 35,
-        clinic_phlebotomy_cost: 35,
-        home_phlebotomy_cost: 35,
-        home_kit_available: false,
-        clinic_visit_available: true,
-        home_phlebotomy_option: true,
-      }),
-    ];
-    await runLolaPageSync(d.value);
-    assertEquals(d.updates[0]?.changed, false);
+    assertEquals(
+      report.failed_pages.find((entry) => entry.handle === "beta")?.reason,
+      "no one-off price found",
+    );
   },
 );

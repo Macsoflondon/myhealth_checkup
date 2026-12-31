@@ -148,3 +148,24 @@ export function createMhcSyncSecretCheck(deps: MhcAuthDeps = {}) {
 
 /** Per-isolate instance used by the sync functions. */
 export const checkMhcSyncSecret = createMhcSyncSecretCheck();
+
+/**
+ * The answer to a refused call. A secret we cannot read is our own fault (503),
+ * a wrong or missing one is the caller's (401). An alert that quotes this must
+ * not call a Vault fault "unauthorised".
+ */
+export function syncRefusal(auth: MhcAuthResult): Response | null {
+  if (auth.ok) return null;
+  const unreadable = auth.reason === "not_configured";
+  return new Response(
+    JSON.stringify({
+      error: unreadable
+        ? "The sync secret could not be read from Vault."
+        : "The sync secret is missing or wrong.",
+    }),
+    {
+      status: unreadable ? 503 : 401,
+      headers: { "content-type": "application/json" },
+    },
+  );
+}

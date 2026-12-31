@@ -12,7 +12,8 @@ const {
   medicalDiagnosisPrice,
   medicalDiagnosisProductPage,
   medicalDiagnosisCandidates,
-  automaticRelistIds,
+  medicalDiagnosisSection,
+  medicalDiagnosisUnpriced,
 } = await import("./index.ts");
 Deno.test(
   "stored URL matches renamed profiles and reports the scheduled batch position",
@@ -40,13 +41,17 @@ Deno.test(
     const fetched: string[] = [];
     globalThis.fetch = async (input) => {
       const url = new URL(input instanceof Request ? input.url : String(input));
-      if (url.pathname.endsWith("mhc_sync_secret"))
+      if (url.pathname.endsWith("mhc_sync_secret")) {
         return Response.json("test-sync-secret");
+      }
       if (url.pathname.endsWith("provider_tests")) return Response.json(rows);
-      if (url.pathname.includes("sitemap"))
+      if (url.pathname.includes("sitemap")) {
         return new Response(
-          `<urlset>${urls.map((u) => `<url><loc>${u}</loc></url>`).join("")}</urlset>`,
+          `<urlset>${urls
+            .map((u) => `<url><loc>${u}</loc></url>`)
+            .join("")}</urlset>`,
         );
+      }
       if (url.pathname.includes("/exam/")) {
         fetched.push(url.pathname);
         return new Response(
@@ -105,9 +110,9 @@ Deno.test(
       globalThis.fetch = originalFetch;
       if (originalUrl === undefined) Deno.env.delete("SUPABASE_URL");
       else Deno.env.set("SUPABASE_URL", originalUrl);
-      if (originalKey === undefined)
+      if (originalKey === undefined) {
         Deno.env.delete("SUPABASE_SERVICE_ROLE_KEY");
-      else Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", originalKey);
+      } else Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", originalKey);
     }
   },
 );
@@ -179,34 +184,6 @@ Deno.test(
 );
 
 Deno.test(
-  "only automatic delists within 14 days can re-list; manual exclusions always win",
-  () => {
-    const now = Date.parse("2026-11-22T06:55:00Z");
-    const change = (id: string, change_type: string, age: number) => ({
-      provider_test_id: id,
-      change_type,
-      created_at: new Date(now - age * 86400000).toISOString(),
-    });
-    assertEquals(
-      [
-        ...automaticRelistIds(
-          [
-            change("alex3", "delisted_auto", 0),
-            change("boundary", "delisted_auto", 14),
-            change("expired", "delisted_auto", 15),
-            change("manual", "delisted_auto", 1),
-            change("manual", "delisted_manual", 20),
-            change("manual-only", "delisted_manual", 1),
-          ],
-          now,
-        ),
-      ],
-      ["alex3", "boundary"],
-    );
-  },
-);
-
-Deno.test(
   "unreadable or non-product pages leave every stored field untouched and log URL errors; ALEX3 re-lists with audited price",
   async () => {
     const originalFetch = globalThis.fetch;
@@ -237,12 +214,20 @@ Deno.test(
       row("f-sputum", false),
       row("g-manual", false),
     ];
-    const now = new Date().toISOString();
-    const changes = hidden.map((r) => ({
-      provider_test_id: r.id,
-      change_type: "delisted_auto",
-      created_at: now,
-    }));
+    // Hidden two months ago: a job's delisting never expires.
+    const then = new Date(Date.now() - 60 * 86_400_000).toISOString();
+    const changes = [
+      ...hidden.map((r) => ({
+        provider_test_id: r.id,
+        change_type: "delisted_auto",
+        created_at: then,
+      })),
+      {
+        provider_test_id: "g-manual",
+        change_type: "delisted_manual",
+        created_at: new Date(Date.now() - 90 * 86_400_000).toISOString(),
+      },
+    ];
     const updates: Array<{ id: string; body: Record<string, unknown> }> = [];
     const logs: Array<Record<string, unknown>> = [];
     const runs: Array<{ errors: Array<{ url: string; message: string }> }> = [];
@@ -251,8 +236,9 @@ Deno.test(
       const request =
         input instanceof Request ? input : new Request(input, init);
       const url = new URL(request.url);
-      if (url.pathname.endsWith("mhc_sync_secret"))
+      if (url.pathname.endsWith("mhc_sync_secret")) {
         return Response.json("test-sync-secret");
+      }
       if (url.pathname.endsWith("provider_tests")) {
         if (request.method === "PATCH") {
           const id = (url.searchParams.get("id") ?? "").replace("eq.", "");
@@ -262,49 +248,50 @@ Deno.test(
           });
           return Response.json([{ id }]);
         }
-        return Response.json(
-          url.searchParams.get("is_active") === "eq.false" ? hidden : active,
-        );
+        return Response.json([...active, ...hidden]);
       }
       if (url.pathname.endsWith("product_change_log")) {
         if (request.method === "POST") {
           logs.push((await request.json()) as Record<string, unknown>);
           return Response.json([]);
         }
-        if (url.searchParams.get("change_type") === "eq.delisted_manual") {
-          return Response.json(
-            url.searchParams.has("provider_test_id") &&
-              url.searchParams.get("provider_test_id")?.startsWith("eq.")
-              ? []
-              : [
-                  {
-                    provider_test_id: "g-manual",
-                    change_type: "delisted_manual",
-                    created_at: now,
-                  },
-                ],
-          );
-        }
-        return Response.json(changes);
+        const asked = url.searchParams.get("provider_test_id") ?? "";
+        return Response.json(
+          changes.filter((c) => asked.includes(c.provider_test_id)),
+        );
       }
       if (url.pathname.endsWith("biomarker_hub")) return Response.json([]);
+      if (url.pathname.endsWith("provider_test_history"))
+        return Response.json([]);
       if (url.pathname.endsWith("scrape_runs")) {
         runs.push(await request.json());
         return Response.json([]);
       }
-      if (url.pathname.includes("sitemap"))
+      if (url.pathname.includes("sitemap")) {
         return new Response(
           `<urlset><url><loc>${prefix}a-priced/</loc></url></urlset>`,
         );
+      }
       if (url.pathname.includes("/exam/")) {
         const id = url.pathname.split("/").filter(Boolean).pop() ?? "";
         fetched.push(id);
-        const html = `<body class="${id === "c-archive" ? "archive" : "single-product"}"><h1>${id}</h1>${["b-no-price", "f-sputum"].includes(id) ? "Price: unavailable" : womensPriceFixture.replace("156.00", id === "e-alex3" ? "331.00" : "156.00")}</body>`;
+        if (id === "f-sputum") return new Response(UNPRICED_PAGE);
+        const html = `<body class="${
+          id === "c-archive" ? "archive" : "single-product"
+        }"><h1>${id}</h1>${
+          id === "b-no-price"
+            ? "Price: unavailable"
+            : womensPriceFixture.replace(
+                "156.00",
+                id === "e-alex3" ? "331.00" : "156.00",
+              )
+        }</body>`;
         const response = new Response(html);
-        if (id === "d-redirect")
+        if (id === "d-redirect") {
           Object.defineProperty(response, "url", {
             value: "https://www.medical-diagnosis.co.uk/",
           });
+        }
         return response;
       }
       throw new Error("Unexpected request path: " + url.pathname);
@@ -322,7 +309,8 @@ Deno.test(
         await response.body?.cancel();
       }
       // The second batch holds two pages and could read neither, so that
-      // call failed. The others read a page or had none to read.
+      // call failed. In the third the hidden test's page was read and shows no
+      // price: it stays hidden and says nothing about the others.
       assertEquals(answers, [200, 502, 200, 200, 200]);
       assertEquals(
         updates.map((u) => u.id),
@@ -342,7 +330,8 @@ Deno.test(
       });
       assertEquals(fetched.includes("g-manual"), false);
       const errors = runs.flatMap((r) => r.errors);
-      for (const id of ["b-no-price", "c-archive", "d-redirect", "f-sputum"]) {
+      assertEquals(errors.length, 3);
+      for (const id of ["b-no-price", "c-archive", "d-redirect"]) {
         assertEquals(
           errors.some(
             (e) =>
@@ -356,9 +345,9 @@ Deno.test(
       globalThis.fetch = originalFetch;
       if (originalUrl === undefined) Deno.env.delete("SUPABASE_URL");
       else Deno.env.set("SUPABASE_URL", originalUrl);
-      if (originalKey === undefined)
+      if (originalKey === undefined) {
         Deno.env.delete("SUPABASE_SERVICE_ROLE_KEY");
-      else Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", originalKey);
+      } else Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", originalKey);
     }
   },
 );
@@ -403,8 +392,9 @@ Deno.test(
     globalThis.fetch = async (input, init) => {
       const req = new Request(input, init);
       const url = new URL(req.url);
-      if (url.pathname.endsWith("mhc_sync_secret"))
+      if (url.pathname.endsWith("mhc_sync_secret")) {
         return Response.json("test-sync-secret");
+      }
       if (url.pathname.endsWith("provider_tests")) {
         if (req.method === "PATCH") {
           patches.push({ query: url.search, body: await req.json() });
@@ -416,16 +406,20 @@ Deno.test(
         runs.push((await req.json()) as Record<string, unknown>);
         return Response.json([]);
       }
-      if (url.pathname.includes("sitemap"))
+      if (url.pathname.includes("sitemap")) {
         return new Response(
-          `<urlset>${urls.map((u) => `<url><loc>${u}</loc></url>`).join("")}</urlset>`,
+          `<urlset>${urls
+            .map((u) => `<url><loc>${u}</loc></url>`)
+            .join("")}</urlset>`,
         );
-      if (url.pathname.includes("/exam/"))
+      }
+      if (url.pathname.includes("/exam/")) {
         return new Response(
           stockMarked
             ? '<body class="single-product"><div class="product type-product outofstock"><h1>Lupus Anticoagulant</h1><p class="stock out-of-stock">Out of stock</p></div></body>'
             : '<body class="single-product"><h1>Lupus Anticoagulant</h1></body>',
         );
+      }
       return Response.json([]);
     };
     const call = async () =>
@@ -491,12 +485,22 @@ Deno.test(
       globalThis.fetch = originalFetch;
       if (originalUrl === undefined) Deno.env.delete("SUPABASE_URL");
       else Deno.env.set("SUPABASE_URL", originalUrl);
-      if (originalKey === undefined)
+      if (originalKey === undefined) {
         Deno.env.delete("SUPABASE_SERVICE_ROLE_KEY");
-      else Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", originalKey);
+      } else Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", originalKey);
     }
   },
 );
+
+// The price row of Sputum, read on 31/12/2026: the page is up, nothing is sold.
+const UNPRICED_PAGE = `<body class="single-product"><h1>Sputum</h1><div class="col-sm-5 qntm_product_page_price_heading">Price:</div>
+				<div class="col-sm-3 qntm_product_page_price_txt">
+								</div>
+				<div class="col-sm-4 qntm_product_page_price_cartbtn">
+								</div>
+			</div>
+			<div class="row qntm_product_page_details_row">
+				<div class="col-sm-5 qntm_product_page_samples_heading">Sample Requirements:</div></body>`;
 
 const PROFILES = "https://www.medical-diagnosis.co.uk/exam/profiles";
 const productPage = (
@@ -505,7 +509,12 @@ const productPage = (
   stock = "instock",
   price = "156.00",
 ) =>
-  `<body class="single-product"><div id="product-1" class="product ${stock}"><h1>${name}</h1>${womensPriceFixture.replace("156.00", price)}<p>Turnaround Time: 2 days</p><div class="qntm_product_exams_txt"><ul>${markers.map((marker) => `<li>${marker}</li>`).join("")}</ul></div></div></body>`;
+  `<body class="single-product"><div id="product-1" class="product ${stock}"><h1>${name}</h1>${womensPriceFixture.replace(
+    "156.00",
+    price,
+  )}<p>Turnaround Time: 2 days</p><div class="qntm_product_exams_txt"><ul>${markers
+    .map((marker) => `<li>${marker}</li>`)
+    .join("")}</ul></div></div></body>`;
 
 interface ListedTest {
   slug: string;
@@ -527,6 +536,10 @@ async function run(
     alsoOnSale?: string[];
     /** Stored tests whose address has left the sitemap. */
     left?: string[];
+    robots?: string;
+    changes?: FakeRow[];
+    /** On insert, as the exclusion trigger decides. */
+    accept?: (table: string, row: FakeRow) => boolean;
   } = {},
 ) {
   const tests: ListedTest[] = [
@@ -550,13 +563,17 @@ async function run(
     image_url: "https://images.test/kept.jpg",
     ...extra,
   }));
-  const database = fakeDatabase({
-    provider_tests: rows,
-    biomarker_hub: [
-      { id: "h1", name: "Ferritin", synonyms: [], status: "active" },
-      { id: "h2", name: "Vitamin D", synonyms: ["25-OH"], status: "active" },
-    ],
-  });
+  const database = fakeDatabase(
+    {
+      provider_tests: rows,
+      product_change_log: options.changes ?? [],
+      biomarker_hub: [
+        { id: "h1", name: "Ferritin", synonyms: [], status: "active" },
+        { id: "h2", name: "Vitamin D", synonyms: ["25-OH"], status: "active" },
+      ],
+    },
+    options.accept ? { accept: options.accept } : {},
+  );
   const sitemaps = options.sitemaps ?? [200, 200];
   const onSale = [
     ...(options.alsoOnSale ?? []),
@@ -573,10 +590,17 @@ async function run(
         const status = sitemaps[asked++] ?? 200;
         return new Response(
           status === 200
-            ? `<urlset>${onSale.map((url) => `<url><loc>${url}</loc></url>`).join("")}</urlset>`
+            ? `<urlset>${onSale
+                .map((url) => `<url><loc>${url}</loc></url>`)
+                .join("")}</urlset>`
             : "",
           { status },
         );
+      }
+      if (request.url.endsWith("/robots.txt")) {
+        return new Response(options.robots ?? "", {
+          status: options.robots === undefined ? 404 : 200,
+        });
       }
       read.push(request.url);
       const page =
@@ -748,7 +772,7 @@ const PAIR_PAGES = {
 const profileTest = {
   slug: "testosterone-profile",
   markers: ["Ferritin"],
-  extra: { test_name: "Testosterone Profile", price: 142 },
+  extra: { test_name: "Testosterone Profile", price: 141 },
 };
 
 Deno.test(
@@ -771,7 +795,7 @@ Deno.test(
         {
           slug: "testosterone",
           markers: null,
-          extra: { test_name: "Testosterone", url: SINGLE, price: 43 },
+          extra: { test_name: "Testosterone", url: SINGLE, price: 42 },
         },
         profileTest,
       ],
@@ -789,7 +813,7 @@ Deno.test(
       { alsoOnSale: [SINGLE], left: ["testosterone-profile"] },
     );
     assertEquals(withdrawn.prices, []);
-    assertEquals(withdrawn.row("testosterone-profile")["price"], 142);
+    assertEquals(withdrawn.row("testosterone-profile")["price"], 141);
   },
 );
 
@@ -837,3 +861,340 @@ Deno.test(
     assertEquals(unsure.prices, []);
   },
 );
+
+const lastPart = {
+  query: "provider=medical-diagnosis&offset=120&limit=30",
+};
+const NEW_PROFILE = `${PROFILES}/thyroid-health-profiles/thyroid-plus/`;
+const newRow = (result: Awaited<ReturnType<typeof run>>) =>
+  result.database.writes.find(
+    (write) => write.table === "provider_tests" && write.method === "POST",
+  )?.body;
+
+Deno.test(
+  "a run that finds every test as stored writes one stamp and reports no update",
+  async () => {
+    const tests = ["a", "b"].map((slug) => ({ slug, markers: ["Ferritin"] }));
+    const pages = {
+      a: productPage("A", ["Ferritin"]),
+      b: productPage("B", ["Ferritin"]),
+    };
+    const first = await run(tests, pages);
+    assertEquals(
+      [first.log["tests_updated"], first.log["tests_unchanged"]],
+      [2, 0],
+    );
+    const second = await run(
+      tests.map((test) => ({ ...test, extra: { ...first.row(test.slug) } })),
+      pages,
+    );
+    assertEquals(
+      [second.log["tests_updated"], second.log["tests_unchanged"]],
+      [0, 2],
+    );
+    const writes = second.database.writes.filter(
+      (write) => write.table === "provider_tests",
+    );
+    assertEquals(
+      writes.map((write) => [write.ids, Object.keys(write.body).sort()]),
+      [
+        [
+          ["a", "b"],
+          ["last_validated_at", "scraped_at"],
+        ],
+      ],
+    );
+  },
+);
+
+Deno.test("a sale shows the new price, never the old one", () => {
+  const amount = (value: string) =>
+    `<span class="woocommerce-Price-amount amount"><bdi><span class="woocommerce-Price-currencySymbol">&pound;</span>${value}</bdi></span>`;
+  const sale = `Price:</div><div><del aria-hidden="true">${amount(
+    "156.00",
+  )}</del> <span class="screen-reader-text">Original price was: &pound;156.00.</span><ins aria-hidden="true">${amount(
+    "120.00",
+  )}</ins></div>Sample Requirements`;
+  assertEquals(medicalDiagnosisPrice(sale), 120);
+  // A sale price that cannot be read is no price, not the old one.
+  assertEquals(
+    medicalDiagnosisPrice(sale.replace(amount("120.00"), "Ask us")),
+    null,
+  );
+  // A sale further down the page belongs to another product.
+  assertEquals(
+    medicalDiagnosisPrice(`${womensPriceFixture}Sample Requirements${sale}`),
+    156,
+  );
+});
+
+Deno.test(
+  "an empty price row is a test the provider does not sell now; many at once are in doubt",
+  async () => {
+    assertEquals(medicalDiagnosisUnpriced(UNPRICED_PAGE), true);
+    for (const html of [
+      womensPriceFixture + "Sample Requirements",
+      "Price: unavailable Sample Requirements",
+      '<body class="single-product">',
+      UNPRICED_PAGE.replace('cartbtn">', 'cartbtn"><a>Add to cart</a>'),
+    ]) {
+      assertEquals(medicalDiagnosisUnpriced(html), false);
+    }
+
+    const tests = ["a", "b", "c", "d", "e"].map((slug) => ({
+      slug,
+      markers: ["Ferritin"],
+    }));
+    const good = productPage("A", ["Ferritin"]);
+    const one = await run(tests, {
+      a: UNPRICED_PAGE,
+      b: good,
+      c: good,
+      d: good,
+      e: good,
+    });
+    // The delisting job may act: this test's check date ages and it is hidden.
+    assertEquals([one.log["status"], one.log["errors"]], ["success", []]);
+    assertEquals("last_validated_at" in one.row("a"), false);
+    assertEquals(
+      one.review.map((item) => [item["kind"], item["test_id"]]),
+      [["listing", "a"]],
+    );
+    const four = await run(tests, {
+      a: UNPRICED_PAGE,
+      b: UNPRICED_PAGE,
+      c: UNPRICED_PAGE,
+      d: UNPRICED_PAGE,
+      e: good,
+    });
+    assertEquals(four.log["status"], "partial");
+  },
+);
+
+Deno.test("a new profile is added by the last batch, once", async () => {
+  const tests = [{ slug: "a", markers: ["Ferritin"] }];
+  const pages = {
+    "z-other-part-3": productPage("Z", ["Ferritin"]),
+    [NEW_PROFILE]: productPage("Thyroid Plus", ["Ferritin"]),
+    [SINGLE]: productPage("Testosterone", []),
+  };
+  const alsoOnSale = [NEW_PROFILE, SINGLE];
+  const earlier = await run(
+    tests,
+    { a: pages[NEW_PROFILE] ?? 404 },
+    {
+      alsoOnSale,
+    },
+  );
+  assertEquals([earlier.log["tests_new"], newRow(earlier)], [0, undefined]);
+  // Every batch's log says how many products are not listed.
+  const counts = (result: typeof earlier) => {
+    const metadata = result.log["metadata"] as FakeRow;
+    return [metadata["unlisted_products"], metadata["unlisted_profiles"]];
+  };
+  assertEquals(counts(earlier), [2, 1]);
+
+  const last = await run(tests, pages, { ...lastPart, alsoOnSale });
+  assertEquals([last.log["status"], last.log["tests_new"]], ["success", 1]);
+  assertEquals(counts(last), [2, 1]);
+  const added = newRow(last) ?? {};
+  assertEquals(
+    [
+      added["provider_id"],
+      added["test_name"],
+      added["url"],
+      added["price"],
+      added["is_active"],
+      added["provider_test_id"],
+      added["source_section"],
+      added["clinic_visit_available"],
+      added["home_kit_available"],
+      // Not stated on the page, and 0 would say "included in the price".
+      added["clinic_phlebotomy_cost"],
+      added["gp_review_included"],
+      added["biomarkers_list"],
+    ],
+    [
+      "medical-diagnosis",
+      "Thyroid Plus",
+      NEW_PROFILE,
+      156,
+      true,
+      "thyroid-plus",
+      "thyroid-health",
+      true,
+      false,
+      null,
+      null,
+      ["Ferritin"],
+    ],
+  );
+  for (const column of [
+    "canonical_category",
+    "category",
+    "total_expected_cost",
+  ]) {
+    assertEquals(column in added, false, column);
+  }
+  assertEquals(
+    last.database.writes.find((write) => write.table === "product_change_log")
+      ?.body["change_type"],
+    "listed_auto",
+  );
+  // The single test is counted and left for a person: its page is not read.
+  assertEquals(last.read.includes(SINGLE), false);
+  assertEquals(
+    last.review.some((item) => /^1 single tests/.test(String(item["message"]))),
+    true,
+  );
+  assertEquals((last.log["metadata"] as FakeRow)["unlisted_urls"], alsoOnSale);
+
+  // Nothing is added in a dry run, or when the owner excluded the product.
+  const dry = await run(tests, pages, {
+    query: `${lastPart.query}&dry=1`,
+    alsoOnSale,
+  });
+  assertEquals(
+    [newRow(dry), (dry.body["added"] as unknown[]).length],
+    [undefined, 1],
+  );
+  const excluded = await run(tests, pages, {
+    ...lastPart,
+    alsoOnSale,
+    accept: (table) => table !== "provider_tests",
+  });
+  assertEquals(
+    [
+      excluded.log["tests_new"],
+      (excluded.body["not_added"] as FakeRow[])[0]?.["reason"],
+    ],
+    [0, "on the owner's exclusion list"],
+  );
+});
+
+Deno.test(
+  "a new profile is not added when it has no price, is not a test, or has a stored name",
+  async () => {
+    const tests = [
+      { slug: "a", markers: null, extra: { test_name: "Thyroid Plus" } },
+    ];
+    const at = (slug: string) => `${PROFILES}/new/${slug}/`;
+    const result = await run(
+      tests,
+      {
+        "z-other-part-3": productPage("Z", ["Ferritin"]),
+        "n1-twin": productPage("Thyroid Plus", []),
+        "n2-unpriced": UNPRICED_PAGE,
+        "n3-scan": productPage("Full Body Scan", []),
+        "n4-down": 503,
+        "n5-other": "<html>An article</html>",
+        "n6-late": productPage("Late", []),
+      },
+      {
+        ...lastPart,
+        alsoOnSale: [
+          "n1-twin",
+          "n2-unpriced",
+          "n3-scan",
+          "n4-down",
+          "n5-other",
+          "n6-late",
+        ].map(at),
+      },
+    );
+    assertEquals(
+      [newRow(result), result.log["status"]],
+      [undefined, "success"],
+    );
+    assertEquals(
+      (result.body["not_added"] as FakeRow[]).map((item) => item["reason"]),
+      [
+        "a stored test has this name at another address",
+        "no price on the page",
+        "a scan",
+        "the page answered HTTP 503",
+        "the page is not a product page we can read",
+        "left for the next run",
+      ],
+    );
+  },
+);
+
+Deno.test(
+  "a hidden test comes back however long ago a job hid it; a person's stays off and is named",
+  async () => {
+    const off = (slug: string) => ({
+      slug,
+      markers: ["Ferritin"],
+      extra: { is_active: false },
+    });
+    const change = (id: string, type: string, day: string) => ({
+      id: `${id}-${type}`,
+      provider_id: "medical-diagnosis",
+      provider_test_id: id,
+      change_type: type,
+      created_at: `2026-${day}T00:00:00Z`,
+    });
+    const page = productPage("A", ["Ferritin"]);
+    const result = await run(
+      ["a-job", "b-person", "c-no-entry", "d-relisted"].map(off),
+      {
+        "a-job": page,
+        "b-person": page,
+        "c-no-entry": page,
+        "d-relisted": 503,
+      },
+      {
+        // Seven days of the year ago or ten months: it makes no difference.
+        changes: [
+          change("a-job", "delisted_auto", "02-01"),
+          change("b-person", "delisted_manual", "01-01"),
+          change("b-person", "delisted_auto", "12-01"),
+          // Newest entry is not a job's delisting.
+          change("d-relisted", "delisted_auto", "11-01"),
+          change("d-relisted", "relisted_auto", "11-02"),
+        ],
+      },
+    );
+    assertEquals(result.row("a-job")["is_active"], true);
+    assertEquals(result.row("a-job")["price"], 156);
+    for (const id of ["b-person", "c-no-entry", "d-relisted"]) {
+      assertEquals(
+        [result.row(id)["is_active"], result.row(id)["price"]],
+        [false, 100],
+        id,
+      );
+    }
+    assertEquals(
+      result.review
+        .filter((item) => /switched off here/.test(String(item["message"])))
+        .map((item) => item["test_id"]),
+      ["b-person", "c-no-entry"],
+    );
+    // The page of a test that is off anyway failing is not our failure.
+    assertEquals(result.log["status"], "success");
+  },
+);
+
+Deno.test("robots.txt that closes the pages stops the reading", async () => {
+  const result = await run(
+    [{ slug: "a", markers: ["Ferritin"] }],
+    { a: productPage("A", ["Ferritin"]) },
+    { robots: "User-agent: *\nDisallow: /exam/" },
+  );
+  assertEquals([result.read, result.httpStatus], [[], 502]);
+  assertEquals(result.log["errors"], [
+    {
+      url: `${PROFILES}/a/`,
+      message:
+        "the provider's robots.txt asks automated readers not to open it",
+    },
+  ]);
+});
+
+Deno.test("the section of the shop comes from the address", () => {
+  assertEquals(medicalDiagnosisSection(NEW_PROFILE), [
+    { key: "thyroid-health", label: "Thyroid health" },
+  ]);
+  assertEquals(medicalDiagnosisSection(`${PROFILES}/lone-page/`), []);
+});

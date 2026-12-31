@@ -17,15 +17,36 @@ import {
   storedMarkers,
 } from "../_shared/scrape/review-items.ts";
 import { loadBiomarkerNames } from "../_shared/scrape/biomarker-names.ts";
-import { fetchPage, isGone } from "../_shared/scrape/page-fetch.ts";
+import { isGone, pageReader } from "../_shared/scrape/page-fetch.ts";
 import {
   HIDDEN_LATER,
+  NO_PRICE,
   runAnswer,
   RunOutcome,
   unreadReason,
 } from "../_shared/scrape/run-outcome.ts";
+import {
+  changedColumns,
+  stampChecked,
+} from "../_shared/scrape/stored-changes.ts";
+import { SYNC_USER_AGENT } from "../_shared/scrape/user-agent.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { sameNameKey } from "../_shared/scrape/listing-rules.ts";
+import {
+  type ListingFacts,
+  newListing,
+  notStated,
+  REFRESHED_COLUMNS,
+  type ShopSection,
+} from "../_shared/scrape/listing-row.ts";
+import { notATestTitle, sameNameKey } from "../_shared/scrape/listing-rules.ts";
+import {
+  addListing,
+  bringBackListing,
+  CATALOGUE_CUT,
+  CATALOGUE_LIMIT,
+  type ListingWriter,
+  readRetired,
+} from "../_shared/scrape/listing-writes.ts";
 import { normalisedProductPath } from "../_shared/scrape/product-url.ts";
 import { sitemapBatch } from "../_shared/scrape/sitemap-batch.ts";
 import {
@@ -34,13 +55,16 @@ import {
   htmlToText,
 } from "../_shared/scrape/html.ts";
 import { parseMedicalDiagnosisTestsIncluded } from "../_shared/scrape/biomarkerParsers.ts";
-import { checkMhcSyncSecret } from "../_shared/mhc-auth.ts";
+import { checkMhcSyncSecret, syncRefusal } from "../_shared/mhc-auth.ts";
 import { turnaroundColumns } from "../_shared/scrape/parseTurnaround.ts";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
 
-const USER_AGENT = "myhealthcheckup-sync/1.0";
 /** No page is requested after this, so the run always gets to its log. */
 const TIME_BUDGET_MS = 100_000;
+/** New product pages read in one run. */
+const MAX_NEW_PAGES = 5;
+/** Unlisted products named in the run log. The count beside them is exact. */
+const MAX_NAMED = 50;
 
 const PROVIDERS: Record<
   string,
@@ -48,6 +72,8 @@ const PROVIDERS: Record<
     sitemaps: string[];
     urlMatch: RegExp;
     urlExclude: RegExp;
+    /** The part of the shop whose new products are added without asking. */
+    addFrom: RegExp;
     batchCount: number;
   }
 > = {
@@ -59,6 +85,10 @@ const PROVIDERS: Record<
     ],
     urlMatch: /\/exam\/(profiles|all-tests)\//i,
     urlExclude: /uncategorized|\/param/i,
+    // We list its profiles, all of them, and 11 of its 720 single tests, most
+    // of which are one allergen or one marker (sitemaps read on 31/12/2026).
+    // So a new profile is added and a single test is left for a person.
+    addFrom: /\/exam\/profiles\//i,
   },
 };
 
@@ -181,7 +211,9 @@ export function medicalDiagnosisPrice(html: string): number | null {
     html
       .slice(pIdx)
       .split(/Sample Requirements|Turnaround Time|Tests Included/i)[0] ?? "";
-  const amount = section.match(
+  // A sale prints <del>old price</del> <ins>new price</ins>.
+  const sale = section.match(/<ins\b[^>]*>([\s\S]*?)<\/ins>/i);
+  const amount = (sale?.[1] ?? section).match(
     /<span\b[^>]*class=["'][^"']*\bwoocommerce-Price-amount\b[^"']*["'][^>]*>([\s\S]*?)<\/bdi>\s*<\/span>/i,
   );
   if (!amount) return null;
@@ -190,6 +222,26 @@ export function medicalDiagnosisPrice(html: string): number | null {
   );
   const price = match ? Number(match[1]?.replace(/,/g, "")) : NaN;
   return Number.isFinite(price) && price > 0 ? price : null;
+}
+
+/**
+ * True when the page has its price row and the row is empty: no amount and no
+ * way to buy. The provider still shows the test and is not selling it, as with
+ * Sputum and Lupus Anticoagulant on 31/12/2026.
+ */
+export function medicalDiagnosisUnpriced(html: string): boolean {
+  const row = /Price:([\s\S]*?)Sample Requirements/i.exec(html)?.[1];
+  // The row ends inside the next heading's tag, which htmlToText drops.
+  return row !== undefined && htmlToText(row).trim() === "";
+}
+
+/** "/exam/profiles/thyroid-health-profiles/x/" is filed under thyroid health. */
+export function medicalDiagnosisSection(url: string): ShopSection[] {
+  const slug = /\/exam\/[^/]+\/([^/]+)\/[^/]+/i.exec(url)?.[1]?.toLowerCase();
+  const key = slug?.replace(/-profiles$/, "");
+  if (!key) return [];
+  const label = key.replace(/-/g, " ");
+  return [{ key, label: label.charAt(0).toUpperCase() + label.slice(1) }];
 }
 
 export function medicalDiagnosisProductPage(
@@ -267,31 +319,6 @@ export function medicalDiagnosisMoved<
   return moved;
 }
 
-export function automaticRelistIds(
-  changes: Array<{
-    provider_test_id: string;
-    change_type: string;
-    created_at: string;
-  }>,
-  now: number,
-): Set<string> {
-  const manual = new Set(
-    changes
-      .filter((c) => c.change_type === "delisted_manual")
-      .map((c) => c.provider_test_id),
-  );
-  return new Set(
-    changes
-      .filter(
-        (c) =>
-          c.change_type === "delisted_auto" &&
-          Date.parse(c.created_at) >= now - 14 * 86400000 &&
-          !manual.has(c.provider_test_id),
-      )
-      .map((c) => c.provider_test_id),
-  );
-}
-
 function parsePage(html: string) {
   let name: string | null = null;
   const og = html.match(/property="og:title"\s+content="([^"]+)"/i);
@@ -364,15 +391,14 @@ function parsePage(html: string) {
   };
 }
 
-async function getUrls(cfg: {
-  sitemaps: string[];
-  urlMatch: RegExp;
-  urlExclude: RegExp;
-}): Promise<{ urls: string[]; fetchFailures: number; sitemapsTried: number }> {
+async function getUrls(
+  cfg: { sitemaps: string[]; urlMatch: RegExp; urlExclude: RegExp },
+  fetchPage: ReturnType<typeof pageReader>,
+): Promise<{ urls: string[]; fetchFailures: number; sitemapsTried: number }> {
   const urls: string[] = [];
   let fetchFailures = 0;
   for (const sm of cfg.sitemaps) {
-    const sitemap = await fetchPage(sm, USER_AGENT);
+    const sitemap = await fetchPage(sm);
     if (sitemap.status !== 200) {
       fetchFailures++;
       continue;
@@ -389,16 +415,29 @@ async function getUrls(cfg: {
   };
 }
 
+const FUNCTION_NAME = "mhc-page-scrape";
+const STORED_COLUMNS = [
+  "id",
+  "test_name",
+  "is_active",
+  "biomarker_count",
+  "biomarkers_list",
+  "image_url",
+  "url_verified",
+  ...REFRESHED_COLUMNS,
+].join(", ");
+
 Deno.serve(
-  withInvocationLog("mhc-page-scrape", async (req) => {
+  withInvocationLog(FUNCTION_NAME, async (req) => {
     const u = new URL(req.url);
     const databaseUrl = Deno.env.get("SUPABASE_URL");
     const databaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (!databaseUrl || !databaseKey)
       return new Response("service unavailable", { status: 503 });
     const supabase = createClient(databaseUrl, databaseKey);
-    const auth = await checkMhcSyncSecret(req, supabase, "mhc-page-scrape");
-    if (!auth.ok) return new Response("unauthorized", { status: 401 });
+    const auth = await checkMhcSyncSecret(req, supabase, FUNCTION_NAME);
+    const refused = syncRefusal(auth);
+    if (refused) return refused;
     const startedAt = new Date().toISOString();
     const providerId = u.searchParams.get("provider") || "";
     const dry = u.searchParams.get("dry") === "1";
@@ -425,54 +464,17 @@ Deno.serve(
           headers: { "content-type": "application/json" },
         },
       );
-    const { data: rows, error: rowsError } = await supabase
-      .from("provider_tests")
-      .select(
-        "id, test_name, biomarker_count, biomarkers_list, image_url, url, price, is_active, in_stock",
-      )
-      .eq("provider_id", providerId)
-      .eq("is_active", true);
     const outcome = new RunOutcome();
+    const fetchPage = pageReader(SYNC_USER_AGENT);
     // Biomarker list differences are for review, not failures (review-items.ts).
     const review = new ReviewItems();
+    const { data: rows, error: rowsError } = await supabase
+      .from("provider_tests")
+      .select(STORED_COLUMNS)
+      .eq("provider_id", providerId)
+      .limit(CATALOGUE_LIMIT);
     if (rowsError)
       outcome.noSource(`catalogue read failed: ${rowsError.message}`);
-    const { data: autoChanges, error: autoError } = await supabase
-      .from("product_change_log")
-      .select("provider_test_id, change_type, created_at")
-      .eq("provider_id", providerId)
-      .eq("change_type", "delisted_auto")
-      .gte("created_at", new Date(Date.now() - 14 * 86400000).toISOString());
-    const autoIds = [
-      ...new Set((autoChanges ?? []).map((c) => String(c.provider_test_id))),
-    ];
-    const { data: manualChanges, error: manualError } = autoIds.length
-      ? await supabase
-          .from("product_change_log")
-          .select("provider_test_id, change_type, created_at")
-          .eq("provider_id", providerId)
-          .eq("change_type", "delisted_manual")
-          .in("provider_test_id", autoIds)
-      : { data: [], error: null };
-    const relistIds = automaticRelistIds(
-      [...(autoChanges ?? []), ...(manualChanges ?? [])],
-      Date.now(),
-    );
-    const { data: hiddenRows, error: hiddenError } =
-      relistIds.size && !autoError && !manualError
-        ? await supabase
-            .from("provider_tests")
-            .select(
-              "id, test_name, biomarker_count, biomarkers_list, image_url, url, price, is_active, in_stock",
-            )
-            .eq("provider_id", providerId)
-            .eq("is_active", false)
-            .in("id", [...relistIds])
-        : { data: [], error: null };
-    for (const error of [autoError, manualError, hiddenError]) {
-      if (error)
-        outcome.problem({ message: "automatic re-list catalogue read failed" });
-    }
     type CatalogueRow = {
       id: string;
       test_name: string;
@@ -483,11 +485,31 @@ Deno.serve(
       price: number | null;
       is_active: boolean;
       in_stock?: boolean | null;
-    };
-    const active = (rows ?? []) as CatalogueRow[];
-    const hidden = ((hiddenRows ?? []) as CatalogueRow[]).filter((r) =>
-      relistIds.has(r.id),
+    } & Record<string, unknown>;
+    const catalogue = (rows ?? []) as unknown as CatalogueRow[];
+    const cut = catalogue.length >= CATALOGUE_LIMIT;
+    if (cut) outcome.problem({ message: CATALOGUE_CUT });
+    const active = catalogue.filter((row) => row.is_active !== false);
+    const switchedOff = catalogue.filter((row) => row.is_active === false);
+    // A person's decision always wins: only a test a job switched off may come
+    // back, however long ago that was (listing-rules.ts).
+    const retired = await readRetired(
+      supabase,
+      providerId,
+      switchedOff.map((row) => row.id),
     );
+    if (retired === null)
+      outcome.problem({
+        message:
+          "the change log could not be read, so no test was added or brought back",
+      });
+    const hidden = switchedOff.filter((row) => retired?.has(row.id));
+    const writer: ListingWriter = {
+      db: supabase,
+      providerId,
+      changedBy: FUNCTION_NAME,
+      userAgent: SYNC_USER_AGENT,
+    };
     // The address decides which test a page is. Active identities win over
     // older hidden duplicate rows sharing their URL.
     const byPath = new Map<string, CatalogueRow>();
@@ -499,11 +521,18 @@ Deno.serve(
       const path = normalisedProductPath(r.url);
       if (path && path !== "/" && !byPath.has(path)) byPath.set(path, r);
     }
+    // A test a person switched off stays off. Its page is read only while the
+    // sitemap lists it, to say when the provider sells it again.
+    const heldOff = new Map<string, CatalogueRow>();
+    for (const r of switchedOff) {
+      const path = normalisedProductPath(r.url);
+      if (path && path !== "/" && !byPath.has(path)) heldOff.set(path, r);
+    }
     const {
       urls: sitemapUrls,
       fetchFailures,
       sitemapsTried,
-    } = await getUrls(cfg);
+    } = await getUrls(cfg, fetchPage);
     if (fetchFailures === sitemapsTried)
       outcome.noSource("sitemap fetch failed for all configured sitemaps");
     else if (fetchFailures > 0)
@@ -520,11 +549,15 @@ Deno.serve(
         .map((r) => looseKey(r.test_name))
         .filter((key) => key.length > 2),
     );
+    const pathOf = (url: string) => normalisedProductPath(url) ?? "";
     const matchedUrls = sitemapUrls.filter(
       (url) =>
-        byPath.has(normalisedProductPath(url) ?? "") ||
+        byPath.has(pathOf(url)) ||
+        heldOff.has(pathOf(url)) ||
         movedKeys.has(slugKey(url)),
     );
+    const matchedSet = new Set(matchedUrls);
+    const unlisted = sitemapUrls.filter((url) => !matchedSet.has(url));
     const {
       orderedUrls: allUrls,
       slice,
@@ -552,7 +585,8 @@ Deno.serve(
             ok: true,
             matched_urls: allUrls.length,
             ...batchMetadata,
-            db_active: rows?.length || 0,
+            db_active: active.length,
+            unlisted_products: unlisted.length,
             sitemap_fetch_failures: fetchFailures,
             sample_urls: allUrls.slice(0, 15),
           },
@@ -567,6 +601,10 @@ Deno.serve(
       batchIndex + 1,
     );
     const results: Record<string, unknown>[] = [];
+    /** Read, and found exactly as stored. */
+    const unchanged: string[] = [];
+    const added: Array<{ test_name: string; url: string; price: number }> = [];
+    const notAdded: Array<{ url: string; title: string; reason: string }> = [];
     let written = 0,
       relisted = 0,
       matched = 0,
@@ -577,7 +615,8 @@ Deno.serve(
     for (const url of slice) {
       if (Date.now() >= deadline) break;
       reached++;
-      const stored = byPath.get(normalisedProductPath(url) ?? "");
+      const stored = byPath.get(pathOf(url));
+      const off = stored ? undefined : heldOff.get(pathOf(url));
       const about = {
         url,
         ...(stored ? { test_id: stored.id, test_name: stored.test_name } : {}),
@@ -586,9 +625,10 @@ Deno.serve(
       const notCompared = (reason: string) => {
         if (stored?.is_active) check.notCompared(stored, reason);
       };
-      const page = await fetchPage(url, USER_AGENT);
+      const page = await fetchPage(url);
       if (isGone(page.status)) {
-        outcome.gone();
+        // Only a listed test that is gone counts towards "too many are gone".
+        if (stored?.is_active) outcome.gone();
         notCompared("the page no longer exists");
         if (stored?.is_active)
           review.add({
@@ -599,6 +639,8 @@ Deno.serve(
         continue;
       }
       if (page.status !== 200) {
+        // A test that is switched off anyway says nothing about the others.
+        if (off) continue;
         outcome.unread({ url, message: unreadReason(page.status) });
         notCompared(unreadReason(page.status));
         continue;
@@ -606,7 +648,23 @@ Deno.serve(
       const html = page.text;
       const p = parsePage(html);
       const soldOut = medicalDiagnosisOutOfStock(html);
-      if (soldOut) {
+      if (off) {
+        if (
+          !soldOut &&
+          p.price !== null &&
+          medicalDiagnosisProductPage(html, page.finalUrl)
+        )
+          review.add({
+            kind: "listing",
+            message:
+              "On sale at the provider, but switched off here by a person. It stays off.",
+            url,
+            test_id: off.id,
+            test_name: off.test_name,
+          });
+        continue;
+      }
+      if (soldOut && stored?.is_active !== false) {
         review.add({ kind: "stock", message: OUT_OF_STOCK_REASON, ...about });
         outOfStock++;
       }
@@ -631,6 +689,18 @@ Deno.serve(
             if (stockError)
               outcome.problem({ url, message: "stock status write failed" });
           }
+          continue;
+        }
+        if (
+          stored &&
+          medicalDiagnosisProductPage(html, page.finalUrl) &&
+          medicalDiagnosisUnpriced(html)
+        ) {
+          if (stored.is_active) {
+            outcome.unpriced();
+            notCompared("the page shows no price");
+            review.add({ kind: "listing", message: NO_PRICE, ...about });
+          } else outcome.read();
           continue;
         }
         outcome.unread({ url, message: "price not readable" });
@@ -687,20 +757,6 @@ Deno.serve(
           last_validated_at: new Date().toISOString(),
           scraped_at: new Date().toISOString(),
         };
-        if (!row.is_active) {
-          // Re-check manual exclusions immediately before restoring an inactive row.
-          const { data: manual, error: manualCheckError } = await supabase
-            .from("product_change_log")
-            .select("id")
-            .eq("provider_id", providerId)
-            .eq("provider_test_id", row.id)
-            .eq("change_type", "delisted_manual")
-            .limit(1);
-          if (manualCheckError || manual?.length || !relistIds.has(row.id))
-            continue;
-          upd.is_active = true;
-          upd.data_status = "partial";
-        }
         if (p.price && p.price > 0) {
           // The database works the total out from the price and the fee rules.
           upd.price = p.price;
@@ -744,54 +800,197 @@ Deno.serve(
           upd.description_source = "scraped_verbatim";
           upd.description_generated_at = new Date().toISOString();
         }
+        if (!row.is_active) {
+          const result = await bringBackListing(writer, row, {
+            ...upd,
+            data_status: "partial",
+          });
+          if (result.back) {
+            written++;
+            relisted++;
+            for (const message of result.problems)
+              outcome.problem({ url, message });
+          } else if (result.reason !== "held")
+            outcome.problem({ url, message: "could not be brought back" });
+          continue;
+        }
+        const changes = changedColumns(row, upd);
+        if (!changes) {
+          unchanged.push(row.id);
+          continue;
+        }
         const { data: updatedRows, error } = await supabase
           .from("provider_tests")
-          .update(upd)
+          .update(changes)
           .eq("id", row.id)
-          .eq("is_active", row.is_active)
+          .eq("is_active", true)
           .select("id");
-        if (!error && updatedRows?.length) {
-          written++;
-          if (!row.is_active) {
-            relisted++;
-            const { error: logError } = await supabase
-              .from("product_change_log")
-              .insert({
-                provider_test_id: row.id,
-                provider_id: providerId,
-                change_type: "relisted_auto",
-                old_value: { is_active: false, price: row.price },
-                new_value: { is_active: true, price: p.price, url },
-                changed_by: "mhc-page-scrape",
-              });
-            if (logError)
-              outcome.problem({
-                url,
-                message: "automatic re-list audit write failed",
-              });
-          }
-        } else if (error) outcome.problem({ url, message: error.message });
+        if (error) outcome.problem({ url, message: error.message });
+        else if (updatedRows?.length) written++;
       }
     }
+    const checkedAt = new Date().toISOString();
+    const unmarked = await stampChecked(supabase, providerId, unchanged, {
+      last_validated_at: checkedAt,
+      scraped_at: checkedAt,
+    });
+    if (unmarked) outcome.problem({ message: unmarked });
+
+    // Products on sale with no stored test. The last batch looks after them, so
+    // one run in five reads a new page and names what is left.
+    const lastBatch = batchIndex === batchCount - 1;
+    const fresh = unlisted.filter((url) => cfg.addFrom.test(url));
+    const canAdd = !rowsError && !cut && retired !== null && active.length > 0;
+    for (const [index, url] of (lastBatch && canAdd ? fresh : []).entries()) {
+      const skip = (title: string, reason: string) =>
+        notAdded.push({ url, title, reason });
+      if (index >= MAX_NEW_PAGES || Date.now() >= deadline) {
+        skip("", "left for the next run");
+        continue;
+      }
+      const page = await fetchPage(url);
+      if (page.status !== 200) {
+        skip("", unreadReason(page.status));
+        continue;
+      }
+      const p = parsePage(page.text);
+      const name = decodeEntities(p.name ?? "").trim();
+      if (!name || !medicalDiagnosisProductPage(page.text, page.finalUrl)) {
+        skip(name, "the page is not a product page we can read");
+        continue;
+      }
+      const notATest = notATestTitle(name);
+      if (notATest) {
+        skip(name, notATest);
+        continue;
+      }
+      if (p.price === null) {
+        skip(name, "no price on the page");
+        continue;
+      }
+      const twin = catalogue.find(
+        (row) =>
+          sameNameKey(row.test_name) === sameNameKey(name) &&
+          // A row without its own page was never a listing for this product.
+          (row.is_active || pathOf(row.url ?? "").length > 1),
+      );
+      if (twin) {
+        skip(name, "a stored test has this name at another address");
+        review.add({
+          kind: "listing",
+          message: twin.is_active
+            ? "The provider sells a product with the name of this test at another address."
+            : "On sale at the provider at another address, but switched off here. It stays off.",
+          url,
+          test_id: twin.id,
+          test_name: twin.test_name,
+        });
+        continue;
+      }
+      const facts: ListingFacts = {
+        name,
+        handle: url.replace(/\/+$/, "").split("/").pop() ?? "",
+        url,
+        price: p.price,
+        inStock: !medicalDiagnosisOutOfStock(page.text),
+        // Every sample is given at its clinic.
+        routes: { clinic: 0 },
+        fee: null,
+        sample: p.sample,
+        turnaround: p.taText,
+        description: p.descriptionScraped,
+        markers: {
+          list: p.bios.length > 0 ? p.bios : null,
+          count: null,
+          reason: "the page does not itemise what is measured",
+        },
+        measures: "biomarkers",
+        reviewed: false,
+        sections: medicalDiagnosisSection(url),
+        // Pages without a picture of their own name the provider's logo.
+        imageUrl: /logo/i.test(p.imageUrl ?? "") ? null : p.imageUrl,
+      };
+      const result = dry
+        ? null
+        : await addListing(writer, {
+            ...newListing(providerId, facts, startedAt),
+            // The page states no charge for the blood draw, and 0 would say it
+            // is included. The database holds the provider's fee as a rule.
+            clinic_phlebotomy_cost: null,
+          });
+      if (result && !result.added) {
+        const reason =
+          result.reason === "exists"
+            ? "a listing with this name or address already exists"
+            : result.reason === "excluded"
+              ? "on the owner's exclusion list"
+              : "the database refused it";
+        skip(name, reason);
+        if (result.reason === "failed")
+          outcome.problem({ test: name, url, message: `not added: ${reason}` });
+        continue;
+      }
+      added.push({ test_name: name, url, price: p.price });
+      if (!result) continue;
+      for (const message of result.problems)
+        outcome.problem({ test: name, message });
+      const about = { url, test_id: result.id, test_name: name };
+      const gaps = notStated(facts);
+      if (gaps.length > 0)
+        review.add({
+          kind: "listing",
+          message: `Added. The provider's page does not state: ${gaps.join(", ")}.`,
+          ...about,
+        });
+      if (!result.category)
+        review.add({
+          kind: "category",
+          message:
+            "Added without a category, because no rule matches the provider's section.",
+          ...about,
+        });
+    }
+    // One item for them all: 709 of them would push every other item out.
+    const singles = unlisted.length - fresh.length;
+    if (lastBatch && singles > 0)
+      review.add({
+        kind: "listing",
+        message: `${singles} single tests on the provider's site are not listed here. The sync adds new profiles only.`,
+      });
     if (reached < slice.length)
       outcome.unread({
         message: `${slice.length - reached} of ${slice.length} pages were not read in time`,
       });
     if (allUrls.length === 0 && !rowsError)
       outcome.noSource("no product page matches a listed test");
+    // How many products on sale have no stored test, in every run's log.
+    const unlistedMetadata = {
+      unlisted_products: unlisted.length,
+      unlisted_profiles: fresh.length,
+      ...(lastBatch
+        ? {
+            unlisted_urls: [...fresh, ...unlisted]
+              .slice(0, MAX_NAMED + fresh.length)
+              .filter((url, index, all) => all.indexOf(url) === index)
+              .slice(0, MAX_NAMED),
+            added,
+            not_added: notAdded.slice(0, MAX_NAMED),
+          }
+        : {}),
+    };
     if (!dry) {
       // Logging must never block the answer.
       const { error: logError } = await supabase.from("scrape_runs").insert({
         provider_id: providerId,
-        scraper_function: "mhc-page-scrape",
+        scraper_function: FUNCTION_NAME,
         started_at: startedAt,
         finished_at: new Date().toISOString(),
         status: outcome.status,
-        tests_seen: matched,
-        tests_new: 0,
+        tests_seen: matched + added.length,
+        tests_new: added.length,
         tests_updated: written,
         tests_deactivated: 0,
-        tests_unchanged: Math.max(0, matched - written),
+        tests_unchanged: unchanged.length,
         errors: outcome.errors,
         metadata: {
           ...batchMetadata,
@@ -800,6 +999,7 @@ Deno.serve(
           limit,
           matched,
           relisted,
+          ...unlistedMetadata,
           out_of_stock: outOfStock,
           name_extraction_failures: nameSkips,
           sitemap_fetch_failures: fetchFailures,
@@ -827,6 +1027,7 @@ Deno.serve(
           matched,
           written,
           relisted,
+          ...unlistedMetadata,
           out_of_stock: outOfStock,
           status: outcome.status,
           errors: outcome.errors,

@@ -180,8 +180,9 @@ describe("Lola price model", () => {
       home_kit_available: true,
       clinic_visit_available: true,
       home_phlebotomy_option: true,
-      total_expected_cost: 72.5,
     });
+    // The database works the total out.
+    expect(m).not.toHaveProperty("total_expected_cost");
   });
 
   it("single-variant products keep their price with no fees and carry no flags", () => {
@@ -191,7 +192,6 @@ describe("Lola price model", () => {
       base_price: 39,
       clinic_phlebotomy_cost: 0,
       home_phlebotomy_cost: 0,
-      total_expected_cost: 39,
     });
     expect("clinic_visit_available" in m).toBe(false);
     expect("home_kit_available" in m).toBe(false);

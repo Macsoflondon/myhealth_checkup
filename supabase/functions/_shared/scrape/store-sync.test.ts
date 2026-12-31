@@ -20,6 +20,7 @@ async function run(
   rows: FakeRow[],
   options: {
     page?: number;
+    lastPage?: number;
     changes?: FakeRow[];
     /** Earlier runs in the log. */
     runs?: FakeRow[];
@@ -47,6 +48,7 @@ async function run(
         functionName: "test",
         userAgent: "test",
         page: options.page ?? null,
+        ...(options.lastPage ? { lastPage: options.lastPage } : {}),
         dry: false,
       }),
   );
@@ -623,6 +625,212 @@ Deno.test(
         write.body["price"],
       ]),
       [["moved", 59]],
+    );
+  },
+);
+
+Deno.test(
+  "an unchanged feed writes one stamp, no history row, and counts unchanged",
+  async () => {
+    const feed = [
+      medichecks("a", [KIT, BLOOD, "info_biomarkers_2", "info_results_4"]),
+      medichecks("b", [OWN, CLINIC, BLOOD, "info_biomarkers_2"]),
+    ];
+    const rows = ["a", "b"].map((id) => stored(id, "medichecks"));
+    const first = await run("medichecks", feed, rows, { page: 1 });
+    assertEquals(
+      [first.log["tests_updated"], first.log["tests_unchanged"]],
+      [2, 0],
+    );
+    // As the database gives numeric columns back.
+    for (const row of rows) Object.assign(row, { price: "49.00" });
+    const again = await run("medichecks", feed, rows, { page: 1 });
+    assertEquals(
+      [
+        again.log["tests_seen"],
+        again.log["tests_updated"],
+        again.log["tests_unchanged"],
+      ],
+      [2, 0, 2],
+    );
+    const writes = again.database.writes.filter(({ table }) =>
+      table.startsWith("provider_test"),
+    );
+    assertEquals(
+      writes.map(({ table, ids, body }) => [table, ids, Object.keys(body)]),
+      [["provider_tests", ["a", "b"], ["last_validated_at"]]],
+    );
+    // One price moves: that test is written, and only it has a history row.
+    const [a, b] = feed;
+    const moved = await run(
+      "medichecks",
+      [
+        { ...a!, variants: [{ title: "x", price: "45.00", available: true }] },
+        b!,
+      ],
+      rows,
+      { page: 1 },
+    );
+    assertEquals(
+      [moved.log["tests_updated"], moved.log["tests_unchanged"]],
+      [1, 1],
+    );
+    const update = moved.database.writes.find(({ ids }) => ids[0] === "a");
+    assertEquals(Object.keys(update?.body ?? {}).sort(), [
+      "base_price",
+      "last_validated_at",
+      "price",
+    ]);
+    assertEquals(
+      (moved.database.tables["provider_test_history"] ?? []).map((row) => [
+        row["provider_test_id"],
+        row["price"],
+      ]),
+      [["a", 45]],
+    );
+  },
+);
+
+const goodPage = (page: number, extra: FakeRow = {}) => ({
+  provider_id: "medichecks",
+  scraper_function: "test",
+  status: "success",
+  started_at: new Date(Date.now() - 6 * 3_600_000).toISOString(),
+  tests_seen: 177,
+  metadata: { page, feed_products: 2 },
+  ...extra,
+});
+
+Deno.test(
+  "a page that held our tests and now matches none is not a success",
+  async () => {
+    const feed = [
+      medichecks("new-address-1", [KIT]),
+      medichecks("new-address-2", [KIT]),
+    ];
+    const status = async (runs: FakeRow[]) =>
+      (
+        await run("medichecks", feed, [stored("a", "medichecks")], {
+          page: 2,
+          runs,
+        })
+      ).log;
+    const log = await status([goodPage(2)]);
+    assertEquals(log["status"], "partial");
+    assertEquals(
+      (log["errors"] as FakeRow[])[0]?.["message"],
+      "page 2 of the product feed holds none of our tests, its last good run found 177",
+    );
+    // Page 3 of Medichecks lists clinic visits only, on every run.
+    for (const earlier of [
+      goodPage(2, { tests_seen: 0 }),
+      goodPage(2, { tests_seen: 3 }),
+      goodPage(1),
+      goodPage(2, { started_at: "2026-01-01T00:00:00Z" }),
+    ])
+      assertEquals((await status([earlier]))["status"], "success");
+  },
+);
+
+Deno.test(
+  "a full last page may have a further page that no job reads",
+  async () => {
+    const full = Array.from({ length: 250 }, (_, i) => ({
+      ...medichecks(`clinic-visit-${i}`, []),
+      product_type: "Clinic",
+    }));
+    const status = async (page: number, products: FakeRow[]) =>
+      (
+        await run("medichecks", products, [stored("a", "medichecks")], {
+          page,
+          lastPage: 3,
+        })
+      ).log;
+    assertEquals((await status(2, full))["status"], "success");
+    assertEquals((await status(3, full.slice(1)))["status"], "success");
+    const last = await status(3, full);
+    assertEquals(last["status"], "partial");
+    assertEquals(last["errors"], [
+      {
+        message:
+          "page 3 of the product feed is full, so there may be a further page that no job reads",
+      },
+    ]);
+  },
+);
+
+Deno.test(
+  "a listed test without a price is not for sale: a review item, no fault",
+  async () => {
+    const rows = ["a", "b"].map((id) => stored(id, "medichecks"));
+    const result = await run(
+      "medichecks",
+      [
+        medichecks("a", [KIT, BLOOD]),
+        medichecks("b", [KIT, BLOOD], {
+          variants: [{ title: "x", price: "0.00" }],
+        }),
+      ],
+      rows,
+      { page: 1 },
+    );
+    assertEquals([result.log["status"], result.log["errors"]], ["success", []]);
+    assertEquals(
+      [result.row("b")["price"], "last_validated_at" in result.row("b")],
+      [49, false],
+    );
+    assertEquals(
+      (result.metadata["review_items"] as FakeRow[]).some(
+        (item) => item["kind"] === "listing" && item["test_id"] === "b",
+      ),
+      true,
+    );
+  },
+);
+
+Deno.test("a catalogue read that came back full adds nothing", async () => {
+  const rows = Array.from({ length: 1000 }, (_, i) =>
+    stored(`t${i}`, "clinilabs", { is_active: i < 2 }),
+  );
+  const result = await run(
+    "clinilabs",
+    ["t0", "t1", "brand-new"].map((handle) => ({
+      ...medichecks(handle, []),
+      product_type: "Blood tests",
+    })),
+    rows,
+  );
+  assertEquals([result.log["status"], result.log["tests_new"]], ["partial", 0]);
+  assertEquals(result.named("brand-new"), undefined);
+});
+
+Deno.test(
+  "robots.txt that closes the feed ends the run as an error",
+  async () => {
+    const database = fakeDatabase({
+      provider_tests: [stored("a", "clinilabs")],
+    });
+    const asked: string[] = [];
+    const result = await withFakeNetwork(
+      database,
+      (request) => {
+        asked.push(new URL(request.url).pathname);
+        return new Response("User-agent: *\nDisallow: /products.json");
+      },
+      () =>
+        runStoreSync({
+          db: createClient("https://database.test", "test-only-key"),
+          providerId: "clinilabs",
+          store: STORES["clinilabs"]!,
+          functionName: "test",
+          userAgent: "test",
+          page: null,
+          dry: false,
+        }),
+    );
+    assertEquals(
+      [result.status, result.httpStatus, asked],
+      ["error", 502, ["/robots.txt"]],
     );
   },
 );
