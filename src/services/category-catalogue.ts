@@ -103,8 +103,6 @@ export function categoryTestsQueryOptions(
             .map((row) => ({
               ...row,
               is_addon: row.is_addon || evidence[row.id]?.isAddon || false,
-              biomarker_count:
-                evidence[row.id]?.biomarkerCount ?? row.biomarker_count,
             }));
           return mergeActiveRows(
             matched,
