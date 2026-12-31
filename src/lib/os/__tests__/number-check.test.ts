@@ -190,6 +190,50 @@ describe("checkPoint", () => {
   });
 });
 
+describe("amounts no fact holds", () => {
+  const five = fact({ id: "clicks", value: 5, period: "last 28 days" });
+  const change = fact({ id: "clicks.change", value: 12.4, unit: "percent" });
+  const three = fact({ id: "revenue", value: 3, unit: "gbp" });
+  const says = (text: string) => checkPoint(text, [five, change, three]).ok;
+
+  it("drops a point that states one worked out from two figures", () => {
+    for (const text of [
+      "Clicks doubled.",
+      "Clicks more than doubled to 5.",
+      "Clicks tripled.",
+      "Clicks halved.",
+      "Twice as many clicks, up 12.4%.",
+      "Half of the clicks rose.",
+      "Clicks rose by a third.",
+      "Clicks rose tenfold.",
+      "Clicks rose 5x.",
+    ])
+      expect(says(text), text).toBe(false);
+  });
+
+  it("drops digits that say more than their own value, or that it cannot read", () => {
+    for (const text of [
+      "Clicks rose to 5k.",
+      "Clicks rose to 5 m.",
+      "Revenue rose to £3k.",
+      "Revenue rose to £3bn.",
+      "Clicks rose to \u0665.",
+      "Clicks rose to 5½.",
+    ])
+      expect(says(text), text).toBe(false);
+  });
+
+  it("keeps the same figures written plainly", () => {
+    for (const text of [
+      "Clicks rose 12% to 5.",
+      "Clicks rose in the last 28 days.",
+      "Revenue rose to £3, and 5 clicks came in.",
+      "The third provider had 5 more clicks this quarter.",
+    ])
+      expect(says(text), text).toBe(true);
+  });
+});
+
 describe("validateBrief", () => {
   it("keeps points whose numbers match their cited facts", () => {
     const out = validateBrief(

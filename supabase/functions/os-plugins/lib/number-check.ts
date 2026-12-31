@@ -95,9 +95,20 @@ const NUMBER_WORD_RE = new RegExp(
   `\\b(${Object.keys(NUMBER_WORDS).join("|")})\\b`,
   "gi",
 );
-/** Amounts with no single value. A point that uses one is always dropped. */
+/**
+ * Amounts no fact holds, so a point that uses one is always dropped: one with
+ * no single value ("hundreds"), and one worked out from two figures
+ * ("doubled", "half", "a third").
+ */
 const VAGUE_WORD_RE =
-  /\b(dozens|scores|hundreds|thousands|millions|tens of thousands)\b/gi;
+  /\b(dozens|scores|hundreds|thousands|millions|tens of thousands|doubl(?:e[sd]?|ing)|tripl(?:e[sd]?|ing)|trebl(?:e[sd]?|ing)|quadrupl(?:e[sd]?|ing)|halv(?:e[sd]?|ing)|half|twice|thrice|(?:a|one)[\s-](?:third|quarter|fifth|tenth)|thirds|quarters|fifths|tenths|(?:two|three|four|five|ten|hundred)fold)\b/gi;
+/**
+ * Digits that say more than their own value ("5k", "£3m", "2x"), and digits
+ * or fractions in another script, which NUMBER_RE does not read. No fact is
+ * written in either way, so a point that uses one is dropped too.
+ */
+const UNREAD_NUMBER_RE =
+  /(?<![\p{L}\p{N}_])[\d.,]*\d\s?(?:k|m|bn|b|x|×)(?![\p{L}\p{N}])|(?![0-9])[\p{N}]+/giu;
 
 const EPSILON = 1e-9;
 
@@ -105,7 +116,7 @@ export type NumberMarker = "gbp" | "percent" | "plain";
 
 export type ExtractedNumber = {
   raw: string;
-  /** NaN for a vague amount such as "hundreds". */
+  /** NaN for an amount no fact can hold, such as "hundreds", "half" or "5k". */
   value: number;
   marker: NumberMarker;
   /** True when written with an explicit minus sign. */
@@ -140,6 +151,9 @@ export function extractNumbers(text: string): ExtractedNumber[] {
     const at = m.index ?? 0;
     taken.push([at, at + m[0].length]);
     word(m[0], Number.NaN, at);
+  }
+  for (const m of text.matchAll(UNREAD_NUMBER_RE)) {
+    word(m[0], Number.NaN, m.index ?? 0);
   }
   for (const m of text.matchAll(COMPOUND_WORD_RE)) {
     const at = m.index ?? 0;
