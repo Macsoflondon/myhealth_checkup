@@ -503,13 +503,7 @@ describe("selected subscriber and export security fixes", () => {
     // status, so it cannot undo an opt-out.
     const { client, calls } = mockClient({
       "rpc:newsletter_request_confirmation": {
-        data: [
-          {
-            unsubscribe: "7b0a4f6e-3c1d-4e2a-9f5b-0a1b2c3d4e5f",
-            replaced_hash: null,
-            replaced_end: null,
-          },
-        ],
+        data: "7b0a4f6e-3c1d-4e2a-9f5b-0a1b2c3d4e5f",
       },
     });
     sentEmails.length = 0;
