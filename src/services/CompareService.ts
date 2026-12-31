@@ -55,9 +55,10 @@ export class CompareService {
     // comparisons always read it rather than scraping on page load.
     const build = () =>
       TestQueryBuilder.buildCategoryQuery(category, providers);
-    if (!build()) return [];
+    const first = build();
+    if (!first) return [];
     const rows = await allRows<UnpricedTestRow>((from, to) =>
-      build()!.range(from, to),
+      (from === 0 ? first : build()!).range(from, to),
     );
 
     return TestDataTransformer.transformMultiple(await priceRows(rows)).map(
@@ -199,9 +200,10 @@ export class CompareService {
   ): Promise<CompareTestData[]> {
     const build = () =>
       TestQueryBuilder.buildSearchQuery(searchTerm, providers, category);
-    if (!build()) return [];
+    const first = build();
+    if (!first) return [];
     const rows = await allRows<UnpricedTestRow>((from, to) =>
-      build()!.range(from, to),
+      (from === 0 ? first : build()!).range(from, to),
     );
     return TestDataTransformer.transformMultiple(await priceRows(rows));
   }
