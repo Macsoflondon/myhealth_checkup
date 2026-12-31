@@ -19,7 +19,12 @@ import {
   refreshedColumns,
 } from "./listing-row.ts";
 import { productPicture, sharedPictures } from "./listing-image.ts";
-import { type Rename, sameNameKey } from "./listing-rules.ts";
+import {
+  inOtherUnit,
+  pricesInDoubt,
+  type Rename,
+  sameNameKey,
+} from "./listing-rules.ts";
 import {
   addListing,
   bringBackListing,
@@ -73,11 +78,6 @@ const MAX_NAMED = 50;
 const MISSING_LIMIT = 0.25;
 /** A larger price move is written, and listed for a person to look at. */
 const LARGE_PRICE_MOVE = 0.4;
-/**
- * No sale moves a price this many times over, up or down. One test can be sold
- * in another form. Most of them at once are in another unit, such as pence.
- */
-const OTHER_UNIT = 3;
 /** How long a page's last good run is what the next one is measured by. */
 const GOOD_RUN_DAYS = 7;
 /** Product pages read for their result time in one run. */
@@ -765,21 +765,16 @@ export async function runStoreSync(run: StoreRun): Promise<{
   // Most prices in another unit are a fault of the feed: none is then written.
   const priced = inFeed.flatMap((row) => {
     const next = store.read(matches.get(row.id)!.product, names).price;
-    const held = Number(row.price);
-    return next !== null && held > 0
-      ? [{ id: row.id, times: Math.max(next / held, held / next) }]
-      : [];
+    return next === null ? [] : [{ row, next }];
   });
-  const otherUnit = priced.filter(({ times }) => times > OTHER_UNIT);
-  const doubtedPrices = new Set(
-    otherUnit.length > FEW_TESTS && otherUnit.length > priced.length / 2
-      ? otherUnit.map(({ id }) => id)
-      : [],
+  const otherUnit = priced.filter(({ row, next }) =>
+    inOtherUnit(Number(row.price), next),
   );
-  if (doubtedPrices.size > 0)
-    outcome.problem({
-      message: `${doubtedPrices.size} of ${priced.length} prices in the feed are over ${OTHER_UNIT} times higher or lower than the ones we hold: its format may have changed, so these tests were left as they are`,
-    });
+  const priceDoubt = pricesInDoubt(otherUnit.length, priced.length);
+  if (priceDoubt) outcome.problem({ message: priceDoubt });
+  const doubtedPrices = new Set(
+    priceDoubt ? otherUnit.map(({ row }) => row.id) : [],
+  );
 
   /** The columns to write for a stored test, its list included when empty. */
   const columnsFor = (

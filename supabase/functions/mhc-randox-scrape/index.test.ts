@@ -292,6 +292,29 @@ Deno.test(
   },
 );
 
+Deno.test("prices in another unit are not written", async () => {
+  const ids = ["home/a", "home/b", "home/c", "home/d"];
+  const pages = (price: number, only = ids) =>
+    Object.fromEntries(
+      ids.map((id) => [id, page(id, only.includes(id) ? { price } : {})]),
+    );
+  const rows = () => ids.map((id) => storedTest(id, id));
+  const pence = await run(rows(), ids, pages(4600));
+  assertEquals(
+    ids.map((id) => pence.row(id)["price"]),
+    [40, 40, 40, 40],
+  );
+  assertEquals(pence.log["status"], "partial");
+  assertEquals("last_validated_at" in pence.row("home/a"), false);
+  // One test sold in another form is followed.
+  const one = await run(rows(), ids, pages(160, ["home/a"]));
+  assertEquals(
+    ids.map((id) => one.row(id)["price"]),
+    [160, 46, 46, 46],
+  );
+  assertEquals(one.log["status"], "success");
+});
+
 Deno.test("each run reads the next window and wraps round", async () => {
   const last = (offset: number, limit: number) => ({
     runs: [

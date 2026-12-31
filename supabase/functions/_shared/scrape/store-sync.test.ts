@@ -477,7 +477,7 @@ Deno.test(
     assertEquals(
       (pence.log["errors"] as FakeRow[]).map((error) => error["message"]),
       [
-        "5 of 5 prices in the feed are over 3 times higher or lower than the ones we hold: its format may have changed, so these tests were left as they are",
+        "5 of 5 prices are over 3 times higher or lower than the ones we hold: their format may have changed, so these tests were left as they are",
       ],
     );
     // Not read, so not marked as checked either.
