@@ -271,7 +271,8 @@ verify_jwt = false
 # entry, so each has one: verify_jwt = false, as deployed. The comment says
 # who the function itself lets in.
 
-# Page translations for signed-in accounts, checked in code.
+# Page translations for signed-in accounts, checked in code, with a limit by
+# the minute and by the day for each account.
 [functions.translate]
 verify_jwt = false
 

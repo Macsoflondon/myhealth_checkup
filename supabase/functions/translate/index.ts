@@ -1,283 +1,228 @@
-// Edge function: AI-powered batch translation with Supabase caching.
-// Uses Lovable AI Gateway (Gemini) — no user-supplied keys.
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { invalidJsonResponse, readJsonBody } from "../_shared/request-body.ts";
+// Translates page text for signed-in accounts and keeps each translation, so
+// a text is paid for once. The rules for the model are in rules.ts.
+//
+// Stored translations cost nothing and count only against the minute. A
+// request that needs the model also counts against the account's day, and every
+// call has a time limit and a ceiling on tokens. A text that could not be
+// translated is left out of the answer: the page keeps the English.
+import { createClient } from "npm:@supabase/supabase-js@2.51.0";
+import { corsHeaders } from "../_shared/cors.ts";
 import { internalErrorResponse } from "../_shared/errors.ts";
+import { askGateway } from "../_shared/lovable-gateway.ts";
+import { dailyLimitHit } from "../_shared/public-ai-limits.ts";
+import { hmacHex, rateLimitHit } from "../_shared/rate-limit.ts";
+import { invalidJsonResponse, readJsonBody } from "../_shared/request-body.ts";
+import {
+  LANGUAGES,
+  MAX_TEXT_LENGTH,
+  MAX_TEXTS,
+  maxTokensFor,
+  TRANSLATE_SCHEMA,
+  TRANSLATE_SYSTEM,
+  usableTranslation,
+} from "./rules.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-};
+const FUNCTION = "translate";
+const MODEL = "google/gemini-2.5-flash-lite";
+/** Requests by one account in a minute, answered from the store or not. */
+const MINUTE_LIMIT = 60;
+/** Requests by one account in 24 hours that needed the model. */
+const DAILY_LIMIT = 200;
+const AT_ONCE = 10;
+const CALL_MS = 15_000;
+/** No new call starts after this long. */
+const ALL_CALLS_MS = 30_000;
 
-const LANG_NAMES: Record<string, string> = {
-  fr: "French",
-  es: "Spanish",
-  de: "German",
-  it: "Italian",
-  pt: "European Portuguese",
-  "pt-BR": "Brazilian Portuguese",
-  nl: "Dutch",
-  pl: "Polish",
-  ar: "Arabic",
-  zh: "Simplified Chinese",
-  ja: "Japanese",
-};
+const UNAVAILABLE = "Translation is not available just now. Please try again.";
 
-async function sha1(s: string) {
-  const buf = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(s));
-  return Array.from(new Uint8Array(buf))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
+const json = (
+  body: unknown,
+  status = 200,
+  extra: Record<string, string> = {},
+) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json", ...extra },
+  });
+
+/** The key a translation is stored under. An address, not a safeguard. */
+async function sourceHash(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest(
+    "SHA-1",
+    new TextEncoder().encode(text),
+  );
+  return Array.from(new Uint8Array(digest), (b) =>
+    b.toString(16).padStart(2, "0"),
+  ).join("");
 }
 
-const MAX_TEXTS = 50;
-const MAX_TEXT_LEN = 2000;
-const RATE_LIMIT_MAX = 300;
-const RATE_LIMIT_WINDOW_MIN = 5;
+/** Runs the work for each item, a few at a time. */
+async function eachOf<T>(
+  items: readonly T[],
+  work: (item: T) => Promise<unknown>,
+): Promise<void> {
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(AT_ONCE, items.length) }, async () => {
+      while (next < items.length) {
+        const item = items[next++];
+        if (item !== undefined) await work(item);
+      }
+    }),
+  );
+}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS")
     return new Response("ok", { headers: corsHeaders });
 
-  const jsonBody = await readJsonBody(req);
-  if (!jsonBody.ok) return invalidJsonResponse(corsHeaders);
+  const body = await readJsonBody(req);
+  if (!body.ok) return invalidJsonResponse(corsHeaders);
 
   try {
-    const { texts, language } = (jsonBody.value ?? {}) as {
-      texts?: unknown;
-      language?: string;
-    };
+    const { texts, language } = (body.value ?? {}) as Record<string, unknown>;
     if (
       !Array.isArray(texts) ||
-      !language ||
-      language === "en" ||
-      !LANG_NAMES[language]
-    ) {
-      return new Response(JSON.stringify({ error: "Invalid payload" }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-    if (texts.length === 0 || texts.length > MAX_TEXTS) {
-      return new Response(
-        JSON.stringify({ error: `texts must be 1..${MAX_TEXTS} items` }),
-        {
-          status: 400,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        },
+      typeof language !== "string" ||
+      !Object.hasOwn(LANGUAGES, language)
+    )
+      return json({ error: "Send texts and a language we translate to." }, 400);
+    if (texts.length === 0 || texts.length > MAX_TEXTS)
+      return json({ error: `Send 1 to ${MAX_TEXTS} texts.` }, 400);
+    if (
+      !(texts as unknown[]).every(
+        (text) => typeof text === "string" && text.length <= MAX_TEXT_LENGTH,
+      )
+    )
+      return json(
+        { error: `Each text holds ${MAX_TEXT_LENGTH} characters at most.` },
+        400,
       );
-    }
-    for (const t of texts) {
-      if (typeof t !== "string" || t.length > MAX_TEXT_LEN) {
-        return new Response(
-          JSON.stringify({
-            error: `each text must be a string <= ${MAX_TEXT_LEN} chars`,
-          }),
-          {
-            status: 400,
-            headers: { ...corsHeaders, "Content-Type": "application/json" },
-          },
-        );
-      }
-    }
 
-    const supabase = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-    );
-
-    // Signed-in users only: verify the caller's session server-side.
-    const jwt = (req.headers.get("Authorization") ?? "").replace(
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const db = createClient(Deno.env.get("SUPABASE_URL")!, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    // Signed-in accounts only: the Auth server must accept the caller's token.
+    const token = (req.headers.get("Authorization") ?? "").replace(
       /^Bearer\s+/i,
       "",
     );
-    const { data: authData } = jwt
-      ? await supabase.auth.getUser(jwt)
+    const { data: auth } = token
+      ? await db.auth.getUser(token)
       : { data: { user: null } };
-    if (!authData.user) {
-      return new Response(JSON.stringify({ error: "Sign-in required" }), {
-        status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+    if (!auth.user) return json({ error: "Sign-in required" }, 401);
+
+    // The limits follow the verified account. One that cannot be counted
+    // refuses the request: they are what bounds the spending.
+    const account = await hmacHex(serviceKey, auth.user.id);
+    const limited = (seconds: number) =>
+      json({ error: "Too many translations. Please try again later." }, 429, {
+        "Retry-After": String(seconds),
       });
+    try {
+      if (!(await rateLimitHit(db, FUNCTION, account, MINUTE_LIMIT)))
+        return limited(60);
+    } catch {
+      console.error(`[${FUNCTION}] the minute limit could not be counted`);
+      return json({ error: UNAVAILABLE }, 503);
     }
 
-    // Quotas follow the verified account, never caller-supplied forwarding headers.
-    const clientKey = `translate:user:${authData.user.id}`;
-    const windowStart = new Date(
-      Date.now() - RATE_LIMIT_WINDOW_MIN * 60_000,
-    ).toISOString();
-    const { count, error: quotaError } = await supabase
-      .from("api_rate_limits")
-      .select("id", { count: "exact", head: true })
-      .eq("client_key", clientKey)
-      .gte("window_start", windowStart);
-    if (quotaError) {
-      return new Response(
-        JSON.stringify({ error: "Translation is temporarily unavailable" }),
-        {
-          status: 503,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        },
-      );
-    }
-    if ((count ?? 0) >= RATE_LIMIT_MAX) {
-      return new Response(JSON.stringify({ error: "Rate limit exceeded" }), {
-        status: 429,
-        headers: {
-          ...corsHeaders,
-          "Content-Type": "application/json",
-          "Retry-After": String(RATE_LIMIT_WINDOW_MIN * 60),
-        },
-      });
-    }
-    const { error: recordError } = await supabase
-      .from("api_rate_limits")
-      .insert({
-        client_key: clientKey,
-        endpoint: "translate",
-        window_start: new Date().toISOString(),
-      });
-    if (recordError) {
-      return new Response(
-        JSON.stringify({ error: "Translation is temporarily unavailable" }),
-        {
-          status: 503,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        },
-      );
-    }
-
-    // Look up cache
-    const hashes = await Promise.all((texts as string[]).map(sha1));
-    const { data: cached } = await supabase
+    const unique = [...new Set(texts as string[])];
+    const hashes = new Map(
+      await Promise.all(
+        unique.map(async (text) => [text, await sourceHash(text)] as const),
+      ),
+    );
+    const { data: stored, error: storeError } = await db
       .from("translations_cache")
       .select("source_hash, translated_text")
       .eq("language", language)
-      .in("source_hash", hashes);
-
-    const cacheMap = new Map(
-      (cached ?? []).map((r) => [r.source_hash, r.translated_text]),
-    );
-    const out: Record<string, string> = {};
-    const todoIdx: number[] = [];
-    texts.forEach((t: string, i: number) => {
-      const hit = cacheMap.get(hashes[i]);
-      if (hit) out[t] = hit;
-      else todoIdx.push(i);
-    });
-
-    if (todoIdx.length === 0) {
-      return new Response(
-        JSON.stringify({ translations: out, cached: texts.length }),
-        {
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        },
-      );
+      .in("source_hash", [...hashes.values()]);
+    // Without the store every text would be paid for again.
+    if (storeError) {
+      console.error(`[${FUNCTION}] stored translations could not be read`);
+      return json({ error: UNAVAILABLE }, 503);
     }
+    const known = new Map(
+      (stored ?? []).map((row) => [row.source_hash, row.translated_text]),
+    );
+    const translations: Record<string, string> = {};
+    const wanted: string[] = [];
+    for (const text of unique) {
+      const hit = known.get(hashes.get(text));
+      if (hit) translations[text] = hit;
+      // Nothing to translate in a number, a dash or a space.
+      else if (/\p{L}/u.test(text)) wanted.push(text);
+    }
+    const cached = Object.keys(translations).length;
+    if (wanted.length === 0) return json({ translations, cached });
 
-    // Batch-translate via Lovable AI Gateway
     const apiKey = Deno.env.get("LOVABLE_API_KEY");
     if (!apiKey) {
-      return new Response(
-        JSON.stringify({ error: "AI gateway not configured" }),
-        {
-          status: 500,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        },
-      );
+      console.error(`[${FUNCTION}] LOVABLE_API_KEY is not set`);
+      return json({ error: UNAVAILABLE }, 503);
     }
-
-    const todo = todoIdx.map((i) => texts[i]);
-    const prompt =
-      `Translate the following JSON array of UK-English strings to ${LANG_NAMES[language]}. ` +
-      `Preserve placeholders like {{name}}, HTML tags, and punctuation exactly. ` +
-      `Return ONLY a JSON array of the same length, same order, no commentary.\n\n` +
-      JSON.stringify(todo);
-
-    const aiRes = await fetch(
-      "https://ai.gateway.lovable.dev/v1/chat/completions",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Lovable-API-Key": apiKey,
-        },
-        body: JSON.stringify({
-          model: "google/gemini-2.5-flash-lite",
-          messages: [
-            {
-              role: "system",
-              content: "You are a precise translator. Output JSON only.",
-            },
-            { role: "user", content: prompt },
-          ],
-        }),
-      },
-    );
-
-    if (!aiRes.ok) {
-      console.error(`translate: AI gateway responded ${aiRes.status}`);
-      await aiRes.body?.cancel();
-      return new Response(
-        JSON.stringify({ error: "Translation is temporarily unavailable" }),
-        {
-          status:
-            aiRes.status === 429 || aiRes.status === 402 ? aiRes.status : 502,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        },
-      );
-    }
-
-    const aiJson = await aiRes.json();
-    const raw = aiJson?.choices?.[0]?.message?.content ?? "[]";
-    // Strip markdown fences if model added them
-    const cleaned = raw
-      .replace(/^```(?:json)?\s*/i, "")
-      .replace(/\s*```$/i, "")
-      .trim();
-    let translated: string[] = [];
     try {
-      translated = JSON.parse(cleaned);
+      if (!(await dailyLimitHit(db, `${FUNCTION}-daily`, account, DAILY_LIMIT)))
+        return cached > 0 ? json({ translations, cached }) : limited(3_600);
     } catch {
-      translated = [];
+      console.error(`[${FUNCTION}] the daily limit could not be counted`);
+      return json({ error: UNAVAILABLE }, 503);
     }
 
-    if (!Array.isArray(translated) || translated.length !== todo.length) {
-      return new Response(
-        JSON.stringify({ error: "Bad AI response shape", raw }),
+    const started = Date.now();
+    const rows: Record<string, string>[] = [];
+    const failures = new Map<string, number>();
+    const fail = (why: string) =>
+      failures.set(why, (failures.get(why) ?? 0) + 1);
+    // An empty account or a busy service fails the next text as well.
+    let stopped = false;
+    await eachOf(wanted, async (text) => {
+      const left = ALL_CALLS_MS - (Date.now() - started);
+      if (stopped || left <= 0) return fail("not_tried");
+      const answer = await askGateway(
         {
-          status: 502,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
+          model: MODEL,
+          system: TRANSLATE_SYSTEM,
+          user: JSON.stringify({ language: LANGUAGES[language], text }),
+          schema: TRANSLATE_SCHEMA,
+          maxTokens: maxTokensFor(text),
+          timeoutMs: Math.min(CALL_MS, left),
         },
+        apiKey,
       );
-    }
+      if (!answer.ok) {
+        if (["out_of_credits", "rate_limited"].includes(answer.failure))
+          stopped = true;
+        return fail(answer.failure);
+      }
+      const translated = usableTranslation(text, answer.value);
+      if (translated === null) return fail("not_a_translation");
+      translations[text] = translated;
+      rows.push({
+        source_hash: hashes.get(text) ?? "",
+        language,
+        source_text: text,
+        translated_text: translated,
+      });
+    });
+    if (failures.size > 0)
+      console.warn(
+        `[${FUNCTION}] left in English: ${JSON.stringify(Object.fromEntries(failures))}`,
+      );
 
-    // Persist
-    const rows = todo.map((src, i) => ({
-      source_hash: hashes[todoIdx[i]],
-      language,
-      source_text: src,
-      translated_text: translated[i],
-    }));
-    if (rows.length) {
-      await supabase
+    if (rows.length > 0) {
+      const { error } = await db
         .from("translations_cache")
         .upsert(rows, { onConflict: "source_hash,language" });
+      if (error)
+        console.error(`[${FUNCTION}] translations could not be stored`);
     }
-    todo.forEach((src, i) => {
-      out[src] = translated[i];
-    });
-
-    return new Response(
-      JSON.stringify({
-        translations: out,
-        cached: texts.length - todo.length,
-        translated: todo.length,
-      }),
-      { headers: { ...corsHeaders, "Content-Type": "application/json" } },
-    );
-  } catch (e) {
-    return internalErrorResponse("translate", e, corsHeaders);
+    return rows.length === 0 && cached === 0
+      ? json({ error: UNAVAILABLE }, 502)
+      : json({ translations, cached, translated: rows.length });
+  } catch (error) {
+    return internalErrorResponse(FUNCTION, error, corsHeaders);
   }
 });
