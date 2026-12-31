@@ -31,3 +31,8 @@ jobs:
           test -f .output/public/robots.txt
           test -n "$(ls .output/public/assets/*.js)"
           test ! -e .output/public/sitemap.xml
+      # The build writes src/routeTree.gen.ts and the assistant tools bundle
+      # (supabase/functions/mcp/index.ts) from their sources. Supabase deploys
+      # the committed bundle, so one the build would change is out of date.
+      - name: The build changed no committed file
+        run: git diff --exit-code
