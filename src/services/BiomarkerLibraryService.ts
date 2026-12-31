@@ -1,4 +1,5 @@
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
+import { sanitiseSearchTerm } from "@/lib/search-term";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 
@@ -73,15 +74,6 @@ function toLibraryEntry(row: BiomarkerLibraryRow): LibraryEntry | null {
     testCount: row.test_count ?? 0,
     providerCount: row.provider_count ?? 0,
   };
-}
-
-/** Strip characters that carry meaning in a PostgREST `or=` filter. */
-export function sanitiseSearchTerm(term: string): string {
-  return term
-    .replace(/[,()*%"{}\\:]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 80);
 }
 
 /**

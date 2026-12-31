@@ -1,4 +1,5 @@
 import type { SearchTestRow } from "@/lib/universalTestAdapter";
+import { sanitiseSearchTerm } from "@/lib/search-term";
 import { priceRows } from "@/lib/viewPricing";
 import { ApiResponse } from "./base";
 import { supabase } from "@/integrations/supabase/client";
@@ -11,7 +12,8 @@ class TestsApi {
    */
   async searchTests(searchTerm: string): Promise<ApiResponse<SearchTestRow[]>> {
     try {
-      const safe = searchTerm.replace(/[(),]/g, " ").trim();
+      const safe = sanitiseSearchTerm(searchTerm);
+      if (!safe) return { data: [], error: null };
       const { data, error } = await supabase
         .from("provider_tests")
         .select(

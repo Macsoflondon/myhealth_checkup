@@ -1,4 +1,5 @@
 import { isSafeCategorySlug } from "@/lib/category-slug";
+import { sanitiseSearchTerm } from "@/lib/search-term";
 import { supabase } from "@/integrations/supabase/client";
 import { getSupportedProviderIds } from "@/constants/providers";
 import {
@@ -20,8 +21,6 @@ const PANEL_VIEW_SELECT =
   "id, test_name, provider_id, category:category_primary, price, is_addon, image_url, url, url_verified, biomarker_count, turnaround_days_text, sample_type:sample_type_raw, collection_method, clinical_review_type, clinical_review_fee";
 
 const DEFAULT_LIMIT = 600;
-
-const escapeIlike = (s: string) => s.replace(/[%,()]/g, " ").trim();
 
 /**
  * Query builder for test-related database queries
@@ -48,11 +47,11 @@ export class TestQueryBuilder {
     }
     query = query.or(
       panel.includeNames
-        .map((n) => `test_name.ilike.%${escapeIlike(n)}%`)
+        .map((n) => `test_name.ilike.%${sanitiseSearchTerm(n)}%`)
         .join(","),
     );
     for (const ex of panel.excludeNames ?? []) {
-      query = query.not("test_name", "ilike", `%${escapeIlike(ex)}%`);
+      query = query.not("test_name", "ilike", `%${sanitiseSearchTerm(ex)}%`);
     }
     return query.returns<UnpricedTestRow[]>();
   }
@@ -79,7 +78,7 @@ export class TestQueryBuilder {
           query = query.in("canonical_category", nameFilter.canonicals);
         }
         const orConditions = nameFilter.includeNames
-          .map((n) => `test_name.ilike.%${escapeIlike(n)}%`)
+          .map((n) => `test_name.ilike.%${sanitiseSearchTerm(n)}%`)
           .join(",");
         query = query.or(orConditions);
         if (nameFilter.excludeNames) {
@@ -115,18 +114,16 @@ export class TestQueryBuilder {
   /**
    * Build search query for tests. Scopes to the active category (if any)
    * and searches across name, description, category, canonical_category,
-   * and biomarkers_list.
+   * and biomarkers_list. Returns null when nothing is left to search for once
+   * the characters a filter cannot hold are out.
    */
   static buildSearchQuery(
     searchTerm: string,
     providers: string[] = ["all"],
     category?: string,
   ) {
-    if (!searchTerm.trim()) {
-      throw new Error("Search term cannot be empty");
-    }
-
-    const safeTerm = searchTerm.replace(/[(),]/g, " ").trim();
+    const safeTerm = sanitiseSearchTerm(searchTerm);
+    if (!safeTerm) return null;
 
     let query = supabase
       .from("provider_tests")
@@ -155,16 +152,5 @@ export class TestQueryBuilder {
     }
 
     return query;
-  }
-
-  /**
-   * Build query for categories
-   */
-  static buildCategoriesQuery() {
-    return supabase
-      .from("provider_tests")
-      .select("category, canonical_category")
-      .eq("is_active", true)
-      .in("provider_id", getSupportedProviderIds());
   }
 }
