@@ -36,6 +36,7 @@ function builder(table: string) {
     "lte",
     "lt",
     "is",
+    "not",
     "order",
     "limit",
     "range",
@@ -744,6 +745,44 @@ describe("admin tools", () => {
     )[0];
     expect(inc.entity).toBe("[ip masked]");
     expect(inc.title).toBe("login by [email masked]");
+  });
+
+  it("get_security_posture and get_catalogue_coverage count past the first 1,000 rows", async () => {
+    const page = (n: number, row: Record<string, unknown>) => ({
+      data: Array.from({ length: n }, (_, i) => ({ id: `r${i}`, ...row })),
+    });
+    state.rpc.has_role = { data: true };
+    state.tables.csp_reports = [
+      page(1000, { violated_directive: "img-src" }),
+      page(388, { violated_directive: "script-src" }),
+    ];
+    state.tables.soc_incidents = [page(130, { severity: "low" })];
+    const posture = (await run(getSecurityPosture, { days: 90 }))
+      .structuredContent!;
+    expect(posture.csp_reports_total).toBe(1388);
+    expect(posture.csp_reports_by_directive).toEqual({
+      "img-src": 1000,
+      "script-src": 388,
+    });
+    expect(posture.open_incidents_total).toBe(130);
+    expect(posture.open_incidents).toHaveLength(100);
+
+    state.tables.provider_tests = [
+      page(1000, { provider_id: "randox" }),
+      page(5, { provider_id: "medichecks" }),
+    ];
+    state.tables.category_test_mapping = [
+      page(1000, { provider_test_id: "r1" }),
+      page(639, { provider_test_id: "r2" }),
+    ];
+    state.tables.categories = [{ data: null, count: 16 }];
+    const coverage = (await run(getCatalogueCoverage, { stale_after_days: 30 }))
+      .structuredContent!;
+    expect(coverage).toMatchObject({
+      total_active_tests: 1005,
+      category_test_mappings: 1639,
+      active_categories: 16,
+    });
   });
 
   it("list_scraper_alerts truncates messages", async () => {

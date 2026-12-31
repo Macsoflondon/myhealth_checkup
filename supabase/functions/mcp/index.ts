@@ -1034,6 +1034,23 @@ var list_scraper_alerts_default = defineTool12({
 // src/lib/mcp/tools/get-catalogue-coverage.ts
 import { defineTool as defineTool13 } from "npm:@lovable.dev/mcp-js@0.26.3";
 import { z as z11 } from "npm:zod@^4.6.6";
+
+// supabase/functions/_shared/all-rows.ts
+var PAGE_ROWS = 1e3;
+var MAX_PAGES = 50;
+async function allRows(page) {
+  const rows = [];
+  for (let n = 0; n < MAX_PAGES; n++) {
+    const { data, error } = await page(n * PAGE_ROWS, (n + 1) * PAGE_ROWS - 1);
+    if (error) throw error;
+    const batch = Array.isArray(data) ? data : [];
+    rows.push(...batch);
+    if (batch.length < PAGE_ROWS) return rows;
+  }
+  throw new Error("The read did not end: too many rows.");
+}
+
+// src/lib/mcp/tools/get-catalogue-coverage.ts
 var get_catalogue_coverage_default = defineTool13({
   name: "get_catalogue_coverage",
   title: "Get catalogue coverage",
@@ -1054,18 +1071,20 @@ var get_catalogue_coverage_default = defineTool13({
       "get_catalogue_coverage",
       args,
       async ({ client }) => {
-        const [tests, categories, mappings] = await Promise.all([
-          client.from("provider_tests").select(
-            "id, provider_id, canonical_category, is_active, last_validated_at"
-          ).eq("is_active", true).limit(2e4),
-          client.from("categories").select("id, slug, name, is_active").eq("is_active", true),
-          client.from("category_test_mapping").select("provider_test_id, category_id").limit(1e4)
+        const [rows, categories, mappings] = await Promise.all([
+          allRows(
+            (from, to) => client.from("provider_tests").select(
+              "id, provider_id, canonical_category, is_active, last_validated_at"
+            ).eq("is_active", true).order("id").range(from, to)
+          ),
+          client.from("categories").select("id", { count: "exact", head: true }).eq("is_active", true),
+          allRows(
+            (from, to) => client.from("category_test_mapping").select("provider_test_id, category_id").order("provider_test_id").order("category_id").range(from, to)
+          )
         ]);
-        const firstError = tests.error ?? categories.error ?? mappings.error;
-        if (firstError) return { error: firstError.message };
-        const rows = tests.data ?? [];
+        if (categories.error) return { error: categories.error.message };
         const activeIds = new Set(rows.map((r) => r.id));
-        const activeMappings = (mappings.data ?? []).filter(
+        const activeMappings = mappings.filter(
           (m) => m.provider_test_id ? activeIds.has(m.provider_test_id) : false
         );
         const cutoff = Date.now() - args.stale_after_days * 864e5;
@@ -1104,7 +1123,7 @@ var get_catalogue_coverage_default = defineTool13({
             total_active_tests: rows.length,
             stale_tests: stale,
             never_validated_tests: neverValidated,
-            active_categories: categories.data?.length ?? 0,
+            active_categories: categories.count ?? 0,
             category_test_mappings: activeMappings.length,
             by_provider: [...byProvider.values()].sort(
               (a, b) => b.active_tests - a.active_tests
@@ -1243,10 +1262,11 @@ var get_price_movements_default = defineTool16({
 // src/lib/mcp/tools/get-security-posture.ts
 import { defineTool as defineTool17 } from "npm:@lovable.dev/mcp-js@0.26.3";
 import { z as z15 } from "npm:zod@^4.6.6";
+var LISTED = 100;
 var get_security_posture_default = defineTool17({
   name: "get_security_posture",
   title: "Get security posture",
-  description: "Latest security scan snapshot metadata, open SOC incidents by severity, and recent CSP violation counts. No patient data; pseudonymous user IDs included; no secrets. Incident titles and entities are truncated to 200 characters with IP and email addresses masked.",
+  description: "Latest security scan snapshot metadata, open SOC incidents by severity, and recent CSP violation counts. No patient data; pseudonymous user IDs included; no secrets. Totals count every row; the 100 most recent open incidents are listed. Incident titles and entities are truncated to 200 characters with IP and email addresses masked.",
   inputSchema: {
     days: z15.number().int().min(1).max(90).default(7).describe("Lookback window in days for CSP reports.")
   },
@@ -1268,20 +1288,23 @@ var get_security_posture_default = defineTool17({
           client.from("security_scan_snapshots").select(
             "id, scanned_at, total_findings, error_count, warn_count, has_diff, added_findings, removed_findings, modified_findings, acknowledged_at"
           ).order("scanned_at", { ascending: false }).limit(1).maybeSingle(),
-          client.from("soc_incidents").select(
-            "id, cluster_key, source, entity, severity, status, title, signal_count, first_seen_at, last_seen_at"
-          ).neq("status", "resolved").order("last_seen_at", { ascending: false }).limit(100),
-          client.from("csp_reports").select("violated_directive, blocked_uri, received_at").gte("received_at", since).limit(2e3)
+          allRows(
+            (from, to) => client.from("soc_incidents").select(
+              "id, cluster_key, source, entity, severity, status, title, signal_count, first_seen_at, last_seen_at"
+            ).not("status", "in", "(resolved,suppressed)").order("last_seen_at", { ascending: false }).order("id").range(from, to)
+          ),
+          allRows(
+            (from, to) => client.from("csp_reports").select("id, violated_directive").gte("received_at", since).order("id").range(from, to)
+          )
         ]);
-        const firstError = snapshot.error ?? incidents.error ?? csp.error;
-        if (firstError) return { error: firstError.message };
+        if (snapshot.error) return { error: snapshot.error.message };
         const bySeverity = /* @__PURE__ */ new Map();
-        for (const i of incidents.data ?? []) {
+        for (const i of incidents) {
           const key = i.severity ?? "unknown";
           bySeverity.set(key, (bySeverity.get(key) ?? 0) + 1);
         }
         const cspByDirective = /* @__PURE__ */ new Map();
-        for (const r of csp.data ?? []) {
+        for (const r of csp) {
           const key = r.violated_directive ?? "unknown";
           cspByDirective.set(key, (cspByDirective.get(key) ?? 0) + 1);
         }
@@ -1300,14 +1323,14 @@ var get_security_posture_default = defineTool17({
               removed_findings: Array.isArray(snap.removed_findings) ? snap.removed_findings.length : 0,
               modified_findings: Array.isArray(snap.modified_findings) ? snap.modified_findings.length : 0
             } : null,
-            open_incidents_total: incidents.data?.length ?? 0,
+            open_incidents_total: incidents.length,
             open_incidents_by_severity: Object.fromEntries(bySeverity),
-            open_incidents: (incidents.data ?? []).map((i) => ({
+            open_incidents: incidents.slice(0, LISTED).map((i) => ({
               ...i,
               entity: maskPii(i.entity),
               title: maskPii(i.title)
             })),
-            csp_reports_total: csp.data?.length ?? 0,
+            csp_reports_total: csp.length,
             csp_reports_by_directive: Object.fromEntries(
               [...cspByDirective.entries()].sort((a, b) => b[1] - a[1])
             )
