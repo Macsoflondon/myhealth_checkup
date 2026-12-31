@@ -76,9 +76,7 @@ describe("a test card rendered on the server", () => {
     reads.soldOut.mockResolvedValue(["t-1"]);
     const markup = html(await loadedOnServer());
     expect(markup).toContain("UKAS partner lab");
-    expect(markup).toContain(
-      "Uses a UKAS-accredited partner laboratory",
-    );
+    expect(markup).toContain("Uses a UKAS-accredited partner laboratory");
     expect(markup).toContain("Sold out at the provider");
     expect(markup).not.toMatch(/aria-label="Book /);
   });

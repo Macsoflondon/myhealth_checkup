@@ -166,9 +166,7 @@ describe("the detail lines", () => {
         { scheme: "iso15189", reference: "10641", holder_is_partner: true },
       ),
     );
-    expect(laboratory.label).toBe(
-      "Uses a UKAS-accredited partner laboratory",
-    );
+    expect(laboratory.label).toBe("Uses a UKAS-accredited partner laboratory");
     expect(laboratory.facts).toEqual([
       { term: "Partner laboratory", value: "Inuvi Diagnostics Limited" },
       { term: "Standard", value: "ISO 15189" },
