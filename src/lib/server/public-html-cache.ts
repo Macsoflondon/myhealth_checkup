@@ -176,6 +176,12 @@ const DROPPED_FROM_COPY = [
   "content-encoding",
   "cache-control",
   "vary",
+  // Any of these can overrule the cache-control the copy is stored with.
+  "expires",
+  "pragma",
+  "cdn-cache-control",
+  "cloudflare-cdn-cache-control",
+  "surrogate-control",
   "server-timing",
   "content-security-policy",
   CACHE_STATUS_HEADER,
@@ -231,17 +237,79 @@ const fromEntry = (entry: Response, status: "HIT" | "STALE"): Response => {
 };
 
 /**
- * What became of the last page this instance tried to store. "unusable": the
- * page was cut short, too large or carried no nonce. "refused": the cache threw.
+ * What became of the last page this instance rendered for the cache.
+ * "skipped": the answer may not be stored (not a 200 page, a failed catalogue
+ * read, a cookie). "unusable": the page was cut short, too large or carried no
+ * nonce. "refused": the cache threw.
  */
-export type HtmlStoreOutcome = "stored" | "unusable" | "refused";
+export type HtmlStoreOutcome = "stored" | "skipped" | "unusable" | "refused";
+
+type KeepAlive = (work: Promise<unknown>) => void;
+
+/**
+ * The host's own way to keep work alive after the response, or null when it
+ * gives none. Nitro calls the server entry with the request only, so `ctx` is
+ * undefined on the live host and the platform's waitUntil sits on the request
+ * object. Reading `ctx` alone found nothing, and the unfinished store was
+ * dropped once the page had been sent.
+ */
+export const platformWaitUntil = (
+  request: Request,
+  ctx: unknown,
+): KeepAlive | null => {
+  const host = request as unknown as {
+    waitUntil?: unknown;
+    runtime?: { cloudflare?: { context?: unknown } };
+  };
+  for (const owner of [ctx, host, host.runtime?.cloudflare?.context]) {
+    const keep = (owner as { waitUntil?: unknown } | null | undefined)
+      ?.waitUntil;
+    if (typeof keep === "function")
+      return (work) => void keep.call(owner, work);
+  }
+  return null;
+};
+
+/** The longest a response's end waits for its copy to be stored. */
+const HOLD_END_MS = 1_000;
+
+/**
+ * Passes every byte on at once, and ends the stream only when `work` has
+ * settled. A host with no waitUntil still keeps a request alive while its
+ * response is open, so the store finishes and no byte of the page waits.
+ */
+const endAfter = (
+  body: ReadableStream<Uint8Array>,
+  work: Promise<unknown>,
+): ReadableStream<Uint8Array> => {
+  const reader = body.getReader();
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const { done, value } = await reader.read();
+      if (!done) {
+        controller.enqueue(value);
+        return;
+      }
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      await Promise.race([
+        work.catch(() => undefined),
+        new Promise((resolve) => {
+          timer = setTimeout(resolve, HOLD_END_MS);
+        }),
+      ]);
+      clearTimeout(timer);
+      controller.close();
+    },
+    cancel: (reason) => reader.cancel(reason),
+  });
+};
 
 export interface HtmlCacheDeps {
   store: HtmlCacheStore | null;
   buildId: string;
   now: () => number;
-  /** Keeps work alive after the response has been sent. */
-  waitUntil: (work: Promise<unknown>) => void;
+  /** Keeps work alive after the response has been sent; null when nothing can. */
+  waitUntil: KeepAlive | null;
   /** Told the outcome of each attempt to store a page. */
   onStore?: (outcome: HtmlStoreOutcome) => void;
   /** Local development only: lets localhost use the cache for tests. */
@@ -296,7 +364,9 @@ export async function serveWithHtmlCache(
     if (Number.isFinite(ageSeconds) && ageSeconds >= 0) {
       if (ageSeconds < HTML_FRESH_SECONDS)
         return { response: fromEntry(entry, "HIT"), status: "HIT", ageSeconds };
-      if (ageSeconds < HTML_STALE_SECONDS) {
+      // With nothing to keep a refresh alive, an old copy would be served for
+      // six hours and never replaced, so the page is rendered now instead.
+      if (deps.waitUntil && ageSeconds < HTML_STALE_SECONDS) {
         deps.waitUntil(
           (async () => {
             try {
@@ -321,11 +391,20 @@ export async function serveWithHtmlCache(
   }
 
   const rendered = await render(request);
-  if (!isStorableResponse(rendered) || !rendered.body)
+  if (!isStorableResponse(rendered) || !rendered.body) {
+    deps.onStore?.("skipped");
     return { response: rendered, status: "MISS" };
+  }
   // The visitor's copy streams exactly as before, nonce included; the second
   // branch is stored once the page has finished rendering.
   const [toVisitor, toStore] = rendered.body.tee();
-  deps.waitUntil(save(rendered, toStore));
-  return { response: new Response(toVisitor, rendered), status: "MISS" };
+  const saved = save(rendered, toStore);
+  if (deps.waitUntil) deps.waitUntil(saved);
+  return {
+    response: new Response(
+      deps.waitUntil ? toVisitor : endAfter(toVisitor, saved),
+      rendered,
+    ),
+    status: "MISS",
+  };
 }
