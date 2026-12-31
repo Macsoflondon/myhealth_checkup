@@ -2,6 +2,7 @@ import { strict as assert } from "node:assert";
 import type { ClaudeResult } from "../_shared/claude.ts";
 import type { RpcAnswer } from "../_shared/admin-rpc.ts";
 import type { Listing } from "../promote-provider-tests/plan.ts";
+import { MAPPER_ANSWER_SHAPE } from "../_shared/test-mapper-shape.ts";
 import { createHandler, type MapperDeps } from "./handler.ts";
 import type { MapperLink, Master, Suggestion } from "./mapper.ts";
 
@@ -173,32 +174,77 @@ Deno.test("only an admin with two-step sign-in may use it", async () => {
       Promise.resolve({ status: 403, error: "Two-step sign-in required" }),
   });
   for (const action of ["suggest", "save"]) {
-    const { status } = await call({ action, limit: 5 });
+    const { status } = await call({
+      shape: MAPPER_ANSWER_SHAPE,
+      action,
+      limit: 5,
+    });
     assert.equal(status, 403);
   }
   assert.deepEqual([seen.asked.length, seen.rpc.length], [0, 0]);
 });
 
-Deno.test("a request from the old page never writes", async () => {
-  const { seen, call } = setUp({ answer: matchAll("same") });
-  for (const body of [
-    { dryRun: false, batchSize: 10, confidenceThreshold: 75 },
-    { check: true, batchSize: 0 },
-    {},
-    null,
-  ]) {
-    const { status, body: answer } = await call(body);
-    assert.equal(status, 400);
-    assert.match(answer.error, /out of date/);
-  }
-  assert.deepEqual([seen.asked.length, seen.rpc.length], [0, 0]);
-});
+Deno.test(
+  "a request from an older page reads nothing, asks nothing and writes nothing",
+  async () => {
+    let catalogueReads = 0;
+    const { seen, call } = setUp({ answer: matchAll("same") });
+    const counted = setUp({
+      answer: matchAll("same"),
+      catalogue: () => {
+        catalogueReads += 1;
+        return Promise.reject(new Error("the catalogue must not be read"));
+      },
+    });
+    for (const body of [
+      // Before 29/12/2026.
+      { dryRun: false, batchSize: 10, confidenceThreshold: 75 },
+      { check: true, batchSize: 0 },
+      // The page published on 30/12/2026: it reads an answer with `unmapped`.
+      { action: "suggest", limit: 20, after: null, batchSize: 0 },
+      {
+        action: "save",
+        confirm: true,
+        mappings: [{ test_id: id(2), master_id: id(110) }],
+        batchSize: 0,
+      },
+      // Another shape number, older or newer than this function.
+      { shape: MAPPER_ANSWER_SHAPE - 1, action: "suggest", limit: 20 },
+      { shape: MAPPER_ANSWER_SHAPE + 1, action: "suggest", limit: 20 },
+      { shape: String(MAPPER_ANSWER_SHAPE), action: "suggest", limit: 20 },
+      // Today's shape with no action it knows.
+      { shape: MAPPER_ANSWER_SHAPE },
+      { shape: MAPPER_ANSWER_SHAPE, action: "run" },
+      {},
+      null,
+    ]) {
+      for (const send of [call, counted.call]) {
+        const { status, body: answer } = await send(body);
+        assert.equal(status, 400);
+        assert.match(answer.error, /out of date/);
+        assert.match(answer.error, /Nothing was changed/);
+      }
+    }
+    assert.deepEqual(
+      [seen.asked.length, seen.rpc.length, seen.logs.length],
+      [0, 0, 0],
+    );
+    assert.deepEqual(
+      [counted.seen.asked.length, counted.seen.rpc.length, catalogueReads],
+      [0, 0, 0],
+    );
+  },
+);
 
 Deno.test(
   "it offers only tests alone on their master, beside other providers' tests, and writes nothing",
   async () => {
     const { seen, call } = setUp({ answer: matchAll("same") });
-    const { status, body } = await call({ action: "suggest", limit: 20 });
+    const { status, body } = await call({
+      shape: MAPPER_ANSWER_SHAPE,
+      action: "suggest",
+      limit: 20,
+    });
     assert.equal(status, 200);
     const suggestions = body.suggestions as Suggestion[];
     assert.deepEqual(
@@ -291,7 +337,11 @@ Deno.test(
         : test,
     );
     const { call } = setUp({ listings, answer: matchAll("close") });
-    const { body } = await call({ action: "suggest", limit: 20 });
+    const { body } = await call({
+      shape: MAPPER_ANSWER_SHAPE,
+      action: "suggest",
+      limit: 20,
+    });
     const vitaminD = (body.suggestions as Suggestion[]).find(
       (s) => s.test.id === id(4),
     )!;
@@ -304,7 +354,11 @@ Deno.test(
         : test,
     );
     const second = setUp({ listings: unknown, answer: matchAll("same") });
-    const answer = await second.call({ action: "suggest", limit: 20 });
+    const answer = await second.call({
+      shape: MAPPER_ANSWER_SHAPE,
+      action: "suggest",
+      limit: 20,
+    });
     const again = (answer.body.suggestions as Suggestion[]).find(
       (s) => s.test.id === id(4),
     )!;
@@ -321,13 +375,22 @@ Deno.test("it works through the list in steps", async () => {
   const seen: string[] = [];
   let after: string | null = null;
   do {
-    const { body } = await call({ action: "suggest", limit: 4, after });
+    const { body } = await call({
+      shape: MAPPER_ANSWER_SHAPE,
+      action: "suggest",
+      limit: 4,
+      after,
+    });
     seen.push(...(body.suggestions as Suggestion[]).map((s) => s.test.id));
     after = body.next;
   } while (after);
   assert.deepEqual(seen, [1, 2, 3, 4, 5, 6, 13, 14, 15].map(id));
   for (const limit of [0, 21, 2.5, "5", undefined])
-    assert.equal((await call({ action: "suggest", limit })).status, 400);
+    assert.equal(
+      (await call({ shape: MAPPER_ANSWER_SHAPE, action: "suggest", limit }))
+        .status,
+      400,
+    );
 });
 
 Deno.test("a candidate it was not offered counts as no match", async () => {
@@ -340,7 +403,11 @@ Deno.test("a candidate it was not offered counts as no match", async () => {
       ],
     }),
   });
-  const { body } = await call({ action: "suggest", limit: 5 });
+  const { body } = await call({
+    shape: MAPPER_ANSWER_SHAPE,
+    action: "suggest",
+    limit: 5,
+  });
   const ai = (body.suggestions as Suggestion[]).filter((s) => s.by === "ai");
   assert.deepEqual(
     ai.map((s) => [s.master?.name ?? null, s.verdict]),
@@ -355,7 +422,11 @@ Deno.test("a candidate it was not offered counts as no match", async () => {
 
 Deno.test("a failed comparison says what to do and logs one row", async () => {
   const { seen, call } = setUp({ answer: () => ({ matches: "nope" }) });
-  const { status, body } = await call({ action: "suggest", limit: 5 });
+  const { status, body } = await call({
+    shape: MAPPER_ANSWER_SHAPE,
+    action: "suggest",
+    limit: 5,
+  });
   assert.equal(status, 503);
   assert.match(
     body.error,
@@ -365,6 +436,7 @@ Deno.test("a failed comparison says what to do and logs one row", async () => {
 });
 
 const move = (test: number, from: number, to: number) => ({
+  shape: MAPPER_ANSWER_SHAPE,
   action: "save",
   confirm: true,
   test_id: id(test),
@@ -392,9 +464,10 @@ Deno.test(
     const refused: [unknown, RegExp][] = [
       [{ ...move(2, 102, 110), confirm: undefined }, /confirm/],
       [{ ...move(2, 102, 110), to_id: "110" }, /confirm/],
-      // The page of 30/12/2026 sent a list.
+      // A list, as the page of 30/12/2026 sent, with today's shape number.
       [
         {
+          shape: MAPPER_ANSWER_SHAPE,
           action: "save",
           confirm: true,
           mappings: [{ test_id: id(2), master_id: id(110) }],

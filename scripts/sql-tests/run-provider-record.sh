@@ -3,6 +3,7 @@
 #   20261231100000_provider_accreditations.sql
 #   20261231100100_stored_total_follows_the_listing.sql
 #   20261231100200_listing_record_total_routes_and_stock.sql
+#   20261231104000_accreditation_register_check.sql (accreditation-register.test.sql)
 # It builds the listing as production has it (the real tests of
 # src/lib/__tests__/fixtures/collection-routes.json, through migration
 # 20261229130000), keeps a copy, runs the three migrations twice, and then:
@@ -165,6 +166,15 @@ begin
 end $$;
 SQL
 echo "ok: a later migration can raise a status, reach every test and the listing, and move no date"
+
+# The register check, on the record as the checks above left it.
+sql -c "create table public.register_before as select id, updated_at from public.provider_tests"
+for round in 1 2; do
+  sql --single-transaction -f "${MIG}/20261231104000_accreditation_register_check.sql"
+done
+sql -c "select cache.refresh_unified_provider_tests(true)"
+echo "Register check:"
+checks "${HERE}/accreditation-register.test.sql"
 echo "PROVIDER RECORD: ALL PASSED"
 
 # The public API's views, built on the listing and the record above. Twice.

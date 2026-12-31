@@ -107,6 +107,28 @@ select pg_temp.eq('placement shares sum', (select sum((p->>'clicks')::int) from 
 select pg_temp.expect_error('range reversed', $q$select public.os_clicks_summary('2026-10-08Z', '2026-10-01Z')$q$, '22023');
 select pg_temp.expect_error('range too long', $q$select public.os_clicks_summary('2024-01-01Z', '2026-10-01Z')$q$, '22023');
 
+-- Live metrics counts provider clicks with private.qualified_click_count()
+-- (20270101193000). It must give the number the summary calls qualified for
+-- any span: a whole window, the one before, and spans that end or start
+-- inside the sweep, whose clicks before or after the span decide the answer.
+create temp table spans (label text, f timestamptz, t timestamptz, want bigint, summary bigint);
+insert into spans (label, f, t, want) values
+  ('the window', '2026-09-30 23:00Z', '2026-10-08 23:00Z', 14),
+  ('the window before', '2026-09-22 23:00Z', '2026-09-30 23:00Z', 2),
+  ('a span that ends inside the sweep', '2026-10-04 00:00Z', '2026-10-04 02:03:30Z', 0),
+  ('a span that starts inside the sweep', '2026-10-04 02:04:00Z', '2026-10-05 10:15Z', 1),
+  ('nine quick clicks, under the threshold', '2026-10-07 08:59Z', '2026-10-07 09:02Z', 9),
+  ('an hour with a click marked on arrival', '2026-10-06 11:30Z', '2026-10-06 12:30Z', 0),
+  ('an hour with no click', '2026-10-03 00:00Z', '2026-10-03 01:00Z', 0);
+update spans set summary = (public.os_clicks_summary(f, t)->'totals'->>'qualified')::bigint;
+select pg_temp.eq('summary, ' || label, summary, want) from spans;
+reset role;
+select pg_temp.eq('Live metrics counts the same, ' || label, private.qualified_click_count(f, t), summary) from spans;
+select pg_temp.eq('a signed-in account cannot call the count itself',
+  has_function_privilege('authenticated', 'private.qualified_click_count(timestamptz, timestamptz)', 'EXECUTE'), false);
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a', 'aal2');
+
 -- Sweep rule edges, ingest bursts, and the previous window across the
 -- 29 March 2026 clock change. Dates sit well clear of the October data.
 reset role;
