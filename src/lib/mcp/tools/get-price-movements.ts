@@ -6,7 +6,7 @@ export default defineTool({
   name: "get_price_movements",
   title: "Get price movements",
   description:
-    "Catalogue price changes in a window, aggregated in the database so nothing is truncated. Compares the published price at the first and last snapshot in the window (never mixed with total expected cost), and lists price log entries with test names. Filter by provider (applied to both sources), direction and minimum percentage change. Commercial data only; no patient data.",
+    "Catalogue price changes in a window, aggregated in the database so nothing is truncated. Compares the published price before the first change in the window with the price after the last (never mixed with total expected cost), and lists price log entries with test names. Filter by provider (applied to both sources), direction and minimum percentage change. Commercial data only; no patient data.",
   inputSchema: {
     days: z.number().int().min(1).max(365).default(30),
     provider: z.string().trim().max(100).optional().describe("Provider id."),

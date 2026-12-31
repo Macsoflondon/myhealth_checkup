@@ -10,6 +10,7 @@ import {
   constantTimeEqual,
   createMhcSyncSecretCheck,
   type MhcRpcClient,
+  syncRefusal,
 } from "./mhc-auth.ts";
 
 const SECRET = "test-only-not-a-real-secret-0123456789";
@@ -162,3 +163,17 @@ Deno.test("concurrent first requests share one Vault read", async () => {
   assert(results.every((r) => r.ok));
   assertEquals(calls.length, 1);
 });
+
+Deno.test(
+  "a Vault fault answers 503, a wrong secret 401, each in one sentence",
+  async () => {
+    assertEquals(syncRefusal({ ok: true, source: "vault" }), null);
+    for (const [reason, status, error] of [
+      ["not_configured", 503, "The sync secret could not be read from Vault."],
+      ["mismatch", 401, "The sync secret is missing or wrong."],
+    ] as const) {
+      const answer = syncRefusal({ ok: false, reason });
+      assertEquals([answer?.status, await answer?.json()], [status, { error }]);
+    }
+  },
+);

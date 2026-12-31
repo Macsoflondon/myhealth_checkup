@@ -192,7 +192,8 @@ Deno.test(
         count: added["biomarker_count"],
         section: added["source_section"],
         review: added["gp_review_included"],
-        lab: added["lab_ukas_accredited"],
+        // The database writes it, from the accreditation record.
+        lab: "lab_ukas_accredited" in added,
         active: added["is_active"],
         stock: added["in_stock"],
         source: added["description_source"],
@@ -212,7 +213,7 @@ Deno.test(
         count: 2,
         section: "cancer",
         review: true,
-        lab: true,
+        lab: false,
         active: true,
         stock: true,
         source: "scraped_verbatim",

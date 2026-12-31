@@ -95,30 +95,6 @@ export function notATestTitle(title: string): string | null {
     : null;
 }
 
-/**
- * Facts about the provider, not the test, such as laboratory accreditation.
- * The owner signed them off, so a new listing takes one only when every
- * active listing of the provider states the same value.
- */
-export function sharedFacts(
-  rows: ReadonlyArray<Record<string, unknown>>,
-  columns: readonly string[],
-): Record<string, boolean> {
-  const facts: Record<string, boolean> = {};
-  for (const column of columns) {
-    const values = new Set(rows.map((row) => row[column]));
-    const [only] = [...values];
-    if (values.size === 1 && typeof only === "boolean") facts[column] = only;
-  }
-  return facts;
-}
-
-export const LAB_COLUMNS = [
-  "lab_ukas_accredited",
-  "lab_cqc_regulated",
-  "lab_iso15189",
-] as const;
-
 /** The section key resolve_canonical_category() derives from a label. */
 export function sectionKey(label: string): string {
   return label

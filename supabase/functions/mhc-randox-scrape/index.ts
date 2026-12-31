@@ -15,7 +15,7 @@
 // is refused (401). No secret is committed here.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
-import { checkMhcSyncSecret } from "../_shared/mhc-auth.ts";
+import { checkMhcSyncSecret, syncRefusal } from "../_shared/mhc-auth.ts";
 import { loadBiomarkerNames } from "../_shared/scrape/biomarker-names.ts";
 import {
   collectionColumns,
@@ -28,15 +28,19 @@ import {
   type ListingFacts,
   newListing,
   notStated,
+  REFRESHED_COLUMNS,
 } from "../_shared/scrape/listing-row.ts";
+import { notATestTitle, sameNameKey } from "../_shared/scrape/listing-rules.ts";
 import {
-  LAB_COLUMNS,
-  notATestTitle,
-  sameNameKey,
-  sharedFacts,
-} from "../_shared/scrape/listing-rules.ts";
-import { addListing } from "../_shared/scrape/listing-writes.ts";
-import { fetchPage, isGone } from "../_shared/scrape/page-fetch.ts";
+  addListing,
+  CATALOGUE_CUT,
+  CATALOGUE_LIMIT,
+} from "../_shared/scrape/listing-writes.ts";
+import {
+  type FetchedPage,
+  isGone,
+  pageReader,
+} from "../_shared/scrape/page-fetch.ts";
 import { turnaroundColumns } from "../_shared/scrape/parseTurnaround.ts";
 import {
   parseRandoxOwnDescription,
@@ -51,14 +55,19 @@ import {
 } from "../_shared/scrape/review-items.ts";
 import {
   HIDDEN_LATER,
+  NO_PRICE,
   runAnswer,
   RunOutcome,
   unreadReason,
 } from "../_shared/scrape/run-outcome.ts";
+import {
+  changedColumns,
+  stampChecked,
+} from "../_shared/scrape/stored-changes.ts";
+import { SYNC_USER_AGENT } from "../_shared/scrape/user-agent.ts";
 
 const FUNCTION_NAME = "mhc-randox-scrape";
 const PROVIDER = "randox";
-const USER_AGENT = "myhealthcheckup-sync/1.0";
 const SITEMAP = "https://randoxhealth.com/sitemap.xml";
 const PRODUCT_PAGE = /\/en-GB\/product\//i;
 const NOT_PRODUCTS = /gift-card|corporate|training|refer-a-friend/i;
@@ -82,12 +91,12 @@ interface StoredTest {
 const STORED_COLUMNS = [
   "id",
   "test_name",
-  "url",
-  "price",
   "is_active",
   "biomarker_count",
   "biomarkers_list",
-  ...LAB_COLUMNS,
+  "url_verified",
+  "collection_method",
+  ...REFRESHED_COLUMNS,
 ].join(", ");
 
 const json = (body: unknown, status = 200): Response =>
@@ -119,9 +128,15 @@ const isHomeKit = (url: string | null): boolean =>
 const routesOf = (url: string): CollectionRoutes =>
   isHomeKit(url) ? { kit: 0 } : { clinic: 0 };
 
-/** Product addresses in the sitemap, or why there are none. */
-async function productUrls(): Promise<{ urls: string[]; problem: string }> {
-  const sitemap = await fetchPage(SITEMAP, USER_AGENT);
+/**
+ * Product addresses in the sitemap, or why there are none. Always in the same
+ * order, because each run reads the next window of the list: a product the
+ * sitemap moved between two runs could fall in neither.
+ */
+async function productUrls(
+  fetchPage: (url: string) => Promise<FetchedPage>,
+): Promise<{ urls: string[]; problem: string }> {
+  const sitemap = await fetchPage(SITEMAP);
   if (sitemap.status !== 200)
     return { urls: [], problem: unreadReason(sitemap.status) };
   const addresses = (xml: string) =>
@@ -132,16 +147,16 @@ async function productUrls(): Promise<{ urls: string[]; problem: string }> {
   if (/<sitemapindex/i.test(sitemap.text)) {
     const parts: string[] = [];
     for (const url of found) {
-      const part = await fetchPage(url, USER_AGENT);
+      const part = await fetchPage(url);
       if (part.status !== 200)
         return { urls: [], problem: unreadReason(part.status) };
       parts.push(...addresses(part.text));
     }
     found = parts;
   }
-  const urls = [...new Set(found)].filter(
-    (url) => PRODUCT_PAGE.test(url) && !NOT_PRODUCTS.test(url),
-  );
+  const urls = [...new Set(found)]
+    .filter((url) => PRODUCT_PAGE.test(url) && !NOT_PRODUCTS.test(url))
+    .sort();
   return { urls, problem: urls.length > 0 ? "" : "it lists no products" };
 }
 
@@ -179,7 +194,8 @@ Deno.serve(
       return new Response("not configured", { status: 503 });
     const supabase = createClient(supabaseUrl, serviceRoleKey);
     const auth = await checkMhcSyncSecret(req, supabase, FUNCTION_NAME);
-    if (!auth.ok) return new Response("unauthorized", { status: 401 });
+    const refused = syncRefusal(auth);
+    if (refused) return refused;
 
     // ?dry=1 reads everything, writes nothing and returns what a run would do.
     const dry = params.get("dry") === "1";
@@ -191,19 +207,22 @@ Deno.serve(
     const stamp = startedAt;
     const deadline = Date.now() + TIME_BUDGET_MS;
     const outcome = new RunOutcome();
+    const fetchPage = pageReader(SYNC_USER_AGENT);
     const review = new ReviewItems();
 
     const { data, error: readError } = await supabase
       .from("provider_tests")
       .select(STORED_COLUMNS)
       .eq("provider_id", PROVIDER)
-      .limit(1000);
+      .limit(CATALOGUE_LIMIT);
     if (readError) outcome.noSource("the stored catalogue could not be read");
     else if (!data?.length)
       outcome.problem({
         message: "the stored catalogue is empty, so nothing was added",
       });
     const stored = (data ?? []) as unknown as StoredTest[];
+    const cut = stored.length >= CATALOGUE_LIMIT;
+    if (cut) outcome.problem({ message: CATALOGUE_CUT });
     const active = stored.filter((row) => row.is_active !== false);
     const hidden = stored.filter((row) => row.is_active === false);
 
@@ -222,7 +241,7 @@ Deno.serve(
       ),
     );
 
-    const sitemap = await productUrls();
+    const sitemap = await productUrls(fetchPage);
     if (sitemap.problem)
       outcome.noSource(`the sitemap could not be read: ${sitemap.problem}`);
     const urls = sitemap.urls.filter((url) => !excluded.has(productPath(url)));
@@ -246,17 +265,18 @@ Deno.serve(
     const part = Math.floor(offset / limit) + 1;
     const names = await loadBiomarkerNames(supabase);
     const check = new BiomarkerComparison(review, names, part);
-    const labFacts = sharedFacts(active, LAB_COLUMNS);
 
     const added: Array<{ test_name: string; url: string; price: number }> = [];
     const notAdded: Array<{ url: string; title: string; reason: string }> = [];
     const seen: Array<Record<string, unknown>> = [];
     let written = 0;
+    /** Read, and found exactly as stored. */
+    const unchanged: string[] = [];
     let filled = 0;
 
     // Without the exclusions or our own list, a listed or excluded product
     // could be added by mistake.
-    const canAdd = !exclusionError && stored.length > 0;
+    const canAdd = !exclusionError && !cut && stored.length > 0;
     const window = readError ? [] : urls.slice(offset, offset + limit);
     if (urls.length > 0 && window.length === 0 && !readError)
       outcome.noSource("there is no product page at this offset");
@@ -269,7 +289,7 @@ Deno.serve(
       let row = active.find(
         (test) => productPath(test.url) === productPath(url),
       );
-      const page = await fetchPage(url, USER_AGENT);
+      const page = await fetchPage(url);
       const skip = (title: string, reason: string) =>
         notAdded.push({ url, title, reason });
       const answeredElsewhere =
@@ -316,8 +336,18 @@ Deno.serve(
           ? "no price on the page"
           : "no product on the page";
         if (row) {
-          outcome.unread({ url, test: row.test_name, message: reason });
           check.notCompared(row, reason);
+          if (product) {
+            // The product is there and is not for sale: an answer.
+            outcome.unpriced();
+            review.add({
+              kind: "listing",
+              message: NO_PRICE,
+              url,
+              test_id: row.id,
+              test_name: row.test_name,
+            });
+          } else outcome.unread({ url, test: row.test_name, message: reason });
         } else {
           // Randox's sitemap keeps a few withdrawn products.
           outcome.read();
@@ -389,9 +419,9 @@ Deno.serve(
                   db: supabase,
                   providerId: PROVIDER,
                   changedBy: FUNCTION_NAME,
-                  userAgent: USER_AGENT,
+                  userAgent: SYNC_USER_AGENT,
                 },
-                newListing(PROVIDER, facts, labFacts, stamp),
+                newListing(PROVIDER, facts, stamp),
               );
           if (result && !result.added) {
             const reason =
@@ -502,9 +532,14 @@ Deno.serve(
         columns["biomarkers_not_stated"] = true;
       seen.push({ test_name: row.test_name, url, price, in_stock: inStock });
       if (dry) continue;
+      const changes = changedColumns(row, columns);
+      if (!changes) {
+        unchanged.push(row.id);
+        continue;
+      }
       const { error } = await supabase
         .from("provider_tests")
-        .update(columns)
+        .update(changes)
         .eq("id", row.id);
       if (error)
         outcome.problem({
@@ -514,6 +549,10 @@ Deno.serve(
         });
       else written++;
     }
+    const unmarked = await stampChecked(supabase, PROVIDER, unchanged, {
+      last_validated_at: stamp,
+    });
+    if (unmarked) outcome.problem({ message: unmarked });
     if (reached < window.length)
       outcome.unread({
         message: `${window.length - reached} of ${window.length} pages were not read in time`,
@@ -549,7 +588,7 @@ Deno.serve(
         tests_new: added.length,
         tests_updated: written,
         tests_deactivated: 0,
-        tests_unchanged: Math.max(0, seen.length - written),
+        tests_unchanged: unchanged.length,
         errors: outcome.errors,
         metadata,
       });

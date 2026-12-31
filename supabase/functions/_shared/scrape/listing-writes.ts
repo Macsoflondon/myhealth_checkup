@@ -18,7 +18,14 @@ export interface ListingWriter {
 }
 
 const ID_CHUNK = 100;
+/** The most rows the database's REST endpoint gives in one answer. */
+const PAGE_SIZE = 1000;
 const UNIQUE_VIOLATION = "23505";
+
+/** The rows a sync asks for when it reads a provider's stored catalogue. */
+export const CATALOGUE_LIMIT = PAGE_SIZE;
+/** Said when that answer was full: there may be more, so nothing is added. */
+export const CATALOGUE_CUT = `the stored catalogue holds ${CATALOGUE_LIMIT} tests or more and could not be read whole, so nothing was added`;
 
 /**
  * Which of these switched-off tests a job retired. Null when the change log
@@ -32,14 +39,23 @@ export async function readRetired(
 ): Promise<Set<string> | null> {
   const changes: ListingChange[] = [];
   for (let at = 0; at < ids.length; at += ID_CHUNK) {
-    const { data, error } = await db
-      .from("product_change_log")
-      .select("provider_test_id, change_type, created_at")
-      .eq("provider_id", providerId)
-      .in("change_type", [...LISTING_CHANGE_TYPES])
-      .in("provider_test_id", ids.slice(at, at + ID_CHUNK));
-    if (error) return null;
-    changes.push(...((data ?? []) as ListingChange[]));
+    for (let from = 0; ; from += PAGE_SIZE) {
+      const { data, error } = await db
+        .from("product_change_log")
+        .select("provider_test_id, change_type, created_at")
+        .eq("provider_id", providerId)
+        .in("change_type", [...LISTING_CHANGE_TYPES])
+        .in("provider_test_id", ids.slice(at, at + ID_CHUNK))
+        // The id settles rows written in the same moment, so no page repeats
+        // or skips one.
+        .order("created_at")
+        .order("id")
+        .range(from, from + PAGE_SIZE - 1);
+      if (error) return null;
+      const page = (data ?? []) as ListingChange[];
+      changes.push(...page);
+      if (page.length < PAGE_SIZE) break;
+    }
   }
   return automaticallyRetired(changes);
 }
@@ -102,7 +118,6 @@ async function record(
 export type NewListingRow = Record<string, unknown> & {
   test_name: string;
   price?: unknown;
-  total_expected_cost?: unknown;
   url?: unknown;
   is_addon?: unknown;
   image_url?: unknown;

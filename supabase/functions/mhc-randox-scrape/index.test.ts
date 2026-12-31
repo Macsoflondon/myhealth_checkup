@@ -44,18 +44,22 @@ async function run(
     runs?: FakeRow[];
     query?: string;
     sitemap?: number;
+    accept?: (table: string, row: FakeRow) => boolean;
   } = {},
 ) {
-  const database = fakeDatabase({
-    provider_tests: rows,
-    provider_test_exclusions: (options.exclusions ?? []).map(
-      (product_path) => ({ provider_id: "randox", product_path }),
-    ),
-    biomarker_hub: [
-      { id: "h1", name: "Ferritin", synonyms: [], status: "active" },
-    ],
-    scrape_runs: options.runs ?? [],
-  });
+  const database = fakeDatabase(
+    {
+      provider_tests: rows,
+      provider_test_exclusions: (options.exclusions ?? []).map(
+        (product_path) => ({ provider_id: "randox", product_path }),
+      ),
+      biomarker_hub: [
+        { id: "h1", name: "Ferritin", synonyms: [], status: "active" },
+      ],
+      scrape_runs: options.runs ?? [],
+    },
+    options.accept ? { accept: options.accept } : {},
+  );
   const response = await withFakeNetwork(
     database,
     (request) => {
@@ -303,9 +307,10 @@ Deno.test(
         added["home_kit_available"],
         added["biomarkers_list"],
         added["source_section"],
-        added["lab_ukas_accredited"],
+        // The database writes it, from the accreditation record.
+        "lab_ukas_accredited" in added,
       ],
-      [46, true, 0, false, ["Ferritin"], "clinic", true],
+      [46, true, 0, false, ["Ferritin"], "clinic", false],
     );
     assertEquals("category" in added, false);
     assertEquals(result.row("clinic/off")["is_active"], false);
@@ -313,5 +318,89 @@ Deno.test(
     assertEquals(result.database.tables["provider_tests"]?.length, 4);
     assertEquals(result.log["status"], "success");
     assertEquals(result.log["tests_new"], 1);
+  },
+);
+
+Deno.test(
+  "two orders of one sitemap give the same windows, so no product is missed",
+  async () => {
+    const paths = ["home/d", "home/a", "clinic/c", "home/b"];
+    const rows = () => paths.map((path) => storedTest(path, path));
+    const pages = Object.fromEntries(paths.map((path) => [path, page(path)]));
+    const first = await run(rows(), paths, pages, {
+      query: "limit=2&offset=0",
+    });
+    const second = await run(rows(), [...paths].reverse(), pages, {
+      query: "limit=2&offset=2",
+    });
+    const read = (result: typeof first) =>
+      (result.body["tests"] as FakeRow[]).map((test) => test["test_name"]);
+    assertEquals(
+      [read(first), read(second)],
+      [
+        ["clinic/c", "home/a"],
+        ["home/b", "home/d"],
+      ],
+    );
+  },
+);
+
+Deno.test("a run that finds a test as stored writes one stamp", async () => {
+  const rows = [storedTest("home/iron", "Iron")];
+  const pages = { "home/iron": page("Iron") };
+  const first = await run(rows, ["home/iron"], pages);
+  assertEquals(
+    [first.log["tests_updated"], first.log["tests_unchanged"]],
+    [1, 0],
+  );
+  const again = await run(rows, ["home/iron"], pages);
+  assertEquals(
+    [again.log["tests_updated"], again.log["tests_unchanged"]],
+    [0, 1],
+  );
+  assertEquals(
+    again.database.writes
+      .filter((write) => write.table === "provider_tests")
+      .map((write) => Object.keys(write.body)),
+    [["last_validated_at"]],
+  );
+});
+
+Deno.test(
+  "an excluded product is refused by the database at a new address and name",
+  async () => {
+    // Its address is not on the list, so only the database can tell.
+    const rows = [storedTest("home/iron", "Iron")];
+    const result = await run(
+      rows,
+      ["home/iron", "clinic/bladder-check"],
+      { "home/iron": page("Iron"), "clinic/bladder-check": page("UTI Check") },
+      {
+        exclusions: ["clinic/uti-test"],
+        accept: (table) => table !== "provider_tests",
+      },
+    );
+    assertEquals(
+      [result.log["status"], result.log["tests_new"]],
+      ["success", 0],
+    );
+    assertEquals(
+      (result.metadata["not_added"] as FakeRow[]).map((item) => item["reason"]),
+      ["on the owner's exclusion list"],
+    );
+  },
+);
+
+Deno.test(
+  "a product shown without a price is not for sale, not a fault",
+  async () => {
+    const paths = ["home/a", "home/b"];
+    const result = await run(
+      paths.map((path) => storedTest(path, path)),
+      paths,
+      { "home/a": page("home/a"), "home/b": page("home/b", { price: null }) },
+    );
+    assertEquals([result.log["status"], result.log["errors"]], ["success", []]);
+    assertEquals("last_validated_at" in result.row("home/b"), false);
   },
 );

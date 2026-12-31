@@ -4,6 +4,7 @@ import {
   safeErrorMessage,
   withInvocationLog,
 } from "../_shared/invocation-log.ts";
+import { constantTimeEqual } from "../_shared/mhc-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -42,7 +43,7 @@ Deno.serve(
 
     // Cron/service-role guard: only callers presenting the service-role key may run this.
     const authHeader = req.headers.get("Authorization") ?? "";
-    if (authHeader !== `Bearer ${supabaseKey}`) {
+    if (!constantTimeEqual(authHeader, `Bearer ${supabaseKey}`)) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
         status: 401,
         headers: { ...corsHeaders, "Content-Type": "application/json" },

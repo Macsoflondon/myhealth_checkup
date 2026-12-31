@@ -271,8 +271,6 @@ export interface LolaPriceModel {
   clinic_visit_available?: boolean;
   home_phlebotomy_option?: boolean;
   home_kit_available?: boolean;
-  /** Kit price + clinic fee: the venous route deriveCollectionVariants shows. */
-  total_expected_cost: number;
 }
 
 // Lola renamed its options in December 2026: "Book a venous draw at a clinic"
@@ -306,7 +304,6 @@ export function lolaPriceModel(
       base_price: kit,
       clinic_phlebotomy_cost: 0,
       home_phlebotomy_cost: 0,
-      total_expected_cost: kit,
     };
   }
   const clinic = priced.find((v) => CLINIC_VARIANT.test(v.title));
@@ -321,7 +318,6 @@ export function lolaPriceModel(
     clinic_visit_available: !!clinic,
     home_phlebotomy_option: !!home,
     home_kit_available: priced.some((v) => SELF_KIT_VARIANT.test(v.title)),
-    total_expected_cost: round2(kit + clinicFee),
   };
 }
 
@@ -630,7 +626,7 @@ export function buildLolaCatalogueSql(): string {
       ? `, clinic_visit_available = ${m.clinic_visit_available}, home_phlebotomy_option = ${m.home_phlebotomy_option}, home_kit_available = ${m.home_kit_available}`
       : "";
     lines.push(
-      `update public.provider_tests set price = ${m.price}, base_price = ${m.base_price}, total_expected_cost = ${m.total_expected_cost}, clinic_phlebotomy_cost = ${m.clinic_phlebotomy_cost}, home_phlebotomy_cost = ${m.home_phlebotomy_cost}${flags}${sample ? `, sample_type = ${sqlText(sample)}` : ""} where provider_id = 'lola-health' and provider_test_id = ${sqlText(handle)};`,
+      `update public.provider_tests set price = ${m.price}, base_price = ${m.base_price}, total_expected_cost = ${round2(m.price + m.clinic_phlebotomy_cost)}, clinic_phlebotomy_cost = ${m.clinic_phlebotomy_cost}, home_phlebotomy_cost = ${m.home_phlebotomy_cost}${flags}${sample ? `, sample_type = ${sqlText(sample)}` : ""} where provider_id = 'lola-health' and provider_test_id = ${sqlText(handle)};`,
     );
   }
   lines.push("");

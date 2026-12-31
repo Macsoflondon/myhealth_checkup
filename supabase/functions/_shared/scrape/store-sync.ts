@@ -10,12 +10,15 @@ import {
   type ListingFacts,
   newListing,
   notStated,
+  REFRESHED_COLUMNS,
   refreshedColumns,
 } from "./listing-row.ts";
-import { LAB_COLUMNS, sameNameKey, sharedFacts } from "./listing-rules.ts";
+import { sameNameKey } from "./listing-rules.ts";
 import {
   addListing,
   bringBackListing,
+  CATALOGUE_CUT,
+  CATALOGUE_LIMIT,
   keepListingImage,
   type ListingWriter,
   readRetired,
@@ -28,14 +31,19 @@ import {
   ReviewItems,
   storedMarkers,
 } from "./review-items.ts";
+import { robotsGate } from "./robots.ts";
 import {
   HIDDEN_LATER,
+  NO_PRICE,
+  ROBOTS_REFUSED,
   runAnswer,
   RunOutcome,
   type RunStatus,
+  unreadReason,
 } from "./run-outcome.ts";
 import { fetchShopifyFeedPage, shopifyFeedUrl } from "./shopify-feed.ts";
 import type { StoreProduct, StoreRules, StoreTest } from "./store-products.ts";
+import { changedColumns, stampChecked } from "./stored-changes.ts";
 
 export const EMPTY_FEED_MESSAGE = "Shopify product feed empty";
 const FEED_PAGES = 6;
@@ -51,6 +59,8 @@ const MISSING_LIMIT = 0.25;
 const LARGE_PRICE_MOVE = 0.4;
 /** How long a page's last good run is what the next one is measured by. */
 const GOOD_RUN_DAYS = 7;
+/** This many tests moving to another page of the feed is ordinary. */
+const FEW_TESTS = 3;
 
 export interface StoreRun {
   db: SupabaseClient;
@@ -61,6 +71,8 @@ export interface StoreRun {
   userAgent: string;
   /** One page of a feed that is read in several jobs, or null for all of it. */
   page: number | null;
+  /** The last page any job reads, when the feed is read in several jobs. */
+  lastPage?: number;
   /** Reads everything, writes nothing and returns what a run would do. */
   dry: boolean;
 }
@@ -84,17 +96,18 @@ interface StoredTest {
 const STORED_COLUMNS = [
   "id",
   "test_name",
-  "url",
-  "price",
   "total_expected_cost",
   "is_active",
   "biomarker_count",
   "biomarkers_list",
   "measurement_type",
-  "sample_type",
   "image_url",
   "source_section",
-  ...LAB_COLUMNS,
+  // Only Medichecks' tags state these three.
+  "gp_review_included",
+  "phlebotomy_included",
+  "collection_fee",
+  ...REFRESHED_COLUMNS,
 ].join(", ");
 
 interface Feed {
@@ -109,15 +122,24 @@ async function readFeed(run: StoreRun, outcome: RunOutcome): Promise<Feed> {
   const sources: string[] = [];
   const first = run.page ?? 1;
   const last = run.page ?? FEED_PAGES;
+  const allowed = robotsGate(run.userAgent);
   for (let page = first; page <= last; page++) {
     const url = shopifyFeedUrl(run.store.domain, page);
+    if (!(await allowed(url))) {
+      const message = `product feed: ${unreadReason(ROBOTS_REFUSED)}`;
+      if (page === first) outcome.noSource(message);
+      else outcome.unread({ url, message });
+      return { products, sources, complete: false };
+    }
     let batch: StoreProduct[];
+    let sent = 0;
     try {
       // Falls back to the database's copy when Shopify refuses the edge (429).
       const feed = await fetchShopifyFeedPage(url, run.db, {
         headers: { "User-Agent": run.userAgent },
       });
       sources.push(feed.source);
+      sent = feed.products.length;
       batch = feed.products.filter(
         (product) =>
           typeof product?.title === "string" &&
@@ -134,7 +156,14 @@ async function readFeed(run: StoreRun, outcome: RunOutcome): Promise<Feed> {
       return { products, sources, complete: false };
     }
     products.push(...batch);
-    if (batch.length < FEED_PAGE_SIZE) break;
+    // What the shop sent, before the filter above: a full page has a next one.
+    if (sent < FEED_PAGE_SIZE) break;
+    // Nothing reads past the last page, so a test there would go unchecked and
+    // be hidden after 72 hours. The run is "partial", which stops that.
+    if (page >= (run.lastPage ?? FEED_PAGES))
+      outcome.problem({
+        message: `page ${page} of the product feed is full, so there may be a further page that no job reads`,
+      });
   }
   if (products.length > 0) return { products, sources, complete: true };
   // An empty later page means the feed shrank below what the jobs expect.
@@ -147,20 +176,25 @@ async function readFeed(run: StoreRun, outcome: RunOutcome): Promise<Feed> {
 /**
  * A job that reads one page of the feed cannot count the listed tests that are
  * missing, because they may be on another page. So a page is measured by its
- * own last good run: when it lost over a quarter of a full page it was cut
- * short, and the run is "partial". Not a quarter of its own size, because the
- * last page is short and a few removed products are a large part of it. After
- * a week without a good run the shorter page counts as the shop's new size.
+ * own last good run, and the run is "partial" when
+ *  - it lost over a quarter of a full page: it was cut short. Not a quarter of
+ *    its own size, because the last page is short and a few removed products
+ *    are a large part of it;
+ *  - it held listed tests and now matches none: the shop has changed its
+ *    addresses, or sent something else. A page that never held a test, such as
+ *    Medichecks' page of clinic visits, is read and has nothing for us.
+ * After a week without a good run the page counts as the shop's new normal.
  */
-async function pageCutShort(
+async function pageInDoubt(
   run: StoreRun,
   products: number,
+  matched: number,
 ): Promise<string | null> {
   if (run.page === null) return null;
   const since = new Date(Date.now() - GOOD_RUN_DAYS * 86_400_000);
   const { data } = await run.db
     .from("scrape_runs")
-    .select("metadata")
+    .select("tests_seen, metadata")
     .eq("provider_id", run.providerId)
     .eq("scraper_function", run.functionName)
     .eq("status", "success")
@@ -169,10 +203,15 @@ async function pageCutShort(
     .order("started_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  const { metadata } = (data ?? {}) as { metadata?: Record<string, unknown> };
+  const { metadata, tests_seen } = (data ?? {}) as {
+    metadata?: Record<string, unknown>;
+    tests_seen?: number;
+  };
   const before = Number(metadata?.["feed_products"]);
-  return before - products > FEED_PAGE_SIZE * MISSING_LIMIT
-    ? `page ${run.page} of the product feed has ${products} products, its last good run had ${before}`
+  if (before - products > FEED_PAGE_SIZE * MISSING_LIMIT)
+    return `page ${run.page} of the product feed has ${products} products, its last good run had ${before}`;
+  return matched === 0 && Number(tests_seen) > FEW_TESTS
+    ? `page ${run.page} of the product feed holds none of our tests, its last good run found ${tests_seen}`
     : null;
 }
 
@@ -279,9 +318,11 @@ export async function runStoreSync(run: StoreRun): Promise<{
     .select(STORED_COLUMNS)
     .eq("provider_id", providerId)
     .order("created_at")
-    .limit(1000);
+    .limit(CATALOGUE_LIMIT);
   if (readError) outcome.noSource("the stored catalogue could not be read");
   const stored = (data ?? []) as unknown as StoredTest[];
+  const cut = stored.length >= CATALOGUE_LIMIT;
+  if (cut) outcome.problem({ message: CATALOGUE_CUT });
   const active = stored.filter((row) => row.is_active !== false);
   const hidden = stored.filter((row) => row.is_active === false);
   const feed = await readFeed(run, outcome);
@@ -301,10 +342,6 @@ export async function runStoreSync(run: StoreRun): Promise<{
     outcome.problem({
       message: `${lacking.length} of ${tests.length} tests in the feed do not say how the sample is taken: its format may have changed`,
     });
-  const cutShort = feed.complete
-    ? await pageCutShort(run, feed.products.length)
-    : null;
-  if (cutShort) outcome.problem({ message: cutShort });
   const { matches, taken } = matchTests(
     active,
     feed.products,
@@ -312,6 +349,11 @@ export async function runStoreSync(run: StoreRun): Promise<{
     store,
     run.page === null,
   );
+  const doubt =
+    feed.complete && !readError
+      ? await pageInDoubt(run, feed.products.length, matches.size)
+      : null;
+  if (doubt) outcome.problem({ message: doubt });
   const handleOf = (row: StoredTest) =>
     shopifyProductHandle(row.url, store.domain);
 
@@ -327,6 +369,8 @@ export async function runStoreSync(run: StoreRun): Promise<{
         });
   const decisions: Array<Record<string, unknown>> = [];
   let written = 0;
+  /** Read, and found exactly as stored. */
+  const unchanged: string[] = [];
   let filled = 0;
   let markedNotStated = 0;
   let pictures = 0;
@@ -398,10 +442,14 @@ export async function runStoreSync(run: StoreRun): Promise<{
       turnaround_text: test.turnaround,
     });
     if (test.price === null) {
-      outcome.unread({
+      // The shop lists it and sells no priced option: an answer, not a fault.
+      outcome.unpriced();
+      review.add({
+        kind: "listing",
+        message: NO_PRICE,
         url: test.url,
-        test: row.test_name,
-        message: "no price in the feed",
+        test_id: row.id,
+        test_name: row.test_name,
       });
       check.notCompared(row, "the feed has no price for this test");
       continue;
@@ -435,41 +483,43 @@ export async function runStoreSync(run: StoreRun): Promise<{
         test_name: row.test_name,
       });
     if (dry) continue;
-    // The database works the total out when it stores the row, so it is read back.
-    const { data: saved, error } = await db
-      .from("provider_tests")
-      .update(columns)
-      .eq("id", row.id)
-      .select("total_expected_cost");
-    if (error) {
-      outcome.problem({
-        test: row.test_name,
-        url: test.url,
-        message: `not written: ${error.message}`,
-      });
-      continue;
-    }
-    written++;
-    const [stored] = (saved ?? []) as Array<{
-      total_expected_cost?: number | string | null;
-    }>;
-    if (
-      store.snapshots ||
-      moved(row.price, columns["price"]) ||
-      (stored !== undefined &&
-        moved(row.total_expected_cost, stored.total_expected_cost))
-    ) {
-      // The history row takes its total from the stored test, in the database.
-      const history = await db.from("provider_test_history").insert({
-        provider_test_id: row.id,
-        provider_id: providerId,
-        test_name: row.test_name,
-        price: columns["price"],
-        scrape_source_url: test.url,
-      });
-      if (history.error)
-        console.error(`[${functionName}] price history write failed`);
-    }
+    const changes = changedColumns(row, columns);
+    if (changes) {
+      // The database works the total out when it stores the row, so it is read back.
+      const { data: saved, error } = await db
+        .from("provider_tests")
+        .update(changes)
+        .eq("id", row.id)
+        .select("total_expected_cost");
+      if (error) {
+        outcome.problem({
+          test: row.test_name,
+          url: test.url,
+          message: `not written: ${error.message}`,
+        });
+        continue;
+      }
+      written++;
+      const [stored] = (saved ?? []) as Array<{
+        total_expected_cost?: number | string | null;
+      }>;
+      if (
+        moved(row.price, columns["price"]) ||
+        (stored !== undefined &&
+          moved(row.total_expected_cost, stored.total_expected_cost))
+      ) {
+        // The history row takes its total from the stored test, in the database.
+        const history = await db.from("provider_test_history").insert({
+          provider_test_id: row.id,
+          provider_id: providerId,
+          test_name: row.test_name,
+          price: columns["price"],
+          scrape_source_url: test.url,
+        });
+        if (history.error)
+          console.error(`[${functionName}] price history write failed`);
+      }
+    } else unchanged.push(row.id);
     // A picture is copied when none is stored, or when an earlier copy failed
     // and the listing still points at the provider's own address.
     if (
@@ -482,6 +532,10 @@ export async function runStoreSync(run: StoreRun): Promise<{
       if (problem) outcome.problem({ test: row.test_name, message: problem });
     }
   }
+  const unmarked = await stampChecked(db, providerId, unchanged, {
+    last_validated_at: stamp,
+  });
+  if (unmarked) outcome.problem({ message: unmarked });
   const missing = active.length - matches.size;
   if (
     feed.complete &&
@@ -494,7 +548,7 @@ export async function runStoreSync(run: StoreRun): Promise<{
 
   // 2. Tests on sale that we do not list. Nothing is added when either side
   //    was not read whole, or when a person's decision cannot be checked.
-  const canAdd = !readError && feed.complete && stored.length > 0;
+  const canAdd = !readError && !cut && feed.complete && stored.length > 0;
   if (!readError && stored.length === 0)
     outcome.problem({
       message: "the stored catalogue is empty, so nothing was added",
@@ -511,7 +565,6 @@ export async function runStoreSync(run: StoreRun): Promise<{
       message:
         "the change log could not be read, so no test was added or brought back",
     });
-  const labFacts = sharedFacts(active, LAB_COLUMNS);
   const unlisted = tests.filter(
     (product) => !taken.has(product.handle.toLowerCase()),
   );
@@ -599,7 +652,7 @@ export async function runStoreSync(run: StoreRun): Promise<{
     const result = dry
       ? null
       : await addListing(writer, {
-          ...newListing(providerId, facts, labFacts, stamp),
+          ...newListing(providerId, facts, stamp),
           ...test.extra?.(test.markers.list?.length ?? 0),
           ...store.newListingDefaults,
         });
@@ -672,7 +725,7 @@ export async function runStoreSync(run: StoreRun): Promise<{
       tests_new: added.length,
       tests_updated: written + broughtBack.length,
       tests_deactivated: 0,
-      tests_unchanged: Math.max(0, matches.size - written),
+      tests_unchanged: unchanged.length,
       errors: outcome.errors,
       metadata,
     };

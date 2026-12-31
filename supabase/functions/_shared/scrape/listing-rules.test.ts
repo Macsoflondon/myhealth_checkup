@@ -4,7 +4,6 @@ import {
   notATestTitle,
   sameNameKey,
   sectionKey,
-  sharedFacts,
 } from "./listing-rules.ts";
 
 const change = (id: string, type: string, at: string) => ({
@@ -82,23 +81,6 @@ Deno.test("titles that are not tests are named, and tests are not", () => {
   ])
     assertEquals(notATestTitle(title), null, title);
 });
-
-Deno.test(
-  "a laboratory fact is shared only when every active test agrees",
-  () => {
-    assertEquals(
-      sharedFacts(
-        [
-          { a: true, b: true, c: null },
-          { a: true, b: false, c: null },
-        ],
-        ["a", "b", "c"],
-      ),
-      { a: true },
-    );
-    assertEquals(sharedFacts([], ["a"]), {});
-  },
-);
 
 Deno.test("a section key is the one the database derives", () => {
   assertEquals(sectionKey("Men's Health & Vitamins"), "men-s-health-vitamins");

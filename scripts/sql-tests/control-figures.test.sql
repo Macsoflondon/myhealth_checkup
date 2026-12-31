@@ -227,4 +227,37 @@ select pg_temp.check_that(
   and not has_function_privilege('anon', 'public.get_biomarker_validation_issues()', 'EXECUTE')
   and not has_table_privilege('anon', 'public.provider_price_changes', 'SELECT'), 'visitors can call and read none of it');
 reset role;
+-- mcp_price_movements() (20261231140300): one change leaves one history row, so
+-- it reads the recorded changes.
+delete from public.provider_price_changes;
+insert into public.provider_tests (id, provider_id, test_name)
+select ('40000000-0000-0000-0000-00000000000' || n)::uuid, 'randox', 'Movement ' || n from generate_series(1, 5) n;
+insert into public.provider_price_changes (provider_test_id, provider_id, test_name, old_price, new_price, changed_at)
+select ('40000000-0000-0000-0000-00000000000' || n)::uuid, p, t, a, b, now() - ago
+from (values
+  (1, 'goodbody-clinic', 'Up once', 100, 120, interval '3 days'),
+  (2, 'medichecks', 'Down, then up a little', 80, 60, interval '20 days'),
+  (2, 'medichecks', 'Down, then up a little', 60, 64, interval '10 days'),
+  (3, 'medichecks', 'There and back', 50, 40, interval '9 days'),
+  (3, 'medichecks', 'There and back', 40, 50, interval '8 days'),
+  (4, 'randox', 'Long ago', 10, 20, interval '40 days'),
+  (5, 'randox', 'From nothing', 0, 20, interval '1 day')) v(n, p, t, a, b, ago);
+select pg_temp.as_user(true, 'aal2');
+create function pg_temp.moves(p jsonb) returns text[] language sql as $$
+  select array_agg(format('%s %s>%s %s%%', x ->> 'test_name', x ->> 'from_price', x ->> 'to_price', coalesce(x ->> 'change_percentage', '?')) order by ord)
+  from jsonb_array_elements(p -> 'movements') with ordinality e(x, ord)
+$$;
+select pg_temp.check_that(pg_temp.moves(public.mcp_price_movements(30)) =
+  array['Up once 100>120 20.00%', 'From nothing 0>20 ?%', 'Down, then up a little 80>64 -20.00%'], 'price movements run from the first change to the last, for every provider');
+select pg_temp.check_that((public.mcp_price_movements(30, 'medichecks') ->> 'movements_total')::int = 1
+  and pg_temp.moves(public.mcp_price_movements(30, null, 'down')) = array['Down, then up a little 80>64 -20.00%']
+  and (public.mcp_price_movements(60, null, 'up', 50) ->> 'movements_total')::int = 1
+  and jsonb_array_length(public.mcp_price_movements(30, null, 'any', 0, 1) -> 'movements') = 1, 'they are filtered by provider, direction, size and number');
+do $$ begin
+  perform pg_temp.as_user(false, 'aal2');
+  perform public.mcp_price_movements(30);
+  raise exception 'FAIL: a user who is not an admin reads price movements';
+exception when insufficient_privilege then raise notice 'ok: only an admin reads price movements';
+end $$;
+select pg_temp.check_that(not has_function_privilege('anon', 'public.mcp_price_movements(integer, text, text, numeric, integer)', 'EXECUTE'), 'visitors cannot call it');
 do $$ begin raise notice 'ALL PASSED'; end $$;

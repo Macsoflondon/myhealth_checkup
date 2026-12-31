@@ -216,6 +216,7 @@ import {
 } from "../_shared/firecrawl-helpers.ts";
 import { legacyGate } from "../_shared/legacy-gate.ts";
 import { limitedText } from "../_shared/limited-body.ts";
+import { constantTimeEqual } from "../_shared/mhc-auth.ts";
 
 /**
  * Lola Health is a phlebotomy service: blood panels are collected by a nurse
@@ -250,7 +251,12 @@ Deno.serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
 
   const _serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-  if ((req.headers.get("Authorization") ?? "") !== `Bearer ${_serviceKey}`) {
+  if (
+    !constantTimeEqual(
+      req.headers.get("Authorization") ?? "",
+      `Bearer ${_serviceKey}`,
+    )
+  ) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), {
       status: 401,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -515,7 +521,6 @@ Deno.serve(async (req) => {
         ...lolaCollectionFields(title, slug, priceModel),
         clinic_phlebotomy_cost: priceModel?.clinic_phlebotomy_cost ?? 0,
         home_phlebotomy_cost: priceModel?.home_phlebotomy_cost ?? 0,
-        total_expected_cost: priceModel?.total_expected_cost ?? price,
         turnaround_raw: turnaroundRaw,
         scraped_at: new Date().toISOString(),
         url_verified: true,
@@ -604,7 +609,6 @@ Deno.serve(async (req) => {
               base_price: row.base_price,
               clinic_phlebotomy_cost: row.clinic_phlebotomy_cost,
               home_phlebotomy_cost: row.home_phlebotomy_cost,
-              total_expected_cost: row.total_expected_cost,
               was_price: row.original_price ?? null,
               turnaround_days_text: row.turnaround_raw,
             })

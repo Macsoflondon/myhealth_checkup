@@ -73,8 +73,6 @@ export interface StoreRules {
   domain: string;
   /** The feed carries the whole page, so a list it lacks is not published. */
   pageInFeed: boolean;
-  /** Keep a price history row for every run, not only when a price moves. */
-  snapshots: boolean;
   /** What holds for every test this provider sells, for a new listing. */
   newListingDefaults?: Record<string, unknown>;
   /** True when a test lacks what the feed normally states about each one. */
@@ -170,7 +168,6 @@ function goodbodyKitSample(text: string): string | null {
 const goodbody: StoreRules = {
   domain: GOODBODY,
   pageInFeed: true,
-  snapshots: false,
   notATest(product) {
     const named = notATestTitle(product.title);
     if (named) return named;
@@ -193,11 +190,23 @@ const goodbody: StoreRules = {
       if (route === "kit" && /finger-?prick/i.test(optionName(variant)))
         fingerPrick = true;
     }
+    // One option we do not know (Goodbody renamed it) leaves the picture
+    // incomplete: the others alone would say that route is no longer sold.
+    // Nothing is stated then, so the stored columns stay, and notATest() has
+    // the run ask a person to look.
+    const unknown = (product.variants ?? []).some(
+      (variant) => isPriced(variant) && !goodbodyRoute(variant),
+    );
+    if (unknown) {
+      for (const route of Object.keys(routes) as Array<keyof CollectionRoutes>)
+        delete routes[route];
+      fingerPrick = false;
+    }
     const { markers, measures } = goodbodyPublished(body, storedCount, names);
     return {
       ...shared,
       routes,
-      fee: ownDrawFee(routes),
+      fee: unknown ? null : ownDrawFee(routes),
       sample:
         routes.kit === undefined || fingerPrick
           ? bloodSampleType(routes)
@@ -226,7 +235,6 @@ const LONDON_HEALTH_TEST_TYPE = "blood testing kit";
 const londonHealth: StoreRules = {
   domain: LONDON_HEALTH,
   pageInFeed: true,
-  snapshots: false,
   notATest(product) {
     const named = notATestTitle(product.title);
     if (named) return named;
@@ -294,7 +302,6 @@ function medichecksRoutes(tags: readonly string[]): CollectionRoutes {
 const medichecks: StoreRules = {
   domain: MEDICHECKS,
   pageInFeed: false,
-  snapshots: true,
   notATest(product) {
     const type = (product.product_type ?? "").trim();
     return type.toLowerCase() === "tests"
@@ -386,7 +393,6 @@ function clinilabsSample(title: string): string | null {
 const clinilabs: StoreRules = {
   domain: CLINILABS,
   pageInFeed: false,
-  snapshots: true,
   newListingDefaults: {
     home_kit_available: false,
     clinic_visit_available: true,
