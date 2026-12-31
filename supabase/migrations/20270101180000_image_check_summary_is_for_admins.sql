@@ -1,0 +1,17 @@
+-- A visitor holds no read right on the picture check summary.
+--
+-- public.provider_image_audit_latest reads public.provider_image_audit with the
+-- rights of whoever asks (security_invoker). A visitor has no read right on that
+-- table, so the view answered a visitor "permission denied" every time. The right
+-- on the view was left over from the first grants. Live on 31/12/2026:
+--   provider_image_audit_latest  anon=rxtm, authenticated=arwdDxtm
+--   provider_image_audit         anon=xtm,  authenticated=arwdDxtm
+--
+-- The picture check in Crux Control reads the view as a signed-in admin
+-- (src/api/supabase/imageCheck.api.ts), and the table's two policies ask for the
+-- admin role and two-step sign-in. So a signed-in session keeps its right.
+-- It was the only view of the 11 a visitor could select that refused them.
+--
+-- No row changes. To undo:
+--   grant select on public.provider_image_audit_latest to anon;
+revoke select on public.provider_image_audit_latest from anon;

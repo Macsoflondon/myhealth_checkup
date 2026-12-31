@@ -634,5 +634,41 @@ select t.ok(not exists (
   'every table a visitor holds a right on has row level security on');
 \endif
 
+-- ---------------------------------------------------------------------------
+\echo == No view a visitor may select refuses them (20270101180000)
+-- ---------------------------------------------------------------------------
+select t.as_owner();
+create function t.views_that_refuse_a_visitor() returns text[] language plpgsql as $$
+declare
+  v text;
+  refused text[] := '{}';
+begin
+  for v in
+    select format('%I.%I', n.nspname, c.relname) from pg_class c join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relkind in ('v', 'm') and has_table_privilege('anon', c.oid, 'SELECT')
+    order by 1
+  loop
+    perform t.as_visitor();
+    begin
+      execute format('select * from %s limit 1', v);
+    exception when insufficient_privilege then refused := refused || v;
+    end;
+    perform t.as_owner();
+  end loop;
+  return refused;
+end $$;
+-- The check sees the fault it is for.
+savepoint before_fault;
+grant select on public.provider_image_audit_latest to anon;
+select t.ok(t.views_that_refuse_a_visitor() = array['public.provider_image_audit_latest'],
+  'a view whose table refuses a visitor is found');
+rollback to savepoint before_fault;
+select t.views_that_refuse_a_visitor()::text as refusing \gset
+select t.ok(:'refusing' = '{}', 'every view a visitor may select answers them. Refusing: ' || :'refusing');
+select t.sign_in(:'admin');
+select t.ok(t.error_of('select provider_id, total, ok from public.provider_image_audit_latest') is null,
+  'an admin still reads the picture check summary');
+select t.as_owner();
+
 rollback;
 \echo ALL PASSED
