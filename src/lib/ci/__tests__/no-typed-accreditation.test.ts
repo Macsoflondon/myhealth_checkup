@@ -103,7 +103,13 @@ function propertyNames(file: string, source: string): Found[] {
   return found;
 }
 
-const files = sourceFiles(join(ROOT, "src")).filter(
+// plugins/ holds the build plugins, which can write into a page's HTML. Until
+// 31/12/2026 one that nothing loaded, ogMetaPlugin.ts, still held thirteen
+// page descriptions such as "UKAS-accredited, CQC-regulated partners".
+const files = [
+  ...sourceFiles(join(ROOT, "src")),
+  ...sourceFiles(join(ROOT, "plugins")),
+].filter(
   (file) =>
     file !== "src/integrations/supabase/types.ts" &&
     file !== "src/routeTree.gen.ts",
@@ -119,7 +125,7 @@ const where = (found: Found[]) =>
  * that build a page's title and description. None may name a scheme at all.
  */
 const NEVER =
-  /^src\/(?:constants\/|config\/|routes\/|lib\/seo\/|data\/compare\/|data\/providerBranding\.ts$|services\/transformers\/|services\/queryBuilders\/|services\/CompareService\.ts$|components\/sections\/hero-|components\/cards\/|components\/compare\/|components\/templates\/|pages\/ProviderProfilePage\.tsx$|pages\/ProviderComparisonPage\.tsx$)/;
+  /^plugins\/|^src\/(?:constants\/|config\/|routes\/|lib\/seo\/|data\/compare\/|data\/providerBranding\.ts$|services\/transformers\/|services\/queryBuilders\/|services\/CompareService\.ts$|components\/sections\/hero-|components\/cards\/|components\/compare\/|components\/templates\/|pages\/ProviderProfilePage\.tsx$|pages\/ProviderComparisonPage\.tsx$)/;
 
 /**
  * Files outside that list that may name a scheme, each for a stated reason.
@@ -214,8 +220,9 @@ describe("no typed accreditation", () => {
     expect(where(found)).toEqual([]);
   });
 
-  it("the typed provider table has not come back", () => {
+  it("the typed provider table and the typed page descriptions have not come back", () => {
     expect(existsSync("src/data/compare/detailedProviders.ts")).toBe(false);
+    expect(existsSync("plugins/ogMetaPlugin.ts")).toBe(false);
   });
 
   it("the test page settings name no scheme and no result time", () => {
