@@ -69,3 +69,32 @@ psql -d "${DB}" -q -c "truncate public.mhc_manual_runs, net.requests" >/dev/null
 PGOPTIONS="-c client_min_messages=notice" \
   psql -d "${DB}" -q -v ON_ERROR_STOP=1 -f "${HERE}/price-sync.test.sql" 2>&1 \
   | grep -E "ok:|FAIL|ERROR|ALL PASSED"
+
+# 31/12/2026: what the delisting job may hide, what stays excluded, and the
+# count beside a cleaned biomarker list. The stand-in table needs more columns.
+PGOPTIONS="-c client_min_messages=warning" psql -d "${DB}" -q -v ON_ERROR_STOP=1 >/dev/null <<'SQL'
+alter table public.provider_tests
+  add column test_name text, add column url text, add column price numeric,
+  add column data_status text, add column updated_at timestamptz,
+  add column scraped_at timestamptz, add column last_validated_at timestamptz,
+  add column biomarkers_list jsonb, add column biomarker_count integer;
+create table public.product_change_log (
+  id bigint generated always as identity primary key, provider_test_id text, provider_id text,
+  change_type text, old_value jsonb, new_value jsonb, changed_by text, created_at timestamptz default now()
+);
+create table public.known_scrape_junk_labels (label text primary key);
+insert into public.known_scrape_junk_labels values ('Add to basket');
+SQL
+run supabase/migrations/20261026124821_provider_test_exclusions.sql
+for file in 20261231140000_delisting_needs_a_whole_cycle 20261231140100_excluded_products_known_by_name \
+  20261231140200_junk_labels_leave_the_advertised_count; do
+  run "supabase/migrations/${file}.sql"
+  run "supabase/migrations/${file}.sql"
+done
+PGOPTIONS="-c client_min_messages=warning" psql -d "${DB}" -q -v ON_ERROR_STOP=1 >/dev/null <<'SQL'
+create trigger trg_strip_biomarker_junk before insert or update of biomarkers_list on public.provider_tests
+  for each row execute function public.strip_biomarker_junk();
+SQL
+PGOPTIONS="-c client_min_messages=notice" \
+  psql -d "${DB}" -q -v ON_ERROR_STOP=1 -f "${HERE}/delisting.test.sql" 2>&1 \
+  | grep -E "ok:|FAIL|ERROR|ALL PASSED"

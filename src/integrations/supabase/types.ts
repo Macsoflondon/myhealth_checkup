@@ -5653,6 +5653,8 @@ export type Database = {
         Row: {
           created_at: string
           excluded_by: string
+          name_key: string | null
+          name_words: string[]
           product_path: string
           provider_id: string
           reason: string
@@ -5661,6 +5663,8 @@ export type Database = {
         Insert: {
           created_at?: string
           excluded_by?: string
+          name_key?: string | null
+          name_words?: string[]
           product_path: string
           provider_id: string
           reason: string
@@ -5668,6 +5672,8 @@ export type Database = {
         Update: {
           created_at?: string
           excluded_by?: string
+          name_key?: string | null
+          name_words?: string[]
           product_path?: string
           provider_id?: string
           reason?: string
@@ -9751,6 +9757,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      provider_test_name_key: { Args: { p_name: string }; Returns: string }
       provider_test_product_key: { Args: { p_url: string }; Returns: string }
       provider_test_product_path: { Args: { u: string }; Returns: string }
       rate_limit_hit: {
