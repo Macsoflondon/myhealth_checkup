@@ -1,3 +1,4 @@
+import { allRows } from "../../../supabase/functions/_shared/all-rows";
 import {
   EXPORT_DATASETS,
   EXPORT_ROW_CAP,
@@ -48,12 +49,17 @@ export async function readPaged(
 /** Page labels a sync has mistaken for biomarkers (service-role table). */
 export async function readJunkScrapeLabels(): Promise<string[]> {
   const db = await admin();
-  const { data, error } = await db
-    .from("known_scrape_junk_labels")
-    .select("label")
-    .limit(5000);
-  if (error) throw new Error("Junk label read failed");
-  return (data ?? []).map((row) => row.label);
+  // A part of the list would let a page label through as a biomarker.
+  const rows = await allRows<{ label: string }>((from, to) =>
+    db
+      .from("known_scrape_junk_labels")
+      .select("label")
+      .order("label")
+      .range(from, to),
+  ).catch(() => {
+    throw new Error("Junk label read failed");
+  });
+  return rows.map((row) => row.label);
 }
 
 export async function readExport(

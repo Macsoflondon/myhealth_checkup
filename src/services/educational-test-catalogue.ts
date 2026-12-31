@@ -11,6 +11,7 @@ import {
   verifiedProviderUrl,
 } from "@/lib/affiliate/click-redirect";
 import { getProviderDisplayName } from "@/utils/providerRoutes";
+import { allRows } from "../../supabase/functions/_shared/all-rows";
 import { withoutSoldOut } from "@/services/sold-out-tests";
 import {
   otherRoutes,
@@ -195,15 +196,16 @@ export function selectEducationalProviders(
 export const educationalCatalogueQuery = queryOptions({
   queryKey: ["educational-test-catalogue"],
   queryFn: async (): Promise<PricedCatalogueRow[]> => {
-    const { data, error } = await supabase
-      .from("unified_provider_tests")
-      .select(
-        "id,provider_id,test_name,category_primary,biomarkers_list,biomarker_count,price,turnaround_days_text,clinical_review_fee,price_checked_at,updated_at,url,is_addon",
-      )
-      .limit(2000);
-    if (error) throw error;
     // Projected public fields are sufficient; unused view fields are not required by selectors.
-    const rows = (data ?? []) as CatalogueRow[];
+    const rows = await allRows<CatalogueRow>((from, to) =>
+      supabase
+        .from("unified_provider_tests")
+        .select(
+          "id,provider_id,test_name,category_primary,biomarkers_list,biomarker_count,price,turnaround_days_text,clinical_review_fee,price_checked_at,updated_at,url,is_addon",
+        )
+        .order("id")
+        .range(from, to),
+    );
     // Each row of a guide's comparison carries a booking link, so a test the
     // provider has sold out is left out of it.
     return withoutSoldOut(
