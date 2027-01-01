@@ -239,7 +239,7 @@ Deno.serve(
           } else if (totalEncrypted === 0) {
             rotation_safety = "safe";
             verdict_reason =
-              "No encrypted PII exists in the database. You can rotate to a freshly generated random key with zero data loss.";
+              "This check found no encrypted value in the member profiles. It reads no other table. Replacing the key would leave every profile readable.";
           } else if (decryption_probe.attempted && !decryption_probe.success) {
             rotation_safety = "data_at_risk";
             verdict_reason = `${totalEncrypted} encrypted value(s) exist but the active encryption key cannot decrypt them. Restore the original key before rotating, or this data becomes unreadable.`;
@@ -251,7 +251,7 @@ Deno.serve(
           // Plaintext leakage warning (sensitive fields stored unencrypted)
           const plaintext_warning =
             totalPlaintext > 0
-              ? `${totalPlaintext} sensitive value(s) are stored as plaintext, violating the validate_encrypted_fields trigger expectation.`
+              ? `${totalPlaintext} sensitive value(s) in the member profiles are stored without encryption.`
               : null;
 
           return new Response(
