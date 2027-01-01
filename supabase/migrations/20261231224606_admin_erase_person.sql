@@ -172,12 +172,6 @@ begin
         and (o.owner_id = v_account::text or split_part(o.name, '/', 1) = v_account::text)
         and not exists (select 1 from private.record_purge_queue q
                         where q.storage_path = o.name and q.completed_at is null);
-      -- The one key to an account that neither cascades nor empties itself: a
-      -- note this account wrote in somebody else's record would refuse the next
-      -- statement. The note stays with its owner.
-      update public.health_insights i set created_by = null
-      where i.created_by = v_account and i.user_id <> v_account;
-      delete from public.health_insights i where i.user_id = v_account;
       -- Takes the sign-in sessions and every table that cascades with it.
       delete from auth.users u where u.id = v_account;
     end loop;

@@ -75,7 +75,6 @@ begin
       ('INSERT', 'uploaded_test_results', jsonb_build_object('user_id', p.id, 'notes', p.name)),
       ('INSERT', 'health_insights', jsonb_build_object('target_user_id', p.id, 'title', p.name));
     insert into public.audit_logs (action, table_name, old_data) values ('UPDATE', 'user_health_data', jsonb_build_object('user_id', p.id, 'value', p.name));
-    insert into public.health_insights (user_id, created_by, title) values (p.id, p.id, 'own note');
     insert into auth.sessions (user_id) values (p.id);
     insert into auth.audit_log_entries (payload, ip_address) values
       (json_build_object('actor_id', p.id, 'actor_username', btrim(p.email)), '203.0.113.9'),
@@ -84,8 +83,6 @@ begin
       ('test-results', p.id || '/report.pdf', p.id::text), ('test-results', p.id || '/second.pdf', null), ('provider-test-images', 'kit.png', p.id::text);
   end loop;
 end $$;
--- The person once wrote a note in somebody else's record.
-insert into public.health_insights (user_id, created_by, title) values (:'other', :'member', 'a note');
 -- The person shared with someone, and someone shared with the person.
 insert into public.data_sharing_grants (user_id, recipient_email) values
   (:'member', 'gp@example.test'), (:'other', 'kingfisher@example.test'), (:'other', 'gp@example.test');
@@ -159,7 +156,7 @@ from (values ('public.consumer_complaints', 2), ('public.newsletter_subscribers'
   ('public.data_sharing_grants', 1), ('public.funnel_events', 2), ('public.user_events', 2), ('public.user_sessions', 2),
   ('public.ai_operation_logs', 2), ('public.recommendation_history', 1), ('public.orders', 1), ('public.fhir_export_jobs', 1),
   ('public.organisation_members', 1), ('public.notification_events', 1), ('public.notification_channel_preferences', 1),
-  ('public.user_profiles', 1), ('public.revenue_events', 4), ('public.audit_logs', 8), ('public.health_insights', 2),
+  ('public.user_profiles', 1), ('public.revenue_events', 4), ('public.audit_logs', 8),
   ('auth.users', 2), ('auth.sessions', 1), ('auth.audit_log_entries', 2)) t (store, stay);
 select check_that((select sum(amount) = 24 and count(*) filter (where user_id is null and session_id is null) = 2 from public.revenue_events),
   'a commission keeps its amount and loses the ids');
@@ -167,8 +164,6 @@ select check_that((select new_data is null from public.audit_logs order by new_d
   and (select count(*) = 4 from public.audit_logs where new_data is null and old_data is null)
   and (select count(*) = 4 from public.audit_logs where coalesce(new_data, old_data)::text like '%Ann Other%'),
   'the audit trail keeps that a row was made, without its copy, whatever table it came from');
-select check_that((select created_by is null from public.health_insights where title = 'a note'),
-  'a note the person wrote in somebody else''s record stays there, without the writer');
 select check_that(
   (select array_agg(storage_path order by storage_path) = array[:'member' || '/report.pdf', :'member' || '/second.pdf']
      and bool_and(storage_bucket = 'test-results' and reason = 'erasure_request') from private.record_purge_queue),

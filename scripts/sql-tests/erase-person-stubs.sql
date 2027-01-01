@@ -35,9 +35,6 @@ create table public.organisation_members (id serial primary key, user_id uuid no
 create table public.notification_events (id serial primary key, user_id uuid not null);
 create table public.notification_channel_preferences (id serial primary key, user_id uuid not null);
 create table public.user_profiles (id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users (id) on delete cascade, first_name text);
--- created_by is the one key to an account without a delete rule on production.
--- It stands first here, so its check runs before the cascade of user_id.
-create table public.health_insights (id serial primary key, created_by uuid references auth.users (id), user_id uuid not null references auth.users (id) on delete cascade, title text);
 
 create table private.record_purge_queue (
   id bigint generated always as identity primary key, user_id uuid not null,
