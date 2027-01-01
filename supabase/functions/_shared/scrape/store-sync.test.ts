@@ -102,7 +102,8 @@ const medichecks = (handle: string, tags: string[], extra: FakeRow = {}) => ({
 });
 const mainOf = (words: string) =>
   `<html><body><main id="MainContent"><h1>Test</h1><p>${words}</p></main></body></html>`;
-const REVIEWED = mainOf("Doctor's comments are included.");
+const REVIEWED =
+  '<html><body><main id="MainContent"><h1>Test</h1><ul><li>Bespoke doctor’s report</li><li>Free delivery</li></ul></main></body></html>';
 const KIT = "collection_method_blood_delivery";
 const OWN = "collection_method_blood_pro";
 const CLINIC = "collection_method_blood_in-store";
@@ -477,11 +478,45 @@ Deno.test(
     assertEquals(
       (pence.log["errors"] as FakeRow[]).map((error) => error["message"]),
       [
-        "5 of 5 prices are over 3 times higher or lower than the ones we hold: their format may have changed, so these tests were left as they are",
+        "5 of 5 prices are over 3 times higher or lower than the ones we hold: their format may have changed, so no price was written and no test was added",
       ],
     );
     // Not read, so not marked as checked either.
     assertEquals("last_validated_at" in pence.row("a"), false);
+    // A price that looks right in such a run is not written either.
+    const mixed = await run(
+      "medichecks",
+      ids.map((id) => at(id, id === "a" ? "60.00" : "4900.00")),
+      rows(),
+      { page: 1 },
+    );
+    assertEquals(
+      ids.map((id) => mixed.row(id)["price"]),
+      [49, 49, 49, 49, 49],
+    );
+    // A page of the feed that holds none of ours has no price to compare. A
+    // new test far from every stored price waits for a person.
+    const later = await run(
+      "medichecks",
+      [at("dear", "4900.00"), at("usual", "79.00")],
+      rows(),
+      { page: 3 },
+    );
+    const names = (key: string) =>
+      (later.log["metadata"] as Record<string, FakeRow[]>)[key]?.map((item) =>
+        String(item["url"] ?? "")
+          .split("/")
+          .pop(),
+      );
+    assertEquals([later.status, names("added")], ["success", ["usual"]]);
+    assertEquals(
+      (later.log["metadata"] as Record<string, FakeRow[]>)["review_items"]
+        ?.filter((item) => item["kind"] === "price")
+        .map((item) => item["message"]),
+      [
+        "Not added at £4900: its price is far from every price we hold for this provider, and no listed test was read beside it to check the format.",
+      ],
+    );
     // Half price on everything is a sale, and one test can change its form.
     const sale = await run(
       "medichecks",

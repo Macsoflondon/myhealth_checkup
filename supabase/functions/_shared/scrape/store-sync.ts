@@ -20,7 +20,8 @@ import {
 } from "./listing-row.ts";
 import { productPicture, sharedPictures } from "./listing-image.ts";
 import {
-  inOtherUnit,
+  NEW_PRICE_IN_DOUBT,
+  newPriceInDoubt,
   pricesInDoubt,
   type Rename,
   sameNameKey,
@@ -762,19 +763,14 @@ export async function runStoreSync(run: StoreRun): Promise<{
     return held === null || reviewGone.has(row.id) ? null : undefined;
   };
 
-  // Most prices in another unit are a fault of the feed: none is then written.
+  // Most prices in another unit are a fault of the feed. None is then written,
+  // the few that look right included, and nothing is added.
   const priced = inFeed.flatMap((row) => {
     const next = store.read(matches.get(row.id)!.product, names).price;
-    return next === null ? [] : [{ row, next }];
+    return next === null ? [] : [{ held: row.price, next }];
   });
-  const otherUnit = priced.filter(({ row, next }) =>
-    inOtherUnit(Number(row.price), next),
-  );
-  const priceDoubt = pricesInDoubt(otherUnit.length, priced.length);
+  const priceDoubt = pricesInDoubt(priced);
   if (priceDoubt) outcome.problem({ message: priceDoubt });
-  const doubtedPrices = new Set(
-    priceDoubt ? otherUnit.map(({ row }) => row.id) : [],
-  );
 
   /** The columns to write for a stored test, its list included when empty. */
   const columnsFor = (
@@ -882,7 +878,7 @@ export async function runStoreSync(run: StoreRun): Promise<{
       continue;
     }
     outcome.read();
-    if (doubtedPrices.has(row.id)) {
+    if (priceDoubt) {
       check.notCompared(row, "the price in the feed is in doubt");
       continue;
     }
@@ -1006,11 +1002,7 @@ export async function runStoreSync(run: StoreRun): Promise<{
   //    was not read whole, when the feed's prices are in doubt, or when a
   //    person's decision cannot be checked.
   const canAdd =
-    !readError &&
-    !cut &&
-    feed.complete &&
-    doubtedPrices.size === 0 &&
-    stored.length > 0;
+    !readError && !cut && feed.complete && !priceDoubt && stored.length > 0;
   if (!readError && stored.length === 0)
     outcome.problem({
       message: "the stored catalogue is empty, so nothing was added",
@@ -1075,6 +1067,22 @@ export async function runStoreSync(run: StoreRun): Promise<{
     }
     if (test.price === null) {
       skip("no price in the feed");
+      continue;
+    }
+    if (
+      newPriceInDoubt(
+        test.price,
+        priced.length,
+        stored.map((held) => held.price),
+      )
+    ) {
+      skip(NEW_PRICE_IN_DOUBT);
+      review.add({
+        kind: "price",
+        message: `Not added at £${test.price}: ${NEW_PRICE_IN_DOUBT}.`,
+        url: test.url,
+        test_name: test.title,
+      });
       continue;
     }
     if (added.length + broughtBack.length >= MAX_ADDED) {

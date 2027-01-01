@@ -30,6 +30,10 @@ import {
   parseEdgeProduct,
 } from "../_shared/scrape/edge-source.ts";
 import { readRetired } from "../_shared/scrape/listing-writes.ts";
+import {
+  type PricePair,
+  pricesInDoubt,
+} from "../_shared/scrape/listing-rules.ts";
 import { readMarkerEntries } from "../_shared/scrape/normaliseBiomarkers.ts";
 import { ReviewItems } from "../_shared/scrape/review-items.ts";
 import { robotsGate } from "../_shared/scrape/robots.ts";
@@ -236,6 +240,7 @@ Deno.serve(
           "The record of who switched the hidden EDGE tests off could not be read",
         );
       const comingBack: ExistingRow[] = [];
+      const prices: PricePair[] = [];
       for (const sourceUrl of urls) {
         const html = await fetchPage(sourceUrl);
         stopped = `The page has no test name or no price: ${sourceUrl}`;
@@ -264,6 +269,7 @@ Deno.serve(
           comingBack.push(match);
         }
         if (!match) testsNew++;
+        else prices.push({ held: match.price, next: product.price });
         // The filter every sync's list passes: headings are no biomarkers.
         const { names: markers } = readMarkerEntries(product.markers);
         const row: ProviderTestRow = {
@@ -317,6 +323,13 @@ Deno.serve(
         const { provider_id: _provider, ...columns } = row;
         if (match && !changedColumns(match, columns)) unchanged.push(match.id);
         else changed.push(row);
+      }
+
+      const doubt = pricesInDoubt(prices);
+      if (doubt) {
+        // Nothing was written, so nothing is new either.
+        testsNew = 0;
+        stop(doubt);
       }
 
       if (dry) {

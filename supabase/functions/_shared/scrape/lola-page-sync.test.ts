@@ -1714,3 +1714,41 @@ Deno.test(
     assertEquals([addOns.report.updated, addOns.report.unchanged], [5, 0]);
   },
 );
+
+Deno.test(
+  "prices in another unit are not written, and the report claims no move",
+  async () => {
+    // More than one group of writes, so nothing may leave before the verdict.
+    const ids = Array.from({ length: 30 }, (_, i) => `t-${i}`);
+    const report = async (price: string) => {
+      const pages = {
+        "https://lolahealth.com/sitemap.xml": lolaSitemap(...ids, "new-one"),
+        ...Object.fromEntries(
+          [...ids, "new-one"].map((id) => [
+            u(id),
+            ld({ "@type": "Product", name: id, offers: offer(price, "once") }),
+          ]),
+        ),
+      };
+      const d = deps(true, pages);
+      const done = await runLolaPageSync({
+        ...d.value,
+        deadline: 300_000,
+        rows: ids.map((id) => row(id, id, 49)),
+      });
+      return { ...d, done };
+    };
+    const pence = await report("4900.00");
+    assertEquals([pence.updates, pence.checked], [[], []]);
+    assertEquals(
+      [pence.done.updated, pence.done.price_changes, pence.done.review_items],
+      [0, [], []],
+    );
+    assertEquals(pence.done.doubts, [
+      "30 of 30 prices are over 3 times higher or lower than the ones we hold: their format may have changed, so no price was written and no test was added",
+    ]);
+    assertEquals(pence.done.new_products.pages_read, 0);
+    const sale = await report("24.50");
+    assertEquals([sale.updates.length, sale.done.doubts], [30, []]);
+  },
+);

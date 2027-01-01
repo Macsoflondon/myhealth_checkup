@@ -645,3 +645,34 @@ Deno.test("a panel whose tests share one marker is still a panel", () => {
   );
   assertEquals(w.run().newMasters.length, 1);
 });
+
+Deno.test("hours, weeks and ranges become whole days on a mapping", () => {
+  const w = world(
+    (
+      [
+        ["24-48 hours", 2],
+        ["Results in 4 hours", 1],
+        ["Results in 2–3 weeks", 21],
+        ["Results in 10–20 working days", 20],
+        ["Next day results", 1],
+        [null, null],
+      ] as const
+    ).map(([text], i) =>
+      listing({
+        id: `t${i}`,
+        test_name: `Test ${i}`,
+        turnaround_days_text: text,
+      }),
+    ),
+  );
+  const plan = w.run();
+  assertEquals(
+    plan.mappings.map((m) => m.turnaround_time_days),
+    [2, 1, 21, 20, 1, null],
+  );
+  // A master made from a test without a description gets no words of ours.
+  assertEquals(
+    plan.newMasters.map((m) => [m.typical_turnaround_days, m.description])[0],
+    [2, ""],
+  );
+});

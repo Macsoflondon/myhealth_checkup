@@ -306,6 +306,34 @@ Deno.test("prices in another unit are not written", async () => {
   );
   assertEquals(pence.log["status"], "partial");
   assertEquals("last_validated_at" in pence.row("home/a"), false);
+  // Nor is one that looks right, nor a new product read before all of them.
+  const early = await run(rows(), ["home/0-new", ...ids, "home/e"], {
+    ...pages(4600),
+    "home/0-new": page("New Panel", { price: 9900 }),
+    "home/e": page("home/e", { price: 9900 }),
+  });
+  assertEquals(
+    ids.map((id) => early.row(id)["price"]),
+    [40, 40, 40, 40],
+  );
+  assertEquals(early.named("New Panel"), undefined);
+  const mixed = await run(
+    [...rows(), storedTest("home/e", "home/e")],
+    [...ids, "home/e"],
+    {
+      ...pages(4600),
+      "home/e": page("home/e", { price: 50 }),
+    },
+  );
+  assertEquals(mixed.row("home/e")["price"], 40);
+  // A window with one listed test in it knows pence when it sees them.
+  const alone = await run([storedTest("home/a", "home/a")], ["home/a"], {
+    "home/a": page("home/a", { price: 4600 }),
+  });
+  assertEquals(
+    [alone.row("home/a")["price"], alone.log["status"]],
+    [40, "partial"],
+  );
   // One test sold in another form is followed.
   const one = await run(rows(), ids, pages(160, ["home/a"]));
   assertEquals(

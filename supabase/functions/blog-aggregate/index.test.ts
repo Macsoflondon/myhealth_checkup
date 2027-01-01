@@ -367,3 +367,43 @@ Deno.test(
     }
   },
 );
+
+Deno.test(
+  "the catch-up pass reads recent articles without a picture, and no older one",
+  async () => {
+    const day = (ago: number) =>
+      new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10);
+    const at = (slug: string) =>
+      `https://goodbodyclinic.com/blogs/news/${slug}`;
+    const post = (slug: string, ago: number): FakeRow => ({
+      id: slug,
+      provider_id: "goodbody-clinic",
+      provider_name: "Goodbody Clinic",
+      title: slug,
+      excerpt:
+        "A summary the provider wrote itself, long enough to stand alone.",
+      url: at(slug),
+      image_url: null,
+      category: "Wellness",
+      published_at: day(ago),
+      source_type: "atom",
+      source_url: "https://goodbodyclinic.com/blogs/news.atom",
+    });
+    const page =
+      '<meta property="og:image" content="https://cdn.shopify.com/s/hero.jpg">';
+    const { posts, asked } = await run(
+      { [at("recent")]: page, [at("old")]: page },
+      [post("recent", 5), post("old", 90)],
+    );
+    const picture = (slug: string) =>
+      posts.find((row) => row["url"] === at(slug))?.["image_url"];
+    assertEquals(
+      [picture("recent"), picture("old")],
+      ["https://cdn.shopify.com/s/hero.jpg", null],
+    );
+    assertEquals(
+      asked.some(({ url }) => url === at("old")),
+      false,
+    );
+  },
+);

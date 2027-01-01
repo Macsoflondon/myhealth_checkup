@@ -95,6 +95,85 @@ Deno.test(
   },
 );
 
+/**
+ * The list items of twelve real product pages below their breadcrumb, in the
+ * page's order, each once. An old reader took them for biomarkers on 21/07/2026
+ * (provider_test_history.biomarkers_list).
+ */
+const AFTER = [
+  "Expert support",
+  "Tailored recommendations",
+  "Dr Tina Ghela Digital Clinician Lead",
+  "Dr Susanna Hayter Digital Clinician",
+];
+const [CHOICE, REPORT] = [
+  "Convenient testing options",
+  "Bespoke doctor’s report",
+];
+const time = (days: number) => `Results in ${days} working days (estimated)`;
+const REAL_PAGES: ReadonlyArray<[string, string[], true | null]> = [
+  ["Advanced Iron", [time(2), CHOICE, REPORT, ...AFTER], true],
+  ["Coeliac", [time(2), CHOICE, REPORT, ...AFTER], true],
+  ["Core Health", [time(3), CHOICE, REPORT, ...AFTER], true],
+  ["Female Fertility IQ", [time(4), REPORT, CHOICE], true],
+  ["Iron and FBC", [time(2), CHOICE, REPORT, ...AFTER], true],
+  ["Male Fertility IQ", [time(4), REPORT, CHOICE], true],
+  ["Optimal Health", [time(4), CHOICE, REPORT, ...AFTER], true],
+  ["qFIT Bowel Cancer Screening", [time(4), CHOICE, REPORT, ...AFTER], true],
+  [
+    "Skin IQ",
+    [time(16), CHOICE, REPORT, "Stay well hydrated before your test."],
+    true,
+  ],
+  [
+    "Weight Loss Injection (GLP-1) Monitoring",
+    [time(5), CHOICE, REPORT, ...AFTER],
+    true,
+  ],
+  [
+    "Root Cause Profile",
+    [
+      "Results estimated in 8 working days",
+      CHOICE,
+      "Expert support",
+      "Tailored recommendations",
+    ],
+    null,
+  ],
+  [
+    "Testosterone",
+    [
+      time(2),
+      CHOICE,
+      "Track testosterone over time",
+      "Actionable next steps",
+      "Accredited lab testing",
+    ],
+    null,
+  ],
+];
+
+Deno.test("the lists of twelve real pages are read as they stand", () => {
+  for (const [name, items, expected] of REAL_PAGES) {
+    const page = (tag: string) =>
+      medichecksShell(
+        `<ol><li><a href="/">Home</a></li><li>/ ${name}</li></ol><h1>${name}</h1><div>${items
+          .map((item) => `<${tag}>${item}</${tag}>`)
+          .join("")}</div>`,
+      );
+    assertEquals(medichecksPageReview(page("li")), expected, name);
+  }
+  // The same bullets, without a line between them.
+  assertEquals(
+    medichecksPageReview(
+      medichecksShell(
+        `<h1>Iron</h1><div><span>${time(2)}</span><span>${REPORT}</span><span>${CHOICE}</span></div>`,
+      ),
+    ),
+    true,
+  );
+});
+
 Deno.test("a list that is not broken into lines is read the same", () => {
   const joined = (...bullets: string[]) =>
     medichecksShell(
@@ -181,33 +260,74 @@ Deno.test("advice and paid reviews are no statement", () => {
     );
 });
 
-Deno.test("a review counts only where the page says it plainly", () => {
+Deno.test("a sentence never says that a review is included", () => {
+  const bullets = summary(
+    "Results estimated in 2 working days",
+    "Convenient testing options",
+    "Free delivery",
+  );
   for (const words of [
-    "Doctor's comments are included.",
-    "Doctor’s report included",
-    "Your results include a doctor's report.",
-    "Every result is reviewed by one of our qualified doctors.",
-    "Your results will be reviewed by a UK-registered GP.",
-    "Our doctors review your results and add their comments.",
-    "Doctor-reviewed results in your online account",
+    // The shop's line about the company, on a page that prints it in its content.
+    "UK private blood tests and at-home health checks, with results reviewed by doctors.",
+    "Results are reviewed by a doctor for a small fee.",
+    "Our doctors review your results on request.",
+    "Results are reviewed by a doctor only for abnormal values.",
+    "Results are no longer reviewed by a doctor.",
+    "Results are sent to you directly instead of being reviewed by a doctor.",
+    "Unlike our Ultimate test, which includes a doctor's report, this is data only.",
+    "Results from our Advanced Thyroid test are reviewed by a doctor.",
+    "My results were reviewed by a doctor in a day!",
   ])
     assertEquals(
-      medichecksPageReview(medichecksShell(`<p>${words}</p>`)),
-      true,
-      words,
-    );
-  for (const words of [
-    "Doctor's comments are not included with this test.",
-    "This test does not include a doctor's report.",
-    "Results are sent without a doctor's review.",
-    "These results are not reviewed by a doctor.",
-  ])
-    assertEquals(
-      medichecksPageReview(medichecksShell(`<p>${words}</p>`)),
-      false,
+      medichecksPageReview(medichecksShell(`${bullets}<p>${words}</p>`)),
+      null,
       words,
     );
 });
+
+Deno.test(
+  "only the list above the first link to another product counts",
+  () => {
+    const list = summary(
+      "Results estimated in 8 working days",
+      "Bespoke doctor’s report",
+      "Free delivery",
+    );
+    const page = (main: string) =>
+      medichecksShell(main).replace(
+        "<head>",
+        '<head><link rel="canonical" href="https://www.medichecks.com/products/iron">',
+      );
+    const other = '<a href="/products/thyroid">Advanced Thyroid</a>';
+    // A sold-out test shows no list of its own, only the card of another.
+    assertEquals(
+      medichecksPageReview(
+        page(
+          `<h1>Iron</h1><p>Sold out</p>${other}${list.replace(/<h1>.*<\/h1>/, "")}`,
+        ),
+      ),
+      null,
+    );
+    // Its own link, a menu above the title and a card below the list change nothing.
+    assertEquals(
+      medichecksPageReview(
+        page(
+          `${other}${list.replace("<ul>", '<a href="/products/iron?variant=1">Kit</a><ul>')}${other}`,
+        ),
+      ),
+      true,
+    );
+    // Two lists with nothing between them are two lists.
+    assertEquals(
+      medichecksPageReview(
+        page(
+          "<h1>Iron</h1><ul><li>Convenient testing options</li><li>Free delivery</li></ul><ul><li>Free delivery</li><li>Bespoke doctor’s report</li></ul>",
+        ),
+      ),
+      null,
+    );
+  },
+);
 
 Deno.test("a page that says neither is not stated", () => {
   for (const words of [
@@ -219,13 +339,21 @@ Deno.test("a page that says neither is not stated", () => {
     "Add an optional doctor's report for £20.",
     "GP Monitoring Tests",
     "Share your doctor's report with us.",
-    "Doctor's comments are included. Doctor's comments are not included.",
   ])
     assertEquals(
       medichecksPageReview(medichecksShell(`<p>${words}</p>`)),
       null,
       words,
     );
+  // The bullet and a denial on one page: neither is taken.
+  assertEquals(
+    medichecksPageReview(
+      medichecksShell(
+        `${summary("Bespoke doctor’s report", "Free delivery")}<p>Doctor's comments are not included.</p>`,
+      ),
+    ),
+    null,
+  );
   // A customer's words and another product's are not this product's.
   assertEquals(
     medichecksPageReview(

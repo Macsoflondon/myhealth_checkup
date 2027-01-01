@@ -38,6 +38,7 @@ import {
   lolaPriceModel,
 } from "./lola-catalogue.ts";
 import { JSON_LD_SCRIPT, scriptBodies } from "./html.ts";
+import { HeldPrices } from "./held-prices.ts";
 import { productPicture } from "./listing-image.ts";
 import { type Rename, sameNameKey, sectionKey } from "./listing-rules.ts";
 import { Removals } from "./removals.ts";
@@ -1092,6 +1093,24 @@ export async function runLolaPageSync(
       for (const { handle } of batch) fail(handle, "catalogue update failed");
   };
   const removals = new Removals<LolaStoredRow>();
+  // Every write waits until the prices read so far look like the stored ones.
+  // Made by functions, so that no page of up to 1 MB waits with its test.
+  const prices = new HeldPrices();
+  const writeOf =
+    (row: LolaStoredRow, handle: string, patch: LolaRowPatch) =>
+    async (): Promise<void> => {
+      if (!(await deps.update(row, patch)))
+        fail(handle, "catalogue update failed");
+    };
+  /** A test that was left as it is was neither updated nor checked. */
+  const uncount = (updated: boolean) => (): void => {
+    if (updated) report.updated--;
+    else report.unchanged--;
+  };
+  const markOf = (id: string, handle: string) => async (): Promise<void> => {
+    waiting.push({ id, handle });
+    if (waiting.length >= CHECKED_AT_ONCE) await markChecked();
+  };
   /** The price each page gave, because every write states it. */
   const priceOf = new Map<string, number>();
   /** Rows this run wrote something else on, already counted as updated. */
@@ -1281,10 +1300,12 @@ export async function runLolaPageSync(
       report.updated++;
       written.add(row.id);
     } else report.unchanged++;
-    if (!deps.writes) continue;
-    if (!changed) {
-      waiting.push({ id: row.id, handle });
-      if (waiting.length >= CHECKED_AT_ONCE) await markChecked();
+    if (!deps.writes || !changed) {
+      prices.take(row.price, price, {
+        write: deps.writes ? markOf(row.id, handle) : () => Promise.resolve(),
+        leave: rename ? undefined : uncount(changed),
+      });
+      await prices.release(CHECKED_AT_ONCE);
       continue;
     }
     const stamp = new Date(deps.now()).toISOString();
@@ -1309,13 +1330,24 @@ export async function runLolaPageSync(
     if (fee?.home_kit_available !== undefined)
       patch.policy_source_url = `${LOLA_ORIGIN}/products/${handle}`;
     if (parsed.inStock !== null) patch.in_stock = parsed.inStock;
-    if (!(await deps.update(row, patch)))
-      fail(handle, "catalogue update failed");
+    prices.take(row.price, price, {
+      write: writeOf(row, handle, patch),
+      leave: rename ? undefined : uncount(true),
+    });
+    await prices.release(CHECKED_AT_ONCE);
   }
+  const problem = ({ message }: { message: string }) =>
+    void report.doubts.push(message);
+  const inPounds = await prices.settle({ problem });
   await markChecked();
-  const removed = removals.settle({
-    problem: ({ message }) => report.doubts.push(message),
-  });
+  if (!inPounds) {
+    // No price moved: what was noted as a move was our reading.
+    report.price_changes = [];
+    report.review_items = report.review_items.filter(
+      ({ kind }) => kind !== "price",
+    );
+  }
+  const removed = inPounds ? removals.settle({ problem }) : [];
   for (const { row, columns, facts } of removed) {
     const handle = lolaHandle(row.url) ?? "";
     if (!written.has(row.id)) {
@@ -1352,7 +1384,7 @@ export async function runLolaPageSync(
     if (fresh.skipped.length < MAX_LISTED_HANDLES)
       fresh.skipped.push({ handle, reason });
   };
-  for (const [index, handle] of candidates.entries()) {
+  for (const [index, handle] of (inPounds ? candidates : []).entries()) {
     if (report.not_reached > 0 || index >= LOLA_MAX_NEW_PAGES) {
       fresh.not_reached = candidates.length - index;
       break;
