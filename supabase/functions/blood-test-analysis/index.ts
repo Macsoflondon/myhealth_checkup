@@ -222,7 +222,7 @@ Deno.serve(
 
         // Stage 2 only: stage 1 answers are stateless and write no health query.
         if (canUsePersonalHealthRecordHistory(user.id)) {
-          const { error } = await supabase.from("health_queries").insert({
+          const saved = await supabase.from("health_queries").insert({
             user_id: user.id,
             query_text: `Blood test analysis: ${names.join(", ")}`,
             ai_response: result,
@@ -230,7 +230,7 @@ Deno.serve(
             gender: input.gender,
           });
           // The answer still goes out. Its copy would be missing from History.
-          if (error)
+          if (saved.error)
             console.error(`[${FUNCTION}] the analysis could not be saved`);
         }
 
