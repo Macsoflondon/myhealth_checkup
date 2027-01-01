@@ -116,8 +116,8 @@ function ProviderRow({
         variant="outline"
         className="h-10 shrink-0 self-start sm:self-center"
         icon={<Play aria-hidden />}
-        disabled={disabled || queued}
-        pending={busy}
+        disabled={disabled}
+        pending={busy || queued}
         title={`Sync ${getProviderName(row.provider_id)} now?`}
         description={SYNC_EFFECT}
         confirmLabel="Sync now"

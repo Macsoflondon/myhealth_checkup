@@ -199,10 +199,11 @@ function AuditBody({
                     variant="outline"
                     className="h-10"
                     pending={
-                      request.isPending &&
-                      request.variables === provider.providerId
+                      (request.isPending &&
+                        request.variables === provider.providerId) ||
+                      (row?.queued_jobs ?? 0) > 0
                     }
-                    disabled={request.isPending || (row?.queued_jobs ?? 0) > 0}
+                    disabled={request.isPending}
                     title={`Check ${providerName(provider.providerId)} now?`}
                     description={CHECK_EFFECT}
                     confirmLabel="Check now"
