@@ -10,7 +10,7 @@ import {
   type PersonData,
 } from "@/api/supabase/person-data.api";
 import { ERASE_REASON_LENGTH } from "@/api/supabase/complaints.api";
-import { Button } from "@/components/ui/button";
+import { BusyButton } from "@/components/control/busy-button";
 import { Input } from "@/components/ui/input";
 import { errorText } from "@/lib/admin/read-error";
 import { formatInt } from "@/lib/os/format";
@@ -78,8 +78,11 @@ export function ErasePersonPanel() {
     },
   });
 
+  const nothingTyped = email.trim() === "" && session.trim() === "";
   const look = (event: FormEvent) => {
     event.preventDefault();
+    // Enter in a field sends the form past a button that only looks disabled.
+    if (find.isPending || nothingTyped) return;
     const person = { email: email.trim(), session: session.trim() };
     erase.reset();
     setLooked(person);
@@ -139,17 +142,17 @@ export function ErasePersonPanel() {
               }}
             />
           </div>
-          <Button
+          <BusyButton
             type="submit"
             variant="outline"
             size="sm"
             className="h-10 sm:col-span-2 sm:justify-self-start"
-            disabled={
-              find.isPending || (email.trim() === "" && session.trim() === "")
-            }
+            busy={find.isPending}
+            busyText="Looking for what we hold"
+            disabled={nothingTyped}
           >
             {find.isPending ? "Looking" : "Find what we hold"}
-          </Button>
+          </BusyButton>
         </form>
 
         {find.isError && looked && (

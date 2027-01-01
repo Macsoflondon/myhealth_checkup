@@ -59,6 +59,24 @@ describe("Erase a person's data", () => {
     expect(screen.getByLabelText<HTMLInputElement>(/^Email/).value).toBe("");
   });
 
+  it("Enter in the form asks for nothing while nothing is typed, and once while it looks", async () => {
+    renderControl(<ErasePersonPanel />);
+    const form = screen.getByLabelText(/^Email address/).closest("form")!;
+    fireEvent.submit(form);
+    expect(api.rpc).not.toHaveBeenCalled();
+    // The answer is held back, so the first look is still running.
+    let release!: (value: unknown) => void;
+    api.rpc.mockReturnValue(new Promise((resolve) => (release = resolve)));
+    type(/^Email address/, "person@example.test");
+    fireEvent.submit(form);
+    await waitFor(() => expect(api.rpc).toHaveBeenCalledTimes(1));
+    await screen.findByRole("button", { name: "Looking" });
+    fireEvent.submit(form);
+    expect(api.rpc).toHaveBeenCalledTimes(1);
+    release(answer());
+    expect(await screen.findByText("Newsletter address: 1")).toBeTruthy();
+  });
+
   it("typing another address takes the counts and the button away", async () => {
     api.rpc.mockResolvedValue(answer());
     renderControl(<ErasePersonPanel />);
