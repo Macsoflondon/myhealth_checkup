@@ -121,7 +121,7 @@ export function clickLabel(
   };
 }
 
-async function lookupTest(admin: Admin, testId: string) {
+export async function lookupTest(admin: Admin, testId: string) {
   const { data, error } = await admin
     .from("provider_tests")
     .select("id, provider_id, url, is_active")

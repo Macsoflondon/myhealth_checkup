@@ -8,7 +8,7 @@ import {
 } from "./missing-objects-shared.mjs";
 
 export { expect } from "@playwright/test";
-export type { ConsoleMessage, Page } from "@playwright/test";
+export type { ConsoleMessage, Locator, Page } from "@playwright/test";
 
 /** One grey pixel. The page sets the size of every picture it shows. */
 const PIXEL = Buffer.from(

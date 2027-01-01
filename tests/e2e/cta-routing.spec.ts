@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "./helpers/test";
+import { expectPageWorks } from "./helpers/page-works";
 
 /**
  * Every call to action leads to a page that works. For each screen the links a
@@ -26,6 +27,9 @@ const SCREENS = [
   "/blog",
   "/how-it-works",
 ] as const;
+
+/** The main heading of the two pages that stand in for one that failed. */
+const FAILED_HEADING = /<h1[^>]*>\s*(?:This page didn|We could not load)/;
 
 /** A listing holds up to 200 links to test pages, which are one route. */
 const TEST_PAGE = /^\/provider\/[^/]+\/tests\//;
@@ -73,6 +77,12 @@ test.describe("Links on each screen", () => {
           broken.push(`${href} answered ${response.status()}`);
         else if (!/<h1[\s>]/.test(await response.text()))
           broken.push(`${href} has no main heading`);
+        // A page whose data could not be read answers 200 with a heading.
+        else if (
+          response.headers()["x-mhc-degraded"] ||
+          FAILED_HEADING.test(await response.text())
+        )
+          broken.push(`${href} says that something failed`);
         else working.add(href);
       }
       expect(broken).toEqual([]);
@@ -98,6 +108,7 @@ test.describe("Key calls to action", () => {
       await link.click();
       await expect(page).toHaveURL(expected, { timeout: 20_000 });
       await expect(page.locator("h1")).not.toHaveCount(0, { timeout: 20_000 });
+      await expectPageWorks(page);
     });
   }
 });
@@ -108,6 +119,7 @@ test.describe("Provider short addresses", () => {
       await page.goto(`/${id}`, { waitUntil: "domcontentloaded" });
       await expect(page).toHaveURL(new RegExp(`/provider/${id}/?$`));
       await expect(page.locator("h1")).not.toHaveCount(0);
+      await expectPageWorks(page);
     });
   }
 });

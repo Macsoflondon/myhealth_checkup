@@ -111,6 +111,30 @@ describe("browser tests", () => {
     expect(existsSync("src/routes/index.tsx")).toBe(true);
   });
 
+  it("know every sentence a failed page or list shows", () => {
+    // Read from the helper's text: the file itself imports Playwright.
+    const helper = readFileSync(`${DIR}/helpers/page-works.ts`, "utf8");
+    const pattern = /FAILED =\s*\/(.+)\/i;/.exec(helper)?.[1];
+    expect(pattern).toBeTruthy();
+    const failed = new RegExp(pattern!, "i");
+    const message = /<ReadFailed\b[^>]*?\bmessage="([^"]+)"/g;
+    const said = walk("src")
+      .filter((file) => /\.tsx$/.test(file) && !/\.test\./.test(file))
+      .flatMap((file) =>
+        [...readFileSync(file, "utf8").matchAll(message)].map((m) => m[1]!),
+      );
+    expect(said.length).toBeGreaterThan(7);
+    // The pages that stand in for one that failed, whose words are typed.
+    for (const file of [
+      "src/routes/__root.tsx",
+      "src/lib/error-page.ts",
+      "src/components/common/catalogue-route-status.tsx",
+      "src/components/common/ErrorBoundary.tsx",
+    ])
+      expect(failed.test(readFileSync(file, "utf8")), file).toBe(true);
+    expect(said.filter((words) => !failed.test(words))).toEqual([]);
+  });
+
   it("none is switched off, and none runs alone", () => {
     // A skip that names a screen is a choice. A bare one hides a stale test.
     const OFF =

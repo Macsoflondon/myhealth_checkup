@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
+import { queryStub } from "@/test/query-stub";
 import {
   admitClick,
   handleAffiliateBeacon,
   handleAffiliateRedirectWith,
+  lookupTest,
   type AffiliateBeaconDeps,
   type AffiliateClickRow,
   type ClickDecision,
@@ -127,6 +129,29 @@ describe("a test that is delisted or cannot be read", () => {
     const answer = await w.get();
     expect(answer.status).toBe(404);
     expect(await answer.text()).toMatch(/no longer listed/);
+  });
+
+  it("counts no click for a provider that does not sell the test", async () => {
+    const w = world(async (id) => ({
+      id,
+      provider_id: "randox",
+      // Its address alone would not give it away.
+      url: "https://www.medichecks.com/products/x",
+    }));
+    expect((await w.post()).status).toBe(400);
+    expect(w.rows).toEqual([]);
+  });
+
+  it("passes on that the database did not answer, and an unknown test as none", async () => {
+    const answers = { data: null, error: null as { message: string } | null };
+    const admin = queryStub(() => answers) as unknown as Parameters<
+      typeof lookupTest
+    >[0];
+    await expect(lookupTest(admin, TEST_ID)).resolves.toBeNull();
+    answers.error = { message: "canceling statement" };
+    await expect(lookupTest(admin, TEST_ID)).rejects.toThrow(
+      "the test could not be read",
+    );
   });
 
   it("does not call a test unknown when the read failed", async () => {

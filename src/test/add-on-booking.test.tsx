@@ -277,8 +277,30 @@ it("every file that decides a booking link takes its words from one place", () =
         ? [path]
         : [];
     });
-  const deciding = files("src").filter((file) =>
-    /\bcanBookDirect\(|\bonBookTest\(/.test(readFileSync(file, "utf8")),
+  const LINK =
+    /\bcanBookDirect\(|\bonBookTest\(|<ProviderBookingLink\b|\bbuildProviderBookingUrl\(|href=\{\w+\.(?:url|bookingUrl)\}/;
+  const NO_BOOKING_OF_AN_ADD_ON = [
+    // The link itself shows the words its caller gives it.
+    "src/components/booking/ProviderBookingLink.tsx",
+    // selectEducationalProviders() leaves every add-on out, and its own test
+    // holds that (educational-test-catalogue.test.ts).
+    "src/components/compare/ProviderComparisonSidebar.tsx",
+    "src/components/compare/ProviderPriceComparison.tsx",
+    // Articles, and the admin's pages.
+    "src/components/sections/CategoryGuides.tsx",
+    "src/pages/HealthBlogPage.tsx",
+    "src/components/admin/NormalizeCategoriesCard.tsx",
+    "src/components/control/page-reads-panel.tsx",
+    "src/pages/AdminBiomarkerAuditPage.tsx",
+    "src/pages/AdminBiomarkerValidationPage.tsx",
+    "src/pages/AdminTestMapperPage.tsx",
+  ];
+  const linking = files("src").filter((file) =>
+    LINK.test(readFileSync(file, "utf8")),
+  );
+  expect(linking).toEqual(expect.arrayContaining(NO_BOOKING_OF_AN_ADD_ON));
+  const deciding = linking.filter(
+    (file) => !NO_BOOKING_OF_AN_ADD_ON.includes(file),
   );
   expect(deciding.length).toBeGreaterThanOrEqual(7);
   expect(

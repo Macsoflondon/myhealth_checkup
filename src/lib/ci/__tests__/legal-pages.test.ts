@@ -48,6 +48,7 @@ const LEGAL_PAGES = [
   "src/pages/CookiePolicyPage.tsx",
   "src/pages/FAQsPage.tsx",
   "src/pages/LegalPage.tsx",
+  "src/pages/MedicalReviewPage.tsx",
   "src/pages/TermsConditionsPage.tsx",
   "src/pages/TrustCentrePage.tsx",
 ];
@@ -372,7 +373,7 @@ describe("how long the legal pages say we keep a record", () => {
   it("is typed on no legal page, only taken from RETENTION", () => {
     for (const page of LEGAL_PAGES)
       expect(words(read(page)), page).not.toMatch(
-        /\b(?:after|for|within|keep\w*) \d+ (?:hours|days|months|years)\b/i,
+        /\b(?:after|for|within|up to|keep\w*) \d+ (?:hours|days|months|years)\b/i,
       );
   });
 });

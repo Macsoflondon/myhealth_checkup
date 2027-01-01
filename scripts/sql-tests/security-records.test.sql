@@ -579,6 +579,31 @@ select t.ok(not exists (
     and p.proname not in ('mcp_find_tests_by_biomarker', 'mcp_get_provider', 'mcp_list_categories', 'mcp_list_providers')
     and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')),
   'no function is executable by everyone, except the four public MCP read tools');
+-- The rule above reads the grant to PUBLIC alone. By default a session also gets the right to call each new
+-- function, so a revoke that leaves "authenticated" out opens it. The rights themselves are listed here.
+-- A function that runs as its owner passes row level security: a new one in either list is a decision.
+select string_agg(p.proname, ' ' order by p.proname collate "C") filter (where has_function_privilege('anon', p.oid, 'EXECUTE')) as visitor_may,
+  string_agg(p.proname, ' ' order by p.proname collate "C") filter (where p.prosecdef
+    and has_function_privilege('authenticated', p.oid, 'EXECUTE')
+    and p.proname !~ '^(admin|record)_') as session_may
+from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prokind = 'f'
+  and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e') \gset
+select t.ok(:'visitor_may' = 'has_role mcp_find_tests_by_biomarker mcp_get_provider mcp_list_categories mcp_list_providers personal_health_records_enabled', 'a visitor may call these functions and no other: ' || :'visitor_may');
+select t.ok(:'session_may' = 'log_data_access_with_reason mcp_log_denied_tool_call mcp_web_vitals_summary os_plugin_secret_status os_set_plugin_secret personal_health_records_enabled', 'a session may call these owner-run functions and no other, those of the admin and the health record aside: ' || :'session_may');
+-- By default a visitor may read a new table and a session may also write to it. The suites beside each migration have no such
+-- default, so a lost revoke shows only here.
+select t.ok(not has_table_privilege('anon', 'public.provider_accreditations', 'SELECT, INSERT, UPDATE, DELETE')
+  and has_column_privilege('anon', 'public.provider_accreditations', 'scheme', 'SELECT')
+  and not has_table_privilege('authenticated', 'public.provider_accreditations', 'SELECT, INSERT, UPDATE, DELETE'),
+  'a visitor reads the shown columns of the accreditation record and no other');
+select t.ok(not exists (select 1 from unnest(array['anon', 'authenticated']) who
+    where has_table_privilege(who, 'public.consumer_complaints', 'SELECT, INSERT, UPDATE, DELETE')
+      or has_table_privilege(who, 'public.affiliate_click_cap_hits', 'INSERT, UPDATE, DELETE')
+      or has_table_privilege(who, 'public.api_v1_tests', 'SELECT')
+      or has_table_privilege(who, 'public.api_v1_providers', 'SELECT')
+      or has_table_privilege(who, 'public.api_v1_biomarker_offers', 'SELECT'))
+  and not has_table_privilege('anon', 'public.affiliate_click_cap_hits', 'SELECT'),
+  'complaints, click limits and the views behind the public API are open to neither');
 \endif
 
 \if :real_schema

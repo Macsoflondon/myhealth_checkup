@@ -111,6 +111,24 @@ describe("the secret scan", () => {
     }
   });
 
+  it("prints no key when the search broke off after it found one", () => {
+    const bin = mkdtempSync(join(tmpdir(), "secret-scan-rg-"));
+    made.push(bin);
+    const key = PLANTED[".lovable/notes.md"]!;
+    writeFileSync(
+      join(bin, "rg"),
+      `#!/bin/sh\necho 'src/a.ts:7:const k = "${key}"'\nexit 2\n`,
+      { mode: 0o755 },
+    );
+    const { status, output } = scan(
+      folder(HARMLESS),
+      `${bin}${delimiter}${process.env["PATH"]}`,
+    );
+    expect(status).toBe(2);
+    expect(output).toContain("src/a.ts:7");
+    expect(output).not.toContain(key);
+  });
+
   it("lets the publishable key pass, and nothing beside it or in its place", () => {
     const jwt = (role: string) =>
       [{ alg: "HS256" }, { iss: "supabase", role }, { made: "up, not signed" }]

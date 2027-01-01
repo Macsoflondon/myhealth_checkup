@@ -686,6 +686,8 @@ describe("what a visitor typed or picked", () => {
       "/compare/results?ids=ef460159-82b6-4407-bca1-467ebad44d1f",
       "/contact?test=ef460159-82b6-4407-bca1-467ebad44d1f",
       "/faqs?anything=1",
+      "/faqs?mytype=hiv",
+      "/compare?categoryname=hiv",
     ])
       expect(key(address), address).toBeNull();
   });

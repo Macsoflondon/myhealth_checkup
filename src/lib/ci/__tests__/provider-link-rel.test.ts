@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
+import { providerForHost } from "@/lib/affiliate/affiliate-config";
 import { externalLinkProps } from "@/utils/urlTracking";
 
 /**
@@ -21,6 +22,9 @@ const providerLinks = (source: string): string[] =>
   [...source.matchAll(/<a\s[\s\S]*?(?:\n\s*>|[^=]>)/g)]
     .map(([tag]) => tag)
     .filter((tag) => {
+      // An address typed into the page.
+      const typed = /\bhref=(?:\{\s*)?["'`](https?:\/\/[^"'`]+)["'`]/.exec(tag);
+      if (typed) return providerForHost(new URL(typed[1]!).hostname) !== null;
       const at = tag.indexOf("href={");
       if (at < 0) return false;
       // The href alone: up to the next attribute's own line.
@@ -45,6 +49,10 @@ it("guard recognises a provider link and its marking", () => {
   expect(link("{...externalLinkProps}").map(marked)).toEqual([true]);
   expect(providerLinks("<a href={test.url}>Book</a>")).toHaveLength(1);
   expect(providerLinks("<a\n  href={article.url}\n>")).toEqual([]);
+  expect(
+    providerLinks('<a href="https://www.medichecks.com/x" rel="noopener">'),
+  ).toHaveLength(1);
+  expect(providerLinks('<a href="https://www.nhs.uk/x">')).toEqual([]);
 });
 
 it("a script opens a provider's page only through openAffiliateUrl", () => {

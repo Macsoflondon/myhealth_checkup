@@ -158,6 +158,14 @@ select check_that((select count(*) = 4 and count(*) filter (where admin_user_id 
   and max(action) filter (where new_value ->> 'reason' is null) = 'emergency_unfreeze'
   from public.admin_activity_log), 'so do a freeze set outside the page and an active freeze deleted');
 
+delete from public.admin_activity_log where true;
+insert into public.engine_freezes (path, reason) values ('*', 'Wrong prices');
+update public.engine_freezes set reason = 'Prices ten times too high' where path = '*';
+select check_that((select array_agg(new_value ->> 'reason' order by created_at)
+  = array['Wrong prices', 'Prices ten times too high'] from public.admin_activity_log),
+  'a new reason for a freeze that holds leaves its own row');
+delete from public.engine_freezes where path = '*';
+
 -- The log cannot be written: the emergency stop still holds, a release waits.
 alter table public.admin_activity_log add constraint closed check (false) not valid;
 insert into public.engine_freezes (path, reason) values ('*', 'Wrong prices');

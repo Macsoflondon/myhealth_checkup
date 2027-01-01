@@ -1,4 +1,11 @@
-import { test, expect, type ConsoleMessage, type Page } from "./helpers/test";
+import {
+  test,
+  expect,
+  type ConsoleMessage,
+  type Locator,
+  type Page,
+} from "./helpers/test";
+import { expectPageWorks } from "./helpers/page-works";
 
 /**
  * Render smoke tests: every listed route must mount without a React render
@@ -6,15 +13,22 @@ import { test, expect, type ConsoleMessage, type Page } from "./helpers/test";
  * These guard against regressions like the react-helmet-async dependency
  * re-optimisation race that nulled the React dispatcher mid-render.
  */
-const ROUTES = [
-  "/",
-  "/compare",
-  "/compare/results",
-  "/compare/goals",
-  "/compare/symptoms",
-  "/providers/compare",
-  "/cancer-screening-compare",
-] as const;
+const ROUTES: ReadonlyArray<readonly [string, (page: Page) => Locator]> = [
+  // What each page is for. A heading stands over a listing that never loads.
+  ["/", (page) => page.getByTestId("hero-stage")],
+  ["/compare", (page) => page.getByText(/^[1-9]\d* tests? shown$/)],
+  ["/compare/results", (page) => page.getByText("No tests selected yet")],
+  ["/compare/goals", (page) => mainHeading(page, "Compare by goal")],
+  ["/compare/symptoms", (page) => mainHeading(page, "Compare by symptom")],
+  ["/providers/compare", (page) => page.getByText(/^[1-9][\d,]* tests?$/)],
+  [
+    "/cancer-screening-compare",
+    (page) => page.locator('main a[href^="/provider/"][href*="/tests/"]'),
+  ],
+];
+
+const mainHeading = (page: Page, name: string) =>
+  page.getByRole("heading", { level: 1, name });
 
 /** Console/runtime messages that indicate a broken React render tree. */
 const FATAL_PATTERNS = [
@@ -56,7 +70,7 @@ async function settle(page: Page) {
 
 test.describe.configure({ timeout: 90_000 });
 
-for (const path of ROUTES) {
+for (const [path, content] of ROUTES) {
   test(`renders ${path} without a React render crash`, async ({ page }) => {
     // Warm-up pass: in dev, the first cold hit compiles the route's lazy chunks
     // on demand, which produces transient dev-only hydration noise. The measured
@@ -85,8 +99,10 @@ for (const path of ROUTES) {
       )
       .toBeGreaterThan(50);
     await expect(page.locator("header, main, h1").first()).toBeVisible();
-    // The error card is long enough to pass the length check.
-    await expect(page.getByText(/something went wrong/i)).toHaveCount(0);
+    // The frame, an error card and a list that never loads all pass the two
+    // checks above.
+    await expect(content(page).first()).toBeVisible({ timeout: 20_000 });
+    await expectPageWorks(page);
 
     expect(fatal, `fatal render errors on ${path}`).toEqual([]);
   });
@@ -133,7 +149,7 @@ test("client-side navigation between comparison routes stays stable", async ({
     await expect(
       heading === null
         ? page.getByTestId("hero-stage")
-        : page.getByRole("heading", { level: 1, name: heading }),
+        : mainHeading(page, heading),
     ).toBeVisible({ timeout: 15_000 });
   }
 
@@ -178,6 +194,8 @@ for (const path of [
       );
     });
     await settle(page);
+    // The page that stands in for a failed one has a main heading too.
+    await expectPageWorks(page);
     expect(
       await page.evaluate(
         () => (window as Window & { __headingGone?: number }).__headingGone,
