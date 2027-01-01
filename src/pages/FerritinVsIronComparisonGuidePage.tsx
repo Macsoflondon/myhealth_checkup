@@ -19,7 +19,7 @@ const comparisonRows = [
     iron: "Iron currently circulating in blood, bound to transferrin.",
   },
   {
-    trait: "Best for detecting",
+    trait: "What it shows",
     ferritin: "Low iron stores.",
     iron: "Iron in the blood on the day, read beside transferrin.",
   },

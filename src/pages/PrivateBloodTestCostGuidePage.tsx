@@ -125,7 +125,7 @@ const PrivateBloodTestCostGuidePage = () => {
               <CardHeader>
                 <Beaker className="w-6 h-6 mb-2 text-[#e70d69]" />
                 <CardTitle className="text-base">
-                  Baseline or annual review
+                  Several markers at once
                 </CardTitle>
               </CardHeader>
               <CardContent className="text-sm text-slate-700">

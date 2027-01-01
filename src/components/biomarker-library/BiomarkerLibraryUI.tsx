@@ -376,7 +376,7 @@ const ReferenceRanges = ({ entry }: { entry: LibraryEntry }) => {
           ))}
           {!hasSexSplit && (
             <span style={{ fontSize: 12, color: COLORS.muted }}>
-              The same guideline range applies to both sexes.
+              The same range applies to both sexes.
             </span>
           )}
         </div>

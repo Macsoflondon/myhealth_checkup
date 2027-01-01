@@ -51,7 +51,7 @@ const faqCategories = [
       },
       {
         q: "Are your tests suitable for all ages?",
-        a: "Most tests are suitable for adults aged 18+. Some tests have specific age requirements or recommendations. Age-appropriate guidance is shown on each test page.",
+        a: "The tests we list are for adults. For a child or a teenager, see your GP. Check the provider's own page for any age limit.",
       },
       {
         q: "Do I need to register before ordering?",
@@ -91,7 +91,7 @@ const faqCategories = [
       },
       {
         q: "What's the difference between finger-prick and venous blood tests?",
-        a: "Finger-prick tests use capillary blood from your fingertip - convenient for home testing. Venous blood is drawn from a vein and allows for more comprehensive panels. Both are equally accurate for most biomarkers.",
+        a: "Finger-prick tests use capillary blood from your fingertip - convenient for home testing. Venous blood is drawn from a vein and allows for more comprehensive panels.",
       },
       {
         q: "Can I use test results for insurance purposes?",
@@ -164,11 +164,11 @@ const faqCategories = [
       },
       {
         q: "Do I need to fast before my test?",
-        a: "Fasting requirements vary by test type. Lipid profiles and glucose tests typically require 8-12 hours fasting. Specific instructions are provided with your test kit.",
+        a: "It depends on the test. Some, such as a fasting glucose test, ask you to fast. Follow the instructions your provider sends, and drink water as normal unless they say otherwise.",
       },
       {
         q: "What time of day should I take my blood sample?",
-        a: "Morning samples (before 10am) are recommended for most tests, especially hormone panels, as biomarker levels can vary throughout the day.",
+        a: "Follow the instructions your provider sends. Testosterone and cortisol are highest in the morning, so those tests may ask for a morning sample.",
       },
       {
         q: "How do I ensure I collect enough blood for the sample?",
@@ -184,11 +184,11 @@ const faqCategories = [
       },
       {
         q: "Can I take the test during menstruation?",
-        a: "For most tests, yes. However, sex hormone tests should be taken on specific cycle days (typically day 3 for fertility tests). Instructions will specify timing requirements.",
+        a: "Follow the instructions your provider sends. Some hormones change across your cycle, so a test may name the day for your sample.",
       },
       {
         q: "What medications might affect my results?",
-        a: "Biotin supplements, blood thinners, and hormones can affect some results. Don't stop prescribed medications - note them on your test form and discuss with your GP.",
+        a: "Some medicines and supplements can change a result. A high dose of biotin, for example, can make a thyroid result too high or too low. Do not stop a prescribed medicine. Note it on your test form and talk to your GP.",
       },
       {
         q: "How do I activate my test kit?",
@@ -317,7 +317,7 @@ const faqCategories = [
     faqs: [
       {
         q: "Can I take a test if I'm pregnant or breastfeeding?",
-        a: "Most tests are safe during pregnancy and breastfeeding, but reference ranges may differ. Inform your provider of your status for accurate interpretation.",
+        a: "Ask your midwife or GP first. Pregnancy changes some results, so tell the provider if you are pregnant or breastfeeding.",
       },
       {
         q: "Should I continue taking my medications before testing?",
@@ -325,19 +325,19 @@ const faqCategories = [
       },
       {
         q: "Can I exercise before my test?",
-        a: "Avoid strenuous exercise 24 hours before testing as it can affect some biomarkers. Light activity is fine, but rest is recommended before sample collection.",
+        a: "Hard exercise can change some results, such as liver markers and PSA. Follow the instructions your provider sends.",
       },
       {
         q: "What if I have a medical condition?",
-        a: "Private tests are suitable for people with existing conditions. Results can help monitor your condition, but always share them with your treating physician.",
+        a: "Ask your GP or care team before you book. Share any result with them.",
       },
       {
         q: "Can I use results to monitor chronic conditions?",
-        a: "Yes, regular private testing is excellent for monitoring conditions like diabetes, thyroid disorders, or vitamin deficiencies between NHS appointments.",
+        a: "Your GP or care team arranges the tests your condition needs, and a private test does not replace them. Share any private result with them.",
       },
       {
         q: "When should I retest?",
-        a: "Retesting frequency depends on your condition and biomarkers. Generally, 3-6 months for monitoring; 3-12 months for routine health checks. Your results report will include guidance.",
+        a: "It depends on the test and on you. Ask your GP or the clinician who reviews your result.",
       },
     ],
   },

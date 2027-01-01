@@ -6,7 +6,7 @@ const MaleHormoneTestPage = () => {
   const testData: TestPageData = {
     title: "Male hormone test",
     description:
-      "Measure testosterone, prolactin levels and other key male hormones to detect imbalances that may be impacting mood, libido, energy levels and overall wellbeing.",
+      "Measures testosterone, prolactin and other hormones, by test.",
     category: "Hormones",
     breadcrumbTitle: "Male hormone test",
     metaTitle: "Male hormone test: compare UK providers | YourHealth Checkup",
@@ -41,11 +41,10 @@ const MaleHormoneTestPage = () => {
 
     whyChooseTitle: "Why Test Male Hormones?",
     whyChooseItems: [
-      "Identify causes of low energy and fatigue",
-      "Assess factors affecting mood and motivation",
-      "Understand impacts on physical performance",
-      "Monitor testosterone levels as you age",
-      "Guide lifestyle and treatment decisions",
+      "See your testosterone level",
+      "Some panels add SHBG, which helps show how much testosterone your body can use",
+      "Testosterone is highest in the morning, so follow the sample instructions",
+      "A result to discuss with your GP",
     ],
 
     panel: "male-hormones",

@@ -155,9 +155,9 @@ const MedicalReviewPage = () => {
             <CardContent className="space-y-3 text-sm text-muted-foreground leading-relaxed">
               <p>
                 All clinical explainer content (biomarker descriptions, test
-                category overviews, "who should test" guidance) is reviewed
-                before publication and re-reviewed at least every 12 months, or
-                sooner when UK regulatory guidance changes.
+                category overviews) is reviewed before publication and
+                re-reviewed at least every 12 months, or sooner when UK
+                regulatory guidance changes.
               </p>
               <p>
                 Commercial information — pricing, turnaround times, sample

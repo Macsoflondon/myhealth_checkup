@@ -37,7 +37,8 @@ const CompareBySymptomPage = () => {
             "@context": "https://schema.org",
             "@type": "MedicalWebPage",
             name: "Compare tests by symptom",
-            description: "Find the right blood test based on your symptoms.",
+            description:
+              "See blood tests linked to a symptom. See your GP first about any symptom.",
             url: "https://myhealthcheckup.co.uk/compare/symptoms",
           })}
         </script>
@@ -74,7 +75,7 @@ const CompareBySymptomPage = () => {
                     {symptom.shortDescription}
                   </p>
                   <span className="flex items-center text-base font-semibold text-[#22c0d4] group-hover:text-[#e70d69] transition-colors">
-                    View recommended tests
+                    View tests to compare
                     <ArrowRight className="w-4 h-4 ml-1 group-hover:translate-x-1 transition-transform" />
                   </span>
                 </div>

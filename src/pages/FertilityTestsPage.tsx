@@ -16,7 +16,7 @@ const FertilityTestsPage = () => (
         icon: Shield,
         title: "A blood sample",
         description:
-          "The laboratory looks at the baby's DNA in the mother's blood",
+          "The laboratory looks at DNA from the placenta in the mother's blood",
       },
       {
         icon: Activity,

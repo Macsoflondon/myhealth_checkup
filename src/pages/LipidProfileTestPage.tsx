@@ -24,24 +24,19 @@ const LipidProfileTestPage = () => {
         ],
       },
       {
-        title: "Risk assessment",
-        markers: [
-          "Cholesterol ratios",
-          "Cardiovascular risk scoring",
-          "Heart disease indicators",
-          "Treatment recommendations",
-        ],
+        title: "On some panels",
+        markers: ["Non-HDL cholesterol", "Cholesterol ratios"],
       },
     ],
 
     highlights: [
       {
-        title: "Optimal cholesterol levels",
+        title: "HEART UK's guide levels for healthy adults",
         items: [
-          "Total Cholesterol: <5.0 mmol/L (<193 mg/dL)",
-          "LDL Cholesterol: <3.0 mmol/L (<116 mg/dL)",
-          "HDL Cholesterol: >1.0 mmol/L (>39 mg/dL) men, >1.2 mmol/L (>46 mg/dL) women",
-          "Triglycerides: <1.7 mmol/L (<150 mg/dL)",
+          "Total cholesterol: below 5.0 mmol/L",
+          "LDL cholesterol: below 3.0 mmol/L",
+          "HDL cholesterol: above 1.0 mmol/L for men and 1.2 mmol/L for women",
+          "Triglycerides: below 1.7 mmol/L after a fast, or 2.0 mmol/L without one",
         ],
         bgColor: "bg-amber-50 dark:bg-amber-900/20",
         textColor: "text-amber-800 dark:text-amber-200",
@@ -55,11 +50,11 @@ const LipidProfileTestPage = () => {
 
     whyChooseTitle: "Why Test Cholesterol Levels?",
     whyChooseItems: [
-      "High cholesterol is a major risk factor for heart disease",
-      "Often has no symptoms until it's too late",
-      "Family history of heart disease increases risk",
+      "High cholesterol raises the risk of a heart attack or stroke",
+      "High cholesterol usually has no symptoms",
+      "A family history of heart problems can raise your risk",
       "Diet and lifestyle changes can improve levels",
-      "Regular monitoring is recommended for adults",
+      "If you are 40 to 74 and live in England, ask about the free NHS Health Check",
     ],
 
     panel: "lipid-profile",

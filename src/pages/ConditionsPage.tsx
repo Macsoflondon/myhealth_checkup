@@ -28,8 +28,7 @@ const healthConditions = [
   {
     id: "heart-health",
     name: "Heart Health",
-    description:
-      "Cardiovascular risk assessment including cholesterol and inflammation markers",
+    description: "Tests that measure cholesterol and inflammation markers",
     icon: Heart,
     path: "/tests/heart",
     colorHex: "#22c0d4",
@@ -37,8 +36,7 @@ const healthConditions = [
   {
     id: "thyroid",
     name: "Thyroid Disorders",
-    description:
-      "Comprehensive thyroid function testing for hypo/hyperthyroidism",
+    description: "Tests that measure TSH, thyroid hormones and antibodies",
     icon: Activity,
     path: "/tests/thyroid",
     colorHex: "#22c0d4",
@@ -55,7 +53,7 @@ const healthConditions = [
   {
     id: "kidney",
     name: "Kidney Function",
-    description: "Tests to monitor kidney health and detect potential problems",
+    description: "Kidney function tests measure creatinine and eGFR",
     icon: Droplets,
     path: "/compare?category=kidney",
     colorHex: "#7c3aed",
@@ -63,7 +61,7 @@ const healthConditions = [
   {
     id: "vitamin-deficiency",
     name: "Vitamin Deficiencies",
-    description: "Identify nutritional deficiencies affecting your health",
+    description: "Tests that measure vitamin and mineral levels",
     icon: Brain,
     path: "/tests/vitamins",
     colorHex: "#f59e0b",

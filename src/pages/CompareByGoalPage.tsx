@@ -79,7 +79,7 @@ const CompareByGoalPage = () => {
                     {goal.explanation.slice(0, 120)}…
                   </p>
                   <span className="flex items-center text-sm font-semibold text-[#22c0d4] group-hover:text-[#e70d69] transition-colors">
-                    View recommended tests
+                    View tests to compare
                     <ArrowRight className="w-4 h-4 ml-1 group-hover:translate-x-1 transition-transform" />
                   </span>
                 </div>

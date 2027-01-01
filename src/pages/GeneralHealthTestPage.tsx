@@ -6,12 +6,12 @@ const GeneralHealthTestPage = () => {
   const testData: TestPageData = {
     title: "General health test",
     description:
-      "Get a comprehensive overview of your health with testing for cholesterol levels, liver function, iron levels, diabetes risk and more essential health markers.",
+      "Measures cholesterol, liver, iron, blood sugar and other markers in one panel.",
     category: "General Health",
     breadcrumbTitle: "General health test",
     metaTitle: "General health test: compare UK providers | YourHealth Checkup",
     metaDescription:
-      "Compare General Health Tests from top UK providers. Get comprehensive health screening with cholesterol, liver function, diabetes risk and more.",
+      "Compare General Health Tests from top UK providers. See which measure cholesterol, liver, blood sugar and more.",
 
     biomarkerSections: [
       {

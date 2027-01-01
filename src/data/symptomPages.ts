@@ -308,7 +308,7 @@ export const symptomPages: SymptomPageData[] = [
     recommendedTests: [
       {
         name: "Coeliac screen",
-        why: "Detects antibodies associated with coeliac disease",
+        why: "Looks for antibodies linked to coeliac disease",
         keyBiomarkers: ["Tissue transglutaminase IgA (tTG)", "Total IgA"],
         searchQuery: "coeliac",
       },
