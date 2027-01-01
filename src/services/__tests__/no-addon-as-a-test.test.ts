@@ -1,3 +1,4 @@
+import { QueryClient } from "@tanstack/react-query";
 import { beforeEach, expect, it, vi } from "vitest";
 import { queryStub } from "@/test/query-stub";
 
@@ -26,7 +27,9 @@ vi.mock("@/services/sold-out-tests", () => ({
   withoutSoldOut: async <T>(tests: T[]) => tests,
 }));
 
+import { providers } from "@/constants/providers";
 import { recommendedTestsQueryOptions } from "@/hooks/queries/useRecommendedTests";
+import { popularTestsQueryOptions } from "@/hooks/usePopularTestsFromDatabase";
 import { CompareService } from "@/services/CompareService";
 import { getSimilarCatalogueTests } from "@/services/educational-test-catalogue";
 
@@ -57,6 +60,15 @@ it("the panel comparison shows a provider's own test, never its add-on", async (
   expect(shown.map((test) => test.id)).toEqual(["kit", "whole"]);
 });
 
+it("the panel comparison has a column for every provider we list", async () => {
+  // It stopped at eight of nine, so EDGE was left out with no word.
+  expect(
+    (await CompareService.getPanelTests("thyroid"))
+      .map((test) => test.provider)
+      .sort(),
+  ).toEqual(providers.map((provider) => provider.name).sort());
+});
+
 it("similar tests can each be bought on their own", async () => {
   expect(
     (await getSimilarCatalogueTests("thyroid")).map((test) => test.id),
@@ -65,5 +77,10 @@ it("similar tests can each be bought on their own", async () => {
 
 it("recommended tests can each be bought on their own", async () => {
   const { queryFn } = recommendedTestsQueryOptions("thyroid");
+  expect((await queryFn()).map((test) => test.id)).toEqual(["kit", "whole"]);
+});
+
+it("popular tests can each be bought on their own", async () => {
+  const { queryFn } = popularTestsQueryOptions(new QueryClient(), 24);
   expect((await queryFn()).map((test) => test.id)).toEqual(["kit", "whole"]);
 });

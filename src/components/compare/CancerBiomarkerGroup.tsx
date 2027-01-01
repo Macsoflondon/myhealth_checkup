@@ -9,7 +9,8 @@ import {
 import { Info, CheckCircle, HelpCircle, XCircle } from "lucide-react";
 import {
   CANCER_BIOMARKERS,
-  CancerBiomarker,
+  type CancerBiomarker,
+  type CancerType,
 } from "@/data/compare/cancerBiomarkers";
 import { EnhancedTestData } from "@/types/comparison";
 
@@ -94,6 +95,34 @@ export const testIncludesBiomarker = (
   test: EnhancedTestData,
   biomarker: CancerBiomarker,
 ): boolean => markerCoverage(test, biomarker) === "included";
+
+/**
+ * Whether a cancer test belongs to one of the page's groups: its own list
+ * names a marker of that cancer, or its name says the cancer. Whole words
+ * only: "fit" was once found in "benefit". Several cancers at once means the
+ * test says so, or names two of the markers.
+ */
+export function isForCancerType(
+  test: EnhancedTestData,
+  type: CancerType,
+): boolean {
+  if (type.id === "all") return true;
+  const named = CANCER_BIOMARKERS.filter(
+    (marker) =>
+      type.biomarkers.includes(marker.id) &&
+      testIncludesBiomarker(test, marker),
+  ).length;
+  const text =
+    type.id === "multi"
+      ? `${test.testName} ${test.description}`
+      : test.testName;
+  return (
+    named >= (type.id === "multi" ? 2 : 1) ||
+    type.nameTerms.some((term) =>
+      new RegExp(`\\b${escaped(term)}\\b`, "i").test(text),
+    )
+  );
+}
 
 const COVERAGE_WORDS: Record<MarkerCoverage, string> = {
   included: "Included",

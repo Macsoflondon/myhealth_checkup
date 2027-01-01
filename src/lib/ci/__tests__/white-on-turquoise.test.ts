@@ -35,18 +35,26 @@ const GRADIENT = new RegExp(
 const has = (classes: string, name: string) =>
   classes.split(/\s+/).includes(name);
 
+/** Whether the element that holds a place is one styles.css turns navy. */
+const recoloured = (source: string, at: number) => {
+  const tag = [...source.slice(0, at).matchAll(/<([A-Za-z][\w.]*)/g)].at(-1);
+  return /^(?:a|button|Button|Link)$/.test(tag?.[1] ?? "");
+};
+
 /** The faults in one file's source. */
 function whiteOnTurquoise(source: string): string[] {
   const found: string[] = [];
-  for (const match of source.matchAll(/className="([^"]*)"/g)) {
+  // Every text that holds class names, those handed to cn() or kept in a
+  // constant included.
+  for (const match of [
+    ...source.matchAll(/className="([^"]*)"/g),
+    ...source.matchAll(/(?<!className=)"([^"\n]*)"/g),
+    ...source.matchAll(/`([^`]*)`/g),
+  ]) {
     const classes = match[1]!;
-    const tag = source
-      .slice(0, match.index)
-      .match(/<([A-Za-z][\w.]*)(?![\s\S]*<[A-Za-z])/)?.[1];
-    const recoloured = /^(?:a|button|Button|Link)$/.test(tag ?? "");
     const white = has(classes, "text-white");
     if (
-      (white && SOLID.test(classes) && !recoloured) ||
+      (white && SOLID.test(classes) && !recoloured(source, match.index)) ||
       (white && GRADIENT.test(classes)) ||
       (HOVER.test(classes) && has(classes, "hover:text-white"))
     )
@@ -73,6 +81,8 @@ describe("white text on turquoise", () => {
     [`<div className="bg-brand-turquoise text-white" />`, 1],
     [`<Button className="from-[#22c0d4] to-[#e70d69] text-white" />`, 1],
     [`<button className="hover:bg-[#22c0d4] hover:text-white" />`, 1],
+    [`<div className={cn("p-2 bg-brand-turquoise text-white", x)} />`, 1],
+    ['<div className={`p-2 ${on ? "bg-[#22c0d4] text-white" : ""}`} />', 1],
     [`<b style={{ background: COLORS.accent, color: "#fff" }} />`, 1],
     [`<button className="bg-brand-turquoise text-white" />`, 0],
     [`<div className="bg-[#22c0d4]/10 text-white" />`, 0],

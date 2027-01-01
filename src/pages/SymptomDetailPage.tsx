@@ -106,8 +106,7 @@ const SymptomDetailPage = () => {
 
           {/* Tests to compare */}
           <h2 className="type-section-title text-[#081129] mb-5">
-            {" "}
-            Tests to compare{" "}
+            Tests to compare
           </h2>
           <div className="space-y-4 mb-10">
             {symptom.recommendedTests.map((test, i) => (

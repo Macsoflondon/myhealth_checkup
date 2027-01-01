@@ -129,6 +129,23 @@ describe("claims no record backs", () => {
     expect(found).toEqual([]);
   });
 
+  it("calls no provider trusted or top", () => {
+    // No record ranks or vets a provider. src/data lost these words on
+    // 31/12/2026; ten page descriptions and headings kept them a day longer.
+    const claim =
+      /\b(?:trusted|top|leading|vetted) (?:UK |private |British ){0,3}(?:providers|clinics|laborator(?:y|ies))\b/i;
+    const found = stating(claim)
+      .filter(({ text }) => !/^\s*(?:\/\/|\*|\/\*|\{\/\*)/.test(text))
+      // The name of an address, and words the chat may not say.
+      .filter(
+        ({ file }) =>
+          file !== "src/components/common/SiteBreadcrumb.tsx" &&
+          file !== "src/lib/assistant/reply-guard.ts",
+      )
+      .map(({ file, line, text }) => `${file}:${line} ${text.trim()}`);
+    expect(found).toEqual([]);
+  });
+
   it("does not call prices real-time or live", () => {
     // Prices are read from each provider every six hours. Two FAQ answers
     // and the web manifest said "real-time" until 30/12/2026.
@@ -151,7 +168,7 @@ describe("claims no record backs", () => {
    */
   const TYPED_SERVICE = new RegExp(
     [
-      "(?:results?|turnaround|delivery)\\b[^.\u00a3]{0,90}\\b(?:\\d+\\s?(?:-|\u2013|to)\\s?\\d+|a few) (?:working |business )?(?:days|weeks)\\b(?! before)",
+      "(?:results?|turnaround|delivery)\\b[^.\u00a3]{0,90}\\b(?:\\d+(?:\\s?(?:-|\u2013|to)\\s?\\d+)?|a few|one|two|three|four|five|seven|ten) (?:working |business )?(?:hours?|days?|weeks?)\\b(?! (?:before|ago))",
       "all (?:providers|kits|results) (?:offer|include|come)|pre-?paid (?:royal mail )?(?:return )?(?:envelope|packaging)",
       "replacement kit free|express (?:results|options)|(?:include|include review by) (?:expert|fertility) (?:consultations|specialists)",
       "is reviewed by healthcare professionals|include testing and standard delivery|instant confirmation",
@@ -226,6 +243,19 @@ describe("claims no record backs", () => {
     ["Stop biotin two days before the test, or the result can change", false],
   ])("reads %j as a typed time: %j", (text, typed) => {
     expect(TYPED_TIME.test(text)).toBe(typed);
+  });
+
+  it("knows a typed result time, one figure or two", () => {
+    for (const said of [
+      "Results in 2 working days",
+      "Results within 24 hours",
+      "results within 3-5 days",
+      "Delivery takes two days",
+    ])
+      expect(TYPED_SERVICE.test(said), said).toBe(true);
+    expect(TYPED_SERVICE.test("Each test's page gives its result time.")).toBe(
+      false,
+    );
   });
 
   it("claims no vetting of providers and no complete market", () => {

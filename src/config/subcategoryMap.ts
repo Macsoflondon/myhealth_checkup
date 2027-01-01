@@ -7,6 +7,8 @@
  * pull in rows stored under a different canonical_category (e.g. Women's
  * Health → Thyroid, which lives under canonical_category='thyroid').
  */
+import { ownEntry } from "@/lib/own-entry";
+
 export type SubcategoryDef = {
   slug: string;
   label: string;
@@ -388,7 +390,7 @@ export function findSubcategory(
   slug: string | null | undefined,
 ): SubcategoryDef | null {
   if (!slug) return null;
-  const list = SUBCATEGORY_MAP[canonicalCategory];
+  const list = ownEntry(SUBCATEGORY_MAP, canonicalCategory);
   if (!list) return null;
   return list.find((s) => s.slug === slug) ?? null;
 }

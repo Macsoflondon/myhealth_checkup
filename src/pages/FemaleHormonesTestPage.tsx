@@ -11,7 +11,7 @@ const FemaleHormonesTestPage = () => {
     breadcrumbTitle: "Female hormone test",
     metaTitle: "Female hormone test: compare UK providers | YourHealth Checkup",
     metaDescription:
-      "Compare Female Hormone Tests from top UK providers. Test oestrogen, progesterone, FSH, LH and other hormones affecting fertility, cycles and menopause.",
+      "Compare Female Hormone Tests from UK providers. Test oestrogen, progesterone, FSH, LH and other hormones affecting fertility, cycles and menopause.",
 
     biomarkerSections: [
       {

@@ -1,3 +1,4 @@
+import { ownEntry } from "@/lib/own-entry";
 import { normalizeProviderId } from "@/constants/providers";
 
 /**
@@ -49,7 +50,8 @@ const PROVIDER_PROFILE_ROUTE_MAP: Record<string, string> = {
 export function getProviderProfileRoute(providerId: string): string {
   const normalizedId = normalizeProviderId(providerId);
   return (
-    PROVIDER_PROFILE_ROUTE_MAP[normalizedId] || `/provider/${normalizedId}`
+    ownEntry(PROVIDER_PROFILE_ROUTE_MAP, normalizedId) ||
+    `/provider/${normalizedId}`
   );
 }
 
@@ -60,7 +62,7 @@ export function getProviderProfileRoute(providerId: string): string {
  */
 export function getProviderDisplayName(providerId: string): string {
   const normalizedId = normalizeProviderId(providerId);
-  return PROVIDER_DISPLAY_NAMES[normalizedId] || providerId;
+  return ownEntry(PROVIDER_DISPLAY_NAMES, normalizedId) || providerId;
 }
 
 /**

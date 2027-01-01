@@ -2,6 +2,8 @@
  * Maps URL slugs to the actual category values stored in the provider_tests table.
  * Multiple DB values may map to a single slug (e.g. "Hormones" and "Hormone Tests" → "hormones").
  */
+import { ownEntry } from "@/lib/own-entry";
+
 export const SLUG_TO_DB_CATEGORIES: Record<string, string[]> = {
   hormones: ["Hormones", "Hormone Tests", "Hormone", "Reproductive Hormones"],
   thyroid: ["Thyroid", "Thyroid Tests"],
@@ -194,11 +196,11 @@ export const viewCategory = (canonical: string): string =>
   canonical === "gut" ? "gut-health" : canonical;
 
 export function getNameFilterForSlug(slug: string): SlugNameFilter | undefined {
-  return SLUG_TO_NAME_FILTER[slug.toLowerCase()];
+  return ownEntry(SLUG_TO_NAME_FILTER, slug.toLowerCase());
 }
 
 function getCanonicalCategoriesForSlug(slug: string): string[] | undefined {
-  return SLUG_TO_CANONICAL_CATEGORIES[slug.toLowerCase()];
+  return ownEntry(SLUG_TO_CANONICAL_CATEGORIES, slug.toLowerCase());
 }
 
 /**

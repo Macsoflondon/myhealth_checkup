@@ -12,7 +12,7 @@ const WellWomanTestPage = () => {
     metaTitle:
       "Well woman blood test: compare UK providers | YourHealth Checkup",
     metaDescription:
-      "Compare Well Woman Tests from top UK providers. See which measure hormones, iron, thyroid, cholesterol and blood sugar.",
+      "Compare Well Woman Tests from UK providers. See which measure hormones, iron, thyroid, cholesterol and blood sugar.",
 
     biomarkerSections: [
       {

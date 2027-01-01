@@ -1,3 +1,4 @@
+import { ownEntry } from "@/lib/own-entry";
 import { PROVIDER_LOGO_ASSETS } from "@/constants/providerLogoAssets";
 import medichecksLogo from "@/assets/providers/logos/provider-medichecks-new-v3.webp?no-inline";
 
@@ -73,5 +74,5 @@ const providerConfigs: Record<string, ProviderConfig> = {
 export const getProviderConfig = (
   providerId: string,
 ): ProviderConfig | undefined => {
-  return providerConfigs[providerId];
+  return ownEntry(providerConfigs, providerId);
 };

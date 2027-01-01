@@ -3,6 +3,7 @@
  * Used across CompareService, ProviderService, and components
  */
 
+import { ownEntry } from "@/lib/own-entry";
 import {
   PROVIDER_LOGO_ASSETS,
   PROVIDER_RESPONSIVE_LOGO_ASSETS,
@@ -66,7 +67,7 @@ const PROVIDER_ALIASES: Record<string, string> = {
 export function normalizeProviderId(providerId: string): string {
   const key = (providerId || "").toLowerCase().trim().replace(/\s+/g, "-");
   // Own names only: "constructor" is in every object.
-  return Object.hasOwn(PROVIDER_ALIASES, key) ? PROVIDER_ALIASES[key] : key;
+  return ownEntry(PROVIDER_ALIASES, key) ?? key;
 }
 
 /**
@@ -150,8 +151,8 @@ export const providers: Provider[] = [
 export function getProviderLogo(providerId: string): string {
   const normalizedId = normalizeProviderId(providerId);
   return (
-    PROVIDER_LOGOS[normalizedId] ||
-    PROVIDER_LOGOS[providerId] ||
+    ownEntry(PROVIDER_LOGOS, normalizedId) ||
+    ownEntry(PROVIDER_LOGOS, providerId) ||
     "/placeholder.svg"
   );
 }
@@ -168,10 +169,9 @@ export function getProviderLogoSrcSet(providerId: string): {
   height?: number;
 } {
   const normalizedId = normalizeProviderId(providerId);
-  const responsive = PROVIDER_RESPONSIVE_LOGO_ASSETS[normalizedId];
+  const responsive = ownEntry(PROVIDER_RESPONSIVE_LOGO_ASSETS, normalizedId);
   if (responsive) return responsive;
-  const single =
-    PROVIDER_LOGO_ASSETS[normalizedId as keyof typeof PROVIDER_LOGO_ASSETS];
+  const single = ownEntry(PROVIDER_LOGO_ASSETS, normalizedId);
   if (single) return single;
   return { src: getProviderLogo(normalizedId) };
 }
@@ -179,18 +179,28 @@ export function getProviderLogoSrcSet(providerId: string): {
 export function getProviderName(providerId: string): string {
   const normalizedId = normalizeProviderId(providerId);
   return (
-    PROVIDER_NAMES[normalizedId] || PROVIDER_NAMES[providerId] || providerId
+    ownEntry(PROVIDER_NAMES, normalizedId) ||
+    ownEntry(PROVIDER_NAMES, providerId) ||
+    providerId
   );
 }
 
 export function getProviderWebsite(providerId: string): string {
   const normalizedId = normalizeProviderId(providerId);
-  return PROVIDER_WEBSITES[normalizedId] || PROVIDER_WEBSITES[providerId] || "";
+  return (
+    ownEntry(PROVIDER_WEBSITES, normalizedId) ||
+    ownEntry(PROVIDER_WEBSITES, providerId) ||
+    ""
+  );
 }
 
 export function getProviderDetails(providerId: string): Provider | null {
   const normalizedId = normalizeProviderId(providerId);
-  return PROVIDER_DETAILS[normalizedId] || PROVIDER_DETAILS[providerId] || null;
+  return (
+    ownEntry(PROVIDER_DETAILS, normalizedId) ||
+    ownEntry(PROVIDER_DETAILS, providerId) ||
+    null
+  );
 }
 
 export function getAllProviders(): Provider[] {

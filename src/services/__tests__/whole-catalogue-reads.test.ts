@@ -9,9 +9,8 @@ vi.mock("@/integrations/supabase/client", () => ({
 }));
 
 import { testsApi } from "@/api/supabase/tests.api";
-import { CANCER_SEARCH_TERMS } from "@/data/compare/cancerBiomarkers";
 import { fetchLibraryCategories } from "@/services/BiomarkerLibraryService";
-import { CANCER_FILTER, getCancerTests } from "@/services/cancer-tests";
+import { getCancerTests } from "@/services/cancer-tests";
 import { CompareService } from "@/services/CompareService";
 import { getSimilarCatalogueTests } from "@/services/educational-test-catalogue";
 
@@ -75,17 +74,14 @@ describe("reads of the whole catalogue", () => {
     );
     expect(await getCancerTests()).toHaveLength(1001);
     const calls = stub.callsOn("unified_provider_tests");
-    expect(argsOf(calls, "or")).toEqual([[CANCER_FILTER], [CANCER_FILTER]]);
+    // By the listing's own category. Words in a description once put 336 other
+    // tests on the page, among them a vitamin B12 add-on and a bilirubin test.
+    expect(argsOf(calls, "eq")).toEqual([
+      ["category_primary", "cancer-screening"],
+      ["category_primary", "cancer-screening"],
+    ]);
+    expect(argsOf(calls, "or")).toEqual([]);
     expect(argsOf(calls, "select").flat()).not.toContain("*");
-  });
-
-  it("the cancer filter asks for each term in each of the three columns", () => {
-    // SELECT, 31/12/2026: the filter lists the same 375 tests as the words
-    // matched in the browser did.
-    const conditions = CANCER_FILTER.split(",");
-    expect(conditions).toHaveLength(CANCER_SEARCH_TERMS.length * 3);
-    expect(conditions).toContain("description.ilike.%ca 125%");
-    expect(CANCER_FILTER).not.toMatch(/[()"]/);
   });
 
   it("similar tests read a few rows of a few columns, from other providers", async () => {

@@ -120,31 +120,19 @@ export class TestQueryBuilder {
   }
 
   /**
-   * Build search query for tests. Scopes to the active category (if any)
-   * and searches across name, description, category and canonical_category.
-   * Returns null when nothing is left to search for once
-   * the characters a filter cannot hold are out.
+   * Build a search query for tests from one of searchFilters(). Scopes to the
+   * active category (if any).
    */
   static buildSearchQuery(
-    searchTerm: string,
+    searchFilter: string,
     providers: string[] = ["all"],
     category?: string,
   ) {
-    const safeTerm = sanitiseSearchTerm(searchTerm);
-    if (!safeTerm) return null;
-
     let query = supabase
       .from("provider_tests")
       .select(COMPARE_SELECT)
       .eq("is_active", true)
-      .or(
-        [
-          `test_name.ilike.%${safeTerm}%`,
-          `description.ilike.%${safeTerm}%`,
-          `category.ilike.%${safeTerm}%`,
-          `canonical_category.ilike.%${safeTerm}%`,
-        ].join(","),
-      )
+      .or(searchFilter)
       .order("price", { ascending: true })
       .order("id", { ascending: true });
 

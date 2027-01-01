@@ -1,3 +1,5 @@
+import { ownEntry } from "@/lib/own-entry";
+
 // SEO-optimised content for category landing pages
 
 export interface CategoryContent {
@@ -847,9 +849,8 @@ export const getCategoryContent = (slug: string): CategoryContent | null => {
     .replace(/'/g, "");
 
   // Try direct match
-  if (categoryContent[normalisedSlug]) {
-    return categoryContent[normalisedSlug];
-  }
+  const direct = ownEntry(categoryContent, normalisedSlug);
+  if (direct) return direct;
 
   // Try matching by name or alternative slugs
   const slugMappings: Record<string, string> = {
@@ -879,10 +880,6 @@ export const getCategoryContent = (slug: string): CategoryContent | null => {
     "tumour-markers": "cancer-screening",
   };
 
-  const mappedSlug = slugMappings[normalisedSlug];
-  if (mappedSlug && categoryContent[mappedSlug]) {
-    return categoryContent[mappedSlug];
-  }
-
-  return null;
+  const mappedSlug = ownEntry(slugMappings, normalisedSlug);
+  return (mappedSlug && ownEntry(categoryContent, mappedSlug)) || null;
 };

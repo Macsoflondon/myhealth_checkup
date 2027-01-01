@@ -11,7 +11,7 @@ const LipidProfileTestPage = () => {
     breadcrumbTitle: "Lipid profile test",
     metaTitle: "Lipid profile test: compare UK providers | YourHealth Checkup",
     metaDescription:
-      "Compare Lipid Profile Tests from top UK providers. Check cholesterol levels, heart disease risk and cardiovascular health.",
+      "Compare Lipid Profile Tests from UK providers. Check cholesterol levels, heart disease risk and cardiovascular health.",
 
     biomarkerSections: [
       {

@@ -15,8 +15,9 @@ const FUNCTIONS = [
 // fhir-export hands a member their own record on request. It is not history
 // kept by an AI tool, and the database holds it to the member's consent.
 const OWN_EXPORT = "fhir-export/index.ts";
+// Every mention in code: a name kept in a constant or an address counts too.
 const GATED_TABLES =
-  /\.from\(\s*["'`](health_queries|biomarker_readings)["'`]\s*\)/g;
+  /(?:\.from\(\s*)?["'`/](?:health_queries|biomarker_readings)\b/g;
 const GUARD = "canUsePersonalHealthRecordHistory(";
 
 /** Line numbers of the accesses that no guard holds. */
@@ -25,12 +26,16 @@ function ungated(src: string): number[] {
     .filter((m) => {
       const before = src.slice(0, m.index);
       const at = before.lastIndexOf(GUARD);
+      const since = before.slice(at);
       // The guard opens the block or ternary that holds the access: once a
       // block has closed or a statement has ended, it holds nothing more.
       return (
+        !m[0].startsWith(".from(") ||
         at < 0 ||
         before.slice(0, at).trimEnd().endsWith("!") ||
-        /[};]/.test(before.slice(at))
+        /[};]|\|\||\?\?/.test(since) ||
+        // The other half of a ternary runs when the guard says no.
+        /\s\?\s[^]*\s:\s/.test(since)
       );
     })
     .map((m) => src.slice(0, m.index).split("\n").length);
@@ -84,4 +89,10 @@ Deno.test("the guard test catches an access the gate does not hold", () => {
   assert.deepEqual(ungated(insert), [1]);
   assert.deepEqual(ungated(`if (${GUARD}id)) {\n  note();\n}\n${insert}`), [4]);
   assert.deepEqual(ungated(`if (!${GUARD}id)) {\n  ${insert}\n}`), [2]);
+  const read = 'db.from("biomarker_readings")';
+  assert.deepEqual(ungated(`${GUARD}id) ? ${read} : none`), []);
+  assert.deepEqual(ungated(`${GUARD}id) ? none : ${read}`), [1]);
+  assert.deepEqual(ungated(`${GUARD}id) || ${read}`), [1]);
+  assert.deepEqual(ungated('const TABLE = "health_queries";'), [1]);
+  assert.deepEqual(ungated("fetch(`${url}/rest/v1/health_queries`)"), [1]);
 });

@@ -122,6 +122,9 @@ export const popularTestsQueryOptions = (
         .from("provider_tests")
         .select(POOL_COLUMNS)
         .eq("is_active", true)
+        // Nobody can buy an add-on on its own. Three of Lola Health's stood
+        // among the 24 "most popular tests" until 01/01/2027.
+        .not("is_addon", "is", true)
         .not("price", "is", null)
         .not("url", "is", null)
         .order("is_popular", { ascending: false, nullsFirst: false })

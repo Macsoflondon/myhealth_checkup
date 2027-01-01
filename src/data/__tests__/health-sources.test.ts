@@ -74,8 +74,19 @@ const FOLDERS = [
   "src/lib",
   "src/services",
   "src/utils",
+  "src/api",
+  "src/constants",
+  "src/context",
+  "src/design-system",
+  "src/hooks",
+  "src/i18n",
+  "src/layouts",
+  "src/types",
 ];
-const FILES = ["supabase/functions/hidden-gap-detector/rules.ts"];
+const FILES = [
+  "supabase/functions/hidden-gap-detector/rules.ts",
+  "src/locales/en.json",
+];
 /** Admin pages, generic controls, and words for a program or a model. */
 const NOT_PUBLIC_COPY =
   /\/(?:__tests__|admin|auth|control|os|ui|ai-elements|mcp|assistant)\/|\.(?:test|spec|d)\.|\/pages\/(?:Admin|Control)|\/routes\/(?:admin|control|api)\b/;
@@ -85,6 +96,8 @@ const NOT_HEALTH_COPY =
 
 const NUMBER =
   "(?:\\d+(?:\\.\\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|twelve|few)";
+const AGE =
+  "(?:\\d\\d|(?:twenty|thirty|forty|fifty|sixty|seventy|eighty)(?:-\\w+)?)";
 const RANGE = `${NUMBER}(?:\\s?(?:-|\\u2013|to|or)\\s?${NUMBER})?`;
 const CLAIM = new RegExp(
   [
@@ -95,27 +108,32 @@ const CLAIM = new RegExp(
     // A share of people, or of anything.
     String.raw`\d\s?(?:%|per ?cent)`,
     String.raw`\b(?:${NUMBER}) in (?:every )?${NUMBER}\b(?! (?:place|test|panel|sample|one|day))`,
+    String.raw`\b(?:half|a third|a quarter|two[- ]thirds|three[- ]quarters|most|majority) of (?:all |the )?(?:UK |British |older |pregnant )?(?:adults|people|men|women|patients|cases|us)\b`,
+    String.raw`\b(?:twice|${NUMBER} times) (?:as|more) (?:likely|common)\b`,
     // An age, or an age group.
-    String.raw`\b(?:aged?|ages|over|under|above|from|after|before|around|age of|turn|turned) \d\d\b(?! ?(?:%|biomarkers|minutes|hours|characters|providers|tests|markers))`,
-    String.raw`\b\d\d(?:\+| or over| and over| or older| to \d\d\b| (?:-|\u2013) ?\d\d\b)(?! (?:biomarkers|minutes|characters))`,
+    String.raw`\b(?:aged?|ages|over|under|above|from|after|before|around|age of|turn|turned) ${AGE}s?\b(?! ?(?:%|biomarkers|minutes|hours|characters|providers|tests|markers))`,
+    String.raw`\b${AGE}(?:\+| or over| and over| or older| to ${AGE}\b| (?:-|\u2013) ?${AGE}\b)(?! (?:biomarkers|minutes|characters))`,
     // An interval or a schedule.
     String.raw`\bevery (?:${RANGE} )?(?:weeks?|months?|years?)\b`,
     String.raw`\b${RANGE} ?\+? (?:weeks?|months?|years?)\b(?! ago)`,
     String.raw`\b${RANGE}[- ](?:hours?|minutes?)\b(?=.*\b(?:fast|before|waking|test|sample)\b)`,
     String.raw`\b(?:annual(?:ly)?|yearly|once a year|twice a year|each year)\b`,
-    String.raw`\bday ${RANGE}\b`,
+    // ("day 3 fertility" is a word the category matcher looks for in a name.)
+    String.raw`\bday ${RANGE}\b(?! fertility$)`,
     String.raw`\b(?:before|between|by) \d\d? ?(?:am|pm)\b`,
     // How common something is.
     String.raw`\b(?:most|very|extremely|surprisingly) common(?:ly)?\b|\bleading cause\b|\b(?:un|under)diagnosed\b`,
     // A named guideline, body or programme, and what it advises.
-    String.raw`\bNICE\b|\bguidelines?\b|\bUK guidance\b|\bNHS (?:Health Check|advice|guidance|says|advises|recommends|offers|invites|describes)\b|\b(?:The|the) NHS (?:says|advises|recommends|offers|invites|describes|does not)\b`,
+    String.raw`(?<!Accessibility )\bguidelines?\b|\bUK guidance\b|\bNHS (?:Health Check|advice|guidance|says|advises|recommends|offers|invites|describes)\b|\b(?:The|the) NHS (?:says|advises|recommends|offers|invites|describes|does not)\b`,
     String.raw`\bBritish [A-Z]\w+ (?:Society|Foundation|Association|Trust)\b|\bBritish Society (?:for|of)\b|\bPublic Health England\b|\b(?:HEART|Diabetes|Coeliac) UK\b|\bKidney Care UK\b`,
     String.raw`\brecommend(?:s|ed)? (?:for|a|an|that|to|taking|testing|repeating|stopping|by)\b|\b(?:is|are|not|usually) recommended\b`,
     String.raw`\bscreening programmes?\b`,
   ].join("|"),
-  // Case matters for NICE and NHS. Sentences start with a capital.
-  "u",
+  // A sentence can open with its claim: "Every two years", "Over 50s".
+  "iu",
 );
+/** In capitals only: "nice" is a word. */
+const NICE = /\bNICE\b/;
 
 /**
  * Sentences the pattern finds that state nothing about health. Each is here by
@@ -149,11 +167,36 @@ const isStyle = (text: string) =>
     .split(/\s+/)
     .every((word) => STYLE_NUMBER.test(word)) ||
   /-\[|@media|@keyframes|translate/.test(text) ||
-  /\b(?:flex|grid|absolute|rounded)\b.*-/.test(text);
+  // Class names open with a small letter. "An absolute rise of 5% in low-risk
+  // adults" is a sentence.
+  (/^[^A-Z]/.test(text) && /\b(?:flex|grid|absolute|rounded)\b.*-/.test(text));
 const isHealthClaim = (sentence: string) =>
-  CLAIM.test(sentence) &&
+  (CLAIM.test(sentence) || NICE.test(sentence)) &&
   !isStyle(sentence) &&
   !NOT_A_HEALTH_CLAIM.some((pattern) => pattern.test(sentence));
+
+const ENTITIES: Record<string, string> = {
+  ndash: "\u2013",
+  mdash: "\u2014",
+  nbsp: " ",
+  percnt: "%",
+  lt: "<",
+  gt: ">",
+  amp: "&",
+  apos: "'",
+  quot: '"',
+};
+/** JSX text as the browser shows it. The parser keeps "50&ndash;74" as typed. */
+const shownText = (text: string) =>
+  text.replace(
+    /&(?:#(\d+)|#x([\da-f]+)|(\w+));/gi,
+    (typed, decimal?: string, hex?: string, name?: string) =>
+      decimal
+        ? String.fromCodePoint(Number(decimal))
+        : hex
+          ? String.fromCodePoint(parseInt(hex, 16))
+          : (ENTITIES[name ?? ""] ?? typed),
+  );
 
 /** The sentences a file can show: its strings, its templates and its JSX text. */
 function sentencesOf(source: string): string[] {
@@ -179,7 +222,7 @@ function sentencesOf(source: string): string[] {
   };
   /** An element's words in reading order, with {} where a value stands. */
   const words = (node: ts.Node): string => {
-    if (ts.isJsxText(node)) return node.text;
+    if (ts.isJsxText(node)) return shownText(node.text);
     if (ts.isJsxExpression(node))
       return node.expression ? (joined(node.expression) ?? "{}") : "";
     if (ts.isJsxElement(node) || ts.isJsxFragment(node))
@@ -206,7 +249,10 @@ function sentencesOf(source: string): string[] {
       texts.push(words(node));
       inside = true;
     }
-    ts.forEachChild(node, (child) => visit(child, inside));
+    // Words inside {...} or an attribute stand in no text above: they are read
+    // on their own ("<div>Ask {old && <p>1 in 5 adults</p>}</div>").
+    const apart = ts.isJsxExpression(node) || ts.isJsxAttribute(node);
+    ts.forEachChild(node, (child) => visit(child, inside && !apart));
   };
   visit(
     ts.createSourceFile(
@@ -237,12 +283,19 @@ const files = [
   ...FILES,
 ].filter(
   (file) =>
-    /\.tsx?$/.test(file) &&
+    (/\.tsx?$/.test(file) || FILES.includes(file)) &&
     !NOT_PUBLIC_COPY.test(file) &&
     !NOT_HEALTH_COPY.test(file),
 );
 const shown = new Map(
-  files.map((file) => [file, sentencesOf(readFileSync(file, "utf8"))]),
+  files.map((file) => {
+    const source = readFileSync(file, "utf8");
+    // A translation file is one value, which reads as an expression.
+    return [
+      file,
+      sentencesOf(file.endsWith(".json") ? `export default ${source}` : source),
+    ];
+  }),
 );
 
 const unsourced = (file: string, sentences: readonly string[]) => {
@@ -267,6 +320,8 @@ describe("health statements in the site's copy", () => {
       "src/pages/FAQsPage.tsx",
       "src/components/testFinder/TestFinderQuiz.tsx",
       "src/routes/hidden-gap-detector.tsx",
+      "src/hooks/useEnhancedComparison.ts",
+      "src/locales/en.json",
       "supabase/functions/hidden-gap-detector/rules.ts",
     ])
       expect(shown.get(file)?.length, file).toBeGreaterThan(1);
@@ -345,6 +400,16 @@ describe("the check itself", () => {
       "Avoid strenuous exercise 24 hours before testing.",
       "Iron deficiency is the most common nutritional deficiency worldwide",
       "Once or twice a year is usually enough for most adults.",
+      "An absolute rise of 5% in low-risk adults.",
+      // The claim opens the sentence, or its figure is in words.
+      "Every month you wait makes it worse.",
+      "Annual blood tests help.",
+      "Most common in winter.",
+      "Over 50s need a PSA test.",
+      "Women over fifty need this test.",
+      "It is for men aged forty to sixty.",
+      "Half of adults have low iron.",
+      "Smokers are twice as likely to have it.",
     ])
       expect(
         unsourced("a.ts", sentencesOf(`const a = ${JSON.stringify(said)};`)),
@@ -357,6 +422,26 @@ describe("the check itself", () => {
     expect(
       found("<p>\n  It affects\n  <strong>1 in 5</strong> adults.\n</p>"),
     ).toEqual(["a.tsx: It affects 1 in 5 adults."]);
+    // Inside a value in an element that has words of its own, and in an
+    // element handed over as a property.
+    expect(
+      found("<div>Ask {old && <p>It affects 1 in 5 adults.</p>}</div>"),
+    ).toEqual(["a.tsx: It affects 1 in 5 adults."]);
+    expect(
+      found("<div>Ask {all.map(() => <p>Test every 6 months.</p>)}</div>"),
+    ).toEqual(["a.tsx: Test every 6 months."]);
+    expect(
+      found("<div>Ask <Card foot={<p>Test every 6 months.</p>} /></div>"),
+    ).toEqual(["a.tsx: Test every 6 months."]);
+    expect(found('<meta content="Test every 6 months." />')).toEqual([
+      "a.tsx: Test every 6 months.",
+    ]);
+    expect(found("<p>It affects 50&#37; of adults.</p>")).toEqual([
+      "a.tsx: It affects 50% of adults.",
+    ]);
+    expect(found("<p>For ages 50&ndash;74.</p>")).toEqual([
+      "a.tsx: For ages 50\u201374.",
+    ]);
     expect(found("const a = `${name} falls by 1% a year.`;")).toEqual([
       "a.tsx: {} falls by 1% a year.",
     ]);
