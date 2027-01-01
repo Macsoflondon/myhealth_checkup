@@ -99,6 +99,62 @@ describe("GitHub workflows", () => {
     expect(named).toEqual(["bun", "github-actions"]);
   });
 
+  it("package.json lists nothing that no file uses", () => {
+    // Used by name only: a tool's own file, a plugin, or types.
+    const byName = new Set([
+      // `bun run` and the scripts call these by their command.
+      "eslint",
+      "prettier",
+      "typescript",
+      "tsx",
+      // eslint-plugin-prettier's own set of rules loads it.
+      "eslint-config-prettier",
+      // vitest finds these: `environment: "jsdom"` and --coverage.
+      "jsdom",
+      "@vitest/coverage-v8",
+      // Lovable's Vite set-up loads both.
+      "nitro",
+      "@tailwindcss/vite",
+      // Types.
+      "@types/node",
+      "@types/react",
+      "@types/react-dom",
+      // A peer that Testing Library needs.
+      "@testing-library/dom",
+    ]);
+    const list = JSON.parse(readFileSync("package.json", "utf8")) as {
+      dependencies: Record<string, string>;
+      devDependencies: Record<string, string>;
+    };
+    const walk = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+        entry.isDirectory()
+          ? walk(join(dir, entry.name))
+          : /\.(?:[mc]?[jt]sx?|css)$/.test(entry.name)
+            ? [join(dir, entry.name)]
+            : [],
+      );
+    const text = [
+      ...["src", "scripts", "tests", "plugins"].flatMap(walk),
+      ...readdirSync(".").filter((file) => /\.config\.[jt]s$/.test(file)),
+    ]
+      .map((file) => readFileSync(file, "utf8"))
+      .join("\n");
+    const unused = Object.keys({
+      ...list.dependencies,
+      ...list.devDependencies,
+    }).filter(
+      (name) =>
+        !byName.has(name) &&
+        !["'", '"'].some(
+          (quote) =>
+            text.includes(`${quote}${name}${quote}`) ||
+            text.includes(`${quote}${name}/`),
+        ),
+    );
+    expect(unused).toEqual([]);
+  });
+
   it("documents name only workflows and scripts that exist", () => {
     // A compliance document pointed at scripts/audit.sh, which always passed.
     const named = readFileSync("docs/CYBER_ESSENTIALS.md", "utf8").matchAll(
