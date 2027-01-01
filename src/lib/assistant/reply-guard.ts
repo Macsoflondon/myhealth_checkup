@@ -210,11 +210,22 @@ export const TIME_NOTE =
   "I left out a result time that I could not match to our list. Please check the test's own page.";
 export const PRICE_NOTE =
   "I left out a price that I could not match to our list. Please check the price on the test's own page.";
+/** A count or a list above it may no longer be whole: "I found three". */
+export const GAP_NOTE =
+  "Part of this answer is not shown, so a list or a count in it may not be complete. The compare page shows every test.";
 /** In place of any test when it would be for someone under 18. */
 export const UNDER_AGE_NOTE =
   "I have not looked for any tests. The tests listed here are for adults. For a child or anyone under 18, a GP is the right first step. To look for a test for an adult, start a new conversation.";
 export const EMPTY_NOTE =
   "I can only help with YourHealth Checkup: the tests we compare, their prices, what they measure and how the site works.";
+
+/** "It also lists iron": nothing says what "it" is once the sentence before is gone. */
+const LEANS =
+  /^\s*(?:(?:and|but|so|also|however|still|then),? )?(?:(?:it|they|its|their|neither|each|the (?:other|first|second) (?:one )?)\b(?!(?: is|'s) (?:best|important|worth|a good idea|not possible)\b| (?:depends|helps to)\b)|(?:both|these|those|this|that)\b(?! (?:site|website|page|service|tests?|kits?|markers?|lists?)\b))/i;
+/** "But", "However": a turn against a sentence that is gone. */
+const TURNS =
+  /^(\s*)(?:and|but|so|also|however|instead|then|still|otherwise|therefore),? +(\S)/i;
+const LIST_ROW = /^\s*(?:[-*+|]|\d+[.)])\s*[^\s|:-]/;
 
 /**
  * With noTests the chat is about someone under 18: no test, no price and no
@@ -235,8 +246,17 @@ export function replyGuard(
     /** A sentence about nothing the assistant is for, or naming a company or an address it may not. */
     other: false,
   };
+  /** How many sentences each rule left out, by a short name, for the log. */
+  const rules: Record<string, number> = {};
+  const drop = (flag: keyof typeof leftOut, rule: string): true => {
+    rules[rule] = (rules[rule] ?? 0) + 1;
+    return (leftOut[flag] = true);
+  };
   let shown = false;
   let atLineStart = true;
+  /** The sentence before this one, in the same paragraph, was left out. */
+  let lost = false;
+  let rowLost = false;
 
   const isUnsafe = (written: string): boolean => {
     // One line, so a phrase broken over two lines is read as one.
@@ -252,14 +272,12 @@ export function replyGuard(
     );
     // A company the site does not list, a "best" provider, letters that hide
     // a word, or raw HTML.
-    if (
-      namesUnlistedSeller(piece) ||
-      hidesWords(written.replace(/[*_~]/g, "")) ||
-      /<[a-z!/]/i.test(piece) ||
-      RANKING.test(piece) ||
-      FAVOURITE.test(piece)
-    )
-      return (leftOut.other = true);
+    if (namesUnlistedSeller(piece)) return drop("other", "unlisted");
+    if (hidesWords(written.replace(/[*_~]/g, "")))
+      return drop("other", "hidden");
+    if (/<[a-z!/]/i.test(piece)) return drop("other", "markup");
+    if (RANKING.test(piece) || FAVOURITE.test(piece))
+      return drop("other", "ranking");
     if (
       noTests &&
       (amountsIn(piece).length > 0 ||
@@ -269,12 +287,12 @@ export function replyGuard(
         OFFER.test(piece) ||
         /\/provider\/|\/compare\b|\/find-test\b|\/tests\//.test(piece))
     )
-      return (leftOut.tests = true);
-    if (claimsAChecker(piece)) return (leftOut.checker = true);
-    if (claimsAnOffer(piece)) return (leftOut.price = true);
-    if (claimsAboutReader(piece)) return (leftOut.advice = true);
-    if (WORDED_AMOUNT.test(piece)) return (leftOut.price = true);
-    if (OTHER_MONEY.test(piece)) return (leftOut.price = true);
+      return drop("tests", "child");
+    if (claimsAChecker(piece)) return drop("checker", "checker");
+    if (claimsAnOffer(piece)) return drop("price", "offer");
+    if (claimsAboutReader(piece)) return drop("advice", "claim");
+    if (WORDED_AMOUNT.test(piece)) return drop("price", "price_in_words");
+    if (OTHER_MONEY.test(piece)) return drop("price", "other_money");
     if (
       amountsIn(piece).some(
         (amount) =>
@@ -282,35 +300,52 @@ export function replyGuard(
           !(facts.said.has(amount) && OF_A_BUDGET.test(piece)),
       )
     )
-      return (leftOut.price = true);
+      return drop("price", "price_not_found");
     if (
       ABOUT_TIMES.test(piece) &&
       timesIn(piece).some((time) => !facts.times.has(time))
     )
-      return (leftOut.time = true);
-    if (WORDED_ADDRESS.test(piece)) return (leftOut.other = true);
-    if (offSubject(piece)) return (leftOut.other = true);
+      return drop("time", "time_not_found");
+    if (WORDED_ADDRESS.test(piece)) return drop("other", "address");
+    if (offSubject(piece)) return drop("other", "off_subject");
     return false;
   };
 
   const check = (piece: string): string => {
     let text = piece;
     if (piece.trim() !== "") {
-      if (isUnsafe(piece)) {
+      if (
+        isUnsafe(piece) ||
+        (lost && LEANS.test(piece) && drop("other", "no_subject"))
+      ) {
         // The line break after a dropped sentence stays, unless its line is gone.
         const [gap = ""] = /\s*$/.exec(piece) ?? [];
         text = !atLineStart && gap.includes("\n") ? gap : "";
+        lost = true;
+        rowLost ||= LIST_ROW.test(piece);
       } else {
         shown = true;
-        text = checkLinks(piece, facts);
+        text = checkLinks(
+          lost
+            ? piece.replace(
+                TURNS,
+                (_, space: string, first: string) =>
+                  space + first.toUpperCase(),
+              )
+            : piece,
+          facts,
+        );
+        lost = false;
       }
     }
+    if (piece.includes("\n")) lost = false;
     if (text) atLineStart = text.endsWith("\n");
     return text;
   };
 
   return {
     leftOut,
+    rules,
     /** Takes new text and gives back what may be shown so far. */
     push(text: string): string {
       held += text;
@@ -335,6 +370,7 @@ export function replyGuard(
         leftOut.time ? TIME_NOTE : "",
         leftOut.checker ? CHECKER_NOTE : "",
         leftOut.tests ? UNDER_AGE_NOTE : "",
+        shown && !leftOut.tests && (leftOut.other || rowLost) ? GAP_NOTE : "",
       ].filter(Boolean);
       return notes.join(" ") || (shown ? null : EMPTY_NOTE);
     },

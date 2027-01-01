@@ -3,6 +3,7 @@ import {
   ADVICE_NOTE,
   CHECKER_NOTE,
   EMPTY_NOTE,
+  GAP_NOTE,
   PRICE_NOTE,
   TIME_NOTE,
   UNDER_AGE_NOTE,
@@ -123,10 +124,8 @@ describe("replyGuard", () => {
     const { text, closing } = shown(
       "Ferritin is £64.00. Iron is £19.99. Both are home kits.\n- Zinc: £5\n- Copper: £64\n",
     );
-    expect(text).toBe(
-      "Ferritin is £64.00. Both are home kits.\n- Copper: £64\n",
-    );
-    expect(closing).toBe(PRICE_NOTE);
+    expect(text).toBe("Ferritin is £64.00. \n- Copper: £64\n");
+    expect(closing).toBe(`${PRICE_NOTE} ${GAP_NOTE}`);
     expect(
       shown("You asked for tests under £50.", "under £50").closing,
     ).toBeNull();
@@ -155,7 +154,11 @@ describe("replyGuard", () => {
     expect(
       shown("Medichecks is the most trusted provider. It lists 40 markers.")
         .text,
-    ).toBe("It lists 40 markers.");
+    ).toBe("");
+    expect(
+      shown("Medichecks is the most trusted provider. Its test costs £64.00.")
+        .text,
+    ).toBe("");
   });
 
   it("never tells the reader what is or is not wrong with them", () => {
@@ -357,6 +360,63 @@ describe("what no search states", () => {
     const guard = replyGuard(noFacts());
     expect((guard.push(`${text} `) + guard.finish()).trim()).toBe("");
     expect(guard.closing()).toBe(note);
+  });
+
+  it("leaves no sentence that leans on one that is gone", () => {
+    for (const [reply, kept] of [
+      [
+        "I found two tests. The Iron Check costs £9. It also lists vitamin D.",
+        "I found two tests.",
+      ],
+      [
+        "Randox lists one. Medichecks has the edge. But both take a finger-prick sample.",
+        "Randox lists one.",
+      ],
+      [
+        "Randox lists one. Medichecks has the edge. However, the sample is taken at home.",
+        "Randox lists one. The sample is taken at home.",
+      ],
+      // A new paragraph, or a shown sentence, is a new start.
+      [
+        "Medichecks has the edge.\n\nIt costs £64.00 with a home kit.",
+        "It costs £64.00 with a home kit.",
+      ],
+      [
+        "Medichecks has the edge. The Iron Check is a home kit. It costs £64.00.",
+        "The Iron Check is a home kit. It costs £64.00.",
+      ],
+      [
+        "Medichecks has the edge. It is best to check the provider's page.",
+        "It is best to check the provider's page.",
+      ],
+    ] as const) {
+      const { text, closing } = shown(reply);
+      expect(text.trim(), reply).toBe(kept);
+      expect(closing, reply).toContain(GAP_NOTE.slice(0, 30));
+    }
+  });
+
+  it("says that a list may not be whole when a row is gone", () => {
+    const { text, closing } = shown(
+      "I found two tests:\n\n- Iron Check, £64.00\n- Copper Check, £9.00\n",
+    );
+    expect(text).toBe("I found two tests:\n\n- Iron Check, £64.00\n");
+    expect(closing).toBe(`${PRICE_NOTE} ${GAP_NOTE}`);
+  });
+
+  it("names each rule that left words out, and how often", () => {
+    const guard = replyGuard(noFacts());
+    guard.push(
+      "Thriva sells one. Medichecks has the edge. Randox wins awards. It costs £9. You have anaemia. The weather is lovely today in town. ",
+    );
+    expect(guard.rules).toEqual({
+      unlisted: 1,
+      ranking: 1,
+      checker: 1,
+      price_not_found: 1,
+      claim: 1,
+      off_subject: 1,
+    });
   });
 
   it("is counted in the log whichever rule dropped it", () => {

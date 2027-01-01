@@ -371,6 +371,8 @@ describe("site assistant", () => {
     expect(logs[0]?.["metadata"]).toMatchObject({
       left_out_price: true,
       left_out_advice: true,
+      rule_price_not_found: 1,
+      rule_claim: 1,
     });
   });
 
