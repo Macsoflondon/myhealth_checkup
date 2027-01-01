@@ -480,8 +480,7 @@ export const UniversalTestDetailModal: React.FC<{
                 marginBottom: 8,
               }}
             >
-              {" "}
-              Who the provider says it is for{" "}
+              Who the provider says it is for
             </div>
             <p
               style={{
