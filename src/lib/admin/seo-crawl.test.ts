@@ -151,6 +151,32 @@ describe("askPage", () => {
     });
   });
 
+  it("does not call an address that moved fine", async () => {
+    vi.stubGlobal("fetch", async () =>
+      Object.defineProperties(new Response("x"), {
+        redirected: { value: true },
+        url: { value: "https://myhealthcheckup.co.uk/tests/thyroid?x=1" },
+      }),
+    );
+    const [check] = await crawlPaths(
+      ["/thyroid"],
+      (path) => askPage(path, never),
+      () => {},
+    );
+    expect(check).toMatchObject({
+      status: "warn",
+      moved: true,
+      note: "It sends the reader to /tests/thyroid. The sitemap should list that address.",
+    });
+  });
+
+  it("says no answer came in our words, not the browser's", async () => {
+    vi.stubGlobal("fetch", async () => {
+      throw new TypeError("Failed to fetch");
+    });
+    expect((await askPage("/a", never)).text).toBe("No answer came.");
+  });
+
   it("opens no address on another site, and names a missing page", async () => {
     const fetchMock = vi.fn(async () => new Response("no", { status: 404 }));
     vi.stubGlobal("fetch", fetchMock);

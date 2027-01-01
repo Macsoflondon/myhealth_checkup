@@ -72,3 +72,46 @@ Deno.test(
     );
   },
 );
+
+/** A value as encrypt-sensitive-data stores it, with this key. */
+async function stored(secret: string): Promise<string> {
+  const salt = new Uint8Array(16);
+  const iv = new Uint8Array(12);
+  const material = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    "PBKDF2",
+    false,
+    ["deriveKey"],
+  );
+  const key = await crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt, iterations: 100000, hash: "SHA-256" },
+    material,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt"],
+  );
+  const text = new Uint8Array(
+    await crypto.subtle.encrypt(
+      { name: "AES-GCM", iv },
+      key,
+      new TextEncoder().encode("020 7946 0000"),
+    ),
+  );
+  return `enc:${btoa(String.fromCharCode(...salt, ...iv, ...text))}`;
+}
+
+Deno.test("one value the key reads is not called all of them", async () => {
+  const body = await check([
+    { id: "1", phone_number: await stored("key-for-tests") },
+    { id: "2", phone_number: await stored("the key before it") },
+  ]);
+  assertEquals(
+    (body["decryption_probe"] as Record<string, unknown>)["success"],
+    true,
+  );
+  assertEquals(String(body["verdict_reason"]).split(". ").slice(0, 2), [
+    "2 encrypted value(s) exist",
+    "The active key reads the one that was tried",
+  ]);
+});

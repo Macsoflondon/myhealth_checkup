@@ -69,6 +69,7 @@ export default function AdminAuditConsolePage() {
   const [hours, setHours] = useState<number>(24);
   const [search, setSearch] = useState("");
   const [limit, setLimit] = useState(PAGE);
+  const [saving, setSaving] = useState(false);
   const id = useId();
   const trail = useQuery({
     queryKey: ["control", "audit-trail", source, hours],
@@ -76,18 +77,24 @@ export default function AdminAuditConsolePage() {
   });
   const needle = search.trim().toLowerCase();
 
+  // The change log has its row before the file exists: no copy of the trail is
+  // taken without one, also when this tab closes.
   const download = async (rows: readonly LogRow[]) => {
-    const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
-    save(rows, `audit-${source}-${hours}h-${stamp}.csv`);
+    if (saving) return;
+    setSaving(true);
     try {
       await logAuditExport(`${source}/${hours}h`, {
         rows_exported: rows.length,
         filter_search: search.trim() || null,
       });
+      const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
+      save(rows, `audit-${source}-${hours}h-${stamp}.csv`);
     } catch (error) {
-      toast.error("The file was saved, but the change log did not record it", {
+      toast.error("No file was saved: the change log could not record it", {
         description: errorText(error),
       });
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -174,6 +181,7 @@ export default function AdminAuditConsolePage() {
                   variant="outline"
                   className="h-10"
                   disabled={matching.length === 0}
+                  aria-disabled={saving || undefined}
                   onClick={() => void download(matching)}
                 >
                   <Download aria-hidden /> Download {matching.length} rows

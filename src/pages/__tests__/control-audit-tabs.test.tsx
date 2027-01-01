@@ -304,24 +304,35 @@ describe("Audit console", () => {
     ).toBeInTheDocument();
   });
 
-  it("warns when a download could not be logged", async () => {
+  it("saves no copy of the trail that the change log did not record", async () => {
     URL.createObjectURL = vi.fn(() => "blob:x");
     URL.revokeObjectURL = vi.fn();
-    stub((table) =>
+    let refused = true;
+    const q = stub((table) =>
       table === "admin_activity_log"
-        ? { error: { message: "refused" } }
+        ? { error: refused ? { message: "refused" } : null }
         : { data: [row("audit_logs", 1)], error: null, count: 1 },
     );
     renderControl(<AdminAuditConsolePage />);
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Download 5 rows" }),
-    );
+    const button = await screen.findByRole("button", {
+      name: "Download 5 rows",
+    });
+    fireEvent.click(button);
     await waitFor(() =>
       expect(db.toastError).toHaveBeenCalledWith(
-        expect.stringContaining("the change log did not record it"),
+        "No file was saved: the change log could not record it",
         { description: "refused" },
       ),
     );
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
+    refused = false;
+    // Two presses before the row is written are one download.
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalledTimes(1));
+    expect(
+      q.queries.filter(({ table }) => table === "admin_activity_log"),
+    ).toHaveLength(2);
   });
 });
 
@@ -486,7 +497,7 @@ describe("Change log", () => {
 
 describe("Data sharing", () => {
   it("keeps every count while one status is shown", async () => {
-    const grant = (id: string, status: string) => ({
+    const grant = (id: string, status: string, expires = "2099-01-01") => ({
       id,
       user_id: "0123456789",
       recipient_email: "gp@example.com",
@@ -494,20 +505,28 @@ describe("Data sharing", () => {
       purpose: "Review",
       status,
       granted_at: "2026-12-01T00:00:00Z",
-      expires_at: "2026-12-08T00:00:00Z",
+      expires_at: `${expires}T00:00:00Z`,
       last_accessed_at: null,
       access_count: 0,
       revoked_reason: null,
     });
     stub(() => ({
-      data: [grant("1", "active"), grant("2", "revoked")],
+      data: [
+        grant("1", "active"),
+        grant("2", "revoked", "2026-12-08"),
+        // Stored as active until somebody opens its link after the last day.
+        grant("3", "active", "2026-12-08"),
+      ],
       error: null,
-      count: 2,
+      count: 3,
     }));
     renderControl(<AdminDataSharingPage />);
     fireEvent.click(await screen.findByRole("button", { name: "active (1)" }));
     expect(
       screen.getByRole("button", { name: "revoked (1)" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "expired (1)" }),
     ).toBeInTheDocument();
     expect(screen.getAllByText("gp@example.com")).toHaveLength(1);
   });
@@ -562,6 +581,39 @@ describe("Security diff", () => {
       [expect.objectContaining({ acknowledged_by: "me" })],
     ]);
     expect(db.toastError).not.toHaveBeenCalled();
+  });
+});
+
+describe("Security diff, once the scans have stopped", () => {
+  it.each([
+    [10, "Every change has been reviewed"],
+    [180, /^The scans have stopped/],
+  ])("with a last scan %i minutes old", async (minutes, title) => {
+    const scanned_at = new Date(Date.now() - minutes * 60_000).toISOString();
+    stub((_, calls) =>
+      has(calls, "eq", "has_diff", true)
+        ? none
+        : {
+            data: [
+              {
+                id: "s",
+                scanned_at,
+                total_findings: 0,
+                error_count: 0,
+                warn_count: 0,
+                findings: [],
+                added_findings: [],
+                removed_findings: [],
+                modified_findings: [],
+                has_diff: false,
+                acknowledged_at: null,
+              },
+            ],
+            error: null,
+          },
+    );
+    renderControl(<AdminSecurityDiffPage />);
+    expect(await screen.findByText(title)).toBeInTheDocument();
   });
 });
 
@@ -689,5 +741,27 @@ describe("Affiliate imports", () => {
       }),
     );
     expect(await screen.findByText(/Imported 1 row:/)).toBeInTheDocument();
+  });
+
+  it("says what it joined and which columns it did not read, and when a file cannot be read", async () => {
+    renderControl(<AdminAffiliatePage />);
+    const input = await screen.findByLabelText("CSV file");
+    const choose = (text: () => Promise<string>) => {
+      const file = new File(["x"], "report.csv", { type: "text/csv" });
+      file.text = text;
+      fireEvent.change(input, { target: { files: [file] } });
+    };
+    choose(
+      async () =>
+        "provider,reference,commission (€),date\nrandox,R1,5,01/12/2026\nrandox,R1,5,02/12/2026",
+    );
+    expect(await screen.findByText(/1 row ready/)).toBeInTheDocument();
+    expect(screen.getByText(/1 more row was for a conversion/)).toBeVisible();
+    expect(screen.getByText("Columns not read: commission (€).")).toBeVisible();
+    choose(() => Promise.reject(new Error("NotReadableError")));
+    expect(
+      await screen.findByText("The file could not be read. Choose it again."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/ready/)).toBeNull();
   });
 });

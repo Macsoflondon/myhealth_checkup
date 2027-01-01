@@ -9477,6 +9477,10 @@ export type Database = {
         Returns: Json
       }
       admin_category_review: { Args: { p_search?: string }; Returns: Json }
+      admin_change_incident: {
+        Args: { p_change: string; p_id: string; p_note?: string }
+        Returns: undefined
+      }
       admin_confirm_test_categories: {
         Args: { p_changes: Json }
         Returns: Json

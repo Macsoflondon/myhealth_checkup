@@ -157,29 +157,34 @@ export default function AdminAffiliatePage() {
   });
 
   const readRows = (text: string, forProvider: string) => {
-    const { rows, errors, duplicatesDropped } = parseConversionsCsv(
-      text,
-      forProvider || null,
-    );
+    const { rows, errors, duplicatesJoined, unreadColumns } =
+      parseConversionsCsv(text, forProvider || null);
     setRowErrors(errors);
-    setMessages(
-      duplicatesDropped > 0
-        ? [
-            `Dropped ${duplicatesDropped} duplicate ${duplicatesDropped === 1 ? "row" : "rows"} (kept the last of each).`,
-          ]
-        : [],
-    );
-    setReady(rows);
+    const notes: string[] = [];
     if (rows.length === 0 && errors.length === 0)
-      setMessages(["The file holds no conversion rows."]);
+      notes.push("The file holds no conversion rows.");
+    if (duplicatesJoined > 0)
+      notes.push(
+        `${duplicatesJoined} more ${duplicatesJoined === 1 ? "row was" : "rows were"} for a conversion already in this file. The newest row of each counts, and fills what it leaves out from the older ones.`,
+      );
+    if (unreadColumns.length > 0)
+      notes.push(`Columns not read: ${unreadColumns.join(", ")}.`);
+    setMessages(notes);
+    setReady(rows);
   };
 
   const onFile = async (file: File | undefined) => {
     if (!file) return;
     setReady([]);
-    const text = await file.text();
-    setFileText(text);
-    readRows(text, importProvider);
+    setRowErrors([]);
+    setFileText(null);
+    try {
+      const text = await file.text();
+      setFileText(text);
+      readRows(text, importProvider);
+    } catch {
+      setMessages(["The file could not be read. Choose it again."]);
+    }
   };
 
   const onImportProvider = (next: string) => {
@@ -309,8 +314,8 @@ export default function AdminAffiliatePage() {
             status, order value and commission are optional. Write dates as
             DD/MM/YYYY or YYYY-MM-DD, with a time if you have one. A time is
             read as UK time unless it names its zone. A date in any other form
-            is refused and the row is listed. Re-importing updates existing
-            rows.
+            is refused and the row is listed. Amounts are in pounds, such as
+            1,234.50. Re-importing updates existing rows.
           </p>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
@@ -352,7 +357,7 @@ export default function AdminAffiliatePage() {
               <ConfirmButton
                 pending={importer.isPending}
                 title={`Import ${ready.length} conversion ${ready.length === 1 ? "row" : "rows"}?`}
-                description={`${readyFor}This adds the rows to the revenue figures. A row with a network reference we already hold for that provider replaces it. There is no undo button: to correct a row, import it again.`}
+                description={`${readyFor}This adds the rows to the revenue figures. A row with a network reference we already hold for that provider updates it, and what the row leaves out stays as it is. There is no undo button: to correct a row, import it again.`}
                 confirmLabel="Import rows"
                 onConfirm={() => importer.mutate(ready)}
               >

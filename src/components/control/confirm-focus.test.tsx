@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { ConfirmButton } from "./confirm-button";
 
-function Sync() {
+function Sync({ busyWithAny = false }: { busyWithAny?: boolean }) {
   const [pending, setPending] = useState(false);
   return (
     <ConfirmButton
@@ -19,6 +19,7 @@ function Sync() {
       description="Prices can change."
       confirmLabel="Start"
       pending={pending}
+      disabled={busyWithAny && pending}
       onConfirm={() => setPending(true)}
     >
       Sync now
@@ -48,6 +49,17 @@ it("goes back to the button while the action it started still runs", async () =>
   fireEvent.click(button("Start"));
   await waitFor(() => expect(button("Sync now")).toHaveFocus());
   expect(button("Sync now")).toHaveAttribute("aria-disabled", "true");
+});
+
+it("keeps the keyboard on a button that its page also disables while anything runs", async () => {
+  render(<Sync busyWithAny />);
+  open();
+  fireEvent.click(button("Start"));
+  await waitFor(() => expect(button("Sync now")).toHaveFocus());
+  expect(button("Sync now")).not.toBeDisabled();
+  // A press of Enter or Space reaches the page as a click. It asks nothing.
+  fireEvent.click(button("Sync now"));
+  expect(screen.queryByRole("alertdialog")).toBeNull();
 });
 
 it("goes back to the button that opened it, not to the dialog's own trigger", async () => {

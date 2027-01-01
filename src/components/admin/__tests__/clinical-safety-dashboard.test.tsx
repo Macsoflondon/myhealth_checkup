@@ -189,7 +189,7 @@ describe("Clinical safety tab", () => {
     expect(screen.getByText(/No incident is open/)).toBeInTheDocument();
   });
 
-  it("freezes only with a reason and the typed words, and logs it", async () => {
+  it("freezes only with a reason and the typed words", async () => {
     toast.mockClear();
     const q = stub({ engine_freezes: { data: [FREEZE], error: null } });
     // The first read finds no freeze, the write answers with its row.
@@ -220,16 +220,9 @@ describe("Clinical safety tab", () => {
         }),
       ],
     ]);
-    expect(writes(q, "admin_activity_log")).toEqual([
-      [
-        "insert",
-        expect.objectContaining({
-          action: "emergency_freeze",
-          success: true,
-          new_value: { reason: "Wrong prices from one provider" },
-        }),
-      ],
-    ]);
+    // The database writes the change log row (log_freeze_change), so a closed
+    // tab cannot lose it: scripts/sql-tests/cc-operations.test.sql.
+    expect(writes(q, "admin_activity_log")).toEqual([]);
   });
 
   it("does not call a release done when no row changed", async () => {
@@ -264,9 +257,7 @@ describe("Clinical safety tab", () => {
         }),
       ),
     );
-    expect(writes(q, "admin_activity_log")).toEqual([
-      ["insert", expect.objectContaining({ success: false })],
-    ]);
+    expect(writes(q, "admin_activity_log")).toEqual([]);
   });
 });
 

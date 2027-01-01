@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Yearly partitions that make themselves (migration 20261231224545) and the
-# emergency freeze the price syncs read (20261231224546).
+# Yearly partitions that make themselves, the emergency freeze the price syncs
+# read and the change log row each freeze leaves.
 #
-# Runs both migrations twice, to prove they re-run cleanly, on a throwaway
+# Runs the three migrations twice, to prove they re-run cleanly, on a throwaway
 # database with stubbed tables, then cc-operations.test.sql.
 #
 # Needs a disposable PostgreSQL 14+ server you can create databases on, e.g.
@@ -30,6 +30,7 @@ run "${HERE}/cc-operations-stubs.sql"
 for pass in 1 2; do
   run "$(ls supabase/migrations/*_yearly_partitions_make_themselves.sql)"
   run "$(ls supabase/migrations/*_price_syncs_read_the_freeze.sql)"
+  run "$(ls supabase/migrations/*_price_sync_freeze_changes_logged.sql)"
 done
 PGOPTIONS="-c client_min_messages=notice" \
   psql -d "${DB}" -q -v ON_ERROR_STOP=1 -f "${HERE}/cc-operations.test.sql" 2>&1 \

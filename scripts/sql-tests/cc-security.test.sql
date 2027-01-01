@@ -319,5 +319,48 @@ select t.as_visitor();
 select t.ok(t.refused('select * from public.admin_soc_incident_counts()'), 'a visitor cannot call it at all');
 select t.as_owner();
 
+-- ---------------------------------------------------------------------------
+\echo == An incident and its history change together
+-- ---------------------------------------------------------------------------
+\set one '00000000-0000-4000-8000-0000000000c1'
+insert into public.soc_incidents (id, cluster_key, source, severity) values (:'one', 'x::1', 'csp', 'high');
+create function t.change(p_change text, p_note text default null) returns text language sql as $$
+  select t.error_of(format('select public.admin_change_incident(%L, %L, %L)',
+    '00000000-0000-4000-8000-0000000000c1', p_change, p_note)) $$;
+create function t.history() returns text language sql as $$
+  select string_agg(concat_ws(' ', event_type, detail ->> 'note', detail ->> 'reason'), ', ' order by created_at)
+  from public.soc_incident_events where actor_id = '00000000-0000-4000-8000-0000000000a1' $$;
+select t.sign_in(:'admin');
+select t.ok(t.change('acknowledged') is null and t.change('assigned') is null
+  and t.change('resolved', ' The page was fixed ') is null, 'an admin acknowledges, takes and resolves an incident');
+select t.ok(t.change('acknowledged') = 'Nothing changed: this incident is now resolved.',
+  'an incident closed since the list was read is not opened again by a press on Acknowledge');
+select t.ok(t.change('reopened', ' a ') = 'Say why, in at least 3 characters.', 'a reopening needs its reason');
+select t.ok(t.change('suppressed', 'quiet') = 'This change is not known', 'nothing else can be asked for');
+select t.as_owner();
+select t.ok((select status = 'resolved' and assignee_id = :'admin' and acknowledged_by = :'admin' and resolved_by = :'admin'
+  and resolved_at is not null and resolution_note = 'The page was fixed' from public.soc_incidents where id = :'one'),
+  'the incident holds who did what');
+select t.sign_in(:'admin');
+select t.ok(t.change('reopened', 'It is back') is null and t.change('unassigned') is null, 'it is reopened and let go');
+select t.as_owner();
+select t.ok((select status = 'open' and assignee_id is null and resolved_at is null and resolved_by is null
+  and resolution_note is null from public.soc_incidents where id = :'one'), 'a reopened incident is not resolved by anyone');
+select t.ok(t.history() = 'acknowledged, assigned, resolved The page was fixed, reopened It is back, unassigned',
+  'each change, and no refused one, has its line with the reason');
+alter table public.soc_incident_events add constraint closed check (false) not valid;
+select t.sign_in(:'admin');
+select t.ok(t.change('acknowledged') is not null, 'a change whose line cannot be written');
+select t.as_owner();
+select t.ok((select status = 'open' from public.soc_incidents where id = :'one'), 'does not happen');
+alter table public.soc_incident_events drop constraint closed;
+select t.sign_in(:'admin', 'aal1');
+select t.ok(t.change('acknowledged') = 'Admin role required', 'an admin without two-step sign-in cannot change one');
+select t.sign_in(:'member');
+select t.ok(t.change('acknowledged') = 'Admin role required', 'nor can a member');
+select t.as_visitor();
+select t.ok(t.refused(format('select public.admin_change_incident(%L, %L)', :'one', 'acknowledged')), 'nor a visitor');
+select t.as_owner();
+
 rollback;
 \echo ALL PASSED

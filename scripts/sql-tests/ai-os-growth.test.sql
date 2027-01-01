@@ -187,6 +187,16 @@ select public.import_affiliate_conversions('[
   {"provider_id":"randox","network_reference":"K3","status":"reversed","converted_at":"2026-10-06T11:00:00Z","commission_gbp":0}]');
 select pg_temp.eq('so does an amount in another row of the same file',
   (select string_agg(status || ' ' || commission_gbp || ' ' || coalesce(order_value_gbp::text, '-'), ', ' order by network_reference) from public.affiliate_conversions where network_reference in ('K2', 'K3')), 'confirmed 4.20 42.00, reversed 0.00 -');
+-- A file with no status column, for sales already settled and one that is new.
+select public.import_affiliate_conversions('[
+  {"provider_id":"randox","network_reference":"K2","status":null,"converted_at":"2026-10-06T11:00:00Z","commission_gbp":"4.50"},
+  {"provider_id":"randox","network_reference":"K3","status":"","converted_at":"2026-10-06T11:00:00Z"},
+  {"provider_id":"randox","network_reference":"K4","converted_at":"2026-10-06T11:00:00Z"},
+  {"provider_id":"randox","network_reference":"K5","status":"confirmed","converted_at":"2026-10-05T11:00:00Z"},
+  {"provider_id":"randox","network_reference":"K5","converted_at":"2026-10-06T11:00:00Z"}]');
+select pg_temp.eq('a status the file leaves out keeps the one held',
+  (select string_agg(network_reference || ' ' || status, ', ' order by network_reference) from public.affiliate_conversions where network_reference in ('K2', 'K3', 'K4', 'K5')),
+  'K2 confirmed, K3 reversed, K4 pending, K5 confirmed');
 reset role;
 
 -- ---------- affiliate conversion rate (cc-growth-11) ----------

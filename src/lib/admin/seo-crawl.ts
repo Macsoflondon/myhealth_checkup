@@ -14,6 +14,8 @@ export interface RouteCheck {
   status: CheckState;
   httpStatus?: number;
   note?: string;
+  /** The address answered by sending the reader to another one. */
+  moved?: boolean;
 }
 
 export interface PageAnswer {
@@ -26,6 +28,8 @@ export interface PageAnswer {
    * which the health check counts as down too.
    */
   degraded?: boolean;
+  /** Where the address sent the reader, when that is another page. */
+  movedTo?: string;
 }
 
 /** Sent by the server on a page whose data did not load. */
@@ -53,13 +57,15 @@ export async function askPage(
       status: res.status,
       text: res.ok ? "" : `The page answered ${res.status}.`,
       degraded: res.ok && res.headers.has(DEGRADED_HEADER),
+      // The browser follows a redirect and gives the status of the page at its
+      // end, so without this an address that moved reads as fine.
+      ...(res.ok && res.redirected
+        ? { movedTo: new URL(res.url).pathname }
+        : {}),
     };
-  } catch (error) {
-    return {
-      ok: false,
-      status: 0,
-      text: error instanceof Error ? error.message : "No answer.",
-    };
+  } catch {
+    // The browser's own words ("Failed to fetch") say nothing to an admin.
+    return { ok: false, status: 0, text: "No answer came." };
   }
 }
 
@@ -131,19 +137,23 @@ export async function crawlPaths(
       if (shouldStop()) return;
       checks[mine] = {
         path,
-        status: answer.degraded
-          ? "warn"
-          : answer.ok
-            ? "ok"
-            : answer.status === 0
-              ? "warn"
-              : "fail",
+        status:
+          answer.degraded || answer.movedTo
+            ? "warn"
+            : answer.ok
+              ? "ok"
+              : answer.status === 0
+                ? "warn"
+                : "fail",
         httpStatus: answer.status || undefined,
         note: answer.degraded
           ? "The page opened, but its data did not load."
-          : answer.ok
-            ? undefined
-            : answer.text.slice(0, 140),
+          : answer.movedTo
+            ? `It sends the reader to ${answer.movedTo}. The sitemap should list that address.`
+            : answer.ok
+              ? undefined
+              : answer.text.slice(0, 140),
+        ...(answer.movedTo ? { moved: true } : {}),
       };
       onProgress([...checks]);
     }

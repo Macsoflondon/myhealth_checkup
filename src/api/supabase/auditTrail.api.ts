@@ -148,7 +148,7 @@ export async function fetchAuditTrail(
   };
 }
 
-/** Records in the change log that someone took a copy of the trail. */
+/** Records in the change log that someone takes a copy of the trail. */
 export async function logAuditExport(
   scope: string,
   detail: { rows_exported: number; filter_search: string | null },

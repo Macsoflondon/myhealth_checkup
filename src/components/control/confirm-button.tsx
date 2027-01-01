@@ -26,7 +26,8 @@ interface ConfirmButtonProps extends Omit<ButtonProps, "onClick" | "title"> {
   /**
    * The action is running: the button does nothing and shows a spinner. It is
    * not `disabled`, because a disabled button cannot hold the keyboard focus
-   * that comes back to it when the dialog closes.
+   * that comes back to it when the dialog closes. `disabled` waits until the
+   * action is done, for the same reason.
    */
   pending?: boolean;
   icon?: ReactNode;
@@ -44,6 +45,7 @@ export function ConfirmButton({
   description,
   confirmLabel,
   pending = false,
+  disabled = false,
   icon,
   destructive = false,
   onConfirm,
@@ -60,6 +62,7 @@ export function ConfirmButton({
       <Button
         type="button"
         {...button}
+        disabled={disabled && !pending}
         aria-disabled={pending || undefined}
         className={cn(className, pending && "pointer-events-none opacity-50")}
         onClick={() => {

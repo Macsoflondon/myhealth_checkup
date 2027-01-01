@@ -36,8 +36,6 @@ const BUILT: Record<string, string[]> = {
   "'alert_recipient_' || lower(tg_op)": RECIPIENT,
   "`alert_recipient_${operation}`": RECIPIENT,
   v_action: ["os_plugin_secret_removed", "os_plugin_secret_set"],
-  // logFreeze() in clinicalSafety.api.ts, typed as one of the two.
-  action: ["emergency_freeze", "emergency_unfreeze"],
   // recordedRun() in _shared/admin-activity.ts, typed by the list of its names.
   run: Object.keys(ADMIN_RUNS),
   type: Object.values(ADMIN_RUNS).map((run) => run.type),

@@ -142,19 +142,14 @@ function Dashboard({
 
   /** Runs a freeze or a release and says what happened. */
   const change = async (
-    run: () => Promise<{ logged: boolean }>,
+    run: () => Promise<void>,
     done: string,
     failed: string,
   ): Promise<boolean> => {
     setLoading(true);
     try {
-      const { logged } = await run();
-      toast({
-        title: done,
-        description: logged
-          ? "The change log has it."
-          : "The change log could not be written. Note the time and the reason.",
-      });
+      await run();
+      toast({ title: done });
       onChanged();
       return true;
     } catch (error) {

@@ -6,16 +6,7 @@ import {
   fetchCategoryReview,
   type CategoryConfirmResult,
 } from "@/api/supabase/categoryRules.api";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmButton } from "@/components/control/confirm-button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -51,7 +42,6 @@ export function NormalizeCategoriesCard() {
   const [search, setSearch] = useState("");
   const [chosen, setChosen] = useState<Record<string, string>>({});
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
-  const [confirming, setConfirming] = useState(false);
   const [outcome, setOutcome] = useState<CategoryConfirmResult | null>(null);
 
   const review = useQuery({
@@ -243,52 +233,41 @@ export function NormalizeCategoriesCard() {
                 );
               })}
             </ul>
-            <Button
-              disabled={changes.length === 0 || confirm.isPending}
-              onClick={() => setConfirming(true)}
-            >
-              {confirm.isPending && (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              )}
-              Confirm ticked tests ({changes.length})
-            </Button>
-          </>
-        )}
-      </CardContent>
-
-      <AlertDialog open={confirming} onOpenChange={setConfirming}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              Confirm the page of {testCount(changes.length)}?
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              Each test moves on the website within a minute and stays on that
-              page through every price sync. You can move it again here.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <ul className="max-h-64 space-y-1 overflow-auto text-sm">
-            {changes.map(({ test, change }) => (
-              <li key={test.id}>
-                {test.test_name} ({getProviderName(test.provider_id)}):{" "}
-                {change.from === change.to
-                  ? `stays on ${label(change.to)}`
-                  : `${label(change.from)} → ${label(change.to)}`}
-              </li>
-            ))}
-          </ul>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() =>
+            {/* Its second press counts once: a repeat would be refused, and its
+                answer would stand in the place of the first one. */}
+            <ConfirmButton
+              disabled={changes.length === 0}
+              pending={confirm.isPending}
+              title={`Confirm the page of ${testCount(changes.length)}?`}
+              description={
+                <>
+                  <p>
+                    Each test moves on the website within a minute and stays on
+                    that page through every price sync. You can move it again
+                    here.
+                  </p>
+                  <ul className="max-h-64 space-y-1 overflow-auto text-foreground">
+                    {changes.map(({ test, change }) => (
+                      <li key={test.id}>
+                        {test.test_name} ({getProviderName(test.provider_id)}):{" "}
+                        {change.from === change.to
+                          ? `stays on ${label(change.to)}`
+                          : `${label(change.from)} → ${label(change.to)}`}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              }
+              confirmLabel={`Confirm ${testCount(changes.length)}`}
+              onConfirm={() =>
                 confirm.mutate(changes.map(({ change }) => change))
               }
             >
-              Confirm {testCount(changes.length)}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+              Confirm ticked tests ({changes.length})
+            </ConfirmButton>
+          </>
+        )}
+      </CardContent>
     </Card>
   );
 }
