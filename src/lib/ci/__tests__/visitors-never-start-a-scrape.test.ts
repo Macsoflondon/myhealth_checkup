@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
+import { AI_TOOL_COMPANY } from "@/lib/ai/ai-consent";
 
 /**
  * A visitor's page reads listings from the database. It never asks an edge
@@ -49,6 +50,10 @@ const TAKES_A_NAME: Record<string, RegExp> = {
   // The shared caller: edgeInvoke("name") is read where it is used.
   "src/lib/edgeInvoke.ts": /export async function edgeInvoke/,
   "src/api/supabase/os.api.ts": /const FUNCTION = "os-plugins"/,
+  // The AI tools' caller: its name is typed as one of the tools in
+  // AI_TOOL_COMPANY, and none of those fetches a provider's website (below).
+  "src/lib/ai/invoke-ai-tool.ts":
+    /export async function invokeAiTool<T = unknown>\(\s*tool: AiTool,/,
 };
 
 /** The function named by each invoke(), edgeInvoke() or /functions/v1/ use. */
@@ -123,6 +128,13 @@ describe("fetches of a provider's website", () => {
     );
     for (const [file, holds] of Object.entries(TAKES_A_NAME))
       expect(readFileSync(join(ROOT, file), "utf8"), file).toMatch(holds);
+  });
+
+  it("lets the AI tools' caller name no function that fetches a provider", () => {
+    const tools = Object.keys(AI_TOOL_COMPANY);
+    expect(tools.length).toBeGreaterThan(0);
+    expect(tools.filter((name) => providerFetchers.includes(name))).toEqual([]);
+    expect(tools.filter((name) => FETCHES_PROVIDERS.test(name))).toEqual([]);
   });
 
   it("lists only admin actions that still exist", () => {

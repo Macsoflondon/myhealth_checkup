@@ -116,11 +116,16 @@ describe("every AI tool asks before it sends", () => {
   });
 
   it("calls each one through the check", () => {
+    // Crux Control's count of replies with words left out names each tool as
+    // the job type of its log rows. It reads the log and sends nothing.
+    const LOG_READER = "src/lib/admin/ai-left-out.ts";
+    expect(read(LOG_READER)).not.toMatch(/\binvoke\s*\(|\bfetch\s*\(/);
     const called = sources("src").filter(
       (file) =>
         // The list of tools, and the route that answers, call nothing.
         file !== "src/lib/ai/ai-consent.ts" &&
-        file !== "src/routes/api/public/assistant.ts",
+        file !== "src/routes/api/public/assistant.ts" &&
+        file !== LOG_READER,
     );
     expect(called.flatMap((file) => faults(file, read(file)))).toEqual([]);
   });
