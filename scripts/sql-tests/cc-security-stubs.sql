@@ -341,7 +341,7 @@ $function$;
 revoke all on function public.rate_limit_hit(text, text, integer, integer) from public, anon, authenticated;
 grant execute on function public.rate_limit_hit(text, text, integer, integer) to service_role;
 
--- Incidents, with the columns the heat map counts.
+-- Incidents, with the columns the heat map counts and an admin changes.
 create table public.soc_incidents (
   id uuid primary key default gen_random_uuid(),
   cluster_key text not null,
@@ -349,8 +349,20 @@ create table public.soc_incidents (
   entity text,
   severity text not null,
   status text not null default 'open',
-  title text not null default 't'
+  title text not null default 't',
+  assignee_id uuid, acknowledged_at timestamptz, acknowledged_by uuid,
+  resolved_at timestamptz, resolved_by uuid, resolution_note text
 );
+create table public.soc_incident_events (
+  id uuid primary key default gen_random_uuid(),
+  incident_id uuid not null references public.soc_incidents (id) on delete cascade,
+  actor_id uuid,
+  event_type text not null check (event_type in ('created', 'signal_added', 'acknowledged', 'assigned', 'unassigned',
+    'resolved', 'reopened', 'suppressed', 'note', 'severity_changed')),
+  detail jsonb not null default '{}',
+  created_at timestamptz not null default clock_timestamp()
+);
+alter table public.soc_incident_events enable row level security;
 alter table public.soc_incidents enable row level security;
 grant select on public.soc_incidents to authenticated;
 grant all on public.soc_incidents to service_role;

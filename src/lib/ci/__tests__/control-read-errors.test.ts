@@ -230,6 +230,7 @@ describe("Crux Control reads", () => {
  */
 const WRITING_FUNCTIONS = [
   "admin_acknowledge_alert",
+  "admin_change_incident",
   "admin_erase_complaint",
   "admin_request_price_sync",
   "import_affiliate_conversions",

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Crux Control security: the automations key, the counts soc-cluster compares,
-# the limiter that counts rows, the refused call log and the heat map's
-# figures.
+# the limiter that counts rows, the refused call log, the heat map's figures
+# and the changes an admin makes to an incident.
 #
 # Replays the security migrations of 31/12/2026 (twice, to prove they
 # re-run cleanly) on a throwaway database that holds what production held on
@@ -33,7 +33,8 @@ run "${HERE}/cc-security-stubs.sql"
 # would take in any other migration written in the same hour.
 for pass in 1 2; do
   for name in automations_key_goes_to_this_project_only soc_signal_counts rate_limit_counts_rows \
-    refused_call_log_keeps_no_address incident_counts_for_the_heat_map; do
+    refused_call_log_keeps_no_address incident_counts_for_the_heat_map \
+    incident_changes_keep_their_history; do
     run "$(ls "${MIGRATIONS}"/*_"${name}".sql)"
   done
 done

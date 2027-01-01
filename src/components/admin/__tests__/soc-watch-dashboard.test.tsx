@@ -30,7 +30,6 @@ vi.mock("@/lib/router-compat", async () => ({
   },
 }));
 
-import { socIncidentsApi } from "@/api/supabase/socIncidents.api";
 import { fetchSocSignals } from "@/api/supabase/socWatch.api";
 import { SocWatchDashboard } from "../soc-watch-dashboard";
 
@@ -242,6 +241,11 @@ describe("SOC watch tab", () => {
 });
 
 describe("Incidents", () => {
+  /** What the page asked the database to change. */
+  const changes = () =>
+    db.rpc.mock.calls.flatMap(([name, args]) =>
+      name === "admin_change_incident" ? [args] : [],
+    );
   const list = (over: object = {}) =>
     stub({
       soc_incidents: { data: [incident], error: null, count: 1, ...over },
@@ -257,9 +261,7 @@ describe("Incidents", () => {
       fireEvent.click(button);
     });
     // The first press asks. Nothing is written yet.
-    expect(
-      q.callsOn("soc_incidents").filter(([method]) => method === "update"),
-    ).toHaveLength(0);
+    expect(changes()).toEqual([]);
     await act(async () => {
       fireEvent.click(
         within(screen.getByRole("alertdialog")).getByRole("button", {
@@ -267,15 +269,14 @@ describe("Incidents", () => {
         }),
       );
     });
-    const updates = q
-      .callsOn("soc_incidents")
-      .filter(([method]) => method === "update");
-    expect(updates).toHaveLength(1);
-    // The update itself, then the list once more.
+    expect(changes()).toEqual([{ p_id: "i1", p_change: "acknowledged" }]);
+    // The database writes the line of the history with the change: a second
+    // request from the page could be lost.
+    expect(q.queries.map((x) => x.table)).not.toContain("soc_incident_events");
     await vi.waitFor(() =>
       expect(
         q.queries.filter((x) => x.table === "soc_incidents").length,
-      ).toBeGreaterThanOrEqual(before + 2),
+      ).toBeGreaterThan(before),
     );
   });
 
@@ -367,27 +368,25 @@ describe("Incidents", () => {
 
   it("asks before it assigns", async () => {
     db.start = "tab=incidents";
-    const q = list();
+    list();
     renderControl(<SocWatchDashboard />);
-    const updates = () =>
-      q.callsOn("soc_incidents").filter(([method]) => method === "update");
     fireEvent.click(
       await screen.findByRole("button", { name: "Assign to me" }),
     );
-    expect(updates()).toHaveLength(0);
+    expect(changes()).toEqual([]);
     fireEvent.click(
       within(screen.getByRole("alertdialog")).getByRole("button", {
         name: "Assign to me",
       }),
     );
     await vi.waitFor(() =>
-      expect(updates()).toEqual([["update", [{ assignee_id: "me" }]]]),
+      expect(changes()).toEqual([{ p_id: "i1", p_change: "assigned" }]),
     );
   });
 
-  it("refuses to reopen without a reason, on the page and in the call", async () => {
+  it("refuses to reopen without a reason, and sends the reason", async () => {
     db.start = "tab=incidents";
-    const q = list({ data: [{ ...incident, status: "resolved" }] });
+    list({ data: [{ ...incident, status: "resolved" }] });
     renderControl(<SocWatchDashboard />);
     fireEvent.click(await screen.findByRole("button", { name: "Reopen" }));
     const dialog = within(screen.getByRole("dialog"));
@@ -399,11 +398,13 @@ describe("Incidents", () => {
     fireEvent.change(reason, { target: { value: "It is back" } });
     expect(press).toBeEnabled();
 
-    const refused = await socIncidentsApi.reopen("i1", "  ");
-    expect(refused.error?.message).toMatch(/Say why it is reopened/);
-    expect(
-      q.callsOn("soc_incidents").filter(([method]) => method === "update"),
-    ).toHaveLength(0);
+    expect(changes()).toEqual([]);
+    fireEvent.click(press);
+    await vi.waitFor(() =>
+      expect(changes()).toEqual([
+        { p_id: "i1", p_change: "reopened", p_note: "It is back" },
+      ]),
+    );
   });
 
   it("labels the note and resolution fields", async () => {
