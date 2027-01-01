@@ -1,5 +1,12 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -91,5 +98,30 @@ describe("the checks that read the live database", () => {
     expect(publicDifferences(["a: in the types, not in the database"])).toEqual(
       ["a: in the types, not in the database"],
     );
+  });
+});
+
+describe("the SQL scenario suites", () => {
+  it("use accounts that are plainly made up", () => {
+    // Two live accounts' ids stood in for "two made-up accounts" until
+    // 01/01/2027. An invented id shows it: six equal figures in a row.
+    const catalogue = new Set([
+      // A provider's test.
+      "b69dea58-2539-4853-adff-8367c01e1218",
+      // The alert list's first row, which an applied migration names.
+      "de25b525-3e2f-4fa3-bb7f-06541a7661c3",
+    ]);
+    const folder = "scripts/sql-tests";
+    const real = readdirSync(folder).flatMap((file) =>
+      [
+        ...readFileSync(join(folder, file), "utf8").matchAll(
+          /\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/gi,
+        ),
+      ]
+        .map(([id]) => id)
+        .filter((id) => !/(.)\1{5}/.test(id) && !catalogue.has(id))
+        .map((id) => `${file}: ${id}`),
+    );
+    expect(real).toEqual([]);
   });
 });

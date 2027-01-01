@@ -5,11 +5,11 @@
 -- PHR_TEST_PASS or PHR_TEST_FAIL and lists each check.
 -- A refusal counts only with the hint or message of its own rule: any other
 -- error (a missing function, a broken query) is a failure, not a refusal.
--- Needs two existing rows in auth.users; replace the two IDs to run elsewhere.
+-- Needs the two made-up accounts below in auth.users. The scripts that run it add them.
 do $$
 declare
-  a uuid := '16609409-7504-47ad-bff1-c5b1d057cab9';
-  b uuid := 'd9f18008-53f2-4bc5-a034-a12954445370';
+  a uuid := '5ec0d000-0000-4000-8000-00000000000a';
+  b uuid := '5ec0d000-0000-4000-8000-00000000000b';
   hash text := repeat('a', 64);
   out text := '';
   fails integer := 0;

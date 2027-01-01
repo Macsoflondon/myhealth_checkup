@@ -112,7 +112,7 @@ jobs ""
 # The rules of the health record, on the whole schema. The test always ends in an error
 # that holds its result, so nothing it did stays. run-phr-record.sh runs it on GitHub. Two made-up accounts stand in for people.
 sql -U supabase_admin -c "insert into auth.users (id, email) values
-  ('16609409-7504-47ad-bff1-c5b1d057cab9', 'a@example.test'), ('d9f18008-53f2-4bc5-a034-a12954445370', 'b@example.test')
+  ('5ec0d000-0000-4000-8000-00000000000a', 'a@example.test'), ('5ec0d000-0000-4000-8000-00000000000b', 'b@example.test')
   on conflict (id) do nothing" >/dev/null
 sql -f "${HERE}/phr-record.test.sql" >"${TMP}/out" 2>&1 || true
 grep -q "PHR_TEST_PASS" "${TMP}/out" && ! grep -q " FAIL " "${TMP}/out" \
