@@ -166,7 +166,7 @@ describe("claims no record backs", () => {
    */
   const TYPED_SERVICE = new RegExp(
     [
-      "(?:results?|turnaround|delivery)\\b[^.\u00a3]{0,90}\\b(?:\\d+\\s?(?:-|\u2013|to)\\s?\\d+|a few) (?:working |business )?(?:days|weeks)\\b(?! before)",
+      "(?:results?|turnaround|delivery)\\b[^.\u00a3]{0,90}\\b(?:\\d+(?:\\s?(?:-|\u2013|to)\\s?\\d+)?|a few|one|two|three|four|five|seven|ten) (?:working |business )?(?:hours?|days?|weeks?)\\b(?! (?:before|ago))",
       "all (?:providers|kits|results) (?:offer|include|come)|pre-?paid (?:royal mail )?(?:return )?(?:envelope|packaging)",
       "replacement kit free|express (?:results|options)|(?:include|include review by) (?:expert|fertility) (?:consultations|specialists)",
       "is reviewed by healthcare professionals|include testing and standard delivery|instant confirmation",
@@ -183,6 +183,19 @@ describe("claims no record backs", () => {
       .filter(({ text }) => !/^\s*(?:\/\/|\*|\/\*)/.test(text))
       .map(({ file, line, text }) => `${file}:${line} ${text.trim()}`);
     expect(found).toEqual([]);
+  });
+
+  it("knows a typed result time, one figure or two", () => {
+    for (const said of [
+      "Results in 2 working days",
+      "Results within 24 hours",
+      "results within 3-5 days",
+      "Delivery takes two days",
+    ])
+      expect(TYPED_SERVICE.test(said), said).toBe(true);
+    expect(TYPED_SERVICE.test("Each test's page gives its result time.")).toBe(
+      false,
+    );
   });
 
   it("claims no vetting of providers and no complete market", () => {
