@@ -82,14 +82,19 @@ export function SeoStatusDashboard() {
       const sm = await fetchText("/sitemap.xml");
       if (cancelled) return;
       setSitemapErr(null);
-      if (sm.ok) setSitemapUrls(parseSitemap(sm.text));
-      else setSitemapErr(unread("The sitemap", sm.status));
+      const urls = sm.ok ? parseSitemap(sm.text) : [];
+      // A failed read leaves no older list beside its error. An answer with no
+      // address in it, such as a page in the file's place, is no sitemap.
+      setSitemapUrls(urls.length > 0 ? urls : null);
+      if (!sm.ok) setSitemapErr(unread("The sitemap", sm.status));
+      else if (urls.length === 0)
+        setSitemapErr("The sitemap answered, but it lists no page.");
 
       const rb = await fetchText("/robots.txt");
       if (cancelled) return;
       setRobotsErr(null);
-      if (rb.ok) setRobotsText(rb.text);
-      else setRobotsErr(unread("robots.txt", rb.status));
+      setRobotsText(rb.ok ? rb.text : null);
+      if (!rb.ok) setRobotsErr(unread("robots.txt", rb.status));
     })();
     return () => {
       cancelled = true;
@@ -148,7 +153,8 @@ export function SeoStatusDashboard() {
   const okCount = checks.filter((c) => c.status === "ok").length;
   const warned = checks.filter((c) => c.status === "warn");
   const noAnswerCount = warned.filter((c) => !c.httpStatus).length;
-  const degradedCount = warned.length - noAnswerCount;
+  const movedCount = warned.filter((c) => c.moved).length;
+  const degradedCount = warned.length - noAnswerCount - movedCount;
   // Set after the first render: the server does not know the address.
   const [host, setHost] = useState("");
   useEffect(() => setHost(window.location.origin), []);
@@ -271,6 +277,11 @@ export function SeoStatusDashboard() {
                   {degradedCount > 0 && (
                     <Badge variant="destructive">
                       {degradedCount} opened without data
+                    </Badge>
+                  )}
+                  {movedCount > 0 && (
+                    <Badge variant="destructive">
+                      {movedCount} moved to another address
                     </Badge>
                   )}
                   {noAnswerCount > 0 && (

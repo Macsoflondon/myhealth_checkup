@@ -82,6 +82,21 @@ describe("SEO status tab", () => {
     expect(screen.queryByText(/html|HTTP 0/)).toBeNull();
   });
 
+  it("does not call a page in the sitemap's place fine, nor keep an old list beside an error", async () => {
+    let answer = () => new Response(sitemap);
+    vi.stubGlobal("fetch", async (path: string) =>
+      path === "/sitemap.xml" ? answer() : new Response("User-agent: A"),
+    );
+    render(<SeoStatusDashboard />);
+    expect(await screen.findByText(/URLs published to/)).toBeInTheDocument();
+    answer = () => new Response("<html><title>Home</title></html>");
+    fireEvent.click(screen.getByRole("button", { name: "Reload" }));
+    expect(
+      await screen.findByText("The sitemap answered, but it lists no page."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/URLs published to/)).toBeNull();
+  });
+
   it("shows agents that share rules as one group", async () => {
     render(<SeoStatusDashboard />);
     expect(await screen.findByText("User-agent: A")).toBeInTheDocument();
