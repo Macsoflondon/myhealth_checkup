@@ -408,6 +408,10 @@ select check_that(
   and (select n.status = 'unsubscribed' and n.confirm_links = '{}' and n.unsubscribed_at = (select unsubscribed_at from left_at)
      from public.newsletter_subscribers n where n.email = 'second@example.test'),
   'the unsubscribe link works at once, a second press changes nothing, and an older confirmation link cannot undo it');
+select check_that(
+  (select n.consent_ip is null and n.consent_user_agent is null from public.newsletter_subscribers n where n.email = 'second@example.test')
+  and (select n.consent_ip is not null from public.newsletter_subscribers n where n.email = 'first@example.test'),
+  'an opt-out keeps no network address and no browser name, and nobody else loses theirs');
 
 -- Signing up again after unsubscribing: nothing changes until the mailbox confirms.
 select public.newsletter_request_confirmation('second@example.test', 'footer', repeat('6', 64), now() + interval '7 days');

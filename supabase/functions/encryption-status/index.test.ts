@@ -44,6 +44,11 @@ Deno.test(
     );
     const empty = await check(profiles);
     assertEquals(empty["rotation_safety"], "safe");
+    // What was read, never a claim about the whole database.
+    assertEquals(String(empty["verdict_reason"]).split(". ").slice(0, 2), [
+      "This check found no encrypted value in the member profiles",
+      "It reads no other table",
+    ]);
     assertEquals(
       (empty["totals"] as Record<string, unknown>)["profiles_total"],
       1200,

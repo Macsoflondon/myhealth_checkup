@@ -210,6 +210,8 @@ function BriefingText({
         Written by Claude from the figures on the page of the admin who asked,
         at that time. They are shown under each line. Lines whose numbers did
         not match a figure were removed ({formatInt(brief.dropped)} removed).
+        Comparisons in words, such as &ldquo;the top provider&rdquo;, are not
+        checked.
       </p>
     </div>
   );

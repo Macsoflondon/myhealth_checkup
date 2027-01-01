@@ -19,6 +19,7 @@ import { formatDateTimeYear, formatInt } from "@/lib/os/format";
 import { ConfirmButton } from "../confirm-button";
 import { ReadState } from "../read-state";
 import { SectionShell, StatCard } from "../SectionShell";
+import { ErasePersonPanel } from "./ErasePersonPanel";
 
 /** The form's categories in plain words. An unknown one shows as stored. */
 const CATEGORY_LABELS: Record<string, string> = {
@@ -278,6 +279,7 @@ export default function ComplaintsSection() {
           </div>
         )}
       </ReadState>
+      <ErasePersonPanel />
     </SectionShell>
   );
 }

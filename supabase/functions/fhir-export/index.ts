@@ -186,6 +186,10 @@ async function auditRead(
   throw new Error(READ_NOT_RECORDED);
 }
 
+/** The platform's own object. Absent where the tests run. */
+declare const EdgeRuntime:
+  { waitUntil(promise: Promise<unknown>): void } | undefined;
+
 Deno.serve(
   withInvocationLog(
     "fhir-export",
@@ -351,8 +355,9 @@ Deno.serve(
           .single();
         if (error || !job) return failed("insert_failed", error);
 
-        // Process inline (edge functions have no queue) — small dataset per user, well within CPU budget.
-        (async () => {
+        // Runs on after the answer (edge functions have no queue): a small
+        // dataset per user, well within the CPU budget.
+        const work = (async () => {
           const svc = createClient(
             Deno.env.get("SUPABASE_URL")!,
             Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
@@ -398,7 +403,7 @@ Deno.serve(
               "FHIR_ASYNC_EXPORT",
               `Async $export job ${job.id}`,
             );
-            await svc
+            const { error: storeErr } = await svc
               .from("fhir_export_jobs")
               .update({
                 status: "completed",
@@ -407,6 +412,9 @@ Deno.serve(
                 output: { ...output, proof },
               })
               .eq("id", job.id);
+            // The client answers with the error, it does not throw. Left
+            // alone, the job would read as in progress for good.
+            if (storeErr) throw storeErr;
           } catch (e) {
             console.error("fhir-export: the export job failed:", e);
             await svc
@@ -419,6 +427,9 @@ Deno.serve(
               .eq("id", job.id);
           }
         })();
+        // Without this the platform may stop the copy of the function, and the
+        // export with it, once the answer has gone.
+        if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(work);
 
         const contentLocation = `${url.origin}/functions/v1/fhir-export/status/${job.id}`;
         return new Response(null, {

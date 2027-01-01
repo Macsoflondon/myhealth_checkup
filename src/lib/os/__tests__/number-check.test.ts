@@ -223,6 +223,52 @@ describe("amounts no fact holds", () => {
       expect(says(text), text).toBe(false);
   });
 
+  it("reads the unit written as a word, so a percentage never passes as a count", () => {
+    const count = fact({ id: "clicks.count", value: 12 });
+    for (const text of [
+      "Clicks rose 12 per cent.",
+      "Clicks rose 12 percent.",
+      "Clicks rose 12 %.",
+      "Clicks rose twelve per cent.",
+      "Commission was 12 pounds.",
+      "Commission was GBP 12.",
+      "Commission was 12p.",
+      "Commission was 12 pence.",
+    ])
+      expect(checkPoint(text, [count]).ok, text).toBe(false);
+    expect(checkPoint("There were 12 clicks.", [count]).ok).toBe(true);
+    expect(checkPoint("The share was 64.3 per cent.", [share]).ok).toBe(true);
+    expect(checkPoint("It earned 1,234.50 pounds.", [commission]).ok).toBe(
+      true,
+    );
+  });
+
+  it("drops a share, a rank or a multiple worked out in words", () => {
+    const counts = [1, 2, 3, 5, 10].map((value) =>
+      fact({ id: `n.${value}`, value }),
+    );
+    for (const text of [
+      "Most clicks went to one provider.",
+      "Most of the traffic came from search.",
+      "The majority of clicks came from the compare page.",
+      "Nearly all clicks came from search.",
+      "Almost no clicks arrived.",
+      "One in five clicks went to one provider.",
+      "3 in 10 clicks went to one provider.",
+      "1 in every 5 visits led to a click.",
+      "Several providers had no clicks.",
+      "A handful of clicks arrived.",
+      "A few plugins failed.",
+      "Clicks grew by double digits.",
+      "It was the second biggest provider.",
+      "It was the 3rd largest provider.",
+      "Clicks reached a record high.",
+      "Clicks grew eightfold.",
+      "Clicks quintupled.",
+    ])
+      expect(checkPoint(text, counts).ok, text).toBe(false);
+  });
+
   it("keeps the same figures written plainly", () => {
     for (const text of [
       "Clicks rose 12% to 5.",
@@ -235,6 +281,20 @@ describe("amounts no fact holds", () => {
 });
 
 describe("validateBrief", () => {
+  it("keeps a figure beside a period, and words that state no amount", () => {
+    const period = fact({ id: "p", value: 12, period: "last 28 days" });
+    for (const text of [
+      "There were 12 in 28 days.",
+      "There were 12 clicks in the last 28 days.",
+      "The most useful change is the 12 clicks.",
+      "There were 12 clicks. Page views stayed level.",
+    ])
+      expect(checkPoint(text, [period]), text).toEqual({
+        ok: true,
+        offending: [],
+      });
+  });
+
   it("keeps points whose numbers match their cited facts", () => {
     const out = validateBrief(
       {

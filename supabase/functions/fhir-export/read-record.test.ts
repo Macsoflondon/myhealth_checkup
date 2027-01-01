@@ -14,6 +14,8 @@ const GRANT = "44444444-4444-4444-8444-444444444444";
 const JOB = "55555555-5555-4555-8555-555555555555";
 /** The readings cannot be read. */
 let resultsDown = false;
+/** The finished export cannot be stored. */
+let storeDown = false;
 const RESULT = {
   id: "66666666-6666-4666-8666-666666666666",
   biomarker_name: "Ferritin-marker",
@@ -121,6 +123,11 @@ async function call(
       if (name === "fhir_export_jobs" && method === "PATCH") {
         jobs.push(body);
         order.push(String(body.status));
+        if (storeDown && body.status === "completed")
+          return Response.json(
+            { message: "value too long for secret_table" },
+            { status: 500 },
+          );
         return new Response(null, { status: 204 });
       }
       return await inner(input, options);
@@ -234,3 +241,51 @@ Deno.test("a database fault is answered with a code of ours", async () => {
     resultsDown = false;
   }
 });
+
+Deno.test(
+  "an export that could not be stored ends as an error, never in progress",
+  async () => {
+    storeDown = true;
+    try {
+      const job = await call("/$export", "yes", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${TOKEN}` },
+        body: "{}",
+      });
+      assertEquals(job.order, [
+        "in-progress",
+        "recorded",
+        "completed",
+        "error",
+      ]);
+      assertEquals(job.jobs.at(-1)?.["error_message"], "export_failed");
+    } finally {
+      storeDown = false;
+    }
+  },
+);
+
+Deno.test(
+  "the platform is asked to keep running until the export is finished",
+  async () => {
+    const kept: Promise<unknown>[] = [];
+    const runtime = globalThis as unknown as Record<string, unknown>;
+    runtime["EdgeRuntime"] = {
+      waitUntil: (work: Promise<unknown>) => void kept.push(work),
+    };
+    try {
+      await call("/$export", "yes", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${TOKEN}` },
+        body: "{}",
+      });
+      // The export, and perhaps the call log's own row.
+      assertEquals(kept.length >= 1, true);
+      const withoutExport = kept.length;
+      await call("/", "yes");
+      assertEquals(kept.length - withoutExport, withoutExport - 1);
+    } finally {
+      delete runtime["EdgeRuntime"];
+    }
+  },
+);

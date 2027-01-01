@@ -255,8 +255,9 @@ export function describeGoogleError(e: unknown, service: string): Error {
 }
 
 /**
- * An OAuth access token for the service account, cached per account and
- * scope set until a minute before it expires.
+ * An OAuth access token for the service account, cached per key and scope set
+ * until a minute before it expires. Per key, not per account: a replaced key
+ * must be tried itself, or "Test" would pass on the old key's token.
  */
 export async function googleAccessToken(
   http: Http,
@@ -265,7 +266,11 @@ export async function googleAccessToken(
   now = new Date(),
 ): Promise<string> {
   const account = parseServiceAccount(serviceAccountJson);
-  const cacheKey = `${account.client_email}|${[...scopes].sort().join(" ")}`;
+  const cacheKey = [
+    account.client_email,
+    account.private_key,
+    [...scopes].sort().join(" "),
+  ].join("|");
   const cached = tokenCache.get(cacheKey);
   if (cached && now.getTime() < cached.expiresAt - REFRESH_MARGIN_MS) {
     return cached.token;
