@@ -140,10 +140,16 @@ const NOT_A_HEALTH_CLAIM: RegExp[] = [
   /^preventive health screening, .*, preventive healthcare$/,
 ];
 
+// One number with an optional unit. A text is tested word by word, so that no
+// pattern repeats a repeat (GitHub's code scan refused the first version).
+const STYLE_NUMBER = /^-?(?:\d+(?:\.\d+)?|\.\d+)(?:%|px|rem)?$/;
 const isStyle = (text: string) =>
-  /^(?:-?[\d.]+(?:%|px|rem)?\s*)+$|-\[|@media|@keyframes|translate|\b(?:flex|grid|absolute|rounded)\b.*-/.test(
-    text,
-  );
+  text
+    .trim()
+    .split(/\s+/)
+    .every((word) => STYLE_NUMBER.test(word)) ||
+  /-\[|@media|@keyframes|translate/.test(text) ||
+  /\b(?:flex|grid|absolute|rounded)\b.*-/.test(text);
 const isHealthClaim = (sentence: string) =>
   CLAIM.test(sentence) &&
   !isStyle(sentence) &&
