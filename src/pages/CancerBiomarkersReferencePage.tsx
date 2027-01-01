@@ -521,9 +521,9 @@ const CancerBiomarkersReferencePage = () => {
                 Ready to compare cancer screening tests?
               </h2>
               <p className="text-white/90 mb-6">
-                Compare cancer screening tests from trusted UK providers. Find
-                the right test for your needs with transparent pricing and clear
-                biomarker information.
+                Compare cancer screening tests from UK providers. Find the right
+                test for your needs with transparent pricing and clear biomarker
+                information.
               </p>
               <div className="flex flex-col sm:flex-row gap-4 justify-center">
                 <Button

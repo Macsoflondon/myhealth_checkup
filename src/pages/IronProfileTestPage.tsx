@@ -11,7 +11,7 @@ const IronProfileTestPage = () => {
     breadcrumbTitle: "Iron profile test",
     metaTitle: "Iron profile test: compare UK providers | YourHealth Checkup",
     metaDescription:
-      "Compare Iron Profile Tests from top UK providers. Check for iron deficiency, anaemia and iron overload with comprehensive iron status testing.",
+      "Compare Iron Profile Tests from UK providers. Check for iron deficiency, anaemia and iron overload with comprehensive iron status testing.",
 
     biomarkerSections: [
       {

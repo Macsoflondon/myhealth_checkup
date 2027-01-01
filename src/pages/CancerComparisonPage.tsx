@@ -1,3 +1,4 @@
+import { countLabel } from "@/lib/count-label";
 import { measuredLabel } from "@/lib/measured-label";
 import { ReadFailed } from "@/components/common/ReadFailed";
 import { priceHeadline } from "@/lib/collection-routes";
@@ -148,13 +149,15 @@ export default function CancerComparisonPage() {
       <main className="min-h-screen bg-background">
         <PageBanner
           title="Compare cancer screening tests"
-          subtitle="Compare cancer screening blood tests from trusted UK providers. Find the right test for prostate, ovarian, bowel, and other cancer markers."
+          subtitle="Compare cancer screening blood tests from UK providers. Find the right test for prostate, ovarian, bowel, and other cancer markers."
         >
           <div className="flex flex-wrap gap-4 justify-center mt-6">
             {filteredTests.length > 0 && (
               <Badge variant="outline" className="text-white border-white/30">
-                {[...new Set(filteredTests.map((t) => t.providerId))].length}{" "}
-                Trusted providers
+                {countLabel(
+                  new Set(filteredTests.map((t) => t.providerId)).size,
+                  "provider",
+                )}
               </Badge>
             )}
             <Link

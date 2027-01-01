@@ -11,7 +11,7 @@ const MaleHormoneTestPage = () => {
     breadcrumbTitle: "Male hormone test",
     metaTitle: "Male hormone test: compare UK providers | YourHealth Checkup",
     metaDescription:
-      "Compare Male Hormone Tests from top UK providers. Test testosterone, DHEA, cortisol and other key male hormones affecting energy, mood and performance.",
+      "Compare Male Hormone Tests from UK providers. Test testosterone, DHEA, cortisol and other key male hormones affecting energy, mood and performance.",
 
     biomarkerSections: [
       {

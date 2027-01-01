@@ -11,7 +11,7 @@ const GeneralHealthTestPage = () => {
     breadcrumbTitle: "General health test",
     metaTitle: "General health test: compare UK providers | YourHealth Checkup",
     metaDescription:
-      "Compare General Health Tests from top UK providers. See which measure cholesterol, liver, blood sugar and more.",
+      "Compare General Health Tests from UK providers. See which measure cholesterol, liver, blood sugar and more.",
 
     biomarkerSections: [
       {

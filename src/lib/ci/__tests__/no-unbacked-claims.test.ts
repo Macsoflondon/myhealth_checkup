@@ -127,6 +127,23 @@ describe("claims no record backs", () => {
     expect(found).toEqual([]);
   });
 
+  it("calls no provider trusted or top", () => {
+    // No record ranks or vets a provider. src/data lost these words on
+    // 31/12/2026; ten page descriptions and headings kept them a day longer.
+    const claim =
+      /\b(?:trusted|top|leading|vetted) (?:UK |private |British )*(?:providers|clinics|laborator(?:y|ies))\b/i;
+    const found = stating(claim)
+      .filter(({ text }) => !/^\s*(?:\/\/|\*|\/\*|\{\/\*)/.test(text))
+      // The name of an address, and words the chat may not say.
+      .filter(
+        ({ file }) =>
+          file !== "src/components/common/SiteBreadcrumb.tsx" &&
+          file !== "src/lib/assistant/reply-guard.ts",
+      )
+      .map(({ file, line, text }) => `${file}:${line} ${text.trim()}`);
+    expect(found).toEqual([]);
+  });
+
   it("does not call prices real-time or live", () => {
     // Prices are read from each provider every six hours. Two FAQ answers
     // and the web manifest said "real-time" until 30/12/2026.
