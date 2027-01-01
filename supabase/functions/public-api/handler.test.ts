@@ -436,6 +436,32 @@ Deno.test("each request in a batch counts against the limit", async () => {
   const tooLong = await api({}, "/mcp", batch(21));
   assert.deepEqual([tooLong.status, tooLong.body.error.code], [400, -32600]);
 
+  // A batch inside a batch does not hide its calls: it is one bad request.
+  const mixed = await api({}, "/mcp", {
+    method: "POST",
+    body: JSON.stringify([
+      Array.from({ length: 50 }, () => ({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "ping",
+      })),
+      { jsonrpc: "2.0", method: "notifications/initialized" },
+      null,
+      { jsonrpc: "2.0", id: 7, method: "ping" },
+    ]),
+  });
+  assert.deepEqual(
+    mixed.body.map((reply: { id: unknown; error?: { code: number } }) => [
+      reply.id,
+      reply.error?.code,
+    ]),
+    [
+      [null, -32600],
+      [null, -32600],
+      [7, undefined],
+    ],
+  );
+
   const handler = await captureHandler(
     () => import(`./index.ts?copy=${copies++}`),
   );

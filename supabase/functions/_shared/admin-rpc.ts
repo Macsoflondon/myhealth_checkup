@@ -45,6 +45,13 @@ export function adminJson(body: unknown, status = 200): Response {
   });
 }
 
+/**
+ * Our own functions write a sentence with a capital letter. The database uses
+ * the same two codes for its own faults, in lower case, and can name a table, a
+ * function or a role in them: "cannot extract elements from a scalar".
+ */
+const isOurSentence = (message: string) => /^[A-Z]/.test(message);
+
 /** Refused values the database explains in plain words, safe to show. */
 const REFUSED_VALUE = "22023";
 const MALFORMED_VALUE = "22P02";
@@ -61,18 +68,14 @@ export async function runAdminRpc(
   try {
     const { data, error } = await deps.rpc(authHeader, name, args);
     if (!error) return adminJson(toBody(data));
-    if (error.code === REFUSED_VALUE)
+    if (error.code === REFUSED_VALUE && isOurSentence(error.message))
       return adminJson({ error: `${error.message}.` }, 400);
     if (error.code === MALFORMED_VALUE)
       return adminJson(
         { error: "A test id in the request is not valid." },
         400,
       );
-    // The database raises the same code itself, naming the table or function.
-    if (
-      error.code === NOT_ALLOWED &&
-      !/^(?:permission denied|new row violates|must be )/i.test(error.message)
-    )
+    if (error.code === NOT_ALLOWED && isOurSentence(error.message))
       return adminJson({ error: `${error.message}.` }, 403);
     return internalErrorResponse(context, error, {});
   } catch (error) {

@@ -164,17 +164,20 @@ Deno.test("a test with no page yet can be confirmed", () => {
 });
 
 Deno.test(
-  "the database's own refusal never names a table or function",
+  "the database's own refusal never names a table, function or role",
   async () => {
-    const { handler } = setUp({
-      data: null,
-      error: {
-        code: "42501",
-        message: "permission denied for function secret_function",
-      },
-    });
-    const res = await handler(post({}));
-    assertEquals(res.status, 500);
-    assertEquals((await res.text()).includes("secret_function"), false);
+    for (const [code, message] of [
+      ["42501", "permission denied for function secret_name"],
+      ["42501", "must be owner of table secret_name"],
+      ["42501", 'permission denied to set role "secret_name"'],
+      ["22023", 'role "secret_name" does not exist'],
+      ["22023", "cannot extract elements from a scalar"],
+    ]) {
+      const { handler } = setUp({ data: null, error: { code, message } });
+      const res = await handler(post({}));
+      assertEquals(res.status, 500, message);
+      const shown = await res.text();
+      assertEquals(/secret_name|scalar/.test(shown), false, shown);
+    }
   },
 );

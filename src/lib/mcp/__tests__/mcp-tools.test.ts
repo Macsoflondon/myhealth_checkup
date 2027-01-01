@@ -648,6 +648,26 @@ describe("favourites", () => {
     });
   });
 
+  it("search_tests says so when the total past the last match cannot be read", async () => {
+    state.tables.unified_provider_tests = [
+      {
+        data: null,
+        error: {
+          code: "PGRST103",
+          message: "Requested range not satisfiable",
+        } as { message: string },
+      },
+      { data: null, error: { message: "secret detail" } },
+    ];
+    const r = await run(searchTests, {
+      sort: "price_asc",
+      limit: 5,
+      offset: 50,
+    });
+    expect(r.isError).toBe(true);
+    expect(JSON.stringify(r)).not.toContain("secret detail");
+  });
+
   it("a saved test says when its total leaves out the blood draw", async () => {
     state.tables.favorites = [
       { data: [{ id: "f", test_id: T1, price: 19, created_at: "x" }] },
