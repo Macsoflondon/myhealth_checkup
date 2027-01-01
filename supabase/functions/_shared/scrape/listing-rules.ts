@@ -160,12 +160,44 @@ const timesApart = ({ held, next }: PricePair): number => {
   return before > 0 && next > 0 ? Math.max(next / before, before / next) : 1;
 };
 
+/** Tests this many times apart in price do not all come to cost the same. */
+const APART = 2;
+
 /**
- * Why none of these prices is written, or null when they may be: more than half
- * of those read look like another unit, and they are more than three, or each
- * of them is plainly one.
+ * The one amount most tests moved to, or null. A page layout that puts a fee, a
+ * banner or a related test before the price gives every test that amount, and it
+ * can sit well within three times of most prices. A shop that prices like tests
+ * alike moves tests that cost about the same.
+ */
+function oneAmountForAll(
+  read: readonly PricePair[],
+): { amount: number; tests: number } | null {
+  const movedTo = new Map<number, number[]>();
+  for (const { held, next } of read) {
+    const before = Number(held);
+    if (!(before > 0 && next > 0) || Math.abs(before - next) < 0.005) continue;
+    movedTo.set(next, [...(movedTo.get(next) ?? []), before]);
+  }
+  for (const [amount, before] of movedTo)
+    if (
+      before.length > FEW_PRICES &&
+      before.length > read.length / 2 &&
+      Math.max(...before) >= Math.min(...before) * APART
+    )
+      return { amount, tests: before.length };
+  return null;
+}
+
+/**
+ * Why none of these prices is written, or null when they may be. Two things
+ * put a run in doubt: most tests moved to one amount, or more than half of the
+ * prices look like another unit, and they are more than three or each of them
+ * is plainly one.
  */
 export function pricesInDoubt(read: readonly PricePair[]): string | null {
+  const same = oneAmountForAll(read);
+  if (same)
+    return `${same.tests} of ${read.length} tests with different prices now all read as £${same.amount}: we may be reading another amount on the page, so no price was written and no test was added`;
   const moved = read.map(timesApart).filter((times) => times > OTHER_UNIT);
   return moved.length > read.length / 2 &&
     (moved.length > FEW_PRICES ||

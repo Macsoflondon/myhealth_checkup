@@ -160,6 +160,36 @@ Deno.test("prices in another unit are seen in both directions", () => {
 });
 
 Deno.test(
+  "one amount for most tests is doubted, unless they cost about the same before",
+  () => {
+    const shop = [39, 59, 99, 149, 419];
+    const all = (next: number) => shop.map((held) => ({ held, next }));
+    assertEquals(
+      pricesInDoubt(all(45)),
+      "5 of 5 tests with different prices now all read as £45: we may be reading another amount on the page, so no price was written and no test was added",
+    );
+    // No single move is over three times: 99 sits within it of every one.
+    assertEquals(typeof pricesInDoubt(all(99).slice(0, 4)), "object");
+    assertEquals(typeof pricesInDoubt(all(140)), "string");
+    // A shop that sells like tests at one price raises them together.
+    assertEquals(
+      pricesInDoubt(
+        [99, 120, 125, 129, 130].map((held) => ({ held, next: 139 })),
+      ),
+      null,
+    );
+    assertEquals(pricesInDoubt(pairs(20, 49, 55)), null);
+    // Half of them, tests that already cost that, and prices we never held.
+    assertEquals(pricesInDoubt([...all(45), ...pairs(5, 60, 60)]), null);
+    assertEquals(
+      pricesInDoubt([...all(45).slice(0, 4), ...pairs(4, 45, 45)]),
+      null,
+    );
+    assertEquals(pricesInDoubt(pairs(5, 0, 45)), null);
+  },
+);
+
+Deno.test(
   "prices are doubted when most have moved, and they are more than three or each plainly in another unit",
   () => {
     const moved = (count: number) => pairs(count, 40, 160);

@@ -1935,3 +1935,26 @@ Deno.test(
     );
   },
 );
+
+Deno.test(
+  "a fee that stands where the price was is not written over every test",
+  async () => {
+    const ids = ["a", "b", "c", "d", "e"];
+    const held = [39, 65, 111, 149, 240];
+    const ran = await run(
+      ids.map((slug, at) => ({
+        slug,
+        markers: ["Ferritin"],
+        extra: { price: held[at] },
+      })),
+      Object.fromEntries(
+        ids.map((slug) => [
+          slug,
+          productPage(slug, ["Vitamin D"], "instock", "60.00"),
+        ]),
+      ),
+    );
+    assertEquals(ran.prices, []);
+    assertEquals(ran.log["status"], "partial");
+  },
+);
