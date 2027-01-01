@@ -91,6 +91,11 @@ Deno.test("only something that looks like a translation is used", () => {
     ["31 December", "12\u670831\u65e5"],
     ["See shop.co.uk", "Voir shop.co.uk"],
     ["Results in two days", "R\u00e9sultats en 2 jours"],
+    ["Price checked 26/10/2026", "Preis gepr\u00fcft am 26.10.2026"],
+    ["Checked in March 2026", "2026\u5e743\u6708\u306b\u78ba\u8a8d"],
+    ["Over two hundred and fifty tests", "Plus de 250 tests"],
+    ["Ninety nine tests", "99 tests"],
+    ["Half of the tests", "50 % des tests"],
     [
       "Results in 2 to 4 days",
       "\u0627\u0644\u0646\u062a\u0627\u0626\u062c \u0662 \u0625\u0644\u0649 \u0664",
@@ -107,6 +112,13 @@ Deno.test("only something that looks like a translation is used", () => {
     ["Costs £45", "Cuesta 45 euros"],
     ["Costs £45", "\u4ef7\u683c 45 \u6b27\u5143"],
     ["Results in 2 days", "R\u00e9sultats en 3 jours"],
+    // A number word, or a word that starts like a month, excuses no other figure.
+    ["One test, results in 2 days", "Un test, r\u00e9sultats en 5 jours"],
+    [
+      "10 markers, results in 2 days",
+      "10 marqueurs, r\u00e9sultats en 3 jours",
+    ],
+    ["You may wait 2 days", "Vous attendrez peut-\u00eatre 4 jours"],
     ["Compare tests", "Comparez, d\u00e8s 9 £"],
     ["Hi", 5],
     ["Hi", null],

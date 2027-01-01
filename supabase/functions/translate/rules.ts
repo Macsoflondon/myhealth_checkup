@@ -55,8 +55,10 @@ const PRICE = new RegExp(`£\\s*(${FIGURE})|(${FIGURE})\\s*£`, "g");
 const westernDigits = (text: string) =>
   text.replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x660));
 const digits = (number: string) => number.replace(/\D/g, "");
+/** "26/10/2026" and "26.10.2026" are the same three figures. */
+const DATE = /\b(\d{1,2})[./-](\d{1,2})[./-](\d{4})\b/g;
 const numbersIn = (text: string) =>
-  new Set((text.match(NUMBER) ?? []).map(digits));
+  new Set((text.replace(DATE, "$1/$2/$3").match(NUMBER) ?? []).map(digits));
 const pricesIn = (text: string) =>
   [...text.matchAll(PRICE)].map((found) => digits(found[1] ?? found[2] ?? ""));
 
@@ -74,14 +76,64 @@ function samePrices(source: string, translation: string): boolean {
 const OTHER_MONEY =
   /(?!\u00a3|\uffe1)\p{Sc}|\b(?:euros?|dollars?|dollari|d\u00f3lar(?:es)?)\b|\u6b27\u5143|\u7f8e\u5143|\u30e6\u30fc\u30ed|\u30c9\u30eb/iu;
 /** Words that a translation may write as a figure: "two days", "March". */
-const NUMBER_WORDS =
-  /\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\w+teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|first|second|third|half|once|twice|dozen|jan\w*|feb\w*|mar(?:ch)?|apr\w*|may|june?|july?|aug\w*|sep\w*|oct\w*|nov\w*|dec\w*)\b/i;
+const UNITS =
+  "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(
+    " ",
+  );
+const TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split(" ");
+/** Whole names and short ones only: "marker" is not March. */
+const MONTHS =
+  "january february march april may june july august september october november december".split(
+    " ",
+  );
+const OTHERS: Readonly<Record<string, readonly number[]>> = {
+  first: [1],
+  second: [2],
+  third: [3],
+  once: [1],
+  twice: [2],
+  both: [2],
+  dozen: [12],
+  half: [5, 50],
+};
+const MULTIPLES: Readonly<Record<string, number>> = {
+  hundred: 100,
+  thousand: 1000,
+};
+
+/** The figures that the number words of a text can be written as. */
+function wordFigures(text: string): Set<string> {
+  const figures = new Set<string>();
+  let last = 0;
+  for (const word of text.toLowerCase().match(/[a-z]+/g) ?? []) {
+    const unit = UNITS.indexOf(word) + 1;
+    const ten = TENS.indexOf(word);
+    const month =
+      MONTHS.findIndex(
+        (name) => name === word || (word.length === 3 && name.startsWith(word)),
+      ) + 1;
+    const multiple = MULTIPLES[word] ?? 0;
+    const value = unit || (ten < 0 ? 0 : (ten + 2) * 10);
+    // "Twenty four", "two hundred", "a hundred and five".
+    if (multiple > 0) last = (last || 1) * multiple;
+    else if (value > 0) {
+      const joins = last >= 20 && value < (last % 100 === 0 ? 100 : 10);
+      figures.add(String(value));
+      last = joins ? last + value : value;
+    } else if (word !== "and") last = 0;
+    if (last > 0) figures.add(String(last));
+    if (month > 0)
+      for (const way of [String(month), String(month).padStart(2, "0")])
+        figures.add(way);
+    for (const other of OTHERS[word] ?? []) figures.add(String(other));
+  }
+  return figures;
+}
 
 /** "2 days" cannot come back as "3 jours", nor £45 as 45 euros. */
 function sameFigures(source: string, translation: string): boolean {
   if (OTHER_MONEY.test(translation) && !OTHER_MONEY.test(source)) return false;
-  if (NUMBER_WORDS.test(source)) return true;
-  const before = numbersIn(source);
+  const before = new Set([...numbersIn(source), ...wordFigures(source)]);
   return [...numbersIn(westernDigits(translation))].every((figure) =>
     before.has(figure),
   );
