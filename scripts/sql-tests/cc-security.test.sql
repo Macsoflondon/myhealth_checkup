@@ -335,6 +335,10 @@ select t.ok(t.change('acknowledged') is null and t.change('assigned') is null
   and t.change('resolved', ' The page was fixed ') is null, 'an admin acknowledges, takes and resolves an incident');
 select t.ok(t.change('acknowledged') = 'Nothing changed: this incident is now resolved.',
   'an incident closed since the list was read is not opened again by a press on Acknowledge');
+select t.ok(t.change('assigned') = 'Nothing changed: this incident is now resolved.'
+  and t.change('unassigned') = 'Nothing changed: this incident is now resolved.'
+  and t.change('resolved', 'Once more') = 'Nothing changed: this incident is now resolved.',
+  'nor is it given to anyone or resolved a second time');
 select t.ok(t.change('reopened', ' a ') = 'Say why, in at least 3 characters.', 'a reopening needs its reason');
 select t.ok(t.change('suppressed', 'quiet') = 'This change is not known', 'nothing else can be asked for');
 select t.as_owner();
@@ -343,6 +347,8 @@ select t.ok((select status = 'resolved' and assignee_id = :'admin' and acknowled
   'the incident holds who did what');
 select t.sign_in(:'admin');
 select t.ok(t.change('reopened', 'It is back') is null and t.change('unassigned') is null, 'it is reopened and let go');
+select t.ok(t.change('reopened', 'It is back') = 'Nothing changed: this incident is now open.',
+  'an open incident is not reopened');
 select t.as_owner();
 select t.ok((select status = 'open' and assignee_id is null and resolved_at is null and resolved_by is null
   and resolution_note is null from public.soc_incidents where id = :'one'), 'a reopened incident is not resolved by anyone');
@@ -361,6 +367,13 @@ select t.ok(t.change('acknowledged') = 'Admin role required', 'nor can a member'
 select t.as_visitor();
 select t.ok(t.refused(format('select public.admin_change_incident(%L, %L)', :'one', 'acknowledged')), 'nor a visitor');
 select t.as_owner();
+-- The function refuses a visitor itself, with the same code, so ask for the right too.
+select t.ok(not has_function_privilege('anon', 'public.admin_change_incident(uuid, text, text)', 'execute'),
+  'who may not call it at all');
+-- One session cannot show a race: without the lock, a change soc-cluster makes
+-- between the check and the update would be written over.
+select t.ok(pg_get_functiondef('public.admin_change_incident(uuid, text, text)'::regprocedure)
+  ~ 'from public\.soc_incidents i where i\.id = p_id for update;', 'the incident is locked before it is checked');
 
 rollback;
 \echo ALL PASSED
