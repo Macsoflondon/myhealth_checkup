@@ -12,7 +12,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.51.0";
 import { readAiPause } from "../_shared/ai-log.ts";
 import { catalogueReader } from "../_shared/catalogue.ts";
-import { CLAUDE_HAIKU, resolveClaudeAccess } from "../_shared/claude.ts";
+import { CLAUDE_HAIKU, visitorClaudeAccess } from "../_shared/claude.ts";
 import { corsHeaders } from "../_shared/cors.ts";
 import { removeIdentifiers, urgentAdvice } from "../_shared/health-text.ts";
 import { canUsePersonalHealthRecordHistory } from "../_shared/personal-health-records.ts";
@@ -116,7 +116,7 @@ Deno.serve(
         );
         if (limit) return json({ error: LIMIT_MESSAGES[limit] }, 429);
 
-        const access = resolveClaudeAccess((name) => Deno.env.get(name));
+        const access = visitorClaudeAccess((name) => Deno.env.get(name));
         const [tests, userId, pause] = await Promise.all([
           readCatalogue({ url, key: serviceKey }),
           signedInUserId(url, anonKey, req),

@@ -41,14 +41,29 @@ export interface ClaudeAccess {
   apiKey: string;
 }
 
-/** The owner's own Anthropic key when set, otherwise the project's gateway key. */
+/**
+ * For a tool that sends a visitor's words: the Lovable gateway and nothing else.
+ * The box a visitor ticks, and the privacy page, say the words go to Claude
+ * "through Lovable", so no secret may send them another way. To change the
+ * route, change those words first.
+ */
+export function visitorClaudeAccess(
+  readEnv: (name: string) => string | undefined,
+): ClaudeAccess | null {
+  const key = readEnv("LOVABLE_API_KEY")?.trim();
+  return key ? claudeAccess("gateway", key) : null;
+}
+
+/**
+ * For an admin's tool, which holds no visitor's words: the owner's own
+ * Anthropic key when set, otherwise the project's gateway key.
+ */
 export function resolveClaudeAccess(
   readEnv: (name: string) => string | undefined,
 ): ClaudeAccess | null {
   const own = readEnv("ANTHROPIC_API_KEY")?.trim();
   if (own) return claudeAccess("anthropic", own);
-  const gateway = readEnv("LOVABLE_API_KEY")?.trim();
-  return gateway ? claudeAccess("gateway", gateway) : null;
+  return visitorClaudeAccess(readEnv);
 }
 
 export function claudeAccess(route: ClaudeRoute, apiKey: string): ClaudeAccess {
@@ -114,7 +129,7 @@ export function claudeNextStep(
 ): string {
   switch (failure) {
     case "not_configured":
-      return "Add LOVABLE_API_KEY or ANTHROPIC_API_KEY in Supabase, Edge Functions, Secrets.";
+      return "Add LOVABLE_API_KEY in Supabase, Edge Functions, Secrets. ANTHROPIC_API_KEY serves the admin tools alone.";
     case "out_of_credits":
       return route === "anthropic"
         ? "Add credits in the Claude Console, under Billing."

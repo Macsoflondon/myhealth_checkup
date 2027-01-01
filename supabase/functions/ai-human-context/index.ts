@@ -8,7 +8,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.51.0";
 import { z } from "npm:zod@4.6.6";
 import { readAiPause } from "../_shared/ai-log.ts";
 import { catalogueReader } from "../_shared/catalogue.ts";
-import { CLAUDE_HAIKU, resolveClaudeAccess } from "../_shared/claude.ts";
+import { CLAUDE_HAIKU, visitorClaudeAccess } from "../_shared/claude.ts";
 import { corsHeaders } from "../_shared/cors.ts";
 import {
   ADULT_AGE,
@@ -142,7 +142,7 @@ Deno.serve(
         );
         if (limit) return json({ error: LIMIT_MESSAGES[limit] }, 429);
 
-        const access = resolveClaudeAccess((name) => Deno.env.get(name));
+        const access = visitorClaudeAccess((name) => Deno.env.get(name));
         const [tests, userId, pause] = await Promise.all([
           readCatalogue({ url, key: serviceKey }),
           signedInUserId(url, anonKey, req),

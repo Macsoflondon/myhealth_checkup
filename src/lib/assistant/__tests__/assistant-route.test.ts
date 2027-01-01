@@ -244,7 +244,8 @@ beforeEach(() => {
   vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_test");
   vi.stubEnv("CHAT_SIGNING_SECRET", "test-signing-value");
   vi.stubEnv("LOVABLE_API_KEY", "gateway-test-value");
-  vi.stubEnv("ANTHROPIC_API_KEY", "");
+  // Set, so that a question sent by it, and not through Lovable, would be seen.
+  vi.stubEnv("ANTHROPIC_API_KEY", "own-key-no-visitor-tool-may-use");
   vi.spyOn(console, "warn").mockImplementation(() => undefined);
   vi.stubGlobal(
     "fetch",
