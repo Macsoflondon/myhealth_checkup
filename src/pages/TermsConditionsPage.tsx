@@ -21,7 +21,7 @@ const TermsConditionsPage = () => {
           <div className="max-w-4xl mx-auto">
             <p className="text-sm text-muted-foreground text-center mb-8">
               {/* The day the words last changed. It once printed today's date. */}
-              Last updated: 31 December 2026
+              Last updated: 1 January 2027
             </p>
 
             <Card className="mb-8">
@@ -49,10 +49,12 @@ const TermsConditionsPage = () => {
                 </p>
                 <ul className="list-disc pl-6 space-y-2">
                   <li>Test comparison and price monitoring</li>
-                  <li>Provider reviews and ratings</li>
+                  <li>
+                    Trustpilot ratings of providers, where we hold a recent one
+                  </li>
                   <li>Educational health content</li>
                   <li>AI-powered test recommendations</li>
-                  <li>Booking facilitation with the providers we list</li>
+                  <li>Links to book on each provider's own website</li>
                 </ul>
               </CardContent>
             </Card>
@@ -117,9 +119,9 @@ const TermsConditionsPage = () => {
                   <div>
                     <h4 className="font-semibold mb-2">Test bookings</h4>
                     <p className="text-sm text-muted-foreground">
-                      When you book a test through our platform, you enter into
-                      a direct contract with the test provider. We act as an
-                      intermediary to facilitate the booking process.
+                      You book and pay on the provider's own website, and you
+                      enter into a direct contract with the test provider. We
+                      take no bookings and no payments.
                     </p>
                   </div>
                   <div>
@@ -173,8 +175,9 @@ const TermsConditionsPage = () => {
                   policy, which complies with UK GDPR requirements.
                 </p>
                 <p className="text-sm text-muted-foreground">
-                  By using our service, you consent to our privacy policy and
-                  cookie usage as outlined in our cookie policy.
+                  By using our service, you consent to our privacy policy. Our
+                  cookie policy lists what we keep on your device and how we ask
+                  for your choice.
                 </p>
               </CardContent>
             </Card>
