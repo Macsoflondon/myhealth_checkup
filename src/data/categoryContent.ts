@@ -165,7 +165,7 @@ const categoryContent: Record<string, CategoryContent> = {
       {
         question: "Can I test for thyroid antibodies?",
         answer:
-          "Yes. Some thyroid panels measure TPO and TG antibodies. They help doctors diagnose autoimmune thyroid conditions such as Hashimoto's thyroiditis and Graves' disease.",
+          "Yes. Some thyroid panels measure TPO and TG antibodies. They can help doctors diagnose autoimmune thyroid conditions such as Hashimoto's thyroiditis.",
       },
       {
         question: "How often should I test my thyroid?",
@@ -579,7 +579,7 @@ const categoryContent: Record<string, CategoryContent> = {
       {
         question: "How often should I test heart health markers?",
         answer:
-          "Ask your GP. In England the NHS Health Check includes a cholesterol test every five years for adults aged 40 to 74. It leaves out people who take statins or already have certain conditions, and their GP decides how often to test.",
+          "Ask your GP. In England the NHS Health Check includes a cholesterol test every five years for adults aged 40 to 74. It leaves out people who take statins or already have certain conditions. If that is you, ask your GP how often to test.",
       },
     ],
     relatedCategories: [

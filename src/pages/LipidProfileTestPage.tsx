@@ -52,7 +52,7 @@ const LipidProfileTestPage = () => {
     whyChooseItems: [
       "High cholesterol raises the risk of a heart attack or stroke",
       "High cholesterol usually has no symptoms",
-      "A family history of heart problems can raise your risk",
+      "If a close relative had a heart attack or stroke before age 60, your risk of high cholesterol can be higher",
       "Diet and lifestyle changes can improve levels",
       "If you are 40 to 74 and live in England, ask about the free NHS Health Check",
     ],

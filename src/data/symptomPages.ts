@@ -326,7 +326,7 @@ export const symptomPages: SymptomPageData[] = [
       },
     ],
     whenToSeeGP:
-      "See your GP if you have blood in your stools, unexplained weight loss, or a change in your bowel habit for 3 weeks or more. See your GP too if bloating does not go away, or if you have difficulty swallowing or keep vomiting.",
+      "See your GP if you have blood in your stools, unexplained weight loss, or a change in your bowel habit for 3 weeks or more. See your GP too if you feel bloated often. If you have bloating with vomiting, ask for an urgent GP appointment or call NHS 111.",
   },
   {
     slug: "hot-flushes",
@@ -515,7 +515,7 @@ export const symptomPages: SymptomPageData[] = [
       },
     ],
     whenToSeeGP:
-      "See your GP if you are falling asleep during the day or while driving, if a partner notices you stop breathing or gasp in your sleep, or if you have had trouble sleeping for months.",
+      "See your GP if you always feel very tired during the day, or if your breathing stops and starts or you gasp in your sleep. See your GP too if you have had trouble sleeping for months. Do not drive if you feel sleepy.",
   },
   {
     slug: "skin-breakouts",

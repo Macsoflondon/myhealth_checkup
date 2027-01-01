@@ -14,8 +14,14 @@ import registry from "./health-sources.json";
  * says, and add the sentence here word for word. With no source, write the
  * sentence without the claim ("ask your GP", "your report shows the range").
  *
+ * "says" holds what the page states, and it must back the whole sentence. Two
+ * checks compare them: every figure in the sentence, and every condition,
+ * marker or habit it names from a list, must stand in "says". A sentence that
+ * joins facts from two pages has an entry for each page.
+ *
  * What this cannot see: a claim in plain words with no figure, age, interval
- * or named body ("low vitamin D makes you tired").
+ * or named body ("low vitamin D makes you tired"), a "says" that names the
+ * right things and states something else about them, and a page that changed.
  */
 interface Source {
   file: string;
@@ -352,8 +358,247 @@ describe("health statements in the site's copy", () => {
         Number.isNaN(Date.parse(read)),
     );
     expect(faults).toEqual([]);
-    const keys = sources.map(({ file, text }) => `${file}\n${text}`);
+    // A sentence that joins facts from two pages has an entry for each page.
+    const keys = sources.map(
+      ({ file, text, source }) => `${file}\n${text}\n${source}`,
+    );
     expect(new Set(keys).size).toBe(keys.length);
+  });
+});
+
+const WORD_NUMBERS: Record<string, string> = {
+  one: "1",
+  two: "2",
+  three: "3",
+  four: "4",
+  five: "5",
+  six: "6",
+  seven: "7",
+  eight: "8",
+  nine: "9",
+  ten: "10",
+  eleven: "11",
+  twelve: "12",
+  few: "few",
+};
+const UNIT_NAMES: Record<string, string> = {
+  "%": "%",
+  percent: "%",
+  microgram: "\u00b5g",
+  mcg: "\u00b5g",
+};
+const UNIT =
+  /^(?:%|percent|micrograms?|mcg|[n\u00b5\u03bcm]?mol\/(?:l|mol)|[n\u00b5\u03bcm]?g\/[dm]?l|m[lg]|years?|months?|weeks?|days?|hours?|minutes?|am|pm)$/;
+const unitOf = (word: string | undefined) => {
+  if (!word || !UNIT.test(word)) return "";
+  const single = word.replace("\u03bc", "\u00b5").replace(/s$/, "");
+  return UNIT_NAMES[single] ?? single;
+};
+/**
+ * The figures of a text, each with its unit: "every three to six months" gives
+ * "3 month" and "6 month", and "once a year" gives "1 year". A number in a name
+ * (B12, CA 19-9, HbA1c) is no figure. A number word counts with a unit or in
+ * "one in five": "one of them" states no figure.
+ */
+const figuresOf = (text: string): string[] => {
+  const words =
+    text
+      .toLowerCase()
+      .replace(/\bca \d+-\d+/g, " ")
+      .replace(/[a-z]+\d\w*/g, " ")
+      .replace(/\bper cent\b/g, "%")
+      .replace(/\b(?:yearly|annually|annual)\b/g, "every year")
+      .match(/%|[a-z\u00b5\u03bc]+(?:\/[a-z]+)?|\d+(?:\.\d+)?/g) ?? [];
+  const number = (word: string | undefined) =>
+    word === undefined
+      ? undefined
+      : /^\d/.test(word)
+        ? String(Number(word))
+        : WORD_NUMBERS[word];
+  return words.flatMap((word, at) => {
+    if (/^(?:a|each|every|per)$/.test(word))
+      return /^(?:year|month|week)$/.test(words[at + 1] ?? "")
+        ? [`1 ${words[at + 1]}`]
+        : [];
+    const value = number(word);
+    if (value === undefined) return [];
+    // "2 to 3 months": the unit stands after the last number of the range.
+    let next = at + 1;
+    const joins = words[at - 1] === "between" ? /^and$/ : /^(?:to|or)$/;
+    while (
+      number(words[next]) !== undefined ||
+      (joins.test(words[next] ?? "") && number(words[next + 1]) !== undefined)
+    )
+      next += 1;
+    const unit = unitOf(words[next]);
+    if (unit) return [`${value} ${unit}`];
+    const inFive =
+      (words[at + 1] === "in" && number(words[at + 2]) !== undefined) ||
+      (words[at - 1] === "in" && number(words[at - 2]) !== undefined);
+    return /^\d/.test(word) || inFive ? [value] : [];
+  });
+};
+
+/** Conditions, markers, habits and signs a sentence can name. */
+const NAMED = [
+  "statin",
+  "diabetes",
+  "heart disease",
+  "stroke",
+  "blood pressure",
+  "kidney",
+  "liver",
+  "hepatitis",
+  "cirrhosis",
+  "gallstone",
+  "pancrea",
+  "cystic fibrosis",
+  "inflammatory bowel",
+  "irritable bowel",
+  "pelvic inflammatory",
+  "endometriosis",
+  "pregnan",
+  "period",
+  "ovarian",
+  "prostate",
+  "testic",
+  "breast",
+  "polyp",
+  "colonoscopy",
+  "ultrasound",
+  "placenta",
+  "hashimoto",
+  "graves",
+  "coeliac",
+  "rheumatoid",
+  "haemochromatosis",
+  "restless legs",
+  "underactive",
+  "overactive",
+  "iron",
+  "b12",
+  "folate",
+  "vitamin d",
+  "testosterone",
+  "cortisol",
+  "progesterone",
+  "shbg",
+  "amh",
+  "psa",
+  "ferritin",
+  "tsh",
+  "ft4",
+  "ft3",
+  "biotin",
+  "hdl",
+  "ldl",
+  "triglyceride",
+  "muscle",
+  "weight",
+  "obes",
+  "hair",
+  "anxiety",
+  "swallow",
+  "vomit",
+  "constipation",
+  "sweat",
+  "driv",
+  "breath",
+  "gasp",
+  "smok",
+  "alcohol",
+  "caffeine",
+  "exercise",
+  "ejaculation",
+  "infection",
+  "surgery",
+  "stress",
+  "medicine",
+];
+const named = (text: string) => {
+  // "Sexual Medicine" is in a body's name, and a GP surgery is a place.
+  const lower = text
+    .toLowerCase()
+    .replaceAll("society for sexual medicine", "")
+    .replaceAll("gp surgery", "");
+  return NAMED.filter((name) => new RegExp(`\\b${name}`).test(lower));
+};
+
+/** What a sentence states and none of its entries records. */
+const notBacked = (entries: readonly Source[]) => {
+  const said = new Map<string, string[]>();
+  for (const { file, text, says } of entries) {
+    const key = `${file}: ${text}`;
+    said.set(key, [...(said.get(key) ?? []), says]);
+  }
+  return [...said].flatMap(([key, says]) => {
+    const text = key.slice(key.indexOf(": ") + 2);
+    const figures = new Set(says.flatMap(figuresOf));
+    const names = new Set(says.flatMap(named));
+    const missing = [
+      ...figuresOf(text).filter((figure) => !figures.has(figure)),
+      ...named(text).filter((name) => !names.has(name)),
+    ];
+    return missing.length ? [`${key} [${missing.join(", ")}]`] : [];
+  });
+};
+
+describe("what the registry says", () => {
+  it("holds every figure and every named condition of its sentence", () => {
+    expect(notBacked(sources)).toEqual([]);
+  });
+
+  it("fails on lines that did not back their sentence until 01/01/2027", () => {
+    const entry = (text: string, says: string): Source => ({
+      file: "a.ts",
+      text,
+      source: "https://www.nhs.uk/",
+      body: "NHS",
+      read: "2027-01-01",
+      says,
+    });
+    for (const [text, says] of [
+      [
+        "An overactive thyroid can cause anxiety",
+        "Symptoms of an underactive thyroid include tiredness and low mood.",
+      ],
+      [
+        "See your GP if you are falling asleep while driving.",
+        "See a GP after months of trouble sleeping.",
+      ],
+      [
+        "Chronic kidney disease often causes no symptoms.",
+        "An eGFR as low as 60 may be normal with no other sign.",
+      ],
+      ["Offered every 3 years from age 50.", "Offered every 5 years from 50."],
+      ["It affects 1 in 5 adults.", "It affects 1 in 6 adults."],
+      ["A level below 25 nmol/L is low.", "A level below 25 mmol/L is low."],
+    ])
+      expect(notBacked([entry(text, says)]), text).toHaveLength(1);
+    // Two entries for one sentence back it together.
+    const both = "Testosterone and cortisol are highest in the morning.";
+    const first = entry(both, "Testosterone is highest in the morning.");
+    expect(notBacked([first])).toHaveLength(1);
+    expect(
+      notBacked([first, entry(both, "Cortisol is highest after waking.")]),
+    ).toEqual([]);
+  });
+
+  it("reads a figure however it is written", () => {
+    expect(figuresOf("every five years")).toEqual(figuresOf("5 years"));
+    expect(figuresOf("over two to three months")).toEqual([
+      "2 month",
+      "3 month",
+    ]);
+    expect(figuresOf("then once a year")).toEqual(figuresOf("then yearly"));
+    expect(figuresOf("18 per cent, 10 micrograms")).toEqual([
+      "18 %",
+      "10 \u00b5g",
+    ]);
+    expect(figuresOf("HDL above 1.0 mmol/L")).toEqual(["1 mmol/l"]);
+    expect(figuresOf("between 7am and 11am")).toEqual(["7 am", "11 am"]);
+    expect(figuresOf("About one in five")).toEqual(["1", "5"]);
+    expect(figuresOf("CA 19-9, CA125, HbA1c, B12: one of them")).toEqual([]);
   });
 });
 

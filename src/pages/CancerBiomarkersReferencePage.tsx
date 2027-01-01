@@ -54,7 +54,7 @@ const biomarkerData = [
       "Men, and anyone with a prostate, can ask a GP about a PSA test. The GP explains the benefits and risks first",
     ],
     limitations: [
-      "A raised PSA does not mean you have cancer. An enlarged prostate, an infection, exercise and recent ejaculation can raise it too",
+      "A raised PSA does not mean you have cancer. An enlarged prostate, a urine infection, exercise and recent ejaculation can raise it too",
       "A PSA inside the range does not rule out prostate cancer",
       "An inaccurate result can lead to tests or treatment you do not need",
     ],
