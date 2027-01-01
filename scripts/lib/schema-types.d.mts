@@ -13,3 +13,4 @@ export declare const parseLiveColumns: (output: string) => {
   live: Map<string, Set<string>>;
   partitions: Set<string>;
 };
+export declare const publicDifferences: (lines: readonly string[]) => string[];

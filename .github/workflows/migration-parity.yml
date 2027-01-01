@@ -11,6 +11,7 @@ on:
       - "scripts/lib/migration-parity-core.mjs"
       - "scripts/check-types-match-live.mjs"
       - "scripts/lib/schema-types.mjs"
+      - "scripts/lib/read-database.mjs"
       - ".github/workflows/migration-parity.yml"
   # Historical drift can be introduced by applying a migration through the
   # Lovable/Supabase tooling without committing a file. That touches no path and

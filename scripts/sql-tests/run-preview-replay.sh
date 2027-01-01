@@ -132,7 +132,7 @@ echo "ok: the security records hold on the full schema ($(grep -c 'NOTICE:  ok' 
 # difference: six backup tables of 27/11/2026 that production dropped outside a
 # migration. The biomarker lock refuses to drop them in a copy without its key.
 SUPABASE_DB_URL="postgresql:///postgres?host=${PGHOST}&port=${PGPORT}&user=postgres" \
-  node scripts/check-types-match-live.mjs >"${TMP}/out" 2>&1 || true
+  GITHUB_ACTIONS="" node scripts/check-types-match-live.mjs >"${TMP}/out" 2>&1 || true
 expected="$(for t in biomarker_category_map biomarker_hub clinical_loinc_mappings clinical_snomed_mappings \
   known_scrape_junk_labels provider_test_biomarkers; do echo "  ${t}_backup_20261127: in the database, not in the types"; done)"
 [ "$(tail -n +2 "${TMP}/out")" = "${expected}" ] \

@@ -9,13 +9,14 @@
  * after the migrations have been applied (.github/workflows/migration-parity.yml);
  * a pull request's own new columns are not in the database yet.
  */
-import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import {
   columnsInTypes,
   compareColumns,
   parseLiveColumns,
+  publicDifferences,
 } from "./lib/schema-types.mjs";
+import { readDatabase } from "./lib/read-database.mjs";
 
 const dbUrl = process.env["SUPABASE_DB_URL"];
 if (!dbUrl) {
@@ -23,24 +24,15 @@ if (!dbUrl) {
   process.exit(1);
 }
 
-const output = execFileSync(
-  "psql",
-  [
-    dbUrl,
-    "-X",
-    "-At",
-    "-F",
-    "\t",
-    "-c",
-    `select c.relname, a.attname, c.relispartition
-     from pg_catalog.pg_class c
-     join pg_catalog.pg_namespace n on n.oid = c.relnamespace
-     join pg_catalog.pg_attribute a on a.attrelid = c.oid
-     where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm', 'f')
-       and a.attnum > 0 and not a.attisdropped
-     order by 1, 2`,
-  ],
-  { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 },
+const output = readDatabase(
+  dbUrl,
+  `select c.relname, a.attname, c.relispartition
+   from pg_catalog.pg_class c
+   join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+   join pg_catalog.pg_attribute a on a.attrelid = c.oid
+   where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm', 'f')
+     and a.attnum > 0 and not a.attisdropped
+   order by 1, 2`,
 );
 const { live, partitions } = parseLiveColumns(output);
 if (live.size === 0) {
@@ -56,7 +48,11 @@ if (differences.length > 0) {
   console.error(
     `✗ The generated types and the database differ in ${differences.length} places:`,
   );
-  for (const line of differences) console.error(`  ${line}`);
+  const lines =
+    process.env["GITHUB_ACTIONS"] === "true"
+      ? publicDifferences(differences)
+      : differences;
+  for (const line of lines) console.error(`  ${line}`);
   process.exit(1);
 }
 console.log(`✓ The types match all ${live.size} tables and views.`);
