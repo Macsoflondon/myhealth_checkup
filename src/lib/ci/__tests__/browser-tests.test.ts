@@ -80,7 +80,7 @@ describe("browser tests", () => {
   it("ask whether a read failed after everything else", () => {
     // Before a merge that adds a column, every page that reads it says so and
     // the test stops there. Asked first, it hid what else was wrong: on
-    // 01/01/2027 sixteen pages were checked for nothing but this.
+    // 01/01/2027 fifteen pages were checked for little but this.
     const asking = specs.flatMap(({ file, text }) =>
       text
         .split("x-mhc-degraded")
