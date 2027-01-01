@@ -21,10 +21,14 @@ import {
   type SocReversibleAction,
 } from "@/api/supabase/socIncidents.api";
 import { SocIncidentHeatmap } from "@/components/admin/soc-incident-heatmap";
-import { playbookForSource } from "@/components/admin/soc-playbooks";
+import {
+  playbookActionLabel,
+  playbookForSource,
+} from "@/components/admin/soc-playbooks";
 import { ConfirmButton } from "@/components/control/confirm-button";
 import { ReadState } from "@/components/control/read-state";
 import { controlKeys } from "@/hooks/os/use-control-figures";
+import { incidentEventText } from "@/lib/admin/incident-history";
 import { errorText, toReadError } from "@/lib/admin/read-error";
 
 import { cn } from "@/lib/utils";
@@ -524,7 +528,7 @@ export function SocIncidentsPanel() {
                               <Button
                                 size="sm"
                                 variant="ghost"
-                                aria-label="Add a note"
+                                aria-label={`Add a note to ${inc.title}`}
                                 onClick={() =>
                                   setNoteDialog({
                                     incidentId: inc.id,
@@ -663,7 +667,16 @@ export function SocIncidentsPanel() {
                                         Timeline
                                       </h4>
                                       {eventsQuery.isLoading ? (
-                                        <Loader2 className="h-4 w-4 animate-spin" />
+                                        <p
+                                          role="status"
+                                          className="flex items-center gap-2 text-sm text-muted-foreground"
+                                        >
+                                          <Loader2
+                                            className="h-4 w-4 animate-spin"
+                                            aria-hidden
+                                          />
+                                          Loading the history
+                                        </p>
                                       ) : eventsQuery.isError ? (
                                         <p
                                           role="alert"
@@ -701,18 +714,10 @@ export function SocIncidentsPanel() {
                                                     )}
                                                   </span>
                                                 </div>
-                                                {ev.detail &&
-                                                  Object.keys(
-                                                    ev.detail as object,
-                                                  ).length > 0 && (
-                                                    <pre className="mt-1 max-h-20 overflow-y-auto text-xs text-muted-foreground">
-                                                      {JSON.stringify(
-                                                        ev.detail,
-                                                        null,
-                                                        2,
-                                                      )}
-                                                    </pre>
-                                                  )}
+                                                <IncidentEventDetail
+                                                  kind={ev.event_type}
+                                                  detail={ev.detail}
+                                                />
                                               </li>
                                             ),
                                           )}
@@ -875,4 +880,19 @@ export function SocIncidentsPanel() {
       </Dialog>
     </>
   );
+}
+
+function IncidentEventDetail({
+  kind,
+  detail,
+}: {
+  kind: string;
+  detail: unknown;
+}) {
+  const text = incidentEventText(kind, detail, playbookActionLabel);
+  return text ? (
+    <p className="mt-1 whitespace-pre-wrap break-words text-muted-foreground">
+      {text}
+    </p>
+  ) : null;
 }
