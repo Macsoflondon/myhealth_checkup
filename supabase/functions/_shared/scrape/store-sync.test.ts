@@ -102,7 +102,8 @@ const medichecks = (handle: string, tags: string[], extra: FakeRow = {}) => ({
 });
 const mainOf = (words: string) =>
   `<html><body><main id="MainContent"><h1>Test</h1><p>${words}</p></main></body></html>`;
-const REVIEWED = mainOf("Doctor's comments are included.");
+const REVIEWED =
+  '<html><body><main id="MainContent"><h1>Test</h1><ul><li>Bespoke doctor’s report</li><li>Free delivery</li></ul></main></body></html>';
 const KIT = "collection_method_blood_delivery";
 const OWN = "collection_method_blood_pro";
 const CLINIC = "collection_method_blood_in-store";

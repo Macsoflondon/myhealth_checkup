@@ -11,7 +11,13 @@
 //
 // The same bullet can stand on the card of another product, or name an extra
 // with a price. So it counts only in the first list of the page that holds one
-// of the bullets beside it: a page's own list comes before any card.
+// of the bullets beside it, and only above the first link to another product:
+// a card links to what it sells.
+//
+// A sentence never says that a review is included. Until 01/01/2027 five forms
+// of words did, all of them guesses. They took "Results are reviewed by a doctor
+// for a small fee", a customer's "My results were reviewed by a doctor" and the
+// shop's own line about the company for a statement about the test.
 //
 // No page's markup could be saved, so the shell comes from another page of the
 // same shop: the page's own content sits in <main id="MainContent">, and every
@@ -30,6 +36,9 @@ const OTHER_PRODUCTS =
 /** Customers' words. Stars beside the title can say "Reviews" too. */
 const CUSTOMERS =
   /^(?:(?:customer )?reviews|what our customers say|trustpilot)\b/i;
+const PRODUCT_LINK = /<a\b[^>]*\bhref=["'][^"']*\/products\/([^"'/?#]+)/gi;
+const CANONICAL =
+  /<link\b[^>]*\brel=["']canonical["'][^>]*\bhref=["'][^"']*\/products\/([^"'/?#]+)/i;
 /** The bullets that stand beside the doctor's report in the product's list. */
 const BESIDE = String.raw`results estimated in \d+(?:\s*(?:-|\u2013|to)\s*\d+)? (?:working )?days?|convenient testing options|free delivery`;
 const BESIDE_BULLET = new RegExp(`^(?:${BESIDE})$`, "i");
@@ -47,8 +56,8 @@ const WHO = String.raw`(?:(?!(?:your|own)\b)[\w-]+\s+){0,4}${DOCTOR}s?\b`;
 
 /**
  * The product's own bullet, which is the whole line: "Bespoke doctor's
- * report". A line that says more than that is a sentence, and the sentence
- * rules below decide it.
+ * report". A line that says more than that is a sentence, and no sentence says
+ * that a review is included.
  */
 const BULLET = new RegExp(
   String.raw`^(?:(?:bespoke|personalised|personalized|free|your|a)\s+){0,2}${OF_DOCTOR}\s+${REVIEW}$`,
@@ -57,32 +66,6 @@ const BULLET = new RegExp(
 /** A tick, a dot or a dash that a list puts before its words. Never a cross. */
 const LIST_MARK = /^[^\p{L}\p{N}\u00d7\u2715-\u2718\u274c\u274e]+/u;
 
-const STATED: readonly RegExp[] = [
-  // "Doctor's comments are included", "GP report included".
-  new RegExp(
-    String.raw`\b${OF_DOCTOR}\s+${REVIEW}\s+(?:(?:is|are)\s+)?included\b`,
-    "i",
-  ),
-  // "Includes a doctor's report", "including doctor's comments".
-  new RegExp(
-    String.raw`\binclud(?:es?|ing)\s+(?:(?:an?|our|your|the|free)\s+){0,2}${OF_DOCTOR}\s+${REVIEW}\b`,
-    "i",
-  ),
-  // "Your results are reviewed by a doctor", "each report is reviewed by one of our GPs".
-  new RegExp(
-    String.raw`\b(?:results?|reports?)\b[^.!?]{0,60}\breviewed\s+by\s+${WHO}`,
-    "i",
-  ),
-  // "Our doctors review your results", "a doctor will comment on your results".
-  new RegExp(
-    String.raw`(?<!\b(?:your|own)\s)\b${DOCTOR}s?\s+(?:will\s+)?(?:reviews?|comments?\s+on)\s+(?:your|every|all|the)\s+(?:[\w-]+\s+)?(?:results?|reports?)\b`,
-    "i",
-  ),
-  new RegExp(
-    String.raw`\b${DOCTOR}[- ]reviewed\s+(?:results?|reports?)\b`,
-    "i",
-  ),
-];
 /** The denial has to stand beside the review itself. */
 const DENIED: readonly RegExp[] = [
   new RegExp(
@@ -98,10 +81,6 @@ const DENIED: readonly RegExp[] = [
     "i",
   ),
 ];
-/** Sold on top, advice, or said of some other case: nothing about this test. */
-const NOT_THIS_TEST =
-  /\boptional(?:ly)?\b|\badd(?:-?on|ing)\b|\badd (?:an?|our|this)\b|\b(?:extra|additional)\b|£|\b(?:if|when|where|may|might|can|could|should|some|other|unless|except|have|having|get|getting|need|want|choose|upgrade|recommend|advise|suggest)\b/i;
-
 /** What follows a bullet that is something to buy. */
 const ON_TOP = /£|^\W*(?:add|optional|extra|not included|available)\b/i;
 
@@ -120,54 +99,71 @@ function bulletsOf(line: string): string[] {
     : [line];
 }
 
+/** How a run of bullets notes the doctor's report. No page line reads so. */
+const REPORT = "\u0000";
+
 /**
  * Whether the product's own list holds the bullet. The list is the first run of
- * lines that are all bullets we know, at least one of the others among them.
+ * lines that are all bullets we know, at least one of the others among them. A
+ * bullet that comes a second time starts another list.
  */
 function inOwnList(lines: readonly string[]): boolean {
-  let beside = false;
-  let report = false;
-  let last = "";
+  let run: string[] = [];
   for (const part of [...lines.flatMap(bulletsOf), ""]) {
-    if (BESIDE_BULLET.test(part)) beside = true;
-    else if (BULLET.test(part)) report = true;
-    else {
-      if (beside) return report && !(BULLET.test(last) && ON_TOP.test(part));
-      report = false;
+    const report = BULLET.test(part);
+    const key = report ? REPORT : part.toLowerCase();
+    const known = report || BESIDE_BULLET.test(part);
+    if (known && !run.includes(key)) {
+      run.push(key);
+      continue;
     }
-    last = part;
+    if (run.some((bullet) => bullet !== REPORT))
+      return (
+        run.includes(REPORT) && !(run.at(-1) === REPORT && ON_TOP.test(part))
+      );
+    run = known ? [key] : [];
   }
   return false;
 }
 
+/** The part of the main content above the first link to another product. */
+function aboveOtherProducts(main: string, own: string | undefined): string {
+  const title = Math.max(0, main.search(/<h1\b/i));
+  for (const link of main.matchAll(PRODUCT_LINK))
+    if (link.index > title && link[1]?.toLowerCase() !== own?.toLowerCase())
+      return main.slice(0, link.index);
+  return main;
+}
+
 /**
- * True when the page says a doctor reviews the results, false when it says none
- * does, null when it says neither, or both. Undefined when the page has no main
- * content we know: it is then not read.
+ * True when the product's own list holds the doctor's report, false when the
+ * page says that none comes with the test, null when it says neither, or both.
+ * Undefined when the page has no main content we know: it is then not read.
  */
 export function medichecksPageReview(html: string): boolean | null | undefined {
   const main = MAIN.exec(html)?.[1];
   if (main === undefined) return undefined;
-  const all = htmlToText(main.replace(STRUCK_OUT, " "), {
-    preserveNewlines: true,
-  })
+  const all = htmlToText(
+    aboveOtherProducts(main, CANONICAL.exec(html)?.[1]).replace(
+      STRUCK_OUT,
+      " ",
+    ),
+    {
+      preserveNewlines: true,
+    },
+  )
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean);
   const end = all.findIndex((line, at) => at > 0 && OTHER_PRODUCTS.test(line));
   const own = end < 0 ? all : all.slice(0, end);
-  let stated = inOwnList(own);
+  const stated = inOwnList(own);
   let denied = false;
   for (const [at, text] of own.entries()) {
     if (at > 0 && CUSTOMERS.test(text)) break;
     for (const sentence of text.split(/(?<=[.!?])\s+/)) {
       if (sentence.endsWith("?")) continue;
       if (DENIED.some((pattern) => pattern.test(sentence))) denied = true;
-      else if (
-        !NOT_THIS_TEST.test(sentence) &&
-        STATED.some((pattern) => pattern.test(sentence))
-      )
-        stated = true;
     }
   }
   return stated === denied ? null : stated;
