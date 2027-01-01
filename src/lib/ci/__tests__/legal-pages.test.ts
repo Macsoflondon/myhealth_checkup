@@ -150,6 +150,15 @@ describe("what the cookie page says we keep on a device", () => {
     expect(source.filter((file) => OTHER_STORAGE.test(read(file)))).toEqual([]);
   });
 
+  // Until 01/01/2027 a helper pushed events to window.dataLayer and to gtag,
+  // Plausible and PostHog if a page had them, with no consent check. No page
+  // loads one, and the cookie page says no analytics company is used.
+  it("hands no event to an analytics company's script", () => {
+    const hands =
+      /\bdataLayer\b|\bgtag\s*\(|\bwindow\.(?:gtag|plausible|posthog|_paq|fbq|clarity|hj)\b/;
+    expect(source.filter((file) => hands.test(read(file)))).toEqual([]);
+  });
+
   it("only what says so waits for consent", () => {
     const waits = source.filter((file) =>
       /if \(!hasConsent\("analytics"\)\) return/.test(read(file)),

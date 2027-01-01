@@ -19,7 +19,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { DATABASE_REGION } from "@/lib/function-region";
 import { toast } from "sonner";
 import { logger } from "@/lib/logger";
-import { analytics } from "@/lib/analytics";
 import { useSoldOutTests } from "@/hooks/queries/useSoldOutTests";
 import { UniversalTestCard } from "@/components/cards/UniversalTestCard";
 import { useResolvedRecommendations } from "@/hooks/queries/useResolvedRecommendations";
@@ -330,18 +329,6 @@ const RecommendationEngine = ({
     setIsLoading(true);
     setAnalysisResult(null);
 
-    const authenticated = !!user;
-    const startedAt = performance.now();
-
-    analytics.recommendationAttempt({
-      surface,
-      query_length: symptoms.trim().length,
-      has_age: !!age,
-      has_gender: !!gender,
-      has_method_preference: !!methodPreference,
-      authenticated,
-    });
-
     try {
       const { data, error } = await supabase.functions.invoke(
         "ai-human-context",
@@ -361,35 +348,12 @@ const RecommendationEngine = ({
       }
 
       setAnalysisResult(data);
-      analytics.recommendationSuccess({
-        surface,
-        latency_ms: Math.round(performance.now() - startedAt),
-        recommendations_count: Array.isArray(data?.recommendedTests)
-          ? data.recommendedTests.length
-          : 0,
-        authenticated,
-      });
       if (PERSONAL_HEALTH_RECORDS_ENABLED && user) {
         toast.success("Saved to your account");
         loadQueryHistory(user.id);
       }
     } catch (error) {
-      const err = error as {
-        message?: string;
-        status?: number;
-        context?: { status?: number };
-      };
-      const failureReason = err?.message || "unknown_error";
-      const statusCode = err?.status ?? err?.context?.status ?? null;
-
       logger.error("Error getting AI recommendations:", error);
-      analytics.recommendationFailure({
-        surface,
-        latency_ms: Math.round(performance.now() - startedAt),
-        failure_reason: failureReason.slice(0, 200),
-        status_code: statusCode,
-        authenticated,
-      });
       toast.error("Unable to generate recommendations. Please try again.");
       setAnalysisResult({
         medicalDisclaimer:

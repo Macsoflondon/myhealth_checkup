@@ -243,8 +243,10 @@ and overlapping manual syncs are refused since 31 December 2026.
   RLS policy evaluation order. PR #64 restores the file, scopes `admin_funnel`
   to `authenticated` and gates `trackFunnelEvent` on analytics consent. The
   AI OS does not read this table.
-- **No GA4 tag in the codebase.** `src/lib/analytics.ts` forwards events to
-  `gtag` only if a tag is already on the page.
+- **No GA4 tag in the codebase, and nothing that feeds one.** Until 01/01/2027
+  `src/lib/analytics.ts` pushed events to `window.dataLayer` and to `gtag`,
+  Plausible and PostHog if a page had them, with no consent check. No page
+  loads any of them, so the helper and its calls are gone.
 
 ## Tests
 

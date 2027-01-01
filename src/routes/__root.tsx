@@ -27,7 +27,6 @@ import { AuthProvider } from "@/context/AuthContext";
 import { SessionSecurityProvider } from "@/components/security/SessionSecurityProvider";
 import { ScrollToTop } from "@/components/common/ScrollToTop";
 import FloatingNavDock from "@/components/common/FloatingNavDock";
-import TestPageViewTracker from "@/components/analytics/TestPageViewTracker";
 import GlobalPageBackground from "@/components/layout/GlobalPageBackground";
 import { GlobalComparisonBar } from "@/components/compare/GlobalComparisonBar";
 import { PageBody } from "@/components/assistant/page-body";
@@ -297,7 +296,6 @@ function RootComponent() {
               <DeferredAfterInteractive />
               <ScrollToTop />
               {!isAdminArea && <GlobalPageBackground />}
-              <TestPageViewTracker />
               {!isAdminArea && <FloatingNavDock />}
               {showsAssistant && <SiteAssistant />}
               {!isAdminArea && <AutoReveal />}
