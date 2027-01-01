@@ -8755,6 +8755,7 @@ export type Database = {
           clinic_phlebotomy_cost_gbp: number | null
           clinic_visit_available: boolean | null
           clinical_review_fee_gbp: number | null
+          clinical_review_stated: boolean | null
           clinical_review_type: string | null
           collection_fee_gbp: number | null
           collection_fee_type: string | null

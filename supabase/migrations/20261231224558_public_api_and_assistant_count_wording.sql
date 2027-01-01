@@ -6,7 +6,14 @@
 -- find_tests_by_biomarker gave the bare number, so "up to 150" read as 150.
 --
 --   api_v1_tests, api_v1_biomarker_offers: the new columns, last.
---     The text is 20261231224553 with these columns and no other change.
+--     The text is 20261231224553 with these columns and the two changes below.
+--   api_v1_tests.clinical_review_stated, last: what the provider's own page says
+--     about a clinician reviewing the results, null when it says neither. The
+--     test page shows it. The view gave clinical_review_type alone, which 13 of
+--     765 listed tests hold, so a stated review was missing from the API.
+--   home_kit_available, clinic_visit_available and provider_url_verified are
+--     null when the row does not say. They read false, which is a "no" that no
+--     provider gave. No listed test holds null in any of them on 01/01/2027.
 --   mcp_find_tests_by_biomarker(): the same three beside each test.
 --     The text is 20261001090000, which is what live runs on 31/12/2026, with
 --     these columns and no other change.
@@ -22,7 +29,7 @@
 -- ("21 tests listed, including 1 panel") in its place: 47 of 765 listed tests on
 -- 31/12/2026. The two views and the search carry it, last.
 --
--- Changes no data and no existing column or field. create or replace keeps the
+-- Changes no data and, but for those three nulls, no existing column or field. create or replace keeps the
 -- access of all three. public-api asks for the columns, so this runs first.
 --
 -- To undo: put public-api back first, then run the function's text from
@@ -49,8 +56,8 @@ select
   u.clinical_review_type,
   u.clinical_review_fee as clinical_review_fee_gbp,
   pt.sample_type,
-  coalesce(pt.home_kit_available, false) as home_kit_available,
-  coalesce(pt.clinic_visit_available, false) as clinic_visit_available,
+  pt.home_kit_available,
+  pt.clinic_visit_available,
   to_jsonb(array_remove(array[
     case when pt.home_kit_available then 'home_kit' end,
     case when pt.clinic_visit_available then 'clinic_visit' end
@@ -61,14 +68,15 @@ select
   case when jsonb_typeof(pt.biomarkers_list) = 'array' then pt.biomarkers_list else '[]'::jsonb end as biomarkers,
   pt.gender_specific,
   pt.url as provider_url,
-  coalesce(pt.url_verified, false) as provider_url_verified,
+  pt.url_verified as provider_url_verified,
   coalesce(pt.last_validated_at, pt.scraped_at) as last_checked_at,
   coalesce(pt.last_validated_at, pt.scraped_at) < now() - interval '7 days' as price_check_stale,
   u.in_stock,
   pt.biomarker_count_qualifier,
   pt.measurement_type,
   pt.food_count,
-  u.panel_label
+  u.panel_label,
+  pt.gp_review_included as clinical_review_stated
 from public.provider_tests pt
 left join public.unified_provider_tests u on u.id = pt.id
 left join public.provider_metadata pm on pm.slug = pt.provider_id
