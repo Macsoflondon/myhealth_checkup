@@ -6,6 +6,9 @@
 # those are where a key is most likely to land. It uses ripgrep when it is
 # installed and plain grep when it is not, and says which. It never reports
 # OK without having read the files.
+#
+# A hit is named by file and line, never printed: GitHub shows the log of a
+# public repository to everyone, also after the line itself is taken out.
 set -euo pipefail
 
 ROOT="${1:-.}"
@@ -56,8 +59,16 @@ SKIP_FILES=(
 # Read from .env so we don't hardcode the value here.
 ANON_KEY=""
 if [ -f "$ROOT/.env" ]; then
-  ANON_KEY="$(grep -E '^VITE_SUPABASE_PUBLISHABLE_KEY=' "$ROOT/.env" | head -n1 | sed -E 's/^[^=]+=//; s/^"//; s/"$//')"
+  ANON_KEY="$(grep -E '^VITE_SUPABASE_PUBLISHABLE_KEY=' "$ROOT/.env" | head -n1 | sed -E 's/^[^=]+=//; s/^"//; s/"$//' || true)"
 fi
+# A secret key under that name is no publishable key. The three strings are
+# "service_role" in base64, at each of its three offsets in a legacy key.
+case "$ANON_KEY" in
+  sb_secret_* | *c2VydmljZV9yb2xl* | *NlcnZpY2Vfcm9sZ* | *zZXJ2aWNlX3JvbG*) ANON_KEY="" ;;
+esac
+
+# file:line of each match, without the matched text.
+places() { printf '%s\n' "$1" | sed -E 's/^([^:]*:[0-9]+):.*$/\1/'; }
 
 search() {
   # Prints every line of a file under ROOT that matches the pattern.
@@ -98,15 +109,16 @@ for p in "${PATTERNS[@]}"; do
   STATUS=$?
   set -e
   if [ "$STATUS" -gt 1 ]; then
-    echo "$MATCHES"
+    places "$MATCHES"
     echo "FAIL: the scan could not run (pattern: $p). Nothing is known about this source."
     exit 2
   fi
   if [ -n "$ANON_KEY" ]; then
-    MATCHES="$(printf '%s\n' "$MATCHES" | grep -v -F "$ANON_KEY" || true)"
+    # Only the key itself is taken out: the same line can hold another one.
+    MATCHES="$(printf '%s\n' "${MATCHES//"$ANON_KEY"/}" | grep -E -e "$p" || true)"
   fi
   if [ -n "$MATCHES" ]; then
-    echo "$MATCHES"
+    places "$MATCHES"
     HITS=$((HITS + 1))
   fi
 done
