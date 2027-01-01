@@ -139,7 +139,7 @@ export const AdminRoute = ({
   if (authLoading || isVerifying || (enforceMFA && mfa.isLoading)) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="text-center">
+        <div role="status" className="text-center">
           <Loader2 className="h-8 w-8 animate-spin text-primary mx-auto" />
           <p className="mt-4 text-muted-foreground">Verifying access...</p>
         </div>
