@@ -19,6 +19,7 @@ function checks(
   names: string[],
   suites: Record<string, string>,
   tools: Record<string, string> = { psql: "exit 0" },
+  before = ":",
 ) {
   const dir = mkdtempSync(join(tmpdir(), "checks-"));
   made.push(dir);
@@ -31,6 +32,7 @@ function checks(
     writeFileSync(join(dir, "tools", name), `#!/bin/sh\n${text}\n`, {
       mode: 0o755,
     });
+  spawnSync("bash", ["-c", before], { cwd: dir });
   const run = spawnSync("bash", [join(dir, "scripts/checks.sh"), ...names], {
     encoding: "utf8",
     env: { PATH: `${join(dir, "tools")}:/usr/bin:/bin` },
@@ -86,13 +88,19 @@ describe("the script", () => {
     expect(checks(["migrations"], {}, tools).code).toBe(0);
   });
 
-  it("fails when a step in the middle of a check does", () => {
-    const tools = {
-      npm: "exit 0",
-      git: 'if [ "$1" = hash-object ]; then echo same; fi',
-    };
-    // The build wrote no server.
-    expect(checks(["build"], {}, tools).code).toBe(1);
+  it.each([
+    ["a whole build", "", 0],
+    ["a build without its server", "rm .output/server/index.mjs", 1],
+    ["a build that changed a committed file", "echo new >> written.ts", 1],
+    ["a build that failed", "exit 1", 1],
+  ])("%s", (_, then, code) => {
+    const npm = `mkdir -p .output/server .output/public/assets
+touch .output/server/index.mjs .output/public/robots.txt .output/public/assets/a.js
+${then}`;
+    // A change of your own, made before the build, is not the build's.
+    const before = `git init -q; echo old > written.ts; git add written.ts; echo mine >> written.ts`;
+    const { code: ended, said } = checks(["build"], {}, { npm }, before);
+    expect(ended, said).toBe(code);
   });
 
   it("fails for a tool that is not installed, and for a name it does not know", () => {
