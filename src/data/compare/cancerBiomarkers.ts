@@ -14,7 +14,8 @@ export interface CancerType {
   id: string;
   name: string;
   description: string;
-  searchTerms: string[];
+  /** Whole words that put a test in this group when its name holds one. */
+  nameTerms: string[];
   biomarkers: string[];
   gender?: "male" | "female" | "all";
 }
@@ -95,14 +96,14 @@ export const CANCER_TYPES: CancerType[] = [
     id: "all",
     name: "All Cancer Tests",
     description: "View all available cancer screening tests",
-    searchTerms: ["cancer", "tumour", "marker", "screening", "oncology"],
+    nameTerms: [],
     biomarkers: [],
   },
   {
     id: "prostate",
     name: "Prostate Cancer",
     description: "Tests that measure PSA",
-    searchTerms: ["psa", "prostate", "male cancer"],
+    nameTerms: ["psa", "prostate"],
     biomarkers: ["psa-total", "psa-free"],
     gender: "male",
   },
@@ -110,7 +111,7 @@ export const CANCER_TYPES: CancerType[] = [
     id: "ovarian",
     name: "Ovarian Cancer",
     description: "Tests that measure CA-125",
-    searchTerms: ["ca125", "ovarian", "ovary", "female cancer"],
+    nameTerms: ["ovarian", "ovary"],
     biomarkers: ["ca125"],
     gender: "female",
   },
@@ -118,7 +119,7 @@ export const CANCER_TYPES: CancerType[] = [
     id: "bowel",
     name: "Bowel Cancer",
     description: "Stool tests for hidden blood, and CEA blood tests",
-    searchTerms: ["bowel", "colorectal", "colon", "fit", "cea"],
+    nameTerms: ["bowel", "colorectal", "colon"],
     biomarkers: ["cea", "fit"],
     gender: "all",
   },
@@ -126,7 +127,7 @@ export const CANCER_TYPES: CancerType[] = [
     id: "breast",
     name: "Breast Cancer",
     description: "Blood markers associated with breast cancer",
-    searchTerms: ["breast", "ca15-3", "brca"],
+    nameTerms: ["breast", "brca"],
     biomarkers: ["ca15-3", "cea"],
     gender: "female",
   },
@@ -134,7 +135,7 @@ export const CANCER_TYPES: CancerType[] = [
     id: "liver",
     name: "Liver Cancer",
     description: "Tests that measure AFP",
-    searchTerms: ["liver", "afp", "hepatocellular"],
+    nameTerms: ["liver", "hepatocellular"],
     biomarkers: ["afp"],
     gender: "all",
   },
@@ -142,32 +143,10 @@ export const CANCER_TYPES: CancerType[] = [
     id: "multi",
     name: "Multi-Cancer Panels",
     description: "Comprehensive panels testing multiple cancer markers",
-    searchTerms: ["multi-cancer", "panel", "comprehensive", "full"],
+    nameTerms: ["multi-cancer"],
     biomarkers: ["psa-total", "ca125", "cea", "afp", "ca19-9", "ca15-3"],
     gender: "all",
   },
-];
-
-export const CANCER_SEARCH_TERMS = [
-  "cancer",
-  "psa",
-  "ca125",
-  "ca 125",
-  "cea",
-  "afp",
-  "tumour",
-  "tumor",
-  "bowel",
-  "prostate",
-  "ovarian",
-  "breast",
-  "liver",
-  "colorectal",
-  "oncology",
-  "marker",
-  "ca19-9",
-  "ca15-3",
-  "screening",
 ];
 
 export function getCancerTypeById(id: string): CancerType | undefined {

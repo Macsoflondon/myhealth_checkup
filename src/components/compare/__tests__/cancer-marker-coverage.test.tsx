@@ -2,9 +2,13 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import {
   CancerBiomarkerGroup,
+  isForCancerType,
   markerCoverage,
 } from "@/components/compare/CancerBiomarkerGroup";
-import { CANCER_BIOMARKERS } from "@/data/compare/cancerBiomarkers";
+import {
+  CANCER_BIOMARKERS,
+  CANCER_TYPES,
+} from "@/data/compare/cancerBiomarkers";
 import type { EnhancedTestData } from "@/types/comparison";
 
 const included = (biomarkersList: string[]) =>
@@ -15,6 +19,54 @@ const included = (biomarkersList: string[]) =>
         marker,
       ) === "included",
   ).map((marker) => marker.id);
+
+describe("the cancers a test is shown under", () => {
+  const groups = (
+    testName: string,
+    biomarkersList: string[] | null = null,
+    description = "",
+  ) =>
+    CANCER_TYPES.filter(
+      (type) =>
+        type.id !== "all" &&
+        isForCancerType(
+          { testName, biomarkersList, description } as EnhancedTestData,
+          type,
+        ),
+    ).map((type) => type.id);
+
+  it.each([
+    // Tests as listed on 01/01/2027.
+    ["Prostate PSA Blood Test", ["Prostate Specific Antigen"], ["prostate"]],
+    ["CA 125 (Ovary)", ["Cancer Antigen 125 (CA 125)"], ["ovarian"]],
+    ["qFIT Bowel Cancer Screening Test", ["qFIT"], ["bowel"]],
+    ["Breast & Ovarian Cancer Risk", ["BRCA1"], ["ovarian", "breast"]],
+    [
+      "Tumour Markers (Male) Blood Test",
+      [
+        "Carcino Embryonic Antigen (CEA)",
+        "Alphafetoprotein level (AFP)",
+        "Prostate specific antigen (PSA)",
+      ],
+      ["prostate", "bowel", "breast", "liver", "multi"],
+    ],
+  ])("%s", (name, list, ids) => {
+    expect(groups(name, list)).toEqual(ids);
+  });
+
+  it("are not read from a word inside another or from a passing mention", () => {
+    expect(
+      groups(
+        "HPV Home Test",
+        ["HPV 16"],
+        "A full panel with the benefit of comprehensive pharmaceutical care for your liver.",
+      ),
+    ).toEqual([]);
+    expect(
+      groups("TruCheck", null, "TruCheck Intelli is a multi-cancer test."),
+    ).toEqual(["multi"]);
+  });
+});
 
 describe("the cancer markers a test is said to include", () => {
   it("claims none for a panel that names none", () => {

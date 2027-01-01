@@ -1,8 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { priceRows } from "@/lib/viewPricing";
-import { sanitiseSearchTerm } from "@/lib/search-term";
-import { CANCER_SEARCH_TERMS } from "@/data/compare/cancerBiomarkers";
 import { allRows } from "../../supabase/functions/_shared/all-rows";
 
 /** What the comparison page shows. The view holds a dozen columns more. */
@@ -32,19 +30,19 @@ type CancerRow = Pick<
   | "updated_at"
 >;
 
-/** A test counts when its name, description or category holds a cancer term. */
-export const CANCER_FILTER = CANCER_SEARCH_TERMS.flatMap((term) =>
-  ["test_name", "description", "category_primary"].map(
-    (column) => `${column}.ilike.%${sanitiseSearchTerm(term)}%`,
-  ),
-).join(",");
-
+/**
+ * The tests the listing files under cancer, as on /tests/cancer. Until
+ * 01/01/2027 any test whose description held "liver", "marker", "screening"
+ * or the letters "cea" ("pharmaceutical") counted: 375 of 765 tests, a
+ * vitamin B12 add-on and a bilirubin test among them, stood here as cancer
+ * screening tests. The listing files 39 there.
+ */
 export async function getCancerTests() {
   const rows = await allRows<CancerRow>((from, to) =>
     supabase
       .from("unified_provider_tests")
       .select(COLUMNS)
-      .or(CANCER_FILTER)
+      .eq("category_primary", "cancer-screening")
       .order("test_name", { ascending: true })
       .order("id", { ascending: true })
       .range(from, to),

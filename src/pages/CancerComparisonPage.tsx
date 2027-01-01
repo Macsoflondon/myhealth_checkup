@@ -38,7 +38,10 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CancerScreeningDisclaimer } from "@/components/compliance/CancerScreeningDisclaimer";
-import { CancerBiomarkerGroup } from "@/components/compare/CancerBiomarkerGroup";
+import {
+  CancerBiomarkerGroup,
+  isForCancerType,
+} from "@/components/compare/CancerBiomarkerGroup";
 import { EnhancedComparisonTable } from "@/components/compare/EnhancedComparisonTable";
 import { SaveComparisonDialog } from "@/components/compare/SaveComparisonDialog";
 import { clinicalReviewCell } from "@/lib/clinical-review";
@@ -117,12 +120,7 @@ export default function CancerComparisonPage() {
     const cancerType = getCancerTypeById(activeCancerType);
     if (!cancerType) return cancerTests;
 
-    return cancerTests.filter((test) => {
-      const searchText = `${test.testName} ${test.description}`.toLowerCase();
-      return cancerType.searchTerms.some((term) =>
-        searchText.includes(term.toLowerCase()),
-      );
-    });
+    return cancerTests.filter((test) => isForCancerType(test, cancerType));
   }, [cancerTests, activeCancerType]);
 
   const handleCancerTypeChange = (type: string) => {
