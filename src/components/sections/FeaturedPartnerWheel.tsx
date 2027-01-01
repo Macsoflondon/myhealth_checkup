@@ -574,6 +574,9 @@ export default function FeaturedPartnerWheel({
 
     window.addEventListener("pointermove", onMove, { passive: false });
     window.addEventListener("pointerup", onUp);
+    // A touch that scrolls the page ends here and sends no pointerup. Without
+    // it the wheel stood still, and the next touch anywhere turned it.
+    window.addEventListener("pointercancel", onUp);
 
     const clock = { last: performance.now(), raf: 0 };
     const loop = (now: number) => {
@@ -625,6 +628,7 @@ export default function FeaturedPartnerWheel({
       cancelAnimationFrame(clock.raf);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wheel.length]);
@@ -1009,11 +1013,11 @@ export default function FeaturedPartnerWheel({
                   style={{
                     fontFamily: HEAD,
                     fontWeight: 800,
-                    fontSize: 30,
+                    fontSize: factsOf(selKit) ? 30 : 18,
                     color: "#081129",
                   }}
                 >
-                  {factsOf(selKit)?.text}
+                  {factsOf(selKit)?.text ?? "Price not loaded"}
                 </span>
                 <span style={{ fontSize: 13, color: "#5b6678" }}>
                   {factsOf(selKit)?.label}

@@ -168,6 +168,35 @@ describe("the strip with a pointer", () => {
   const kit = () =>
     screen.getByRole("button", { name: "View details of Heart" });
 
+  it("lets go when the browser takes a touch over to scroll the page", () => {
+    show();
+    const turned = () => kit().style.transform;
+    const start = turned();
+    // jsdom has no PointerEvent, so a mouse event carries the position.
+    const at = (type: string, clientX: number) =>
+      new MouseEvent(type, { clientX, bubbles: true, cancelable: true });
+    fireEvent(kit(), at("pointerdown", 200));
+    fireEvent(window, at("pointercancel", 200));
+    // The next touch is somewhere else on the page.
+    fireEvent(window, at("pointermove", 20));
+    expect(turned()).toBe(start);
+    // A drag still turns it.
+    fireEvent(kit(), at("pointerdown", 200));
+    fireEvent(window, at("pointermove", 20));
+    expect(turned()).not.toBe(start);
+    expect(turned()).not.toContain("NaN");
+    fireEvent.pointerUp(window);
+  });
+
+  it("says when a kit's price is not loaded", async () => {
+    facts.current = undefined;
+    show();
+    fireEvent.click(kit(), { detail: 0 });
+    expect(await screen.findByRole("dialog")).toHaveTextContent(
+      "Price not loaded",
+    );
+  });
+
   it("opens on a press", () => {
     show();
     fireEvent.pointerDown(kit(), { clientX: 10 });
