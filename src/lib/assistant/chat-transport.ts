@@ -40,23 +40,42 @@ export const assistantChatFetch: typeof fetch = async (input, init) => {
   return response;
 };
 
+/** A reply the server signed when it was complete. */
+const isSigned = ({ metadata }: UIMessage): boolean =>
+  typeof metadata === "object" &&
+  metadata !== null &&
+  "historyProof" in metadata;
+
 /**
  * What the page sends: the newest messages, and their words alone. The server
  * reads nothing else, and what a search found stays on the page. Sent back each
  * time, it filled the request after about eight searches, and every message
  * after that was refused.
+ *
+ * A reply the visitor stopped, or that broke off, was never signed. The server
+ * refuses a history that holds one and the chat starts again, so it stays on
+ * the page. The newest signed reply always goes: it says whether the chat is
+ * about a child.
  */
-export const historyToSend = (messages: readonly UIMessage[]) =>
-  messages
-    .slice(-ASSISTANT_MAX_HISTORY)
-    .map(({ id, role, parts, metadata }) => ({
-      id,
-      role,
-      parts: parts.flatMap((part) =>
-        part.type === "text" ? [{ type: part.type, text: part.text }] : [],
-      ),
-      metadata,
-    }));
+export function historyToSend(messages: readonly UIMessage[]) {
+  const sendable = messages.filter(
+    (message) => message.role !== "assistant" || isSigned(message),
+  );
+  const newest = sendable.slice(-ASSISTANT_MAX_HISTORY);
+  const lastReply = sendable.filter(({ role }) => role === "assistant").at(-1);
+  return (
+    lastReply && !newest.includes(lastReply)
+      ? [lastReply, ...newest.slice(1)]
+      : newest
+  ).map(({ id, role, parts, metadata }) => ({
+    id,
+    role,
+    parts: parts.flatMap((part) =>
+      part.type === "text" ? [{ type: part.type, text: part.text }] : [],
+    ),
+    metadata,
+  }));
+}
 
 export const assistantTransport = () =>
   new DefaultChatTransport({

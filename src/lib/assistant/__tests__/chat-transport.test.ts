@@ -4,6 +4,7 @@ import {
   AssistantRefusedError,
   assistantTransport,
   ChatHistoryRejectedError,
+  historyToSend,
 } from "../chat-transport";
 
 describe("assistant rejection transport", () => {
@@ -109,5 +110,39 @@ describe("what the page sends", () => {
       ],
     });
     expect(history.at(-1)).toMatchObject({ id: "u30", role: "user" });
+  });
+
+  const said = (
+    role: "user" | "assistant",
+    id: string,
+    metadata?: unknown,
+  ) => ({
+    id,
+    role,
+    parts: [{ type: "text" as const, text: id }],
+    ...(metadata === undefined ? {} : { metadata }),
+  });
+  const signed = { historyProof: { issuedAt: 1, under18: true } };
+
+  it("leaves out a reply the visitor stopped, which the server would refuse", () => {
+    const sent = historyToSend([
+      said("user", "u1"),
+      said("assistant", "a1", signed),
+      said("user", "u2"),
+      said("assistant", "stopped"),
+      said("user", "u3"),
+    ]);
+    expect(sent.map(({ id }) => id)).toEqual(["u1", "a1", "u2", "u3"]);
+  });
+
+  it("always sends the newest signed reply, which carries the mark of a child", () => {
+    const sent = historyToSend([
+      said("user", "child"),
+      said("assistant", "a1", signed),
+      ...Array.from({ length: 25 }, (_, n) => said("user", `u${n}`)),
+    ]);
+    expect(sent).toHaveLength(20);
+    expect(sent[0]).toMatchObject({ id: "a1", metadata: signed });
+    expect(sent.at(-1)?.id).toBe("u24");
   });
 });
