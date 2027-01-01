@@ -240,7 +240,7 @@ select pg_temp.eq('a row without a reference is left out, and the click is found
   {"click_id":"ABCDEF00-0000-4000-8000-0000000000C1","provider_id":"randox","network_reference":"K6","status":"Pending","converted_at":"2026-10-05T11:00:00Z"},
   {"provider_id":"randox","network_reference":"K6","status":"","converted_at":"2026-10-06T11:00:00Z"},
   {"provider_id":"randox","network_reference":" ","converted_at":"2026-10-05T11:00:00Z"}]'),
-  '{"imported": 1, "matched": 1, "unmatched": 0}'::jsonb);
+  '{"imported": 1, "matched": 1, "unmatched": 0, "reversals_alone": []}'::jsonb);
 select public.import_affiliate_conversions('[
   {"provider_id":"randox","network_reference":"K6","status":"CONFIRMED","converted_at":"2026-10-07T11:00:00Z"}]');
 select pg_temp.eq('a click the file leaves out keeps the one held',
