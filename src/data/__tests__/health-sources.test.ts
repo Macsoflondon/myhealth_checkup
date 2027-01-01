@@ -408,7 +408,7 @@ const figuresOf = (text: string): string[] => {
       .replace(/[a-z]+\d\w*/g, " ")
       .replace(/\bper cent\b/g, "%")
       .replace(/\b(?:yearly|annually|annual)\b/g, "every year")
-      .match(/%|[a-z\u00b5\u03bc]+(?:\/[a-z]+)?|\d+(?:\.\d+)?/g) ?? [];
+      .match(/%|[a-z\u00b5\u03bc]+(?:\/[a-z]+)?|\d+(?:\.\d+)?|[.,;:()]/g) ?? [];
   const number = (word: string | undefined) =>
     word === undefined
       ? undefined
@@ -597,6 +597,11 @@ describe("what the registry says", () => {
     ]);
     expect(figuresOf("HDL above 1.0 mmol/L")).toEqual(["1 mmol/l"]);
     expect(figuresOf("between 7am and 11am")).toEqual(["7 am", "11 am"]);
+    expect(figuresOf("From 2019 to 2023, 18% had it")).toEqual([
+      "2019",
+      "2023",
+      "18 %",
+    ]);
     expect(figuresOf("About one in five")).toEqual(["1", "5"]);
     expect(figuresOf("CA 19-9, CA125, HbA1c, B12: one of them")).toEqual([]);
   });
