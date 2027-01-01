@@ -211,7 +211,8 @@ export function CategoryPageLayout({
     return soldOutLast(sorted, (test) => isSoldOut(String(test.id)));
   }, [hydratedTests, sort, getRating, isSoldOut]);
 
-  const priced = filtered.filter((t) => (t.priceNum ?? 0) > 0);
+  // What a visitor can buy alone: an add-on is no product with an offer.
+  const priced = filtered.filter((t) => (t.priceNum ?? 0) > 0 && !t.isAddon);
 
   return (
     <>
@@ -242,7 +243,7 @@ export function CategoryPageLayout({
               "@type": "ItemList",
               numberOfItems: filtered.length,
               // Google refuses a product with no offer, so an unpriced test
-              // is counted but not described here.
+              // or an add-on is counted but not described here.
               itemListElement: priced.slice(0, 50).map((t, i) => ({
                 "@type": "ListItem",
                 position: i + 1,

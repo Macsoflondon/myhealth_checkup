@@ -35,6 +35,7 @@ import {
 import { useProviderAccreditations } from "@/hooks/queries/useProviderAccreditations";
 import { useSoldOutTests } from "@/hooks/queries/useSoldOutTests";
 import { SoldOutNotice } from "@/components/tests/SoldOutNotice";
+import { bookingWords } from "@/lib/booking-words";
 
 interface EnhancedComparisonTableProps {
   result: ComparisonResult;
@@ -311,21 +312,34 @@ export function EnhancedComparisonTable({
         {/* Action Buttons */}
         <div className="grid gap-4" style={gridCols}>
           <div className="p-4" />
-          {tests.map((test) => (
-            <div key={test.id} className="p-4 text-center">
-              {isSoldOut(test.id) ? (
-                <SoldOutNotice className="w-full h-10" />
-              ) : (
-                <Button
-                  className="w-full bg-[#e70d69] hover:bg-[#e70d69]/90"
-                  onClick={() => onBookTest(test)}
-                  aria-label={`Book this test: ${test.testName}`}
-                >
-                  Book this test
-                </Button>
-              )}
-            </div>
-          ))}
+          {tests.map((test) => {
+            const words = bookingWords(
+              { is_addon: test.is_addon, provider_id: test.providerId },
+              {
+                providerName: test.provider,
+                testName: test.testName,
+                standalone: {
+                  text: "Book this test",
+                  name: `Book this test: ${test.testName}`,
+                },
+              },
+            );
+            return (
+              <div key={test.id} className="p-4 text-center">
+                {isSoldOut(test.id) ? (
+                  <SoldOutNotice className="w-full h-10" />
+                ) : (
+                  <Button
+                    className="h-auto min-h-10 w-full whitespace-normal bg-[#e70d69] hover:bg-[#e70d69]/90"
+                    onClick={() => onBookTest(test)}
+                    aria-label={words.name}
+                  >
+                    {words.text}
+                  </Button>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>

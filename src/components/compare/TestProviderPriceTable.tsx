@@ -1,4 +1,5 @@
 import { countLabel } from "@/lib/count-label";
+import { cn } from "@/lib/utils";
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import { ProviderRatingBadge } from "@/components/providers/ProviderRatingBadge";
 import React from "react";
@@ -11,6 +12,7 @@ import { Clock, ExternalLink, Home, Building2, TestTube } from "lucide-react";
 import { ProviderBookingLink } from "@/components/booking/ProviderBookingLink";
 import { getProviderLogo } from "@/constants/providers";
 import { canBookDirect } from "@/lib/booking-link-state";
+import { bookingWords } from "@/lib/booking-words";
 import {
   priceHeadline,
   wholePrice,
@@ -65,6 +67,58 @@ const ListedName = ({ provider }: { provider: ProviderTestOption }) =>
       {provider.listedName}
     </Link>
   ) : null;
+
+/** The row's booking control, in the words its kind of test takes. */
+const BookLink = ({
+  provider,
+  testName,
+  label,
+  className,
+  iconClassName,
+  size,
+}: {
+  provider: ProviderTestOption & { url: string };
+  testName: string;
+  label: string;
+  className: string;
+  iconClassName: string;
+  size?: "sm";
+}) => {
+  const words = bookingWords(
+    { is_addon: provider.is_addon, provider_id: provider.providerId },
+    {
+      providerName: provider.providerName,
+      testName: provider.listedName ?? testName,
+      standalone: {
+        text: label,
+        name: `${label}: ${provider.listedName ?? testName} with ${provider.providerName} (opens in a new tab)`,
+      },
+    },
+  );
+  return (
+    <Button
+      asChild
+      size={size}
+      className={cn(
+        "bg-primary hover:bg-primary/90",
+        className,
+        words.isAddon && "h-auto min-h-9 whitespace-normal py-2 text-center",
+      )}
+    >
+      <ProviderBookingLink
+        url={provider.url}
+        providerId={provider.providerId}
+        testId={provider.id}
+        testName={provider.listedName ?? testName}
+        placement="comparison"
+        aria-label={words.name}
+      >
+        {words.text}
+        <ExternalLink className={iconClassName} aria-hidden="true" />
+      </ProviderBookingLink>
+    </Button>
+  );
+};
 
 export const TestProviderPriceTable: React.FC<TestProviderPriceTableProps> = ({
   testName,
@@ -226,22 +280,14 @@ export const TestProviderPriceTable: React.FC<TestProviderPriceTableProps> = ({
                       <SoldOutNotice />
                     ) : canBookDirect(provider.url, provider.url_verified) ? (
                       <>
-                        <Button
-                          asChild
+                        <BookLink
+                          provider={{ ...provider, url: provider.url }}
+                          testName={testName}
+                          label="Book Now"
                           size="sm"
-                          className="bg-primary hover:bg-primary/90"
-                        >
-                          <ProviderBookingLink
-                            url={provider.url}
-                            providerId={provider.providerId}
-                            testId={provider.id}
-                            testName={provider.listedName ?? testName}
-                            placement="comparison"
-                          >
-                            Book Now
-                            <ExternalLink className="h-3.5 w-3.5 ml-1" />
-                          </ProviderBookingLink>
-                        </Button>
+                          className=""
+                          iconClassName="h-3.5 w-3.5 ml-1"
+                        />
                         <AffiliateCommissionNote className="mt-1 max-w-[200px]" />
                       </>
                     ) : (
@@ -326,21 +372,13 @@ export const TestProviderPriceTable: React.FC<TestProviderPriceTableProps> = ({
                   <SoldOutNotice className="w-full py-2" />
                 ) : canBookDirect(provider.url, provider.url_verified) ? (
                   <>
-                    <Button
-                      asChild
-                      className="w-full bg-primary hover:bg-primary/90"
-                    >
-                      <ProviderBookingLink
-                        url={provider.url}
-                        providerId={provider.providerId}
-                        testId={provider.id}
-                        testName={provider.listedName ?? testName}
-                        placement="comparison"
-                      >
-                        Book
-                        <ExternalLink className="h-4 w-4 ml-2" />
-                      </ProviderBookingLink>
-                    </Button>
+                    <BookLink
+                      provider={{ ...provider, url: provider.url }}
+                      testName={testName}
+                      label="Book"
+                      className="w-full"
+                      iconClassName="h-4 w-4 ml-2"
+                    />
                     <AffiliateCommissionNote className="mt-2 text-center" />
                   </>
                 ) : (

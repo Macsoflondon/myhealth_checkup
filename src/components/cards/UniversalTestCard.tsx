@@ -13,6 +13,7 @@ import {
 import { openAffiliateUrl } from "@/lib/affiliate/affiliate-tracking";
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import { canBookDirect } from "@/lib/booking-link-state";
+import { bookingWords } from "@/lib/booking-words";
 import React, { useEffect, useId, useRef, useState } from "react";
 import { DetailDialog } from "@/components/common/DetailDialog";
 import { DialogTitle } from "@/components/ui/dialog";
@@ -253,6 +254,14 @@ export const UniversalTestDetailModal: React.FC<{
   const others = otherRoutes(test);
   const hasAccreditation = useHasAccreditation(test.provider_id);
   const soldOut = useSoldOutTests().isSoldOut(test.id);
+  const words = bookingWords(test, {
+    providerName: meta.displayName,
+    testName: test.test_name,
+    standalone: {
+      text: "Book",
+      name: `Book ${test.test_name} on the provider's website (opens in a new tab)`,
+    },
+  });
 
   return (
     <DetailDialog
@@ -619,7 +628,7 @@ export const UniversalTestDetailModal: React.FC<{
               href={test.url}
               target="_blank"
               rel="noopener noreferrer sponsored"
-              aria-label={`Book ${test.test_name} on the provider's website (opens in a new tab)`}
+              aria-label={words.name}
               data-affiliate-test-id={baseTestId(test.id)}
               onClick={() => {
                 void trackFunnelEvent("provider_click", {
@@ -627,7 +636,7 @@ export const UniversalTestDetailModal: React.FC<{
                   test_id: baseTestId(test.id),
                 });
               }}
-              className="flex items-center justify-center gap-2 rounded-full"
+              className="flex items-center justify-center gap-2 rounded-full text-center"
               style={{
                 background: UTC_PINK,
                 color: "#fff",
@@ -645,7 +654,7 @@ export const UniversalTestDetailModal: React.FC<{
                 (e.currentTarget.style.background = UTC_PINK)
               }
             >
-              Book
+              {words.text}
             </a>
           ) : (
             <a
@@ -740,6 +749,13 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
   const shownPrice = priceHeadline(test);
   const others = otherRoutes(test);
   const soldOut = useSoldOutTests().isSoldOut(test.id);
+  const words = bookingWords(test, {
+    providerName: meta.displayName,
+    testName: test.test_name,
+    standalone: { text: "Book", name: `Book ${test.test_name}` },
+  });
+  // The longer words take a line of their own.
+  const wideAction = words.isAddon && bookable && !soldOut;
 
   useEffect(
     () => () => {
@@ -1351,7 +1367,9 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
             )}
 
             {/* Buttons */}
-            <div className="grid grid-cols-2 gap-2">
+            <div
+              className={`grid gap-2 ${wideAction ? "grid-cols-1" : "grid-cols-2"}`}
+            >
               <button
                 onClick={handleCompare}
                 aria-pressed={inCompare}
@@ -1398,9 +1416,7 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
                 <button
                   onClick={handleBook}
                   aria-label={
-                    bookable
-                      ? `Book ${test.test_name}`
-                      : `Enquire about ${test.test_name}`
+                    bookable ? words.name : `Enquire about ${test.test_name}`
                   }
                   style={{
                     background: UTC_PINK,
@@ -1425,7 +1441,7 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
                     (e.currentTarget.style.background = UTC_PINK)
                   }
                 >
-                  {bookable ? "Book" : "Enquire"}
+                  {bookable ? words.text : "Enquire"}
                 </button>
               )}
             </div>

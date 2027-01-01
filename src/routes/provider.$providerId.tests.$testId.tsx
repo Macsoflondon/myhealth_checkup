@@ -146,9 +146,7 @@ export const Route = createFileRoute("/provider/$providerId/tests/$testId")({
       inStock: soldOut ? false : test.in_stock,
       biomarkerCount: statedBiomarkerCount(test),
       biomarkerLabel: test.count_label,
-      // An add-on cannot be bought on its own, so search engines do not list
-      // its page.
-      indexable: !isTestAddon({ ...test, provider_id: params.providerId }),
+      isAddon: isTestAddon({ ...test, provider_id: params.providerId }),
     });
   },
   component: ProviderTestRoute,

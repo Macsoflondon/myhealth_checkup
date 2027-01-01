@@ -227,6 +227,13 @@ describe("the head of a test page", () => {
     expect(robots(addon)).toBe("noindex, follow");
     expect(addon.links?.some((link) => link.rel === "alternate")).toBe(false);
     expect(robots(headOf({}))).toBeUndefined();
+    // Nor is it a product with an offer of its own in the page's data.
+    const data = (head: typeof addon) =>
+      (head.scripts ?? []).map((script) => script.children).join();
+    expect(data(headOf({ price: 50 }))).toContain('"Offer"');
+    expect(data(headOf({ price: 50, is_addon: true }))).not.toMatch(
+      /"Product"|"Offer"/,
+    );
   });
 });
 

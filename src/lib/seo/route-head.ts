@@ -371,8 +371,11 @@ interface TestHeadInput {
   readonly inStock?: boolean | null;
   /** The provider's own words for it, such as "Up to 150 biomarkers". */
   readonly biomarkerLabel?: string | null;
-  /** False for an add-on, which nobody can buy on its own. */
-  readonly indexable?: boolean;
+  /**
+   * An add-on cannot be bought on its own: search engines do not list its
+   * page, and its structured data holds no product and no offer.
+   */
+  readonly isAddon?: boolean;
 }
 
 /**
@@ -389,7 +392,7 @@ export const buildTestHead = ({
   biomarkerCount,
   inStock,
   biomarkerLabel,
-  indexable,
+  isAddon = false,
 }: TestHeadInput) => {
   const path = `/provider/${providerId}/tests/${testId}`;
   const url = canonicalUrl(path);
@@ -408,7 +411,12 @@ export const buildTestHead = ({
     fullDescription.length < 155
       ? fullDescription
       : `${fullDescription.slice(0, 153).replace(/\s+\S*$/, "")}…`;
-  const base = buildRouteHead({ title, description, path, indexable });
+  const base = buildRouteHead({
+    title,
+    description,
+    path,
+    indexable: !isAddon,
+  });
 
   return {
     ...base,
@@ -424,6 +432,7 @@ export const buildTestHead = ({
         biomarkerCount,
         inStock,
         biomarkerLabel,
+        isAddon,
       }),
     ),
   };

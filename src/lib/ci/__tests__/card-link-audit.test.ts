@@ -68,6 +68,24 @@ describe("card link audit", () => {
     expect(result.code, result.output).toBe(code);
   });
 
+  // The shared words of src/lib/booking-words.ts, whole or not at all.
+  it.each([
+    ["{words.text}", "{words.name}", 0],
+    ["{words.text}", '"View details"', 1],
+    ["View details", "{words.name}", 1],
+  ])(
+    "takes the shared words for the text and the name: %s, %s",
+    (text, name, code) => {
+      const imports = `import { bookingWords } from "@/lib/booking-words";\nconst words = bookingWords(test, {});\n`;
+      const inside = `aria-label=${name}\n    >\n      ${text}`;
+      const shared = audit({ file: TABLE, text: imports + link(inside) });
+      expect(shared.code, shared.output).toBe(code);
+      // The same names mean nothing in a file that does not use that function.
+      if (code === 0)
+        expect(audit({ file: TABLE, text: link(inside) }).code).toBe(1);
+    },
+  );
+
   it("fails when a listed file is gone", () => {
     const { code, output } = audit({ file: surfaces[0]!, text: null });
     expect(output).toContain(`${surfaces[0]} is not there`);

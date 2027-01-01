@@ -34,6 +34,7 @@ import {
 import { TestLinksWithoutScript } from "@/components/common/TestLinksWithoutScript";
 import { cn } from "@/lib/utils";
 import { canBookDirect } from "@/lib/booking-link-state";
+import { bookingWords } from "@/lib/booking-words";
 import { SoldOutNotice } from "@/components/tests/SoldOutNotice";
 import { SOLD_OUT_LABEL } from "@/lib/stock";
 import { useSoldOutTests } from "@/hooks/queries/useSoldOutTests";
@@ -470,6 +471,21 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
                         const whole = wholePrice(test);
                         const review = clinicalReviewCell(reviewOf(test.id));
                         const soldOut = isSoldOut(test.id);
+                        const providerName = getProviderName(test.provider);
+                        const words = bookingWords(
+                          {
+                            is_addon: test.is_addon,
+                            provider_id: test.provider,
+                          },
+                          {
+                            providerName,
+                            testName: test.testName,
+                            standalone: {
+                              text: "Order",
+                              name: `Order ${test.testName} from ${providerName} (opens in a new tab)`,
+                            },
+                          },
+                        );
                         const isCheapest =
                           !soldOut &&
                           whole != null &&
@@ -614,8 +630,9 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
                                         {...externalLinkProps}
                                         data-affiliate-placement="comparison"
                                         data-affiliate-test-id={test.id}
+                                        aria-label={words.name}
                                       >
-                                        Order
+                                        {words.text}
                                       </a>
                                     </Button>
                                     <AffiliateCommissionNote className="mt-1 max-w-[180px]" />
