@@ -404,6 +404,55 @@ describe.each(TIMED)("the result time on the %s", (_name, surface) => {
   });
 });
 
+/** A test on sale at £50, was £80, with a clinic fee of £35 or your own draw. */
+const withFee = () =>
+  ({
+    ...listedRow({ biomarker_count: 5 }),
+    original_price: 80,
+    collection_routes: [
+      {
+        route: "clinic",
+        label: "Clinic blood draw",
+        cost: "added",
+        fee: 35,
+        total: 85,
+      },
+      {
+        route: "home_visit",
+        label: "Nurse home visit",
+        cost: "not_stated",
+        fee: null,
+        total: null,
+      },
+    ],
+  }) as unknown as ListedRow;
+const PRICED = Object.entries(SURFACES).filter(
+  // Each is handed its price by its service, or sets its own route above.
+  ([name]) =>
+    ![
+      "guide comparison",
+      "price panel on the home page",
+      "blood tests hub and price guides",
+      "structured data",
+    ].includes(name),
+);
+describe.each(PRICED)(
+  "a clinic fee and a sale price on the %s",
+  (name, surface) => {
+    it("shows the whole price, and the was price only beside the price it was", () => {
+      const text = textOf(surface(withFee())!);
+      expect(text).toContain("£85");
+      expect(text).not.toContain("£130");
+      if (name === "test page")
+        expect(text).toMatch(/Test price £50\.00, was £80\.00/);
+      else expect(text).not.toContain("£80");
+      // A route whose fee is not stated has no price of its own.
+      if (text.includes("Nurse home visit"))
+        expect(text).toContain("not stated");
+    });
+  },
+);
+
 const VISIBLE = Object.entries(SURFACES).filter(
   ([name]) => name !== "structured data",
 );
