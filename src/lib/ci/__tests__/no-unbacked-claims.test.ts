@@ -259,6 +259,8 @@ describe("claims no record backs", () => {
     ["`Turnaround: 48 hours`", true],
     ["2-day results", true],
     ["Results in 2 working days", true],
+    ["Most results returned in a few working days", true],
+    ["Most hormone test results are available within 2-5 working days.", true],
     ["Results within 24 hours", true],
     ["results within 3-5 days", true],
     ["Results in 3 to 5days", true],

@@ -20,11 +20,8 @@ const FAULTS: [RegExp, string][] = [
     /\b(?:most|many) (?:tests|providers|results|kits)\b(?=.*\b(?:review|free of charge|packages?|working days|express)\b)|\bactionable recommendations\b/i,
     "a claim with no record",
   ],
-  // A time comes from the listing. Nobody types one for a group of tests.
-  [
-    /\bresults?\b[^.]*\b(?:\d+|few)(?: ?(?:-|to|\u2013) ?\d+)? working days\b/i,
-    "a typed result time",
-  ],
+  // A typed result time is refused everywhere by TYPED_TIME, in
+  // src/lib/ci/__tests__/no-unbacked-claims.test.ts.
   // The one regular check the site may name is the NHS Health Check.
   [
     /\bannual (?:health check is recommended|testing (?:may be considered|from))|\btest annually\b/i,
@@ -70,8 +67,6 @@ describe("the words in src/data", () => {
       "Many tests include review by fertility specialists who can explain your results.",
       "Many providers offer couples' packages.",
       "Get actionable recommendations based on your unique hormonal profile.",
-      "Most hormone test results are available within 2-5 working days.",
-      "Most results returned in a few working days",
       "For healthy adults, an annual health check is recommended.",
       "Start annual testing from age 30.",
     ])
