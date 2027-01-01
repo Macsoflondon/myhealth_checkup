@@ -24,6 +24,11 @@
 // for a small fee", a customer's "My results were reviewed by a doctor" and the
 // shop's own line about the company for a statement about the test.
 //
+// Nor does a sentence, or any bullet, say that none is included. No page was
+// ever seen to say so, and "Our basic test does not include a doctor's report"
+// or "Results you upload are not reviewed by our doctors" speak of something
+// else. A denial only takes the bullet's word back: the test is then not stated.
+//
 // No page's markup could be saved, so the shell comes from another page of the
 // same shop: the page's own content sits in <main id="MainContent">, and every
 // page of the shop, whatever it sells, describes the company as "UK private
@@ -141,11 +146,11 @@ function aboveOtherProducts(main: string, own: string | undefined): string {
 }
 
 /**
- * True when the product's own list holds the doctor's report, false when the
- * page says that none comes with the test, null when it says neither, or both.
- * Undefined when the page has no main content we know: it is then not read.
+ * True when the product's own list holds the doctor's report and no line above
+ * other products takes it back. Null when the page does not state one: never
+ * false, because no page says so of its own test in words we know. Undefined when the page has no main content we know: it is then not read.
  */
-export function medichecksPageReview(html: string): boolean | null | undefined {
+export function medichecksPageReview(html: string): true | null | undefined {
   const main = MAIN.exec(html)?.[1];
   if (main === undefined) return undefined;
   const all = htmlToText(
@@ -171,5 +176,5 @@ export function medichecksPageReview(html: string): boolean | null | undefined {
       if (DENIED.some((pattern) => pattern.test(sentence))) denied = true;
     }
   }
-  return stated === denied ? null : stated;
+  return stated && !denied ? true : null;
 }

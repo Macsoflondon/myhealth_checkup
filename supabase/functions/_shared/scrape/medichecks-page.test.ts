@@ -79,7 +79,7 @@ Deno.test(
     ])
       assertEquals(
         medichecksPageReview(medichecksShell(summary("Free delivery", bullet))),
-        bullet === "Bespoke doctor's report not included" ? false : null,
+        null,
         bullet,
       );
     // The same bullet under another product further down is not this test's.
@@ -363,6 +363,40 @@ Deno.test("a page that says neither is not stated", () => {
     ),
     null,
   );
+});
+
+Deno.test("a page never says that no review is included", () => {
+  for (const words of [
+    "Our Iron Basic test does not include a doctor's report. This one does.",
+    'Choose "results only" and your results will not be reviewed by a doctor.',
+    "Results you upload yourself are not reviewed by our doctors.",
+    "Many tests come without a doctor's report. Not ours.",
+    "Your results are not reviewed by a doctor until all of them are back.",
+    "No doctor's report is needed for insurance.",
+  ])
+    assertEquals(
+      medichecksPageReview(medichecksShell(`<h1>Iron</h1><p>${words}</p>`)),
+      null,
+      words,
+    );
+});
+
+Deno.test("a list that moved into another element is not stated", () => {
+  const time = "Results in 4 working days (estimated)";
+  const report = "Bespoke doctor's report";
+  for (const list of [
+    `<dl><dt>${time}</dt><dd>At the lab</dd><dt>${report}</dt><dd>By email</dd></dl>`,
+    `<usp-list items='["${time}","Bespoke doctors report"]'></usp-list>`,
+    `<img alt="${time}"><img alt="${report}">`,
+    `<script type="application/json">["${time}","${report}"]</script>`,
+    `<h3>Doctor's report</h3><p>Included with your results.</p>`,
+    `<a href="/products/other">See</a><ul><li>${time}</li><li>${report}</li></ul>`,
+  ])
+    assertEquals(
+      medichecksPageReview(medichecksShell(`<h1>Iron</h1>${list}`)),
+      null,
+      list,
+    );
 });
 
 Deno.test("a page in another shape is not read", () => {

@@ -1694,16 +1694,17 @@ Deno.test(
     });
     assertEquals(
       tests.ids.map((id) => result.row(id)["gp_review_included"] ?? null),
-      [true, false, null, null, null, null, null],
+      // A denial is never stored as one: the test is not stated.
+      [true, null, null, null, null, null, null],
     );
     const { asked, problem, ...counts } = reviewLog(result);
     assertEquals(asked, tests.ids);
     assertEquals(counts, {
       pages_read: 3,
-      reviews_found: 2,
+      reviews_found: 1,
       included: 1,
-      not_included: 1,
-      not_stated: 1,
+      not_included: 0,
+      not_stated: 2,
       pages_unread: 4,
     });
     assertEquals(typeof problem, "string");
