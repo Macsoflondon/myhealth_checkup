@@ -221,6 +221,14 @@ begin
    where purpose = 'my_health_record' and (new_data is not null or old_data is not null);
   if n = 0 then out := out || ' ok audit_ids_only;'; else fails := fails + 1; out := out || ' FAIL audit_ids_only;'; end if;
 
+  -- No row at all holds no values either: each table must have left one, with who did it.
+  select count(distinct table_name) into n from public.audit_logs
+   where purpose = 'my_health_record' and user_id = a and record_id is not null
+     and table_name in ('health_profiles', 'source_documents', 'diagnostic_reports', 'observations', 'clinical_consent_records');
+  if n = 5 then out := out || ' ok audit_rows_written;'; else fails := fails + 1; out := out || ' FAIL audit_rows_written:' || n || ';'; end if;
+  select count(*) into n from cron.job where jobname = 'record-purge-hourly' and command like '%/functions/v1/record-purge%';
+  if n = 1 then out := out || ' ok purge_scheduled;'; else fails := fails + 1; out := out || ' FAIL purge_scheduled;'; end if;
+
   -- 14. Retention run completes the file-free report; the upload waits for record-purge.
   perform private.record_retention_run();
   select count(*) into n from public.diagnostic_reports where id = rep;
