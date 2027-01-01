@@ -23,7 +23,7 @@ const sources = (dir: string): string[] =>
     );
 
 const AI_HOSTS =
-  /ai\.gateway\.lovable\.dev|api\.(?:anthropic|openai)\.com|generativelanguage\.googleapis\.com/;
+  /ai\.gateway\.lovable\.dev|api\.anthropic\.com|generativelanguage\.googleapis\.com/;
 
 const resolve = (from: string, path: string): string | undefined => {
   const at = path.startsWith("@/")
