@@ -21,7 +21,7 @@
     "source": "https://labtestsonline.org.uk/tests/sex-hormone-binding-globulin-shbg",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
-    "says": "About 1 to 3% of testosterone is free. SHBG rises in older men and with an overactive thyroid, liver disease and oestrogen."
+    "says": "About 1 to 3% of testosterone is free, not bound, and available to the body's tissues."
   },
   {
     "file": "src/data/biomarkerGuides.ts",
@@ -29,11 +29,11 @@
     "source": "https://bssm.org.uk/wp-content/uploads/2023/02/BSSM-Practical-Guide-High-Res-single-pp-view-final.pdf",
     "body": "British Society for Sexual Medicine",
     "read": "2027-01-01",
-    "says": "From 8 to 12 nmol/L, measure SHBG and calculate free testosterone."
+    "says": "When total testosterone is low or borderline (8 to 12 nmol/L), measure SHBG and calculate free testosterone."
   },
   {
     "file": "src/data/biomarkerGuides.ts",
-    "text": "SHBG rises with age, an overactive thyroid, liver disease and oestrogen exposure.",
+    "text": "SHBG rises in older men, and with an overactive thyroid, liver disease and oestrogen use.",
     "source": "https://labtestsonline.org.uk/tests/sex-hormone-binding-globulin-shbg",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
@@ -49,11 +49,11 @@
   },
   {
     "file": "src/data/biomarkerGuides.ts",
-    "text": "Illness and some medicines can lower testosterone.",
-    "source": "https://bssm.org.uk/wp-content/uploads/2023/02/BSSM-Practical-Guide-High-Res-single-pp-view-final.pdf",
+    "text": "Some long-term illnesses are linked to low testosterone, and some medicines can lower it.",
+    "source": "https://bssm.org.uk/wp-content/uploads/2023/02/guidelines-on-adult-testosterone-deficiency-with-statements-for-uk-practice.pdf",
     "body": "British Society for Sexual Medicine",
     "read": "2027-01-01",
-    "says": "Acute and long-term illness, obesity and some medicines go with low testosterone, which can lower sexual desire."
+    "says": "Chronic illnesses such as COPD and heart failure are linked to testosterone deficiency. Medicines such as opioids and oral glucocorticoids can suppress testosterone."
   },
   {
     "file": "src/data/biomarkerGuides.ts",
@@ -61,7 +61,7 @@
     "source": "https://bssm.org.uk/wp-content/uploads/2023/02/BSSM-Practical-Guide-High-Res-single-pp-view-final.pdf",
     "body": "British Society for Sexual Medicine",
     "read": "2027-01-01",
-    "says": "Erectile dysfunction, loss of early morning erections and low desire are the most common symptoms. Fatigue and mood changes can occur."
+    "says": "Erectile dysfunction, loss of early morning erections and low sexual desire are the most common symptoms of low testosterone."
   },
   {
     "file": "src/data/biomarkerGuides.ts",
@@ -69,7 +69,7 @@
     "source": "https://bssm.org.uk/wp-content/uploads/2023/02/BSSM-Practical-Guide-High-Res-single-pp-view-final.pdf",
     "body": "British Society for Sexual Medicine",
     "read": "2027-01-01",
-    "says": "Erectile dysfunction, loss of early morning erections and low desire are the most common symptoms. Fatigue and mood changes can occur."
+    "says": "Erectile dysfunction, loss of early morning erections and low sexual desire are the most common symptoms of low testosterone."
   },
   {
     "file": "src/data/biomarkerGuides.ts",
@@ -77,7 +77,7 @@
     "source": "https://bssm.org.uk/wp-content/uploads/2023/02/BSSM-Practical-Guide-High-Res-single-pp-view-final.pdf",
     "body": "British Society for Sexual Medicine",
     "read": "2027-01-01",
-    "says": "Erectile dysfunction, loss of early morning erections and low desire are the most common symptoms. Fatigue and mood changes can occur."
+    "says": "Fatigue, changes in mood, and decreased muscle mass and strength are among the other symptoms."
   },
   {
     "file": "src/data/biomarkerGuides.ts",
@@ -85,7 +85,7 @@
     "source": "https://www.nhs.uk/conditions/male-menopause/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "Testosterone falls about 1% a year from around age 30 to 40, which is unlikely to cause problems. Late-onset hypogonadism is uncommon and not a normal part of ageing."
+    "says": "Testosterone falls about 1% a year from around age 30 to 40, which by itself is unlikely to cause problems. Late-onset hypogonadism, a testosterone deficiency that starts later in life, is uncommon and not a normal part of ageing."
   },
   {
     "file": "src/data/biomarkerGuides.ts",
@@ -93,15 +93,15 @@
     "source": "https://www.nhs.uk/conditions/male-menopause/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "Testosterone falls about 1% a year from around age 30 to 40, which is unlikely to cause problems. Late-onset hypogonadism is uncommon and not a normal part of ageing."
+    "says": "Testosterone falls about 1% a year from around age 30 to 40, which by itself is unlikely to cause problems. Late-onset hypogonadism, a testosterone deficiency that starts later in life, is uncommon and not a normal part of ageing."
   },
   {
     "file": "src/data/biomarkerGuides.ts",
     "text": "Obesity and long-term illness are linked to low testosterone.",
-    "source": "https://bssm.org.uk/wp-content/uploads/2023/02/BSSM-Practical-Guide-High-Res-single-pp-view-final.pdf",
+    "source": "https://bssm.org.uk/wp-content/uploads/2023/02/guidelines-on-adult-testosterone-deficiency-with-statements-for-uk-practice.pdf",
     "body": "British Society for Sexual Medicine",
     "read": "2027-01-01",
-    "says": "Acute and long-term illness, obesity and some medicines go with low testosterone, which can lower sexual desire."
+    "says": "Testosterone deficiency is more common in men with obesity and with long-term illness such as COPD, heart failure and HIV."
   },
   {
     "file": "src/data/biomarkerGuides.ts",
@@ -133,7 +133,7 @@
     "source": "https://www.bsg.org.uk/getmedia/3e13dd5c-8e7b-4110-87c5-dcc1feee495d/Iron-Deficiency-Aneamia-in-Adults.pdf",
     "body": "British Society of Gastroenterology",
     "read": "2027-01-01",
-    "says": "Ferritin is the single most useful marker. Below 30 µg/L generally means low stores and below 15 µg/L absent stores. Inflammation can mask deficiency."
+    "says": "Ferritin is the single most useful marker of iron deficiency anaemia. Below 30 µg/L generally means low iron stores and below 15 µg/L absent stores. Inflammation can mask deficiency."
   },
   {
     "file": "src/data/biomarkerGuides.ts",
@@ -141,7 +141,7 @@
     "source": "https://www.bsg.org.uk/getmedia/3e13dd5c-8e7b-4110-87c5-dcc1feee495d/Iron-Deficiency-Aneamia-in-Adults.pdf",
     "body": "British Society of Gastroenterology",
     "read": "2027-01-01",
-    "says": "Ferritin is the single most useful marker. Below 30 µg/L generally means low stores and below 15 µg/L absent stores. Inflammation can mask deficiency."
+    "says": "Ferritin is the single most useful marker of iron deficiency anaemia. Below 30 µg/L generally means low iron stores and below 15 µg/L absent stores. Inflammation can mask deficiency."
   },
   {
     "file": "src/data/biomarkerGuides.ts",
@@ -149,7 +149,7 @@
     "source": "https://www.nhs.uk/conditions/iron-deficiency-anaemia/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "Heavy periods and pregnancy are very common causes. Symptoms include tiredness, breathlessness, paler skin, headaches, palpitations and hair loss."
+    "says": "Heavy periods and pregnancy are very common causes of iron deficiency anaemia. Symptoms include tiredness, breathlessness, paler skin, headaches, palpitations and, less often, hair loss."
   },
   {
     "file": "src/data/biomarkerGuides.ts",
@@ -157,7 +157,7 @@
     "source": "https://www.nhs.uk/conditions/iron-deficiency-anaemia/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "Heavy periods and pregnancy are very common causes. Symptoms include tiredness, breathlessness, paler skin, headaches, palpitations and hair loss."
+    "says": "Heavy periods and pregnancy are very common causes of iron deficiency anaemia. Symptoms include tiredness, breathlessness, paler skin, headaches, palpitations and, less often, hair loss."
   },
   {
     "file": "src/data/biomarkerGuides.ts",
@@ -165,7 +165,7 @@
     "source": "https://www.bsg.org.uk/getmedia/3e13dd5c-8e7b-4110-87c5-dcc1feee495d/Iron-Deficiency-Aneamia-in-Adults.pdf",
     "body": "British Society of Gastroenterology",
     "read": "2027-01-01",
-    "says": "Ferritin is the single most useful marker. Below 30 µg/L generally means low stores and below 15 µg/L absent stores. Inflammation can mask deficiency."
+    "says": "Ferritin is the single most useful marker of iron deficiency anaemia. Below 30 µg/L generally means low iron stores and below 15 µg/L absent stores. Inflammation can mask deficiency."
   },
   {
     "file": "src/data/biomarkerGuides.ts",
@@ -173,7 +173,7 @@
     "source": "https://www.bsg.org.uk/getmedia/3e13dd5c-8e7b-4110-87c5-dcc1feee495d/Iron-Deficiency-Aneamia-in-Adults.pdf",
     "body": "British Society of Gastroenterology",
     "read": "2027-01-01",
-    "says": "Ferritin is the single most useful marker. Below 30 µg/L generally means low stores and below 15 µg/L absent stores. Inflammation can mask deficiency."
+    "says": "Ferritin is the single most useful marker of iron deficiency anaemia. Below 30 µg/L generally means low iron stores and below 15 µg/L absent stores. Inflammation can mask deficiency."
   },
   {
     "file": "src/data/biomarkerGuides.ts",
@@ -181,7 +181,7 @@
     "source": "https://www.gov.uk/government/statistics/national-diet-and-nutrition-survey-2019-to-2023/national-diet-and-nutrition-survey-2019-to-2023-report",
     "body": "GOV.UK (National Diet and Nutrition Survey)",
     "read": "2027-01-01",
-    "says": "25(OH)D was below 25 nmol/L in 18% of adults aged 19 to 64 and 12% of those 65 and over, highest from January to March."
+    "says": "From 2019 to 2023, low vitamin D was most common in the UK from January to March and least common from July to September."
   },
   {
     "file": "src/data/biomarkerGuides.ts",
@@ -213,7 +213,7 @@
     "source": "https://labtestsonline.org.uk/tests/vitamin-d",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
-    "says": "Below 25 nmol/L is deficient, 25 to 50 may be inadequate, above 50 is enough for almost everyone. Levels are lower in winter, and a low level is checked again after several months."
+    "says": "Vitamin D below 25 nmol/L is deficient, 25 to 50 nmol/L may be inadequate, and above 50 nmol/L is enough for almost everyone. Levels are lower in winter."
   },
   {
     "file": "src/data/biomarkerGuides.ts",
@@ -221,7 +221,7 @@
     "source": "https://labtestsonline.org.uk/tests/vitamin-d",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
-    "says": "Below 25 nmol/L is deficient, 25 to 50 may be inadequate, above 50 is enough for almost everyone. Levels are lower in winter, and a low level is checked again after several months."
+    "says": "Vitamin D below 25 nmol/L is deficient, 25 to 50 nmol/L may be inadequate, and above 50 nmol/L is enough for almost everyone. Levels are lower in winter."
   },
   {
     "file": "src/data/biomarkerGuides.ts",
@@ -229,15 +229,15 @@
     "source": "https://labtestsonline.org.uk/tests/vitamin-d",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
-    "says": "Below 25 nmol/L is deficient, 25 to 50 may be inadequate, above 50 is enough for almost everyone. Levels are lower in winter, and a low level is checked again after several months."
+    "says": "After supplements for a low level, the vitamin D level is checked again after several months."
   },
   {
     "file": "src/data/biomarkerGuides.ts",
-    "text": "NICE tells doctors to test it first in most adults.",
+    "text": "NICE asks doctors to consider TSH alone first in most adults.",
     "source": "https://www.nice.org.uk/guidance/ng145/chapter/recommendations",
     "body": "NICE (NG145)",
     "read": "2027-01-01",
-    "says": "Offer TSH alone first to most adults, add FT4 or FT3 when it is out of range, and consider TSH every 3 months until stable, then yearly. Biotin can falsify results."
+    "says": "For most adults, consider measuring TSH alone first."
   },
   {
     "file": "src/data/biomarkerGuides.ts",
@@ -253,7 +253,7 @@
     "source": "https://www.nice.org.uk/guidance/ng145/chapter/recommendations",
     "body": "NICE (NG145)",
     "read": "2027-01-01",
-    "says": "Offer TSH alone first to most adults, add FT4 or FT3 when it is out of range, and consider TSH every 3 months until stable, then yearly. Biotin can falsify results."
+    "says": "Consider TSH alone first for most adults. Add FT4 when TSH is high, and FT4 and FT3 when TSH is low."
   },
   {
     "file": "src/data/biomarkerGuides.ts",
@@ -261,7 +261,7 @@
     "source": "https://www.nice.org.uk/guidance/ng145/chapter/recommendations",
     "body": "NICE (NG145)",
     "read": "2027-01-01",
-    "says": "Offer TSH alone first to most adults, add FT4 or FT3 when it is out of range, and consider TSH every 3 months until stable, then yearly. Biotin can falsify results."
+    "says": "A high intake of biotin from supplements may make thyroid results falsely high or falsely low."
   },
   {
     "file": "src/data/biomarkerGuides.ts",
@@ -269,15 +269,15 @@
     "source": "https://labtestsonline.org.uk/tests/thyroid-function-tests",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
-    "says": "TSH with FT4 shows an under or overactive thyroid. Antibody tests help diagnose Hashimoto's thyroiditis and Graves' disease."
+    "says": "FT4 is used with TSH to diagnose an underactive or an overactive thyroid."
   },
   {
     "file": "src/data/biomarkerGuides.ts",
-    "text": "NICE tells doctors to start with TSH alone in most adults, then to add FT4, and sometimes FT3, if TSH is outside the range.",
+    "text": "NICE asks doctors to consider TSH alone first in most adults, then to add FT4, and sometimes FT3, if TSH is outside the range.",
     "source": "https://www.nice.org.uk/guidance/ng145/chapter/recommendations",
     "body": "NICE (NG145)",
     "read": "2027-01-01",
-    "says": "Offer TSH alone first to most adults, add FT4 or FT3 when it is out of range, and consider TSH every 3 months until stable, then yearly. Biotin can falsify results."
+    "says": "Consider TSH alone first for most adults. Add FT4 when TSH is high, and FT4 and FT3 when TSH is low."
   },
   {
     "file": "src/data/biomarkerGuides.ts",
@@ -293,7 +293,7 @@
     "source": "https://labtestsonline.org.uk/tests/liver-blood-tests",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
-    "says": "ALT is the most sensitive marker of liver cell damage. Low albumin can mean long-standing disease. Alcohol and hard exercise change results, and no fast is needed."
+    "says": "Low albumin can mean long-standing liver disease. It has other causes too, such as kidney disease, poor nutrition, inflammation and serious illness."
   },
   {
     "file": "src/data/biomarkerGuides.ts",
@@ -301,7 +301,7 @@
     "source": "https://labtestsonline.org.uk/tests/liver-blood-tests",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
-    "says": "ALT is the most sensitive marker of liver cell damage. Low albumin can mean long-standing disease. Alcohol and hard exercise change results, and no fast is needed."
+    "says": "Alcohol can raise GGT and ALT for a time, and hard exercise can raise AST and ALT."
   },
   {
     "file": "src/data/biomarkerGuides.ts",
@@ -309,7 +309,7 @@
     "source": "https://labtestsonline.org.uk/tests/liver-blood-tests",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
-    "says": "ALT is the most sensitive marker of liver cell damage. Low albumin can mean long-standing disease. Alcohol and hard exercise change results, and no fast is needed."
+    "says": "Fatty liver, alcohol, viral hepatitis, some medicines and muscle damage raise ALT, and so can hard exercise."
   },
   {
     "file": "src/data/biomarkerGuides.ts",
@@ -325,15 +325,15 @@
     "source": "https://kidneycareuk.org/kidney-disease-information/about-kidney-health/tests-for-chronic-kidney-disease/",
     "body": "Kidney Care UK",
     "read": "2027-01-01",
-    "says": "An eGFR as low as 60 may be normal with no other sign. A low result is repeated and disease is diagnosed if it persists. Eat no meat for 12 hours before."
+    "says": "Chronic kidney disease does not usually cause symptoms until the kidneys are badly damaged."
   },
   {
     "file": "src/data/biomarkerGuides.ts",
-    "text": "If you have diabetes, high blood pressure or a family history of kidney disease, ask your GP about regular kidney tests.",
+    "text": "If you have diabetes, high blood pressure, or a family history of advanced or inherited kidney disease, ask your GP about regular kidney tests.",
     "source": "https://www.nhs.uk/conditions/kidney-disease/diagnosis/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "Above 90 ml a minute is the healthy range. Regular tests are advised for people with diabetes, high blood pressure or a family history."
+    "says": "Regular tests are advised for people with diabetes, high blood pressure, a family history of advanced chronic kidney disease or an inherited kidney disease."
   },
   {
     "file": "src/data/biomarkerGuides.ts",
@@ -341,7 +341,7 @@
     "source": "https://kidneycareuk.org/kidney-disease-information/about-kidney-health/tests-for-chronic-kidney-disease/",
     "body": "Kidney Care UK",
     "read": "2027-01-01",
-    "says": "An eGFR as low as 60 may be normal with no other sign. A low result is repeated and disease is diagnosed if it persists. Eat no meat for 12 hours before."
+    "says": "A low eGFR is tested again, and chronic kidney disease is diagnosed if it persists. Eat no meat for at least 12 hours before the blood test, because it can change the result."
   },
   {
     "file": "src/data/biomarkerGuides.ts",
@@ -349,7 +349,7 @@
     "source": "https://www.nhs.uk/conditions/kidney-disease/diagnosis/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "Above 90 ml a minute is the healthy range. Regular tests are advised for people with diabetes, high blood pressure or a family history."
+    "says": "Healthy kidneys filter more than 90 ml a minute (eGFR)."
   },
   {
     "file": "src/data/biomarkerGuides.ts",
@@ -357,7 +357,15 @@
     "source": "https://kidneycareuk.org/kidney-disease-information/about-kidney-health/tests-for-chronic-kidney-disease/",
     "body": "Kidney Care UK",
     "read": "2027-01-01",
-    "says": "An eGFR as low as 60 may be normal with no other sign. A low result is repeated and disease is diagnosed if it persists. Eat no meat for 12 hours before."
+    "says": "An eGFR as low as 60 may be normal when there is no other sign of kidney disease."
+  },
+  {
+    "file": "src/data/biomarkerGuides.ts",
+    "text": "A result from 60 to 89 can be normal when nothing else points to kidney disease.",
+    "source": "https://kidneycareuk.org/kidney-disease-information/kidney-conditions/patient-info-ckd-chronic-kidney-disease/",
+    "body": "Kidney Care UK",
+    "read": "2027-01-01",
+    "says": "An eGFR of 60 to 89 is stage 2 in people who have chronic kidney disease."
   },
   {
     "file": "src/data/biomarkerGuides.ts",
@@ -365,7 +373,7 @@
     "source": "https://kidneycareuk.org/kidney-disease-information/about-kidney-health/tests-for-chronic-kidney-disease/",
     "body": "Kidney Care UK",
     "read": "2027-01-01",
-    "says": "An eGFR as low as 60 may be normal with no other sign. A low result is repeated and disease is diagnosed if it persists. Eat no meat for 12 hours before."
+    "says": "An eGFR below 60 is tested again within weeks."
   },
   {
     "file": "src/data/biomarkerGuides.ts",
@@ -373,7 +381,7 @@
     "source": "https://kidneycareuk.org/kidney-disease-information/about-kidney-health/tests-for-chronic-kidney-disease/",
     "body": "Kidney Care UK",
     "read": "2027-01-01",
-    "says": "An eGFR as low as 60 may be normal with no other sign. A low result is repeated and disease is diagnosed if it persists. Eat no meat for 12 hours before."
+    "says": "A low eGFR is tested again, and chronic kidney disease is diagnosed if it persists. Eat no meat for at least 12 hours before the blood test, because it can change the result."
   },
   {
     "file": "src/data/biomarkerGuides.ts",
@@ -413,7 +421,7 @@
     "source": "https://www.southtees.nhs.uk/services/pathology/tests/c-reactive-protein-crp/",
     "body": "South Tees Hospitals NHS Foundation Trust",
     "read": "2027-01-01",
-    "says": "The reference range is 0 to 5 mg/L. CRP is not specific, and infection, surgery and chronic inflammatory disorders raise it."
+    "says": "CRP is raised by infection, surgery and inflammatory disorders such as rheumatoid arthritis."
   },
   {
     "file": "src/data/biomarkerGuides.ts",
@@ -421,7 +429,7 @@
     "source": "https://www.nhs.uk/conditions/coeliac-disease/diagnosis/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "The blood test checks for antibodies, and you keep eating gluten until it is done."
+    "says": "The blood test checks for antibodies linked to coeliac disease, and you keep eating gluten until it is done."
   },
   {
     "file": "src/data/biomarkerGuides.ts",
@@ -437,7 +445,7 @@
     "source": "https://thebms.org.uk/wp-content/uploads/2026/09/09-NEW-BMS-TfC-NICE-Menopause-Menopause-identification-and-management-%E2%80%93-from-guideline-to-practice-SEPT2026-D.pdf",
     "body": "British Menopause Society",
     "read": "2027-01-01",
-    "says": "From 45, blood tests are rarely needed to diagnose perimenopause or menopause. FSH varies. Consider it at 40 to 45 with symptoms."
+    "says": "From 45, doctors diagnose perimenopause and menopause from age, symptoms and history, and blood tests are rarely needed. FSH levels rise and fall. Consider an FSH test at 40 to 45 with symptoms."
   },
   {
     "file": "src/data/biomarkerGuides.ts",
@@ -461,7 +469,7 @@
     "source": "https://thebms.org.uk/wp-content/uploads/2026/09/09-NEW-BMS-TfC-NICE-Menopause-Menopause-identification-and-management-%E2%80%93-from-guideline-to-practice-SEPT2026-D.pdf",
     "body": "British Menopause Society",
     "read": "2027-01-01",
-    "says": "From 45, blood tests are rarely needed to diagnose perimenopause or menopause. FSH varies. Consider it at 40 to 45 with symptoms."
+    "says": "From 45, doctors diagnose perimenopause and menopause from age, symptoms and history, and blood tests are rarely needed. FSH levels rise and fall. Consider an FSH test at 40 to 45 with symptoms."
   },
   {
     "file": "src/data/biomarkerGuides.ts",
@@ -469,7 +477,7 @@
     "source": "https://thebms.org.uk/wp-content/uploads/2026/09/09-NEW-BMS-TfC-NICE-Menopause-Menopause-identification-and-management-%E2%80%93-from-guideline-to-practice-SEPT2026-D.pdf",
     "body": "British Menopause Society",
     "read": "2027-01-01",
-    "says": "From 45, blood tests are rarely needed to diagnose perimenopause or menopause. FSH varies. Consider it at 40 to 45 with symptoms."
+    "says": "From 45, doctors diagnose perimenopause and menopause from age, symptoms and history, and blood tests are rarely needed. FSH levels rise and fall. Consider an FSH test at 40 to 45 with symptoms."
   },
   {
     "file": "src/data/bloodTestsHubContent.ts",
@@ -477,15 +485,23 @@
     "source": "https://www.nhs.uk/tests-and-treatments/haemoglobin-a1c-hba1c-test/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "HbA1c shows average blood sugar over the last 2 to 3 months."
+    "says": "HbA1c shows your average blood sugar over the last 2 to 3 months."
+  },
+  {
+    "file": "src/data/bloodTestsHubContent.ts",
+    "text": "A lipid profile measures the fats in your blood, and HbA1c reflects your average blood sugar over two to three months.",
+    "source": "https://labtestsonline.org.uk/tests/lipid-profile",
+    "body": "Lab Tests Online UK",
+    "read": "2027-01-01",
+    "says": "A lipid profile measures cholesterol and triglycerides, the fats in the blood."
   },
   {
     "file": "src/data/bloodTestsHubContent.ts",
     "text": "Adults aged 40 to 74 in England can also have a free NHS Health Check every five years, with a cholesterol test, unless they take statins or already have certain conditions.",
-    "source": "https://www.nhs.uk/conditions/nhs-health-check/what-is-an-nhs-health-check/",
+    "source": "https://www.nhs.uk/tests-and-treatments/nhs-health-check/",
     "body": "NHS",
     "read": "2026-12-31",
-    "says": "The NHS Health Check invites people aged 40 to 74 in England every 5 years, and includes a cholesterol test."
+    "says": "The free NHS Health Check invites people aged 40 to 74 in England every 5 years. People on statins, or with diabetes, heart disease, kidney disease and other listed conditions, are left out. It includes a cholesterol test."
   },
   {
     "file": "src/data/categoryContent.ts",
@@ -493,7 +509,15 @@
     "source": "https://labtestsonline.org.uk/tests/cortisol-test",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
-    "says": "Cortisol peaks in the early morning, and blood is best taken between 8am and 9am."
+    "says": "Cortisol is at its highest just after waking, and blood is best taken between 8am and 9am."
+  },
+  {
+    "file": "src/data/categoryContent.ts",
+    "text": "Testosterone and cortisol are highest in the morning, so a test may ask for a morning sample.",
+    "source": "https://labtestsonline.org.uk/tests/testosterone-test",
+    "body": "Lab Tests Online UK",
+    "read": "2027-01-01",
+    "says": "Testosterone is highest in the morning."
   },
   {
     "file": "src/data/categoryContent.ts",
@@ -517,7 +541,7 @@
     "source": "https://labtestsonline.org.uk/tests/thyroid-function-tests",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
-    "says": "TSH with FT4 shows an under or overactive thyroid. Antibody tests help diagnose Hashimoto's thyroiditis and Graves' disease."
+    "says": "A high TSH can mean an underactive thyroid, and a low TSH an overactive one."
   },
   {
     "file": "src/data/categoryContent.ts",
@@ -525,15 +549,15 @@
     "source": "https://labtestsonline.org.uk/tests/thyroid-function-tests",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
-    "says": "TSH with FT4 shows an under or overactive thyroid. Antibody tests help diagnose Hashimoto's thyroiditis and Graves' disease."
+    "says": "FT4 and FT3 are the active thyroid hormones. Thyroid antibodies help diagnose autoimmune conditions such as Hashimoto's and Graves' disease."
   },
   {
     "file": "src/data/categoryContent.ts",
-    "text": "They help doctors diagnose autoimmune thyroid conditions such as Hashimoto's thyroiditis and Graves' disease.",
-    "source": "https://labtestsonline.org.uk/tests/thyroid-function-tests",
+    "text": "They can help doctors diagnose autoimmune thyroid conditions such as Hashimoto's thyroiditis.",
+    "source": "https://labtestsonline.org.uk/tests/thyroid-antibodies",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
-    "says": "TSH with FT4 shows an under or overactive thyroid. Antibody tests help diagnose Hashimoto's thyroiditis and Graves' disease."
+    "says": "TPO antibodies are present in about 95% of people with Hashimoto's thyroiditis. TG antibodies also occur in autoimmune thyroid disease and are less reliable."
   },
   {
     "file": "src/data/categoryContent.ts",
@@ -541,7 +565,7 @@
     "source": "https://www.nice.org.uk/guidance/ng145/chapter/recommendations",
     "body": "NICE (NG145)",
     "read": "2027-01-01",
-    "says": "Offer TSH alone first to most adults, add FT4 or FT3 when it is out of range, and consider TSH every 3 months until stable, then yearly. Biotin can falsify results."
+    "says": "For adults who take levothyroxine for an underactive thyroid, consider TSH every 3 months until it is stable, then once a year."
   },
   {
     "file": "src/data/categoryContent.ts",
@@ -554,18 +578,18 @@
   {
     "file": "src/data/categoryContent.ts",
     "text": "In England the NHS invites adults aged 40 to 74 to a free NHS Health Check every five years.",
-    "source": "https://www.nhs.uk/conditions/nhs-health-check/what-is-an-nhs-health-check/",
+    "source": "https://www.nhs.uk/tests-and-treatments/nhs-health-check/",
     "body": "NHS",
     "read": "2026-12-31",
-    "says": "The NHS Health Check invites people aged 40 to 74 in England every 5 years, and includes a cholesterol test."
+    "says": "The free NHS Health Check invites people aged 40 to 74 in England every 5 years. People on statins, or with diabetes, heart disease, kidney disease and other listed conditions, are left out. It includes a cholesterol test."
   },
   {
     "file": "src/data/categoryContent.ts",
     "text": "The invitation leaves out people who take statins or already have certain conditions, such as diabetes or heart disease.",
-    "source": "https://www.nhs.uk/conditions/nhs-health-check/what-is-an-nhs-health-check/",
+    "source": "https://www.nhs.uk/tests-and-treatments/nhs-health-check/",
     "body": "NHS",
     "read": "2026-12-31",
-    "says": "People on statins, or with heart disease, diabetes, kidney disease and other listed conditions, are not eligible."
+    "says": "The free NHS Health Check invites people aged 40 to 74 in England every 5 years. People on statins, or with diabetes, heart disease, kidney disease and other listed conditions, are left out. It includes a cholesterol test."
   },
   {
     "file": "src/data/categoryContent.ts",
@@ -597,7 +621,7 @@
     "source": "https://thebms.org.uk/wp-content/uploads/2026/09/09-NEW-BMS-TfC-NICE-Menopause-Menopause-identification-and-management-%E2%80%93-from-guideline-to-practice-SEPT2026-D.pdf",
     "body": "British Menopause Society",
     "read": "2027-01-01",
-    "says": "From 45, blood tests are rarely needed to diagnose perimenopause or menopause. FSH varies. Consider it at 40 to 45 with symptoms."
+    "says": "From 45, doctors diagnose perimenopause and menopause from age, symptoms and history, and blood tests are rarely needed. FSH levels rise and fall. Consider an FSH test at 40 to 45 with symptoms."
   },
   {
     "file": "src/data/categoryContent.ts",
@@ -605,7 +629,7 @@
     "source": "https://www.nhs.uk/conditions/infertility/diagnosis/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "See a GP after a year of trying, or sooner at 36 or over. Fertility problems can affect either partner or both."
+    "says": "See a GP after a year of trying, or sooner for a woman aged 36 or over. Fertility problems can affect either partner or both."
   },
   {
     "file": "src/data/categoryContent.ts",
@@ -613,7 +637,7 @@
     "source": "https://www.nhs.uk/conditions/infertility/diagnosis/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "See a GP after a year of trying, or sooner at 36 or over. Fertility problems can affect either partner or both."
+    "says": "See a GP after a year of trying, or sooner for a woman aged 36 or over. Fertility problems can affect either partner or both."
   },
   {
     "file": "src/data/categoryContent.ts",
@@ -653,7 +677,7 @@
     "source": "https://www.nhs.uk/tests-and-treatments/psa-test/",
     "body": "NHS",
     "read": "2026-12-31",
-    "says": "The GP talks through benefits and risks before the test."
+    "says": "The doctor talks through the benefits and risks of a PSA test."
   },
   {
     "file": "src/data/categoryContent.ts",
@@ -661,7 +685,7 @@
     "source": "https://prostatecanceruk.org/prostate-information-and-support/risk-and-symptoms/are-you-at-risk",
     "body": "Prostate Cancer UK",
     "read": "2027-01-01",
-    "says": "Black men, and men with a father or brother who had it, have a higher risk from age 45 and should speak to a GP."
+    "says": "Black men over 45 should speak to a GP. Men whose father or brother had prostate cancer have a higher risk from age 45 and are advised to speak to a GP then."
   },
   {
     "file": "src/data/categoryContent.ts",
@@ -725,7 +749,7 @@
     "source": "https://www.nhs.uk/conditions/infertility/diagnosis/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "See a GP after a year of trying, or sooner at 36 or over. Fertility problems can affect either partner or both."
+    "says": "See a GP after a year of trying, or sooner for a woman aged 36 or over. Fertility problems can affect either partner or both."
   },
   {
     "file": "src/data/categoryContent.ts",
@@ -733,7 +757,7 @@
     "source": "https://www.heartuk.org.uk/cholesterol/understanding-your-cholesterol-test-results-",
     "body": "HEART UK",
     "read": "2027-01-01",
-    "says": "Guide levels: total below 5.0, LDL below 3.0, HDL above 1.0 (men) or 1.2 (women), triglycerides below 1.7 fasting or 2.0 not fasting, in mmol/L. Doctors work out a 10-year risk."
+    "says": "Tools such as QRISK3 combine cholesterol with other facts, such as blood pressure, smoking and diabetes, to estimate risk."
   },
   {
     "file": "src/data/categoryContent.ts",
@@ -757,7 +781,7 @@
     "source": "https://www.heartuk.org.uk/cholesterol/understanding-your-cholesterol-test-results-",
     "body": "HEART UK",
     "read": "2027-01-01",
-    "says": "Guide levels: total below 5.0, LDL below 3.0, HDL above 1.0 (men) or 1.2 (women), triglycerides below 1.7 fasting or 2.0 not fasting, in mmol/L. Doctors work out a 10-year risk."
+    "says": "Levels for healthy adults: LDL below 3.0 mmol/L, and HDL above 1.0 mmol/L for men or 1.2 mmol/L for women."
   },
   {
     "file": "src/data/categoryContent.ts",
@@ -770,18 +794,18 @@
   {
     "file": "src/data/categoryContent.ts",
     "text": "In England the NHS Health Check includes a cholesterol test every five years for adults aged 40 to 74.",
-    "source": "https://www.nhs.uk/conditions/nhs-health-check/what-is-an-nhs-health-check/",
+    "source": "https://www.nhs.uk/tests-and-treatments/nhs-health-check/",
     "body": "NHS",
     "read": "2026-12-31",
-    "says": "The NHS Health Check invites people aged 40 to 74 in England every 5 years, and includes a cholesterol test."
+    "says": "The free NHS Health Check invites people aged 40 to 74 in England every 5 years. People on statins, or with diabetes, heart disease, kidney disease and other listed conditions, are left out. It includes a cholesterol test."
   },
   {
     "file": "src/data/categoryContent.ts",
-    "text": "It leaves out people who take statins or already have certain conditions, and their GP decides how often to test.",
-    "source": "https://www.nhs.uk/conditions/nhs-health-check/what-is-an-nhs-health-check/",
+    "text": "It leaves out people who take statins or already have certain conditions.",
+    "source": "https://www.nhs.uk/tests-and-treatments/nhs-health-check/",
     "body": "NHS",
     "read": "2026-12-31",
-    "says": "People on statins, or with heart disease, diabetes, kidney disease and other listed conditions, are not eligible."
+    "says": "The free NHS Health Check invites people aged 40 to 74 in England every 5 years. People on statins, or with diabetes, heart disease, kidney disease and other listed conditions, are left out. It includes a cholesterol test."
   },
   {
     "file": "src/data/categoryContent.ts",
@@ -805,7 +829,7 @@
     "source": "https://www.nhs.uk/tests-and-treatments/haemoglobin-a1c-hba1c-test/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "Below 42 mmol/mol is normal, 42 to 47 may mean a risk of diabetes, 48 or above may mean diabetes."
+    "says": "An HbA1c below 42 mmol/mol is normal, 42 to 47 mmol/mol may mean a risk of diabetes, and 48 mmol/mol or above may mean diabetes."
   },
   {
     "file": "src/data/categoryContent.ts",
@@ -813,7 +837,7 @@
     "source": "https://www.nhs.uk/tests-and-treatments/haemoglobin-a1c-hba1c-test/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "Below 42 mmol/mol is normal, 42 to 47 may mean a risk of diabetes, 48 or above may mean diabetes."
+    "says": "An HbA1c below 42 mmol/mol is normal, 42 to 47 mmol/mol may mean a risk of diabetes, and 48 mmol/mol or above may mean diabetes."
   },
   {
     "file": "src/data/categoryContent.ts",
@@ -837,7 +861,7 @@
     "source": "https://www.gov.uk/government/statistics/national-diet-and-nutrition-survey-2019-to-2023/national-diet-and-nutrition-survey-2019-to-2023-report",
     "body": "GOV.UK (National Diet and Nutrition Survey)",
     "read": "2027-01-01",
-    "says": "25(OH)D was below 25 nmol/L in 18% of adults aged 19 to 64 and 12% of those 65 and over, highest from January to March."
+    "says": "From 2019 to 2023, 18% of UK adults aged 19 to 64 had a vitamin D level below 25 nmol/L."
   },
   {
     "file": "src/data/categoryContent.ts",
@@ -857,11 +881,19 @@
   },
   {
     "file": "src/data/categoryContent.ts",
+    "text": "Low iron, vitamin B12 or folate can cause tiredness.",
+    "source": "https://www.nhs.uk/conditions/iron-deficiency-anaemia/",
+    "body": "NHS",
+    "read": "2027-01-01",
+    "says": "Iron deficiency anaemia causes tiredness and a lack of energy."
+  },
+  {
+    "file": "src/data/categoryContent.ts",
     "text": "A national survey from 2019 to 2023 found a level below 25 nmol/L in 18% of UK adults aged 19 to 64, and in 12% of those aged 65 or over.",
     "source": "https://www.gov.uk/government/statistics/national-diet-and-nutrition-survey-2019-to-2023/national-diet-and-nutrition-survey-2019-to-2023-report",
     "body": "GOV.UK (National Diet and Nutrition Survey)",
     "read": "2027-01-01",
-    "says": "25(OH)D was below 25 nmol/L in 18% of adults aged 19 to 64 and 12% of those 65 and over, highest from January to March."
+    "says": "In 2019 to 2023, vitamin D was below 25 nmol/L in 18% of UK adults aged 19 to 64 and 12% of those aged 65 and over."
   },
   {
     "file": "src/data/categoryContent.ts",
@@ -869,7 +901,7 @@
     "source": "https://www.gov.uk/government/statistics/national-diet-and-nutrition-survey-2019-to-2023/national-diet-and-nutrition-survey-2019-to-2023-report",
     "body": "GOV.UK (National Diet and Nutrition Survey)",
     "read": "2027-01-01",
-    "says": "25(OH)D was below 25 nmol/L in 18% of adults aged 19 to 64 and 12% of those 65 and over, highest from January to March."
+    "says": "Low vitamin D was most common from January to March and least common from July to September."
   },
   {
     "file": "src/data/categoryContent.ts",
@@ -877,7 +909,7 @@
     "source": "https://labtestsonline.org.uk/tests/vitamin-d",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
-    "says": "Below 25 nmol/L is deficient, 25 to 50 may be inadequate, above 50 is enough for almost everyone. Levels are lower in winter, and a low level is checked again after several months."
+    "says": "Vitamin D below 25 nmol/L is deficient, 25 to 50 nmol/L may be inadequate, and above 50 nmol/L is enough for almost everyone. Levels are lower in winter."
   },
   {
     "file": "src/data/categoryContent.ts",
@@ -885,28 +917,28 @@
     "source": "https://labtestsonline.org.uk/tests/vitamin-d",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
-    "says": "Below 25 nmol/L is deficient, 25 to 50 may be inadequate, above 50 is enough for almost everyone. Levels are lower in winter, and a low level is checked again after several months."
+    "says": "Vitamin D below 25 nmol/L is deficient, 25 to 50 nmol/L may be inadequate, and above 50 nmol/L is enough for almost everyone. Levels are lower in winter."
   },
   {
     "file": "src/data/categoryContent.ts",
     "text": "Other conditions raise them too, and a normal result does not rule cancer out.",
-    "source": "https://labtestsonline.org.uk/tests/tumour-markers%E2%81%A3",
+    "source": "https://labtestsonline.org.uk/tests/tumour-markers",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
-    "says": "No marker is accurate enough to screen the general population or to diagnose cancer alone, and other conditions raise each of them."
+    "says": "Other conditions raise each marker, and not everyone with a given cancer has a raised level."
   },
   {
     "file": "src/data/categoryContent.ts",
     "text": "Other conditions raise the same markers, so see your GP.",
-    "source": "https://labtestsonline.org.uk/tests/tumour-markers%E2%81%A3",
+    "source": "https://labtestsonline.org.uk/tests/tumour-markers",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
-    "says": "No marker is accurate enough to screen the general population or to diagnose cancer alone, and other conditions raise each of them."
+    "says": "Each marker is also raised by conditions other than cancer."
   },
   {
     "file": "src/data/categoryContent.ts",
     "text": "Hospital teams use some markers to follow cancer during and after treatment.",
-    "source": "https://labtestsonline.org.uk/tests/tumour-markers%E2%81%A3",
+    "source": "https://labtestsonline.org.uk/tests/tumour-markers",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
     "says": "Several markers are used to follow treatment and to look for cancer coming back."
@@ -914,7 +946,7 @@
   {
     "file": "src/data/categoryContent.ts",
     "text": "No tumour marker can diagnose cancer on its own, and none is accurate enough to screen everyone.",
-    "source": "https://labtestsonline.org.uk/tests/tumour-markers%E2%81%A3",
+    "source": "https://labtestsonline.org.uk/tests/tumour-markers",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
     "says": "No marker is accurate enough to screen the general population or to diagnose cancer alone, and other conditions raise each of them."
@@ -922,15 +954,15 @@
   {
     "file": "src/data/categoryContent.ts",
     "text": "Some cancers raise a marker and so do other conditions, so a raised result needs more tests.",
-    "source": "https://labtestsonline.org.uk/tests/tumour-markers%E2%81%A3",
+    "source": "https://labtestsonline.org.uk/tests/tumour-markers",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
-    "says": "No marker is accurate enough to screen the general population or to diagnose cancer alone, and other conditions raise each of them."
+    "says": "Cancers and other conditions raise the markers, and a raised result leads to scans, a biopsy or other tests."
   },
   {
     "file": "src/data/categoryContent.ts",
     "text": "CA125 is a protein that often rises with ovarian cancer.",
-    "source": "https://labtestsonline.org.uk/tests/tumour-markers%E2%81%A3",
+    "source": "https://labtestsonline.org.uk/tests/tumour-markers",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
     "says": "CA125 is often raised in ovarian cancer and also in pregnancy, periods and endometriosis. It is used when symptoms suggest cancer, and leads to an ultrasound."
@@ -938,7 +970,7 @@
   {
     "file": "src/data/categoryContent.ts",
     "text": "Endometriosis, pregnancy and periods can raise it too.",
-    "source": "https://labtestsonline.org.uk/tests/tumour-markers%E2%81%A3",
+    "source": "https://labtestsonline.org.uk/tests/tumour-markers",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
     "says": "CA125 is often raised in ovarian cancer and also in pregnancy, periods and endometriosis. It is used when symptoms suggest cancer, and leads to an ultrasound."
@@ -946,7 +978,7 @@
   {
     "file": "src/data/categoryContent.ts",
     "text": "Doctors use it when symptoms suggest ovarian cancer.",
-    "source": "https://labtestsonline.org.uk/tests/tumour-markers%E2%81%A3",
+    "source": "https://labtestsonline.org.uk/tests/tumour-markers",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
     "says": "CA125 is often raised in ovarian cancer and also in pregnancy, periods and endometriosis. It is used when symptoms suggest cancer, and leads to an ultrasound."
@@ -957,7 +989,7 @@
     "source": "https://www.cancerresearchuk.org/about-cancer/ovarian-cancer/getting-diagnosed/screening",
     "body": "Cancer Research UK",
     "read": "2027-01-01",
-    "says": "In the UKCTOCS trial, screening with CA125 found cancers earlier and did not save lives."
+    "says": "In the UKCTOCS trial in the UK, screening with CA125 found ovarian cancers earlier and did not save lives."
   },
   {
     "file": "src/data/compareCategoryBenefits.ts",
@@ -981,7 +1013,7 @@
     "source": "https://www.nhs.uk/tests-and-treatments/psa-test/",
     "body": "NHS",
     "read": "2026-12-31",
-    "says": "The GP talks through benefits and risks before the test."
+    "says": "The doctor talks through the benefits and risks of a PSA test."
   },
   {
     "file": "src/data/compareCategoryBenefits.ts",
@@ -1013,7 +1045,7 @@
     "source": "https://www.nhs.uk/conditions/underactive-thyroid-hypothyroidism/symptoms/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "Symptoms include tiredness, weight gain, low mood, trouble concentrating, hair loss and irregular or heavy periods."
+    "says": "Weight gain is a symptom of an underactive thyroid, and a GP may order a blood test for TSH and T4."
   },
   {
     "file": "src/data/goalPages.ts",
@@ -1021,7 +1053,7 @@
     "source": "https://www.nhs.uk/conditions/underactive-thyroid-hypothyroidism/symptoms/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "Symptoms include tiredness, weight gain, low mood, trouble concentrating, hair loss and irregular or heavy periods."
+    "says": "Symptoms of an underactive thyroid include tiredness, weight gain, low mood, trouble concentrating, hair loss and irregular or heavy periods."
   },
   {
     "file": "src/data/goalPages.ts",
@@ -1034,18 +1066,18 @@
   {
     "file": "src/data/goalPages.ts",
     "text": "If you are 40 to 74 and live in England, ask your GP surgery about the free NHS Health Check first.",
-    "source": "https://www.nhs.uk/conditions/nhs-health-check/what-is-an-nhs-health-check/",
+    "source": "https://www.nhs.uk/tests-and-treatments/nhs-health-check/",
     "body": "NHS",
     "read": "2026-12-31",
-    "says": "The NHS Health Check invites people aged 40 to 74 in England every 5 years, and includes a cholesterol test."
+    "says": "The free NHS Health Check invites people aged 40 to 74 in England every 5 years. People on statins, or with diabetes, heart disease, kidney disease and other listed conditions, are left out. It includes a cholesterol test."
   },
   {
     "file": "src/data/goalPages.ts",
     "text": "It leaves out people who take statins or already have certain conditions, such as diabetes or heart disease.",
-    "source": "https://www.nhs.uk/conditions/nhs-health-check/what-is-an-nhs-health-check/",
+    "source": "https://www.nhs.uk/tests-and-treatments/nhs-health-check/",
     "body": "NHS",
     "read": "2026-12-31",
-    "says": "People on statins, or with heart disease, diabetes, kidney disease and other listed conditions, are not eligible."
+    "says": "The free NHS Health Check invites people aged 40 to 74 in England every 5 years. People on statins, or with diabetes, heart disease, kidney disease and other listed conditions, are left out. It includes a cholesterol test."
   },
   {
     "file": "src/data/symptomPages.ts",
@@ -1053,7 +1085,31 @@
     "source": "https://www.nhs.uk/symptoms/tiredness-and-fatigue/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "Sleep problems, stress, illness and other causes lead to tiredness."
+    "says": "Not enough sleep, stress and some illnesses lead to tiredness."
+  },
+  {
+    "file": "src/data/symptomPages.ts",
+    "text": "Fatigue has many causes, such as poor sleep, stress, iron deficiency anaemia, an underactive thyroid, and low vitamin B12 or folate.",
+    "source": "https://www.nhs.uk/conditions/iron-deficiency-anaemia/",
+    "body": "NHS",
+    "read": "2027-01-01",
+    "says": "Iron deficiency anaemia causes tiredness and a lack of energy."
+  },
+  {
+    "file": "src/data/symptomPages.ts",
+    "text": "Fatigue has many causes, such as poor sleep, stress, iron deficiency anaemia, an underactive thyroid, and low vitamin B12 or folate.",
+    "source": "https://www.nhs.uk/conditions/underactive-thyroid-hypothyroidism/symptoms/",
+    "body": "NHS",
+    "read": "2027-01-01",
+    "says": "Tiredness is a symptom of an underactive thyroid."
+  },
+  {
+    "file": "src/data/symptomPages.ts",
+    "text": "Fatigue has many causes, such as poor sleep, stress, iron deficiency anaemia, an underactive thyroid, and low vitamin B12 or folate.",
+    "source": "https://www.nhs.uk/conditions/vitamin-b12-or-folate-deficiency-anaemia/",
+    "body": "NHS",
+    "read": "2027-01-01",
+    "says": "A lack of vitamin B12 or folate can cause extreme tiredness and a lack of energy."
   },
   {
     "file": "src/data/symptomPages.ts",
@@ -1061,7 +1117,7 @@
     "source": "https://www.nhs.uk/conditions/underactive-thyroid-hypothyroidism/symptoms/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "Symptoms include tiredness, weight gain, low mood, trouble concentrating, hair loss and irregular or heavy periods."
+    "says": "Symptoms of an underactive thyroid include tiredness, weight gain, low mood, trouble concentrating, hair loss and irregular or heavy periods."
   },
   {
     "file": "src/data/symptomPages.ts",
@@ -1069,7 +1125,7 @@
     "source": "https://www.nhs.uk/conditions/iron-deficiency-anaemia/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "Heavy periods and pregnancy are very common causes. Symptoms include tiredness, breathlessness, paler skin, headaches, palpitations and hair loss."
+    "says": "Iron deficiency anaemia causes tiredness and a lack of energy."
   },
   {
     "file": "src/data/symptomPages.ts",
@@ -1085,7 +1141,7 @@
     "source": "https://www.nhs.uk/symptoms/tiredness-and-fatigue/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "See a GP after a few weeks of tiredness with no known reason, or with weight loss or mood changes."
+    "says": "See a GP if you have been tired for a few weeks and are not sure why, or have other symptoms such as weight loss or mood changes."
   },
   {
     "file": "src/data/symptomPages.ts",
@@ -1093,7 +1149,7 @@
     "source": "https://www.nhs.uk/conditions/underactive-thyroid-hypothyroidism/symptoms/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "Symptoms include tiredness, weight gain, low mood, trouble concentrating, hair loss and irregular or heavy periods."
+    "says": "Symptoms of an underactive thyroid include tiredness, weight gain, low mood, trouble concentrating, hair loss and irregular or heavy periods."
   },
   {
     "file": "src/data/symptomPages.ts",
@@ -1101,7 +1157,15 @@
     "source": "https://www.nhs.uk/conditions/underactive-thyroid-hypothyroidism/symptoms/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "Symptoms include tiredness, weight gain, low mood, trouble concentrating, hair loss and irregular or heavy periods."
+    "says": "Symptoms of an underactive thyroid include tiredness, weight gain, low mood, trouble concentrating, hair loss and irregular or heavy periods."
+  },
+  {
+    "file": "src/data/symptomPages.ts",
+    "text": "An underactive thyroid can cause low mood, and an overactive one can cause anxiety",
+    "source": "https://www.nhs.uk/conditions/overactive-thyroid-hyperthyroidism/symptoms/",
+    "body": "NHS",
+    "read": "2027-01-01",
+    "says": "Anxiety is a symptom of an overactive thyroid."
   },
   {
     "file": "src/data/symptomPages.ts",
@@ -1109,7 +1173,7 @@
     "source": "https://www.nhs.uk/conditions/iron-deficiency-anaemia/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "Heavy periods and pregnancy are very common causes. Symptoms include tiredness, breathlessness, paler skin, headaches, palpitations and hair loss."
+    "says": "Heavy periods and pregnancy are very common causes of iron deficiency anaemia. Symptoms include tiredness, breathlessness, paler skin, headaches, palpitations and, less often, hair loss."
   },
   {
     "file": "src/data/symptomPages.ts",
@@ -1117,7 +1181,15 @@
     "source": "https://www.nhs.uk/conditions/underactive-thyroid-hypothyroidism/symptoms/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "Symptoms include tiredness, weight gain, low mood, trouble concentrating, hair loss and irregular or heavy periods."
+    "says": "Symptoms of an underactive thyroid include tiredness, weight gain, low mood, trouble concentrating, hair loss and irregular or heavy periods."
+  },
+  {
+    "file": "src/data/symptomPages.ts",
+    "text": "An underactive or an overactive thyroid can cause hair loss",
+    "source": "https://www.nhs.uk/conditions/overactive-thyroid-hyperthyroidism/symptoms/",
+    "body": "NHS",
+    "read": "2027-01-01",
+    "says": "Hair loss or thinning is a sign of an overactive thyroid."
   },
   {
     "file": "src/data/symptomPages.ts",
@@ -1125,7 +1197,7 @@
     "source": "https://www.nhs.uk/conditions/underactive-thyroid-hypothyroidism/symptoms/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "Symptoms include tiredness, weight gain, low mood, trouble concentrating, hair loss and irregular or heavy periods."
+    "says": "Symptoms of an underactive thyroid include tiredness, weight gain, low mood, trouble concentrating, hair loss and irregular or heavy periods."
   },
   {
     "file": "src/data/symptomPages.ts",
@@ -1133,7 +1205,7 @@
     "source": "https://www.nhs.uk/conditions/underactive-thyroid-hypothyroidism/symptoms/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "Symptoms include tiredness, weight gain, low mood, trouble concentrating, hair loss and irregular or heavy periods."
+    "says": "Symptoms of an underactive thyroid include tiredness, weight gain, low mood, trouble concentrating, hair loss and irregular or heavy periods."
   },
   {
     "file": "src/data/symptomPages.ts",
@@ -1149,7 +1221,7 @@
     "source": "https://bssm.org.uk/wp-content/uploads/2023/02/BSSM-Practical-Guide-High-Res-single-pp-view-final.pdf",
     "body": "British Society for Sexual Medicine",
     "read": "2027-01-01",
-    "says": "Acute and long-term illness, obesity and some medicines go with low testosterone, which can lower sexual desire."
+    "says": "Low sexual desire is one of the most common symptoms of low testosterone in men."
   },
   {
     "file": "src/data/symptomPages.ts",
@@ -1157,7 +1229,7 @@
     "source": "https://www.nhs.uk/conditions/overactive-thyroid-hyperthyroidism/symptoms/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "Symptoms include trouble sleeping, sweating, anxiety, hair loss and a loss of interest in sex."
+    "says": "Symptoms of an overactive thyroid include trouble sleeping, sweating, anxiety, hair loss and less interest in sex."
   },
   {
     "file": "src/data/symptomPages.ts",
@@ -1166,6 +1238,14 @@
     "body": "NICE (NG239)",
     "read": "2027-01-01",
     "says": "Trouble concentrating and short-term memory loss are common signs of B12 deficiency."
+  },
+  {
+    "file": "src/data/symptomPages.ts",
+    "text": "Low vitamin B12 and an underactive thyroid can both make it hard to concentrate.",
+    "source": "https://www.nhs.uk/conditions/underactive-thyroid-hypothyroidism/symptoms/",
+    "body": "NHS",
+    "read": "2027-01-01",
+    "says": "An underactive thyroid can make it difficult to concentrate or think clearly."
   },
   {
     "file": "src/data/symptomPages.ts",
@@ -1181,7 +1261,7 @@
     "source": "https://www.nhs.uk/conditions/underactive-thyroid-hypothyroidism/symptoms/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "Symptoms include tiredness, weight gain, low mood, trouble concentrating, hair loss and irregular or heavy periods."
+    "says": "An underactive thyroid can make it difficult to concentrate or think clearly."
   },
   {
     "file": "src/data/symptomPages.ts",
@@ -1189,7 +1269,7 @@
     "source": "https://www.nhs.uk/symptoms/joint-pain/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "See a GP for stiffness over 30 minutes after waking or pain not better after 2 weeks. Hot, swollen joints or feeling unwell need urgent help."
+    "says": "Ask for an urgent GP appointment or call 111 if the skin round the joint is swollen and hot, or you feel unwell or have a high temperature."
   },
   {
     "file": "src/data/symptomPages.ts",
@@ -1197,15 +1277,15 @@
     "source": "https://www.nhs.uk/symptoms/joint-pain/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "See a GP for stiffness over 30 minutes after waking or pain not better after 2 weeks. Hot, swollen joints or feeling unwell need urgent help."
+    "says": "See a GP if joints stay stiff for more than 30 minutes after waking, or pain has not improved after 2 weeks of treatment at home."
   },
   {
     "file": "src/data/symptomPages.ts",
     "text": "Bloating has many causes, such as some foods, constipation and irritable bowel syndrome.",
-    "source": "https://www.nhs.uk/conditions/bloating/",
+    "source": "https://www.nhs.uk/symptoms/bloating/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "Food, constipation and irritable bowel syndrome can cause bloating. See a GP if it does not go away."
+    "says": "Food and drink, constipation and irritable bowel syndrome are among the causes of bloating."
   },
   {
     "file": "src/data/symptomPages.ts",
@@ -1213,7 +1293,7 @@
     "source": "https://www.nhs.uk/conditions/coeliac-disease/diagnosis/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "The blood test checks for antibodies, and you keep eating gluten until it is done."
+    "says": "The blood test checks for antibodies linked to coeliac disease, and you keep eating gluten until it is done."
   },
   {
     "file": "src/data/symptomPages.ts",
@@ -1221,15 +1301,23 @@
     "source": "https://www.gov.uk/government/publications/bowel-cancer-screening-benefits-and-risks/nhs-bowel-cancer-screening-helping-you-decide",
     "body": "GOV.UK",
     "read": "2027-01-01",
-    "says": "Anyone with symptoms such as a change in poo or blood in it for 3 weeks or more should speak to a GP."
+    "says": "Speak to a GP about blood in your poo, a change in it, or weight loss that lasts 3 weeks or more."
   },
   {
     "file": "src/data/symptomPages.ts",
-    "text": "See your GP too if bloating does not go away, or if you have difficulty swallowing or keep vomiting.",
-    "source": "https://www.nhs.uk/conditions/bloating/",
+    "text": "See your GP too if you feel bloated often.",
+    "source": "https://www.nhs.uk/symptoms/bloating/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "Food, constipation and irritable bowel syndrome can cause bloating. See a GP if it does not go away."
+    "says": "See a GP if you feel bloated regularly."
+  },
+  {
+    "file": "src/data/symptomPages.ts",
+    "text": "If you have bloating with vomiting, ask for an urgent GP appointment or call NHS 111.",
+    "source": "https://www.nhs.uk/symptoms/bloating/",
+    "body": "NHS",
+    "read": "2027-01-01",
+    "says": "Ask for an urgent GP appointment or call 111 if you have bloating with vomiting."
   },
   {
     "file": "src/data/symptomPages.ts",
@@ -1237,7 +1325,7 @@
     "source": "https://thebms.org.uk/wp-content/uploads/2026/09/09-NEW-BMS-TfC-NICE-Menopause-Menopause-identification-and-management-%E2%80%93-from-guideline-to-practice-SEPT2026-D.pdf",
     "body": "British Menopause Society",
     "read": "2027-01-01",
-    "says": "From 45, blood tests are rarely needed to diagnose perimenopause or menopause. FSH varies. Consider it at 40 to 45 with symptoms."
+    "says": "From 45, doctors diagnose perimenopause and menopause from age, symptoms and history, and blood tests are rarely needed. FSH levels rise and fall. Consider an FSH test at 40 to 45 with symptoms."
   },
   {
     "file": "src/data/symptomPages.ts",
@@ -1245,7 +1333,7 @@
     "source": "https://www.nhs.uk/conditions/overactive-thyroid-hyperthyroidism/symptoms/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "Symptoms include trouble sleeping, sweating, anxiety, hair loss and a loss of interest in sex."
+    "says": "Symptoms of an overactive thyroid include trouble sleeping, sweating, anxiety, hair loss and less interest in sex."
   },
   {
     "file": "src/data/symptomPages.ts",
@@ -1253,7 +1341,7 @@
     "source": "https://www.nhs.uk/conditions/overactive-thyroid-hyperthyroidism/symptoms/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "Symptoms include trouble sleeping, sweating, anxiety, hair loss and a loss of interest in sex."
+    "says": "Symptoms of an overactive thyroid include sensitivity to heat, and sweating."
   },
   {
     "file": "src/data/symptomPages.ts",
@@ -1261,7 +1349,7 @@
     "source": "https://labtestsonline.org.uk/tests/vitamin-d",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
-    "says": "Below 25 nmol/L is deficient, 25 to 50 may be inadequate, above 50 is enough for almost everyone. Levels are lower in winter, and a low level is checked again after several months."
+    "says": "Vitamin D below 25 nmol/L is deficient, 25 to 50 nmol/L may be inadequate, and above 50 nmol/L is enough for almost everyone. Levels are lower in winter."
   },
   {
     "file": "src/data/symptomPages.ts",
@@ -1269,7 +1357,7 @@
     "source": "https://www.nhs.uk/conditions/iron-deficiency-anaemia/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "Heavy periods and pregnancy are very common causes. Symptoms include tiredness, breathlessness, paler skin, headaches, palpitations and hair loss."
+    "says": "Iron deficiency anaemia causes tiredness and a lack of energy."
   },
   {
     "file": "src/data/symptomPages.ts",
@@ -1285,7 +1373,7 @@
     "source": "https://www.nhs.uk/conditions/underactive-thyroid-hypothyroidism/symptoms/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "Symptoms include tiredness, weight gain, low mood, trouble concentrating, hair loss and irregular or heavy periods."
+    "says": "Symptoms of an underactive thyroid include tiredness, weight gain, low mood, trouble concentrating, hair loss and irregular or heavy periods."
   },
   {
     "file": "src/data/symptomPages.ts",
@@ -1301,7 +1389,23 @@
     "source": "https://www.nhs.uk/conditions/overactive-thyroid-hyperthyroidism/symptoms/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "Symptoms include trouble sleeping, sweating, anxiety, hair loss and a loss of interest in sex."
+    "says": "Symptoms of an overactive thyroid include trouble sleeping, sweating, anxiety, hair loss and less interest in sex."
+  },
+  {
+    "file": "src/data/symptomPages.ts",
+    "text": "An overactive thyroid can also disturb sleep, and so can restless legs syndrome, which is linked to low iron.",
+    "source": "https://www.nhs.uk/conditions/restless-legs-syndrome/causes/",
+    "body": "NHS",
+    "read": "2027-01-01",
+    "says": "Restless legs syndrome is thought to be linked to iron levels, and can affect sleep."
+  },
+  {
+    "file": "src/data/symptomPages.ts",
+    "text": "An overactive thyroid can also disturb sleep, and so can restless legs syndrome, which is linked to low iron.",
+    "source": "https://www.nhs.uk/conditions/iron-deficiency-anaemia/",
+    "body": "NHS",
+    "read": "2027-01-01",
+    "says": "Restless legs syndrome is one of the less common symptoms of iron deficiency anaemia."
   },
   {
     "file": "src/data/symptomPages.ts",
@@ -1309,23 +1413,39 @@
     "source": "https://www.nhs.uk/conditions/overactive-thyroid-hyperthyroidism/symptoms/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "Symptoms include trouble sleeping, sweating, anxiety, hair loss and a loss of interest in sex."
+    "says": "Symptoms of an overactive thyroid include trouble sleeping, sweating, anxiety, hair loss and less interest in sex."
   },
   {
     "file": "src/data/symptomPages.ts",
     "text": "Low iron is linked to restless legs syndrome",
-    "source": "https://www.nhs.uk/conditions/restless-legs-syndrome/causes/",
+    "source": "https://www.nhs.uk/conditions/iron-deficiency-anaemia/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "Restless legs syndrome is thought to be linked to iron levels."
+    "says": "Restless legs syndrome is one of the less common symptoms of iron deficiency anaemia."
   },
   {
     "file": "src/data/symptomPages.ts",
-    "text": "See your GP if you are falling asleep during the day or while driving, if a partner notices you stop breathing or gasp in your sleep, or if you have had trouble sleeping for months.",
+    "text": "See your GP if you always feel very tired during the day, or if your breathing stops and starts or you gasp in your sleep.",
+    "source": "https://www.nhs.uk/conditions/sleep-apnoea/",
+    "body": "NHS",
+    "read": "2027-01-01",
+    "says": "See a GP if your breathing stops and starts in your sleep, you gasp, snort or choke, or you always feel very tired in the day."
+  },
+  {
+    "file": "src/data/symptomPages.ts",
+    "text": "See your GP too if you have had trouble sleeping for months.",
     "source": "https://www.nhs.uk/conditions/insomnia/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "Stress, noise, caffeine and alcohol are common causes. See a GP after months of trouble sleeping."
+    "says": "See a GP if you have had trouble sleeping for months."
+  },
+  {
+    "file": "src/data/symptomPages.ts",
+    "text": "Do not drive if you feel sleepy.",
+    "source": "https://www.nhs.uk/conditions/insomnia/",
+    "body": "NHS",
+    "read": "2027-01-01",
+    "says": "You should not drive when you feel sleepy."
   },
   {
     "file": "src/data/symptomPages.ts",
@@ -1334,6 +1454,14 @@
     "body": "NHS",
     "read": "2027-01-01",
     "says": "HbA1c shows average blood sugar over the last 2 to 3 months."
+  },
+  {
+    "file": "src/data/symptomPages.ts",
+    "text": "Blood tests can measure HbA1c, which shows your average blood sugar over 2 to 3 months, and check kidney function.",
+    "source": "https://kidneycareuk.org/kidney-disease-information/about-kidney-health/tests-for-chronic-kidney-disease/",
+    "body": "Kidney Care UK",
+    "read": "2027-01-01",
+    "says": "The eGFR blood test shows how well the kidneys are working."
   },
   {
     "file": "src/data/symptomPages.ts",
@@ -1357,7 +1485,7 @@
     "source": "https://www.nhs.uk/tests-and-treatments/bowel-cancer-screening/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "Blood in the sample can be a sign of bowel cancer, often has a less serious cause, and usually leads to a colonoscopy."
+    "says": "Blood in the sample can be a sign of bowel cancer. Less serious causes include polyps."
   },
   {
     "file": "src/data/compare/cancerBiomarkers.ts",
@@ -1365,7 +1493,7 @@
     "source": "https://www.nhs.uk/tests-and-treatments/bowel-cancer-screening/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "Blood in the sample can be a sign of bowel cancer, often has a less serious cause, and usually leads to a colonoscopy."
+    "says": "Blood in poo does not always mean cancer, and common causes are less serious."
   },
   {
     "file": "src/pages/CancerBiomarkersReferencePage.tsx",
@@ -1389,7 +1517,7 @@
     "source": "https://www.nhs.uk/tests-and-treatments/psa-test/",
     "body": "NHS",
     "read": "2026-12-31",
-    "says": "The GP talks through benefits and risks before the test."
+    "says": "The doctor talks through the benefits and risks of a PSA test."
   },
   {
     "file": "src/pages/CancerBiomarkersReferencePage.tsx",
@@ -1397,15 +1525,15 @@
     "source": "https://www.nhs.uk/tests-and-treatments/psa-test/",
     "body": "NHS",
     "read": "2026-12-31",
-    "says": "An enlarged prostate, a urine infection, exercise and ejaculation can raise PSA, which does not mean cancer."
+    "says": "A high PSA does not mean you have cancer."
   },
   {
     "file": "src/pages/CancerBiomarkersReferencePage.tsx",
-    "text": "An enlarged prostate, an infection, exercise and recent ejaculation can raise it too",
+    "text": "An enlarged prostate, a urine infection, exercise and recent ejaculation can raise it too",
     "source": "https://www.nhs.uk/tests-and-treatments/psa-test/",
     "body": "NHS",
     "read": "2026-12-31",
-    "says": "An enlarged prostate, a urine infection, exercise and ejaculation can raise PSA, which does not mean cancer."
+    "says": "An enlarged prostate can cause a high PSA. A urine infection, exercise and ejaculation can affect the result."
   },
   {
     "file": "src/pages/CancerBiomarkersReferencePage.tsx",
@@ -1426,7 +1554,7 @@
   {
     "file": "src/pages/CancerBiomarkersReferencePage.tsx",
     "text": "Doctors use it when symptoms suggest ovarian cancer",
-    "source": "https://labtestsonline.org.uk/tests/tumour-markers%E2%81%A3",
+    "source": "https://labtestsonline.org.uk/tests/tumour-markers",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
     "says": "CA125 is often raised in ovarian cancer and also in pregnancy, periods and endometriosis. It is used when symptoms suggest cancer, and leads to an ultrasound."
@@ -1434,7 +1562,7 @@
   {
     "file": "src/pages/CancerBiomarkersReferencePage.tsx",
     "text": "A raised result leads to an ultrasound scan of the tummy and pelvis",
-    "source": "https://labtestsonline.org.uk/tests/tumour-markers%E2%81%A3",
+    "source": "https://labtestsonline.org.uk/tests/tumour-markers",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
     "says": "CA125 is often raised in ovarian cancer and also in pregnancy, periods and endometriosis. It is used when symptoms suggest cancer, and leads to an ultrasound."
@@ -1445,15 +1573,15 @@
     "source": "https://www.cancerresearchuk.org/about-cancer/ovarian-cancer/getting-diagnosed/screening",
     "body": "Cancer Research UK",
     "read": "2027-01-01",
-    "says": "In the UKCTOCS trial, screening with CA125 found cancers earlier and did not save lives."
+    "says": "In the UKCTOCS trial in the UK, screening with CA125 found ovarian cancers earlier and did not save lives."
   },
   {
     "file": "src/pages/CancerBiomarkersReferencePage.tsx",
     "text": "Endometriosis, pelvic inflammatory disease, pregnancy and periods can raise it",
-    "source": "https://labtestsonline.org.uk/tests/tumour-markers%E2%81%A3",
+    "source": "https://labtestsonline.org.uk/tests/tumour-markers",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
-    "says": "CA125 is often raised in ovarian cancer and also in pregnancy, periods and endometriosis. It is used when symptoms suggest cancer, and leads to an ultrasound."
+    "says": "Pregnancy, periods, endometriosis and pelvic inflammatory disease also raise CA125."
   },
   {
     "file": "src/pages/CancerBiomarkersReferencePage.tsx",
@@ -1461,7 +1589,7 @@
     "source": "https://labtestsonline.org.uk/tests/carcinoembryonic-antigen-cea",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
-    "says": "CEA mainly follows bowel cancer treatment. It is not used to screen, smokers have higher levels, and a normal result does not rule cancer out."
+    "says": "CEA is used mainly to monitor bowel cancer treatment and to find cancer that has come back."
   },
   {
     "file": "src/pages/CancerBiomarkersReferencePage.tsx",
@@ -1469,7 +1597,7 @@
     "source": "https://labtestsonline.org.uk/tests/carcinoembryonic-antigen-cea",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
-    "says": "CEA mainly follows bowel cancer treatment. It is not used to screen, smokers have higher levels, and a normal result does not rule cancer out."
+    "says": "Liver disease and inflammatory bowel disease raise CEA, and smokers tend to have higher levels."
   },
   {
     "file": "src/pages/CancerBiomarkersReferencePage.tsx",
@@ -1477,7 +1605,7 @@
     "source": "https://labtestsonline.org.uk/tests/carcinoembryonic-antigen-cea",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
-    "says": "CEA mainly follows bowel cancer treatment. It is not used to screen, smokers have higher levels, and a normal result does not rule cancer out."
+    "says": "CEA is not used to screen the general population."
   },
   {
     "file": "src/pages/CancerBiomarkersReferencePage.tsx",
@@ -1485,7 +1613,7 @@
     "source": "https://labtestsonline.org.uk/tests/carcinoembryonic-antigen-cea",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
-    "says": "CEA mainly follows bowel cancer treatment. It is not used to screen, smokers have higher levels, and a normal result does not rule cancer out."
+    "says": "Not all cancers produce CEA, so a result inside the range does not rule cancer out."
   },
   {
     "file": "src/pages/CancerBiomarkersReferencePage.tsx",
@@ -1493,7 +1621,7 @@
     "source": "https://labtestsonline.org.uk/tests/afp-tumour-marker-test",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
-    "says": "AFP is used to monitor people with chronic liver disease and some testicular cancers. Hepatitis, cirrhosis and pregnancy raise it."
+    "says": "AFP, with a liver ultrasound, is used to look for liver cancer in people with chronic liver disease."
   },
   {
     "file": "src/pages/CancerBiomarkersReferencePage.tsx",
@@ -1501,7 +1629,7 @@
     "source": "https://labtestsonline.org.uk/tests/afp-tumour-marker-test",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
-    "says": "AFP is used to monitor people with chronic liver disease and some testicular cancers. Hepatitis, cirrhosis and pregnancy raise it."
+    "says": "AFP is used to follow testicular germ cell tumours after treatment."
   },
   {
     "file": "src/pages/CancerBiomarkersReferencePage.tsx",
@@ -1509,7 +1637,7 @@
     "source": "https://labtestsonline.org.uk/tests/afp-tumour-marker-test",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
-    "says": "AFP is used to monitor people with chronic liver disease and some testicular cancers. Hepatitis, cirrhosis and pregnancy raise it."
+    "says": "Chronic hepatitis, cirrhosis and some benign liver conditions raise AFP."
   },
   {
     "file": "src/pages/CancerBiomarkersReferencePage.tsx",
@@ -1517,12 +1645,12 @@
     "source": "https://labtestsonline.org.uk/tests/afp-tumour-marker-test",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
-    "says": "AFP is used to monitor people with chronic liver disease and some testicular cancers. Hepatitis, cirrhosis and pregnancy raise it."
+    "says": "AFP is high in pregnancy, which is not related to cancer."
   },
   {
     "file": "src/pages/CancerBiomarkersReferencePage.tsx",
     "text": "It is not accurate enough to screen everyone",
-    "source": "https://labtestsonline.org.uk/tests/tumour-markers%E2%81%A3",
+    "source": "https://labtestsonline.org.uk/tests/tumour-markers",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
     "says": "No marker is accurate enough to screen the general population or to diagnose cancer alone, and other conditions raise each of them."
@@ -1533,7 +1661,7 @@
     "source": "https://labtestsonline.org.uk/tests/cancer-antigen-19-9-ca-19-9-test",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
-    "says": "CA 19-9 follows pancreatic cancer and helps tell it from other conditions. It is not advised for people without symptoms."
+    "says": "CA 19-9 is used to follow pancreatic cancer treatment and to look for the cancer coming back."
   },
   {
     "file": "src/pages/CancerBiomarkersReferencePage.tsx",
@@ -1541,7 +1669,7 @@
     "source": "https://labtestsonline.org.uk/tests/cancer-antigen-19-9-ca-19-9-test",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
-    "says": "CA 19-9 follows pancreatic cancer and helps tell it from other conditions. It is not advised for people without symptoms."
+    "says": "CA 19-9 helps tell cancer of the pancreas or bile ducts from conditions such as pancreatitis."
   },
   {
     "file": "src/pages/CancerBiomarkersReferencePage.tsx",
@@ -1549,12 +1677,12 @@
     "source": "https://labtestsonline.org.uk/tests/cancer-antigen-19-9-ca-19-9-test",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
-    "says": "CA 19-9 follows pancreatic cancer and helps tell it from other conditions. It is not advised for people without symptoms."
+    "says": "CA 19-9 is not recommended for people without symptoms, because many other conditions raise it."
   },
   {
     "file": "src/pages/CancerBiomarkersReferencePage.tsx",
     "text": "Pancreatitis, gallstones, cystic fibrosis and liver disease can raise it",
-    "source": "https://labtestsonline.org.uk/tests/tumour-markers%E2%81%A3",
+    "source": "https://labtestsonline.org.uk/tests/tumour-markers",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
     "says": "Gallstones, pancreatitis, cystic fibrosis and liver disease raise CA 19-9."
@@ -1565,7 +1693,7 @@
     "source": "https://labtestsonline.org.uk/tests/ca-15-3-test",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
-    "says": "CA 15-3 is used after a breast cancer diagnosis, not to screen or find early cancer, and some breast cancers do not make it."
+    "says": "CA 15-3 is used after a breast cancer diagnosis, to follow treatment and watch for the cancer coming back."
   },
   {
     "file": "src/pages/CancerBiomarkersReferencePage.tsx",
@@ -1573,12 +1701,12 @@
     "source": "https://labtestsonline.org.uk/tests/ca-15-3-test",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
-    "says": "CA 15-3 is used after a breast cancer diagnosis, not to screen or find early cancer, and some breast cancers do not make it."
+    "says": "CA 15-3 is not recommended to screen for breast cancer or to find it early."
   },
   {
     "file": "src/pages/CancerBiomarkersReferencePage.tsx",
     "text": "Cirrhosis, hepatitis and benign breast conditions can raise it",
-    "source": "https://labtestsonline.org.uk/tests/tumour-markers%E2%81%A3",
+    "source": "https://labtestsonline.org.uk/tests/tumour-markers",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
     "says": "Cirrhosis, hepatitis and benign breast disease raise CA 15-3."
@@ -1589,7 +1717,7 @@
     "source": "https://labtestsonline.org.uk/tests/ca-15-3-test",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
-    "says": "CA 15-3 is used after a breast cancer diagnosis, not to screen or find early cancer, and some breast cancers do not make it."
+    "says": "Some advanced breast cancers do not make CA 15-3, so a normal result does not rule cancer out."
   },
   {
     "file": "src/pages/CancerBiomarkersReferencePage.tsx",
@@ -1597,15 +1725,15 @@
     "source": "https://www.nhs.uk/tests-and-treatments/bowel-cancer-screening/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "Blood in the sample can be a sign of bowel cancer, often has a less serious cause, and usually leads to a colonoscopy."
+    "says": "Blood in the sample can be a sign of bowel cancer. Less serious causes include polyps."
   },
   {
     "file": "src/pages/CancerBiomarkersReferencePage.tsx",
     "text": "In England the NHS sends a free FIT kit every 2 years to people aged 50 to 74 who are registered with a GP",
-    "source": "https://www.nhs.uk/tests-and-treatments/bowel-cancer-screening/",
-    "body": "NHS",
+    "source": "https://www.gov.uk/guidance/bowel-cancer-screening-programme-overview",
+    "body": "GOV.UK",
     "read": "2027-01-01",
-    "says": "The NHS sends a FIT kit every 2 years to people aged 50 to 74 who are registered with a GP."
+    "says": "People aged 50 to 74 in England who are registered with a GP are sent a free FIT kit every 2 years."
   },
   {
     "file": "src/pages/CancerBiomarkersReferencePage.tsx",
@@ -1613,7 +1741,7 @@
     "source": "https://www.nhs.uk/tests-and-treatments/bowel-cancer-screening/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "Blood in the sample can be a sign of bowel cancer, often has a less serious cause, and usually leads to a colonoscopy."
+    "says": "Blood in poo does not always mean cancer, and common causes are less serious."
   },
   {
     "file": "src/pages/CancerBiomarkersReferencePage.tsx",
@@ -1642,7 +1770,7 @@
   {
     "file": "src/pages/CancerBiomarkersReferencePage.tsx",
     "text": "Other conditions raise them too, so no marker can diagnose cancer on its own.",
-    "source": "https://labtestsonline.org.uk/tests/tumour-markers%E2%81%A3",
+    "source": "https://labtestsonline.org.uk/tests/tumour-markers",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
     "says": "No marker is accurate enough to screen the general population or to diagnose cancer alone, and other conditions raise each of them."
@@ -1650,7 +1778,7 @@
   {
     "file": "src/pages/CancerBiomarkersReferencePage.tsx",
     "text": "None is accurate enough to screen everyone.",
-    "source": "https://labtestsonline.org.uk/tests/tumour-markers%E2%81%A3",
+    "source": "https://labtestsonline.org.uk/tests/tumour-markers",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
     "says": "No marker is accurate enough to screen the general population or to diagnose cancer alone, and other conditions raise each of them."
@@ -1669,7 +1797,15 @@
     "source": "https://labtestsonline.org.uk/tests/cortisol-test",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
-    "says": "Cortisol peaks in the early morning, and blood is best taken between 8am and 9am."
+    "says": "Cortisol is at its highest just after waking, and blood is best taken between 8am and 9am."
+  },
+  {
+    "file": "src/pages/FAQsPage.tsx",
+    "text": "Testosterone and cortisol are highest in the morning, so those tests may ask for a morning sample.",
+    "source": "https://labtestsonline.org.uk/tests/testosterone-test",
+    "body": "Lab Tests Online UK",
+    "read": "2027-01-01",
+    "says": "Testosterone is highest in the morning."
   },
   {
     "file": "src/pages/FAQsPage.tsx",
@@ -1677,7 +1813,7 @@
     "source": "https://www.nice.org.uk/guidance/ng145/chapter/recommendations",
     "body": "NICE (NG145)",
     "read": "2027-01-01",
-    "says": "Offer TSH alone first to most adults, add FT4 or FT3 when it is out of range, and consider TSH every 3 months until stable, then yearly. Biotin can falsify results."
+    "says": "A high intake of biotin from supplements may make thyroid results falsely high or falsely low."
   },
   {
     "file": "src/pages/FAQsPage.tsx",
@@ -1685,7 +1821,15 @@
     "source": "https://www.nhs.uk/tests-and-treatments/psa-test/",
     "body": "NHS",
     "read": "2026-12-31",
-    "says": "Exercise can affect a PSA result."
+    "says": "Exercise can raise PSA and make the test less accurate."
+  },
+  {
+    "file": "src/pages/FAQsPage.tsx",
+    "text": "Hard exercise can change some results, such as liver markers and PSA.",
+    "source": "https://labtestsonline.org.uk/tests/liver-blood-tests",
+    "body": "Lab Tests Online UK",
+    "read": "2027-01-01",
+    "says": "Hard exercise can raise the liver markers AST and ALT."
   },
   {
     "file": "src/pages/FemaleHormonesTestPage.tsx",
@@ -1701,7 +1845,7 @@
     "source": "https://thebms.org.uk/wp-content/uploads/2026/09/09-NEW-BMS-TfC-NICE-Menopause-Menopause-identification-and-management-%E2%80%93-from-guideline-to-practice-SEPT2026-D.pdf",
     "body": "British Menopause Society",
     "read": "2027-01-01",
-    "says": "From 45, blood tests are rarely needed to diagnose perimenopause or menopause. FSH varies. Consider it at 40 to 45 with symptoms."
+    "says": "From 45, doctors diagnose perimenopause and menopause from age, symptoms and history, and blood tests are rarely needed. FSH levels rise and fall. Consider an FSH test at 40 to 45 with symptoms."
   },
   {
     "file": "src/pages/FertilityTestsPage.tsx",
@@ -1717,7 +1861,7 @@
     "source": "https://www.nhs.uk/conditions/coeliac-disease/diagnosis/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "The blood test checks for antibodies, and you keep eating gluten until it is done."
+    "says": "The blood test checks for antibodies linked to coeliac disease, and you keep eating gluten until it is done."
   },
   {
     "file": "src/pages/GutHealthPage.tsx",
@@ -1730,10 +1874,10 @@
   {
     "file": "src/pages/IronProfileTestPage.tsx",
     "text": "Doctors use these markers to look for iron deficiency and iron overload.",
-    "source": "https://www.nhs.uk/conditions/haemochromatosis/diagnosis/",
-    "body": "NHS",
+    "source": "https://labtestsonline.org.uk/tests/iron-tests",
+    "body": "Lab Tests Online UK",
     "read": "2027-01-01",
-    "says": "Ferritin and transferrin saturation are used to look for haemochromatosis."
+    "says": "Iron tests help diagnose iron deficiency and iron overload."
   },
   {
     "file": "src/pages/IronProfileTestPage.tsx",
@@ -1741,7 +1885,7 @@
     "source": "https://www.nhs.uk/conditions/iron-deficiency-anaemia/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "Heavy periods and pregnancy are very common causes. Symptoms include tiredness, breathlessness, paler skin, headaches, palpitations and hair loss."
+    "says": "Heavy periods and pregnancy are very common causes of iron deficiency anaemia. Symptoms include tiredness, breathlessness, paler skin, headaches, palpitations and, less often, hair loss."
   },
   {
     "file": "src/pages/IronProfileTestPage.tsx",
@@ -1749,15 +1893,15 @@
     "source": "https://www.nhs.uk/conditions/iron-deficiency-anaemia/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "Heavy periods and pregnancy are very common causes. Symptoms include tiredness, breathlessness, paler skin, headaches, palpitations and hair loss."
+    "says": "Heavy periods and pregnancy are very common causes of iron deficiency anaemia."
   },
   {
     "file": "src/pages/IronProfileTestPage.tsx",
     "text": "A doctor can use the result to look for too little or too much iron",
-    "source": "https://www.nhs.uk/conditions/haemochromatosis/diagnosis/",
-    "body": "NHS",
+    "source": "https://labtestsonline.org.uk/tests/iron-tests",
+    "body": "Lab Tests Online UK",
     "read": "2027-01-01",
-    "says": "Ferritin and transferrin saturation are used to look for haemochromatosis."
+    "says": "Iron tests help diagnose iron deficiency and iron overload."
   },
   {
     "file": "src/pages/LipidProfileTestPage.tsx",
@@ -1765,7 +1909,7 @@
     "source": "https://www.heartuk.org.uk/cholesterol/understanding-your-cholesterol-test-results-",
     "body": "HEART UK",
     "read": "2027-01-01",
-    "says": "Guide levels: total below 5.0, LDL below 3.0, HDL above 1.0 (men) or 1.2 (women), triglycerides below 1.7 fasting or 2.0 not fasting, in mmol/L. Doctors work out a 10-year risk."
+    "says": "The page gives guide levels for healthy adults."
   },
   {
     "file": "src/pages/LipidProfileTestPage.tsx",
@@ -1773,7 +1917,7 @@
     "source": "https://www.heartuk.org.uk/cholesterol/understanding-your-cholesterol-test-results-",
     "body": "HEART UK",
     "read": "2027-01-01",
-    "says": "Guide levels: total below 5.0, LDL below 3.0, HDL above 1.0 (men) or 1.2 (women), triglycerides below 1.7 fasting or 2.0 not fasting, in mmol/L. Doctors work out a 10-year risk."
+    "says": "For healthy adults, total cholesterol below 5.0 mmol/L."
   },
   {
     "file": "src/pages/LipidProfileTestPage.tsx",
@@ -1781,7 +1925,7 @@
     "source": "https://www.heartuk.org.uk/cholesterol/understanding-your-cholesterol-test-results-",
     "body": "HEART UK",
     "read": "2027-01-01",
-    "says": "Guide levels: total below 5.0, LDL below 3.0, HDL above 1.0 (men) or 1.2 (women), triglycerides below 1.7 fasting or 2.0 not fasting, in mmol/L. Doctors work out a 10-year risk."
+    "says": "For healthy adults, LDL below 3.0 mmol/L."
   },
   {
     "file": "src/pages/LipidProfileTestPage.tsx",
@@ -1789,7 +1933,7 @@
     "source": "https://www.heartuk.org.uk/cholesterol/understanding-your-cholesterol-test-results-",
     "body": "HEART UK",
     "read": "2027-01-01",
-    "says": "Guide levels: total below 5.0, LDL below 3.0, HDL above 1.0 (men) or 1.2 (women), triglycerides below 1.7 fasting or 2.0 not fasting, in mmol/L. Doctors work out a 10-year risk."
+    "says": "For healthy adults, HDL above 1.0 mmol/L for men and 1.2 mmol/L for women."
   },
   {
     "file": "src/pages/LipidProfileTestPage.tsx",
@@ -1797,7 +1941,7 @@
     "source": "https://www.heartuk.org.uk/cholesterol/understanding-your-cholesterol-test-results-",
     "body": "HEART UK",
     "read": "2027-01-01",
-    "says": "Guide levels: total below 5.0, LDL below 3.0, HDL above 1.0 (men) or 1.2 (women), triglycerides below 1.7 fasting or 2.0 not fasting, in mmol/L. Doctors work out a 10-year risk."
+    "says": "For healthy adults, triglycerides below 1.7 mmol/L fasting, or 2.0 mmol/L not fasting."
   },
   {
     "file": "src/pages/LipidProfileTestPage.tsx",
@@ -1817,19 +1961,19 @@
   },
   {
     "file": "src/pages/LipidProfileTestPage.tsx",
-    "text": "A family history of heart problems can raise your risk",
+    "text": "If a close relative had a heart attack or stroke before age 60, your risk of high cholesterol can be higher",
     "source": "https://www.bhf.org.uk/informationsupport/risk-factors/high-cholesterol",
     "body": "British Heart Foundation",
     "read": "2027-01-01",
-    "says": "High cholesterol raises the risk of heart attack and stroke. HDL returns cholesterol to the liver, LDL can build up in artery walls, and family history matters."
+    "says": "A close relative who had a heart attack or stroke before age 60 can raise your risk of high cholesterol."
   },
   {
     "file": "src/pages/LipidProfileTestPage.tsx",
     "text": "If you are 40 to 74 and live in England, ask about the free NHS Health Check",
-    "source": "https://www.nhs.uk/conditions/nhs-health-check/what-is-an-nhs-health-check/",
+    "source": "https://www.nhs.uk/tests-and-treatments/nhs-health-check/",
     "body": "NHS",
     "read": "2026-12-31",
-    "says": "The NHS Health Check invites people aged 40 to 74 in England every 5 years, and includes a cholesterol test."
+    "says": "The free NHS Health Check invites people aged 40 to 74 in England every 5 years. People on statins, or with diabetes, heart disease, kidney disease and other listed conditions, are left out. It includes a cholesterol test."
   },
   {
     "file": "src/pages/MaleHormoneTestPage.tsx",
@@ -1837,7 +1981,7 @@
     "source": "https://labtestsonline.org.uk/tests/sex-hormone-binding-globulin-shbg",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
-    "says": "About 1 to 3% of testosterone is free. SHBG rises in older men and with an overactive thyroid, liver disease and oestrogen."
+    "says": "An SHBG test helps show whether SHBG affects the amount of testosterone available to the body's tissues."
   },
   {
     "file": "src/pages/MaleHormoneTestPage.tsx",
@@ -1877,7 +2021,7 @@
     "source": "https://bssm.org.uk/wp-content/uploads/2023/02/BSSM-Practical-Guide-High-Res-single-pp-view-final.pdf",
     "body": "British Society for Sexual Medicine",
     "read": "2027-01-01",
-    "says": "Measure on at least two occasions, preferably 4 weeks apart, between 7am and 11am."
+    "says": "Measure testosterone on at least two occasions between 7am and 11am. A diagnosis needs symptoms as well as a low result."
   },
   {
     "file": "src/pages/TestosteroneLevelsByAgePage.tsx",
@@ -1885,7 +2029,7 @@
     "source": "https://www.nhs.uk/conditions/male-menopause/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "Testosterone falls about 1% a year from around age 30 to 40, which is unlikely to cause problems. Late-onset hypogonadism is uncommon and not a normal part of ageing."
+    "says": "Testosterone falls about 1% a year from around age 30 to 40, which by itself is unlikely to cause problems. Late-onset hypogonadism, a testosterone deficiency that starts later in life, is uncommon and not a normal part of ageing."
   },
   {
     "file": "src/pages/TestosteroneLevelsByAgePage.tsx",
@@ -1893,7 +2037,7 @@
     "source": "https://www.nhs.uk/conditions/male-menopause/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "Testosterone falls about 1% a year from around age 30 to 40, which is unlikely to cause problems. Late-onset hypogonadism is uncommon and not a normal part of ageing."
+    "says": "Testosterone falls about 1% a year from around age 30 to 40, which by itself is unlikely to cause problems. Late-onset hypogonadism, a testosterone deficiency that starts later in life, is uncommon and not a normal part of ageing."
   },
   {
     "file": "src/pages/TestosteroneLevelsByAgePage.tsx",
@@ -1901,7 +2045,7 @@
     "source": "https://www.nhs.uk/conditions/male-menopause/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "Testosterone falls about 1% a year from around age 30 to 40, which is unlikely to cause problems. Late-onset hypogonadism is uncommon and not a normal part of ageing."
+    "says": "Testosterone falls about 1% a year from around age 30 to 40, which by itself is unlikely to cause problems. Late-onset hypogonadism, a testosterone deficiency that starts later in life, is uncommon and not a normal part of ageing."
   },
   {
     "file": "src/pages/TestosteroneLevelsByAgePage.tsx",
@@ -1909,7 +2053,7 @@
     "source": "https://www.nhs.uk/conditions/male-menopause/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "Testosterone falls about 1% a year from around age 30 to 40, which is unlikely to cause problems. Late-onset hypogonadism is uncommon and not a normal part of ageing."
+    "says": "Testosterone falls about 1% a year from around age 30 to 40, which by itself is unlikely to cause problems. Late-onset hypogonadism, a testosterone deficiency that starts later in life, is uncommon and not a normal part of ageing."
   },
   {
     "file": "src/pages/TestosteroneLevelsByAgePage.tsx",
@@ -1917,7 +2061,7 @@
     "source": "https://bssm.org.uk/wp-content/uploads/2023/02/BSSM-Practical-Guide-High-Res-single-pp-view-final.pdf",
     "body": "British Society for Sexual Medicine",
     "read": "2027-01-01",
-    "says": "Total testosterone below 12 nmol/L is low or borderline and is tested again."
+    "says": "Total testosterone below 12 nmol/L is low or borderline. Measure it on at least two occasions between 7am and 11am."
   },
   {
     "file": "src/pages/TestosteroneLevelsByAgePage.tsx",
@@ -1929,11 +2073,19 @@
   },
   {
     "file": "src/pages/TestosteroneLevelsByAgePage.tsx",
-    "text": "Illness and some medicines can lower testosterone, which is one reason doctors repeat the test.",
+    "text": "Some long-term illnesses are linked to low testosterone, and some medicines can lower it.",
+    "source": "https://bssm.org.uk/wp-content/uploads/2023/02/guidelines-on-adult-testosterone-deficiency-with-statements-for-uk-practice.pdf",
+    "body": "British Society for Sexual Medicine",
+    "read": "2027-01-01",
+    "says": "Chronic illnesses such as COPD and heart failure are linked to testosterone deficiency. Medicines such as opioids and oral glucocorticoids can suppress testosterone."
+  },
+  {
+    "file": "src/pages/TestosteroneLevelsByAgePage.tsx",
+    "text": "Doctors repeat a low or borderline test.",
     "source": "https://bssm.org.uk/wp-content/uploads/2023/02/BSSM-Practical-Guide-High-Res-single-pp-view-final.pdf",
     "body": "British Society for Sexual Medicine",
     "read": "2027-01-01",
-    "says": "Acute and long-term illness, obesity and some medicines go with low testosterone, which can lower sexual desire."
+    "says": "A low or borderline total testosterone is tested again."
   },
   {
     "file": "src/pages/VitaminDeficiencyPage.tsx",
@@ -1942,6 +2094,14 @@
     "body": "NHS",
     "read": "2026-12-31",
     "says": "A lack of vitamin B12 or folate can cause extreme tiredness and a lack of energy."
+  },
+  {
+    "file": "src/pages/VitaminDeficiencyPage.tsx",
+    "text": "Low iron, vitamin B12 or folate can cause it, and so can many other things.",
+    "source": "https://www.nhs.uk/conditions/iron-deficiency-anaemia/",
+    "body": "NHS",
+    "read": "2027-01-01",
+    "says": "Iron deficiency anaemia causes tiredness and a lack of energy."
   },
   {
     "file": "src/components/testFinder/TestFinderQuiz.tsx",
@@ -1962,15 +2122,15 @@
   {
     "file": "supabase/functions/hidden-gap-detector/rules.ts",
     "text": "Offered every 5 years from age 40 to 74, unless you take statins or already have a condition such as diabetes or heart disease.",
-    "source": "https://www.nhs.uk/conditions/nhs-health-check/what-is-an-nhs-health-check/",
+    "source": "https://www.nhs.uk/tests-and-treatments/nhs-health-check/",
     "body": "NHS",
     "read": "2026-12-31",
-    "says": "The NHS Health Check invites people aged 40 to 74 in England every 5 years, and includes a cholesterol test."
+    "says": "The free NHS Health Check invites people aged 40 to 74 in England every 5 years. People on statins, or with diabetes, heart disease, kidney disease and other listed conditions, are left out. It includes a cholesterol test."
   },
   {
     "file": "supabase/functions/hidden-gap-detector/rules.ts",
     "text": "It looks at your risk of heart disease, stroke, diabetes and kidney disease.",
-    "source": "https://www.nhs.uk/conditions/nhs-health-check/",
+    "source": "https://www.nhs.uk/tests-and-treatments/nhs-health-check/",
     "body": "NHS",
     "read": "2027-01-01",
     "says": "The check shows a higher risk of heart disease, stroke, diabetes or kidney disease."
@@ -2045,15 +2205,15 @@
     "source": "https://www.nhs.uk/tests-and-treatments/psa-test/",
     "body": "NHS",
     "read": "2026-12-31",
-    "says": "The GP talks through benefits and risks before the test."
+    "says": "The doctor talks through the benefits and risks of a PSA test."
   },
   {
     "file": "supabase/functions/hidden-gap-detector/rules.ts",
     "text": "Offered every 1 or 2 years to people with diabetes.",
-    "source": "https://assets.publishing.service.gov.uk/media/6971058c7e827090d02d4310/Population_screening_timeline_all_progs_Jan_2026.pdf",
-    "body": "GOV.UK",
+    "source": "https://www.nhs.uk/tests-and-treatments/diabetic-eye-screening/",
+    "body": "NHS",
     "read": "2027-01-01",
-    "says": "People with diabetes are offered eye screening every 1 or 2 years."
+    "says": "People with diabetes are invited every 1 or 2 years."
   },
   {
     "file": "supabase/functions/hidden-gap-detector/rules.ts",

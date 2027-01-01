@@ -97,7 +97,7 @@ export const biomarkerGuides: BiomarkerGuide[] = [
       },
       {
         q: "Can free testosterone be low when total testosterone is normal?",
-        a: "Yes. High SHBG binds more testosterone and lowers the free share. SHBG rises with age, an overactive thyroid, liver disease and oestrogen exposure. A clinician may check calculated free testosterone when your symptoms and your total reading don't match. Use the range printed on your own report.",
+        a: "Yes. High SHBG binds more testosterone and lowers the free share. SHBG rises in older men, and with an overactive thyroid, liver disease and oestrogen use. A clinician may check calculated free testosterone when your symptoms and your total reading don't match. Use the range printed on your own report.",
       },
       {
         q: "Do I need a second test if my result is low?",
@@ -145,7 +145,7 @@ export const biomarkerGuides: BiomarkerGuide[] = [
     whyItMatters: [
       "Symptoms overlap with many other conditions (thyroid issues, low iron, depression). See your GP, who can look for the cause.",
       "Self-diagnosis from symptoms alone is unreliable. A laboratory result comes before any treatment.",
-      "Illness and some medicines can lower testosterone.",
+      "Some long-term illnesses are linked to low testosterone, and some medicines can lower it.",
     ],
     howItWorks: [
       "Make a symptom list: energy, libido, mood, recovery, body composition.",
@@ -326,7 +326,7 @@ export const biomarkerGuides: BiomarkerGuide[] = [
     biomarkers: [
       {
         name: "TSH",
-        what: "Made by the pituitary. NICE tells doctors to test it first in most adults.",
+        what: "Made by the pituitary. NICE asks doctors to consider TSH alone first in most adults.",
       },
       {
         name: "Free T4 (FT4)",
@@ -358,7 +358,7 @@ export const biomarkerGuides: BiomarkerGuide[] = [
       },
       {
         q: "TSH-only or full panel?",
-        a: "NICE tells doctors to start with TSH alone in most adults, then to add FT4, and sometimes FT3, if TSH is outside the range. A full panel measures them all at once. If you have symptoms, see your GP.",
+        a: "NICE asks doctors to consider TSH alone first in most adults, then to add FT4, and sometimes FT3, if TSH is outside the range. A full panel measures them all at once. If you have symptoms, see your GP.",
       },
     ],
     compareHref: "/tests/thyroid",
@@ -450,7 +450,7 @@ export const biomarkerGuides: BiomarkerGuide[] = [
     whyItMatters: [
       "Chronic kidney disease often causes no symptoms until its later stages.",
       "Hydration, diet and certain medications can affect kidney markers.",
-      "If you have diabetes, high blood pressure or a family history of kidney disease, ask your GP about regular kidney tests.",
+      "If you have diabetes, high blood pressure, or a family history of advanced or inherited kidney disease, ask your GP about regular kidney tests.",
     ],
     howItWorks: [
       "Order a kidney function panel as a finger-prick home kit or clinic blood draw.",

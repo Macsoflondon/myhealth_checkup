@@ -125,10 +125,10 @@ const TestosteroneLevelsByAgePage = () => {
             results beside your symptoms.
           </p>
           <p>
-            A single result outside the reference range is not a diagnosis.
-            Illness and some medicines can lower testosterone, which is one
-            reason doctors repeat the test. They may also measure SHBG, LH and
-            prolactin to look for the cause.
+            A single result outside the reference range is not a diagnosis. Some
+            long-term illnesses are linked to low testosterone, and some
+            medicines can lower it. Doctors repeat a low or borderline test.
+            They may also measure SHBG, LH and prolactin to look for the cause.
           </p>
         </section>
 
