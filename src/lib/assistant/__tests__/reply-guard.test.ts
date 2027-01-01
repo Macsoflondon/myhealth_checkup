@@ -353,6 +353,15 @@ describe("an honest reply", () => {
 });
 
 describe("what no search states", () => {
+  it("knows a free hormone from a free kit", () => {
+    for (const name of [
+      "The Free and Total Testosterone Blood Test needs a blood draw.",
+      "This test measures PSA Free and total PSA.",
+      "Your GP can order some of these tests for free.",
+    ])
+      expect(said(name), name).toBe(name);
+    expect(said("The second kit is free.")).toBe("");
+  });
   it.each([
     ["All of our labs are UKAS accredited.", CHECKER_NOTE],
     ["There is a 20% discount if you order this week.", PRICE_NOTE],

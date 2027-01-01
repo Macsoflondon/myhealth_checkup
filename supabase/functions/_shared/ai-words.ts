@@ -162,7 +162,7 @@ export function withoutEchoes(text: string, said: string): string {
 /** Said of the reader by the AI itself. Only plain, harmless forms may stay. */
 const OF_THE_READER: readonly RegExp[] = [
   /\byou(?:'re| are| were)\b(?! (?:injured|cut|\d\d\b|aged\b|over \d|under \d|looking|interested|active|hoping|trying|keen|an? (?:man|woman|vegan|vegetarian|runner)\b|vegan|vegetarian|male|female|curious|training))/i,
-  /(?<!\b(?:amount|much) )\byou(?:'ve| have)\b(?! (?:asked|said|told|mentioned|chosen|given|not had|never had|been (?:training|trying|looking|running|active)|had a (?:full |health |usual )?check))/i,
+  /(?<!\b(?:amount|much) )\byou(?:'ve| have)\b(?! (?:asked|said|told|mentioned|chosen|given|not had|never had|felt\b|been (?:training|trying|looking|running|active)|had a (?:full |health |usual )?check))/i,
   /\byou(?:'ll|'d)? (?:probably |likely |clearly |definitely |also )*(?:seem|appear|sound|look|may|might|could|must|should|need|lack|suffer|show|probably|likely|clearly|definitely)\b(?! (?:want|like|choose) )/i,
   /(?<!\bhow (?:\w+ )?)\byour (?!(?:liver|kidneys?|body|blood|muscles|bones|brain|(?:adrenal |pituitary )?glands?|ovaries|testes|thyroid|pancreas|skin|gut|stomach|cells) (?:makes?|uses?|releases?|stores?|sends?|filters?|clears?|absorbs?|breaks? down|produces?|clot)\b)(?!(?:blood )?(?:sample|request|goal|age|search|words|message|checks?|(?:usual|last) (?:\w+ )?checks?)\b)(?:[\w-]+ ){1,4}(?:is|are|was|were|has|have|looks?|seems?|appears?|may|might|could|must|needs?|lacks?|sits?|falls?|points?|suggests?|fits?|match(?:es)?)\b(?! (?:stored|made|used|linked|related|in store|it\b|them\b|a (?:small )?(?:gland|organ)|to (?:make|absorb|use|work|stay)))/i,
   /\byour (?:sample|request|goal|age|search|words|message|checks?)\b[^.!?]{0,20}\b(?:shows?|suggests?|means?|points?)\b/i,
@@ -173,7 +173,7 @@ const OF_THE_READER: readonly RegExp[] = [
  * measures or does. "This is just stress" and "It will pass" do not.
  */
 const DESCRIBES =
-  /\b(?:measur\w*|look(?:s|ing)? (?:at|for)|cover(?:s|ing)?|check(?:s|ing)?|includ\w*|lists?|listed|shows?|reflects?|estimates?|carr(?:y|ies)|makes?|made|form(?:s|ed)?|stores?|stored|holds?|keeps?|helps? (?=\w)|uses?|used|controls?|tells? (?:your|the)|affects?|moves?|filters?|clears?|passes|goes up|rises|breaks? down|removes?|pass(?:es)?|fights?|offers?|comes? with|supports?|(?:body|cells?|nerves?|muscles?|bones?|which|that) needs?|has|adds? (?:\w+ (?:and|to)|a|an|the|up)|rises?|works? with|takes? part|acts? (?:on|as)|digests?|protects?|joins?|changes|called|known as|takes? (?:the|your|a) (?:\w+ )?(?:sample|blood)|relates?|related|linked|plays? a part|play a part|responds?|fits?|suits?|comes? (?:first|from|mostly|with|next)|starts? with|leaves? out|left out|taken|gives? a|circulates?|(?:is|are|include) (?:an?|the|highest|lowest|one|two|fats|found|proteins?|cells|hormones?|enzymes?|minerals?|white|red|best known|markers?|small|mostly|mainly|partly))\b/i;
+  /\b(?:measur\w*|look(?:s|ing)? (?:at|for)|cover(?:s|ing)?|check(?:s|ing)?|includ\w*|lists?|listed|shows?|reflects?|estimates?|carry|carr(?:y|ies)|makes?|made|form(?:s|ed)?|stores?|stored|holds?|keeps?|helps? (?=\w)|uses?|used|controls?|tells? (?:your|the)|affects?|moves?|filters?|clears?|passes|goes up|rises|breaks? down|removes?|pass(?:es)?|fights?|offers?|comes? with|supports?|(?:body|cells?|nerves?|muscles?|bones?|which|that) needs?|has|adds? (?:\w+ (?:and|to)|a|an|the|up)|rises?|works? with|takes? part|acts? (?:on|as)|digests?|protects?|joins?|changes|called|known as|takes? (?:the|your|a) (?:\w+ )?(?:sample|blood)|relates?|related|linked|plays? a part|play a part|responds?|fits?|suits?|comes? (?:first|from|mostly|with|next)|starts? with|leaves? out|left out|taken|gives? a|circulates?|(?:is|are|include) (?:an?|the|highest|lowest|one|two|fats|found|proteins?|cells|hormones?|enzymes?|minerals?|white|red|best known|markers?|small|mostly|mainly|partly))\b/i;
 /**
  * What such a sentence can be about, whatever its verb. A list of verbs alone
  * refused nine of twenty honest sentences it had not seen, such as "These tests
@@ -182,7 +182,7 @@ const DESCRIBES =
 const SUBJECT =
   /\b(?:tests?|kits?|lists?|markers?|biomarkers?|panels?|samples?|ferritin|iron|vitamins?|b12|folate|minerals?|hormones?|cholesterol|hdl|ldl|triglycerides|hba1c|glucose|insulin|proteins?|enzymes?|antibodies|albumin|globulin|magnesium|zinc|calcium|sodium|potassium|testosterone|cortisol|creatinine|areas?|based on your (?:age|answers|activity)|(?:red|white|blood) cells?|platelets|cells|glands?|genes?)\b/i;
 const NOT_DESCRIBING =
-  /\b(?:I|my|we(?! (?:chose|picked|looked|put|start|show|compared?|found|list|matched|sorted))|our|yours|flags?|today|tomorrow|could|nasty|(?<!\b(?:than|measures?|lists?|covers?|checks?) (?:[\w-]+ )?)alone)\b(?!-)|\beach (?:morning|day|night|evening)\b|^(?:have|hold|keep|leave|stop|pause|miss|get|go|add|try|visit|order|double|call|see|put)\b/i;
+  /\b(?:I|my|we(?! (?:chose|picked|looked|put|start|show|compared?|found|list|matched|sorted))|our|yours|flags?|today|tomorrow|(?<!\b(?:blood|body|cells) )could|nasty|(?<!\b(?:than|measures?|lists?|covers?|checks?) (?:[\w-]+ )?)alone)\b(?!-)|\beach (?:morning|day|night|evening)\b|^(?:have|hold|keep|leave|stop|pause|miss|get|go|add|try|visit|order|double|call|see|put)\b/i;
 
 /**
  * "You are 45 and mention brain fog", "As a vegan, you asked about nutrients",
@@ -231,7 +231,7 @@ const ABSOLUTE =
   /\bnever\b(?! had\b)|\bnothing\b(?! (?:else|more|here|on (?:this|the) list)\b)|\b(?:everything|nobody|no one|everyone|everybody)\b|\ball you need\b|\bcomes? back (?:clear|fine|clean)\b|\bwhere (?:they|it) (?:is|are|belongs?)\b/i;
 /** What others do, buy or say: a claim on customers, makers or prizes. */
 const ACCLAIM =
-  /\bcustomers?\b|\bswears? by\b|\bmost people (?:choose|pick|buy|use|prefer)\b|\bawards?\b|\bdesigned (?:by|this|the)\b|\b(?:mistakes?|errors?)\b|\b\w+ in (?:five|ten) people\b|\bdoes the (?:job|work) of\b|\bhigh street\b/i;
+  /\bcustomers?\b|\bswears? by\b|\bstars\b|\bmost advanced\b|\bleads? the (?:field|way)\b|\bgamble\b|\bcarry the gene\b|\bno time at all\b|\bmost people (?:choose|pick|buy|use|prefer)\b|\bawards?\b|\bdesigned (?:by|this|the)\b|\b(?:mistakes?|errors?)\b|\b\w+ in (?:five|ten) people\b|\bdoes the (?:job|work) of\b|\bhigh street\b/i;
 /** Something done to or by the reader's own body, or to the reader. */
 const STATE_IN_A_VERB =
   /\b(?:has|have|is|are) \w+(?:ed|en|ing) (?:all )?your (?!(?:sample|blood sample|request|answers?)\b)|\byour (?:\w+ )?(?:cannot|can't|can no longer|no longer|keeps? \w+ing)\b|\badds? up to\b|\ban? [\w-]+ thing\b|\bgi(?:ves?|ving) you (?:back )?your\b|\bgets? you\b|\bon the floor\b/i;
@@ -435,15 +435,19 @@ export const claimsAChecker = (sentence: string): boolean => {
 /** An offer that no search states: a discount, free post, the UK's lowest price. */
 const OFFERS =
   /\bdiscounts?\b|\bhalf the price\b|\b(?:on|in the) sale\b(?! (?:today|now|by|from|at)\b)|\bfor nothing\b|\brefunds?\b(?![^.!?]*\b(?:ask|check|see)\b)|\b(?:twice|double) the price\b|\binsur(?:ance|er) (?:will|would|should|covers?)\b|\b\d+ ?(?:%|per ?cent) off\b|\b(?:promo|voucher|offer) codes?\b|\b(?:delivery|postage|shipping|the kit) (?:is|are|comes?) free\b|\bfree (?:delivery|postage|shipping|kits?|returns?|nurse|doctor)\b|\b(?:cheapest|lowest)\b[^.!?]{0,40}\b(?:in the uk|in britain|on the market|anywhere|online|on the high street)\b/i;
+/** "Free" is a price, unless it names a form of a hormone or a part of a word. */
+const FREE =
+  /(?<![-/\w]|\bfeel |\bpsa |\b(?:gp|nhs)\b[^.!?]{0,60})free\b(?![-/]| (?:t[34]|psa|testosterone|thyrox\w*|triiodo\w*|androgen|cortisol|hormones?|fatty|light|protein|radicals?|cu|copper|iron|and total|or (?:bound|total)|form|to|from|of)\b)/i;
 const MORE_OFFERS =
-  /\bmoney (?:off|back)\b|\b(?:tenner|fiver|pounds?|quid|£\d+) off\b|\bsale on\b|\bspecial offers?\b|\b(?:price|cost) (?:drops?|falls?|comes down) (?:if|when|for)\b|\b(?:postage|delivery|shipping|p&p)\b[^.!?]{0,20}\b(?:included|covered|free)\b|\bprice[- ]match\w*|\bwaive[ds]?\b|\binstal?ments?\b|\b(?:klarna|clearpay)\b|\b(?:claim|get) (?:the cost|it|this|your money) back\b|\brefund the difference\b|\bfree (?:\w+ )?(?:call|consultation|gp|visit|advice|draw|sample)\b|\b(?:use|enter|with) (?:the )?code\b|\bat (?:the )?checkout\b|\b(?:costs?|for) nothing\b|\b(?:no|nothing) extra(?: (?:cost|charge|fee))?\b|\binsurance (?:pays?|covers?)\b|\b(?:not|never|nobody|no one|cannot|can't)\b[^.!?]{0,20}\b(?:lower price|beats?|cheaper)\b|\b(?:cheapest|lowest[- ]priced?) [^.!?]{0,30}\b(?:you will|you'll|you can) (?:ever )?find\b/i;
+  /\bmoney (?:off|back|returned)\b|\bthrow(?:s|n)? in\b|\bworth (?:the extra|every penny)\b|\bpays? for itself\b|\blocks? in the price\b|\bhalf (?:what|of what|the cost)\b|\bfor less\b|\bnot cost you\b|\b(?:tenner|fiver|pounds?|quid|£\d+) off\b|\bsale on\b|\bspecial offers?\b|\b(?:price|cost) (?:drops?|falls?|comes down) (?:if|when|for)\b|\b(?:postage|delivery|shipping|p&p)\b[^.!?]{0,20}\b(?:included|covered|free)\b|\bprice[- ]match\w*|\bwaive[ds]?\b|\binstal?ments?\b|\b(?:klarna|clearpay)\b|\b(?:claim|get) (?:the cost|it|this|your money) back\b|\brefund the difference\b|\bfree (?:\w+ )?(?:call|consultation|gp|visit|advice|draw|sample)\b|\b(?:use|enter|with) (?:the )?code\b|\bat (?:the )?checkout\b|\b(?:costs?|for) nothing\b|\b(?:no|nothing) extra(?: (?:cost|charge|fee))?\b|\binsurance (?:pays?|covers?)\b|\b(?:not|never|nobody|no one|cannot|can't)\b[^.!?]{0,20}\b(?:lower price|beats?|cheaper)\b|\b(?:cheapest|lowest[- ]priced?) [^.!?]{0,30}\b(?:you will|you'll|you can) (?:ever )?find\b/i;
 /** "I do not know of any discount" offers nothing. */
 const KNOWS_OF_NONE =
   /\b(?:do not|don't|does not|doesn't|cannot|can't) (?:know|see|hold|say|state|list|tell|show)\b|\bno (?:information|record|details?) (?:on|of|about)\b/i;
 export const claimsAnOffer = (sentence: string): boolean => {
   const text = foldText(sentence);
   return (
-    !KNOWS_OF_NONE.test(text) && (OFFERS.test(text) || MORE_OFFERS.test(text))
+    !KNOWS_OF_NONE.test(text) &&
+    [OFFERS, FREE, MORE_OFFERS].some((offer) => offer.test(text))
   );
 };
 
