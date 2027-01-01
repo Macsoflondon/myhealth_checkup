@@ -35,6 +35,7 @@ import {
 import { useProviderAccreditations } from "@/hooks/queries/useProviderAccreditations";
 import { useSoldOutTests } from "@/hooks/queries/useSoldOutTests";
 import { SoldOutNotice } from "@/components/tests/SoldOutNotice";
+import { canBookDirect } from "@/lib/booking-link-state";
 import { bookingWords } from "@/lib/booking-words";
 
 interface EnhancedComparisonTableProps {
@@ -328,6 +329,13 @@ export function EnhancedComparisonTable({
               <div key={test.id} className="p-4 text-center">
                 {isSoldOut(test.id) ? (
                   <SoldOutNotice className="w-full h-10" />
+                ) : !canBookDirect(test.url, test.urlVerified) ? (
+                  // No working link, so no button: pressing one did nothing.
+                  <Button variant="outline" className="w-full" asChild>
+                    <Link to={getTestDetailUrl(test.providerId, test.id)}>
+                      View details
+                    </Link>
+                  </Button>
                 ) : (
                   <Button
                     className="h-auto min-h-10 w-full whitespace-normal bg-[#e70d69] hover:bg-[#e70d69]/90"

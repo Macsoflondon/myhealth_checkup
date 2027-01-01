@@ -132,6 +132,21 @@ describe("a sold-out test in the side-by-side comparison", () => {
   });
 });
 
+describe("a test with no working link in the side-by-side comparison", () => {
+  it.each([
+    { url: null },
+    { url: "https://www.clinilabs.co.uk/products/a", urlVerified: false },
+  ])("links its own page, with no button that does nothing: %j", (link) => {
+    table([], [], [{ ...two[0]!, ...link }, two[1]!]);
+    expect(
+      screen.getAllByRole("button", { name: /^Book this test/ }),
+    ).toHaveLength(1);
+    expect(
+      screen.getByRole("link", { name: "View details" }).getAttribute("href"),
+    ).toBe("/provider/clinilabs/tests/a");
+  });
+});
+
 describe("a comparison column", () => {
   it("shows a price of 0 as missing", () => {
     table(
