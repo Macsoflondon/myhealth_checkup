@@ -1583,7 +1583,7 @@ const TOOLS: ToolDef[] = [
     name: "compare_tests",
     title: "Compare a test across providers",
     description:
-      "Compare a named test across providers and find the lowest total expected cost. Matches on test name, so similar names can hide different biomarker lists; check biomarkers.count or use compare_biomarker for a like-for-like comparison.",
+      "Compare a named test across providers and find the lowest total expected cost. Matches on test name, so similar names can hide different biomarker lists; check biomarkers.count (or biomarkers.panel_label when it is set, because the count is then not a number of biomarkers) or use compare_biomarker for a like-for-like comparison.",
     path: "/compare/tests",
     inputSchema: {
       type: "object",
