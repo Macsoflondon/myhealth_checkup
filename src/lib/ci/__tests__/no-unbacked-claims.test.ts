@@ -13,7 +13,9 @@ function sourceFiles(dir: string): string[] {
     const path = join(dir, entry.name);
     if (entry.isDirectory())
       return entry.name === "__tests__" ? [] : sourceFiles(path);
-    return /\.(ts|tsx|json)$/.test(entry.name) &&
+    // .txt: the discovery file for AI crawlers (src/discovery/llms.txt) is
+    // the site's own voice too, and no rule read it until 01/01/2027.
+    return /\.(ts|tsx|json|txt)$/.test(entry.name) &&
       !/\.(test|spec)\./.test(entry.name)
       ? [path]
       : [];
@@ -175,6 +177,19 @@ describe("claims no record backs", () => {
       /(?:meet|meets|pass|passes) our (?:full |strict )?(?:compliance|quality) (?:criteria|standards|checks)|every test\. every provider/i;
     const found = stating(claim).map(({ file, line }) => `${file}:${line}`);
     expect(found).toEqual([]);
+  });
+
+  it("calls no accreditation a condition of listing", () => {
+    // The record shows no UKAS or CQC entry for two of the nine providers we
+    // list. Until 01/01/2027 the discovery file for AI crawlers headed the
+    // four bodies "Our inclusion standard for providers".
+    const claim =
+      /inclusion standards? for providers|\b(?:only|all) (?:list|include|compare)s? (?:UKAS|CQC|accredited)/i;
+    const found = stating(claim).map(({ file, line }) => `${file}:${line}`);
+    expect(found).toEqual([]);
+    expect(
+      readFileSync(join(ROOT, "src/discovery/llms.txt"), "utf8"),
+    ).toContain("A provider can be listed without one of these.");
   });
 
   it("promises no rating for every provider", () => {

@@ -72,14 +72,14 @@ How to read the data:
 
 ## Standards
 
-Our inclusion standard for providers:
+The accreditations and registrations a provider's entry can show:
 
 - UKAS (United Kingdom Accreditation Service): laboratories accredited to ISO 15189 for medical testing.
 - CQC (Care Quality Commission): clinics registered for regulated activities in England.
 - ISO 15189: the international standard for quality and competence in medical laboratories.
 - MHRA (Medicines and Healthcare products Regulatory Agency): oversight of in-vitro diagnostic devices where it applies.
 
-The providers endpoint above lists the entries our record confirms for each provider, with the register reference and the date we checked. A claim we could not confirm is not listed.
+A provider can be listed without one of these. The providers endpoint above lists the entries our record confirms for each provider, with the register reference and the date we checked. A claim we could not confirm is not listed.
 
 Data handling follows UK GDPR and the Data Protection Act 2018. Comparison content follows Competition and Markets Authority and Advertising Standards Authority guidance.
 
