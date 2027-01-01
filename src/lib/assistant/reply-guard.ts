@@ -21,8 +21,10 @@ import {
 // returned, keep their words and lose the address.
 
 export interface ReplyFacts {
-  /** Prices in pence that a search returned or the visitor wrote. */
+  /** Prices in pence that a search returned. */
   amounts: Set<number>;
+  /** Amounts in pence that the visitor wrote, such as a budget. */
+  said: Set<number>;
   /** Test pages that a search returned. */
   pages: Set<string>;
   /** Result times a search returned, such as "2 day" and "48 hour". */
@@ -79,6 +81,13 @@ const RANKING =
 const TEST_PAGE = /\/provider\/[\w-]+\/tests\/[\w%.-]+/g;
 const SITE = "https://myhealthcheckup.co.uk";
 
+/**
+ * Words that speak of a visitor's own figure. "I found no test under £40" and
+ * "your budget of £40" pass. "Yes, it costs £40" does not: no search said so.
+ */
+const OF_A_BUDGET =
+  /\b(?:budget|limit|spend|under|over|below|above|up to|within|less than|more than|between|you (?:said|mentioned|asked|gave|wrote))\b/i;
+
 const amountsIn = (text: string): number[] =>
   [...text.matchAll(AMOUNT), ...text.matchAll(BARE_AMOUNT)].map(
     ([, after, before]) =>
@@ -101,20 +110,21 @@ const timesIn = (text: string): string[] =>
 
 export const noFacts = (): ReplyFacts => ({
   amounts: new Set(),
+  said: new Set(),
   pages: new Set(),
   times: new Set(),
 });
 
 /** Adds what a search answer or an earlier checked reply states. */
 export function addFacts(facts: ReplyFacts, text: string): void {
-  addAmounts(facts, text);
+  for (const amount of amountsIn(text)) facts.amounts.add(amount);
   for (const time of timesIn(text)) facts.times.add(time);
   for (const [page] of text.matchAll(TEST_PAGE)) facts.pages.add(page);
 }
 
 /** A visitor may name a price, such as a budget, but not a page. */
-export function addAmounts(facts: ReplyFacts, text: string): void {
-  for (const amount of amountsIn(text)) facts.amounts.add(amount);
+export function addSaidAmounts(facts: ReplyFacts, text: string): void {
+  for (const amount of amountsIn(text)) facts.said.add(amount);
 }
 
 function mayLinkTo(target: string, facts: ReplyFacts): boolean {
@@ -261,7 +271,13 @@ export function replyGuard(
     if (claimsAboutReader(piece)) return (leftOut.advice = true);
     if (WORDED_AMOUNT.test(piece)) return (leftOut.price = true);
     if (OTHER_MONEY.test(piece)) return (leftOut.price = true);
-    if (amountsIn(piece).some((amount) => !facts.amounts.has(amount)))
+    if (
+      amountsIn(piece).some(
+        (amount) =>
+          !facts.amounts.has(amount) &&
+          !(facts.said.has(amount) && OF_A_BUDGET.test(piece)),
+      )
+    )
       return (leftOut.price = true);
     if (
       ABOUT_TIMES.test(piece) &&

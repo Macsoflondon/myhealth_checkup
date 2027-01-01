@@ -6,7 +6,7 @@ import {
   PRICE_NOTE,
   TIME_NOTE,
   UNDER_AGE_NOTE,
-  addAmounts,
+  addSaidAmounts,
   addFacts,
   noFacts,
   replyGuard,
@@ -19,7 +19,7 @@ function shown(reply: string, budget = "") {
   const facts = noFacts();
   addFacts(facts, JSON.stringify({ page: PAGE, price: "From £1,045.50" }));
   addFacts(facts, "£64.00 test");
-  addAmounts(facts, budget);
+  addSaidAmounts(facts, budget);
   const guard = replyGuard(facts);
   let text = "";
   for (let at = 0; at < reply.length; at += 3)
@@ -138,6 +138,18 @@ describe("replyGuard", () => {
     expect(shown("Ferritin is 64 pounds.").text).toBe("Ferritin is 64 pounds.");
   });
 
+  it("states a visitor's own figure only as theirs, never as a price", () => {
+    for (const own of [
+      "I found no test under £40.",
+      "Your budget of £40 is less than the £64.00 test.",
+    ])
+      expect(shown(own, "Is there one for £40?").text).toBe(own);
+    for (const agreed of ["Yes, it costs £40.", "The ferritin test is £40.00."])
+      expect(shown(agreed, "I heard it is £40?"), agreed).toMatchObject({
+        text: "",
+        closing: PRICE_NOTE,
+      });
+  });
   it("never ranks a provider on quality", () => {
     expect(
       shown("Medichecks is the most trusted provider. It lists 40 markers.")

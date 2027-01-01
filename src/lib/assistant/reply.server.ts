@@ -15,7 +15,7 @@ import {
 import { removeIdentifiers } from "../../../supabase/functions/_shared/health-text";
 import { ASSISTANT_INSTRUCTIONS, ASSISTANT_MODEL } from "./assistant-prompt";
 import {
-  addAmounts,
+  addSaidAmounts,
   addFacts,
   noFacts,
   replyGuard,
@@ -101,7 +101,7 @@ export function toConversation(
     const mine = message.role === "assistant";
     const content = mine ? words.trim() : removeIdentifiers(words).text;
     if (!content || (mine && out.length === 0)) continue;
-    if (!mine) addAmounts(facts, content);
+    if (!mine) addSaidAmounts(facts, content);
     else if (isRecent(message)) addFacts(facts, content);
     out.push({ role: mine ? "assistant" : "user", content });
   }
