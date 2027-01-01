@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { Route as llms } from "@/routes/llms[.]txt";
 import { Route as mcpCard } from "@/routes/[.]well-known.mcp[.]json";
@@ -75,5 +75,21 @@ describe("files the host serves", () => {
           .map((path) => `${file}: ${path}`),
       );
     expect(used).toEqual([]);
+  });
+
+  it("keeps no picture or film in public/ that nothing names", () => {
+    // 71 of them, 28.7 MB, went out with every build until 01/01/2027. The
+    // folders of provider pictures stay for stored rows and older emails.
+    const text = ["src", "scripts", "supabase/functions"]
+      .flatMap(walk)
+      .filter((file) => /\.(?:tsx?|mjs|css|json)$/.test(file))
+      .map((file) => readFileSync(file, "utf8"))
+      .join("\n");
+    const unnamed = ["images", "assets", "videos"]
+      .map((folder) => join("public", folder))
+      .filter((folder) => existsSync(folder))
+      .flatMap(walk)
+      .filter((file) => !text.includes(`/${basename(file)}`));
+    expect(unnamed).toEqual([]);
   });
 });
