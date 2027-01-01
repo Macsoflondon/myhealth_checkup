@@ -38,6 +38,7 @@ export function EducationalProviderDetails({
 }: {
   provider: EducationalProvider;
 }) {
+  const noun = measuredNoun({ count_label: provider.countLabel }).plural;
   return (
     <div className="min-w-0 space-y-2 text-xs text-on-dark-muted break-words">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -65,13 +66,13 @@ export function EducationalProviderDetails({
       </p>
       <details className="[&_h4]:text-on-dark [&_button]:text-brand-turquoise [&_span]:text-brand-navy">
         <summary className="inline-flex min-h-6 cursor-pointer items-center underline">
-          Biomarkers included
+          {noun.charAt(0).toUpperCase() + noun.slice(1)} included
         </summary>
         <BiomarkerChipList
           biomarkers={provider.biomarkerNames}
           publishedCount={provider.biomarkers}
           countLabel={provider.countLabel}
-          noun={measuredNoun({ count_label: provider.countLabel }).plural}
+          noun={noun}
         />
       </details>
       <p>
