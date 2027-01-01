@@ -6,6 +6,7 @@ import {
   getGlobalStartContext,
 } from "@tanstack/react-start";
 import { routeTree } from "./routeTree.gen";
+import { endAiConsentOnLeaving } from "./lib/ai/ai-consent";
 import { markRenderDegraded } from "./lib/render-degraded";
 import { installStaleAssetGuard } from "./lib/stale-asset-guard";
 
@@ -72,6 +73,8 @@ export const getRouter = () => {
       hydrate(queryClient, JSON.parse(state.queryState));
     },
   });
+
+  endAiConsentOnLeaving(router);
 
   return router;
 };

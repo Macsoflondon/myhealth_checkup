@@ -9,7 +9,9 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/AuthContext";
 import { healthDataApi, BiomarkerReading } from "@/api/supabase/healthData.api";
-import { supabase } from "@/integrations/supabase/client";
+import { invokeAiTool } from "@/lib/ai/invoke-ai-tool";
+import { useAiConsent } from "@/hooks/use-ai-consent";
+import { AiConsentBox, AiConsentReason } from "@/components/ai/ai-consent-box";
 import { format } from "date-fns";
 
 interface AnalysisResult {
@@ -29,6 +31,7 @@ interface AnalysisResult {
 export const StoredBiomarkerAnalysis = () => {
   const { user } = useAuth();
   const { toast } = useToast();
+  const consent = useAiConsent("google");
   const [readings, setReadings] = useState<BiomarkerReading[]>([]);
   const [selectedReadings, setSelectedReadings] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
@@ -74,6 +77,7 @@ export const StoredBiomarkerAnalysis = () => {
   };
 
   const handleAnalyse = async () => {
+    if (analysing || !consent.maySend()) return;
     if (selectedReadings.length === 0) {
       toast({
         title: "No biomarkers selected",
@@ -99,18 +103,17 @@ export const StoredBiomarkerAnalysis = () => {
         referenceMax: r.reference_range_max,
       }));
 
-      const { data, error } = await supabase.functions.invoke(
-        "blood-test-analysis",
-        {
-          body: { readings: biomarkerEntries },
-        },
-      );
+      const { data, error } = await invokeAiTool<
+        AnalysisResult & { error?: string }
+      >("blood-test-analysis", {
+        body: { readings: biomarkerEntries },
+      });
 
       if (error) {
         throw new Error(error.message);
       }
 
-      if (data.error) {
+      if (data?.error) {
         throw new Error(data.error);
       }
 
@@ -265,10 +268,16 @@ export const StoredBiomarkerAnalysis = () => {
             </div>
 
             {/* Analyse Button */}
+            {/* We hold these readings, so the box does not say we save nothing. */}
+            <AiConsentBox consent={consent} savesNothing={false} />
+            <AiConsentReason consent={consent} />
             <Button
               onClick={handleAnalyse}
-              disabled={selectedReadings.length === 0 || analysing}
-              className="w-full bg-brand-pink hover:bg-brand-pink/90"
+              aria-disabled={
+                selectedReadings.length === 0 || analysing || undefined
+              }
+              {...consent.sendProps}
+              className="w-full aria-disabled:opacity-60 bg-brand-pink hover:bg-brand-pink/90"
             >
               {analysing ? (
                 <>

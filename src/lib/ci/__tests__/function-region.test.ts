@@ -4,10 +4,10 @@ import { DATABASE_REGION } from "@/lib/function-region";
 
 const read = (path: string) => readFileSync(path, "utf8");
 
-/** Every call the site makes to a function, with the options it passes. */
+/** Every call the site makes to an AI tool, with the options it passes. */
 function invocations(source: string, name: string): string[] {
   return source
-    .split("supabase.functions.invoke")
+    .split("await invokeAiTool")
     .slice(1)
     .map((rest) => rest.slice(0, rest.indexOf(");")))
     .filter((call) => call.includes(`"${name}"`));

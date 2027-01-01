@@ -1,8 +1,9 @@
 import "@testing-library/jest-dom/vitest";
 import type { ReactNode } from "react";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { TestFinderQuiz } from "../TestFinderQuiz";
+import { endAiConsent, setAiConsent } from "@/lib/ai/ai-consent";
 import { TestProviders } from "@/test/test-providers";
 
 // Mock motion to avoid animation issues in tests
@@ -47,9 +48,12 @@ vi.mock("@/integrations/supabase/client", () => ({
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 describe("TestFinderQuiz — Medichecks Decision Tree", () => {
+  // The box itself is tested in ai-consent-tools.test.tsx.
   beforeEach(() => {
     mockInvoke.mockReset();
+    setAiConsent("anthropic", true);
   });
+  afterEach(endAiConsent);
 
   it("renders gender question as the first step", () => {
     render(<TestFinderQuiz />, { wrapper: TestProviders });

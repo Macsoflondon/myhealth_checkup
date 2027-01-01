@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /** Answers like the REST service: at most 1,000 rows, whatever was asked. */
 const server = vi.hoisted(() => ({
@@ -30,6 +30,7 @@ vi.mock("@/integrations/supabase/client", () => ({
   },
 }));
 
+import { endAiConsent, setAiConsent } from "@/lib/ai/ai-consent";
 import { fetchBiomarkersLibrary } from "@/hooks/useBiomarkersLibrary";
 import { BiomarkerInputForm, COMMON_PANELS } from "../BiomarkerInputForm";
 
@@ -91,7 +92,10 @@ describe("BiomarkerInputForm", () => {
     };
     server.rows = library();
     server.fails = false;
+    // The box itself is tested in ai-consent-tools.test.tsx.
+    setAiConsent("google", true);
   });
+  afterEach(endAiConsent);
 
   it("reads the whole library, past the first 1,000 rows", async () => {
     expect(await fetchBiomarkersLibrary()).toHaveLength(1709);

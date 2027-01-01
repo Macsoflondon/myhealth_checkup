@@ -1,10 +1,18 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   assistantChatFetch,
   AssistantRefusedError,
   assistantTransport,
   ChatHistoryRejectedError,
 } from "../chat-transport";
+import {
+  AiConsentRequiredError,
+  endAiConsent,
+  setAiConsent,
+} from "@/lib/ai/ai-consent";
+
+beforeEach(() => setAiConsent("anthropic", true));
+afterEach(endAiConsent);
 
 describe("assistant rejection transport", () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -53,6 +61,25 @@ describe("assistant rejection transport", () => {
 
 describe("what the page sends", () => {
   afterEach(() => vi.unstubAllGlobals());
+
+  it("is nothing, for a new question or a repeat, until the visitor agrees", async () => {
+    endAiConsent();
+    const sent = vi.fn();
+    vi.stubGlobal("fetch", sent);
+    for (const trigger of ["submit-message", "regenerate-message"] as const)
+      await expect(
+        assistantTransport().sendMessages({
+          trigger,
+          chatId: "c",
+          messageId: undefined,
+          messages: [
+            { id: "u", role: "user", parts: [{ type: "text", text: "Hi" }] },
+          ],
+          abortSignal: undefined,
+        }),
+      ).rejects.toBeInstanceOf(AiConsentRequiredError);
+    expect(sent).not.toHaveBeenCalled();
+  });
 
   it("leaves out what the searches found, so a long chat still fits", async () => {
     const sent = vi

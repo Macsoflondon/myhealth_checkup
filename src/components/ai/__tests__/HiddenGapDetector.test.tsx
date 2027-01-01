@@ -1,7 +1,8 @@
 import "@testing-library/jest-dom/vitest";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { GapDetectorResult } from "@/api/supabase/gapDetector.api";
+import { endAiConsent, setAiConsent } from "@/lib/ai/ai-consent";
 import { TestProviders } from "@/test/test-providers";
 import HiddenGapDetector from "../HiddenGapDetector";
 
@@ -87,7 +88,12 @@ function submit(soldOut: string[] = []) {
 }
 
 describe("HiddenGapDetector", () => {
-  beforeEach(() => invoke.mockReset());
+  // The box itself is tested in ai-consent-tools.test.tsx.
+  beforeEach(() => {
+    invoke.mockReset();
+    setAiConsent("anthropic", true);
+  });
+  afterEach(endAiConsent);
 
   it.each(["thyroid-test", "liver-test"])(
     "marks %s when its provider has sold it out, priced or not",
