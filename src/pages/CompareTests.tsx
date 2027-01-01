@@ -1,6 +1,7 @@
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { useSearchParams, useNavigate, Link } from "@/lib/router-compat";
+import { normalizeProviderId, PROVIDER_NAMES } from "@/constants/providers";
 import { compareResultsPath } from "@/lib/compareUrl";
 import { useCompareItems } from "@/stores/compareStore";
 import MainLayout from "@/layouts/MainLayout";
@@ -65,7 +66,8 @@ const CompareTests = () => {
   // Goal and symptom pages link here with ?search=, the biomarker library
   // with ?provider=<provider_id>.
   const querySearch = searchParams.get("search") || "";
-  const queryProvider = searchParams.get("provider") || "all";
+  const queryProvider =
+    normalizeProviderId(searchParams.get("provider") ?? "") || "all";
   const filters = useMemo<CompareFilters>(
     () => ({
       ...defaultFilters,
@@ -152,6 +154,9 @@ const CompareTests = () => {
   );
   // A category page browses the full category; the bare /compare hub shows a curated row.
   const isCategoryView = queryCategory !== "";
+  // Or one provider's tests: a member's saved provider links here. Until
+  // 01/01/2027 the address was ignored and eight tests of any provider shown.
+  const isList = isCategoryView || hasSearch || queryProvider !== "all";
 
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   useEffect(() => {
@@ -164,18 +169,18 @@ const CompareTests = () => {
     hasSearch && !isLoading && !isError && tests.length === 0;
   const displayTests: CompareTestData[] = searchFellBack
     ? recommendedTests
-    : isCategoryView || hasSearch
+    : isList
       ? tests
       : recommendedTests.slice(0, 8);
   const showLoading = searchFellBack
     ? isLoadingRecommended
-    : isCategoryView || hasSearch
+    : isList
       ? isLoading
       : isLoadingRecommended;
 
   // The read behind the tests on screen: this page's own, or the short list.
   const shownRead =
-    !searchFellBack && (isCategoryView || hasSearch)
+    !searchFellBack && isList
       ? { failed: isError, busy: isFetching, retry: refetch }
       : {
           failed: recommended.isError,
@@ -216,7 +221,7 @@ const CompareTests = () => {
           compareSelected={selected}
           testDetails={{
             id: test.id,
-            provider_id: test.provider.toLowerCase().replace(/\s+/g, "-"),
+            provider_id: test.providerId ?? normalizeProviderId(test.provider),
             test_name: test.name,
             description: description ?? null,
             price: test.price ?? null,
@@ -324,7 +329,9 @@ const CompareTests = () => {
                       : `${displayTests.length} test${displayTests.length === 1 ? "" : "s"} ${
                           isCategoryView && !hasSearch
                             ? "in this category"
-                            : "shown"
+                            : Object.hasOwn(PROVIDER_NAMES, queryProvider)
+                              ? `from ${PROVIDER_NAMES[queryProvider]}`
+                              : "shown"
                         }`}
                 </p>
                 <div className="relative w-full sm:w-72">
@@ -371,7 +378,9 @@ const CompareTests = () => {
                 />
               ) : displayTests.length === 0 ? (
                 <p className="text-center text-sm text-[#081129]/70 py-12">
-                  No tests found for this search.
+                  {hasSearch
+                    ? "No tests found for this search."
+                    : "We list no tests here at the moment."}
                 </p>
               ) : (
                 <>

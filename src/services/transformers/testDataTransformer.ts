@@ -134,6 +134,7 @@ export class TestDataTransformer {
       id: test.id,
       name: test.test_name,
       provider: PROVIDER_NAMES[test.provider_id] || test.provider_id,
+      providerId: test.provider_id,
       price: test.price,
       collection_routes: test.collection_routes,
       is_addon: test.is_addon ?? null,
