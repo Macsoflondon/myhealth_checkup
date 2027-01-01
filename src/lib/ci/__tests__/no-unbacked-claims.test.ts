@@ -186,7 +186,6 @@ describe("claims no record backs", () => {
    */
   const TYPED_SERVICE = new RegExp(
     [
-      "(?:results?|turnaround|delivery)\\b[^.\u00a3]{0,90}\\b(?:\\d+(?:\\s?(?:-|\u2013|to)\\s?\\d+)?|a few|one|two|three|four|five|seven|ten) (?:working |business )?(?:hours?|days?|weeks?)\\b(?! (?:before|ago))",
       "all (?:providers|kits|results) (?:offer|include|come)|pre-?paid (?:royal mail )?(?:return )?(?:envelope|packaging)",
       "replacement kit free|express (?:results|options)|(?:include|include review by) (?:expert|fertility) (?:consultations|specialists)",
       "is reviewed by healthcare professionals|include testing and standard delivery|instant confirmation",
@@ -194,7 +193,15 @@ describe("claims no record backs", () => {
     "i",
   );
 
-  it("types no result time, delivery time or service for every provider", () => {
+  it.each([
+    "All providers offer a PDF report",
+    "a pre-paid Royal Mail return envelope",
+    "All results come with instant confirmation",
+  ])("reads %j as a service for everyone", (text) => {
+    expect(TYPED_SERVICE.test(text)).toBe(true);
+  });
+
+  it("types no service for every provider", () => {
     const found = stating(TYPED_SERVICE)
       .filter(({ file }) =>
         /^src\/(?:pages|routes|data|components|locales|constants)\//.test(file),
@@ -206,29 +213,26 @@ describe("claims no record backs", () => {
   });
 
   /**
-   * The same promise in a shape the rule above does not know: one number, a
-   * number in words, hours, or the time before the word "results".
+   * The one rule for a typed time: figures or words, hours to weeks, before or
+   * after the word "results", on a page, in an email or for AI readers.
    */
   const NUMBER =
     "(?:\\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|twelve|a few|several)";
-  const SPAN = `${NUMBER}(?:\\s?(?:-|\u2013|to|or)\\s?${NUMBER})?[\\s-](?:working |business |calendar )?(?:hours?|days?|weeks?)\\b`;
+  const SPAN = `${NUMBER}(?:\\s?(?:-|\u2013|to|or)\\s?${NUMBER})?[\\s-]?(?:working |business |calendar )?(?:hours?|days?|weeks?)\\b`;
   const TYPED_TIME = new RegExp(
     [
-      `\\b(?:results?|turnaround|reports?|delivery|delivered|kits? (?:arrives?|comes?))\\b[^.?\u00a3]{0,90}\\b${SPAN}(?! before)`,
+      `\\b(?:results?|turnaround|reports?|delivery|delivered|kits? (?:arrives?|comes?))\\b[^.\u00a3]{0,90}\\b${SPAN}(?! (?:before|ago))`,
       `\\b${SPAN} (?:results?|turnaround|delivery)\\b`,
       "\\b(?:same|next)[- ]day (?:results?|turnaround|delivery)",
     ].join("|"),
     "i",
   );
 
-  it("types no result time in any other shape or place, emails and the guide for AI readers included", () => {
-    const found = [
-      ...stating(TYPED_TIME),
-      ...readFileSync("src/discovery/llms.txt", "utf8")
-        .split("\n")
-        .filter((text) => TYPED_TIME.test(text))
-        .map((text) => ({ file: "src/discovery/llms.txt", line: 0, text })),
-    ]
+  it("types no result or delivery time, emails and the guide for AI readers included", () => {
+    expect(lines.some(({ file }) => file === "src/discovery/llms.txt")).toBe(
+      true,
+    );
+    const found = stating(TYPED_TIME)
       .filter(
         ({ file }) =>
           !/^src\/(?:test|integrations|components\/(?:control|admin))\//.test(
@@ -254,26 +258,21 @@ describe("claims no record backs", () => {
     ["Your report is ready in two working days", true],
     ["`Turnaround: 48 hours`", true],
     ["2-day results", true],
+    ["Results in 2 working days", true],
+    ["Results within 24 hours", true],
+    ["results within 3-5 days", true],
+    ["Results in 3 to 5days", true],
+    ["Delivery takes two days", true],
+    ["How long do results take? Two days", true],
     ["Next-day results", true],
     ["aria-label={`Kit arrives in a few days`}", true],
     ["Prices are checked every six hours", false],
+    ["Your results arrived 2 days ago", false],
+    ["Each test's page gives its result time.", false],
     ["Each test's page gives the provider's own result time", false],
     ["Stop biotin two days before the test, or the result can change", false],
   ])("reads %j as a typed time: %j", (text, typed) => {
     expect(TYPED_TIME.test(text)).toBe(typed);
-  });
-
-  it("knows a typed result time, one figure or two", () => {
-    for (const said of [
-      "Results in 2 working days",
-      "Results within 24 hours",
-      "results within 3-5 days",
-      "Delivery takes two days",
-    ])
-      expect(TYPED_SERVICE.test(said), said).toBe(true);
-    expect(TYPED_SERVICE.test("Each test's page gives its result time.")).toBe(
-      false,
-    );
   });
 
   it("claims no vetting of providers and no complete market", () => {
