@@ -322,6 +322,14 @@ select check_that(
   and refused($$select public.newsletter_unsubscribe(gen_random_uuid())$$),
   'a signed-in member can run none of the three steps');
 reset role;
+-- The table refuses them too, so the calls above cannot tell which one did.
+select check_that(
+  (select count(*) = 3 and bool_and(not has_function_privilege('anon', p.oid, 'execute')
+      and not has_function_privilege('authenticated', p.oid, 'execute')
+      and has_function_privilege('service_role', p.oid, 'execute'))
+     from pg_proc p where p.pronamespace = 'public'::regnamespace
+      and p.proname in ('newsletter_request_confirmation', 'newsletter_confirm', 'newsletter_unsubscribe')),
+  'the three steps are for the functions'' role only');
 
 -- ── 7. Newsletter: sign up, confirm, unsubscribe, sign up again ────────────
 set role service_role;
@@ -357,7 +365,7 @@ select check_that(
 insert into steps (step, ok) select 'confirm', public.newsletter_confirm(repeat('2', 64), '203.0.113.9', repeat('u', 600));
 select check_that(
   (select ok from steps where step = 'confirm')
-  and (select n.status = 'active' and n.confirmed_at is not null and n.confirm_links = '{}' and n.confirm_expires_at is null
+  and (select n.status = 'active' and n.confirmed_at > now() - interval '1 minute' and n.confirm_links = '{}' and n.confirm_expires_at is null
       and n.consent_ip = '203.0.113.9' and char_length(n.consent_user_agent) = 512 and n.unsubscribed_at is null
      from public.newsletter_subscribers n where n.email = 'new.person@example.test'),
   'a link makes the address active and records where the consent came from');
@@ -406,6 +414,7 @@ select check_that(
   (select ok from steps where step = 'unsubscribe') and (select not ok from steps where step = 'undo by old link')
   and (select ok from steps where step = 'unsubscribe twice') and (select not ok from steps where step = 'unknown unsubscribe')
   and (select n.status = 'unsubscribed' and n.confirm_links = '{}' and n.unsubscribed_at = (select unsubscribed_at from left_at)
+      and n.unsubscribed_at > now() - interval '1 minute'
      from public.newsletter_subscribers n where n.email = 'second@example.test'),
   'the unsubscribe link works at once, a second press changes nothing, and an older confirmation link cannot undo it');
 

@@ -335,11 +335,12 @@ select t.ok(t.change('acknowledged') is null and t.change('assigned') is null
   and t.change('resolved', ' The page was fixed ') is null, 'an admin acknowledges, takes and resolves an incident');
 select t.ok(t.change('acknowledged') = 'Nothing changed: this incident is now resolved.',
   'an incident closed since the list was read is not opened again by a press on Acknowledge');
-select t.ok(t.change('reopened', ' a ') = 'Say why, in at least 3 characters.', 'a reopening needs its reason');
+select t.ok(t.change('reopened', ' ab ') = 'Say why, in at least 3 characters.'
+  and t.change('reopened', null) = 'Say why, in at least 3 characters.', 'a reopening needs its reason');
 select t.ok(t.change('suppressed', 'quiet') = 'This change is not known', 'nothing else can be asked for');
 select t.as_owner();
 select t.ok((select status = 'resolved' and assignee_id = :'admin' and acknowledged_by = :'admin' and resolved_by = :'admin'
-  and resolved_at is not null and resolution_note = 'The page was fixed' from public.soc_incidents where id = :'one'),
+  and acknowledged_at = now() and resolved_at = now() and resolution_note = 'The page was fixed' from public.soc_incidents where id = :'one'),
   'the incident holds who did what');
 select t.sign_in(:'admin');
 select t.ok(t.change('reopened', 'It is back') is null and t.change('unassigned') is null, 'it is reopened and let go');
@@ -361,6 +362,8 @@ select t.ok(t.change('acknowledged') = 'Admin role required', 'nor can a member'
 select t.as_visitor();
 select t.ok(t.refused(format('select public.admin_change_incident(%L, %L)', :'one', 'acknowledged')), 'nor a visitor');
 select t.as_owner();
+select t.ok(not has_function_privilege('anon', 'public.admin_change_incident(uuid, text, text)', 'execute'),
+  'who may not even call the function');
 
 rollback;
 \echo ALL PASSED

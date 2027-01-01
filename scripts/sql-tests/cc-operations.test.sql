@@ -139,6 +139,18 @@ update public.engine_freezes set active = false, unfreeze_reason = 'Prices fixed
 update public.engine_freezes set active = false where path = '*' and active;
 select check_that(logged() like '%, emergency_unfreeze|clinical_safety|Price syncs|Prices fixed|7|true'
   and (select count(*) = 2 from public.admin_activity_log), 'a release leaves one row');
+-- Words changed on a released row are no change of the freeze. The same reason
+-- again is a new freeze, and a new reason while it holds is recorded.
+update public.engine_freezes set reason = 'Reworded' where path = '*';
+select check_that((select count(*) = 2 from public.admin_activity_log), 'a released freeze whose words change adds no row');
+update public.engine_freezes set active = true where path = '*';
+update public.engine_freezes set reason = 'Worse than thought' where path = '*';
+select check_that(logged() like '%, emergency_freeze|clinical_safety|Price syncs|Reworded|7|true, emergency_freeze|clinical_safety|Price syncs|Worse than thought|7|true',
+  'a second freeze, and a new reason for it, leave a row each');
+delete from public.admin_activity_log where resource_name = 'Price syncs' and new_value ->> 'reason' in ('Reworded', 'Worse than thought');
+alter table public.engine_freezes disable trigger engine_freezes_log_change;
+update public.engine_freezes set active = false where path = '*';
+alter table public.engine_freezes enable trigger engine_freezes_log_change;
 select set_config('request.jwt.claim.sub', '', false);
 update public.engine_freezes set active = true, reason = 'Set in the SQL editor' where path = '*';
 delete from public.engine_freezes where path = '*';

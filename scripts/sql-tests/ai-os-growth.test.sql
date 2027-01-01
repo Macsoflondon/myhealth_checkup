@@ -198,6 +198,25 @@ select pg_temp.eq('a status the file leaves out keeps the one held',
   (select string_agg(network_reference || ' ' || status, ', ' order by network_reference) from public.affiliate_conversions where network_reference in ('K2', 'K3', 'K4', 'K5')),
   'K2 confirmed, K3 reversed, K4 pending, K5 confirmed');
 reset role;
+-- The click of a sale is never lost to a file without one, in the next file or in the same one.
+insert into public.affiliate_clicks (click_id, provider_id, source_page, placement, destination_host) values
+  ('abcdef00-0000-4000-8000-0000000000c1', 'randox', '/', 'card', 'randoxhealth.com');
+set role authenticated;
+select pg_temp.eq('a row without a reference is left out, and the click is found',
+  public.import_affiliate_conversions('[
+  {"click_id":"ABCDEF00-0000-4000-8000-0000000000C1","provider_id":"randox","network_reference":"K6","status":"Pending","converted_at":"2026-10-05T11:00:00Z"},
+  {"provider_id":"randox","network_reference":"K6","status":"","converted_at":"2026-10-06T11:00:00Z"},
+  {"provider_id":"randox","network_reference":" ","converted_at":"2026-10-05T11:00:00Z"}]'),
+  '{"imported": 1, "matched": 1, "unmatched": 0}'::jsonb);
+select public.import_affiliate_conversions('[
+  {"provider_id":"randox","network_reference":"K6","status":"CONFIRMED","converted_at":"2026-10-07T11:00:00Z"}]');
+select pg_temp.eq('a click the file leaves out keeps the one held',
+  (select click_id || ' ' || status || ' ' || (converted_at at time zone 'UTC')::date from public.affiliate_conversions where network_reference = 'K6'),
+  'abcdef00-0000-4000-8000-0000000000c1 confirmed 2026-10-07');
+reset role;
+select pg_temp.eq('a visitor cannot call the import',
+  has_function_privilege('anon', 'public.import_affiliate_conversions(jsonb)', 'execute')
+  or not has_function_privilege('authenticated', 'public.import_affiliate_conversions(jsonb)', 'execute'), false);
 
 -- ---------- affiliate conversion rate (cc-growth-11) ----------
 insert into public.affiliate_clicks (click_id, clicked_at, provider_id, source_page, placement, destination_host, traffic_flag) values
