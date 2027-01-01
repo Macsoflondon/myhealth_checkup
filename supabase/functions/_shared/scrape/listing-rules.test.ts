@@ -2,6 +2,7 @@ import { assertEquals } from "jsr:@std/assert@1.0.19";
 import {
   automaticallyRetired,
   notATestTitle,
+  newPriceInDoubt,
   pricesInDoubt,
   providerRename,
   sameNameKey,
@@ -175,8 +176,25 @@ Deno.test(
     assertEquals(typeof pricesInDoubt(pairs(1, 49, 4900)), "string");
     // One such price among three is one test sold in another form.
     assertEquals(pricesInDoubt([...pairs(1, 49, 4900), ...still(2)]), null);
+    // Each of a few must be plainly in another unit, not one of them.
+    assertEquals(
+      pricesInDoubt([...pairs(1, 49, 4900), ...pairs(1, 40, 160)]),
+      null,
+    );
     // Fifty times is the limit of "plainly".
     assertEquals(pricesInDoubt(pairs(3, 10, 500)), null);
     assertEquals(typeof pricesInDoubt(pairs(3, 10, 510)), "string");
   },
 );
+
+Deno.test("a new product waits when nothing checked its far-off price", () => {
+  const held = ["20", 40, 60, 90, null, 0];
+  assertEquals(newPriceInDoubt(271, 0, held), true);
+  assertEquals(newPriceInDoubt(270, 0, held), false);
+  assertEquals(newPriceInDoubt(6, 0, held), true);
+  assertEquals(newPriceInDoubt(7, 0, held), false);
+  // A listed test read beside it has checked the format.
+  assertEquals(newPriceInDoubt(9000, 1, held), false);
+  // Three prices are too few to judge by.
+  assertEquals(newPriceInDoubt(9000, 0, [20, 40, 60, null]), false);
+});
