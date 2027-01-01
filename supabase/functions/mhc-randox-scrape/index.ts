@@ -32,10 +32,11 @@ import {
   REFRESHED_COLUMNS,
   wasPriceColumns,
 } from "../_shared/scrape/listing-row.ts";
+import { HeldPrices } from "../_shared/scrape/held-prices.ts";
 import {
-  inOtherUnit,
+  NEW_PRICE_IN_DOUBT,
+  newPriceInDoubt,
   notATestTitle,
-  pricesInDoubt,
   type Rename,
   sameNameKey,
 } from "../_shared/scrape/listing-rules.ts";
@@ -266,10 +267,10 @@ Deno.serve(
     /** Listed tests whose page gives no description. */
     let undescribed = 0;
 
-    /** Listed tests whose page gave a price. */
-    let priced = 0;
-    /** Writes that wait: their price may be in another unit. */
-    const heldBack: Array<() => Promise<void>> = [];
+    /** Every write waits until the window's prices are known to be in pounds. */
+    const prices = new HeldPrices();
+    /** New products, added once the listed ones have shown that. */
+    const newcomers: Array<() => Promise<void>> = [];
 
     // Without the exclusions or our own list, a listed or excluded product
     // could be added by mistake.
@@ -393,142 +394,168 @@ Deno.serve(
           });
         } else if (!canAdd) skip(product.name, "nothing is added in this run");
         else {
-          const facts: ListingFacts = {
-            name: product.name,
-            handle: slugOf(url),
-            url,
-            price,
-            wasPrice: product.wasPrice,
-            inStock,
-            routes: routesOf(url),
-            fee: null,
-            sample,
-            turnaround,
-            description,
-            markers,
-            measures: "biomarkers",
-            reviewed: clinicianReview(description),
-            sections: [
-              isHomeKit(url)
-                ? { key: "home", label: "Home tests" }
-                : { key: "clinic", label: "Clinic tests" },
-            ],
-            imageUrl: null,
-          };
-          const result = dry
-            ? null
-            : await addListing(
-                {
-                  db: supabase,
-                  providerId: PROVIDER,
-                  changedBy: FUNCTION_NAME,
-                  userAgent: SYNC_USER_AGENT,
-                },
-                newListing(PROVIDER, facts, stamp),
-              );
-          if (result && !result.added) {
-            const reason =
-              result.reason === "exists"
-                ? "a listing with this name or address already exists"
-                : result.reason === "excluded"
-                  ? "on the owner's exclusion list"
-                  : "the database refused it";
-            skip(product.name, reason);
-            if (result.reason === "failed")
-              outcome.problem({
-                test: product.name,
+          newcomers.push(async () => {
+            if (
+              newPriceInDoubt(
+                price,
+                prices.read,
+                stored.map((test) => test.price),
+              )
+            ) {
+              skip(product.name, NEW_PRICE_IN_DOUBT);
+              review.add({
+                kind: "price",
+                message: `Not added at £${price}: ${NEW_PRICE_IN_DOUBT}.`,
                 url,
-                message: `not added: ${reason}`,
+                test_name: product.name,
               });
-            continue;
-          }
-          added.push({ test_name: product.name, url, price });
-          if (!result) continue;
-          for (const problem of result.problems)
-            outcome.problem({ test: product.name, message: problem });
-          const about = {
-            url,
-            test_id: result.id,
-            test_name: product.name,
-          };
-          // Its picture comes from randox-kit-images.
-          const gaps = notStated(facts).filter((gap) => gap !== "picture");
-          if (gaps.length > 0)
-            review.add({
-              kind: "listing",
-              message: `Added. The provider does not state: ${gaps.join(", ")}.`,
-              ...about,
-            });
-          if (!result.category)
-            review.add({
-              kind: "category",
-              message:
-                "Added without a category, because no rule matches the provider's section.",
-              ...about,
-            });
+              return;
+            }
+            const facts: ListingFacts = {
+              name: product.name,
+              handle: slugOf(url),
+              url,
+              price,
+              wasPrice: product.wasPrice,
+              inStock,
+              routes: routesOf(url),
+              fee: null,
+              sample,
+              turnaround,
+              description,
+              markers,
+              measures: "biomarkers",
+              reviewed: clinicianReview(description),
+              sections: [
+                isHomeKit(url)
+                  ? { key: "home", label: "Home tests" }
+                  : { key: "clinic", label: "Clinic tests" },
+              ],
+              imageUrl: null,
+            };
+            const result = dry
+              ? null
+              : await addListing(
+                  {
+                    db: supabase,
+                    providerId: PROVIDER,
+                    changedBy: FUNCTION_NAME,
+                    userAgent: SYNC_USER_AGENT,
+                  },
+                  newListing(PROVIDER, facts, stamp),
+                );
+            if (result && !result.added) {
+              const reason =
+                result.reason === "exists"
+                  ? "a listing with this name or address already exists"
+                  : result.reason === "excluded"
+                    ? "on the owner's exclusion list"
+                    : "the database refused it";
+              skip(product.name, reason);
+              if (result.reason === "failed")
+                outcome.problem({
+                  test: product.name,
+                  url,
+                  message: `not added: ${reason}`,
+                });
+              return;
+            }
+            added.push({ test_name: product.name, url, price });
+            if (!result) return;
+            for (const problem of result.problems)
+              outcome.problem({ test: product.name, message: problem });
+            const about = {
+              url,
+              test_id: result.id,
+              test_name: product.name,
+            };
+            // Its picture comes from randox-kit-images.
+            const gaps = notStated(facts).filter((gap) => gap !== "picture");
+            if (gaps.length > 0)
+              review.add({
+                kind: "listing",
+                message: `Added. The provider does not state: ${gaps.join(", ")}.`,
+                ...about,
+              });
+            if (!result.category)
+              review.add({
+                kind: "category",
+                message:
+                  "Added without a category, because no rule matches the provider's section.",
+                ...about,
+              });
+          });
         }
         continue;
       }
 
-      const before = Number(row.price);
-      const about = { url, test_id: row.id, test_name: row.test_name };
-      if (before > 0 && Math.abs(price - before) / before > LARGE_PRICE_MOVE)
-        review.add({
-          kind: "price",
-          message: `The price moved from £${before} to £${price}.`,
-          ...about,
-        });
-      if (inStock === false)
-        review.add({
-          kind: "stock",
-          message: "The provider shows this test as sold out.",
-          ...about,
-        });
-      const columns: Record<string, unknown> = {
-        url,
-        scrape_source_url: url,
-        url_verified: true,
-        price,
-        base_price: price,
-        price_not_stated: false,
-        last_validated_at: stamp,
-        ...collectionColumns(routesOf(url)),
-        // From the product's own record, never from a cross-sell on the page.
-        gp_review_included: clinicianReview(description),
-        // The record's own was price, or empty: never one from an older run.
-        ...wasPriceColumns(price, product.wasPrice),
-      };
-      if (isHomeKit(row.url) !== isHomeKit(url)) {
-        // The test went from the clinic to a home kit, or back. A sample the
-        // new page does not state is not stated: the old one was another kind.
-        columns["sample_type"] = null;
-        columns["collection_method"] = collectionMethod(routesOf(url), sample);
-      }
-      if (inStock !== null) columns["in_stock"] = inStock;
-      // The record's own time, or not stated: never one from an older run.
-      Object.assign(columns, resultTimeColumns(turnaround));
-      if (sample) columns["sample_type"] = sample;
-      // The product record's own words, or empty.
-      Object.assign(columns, descriptionColumns(description, stamp));
-      if (!description) undescribed++;
-      const compared = check.compare(
-        {
-          id: row.id,
-          test_name: row.test_name,
-          url,
-          biomarkers_list: row.biomarkers_list,
-          biomarker_count: row.biomarker_count,
-          biomarker_count_qualifier: row["biomarker_count_qualifier"],
-        },
-        markers,
-      );
-      if (storedMarkers(row.biomarkers_list).length === 0)
-        columns["biomarkers_not_stated"] = true;
-      Object.assign(columns, compared.columns);
-      if (compared.outcome === "fill") filled++;
-      seen.push({ test_name: row.test_name, url, price, in_stock: inStock });
       const listed = row;
       const write = async (): Promise<void> => {
+        const before = Number(listed.price);
+        const about = { url, test_id: listed.id, test_name: listed.test_name };
+        if (before > 0 && Math.abs(price - before) / before > LARGE_PRICE_MOVE)
+          review.add({
+            kind: "price",
+            message: `The price moved from £${before} to £${price}.`,
+            ...about,
+          });
+        if (inStock === false)
+          review.add({
+            kind: "stock",
+            message: "The provider shows this test as sold out.",
+            ...about,
+          });
+        const columns: Record<string, unknown> = {
+          url,
+          scrape_source_url: url,
+          url_verified: true,
+          price,
+          base_price: price,
+          price_not_stated: false,
+          last_validated_at: stamp,
+          ...collectionColumns(routesOf(url)),
+          // From the product's own record, never from a cross-sell on the page.
+          gp_review_included: clinicianReview(description),
+          // The record's own was price, or empty: never one from an older run.
+          ...wasPriceColumns(price, product.wasPrice),
+        };
+        if (isHomeKit(listed.url) !== isHomeKit(url)) {
+          // The test went from the clinic to a home kit, or back. A sample the
+          // new page does not state is not stated: the old one was another kind.
+          columns["sample_type"] = null;
+          columns["collection_method"] = collectionMethod(
+            routesOf(url),
+            sample,
+          );
+        }
+        if (inStock !== null) columns["in_stock"] = inStock;
+        // The record's own time, or not stated: never one from an older run.
+        Object.assign(columns, resultTimeColumns(turnaround));
+        if (sample) columns["sample_type"] = sample;
+        // The product record's own words, or empty.
+        Object.assign(columns, descriptionColumns(description, stamp));
+        if (!description) undescribed++;
+        const compared = check.compare(
+          {
+            id: listed.id,
+            test_name: listed.test_name,
+            url,
+            biomarkers_list: listed.biomarkers_list,
+            biomarker_count: listed.biomarker_count,
+            biomarker_count_qualifier: listed["biomarker_count_qualifier"],
+          },
+          markers,
+        );
+        if (storedMarkers(listed.biomarkers_list).length === 0)
+          columns["biomarkers_not_stated"] = true;
+        Object.assign(columns, compared.columns);
+        if (compared.outcome === "fill") filled++;
+        seen.push({
+          test_name: listed.test_name,
+          url,
+          price,
+          in_stock: inStock,
+        });
         // What the page no longer states is removed once the window is read.
         const changes = removals.take(listed, changedColumns(listed, columns));
         if (!dry && changes) {
@@ -558,13 +585,13 @@ Deno.serve(
         if (rename) written++;
         else unchanged.push(listed.id);
       };
-      priced++;
-      if (inOtherUnit(before, price)) heldBack.push(write);
-      else await write();
+      prices.take(listed.price, price, {
+        write,
+        leave: () =>
+          check.notCompared(listed, "the price on the page is in doubt"),
+      });
     }
-    const priceDoubt = pricesInDoubt(heldBack.length, priced);
-    if (priceDoubt) outcome.problem({ message: priceDoubt });
-    else for (const write of heldBack) await write();
+    if (await prices.settle(outcome)) for (const add of newcomers) await add();
     const removed = await writeRemovals(removals, {
       db: supabase,
       outcome,

@@ -144,18 +144,57 @@ export function providerRename(
  * No sale moves a price this many times over, up or down. One test can be sold
  * in another form. Most of them at once are in another unit, such as pence.
  */
-export const OTHER_UNIT = 3;
+const OTHER_UNIT = 3;
 const FEW_PRICES = 3;
+/** Pounds and pence are 100 times apart: so few tests need no more proof. */
+const PLAINLY_ANOTHER_UNIT = 50;
 
-export const inOtherUnit = (held: number, next: number): boolean =>
-  held > 0 && next > 0 && Math.max(next / held, held / next) > OTHER_UNIT;
+/** A stored price and the one a run read for the same test. */
+export interface PricePair {
+  held: unknown;
+  next: number;
+}
+
+const timesApart = ({ held, next }: PricePair): number => {
+  const before = Number(held);
+  return before > 0 && next > 0 ? Math.max(next / before, before / next) : 1;
+};
 
 /**
- * Why none of these prices is written, or null when they may be: more than
- * three, and more than half of those read, look like another unit.
+ * Why none of these prices is written, or null when they may be: more than half
+ * of those read look like another unit, and they are more than three, or each
+ * of them is plainly one.
  */
-export function pricesInDoubt(moved: number, read: number): string | null {
-  return moved > FEW_PRICES && moved > read / 2
-    ? `${moved} of ${read} prices are over ${OTHER_UNIT} times higher or lower than the ones we hold: their format may have changed, so these tests were left as they are`
+export function pricesInDoubt(read: readonly PricePair[]): string | null {
+  const moved = read.map(timesApart).filter((times) => times > OTHER_UNIT);
+  return moved.length > read.length / 2 &&
+    (moved.length > FEW_PRICES ||
+      moved.every((times) => times > PLAINLY_ANOTHER_UNIT))
+    ? `${moved.length} of ${read.length} prices are over ${OTHER_UNIT} times higher or lower than the ones we hold: their format may have changed, so no price was written and no test was added`
     : null;
+}
+
+/** What a person reads about a product that newPriceInDoubt() holds back. */
+export const NEW_PRICE_IN_DOUBT =
+  "its price is far from every price we hold for this provider, and no listed test was read beside it to check the format";
+
+/**
+ * Whether a new product waits for a person. A run that read a listed test has
+ * checked the format of its prices. One that read none, such as a page of a
+ * feed that holds none of ours, has only the catalogue to go by: a price over
+ * three times the dearest, or under a third of the cheapest, may be in another
+ * unit.
+ */
+export function newPriceInDoubt(
+  price: number,
+  read: number,
+  held: ReadonlyArray<number | string | null>,
+): boolean {
+  const prices = held.map(Number).filter((value) => value > 0);
+  return (
+    read === 0 &&
+    prices.length > FEW_PRICES &&
+    (price > Math.max(...prices) * OTHER_UNIT ||
+      price < Math.min(...prices) / OTHER_UNIT)
+  );
 }

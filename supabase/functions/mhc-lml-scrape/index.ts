@@ -29,6 +29,7 @@ import {
   productPicture,
   sharedPictures,
 } from "../_shared/scrape/listing-image.ts";
+import { HeldPrices } from "../_shared/scrape/held-prices.ts";
 import {
   notATestTitle,
   type Rename,
@@ -248,12 +249,15 @@ Deno.serve(
       [];
     const notAdded: Array<{ url: string; title: string; reason: string }> = [];
 
-    /** Writes what the page states over a listed test. */
-    const refresh = async (
+    /** Every write waits until the shop's prices are known to be in pounds. */
+    const prices = new HeldPrices();
+
+    /** Reads what the page states over a listed test. Its write waits. */
+    const refresh = (
       row: StoredTest,
       product: LmlProduct,
       url: string,
-    ): Promise<void> => {
+    ): void => {
       if (product.price === null) {
         // The product is there and is not for sale: an answer.
         outcome.unpriced();
@@ -268,7 +272,25 @@ Deno.serve(
         return;
       }
       outcome.read();
-      const facts = factsOf(product, url, product.price, []);
+      const { price } = product;
+      prices.take(row.price, price, {
+        write: () => store(row, product, price, url),
+        leave: () =>
+          check.notCompared(
+            { ...row, url },
+            "the price on the page is in doubt",
+          ),
+      });
+    };
+
+    /** Writes what the page states over a listed test. */
+    const store = async (
+      row: StoredTest,
+      product: LmlProduct,
+      price: number,
+      url: string,
+    ): Promise<void> => {
+      const facts = factsOf(product, url, price, []);
       const columns: Record<string, unknown> = {
         ...refreshedColumns(facts, row, stamp),
         url_verified: true,
@@ -277,13 +299,10 @@ Deno.serve(
       const kept = productPicture(row.image_url, siteWidePictures);
       if (row.image_url && !kept) columns["image_url"] = null;
       const before = Number(row.price);
-      if (
-        before > 0 &&
-        Math.abs(product.price - before) / before > LARGE_PRICE_MOVE
-      )
+      if (before > 0 && Math.abs(price - before) / before > LARGE_PRICE_MOVE)
         review.add({
           kind: "price",
-          message: `The price moved from £${before} to £${product.price}.`,
+          message: `The price moved from £${before} to £${price}.`,
           url,
           test_id: row.id,
           test_name: row.test_name,
@@ -311,7 +330,7 @@ Deno.serve(
       seen.push({
         test_name: row.test_name,
         url,
-        price: product.price,
+        price,
         turnaround: product.turnaround,
         ...collectionColumns(product.routes),
       });
@@ -425,7 +444,7 @@ Deno.serve(
           to: page.finalUrl,
         });
       }
-      await refresh(
+      refresh(
         row,
         product,
         finalHandle === lmlHandle(url) ? url : page.finalUrl,
@@ -436,6 +455,7 @@ Deno.serve(
         message: `${slice.length - reached} of ${slice.length} pages were not read in time`,
       });
 
+    await prices.settle(outcome);
     await markChecked();
 
     // The sections are read after the listed tests, so a slow shop cannot
@@ -490,7 +510,7 @@ Deno.serve(
     );
     for (const move of moved) listedHandles.add(lmlHandle(move.to));
     const unlisted = onSale.filter((url) => !listedHandles.has(lmlHandle(url)));
-    const canAdd = !readError && !cut && stored.length > 0;
+    const canAdd = !readError && !cut && !prices.doubt && stored.length > 0;
     if (!readError && stored.length === 0)
       outcome.problem({
         message: "the stored catalogue is empty, so nothing was added",
@@ -542,7 +562,8 @@ Deno.serve(
           from: relocated.url ?? "",
           to: url,
         });
-        await refresh(relocated, product, url);
+        refresh(relocated, product, url);
+        await prices.release(1);
         continue;
       }
       const notATest =

@@ -43,6 +43,7 @@ import {
   type ShopSection,
   wasPriceColumns,
 } from "../_shared/scrape/listing-row.ts";
+import { HeldPrices } from "../_shared/scrape/held-prices.ts";
 import {
   notATestTitle,
   type Rename,
@@ -674,6 +675,8 @@ Deno.serve(
     /** Read, and found exactly as stored. */
     const unchanged: string[] = [];
     const removals = new Removals<CatalogueRow>();
+    /** Every write waits until the batch's prices are known to be right. */
+    const prices = new HeldPrices();
     const renamed: Rename[] = [];
     const added: Array<{ test_name: string; url: string; price: number }> = [];
     const notAdded: Array<{ url: string; title: string; reason: string }> = [];
@@ -843,126 +846,130 @@ Deno.serve(
         });
       }
       matched++;
-      if (results.length < 8)
-        results.push({
-          url,
-          db_name: row.test_name,
-          price: p.price,
-          biomarkers: p.markers.list?.length ?? 0,
-          turnaround: p.turnaround,
-          sample: p.sample,
-          sample_bios: p.markers.list?.slice(0, 6) ?? [],
-          has_description: !!p.descriptionScraped,
-        });
-      const compared = check.compare(row, p.markers);
-      if (!p.descriptionScraped) undescribed++;
-      if (!dry) {
-        const upd: Record<string, unknown> = {
-          url,
-          scrape_source_url: url,
-          url_verified: true,
-          last_validated_at: new Date().toISOString(),
-          scraped_at: new Date().toISOString(),
-        };
-        if (p.price && p.price > 0) {
-          // The database works the total out from the price and the fee rules.
-          upd.price = p.price;
-          upd.base_price = p.price;
-          upd.price_not_stated = false;
-          // The struck-through price of a sale, or empty: never an older one.
-          Object.assign(upd, wasPriceColumns(p.price, p.wasPrice));
-        }
-        upd.in_stock = !soldOut;
-        // Some pages publish no itemised list (e.g. Sputum, Stool Culture /
-        // Bacteria PCR). Never invent names; flag it instead.
-        if (storedMarkers(row.biomarkers_list).length === 0)
-          upd.biomarkers_not_stated = true;
-        Object.assign(upd, compared.columns);
-        Object.assign(upd, resultTimeColumns(p.turnaround));
-        if (p.sample) upd.sample_type = p.sample;
-        // What the page adds for the blood draw, or empty when it states none:
-        // the listing then says the fee is not stated.
-        if (/blood/i.test(p.sample ?? ""))
-          upd.clinic_phlebotomy_cost = p.drawFee;
-        // What the product's own text says about a clinician review, or null.
-        upd.gp_review_included = clinicianReview(p.descriptionScraped);
-        // A page with no picture of its own names the site's logo. A stored
-        // one is removed, and the card shows its fallback.
-        const picture = productPicture(p.imageUrl, siteWidePictures);
-        const kept = productPicture(row.image_url, siteWidePictures);
-        if (row.image_url && !kept) {
-          upd.image_url = null;
-          picturesRemoved++;
-        }
-        // The provider's og:image is often a dead link; store it only if it loads.
-        if (picture && !kept) {
-          try {
-            const head = await fetch(picture, {
-              method: "HEAD",
-              headers: { "User-Agent": SYNC_USER_AGENT },
-              signal: AbortSignal.timeout(10_000),
-            });
-            if (head.ok) upd.image_url = picture;
-          } catch {
-            // Unreachable image: leave image_url empty so the neutral fallback shows.
-          }
-        }
-        // The product's own words, or empty: a stored description the page
-        // no longer gives is removed.
-        Object.assign(
-          upd,
-          descriptionColumns(p.descriptionScraped, new Date().toISOString()),
-        );
-        if (!row.is_active) {
-          const result = await bringBackListing(writer, row, {
-            ...upd,
-            data_status: "partial",
+      const { price } = p;
+      const title = decodeProviderText(p.name);
+      const write = async (): Promise<void> => {
+        if (results.length < 8)
+          results.push({
+            url,
+            db_name: row.test_name,
+            price: p.price,
+            biomarkers: p.markers.list?.length ?? 0,
+            turnaround: p.turnaround,
+            sample: p.sample,
+            sample_bios: p.markers.list?.slice(0, 6) ?? [],
+            has_description: !!p.descriptionScraped,
           });
-          if (result.back) {
-            written++;
-            relisted++;
-            for (const message of result.problems)
-              outcome.problem({ url, message });
-          } else if (result.reason !== "held")
-            outcome.problem({ url, message: "could not be brought back" });
-          continue;
-        }
-        // What the page no longer states is removed once the batch is read.
-        const changes = removals.take(row, changedColumns(row, upd));
-        if (changes) {
-          const { data: updatedRows, error } = await supabase
-            .from("provider_tests")
-            .update(changes)
-            .eq("id", row.id)
-            .eq("is_active", true)
-            .select("id");
-          if (error)
-            outcome.problem({
-              url,
-              message: refusedWrite(row.test_name, error),
+        const compared = check.compare(row, p.markers);
+        if (!p.descriptionScraped) undescribed++;
+        if (!dry) {
+          const upd: Record<string, unknown> = {
+            url,
+            scrape_source_url: url,
+            url_verified: true,
+            last_validated_at: new Date().toISOString(),
+            scraped_at: new Date().toISOString(),
+          };
+          if (p.price && p.price > 0) {
+            // The database works the total out from the price and the fee rules.
+            upd.price = p.price;
+            upd.base_price = p.price;
+            upd.price_not_stated = false;
+            // The struck-through price of a sale, or empty: never an older one.
+            Object.assign(upd, wasPriceColumns(p.price, p.wasPrice));
+          }
+          upd.in_stock = !soldOut;
+          // Some pages publish no itemised list (e.g. Sputum, Stool Culture /
+          // Bacteria PCR). Never invent names; flag it instead.
+          if (storedMarkers(row.biomarkers_list).length === 0)
+            upd.biomarkers_not_stated = true;
+          Object.assign(upd, compared.columns);
+          Object.assign(upd, resultTimeColumns(p.turnaround));
+          if (p.sample) upd.sample_type = p.sample;
+          // What the page adds for the blood draw, or empty when it states none:
+          // the listing then says the fee is not stated.
+          if (/blood/i.test(p.sample ?? ""))
+            upd.clinic_phlebotomy_cost = p.drawFee;
+          // What the product's own text says about a clinician review, or null.
+          upd.gp_review_included = clinicianReview(p.descriptionScraped);
+          // A page with no picture of its own names the site's logo. A stored
+          // one is removed, and the card shows its fallback.
+          const picture = productPicture(p.imageUrl, siteWidePictures);
+          const kept = productPicture(row.image_url, siteWidePictures);
+          if (row.image_url && !kept) {
+            upd.image_url = null;
+            picturesRemoved++;
+          }
+          // The provider's og:image is often a dead link; store it only if it loads.
+          if (picture && !kept) {
+            try {
+              const head = await fetch(picture, {
+                method: "HEAD",
+                headers: { "User-Agent": SYNC_USER_AGENT },
+                signal: AbortSignal.timeout(10_000),
+              });
+              if (head.ok) upd.image_url = picture;
+            } catch {
+              // Unreachable image: leave image_url empty so the neutral fallback shows.
+            }
+          }
+          // The product's own words, or empty: a stored description the page
+          // no longer gives is removed.
+          Object.assign(
+            upd,
+            descriptionColumns(p.descriptionScraped, new Date().toISOString()),
+          );
+          if (!row.is_active) {
+            const result = await bringBackListing(writer, row, {
+              ...upd,
+              data_status: "partial",
             });
-          else if (updatedRows?.length) written++;
-          if (error || !updatedRows?.length) continue;
-        }
-        const now = new Date().toISOString();
-        const rename = await followRename(
-          supabase,
-          row,
-          decodeProviderText(p.name),
-          {
+            if (result.back) {
+              written++;
+              relisted++;
+              for (const message of result.problems)
+                outcome.problem({ url, message });
+            } else if (result.reason !== "held")
+              outcome.problem({ url, message: "could not be brought back" });
+            return;
+          }
+          // What the page no longer states is removed once the batch is read.
+          const changes = removals.take(row, changedColumns(row, upd));
+          if (changes) {
+            const { data: updatedRows, error } = await supabase
+              .from("provider_tests")
+              .update(changes)
+              .eq("id", row.id)
+              .eq("is_active", true)
+              .select("id");
+            if (error)
+              outcome.problem({
+                url,
+                message: refusedWrite(row.test_name, error),
+              });
+            else if (updatedRows?.length) written++;
+            if (error || !updatedRows?.length) return;
+          }
+          const now = new Date().toISOString();
+          const rename = await followRename(supabase, row, title, {
             review,
             outcome,
             url,
             stamps: { last_validated_at: now, scraped_at: now },
             dry,
-          },
-        );
-        if (rename) renamed.push(rename);
-        if (changes) continue;
-        if (rename) written++;
-        else unchanged.push(row.id);
-      }
+          });
+          if (rename) renamed.push(rename);
+          if (changes) return;
+          if (rename) written++;
+          else unchanged.push(row.id);
+        }
+      };
+      prices.take(row.price, price, {
+        write,
+        leave: () => notCompared("the price on the page is in doubt"),
+      });
     }
+    await prices.settle(outcome);
     const removed = await writeRemovals(removals, {
       db: supabase,
       outcome,
@@ -983,7 +990,12 @@ Deno.serve(
     // one run in five reads a new page and names what is left.
     const lastBatch = batchIndex === batchCount - 1;
     const fresh = unlisted.filter((url) => cfg.addFrom.test(url));
-    const canAdd = !rowsError && !cut && retired !== null && active.length > 0;
+    const canAdd =
+      !rowsError &&
+      !cut &&
+      !prices.doubt &&
+      retired !== null &&
+      active.length > 0;
     for (const [index, url] of (lastBatch && canAdd ? fresh : []).entries()) {
       const skip = (title: string, reason: string) =>
         notAdded.push({ url, title, reason });

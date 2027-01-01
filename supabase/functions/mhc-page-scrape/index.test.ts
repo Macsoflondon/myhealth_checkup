@@ -1905,3 +1905,33 @@ Deno.test(
     assertEquals([one.log["status"], one.log["tests_updated"]], ["success", 5]);
   },
 );
+
+Deno.test(
+  "a batch that reads the wrong amount on most pages writes no price",
+  async () => {
+    const ids = ["a", "b", "c", "d", "e"];
+    const tests = ids.map((slug) => ({ slug, markers: ["Ferritin"] }));
+    const pages = (price: (slug: string) => string) =>
+      Object.fromEntries(
+        ids.map((slug) => [
+          slug,
+          productPage(slug, ["Vitamin D"], "instock", price(slug)),
+        ]),
+      );
+    const wrong = await run(
+      tests,
+      pages((slug) => (slug === "e" ? "90.00" : "24.00")),
+    );
+    assertEquals(wrong.prices, []);
+    assertEquals(wrong.log["status"], "partial");
+    assertEquals(wrong.row("a")["biomarkers_list"], ["Ferritin"]);
+    const half = await run(
+      tests,
+      pages(() => "50.00"),
+    );
+    assertEquals(
+      ids.map((id) => half.row(id)["price"]),
+      [50, 50, 50, 50, 50],
+    );
+  },
+);

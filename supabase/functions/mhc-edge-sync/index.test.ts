@@ -36,7 +36,7 @@ const stored = (path: string, extra: FakeRow = {}): FakeRow => ({
   provider_test_id: `${PROVIDER}-${path.split("/").at(-2)}`,
   test_name: path,
   url: ORIGIN + path,
-  price: 1,
+  price: 100,
   is_active: true,
   data_status: "complete",
   sample_type: "Finger-prick",
@@ -423,7 +423,7 @@ Deno.test(
     assertEquals(
       tests.map((row) => [row["is_active"], row["price"]]),
       [
-        [false, 1],
+        [false, 100],
         [true, 129],
       ],
     );
@@ -551,6 +551,31 @@ Deno.test(
         ["product_change_log"],
       ),
       "The record of who switched the hidden EDGE tests off could not be read",
+    );
+  },
+);
+
+Deno.test(
+  "prices in another unit stop the run before anything is written",
+  async () => {
+    const tests = [stored(RUNNER, { price: 99 }), stored(REDS, { price: 120 })];
+    const { status, runs, body, database } = await run(
+      {
+        [RUNNER]: productPage("Male Runners", "£9900"),
+        [REDS]: productPage("RED-S", "£12000"),
+        [NEW]: productPage("New", "£9900"),
+      },
+      tests,
+    );
+    assertEquals(status, 502);
+    assertEquals(
+      (database.tables["provider_tests"] ?? []).map((row) => row["price"]),
+      [99, 120],
+    );
+    assertEquals([runs[0]?.["status"], runs[0]?.["tests_new"]], ["error", 0]);
+    assertEquals(
+      String(body["error"]).startsWith("2 of 2 prices are over 3 times"),
+      true,
     );
   },
 );

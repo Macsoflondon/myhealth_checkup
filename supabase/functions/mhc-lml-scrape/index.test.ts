@@ -667,3 +667,39 @@ Deno.test(
     );
   },
 );
+
+Deno.test(
+  "prices in another unit are not written, and no new product is added beside them",
+  async () => {
+    const ids = ["a", "b", "c", "d", "e"];
+    const shop = (price: (id: string) => string) =>
+      Object.fromEntries([
+        ["/product-category/all", listing(...ids, "new")],
+        ...[...ids, "new"].map((id) => [
+          `/product/${id}`,
+          productPage(`Test ${id}`, price(id)),
+        ]),
+      ]);
+    const rows = () => ids.map((id) => storedTest(id, id, `Test ${id}`));
+    const pence = await run(
+      rows(),
+      shop((id) => (id === "e" ? "45.00" : "3900.00")),
+    );
+    assertEquals(
+      ids.map((id) => pence.row(id)["price"]),
+      [39, 39, 39, 39, 39],
+    );
+    assertEquals(pence.named("Test new"), undefined);
+    assertEquals(pence.log["status"], "partial");
+    assertEquals("last_validated_at" in pence.row("a"), false);
+    // A price that went up everywhere is written, and the new test added.
+    const dearer = await run(
+      rows(),
+      shop(() => "45.00"),
+    );
+    assertEquals(
+      [dearer.row("a")["price"], dearer.named("Test new")?.["price"]],
+      [45, 45],
+    );
+  },
+);
