@@ -20,27 +20,31 @@ const SELECT = `
 `;
 
 async function resolveOne(rec: RecInput): Promise<UnpricedTest | null> {
+  // The engine chose this test and no other: when it is no longer listed, a
+  // test with a like name must not stand under the reason given for it.
   if (rec.actualTestId) {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("provider_tests")
       .select(SELECT)
       .eq("id", rec.actualTestId)
       .eq("is_active", true)
       .maybeSingle();
-    if (data) return data as unknown as UnpricedTest;
+    if (error) throw error;
+    return data as unknown as UnpricedTest | null;
   }
 
-  // Fallback: fuzzy match by provider + test_name (LIKE for curly apostrophes)
+  // An answer kept from before ids were sent: match by provider + test_name (LIKE for curly apostrophes)
   // Escape LIKE metacharacters (including the escape char itself) first, then
   // turn curly apostrophes into the single-char wildcard so it stays unescaped.
   const pattern = `%${rec.testName.replace(/[\\%_]/g, "\\$&").replace(/[\u2018\u2019]/g, "_")}%`;
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("provider_tests")
     .select(SELECT)
     .eq("provider_id", rec.providerId)
     .eq("is_active", true)
     .ilike("test_name", pattern)
     .limit(1);
+  if (error) throw error;
 
   return (data?.[0] as unknown as UnpricedTest) ?? null;
 }
