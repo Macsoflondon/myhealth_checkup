@@ -210,21 +210,23 @@ select check_that(exists (select 1 from auth.users where id = :'admin')
 -- ── An account that is gone already ────────────────────────────────────────
 \set gone '00000000-0000-4000-8000-00000000eeee'
 insert into public.audit_logs (action, table_name, new_data) values ('INSERT', 'user_profiles', jsonb_build_object('user_id', :'gone', 'first_name', 'Wren'));
-insert into public.orders (user_id) values (:'gone');
+-- Twice: one account's line names it as who acted, the other's as who was acted on.
+\set gonetoo '00000000-0000-4000-8000-00000000ffff'
+insert into public.orders (user_id) values (:'gone'), (:'gonetoo');
 insert into storage.objects (bucket_id, name) values ('test-results', :'gone' || '/left.pdf');
 insert into auth.audit_log_entries (payload) values
   (json_build_object('actor_id', :'gone', 'actor_username', 'Wren@example.test')),
   (json_build_object('actor_id', '00000000-0000-0000-0000-000000000000', 'actor_username', 'service_role',
-                     'traits', json_build_object('user_id', :'gone', 'user_email', 'wren@example.test'))),
+                     'traits', json_build_object('user_id', :'gonetoo', 'user_email', 'wren@example.test'))),
   -- An administrator who once used the address: the line and the account stay.
   (json_build_object('actor_id', :'admin', 'actor_username', 'wren@example.test'));
 set role authenticated;
 select check_that(
   public.admin_erase_person('wren@example.test', null, :'why')
-    = '{"held": {"orders": 1, "audit_logs": 1, "sign_in_log": 2}, "account": "none", "alert_recipient": false}'::jsonb,
+    = '{"held": {"orders": 2, "audit_logs": 1, "sign_in_log": 2}, "account": "none", "alert_recipient": false}'::jsonb,
   'what an account that is gone left behind is found by its address in the sign-in log');
 reset role;
-select check_that(rows_naming('public.audit_logs', 'wren|00000000eeee') = 0 and rows_naming('public.orders', '00000000eeee') = 0
+select check_that(rows_naming('public.audit_logs', 'wren|00000000eeee') = 0 and rows_naming('public.orders', '00000000(eeee|ffff)') = 0
   and rows_naming('auth.audit_log_entries', 'wren') = 1
   and exists (select 1 from private.record_purge_queue where storage_path = :'gone' || '/left.pdf')
   and exists (select 1 from auth.users where id = :'admin')
