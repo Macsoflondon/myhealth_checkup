@@ -44,6 +44,8 @@ interface Project {
   /** Tokens in the order they were asked for, read out of the emails. */
   emailed: string[];
   passwords: string[];
+  /** Ends the time of every token, as waiting would. */
+  runOut: () => void;
   /**
    * The next request to reach this step waits there. `reached` settles when it
    * does, `release` lets it go on.
@@ -150,6 +152,10 @@ async function project(run: (p: Project) => Promise<void>) {
         await run({
           emailed,
           passwords,
+          runOut: () => {
+            for (const row of tokens)
+              row["expires_at"] = new Date(Date.now() - 1).toISOString();
+          },
           issue: async () => {
             // A token's end says which came first: never two in one millisecond.
             const before = Date.now();
@@ -235,6 +241,24 @@ Deno.test(
       assertEquals((await redeem(emailed[0]!, GOOD)).status, 401);
       assertEquals(passwords, []);
       assertEquals((await redeem(emailed[1]!, GOOD)).status, 200);
+    });
+  },
+);
+
+Deno.test(
+  "admin-recovery: a token that runs out while its password is being refused is not given back",
+  async () => {
+    await project(async ({ issue, redeem, emailed, hold, runOut }) => {
+      await issue();
+      const change = hold("password");
+      const attempt = redeem(emailed[0]!, WEAK);
+      await change.reached;
+      runOut();
+      change.release();
+      assertStringIncludes(
+        String((await attempt).body["error"]),
+        "Ask for a new recovery token and try again.",
+      );
     });
   },
 );
