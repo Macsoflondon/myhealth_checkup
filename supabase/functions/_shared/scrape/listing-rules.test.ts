@@ -2,7 +2,6 @@ import { assertEquals } from "jsr:@std/assert@1.0.19";
 import {
   automaticallyRetired,
   notATestTitle,
-  newPriceInDoubt,
   pricesInDoubt,
   providerRename,
   sameNameKey,
@@ -131,55 +130,53 @@ Deno.test(
   },
 );
 
-/** One price per pair, each [held, read]. */
-const doubted = (...pairs: [unknown, number][]) =>
-  pricesInDoubt(pairs.map(([held, next]) => ({ held, next }))) !== null;
-const times = (count: number, pair: [unknown, number]) =>
-  Array.from({ length: count }, () => pair);
+/** So many tests, each held at one price and read at another. */
+const pairs = (count: number, held: number, next: number) =>
+  Array.from({ length: count }, () => ({ held, next }));
 
-Deno.test("prices in another unit are doubted in both directions", () => {
-  // Held in pounds and read in pence, and the other way round. The database
-  // can give a price as a text.
-  assertEquals(doubted([49, 4900]), true);
-  assertEquals(doubted(["4900", 49]), true);
+Deno.test("prices in another unit are seen in both directions", () => {
+  // Held in pounds and read in pence, and the other way round.
+  for (const [held, next] of [
+    [49, 4900],
+    [4900, 49],
+  ] as const)
+    assertEquals(
+      typeof pricesInDoubt(pairs(4, held, next)),
+      "string",
+      `${held} to ${next}`,
+    );
   // Three times is still a price of the same test. No price is no move.
-  assertEquals(doubted(...times(9, [50, 150]), ...times(9, [150, 50])), false);
-  assertEquals(doubted(...times(9, [0, 4900]), ...times(9, [null, 49])), false);
-  assertEquals(doubted(...times(9, [49, 0])), false);
-  assertEquals(doubted(), false);
+  for (const [held, next] of [
+    [50, 150],
+    [150, 50],
+    [0, 49],
+    [49, 0],
+  ] as const)
+    assertEquals(
+      pricesInDoubt(pairs(4, held, next)),
+      null,
+      `${held} to ${next}`,
+    );
 });
 
 Deno.test(
-  "prices are doubted when more than three, and most, have moved",
+  "prices are doubted when most have moved, and they are more than three or each plainly in another unit",
   () => {
-    const moved: [number, number] = [50, 151];
-    const same: [number, number] = [50, 50];
-    assertEquals(doubted(...times(4, moved)), true);
-    assertEquals(doubted(...times(3, moved)), false);
-    assertEquals(doubted(...times(4, moved), ...times(4, same)), false);
-    // Three or fewer are doubted only when each is plainly another unit.
-    assertEquals(doubted([50, 2501], [50, 2501]), true);
-    assertEquals(doubted([50, 2501], [50, 2500]), false);
+    const moved = (count: number) => pairs(count, 40, 160);
+    const still = (count: number) => pairs(count, 40, 45);
+    assertEquals(pricesInDoubt(moved(3)), null);
+    assertEquals(pricesInDoubt([...moved(4), ...still(4)]), null);
     assertEquals(
-      pricesInDoubt(
-        [...times(4, moved), ...times(3, same)].map(([held, next]) => ({
-          held,
-          next,
-        })),
-      ),
+      pricesInDoubt([...moved(4), ...still(3)]),
       "4 of 7 prices are over 3 times higher or lower than the ones we hold: their format may have changed, so no price was written and no test was added",
     );
+    // Pounds read as pence: three tests, or one, need no more proof.
+    assertEquals(typeof pricesInDoubt(pairs(3, 49, 4900)), "string");
+    assertEquals(typeof pricesInDoubt(pairs(1, 49, 4900)), "string");
+    // One such price among three is one test sold in another form.
+    assertEquals(pricesInDoubt([...pairs(1, 49, 4900), ...still(2)]), null);
+    // Fifty times is the limit of "plainly".
+    assertEquals(pricesInDoubt(pairs(3, 10, 500)), null);
+    assertEquals(typeof pricesInDoubt(pairs(3, 10, 510)), "string");
   },
 );
-
-Deno.test("a new product waits when nothing checked its far-off price", () => {
-  const held = ["20", 40, 60, 90, null, 0];
-  assertEquals(newPriceInDoubt(271, 0, held), true);
-  assertEquals(newPriceInDoubt(270, 0, held), false);
-  assertEquals(newPriceInDoubt(6, 0, held), true);
-  assertEquals(newPriceInDoubt(7, 0, held), false);
-  // A listed test read beside it has checked the format.
-  assertEquals(newPriceInDoubt(9000, 1, held), false);
-  // Three prices are too few to judge by.
-  assertEquals(newPriceInDoubt(9000, 0, [20, 40, 60, null]), false);
-});
