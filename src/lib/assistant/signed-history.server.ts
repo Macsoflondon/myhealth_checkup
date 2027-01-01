@@ -1,6 +1,7 @@
 import type { UIMessage, UIMessageChunk } from "ai";
 import { isForUnder18 } from "../../../supabase/functions/_shared/under-age";
-import { ASSISTANT_MAX_HISTORY, sanitiseUserText } from "./assistant-prompt";
+import { sanitiseUserText } from "./assistant-prompt";
+import { ASSISTANT_MAX_HISTORY } from "./chat-transport";
 
 const MAX_REPLY_TEXT = 4000;
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;

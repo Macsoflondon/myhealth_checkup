@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
-import { DefaultChatTransport, type UIMessage } from "ai";
+import type { UIMessage } from "ai";
 import { AlertTriangle, RotateCcw, X } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -28,8 +28,8 @@ import { Button } from "@/components/ui/button";
 import assistantMark from "@/assets/assistant/assistant-mark-96.webp";
 import { Link } from "@tanstack/react-router";
 import {
-  assistantChatFetch,
   AssistantRefusedError,
+  assistantTransport,
   ChatHistoryRejectedError,
 } from "@/lib/assistant/chat-transport";
 import { urgentAdvice } from "../../../supabase/functions/_shared/health-text";
@@ -154,14 +154,7 @@ const UrgentNote = ({ message }: { message: UIMessage }) => {
 export const ChatPanel = ({ onClose }: { onClose: () => void }) => {
   const [restarted, setRestarted] = useState(false);
   const initial = useMemo(loadMessages, []);
-  const transport = useMemo(
-    () =>
-      new DefaultChatTransport({
-        api: "/api/public/assistant",
-        fetch: assistantChatFetch,
-      }),
-    [],
-  );
+  const transport = useMemo(assistantTransport, []);
   const { messages, sendMessage, status, stop, setMessages } = useChat({
     id: "site-assistant",
     messages: initial,
