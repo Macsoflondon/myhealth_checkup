@@ -94,21 +94,6 @@ export const BROWSER_STORAGE: readonly BrowserStorageGroup[] = [
     ],
   },
   {
-    title: "To measure page speed",
-    intro:
-      "We measure how fast pages load. This does not wait for your answer to the cookie banner.",
-    items: [
-      {
-        name: "mhc.rum.session",
-        kind: "Session storage",
-        purpose:
-          "A random code that groups the speed measurements of one browser tab.",
-        when: "When you open the website",
-        setBy: "src/lib/webVitals.ts",
-      },
-    ],
-  },
-  {
     title: "To count use of the test finder and booking links",
     intro: "We set this only if you accept statistics cookies.",
     items: [

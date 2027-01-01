@@ -48,17 +48,15 @@ function connectionType(): string | undefined {
   return nav.connection?.effectiveType;
 }
 
+/**
+ * A random code that groups the samples of one page load. It lives in memory
+ * and nowhere on the device. Until 01/01/2027 it was kept in session storage
+ * from the first page, before the visitor had answered the cookie banner.
+ */
+let loadCode: string | null = null;
 function sessionHash(): string {
-  const key = "mhc.rum.session";
-  try {
-    const existing = sessionStorage.getItem(key);
-    if (existing) return existing;
-    const fresh = Math.random().toString(36).slice(2, 10);
-    sessionStorage.setItem(key, fresh);
-    return fresh;
-  } catch {
-    return "anon";
-  }
+  loadCode ??= Math.random().toString(36).slice(2, 10);
+  return loadCode;
 }
 
 /** Splits samples into JSON bodies that each stay under MAX_BODY_BYTES. */

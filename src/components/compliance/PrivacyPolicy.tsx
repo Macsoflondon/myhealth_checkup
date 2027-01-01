@@ -303,9 +303,10 @@ const PrivacyPolicy = () => {
         <h3 className="font-medium mb-2">Page speed</h3>
         <p className="text-brand-navy mb-4">
           We record how fast each page loads, with the page&apos;s address, the
-          type of device and connection, and a random code for that browser tab.
-          This does not wait for your answer to the cookie banner. We delete
-          these records after {RETENTION.pageSpeed}.
+          type of device and connection, and a random code for that page load.
+          We keep nothing on your device for this, so it does not wait for your
+          answer to the cookie banner. We delete these records after{" "}
+          {RETENTION.pageSpeed}.
         </p>
         <h3 className="font-medium mb-2">Security and limits</h3>
         <p className="text-brand-navy">

@@ -161,6 +161,20 @@ describe("what the cookie page says we keep on a device", () => {
     expect(group?.items.map(({ setBy }) => setBy)).toEqual(waits);
   });
 
+  // The privacy page says that measuring page speed keeps nothing on the
+  // device. Until 01/01/2027 a tab code went into session storage from the
+  // first page, before the visitor had answered the cookie banner.
+  it("the page speed code keeps nothing on the device", () => {
+    const code = read("src/lib/webVitals.ts");
+    expect(keysWritten(code)).toEqual([]);
+    expect(code).not.toMatch(
+      /\b(?:sessionStorage|localStorage|indexedDB)\b|document\.cookie/,
+    );
+    expect(read("src/components/compliance/PrivacyPolicy.tsx")).toContain(
+      "We keep nothing on your device for this",
+    );
+  });
+
   it("sees a key written in each way", () => {
     expect(keysWritten('localStorage.setItem("a", "1")')).toEqual(["a"]);
     expect(
