@@ -4,6 +4,8 @@
  * provider category data, so they stay unchanged in data; only the text
  * shown to visitors is converted.
  */
+import { ownEntry } from "@/lib/own-entry";
+
 const DISPLAY_LABELS: Readonly<Record<string, string>> = {
   "Turnaround Time": "Turnaround time",
   "Heart Health": "Heart health",
@@ -47,7 +49,7 @@ const DISPLAY_LABELS: Readonly<Record<string, string>> = {
 };
 
 export const displayLabel = (name: string): string =>
-  DISPLAY_LABELS[name] ?? name;
+  ownEntry(DISPLAY_LABELS, name) ?? name;
 
 const KEEP_CAPITALISED = new Set([
   "UK",

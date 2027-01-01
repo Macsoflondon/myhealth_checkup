@@ -4,6 +4,7 @@
  * "Compare all providers" CTA can rebuild the same set on /compare/results.
  * No new data — this only narrows the existing catalogue.
  */
+import { ownEntry } from "@/lib/own-entry";
 
 export interface ComparePanelConfig {
   /** Human label used in copy. */
@@ -48,4 +49,5 @@ export const COMPARE_PANELS: Record<string, ComparePanelConfig> = {
 
 export const getComparePanel = (
   slug: string | null | undefined,
-): ComparePanelConfig | null => (slug ? (COMPARE_PANELS[slug] ?? null) : null);
+): ComparePanelConfig | null =>
+  slug ? (ownEntry(COMPARE_PANELS, slug) ?? null) : null;

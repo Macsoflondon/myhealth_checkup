@@ -1,3 +1,4 @@
+import { ownEntry } from "@/lib/own-entry";
 import {
   Star,
   Heart,
@@ -140,7 +141,7 @@ export const resolveCategoryMenuName = (
   );
   if (exact) return exact;
 
-  return CATEGORY_PARENT_ALIASES[categoryKey(category)] ?? null;
+  return ownEntry(CATEGORY_PARENT_ALIASES, categoryKey(category)) ?? null;
 };
 
 /** The mark of a category no menu entry holds. */
