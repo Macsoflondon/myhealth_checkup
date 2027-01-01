@@ -1,4 +1,5 @@
 import { test, expect } from "./helpers/test";
+import { expectPageWorks } from "./helpers/page-works";
 
 /**
  * Every public page below renders without an uncaught error, with a title and
@@ -44,7 +45,7 @@ for (const path of ROUTES) {
     await expect(page).toHaveTitle(/YourHealth Checkup/);
     expect((await page.title()).toLowerCase()).not.toContain("lovable");
     await expect(page.locator("h1")).not.toHaveCount(0);
-    await expect(page.getByText(/something went wrong/i)).toHaveCount(0);
+    await expectPageWorks(page);
     // A page once added its own second copy of these to the server's.
     await expect(page.locator('meta[name="description"]')).toHaveCount(1);
     await expect(page.locator('link[rel="canonical"]')).toHaveCount(1);
