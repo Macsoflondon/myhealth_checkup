@@ -139,6 +139,8 @@ for (const bp of BREAKPOINTS) {
     });
 
     test("Hero has no horizontal overflow", async ({ page }) => {
+      // An empty page never overflows.
+      await expect(page.locator(".hero-slide").first()).toBeVisible();
       const overflow = await page.evaluate(
         () =>
           document.documentElement.scrollWidth -

@@ -211,7 +211,7 @@ select check_that(
 
 -- ── 4b. An admin erases one complaint ──────────────────────────────────────
 insert into public.consumer_complaints (id, reference, category, name, email, order_ref, message, consent_given_at) values
-  ('00000000-0000-0000-0000-0000000000e1', 'MHC-ERASE-1', 'data_protection', 'Zoe Quill-Hart', 'zoe@example.test', 'ORD-9',
+  ('00000000-0000-0000-0000-0000000000e1', 'MHC-ERASE-1', 'data_protection', 'Zoe Quill-Hart', 'kingfisher77@example.test', 'ORD-9',
    'Please erase this. I have a rare condition.', now()),
   ('00000000-0000-0000-0000-0000000000e2', 'MHC-ERASE-2', 'complaint', '李', 'li@example.test', null, 'Another person, twenty characters.', now());
 create temp table before_erase as
@@ -241,7 +241,7 @@ select check_that(
   and breaks('select public.admin_erase_complaint(''00000000-0000-0000-0000-0000000000e1'', null)', '22023'),
   'a reason under 10 or over 500 characters is refused, padding not counted');
 select check_that(
-  breaks(pg_temp.erase(:'one', 'Asked by ZOE@example.test today'), '22023')
+  breaks(pg_temp.erase(:'one', 'Asked by KingFisher77@example.test today'), '22023')
   and breaks(pg_temp.erase(:'one', 'Asked by zoe on the phone'), '22023')
   and breaks(pg_temp.erase(:'one', 'Mrs Hart wrote to support'), '22023')
   and breaks(pg_temp.erase(:'one', 'Erase mhc-erase-1 as asked'), '22023'),
@@ -268,7 +268,7 @@ select check_that(
   (select count(*) from public.admin_activity_log) = (select logged + 1 from before_erase)
   and (select l.admin_user_id = '00000000-0000-0000-0000-000000000001' and l.resource_id = :'one'
         and l.new_value = jsonb_build_object('reason', :'why') and l.success and l.old_value is null
-        and row_to_json(l)::text !~* 'zoe|quill|hart|ord-9|rare condition|mhc-erase'
+        and row_to_json(l)::text !~* 'zoe|kingfisher|quill|hart|ord-9|rare condition|mhc-erase'
       from public.admin_activity_log l where l.action = 'complaint_erased'),
   'the change log holds the id, the reason and the admin, and nothing about the person');
 -- A short name cannot make every reason impossible.
