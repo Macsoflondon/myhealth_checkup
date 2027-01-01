@@ -232,6 +232,7 @@ const WRITING_FUNCTIONS = [
   "admin_acknowledge_alert",
   "admin_change_incident",
   "admin_erase_complaint",
+  "admin_erase_person",
   "admin_request_price_sync",
   "import_affiliate_conversions",
   "os_set_plugin_secret",
@@ -242,6 +243,8 @@ const READING_FUNCTIONS = [
   "admin_consumer_complaints",
   "admin_cron_overview",
   "admin_function_stats",
+  // Leaves a line in the change log, but what the admin asked for is the count.
+  "admin_person_data",
   "admin_price_sync_status",
   "admin_provider_accreditations",
   "admin_soc_incident_counts",

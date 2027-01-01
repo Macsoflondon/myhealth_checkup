@@ -9505,6 +9505,10 @@ export type Database = {
         Args: { p_id: string; p_reason: string }
         Returns: Json
       }
+      admin_erase_person: {
+        Args: { p_email: string; p_reason: string; p_session: string }
+        Returns: Json
+      }
       admin_function_stats: {
         Args: { p_hours?: number }
         Returns: {
@@ -9522,6 +9526,10 @@ export type Database = {
         }[]
       }
       admin_live_metrics: { Args: Record<PropertyKey, never>; Returns: Json }
+      admin_person_data: {
+        Args: { p_email?: string; p_session?: string }
+        Returns: Json
+      }
       admin_platform_health: { Args: Record<PropertyKey, never>; Returns: Json }
       admin_price_sync_status: {
         Args: Record<PropertyKey, never>
