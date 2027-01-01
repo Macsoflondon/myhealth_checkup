@@ -52,6 +52,25 @@ const QUALIFIERS: Readonly<Record<string, string>> = {
   "at least": "At least",
 };
 
+/**
+ * The same for a row whose read did not ask for the type. The listing's words
+ * for the count carry the unit, so they say it.
+ */
+export function measuredNoun(row: {
+  measurement_type?: string | null;
+  count_label?: string | null;
+}): MeasurementNoun {
+  const words = row.count_label ?? "";
+  if (row.measurement_type || !statesACount(words))
+    return measurementNoun(row.measurement_type);
+  const unit = words.toLowerCase().replace(/^.*?\d[\d,]* /, "");
+  return measurementNoun(
+    /^foods? (?:and|or)/.test(unit)
+      ? "foods_and_drinks"
+      : /^(cancer|condition|allergen|food)/.exec(unit)?.[1]?.concat("s"),
+  );
+}
+
 const COUNT_WORDS =
   /^(?:(?:up to|over|at least) )?\d[\d,]* (?:biomarkers?|allergens?|cancer types?|conditions?|foods?|foods? (?:and|or) drinks?)$/i;
 

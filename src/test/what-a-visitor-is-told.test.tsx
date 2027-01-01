@@ -80,6 +80,16 @@ const SURFACES: Record<string, (row: ListedRow) => ReactElement | null> = {
       onClose={() => undefined}
     />
   ),
+  // Lists read no measurement type, and their dialog holds the names.
+  "category page dialog": (row) => (
+    <UniversalTestDetailModal
+      test={fromCategoryTestItem({
+        ...mapProviderTestRow(row as never, "#22c0d4"),
+        biomarkers: row.biomarkers_list ?? [],
+      })}
+      onClose={() => undefined}
+    />
+  ),
   "test page": (row) => (
     <ProviderTestDetailTemplate
       test={row as unknown as ProviderTestData}
@@ -179,6 +189,9 @@ describe.each(Object.entries(SURFACES))("%s", (_name, surface) => {
         "i",
       );
       expect(text).not.toMatch(wrongUnit);
+      // A heading over the names uses the unit of the count beside it.
+      if (/^\d+ (?:cancer|condition|allergen)/.test(words))
+        expect(text).not.toMatch(/biomarkers tested/i);
       if (/up to/i.test(words)) {
         const bare = text.replace(/up to 150/gi, "");
         expect(bare).not.toContain("150");

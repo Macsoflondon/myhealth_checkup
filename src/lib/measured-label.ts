@@ -8,6 +8,7 @@ import {
 
 export {
   countWording,
+  measuredNoun,
   measurementNoun,
   type MeasurementNoun,
 } from "@/lib/count-wording";
