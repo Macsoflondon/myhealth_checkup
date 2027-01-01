@@ -55,7 +55,6 @@ const psaBiomarker: CancerBiomarker = {
   description: "",
   clinicalSignificance: "",
   cancerTypes: ["prostate"],
-  riskGroups: [],
 };
 
 describe("testIncludesBiomarker honesty", () => {

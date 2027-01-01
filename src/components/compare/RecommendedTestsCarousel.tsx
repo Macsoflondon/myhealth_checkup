@@ -55,7 +55,7 @@ export const RecommendedTestsCarousel: React.FC<
         <div className="flex items-center gap-2 mb-6">
           <Sparkles className="h-5 w-5 text-primary animate-pulse" />
           <h2 className="text-xl font-bold text-foreground">
-            Loading recommended tests...
+            Loading tests...
           </h2>
         </div>
         <div className="flex gap-4 overflow-hidden">

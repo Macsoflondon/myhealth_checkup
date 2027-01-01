@@ -48,24 +48,15 @@ const biomarkerData = [
       "A protein produced by the prostate gland. Elevated levels may indicate prostate cancer, benign prostatic hyperplasia (BPH), or prostatitis.",
     whatItMeasures:
       "PSA tests measure the concentration of prostate-specific antigen in the blood, typically reported in nanograms per millilitre (ng/mL).",
-    normalRange:
-      "Generally below 4 ng/mL, though this varies by age. Men over 70 may have slightly higher normal values.",
     clinicalSignificance: [
       "Elevated PSA levels can indicate prostate cancer but are not diagnostic on their own",
-      "PSA velocity (rate of change) and PSA density help differentiate between cancer and benign conditions",
-      "Free PSA percentage helps distinguish between cancer and BPH",
-      "Regular monitoring is recommended for men over 50, or earlier with family history",
+      "Doctors can use the ratio of free to total PSA to read a borderline result",
+      "Men, and anyone with a prostate, can ask a GP about a PSA test. The GP explains the benefits and risks first",
     ],
     limitations: [
-      "Elevated PSA doesn't always mean cancer: BPH, prostatitis and recent ejaculation can raise levels",
-      "Some prostate cancers don't cause elevated PSA",
-      "False positives can lead to unnecessary biopsies",
-    ],
-    whoShouldConsider: [
-      "Men aged 50+",
-      "Men with family history of prostate cancer",
-      "Men experiencing urinary symptoms",
-      "Men of African-Caribbean descent (higher risk)",
+      "A raised PSA does not mean you have cancer. An enlarged prostate, an infection, exercise and recent ejaculation can raise it too",
+      "A PSA inside the range does not rule out prostate cancer",
+      "An inaccurate result can lead to tests or treatment you do not need",
     ],
     variants: ["PSA Total", "PSA Free", "PSA Ratio", "PSA Density"],
   },
@@ -84,24 +75,14 @@ const biomarkerData = [
       "A protein found on the surface of ovarian cancer cells and some normal tissue. Elevated levels may suggest ovarian cancer or other conditions.",
     whatItMeasures:
       "CA-125 tests measure the concentration of this glycoprotein in blood, reported in units per millilitre (U/mL).",
-    normalRange: "Generally below 35 U/mL in most laboratories.",
     clinicalSignificance: [
-      "Primarily used to monitor ovarian cancer treatment response",
-      "Can help detect recurrence in women previously treated for ovarian cancer",
-      "Combined with transvaginal ultrasound for ovarian cancer screening in high-risk women",
-      "May be elevated in other cancers including endometrial, fallopian tube, and peritoneal",
+      "Doctors use it when symptoms suggest ovarian cancer",
+      "A raised result leads to an ultrasound scan of the tummy and pelvis",
     ],
     limitations: [
-      "Not recommended for routine screening in average-risk women",
-      "Can be elevated in benign conditions: endometriosis, fibroids, pregnancy, menstruation",
+      "In a UK trial, screening women with it did not cut deaths from ovarian cancer",
+      "Endometriosis, pelvic inflammatory disease, pregnancy and periods can raise it",
       "Normal CA-125 doesn't rule out ovarian cancer",
-      "Less effective in early-stage detection",
-    ],
-    whoShouldConsider: [
-      "Women with BRCA1/BRCA2 mutations",
-      "Women with family history of ovarian cancer",
-      "Women being monitored after ovarian cancer treatment",
-      "Postmenopausal women with pelvic masses",
     ],
     variants: ["CA-125", "HE4 (Human Epididymis Protein 4)", "ROMA Score"],
   },
@@ -121,24 +102,17 @@ const biomarkerData = [
       "A protein involved in cell adhesion that can be elevated in various cancers. Originally thought to be specific to colon cancer but found in multiple cancer types.",
     whatItMeasures:
       "CEA blood tests measure the concentration of this antigen, typically reported in nanograms per millilitre (ng/mL).",
-    normalRange:
-      "Generally below 3 ng/mL in non-smokers; slightly higher (up to 5 ng/mL) in smokers.",
     clinicalSignificance: [
-      "Primary use is monitoring colorectal cancer treatment and detecting recurrence",
-      "Pre-surgical CEA levels can help predict prognosis",
+      "Doctors mainly use it to follow bowel cancer treatment and to check whether the cancer has come back",
+
       "A doctor may check for recurrence when CEA rises after treatment",
       "Used alongside imaging to guide treatment decisions",
     ],
     limitations: [
       "Not specific to any single cancer type",
-      "Can be elevated in non-cancerous conditions: liver disease, inflammatory bowel disease, smoking",
-      "Not recommended for screening in asymptomatic individuals",
-      "Some cancers don't produce elevated CEA",
-    ],
-    whoShouldConsider: [
-      "Patients with diagnosed colorectal cancer",
-      "Those being monitored post-cancer treatment",
-      "Individuals with unexplained symptoms and suspected malignancy",
+      "Liver disease and inflammatory bowel disease can raise it, and smokers tend to have higher levels",
+      "Doctors do not use it to screen the general population",
+      "Not all cancers make CEA, so a result inside the range does not rule cancer out",
     ],
     variants: ["CEA", "CA 19-9 (often paired for GI cancers)"],
   },
@@ -157,26 +131,16 @@ const biomarkerData = [
       "A protein normally produced by the foetal liver and yolk sac. In adults, elevated levels may indicate liver cancer or certain germ cell tumours.",
     whatItMeasures:
       "AFP blood tests measure the concentration of alpha-fetoprotein, reported in nanograms per millilitre (ng/mL) or international units per millilitre (IU/mL).",
-    normalRange: "Generally below 10 ng/mL in non-pregnant adults.",
     clinicalSignificance: [
-      "Key marker for hepatocellular carcinoma (HCC) surveillance in high-risk patients",
-      "Important for monitoring testicular cancer treatment response",
-      "Combined with hCG and LDH for testicular cancer staging",
-      "Used to screen high-risk populations for liver cancer",
+      "Doctors use it, usually with an ultrasound scan, to check people with long-term liver disease for liver cancer",
+      "Hospital teams use it to follow some testicular cancers after treatment",
     ],
     limitations: [
-      "Can be elevated in non-cancerous liver conditions: hepatitis, cirrhosis",
-      "Normal during pregnancy (produced by foetus)",
-      "Some liver cancers don't produce elevated AFP",
-      "Sensitivity varies depending on tumour size and type",
+      "Long-term hepatitis, cirrhosis and other liver conditions can raise it",
+      "It is high during pregnancy, which has nothing to do with cancer",
+      "It is not accurate enough to screen everyone",
     ],
-    whoShouldConsider: [
-      "Patients with chronic hepatitis B or C",
-      "Those with cirrhosis",
-      "Men with testicular masses or suspected testicular cancer",
-      "Patients being monitored after germ cell tumour treatment",
-    ],
-    variants: ["AFP", "AFP-L3 (more specific for HCC)"],
+    variants: ["AFP", "AFP-L3"],
   },
   {
     id: "ca19-9",
@@ -189,23 +153,15 @@ const biomarkerData = [
       "A carbohydrate tumour marker primarily associated with pancreatic and biliary tract cancers. Useful for monitoring treatment response.",
     whatItMeasures:
       "CA 19-9 tests measure the concentration of this carbohydrate antigen in blood, reported in units per millilitre (U/mL).",
-    normalRange: "Generally below 37 U/mL in most laboratories.",
     clinicalSignificance: [
-      "Most useful for monitoring pancreatic cancer treatment",
-      "Elevated levels correlate with tumour burden",
-      "Can help predict prognosis in pancreatic cancer",
-      "Declining levels during treatment suggest positive response",
+      "Doctors use it to follow pancreatic cancer treatment and to look for the cancer coming back",
+      "It can help doctors tell pancreatic or bile duct cancer from other conditions",
     ],
     limitations: [
-      "Not recommended for screening asymptomatic individuals",
-      "Can be elevated in benign conditions: pancreatitis, biliary obstruction, liver disease",
-      "About 5-10% of population cannot produce CA 19-9 (Lewis antigen negative)",
-      "Not elevated in all pancreatic cancers",
-    ],
-    whoShouldConsider: [
-      "Patients with diagnosed pancreatic cancer",
-      "Those being monitored after pancreatic surgery",
-      "Patients with biliary tract cancer under treatment",
+      "Doctors do not use it to test people without symptoms, because many conditions can raise it",
+      "Pancreatitis, gallstones, cystic fibrosis and liver disease can raise it",
+
+      "A result inside the range does not rule cancer out",
     ],
     variants: ["CA 19-9"],
   },
@@ -220,23 +176,13 @@ const biomarkerData = [
       "A glycoprotein shed from breast cancer cells. Primarily used to monitor treatment of metastatic breast cancer, not to find a new cancer.",
     whatItMeasures:
       "CA 15-3 tests measure the concentration of this tumour-associated antigen, reported in units per millilitre (U/mL).",
-    normalRange: "Generally below 30 U/mL in most laboratories.",
     clinicalSignificance: [
-      "Most useful for monitoring metastatic breast cancer treatment",
-      "Rising levels may indicate disease progression",
-      "Can help assess treatment effectiveness",
-      "Sometimes used alongside CA 27.29 (similar marker)",
+      "Doctors use it after a breast cancer diagnosis, to follow treatment and to watch for the cancer coming back",
     ],
     limitations: [
-      "Not recommended for early breast cancer detection",
-      "Can be elevated in non-breast cancers and benign conditions",
-      "Not all breast cancers produce elevated CA 15-3",
-      "Levels may not correlate with disease extent in early stages",
-    ],
-    whoShouldConsider: [
-      "Patients with metastatic breast cancer",
-      "Those being monitored during systemic therapy",
-      "Women with recurrent breast cancer",
+      "Doctors do not use it to screen for breast cancer or to find it early",
+      "Cirrhosis, hepatitis and benign breast conditions can raise it",
+      "Some breast cancers do not make it, so a result inside the range does not rule cancer out",
     ],
     variants: ["CA 15-3", "CA 27.29 (similar marker)"],
   },
@@ -248,28 +194,17 @@ const biomarkerData = [
     cancerTypes: ["Colorectal Cancer", "Bowel Polyps"],
     category: "Bowel Health",
     description:
-      "A stool-based test that detects hidden blood in faeces, which can be an early sign of bowel cancer or pre-cancerous polyps.",
+      "A stool-based test that detects hidden blood in faeces, which can be a sign of bowel cancer or polyps.",
     whatItMeasures:
       "FIT detects human haemoglobin (blood) in stool samples using antibodies specific to human blood.",
-    normalRange:
-      "A negative result indicates no significant blood detected. Positive threshold varies by laboratory.",
     clinicalSignificance: [
-      "Used to screen the population for bowel cancer",
-
-      "More specific than older guaiac-based tests",
-      "Part of the NHS Bowel Cancer Screening Programme",
+      "In England the NHS sends a free FIT kit every 2 years to people aged 50 to 74 who are registered with a GP",
+      "Blood in a sample often has a cause other than cancer",
     ],
     limitations: [
-      "Detects blood, not cancer directly. A positive result needs a colonoscopy",
-      "Can miss cancers that don't bleed at the time of testing",
-      "Not 100% sensitive. Regular repeat testing improves detection",
-      "Does not detect all polyps",
-    ],
-    whoShouldConsider: [
-      "Adults aged 45+ (screening)",
-      "Those with family history of bowel cancer",
-      "Anyone with unexplained changes in bowel habits",
-      "People with rectal bleeding or unexplained anaemia",
+      "It finds blood, not cancer. When the kit finds blood, the next test is usually a colonoscopy",
+      "It can miss a polyp or a cancer that is not bleeding when you take the sample",
+      "See your GP about any symptom, even if the kit finds no blood",
     ],
     variants: ["FIT", "Quantitative FIT (qFIT)"],
   },
@@ -335,15 +270,12 @@ const CancerBiomarkersReferencePage = () => {
                         Understanding tumour markers
                       </h2>
                       <p className="text-muted-foreground text-sm leading-relaxed">
-                        Tumour markers are substances, usually proteins,
-                        produced by cancer cells or by the body in response to
-                        cancer. They can be found in blood, urine, or tissue
-                        samples. While tumour markers can be helpful in
-                        detecting, diagnosing, and monitoring cancer, they are
-                        rarely definitive on their own and should always be
-                        interpreted alongside other diagnostic tests and
-                        clinical examination by a qualified healthcare
-                        professional.
+                        Tumour markers are substances, usually proteins, that
+                        cancer cells make or that the body makes in response to
+                        cancer. Other conditions raise them too, so no marker
+                        can diagnose cancer on its own. None is accurate enough
+                        to screen everyone. See your GP about any symptom,
+                        whatever a result says.
                       </p>
                     </div>
                   </div>
@@ -407,10 +339,11 @@ const CancerBiomarkersReferencePage = () => {
                               {marker.whatItMeasures}
                             </p>
                             <div className="mt-3 p-3 bg-muted/50 rounded-lg">
-                              <p className="text-xs font-medium">
-                                Normal Range:
+                              <p className="text-sm">
+                                {marker.id === "fit"
+                                  ? "Your report says whether the laboratory found blood in the sample."
+                                  : "Each laboratory sets its own range. Your report shows the range it used."}
                               </p>
-                              <p className="text-sm">{marker.normalRange}</p>
                             </div>
                           </AccordionContent>
                         </AccordionItem>
@@ -456,28 +389,6 @@ const CancerBiomarkersReferencePage = () => {
                                 </li>
                               ))}
                             </ul>
-                          </AccordionContent>
-                        </AccordionItem>
-
-                        <AccordionItem value="who">
-                          <AccordionTrigger className="text-sm font-medium">
-                            <span className="flex items-center gap-2">
-                              <Users className="h-4 w-4 text-primary" />
-                              Who Should Consider This Test
-                            </span>
-                          </AccordionTrigger>
-                          <AccordionContent>
-                            <div className="flex flex-wrap gap-2">
-                              {marker.whoShouldConsider.map((group, idx) => (
-                                <Badge
-                                  key={idx}
-                                  variant="outline"
-                                  className="text-xs"
-                                >
-                                  {group}
-                                </Badge>
-                              ))}
-                            </div>
                           </AccordionContent>
                         </AccordionItem>
 
@@ -634,7 +545,7 @@ const CancerBiomarkersReferencePage = () => {
           <div className="container mx-auto px-4">
             <div className="max-w-4xl mx-auto text-center">
               <p className="text-sm text-muted-foreground mb-4">
-                For official NHS guidance on cancer screening programmes:
+                Read about cancer screening on the NHS website:
               </p>
               <Button
                 variant="link"

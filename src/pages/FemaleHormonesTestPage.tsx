@@ -6,7 +6,7 @@ const FemaleHormonesTestPage = () => {
   const testData: TestPageData = {
     title: "Female hormone test",
     description:
-      "Comprehensive female hormone panel measuring oestrogen, progesterone, FSH, LH and other key hormones affecting menstrual cycles, fertility, menopause and overall wellbeing.",
+      "Measures oestradiol, progesterone, FSH, LH and other hormones, by test.",
     category: "Hormones",
     breadcrumbTitle: "Female hormone test",
     metaTitle: "Female hormone test: compare UK providers | YourHealth Checkup",
@@ -41,11 +41,10 @@ const FemaleHormonesTestPage = () => {
 
     whyChooseTitle: "Why Test Female Hormones?",
     whyChooseItems: [
-      "Understand irregular or absent periods",
-      "Assess fertility and ovarian reserve",
-      "Monitor perimenopause or menopause symptoms",
-      "Identify causes of mood changes and fatigue",
-      "Guide treatment decisions with your GP",
+      "See the hormones that change across your cycle",
+      "Some panels measure AMH, a marker of ovarian reserve",
+      "If you are 45 or over, doctors rarely need a blood test to recognise menopause",
+      "A result to discuss with your GP",
     ],
 
     panel: "female-hormones",

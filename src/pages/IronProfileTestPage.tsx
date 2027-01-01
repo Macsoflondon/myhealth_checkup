@@ -6,7 +6,7 @@ const IronProfileTestPage = () => {
   const testData: TestPageData = {
     title: "Iron profile test",
     description:
-      "Comprehensive iron status testing to check for iron deficiency, anaemia, or iron overload. Essential for energy levels and overall health assessment.",
+      "Measures iron and ferritin. Doctors use these markers to look for iron deficiency and iron overload.",
     category: "Blood Tests",
     breadcrumbTitle: "Iron profile test",
     metaTitle: "Iron profile test: compare UK providers | YourHealth Checkup",
@@ -36,13 +36,14 @@ const IronProfileTestPage = () => {
 
     highlights: [
       {
-        title: "Signs of iron deficiency",
+        title:
+          "Symptoms of iron deficiency anaemia. See your GP if you have them",
         items: [
-          "Fatigue and weakness",
-          "Pale skin, nails or inner eyelids",
+          "Tiredness and a lack of energy",
+          "Skin that is paler than usual",
           "Shortness of breath",
-          "Cold hands and feet",
-          "Restless leg syndrome",
+          "Heart palpitations",
+          "Headaches",
         ],
         bgColor: "bg-red-50 dark:bg-red-900/20",
         textColor: "text-red-800 dark:text-red-200",
@@ -56,11 +57,10 @@ const IronProfileTestPage = () => {
 
     whyChooseTitle: "Why Test Iron Levels?",
     whyChooseItems: [
-      "Iron deficiency is one of the most common nutritional deficiencies",
-      "Essential for oxygen transport and energy production",
-      "Women are at higher risk due to menstruation",
-      "Vegetarians and vegans may have lower iron levels",
-      "Can identify both deficiency and excess iron",
+      "Heavy periods and pregnancy are very common causes of iron deficiency anaemia",
+      "Your red blood cells need iron to carry oxygen",
+      "Ask your GP or a pharmacist before you take iron tablets",
+      "A doctor can use the result to look for too little or too much iron",
     ],
 
     panel: "iron-profile",

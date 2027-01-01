@@ -21,7 +21,7 @@ const categories = [
     tagVariant: "teal" as const,
     title: "Cancer Screening",
     description:
-      "Multi-cancer early detection tests, tumour markers, and targeted screening for bowel, prostate, ovarian, and other cancers.",
+      "Multi-cancer tests, tumour markers, and tests for bowel, prostate, ovarian and other cancers.",
     link: "/tests/cancer",
     linkLabel: "Explore Screening",
     image:

@@ -285,7 +285,7 @@ export const HERO_STEPS: readonly HeroStep[] = [
       eyebrow: "Private cancer screening",
       headlineLines: ["Cancer screening,", "clearly explained."],
       supportingCopy:
-        "See what each screening test detects, its limits and its price in one place.",
+        "See what each screening test measures and its price in one place.",
       align: "left",
     },
     image: {

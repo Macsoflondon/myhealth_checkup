@@ -9,29 +9,21 @@ import { Badge } from "@/components/ui/badge";
 import { BASE_URL } from "@/lib/seo";
 
 const SLUG = "testosterone-levels-by-age";
-const TITLE = "Normal testosterone levels by age";
+const TITLE = "Testosterone levels by age";
 const DESCRIPTION =
-  "An independent UK guide to typical testosterone levels by age, what the numbers mean, and how to compare private testosterone tests on YourHealth Checkup.";
+  "An independent UK guide to how testosterone changes with age, what UK doctors call low, and how to compare private testosterone tests on YourHealth Checkup.";
 const CANONICAL = `${BASE_URL}/blog/${SLUG}`;
-const UPDATED = "2026-06-19";
-
-const ranges = [
-  { age: "18–29", total: "10.4 – 30.1 nmol/L", free: "0.20 – 0.62 nmol/L" },
-  { age: "30–39", total: "9.5 – 27.8 nmol/L", free: "0.18 – 0.55 nmol/L" },
-  { age: "40–49", total: "8.6 – 25.5 nmol/L", free: "0.16 – 0.49 nmol/L" },
-  { age: "50–59", total: "7.7 – 23.2 nmol/L", free: "0.14 – 0.43 nmol/L" },
-  { age: "60–69", total: "6.8 – 21.0 nmol/L", free: "0.13 – 0.39 nmol/L" },
-  { age: "70+", total: "6.0 – 19.0 nmol/L", free: "0.11 – 0.35 nmol/L" },
-];
+const PUBLISHED = "2026-06-19";
+const UPDATED = "2027-01-01";
 
 const faqs = [
   {
     q: "What is considered a normal testosterone level in the UK?",
-    a: "Most UK laboratories report a total testosterone reference range of roughly 8.6 to 29.0 nmol/L for adult men, with typical ranges narrowing as men age. Always interpret your result against the reference range printed on your own lab report, as ranges vary between laboratories and assays.",
+    a: "Each laboratory sets its own range and prints it on your report, so compare your result with that one. The British Society for Sexual Medicine treats a total testosterone below 12 nmol/L as low or borderline, and asks for a second test.",
   },
   {
     q: "What time of day should testosterone be tested?",
-    a: "Testosterone follows a circadian rhythm and peaks in the early morning. UK guidance from the British Society for Sexual Medicine recommends taking the sample between 07:00 and 11:00, ideally fasted, and confirming a low result on a second morning sample before any clinical decision is made.",
+    a: "In the morning, when testosterone is highest. The British Society for Sexual Medicine advises a sample between 7am and 11am, after a fast where possible, and a second test when the first result is low or borderline.",
   },
   {
     q: "What is the difference between total and free testosterone?",
@@ -43,7 +35,7 @@ const faqs = [
   },
   {
     q: "Does a low testosterone result mean I need treatment?",
-    a: "A single low reading is not a diagnosis. Clinical guidelines require at least two morning samples plus a review of symptoms, SHBG, LH, FSH and prolactin before any treatment is considered. Speak to a qualified clinician about your results. YourHealth Checkup does not provide diagnosis or treatment.",
+    a: "Not by itself. The British Society for Sexual Medicine asks doctors for at least two morning samples, and they read the results beside your symptoms. Speak to a qualified clinician about your results. YourHealth Checkup does not provide diagnosis or treatment.",
   },
 ];
 
@@ -54,7 +46,7 @@ const articleJsonLd = {
   description: DESCRIPTION,
   url: CANONICAL,
   inLanguage: "en-GB",
-  datePublished: UPDATED,
+  datePublished: PUBLISHED,
   dateModified: UPDATED,
   isAccessibleForFree: true,
   author: { "@type": "Organization", name: "YourHealth Checkup" },
@@ -134,18 +126,16 @@ const TestosteroneLevelsByAgePage = () => {
             Hormone health · UK guide
           </Badge>
           <h1 className="text-4xl lg:text-5xl font-semibold tracking-tight mb-4">
-            Normal testosterone levels by age: a UK guide
+            Testosterone levels by age: a UK guide
           </h1>
           <p className="text-lg text-slate-700 leading-relaxed">
-            Testosterone shapes energy, mood, libido, body composition and
-            long-term cardiometabolic health in men. Levels naturally decline
-            with age, but reference ranges and clinical thresholds vary between
-            laboratories. This independent guide explains what UK labs consider
-            typical at each life stage and how to choose a private test if you
-            want to check your own numbers.
+            Testosterone falls slowly as men get older, and each laboratory sets
+            its own range. This independent guide explains how the level
+            changes, what UK doctors call low, and how to choose a private test
+            if you want to see your own level.
           </p>
           <p className="text-sm text-slate-600 mt-4">
-            Last reviewed: 19 June 2026 · Editorially independent · Not medical
+            Last updated: 1 January 2027 · Editorially independent · Not medical
             advice
           </p>
         </header>
@@ -154,60 +144,24 @@ const TestosteroneLevelsByAgePage = () => {
           <h2 className="text-2xl font-semibold">Why testosterone matters</h2>
           <p>
             Testosterone is the primary male sex hormone, produced mainly in the
-            testes and, in smaller amounts, by the adrenal glands. It supports
-            muscle mass, bone density, red-blood-cell production, sexual
-            function, mood and cognition. Women produce testosterone too, at
-            roughly one-tenth the male concentration, where it contributes to
-            libido and overall wellbeing.
+            testes and, in smaller amounts, by the adrenal glands. Women make
+            testosterone too, in smaller amounts.
           </p>
           <p>
-            From around age 30, total testosterone in men typically falls by
-            about 1% per year. In most men this gentle decline is asymptomatic.
-            In a minority, symptoms combine with consistently low blood levels
-            to meet the criteria for testosterone deficiency syndrome (sometimes
-            called late-onset hypogonadism). The British Society for Sexual
-            Medicine estimates this affects around 2% of men aged 40 to 79.
+            From around age 30 to 40, testosterone in men falls by about 1% a
+            year. The NHS says this fall is unlikely to cause problems by
+            itself. Some men develop a testosterone deficiency later in life,
+            called late-onset hypogonadism. The NHS describes it as uncommon and
+            not a normal part of ageing.
           </p>
         </section>
 
-        <section className="mb-10">
-          <h2 className="text-2xl font-semibold mb-4">
-            Typical testosterone ranges by age (UK labs)
-          </h2>
-          <p className="mb-4">
-            The table below summarises the ranges most commonly reported by UK
-            private laboratories using LC-MS/MS or immunoassay methods. Treat
-            these as orientation only. The reference range on your own lab
-            report is the one to use.
-          </p>
-          <div className="overflow-x-auto rounded-xl border border-slate-200">
-            <table className="w-full text-sm">
-              <thead className="bg-slate-50 text-slate-700">
-                <tr>
-                  <th className="text-left px-4 py-3 font-medium">Age band</th>
-                  <th className="text-left px-4 py-3 font-medium">
-                    Total testosterone
-                  </th>
-                  <th className="text-left px-4 py-3 font-medium">
-                    Free testosterone (calculated)
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200">
-                {ranges.map((r) => (
-                  <tr key={r.age}>
-                    <td className="px-4 py-3 font-medium">{r.age}</td>
-                    <td className="px-4 py-3">{r.total}</td>
-                    <td className="px-4 py-3">{r.free}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p className="text-xs text-slate-600 mt-3">
-            Ranges synthesised from UK laboratory reference intervals (The
-            Doctors Laboratory, Synnovis, Randox Health). nmol/L is the standard
-            UK reporting unit; multiply by 28.84 to convert to ng/dL.
+        <section className="mb-10 space-y-4">
+          <h2 className="text-2xl font-semibold">What range is normal?</h2>
+          <p>
+            Each laboratory sets its own range, and your report shows the one it
+            used. Compare your result with that range, and ask your GP about a
+            result outside it.
           </p>
         </section>
 
@@ -216,33 +170,27 @@ const TestosteroneLevelsByAgePage = () => {
             What counts as "low" in the UK?
           </h2>
           <p>
-            UK guidance (BSSM, 2022) treats a total testosterone consistently
-            below 12 nmol/L, taken on two separate morning samples, as a trigger
-            for further evaluation when symptoms are present. Levels below 8
-            nmol/L generally warrant referral. Between 8 and 12 nmol/L,
-            clinicians usually calculate free testosterone using SHBG to decide
-            whether the result is clinically low.
+            The British Society for Sexual Medicine treats a total testosterone
+            below 12 nmol/L as low or borderline, and asks for at least two
+            morning samples. Between 8 and 12 nmol/L, it advises doctors to
+            measure SHBG and work out free testosterone. Doctors read the
+            results beside your symptoms.
           </p>
           <p>
             A single result outside the reference range is not a diagnosis.
-            Acute illness, recent exercise, poor sleep, certain medications,
-            obesity and alcohol can all transiently suppress testosterone. That
-            is why UK clinical pathways ask for repeat morning tests and a wider
-            hormone panel, including SHBG, LH, FSH and prolactin.
+            Illness and some medicines can lower testosterone, which is one
+            reason doctors repeat the test. They may also measure SHBG, LH and
+            prolactin to look for the cause.
           </p>
         </section>
 
         <section className="mb-10 space-y-4">
-          <h2 className="text-2xl font-semibold">
-            When private testing is worth considering
-          </h2>
+          <h2 className="text-2xl font-semibold">NHS and private testing</h2>
           <p>
-            NHS testosterone testing is available where clinically indicated,
-            but waits can be long and some integrated assessments (calculated
-            free testosterone, SHBG, oestradiol, DHEA-S) are not routinely
-            offered in primary care. A private test can be useful when you want
-            a baseline, are tracking symptoms such as fatigue or low libido, or
-            want to monitor response to lifestyle changes.
+            If you have symptoms, such as erection problems, low sexual desire
+            or tiredness, see your GP first. Your GP can order a testosterone
+            test free of charge when you need one. A private test shows your
+            level. It does not replace that visit.
           </p>
           <p>
             Look for a laboratory that UKAS accredits to ISO 15189, and for a
@@ -263,8 +211,8 @@ const TestosteroneLevelsByAgePage = () => {
                 <CardTitle className="text-base">Biomarkers covered</CardTitle>
               </CardHeader>
               <CardContent className="text-sm text-slate-700">
-                Look for total testosterone, SHBG and calculated free
-                testosterone as a minimum. Comprehensive panels add LH, FSH,
+                Some tests measure total testosterone alone. Others add SHBG and
+                calculated free testosterone, and larger panels add LH, FSH,
                 oestradiol and prolactin.
               </CardContent>
             </Card>
@@ -274,9 +222,8 @@ const TestosteroneLevelsByAgePage = () => {
                 <CardTitle className="text-base">Sample method</CardTitle>
               </CardHeader>
               <CardContent className="text-sm text-slate-700">
-                Venous draws at a clinic are the reference standard. At-home
-                finger-prick kits are convenient, though best confirmed venously
-                if a low result is found.
+                You can give a finger-prick sample at home or a sample from a
+                vein at a clinic. Each test's page names the sample it needs.
               </CardContent>
             </Card>
             <Card>

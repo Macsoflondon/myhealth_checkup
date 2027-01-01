@@ -22,11 +22,11 @@ export const symptomPages: SymptomPageData[] = [
     colorHex: "#e70d69",
     shortDescription: "Persistent tiredness that doesn't improve with rest",
     clinicalExplanation:
-      "Fatigue is one of the most common reasons people seek blood tests. It can stem from iron deficiency, underactive thyroid, vitamin D or B12 deficiency, diabetes, or hormonal imbalances. A blood test can help your GP look for these causes.",
+      "Fatigue has many causes, such as poor sleep, stress, iron deficiency anaemia, an underactive thyroid, and low vitamin B12 or folate. A blood test can help your GP look for some of them.",
     recommendedTests: [
       {
         name: "Full blood count",
-        why: "Screens for anaemia and infection markers that commonly cause fatigue",
+        why: "Measures your blood cells and haemoglobin, which doctors use to look for anaemia",
         keyBiomarkers: [
           "Haemoglobin",
           "Red blood cells",
@@ -37,31 +37,31 @@ export const symptomPages: SymptomPageData[] = [
       },
       {
         name: "Thyroid function",
-        why: "Hypothyroidism is a leading cause of unexplained tiredness",
+        why: "An underactive thyroid can cause tiredness",
         keyBiomarkers: ["TSH", "Free T4", "Free T3"],
         searchQuery: "thyroid",
       },
       {
         name: "Iron profile",
-        why: "Iron deficiency is the most common nutritional deficiency worldwide",
+        why: "Iron deficiency anaemia can cause tiredness and a lack of energy",
         keyBiomarkers: ["Ferritin", "Iron", "TIBC", "Transferrin saturation"],
         searchQuery: "iron",
       },
       {
         name: "Vitamin D",
-        why: "Low vitamin D is extremely common in the UK and linked to fatigue and muscle weakness",
+        why: "Measures your vitamin D level",
         keyBiomarkers: ["25-OH vitamin D"],
         searchQuery: "vitamin+d",
       },
       {
         name: "Vitamin B12 & folate",
-        why: "Deficiency causes fatigue, brain fog, and neurological symptoms",
+        why: "Low B12 or folate can cause extreme tiredness",
         keyBiomarkers: ["Vitamin B12", "Folate"],
         searchQuery: "vitamin+b12",
       },
     ],
     whenToSeeGP:
-      "If your fatigue is accompanied by unexplained weight loss, persistent fever, or has lasted more than four weeks without improvement, consult your GP.",
+      "See your GP if you have been tired for a few weeks and do not know why, or if you also have other symptoms, such as weight loss or a change in mood.",
   },
   {
     slug: "low-mood",
@@ -70,29 +70,29 @@ export const symptomPages: SymptomPageData[] = [
     colorHex: "#7c3aed",
     shortDescription: "Persistent low mood, anxiety, or emotional changes",
     clinicalExplanation:
-      "While low mood and depression have complex causes, several treatable medical conditions can contribute. Thyroid dysfunction, vitamin D deficiency, iron deficiency anaemia, and hormonal imbalances are all known to affect mood, energy, and cognitive function. Blood testing can identify these physical contributors alongside other care.",
+      "Low mood has many causes. An underactive thyroid can be one of them. A blood test can help your GP look for a physical cause. It cannot show whether you have depression.",
     recommendedTests: [
       {
         name: "Thyroid function",
-        why: "Both hypo- and hyperthyroidism can significantly affect mood and anxiety levels",
+        why: "An underactive thyroid can cause low mood, and an overactive one can cause anxiety",
         keyBiomarkers: ["TSH", "Free T4", "Free T3"],
         searchQuery: "thyroid",
       },
       {
         name: "Vitamin D",
-        why: "Strong correlation between low vitamin D and mood disorders, especially in winter months",
+        why: "Measures your vitamin D level",
         keyBiomarkers: ["25-OH vitamin D"],
         searchQuery: "vitamin+d",
       },
       {
         name: "Hormone profile",
-        why: "Testosterone, oestrogen, and cortisol imbalances can all impact emotional wellbeing",
+        why: "Measures hormones such as testosterone, oestradiol and cortisol",
         keyBiomarkers: ["Testosterone", "Oestradiol", "Cortisol", "DHEA-S"],
         searchQuery: "hormone",
       },
       {
         name: "Full blood count",
-        why: "Anaemia is a common but often overlooked contributor to low mood",
+        why: "Looks for anaemia, which can make you tired",
         keyBiomarkers: ["Haemoglobin", "Red blood cells", "MCV"],
         searchQuery: "full+blood+count",
       },
@@ -107,35 +107,35 @@ export const symptomPages: SymptomPageData[] = [
     colorHex: "#f59e0b",
     shortDescription: "Thinning hair, excessive shedding, or bald patches",
     clinicalExplanation:
-      "Hair loss (alopecia) can be triggered by iron deficiency, thyroid disorders, hormonal changes, vitamin deficiencies, and stress. In many cases, identifying and treating the underlying cause can slow or reverse hair loss. Blood tests are typically the first step in investigating unexplained hair thinning.",
+      "Hair loss (alopecia) has many causes. Iron deficiency anaemia and thyroid problems are two of them. A blood test can help your GP look for these.",
     recommendedTests: [
       {
         name: "Iron profile",
-        why: "Ferritin levels below 70 µg/L are associated with hair shedding even without full anaemia",
+        why: "Iron deficiency anaemia can cause hair loss",
         keyBiomarkers: ["Ferritin", "Iron", "TIBC"],
         searchQuery: "iron",
       },
       {
         name: "Thyroid function",
-        why: "Both overactive and underactive thyroid can cause diffuse hair thinning",
+        why: "An underactive or an overactive thyroid can cause hair loss",
         keyBiomarkers: ["TSH", "Free T4", "Free T3"],
         searchQuery: "thyroid",
       },
       {
         name: "Hormone profile",
-        why: "Elevated androgens or hormonal shifts (e.g. PCOS, menopause) are common causes",
+        why: "Measures androgens and other hormones, which change with PCOS and the menopause",
         keyBiomarkers: ["Testosterone", "DHEA-S", "Oestradiol", "SHBG"],
         searchQuery: "hormone",
       },
       {
         name: "Vitamin D test",
-        why: "Vitamin D deficiency is linked to hair thinning and slow regrowth",
+        why: "Measures your vitamin D level",
         keyBiomarkers: ["25-OH vitamin D"],
         searchQuery: "vitamin d",
       },
       {
         name: "Vitamin B12 test",
-        why: "B12 deficiency independently contributes to hair shedding and fatigue",
+        why: "Measures your vitamin B12 level",
         keyBiomarkers: ["Vitamin B12"],
         searchQuery: "vitamin b12",
       },
@@ -150,29 +150,29 @@ export const symptomPages: SymptomPageData[] = [
     colorHex: "#22c0d4",
     shortDescription: "Unexplained weight gain or difficulty losing weight",
     clinicalExplanation:
-      "Unexplained weight gain can indicate thyroid dysfunction, insulin resistance, hormonal imbalances, or metabolic issues. If diet and exercise aren't producing expected results, blood tests can reveal whether an underlying medical condition is contributing. Discuss the result with your GP.",
+      "Weight gain has many causes, and an underactive thyroid is one of them. A blood test can help your GP look for a medical cause. Discuss the result with your GP.",
     recommendedTests: [
       {
         name: "Thyroid function",
-        why: "Hypothyroidism slows metabolism and is one of the most common causes of unexplained weight gain",
+        why: "An underactive thyroid can cause weight gain",
         keyBiomarkers: ["TSH", "Free T4", "Free T3"],
         searchQuery: "thyroid",
       },
       {
         name: "Diabetes check (HbA1c)",
-        why: "Insulin resistance and pre-diabetes cause the body to store more fat, especially around the abdomen",
+        why: "Shows your average blood sugar over 2 to 3 months",
         keyBiomarkers: ["HbA1c", "Fasting glucose", "Insulin"],
         searchQuery: "diabetes",
       },
       {
         name: "Hormone profile",
-        why: "Low testosterone (men) or hormonal shifts (women) can drive weight changes",
+        why: "Measures hormones such as testosterone, oestradiol and cortisol",
         keyBiomarkers: ["Testosterone", "Oestradiol", "Cortisol", "SHBG"],
         searchQuery: "hormone",
       },
       {
         name: "Lipid profile",
-        why: "Assesses cardiovascular risk often associated with metabolic weight gain",
+        why: "Measures cholesterol and triglycerides, which doctors use to judge cardiovascular risk",
         keyBiomarkers: ["Total cholesterol", "LDL", "HDL", "Triglycerides"],
         searchQuery: "cholesterol",
       },
@@ -187,11 +187,11 @@ export const symptomPages: SymptomPageData[] = [
     colorHex: "#e70d69",
     shortDescription: "Reduced sex drive or changes in sexual function",
     clinicalExplanation:
-      "Low libido affects both men and women and frequently has a hormonal component. Testosterone deficiency, thyroid disorders, high prolactin, and chronic fatigue from anaemia or vitamin deficiency can all reduce sexual desire. Blood testing helps identify treatable causes to discuss with your GP.",
+      "Low libido has many causes. Low testosterone in men and an overactive thyroid are two of them. A blood test can help your GP look for these.",
     recommendedTests: [
       {
         name: "Male hormone profile",
-        why: "Low testosterone is the most common hormonal cause of reduced libido in men",
+        why: "Low testosterone can reduce sexual desire in men",
         keyBiomarkers: [
           "Total testosterone",
           "Free testosterone",
@@ -203,19 +203,19 @@ export const symptomPages: SymptomPageData[] = [
       },
       {
         name: "Female hormone profile",
-        why: "Oestrogen, testosterone, and progesterone imbalances all affect desire and arousal",
+        why: "Measures hormones that change with your cycle and the menopause",
         keyBiomarkers: ["Oestradiol", "Testosterone", "Progesterone", "SHBG"],
         searchQuery: "female+hormone",
       },
       {
         name: "Thyroid function",
-        why: "Both overactive and underactive thyroid disrupt libido and energy",
+        why: "An overactive thyroid can reduce your interest in sex",
         keyBiomarkers: ["TSH", "Free T4", "Free T3"],
         searchQuery: "thyroid",
       },
       {
         name: "Prolactin",
-        why: "Elevated prolactin suppresses sex hormones and reduces desire",
+        why: "Measures prolactin, a hormone made by the pituitary gland",
         keyBiomarkers: ["Prolactin"],
         searchQuery: "prolactin",
       },
@@ -230,29 +230,29 @@ export const symptomPages: SymptomPageData[] = [
     colorHex: "#22c0d4",
     shortDescription: "Poor concentration, forgetfulness or slowed thinking",
     clinicalExplanation:
-      "Brain fog describes difficulty concentrating, remembering or thinking clearly. It is not a diagnosis in itself, but it is commonly linked to treatable factors such as low vitamin B12 or folate, an underactive thyroid, low iron stores, poor blood sugar control or low vitamin D. Blood testing can help identify or rule out these physical contributors.",
+      "Brain fog describes difficulty concentrating, remembering or thinking clearly. It is not a diagnosis in itself. Low vitamin B12 and an underactive thyroid can both make it hard to concentrate. A blood test can help your GP look for these.",
     recommendedTests: [
       {
         name: "Vitamin B12 & folate",
-        why: "Low B12 or folate can affect memory, concentration and energy",
+        why: "Low vitamin B12 can affect memory and concentration",
         keyBiomarkers: ["Vitamin B12", "Active B12", "Folate"],
         searchQuery: "b12",
       },
       {
         name: "Thyroid function",
-        why: "An underactive thyroid commonly slows thinking and causes forgetfulness",
+        why: "An underactive thyroid can make it hard to concentrate or think clearly",
         keyBiomarkers: ["TSH", "Free T4", "Free T3"],
         searchQuery: "thyroid",
       },
       {
         name: "Iron profile",
-        why: "Low iron stores can reduce concentration before anaemia develops",
+        why: "Measures your iron stores and the iron in your blood",
         keyBiomarkers: ["Ferritin", "Iron", "Transferrin saturation"],
         searchQuery: "iron",
       },
       {
         name: "Vitamin D",
-        why: "Low vitamin D is common in the UK and linked to tiredness and low mood",
+        why: "Measures your vitamin D level",
         keyBiomarkers: ["25-OH vitamin D"],
         searchQuery: "vitamin+d",
       },
@@ -295,7 +295,7 @@ export const symptomPages: SymptomPageData[] = [
       },
     ],
     whenToSeeGP:
-      "If a joint is suddenly hot, red and swollen, especially with a fever, seek same-day medical advice. See your GP if stiffness lasts more than 30 minutes each morning or pain persists for several weeks.",
+      "If a joint is hot and swollen, or you have joint pain and feel unwell or have a high temperature, ask for an urgent GP appointment or call NHS 111. See your GP if a joint is stiff for more than 30 minutes after you wake, or if the pain has not improved after 2 weeks of care at home.",
   },
   {
     slug: "bloating",
@@ -304,11 +304,11 @@ export const symptomPages: SymptomPageData[] = [
     colorHex: "#e70d69",
     shortDescription: "Ongoing bloating, wind or changes in bowel habit",
     clinicalExplanation:
-      "Bloating and digestive discomfort are often linked to diet, stress or irritable bowel syndrome. Blood tests can check for coeliac disease (an immune reaction to gluten) and allergy antibodies, and look at liver function. Coeliac testing is only reliable while you are still eating gluten.",
+      "Bloating has many causes, such as some foods, constipation and irritable bowel syndrome. Blood tests can check for coeliac disease (an immune reaction to gluten) and allergy antibodies, and look at liver function. Coeliac testing is only reliable while you are still eating gluten.",
     recommendedTests: [
       {
         name: "Coeliac screen",
-        why: "Detects antibodies associated with coeliac disease",
+        why: "Looks for antibodies linked to coeliac disease",
         keyBiomarkers: ["Tissue transglutaminase IgA (tTG)", "Total IgA"],
         searchQuery: "coeliac",
       },
@@ -320,13 +320,13 @@ export const symptomPages: SymptomPageData[] = [
       },
       {
         name: "Liver function",
-        why: "Checks how well the liver is working, which can affect digestion",
+        why: "Checks how well the liver is working",
         keyBiomarkers: ["ALT", "ALP", "GGT", "Bilirubin", "Albumin"],
         searchQuery: "liver",
       },
     ],
     whenToSeeGP:
-      "See your GP if you have unexplained weight loss, blood in your stools, difficulty swallowing, persistent vomiting, or a change in bowel habit lasting more than three weeks.",
+      "See your GP if you have blood in your stools, unexplained weight loss, or a change in your bowel habit for 3 weeks or more. See your GP too if bloating does not go away, or if you have difficulty swallowing or keep vomiting.",
   },
   {
     slug: "hot-flushes",
@@ -335,7 +335,7 @@ export const symptomPages: SymptomPageData[] = [
     colorHex: "#22c0d4",
     shortDescription: "Sudden heat, sweating or disturbed sleep",
     clinicalExplanation:
-      "Hot flushes and night sweats are common during perimenopause and menopause. Menopause is usually recognised from symptoms in women over 45, but hormone tests can be useful for younger women and can help rule out other causes, such as an overactive thyroid.",
+      "Hot flushes and night sweats are common during perimenopause and menopause. If you are 45 or over, doctors go by your age and symptoms and rarely need a blood test. If you are younger, a GP may consider one. An overactive thyroid can also make you sweat.",
     recommendedTests: [
       {
         name: "Menopause hormone profile",
@@ -371,7 +371,7 @@ export const symptomPages: SymptomPageData[] = [
     colorHex: "#081129",
     shortDescription: "Catching colds often or slow to recover",
     clinicalExplanation:
-      "Picking up infections often, or taking a long time to recover, can have many causes, including stress and poor sleep. Blood tests can look at white blood cells, which fight infection, and at nutrients such as vitamin D, iron and zinc that support normal immune function.",
+      "Picking up infections often, or taking a long time to recover, can have many causes, including stress and poor sleep. Blood tests can look at white blood cells, which fight infection, and at iron and vitamin D.",
     recommendedTests: [
       {
         name: "Full blood count",
@@ -386,13 +386,13 @@ export const symptomPages: SymptomPageData[] = [
       },
       {
         name: "Vitamin D",
-        why: "Vitamin D supports normal immune function and is often low in UK winters",
+        why: "Measures your vitamin D level, which is lower in winter",
         keyBiomarkers: ["25-OH vitamin D"],
         searchQuery: "vitamin+d",
       },
       {
         name: "Iron profile",
-        why: "Low iron stores can leave you run down",
+        why: "Iron deficiency anaemia can make you tired",
         keyBiomarkers: ["Ferritin", "Iron"],
         searchQuery: "iron",
       },
@@ -411,7 +411,7 @@ export const symptomPages: SymptomPageData[] = [
     recommendedTests: [
       {
         name: "Magnesium",
-        why: "Low magnesium is associated with cramps and muscle twitching",
+        why: "Measures magnesium, a mineral your muscles use",
         keyBiomarkers: ["Magnesium"],
         searchQuery: "magnesium",
       },
@@ -434,7 +434,7 @@ export const symptomPages: SymptomPageData[] = [
       },
       {
         name: "Vitamin D",
-        why: "Low vitamin D is linked to muscle weakness and aches",
+        why: "Vitamin D helps keep your muscles healthy",
         keyBiomarkers: ["25-OH vitamin D"],
         searchQuery: "vitamin+d",
       },
@@ -471,7 +471,7 @@ export const symptomPages: SymptomPageData[] = [
       },
       {
         name: "Thyroid function",
-        why: "Thyroid problems can disrupt the menstrual cycle",
+        why: "An underactive thyroid can cause irregular or heavy periods",
         keyBiomarkers: ["TSH", "Free T4"],
         searchQuery: "thyroid",
       },
@@ -487,7 +487,7 @@ export const symptomPages: SymptomPageData[] = [
     shortDescription:
       "Trouble getting to sleep, staying asleep or waking refreshed",
     clinicalExplanation:
-      "Poor sleep is most often linked to stress, routine or lifestyle. Some physical factors can contribute, including an overactive thyroid, changes in the stress hormone cortisol, and low iron stores, which are associated with restless legs.",
+      "Poor sleep has many causes, such as stress, noise, caffeine and alcohol. An overactive thyroid can also disturb sleep, and so can restless legs syndrome, which is linked to low iron.",
     recommendedTests: [
       {
         name: "Cortisol",
@@ -503,7 +503,7 @@ export const symptomPages: SymptomPageData[] = [
       },
       {
         name: "Iron profile",
-        why: "Low ferritin is associated with restless legs at night",
+        why: "Low iron is linked to restless legs syndrome",
         keyBiomarkers: ["Ferritin", "Iron"],
         searchQuery: "iron",
       },
@@ -515,7 +515,7 @@ export const symptomPages: SymptomPageData[] = [
       },
     ],
     whenToSeeGP:
-      "See your GP if you are falling asleep during the day or while driving, if a partner notices you stop breathing or gasp in your sleep, or if poor sleep lasts more than three months.",
+      "See your GP if you are falling asleep during the day or while driving, if a partner notices you stop breathing or gasp in your sleep, or if you have had trouble sleeping for months.",
   },
   {
     slug: "skin-breakouts",
@@ -560,7 +560,7 @@ export const symptomPages: SymptomPageData[] = [
     colorHex: "#22c0d4",
     shortDescription: "Feeling thirsty often or needing to urinate more",
     clinicalExplanation:
-      "Feeling very thirsty and passing urine more often, especially at night, can be early signs of raised blood sugar. Blood tests can measure HbA1c, which reflects average blood sugar over about three months, and check kidney function.",
+      "Feeling very thirsty and passing urine more often, especially at night, can be early signs of raised blood sugar. Blood tests can measure HbA1c, which shows your average blood sugar over 2 to 3 months, and check kidney function.",
     recommendedTests: [
       {
         name: "Diabetes check (HbA1c)",

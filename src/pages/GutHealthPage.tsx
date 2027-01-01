@@ -9,23 +9,26 @@ const GutHealthPage = () => (
     seoKeywords="gut health test, microbiome test, food intolerance, digestive health"
     canonicalUrl="https://myhealthcheckup.co.uk/tests/gut"
     headline="Gut health tests"
-    subtitle="Advanced testing for digestive health, food intolerances and the gut-body connection."
-    benefitsTitle="Why test your gut?"
+    subtitle="Compare tests for digestive health from UK providers."
+    benefitsTitle="What gut tests tell you"
     benefits={[
       {
         icon: Shield,
-        title: "Immunity",
-        description: "70% of immune system is in your gut",
+        title: "Coeliac tests",
+        description:
+          "They look for antibodies. Keep eating gluten until you have had the test",
       },
       {
         icon: Activity,
-        title: "Mental Health",
-        description: "Gut produces 90% of serotonin",
+        title: "Microbiome tests",
+        description:
+          "They show which microbes are in one sample. Research has not agreed what a healthy mix is",
       },
       {
         icon: Heart,
-        title: "Whole-body health",
-        description: "Gut bacteria affect cholesterol and energy",
+        title: "See your GP",
+        description:
+          "A test does not explain symptoms. See your GP about any that worry you",
       },
     ]}
     breadcrumbs={[{ label: "Home", href: "/" }, { label: "Gut Health" }]}

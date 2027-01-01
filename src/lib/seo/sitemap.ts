@@ -53,7 +53,7 @@ export const SITEMAP_TEST_COLUMNS = "id,provider_id,is_addon";
 const listedPages: SitemapEntry[] = [
   {
     path: "/blog/testosterone-levels-by-age",
-    lastmod: "2026-06-19",
+    lastmod: "2027-01-01",
     changefreq: "monthly",
     priority: "0.8",
   },

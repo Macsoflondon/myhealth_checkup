@@ -5,27 +5,29 @@ const SportsPerformancePage = () => (
   <DbCategoryPage
     canonicalCategory="sports-performance"
     seoTitle="Sports performance tests | YourHealth Checkup"
-    seoDescription="Optimise your fitness and athletic performance with comprehensive health blood tests from trusted UK providers."
+    seoDescription="Compare blood tests for people who train, from UK providers: hormones, iron, vitamins and muscle enzymes."
     seoKeywords="fitness health tests, bodybuilding blood tests, athletic blood tests, sports nutrition testing, recovery markers"
     canonicalUrl="https://myhealthcheckup.co.uk/sports-performance"
     headline="Sports and fitness tests"
-    subtitle="Compare blood tests for active people: nutrition, recovery and fitness markers."
-    benefitsTitle="Why choose sports-fitness health testing?"
+    subtitle="Compare tests that measure hormones, iron, vitamins and muscle enzymes."
+    benefitsTitle="What sports tests tell you"
     benefits={[
       {
         icon: Zap,
-        title: "Peak performance",
-        description: "Monitor biomarkers crucial for competitive advantage",
+        title: "What they measure",
+        description: "Each test's page lists its biomarkers",
       },
       {
         icon: Activity,
-        title: "Recovery optimisation",
-        description: "Track markers that impact recovery and adaptation",
+        title: "Track over time",
+        description:
+          "Compare one result with the next. Hard exercise can change some results",
       },
       {
         icon: TrendingUp,
-        title: "Competitive edge",
-        description: "Data-driven insights to optimise training",
+        title: "After your result",
+        description:
+          "Take a result outside the range, or any symptom, to your GP",
       },
     ]}
     breadcrumbs={[
