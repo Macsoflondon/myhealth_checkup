@@ -10,6 +10,7 @@
 // 29/12/2026 an older mapping of the same test stayed available for as long as
 // the test was listed, so 12 tests held two or three, on different masters.
 
+import { parseTurnaround } from "../_shared/scrape/parseTurnaround.ts";
 import { storedMarkers } from "../_shared/scrape/review-items.ts";
 import {
   confirmedMasterId,
@@ -159,10 +160,12 @@ export interface PromotionInput {
 const listLength = (value: unknown): number | null =>
   Array.isArray(value) && value.length > 0 ? value.length : null;
 
-function parseTurnaroundDays(text: string | null): number | null {
-  const days = text?.match(/(\d+)/)?.[1];
-  return days ? parseInt(days, 10) : null;
-}
+/**
+ * Days until the result, as the syncs count them: the later end of a range,
+ * hours and weeks turned into days. "24-48 hours" used to be 24 days here.
+ */
+const turnaroundDays = (text: string | null): number | null =>
+  parseTurnaround(text).days;
 
 /** The provider's own reference, or the listing's row id when it gives none. */
 export const referenceOf = (listing: ListingRef): string =>
@@ -182,7 +185,7 @@ export function mappingFor(listing: Listing, masterId: string): MappingWrite {
         ? "Home Kit or Clinic"
         : "Clinic"
       : "Home Kit",
-    turnaround_time_days: parseTurnaroundDays(listing.turnaround_days_text),
+    turnaround_time_days: turnaroundDays(listing.turnaround_days_text),
     availability_status: "available",
   };
 }
@@ -332,14 +335,13 @@ export function planPromotion(input: PromotionInput): PromotionPlan {
           id: masterId,
           test_name: test.test_name,
           category: test.canonical_category,
-          description: test.description || `${test.test_name} from provider.`,
+          // The provider's own words, or none.
+          description: test.description ?? "",
           biomarkers: Array.isArray(test.biomarkers_list)
             ? test.biomarkers_list
             : [],
           sample_type: test.sample_type,
-          typical_turnaround_days: parseTurnaroundDays(
-            test.turnaround_days_text,
-          ),
+          typical_turnaround_days: turnaroundDays(test.turnaround_days_text),
           is_active: true,
         });
         // Later tests in this run can match it. It is the newest master.
