@@ -17,6 +17,7 @@ const {
   medicalDiagnosisSection,
   medicalDiagnosisUnpriced,
   medicalDiagnosisDrawFee,
+  medicalDiagnosisSample,
   medicalDiagnosisResultTime,
 } = await import("./index.ts");
 Deno.test(
@@ -1980,5 +1981,51 @@ Deno.test(
       );
     assertEquals(newRow(await last("15600.00")), undefined);
     assertEquals(newRow(await last("156.00"))?.["price"], 156);
+  },
+);
+
+/** The field of a stool test, saved 28/12/2026: two pictures and no text. */
+const FAECES = `<div class="col-sm-5 qntm_product_page_samples_heading">Sample Requirements:</div> <div class="col-sm-7 qntm_product_page_samples_txt"> <img src="data:image/svg+xml,x" title="Faeces Sample" alt="Faeces Sample" data-lazy-src="/images/samples/sample_faeces.png" /><noscript><img src="/images/samples/sample_faeces.png" title="Faeces Sample" alt="Faeces Sample" /></noscript> </div>`;
+
+Deno.test("the sample is the one the page's pictures name", () => {
+  const field = (...kinds: string[]) =>
+    `<div>Sample Requirements:</div>${kinds.map((kind) => `<img title="${kind} Sample" alt="${kind} Sample">`).join("")}<div>Turnaround Time:</div><p>Blood is taken elsewhere.</p>`;
+  for (const [html, expected] of [
+    [FAECES, "Stool"],
+    [field("Blood"), "Blood"],
+    [field("Swab", "Urine"), "Swab"],
+    [field("Urine", "Blood"), "Blood"],
+    [field("Skin"), "Skin"],
+    [field(), null],
+    ["Sample Requirements: Blood <p>Turnaround Time: 2 days</p>", "Blood"],
+    ["<p>A blood test.</p>", null],
+  ] as const)
+    assertEquals(medicalDiagnosisSample(html), expected, html.slice(0, 80));
+});
+
+Deno.test(
+  "a stool test stored as a blood test loses the blood sample and its fee",
+  async () => {
+    const result = await run(
+      [
+        {
+          slug: "gut",
+          markers: ["Ferritin"],
+          extra: { sample_type: "Venous blood", clinic_phlebotomy_cost: 24 },
+        },
+      ],
+      {
+        gut: productPage("gut", ["Ferritin"]).replace(
+          "</body>",
+          `${FAECES}</body>`,
+        ),
+      },
+    );
+    const row = result.row("gut");
+    assertEquals(
+      [row["sample_type"], row["clinic_phlebotomy_cost"]],
+      ["Stool", null],
+    );
+    assertEquals(result.log["status"], "success");
   },
 );
