@@ -41,7 +41,7 @@ How to read the data:
 - [Compare by symptom](/compare/symptoms): Tests grouped by the symptoms they relate to.
 - [Compare by goal](/compare/goals): Tests grouped by health goal, such as longevity, performance or weight management.
 - [Test categories](/test-categories): Browse all blood test categories.
-- [Trusted providers](/trusted-providers): Provider profiles.
+- [Providers we compare](/trusted-providers): Provider profiles.
 - [Compare providers](/providers/compare): Compare provider range and pricing.
 - [Biomarker database](/biomarker-database): Reference library of the biomarkers we cover.
 - [Cancer biomarkers reference](/cancer-biomarkers-reference): Tumour markers and screening biomarkers.

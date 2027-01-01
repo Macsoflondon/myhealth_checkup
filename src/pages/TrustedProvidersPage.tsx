@@ -28,7 +28,7 @@ const TrustedProvidersPage = () => {
           {JSON.stringify({
             "@context": "https://schema.org",
             "@type": "WebPage",
-            name: "Trusted UK Health Test Providers",
+            name: "UK health test providers we compare",
             description:
               "The UK private health test providers YourHealth Checkup compares.",
             url: "https://myhealthcheckup.co.uk/trusted-providers",

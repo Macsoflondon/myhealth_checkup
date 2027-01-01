@@ -65,6 +65,13 @@ const stating = (claim: RegExp): Line[] =>
       : [];
   });
 
+/**
+ * A provider called trusted, top, leading or vetted, with the words that can
+ * stand between ("trusted UK test providers"). No record ranks or vets one.
+ */
+const RANKED_PROVIDER =
+  /\b(?:trusted|top|leading|vetted) (?:(?:UK|British|private|health|medical|blood|test|testing|screening|diagnostic) ){0,4}(?:providers|clinics|laborator(?:y|ies))\b/i;
+
 describe("claims no record backs", () => {
   it("names no security certificate as held by us or by every provider", () => {
     // The FAQ page said "All providers are GDPR-compliant with ISO 27001
@@ -132,18 +139,29 @@ describe("claims no record backs", () => {
   it("calls no provider trusted or top", () => {
     // No record ranks or vets a provider. src/data lost these words on
     // 31/12/2026; ten page descriptions and headings kept them a day longer.
-    const claim =
-      /\b(?:trusted|top|leading|vetted) (?:UK |private |British ){0,3}(?:providers|clinics|laborator(?:y|ies))\b/i;
-    const found = stating(claim)
+    // On 01/01/2027 the page of providers still carried the word in its
+    // title ("Trusted UK test providers"), its structured data, its
+    // breadcrumb and the guide for AI readers, past the words this rule knew.
+    const found = stating(RANKED_PROVIDER)
       .filter(({ text }) => !/^\s*(?:\/\/|\*|\/\*|\{\/\*)/.test(text))
-      // The name of an address, and words the chat may not say.
-      .filter(
-        ({ file }) =>
-          file !== "src/components/common/SiteBreadcrumb.tsx" &&
-          file !== "src/lib/assistant/reply-guard.ts",
-      )
+      // Words the chat may not say.
+      .filter(({ file }) => file !== "src/lib/assistant/reply-guard.ts")
       .map(({ file, line, text }) => `${file}:${line} ${text.trim()}`);
     expect(found).toEqual([]);
+  });
+
+  it.each([
+    ["Compare tests from trusted UK providers", true],
+    ["Trusted UK test providers", true],
+    ["Trusted UK Health Test Providers", true],
+    ["from top UK private blood test providers", true],
+    ["the leading private clinics", true],
+    ["a vetted laboratory", true],
+    ['"trusted-providers": "Providers we compare",', false],
+    ["Your trusted platform for comparing private health tests.", false],
+    ["Scroll to the top. Providers are listed by price.", false],
+  ])("reads %j as ranking a provider: %j", (text, ranked) => {
+    expect(RANKED_PROVIDER.test(text)).toBe(ranked);
   });
 
   it("does not call prices real-time or live", () => {

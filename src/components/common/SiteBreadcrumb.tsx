@@ -51,7 +51,7 @@ const SLUG_LABELS: Record<string, string> = {
   accessibility: "Accessibility",
   legal: "Legal",
   partners: "Partners",
-  "trusted-providers": "Trusted providers",
+  "trusted-providers": "Providers we compare",
   recommendations: "Recommendations",
   notifications: "Notifications",
   sitemap: "Sitemap",
