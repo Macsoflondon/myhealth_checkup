@@ -135,3 +135,9 @@ export function playbookForSource(source: string): SocPlaybook {
     }
   );
 }
+
+/** The words of an action kept in an incident's history, or null. */
+export const playbookActionLabel = (key: string): string | null =>
+  Object.values(socPlaybooks)
+    .flatMap((playbook) => playbook.actions)
+    .find((action) => action.key === key)?.label ?? null;

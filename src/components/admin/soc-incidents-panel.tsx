@@ -21,14 +21,19 @@ import {
   type SocReversibleAction,
 } from "@/api/supabase/socIncidents.api";
 import { SocIncidentHeatmap } from "@/components/admin/soc-incident-heatmap";
-import { playbookForSource } from "@/components/admin/soc-playbooks";
+import {
+  playbookActionLabel,
+  playbookForSource,
+} from "@/components/admin/soc-playbooks";
 import { ConfirmButton } from "@/components/control/confirm-button";
 import { ReadState } from "@/components/control/read-state";
 import { controlKeys } from "@/hooks/os/use-control-figures";
+import { incidentEventText } from "@/lib/admin/incident-history";
 import { errorText, toReadError } from "@/lib/admin/read-error";
 
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
+import { BusyButton } from "@/components/control/busy-button";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -523,7 +528,7 @@ export function SocIncidentsPanel() {
                               <Button
                                 size="sm"
                                 variant="ghost"
-                                aria-label="Add a note"
+                                aria-label={`Add a note to ${inc.title}`}
                                 onClick={() =>
                                   setNoteDialog({
                                     incidentId: inc.id,
@@ -662,7 +667,16 @@ export function SocIncidentsPanel() {
                                         Timeline
                                       </h4>
                                       {eventsQuery.isLoading ? (
-                                        <Loader2 className="h-4 w-4 animate-spin" />
+                                        <p
+                                          role="status"
+                                          className="flex items-center gap-2 text-sm text-muted-foreground"
+                                        >
+                                          <Loader2
+                                            className="h-4 w-4 animate-spin"
+                                            aria-hidden
+                                          />
+                                          Loading the history
+                                        </p>
                                       ) : eventsQuery.isError ? (
                                         <p
                                           role="alert"
@@ -700,18 +714,10 @@ export function SocIncidentsPanel() {
                                                     )}
                                                   </span>
                                                 </div>
-                                                {ev.detail &&
-                                                  Object.keys(
-                                                    ev.detail as object,
-                                                  ).length > 0 && (
-                                                    <pre className="mt-1 max-h-20 overflow-y-auto text-xs text-muted-foreground">
-                                                      {JSON.stringify(
-                                                        ev.detail,
-                                                        null,
-                                                        2,
-                                                      )}
-                                                    </pre>
-                                                  )}
+                                                <IncidentEventDetail
+                                                  kind={ev.event_type}
+                                                  detail={ev.detail}
+                                                />
                                               </li>
                                             ),
                                           )}
@@ -762,11 +768,11 @@ export function SocIncidentsPanel() {
             <Button variant="outline" onClick={() => setResolveDialog(null)}>
               Cancel
             </Button>
-            <Button
+            <BusyButton
+              busy={resolveMutation.isPending}
+              busyText="Saving"
               disabled={
-                !resolveDialog ||
-                resolveDialog.note.trim().length < MIN_REASON ||
-                resolveMutation.isPending
+                !resolveDialog || resolveDialog.note.trim().length < MIN_REASON
               }
               onClick={() =>
                 resolveDialog &&
@@ -777,7 +783,7 @@ export function SocIncidentsPanel() {
               }
             >
               Resolve
-            </Button>
+            </BusyButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -810,11 +816,11 @@ export function SocIncidentsPanel() {
             <Button variant="outline" onClick={() => setReopenDialog(null)}>
               Cancel
             </Button>
-            <Button
+            <BusyButton
+              busy={reopenMutation.isPending}
+              busyText="Saving"
               disabled={
-                !reopenDialog ||
-                reopenDialog.reason.trim().length < MIN_REASON ||
-                reopenMutation.isPending
+                !reopenDialog || reopenDialog.reason.trim().length < MIN_REASON
               }
               onClick={() =>
                 reopenDialog &&
@@ -825,7 +831,7 @@ export function SocIncidentsPanel() {
               }
             >
               Reopen
-            </Button>
+            </BusyButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -855,12 +861,10 @@ export function SocIncidentsPanel() {
             <Button variant="outline" onClick={() => setNoteDialog(null)}>
               Cancel
             </Button>
-            <Button
-              disabled={
-                !noteDialog ||
-                noteDialog.note.trim().length === 0 ||
-                noteMutation.isPending
-              }
+            <BusyButton
+              busy={noteMutation.isPending}
+              busyText="Saving"
+              disabled={!noteDialog || noteDialog.note.trim().length === 0}
               onClick={() =>
                 noteDialog &&
                 noteMutation.mutate({
@@ -870,10 +874,25 @@ export function SocIncidentsPanel() {
               }
             >
               Save
-            </Button>
+            </BusyButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>
     </>
   );
+}
+
+function IncidentEventDetail({
+  kind,
+  detail,
+}: {
+  kind: string;
+  detail: unknown;
+}) {
+  const text = incidentEventText(kind, detail, playbookActionLabel);
+  return text ? (
+    <p className="mt-1 whitespace-pre-wrap break-words text-muted-foreground">
+      {text}
+    </p>
+  ) : null;
 }

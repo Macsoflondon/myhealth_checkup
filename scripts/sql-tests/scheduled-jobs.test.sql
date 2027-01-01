@@ -126,6 +126,8 @@ select public.check_that(pg_temp.job('mhc-lola') like 'false true 1 |%started an
 delete from public.scrape_runs where true;
 select pg_temp.synced('lola-health', '1 hour', 'partial', 94, '[{"message": "the page answered HTTP 503."}, {"message": "b"}]');
 select public.check_that(pg_temp.job('mhc-lola') like 'false false 1 |%The sync did part of its work: the page answered HTTP 503 (and 1 more).', 'one partial sync is counted, not down');
+update public.scrape_runs set errors = errors || '[{"message": "9 of 9 prices are wrong, so no price was written and no test was added"}]' where provider_id = 'lola-health';
+select public.check_that(pg_temp.job('mhc-lola') like '%did part of its work: 9 of 9 prices are wrong, so no price was written and no test was added (and 2 more).', 'a sync that held its prices back gives that reason first');
 select pg_temp.fresh(), pg_temp.ran('mhc-lola', '7 hours'), pg_temp.ran('mhc-lola', '1 hour'), pg_temp.logged('mhc-shopify-sync', '7 hours'), pg_temp.logged('mhc-shopify-sync', '1 hour'),
   pg_temp.synced('lola-health', '7 hours', 'partial'), pg_temp.synced('lola-health', '1 hour', 'partial');
 select public.check_that(pg_temp.job('mhc-lola') like 'false true 2 |%', 'two partial syncs in a row are down');

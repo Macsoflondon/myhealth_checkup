@@ -18,6 +18,8 @@ export type ConversionRow = {
   order_value_gbp: number | null;
   commission_gbp: number | null;
   converted_at: string;
+  /** This reversal was joined to its sale, which stood in the same file. */
+  sale_in_file?: true;
 };
 
 export type ParseResult = {
@@ -229,6 +231,12 @@ export function parseDate(raw: string): string | null {
   return null;
 }
 
+/** A network can send a reversal as a row of its own, with a negative amount. */
+const isNegative = (row: ConversionRow): boolean =>
+  (row.order_value_gbp ?? 0) < 0 || (row.commission_gbp ?? 0) < 0;
+const isReversal = (row: ConversionRow): boolean =>
+  row.status === "reversed" || isNegative(row);
+
 export function parseConversionsCsv(
   text: string,
   defaultProviderId: string | null,
@@ -328,24 +336,38 @@ export function parseConversionsCsv(
     });
   });
   // One row for each (provider, reference): the newest, or the last in the
-  // file of two with one date. What it leaves out comes from the newest row
-  // that gives it, as in import_affiliate_conversions().
+  // file of two with one date. A reversal comes after a sale of its date,
+  // wherever it stands. What the row leaves out comes from the newest row that
+  // gives it, as in import_affiliate_conversions().
   const newestFirst = rows
     .reverse()
-    .sort((a, b) => b.converted_at.localeCompare(a.converted_at));
+    .sort(
+      (a, b) =>
+        b.converted_at.localeCompare(a.converted_at) ||
+        Number(isReversal(b)) - Number(isReversal(a)),
+    );
+  // An amount taken back never replaces the amount of the sale.
+  const amountOf = (kept: number | null, older: number | null) =>
+    kept === null || (kept < 0 && older !== null && older >= 0) ? older : kept;
   const byKey = new Map<string, ConversionRow>();
+  /** Rows that were joined to a row that is no reversal. */
+  const sales = new Set<ConversionRow>();
   for (const row of newestFirst) {
     const key = `${row.provider_id}\u0000${row.network_reference}`;
     const kept = byKey.get(key);
     if (!kept) {
+      if (isNegative(row)) row.status = "reversed";
       byKey.set(key, row);
       continue;
     }
+    if (!isReversal(row) || !isReversal(kept)) sales.add(kept);
     kept.click_id ??= row.click_id;
-    kept.status ??= row.status;
-    kept.order_value_gbp ??= row.order_value_gbp;
-    kept.commission_gbp ??= row.commission_gbp;
+    kept.status = isNegative(row) ? "reversed" : (kept.status ?? row.status);
+    kept.order_value_gbp = amountOf(kept.order_value_gbp, row.order_value_gbp);
+    kept.commission_gbp = amountOf(kept.commission_gbp, row.commission_gbp);
   }
+  for (const row of sales)
+    if (row.status === "reversed") row.sale_in_file = true;
   const unique = [...byKey.values()].reverse();
   return {
     rows: unique,

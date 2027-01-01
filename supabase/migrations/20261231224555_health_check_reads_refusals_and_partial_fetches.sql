@@ -132,7 +132,7 @@ begin
     left join lateral (
       select s.status, s.tests_seen,
              case when jsonb_typeof(s.errors) = 'array' then jsonb_array_length(s.errors) else 0 end as problems,
-             coalesce(s.errors -> 0 ->> 'message', s.errors ->> 0) as first_problem
+             private.sync_problem(s.errors) as first_problem
       from public.scrape_runs s
       where j.provider_id is not null and r.status = 'succeeded'
         and s.provider_id = j.provider_id

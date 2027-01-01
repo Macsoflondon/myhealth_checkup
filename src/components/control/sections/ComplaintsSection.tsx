@@ -12,6 +12,7 @@ import {
   type Complaint,
 } from "@/api/supabase/complaints.api";
 import { StatusPill } from "@/components/os/ui";
+import { BusyButton } from "@/components/control/busy-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { errorText } from "@/lib/admin/read-error";
@@ -198,15 +199,15 @@ export default function ComplaintsSection() {
     <SectionShell
       title="Complaints"
       actions={
-        <Button
+        <BusyButton
           variant="outline"
           size="sm"
-          disabled={complaints.isFetching}
+          busy={complaints.isFetching}
           onClick={() => void complaints.refetch()}
         >
           <RefreshCw className="mr-2 h-4 w-4" aria-hidden />
           Refresh
-        </Button>
+        </BusyButton>
       }
     >
       <ReadState query={complaints} what="The complaints" rows={6}>

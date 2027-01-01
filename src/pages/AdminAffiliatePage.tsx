@@ -142,8 +142,14 @@ export default function AdminAffiliatePage() {
     onSuccess: (s) => {
       setReady([]);
       setFileText(null);
+      const alone = s.reversals_alone ?? [];
       setMessages((m) => [
         `Imported ${s.imported} ${s.imported === 1 ? "row" : "rows"}: ${s.matched} matched to a click, ${s.unmatched} unmatched.`,
+        ...(alone.length > 0
+          ? [
+              `${alone.length} reversed ${alone.length === 1 ? "row has a reference" : "rows have references"} that no imported sale has: ${alone.slice(0, LISTED).join(", ")}${alone.length > LISTED ? ` and ${alone.length - LISTED} more` : ""}. ${alone.length === 1 ? "It took" : "They took"} nothing off a total. A sale imported under another reference still counts.`,
+            ]
+          : []),
         ...m,
       ]);
       void qc.invalidateQueries({
@@ -207,6 +213,8 @@ export default function AdminAffiliatePage() {
             <Input
               id="aff-from"
               type="date"
+              aria-invalid={badRange ? true : undefined}
+              aria-describedby={badRange ? "aff-range-problem" : undefined}
               value={from}
               onChange={(e) => setFrom(e.target.value)}
             />
@@ -216,6 +224,8 @@ export default function AdminAffiliatePage() {
             <Input
               id="aff-to"
               type="date"
+              aria-invalid={badRange ? true : undefined}
+              aria-describedby={badRange ? "aff-range-problem" : undefined}
               value={to}
               onChange={(e) => setTo(e.target.value)}
             />
@@ -240,7 +250,11 @@ export default function AdminAffiliatePage() {
       </Card>
 
       {badRange ? (
-        <p role="alert" className="text-sm text-destructive">
+        <p
+          id="aff-range-problem"
+          role="alert"
+          className="text-sm text-destructive"
+        >
           {badRange}
         </p>
       ) : (
@@ -315,7 +329,9 @@ export default function AdminAffiliatePage() {
             DD/MM/YYYY or YYYY-MM-DD, with a time if you have one. A time is
             read as UK time unless it names its zone. A date in any other form
             is refused and the row is listed. Amounts are in pounds, such as
-            1,234.50. Re-importing updates existing rows.
+            1,234.50. Re-importing updates existing rows. A row with a negative
+            amount is a reversal: it reverses the whole sale that has its
+            reference, and never lowers a total by itself.
           </p>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>

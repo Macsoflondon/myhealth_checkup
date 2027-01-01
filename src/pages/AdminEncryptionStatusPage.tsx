@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
-import { Button } from "@/components/ui/button";
+import { BusyButton } from "@/components/control/busy-button";
 import {
   Card,
   CardContent,
@@ -144,14 +144,14 @@ const AdminEncryptionStatusPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-end gap-2">
-        <Button onClick={fetchStatus} disabled={loading} variant="outline">
+        <BusyButton onClick={fetchStatus} busy={loading} variant="outline">
           {loading ? (
             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
           ) : (
             <RefreshCw className="mr-2 h-4 w-4" />
           )}
           Re-run check
-        </Button>
+        </BusyButton>
       </div>
 
       {error && (

@@ -9,7 +9,7 @@ import {
 import { ConfirmButton } from "@/components/control/confirm-button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { BusyButton } from "@/components/control/busy-button";
 import {
   Card,
   CardContent,
@@ -118,14 +118,14 @@ export function NormalizeCategoriesCard() {
               placeholder="Leave empty to see what needs a look"
             />
           </div>
-          <Button type="submit" disabled={review.isFetching}>
+          <BusyButton type="submit" busy={review.isFetching}>
             {review.isFetching ? (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
             ) : (
               <Search className="mr-2 h-4 w-4" />
             )}
             Check categories
-          </Button>
+          </BusyButton>
         </form>
 
         {review.error && (

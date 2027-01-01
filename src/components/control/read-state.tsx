@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { BusyButton } from "@/components/control/busy-button";
 import { LoadingRows } from "@/components/os/ui";
 import { errorText } from "@/lib/admin/read-error";
 import { formatTime } from "@/lib/os/format";
@@ -82,15 +82,16 @@ export function ReadState<T>({
               {errorText(error)}
             </span>
           </p>
-          <Button
+          <BusyButton
             size="sm"
             variant="outline"
             className="h-9 shrink-0"
-            disabled={query.isFetching}
+            busy={query.isFetching}
+            busyText="Trying again"
             onClick={() => void query.refetch()}
           >
             {query.isFetching ? "Trying" : "Try again"}
-          </Button>
+          </BusyButton>
         </div>
       )}
       {data !== undefined && children(data)}

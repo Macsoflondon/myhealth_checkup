@@ -7,7 +7,7 @@ import {
   RefreshCw,
   XCircle,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { BusyButton } from "@/components/control/busy-button";
 import { Badge } from "@/components/ui/badge";
 import type { PriceSyncStatusRow } from "@/api/supabase/priceSync.api";
 import { getProviderName } from "@/constants/providers";
@@ -104,6 +104,11 @@ function ProviderRow({
             ? ` · next scheduled ${formatTime(row.next_scheduled_at)}`
             : ""}
         </p>
+        {cycle?.problem && (
+          <p className="break-words text-xs text-muted-foreground">
+            {cycle.errors > 1 ? "Main problem" : "Problem"}: {cycle.problem}
+          </p>
+        )}
         {row.last_request_failure && (
           <p className="text-xs text-destructive">
             Last manual sync: {row.last_request_failed_jobs} of its requests
@@ -156,18 +161,18 @@ export function PriceSyncPanel() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button
+          <BusyButton
             size="sm"
             variant="outline"
             className="h-10"
             onClick={() => void status.refetch()}
-            disabled={status.isFetching}
+            busy={status.isFetching}
             aria-label="Refresh price sync status"
           >
             <RefreshCw
               className={`h-4 w-4 ${status.isFetching ? "animate-spin" : ""}`}
             />
-          </Button>
+          </BusyButton>
           <ConfirmButton
             size="sm"
             className="h-10"

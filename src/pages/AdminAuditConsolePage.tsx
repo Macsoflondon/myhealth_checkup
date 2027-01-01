@@ -13,6 +13,7 @@ import {
 import { ReadState } from "@/components/control/read-state";
 import { DataTable } from "@/components/os/ui";
 import { Badge } from "@/components/ui/badge";
+import { BusyButton } from "@/components/control/busy-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { errorText } from "@/lib/admin/read-error";
@@ -176,16 +177,17 @@ export default function AdminAuditConsolePage() {
                 >
                   {Math.min(limit, matching.length)} of {matching.length} shown
                 </span>
-                <Button
+                <BusyButton
                   size="sm"
                   variant="outline"
                   className="h-10"
+                  busy={saving}
+                  busyText="Recording the download"
                   disabled={matching.length === 0}
-                  aria-disabled={saving || undefined}
                   onClick={() => void download(matching)}
                 >
                   <Download aria-hidden /> Download {matching.length} rows
-                </Button>
+                </BusyButton>
               </div>
               {cut.length > 0 && (
                 <p className="text-xs text-muted-foreground">

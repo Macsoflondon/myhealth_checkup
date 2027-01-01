@@ -105,4 +105,29 @@ describe("Affiliate imports", () => {
       p_rows: [expect.objectContaining({ provider_id: "lola-health" })],
     });
   });
+
+  it("names the reversals that had no sale to reverse", async () => {
+    renderControl(<AdminAffiliatePage />);
+    fireEvent.change(screen.getByLabelText("Provider for this file"), {
+      target: { value: "medichecks" },
+    });
+    upload("reference,date,commission\nR1-R,01/02/2026,-5");
+    fireEvent.click(await screen.findByRole("button", { name: "Import rows" }));
+    const figures = await db.rpc();
+    const answer = { imported: 1, matched: 0, unmatched: 1 };
+    db.rpc.mockImplementation((name: string) =>
+      Promise.resolve(
+        name === "import_affiliate_conversions"
+          ? { data: { ...answer, reversals_alone: ["R1-R"] }, error: null }
+          : figures,
+      ),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Import rows" }));
+    expect(
+      (await screen.findByRole("status", { name: "Import result" }))
+        .textContent,
+    ).toContain(
+      "1 reversed row has a reference that no imported sale has: R1-R. It took nothing off a total. A sale imported under another reference still counts.",
+    );
+  });
 });

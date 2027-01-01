@@ -127,6 +127,23 @@ as $$
 $$;
 revoke all on function private.answer_in_words(integer) from public, anon, authenticated, service_role;
 
+-- The problem of a sync run an admin needs to know first. A run whose prices
+-- look wrongly scaled writes none (pricesInDoubt in _shared/scrape), and says so
+-- after the pages it could not read, so the first problem would hide it.
+create or replace function private.sync_problem(p_errors jsonb)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select coalesce(e.value ->> 'message', e.value #>> '{}')
+  from jsonb_array_elements(case when jsonb_typeof(p_errors) = 'array' then p_errors else '[]' end)
+    with ordinality e(value, place)
+  order by (e.value::text like '%no price was written%') desc, e.place
+  limit 1;
+$$;
+revoke all on function private.sync_problem(jsonb) from public, anon, authenticated, service_role;
+
 -- The change log row of a request, in the request's own transaction: it is
 -- there when the request was taken and gone when it failed.
 create or replace function private.record_price_sync_request(p_provider text, p_result jsonb)
@@ -372,6 +389,9 @@ begin
       sum(s.tests_new) as tests_new,
       sum(s.tests_deactivated) as tests_deactivated,
       sum(case when jsonb_typeof(s.errors) = 'array' then jsonb_array_length(s.errors) else 0 end) as errors,
+      private.sync_problem(jsonb_path_query_array(
+        jsonb_agg(case when jsonb_typeof(s.errors) = 'array' then s.errors else '[]' end order by s.started_at),
+        'strict $[*][*]')) as problem,
       count(*) as runs
     from parts s
     group by s.provider_id
@@ -428,7 +448,7 @@ begin
         'status', c.status, 'started_at', c.started_at, 'finished_at', c.finished_at,
         'tests_seen', c.tests_seen, 'tests_updated', c.tests_updated, 'tests_new', c.tests_new,
         'tests_deactivated', c.tests_deactivated, 'errors', c.errors, 'runs', c.runs,
-        'prices_changed', r.prices_changed) end,
+        'prices_changed', r.prices_changed, 'problem', left(c.problem, 300)) end,
       'next_scheduled_at', case when p.first_minute is null then null else (
         select min(t) from (values
           (date_trunc('hour', now(), 'UTC') - make_interval(hours => extract(hour from now() at time zone 'UTC')::integer % 6)

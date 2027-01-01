@@ -6,11 +6,11 @@ import {
   moveTest,
   suggestMatches,
 } from "@/api/supabase/testMapper.api";
+import { BusyButton } from "@/components/control/busy-button";
 import { ConfirmButton } from "@/components/control/confirm-button";
 import { ReadState } from "@/components/control/read-state";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -346,14 +346,14 @@ export default function AdminTestMapperPage() {
             </ConfirmButton>
           )}
           {rows.length > 0 && (
-            <Button
+            <BusyButton
               variant="outline"
               disabled={busy}
               onClick={() => downloadCsv(rows)}
             >
               <Download className="mr-2 h-4 w-4" />
               Export CSV
-            </Button>
+            </BusyButton>
           )}
         </div>
 

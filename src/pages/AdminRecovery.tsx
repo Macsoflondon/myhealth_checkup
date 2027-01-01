@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "@/lib/router-compat";
 import { supabase } from "@/integrations/supabase/client";
+import { BusyButton } from "@/components/control/busy-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -185,9 +186,11 @@ const AdminRecovery = () => {
               />
             </div>
 
-            <Button
+            <BusyButton
               type="submit"
-              disabled={loading || !token || !email || !newPassword}
+              busy={loading}
+              busyText="Recovering the account"
+              disabled={!token || !email || !newPassword}
               className="w-full"
             >
               {loading ? (
@@ -201,7 +204,7 @@ const AdminRecovery = () => {
                   Reset password &amp; clear MFA
                 </>
               )}
-            </Button>
+            </BusyButton>
           </form>
         )}
 

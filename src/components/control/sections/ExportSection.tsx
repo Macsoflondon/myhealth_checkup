@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Download } from "lucide-react";
 import { SectionShell } from "../SectionShell";
-import { Button } from "@/components/ui/button";
+import { BusyButton } from "@/components/control/busy-button";
 import { adminExport } from "@/lib/admin/control-data.functions";
 import {
   EXPORT_DATASETS,
@@ -71,11 +71,13 @@ export default function ExportSection() {
             </div>
             <div className="flex shrink-0 gap-2">
               {(["csv", "json"] as const).map((format) => (
-                <Button
+                <BusyButton
                   key={format}
                   size="sm"
                   variant="outline"
                   onClick={() => void download(dataset, format)}
+                  busy={busy === `${dataset}:${format}`}
+                  busyText="Reading the rows"
                   disabled={busy !== null}
                   aria-label={`Download ${EXPORT_DATASETS[dataset].label} as ${format.toUpperCase()}`}
                 >
@@ -83,7 +85,7 @@ export default function ExportSection() {
                   {busy === `${dataset}:${format}`
                     ? "Reading"
                     : format.toUpperCase()}
-                </Button>
+                </BusyButton>
               ))}
             </div>
           </div>

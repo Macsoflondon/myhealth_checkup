@@ -414,7 +414,9 @@ describe("Incidents", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Resolve" }));
     expect(screen.getByLabelText(/What was the cause/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Add a note" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: /^Add a note to / }),
+    );
     expect(
       screen.getByLabelText(/Every admin can read it/),
     ).toBeInTheDocument();

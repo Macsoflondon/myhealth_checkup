@@ -1,5 +1,5 @@
 import { ChevronDown, Loader2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { BusyButton } from "@/components/control/busy-button";
 import { formatInt } from "@/lib/os/format";
 
 /** How much of a list is on screen, and the way to the rest of it. */
@@ -22,11 +22,11 @@ export function OlderButton({
   if (!hasOlder) return null;
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <Button
+      <BusyButton
         variant="outline"
         size="sm"
         className="h-10"
-        disabled={loading}
+        busy={loading}
         onClick={onOlder}
       >
         {loading ? (
@@ -35,7 +35,7 @@ export function OlderButton({
           <ChevronDown aria-hidden />
         )}
         Show older {noun}
-      </Button>
+      </BusyButton>
       <span className="text-xs text-muted-foreground">
         The newest {formatInt(shown)} of {formatInt(Math.max(total, shown))} are
         listed.

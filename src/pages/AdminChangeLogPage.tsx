@@ -8,7 +8,7 @@ import { OlderButton } from "@/components/control/older-button";
 import { ReadState } from "@/components/control/read-state";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { BusyButton } from "@/components/control/busy-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -150,14 +150,14 @@ export default function AdminChangeLogPage() {
             />
           </div>
         </div>
-        <Button
+        <BusyButton
           variant="outline"
-          disabled={listQuery.isFetching}
+          busy={listQuery.isFetching}
           onClick={() => void listQuery.refetch()}
         >
           <RefreshCw className="mr-2 h-4 w-4" />
           Refresh
-        </Button>
+        </BusyButton>
       </div>
 
       <Card variant="outlined" className="p-4">

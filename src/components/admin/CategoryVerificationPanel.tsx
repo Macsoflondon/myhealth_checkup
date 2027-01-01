@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { csvSafeCell } from "@/lib/csv-safe";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { BusyButton } from "@/components/control/busy-button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { getProviderName } from "@/constants/providers";
 import { readAll } from "@/api/supabase/read-all";
@@ -273,7 +273,7 @@ export const CategoryVerificationPanel = () => {
             Cards on category pages
           </CardTitle>
           <div className="flex flex-wrap items-center gap-2">
-            <Button
+            <BusyButton
               size="sm"
               variant="outline"
               onClick={exportCsv}
@@ -281,8 +281,8 @@ export const CategoryVerificationPanel = () => {
             >
               <Download className="h-4 w-4" />
               <span className="ml-2">CSV ({mismatches.length})</span>
-            </Button>
-            <Button
+            </BusyButton>
+            <BusyButton
               size="sm"
               variant="outline"
               onClick={exportJson}
@@ -290,12 +290,12 @@ export const CategoryVerificationPanel = () => {
             >
               <Download className="h-4 w-4" />
               <span className="ml-2">JSON</span>
-            </Button>
-            <Button
+            </BusyButton>
+            <BusyButton
               size="sm"
               variant="outline"
               onClick={run}
-              disabled={loading}
+              busy={loading}
             >
               {loading ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -303,7 +303,7 @@ export const CategoryVerificationPanel = () => {
                 <RefreshCw className="h-4 w-4" />
               )}
               <span className="ml-2">Re-check</span>
-            </Button>
+            </BusyButton>
           </div>
         </div>
         <p className="text-sm text-muted-foreground">

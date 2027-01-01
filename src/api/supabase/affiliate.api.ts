@@ -32,6 +32,8 @@ export type ImportSummary = {
   imported: number;
   matched: number;
   unmatched: number;
+  /** References of reversed rows that had no sale to reverse. */
+  reversals_alone?: string[];
 };
 
 export async function fetchAffiliatePerformance(

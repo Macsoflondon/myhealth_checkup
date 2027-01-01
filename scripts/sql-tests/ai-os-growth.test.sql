@@ -201,6 +201,35 @@ select public.import_affiliate_conversions('[
 select pg_temp.eq('a status the file leaves out keeps the one held',
   (select string_agg(network_reference || ' ' || status, ', ' order by network_reference) from public.affiliate_conversions where network_reference in ('K2', 'K3', 'K4', 'K5')),
   'K2 confirmed, K3 reversed, K4 pending, K5 confirmed');
+-- A reversal sent as a row of its own, with a negative amount.
+create function pg_temp.held(p_like text) returns text language sql as $$
+  select string_agg(concat_ws(' ', network_reference, status, commission_gbp, order_value_gbp), ', ' order by network_reference)
+  from public.affiliate_conversions where network_reference like p_like $$;
+select public.import_affiliate_conversions('[
+  {"provider_id":"randox","network_reference":"N1","status":"confirmed","converted_at":"2026-10-05T11:00:00Z","commission_gbp":"10","order_value_gbp":"100"},
+  {"provider_id":"randox","network_reference":"N2","status":"confirmed","converted_at":"2026-10-05T11:00:00Z","commission_gbp":"8"}]');
+select pg_temp.eq('a negative row reverses the sale held, one under another reference is named',
+  public.import_affiliate_conversions('[
+  {"provider_id":"randox","network_reference":"N1","status":"confirmed","converted_at":"2026-10-07T11:00:00Z","commission_gbp":"-2"},
+  {"provider_id":"randox","network_reference":"N2-R","status":null,"converted_at":"2026-10-07T11:00:00Z","commission_gbp":"-8"}]')->'reversals_alone',
+  '["N2-R"]'::jsonb);
+select pg_temp.eq('the sale keeps its amounts, and no negative amount is stored',
+  pg_temp.held('N%'), 'N1 reversed 10.00 100.00, N2 confirmed 8.00, N2-R reversed 8.00');
+select pg_temp.eq('sale and reversal in one file, in either order and with one date, are one reversed sale',
+  public.import_affiliate_conversions('[
+  {"provider_id":"randox","network_reference":"M1","status":"confirmed","converted_at":"2026-10-07T11:00:00Z","commission_gbp":"5"},
+  {"provider_id":"randox","network_reference":"M1","status":"pending","converted_at":"2026-10-06T11:00:00Z","commission_gbp":"-5"},
+  {"provider_id":"randox","network_reference":"M2","status":"reversed","converted_at":"2026-10-07T11:00:00Z"},
+  {"provider_id":"randox","network_reference":"M2","status":"confirmed","converted_at":"2026-10-07T11:00:00Z","commission_gbp":"6"},
+  {"provider_id":"randox","network_reference":"M3","status":"reversed","converted_at":"2026-10-07T11:00:00Z","commission_gbp":"7","sale_in_file":true},
+  {"provider_id":"randox","network_reference":"M4","status":"reversed","converted_at":"2026-10-07T11:00:00Z","commission_gbp":"7"}]')->'reversals_alone',
+  '["M4"]'::jsonb);
+select pg_temp.eq('with the amount of the sale', pg_temp.held('M%'),
+  'M1 reversed 5.00, M2 reversed 6.00, M3 reversed 7.00, M4 reversed 7.00');
+select pg_temp.eq('no negative row lowers a total or counts as a conversion',
+  (select (j->>'conversions') || ' ' || (j->>'commission_gbp')
+   from (select public.affiliate_performance('2026-10-07T00:00:00Z', '2026-10-08T00:00:00Z')->'totals' as j) t), '0 0.00');
+select pg_temp.eq('an import of nothing names nothing', public.import_affiliate_conversions('[]')->'reversals_alone', '[]'::jsonb);
 reset role;
 -- The click of a sale is never lost to a file without one, in the next file or in the same one.
 insert into public.affiliate_clicks (click_id, provider_id, source_page, placement, destination_host) values
