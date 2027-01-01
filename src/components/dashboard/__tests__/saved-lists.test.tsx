@@ -30,6 +30,13 @@ vi.mock("@/components/providers/ProviderLogo", () => ({
   ProviderLogo: () => null,
 }));
 
+const stock = vi.hoisted(() => ({ soldOut: [] as string[] }));
+vi.mock("@/hooks/queries/useSoldOutTests", () => ({
+  useSoldOutTests: () => ({
+    isSoldOut: (id: string) => stock.soldOut.includes(id),
+  }),
+}));
+
 import { HealthDataHub } from "../HealthDataHub";
 
 const TEST_ID = "11111111-1111-4111-8111-111111111111";
@@ -97,6 +104,19 @@ describe("saved tests on the dashboard", () => {
     // The page's label, not the slug the row holds.
     expect(screen.getByText("Gut Health")).toBeInTheDocument();
     expect(screen.queryByText("gut-health")).not.toBeInTheDocument();
+  });
+
+  it("says that a saved test is sold out, as every other surface does", () => {
+    stock.soldOut = [TEST_ID];
+    state.data = {
+      ...base(),
+      favorites: [favorite],
+      savedTestsNow: new Map([[TEST_ID, listedNow]]),
+      savedTestsNowSettled: true,
+    };
+    render(<HealthDataHub />);
+    stock.soldOut = [];
+    expect(screen.getByText("Sold out at the provider")).toBeInTheDocument();
   });
 
   it("says the price is being checked until the listing answers", () => {

@@ -13,6 +13,9 @@ const { upload, remove, insert } = vi.hoisted(() => ({
   remove: vi.fn(async () => ({ error: null })),
   insert: vi.fn(),
 }));
+vi.mock("@/hooks/queries/useSoldOutTests", () => ({
+  useSoldOutTests: () => ({ isSoldOut: () => false }),
+}));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     auth: {
