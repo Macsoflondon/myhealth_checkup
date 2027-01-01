@@ -7,7 +7,7 @@ export const Route = createFileRoute("/sitemap")({
     buildRouteHead({
       title: "Site map | YourHealth Checkup",
       description:
-        "Every page on YourHealth Checkup in one place: comparisons, categories, provider profiles, guides and legal information.",
+        "The sections of YourHealth Checkup in one list: test comparisons, categories, providers, tools, guides and legal information.",
       path: "/sitemap",
     }),
   component: SitemapPage,
