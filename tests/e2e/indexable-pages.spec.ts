@@ -31,11 +31,6 @@ for (const path of ROUTES) {
 
     const response = await page.goto(path, { waitUntil: "domcontentloaded" });
     expect(response?.status(), `HTTP status for ${path}`).toBeLessThan(400);
-    // A page whose catalogue read failed answers 200 with its frame and heading.
-    expect(
-      response?.headers()["x-mhc-degraded"],
-      `a read failed while rendering ${path}`,
-    ).toBeUndefined();
     // Pages may poll, so the network may never be idle: cap the wait.
     await page
       .waitForLoadState("networkidle", { timeout: 8_000 })
@@ -49,5 +44,11 @@ for (const path of ROUTES) {
     await expect(page.locator('meta[name="description"]')).toHaveCount(1);
     await expect(page.locator('link[rel="canonical"]')).toHaveCount(1);
     expect(errors, `runtime errors on ${path}`).toEqual([]);
+    // A page whose catalogue read failed answers 200 with its frame and heading.
+    // Last, so that a page which waits for the merge has passed all the rest.
+    expect(
+      response?.headers()["x-mhc-degraded"],
+      `a read failed while rendering ${path}`,
+    ).toBeUndefined();
   });
 }
