@@ -67,6 +67,12 @@ export const isCacheablePublicPath = (pathname: string): boolean =>
 /** Campaign parameters do not change the page, so they share one copy. */
 const IGNORED_PARAMS = /^(utm_[a-z]+|gclid|fbclid|msclkid|gbraid|wbraid)$/i;
 
+/**
+ * The parameters that choose a page the site itself links to. A page with any
+ * other parameter, such as the words of a health search, is rendered each time.
+ */
+const PAGE_PARAMS = /^(subcategory|category|panel|type)$/;
+
 /** The cache key for a request, or null when it must be rendered. */
 export const htmlCacheKey = (
   request: Request,
@@ -86,6 +92,8 @@ export const htmlCacheKey = (
   const params = [...url.searchParams].filter(
     ([name]) => !IGNORED_PARAMS.test(name),
   );
+  // What a visitor searched for, or picked, is not kept.
+  if (params.some(([name]) => !PAGE_PARAMS.test(name))) return null;
   const search = new URLSearchParams(params).toString();
   if (search.length > 200) return null;
   return `${KEY_ORIGIN}${encodeURIComponent(buildId)}/${host}${url.pathname}${

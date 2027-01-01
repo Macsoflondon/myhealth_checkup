@@ -131,6 +131,22 @@ delete from public.system_health_probes where probe_id like 'page:%';
 insert into public.system_health_probes values ('page:https://myhealthcheckup.co.uk/tests/vitamins', -1, now());
 select public.system_health_check();
 select public.check_that(pg_temp.mails() = :before_group + 1 and jsonb_array_length(pg_temp.last_mail()->'lines') = 2, 'one reminder email for both problems');
+-- Which reminders go, by how long ago each problem was last emailed. Lines sent.
+create function pg_temp.reminded(p_count int, p_ai interval, p_page interval) returns int language plpgsql as $$
+declare v bigint := pg_temp.mails();
+begin
+  update public.system_health_state set status = 'down', consecutive_failures = 3, alert_count = p_count, detail = 'x', failing_since = now() - interval '20 days',
+    last_alerted_at = now() - case check_id when 'ai_engine' then p_ai else p_page end
+    where check_id in ('ai_engine', 'page:https://myhealthcheckup.co.uk/tests/vitamins');
+  delete from public.system_health_probes where probe_id like 'page:%';
+  insert into public.system_health_probes values ('page:https://myhealthcheckup.co.uk/tests/vitamins', -1, now());
+  perform public.system_health_check();
+  return case when pg_temp.mails() = v then 0 else jsonb_array_length(pg_temp.last_mail() -> 'lines') end;
+end $$;
+select public.check_that(pg_temp.reminded(1, '25 hours', '11 hours') = 1, 'one emailed less than 12 hours ago waits for its own reminder');
+select public.check_that(pg_temp.reminded(1, '23 hours', '23 hours') = 0, 'nothing goes before a day has passed');
+select public.check_that(pg_temp.reminded(4, '167 hours', '167 hours') = 0, 'nor, after three days of reminders, before a week has');
+select public.check_that(pg_temp.reminded(4, '169 hours', '157 hours') = 2 and pg_temp.reminded(4, '169 hours', '155 hours') = 1, 'a weekly one takes only those due within 12 hours');
 
 -- A probe nobody answered for over five minutes counts as a failure; one still
 -- pending gives no verdict.
@@ -224,6 +240,14 @@ select public.system_health_check();
 
 -- Provider blogs: named once, without reminders.
 select public.check_that((select count(*) from public.system_health_state where check_id = 'provider_blogs') = 0, 'no blog posts, no verdict');
+insert into public.provider_blog_posts values ('medichecks', now() - interval '71 hours');
+select public.system_health_check();
+select public.check_that((pg_temp.state('provider_blogs')).status = 'ok', 'a blog last read just under three days ago is not quiet');
+update public.provider_blog_posts set last_seen_at = now() - interval '73 hours';
+select public.system_health_check();
+select public.check_that((pg_temp.state('provider_blogs')).status = 'down', 'one last read just over three days ago is');
+delete from public.provider_blog_posts;
+delete from public.system_health_state where check_id = 'provider_blogs';
 insert into public.provider_blog_posts values ('medichecks', now()), ('lola-health', now() - interval '22 days');
 select public.system_health_check();
 select public.check_that((pg_temp.state('provider_blogs')).status = 'down' and (pg_temp.state('provider_blogs')).detail like 'Nothing new or old read from: Lola Health (last read %).', 'a provider blog that gives nothing is named');

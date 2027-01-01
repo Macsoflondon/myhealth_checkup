@@ -110,7 +110,10 @@ async function issue(
     created,
     /** Tokens marked as used, by the filter that chose them. */
     burned: tokens
-      .filter((w) => w.method === "PATCH" && "used_at" in w.body)
+      .filter(
+        (w) =>
+          w.method === "PATCH" && Date.parse(String(w.body["used_at"])) > 0,
+      )
       .map((w) => w.filter),
     /** Tokens ended early because a newer one replaced them. */
     replaced: tokens

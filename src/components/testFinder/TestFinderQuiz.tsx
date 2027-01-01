@@ -1557,8 +1557,7 @@ const ContactFallback = ({ onRestart }: { onRestart: () => void }) => (
       To make sure we direct you to the correct test
     </h3>
     <p className="text-[#081129]/60 text-sm max-w-md mx-auto">
-      We recommend contacting our customer care team — we're always happy to
-      help.
+      Email our support team and tell us what you are looking for.
     </p>
     <div className="pt-4">
       <a

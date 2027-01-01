@@ -260,7 +260,7 @@ const BookCell = ({ test }: { test: CompareTestData }) => {
       Book now
       <span className="sr-only">
         {" "}
-        with {test.provider} (opens in a new tab)
+        {test.name} with {test.provider} (opens in a new tab)
       </span>
     </a>
   ) : (
@@ -315,22 +315,11 @@ export const ProviderComparisonTable = ({
   const [sortKey, setSortKey] = useState<SortKey>("cost");
   const { isSoldOut } = useSoldOutTests();
 
-  // One test per provider, first selected wins.
-  const rows = useMemo(() => {
-    const seen = new Set<string>();
-    const picked: CompareTestData[] = [];
-    for (const t of tests) {
-      if (seen.has(t.provider)) continue;
-      seen.add(t.provider);
-      picked.push(t);
-    }
-    return picked;
-  }, [tests]);
-  const { reviewOf } = useReviewFacts(rows.map((test) => test.id));
+  const { reviewOf } = useReviewFacts(tests.map((test) => test.id));
 
   const sorted = useMemo(
     () =>
-      [...rows].sort((a, b) => {
+      [...tests].sort((a, b) => {
         // A test nobody can buy today, unavailable or sold out, comes last
         // whatever the order asked for.
         const aOff = a.available === false || isSoldOut(a.id);
@@ -338,7 +327,7 @@ export const ProviderComparisonTable = ({
         if (aOff !== bOff) return aOff ? 1 : -1;
         return compareBy(sortKey, a, b) || lowestPrice(a) - lowestPrice(b);
       }),
-    [rows, sortKey, isSoldOut],
+    [tests, sortKey, isSoldOut],
   );
 
   const activePhrase =

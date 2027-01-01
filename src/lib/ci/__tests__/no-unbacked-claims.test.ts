@@ -205,6 +205,7 @@ describe("claims no record backs", () => {
     "src/lib/blog/topic-relevance.ts": /\|early detection\|/,
     "src/lib/assistant/reply-guard.ts": /most accurate/,
     "supabase/functions/_shared/health-text.ts": /silent killer|peace of mind/,
+    "supabase/functions/_shared/ai-words.ts": /\\blive longer\\b/,
     // How to prepare for a test.
     "src/data/categoryContent.ts": /for (?:the )?most accurate results/i,
   };

@@ -85,6 +85,8 @@ for (const path of ROUTES) {
       )
       .toBeGreaterThan(50);
     await expect(page.locator("header, main, h1").first()).toBeVisible();
+    // The error card is long enough to pass the length check.
+    await expect(page.getByText(/something went wrong/i)).toHaveCount(0);
 
     expect(fatal, `fatal render errors on ${path}`).toEqual([]);
   });
@@ -102,7 +104,15 @@ test("client-side navigation between comparison routes stays stable", async ({
   await page.reload({ waitUntil: "domcontentloaded" });
   await settle(page);
 
-  for (const path of ["/compare", "/compare/goals", "/compare/symptoms", "/"]) {
+  // The error card and the page before are long enough to pass a length check,
+  // so each page must show its own heading.
+  for (const [path, heading] of [
+    ["/compare", "Compare blood tests"],
+    ["/compare/goals", "Compare by goal"],
+    ["/compare/symptoms", "Compare by symptom"],
+    // The home page's headline turns with its pictures.
+    ["/", null],
+  ] as const) {
     await page.evaluate((target) => {
       window.history.pushState({}, "", target);
       window.dispatchEvent(new PopStateEvent("popstate"));
@@ -120,6 +130,11 @@ test("client-side navigation between comparison routes stays stable", async ({
         },
       )
       .toBeGreaterThan(50);
+    await expect(
+      heading === null
+        ? page.getByTestId("hero-stage")
+        : page.getByRole("heading", { level: 1, name: heading }),
+    ).toBeVisible({ timeout: 15_000 });
   }
 
   expect(fatal, "fatal render errors during client-side navigation").toEqual(
@@ -178,6 +193,7 @@ for (const path of [
  * rendered at once, and a loader wrote its rows into the page twice.
  */
 const MAX_HTML_BYTES = 1_500_000;
+const MIN_HTML_BYTES = 200_000;
 for (const path of [
   "/at-home-tests",
   "/wellness",
@@ -188,6 +204,11 @@ for (const path of [
   test(`${path} sends less than 1.5 MB of HTML`, async ({ page }) => {
     const response = await page.request.get(path);
     expect(response.status()).toBe(200);
-    expect((await response.body()).byteLength).toBeLessThan(MAX_HTML_BYTES);
+    // An empty listing is small. On 31/12/2026 these pages sent 370 kB or
+    // more, and a page with no listing about 140 kB.
+    expect(response.headers()["x-mhc-degraded"]).toBeUndefined();
+    const { byteLength } = await response.body();
+    expect(byteLength).toBeGreaterThan(MIN_HTML_BYTES);
+    expect(byteLength).toBeLessThan(MAX_HTML_BYTES);
   });
 }

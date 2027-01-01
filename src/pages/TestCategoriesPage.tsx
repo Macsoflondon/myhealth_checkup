@@ -28,7 +28,7 @@ const BENEFITS = [
     icon: FlaskConical,
     title: "Transparent pricing",
     description:
-      "Full biomarker lists and total costs shown up front — no hidden fees",
+      "Each test shows its price with the collection fee its provider states",
   },
   {
     icon: Scale,

@@ -20,12 +20,8 @@ const TermsConditionsPage = () => {
         <div className="container mx-auto px-4 py-12">
           <div className="max-w-4xl mx-auto">
             <p className="text-sm text-muted-foreground text-center mb-8">
-              Last updated:{" "}
-              {new Date().toLocaleDateString("en-GB", {
-                year: "numeric",
-                month: "long",
-                day: "numeric",
-              })}
+              {/* The day the words last changed. It once printed today's date. */}
+              Last updated: 31 December 2026
             </p>
 
             <Card className="mb-8">

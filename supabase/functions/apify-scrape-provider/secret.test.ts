@@ -176,6 +176,12 @@ Deno.test("the webhook secret is never in an address", async () => {
   );
   // -1 would mean that it was never recorded.
   assertEquals([recorded >= 0, recorded < asked], [true, true]);
+  // apify-ingest matches the call to the run by these two.
+  const { metadata } = JSON.parse(sent[recorded]!.body);
+  assertEquals(
+    [metadata.apify_run_id, metadata.apify_dataset_id],
+    ["run1", "dataset1"],
+  );
 });
 
 Deno.test("a run nobody would hear about is stopped and logged", async () => {

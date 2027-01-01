@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
+import { ReadFailed } from "@/components/common/ReadFailed";
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import { Search, TrendingUp, X } from "lucide-react";
 import { useSearchParams } from "@/lib/router-compat";
@@ -102,10 +103,10 @@ const IntelligentSearch = () => {
 
   const isLoading = isFetching && activeQuery.length >= 2;
   const hasQuery = activeQuery.trim().length >= 2;
-  const hasResults = hasQuery && !isError && results.length > 0;
+  const hasResults = hasQuery && results.length > 0;
   // A search that could not run is not a search that found nothing.
-  const failed = hasQuery && !isLoading && isError;
-  const noResults = hasQuery && !isLoading && !isError && results.length === 0;
+  const failed = hasQuery && isError && results.length === 0;
+  const noResults = hasQuery && !isLoading && !failed && results.length === 0;
 
   return (
     <div className="mx-auto max-w-6xl p-6">
@@ -216,16 +217,12 @@ const IntelligentSearch = () => {
         </div>
       )}
 
-      {failed && (
-        <div role="alert" className="text-center py-8">
-          <h3 className="text-lg font-semibold mb-2 text-navy">
-            We could not search our tests
-          </h3>
-          <p className="text-navy mb-4">
-            Our copy of the listing did not answer. Try again in a moment.
-          </p>
-          <Button onClick={() => void refetch()}>Try again</Button>
-        </div>
+      {failed && !isLoading && (
+        <ReadFailed
+          message="We could not search the tests just now."
+          busy={isFetching}
+          onRetry={() => void refetch()}
+        />
       )}
 
       {noResults && (

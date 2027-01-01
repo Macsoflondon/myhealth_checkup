@@ -44,11 +44,13 @@ interface Project {
   /** Tokens in the order they were asked for, read out of the emails. */
   emailed: string[];
   passwords: string[];
+  /** Ends the time of every token, as waiting would. */
+  runOut: () => void;
   /**
    * The next request to reach this step waits there. `reached` settles when it
    * does, `release` lets it go on.
    */
-  hold: (step: "email" | "password") => {
+  hold: (step: "email" | "claim" | "password") => {
     reached: Promise<void>;
     release: () => void;
   };
@@ -92,6 +94,13 @@ async function project(run: (p: Project) => Promise<void>) {
             });
             return new Response(null, { status: 201 });
           }
+          // A request that read the token and is about to spend it.
+          if (
+            method === "PATCH" &&
+            url.searchParams.has("id") &&
+            sent?.["used_at"]
+          )
+            await stop("claim");
           const found = tokens.filter((row) => passes(row, url.searchParams));
           if (method === "PATCH")
             for (const row of found) Object.assign(row, sent);
@@ -143,6 +152,10 @@ async function project(run: (p: Project) => Promise<void>) {
         await run({
           emailed,
           passwords,
+          runOut: () => {
+            for (const row of tokens)
+              row["expires_at"] = new Date(Date.now() - 1).toISOString();
+          },
           issue: async () => {
             // A token's end says which came first: never two in one millisecond.
             const before = Date.now();
@@ -233,6 +246,24 @@ Deno.test(
 );
 
 Deno.test(
+  "admin-recovery: a token that runs out while its password is being refused is not given back",
+  async () => {
+    await project(async ({ issue, redeem, emailed, hold, runOut }) => {
+      await issue();
+      const change = hold("password");
+      const attempt = redeem(emailed[0]!, WEAK);
+      await change.reached;
+      runOut();
+      change.release();
+      assertStringIncludes(
+        String((await attempt).body["error"]),
+        "Ask for a new recovery token and try again.",
+      );
+    });
+  },
+);
+
+Deno.test(
   "admin-recovery: two uses of one token at once change the password once",
   async () => {
     await project(async ({ issue, redeem, emailed, passwords, hold }) => {
@@ -245,6 +276,26 @@ Deno.test(
       change.release();
       assertEquals((await first).status, 200);
       assertEquals(passwords, [GOOD]);
+    });
+  },
+);
+
+Deno.test(
+  "admin-recovery: two uses that both read the token as unused still change the password once",
+  async () => {
+    await project(async ({ issue, redeem, emailed, passwords, hold }) => {
+      await issue();
+      const one = hold("claim");
+      const first = redeem(emailed[0]!, GOOD);
+      await one.reached;
+      const two = hold("claim");
+      const second = redeem(emailed[0]!, "another-password-long");
+      await two.reached;
+      two.release();
+      assertEquals((await second).status, 200);
+      one.release();
+      assertEquals((await first).status, 401);
+      assertEquals(passwords, ["another-password-long"]);
     });
   },
 );

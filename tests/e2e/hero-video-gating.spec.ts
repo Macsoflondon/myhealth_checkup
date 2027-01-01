@@ -90,6 +90,12 @@ test.describe("Hero video gating", () => {
     const videos = trackVideoRequests(page);
     await page.goto("/");
     await settle(page);
+    // An empty page has no video either: the stills must be running.
+    await expect(page.getByTestId("hero-stage")).toHaveAttribute(
+      "data-hero-mode",
+      "stills",
+    );
+    await expect(page.locator(HERO_STILL).first()).toBeVisible();
     await expect(page.locator("video")).toHaveCount(0);
     expect(videos).toEqual([]);
   });

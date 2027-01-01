@@ -43,7 +43,7 @@ const faqs = [
   },
   {
     q: "Does a low testosterone result mean I need treatment?",
-    a: "A single low reading is not a diagnosis. Clinical guidelines require at least two morning samples plus a review of symptoms, SHBG, LH, FSH and prolactin before any treatment is considered. Speak to a qualified clinician about your results — YourHealth Checkup does not provide diagnosis or treatment.",
+    a: "A single low reading is not a diagnosis. Clinical guidelines require at least two morning samples plus a review of symptoms, SHBG, LH, FSH and prolactin before any treatment is considered. Speak to a qualified clinician about your results. YourHealth Checkup does not provide diagnosis or treatment.",
   },
 ];
 
@@ -163,10 +163,10 @@ const TestosteroneLevelsByAgePage = () => {
           <p>
             From around age 30, total testosterone in men typically falls by
             about 1% per year. In most men this gentle decline is asymptomatic.
-            In a minority — the British Society for Sexual Medicine estimates
-            around 2% of men aged 40–79 — symptoms combine with consistently low
-            blood levels to meet the criteria for testosterone deficiency
-            syndrome (sometimes called late-onset hypogonadism).
+            In a minority, symptoms combine with consistently low blood levels
+            to meet the criteria for testosterone deficiency syndrome (sometimes
+            called late-onset hypogonadism). The British Society for Sexual
+            Medicine estimates this affects around 2% of men aged 40 to 79.
           </p>
         </section>
 
@@ -177,8 +177,8 @@ const TestosteroneLevelsByAgePage = () => {
           <p className="mb-4">
             The table below summarises the ranges most commonly reported by UK
             private laboratories using LC-MS/MS or immunoassay methods. Treat
-            these as orientation only — your own lab report's reference range is
-            the one that matters clinically.
+            these as orientation only. The reference range on your own lab
+            report is the one to use.
           </p>
           <div className="overflow-x-auto rounded-xl border border-slate-200">
             <table className="w-full text-sm">
@@ -227,9 +227,8 @@ const TestosteroneLevelsByAgePage = () => {
             A single result outside the reference range is not a diagnosis.
             Acute illness, recent exercise, poor sleep, certain medications,
             obesity and alcohol can all transiently suppress testosterone. That
-            is why repeat morning testing — and a wider hormone panel including
-            SHBG, LH, FSH and prolactin — sits at the heart of UK clinical
-            pathways.
+            is why UK clinical pathways ask for repeat morning tests and a wider
+            hormone panel, including SHBG, LH, FSH and prolactin.
           </p>
         </section>
 

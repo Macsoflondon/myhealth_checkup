@@ -60,7 +60,7 @@ const SponsoredBadge: React.FC<SponsoredBadgeProps> = ({
       <TooltipTrigger asChild>
         <span
           role="note"
-          aria-label={`${label} — commercial disclosure`}
+          aria-label={`${label}: commercial disclosure`}
           className={cn(
             "inline-flex items-center rounded-full font-semibold uppercase tracking-wide",
             "bg-amber-100 text-amber-900 border border-amber-300",

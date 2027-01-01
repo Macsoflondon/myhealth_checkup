@@ -80,6 +80,14 @@ const SELECT_FIELDS = `
   what_is_tested, preparation_notes, test_limitations
 `;
 
+/**
+ * No reference holds a quote, a backslash or a control character. The database
+ * refuses the whole read for one of them, and a made-up address then answered
+ * 200 with "could not be loaded" instead of 404.
+ */
+// eslint-disable-next-line no-control-regex
+const UNREADABLE = /["\\\u0000-\u001f]/;
+
 /** All the name match reads. A match then reads its one row whole. */
 const NAME_FIELDS = "id, test_name, provider_test_id, earlier_slugs";
 
@@ -223,13 +231,18 @@ async function findRawTestByIdOrSlug(
   // The address as written wins over its variations, in their order.
   const references = byId
     ? [testId]
-    : [...new Set([testId, ...generateSlugVariations(testId)])].filter(Boolean);
-  const { data, error } = await listedTests(providerId, SELECT_FIELDS).in(
-    "provider_test_id",
-    references,
-  );
-  throwIfFailed(error);
-  const matches = (data ?? []) as unknown as RawTestData[];
+    : [...new Set([testId, ...generateSlugVariations(testId)])].filter(
+        (reference) => reference && !UNREADABLE.test(reference),
+      );
+  let matches: RawTestData[] = [];
+  if (references.length > 0) {
+    const { data, error } = await listedTests(providerId, SELECT_FIELDS).in(
+      "provider_test_id",
+      references,
+    );
+    throwIfFailed(error);
+    matches = (data ?? []) as unknown as RawTestData[];
+  }
   for (const reference of references) {
     const match = matches.find((row) => row.provider_test_id === reference);
     if (match) return parseTestData(match);

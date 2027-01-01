@@ -34,7 +34,7 @@ export function ArticleImage({
       alt={
         providerImage
           ? article.title
-          : `${article.category} — illustrative image`
+          : `${article.category}: illustrative image`
       }
       title={
         providerImage

@@ -43,18 +43,9 @@ export type PricedCatalogueRow = CatalogueRow & {
   count_label?: string | null;
 };
 
-const PANELS: readonly EducationalPanel[] = [
-  "general-health",
-  "male-hormones",
-  "female-hormones",
-  "well-woman",
-  "iron-profile",
-  "vitamin-d",
-  "lipid-profile",
-];
-
 export interface EducationalProvider {
   id: string;
+  providerId: string;
   name: string;
   testName: string;
   /** The cheapest collection route with its whole price. */
@@ -208,6 +199,7 @@ export function selectEducationalProviders(
       return [
         {
           id: row.id,
+          providerId: row.provider_id,
           name: getProviderDisplayName(row.provider_id),
           testName: row.test_name,
           headline: priceHeadline(row),
@@ -232,35 +224,38 @@ export function selectEducationalProviders(
     );
 }
 
-export const educationalCatalogueQuery = queryOptions({
-  queryKey: ["educational-test-catalogue"],
-  queryFn: async (): Promise<PricedCatalogueRow[]> => {
-    // Projected public fields are sufficient; unused view fields are not required by selectors.
-    const rows = await allRows<CatalogueRow>((from, to) =>
-      supabase
-        .from("unified_provider_tests")
-        .select(
-          "id,provider_id,test_name,category_primary,biomarkers_list,biomarker_count,price,turnaround_days_text,clinical_review_fee,price_checked_at,updated_at,url,is_addon",
-        )
-        .order("id")
-        .range(from, to),
-    );
-    // Each row of a guide's comparison carries a booking link, so a test the
-    // provider has sold out is left out of it.
-    return withReviewFacts(
-      await withoutSoldOut(
-        await priceRows(
-          rows.filter(
-            (row) =>
-              !row.is_addon &&
-              PANELS.some((panel) => matchesEducationalPanel(row, panel)),
+/**
+ * The tests of one page. All seven pages' tests were read together, so each
+ * page carried the other six pages' rows in its HTML.
+ */
+export const educationalPanelQuery = (panel: EducationalPanel) =>
+  queryOptions({
+    queryKey: ["educational-test-catalogue", panel],
+    queryFn: async (): Promise<PricedCatalogueRow[]> => {
+      // Projected public fields are sufficient; unused view fields are not required by selectors.
+      const rows = await allRows<CatalogueRow>((from, to) =>
+        supabase
+          .from("unified_provider_tests")
+          .select(
+            "id,provider_id,test_name,category_primary,biomarkers_list,biomarker_count,price,turnaround_days_text,clinical_review_fee,price_checked_at,updated_at,url,is_addon",
+          )
+          .order("id")
+          .range(from, to),
+      );
+      // Each row of a guide's comparison carries a booking link, so a test the
+      // provider has sold out is left out of it.
+      return withReviewFacts(
+        await withoutSoldOut(
+          await priceRows(
+            rows.filter(
+              (row) => !row.is_addon && matchesEducationalPanel(row, panel),
+            ),
           ),
         ),
-      ),
-    );
-  },
-  staleTime: 5 * 60 * 1000,
-});
+      );
+    },
+    staleTime: 5 * 60 * 1000,
+  });
 
 export function resolveSimilarCategory(
   canonicalCategory?: string | null,

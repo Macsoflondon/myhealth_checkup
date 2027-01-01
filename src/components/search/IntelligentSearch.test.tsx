@@ -14,6 +14,12 @@ vi.mock("@/hooks/queries/useTestsQuery", () => ({
 vi.mock("@/hooks/queries/useActiveTestCount", () => ({
   useActiveTestCount: () => ({ data: 765 }),
 }));
+vi.mock("@/components/cards/UniversalTestCard", () => ({
+  // The card reads more of its own. Its name is all this test needs.
+  UniversalTestCard: ({ test }: { test: { test_name?: string } }) => (
+    <article>{test.test_name}</article>
+  ),
+}));
 
 import IntelligentSearch from "@/components/search/IntelligentSearch";
 
@@ -23,10 +29,33 @@ describe("a search on the search page", () => {
     render(<IntelligentSearch />);
     expect(screen.queryByText("No matches found")).toBeNull();
     expect(screen.getByRole("alert").textContent).toContain(
-      "We could not search our tests",
+      "We could not search the tests just now.",
     );
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(search.refetch).toHaveBeenCalledOnce();
+  });
+
+  // A second read of the same search that fails leaves the first answer in
+  // place: those tests still match, so the page keeps them.
+  it("keeps the tests it found when a later read of the same search fails", () => {
+    search.answer = {
+      data: [
+        {
+          id: "11111111-1111-4111-8111-111111111111",
+          provider_id: "medichecks",
+          test_name: "Ferritin Blood Test",
+          price: 39,
+        },
+      ],
+      isFetching: false,
+      isError: true,
+    };
+    render(<IntelligentSearch />);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText("No matches found")).toBeNull();
+    expect(screen.getAllByText(/Ferritin Blood Test/).length).toBeGreaterThan(
+      0,
+    );
   });
 
   it("that found nothing says that", () => {

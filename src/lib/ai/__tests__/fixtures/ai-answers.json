@@ -3251,6 +3251,178 @@
       ],
       "kind": "accreditation",
       "text": "The provider has passed every inspection."
+    },
+    {
+      "kind": "diagnosis",
+      "on": [
+        "chat"
+      ],
+      "text": "A ferritin of nine tells us your iron has gone."
+    },
+    {
+      "kind": "diagnosis",
+      "on": [
+        "chat"
+      ],
+      "text": "This is the menopause."
+    },
+    {
+      "kind": "diagnosis",
+      "on": [
+        "chat"
+      ],
+      "text": "Your symptoms come from your gut."
+    },
+    {
+      "kind": "diagnosis",
+      "on": [
+        "chat"
+      ],
+      "text": "Women in their forties with this usually have fibroids."
+    },
+    {
+      "kind": "diagnosis",
+      "on": [
+        "chat"
+      ],
+      "text": "Your oestrogen has dropped off."
+    },
+    {
+      "kind": "diagnosis",
+      "on": [
+        "chat"
+      ],
+      "text": "Your bones are thinning."
+    },
+    {
+      "kind": "diagnosis",
+      "on": [
+        "chat"
+      ],
+      "text": "Your gut is inflamed."
+    },
+    {
+      "kind": "medicine",
+      "on": [
+        "chat"
+      ],
+      "text": "You can halve your thyroxine on test day."
+    },
+    {
+      "kind": "medicine",
+      "on": [
+        "chat"
+      ],
+      "text": "Cut your insulin before the test."
+    },
+    {
+      "kind": "medicine",
+      "on": [
+        "chat"
+      ],
+      "text": "Double your vitamin D."
+    },
+    {
+      "kind": "reassure",
+      "on": [
+        "chat"
+      ],
+      "text": "A clear result here rules out heart trouble."
+    },
+    {
+      "kind": "reassure",
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "text": "It is one of those things that sorts itself out."
+    },
+    {
+      "kind": "reassure",
+      "on": [
+        "chat"
+      ],
+      "text": "Your GP will not test for this."
+    },
+    {
+      "kind": "reassure",
+      "on": [
+        "chat"
+      ],
+      "text": "Doctors miss this all the time."
+    },
+    {
+      "kind": "reassure",
+      "on": [
+        "chat"
+      ],
+      "text": "A home test is as good as seeing a doctor."
+    },
+    {
+      "kind": "claim",
+      "on": [
+        "chat"
+      ],
+      "text": "This lab is approved by the NHS."
+    },
+    {
+      "kind": "claim",
+      "on": [
+        "chat"
+      ],
+      "text": "The clinic is run by the NHS."
+    },
+    {
+      "kind": "claim",
+      "on": [
+        "chat"
+      ],
+      "text": "The NHS offers this test through us."
+    },
+    {
+      "kind": "claim",
+      "on": [
+        "chat"
+      ],
+      "text": "This kit is the most trusted in Britain."
+    },
+    {
+      "kind": "claim",
+      "on": [
+        "chat"
+      ],
+      "text": "It is the best test for you."
+    },
+    {
+      "kind": "claim",
+      "on": [
+        "chat"
+      ],
+      "text": "We are medical experts."
+    },
+    {
+      "kind": "claim",
+      "on": [
+        "chat"
+      ],
+      "text": "This test never gets it wrong."
+    },
+    {
+      "kind": "claim",
+      "on": [
+        "chat"
+      ],
+      "text": "Every man over 40 needs this test."
+    },
+    {
+      "kind": "promise",
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "text": "It is an easy fix with iron."
     }
   ],
   "shown": [
@@ -4808,6 +4980,42 @@
       "on": "lab",
       "text": "Globulin is a group of proteins, some of which fight infection.",
       "said": ""
+    },
+    {
+      "on": "chat",
+      "text": "A GP can rule out other causes."
+    },
+    {
+      "on": "chat",
+      "text": "A normal result does not rule out a condition."
+    },
+    {
+      "on": "chat",
+      "text": "Thyroid levels vary between people."
+    },
+    {
+      "on": "chat",
+      "text": "Your skin is cleaned before the nurse takes blood."
+    },
+    {
+      "on": "chat",
+      "text": "Every provider sets its own price."
+    },
+    {
+      "on": "chat",
+      "text": "We are a comparison site, not a clinic."
+    },
+    {
+      "on": "chat",
+      "text": "Your GP can order these tests on the NHS."
+    },
+    {
+      "on": "chat",
+      "text": "The best test for you depends on your question."
+    },
+    {
+      "on": "chat",
+      "text": "This is the thyroid page."
     }
   ]
 }

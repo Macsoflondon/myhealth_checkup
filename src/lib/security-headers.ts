@@ -111,7 +111,7 @@ export const isAdminSurfacePath = (pathname: string): boolean =>
  * two-step code are typed there, by admins too.
  */
 export const isAccountSurfacePath = (pathname: string): boolean =>
-  /^\/(account|portal|dashboard|health-dashboard|profile|auth|reset-password)(\/|$)/i.test(
+  /^\/(account|portal|dashboard|health-dashboard|profile|auth|reset-password|notification-history)(\/|$)/i.test(
     surfacePath(pathname),
   );
 

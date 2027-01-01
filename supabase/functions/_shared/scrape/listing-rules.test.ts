@@ -1,7 +1,9 @@
 import { assertEquals } from "jsr:@std/assert@1.0.19";
 import {
   automaticallyRetired,
+  inOtherUnit,
   notATestTitle,
+  pricesInDoubt,
   providerRename,
   sameNameKey,
   sectionKey,
@@ -126,5 +128,25 @@ Deno.test(
       ["Vital Check", "Vital Check - A Comprehensive Blood Test"],
     ] as const)
       assertEquals(providerRename(stored, stated), null, String(stated));
+  },
+);
+
+Deno.test("prices in another unit are seen in both directions", () => {
+  // Held in pounds and read in pence, and the other way round.
+  assertEquals([inOtherUnit(49, 4900), inOtherUnit(4900, 49)], [true, true]);
+  // Three times is still a price of the same test. No price is no move.
+  assertEquals([inOtherUnit(50, 150), inOtherUnit(150, 50)], [false, false]);
+  assertEquals([inOtherUnit(0, 49), inOtherUnit(49, 0)], [false, false]);
+});
+
+Deno.test(
+  "prices are doubted when more than three, and most, have moved",
+  () => {
+    assertEquals(pricesInDoubt(3, 3), null);
+    assertEquals(pricesInDoubt(4, 8), null);
+    assertEquals(
+      pricesInDoubt(4, 7),
+      "4 of 7 prices are over 3 times higher or lower than the ones we hold: their format may have changed, so these tests were left as they are",
+    );
   },
 );

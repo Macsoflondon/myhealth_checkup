@@ -258,6 +258,15 @@ const StayInformedSection = () => {
           >
             Trust &amp; security
           </Link>
+          {/* The menus open with a script. The site map leads to every page
+              without one. */}
+          {" · "}
+          <Link
+            to="/sitemap"
+            className="inline-block py-1.5 underline hover:text-brand-pink transition-colors"
+          >
+            Site map
+          </Link>
         </p>
       </div>
 

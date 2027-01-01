@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ToolContext } from "@lovable.dev/mcp-js";
+import { migrationFile, newestDefinition } from "@/test/migration-file";
 
 type Result = {
   data?: unknown;
@@ -1003,19 +1004,21 @@ describe("admin tools", () => {
 });
 
 describe("migration: mcp_log_denied_tool_call", () => {
-  it("matches the hardened production version", async () => {
-    const { readFileSync } = await import("node:fs");
-    const sql = readFileSync(
-      "supabase/migrations/20261001090000_mcp_server_upgrade.sql",
-      "utf8",
-    );
-    const start = sql.indexOf("FUNCTION public.mcp_log_denied_tool_call");
-    const body = sql.slice(start, sql.indexOf("$$;", start));
+  it("matches the hardened production version", () => {
+    const body = newestDefinition("public.mcp_log_denied_tool_call");
     expect(body).toContain("SECURITY DEFINER");
     expect(body).toContain("'^[a-z_]{1,60}$'");
     expect(body).toContain("v_tool := 'unknown'");
     expect(body).toContain("interval '10 minutes'");
+    // At most 20 rows an hour from one account, added by a later migration.
+    expect(body).toMatch(/interval '1 hour'\s*\) >= 20 THEN/);
     expect(body).toContain("IF auth.uid() IS NULL");
-    expect(sql).not.toContain("favorites_user_id_test_id_key");
+  });
+
+  it("came without a second rule on favourites", async () => {
+    const { readFileSync } = await import("node:fs");
+    expect(
+      readFileSync(migrationFile("mcp_server_upgrade"), "utf8"),
+    ).not.toContain("favorites_user_id_test_id_key");
   });
 });

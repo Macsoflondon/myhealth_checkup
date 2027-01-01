@@ -1,5 +1,5 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { newestDefinition } from "@/test/migration-file";
 import { ROUTED_ALERT_TYPES } from "../../../supabase/functions/security-alert-notify/alerts";
 import {
   ALERT_TYPE_OPTIONS,
@@ -26,14 +26,9 @@ describe("alert routing types", () => {
   });
 
   it("matches the list the database health check uses", () => {
-    const sql = readFileSync(
-      "supabase/migrations/20261229150000_alert_deliveries.sql",
-      "utf8",
-    );
-    const body =
-      /function private\.routed_alert_types\(\)[\s\S]*?array\[([\s\S]*?)\]/.exec(
-        sql,
-      )?.[1];
+    const body = /array\[([\s\S]*?)\]/.exec(
+      newestDefinition("private.routed_alert_types"),
+    )?.[1];
     expect([...(body ?? "").matchAll(/'([a-z_]+)'/g)].map((m) => m[1])).toEqual(
       [...ROUTED_ALERT_TYPES],
     );

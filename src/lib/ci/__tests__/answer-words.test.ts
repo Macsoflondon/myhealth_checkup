@@ -1,23 +1,10 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { newestDefinition } from "@/test/migration-file";
 import { answerInWords } from "../../../../supabase/functions/_shared/answer-words";
 
 // The functions and the database tell an admin what an answer meant in the
 // same words. Each keeps its own copy, because neither can call the other.
-// The newest migration that writes the function is the one production keeps.
-const folder = resolve(import.meta.dirname, "../../../../supabase/migrations");
-const WRITTEN =
-  /create (?:or replace )?function private\.answer_in_words\b[\s\S]*?\$\$([\s\S]*?)\$\$/i;
-const body =
-  readdirSync(folder)
-    .filter((file) => file.endsWith(".sql"))
-    .sort()
-    .map(
-      (file) => WRITTEN.exec(readFileSync(resolve(folder, file), "utf8"))?.[1],
-    )
-    .filter(Boolean)
-    .at(-1) ?? "";
+const body = newestDefinition("private.answer_in_words");
 
 /** The database's answer, read from the lines of its case expression. */
 function inDatabase(status: number): string | undefined {

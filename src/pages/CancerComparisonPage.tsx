@@ -1,4 +1,5 @@
-import { countLabel } from "@/lib/count-label";
+import { measuredLabel } from "@/lib/measured-label";
+import { ReadFailed } from "@/components/common/ReadFailed";
 import { priceHeadline } from "@/lib/collection-routes";
 import { openAffiliateUrl } from "@/lib/affiliate/affiliate-tracking";
 import { canBookDirect } from "@/lib/booking-link-state";
@@ -96,7 +97,13 @@ export default function CancerComparisonPage() {
   const { user } = useAuth();
   const { isSoldOut } = useSoldOutTests();
 
-  const { data: cancerTests = [], isLoading } = useQuery({
+  const {
+    data: cancerTests = [],
+    isLoading,
+    isError,
+    isFetching,
+    refetch,
+  } = useQuery({
     queryKey: ["cancer-comparison-tests"],
     queryFn: getCancerTests,
     select: (rows) => rows.map(transformToEnhanced),
@@ -276,6 +283,12 @@ export default function CancerComparisonPage() {
                     </Card>
                   ))}
                 </div>
+              ) : isError && cancerTests.length === 0 ? (
+                <ReadFailed
+                  message="We could not load the cancer screening tests just now."
+                  busy={isFetching}
+                  onRetry={() => void refetch()}
+                />
               ) : filteredTests.length === 0 ? (
                 <Card>
                   <CardContent className="py-12 text-center">
@@ -323,9 +336,11 @@ export default function CancerComparisonPage() {
                         <CardContent>
                           <div className="flex flex-wrap gap-2 mb-4 text-xs">
                             <Badge variant="outline">
-                              {test.biomarkerCount != null
-                                ? countLabel(test.biomarkerCount, "biomarker")
-                                : "Biomarkers not stated"}
+                              {measuredLabel({
+                                count_label: test.countLabel,
+                                biomarker_count: test.biomarkerCount,
+                                biomarkers_list: test.biomarkersList,
+                              }) ?? "Biomarkers not stated"}
                             </Badge>
                             <Badge variant="outline">
                               {test.turnaround || "Turnaround not stated"}

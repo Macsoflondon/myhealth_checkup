@@ -31,6 +31,11 @@ for (const path of ROUTES) {
 
     const response = await page.goto(path, { waitUntil: "domcontentloaded" });
     expect(response?.status(), `HTTP status for ${path}`).toBeLessThan(400);
+    // A page whose catalogue read failed answers 200 with its frame and heading.
+    expect(
+      response?.headers()["x-mhc-degraded"],
+      `a read failed while rendering ${path}`,
+    ).toBeUndefined();
     // Pages may poll, so the network may never be idle: cap the wait.
     await page
       .waitForLoadState("networkidle", { timeout: 8_000 })
@@ -39,6 +44,7 @@ for (const path of ROUTES) {
     await expect(page).toHaveTitle(/YourHealth Checkup/);
     expect((await page.title()).toLowerCase()).not.toContain("lovable");
     await expect(page.locator("h1")).not.toHaveCount(0);
+    await expect(page.getByText(/something went wrong/i)).toHaveCount(0);
     // A page once added its own second copy of these to the server's.
     await expect(page.locator('meta[name="description"]')).toHaveCount(1);
     await expect(page.locator('link[rel="canonical"]')).toHaveCount(1);

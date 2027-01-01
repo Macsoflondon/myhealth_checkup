@@ -65,7 +65,8 @@ const PROVIDER_ALIASES: Record<string, string> = {
 
 export function normalizeProviderId(providerId: string): string {
   const key = (providerId || "").toLowerCase().trim().replace(/\s+/g, "-");
-  return PROVIDER_ALIASES[key] || key;
+  // Own names only: "constructor" is in every object.
+  return Object.hasOwn(PROVIDER_ALIASES, key) ? PROVIDER_ALIASES[key] : key;
 }
 
 /**

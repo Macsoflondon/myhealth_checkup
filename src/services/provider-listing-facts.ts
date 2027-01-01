@@ -19,6 +19,11 @@ export interface ProviderListingFacts {
   nurseVisit: number;
 }
 
+/** The figures, and every listed test by name for a visitor with no script. */
+export interface ProviderListing extends ProviderListingFacts {
+  names: { id: string; name: string }[];
+}
+
 export interface ProviderListingRow {
   is_addon?: boolean | null;
   home_kit_available?: boolean | null;
@@ -48,17 +53,23 @@ export function summariseProviderListing(
 
 export function fetchProviderListingFacts(
   providerId: string,
-): Promise<ProviderListingFacts> {
+): Promise<ProviderListing> {
   const id = normalizeProviderId(providerId);
-  return publicCatalogueRead(`provider-listing-facts:${id}`, async () => {
+  return publicCatalogueRead(`provider-listing:${id}`, async () => {
     const { data, error } = await supabase
       .from("unified_provider_tests")
       .select(
-        "id, is_addon, home_kit_available, clinic_visit_available, location_options",
+        "id, test_name, is_addon, home_kit_available, clinic_visit_available, location_options",
       )
-      .eq("provider_id", id);
+      .eq("provider_id", id)
+      .order("test_name");
     if (error) throw error;
-    return summariseProviderListing(data ?? []);
+    return {
+      ...summariseProviderListing(data ?? []),
+      names: (data ?? []).flatMap((row) =>
+        row.id && row.test_name ? [{ id: row.id, name: row.test_name }] : [],
+      ),
+    };
   });
 }
 
