@@ -1694,16 +1694,17 @@ Deno.test(
     });
     assertEquals(
       tests.ids.map((id) => result.row(id)["gp_review_included"] ?? null),
-      [true, false, null, null, null, null, null],
+      // A denial is never stored as one: the test is not stated.
+      [true, null, null, null, null, null, null],
     );
     const { asked, problem, ...counts } = reviewLog(result);
     assertEquals(asked, tests.ids);
     assertEquals(counts, {
       pages_read: 3,
-      reviews_found: 2,
+      reviews_found: 1,
       included: 1,
-      not_included: 1,
-      not_stated: 1,
+      not_included: 0,
+      not_stated: 2,
       pages_unread: 4,
     });
     assertEquals(typeof problem, "string");
@@ -1871,6 +1872,54 @@ Deno.test(
         item["message"],
       ]),
       [["biomarkers", "Our list has 12 biomarkers, the provider states 13."]],
+    );
+  },
+);
+
+Deno.test(
+  "one absurd price in a feed is not written, nor brings a hidden test back",
+  async () => {
+    const at = (id: string, price: string) =>
+      medichecks(id, [KIT, BLOOD, "info_biomarkers_2"], {
+        variants: [{ title: "Default Title", price, available: true }],
+      });
+    const result = await run(
+      "medichecks",
+      [at("a", "4900.00"), at("b", "45.00"), at("off", "4900.00")],
+      [
+        stored("a", "medichecks"),
+        stored("b", "medichecks"),
+        stored("off", "medichecks", { is_active: false }),
+      ],
+      {
+        page: 1,
+        changes: [
+          {
+            provider_id: "medichecks",
+            provider_test_id: "off",
+            change_type: "delisted_auto",
+            created_at: "2026-12-01T00:00:00Z",
+          },
+        ],
+      },
+    );
+    assertEquals(
+      ["a", "b", "off"].map((id) => [
+        result.row(id)["price"],
+        result.row(id)["is_active"],
+      ]),
+      [
+        [49, true],
+        [45, true],
+        [49, false],
+      ],
+    );
+    assertEquals(result.status, "success");
+    assertEquals(
+      (
+        (result.log["metadata"] as FakeRow)["review_items"] as FakeRow[]
+      ).flatMap((item) => (item["kind"] === "price" ? [item["test_id"]] : [])),
+      ["a", "off"],
     );
   },
 );

@@ -1752,3 +1752,66 @@ Deno.test(
     assertEquals([sale.updates.length, sale.done.doubts], [30, []]);
   },
 );
+
+Deno.test(
+  "a new product waits when no listed page was read to check its price",
+  async () => {
+    const added = async (held: number) => {
+      const d = newDeps(true);
+      const report = await runLolaPageSync({
+        ...d.value,
+        deadline: 300_000,
+        rows: [1, 2, 3, 4].map((n) => row(`x${n}`, `gone-${n}`, held + n)),
+      });
+      return [
+        d.inserted.map((r) => r.provider_test_id),
+        report.review_items.filter(({ kind }) => kind === "price").length,
+      ];
+    };
+    // Every price held is under 20 pounds: 100 may be in another unit.
+    assertEquals(await added(13), [["apo-b"], 1]);
+    assertEquals(await added(40), [["apo-b", "new-panel"], 0]);
+  },
+);
+
+Deno.test(
+  "one absurd Lola price is not written, and the report says why",
+  async () => {
+    const ids = ["a", "b", "c", "d"];
+    const d = deps(true, {
+      "https://lolahealth.com/sitemap.xml": lolaSitemap(...ids),
+      ...Object.fromEntries(
+        ids.map((id) => [
+          u(id),
+          ld({
+            "@type": "Product",
+            name: id,
+            offers: offer(id === "b" ? "4900.00" : "45.00", "once"),
+          }),
+        ]),
+      ),
+    });
+    const report = await runLolaPageSync({
+      ...d.value,
+      rows: ids.map((id) => row(id, id, 49)),
+    });
+    assertEquals(
+      d.updates.map(({ id }) => id),
+      ["a", "c", "d"],
+    );
+    assertEquals([report.updated, report.unchanged, report.doubts], [3, 0, []]);
+    assertEquals(
+      report.price_changes.map(({ handle }) => handle),
+      ["a", "c", "d"],
+    );
+    assertEquals(
+      report.review_items.map(({ test_id, message }) => [test_id, message]),
+      [
+        [
+          "b",
+          "The provider's price went from £49 to £4900. That is too far to be right, so it was not written. Check the page.",
+        ],
+      ],
+    );
+  },
+);

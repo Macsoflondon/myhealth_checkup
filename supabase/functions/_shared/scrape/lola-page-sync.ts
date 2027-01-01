@@ -40,7 +40,12 @@ import {
 import { JSON_LD_SCRIPT, scriptBodies } from "./html.ts";
 import { HeldPrices } from "./held-prices.ts";
 import { productPicture } from "./listing-image.ts";
-import { type Rename, sameNameKey, sectionKey } from "./listing-rules.ts";
+import {
+  priceRefused,
+  type Rename,
+  sameNameKey,
+  sectionKey,
+} from "./listing-rules.ts";
 import { Removals } from "./removals.ts";
 import type { PublishedMarkers, ReviewItem } from "./review-items.ts";
 import {
@@ -1103,10 +1108,26 @@ export async function runLolaPageSync(
         fail(handle, "catalogue update failed");
     };
   /** A test that was left as it is was neither updated nor checked. */
-  const uncount = (updated: boolean) => (): void => {
-    if (updated) report.updated--;
-    else report.unchanged--;
-  };
+  const leaveOut =
+    (row: LolaStoredRow, handle: string, updated: boolean, renamed: boolean) =>
+    (why?: string): void => {
+      if (!renamed && updated) report.updated--;
+      else if (!renamed) report.unchanged--;
+      if (!why) return;
+      report.price_changes = report.price_changes.filter(
+        (move) => move.handle !== handle,
+      );
+      report.review_items = report.review_items.filter(
+        (item) => item.kind !== "price" || item.test_id !== row.id,
+      );
+      report.review_items.push({
+        kind: "price",
+        message: why,
+        url: `${LOLA_ORIGIN}/products/${handle}`,
+        test_id: row.id,
+        ...(row.test_name ? { test_name: row.test_name } : {}),
+      });
+    };
   const markOf = (id: string, handle: string) => async (): Promise<void> => {
     waiting.push({ id, handle });
     if (waiting.length >= CHECKED_AT_ONCE) await markChecked();
@@ -1273,7 +1294,8 @@ export async function runLolaPageSync(
       markers = Object.fromEntries(
         Object.entries(markers).filter(([column]) => column in rest),
       );
-      priceOf.set(row.id, price);
+      if (!priceRefused({ held: row.price, next: price }))
+        priceOf.set(row.id, price);
     }
     // The page's offers hold one price each and no was price, so a stored one
     // was kept from an older run and is removed.
@@ -1303,7 +1325,7 @@ export async function runLolaPageSync(
     if (!deps.writes || !changed) {
       prices.take(row.price, price, {
         write: deps.writes ? markOf(row.id, handle) : () => Promise.resolve(),
-        leave: rename ? undefined : uncount(changed),
+        leave: leaveOut(row, handle, changed, rename !== null),
       });
       await prices.release(CHECKED_AT_ONCE);
       continue;
@@ -1332,7 +1354,7 @@ export async function runLolaPageSync(
     if (parsed.inStock !== null) patch.in_stock = parsed.inStock;
     prices.take(row.price, price, {
       write: writeOf(row, handle, patch),
-      leave: rename ? undefined : uncount(true),
+      leave: leaveOut(row, handle, true, rename !== null),
     });
     await prices.release(CHECKED_AT_ONCE);
   }
@@ -1435,6 +1457,17 @@ export async function runLolaPageSync(
       new Date(deps.now()).toISOString(),
       category,
     );
+    const waits = prices.refusesNew(row.price, deps.rows);
+    if (waits) {
+      skip(handle, waits);
+      report.review_items.push({
+        kind: "price",
+        message: `Not added at £${row.price}: ${waits}.`,
+        url: row.url,
+        test_name: row.test_name,
+      });
+      continue;
+    }
     const entry: LolaNewProductEntry = {
       handle,
       test_name: row.test_name,

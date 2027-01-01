@@ -579,3 +579,149 @@ Deno.test(
     );
   },
 );
+
+Deno.test(
+  "a test at a new address is followed, never added twice",
+  async () => {
+    const MOVED = "/blood-tests/running/runner-male/";
+    const named = (extra: FakeRow = {}) =>
+      stored(RUNNER, {
+        test_name: "Male Runners",
+        provider_test_id: `${PROVIDER}-blood-test-for-male-runners`,
+        ...extra,
+      });
+    // The old address may answer, as a redirect does, or be gone.
+    for (const old of [404, 200]) {
+      const { tests, body, database } = await run(
+        {
+          [MOVED]: productPage("Male Runners", "£129"),
+          [REDS]: productPage("RED-S", "£129"),
+          [RUNNER]: old,
+        },
+        [named(), stored(REDS)],
+      );
+      assertEquals(
+        tests.map((row) => [row["id"], row["url"], row["is_active"]]),
+        [
+          [RUNNER, ORIGIN + MOVED, true],
+          [REDS, ORIGIN + REDS, true],
+        ],
+      );
+      assertEquals(
+        [tests[0]?.["test_name"], body.tests_new],
+        ["Male Runners", 0],
+      );
+      assertEquals(database.tables["product_change_log"], []);
+    }
+    // A person's decision goes with it.
+    const off = await run({ [MOVED]: productPage("Male Runners", "£129") }, [
+      named({ is_active: false }),
+    ]);
+    assertEquals(
+      off.tests.map((row) => [row["is_active"], row["price"]]),
+      [[false, 100]],
+    );
+    // A test that is still at its own address keeps it: this is another one.
+    const both = await run(
+      {
+        [RUNNER]: productPage("Male Runners", "£100"),
+        [MOVED]: productPage("Male Runners", "£129"),
+      },
+      [named()],
+    );
+    assertEquals([both.tests.length, both.tests[0]?.["price"]], [2, 100]);
+  },
+);
+
+Deno.test(
+  "a review most pages stop naming at once stays, and the run says so",
+  async () => {
+    const paths = ["a", "b", "c", "d", "e"].map(
+      (slug) => `/blood-tests/runners/${slug}/`,
+    );
+    const page = (review: string) =>
+      productPage("Runners", "£129", {
+        list: "Results within 2 working days",
+      }).replace("<ul><li>", `<ul><li>${review}</li><li>`);
+    const claims = async (reworded: number) => {
+      const ran = await run(
+        Object.fromEntries(
+          paths.map((path, at) => [
+            path,
+            page(
+              at < reworded ? "Our doctor's notes" : "Doctor review",
+            ).replace(">Runners<", `>${path}<`),
+          ]),
+        ),
+        paths.map((path) => stored(path, { gp_review_included: true })),
+      );
+      return [
+        ran.status,
+        ran.runs[0]?.["status"],
+        ran.tests.map((row) => row["gp_review_included"]),
+        ran.tests.map((row) => row["price"]),
+      ];
+    };
+    const prices = [129, 129, 129, 129, 129];
+    assertEquals(await claims(5), [
+      200,
+      "partial",
+      [true, true, true, true, true],
+      prices,
+    ]);
+    // A few pages that stop have changed.
+    assertEquals(await claims(2), [
+      200,
+      "success",
+      [null, null, true, true, true],
+      prices,
+    ]);
+  },
+);
+
+Deno.test(
+  "one absurd EDGE price is not written, and the test stays listed",
+  async () => {
+    const { tests, runs, status, database } = await run(
+      {
+        [RUNNER]: productPage("Male Runners", "£12900"),
+        [REDS]: productPage("RED-S", "£129"),
+        [NEW]: productPage("New", "£99"),
+      },
+      [
+        stored(RUNNER, { is_active: false }),
+        stored(REDS),
+        stored(NEW, { price: 99 }),
+      ],
+      undefined,
+      {
+        changes: [
+          {
+            provider_id: PROVIDER,
+            provider_test_id: RUNNER,
+            change_type: "delisted_auto",
+            created_at: "2026-12-01T00:00:00Z",
+          },
+        ],
+      },
+    );
+    assertEquals(status, 200);
+    assertEquals(
+      tests.map((row) => [row["price"], row["is_active"]]),
+      [
+        [100, false],
+        [129, true],
+        [99, true],
+      ],
+    );
+    // It did not come back, so no record says so.
+    assertEquals(database.tables["product_change_log"]?.length, 1);
+    const items = (runs[0]?.["metadata"] as FakeRow)[
+      "review_items"
+    ] as FakeRow[];
+    assertEquals(
+      items.map((item) => [item["kind"], item["test_id"]]),
+      [["price", RUNNER]],
+    );
+  },
+);

@@ -23,6 +23,7 @@ const STATED = [
 
 const DENIED = [
   "The report is an epigenetic wellness readout and is not intended for the diagnosis of disease, and it does not include a doctor review.",
+  "This test does not include a separate doctor review; the wellness suggestions are generated based on your unique microbiome data and are general wellness orientation, not personalised medical advice.",
   // Made up, in the words a provider could use.
   "This kit comes without a GP report.",
   "No doctor's review is given with this test.",
@@ -42,6 +43,8 @@ const NOT_STATED = [
   "A result should always be interpreted alongside your medical history by a clinician.",
   "Our experienced scientific and medical team will give you the most up-to-date information.",
   "Lyme disease can only be diagnosed by a doctor based on your history, symptoms, and an examination.",
+  // Made up: her own GP is not the provider's.
+  "We recommend that your results are reviewed by your GP.",
   // A review sold on top says nothing about what the test includes (made up).
   "Add an optional GP review for £29.",
   "A doctor's report is available for an extra £20.",
@@ -75,6 +78,13 @@ Deno.test(
     );
   },
 );
+
+Deno.test("a denial of something else beside the review is none", () => {
+  assertEquals(
+    clinicianReview("There is no appointment and GP report is included."),
+    true,
+  );
+});
 
 Deno.test("a text that states it and denies it says nothing", () => {
   assertEquals(

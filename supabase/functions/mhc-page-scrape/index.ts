@@ -405,6 +405,42 @@ export function medicalDiagnosisDrawFee(html: string): number | null {
   return fee === undefined ? null : Number(fee);
 }
 
+/** The site's words for a sample, as we store them. It writes "Faeces". */
+const SAMPLES: ReadonlyArray<[RegExp, string]> = [
+  [/blood/i, "Blood"],
+  [/urine/i, "Urine"],
+  [/stool|faeces|faecal/i, "Stool"],
+  [/saliva/i, "Saliva"],
+  [/swab/i, "Swab"],
+  [/semen/i, "Semen"],
+];
+
+/**
+ * The sample the page asks for. Its "Sample Requirements" field holds pictures
+ * named "Blood Sample" or "Faeces Sample" and no text. A test that needs blood
+ * among other samples is a blood test. Of other samples the first one counts.
+ */
+export function medicalDiagnosisSample(html: string): string | null {
+  const at = html.search(/Sample Requirements/i);
+  if (at < 0) return null;
+  const field =
+    html
+      .slice(at, at + 8000)
+      .split(/Turnaround Time|Special Instructions|Tests Included/i)[0] ?? "";
+  const named = [
+    ...field.matchAll(/\b(?:title|alt)=["']([^"']{1,40}) Sample["']/gi),
+  ].map((match) => match[1] ?? "");
+  const words = named.length > 0 ? named : [stripTags(field)];
+  if (words.some((word) => /blood/i.test(word))) return "Blood";
+  for (const word of words) {
+    const known = SAMPLES.find(([pattern]) => pattern.test(word));
+    if (known) return known[1];
+  }
+  // A picture we have no word for, such as "Skin Sample", is the site's word.
+  const [own] = named;
+  return own && /^[a-z]+$/i.test(own) ? own : null;
+}
+
 function parsePage(html: string) {
   let name: string | null = null;
   const og = html.match(/property="og:title"\s+content="([^"]+)"/i);
@@ -431,14 +467,7 @@ function parsePage(html: string) {
   const price = medicalDiagnosisPrice(html);
   const wasPrice = medicalDiagnosisWasPrice(html);
   const turnaround = medicalDiagnosisResultTime(html);
-  let sample: string | null = null;
-  const sIdx = html.search(/Sample Requirements/i);
-  if (sIdx >= 0) {
-    const sm = html
-      .slice(sIdx, sIdx + 600)
-      .match(/(Blood|Urine|Stool|Saliva|Swab|Semen)/i);
-    if (sm) sample = sm[1];
-  }
+  const sample = medicalDiagnosisSample(html);
   // Read the provider's own "Tests Included" element whole. The previous
   // version searched a 6,000-character window after the first
   // case-insensitive "tests included", which on long pages is page furniture.
@@ -888,8 +917,10 @@ Deno.serve(
           if (p.sample) upd.sample_type = p.sample;
           // What the page adds for the blood draw, or empty when it states none:
           // the listing then says the fee is not stated.
-          if (/blood/i.test(p.sample ?? ""))
-            upd.clinic_phlebotomy_cost = p.drawFee;
+          // A page that asks for another sample charges for no blood draw.
+          const drawsBlood = /blood/i.test(p.sample ?? "");
+          if (p.sample)
+            upd.clinic_phlebotomy_cost = drawsBlood ? p.drawFee : null;
           // What the product's own text says about a clinician review, or null.
           upd.gp_review_included = clinicianReview(p.descriptionScraped);
           // A page with no picture of its own names the site's logo. A stored
@@ -934,7 +965,11 @@ Deno.serve(
             return;
           }
           // What the page no longer states is removed once the batch is read.
-          const changes = removals.take(row, changedColumns(row, upd));
+          const changes = removals.take(
+            row,
+            changedColumns(row, upd),
+            p.sample && !drawsBlood ? ["blood draw fee"] : [],
+          );
           if (changes) {
             const { data: updatedRows, error } = await supabase
               .from("provider_tests")
@@ -966,7 +1001,17 @@ Deno.serve(
       };
       prices.take(row.price, price, {
         write,
-        leave: () => notCompared("the price on the page is in doubt"),
+        leave: (why) => {
+          notCompared("the price on the page is in doubt");
+          if (why)
+            review.add({
+              kind: "price",
+              message: why,
+              url,
+              test_id: row.id,
+              test_name: row.test_name,
+            });
+        },
       });
     }
     await prices.settle(outcome);
@@ -1039,6 +1084,17 @@ Deno.serve(
           url,
           test_id: twin.id,
           test_name: twin.test_name,
+        });
+        continue;
+      }
+      const waits = prices.refusesNew(p.price, catalogue);
+      if (waits) {
+        skip(name, waits);
+        review.add({
+          kind: "price",
+          message: `Not added at £${p.price}: ${waits}.`,
+          url,
+          test_name: name,
         });
         continue;
       }

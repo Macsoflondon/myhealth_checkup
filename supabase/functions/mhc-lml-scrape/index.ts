@@ -32,6 +32,7 @@ import {
 import { HeldPrices } from "../_shared/scrape/held-prices.ts";
 import {
   notATestTitle,
+  priceRefused,
   type Rename,
   sameNameKey,
 } from "../_shared/scrape/listing-rules.ts";
@@ -275,11 +276,20 @@ Deno.serve(
       const { price } = product;
       prices.take(row.price, price, {
         write: () => store(row, product, price, url),
-        leave: () =>
+        leave: (why) => {
           check.notCompared(
             { ...row, url },
             "the price on the page is in doubt",
-          ),
+          );
+          if (why)
+            review.add({
+              kind: "price",
+              message: why,
+              url,
+              test_id: row.id,
+              test_name: row.test_name,
+            });
+        },
       });
     };
 
@@ -597,8 +607,32 @@ Deno.serve(
         });
         continue;
       }
-      outcome.read();
+      const waits = prices.refusesNew(product.price, stored);
+      if (waits) {
+        skip(product.name, waits);
+        review.add({
+          kind: "price",
+          message: `Not added at £${product.price}: ${waits}.`,
+          url,
+          test_name: product.name,
+        });
+        continue;
+      }
       const [row] = before;
+      const refused =
+        row && priceRefused({ held: row.price, next: product.price });
+      if (refused) {
+        skip(product.name, "its price is too far from the one we hold");
+        review.add({
+          kind: "price",
+          message: refused,
+          url,
+          test_id: row.id,
+          test_name: row.test_name,
+        });
+        continue;
+      }
+      outcome.read();
       const needsSection = !row || !row.source_section;
       const facts = factsOf(
         product,
@@ -689,6 +723,8 @@ Deno.serve(
           test_name: product.name,
         });
     }
+    // Tests found at a new address, held back when their prices are in doubt.
+    if (!prices.doubt) await prices.settle(outcome);
     await markChecked();
     for (const move of moved)
       review.add({

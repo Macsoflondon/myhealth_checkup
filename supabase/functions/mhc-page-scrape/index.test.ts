@@ -17,6 +17,7 @@ const {
   medicalDiagnosisSection,
   medicalDiagnosisUnpriced,
   medicalDiagnosisDrawFee,
+  medicalDiagnosisSample,
   medicalDiagnosisResultTime,
 } = await import("./index.ts");
 Deno.test(
@@ -1932,6 +1933,137 @@ Deno.test(
     assertEquals(
       ids.map((id) => half.row(id)["price"]),
       [50, 50, 50, 50, 50],
+    );
+  },
+);
+
+Deno.test(
+  "a fee that stands where the price was is not written over every test",
+  async () => {
+    const ids = ["a", "b", "c", "d", "e"];
+    const held = [39, 65, 111, 149, 240];
+    const ran = await run(
+      ids.map((slug, at) => ({
+        slug,
+        markers: ["Ferritin"],
+        extra: { price: held[at] },
+      })),
+      Object.fromEntries(
+        ids.map((slug) => [
+          slug,
+          productPage(slug, ["Vitamin D"], "instock", "60.00"),
+        ]),
+      ),
+    );
+    assertEquals(ran.prices, []);
+    assertEquals(ran.log["status"], "partial");
+  },
+);
+
+Deno.test(
+  "a new profile waits when no listed page was read to check its price",
+  async () => {
+    const ids = ["a", "b", "c", "d"];
+    const tests = ids.map((slug) => ({ slug, markers: ["Ferritin"] }));
+    const last = (price: string) =>
+      run(
+        tests,
+        {
+          ...Object.fromEntries(ids.map((slug) => [slug, 503])),
+          [NEW_PROFILE]: productPage(
+            "Thyroid Plus",
+            ["Ferritin"],
+            "instock",
+            price,
+          ),
+        },
+        { ...lastPart, alsoOnSale: [NEW_PROFILE] },
+      );
+    assertEquals(newRow(await last("15600.00")), undefined);
+    assertEquals(newRow(await last("156.00"))?.["price"], 156);
+  },
+);
+
+/** The field of a stool test, saved 28/12/2026: two pictures and no text. */
+const FAECES = `<div class="col-sm-5 qntm_product_page_samples_heading">Sample Requirements:</div> <div class="col-sm-7 qntm_product_page_samples_txt"> <img src="data:image/svg+xml,x" title="Faeces Sample" alt="Faeces Sample" data-lazy-src="/images/samples/sample_faeces.png" /><noscript><img src="/images/samples/sample_faeces.png" title="Faeces Sample" alt="Faeces Sample" /></noscript> </div>`;
+
+Deno.test("the sample is the one the page's pictures name", () => {
+  const field = (...kinds: string[]) =>
+    `<div>Sample Requirements:</div>${kinds.map((kind) => `<img title="${kind} Sample" alt="${kind} Sample">`).join("")}<div>Turnaround Time:</div><p>Blood is taken elsewhere.</p>`;
+  for (const [html, expected] of [
+    [FAECES, "Stool"],
+    [field("Blood"), "Blood"],
+    [field("Swab", "Urine"), "Swab"],
+    [field("Urine", "Blood"), "Blood"],
+    [field("Skin"), "Skin"],
+    [field(), null],
+    ["Sample Requirements: Blood <p>Turnaround Time: 2 days</p>", "Blood"],
+    ["<p>A blood test.</p>", null],
+  ] as const)
+    assertEquals(medicalDiagnosisSample(html), expected, html.slice(0, 80));
+});
+
+Deno.test(
+  "a stool test stored as a blood test loses the blood sample and its fee",
+  async () => {
+    const result = await run(
+      [
+        {
+          slug: "gut",
+          markers: ["Ferritin"],
+          extra: { sample_type: "Venous blood", clinic_phlebotomy_cost: 24 },
+        },
+      ],
+      {
+        gut: productPage("gut", ["Ferritin"]).replace(
+          "</body>",
+          `${FAECES}</body>`,
+        ),
+      },
+    );
+    const row = result.row("gut");
+    assertEquals(
+      [row["sample_type"], row["clinic_phlebotomy_cost"]],
+      ["Stool", null],
+    );
+    assertEquals(result.log["status"], "success");
+  },
+);
+
+Deno.test(
+  "one absurd Medical Diagnosis price is left for a person",
+  async () => {
+    const ids = ["a", "b", "c"];
+    const result = await run(
+      ids.map((slug) => ({
+        slug,
+        markers: ["Ferritin"],
+        extra: { price: 90 },
+      })),
+      Object.fromEntries(
+        ids.map((slug) => [
+          slug,
+          productPage(
+            slug,
+            ["Ferritin"],
+            "instock",
+            slug === "b" ? "9000.00" : "95.00",
+          ),
+        ]),
+      ),
+    );
+    assertEquals(
+      ids.map((id) => result.row(id)["price"]),
+      [95, 90, 95],
+    );
+    const items = (result.log["metadata"] as FakeRow)[
+      "review_items"
+    ] as FakeRow[];
+    assertEquals(
+      items.flatMap((item) =>
+        item["kind"] === "price" ? [item["test_id"]] : [],
+      ),
+      [result.row("b")["id"]],
     );
   },
 );
