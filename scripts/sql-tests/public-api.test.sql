@@ -27,6 +27,13 @@ select api_check(
     where c.table_schema = 'public' and c.table_name = 'api_v1_providers' and c.column_name ~ 'note'),
   'no research note reaches the public view');
 
+-- The date is the oldest check behind the list, never the newest.
+update public.provider_accreditations set checked_on = date '2026-01-02' where provider_id = 'clinilabs' and scheme = 'cqc';
+select api_check(
+  (select p.accreditation_checked_on = date '2026-01-02' from public.api_v1_providers p where p.id = 'clinilabs')
+  and (select count(*) > 1 from public.provider_accreditations where provider_id = 'clinilabs' and is_shown and checked_on > date '2026-01-02'),
+  'the date beside the list is the oldest check behind it');
+
 -- A row that stops being shown leaves at once.
 update public.provider_accreditations set covers_testing = false where provider_id = 'clinilabs' and scheme = 'cqc';
 select api_check(

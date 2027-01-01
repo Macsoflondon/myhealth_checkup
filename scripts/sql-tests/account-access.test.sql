@@ -68,7 +68,11 @@ set role authenticated;
 select check_is(changed($$update user_profiles set first_name = 'B'$$) = 1, 'an active user can edit their profile');
 select check_is((select string_agg(name, ',') from organisations) = 'Clinic', 'an active member reads only their organisation');
 
-reset role; update user_profiles set account_status = null; set role authenticated;
+reset role; update organisation_members set is_active = false; set role authenticated;
+select check_is((select count(*) from organisations) = 0, 'a membership that ended reads nothing');
+reset role; update organisation_members set is_active = true;
+
+update user_profiles set account_status = null; set role authenticated;
 select check_is(changed($$update user_profiles set first_name = 'B'$$) = 1, 'an account with no status counts as active');
 
 reset role; update user_profiles set account_status = 'suspended'; set role authenticated;

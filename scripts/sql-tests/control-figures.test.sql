@@ -268,6 +268,14 @@ select pg_temp.check_that((public.mcp_price_movements(30, 'medichecks') ->> 'mov
   and pg_temp.moves(public.mcp_price_movements(30, null, 'down')) = array['Down, then up a little 80>64 -20.00%']
   and (public.mcp_price_movements(60, null, 'up', 50) ->> 'movements_total')::int = 1
   and jsonb_array_length(public.mcp_price_movements(30, null, 'any', 0, 1) -> 'movements') = 1, 'they are filtered by provider, direction, size and number');
+-- The older log beside it keeps its own window and provider.
+insert into public.price_history (test_id, provider, old_price, new_price, changed_at) values
+  ('log-1', 'Medichecks', 10, 12, now() - interval '2 days'),
+  ('log-2', 'Randox', 10, 8, now() - interval '3 days'),
+  ('log-3', 'Medichecks', 10, 14, now() - interval '40 days');
+select pg_temp.check_that((public.mcp_price_movements(30) ->> 'price_history_total')::int = 2
+  and public.mcp_price_movements(30, 'medichecks') #>> '{price_history_log,0,test_id}' = 'log-1'
+  and (public.mcp_price_movements(30, 'medichecks') ->> 'price_history_total')::int = 1, 'the older price log is read for the same days and provider');
 do $$ begin
   perform pg_temp.as_user(false, 'aal2');
   perform public.mcp_price_movements(30);

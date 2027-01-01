@@ -64,6 +64,16 @@ insert into provider_tests (id, provider_id, test_name, url, category) values
 select pg_temp.check(pg_temp.page('00000000-0000-4000-8000-000000000013') = 'vitamins / Vitamins & Minerals', 'a new test follows the rule for its section');
 select pg_temp.check(pg_temp.open('00000000-0000-4000-8000-000000000013') ->> 'decided_by' = 'rule', 'a test placed by a rule still waits for an admin');
 
+-- Two providers can use one path: a decision is for its own provider.
+insert into test_category_decisions (provider_id, product_key, canonical_category, reason) values ('clinilabs', '/products/shared-path', 'heart', 'test');
+insert into provider_tests (id, provider_id, test_name, url) values
+  ('00000000-0000-4000-8000-000000000014', 'medichecks', 'Shared Path Test', 'https://www.medichecks.com/products/shared-path');
+select pg_temp.check(pg_temp.page('00000000-0000-4000-8000-000000000014') = 'general-health / General Health', 'a decision for one provider does not place another provider''s test on the same path');
+delete from provider_tests where id = '00000000-0000-4000-8000-000000000014';
+delete from test_category_decisions where product_key = '/products/shared-path';
+update provider_tests set test_name = 'Thyroid Check' where id = '00000000-0000-4000-8000-000000000004';
+select pg_temp.check(not exists (select 1 from category_test_mapping where provider_test_id = '00000000-0000-4000-8000-000000000004' and source = 'crawl'), 'a test no longer listed gains no taxonomy link');
+
 -- A sync run over confirmed tests.
 update provider_tests set category = 'Single Marker', price = 41, canonical_category = 'sexual-health' where id = '00000000-0000-4000-8000-000000000001';
 select pg_temp.check(pg_temp.page('00000000-0000-4000-8000-000000000001') = 'general-health / General Health', 'a sync cannot move or relabel a confirmed test');
@@ -103,6 +113,8 @@ select pg_temp.check((select t ->> 'id' = '00000000-0000-4000-8000-000000000003'
 select pg_temp.check((admin_category_review('%') ->> 'matching')::int = 0, 'a search is plain text, not a pattern');
 delete from test_category_decisions where provider_id = 'randox' and product_key = '/en-gb/product/home/new-iron';
 select pg_temp.check(pg_temp.page('00000000-0000-4000-8000-000000000013') = 'vitamins / Vitamins & Minerals' and pg_temp.open('00000000-0000-4000-8000-000000000013') ->> 'decided_by' = 'none', 'without its decision a test keeps its page and waits for an admin');
+update provider_tests set canonical_category = 'made-up' where id = '00000000-0000-4000-8000-000000000013';
+select pg_temp.check(pg_temp.page('00000000-0000-4000-8000-000000000013') = 'vitamins / Vitamins & Minerals', 'an unknown category leaves it on the page it had');
 select pg_temp.check(pg_temp.raises($$select admin_confirm_test_categories('[]')$$, '22023') and pg_temp.raises($$select admin_confirm_test_categories('{}')$$, '22023') and pg_temp.raises($$select admin_confirm_test_categories(null)$$, '22023'), 'an empty request is refused');
 
 -- Even with the trigger off, a listed test cannot be stored without a page.
