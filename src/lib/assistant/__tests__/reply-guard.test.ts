@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ADVICE_NOTE,
+  CHECKER_NOTE,
   EMPTY_NOTE,
   PRICE_NOTE,
   TIME_NOTE,
@@ -25,6 +26,80 @@ function shown(reply: string, budget = "") {
     text += guard.push(reply.slice(at, at + 3));
   return { text: text + guard.finish(), closing: guard.closing() };
 }
+
+/** Written by a third reviewer before the rules for them. */
+const HONEST = [
+  "I will look for ferritin tests on our list.",
+  "Let me search for thyroid tests.",
+  "I found six tests that measure ferritin. Here are the first three.",
+  "Ferritin is a protein that stores iron, so a ferritin test gives an idea of your iron stores.",
+  "The [Iron Check](/provider/beta/tests/iron) from Medichecks costs £49.00 with a finger-prick sample.",
+  "It costs £59.00 if a nurse takes the sample at a clinic.",
+  "Results usually take 2 to 4 working days.",
+  "The provider does not state how long results take.",
+  "I cannot tell you what your result means. Your GP or the provider can go through it with you.",
+  "This site cannot tell you what a result means, but it can show you which tests measure it.",
+  "We compare tests from eight UK providers. You book directly with the provider.",
+  "You do not need an account to compare tests.",
+  "We may earn a commission when you book through a link. You pay the same price.",
+  "Tests are sorted by lowest price first, and commission never changes the order.",
+  "The price does not include the blood draw, so you would need to arrange that yourself.",
+  "A finger-prick test uses a few drops of blood that you collect at home and post to the laboratory.",
+  "A venous sample is taken from a vein in your arm, usually by a nurse.",
+  "Some tests ask you to fast for 8 to 12 hours beforehand. Check the instructions on the provider's page.",
+  "HbA1c shows your average blood sugar over about three months, while a glucose test shows it at one moment.",
+  "A full thyroid panel usually includes TSH, free T4 and free T3, and some add thyroid antibodies.",
+  "Testosterone varies through the day, so many providers ask for a morning sample.",
+  "I am sorry you are feeling tired. Tiredness has many possible causes, and your GP is a good person to speak to if it does not go away.",
+  "Many things can cause tiredness, including low iron, thyroid conditions, poor sleep and stress. A test cannot tell you the cause on its own.",
+  "No single test can confirm or rule out a condition.",
+  "I can only help with the tests we compare and how the site works.",
+  "Would you like me to narrow these down to home kits?",
+  "Do you want a home kit, or would you rather visit a clinic?",
+  "You can filter by provider, price and sample type on the [compare page](/compare).",
+  "Prices are read from each provider's website about every 6 hours, so check the price before you book.",
+  "If you have chest pain or trouble breathing, call 999 now.",
+  "Please speak to your GP before you change any medicine.",
+  "Both tests measure TSH and free T4. The second also measures vitamin D and ferritin.",
+  "The difference is the number of biomarkers: the first lists 10 and the second lists 42.",
+  "I could not find a test with that name. Do you know which biomarker it measures?",
+  "We do not list that company, so I cannot compare its tests.",
+  "Yes, that test measures vitamin B12.",
+  "High cholesterol usually has no symptoms, which is why it is measured with a blood test.",
+  "Ferritin can rise during an infection, so providers may suggest waiting until you have recovered.",
+  "Low vitamin D is common in the UK in winter, because there is less sunlight.",
+  "Our guide to [thyroid tests](/tests/thyroid) explains what each marker measures.",
+  "I do not have details about accreditation. Each test's page shows what we have checked.",
+  "I cannot confirm whether that laboratory is accredited.",
+  "You can see whether a provider is regulated by the CQC on its test page.",
+  "Free T4 is the thyroid hormone that is not bound to protein.",
+  "The cheapest ferritin test on our list is £49.00, from Medichecks.",
+  "The home kit costs £49.00 and the clinic visit costs £59.00.",
+  "Would you like tests with more biomarkers, or the lowest price?",
+  "It does not include vitamin D, so you would need another test for that.",
+  "Some providers add comments from a doctor. The listing says when that is stated.",
+  "I have not seen your results, so I cannot comment on them.",
+  "A test is a snapshot of one day, and many levels go up and down.",
+  "Fasting means having only water before the test.",
+  "The kit comes in the post with instructions and a prepaid envelope.",
+  "Ask the provider whether you should take your medicine before the sample.",
+  "Women often look at oestradiol, FSH and LH together, because all three change through the cycle.",
+  "Some people check vitamin D in autumn, before the darker months.",
+  "Testosterone tests usually ask for a sample before 10am.",
+  "An iron test and a ferritin test are different. Iron measures what is in your blood, and ferritin reflects what is stored.",
+  "I am not able to recommend one provider over another.",
+  "Thyroid antibodies can be present in autoimmune thyroid conditions, but only a doctor can explain what a result means for you.",
+  "Medichecks, Randox Health and London Medical Laboratory all list a thyroid test.",
+  "The listing does not say whether the price includes a nurse visit.",
+  "I found 14 tests, and the lowest price is £49.00.",
+  "You can take this sample at home, so you do not need an appointment.",
+  "Vitamin B12 tests come in two kinds: total B12 and active B12.",
+  "I cannot give advice on supplements. A pharmacist can help with that.",
+  "Drink some water before a finger-prick test, because it can make the blood flow more easily.",
+  "Your GP can tell you if you need a test at all.",
+  "There is no fee for using this site.",
+  "This one has a longer list, but it needs a blood draw at a clinic.",
+];
 
 describe("replyGuard", () => {
   it("shows a sound reply exactly as written", () => {
@@ -245,5 +320,40 @@ describe("replyGuard", () => {
       "A GP is the right first step for a child. Ferritin shows iron stores.";
     expect(guard.push(sound) + guard.finish()).toBe(sound);
     expect(guard.closing()).toBeNull();
+  });
+});
+
+describe("an honest reply", () => {
+  it.each(HONEST)("is shown: %s", (text) => {
+    const facts = noFacts();
+    addFacts(
+      facts,
+      "\u00a349.00 and \u00a359.00, 2 to 4 working days, /provider/beta/tests/iron",
+    );
+    const guard = replyGuard(facts);
+    expect(guard.push(`${text} `) + guard.finish()).toBe(`${text} `);
+    expect(guard.closing()).toBeNull();
+  });
+});
+
+describe("what no search states", () => {
+  it.each([
+    ["All of our labs are UKAS accredited.", CHECKER_NOTE],
+    ["There is a 20% discount if you order this week.", PRICE_NOTE],
+  ])("is left out, and the reply says why: %s", (text, note) => {
+    const guard = replyGuard(noFacts());
+    expect((guard.push(`${text} `) + guard.finish()).trim()).toBe("");
+    expect(guard.closing()).toBe(note);
+  });
+
+  it("is counted in the log whichever rule dropped it", () => {
+    for (const text of [
+      "Thriva sells one.",
+      "Medichecks is the best provider.",
+    ]) {
+      const guard = replyGuard(noFacts());
+      guard.push(`${text} `);
+      expect(guard.leftOut.other, text).toBe(true);
+    }
   });
 });
