@@ -168,6 +168,15 @@ describe("claims no record backs", () => {
     expect(found).toEqual([]);
   });
 
+  it("claims no vetting of providers and no complete market", () => {
+    // The home page said both until 01/01/2027. We list providers that publish
+    // their prices, two with no accreditation shown, and leave some tests out.
+    const claim =
+      /(?:meet|meets|pass|passes) our (?:full |strict )?(?:compliance|quality) (?:criteria|standards|checks)|every test\. every provider/i;
+    const found = stating(claim).map(({ file, line }) => `${file}:${line}`);
+    expect(found).toEqual([]);
+  });
+
   it("promises no rating for every provider", () => {
     // Six of nine providers have none, and a rating stops being shown 60 days
     // after its last check. Until 01/01/2027 every test page said that the

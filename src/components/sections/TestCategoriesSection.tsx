@@ -67,7 +67,7 @@ const TestCategoriesSection = () => {
             <div className="h-px w-8 sm:w-12 bg-brand-pink" />
           </div>
           <SectionHeading
-            title="Every test. Every provider."
+            title="Tests from UK providers, side by side."
             gradientText={"\nOne transparent platform."}
             titleClassName="text-tertiary whitespace-pre-line"
           />

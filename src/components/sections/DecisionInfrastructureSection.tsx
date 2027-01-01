@@ -7,7 +7,7 @@ import clinicBloodDraw640 from "@/assets/card-variants/clinic-blood-draw-640.web
 const POINTS: readonly string[] = [
   "No pay-to-rank. Providers cannot buy prominence.",
   "Every affiliate relationship is disclosed.",
-  "We only list providers that meet our full compliance criteria.",
+  "We show an accreditation only where we hold the register reference.",
   "Prices come from provider websites and are checked about every 6 hours.",
   "UK GDPR compliant. We collect only what we need.",
 ];
