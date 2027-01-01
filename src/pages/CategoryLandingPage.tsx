@@ -4,6 +4,7 @@ import { labelMidSentence, withoutTestsSuffix } from "@/lib/display-label";
 import QuizCTABanner from "@/components/sections/QuizCTABanner";
 import { useParams, Link, useNavigate } from "@/lib/router-compat";
 import { Helmet } from "react-helmet-async";
+import { ReadFailed } from "@/components/common/ReadFailed";
 import MainLayout from "@/layouts/MainLayout";
 
 import { GroupedTestsTable } from "@/components/compare/GroupedTestsTable";
@@ -81,8 +82,13 @@ const CategoryLandingPage: React.FC = () => {
   );
 
   // Fetch tests for this category
-  const { data: providerTests = [], isLoading: isLoadingTests } =
-    useProvidersByCategory(content?.slug ?? "", !!content);
+  const {
+    data: providerTests = [],
+    isLoading: isLoadingTests,
+    isError: testsFailed,
+    isFetching: isFetchingTests,
+    refetch: refetchTests,
+  } = useProvidersByCategory(content?.slug ?? "", !!content);
 
   // Fetch recommended tests
   const { data: recommendedTests = [], isLoading: isLoadingRecommended } =
@@ -295,7 +301,23 @@ const CategoryLandingPage: React.FC = () => {
                   title={`Compare ${labelMidSentence(content.name)} from UK providers`}
                 />
               </section>
-            ) : null}
+            ) : testsFailed ? (
+              <ReadFailed
+                message="We could not load the tests just now."
+                busy={isFetchingTests}
+                onRetry={() => void refetchTests()}
+              />
+            ) : (
+              <p className="mb-12 text-center text-muted-foreground">
+                We list no test in this category today.{" "}
+                <Link
+                  to="/compare"
+                  className="font-medium text-primary underline underline-offset-4"
+                >
+                  Browse all tests
+                </Link>
+              </p>
+            )}
 
             {/* Who the tests are for */}
             <section className="mb-12">

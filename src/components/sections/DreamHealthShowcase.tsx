@@ -3,6 +3,7 @@ import { useNavigate } from "@/lib/router-compat";
 import { type PopularTest } from "@/hooks/usePopularTestsFromDatabase";
 import { useHomepagePopularShowcase } from "@/hooks/queries/use-homepage-test-showcase";
 import { FindTestFacts } from "@/components/sections/FindTestFacts";
+import { ReadFailed } from "@/components/common/ReadFailed";
 import { Skeleton } from "@/components/ui/skeleton";
 import { resolveTestCardImage } from "@/lib/resolve-test-card-image";
 import { TestCardImage } from "@/components/tests/test-card-image";
@@ -53,7 +54,13 @@ const resolveImage = (t: PopularTest): string | null =>
 
 const DreamHealthShowcase = () => {
   const navigate = useNavigate();
-  const { data: popularTests, isLoading } = useHomepagePopularShowcase();
+  const {
+    data: popularTests,
+    isLoading,
+    isError,
+    isFetching,
+    refetch,
+  } = useHomepagePopularShowcase();
   const { ref: trackRef, active } = useVisibleActivity<HTMLDivElement>(false);
   const [selectedTest, setSelectedTest] = useState<PopularTest | null>(null);
   const orderedTests = useMemo(() => popularTests ?? [], [popularTests]);
@@ -91,6 +98,9 @@ const DreamHealthShowcase = () => {
 
   useCompositorMarquee(trackRef, filmstripTests.length);
 
+  // Grey boxes mean "on its way". After a failed read they stood for ever.
+  const failed = isError && !popularTests;
+
   return (
     <section className="bg-white pt-8 pb-12 sm:pt-10 sm:pb-16 md:pt-12 md:pb-20 overflow-hidden">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 text-center">
@@ -119,7 +129,17 @@ const DreamHealthShowcase = () => {
       </div>
 
       {/* Carousel filmstrip — same mixed-provider set as the grid below */}
-      <div className="relative mt-8 sm:mt-10">
+      {failed && (
+        <ReadFailed
+          message="We could not load these tests just now."
+          busy={isFetching}
+          onRetry={() => void refetch()}
+        />
+      )}
+      <div
+        className="relative mt-8 sm:mt-10"
+        hidden={!isLoading && filmstripTests.length === 0}
+      >
         <div
           className="relative overflow-hidden"
           style={{
@@ -134,7 +154,7 @@ const DreamHealthShowcase = () => {
             data-active={active}
             className="performance-marquee flex gap-3 sm:gap-4 px-4 sm:px-6 will-change-transform"
           >
-            {isLoading || filmstripTests.length === 0
+            {isLoading
               ? Array.from({ length: 9 }).map((_, i) => (
                   <div
                     key={i}

@@ -13,7 +13,7 @@ vi.mock("@/lib/router-compat", async () => {
       <a href={to}>{children}</a>
     ),
     useNavigate: () => () => {},
-    useParams: () => ({}),
+    useParams: () => ({ category: "thyroid" }),
     useLocation: () => ({ pathname: "/", search: "" }),
     useSearchParams: () => useState(new URLSearchParams(address.current)),
   };
@@ -33,10 +33,23 @@ vi.mock("@/integrations/supabase/client", () => ({
 }));
 
 import IntelligentSearch from "@/components/search/IntelligentSearch";
+import DreamHealthShowcase from "@/components/sections/DreamHealthShowcase";
 import CancerComparisonPage from "../CancerComparisonPage";
+import CategoryLandingPage from "../CategoryLandingPage";
+import HealthBlogPage from "../HealthBlogPage";
 import MedichecksMensHealthPage from "../MedichecksMensHealthPage";
 import ProviderComparisonPage from "../ProviderComparisonPage";
 
+vi.mock("@/lib/blog/blog.functions", () => ({
+  getAggregatedBlogArticles: async () => {
+    const { data, error } = (await db.from("articles")) as {
+      data: unknown[];
+      error: unknown;
+    };
+    if (error) throw error;
+    return data;
+  },
+}));
 let rows: Record<string, unknown[]>;
 let down: boolean;
 
@@ -83,6 +96,9 @@ describe("a read that failed is never shown as nothing found", () => {
     ["search", IntelligentSearch, "q=thyroid", /No matches/],
     ["cancer screening", CancerComparisonPage, "", /No tests found/],
     ["Medichecks men's health", MedichecksMensHealthPage, "", /0 products/],
+    ["a category's page", CategoryLandingPage, "", /We list no test/],
+    ["the blog", HealthBlogPage, "", /0 articles|No articles found/],
+    ["the home page strip", DreamHealthShowcase, "", /We list no test/],
     ["provider comparison", ProviderComparisonPage, "", /0 tests|N\/A/],
   ] as const)("%s", async (_name, Page, search, wrong) => {
     down = true;
@@ -90,6 +106,8 @@ describe("a read that failed is never shown as nothing found", () => {
     const message = /^We could not (load|search)/;
     expect(await screen.findByText(message)).toBeTruthy();
     expect(document.body.textContent).not.toMatch(wrong);
+    // Nor as still on its way.
+    expect(document.querySelector(".animate-pulse")).toBeNull();
     down = false;
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(screen.queryByText(message)).toBeNull());
