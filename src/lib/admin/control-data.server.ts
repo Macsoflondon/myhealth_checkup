@@ -1,5 +1,6 @@
 import { allRows } from "../../../supabase/functions/_shared/all-rows";
 import { providerName } from "@/lib/os/format";
+import { AI_TOOLS, LEFT_OUT_DAYS, type AiLeftOut } from "./ai-left-out";
 import { alertSubject, alertWords } from "./alert-words";
 import {
   EXPORT_DATASETS,
@@ -129,6 +130,42 @@ export async function readExport(
       return { rows: kept, capped };
     }
   }
+}
+
+/** Counted in the database, for each AI tool that logs its replies. */
+export async function readAiLeftOut(now = Date.now()): Promise<AiLeftOut[]> {
+  const db = await admin();
+  const since = new Date(now - LEFT_OUT_DAYS * 86_400_000).toISOString();
+  return Promise.all(
+    AI_TOOLS.map(async ({ name, job, count: texts, flags = [] }) => {
+      if (job === null) return { name, figures: null };
+      // success is true when the AI answered and its answer was used.
+      const replies = () =>
+        db
+          .from("ai_operation_logs")
+          .select("id", { count: "exact", head: true })
+          .eq("job_type", job)
+          .eq("success", true)
+          .gte("created_at", since);
+      const note = `metadata->${texts ?? flags[0]}`;
+      const answers = await Promise.all([
+        replies(),
+        replies().not(note, "is", null),
+        texts
+          ? replies().filter(note, "gt", 0)
+          : replies().or(
+              flags.map((flag) => `metadata->>${flag}.eq.true`).join(","),
+            ),
+      ]);
+      const [all, recorded, leftOut] = answers.map(({ count, error }) => {
+        // A missing count is a failed read, not a nought.
+        if (error || count === null)
+          throw new Error("The database could not be read. Try again.");
+        return count;
+      });
+      return { name, figures: { replies: all, recorded, leftOut } };
+    }),
+  );
 }
 
 function dedupe(rows: Row[]): Row[] {
