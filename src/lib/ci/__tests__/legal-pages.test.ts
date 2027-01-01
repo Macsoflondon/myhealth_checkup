@@ -73,11 +73,13 @@ const PASSED_IN: Record<string, readonly string[]> = {
 
 /** The keys a source writes to browser storage. "?" for one it cannot name. */
 export const keysWritten = (source: string): string[] =>
-  [...source.matchAll(/\.setItem\(\s*([^,]+?)\s*,/g)].map(([, key = ""]) => {
+  [...source.matchAll(/\.setItem\(([^,]+),/g)].map(([, argument = ""]) => {
+    const key = argument.trim();
     const literal = /^["'`]([^"'`$]+)["'`]$/.exec(key);
     if (literal) return literal[1]!;
+    if (!/^\w+$/.test(key)) return "?";
     const held = new RegExp(`\\bconst ${key}\\s*=\\s*["'\`]([^"'\`$]+)["'\`]`);
-    return (/^\w+$/.test(key) && held.exec(source)?.[1]) || "?";
+    return held.exec(source)?.[1] ?? "?";
   });
 
 /** Ways to keep something on a device that no file here uses. */
@@ -223,26 +225,64 @@ describe("the companies the legal pages name", () => {
   });
 });
 
-/** The newest rule for each table, from the migrations in order. */
-const retentionDays = (): Map<string, number> => {
+/**
+ * The statements of an SQL file, without comments. A semicolon or two dashes
+ * inside quoted text or a function body end nothing. Read character by
+ * character: one pattern for it would need a repeat inside a repeat.
+ */
+export const statements = (sql: string): string[] => {
+  const found: string[] = [];
+  let now = "";
+  let at = 0;
+  /** Takes everything up to and with the next `end`, or the rest. */
+  const upTo = (end: string, from: number): string => {
+    const stop = sql.indexOf(end, from);
+    const taken = sql.slice(at, stop < 0 ? sql.length : stop + end.length);
+    at += taken.length;
+    return taken;
+  };
+  while (at < sql.length) {
+    const two = sql.slice(at, at + 2);
+    const dollar =
+      sql[at] === "$" ? /^\$\w*\$/.exec(sql.slice(at, at + 64)) : null;
+    if (two === "--") {
+      upTo("\n", at);
+      now += "\n";
+    } else if (two === "/*") {
+      upTo("*/", at + 2);
+      now += " ";
+    } else if (sql[at] === "'") now += upTo("'", at + 1);
+    else if (dollar) now += upTo(dollar[0], at + dollar[0].length);
+    else if (sql[at] === ";") {
+      found.push(now.trim());
+      now = "";
+      at++;
+    } else now += sql[at++];
+  }
+  return [...found, now.trim()].filter(Boolean);
+};
+
+/** The newest rule for each table, from migrations given in order. */
+const rulesIn = (migrations: readonly string[]): Map<string, number> => {
   const rules = new Map<string, number>();
-  for (const file of files("supabase/migrations", /\.sql$/).sort()) {
-    const sql = read(file).replace(/^\s*--.*$/gm, "");
-    for (const [statement] of sql.matchAll(
-      // A note may hold a semicolon, so quoted text is stepped over whole.
-      /insert into public\.audit_retention_policy(?:'[^']*'|[^';])*;/gi,
-    ))
+  for (const sql of migrations)
+    for (const statement of statements(sql)) {
+      if (!/^insert into public\.audit_retention_policy\b/i.test(statement))
+        continue;
       // Older rules name the days before the date column.
       for (const [, table, days] of statement.matchAll(
         /'(\w+)'\s*,\s*(?:'\w+'\s*,\s*)?(\d+)/g,
       ))
         rules.set(table!, Number(days));
-  }
+    }
   return rules;
 };
+const migrations = files("supabase/migrations", /\.sql$/)
+  .sort()
+  .map(read);
 
 describe("how long the legal pages say we keep a record", () => {
-  const rules = retentionDays();
+  const rules = rulesIn(migrations);
 
   it("is what the daily job enforces", () => {
     expect(RETENTION.aiRecord).toBe(`${rules.get("ai_operation_logs")} days`);
@@ -257,9 +297,7 @@ describe("how long the legal pages say we keep a record", () => {
   });
 
   it("is what the other jobs and the newsletter enforce", () => {
-    const sql = files("supabase/migrations", /\.sql$/)
-      .sort()
-      .map((file) => read(file).replace(/^\s*--.*$/gm, ""));
+    const sql = migrations.map((text) => statements(text).join(";\n"));
     const newest = (pattern: RegExp) =>
       sql.flatMap((text) => [...text.matchAll(pattern)]).at(-1)?.[1];
     expect(
@@ -285,6 +323,27 @@ describe("how long the legal pages say we keep a record", () => {
       read("supabase/functions/newsletter-subscribe/index.ts"),
     )?.[1];
     expect(RETENTION.confirmationLink).toBe(`${days} days`);
+  });
+
+  it("is read past quotes and comments", () => {
+    const sql = [
+      "-- insert into public.audit_retention_policy values ('a', 'at', 1);",
+      "/* insert into public.audit_retention_policy values ('a', 'at', 2); */",
+      "insert into public.audit_retention_policy values -- was ('a', 'at', 3);",
+      "  ('a', 'at', 40, 'its owner''s note; with -- and /* inside'),",
+      "  ('b', 50, 'at', 'an older order');",
+      "do $x$ begin perform 'insert; into'; end $x$;",
+      "select 'insert into public.audit_retention_policy; (''a'', ''at'', 6)';",
+    ].join("\n");
+    expect(statements(sql)).toHaveLength(3);
+    expect([...rulesIn([sql])]).toEqual([
+      ["a", 40],
+      ["b", 50],
+    ]);
+    // A later migration wins.
+    const later =
+      "insert into public.audit_retention_policy values ('a', 'at', 30);";
+    expect(rulesIn([sql, later]).get("a")).toBe(30);
   });
 
   it("is typed on no legal page, only taken from RETENTION", () => {
