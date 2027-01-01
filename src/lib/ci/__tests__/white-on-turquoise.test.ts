@@ -38,7 +38,13 @@ const has = (classes: string, name: string) =>
 /** The faults in one file's source. */
 function whiteOnTurquoise(source: string): string[] {
   const found: string[] = [];
-  for (const match of source.matchAll(/className="([^"]*)"/g)) {
+  // Every text that holds class names, those handed to cn() or kept in a
+  // constant included.
+  for (const match of [
+    ...source.matchAll(/className="([^"]*)"/g),
+    ...source.matchAll(/(?<!className=)"([^"\n]*)"/g),
+    ...source.matchAll(/`([^`]*)`/g),
+  ]) {
     const classes = match[1]!;
     const tag = source
       .slice(0, match.index)
@@ -73,6 +79,8 @@ describe("white text on turquoise", () => {
     [`<div className="bg-brand-turquoise text-white" />`, 1],
     [`<Button className="from-[#22c0d4] to-[#e70d69] text-white" />`, 1],
     [`<button className="hover:bg-[#22c0d4] hover:text-white" />`, 1],
+    [`<div className={cn("p-2 bg-brand-turquoise text-white", x)} />`, 1],
+    ['<div className={`p-2 ${on ? "bg-[#22c0d4] text-white" : ""}`} />', 1],
     [`<b style={{ background: COLORS.accent, color: "#fff" }} />`, 1],
     [`<button className="bg-brand-turquoise text-white" />`, 0],
     [`<div className="bg-[#22c0d4]/10 text-white" />`, 0],

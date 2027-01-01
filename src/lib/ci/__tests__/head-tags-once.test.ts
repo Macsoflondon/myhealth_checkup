@@ -11,8 +11,11 @@ import { describe, expect, it } from "vitest";
 const TAG =
   /<title\b|name=\{?["']description|rel=\{?["']canonical|property=\{?["']og:(?:title|description|url)/;
 const BLOCK = /<Helmet\b[^>]*>[\s\S]*?<\/Helmet>/g;
+/** React moves a tag written outside Helmet into the head as well. */
+const outside = (source: string) =>
+  source.replace(BLOCK, "").replace(/<svg\b[\s\S]*?<\/svg>/g, "");
 const writesHeadTags = (source: string) =>
-  (source.match(BLOCK) ?? []).some(
+  [...(source.match(BLOCK) ?? []), outside(source)].some(
     (block) => TAG.test(block) && !/content="noindex/.test(block),
   );
 const files = [
@@ -40,10 +43,13 @@ describe("head tags", () => {
       "<Helmet><title>{name}</title></Helmet>",
       "<Helmet defer={false}><title>{name}</title></Helmet>",
       '<Helmet><meta name={"description"} content={words} /></Helmet>',
+      "<main><title>{name}</title></main>",
+      '<><link rel="canonical" href={address} /></>',
     ])
       expect(writesHeadTags(block), block).toBe(true);
     for (const block of [
       '<Helmet><meta name="keywords" content="a" /></Helmet>',
+      "<svg><title>A chart</title></svg>",
       '<Helmet><title>a</title><meta name="robots" content="noindex" /></Helmet>',
     ])
       expect(writesHeadTags(block), block).toBe(false);
