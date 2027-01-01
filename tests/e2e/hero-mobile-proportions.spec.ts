@@ -1,3 +1,4 @@
+import { cutOff } from "./helpers/cut-off";
 import { test, expect } from "./helpers/test";
 import { fakeVideo } from "./helpers/fake-video";
 
@@ -138,15 +139,18 @@ for (const bp of BREAKPOINTS) {
       expect(lines).toBe(2);
     });
 
-    test("Hero has no horizontal overflow", async ({ page }) => {
-      // An empty page never overflows.
-      await expect(page.locator(".hero-slide").first()).toBeVisible();
-      const overflow = await page.evaluate(
-        () =>
-          document.documentElement.scrollWidth -
-          document.documentElement.clientWidth,
+    test("no line of the hero's copy is cut off at the side", async ({
+      page,
+    }) => {
+      const copy = '[data-testid="hero-copy-main"]';
+      await expect(page.locator(`${copy} h1`)).toBeVisible();
+      const { seen, cut } = await cutOff(
+        page,
+        `${copy} p, ${copy} h1 span`,
+        /\S/,
       );
-      expect(overflow).toBeLessThanOrEqual(1);
+      expect(seen).toBeGreaterThanOrEqual(3);
+      expect(cut).toEqual([]);
     });
   });
 }

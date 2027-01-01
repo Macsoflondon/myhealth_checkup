@@ -4,6 +4,8 @@
  * query-columns-exist.test.ts and by scripts/check-types-match-live.mjs.
  */
 
+const ONLY_LIVE = ": in the database, not in the types";
+
 /** The body of one section ("Tables", "Views", "Functions") of schema public. */
 function section(types, name) {
   const start = types.indexOf(`\n    ${name}: {\n`);
@@ -61,13 +63,28 @@ export function compareColumns(inTypes, live, partitions = new Set()) {
       if (!actual.has(column))
         lines.push(`${relation}.${column}: in the types, not in the database`);
     for (const column of actual)
-      if (!columns.has(column))
-        lines.push(`${relation}.${column}: in the database, not in the types`);
+      if (!columns.has(column)) lines.push(`${relation}.${column}${ONLY_LIVE}`);
   }
   for (const relation of live.keys())
     if (!inTypes.has(relation) && !partitions.has(relation))
-      lines.push(`${relation}: in the database, not in the types`);
+      lines.push(`${relation}${ONLY_LIVE}`);
   return lines.sort();
+}
+
+/**
+ * The differences as the public job log may show them. A name in the types is
+ * in this repository already. One only the live database holds is not, so
+ * those are counted.
+ */
+export function publicDifferences(lines) {
+  const unknown = lines.filter((line) => line.endsWith(ONLY_LIVE));
+  const known = lines.filter((line) => !line.endsWith(ONLY_LIVE));
+  return unknown.length === 0
+    ? known
+    : [
+        ...known,
+        `${unknown.length} more in the database, not in the types. This log is public, so it does not name them: run the check yourself with SUPABASE_DB_URL set.`,
+      ];
 }
 
 /**

@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  addedNames,
   judge as judgeRun,
   missingNames,
   summary,
@@ -96,6 +97,50 @@ describe("the verdict on a browser test run", () => {
       judge(report(passed, test("stock", "unexpected", both)), "pull_request")
         .ok,
     ).toBe(false);
+  });
+
+  it.each([
+    ["a comment", "/* in_stock */ select 1; -- in_stock"],
+    ["a dropped column", "alter table public.tests drop column in_stock;"],
+    [
+      "a comment on an object and a text",
+      "comment on table t is 'in_stock'; select 'in_stock';",
+    ],
+    [
+      "a function's body",
+      "create or replace function public.f() returns int language sql as $$ select in_stock from t $$;",
+    ],
+    ["a longer word", "alter table t add column in_stock_note text;"],
+    ["another schema", "create table private.in_stock (id int);"],
+    ["a question", "select in_stock from public.tests;"],
+  ])("fails for a column that the migrations only mention: %s", (_, added) => {
+    const run = report(passed, test("stock", "unexpected", [missing]));
+    expect(judge(run, "pull_request", added)).toMatchObject({
+      ok: false,
+      waiting: [],
+    });
+  });
+
+  it("knows what migrations bring in, however they write it", () => {
+    const names = addedNames(`
+      create table if not exists public."Facts" (id uuid, note text);
+      create or replace view public.listing with (security_invoker = true) as
+        select t.in_stock, lower(x) as shown from public.tests t;
+      ALTER TABLE tests ADD COLUMN IF NOT EXISTS Price_Read numeric;
+      alter table tests rename column old_one to new_one;
+      create function public.counts(p_from date) returns table (day date, total int)
+        language plpgsql as $$ declare hidden int; begin select wrong into hidden; end $$;
+      do $$ begin
+        if true then alter table tests add column guarded int; end if;
+        execute 'create view public.dynamic as select 1 as made_up';
+      end $$;`);
+    for (const name of ["facts", "note", "listing", "in_stock", "shown"])
+      expect(names).toContain(name);
+    for (const name of ["price_read", "new_one", "counts", "p_from", "total"])
+      expect(names).toContain(name);
+    for (const name of ["guarded", "dynamic", "made_up"])
+      expect(names).toContain(name);
+    for (const name of ["hidden", "wrong"]) expect(names).not.toContain(name);
   });
 
   it("fails when a test never ran, and lets a chosen skip pass", () => {

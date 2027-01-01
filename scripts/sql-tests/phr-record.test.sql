@@ -5,11 +5,11 @@
 -- PHR_TEST_PASS or PHR_TEST_FAIL and lists each check.
 -- A refusal counts only with the hint or message of its own rule: any other
 -- error (a missing function, a broken query) is a failure, not a refusal.
--- Needs two existing rows in auth.users; replace the two IDs to run elsewhere.
+-- Needs the two made-up accounts below in auth.users. The scripts that run it add them.
 do $$
 declare
-  a uuid := '16609409-7504-47ad-bff1-c5b1d057cab9';
-  b uuid := 'd9f18008-53f2-4bc5-a034-a12954445370';
+  a uuid := '5ec0d000-0000-4000-8000-00000000000a';
+  b uuid := '5ec0d000-0000-4000-8000-00000000000b';
   hash text := repeat('a', 64);
   out text := '';
   fails integer := 0;
@@ -220,6 +220,14 @@ begin
   select count(*) into n from public.audit_logs
    where purpose = 'my_health_record' and (new_data is not null or old_data is not null);
   if n = 0 then out := out || ' ok audit_ids_only;'; else fails := fails + 1; out := out || ' FAIL audit_ids_only;'; end if;
+
+  -- No row at all holds no values either: each table must have left one, with who did it.
+  select count(distinct table_name) into n from public.audit_logs
+   where purpose = 'my_health_record' and user_id = a and record_id is not null
+     and table_name in ('health_profiles', 'source_documents', 'diagnostic_reports', 'observations', 'clinical_consent_records');
+  if n = 5 then out := out || ' ok audit_rows_written;'; else fails := fails + 1; out := out || ' FAIL audit_rows_written:' || n || ';'; end if;
+  select count(*) into n from cron.job where jobname = 'record-purge-hourly' and command like '%/functions/v1/record-purge%';
+  if n = 1 then out := out || ' ok purge_scheduled;'; else fails := fails + 1; out := out || ' FAIL purge_scheduled;'; end if;
 
   -- 14. Retention run completes the file-free report; the upload waits for record-purge.
   perform private.record_retention_run();

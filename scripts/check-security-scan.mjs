@@ -76,10 +76,21 @@ export function publicLines({ problems, gone, named }) {
 }
 
 function main() {
-  const read = (path) => JSON.parse(readFileSync(path, "utf8"));
+  // Node quotes the start of a text it cannot parse. Here that text can name
+  // a finding, so half a file counts as one that could not be read.
+  const read = (path) => {
+    try {
+      return JSON.parse(readFileSync(path, "utf8"));
+    } catch {
+      return null;
+    }
+  };
   const [scanPath, findingsPath] = process.argv.slice(2);
-  const { accepted } = read(
-    new URL("./security-scan-baseline.json", import.meta.url),
+  const { accepted } = JSON.parse(
+    readFileSync(
+      new URL("./security-scan-baseline.json", import.meta.url),
+      "utf8",
+    ),
   );
   const verdict = judgeScan(read(scanPath), read(findingsPath), accepted);
   for (const line of publicLines(verdict)) console.log(line);

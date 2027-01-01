@@ -14,13 +14,13 @@
  * push, so the check waits for that before it calls them unapplied.
  */
 import { readdirSync, readFileSync, existsSync } from "node:fs";
-import { execFileSync } from "node:child_process";
 import {
   compareMigrationSets,
   formatParityReport,
   parseExclusionRegistry,
   renamePlan,
 } from "./lib/migration-parity-core.mjs";
+import { readDatabase } from "./lib/read-database.mjs";
 
 const dbUrl = process.env["SUPABASE_DB_URL"];
 if (!dbUrl) {
@@ -47,15 +47,9 @@ const WAIT_MS = event === "push" ? 15 * 60_000 : 0;
 const POLL_MS = 20_000;
 
 const readRemoteVersions = () =>
-  execFileSync(
-    "psql",
-    [
-      dbUrl,
-      "-At",
-      "-c",
-      "SELECT version FROM supabase_migrations.schema_migrations ORDER BY version;",
-    ],
-    { encoding: "utf8" },
+  readDatabase(
+    dbUrl,
+    "SELECT version FROM supabase_migrations.schema_migrations ORDER BY version;",
   ).split("\n");
 
 const compare = (remoteVersions) =>

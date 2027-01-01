@@ -65,6 +65,18 @@ describe("browser tests", () => {
     expect(workflow).toContain(`project: [${projects.join(", ")}]`);
   });
 
+  it("do not ask whether the page scrolls sideways: it cannot", () => {
+    // With both clipped, scrollWidth stays at the screen's width whatever
+    // sticks out, so such a check always passes. cutOff() measures instead.
+    expect(readFileSync("src/styles.css", "utf8")).toMatch(
+      /^html,\nbody \{\n {2}overflow-x: clip;/m,
+    );
+    const empty = specs
+      .filter(({ text }) => /scrollWidth|scrollW\b/.test(text))
+      .map(({ file }) => file);
+    expect(empty).toEqual([]);
+  });
+
   it("name only test ids the site has", () => {
     const source = walk("src")
       .filter((file) => /\.tsx$/.test(file) && !/\.test\./.test(file))

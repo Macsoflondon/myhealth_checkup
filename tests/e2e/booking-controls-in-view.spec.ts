@@ -1,4 +1,5 @@
-import { test, expect, type Page } from "./helpers/test";
+import { cutOff } from "./helpers/cut-off";
+import { test, expect } from "./helpers/test";
 
 /**
  * What a visitor came for is on the screen, whole. On 31/12/2026 the price
@@ -6,32 +7,6 @@ import { test, expect, type Page } from "./helpers/test";
  * phone the first suggested test's price lay outside the screen. Neither made
  * the page scroll sideways, so no check saw it.
  */
-
-/** The matching elements that a box around them, or the screen, cuts off. */
-async function cutOff(page: Page, selector: string, text: RegExp) {
-  return page.locator(selector).evaluateAll((all, source) => {
-    const wanted = new RegExp(source, "i");
-    const seen = all.filter(
-      (el) =>
-        wanted.test((el.textContent ?? "").trim()) &&
-        el.getClientRects().length > 0,
-    );
-    const cut = seen.filter((el) => {
-      const box = el.getBoundingClientRect();
-      if (box.left < -1 || box.right > window.innerWidth + 1) return true;
-      for (let up = el.parentElement; up; up = up.parentElement) {
-        if (getComputedStyle(up).overflowX === "visible") continue;
-        const edge = up.getBoundingClientRect();
-        if (box.left < edge.left - 1 || box.right > edge.right + 1) return true;
-      }
-      return false;
-    });
-    return {
-      seen: seen.length,
-      cut: cut.map((el) => (el.textContent ?? "").trim()),
-    };
-  }, text.source);
-}
 
 test("the price comparison on a test page shows every Book control whole", async ({
   page,

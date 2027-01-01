@@ -1,4 +1,7 @@
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import baseline from "../../../../scripts/security-scan-baseline.json";
 import {
@@ -103,6 +106,27 @@ describe("the security scan gate", () => {
     ]);
   });
 
+  it("does not quote a stored scan that cannot be parsed", () => {
+    const dir = mkdtempSync(join(tmpdir(), "scan-gate-"));
+    try {
+      const [scan, stored] = [join(dir, "scan"), join(dir, "stored")];
+      writeFileSync(scan, '{"snapshot_id":"s1","total_findings":1}');
+      for (const half of ["rls_disabled:public.members", '[{"id":"s1","fin']) {
+        writeFileSync(stored, half);
+        const run = spawnSync(
+          "node",
+          ["scripts/check-security-scan.mjs", scan, stored],
+          { encoding: "utf8" },
+        );
+        expect(run.status).toBe(1);
+        expect(run.stdout).toContain("The scan could not be read in full.");
+        expect(`${run.stdout}${run.stderr}`).not.toMatch(/rls_|SyntaxError/);
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("accepts warnings only, each with a reason", () => {
     for (const [key, reason] of Object.entries(baseline.accepted)) {
       expect(key).toMatch(/^(rls_no_policy|definer_search_path):/);
@@ -130,7 +154,13 @@ describe("the security scan gate", () => {
       'check-security-scan.mjs scan.json "$RUNNER_TEMP/stored-scan.json"',
     );
     expect(workflow).not.toMatch(/findings\.json/);
-    expect(workflow).not.toMatch(/\b(?:cat|tee|echo)\b[^\n]*stored-scan/);
+    expect(workflow).not.toMatch(
+      /\b(?:cat|tee|echo)\b[^\n]*(?:stored-scan|answer\.json)/,
+    );
+    // The function's answer is cut down to its figures before it is shown.
+    expect(workflow).toContain(
+      "jq '{snapshot_id, scanned_at, total_findings, error_count, warn_count}'",
+    );
     const uploads = workflow.split("actions/upload-artifact").slice(1);
     expect(uploads).toHaveLength(1);
     expect(uploads[0]).toMatch(/\bpath: scan\.json\n/);

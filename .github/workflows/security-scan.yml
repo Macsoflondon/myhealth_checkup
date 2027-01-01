@@ -63,7 +63,14 @@ jobs:
             -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
             -H "Content-Type: application/json" \
             -d '{}' \
-            -o scan.json || { cat scan.json 2>/dev/null; echo "::error::security-scan-snapshot call failed."; exit 1; }
+            -o "$RUNNER_TEMP/answer.json" || {
+              echo "::error::security-scan-snapshot call failed."
+              jq -r '"The function said: \(.error // "nothing")"' "$RUNNER_TEMP/answer.json"
+              exit 1
+            }
+          # Only these five figures leave the job, whatever the function answers.
+          jq '{snapshot_id, scanned_at, total_findings, error_count, warn_count}' \
+            "$RUNNER_TEMP/answer.json" > scan.json
           cat scan.json
       - name: Enforce regression gate
         env:
@@ -85,7 +92,7 @@ jobs:
             -H "apikey: $SUPABASE_SERVICE_ROLE_KEY") || status="no answer"
           if [ "$status" != "200" ]; then echo "::error::The stored scan could not be read (answer: $status)."; exit 1; fi
           node scripts/check-security-scan.mjs scan.json "$RUNNER_TEMP/stored-scan.json"
-      # scan.json holds counts only (see the function's answer).
+      # scan.json holds the scan's id, its time and three counts.
       - uses: actions/upload-artifact@v7
         if: always()
         with:

@@ -16,6 +16,7 @@
 import { spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync, rmSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { sqlStatements } from "./lib/sql-statements.mjs";
 import { ANNOTATION } from "../tests/e2e/helpers/missing-objects-shared.mjs";
 
 /**
@@ -45,14 +46,50 @@ export function missingNames(reason) {
 }
 
 /**
+ * The names that migrations bring into schema public: what they create, add or
+ * rename, with the columns listed there. A name that stands only in a comment,
+ * a text, a function's body, a drop or another schema is brought in by nobody.
+ *
+ * @param {string} sql
+ * @returns {Set<string>} in lower case
+ */
+export function addedNames(sql) {
+  const names = new Set();
+  const read = (part) => {
+    for (const { text, strings, bodies } of sqlStatements(part)) {
+      // Not anchored: inside a DO block a statement follows "begin" or "then".
+      const made =
+        /\bcreate (?:or replace )?(?:unlogged )?(?:(?:materialized |recursive )?view|table|function)\b.*|\balter (?:table|view|function|materialized view)\b.*\b(?:add|rename)\b.*/i.exec(
+          text,
+        );
+      const makesFunction = /^create (?:or replace )?function\b/i.test(text);
+      for (const word of made?.[0]
+        .toLowerCase()
+        .replaceAll('"', "")
+        // "private.x" is not public.x. An alias ("t.x") names a column.
+        .replace(
+          /\b(?:private|auth|storage|vault|cron|net|extensions|pg_catalog|information_schema)\.\w+/g,
+          " ",
+        )
+        .match(/\w+/g) ?? [])
+        names.add(word);
+      if (!makesFunction) bodies.forEach(read);
+      if (/\bexecute\b/i.test(text)) strings.forEach(read);
+    }
+  };
+  read(sql);
+  return names;
+}
+
+/**
  * @param {any} report
  * @param {string} event
  * @param {string} added the SQL of the migrations the pull request adds
  */
 export function judge(report, event, added = "") {
-  const words = new Set(added.replace(/--[^\n]*/g, "").match(/\w+/g));
+  const names = addedNames(added);
   const isAdded = (reason) =>
-    missingNames(reason).some((name) => words.has(name));
+    missingNames(reason).some((name) => names.has(name.toLowerCase()));
   const failed = [];
   const waiting = [];
   const notRun = [];
