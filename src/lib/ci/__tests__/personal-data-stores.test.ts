@@ -18,7 +18,7 @@ import { HELD_LABELS } from "@/api/supabase/person-data.api";
  *   - name it in KEPT with the reason.
  */
 const NAMES_A_PERSON =
-  /(^|_)(email|ip|ip_address|ip_hash|user_agent|browser|user_id|session_id|session_hash|anonymous_id|phone|phone_number|first_name|last_name|full_name|client_key)($|_)/;
+  /(^|_)(email|ip|ip_address|ip_hash|user_agent|browser|user_id|session_id|session_hash|anonymous_id|phone|phone_number|mobile|telephone|first_name|last_name|full_name|surname|contact_name|date_of_birth|dob|postcode|postal_code|address_line\d|client_key|visitor_id|device_id|member_id|customer_id|account_id|health_profile_id)($|_)/;
 /** A column called "name" says a person in these tables. */
 const NAME_COLUMN = new Set(["consumer_complaints"]);
 
@@ -50,6 +50,13 @@ const LEAVES_WITH_ACCOUNT = [
   "user_roles",
 ];
 
+/** Leaves with health_profiles, which leaves with the account (live, 01/01/2027). */
+const LEAVES_WITH_RECORD = [
+  "diagnostic_reports",
+  "observations",
+  "source_documents",
+];
+
 /** Not reached by an erasure request, and why. */
 const KEPT: Record<string, string> = {
   admin_activity_log:
@@ -67,7 +74,7 @@ const KEPT: Record<string, string> = {
   result_release_events:
     "Who released a result. Leaves with the person's record.",
   role_audit_log:
-    "Who was given which role. An id that leads nowhere once the account is gone. 400 days.",
+    "Who was given which role. An id that leads nowhere once the account is gone. 365 days.",
   scrape_operations:
     "The administrator who started it. Set to null with the account.",
   security_alert_recipients:
@@ -140,6 +147,7 @@ describe("an erasure request reaches every table that names a person", () => {
   const covered = new Set([
     ...erased(),
     ...LEAVES_WITH_ACCOUNT,
+    ...LEAVES_WITH_RECORD,
     ...Object.keys(KEPT),
   ]);
 
@@ -155,7 +163,18 @@ describe("an erasure request reaches every table that names a person", () => {
   });
 
   it("a new table with such a column fails", () => {
-    for (const column of ["email", "consent_ip", "recipient_email", "user_id"])
+    for (const column of [
+      "email",
+      "consent_ip",
+      "recipient_email",
+      "user_id",
+      "mobile",
+      "surname",
+      "date_of_birth",
+      "home_postcode",
+      "visitor_id",
+      "health_profile_id",
+    ])
       expect(
         uncovered(new Map([["waiting_list", ["id", column]]]), covered),
       ).toEqual(["waiting_list"]);
@@ -165,7 +184,12 @@ describe("an erasure request reaches every table that names a person", () => {
   });
 
   it("names no table twice and none that is gone", () => {
-    const named = [...erased(), ...LEAVES_WITH_ACCOUNT, ...Object.keys(KEPT)];
+    const named = [
+      ...erased(),
+      ...LEAVES_WITH_ACCOUNT,
+      ...LEAVES_WITH_RECORD,
+      ...Object.keys(KEPT),
+    ];
     expect(named.filter((t, i) => named.indexOf(t) !== i)).toEqual([]);
     expect(named.filter((t) => !all.has(t))).toEqual([]);
   });
