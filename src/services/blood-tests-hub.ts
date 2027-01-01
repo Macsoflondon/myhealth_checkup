@@ -10,6 +10,11 @@ import {
   routeShortLabel,
   type RouteOffer,
 } from "@/lib/collection-routes";
+import {
+  COLLECTION_NOT_STATED,
+  displayTurnaround,
+  TURNAROUND_NOT_STATED,
+} from "@/lib/resolve-test-fields";
 import { priceRows } from "@/lib/viewPricing";
 
 /**
@@ -231,21 +236,28 @@ export interface HubViewRow {
   price_checked_at: string | null;
 }
 
-/** The sample each route takes, so a clinic price never says finger-prick. */
-function sampleFor(offer: RouteOffer, sampleType: string | null): string {
+/**
+ * The sample each route takes, so a clinic price never says finger-prick. A
+ * kit's sample is read from the kit's own label, which comes from the listing's
+ * words. The listing's token "multiple" does not say what the kit takes: 63
+ * Medichecks tests that state only "Blood" read "Finger-prick" here while their
+ * cards said "At-home kit".
+ */
+function sampleFor(offer: RouteOffer): string {
   if (offer.route !== "home_kit") return "Venous blood draw";
-  if (sampleType === "capillary") return "Capillary (home device)";
-  return sampleType === "finger_prick" || sampleType === "multiple"
-    ? "Finger-prick"
-    : "Not stated";
+  if (/finger-prick/i.test(offer.label)) return "Finger-prick";
+  const named = /\(([^()]+)\)/.exec(offer.label)?.[1];
+  return named
+    ? named.charAt(0).toUpperCase() + named.slice(1)
+    : COLLECTION_NOT_STATED;
 }
 
 /** "Results in 3 working days (estimated)" reads as "3 working days (estimated)". */
 export function turnaroundLabel(text: string | null): string {
-  const trimmed = (text ?? "")
+  const trimmed = (displayTurnaround(text) ?? "")
     .replace(/^results\s+(?:in|typically within)\s+/i, "")
     .trim();
-  if (!trimmed) return "Not stated";
+  if (!trimmed) return TURNAROUND_NOT_STATED;
   const lower = trimmed.toLowerCase();
   return lower.charAt(0).toUpperCase() + lower.slice(1);
 }
@@ -304,7 +316,7 @@ function toListedTest(row: HubViewRow): ListedTest | null {
           total: offer.total,
           isFrom: offer.cost === "from",
           priceNote: routeNote(offer, price),
-          sample: sampleFor(offer, row.sample_type),
+          sample: sampleFor(offer),
           collection: routeShortLabel(offer),
           turnaround: turnaroundLabel(row.turnaround_days_text),
           href: `/provider/${providerId}/tests/${row.id}`,
@@ -482,7 +494,7 @@ async function loadHub(): Promise<BloodTestsHub> {
 export const bloodTestsHubQueryOptions = queryOptions({
   queryKey: ["blood-tests-hub"],
   queryFn: () =>
-    publicCatalogueRead("blood-tests-hub-v3", loadHub, { shared: true }),
+    publicCatalogueRead("blood-tests-hub-v4", loadHub, { shared: true }),
   staleTime: 5 * 60 * 1000,
 });
 
@@ -491,7 +503,7 @@ export const ferritinPricesQueryOptions = queryOptions({
   queryKey: ["price-tables", "ferritin"],
   queryFn: () =>
     publicCatalogueRead(
-      "price-tables-ferritin-v1",
+      "price-tables-ferritin-v2",
       async () => {
         const tables = await loadPriceTables(FERRITIN_GROUPS);
         // No table at all is an outage, as it is on the hub.
