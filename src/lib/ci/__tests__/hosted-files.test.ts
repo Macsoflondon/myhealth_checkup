@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { sitemapEntries } from "@/lib/seo/sitemap";
 import { Route as llms } from "@/routes/llms[.]txt";
 import { Route as mcpCard } from "@/routes/[.]well-known.mcp[.]json";
 import { Route as webMcp } from "@/routes/[.]well-known.web-mcp[.]json";
@@ -48,6 +49,18 @@ describe("files the host serves", () => {
       expect(existsSync(`public${path}`)).toBe(false);
     },
   );
+
+  it("the guide for AI readers names only pages a search engine may list", async () => {
+    // It named a page that only redirects and a tool that is closed to
+    // visitors until 01/01/2027.
+    const text = await handlers(llms)["GET"]!({
+      request: new Request("https://myhealthcheckup.co.uk/llms.txt"),
+    }).text();
+    const listed = new Set(sitemapEntries([]).map(({ path }) => path));
+    const named = [...text.matchAll(/\]\((\/[^)]*)\)/g)].map((m) => m[1]!);
+    expect(named.length).toBeGreaterThan(25);
+    expect(named.filter((path) => !listed.has(path))).toEqual([]);
+  });
 
   it("no header file promises what the host does not do", () => {
     expect(existsSync("public/_headers")).toBe(false);

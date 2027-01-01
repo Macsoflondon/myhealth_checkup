@@ -179,7 +179,7 @@ const HowWeRank = () => {
           <SectionHeading
             eyebrow="Ranking"
             title="How results are ordered"
-            intro="Our compare page starts with the lowest total price: the advertised test price plus any mandatory fees we are aware of, such as required phlebotomy or GP consultation costs. Optional fees are excluded from that order and shown on the test card instead. Category pages start with the tests we mark as popular, and search starts with the closest match."
+            intro="Our compare page starts with the lowest total price: the advertised test price plus any mandatory fees we are aware of, such as required phlebotomy or GP consultation costs. Optional fees are excluded from that order and shown on the test card instead. Category pages start with the tests we mark as popular. Search starts with the tests named for your words, then the tests that list them among what they measure, then the tests that mention them. Each group runs from the lowest price, with add-ons after the tests."
           />
           <p className="mb-4 text-sm font-semibold text-[#081129]">
             Where a page lets you change the order, you can choose from orders
