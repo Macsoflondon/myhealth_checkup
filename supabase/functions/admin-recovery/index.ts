@@ -2,9 +2,9 @@
 //
 // issue:  a signed-in admin with two-step sign-in has a single-use token
 //         emailed to another admin's own address.
-// redeem: whoever holds that token resets the account's password and removes
-//         its two-step devices and unused backup codes. No role is granted
-//         here.
+// redeem: whoever holds that token resets the account's password, signs the
+//         account out everywhere and removes its two-step devices and unused
+//         backup codes. No role is granted here.
 //
 // One address may make ten attempts at each in an hour. Each of them leaves a
 // row in protected_call_log (what was tried and why it ended as it did, never
@@ -374,6 +374,18 @@ const emailToken = async (
 };
 
 /**
+ * Signs an account out everywhere. False when it could not be done. The
+ * sign-in service has no call for this by account id, so the database does it.
+ */
+const endSessions = async (admin: Admin, userId: string): Promise<boolean> => {
+  const { error } = await admin.rpc("end_account_sessions", {
+    p_user_id: userId,
+  });
+  if (error) console.error("admin-recovery: the sessions were not ended");
+  return !error;
+};
+
+/**
  * REDEEM — consumes a single-use token to reset the password and clear MFA for
  * the exact account the token was minted for. No role changes occur here.
  */
@@ -473,8 +485,9 @@ const handleRedeem = async (
 
   // Spend the token before the password changes, so a concurrent replay cannot
   // reuse it. Its end is checked again here: it can run out, or a newer token
-  // can replace it, while the accounts are read above. Everything that can be checked without it was checked above: a
-  // read that failed there leaves the token as it was.
+  // can replace it, while the accounts are read above. Everything that can be
+  // checked without it was checked above: a read that failed there leaves the
+  // token as it was.
   const { data: burned, error: burnErr } = await admin
     .from("admin_recovery_tokens")
     .update({
@@ -538,6 +551,17 @@ const handleRedeem = async (
         );
   }
 
+  // Every browser signed in before this is signed out first. When that cannot
+  // be done the devices stay where they are: they go only from an account
+  // nobody is signed in to.
+  if (!(await endSessions(admin, record.target_user_id)))
+    return refuse(
+      500,
+      "The password was changed, but the account could not be signed out of other browsers, so its two-step devices were left in place. Ask for a new recovery token and try again.",
+      "sessions_not_ended",
+      parties,
+    );
+
   // The backup codes belonged to the devices that go now. One that stayed
   // would remove the device the admin sets up next. A used code is a record
   // and stays. A failure here must not stop the rest: the answer says so.
@@ -581,6 +605,17 @@ const handleRedeem = async (
       { factorsCleared: factors.length - left, factorsLeft: left },
     );
 
+  // Once more: a sign-in with the old password that was under way when the
+  // password changed may have opened a session after the first look.
+  if (!(await endSessions(admin, record.target_user_id)))
+    return refuse(
+      500,
+      "The password was changed and the two-step devices were removed, but the account may still be signed in on another browser. Sign in with the new password, then sign out: that signs you out everywhere.",
+      "sessions_left",
+      parties,
+      { factorsCleared: factors.length, factorsLeft: 0 },
+    );
+
   return finish(
     req,
     admin,
@@ -589,8 +624,8 @@ const handleRedeem = async (
     {
       success: true,
       message: codesErr
-        ? "Password reset and two-step devices removed. Your old backup codes could not be removed. Set up a new device, then make new backup codes in your account settings: that ends the old ones."
-        : "Password reset and MFA factors cleared. Re-enrol MFA after signing in.",
+        ? "Password reset, account signed out everywhere and two-step devices removed. Your old backup codes could not be removed. Set up a new device, then make new backup codes in your account settings: that ends the old ones."
+        : "Password reset, account signed out everywhere and two-step devices removed. Sign in and set up a new device.",
       factorsCleared: factors.length,
       backupCodesLeft: Boolean(codesErr),
     },

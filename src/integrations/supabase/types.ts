@@ -9645,6 +9645,7 @@ export type Database = {
         Args: { p_client_key: string; p_endpoint: string; p_limit: number }
         Returns: number
       }
+      end_account_sessions: { Args: { p_user_id: string }; Returns: number }
       get_apify_token: { Args: Record<PropertyKey, never>; Returns: string }
       get_biomarker_validation_issues: {
         Args: Record<PropertyKey, never>

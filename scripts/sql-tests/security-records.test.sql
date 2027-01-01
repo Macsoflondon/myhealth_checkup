@@ -695,5 +695,55 @@ select t.ok(t.error_of('select provider_id, total, ok from public.provider_image
   'an admin still reads the picture check summary');
 select t.as_owner();
 
+-- ---------------------------------------------------------------------------
+\echo == A recovery ends the account's sessions (recovery_ends_open_sessions)
+-- ---------------------------------------------------------------------------
+\set session1 '00000000-0000-4000-8000-00000000e001'
+\set session2 '00000000-0000-4000-8000-00000000e002'
+\set session3 '00000000-0000-4000-8000-00000000e003'
+insert into auth.sessions (id, user_id) values
+  (:'session1', :'admin'), (:'session2', :'admin'), (:'session3', :'admin2');
+insert into auth.refresh_tokens (session_id) values (:'session1'), (:'session2'), (:'session3');
+-- A browser session whose token names it, as the sign-in service makes one.
+create function t.sign_in_with(who uuid, session text) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', json_build_object(
+    'sub', who, 'role', 'authenticated', 'aal', 'aal2', 'session_id', session)::text, true);
+  set local role authenticated;
+end $$;
+create function t.is_admin() returns boolean language sql as
+  $$ select public.has_role(auth.uid(), 'admin'::public.app_role) $$;
+
+select t.sign_in_with(:'admin', :'session1');
+select t.ok(t.is_admin(), 'an admin whose session is open is an admin');
+select t.ok((select count(*) > 0 from public.admin_activity_log), 'and reads the change log');
+select t.ok(t.refused(format('select public.end_account_sessions(%L)', :'admin2')),
+  'an admin cannot sign another account out');
+select t.as_visitor();
+select t.ok(t.refused(format('select public.end_account_sessions(%L)', :'admin')), 'nor can a visitor');
+select t.as_server();
+select t.ok(t.error_of('select public.end_account_sessions(null)') = 'An account is required', 'no account, no change');
+select t.ok(public.end_account_sessions(:'admin') = 2, 'a recovery ends both sessions of the account');
+select t.ok(public.end_account_sessions(:'admin') = 0, 'a second call finds none and does not fail');
+select t.as_owner();
+select t.ok((select array_agg(id::text) = array[:'session3'] from auth.sessions), 'the other account stays signed in');
+select t.ok((select array_agg(session_id::text) = array[:'session3'] from auth.refresh_tokens),
+  'no session that ended can be renewed');
+
+select t.sign_in_with(:'admin', :'session1');
+select t.ok(not t.is_admin(), 'a token that outlives its session is not an admin''s');
+select t.ok((select count(*) = 0 from public.admin_activity_log), 'and reads no change log');
+select t.sign_in_with(:'admin2', :'session3');
+select t.ok(t.is_admin(), 'the other admin still is one');
+select t.sign_in_with(:'admin', :'session3');
+select t.ok(not t.is_admin(), 'another account''s session does not count');
+select t.sign_in_with(:'admin', 'not-a-session');
+select t.ok(not t.is_admin(), 'nor does a session id that is not one');
+select t.sign_in(:'admin');
+select t.ok(t.is_admin(), 'a token that names no session is answered as before');
+select t.sign_in_with(:'member', null);
+select t.ok(public.has_role(auth.uid(), 'user'::public.app_role), 'a member''s role needs no session check');
+select t.as_owner();
+
 rollback;
 \echo ALL PASSED

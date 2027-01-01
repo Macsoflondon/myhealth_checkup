@@ -45,6 +45,8 @@ interface Scenario {
   issuerUnreadable?: boolean;
   /** The account's backup codes cannot be removed. */
   codesStuck?: boolean;
+  /** Calls to end the account's sessions that fail, counted from 1. */
+  sessionsStuckAt?: number;
   /** No session on the request. */
   signedOut?: boolean;
 }
@@ -71,6 +73,8 @@ async function attempt(body: unknown, scenario: Scenario = {}) {
   const tokenChanges: Record<string, unknown>[] = [];
   /** Filters of each request to remove backup codes. */
   const codesRemoved: string[] = [];
+  /** Accounts whose sessions were asked to end. */
+  const signedOut: unknown[] = [];
   /** Every request the handler made, as "METHOD last-path-part". */
   const seen: string[] = [];
   let answered: { status: number; body: Record<string, unknown> } | undefined;
@@ -97,6 +101,8 @@ async function attempt(body: unknown, scenario: Scenario = {}) {
           tokenChanges.push(JSON.parse(String(init.body)));
         if (url.pathname.endsWith("/protected_call_log"))
           logged.push(JSON.parse(String(init?.body)));
+        if (url.pathname.endsWith("/rpc/end_account_sessions"))
+          signedOut.push(JSON.parse(String(init?.body)));
         if (url.pathname.endsWith("/rpc/rate_limit_hit")) {
           const hit = JSON.parse(String(init?.body));
           counted.push({
@@ -136,6 +142,10 @@ async function attempt(body: unknown, scenario: Scenario = {}) {
           !scenario.over?.includes(counted.at(-1)?.endpoint ?? ""),
         );
       }
+      if (url.pathname.endsWith("/rpc/end_account_sessions"))
+        return signedOut.length === scenario.sessionsStuckAt
+          ? Response.json({ message: "down" }, { status: 500 })
+          : Response.json(2);
       if (url.pathname.endsWith("/protected_call_log"))
         return new Response(null, { status: 201 });
       if (url.pathname.endsWith("/user_roles"))
@@ -218,6 +228,7 @@ async function attempt(body: unknown, scenario: Scenario = {}) {
     counted,
     removed,
     codesRemoved,
+    signedOut,
     tokenChanges,
     work,
     seen,
@@ -608,5 +619,70 @@ Deno.test(
       passwordAnswer: { status: 422, body: { msg: "too weak" } },
     });
     assertEquals([refused.status, refused.codesRemoved], [400, []]);
+  },
+);
+
+Deno.test(
+  "admin-recovery: the account is signed out everywhere, before its devices go and once after",
+  async () => {
+    const account = { p_user_id: OTHER_ID };
+    const back = await attempt(redeem, { factors: [DEVICE.a] });
+    assertEquals([back.status, back.signedOut], [200, [account, account]]);
+    // The order matters: devices go only from an account nobody is signed in to.
+    const steps = back.seen.filter(
+      (step) =>
+        step.startsWith("PUT ") ||
+        step.startsWith("DELETE ") ||
+        step === "POST end_account_sessions",
+    );
+    assertEquals(steps, [
+      `PUT ${OTHER_ID}`,
+      "POST end_account_sessions",
+      "DELETE mfa_backup_codes",
+      `DELETE ${DEVICE.a}`,
+      "POST end_account_sessions",
+    ]);
+
+    // A password that was refused signs nobody out.
+    const refused = await attempt(redeem, {
+      passwordAnswer: { status: 422, body: { msg: "too weak" } },
+    });
+    assertEquals([refused.status, refused.signedOut], [400, []]);
+  },
+);
+
+Deno.test(
+  "admin-recovery: an account that could not be signed out is never called recovered",
+  async () => {
+    const first = await attempt(redeem, {
+      factors: [DEVICE.a],
+      sessionsStuckAt: 1,
+    });
+    assertEquals(
+      [first.status, first.removed, first.codesRemoved],
+      [500, [], []],
+    );
+    assertStringIncludes(
+      String(first.body["error"]),
+      "its two-step devices were left in place. Ask for a new recovery token",
+    );
+    assertEquals(
+      first.logged.map((row) => [row.status, row.details["reason"]]),
+      [["error", "sessions_not_ended"]],
+    );
+
+    const last = await attempt(redeem, {
+      factors: [DEVICE.a],
+      sessionsStuckAt: 2,
+    });
+    assertEquals([last.status, last.removed], [500, [DEVICE.a]]);
+    assertStringIncludes(
+      String(last.body["error"]),
+      "Sign in with the new password, then sign out",
+    );
+    assertEquals(
+      last.logged.map((row) => [row.status, row.details["reason"]]),
+      [["error", "sessions_left"]],
+    );
   },
 );
