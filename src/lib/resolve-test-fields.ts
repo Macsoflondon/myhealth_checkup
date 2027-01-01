@@ -12,7 +12,6 @@ import { describeSampleType } from "@/lib/sampleType";
 
 export interface TurnaroundRowFields {
   turnaround_days_text?: string | null;
-  turnaround_raw?: string | null;
 }
 
 export interface CollectionRowFields {
@@ -49,11 +48,15 @@ export const sanitiseTurnaroundText = (
 /** Shown when a listing gives no time. A usual time for its provider is a guess. */
 export const TURNAROUND_NOT_STATED = "Not stated";
 
-/** What the listing itself says about its results, never an estimate. */
+/**
+ * What the listing itself says about its results, never an estimate. It reads
+ * the one column the listing carries, by the rule every card uses. Until
+ * 01/01/2027 it fell back on turnaround_raw, which the cards, the hub and the
+ * public API never see: three Randox tests said "24 hours" on their own page
+ * and "not stated" on their card. Each sync writes both columns from one read.
+ */
 export const resolveTurnaround = (row: TurnaroundRowFields): string =>
-  sanitiseTurnaroundText(row.turnaround_days_text) ||
-  sanitiseTurnaroundText(row.turnaround_raw) ||
-  TURNAROUND_NOT_STATED;
+  displayTurnaround(row.turnaround_days_text) ?? TURNAROUND_NOT_STATED;
 
 /**
  * The longest time a text states, in days: "4 hours" is under a day and "1-2
@@ -168,7 +171,7 @@ export const displayTurnaround = (
   const cleaned = sanitiseTurnaroundText(value);
   if (!cleaned) return null;
   if (/\d/.test(cleaned)) return cleaned;
-  if (/\b(same|next)\s+day\b/i.test(cleaned)) return cleaned;
+  if (/\b(same|next)[\s-]+day\b/i.test(cleaned)) return cleaned;
   return null;
 };
 

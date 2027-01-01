@@ -7,6 +7,7 @@ import { countLabel } from "@/lib/count-label";
 import { measuredLabel } from "@/lib/measured-label";
 import {
   COLLECTION_NOT_STATED,
+  displayTurnaround,
   TURNAROUND_NOT_STATED,
 } from "@/lib/resolve-test-fields";
 import { useState, useMemo, useEffect, useRef } from "react";
@@ -67,7 +68,6 @@ interface ProviderTestRow {
   sample_type: string | null;
   collection_method: string | null;
   turnaround_days_text: string | null;
-  turnaround_raw: string | null;
   location_options: unknown;
 }
 
@@ -101,18 +101,11 @@ const VARIES = "Varies by test";
  */
 const sharedTurnaround = (rows: readonly ProviderTestRow[]): string => {
   const times = new Set(
-    rows.flatMap(
-      (row) =>
-        (row.turnaround_days_text ?? "").trim() ||
-        (row.turnaround_raw ?? "").trim() ||
-        [],
-    ),
+    rows.flatMap((row) => displayTurnaround(row.turnaround_days_text) ?? []),
   );
   if (times.size === 0) return TURNAROUND_NOT_STATED;
   const unstated = rows.some(
-    (row) =>
-      !(row.turnaround_days_text ?? "").trim() &&
-      !(row.turnaround_raw ?? "").trim(),
+    (row) => displayTurnaround(row.turnaround_days_text) === null,
   );
   return times.size === 1 && !unstated ? [...times][0] : VARIES;
 };
@@ -184,7 +177,7 @@ export default function ProviderComparisonPage() {
       const { data, error } = await supabase
         .from("provider_tests")
         .select(
-          "id, provider_id, test_name, price, category, biomarker_count, home_kit_available, clinic_visit_available, sample_type, collection_method, turnaround_days_text, turnaround_raw, location_options",
+          "id, provider_id, test_name, price, category, biomarker_count, home_kit_available, clinic_visit_available, sample_type, collection_method, turnaround_days_text, location_options",
         )
         .eq("is_active", true)
         .or("is_addon.is.null,is_addon.eq.false")

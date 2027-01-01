@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import type { ReactElement, ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -26,6 +26,8 @@ vi.mock("@/integrations/supabase/client", () => ({
 import { toUniversalTest } from "@/components/sections/HeroPopularTests";
 import SimilarTestsSection from "@/components/tests/SimilarTestsSection";
 import { LiveCatalogueComparison } from "@/design-system/live-catalogue-comparison";
+import { toProviderTestRow } from "@/hooks/queries/useProvidersByTestType";
+import { transformRawTestToEnhanced } from "@/hooks/useEnhancedComparison";
 import { mapHeroRows } from "@/hooks/queries/useHeroPopularTests";
 import {
   UniversalTestCard,
@@ -34,6 +36,9 @@ import {
 import { UnifiedTestCard } from "@/components/cards/UnifiedTestCard";
 import { EducationalProviderDetails } from "@/components/compare/educational-provider-details";
 import { ProviderComparisonTable } from "@/components/compare/ProviderComparisonTable";
+import { EnhancedComparisonTable } from "@/components/compare/EnhancedComparisonTable";
+import { GroupedTestsTable } from "@/components/compare/GroupedTestsTable";
+import { PriceTable } from "@/components/compare/price-table";
 import { TestProviderPriceTable } from "@/components/compare/TestProviderPriceTable";
 import ProviderTestDetailTemplate, {
   type ProviderTestData,
@@ -54,6 +59,7 @@ import {
   fromProviderTest,
   fromSearchRow,
 } from "@/lib/universalTestAdapter";
+import { summariseHub } from "@/services/blood-tests-hub";
 import { TestDataTransformer } from "@/services/transformers/testDataTransformer";
 import {
   HARD_ROWS,
@@ -64,6 +70,14 @@ import {
 } from "@/test/hard-rows";
 import { seededQueryClient, TestProviders } from "@/test/test-providers";
 import { QueryClientProvider } from "@tanstack/react-query";
+
+const KIT = {
+  route: "home_kit",
+  label: "At-home kit",
+  cost: "included",
+  fee: 0,
+  total: 50,
+} as const;
 
 /** Every surface that shows a test, given one listed row. */
 const SURFACES: Record<string, (row: ListedRow) => ReactElement | null> = {
@@ -188,6 +202,54 @@ const SURFACES: Record<string, (row: ListedRow) => ReactElement | null> = {
       </QueryClientProvider>
     );
   },
+  "grouped table on a category landing page": (row) => (
+    <GroupedTestsTable tests={[toProviderTestRow(row as never)]} />
+  ),
+  "blood tests hub and price guides": (row) => {
+    const group = summariseHub(
+      [
+        { ...row, sample_type: "venous" },
+        // A table needs two providers.
+        {
+          ...listedRow({ provider_id: "randox", price: 70 }),
+          sample_type: "venous",
+          turnaround_days_text: "Results in 99 working days",
+          collection_routes: [KIT],
+        },
+      ].map((listed) => ({
+        ...listed,
+        // The hub shows a test only with a whole price.
+        collection_routes: listed.price ? [KIT] : [],
+      })) as never,
+      [],
+      [
+        {
+          key: "k",
+          title: "t",
+          rule: "r",
+          links: [],
+          fragments: [],
+          match: /./,
+        },
+      ],
+    ).groups[0];
+    const own = group?.rows.filter((shown) => shown.id === row.id) ?? [];
+    return own.length ? <PriceTable group={{ ...group!, rows: own }} /> : null;
+  },
+  "cancer comparison table": (row) => (
+    <EnhancedComparisonTable
+      result={{
+        tests: [transformRawTestToEnhanced(row as never)],
+        bestValue: null,
+        fastestResults: null,
+        mostComprehensive: null,
+        biomarkerOverlap: [],
+        uniqueBiomarkers: {},
+      }}
+      onRemoveTest={() => undefined}
+      onBookTest={() => undefined}
+    />
+  ),
   "structured data": (row) => (
     <pre>
       {JSON.stringify(
@@ -205,9 +267,16 @@ const SURFACES: Record<string, (row: ListedRow) => ReactElement | null> = {
   ),
 };
 
+/** The grouped table shows a test's own facts once its row is open. */
+const openRows = () => {
+  const closed = document.querySelector('tr[aria-expanded="false"]');
+  if (closed) fireEvent.click(closed);
+};
+
 /** Dialogs open outside the container, so the whole document is read. */
 const textOf = (element: ReactElement): string => {
   const { unmount } = render(element, { wrapper: TestProviders });
+  openRows();
   const text = document.body.textContent ?? "";
   unmount();
   return text;
@@ -275,7 +344,39 @@ const WITHOUT_SOLD_OUT = [
   "guide comparison",
   "price panel on the home page",
   "similar tests",
+  "blood tests hub and price guides",
 ];
+
+/** What a surface says of a result time: each has its own words for none. */
+const TIMED = Object.entries(SURFACES).filter(
+  // The guide and the home panel are given their time by their services.
+  ([name]) =>
+    ![
+      "guide comparison",
+      "price panel on the home page",
+      "structured data",
+    ].includes(name),
+);
+describe.each(TIMED)("the result time on the %s", (_name, surface) => {
+  const textFor = (over: object) =>
+    textOf(
+      surface({ ...listedRow({ biomarker_count: 5 }), ...over } as never)!,
+    );
+  it("is the listing's own, whatever an older column holds", () => {
+    expect(textFor({ turnaround_days_text: "7 working days" })).toContain(
+      "7 working days",
+    );
+    // Three Randox tests, 01/01/2027.
+    expect(
+      textFor({ turnaround_days_text: null, turnaround_raw: "24 hours" }),
+    ).not.toContain("24 hours");
+  });
+  it("is not stated when the words hold no time", () => {
+    const text = textFor({ turnaround_days_text: "Results zzz" });
+    expect(text).not.toContain("zzz");
+    expect(text).toMatch(/not stated/i);
+  });
+});
 
 const VISIBLE = Object.entries(SURFACES).filter(
   ([name]) => name !== "structured data",
@@ -301,6 +402,7 @@ describe.each(VISIBLE)("%s, for a row with little in it", (name, surface) => {
     if (WITHOUT_SOLD_OUT.includes(name)) return;
     const row = listedRow({ in_stock: false, biomarker_count: 5 });
     render(<TestProviders soldOut={[row.id]}>{surface(row)}</TestProviders>);
+    openRows();
     expect(document.body.textContent).toContain("Sold out at the provider");
     const booking = [...document.querySelectorAll("a")].filter(
       (a) => a.href && new URL(a.href).pathname === "/products/plain-test",
@@ -315,6 +417,7 @@ describe.each(VISIBLE)("%s, for a row with little in it", (name, surface) => {
   it("shows a long name with its own marks, and marks each paid link", () => {
     const row = listedRow({ test_name: LONG_NAME, biomarker_count: 5 });
     render(<TestProviders>{surface(row)}</TestProviders>);
+    openRows();
     // The guide shows the name beside this component, not in it.
     if (name !== "guide comparison")
       expect(document.body.textContent).toContain(LONG_NAME.slice(0, 60));

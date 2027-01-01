@@ -35,7 +35,6 @@ interface TestData {
   home_kit_available?: boolean | null;
   clinic_visit_available?: boolean | null;
   turnaround_days_text?: string | null;
-  turnaround_raw?: string | null;
   clinical_review_type?: string | null;
   clinical_review_fee?: number | null;
   gp_review_included?: boolean | null;
@@ -76,7 +75,7 @@ const SELECT_FIELDS = `
   original_price, discount_percentage, symptoms, conditions, who_should_test,
   sample_type, collection_method, home_kit_available,
   clinic_visit_available, turnaround_days_text,
-  turnaround_raw, clinical_review_type, clinical_review_fee, gp_review_included, in_stock,
+  clinical_review_type, clinical_review_fee, gp_review_included, in_stock,
   what_is_tested, preparation_notes, test_limitations
 `;
 
