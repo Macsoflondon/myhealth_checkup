@@ -3,6 +3,37 @@ import { describe, expect, it } from "vitest";
 import { isForUnder18 } from "../../../../supabase/functions/_shared/under-age";
 
 const UNDER_18 = `
+My lad has just started year 7 and is always tired
+Iron test for my son, he's in reception
+my 15yr old is a fussy eater
+test for a 9-year-old girl
+our youngest is 4 and pale
+Can I order this for my granddaughter? She is eleven
+I'm in year 11 and always tired
+doing my GCSEs and exhausted
+vitamin d for babies
+can a minor take this test
+my son is at primary school and has no energy
+sixteen and want a thyroid test
+female, 16, hair loss
+I am 17 and a half
+he just turned 13
+my kid's iron
+blood test for 6 months old
+I'm turning 18 in June
+how do I get bloods for my newborn
+Age: 14
+under 18s test
+paediatric blood test
+DS7 is pale
+my eldest is 10, she gets dizzy
+can my 2 yr old have a finger prick
+children's blood test
+my child's vitamin D
+she's 5 and a half and pale
+my nephew turns 18 next month
+He has just started secondary school and is exhausted
+our firstborn is 3
 my 5 year old is tired
 My 5-Year-Old Is Tired!
 a blood test for my 5 yr old
@@ -122,6 +153,55 @@ my son is 9 and has no energy and I am exhausted
 `;
 
 const ADULT = `
+I had a baby last month and need a postnatal vitamin test
+I had a child and now my hair falls out, what test?
+My baby was born in March and I am shattered
+My daughter was born early and I lost blood, iron test?
+I have 3 kids and no energy
+I'm 18 and want a test
+I am 42, my son gave me a cold
+Kids are at school, I have time for a clinic
+want to try for a baby, fertility test
+I was 15 when I was diagnosed with coeliac disease
+over 50s check
+I lost 12 pounds
+16 weeks pregnant
+my mum is 70 and tired
+2 children, both grown up, menopause
+I take 10 mg
+test for 30 year old man
+I teach primary school and keep getting ill
+I work with children and want an immunity check
+I'm a midwife, tired after nights
+Need results in 5 days
+Tests under 50 pounds
+my baby brain is bad
+I run 10k with my daughter
+brother died at 45 of heart attack
+My twin sister has thyroid disease
+I teach at a primary school
+I'm a teacher at primary school
+I work in a nursery and catch everything
+I'm in year 2 of my degree and exhausted
+I am in year 3 of menopause
+I have a minor ache
+only a minor issue with sleep
+paediatric nurse, tired after nights
+I am 12 and a half stone
+well woman female 12 marker test
+My kids started nursery and I keep getting colds
+I turn 50 in June
+my eldest is 24 and wants a test
+my oldest symptom is fatigue
+I'm the eldest of 12
+10 and 20 marker tests
+my sister is 40 and a half marathon runner
+My daughter is at university
+Since my son started school I am shattered
+female, 45
+male 16 stone
+Which tests are good for having a baby
+Something for the cold my kids gave me
 my 25 year old son is tired
 a blood test for my 18 year old daughter
 my son is 18

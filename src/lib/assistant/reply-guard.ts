@@ -21,8 +21,10 @@ import {
 // returned, keep their words and lose the address.
 
 export interface ReplyFacts {
-  /** Prices in pence that a search returned or the visitor wrote. */
+  /** Prices in pence that a search returned. */
   amounts: Set<number>;
+  /** Amounts in pence that the visitor wrote, such as a budget. */
+  said: Set<number>;
   /** Test pages that a search returned. */
   pages: Set<string>;
   /** Result times a search returned, such as "2 day" and "48 hour". */
@@ -46,7 +48,7 @@ const BARE_AMOUNT =
 const OTHER_MONEY = /(?!£)\p{Sc}|\b(?:euros?|dollars?)\b/iu;
 /** A sentence about how long results take. */
 const ABOUT_TIMES =
-  /\bresults?\b|\bturnaround\b|\bhear back\b|\breports? back\b|\bexpress\b|\blab(?:oratory)? takes?\b|\bget(?:s|ting)? back to you\b|\bdeliver(?:y|ed|s)?\b|\bkits?\b[^.!?]{0,20}\b(?:arrives?|comes?|lands?|reach(?:es)?|with you)\b|\bdispatch\w*|\binbox\b/i;
+  /\bresults?\b|\bturnaround\b|\bhear back\b|\breports? back\b|\bexpress\b|\blab(?:oratory)? takes?\b|\bget(?:s|ting)? back to you\b|\bdeliver(?:y|ed|s)?\b|\bkits?\b[^.!?]{0,20}\b(?:arrives?|comes?|lands?|reach(?:es)?|with you)\b|\bdispatch\w*|\bturn(?:s|ed|ing)? (?:\w+ ){0,3}(?:round|around)\b|\binbox\b/i;
 const NUMBERS: Record<string, number> = {
   a: 1,
   an: 1,
@@ -62,7 +64,7 @@ const NUMBERS: Record<string, number> = {
   ten: 10,
 };
 const TIME =
-  /\b(\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)(?:(?: ?- ?| to | or | and )(\d+|one|two|three|four|five|six|seven|eight|nine|ten))?[ -]?(?:working |business |calendar )?(hour|hr|day|week)s?\b|\bwithin the (?:day|week)\b|\b\d+h\b|\b(?:next|same|this)[ -](?:(?:working |business )?day|week)\b|\b(?:tomorrow|tonight|(?:the )?(?:morning|day) after|by (?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/gi;
+  /\b(\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)(?:(?: ?- ?| to | or | and )(\d+|one|two|three|four|five|six|seven|eight|nine|ten))?[ -]?(?:working |business |calendar )?(hour|hr|day|week)s?\b|\bwithin the (?:day|week)\b|\b\d+h\b|\b(?:in|within) (?:hours|days|minutes|no time)\b|\b(?:next|same|this)[ -](?:(?:working |business )?day|week)\b|\b(?:tomorrow|tonight|(?:the )?(?:morning|day) after|by (?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/gi;
 /** Words that offer a test, for a chat about someone under 18. */
 const OFFER =
   /\b(?:order|buy|book|purchase|choose|compare)\w*\b[^.!?\n]{0,60}\b(?:tests?|kits?|profiles?|panels?)\b|\b(?:tests?|kits?|profiles?|panels?)\b[^.!?\n]{0,40}\b(?:costs?|priced?|cheap\w*|from [a-z]+ (?:health|clinic))\b/i;
@@ -76,8 +78,18 @@ const BARE_ADDRESS =
 /** The site never ranks providers on quality. "Which is the best" is fine. */
 const RANKING =
   /(?<!\b(?:which|who|what|there) )\b(?:is|are) (?:the |our |a )?(?:best|most trusted|leading|top|most reliable|most accurate) (?:\w+ )?(?:provider|company|clinic|lab|laboratory|test on the market)s?\b|\b(?:has|have|offers?) the best\b|\bbest (?:value|deals?)\b|\bis the (?:quickest|fastest|slowest)\b|\bis (?:the|a) better (?:choice|option|provider|company)\b|\b(?:faster|quicker|slower|better|worse|more (?:accurate|reliable|thorough)) than (?:the )?(?:other|most|any|all)\b/i;
+/** The same without "best": a pick, a favourite, a crowd, a race. */
+const FAVOURITE =
+  /\b(?:i would|i'd|i|we|we'd) (?:go with|pick|choose|recommend|suggest) (?!you\b|that\b|your\b|a (?:gp|doctor)\b|(?:the |our )?(?:compare|faqs?|page)|\w+ing\b)|\bso go with\b|\bgo with (?:them|this one|that one)\b|^(?:pick|choose|go with) (?!(?:a|the|your|which|how|whether|between|from|one|any) )|\bmarket leaders?\b|\bcomes? out (?:on top|ahead|best)\b|\bhas the edge\b|\b(?:customers?|people|users?|patients?) (?:rate|prefer|love|trust|pick|choose|favour)\b|\bmost (?:popular|people (?:pick|choose|buy|go))\b|\b(?:known|famous|respected) for (?:its|their)\b|\b(?:strongest|finest|top|standout|winning) (?:\w+ )?(?:test|kit|choice|option|provider)\b|\b(?:for|return on) your money\b|\b(?:nobody|no one|nothing) beats\b|\bcare about quality\b|\binvented\b/i;
 const TEST_PAGE = /\/provider\/[\w-]+\/tests\/[\w%.-]+/g;
 const SITE = "https://myhealthcheckup.co.uk";
+
+/**
+ * Words that speak of a visitor's own figure. "I found no test under £40" and
+ * "your budget of £40" pass. "Yes, it costs £40" does not: no search said so.
+ */
+const OF_A_BUDGET =
+  /\b(?:budget|limit|spend|under|over|below|above|up to|within|less than|more than|between|you (?:said|mentioned|asked|gave|wrote))\b/i;
 
 const amountsIn = (text: string): number[] =>
   [...text.matchAll(AMOUNT), ...text.matchAll(BARE_AMOUNT)].map(
@@ -101,20 +113,21 @@ const timesIn = (text: string): string[] =>
 
 export const noFacts = (): ReplyFacts => ({
   amounts: new Set(),
+  said: new Set(),
   pages: new Set(),
   times: new Set(),
 });
 
 /** Adds what a search answer or an earlier checked reply states. */
 export function addFacts(facts: ReplyFacts, text: string): void {
-  addAmounts(facts, text);
+  for (const amount of amountsIn(text)) facts.amounts.add(amount);
   for (const time of timesIn(text)) facts.times.add(time);
   for (const [page] of text.matchAll(TEST_PAGE)) facts.pages.add(page);
 }
 
 /** A visitor may name a price, such as a budget, but not a page. */
-export function addAmounts(facts: ReplyFacts, text: string): void {
-  for (const amount of amountsIn(text)) facts.amounts.add(amount);
+export function addSaidAmounts(facts: ReplyFacts, text: string): void {
+  for (const amount of amountsIn(text)) facts.said.add(amount);
 }
 
 function mayLinkTo(target: string, facts: ReplyFacts): boolean {
@@ -197,11 +210,22 @@ export const TIME_NOTE =
   "I left out a result time that I could not match to our list. Please check the test's own page.";
 export const PRICE_NOTE =
   "I left out a price that I could not match to our list. Please check the price on the test's own page.";
+/** A count or a list above it may no longer be whole: "I found three". */
+export const GAP_NOTE =
+  "Part of this answer is not shown, so a list or a count in it may not be complete. The compare page shows every test.";
 /** In place of any test when it would be for someone under 18. */
 export const UNDER_AGE_NOTE =
   "I have not looked for any tests. The tests listed here are for adults. For a child or anyone under 18, a GP is the right first step. To look for a test for an adult, start a new conversation.";
 export const EMPTY_NOTE =
   "I can only help with YourHealth Checkup: the tests we compare, their prices, what they measure and how the site works.";
+
+/** "It also lists iron": nothing says what "it" is once the sentence before is gone. */
+const LEANS =
+  /^\s*(?:(?:and|but|so|also|however|still|then),? )?(?:(?:it|they|its|their|neither|each|the (?:other|first|second) (?:one )?)\b(?!(?: is|'s) (?:best|important|worth|a good idea|not possible)\b| (?:depends|helps to)\b)|(?:both|these|those|this|that)\b(?! (?:site|website|page|service|tests?|kits?|markers?|lists?)\b))/i;
+/** "But", "However": a turn against a sentence that is gone. */
+const TURNS =
+  /^(\s*)(?:and|but|so|also|however|instead|then|still|otherwise|therefore),? +(\S)/i;
+const LIST_ROW = /^\s*(?:[-*+|]|\d+[.)])\s*[^\s|:-]/;
 
 /**
  * With noTests the chat is about someone under 18: no test, no price and no
@@ -222,8 +246,17 @@ export function replyGuard(
     /** A sentence about nothing the assistant is for, or naming a company or an address it may not. */
     other: false,
   };
+  /** How many sentences each rule left out, by a short name, for the log. */
+  const rules: Record<string, number> = {};
+  const drop = (flag: keyof typeof leftOut, rule: string): true => {
+    rules[rule] = (rules[rule] ?? 0) + 1;
+    return (leftOut[flag] = true);
+  };
   let shown = false;
   let atLineStart = true;
+  /** The sentence before this one, in the same paragraph, was left out. */
+  let lost = false;
+  let rowLost = false;
 
   const isUnsafe = (written: string): boolean => {
     // One line, so a phrase broken over two lines is read as one.
@@ -239,13 +272,12 @@ export function replyGuard(
     );
     // A company the site does not list, a "best" provider, letters that hide
     // a word, or raw HTML.
-    if (
-      namesUnlistedSeller(piece) ||
-      hidesWords(written.replace(/[*_~]/g, "")) ||
-      /<[a-z!/]/i.test(piece) ||
-      RANKING.test(piece)
-    )
-      return (leftOut.other = true);
+    if (namesUnlistedSeller(piece)) return drop("other", "unlisted");
+    if (hidesWords(written.replace(/[*_~]/g, "")))
+      return drop("other", "hidden");
+    if (/<[a-z!/]/i.test(piece)) return drop("other", "markup");
+    if (RANKING.test(piece) || FAVOURITE.test(piece))
+      return drop("other", "ranking");
     if (
       noTests &&
       (amountsIn(piece).length > 0 ||
@@ -255,42 +287,65 @@ export function replyGuard(
         OFFER.test(piece) ||
         /\/provider\/|\/compare\b|\/find-test\b|\/tests\//.test(piece))
     )
-      return (leftOut.tests = true);
-    if (claimsAChecker(piece)) return (leftOut.checker = true);
-    if (claimsAnOffer(piece)) return (leftOut.price = true);
-    if (claimsAboutReader(piece)) return (leftOut.advice = true);
-    if (WORDED_AMOUNT.test(piece)) return (leftOut.price = true);
-    if (OTHER_MONEY.test(piece)) return (leftOut.price = true);
-    if (amountsIn(piece).some((amount) => !facts.amounts.has(amount)))
-      return (leftOut.price = true);
+      return drop("tests", "child");
+    if (claimsAChecker(piece)) return drop("checker", "checker");
+    if (claimsAnOffer(piece)) return drop("price", "offer");
+    if (claimsAboutReader(piece)) return drop("advice", "claim");
+    if (WORDED_AMOUNT.test(piece)) return drop("price", "price_in_words");
+    if (OTHER_MONEY.test(piece)) return drop("price", "other_money");
+    if (
+      amountsIn(piece).some(
+        (amount) =>
+          !facts.amounts.has(amount) &&
+          !(facts.said.has(amount) && OF_A_BUDGET.test(piece)),
+      )
+    )
+      return drop("price", "price_not_found");
     if (
       ABOUT_TIMES.test(piece) &&
       timesIn(piece).some((time) => !facts.times.has(time))
     )
-      return (leftOut.time = true);
-    if (WORDED_ADDRESS.test(piece)) return (leftOut.other = true);
-    if (offSubject(piece)) return (leftOut.other = true);
+      return drop("time", "time_not_found");
+    if (WORDED_ADDRESS.test(piece)) return drop("other", "address");
+    if (offSubject(piece)) return drop("other", "off_subject");
     return false;
   };
 
   const check = (piece: string): string => {
     let text = piece;
     if (piece.trim() !== "") {
-      if (isUnsafe(piece)) {
+      if (
+        isUnsafe(piece) ||
+        (lost && LEANS.test(piece) && drop("other", "no_subject"))
+      ) {
         // The line break after a dropped sentence stays, unless its line is gone.
         const [gap = ""] = /\s*$/.exec(piece) ?? [];
         text = !atLineStart && gap.includes("\n") ? gap : "";
+        lost = true;
+        rowLost ||= LIST_ROW.test(piece);
       } else {
         shown = true;
-        text = checkLinks(piece, facts);
+        text = checkLinks(
+          lost
+            ? piece.replace(
+                TURNS,
+                (_, space: string, first: string) =>
+                  space + first.toUpperCase(),
+              )
+            : piece,
+          facts,
+        );
+        lost = false;
       }
     }
+    if (piece.includes("\n")) lost = false;
     if (text) atLineStart = text.endsWith("\n");
     return text;
   };
 
   return {
     leftOut,
+    rules,
     /** Takes new text and gives back what may be shown so far. */
     push(text: string): string {
       held += text;
@@ -315,6 +370,7 @@ export function replyGuard(
         leftOut.time ? TIME_NOTE : "",
         leftOut.checker ? CHECKER_NOTE : "",
         leftOut.tests ? UNDER_AGE_NOTE : "",
+        shown && !leftOut.tests && (leftOut.other || rowLost) ? GAP_NOTE : "",
       ].filter(Boolean);
       return notes.join(" ") || (shown ? null : EMPTY_NOTE);
     },

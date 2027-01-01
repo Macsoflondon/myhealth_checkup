@@ -451,7 +451,19 @@ function withoutNames(text: string, names: readonly string[]): string {
  * Generated text ready for a visitor, or null when it is the wrong length or
  * breaks a rule. Callers then use their own fixed sentence.
  */
-export function usableText(
+export const usableText = (
+  ...given: Parameters<typeof judgeText>
+): string | null => judgeText(...given).text;
+
+export interface JudgedText {
+  /** The text in house style, or null when a rule refuses it. */
+  text: string | null;
+  /** The rules it broke, by a short name. Empty when it may be shown. */
+  broke: string[];
+}
+
+/** usableText with the names of the rules that refused the text, for the log. */
+export function judgeText(
   value: unknown,
   {
     min = 20,
@@ -466,14 +478,32 @@ export function usableText(
     /** Names from the listing, which may hold a condition: "Diabetes Check". */
     names?: readonly string[];
   },
-): string | null {
-  if (typeof value !== "string") return null;
-  const text = tidyText(value);
-  return text.length >= min &&
-    text.length <= max &&
-    textProblems(withoutNames(text, names), said).length === 0
-    ? text
-    : null;
+): JudgedText {
+  const text = typeof value === "string" ? tidyText(value) : "";
+  const broke =
+    text.length < min || text.length > max
+      ? ["length"]
+      : [...new Set(textProblems(withoutNames(text, names), said))];
+  return { text: broke.length === 0 ? text : null, broke };
+}
+
+/**
+ * The rules that left words out, as facts for a log row: `rule_offer: 2` says
+ * that two texts broke the rule on offers. One text can break several. The
+ * names are ours, so the row still holds no word of a visitor or an answer.
+ */
+export function ruleCounts(
+  broken: Readonly<Record<string, number>> | readonly (readonly string[])[],
+): Record<string, number> {
+  const counts: Record<string, number> = {};
+  const add = (rule: string, times: number) => {
+    counts[`rule_${rule}`] = (counts[`rule_${rule}`] ?? 0) + times;
+  };
+  if (Array.isArray(broken))
+    for (const text of broken as readonly (readonly string[])[])
+      for (const rule of text) add(rule, 1);
+  else for (const [rule, times] of Object.entries(broken)) add(rule, times);
+  return counts;
 }
 
 /** "a", "a and b" or "a, b and c". */

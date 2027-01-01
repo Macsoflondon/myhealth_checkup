@@ -30,11 +30,11 @@ const A_THING =
   "(?! (?:(?!(?:has|had|have|is|with|and|who|needs?|hurts?|gets?|keeps?|for|in|on|his|her|whose)\\b)\\w+ )?(?:cars?|house|flat|dogs?|cats?|puppy|kitten|horse|pets?|knees?|hips?|back|injur\\w+|scars?|tattoos?|wounds?|bruises?|rash(?:es)?|coughs?|colds?|cuts?|burns?|blisters?|infections?|symptoms?|fractures?|results?|reports?|readings?|bloods?|problems?|habits?|relationship|marriage|business|company|jobs?|phone|laptop|prescription|diagnosis|self)\\b)";
 
 const YOUNG =
-  "(?:new ?borns?|infants?|toddlers?|bab(?:y|ies)|child|children|kids?|teen ?agers?|teens?|adolescents?|little ones?|school ?(?:child|children|boys?|girls?|kids?)|pre ?schoolers?)";
+  "(?:new ?borns?|infants?|toddlers?|bab(?:y|ys|ies)|childs?|childrens?|kids?|teen ?agers?|teens?|adolescents?|little ones?|school ?(?:child|children|boys?|girls?|kids?)|pre ?schoolers?)";
 const YOUNG_KIND =
   "(?:teen ?aged?|teen|adolescent|school ?aged?|pre ?school|primary school|secondary school|little|young|new ?born|under ?age)";
 const RELATIVE =
-  "(?:sons?|daughters?|boys?|girls?|nephews?|nieces?|grand ?(?:sons?|daughters?|child|children)|step ?(?:sons?|daughters?)|god ?(?:sons?|daughters?)|brothers?|sisters?|cousins?|twins?|lad|lass|dd|ds)";
+  "(?:sons?|daughters?|boys?|girls?|nephews?|nieces?|grand ?(?:sons?|daughters?|child|children)|step ?(?:sons?|daughters?)|god ?(?:sons?|daughters?)|brothers?|sisters?|cousins?|twins?|lad|lass|(?:youngest|eldest|oldest)(?! of\\b)|first ?born|dd|ds)";
 const ADULT_AGE_WORDS = "(?:1[89]|[2-9]\\d)";
 
 /** "I want a child blood test" is about the test, not about having a child. */
@@ -162,6 +162,34 @@ const PLAINLY_UNDER_18: readonly RegExp[] = [
   ),
   // "My teenage son", "our little girl".
   new RegExp(`\\b${YOUNG_KIND} ${RELATIVE}\\b`),
+  // "I am 17 and a half", "she is 5 and a half". Twelve and a half stone is a weight.
+  new RegExp(
+    `\\b(?:(?:i am|im) 1[0-7]|(?:hes|shes|(?:he|she|${RELATIVE}|${YOUNG}) is) ${UNDER_18}) and (?:a half|a quarter|a bit)\\b(?! (?:stone|st|kilos?|kg|feet|foot|weeks?|months?|days?|hours?|miles?))`,
+  ),
+  // "I turn 18 in June": still 17.
+  new RegExp(
+    `\\b(?:i turn|i am turning|im turning|hes turning|shes turning|turns) 18\\b${NOT_AN_AGE}`,
+  ),
+  // "Female, 16, hair loss", "15 and always tired".
+  new RegExp(
+    `\\b(?:male|female|girl|boy) 1[0-7]\\b${NOT_AN_AGE}(?! (?:bio)?(?:markers?|tests?|in)\\b)`,
+  ),
+  new RegExp(
+    `^${OWN_AGE} (?:and|but) (?:i|im|ive|want|need|looking|always|feel\\w*|have|been|tired|male|female)\\b`,
+  ),
+  // School: "he's in reception", "my lad has started year 7", "doing my GCSEs".
+  new RegExp(
+    `\\b(?:(?:i am|im|hes|shes|theyre|(?:he|she|${RELATIVE}|${YOUNG}) (?:is|are)) (?:(?:still|now|only|just|currently) )*(?:in|at)|(?:he|she|i|${RELATIVE}|${YOUNG}) (?:(?:has|have|just|recently) )*(?:starts?|started)) (?:(?:the|his|her|my) )?(?:reception|nursery|(?:primary|secondary|high|middle|infant|junior|big) school|sixth form|(?:year|yr) (?:1[0-3]|[1-9])(?! (?:of|at uni\\w*)\\b))\\b(?! and (?:i|im|ive)\\b)`,
+  ),
+  /\b(?:doing|sitting|taking|revising for|studying for) (?:my|his|her|their) (?:gcses|sats|eleven plus|11 plus)\b/,
+  // "Can a minor take this", "paediatric blood test", "DS7" as parents write it.
+  /\ba minor(?=$| (?:take|have|use|get|order|buy|do|is|who|needs?|and|under)\b)|\bfor minors\b/,
+  /\bpa?ediatric (?:\w+ ){0,2}?(?:tests?|testing|bloods?|kits?|profiles?|panels?|checks?)\b/,
+  /\bd[sd](?:1[0-7]|[1-9])\b/,
+  // "My kid's iron", "our children's vitamin levels".
+  new RegExp(
+    `\\b(?:my|our|his|her) ${YOUNG} (?:iron|ferritin|vitamin|thyroid|cholesterol|hormones?|blood(?! group))\\b`,
+  ),
   // The words are the child: "tired toddler".
   new RegExp(`^(?:(?!(?:two|three|four)\\b)\\w+ ){0,2}${YOUNG}$`),
 ];

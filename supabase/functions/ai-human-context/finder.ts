@@ -14,7 +14,8 @@ import {
   joinWords,
   MEDICAL_DISCLAIMER,
   urgentAdvice,
-  usableText,
+  judgeText,
+  type JudgedText,
 } from "../_shared/health-text.ts";
 import { sampleTypeLabel } from "../_shared/sample-label.ts";
 import {
@@ -144,25 +145,30 @@ export interface FinderAnswer {
   dropped: number;
   /** Pieces of text that broke a rule and were replaced. */
   replaced: number;
+  /** The rules each replaced piece broke. */
+  broke: string[][];
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** Checked words that name only these tests and what they list, or null. */
+/** Checked words that name only these tests and what they list. */
 function wordsAbout(
   value: unknown,
   max: number,
   tests: readonly CatalogueTest[],
   catalogue: readonly CatalogueTest[],
   said: string,
-): string | null {
-  const text = usableText(value, { max, said, names: givenNames(tests) });
-  return text &&
-    namesOnlyListedMarkers(text, tests) &&
-    namesOnlyGivenTests(text, tests, [], catalogue)
-    ? text
-    : null;
+): JudgedText {
+  const judged = judgeText(value, { max, said, names: givenNames(tests) });
+  if (judged.text === null) return judged;
+  const broke = [
+    ...(namesOnlyListedMarkers(judged.text, tests) ? [] : ["other_marker"]),
+    ...(namesOnlyGivenTests(judged.text, tests, [], catalogue)
+      ? []
+      : ["other_test"]),
+  ];
+  return { text: broke.length === 0 ? judged.text : null, broke };
 }
 
 /**
@@ -180,7 +186,7 @@ export function readFinderAnswer(
   );
   return (value: unknown): FinderAnswer | null => {
     if (!isRecord(value) || !Array.isArray(value["tests"])) return null;
-    const reasons = new Map<MatchedTest, string | null>();
+    const reasons = new Map<MatchedTest, JudgedText>();
     let dropped = 0;
     for (const item of value["tests"] as unknown[]) {
       const ref = isRecord(item) ? item["ref"] : null;
@@ -203,17 +209,19 @@ export function readFinderAnswer(
       catalogue,
       said,
     );
+    const broke = [summary, ...picks.map(([, reason]) => reason)]
+      .filter(({ text }) => text === null)
+      .map((text) => text.broke);
     return {
-      summary,
+      summary: summary.text,
       picks: shortlist.flatMap((match) =>
         picks.flatMap(([picked, reason]) =>
-          picked === match ? [{ match, reason }] : [],
+          picked === match ? [{ match, reason: reason.text }] : [],
         ),
       ),
       dropped,
-      replaced:
-        picks.filter(([, reason]) => reason === null).length +
-        (summary === null ? 1 : 0),
+      replaced: broke.length,
+      broke,
     };
   };
 }

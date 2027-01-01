@@ -39,7 +39,7 @@ import {
 import { catalogueReader } from "../../../../supabase/functions/_shared/catalogue";
 import {
   claudePauseSeconds,
-  resolveClaudeAccess,
+  visitorClaudeAccess,
   type ClaudeFailure,
 } from "../../../../supabase/functions/_shared/claude";
 import { urgentAdvice } from "../../../../supabase/functions/_shared/health-text";
@@ -155,7 +155,7 @@ async function handle(request: Request): Promise<Response> {
   // The page shows the advice for a child, or for an emergency, beside it.
   if (isForUnder18(question)) return respond(fixedReply(UNDER_AGE_NOTE));
 
-  const access = resolveClaudeAccess((name) => process.env[name]);
+  const access = visitorClaudeAccess((name) => process.env[name]);
   const store = { url, serviceKey };
   const context = {
     jobType: ASSISTANT,

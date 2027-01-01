@@ -12,9 +12,13 @@
 import { createClient } from "npm:@supabase/supabase-js@2.51.0";
 import { readAiPause } from "../_shared/ai-log.ts";
 import { catalogueReader } from "../_shared/catalogue.ts";
-import { CLAUDE_HAIKU, resolveClaudeAccess } from "../_shared/claude.ts";
+import { CLAUDE_HAIKU, visitorClaudeAccess } from "../_shared/claude.ts";
 import { corsHeaders } from "../_shared/cors.ts";
-import { removeIdentifiers, urgentAdvice } from "../_shared/health-text.ts";
+import {
+  removeIdentifiers,
+  ruleCounts,
+  urgentAdvice,
+} from "../_shared/health-text.ts";
 import { canUsePersonalHealthRecordHistory } from "../_shared/personal-health-records.ts";
 import {
   reservePaidCall,
@@ -116,7 +120,7 @@ Deno.serve(
         );
         if (limit) return json({ error: LIMIT_MESSAGES[limit] }, 429);
 
-        const access = resolveClaudeAccess((name) => Deno.env.get(name));
+        const access = visitorClaudeAccess((name) => Deno.env.get(name));
         const [tests, userId, pause] = await Promise.all([
           readCatalogue({ url, key: serviceKey }),
           signedInUserId(url, anonKey, req),
@@ -146,10 +150,12 @@ Deno.serve(
             maxTokens: 2_000,
             parse: readGapAnswer(areas, tests, profile.conditions),
           },
-          describe: ({ choices, dropped, replaced }) => ({
+          describe: ({ choices, dropped, replaced, broke }) => ({
             areas_chosen: choices.length,
             picks_dropped: dropped,
+            texts_checked: choices.length + 1,
             texts_replaced: replaced,
+            ...ruleCounts(broke),
           }),
         });
         const result = gapResponse(profile, areas, answer);

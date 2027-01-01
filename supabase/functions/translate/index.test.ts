@@ -74,7 +74,7 @@ Deno.test("each text goes alone, so none can steer another", async () => {
 
 Deno.test("only something that looks like a translation is used", () => {
   const ok = (source: string, translation: unknown) =>
-    usableTranslation(source, { translation });
+    usableTranslation(source, { translation }, "fr");
   assert.equal(
     ok("Compare tests", " Comparer les tests "),
     "Comparer les tests",
@@ -134,9 +134,129 @@ Deno.test("only something that looks like a translation is used", () => {
     assert.equal(ok(source, bad), null, String(bad));
   const long = `Order ${"1".repeat(1_900)}x`;
   assert.equal(ok(long, long), long);
-  assert.equal(usableTranslation("Hi", "Salut"), null);
-  assert.equal(usableTranslation("Hi", null), null);
+  assert.equal(usableTranslation("Hi", "Salut", "fr"), null);
+  assert.equal(usableTranslation("Hi", null, "fr"), null);
 });
+
+Deno.test(
+  "a figure keeps its value, unit, place and date in every language",
+  () => {
+    for (const [language, source, good] of [
+      ["fr", "Results in two days", "Résultats en deux jours"],
+      ["de", "Results in 2 to 5 days", "Ergebnisse in 2 bis 5 Tagen"],
+      ["fr", "Results in 2 days", "Résultats en deux jours"],
+      ["es", "It costs £49.50", "Cuesta 49,50 £"],
+      ["fr", "£1,045", "1.045 £"],
+      ["fr", "24-hour urine", "Urine des 24 heures"],
+      ["fr", "One test", "Un test"],
+      ["es", "One in ten people", "Una persona de cada diez"],
+      ["de", "Vitamin B12 test", "Vitamin-B12-Test"],
+      ["fr", "29 December 2026", "29/12/2026"],
+      ["fr", "first test", "premier test"],
+      ["ja", "Results in 2 days", "結果は2日以内"],
+      ["fr", "over 500 tests", "plus de 500 tests"],
+      ["fr", "twice a year", "2 Mal pro Jahr"],
+      ["fr", "a quarter of people", "25 % des personnes"],
+      ["fr", "9am to 5pm", "de 9h à 17h"],
+      ["fr", "9am to 5pm", "09:00 a 17:00"],
+      ["fr", "Call NHS 111", "Appelez le NHS 111"],
+      ["es", "one sample", "una muestra"],
+      ["es", "a single sample", "una sola muestra"],
+      ["fr", "within 3 miles", "à moins de 3 miles"],
+      ["zh", "Fast for twelve hours", "禁食十二小时"],
+      ["zh", "Results in 2 working days", "2个工作日内出结果"],
+      ["ja", "Two tests", "2つの検査"],
+      ["ja", "Very thorough", "十分に詳しい"],
+      ["fr", "A new test", "Un test neuf"],
+      ["it", "You are here", "Sei qui"],
+      ["nl", "Results in 2 to 4 days", "Resultaten binnen 2 tot 4 dagen"],
+      ["ar", "Results in 2 days", "النتائج خلال يومين"],
+      ["ar", "Results in five days", "النتائج خلال خمسة أيام"],
+      ["pl", "Results in 5 days", "Wyniki w ciągu pięciu dni"],
+      ["de", "Two or three days", "Zwei oder drei Tage"],
+      ["es", "A fortnight", "Dos semanas"],
+      ["fr", "both tests", "les deux tests"],
+      ["pt", "Updated on 5 March 2027", "Atualizado em 05/03/2027"],
+      ["de", "Updated March 5, 2027", "Aktualisiert am 5.3.2027"],
+      ["ja", "5 March 2027", "2027年3月5日"],
+      ["es", "£49.00", "49 £"],
+      ["fr", "24/7", "24h/24 et 7j/7"],
+      [
+        "de",
+        "One sample. Results in 3 days. From £45.",
+        "Eine Probe. Ergebnisse in 3 Tagen. Ab 45 £.",
+      ],
+      ["it", "Every 6 hours", "Ogni 6 ore"],
+      ["pl", "Third test", "Trzeci test"],
+      ["fr", "T3 and T4, B12", "T3 et T4, B12"],
+      ["es", "Omega-3, 6 and 9", "Omega-3, 6 y 9"],
+      ["pt", "2.5 ng/ml", "2,5 ng/ml"],
+      ["fr", "4 out of 5", "4 sur 5"],
+      ["nl", "1st test", "Eerste test"],
+    ] as const)
+      assert.equal(
+        usableTranslation(source, { translation: good }, language),
+        good,
+        `${source}: ${good}`,
+      );
+    for (const [language, source, bad] of [
+      ["fr", "Results in two days", "Résultats en trois jours"],
+      ["de", "Results in 2 to 5 days", "Ergebnisse in zwei bis sechs Tagen"],
+      ["es", "Results in 2 to 5 days", "Resultados en 5 a 2 días"],
+      ["fr", "Two tests", "Trois tests"],
+      ["de", "The third test", "Der vierte Test"],
+      ["es", "It costs £49.50", "Cuesta £49,05"],
+      ["fr", "It costs £49.50", "Il coûte 4950 £"],
+      ["de", "£1,045 in all", "1,045.50 £ insgesamt"],
+      ["fr", "within 3 miles", "à moins de 3 kilomètres"],
+      [
+        "es",
+        "Test A costs £40. Test B costs £90.",
+        "Test A costa £90. Test B costa £40.",
+      ],
+      [
+        "es",
+        "12 markers, results in 3 days",
+        "3 marcadores, resultados en 12 días",
+      ],
+      ["es", "10 miles away", "a 10 km de distancia"],
+      ["ja", "Fast for 12 hours", "12 分間絶食"],
+      ["fr", "Fast for 12 hours", "Jeûnez 12 jours"],
+      ["de", "one sample", "zwei Proben"],
+      ["ar", "results in 2 days", "النتائج خلال ثلاثة أيام"],
+      ["zh", "results in 2 days", "结果三天"],
+      ["ja", "results in 2 days", "結果は三日"],
+      ["pl", "results in 2 days", "wyniki w ciągu trzech dni"],
+      ["nl", "results in 2 days", "resultaten in drie dagen"],
+      ["it", "results in 2 days", "risultati in tre giorni"],
+      ["pt", "results in 2 days", "resultados em três dias"],
+      ["fr", "Results in 2 days", "Résultats"],
+      ["de", "Costs £45", "Kostet wenig"],
+      ["de", "50 markers", "fünfzig Marker, 5 Anbieter"],
+      ["fr", "5 mg", "5 g"],
+      ["fr", "21 March 2027", "12 mars 2027"],
+      ["de", "3 May 2027", "5.3.2027"],
+      ["zh", "Fast for 12 hours", "禁食十小时"],
+      ["nl", "Ready within 48 hours", "Klaar binnen 48 dagen"],
+      ["ar", "Results in 2 days", "النتائج خلال 3 أيام"],
+      ["ar", "Results in 3 days", "النتائج خلال يومين"],
+      ["pl", "Three tests", "Dwa testy"],
+      ["it", "Fast for 8 hours", "Digiuno di 8 giorni"],
+      ["ja", "Results in 3 days", "結果は3週間"],
+      ["pt-BR", "Seven markers", "Oito marcadores"],
+      ["es", "Takes 5 minutes", "Tarda 5 horas"],
+      ["de", "Updated on 5 March 2027", "Aktualisiert am 03.05.2027"],
+      ["fr", "Over 50 tests", "Plus de tests"],
+      ["fr", "25 mg", "25 µg"],
+      ["fr", "18 months", "18 ans"],
+    ] as const)
+      assert.equal(
+        usableTranslation(source, { translation: bad }, language),
+        null,
+        `${source}: ${bad}`,
+      );
+  },
+);
 
 Deno.test("a bad answer is neither stored nor sent, the rest is", async () => {
   await ask(

@@ -90,7 +90,8 @@ export async function withFakeSite(
     SUPABASE_URL: "https://database.test",
     SUPABASE_ANON_KEY: "anon-key-for-tests",
     SUPABASE_SERVICE_ROLE_KEY: "service-key-for-tests",
-    ANTHROPIC_API_KEY: null,
+    // Set, so that a tool which sent a visitor's words by it would be seen.
+    ANTHROPIC_API_KEY: "own-key-no-visitor-tool-may-use",
     LOVABLE_API_KEY:
       site.gatewayKey === undefined ? "gateway-key-for-tests" : site.gatewayKey,
   };
@@ -113,6 +114,8 @@ export async function withFakeSite(
     const table = url.pathname.split("/").pop() ?? "";
     const body = init?.body ? JSON.parse(String(init.body)) : null;
     if (url.pathname.endsWith("/messages")) {
+      if (url.hostname !== "ai.gateway.lovable.dev")
+        throw new Error("a visitor's words left by another route");
       if (!site.gateway) throw new Error("a call to Claude was not expected");
       if (!init?.signal) throw new Error("a call to Claude has no time limit");
       recorded.gateway.push(body as GatewayRequest);

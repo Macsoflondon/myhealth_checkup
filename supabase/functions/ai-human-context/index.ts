@@ -8,11 +8,12 @@ import { createClient } from "npm:@supabase/supabase-js@2.51.0";
 import { z } from "npm:zod@4.6.6";
 import { readAiPause } from "../_shared/ai-log.ts";
 import { catalogueReader } from "../_shared/catalogue.ts";
-import { CLAUDE_HAIKU, resolveClaudeAccess } from "../_shared/claude.ts";
+import { CLAUDE_HAIKU, visitorClaudeAccess } from "../_shared/claude.ts";
 import { corsHeaders } from "../_shared/cors.ts";
 import {
   ADULT_AGE,
   removeIdentifiers,
+  ruleCounts,
   urgentAdvice,
 } from "../_shared/health-text.ts";
 import { canUsePersonalHealthRecordHistory } from "../_shared/personal-health-records.ts";
@@ -142,7 +143,7 @@ Deno.serve(
         );
         if (limit) return json({ error: LIMIT_MESSAGES[limit] }, 429);
 
-        const access = resolveClaudeAccess((name) => Deno.env.get(name));
+        const access = visitorClaudeAccess((name) => Deno.env.get(name));
         const [tests, userId, pause] = await Promise.all([
           readCatalogue({ url, key: serviceKey }),
           signedInUserId(url, anonKey, req),
@@ -187,10 +188,12 @@ Deno.serve(
                   maxTokens: 2_000,
                   parse: readFinderAnswer(shortlist, tests, request.text),
                 },
-                describe: ({ picks, dropped, replaced }) => ({
+                describe: ({ picks, dropped, replaced, broke }) => ({
                   recommendations_count: picks.length,
                   picks_dropped: dropped,
+                  texts_checked: picks.length + 1,
                   texts_replaced: replaced,
+                  ...ruleCounts(broke),
                 }),
               });
         const result = finderResponse(request, matches, answer);

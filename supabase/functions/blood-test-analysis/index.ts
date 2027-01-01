@@ -5,20 +5,29 @@
 // limit and a ceiling on tokens. When the model does not answer, the account
 // holder gets our own description of each marker.
 import { createClient } from "npm:@supabase/supabase-js@2.51.0";
+import {
+  afterResponse,
+  registerPromptVersion,
+  writeAiLog,
+} from "../_shared/ai-log.ts";
 import { corsHeaders } from "../_shared/cors.ts";
 import { internalErrorResponse } from "../_shared/errors.ts";
+import { ruleCounts } from "../_shared/health-text.ts";
 import { askGateway } from "../_shared/lovable-gateway.ts";
 import { canUsePersonalHealthRecordHistory } from "../_shared/personal-health-records.ts";
 import { dailyLimitHit } from "../_shared/public-ai-limits.ts";
 import { hmacHex, rateLimitHit } from "../_shared/rate-limit.ts";
 import { invalidJsonResponse, readJsonBody } from "../_shared/request-body.ts";
 import {
+  ANALYSIS_PROMPT_VERSION,
   ANALYSIS_SCHEMA,
   ANALYSIS_SYSTEM,
   analysisMessage,
   analysisResponse,
+  checkAnswer,
   checkInput,
   isNamed,
+  underAgeAnalysis,
   type MarkerInfo,
 } from "./analysis.ts";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
@@ -73,6 +82,9 @@ Deno.serve(
         if (authError || !user)
           return json({ error: "Please sign in again." }, 401);
 
+        // Nothing is counted, read, sent or stored for someone under 18.
+        const underAge = underAgeAnalysis(body.value);
+        if (underAge) return json(underAge);
         const checked = checkInput(body.value);
         if (!checked.ok) return json({ error: checked.error }, 400);
         const { input } = checked;
@@ -151,6 +163,7 @@ Deno.serve(
               date: String(row.recorded_at),
             }));
 
+        const askedAt = Date.now();
         const answer = await askGateway(
           {
             model: MODEL,
@@ -164,6 +177,42 @@ Deno.serve(
         );
         if (!answer.ok)
           console.warn(`[${FUNCTION}] our own words used: ${answer.failure}`);
+        const words = answer.ok ? checkAnswer(input, answer.value) : null;
+        // No account id, no marker and no word: only how the answer fared. The
+        // row names no route, so it never ends or starts a pause of Claude.
+        const store = { url, serviceKey };
+        afterResponse(
+          Promise.all([
+            writeAiLog(store, {
+              job_type: FUNCTION,
+              prompt_version: ANALYSIS_PROMPT_VERSION,
+              model: MODEL,
+              success: answer.ok && words !== null,
+              error_type: answer.ok
+                ? words === null
+                  ? "ai_invalid_output"
+                  : null
+                : `ai_${answer.failure}`,
+              error_message: null,
+              latency_ms: Date.now() - askedAt,
+              input_tokens: null,
+              output_tokens: null,
+              total_tokens: null,
+              user_id: null,
+              metadata: {
+                texts_checked: words?.checked ?? 0,
+                texts_replaced: words?.broke.length ?? 0,
+                ...ruleCounts(words?.broke ?? []),
+              },
+            }),
+            registerPromptVersion(store, {
+              promptKey: FUNCTION,
+              version: ANALYSIS_PROMPT_VERSION,
+              jobType: FUNCTION,
+              content: ANALYSIS_SYSTEM,
+            }),
+          ]),
+        );
         const result = analysisResponse(
           input,
           infoFor,
@@ -173,13 +222,16 @@ Deno.serve(
 
         // Stage 2 only: stage 1 answers are stateless and write no health query.
         if (canUsePersonalHealthRecordHistory(user.id)) {
-          await supabase.from("health_queries").insert({
+          const saved = await supabase.from("health_queries").insert({
             user_id: user.id,
             query_text: `Blood test analysis: ${names.join(", ")}`,
             ai_response: result,
             age: input.age,
             gender: input.gender,
           });
+          // The answer still goes out. Its copy would be missing from History.
+          if (saved.error)
+            console.error(`[${FUNCTION}] the analysis could not be saved`);
         }
 
         return json(result);

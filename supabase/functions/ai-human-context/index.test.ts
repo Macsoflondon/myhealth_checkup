@@ -146,6 +146,30 @@ Deno.test(
 );
 
 Deno.test(
+  "the log names the rules that replaced words, never the words",
+  async () => {
+    await ask(
+      {
+        gateway: () =>
+          claudeReply({
+            ...good,
+            summary: "You probably have anaemia, and this costs \u00a320.",
+          }),
+      },
+      { query_text: words },
+      (_answer, _response, { logs }) => {
+        const metadata = logs[0].metadata as Record<string, unknown>;
+        assert.equal(metadata.texts_replaced, 1);
+        assert.equal(metadata.texts_checked, good.tests.length + 1);
+        assert.equal(metadata.rule_diagnosis, 1);
+        assert.equal(metadata.rule_money, 1);
+        assert.doesNotMatch(JSON.stringify(metadata), /anaemia|20|probably/);
+      },
+    );
+  },
+);
+
+Deno.test(
   "no call is made while paused, past the ceiling or without a key",
   async () => {
     const pause = {
