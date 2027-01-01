@@ -13,11 +13,14 @@ import {
   ADULT_AGE,
   DOCTOR_ADVICE,
   MEDICAL_DISCLAIMER,
+  judgeText,
   textProblems,
-  usableText,
+  type JudgedText,
 } from "../_shared/health-text.ts";
 import { namesNoOtherProvider, testNamesIn } from "../_shared/test-match.ts";
 
+/** Change it with ANALYSIS_SYSTEM: each log row names the version it used. */
+export const ANALYSIS_PROMPT_VERSION = "2026-12-31";
 export const AGE_MIN = ADULT_AGE;
 export const AGE_MAX = 120;
 export const MAX_READINGS = 50;
@@ -245,11 +248,53 @@ function rangeNote(
 }
 
 /** Checked words that name no provider and no test: the model was given none. */
-function markerText(value: unknown): string | null {
-  const text = usableText(value, { max: 500 });
-  return text && namesNoOtherProvider(text) && testNamesIn(text).length === 0
-    ? text
-    : null;
+function markerText(value: unknown): JudgedText {
+  const judged = judgeText(value, { max: 500 });
+  if (judged.text === null) return judged;
+  const broke = [
+    ...(namesNoOtherProvider(judged.text) ? [] : ["other_provider"]),
+    ...(testNamesIn(judged.text).length === 0 ? [] : ["other_test"]),
+  ];
+  return { text: broke.length === 0 ? judged.text : null, broke };
+}
+
+export interface CheckedAnswer {
+  summary: string | null;
+  /** The words for each marker that passed, by ref. */
+  markers: Map<string, string>;
+  /** Pieces of text the model wrote for what it was given. */
+  checked: number;
+  /** The rules each refused piece broke, for the log. */
+  broke: string[][];
+}
+
+/** The model's words that may be shown. A ref it was not given is ignored. */
+export function checkAnswer(
+  { readings }: AnalysisInput,
+  answer: unknown,
+): CheckedAnswer | null {
+  if (!isRecord(answer)) return null;
+  const refs = new Set(readings.map((_, index) => refOf(index)));
+  const summary = markerText(answer["summary"]);
+  const markers = new Map<string, string>();
+  const judged = [summary];
+  const items = Array.isArray(answer["markers"])
+    ? (answer["markers"] as unknown[])
+    : [];
+  for (const item of items) {
+    const ref = isRecord(item) ? item["ref"] : null;
+    if (!isRecord(item) || typeof ref !== "string" || !refs.has(ref.trim()))
+      continue;
+    const words = markerText(item["explanation"]);
+    judged.push(words);
+    if (words.text !== null) markers.set(ref.trim(), words.text);
+  }
+  return {
+    summary: summary.text,
+    markers,
+    checked: judged.length,
+    broke: judged.filter(({ text }) => text === null).map(({ broke }) => broke),
+  };
 }
 
 /**
@@ -281,9 +326,10 @@ function libraryText(description: string | null | undefined): string {
     .trim()
     .split(/(?<=[.!?])\s+(?=[A-Z0-9])/)
     .filter((sentence) => {
-      const leans = /^(?:it|its|they|their|these|this|that|those)\b/i.test(
-        sentence,
-      );
+      const leans =
+        /^(?:it|its|they|their|these|this|that|those|both|such|however|but|also)\b/i.test(
+          sentence,
+        );
       follows =
         (follows || !leans) &&
         textProblems(sentence).every((problem) =>
@@ -300,28 +346,22 @@ function libraryText(description: string | null | undefined): string {
  * `answer` is unchecked. A ref it was not given is ignored.
  */
 export function analysisResponse(
-  { readings, gender }: AnalysisInput,
+  input: AnalysisInput,
   infoFor: (name: string) => MarkerInfo | undefined,
   previousFor: (name: string) => { value: number; date: string }[],
   answer: unknown,
 ): AnalysisResponse {
-  const words = new Map<string, string>();
-  if (isRecord(answer) && Array.isArray(answer["markers"]))
-    for (const item of answer["markers"] as unknown[]) {
-      if (!isRecord(item) || typeof item["ref"] !== "string") continue;
-      const text = markerText(item["explanation"]);
-      if (text) words.set(item["ref"].trim(), text);
-    }
-  const summary = isRecord(answer) ? markerText(answer["summary"]) : null;
+  const { readings, gender } = input;
+  const checked = checkAnswer(input, answer);
   return {
     medicalDisclaimer: MEDICAL_DISCLAIMER,
     overallSummary: `${
-      summary ?? "Here is what each marker on your report measures."
+      checked?.summary ?? "Here is what each marker on your report measures."
     } We do not say whether a reading is low, high or normal. The laboratory's report and your GP can tell you that.`,
     biomarkerAnalysis: readings.map(({ name, value, unit }, index) => {
       const info = infoFor(name);
       const about =
-        words.get(refOf(index)) ??
+        checked?.markers.get(refOf(index)) ??
         (libraryText(info?.description) ||
           "We have no plain description of this marker to show here. The laboratory that ran the test can tell you what it measures.");
       return {

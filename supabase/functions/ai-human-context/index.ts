@@ -13,6 +13,7 @@ import { corsHeaders } from "../_shared/cors.ts";
 import {
   ADULT_AGE,
   removeIdentifiers,
+  ruleCounts,
   urgentAdvice,
 } from "../_shared/health-text.ts";
 import { canUsePersonalHealthRecordHistory } from "../_shared/personal-health-records.ts";
@@ -187,10 +188,12 @@ Deno.serve(
                   maxTokens: 2_000,
                   parse: readFinderAnswer(shortlist, tests, request.text),
                 },
-                describe: ({ picks, dropped, replaced }) => ({
+                describe: ({ picks, dropped, replaced, broke }) => ({
                   recommendations_count: picks.length,
                   picks_dropped: dropped,
+                  texts_checked: picks.length + 1,
                   texts_replaced: replaced,
+                  ...ruleCounts(broke),
                 }),
               });
         const result = finderResponse(request, matches, answer);

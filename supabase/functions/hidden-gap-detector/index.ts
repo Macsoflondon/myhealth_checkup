@@ -14,7 +14,11 @@ import { readAiPause } from "../_shared/ai-log.ts";
 import { catalogueReader } from "../_shared/catalogue.ts";
 import { CLAUDE_HAIKU, visitorClaudeAccess } from "../_shared/claude.ts";
 import { corsHeaders } from "../_shared/cors.ts";
-import { removeIdentifiers, urgentAdvice } from "../_shared/health-text.ts";
+import {
+  removeIdentifiers,
+  ruleCounts,
+  urgentAdvice,
+} from "../_shared/health-text.ts";
 import { canUsePersonalHealthRecordHistory } from "../_shared/personal-health-records.ts";
 import {
   reservePaidCall,
@@ -146,10 +150,12 @@ Deno.serve(
             maxTokens: 2_000,
             parse: readGapAnswer(areas, tests, profile.conditions),
           },
-          describe: ({ choices, dropped, replaced }) => ({
+          describe: ({ choices, dropped, replaced, broke }) => ({
             areas_chosen: choices.length,
             picks_dropped: dropped,
+            texts_checked: choices.length + 1,
             texts_replaced: replaced,
+            ...ruleCounts(broke),
           }),
         });
         const result = gapResponse(profile, areas, answer);

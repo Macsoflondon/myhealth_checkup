@@ -80,9 +80,23 @@ Deno.test(
           ["blood-test-analysis", "blood-test-analysis-daily"],
         );
         assert.equal(JSON.stringify(limits).includes(ACCOUNT_ID), false);
-        // The reading itself is not sent to the model, and nothing is stored.
+        // The reading itself is not sent to the model. What is stored is one row
+        // on how the answer fared and the prompt: no account, marker or word.
         assert.equal(JSON.stringify(gateway[0]).includes("12.5"), false);
-        assert.deepEqual(writes, []);
+        assert.deepEqual(writes.map(({ table }) => table).sort(), [
+          "ai_operation_logs",
+          "ai_prompt_versions",
+        ]);
+        const row = writes.find(({ table }) => table === "ai_operation_logs")
+          ?.body as Record<string, unknown>;
+        assert.deepEqual(
+          [row.job_type, row.success, row.error_type, row.user_id],
+          ["blood-test-analysis", true, null, null],
+        );
+        // No route: this row must not end a pause of the other AI tools.
+        assert.deepEqual(row.metadata, { texts_checked: 2, texts_replaced: 0 });
+        assert.match(String(row.model), /^google\//);
+        assert.doesNotMatch(JSON.stringify(row), /ferritin|12\.5/i);
       },
     );
   },
@@ -117,6 +131,47 @@ Deno.test(
           );
         },
       );
+  },
+);
+
+Deno.test(
+  "the log names the rules that refused words, and a call that failed",
+  async () => {
+    const rowOf = ({ writes }: AccountRecord) =>
+      writes.find(({ table }) => table === "ai_operation_logs")?.body as Record<
+        string,
+        unknown
+      >;
+    await ask(
+      {
+        gateway: () => ({
+          summary: good.summary,
+          markers: [
+            {
+              ref: "m1",
+              explanation: "Ferritin stores iron. Randox sells a kit for it.",
+            },
+          ],
+        }),
+      },
+      { readings: [ferritin] },
+      (_answer, _status, record) => {
+        assert.deepEqual(rowOf(record).metadata, {
+          texts_checked: 2,
+          texts_replaced: 1,
+          rule_other_provider: 1,
+        });
+      },
+    );
+    await ask(
+      { gateway: () => new Response("down", { status: 500 }) },
+      { readings: [ferritin] },
+      (_answer, status, record) => {
+        assert.equal(status, 200);
+        const { success, error_type } = rowOf(record);
+        assert.deepEqual([success, error_type], [false, "ai_service_error"]);
+      },
+    );
   },
 );
 

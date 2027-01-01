@@ -12,7 +12,8 @@ import {
   joinWords,
   MEDICAL_DISCLAIMER,
   urgentAdvice,
-  usableText,
+  judgeText,
+  type JudgedText,
 } from "../_shared/health-text.ts";
 import {
   givenNames,
@@ -134,6 +135,8 @@ export function gapMessage(
 interface GapChoice {
   area: Area;
   why: string | null;
+  /** The rules the reason broke, when it was replaced. */
+  broke: string[];
   tests: MatchedTest[];
 }
 
@@ -144,6 +147,8 @@ export interface GapAnswer {
   dropped: number;
   /** Pieces of text that broke a rule and were replaced. */
   replaced: number;
+  /** The rules each replaced piece broke. */
+  broke: string[][];
 }
 
 /** Checked words that name only markers these areas or their tests cover. */
@@ -153,19 +158,24 @@ function areaText(
   areas: readonly Area[],
   catalogue: readonly CatalogueTest[],
   said: string,
-): string | null {
+): JudgedText {
   const tests = areas.flatMap(({ matches }) => matches.map(({ test }) => test));
   const markers = areas.flatMap((area) => area.markers);
-  const text = usableText(value, {
+  const judged = judgeText(value, {
     max,
     said,
     names: givenNames(tests, markers),
   });
-  return text &&
-    namesOnlyListedMarkers(text, tests, markers) &&
-    namesOnlyGivenTests(text, tests, markers, catalogue)
-    ? text
-    : null;
+  if (judged.text === null) return judged;
+  const broke = [
+    ...(namesOnlyListedMarkers(judged.text, tests, markers)
+      ? []
+      : ["other_marker"]),
+    ...(namesOnlyGivenTests(judged.text, tests, markers, catalogue)
+      ? []
+      : ["other_test"]),
+  ];
+  return { text: broke.length === 0 ? judged.text : null, broke };
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -201,9 +211,11 @@ export function readGapAnswer(
         refs.includes(refOf(area, i)),
       );
       dropped += Math.max(0, refs.length - listed.length);
+      const why = areaText(item["why"], 400, [area], catalogue, said);
       choices.push({
         area,
-        why: areaText(item["why"], 400, [area], catalogue, said),
+        why: why.text,
+        broke: why.broke,
         tests: listed.slice(0, TESTS_SHOWN),
       });
     }
@@ -215,13 +227,16 @@ export function readGapAnswer(
       catalogue,
       said,
     );
+    const broke = [
+      ...(summary.text === null ? [summary.broke] : []),
+      ...choices.filter(({ why }) => why === null).map((c) => c.broke),
+    ];
     return {
-      summary,
+      summary: summary.text,
       choices,
       dropped,
-      replaced:
-        choices.filter(({ why }) => why === null).length +
-        (summary === null ? 1 : 0),
+      replaced: broke.length,
+      broke,
     };
   };
 }
