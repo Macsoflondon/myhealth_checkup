@@ -7,7 +7,10 @@
 import { spawnSync } from "node:child_process";
 
 const CAUSES = [
-  [/authentication failed|no password supplied|tenant or user not found/i, "the sign-in was refused"],
+  [
+    /authentication failed|no password supplied|tenant or user not found/i,
+    "the sign-in was refused",
+  ],
   [
     /invalid percent-encoded|connection option|invalid URI|could not parse|could not translate host|missing "="/i,
     "SUPABASE_DB_URL cannot be read as an address. A special character in the password must be percent-encoded",

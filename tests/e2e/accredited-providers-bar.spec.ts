@@ -10,10 +10,11 @@
  * when the record backs it, and it is a count in the record's own wording.
  *
  * This checks that the row renders, that every line about accreditation is
- * such a count, and that the page gains no sideways scroll on a phone.
+ * such a count, and that no line is cut off at the side of a phone.
  *
  * Run with:  bunx playwright test tests/e2e/accredited-providers-bar.spec.ts
  */
+import { cutOff } from "./helpers/cut-off";
 import { test, expect } from "./helpers/test";
 
 const VIEWPORTS = [
@@ -32,7 +33,7 @@ const COUNTED =
   /^[1-9]\d* (?:provider uses|providers use) a UKAS-accredited laboratory$|^[1-9]\d* (?:provider is|providers are) registered with the CQC$/;
 
 for (const vp of VIEWPORTS) {
-  test(`AccreditedProvidersBar @ ${vp.name}: counted lines only, no overflow`, async ({
+  test(`AccreditedProvidersBar @ ${vp.name}: counted lines only, none cut off`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: vp.width, height: vp.height });
@@ -57,16 +58,9 @@ for (const vp of VIEWPORTS) {
       `${vp.name}: a line makes a claim the record does not count`,
     ).toEqual([]);
 
-    // 3. Page-level horizontal scroll guard.
-    // wait briefly for layout/fonts to stabilise
-    await page.waitForTimeout(200);
-    const bodyOverflow = await page.evaluate(() => ({
-      scrollW: document.documentElement.scrollWidth,
-      clientW: document.documentElement.clientWidth,
-    }));
-    expect(
-      bodyOverflow.scrollW,
-      `${vp.name}: page has horizontal scroll`,
-    ).toBeLessThanOrEqual(bodyOverflow.clientW + 1);
+    // 3. Every line is on the screen, whole.
+    const { seen, cut } = await cutOff(page, `${ROW} h3`, /\S/);
+    expect(seen).toBeGreaterThanOrEqual(3);
+    expect(cut, `${vp.name}: lines cut off at the side`).toEqual([]);
   });
 }
