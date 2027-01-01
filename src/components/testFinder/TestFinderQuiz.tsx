@@ -1,14 +1,16 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { Brain, Sparkles, ChevronLeft, RotateCcw } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
 import { DATABASE_REGION } from "@/lib/function-region";
 import { toast } from "sonner";
 import {
   RecommendationResults,
   type AIAnalysisResult,
 } from "@/components/ai/RecommendationEngine";
-import { AiNotice } from "@/components/ai/ai-notice";
+import { AiConsentBox, AiConsentReason } from "@/components/ai/ai-consent-box";
+import { useAiConsent, type AiConsentState } from "@/hooks/use-ai-consent";
+import { AiConsentRequiredError } from "@/lib/ai/ai-consent";
+import { invokeAiTool } from "@/lib/ai/invoke-ai-tool";
 import { trackFunnelEvent } from "@/lib/funnelTracking";
 import { type QuizNodeId } from "@/lib/quiz/quiz-node-ids";
 
@@ -1594,6 +1596,7 @@ const CONTEXT_PROMPTS = [
 ] as const;
 
 interface AdditionalContextProps {
+  consent: AiConsentState;
   userContext: string;
   onContextChange: (value: string) => void;
   onSubmit: () => void;
@@ -1601,6 +1604,7 @@ interface AdditionalContextProps {
 }
 
 const AdditionalContextStep = ({
+  consent,
   userContext,
   onContextChange,
   onSubmit,
@@ -1672,14 +1676,16 @@ const AdditionalContextStep = ({
             : ""}
         </span>
       </div>
-      <AiNotice id="specific-concerns-notice" />
+      <AiConsentBox consent={consent} id="specific-concerns-notice" />
+      <AiConsentReason consent={consent} />
     </div>
 
     <div className="flex flex-col sm:flex-row items-center gap-3 pt-2">
       <button
         type="button"
         onClick={onSubmit}
-        className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-[#081129] hover:bg-[#0a2540] text-white font-semibold text-sm px-8 py-3.5 rounded-full transition-all shadow-lg hover:shadow-xl active:scale-95"
+        {...consent.sendProps}
+        className="aria-disabled:opacity-60 w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-[#081129] hover:bg-[#0a2540] text-white font-semibold text-sm px-8 py-3.5 rounded-full transition-all shadow-lg hover:shadow-xl active:scale-95"
         style={{ fontFamily: "'Montserrat', sans-serif" }}
       >
         <Brain className="w-4 h-4" />
@@ -1700,6 +1706,7 @@ const AdditionalContextStep = ({
 // ─── Main Quiz Component ────────────────────────────────────────────────────────
 
 export const TestFinderQuiz = () => {
+  const consent = useAiConsent("anthropic");
   const [currentNodeId, setCurrentNodeId] = useState("gender");
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [direction, setDirection] = useState(1);
@@ -1749,7 +1756,7 @@ export const TestFinderQuiz = () => {
     ).slice(0, MAX_QUERY_LENGTH);
 
     try {
-      const { data, error } = await supabase.functions.invoke(
+      const { data, error } = await invokeAiTool<AIAnalysisResult>(
         "ai-human-context",
         {
           body: {
@@ -1763,10 +1770,14 @@ export const TestFinderQuiz = () => {
       );
 
       if (error) throw error;
-      setAiResult(data as AIAnalysisResult);
+      setAiResult(data);
       void trackFunnelEvent("quiz_complete", { quiz_node_id: currentNodeId });
-    } catch {
-      toast.error("Unable to generate recommendations. Please try again.");
+    } catch (error) {
+      toast.error(
+        error instanceof AiConsentRequiredError
+          ? error.message
+          : "Unable to generate recommendations. Please try again.",
+      );
       setIsAnalysing(false);
       // Return to the context step so the user can retry without redoing the quiz.
       setShowContextStep(true);
@@ -1809,6 +1820,7 @@ export const TestFinderQuiz = () => {
   };
 
   const handleContextSubmit = () => {
+    if (!consent.maySend()) return;
     setShowContextStep(false);
     submitToAI(pendingPathLabels, pendingGender, userContext);
   };
@@ -1850,6 +1862,7 @@ export const TestFinderQuiz = () => {
   if (showContextStep) {
     return (
       <AdditionalContextStep
+        consent={consent}
         userContext={userContext}
         onContextChange={setUserContext}
         onSubmit={handleContextSubmit}
