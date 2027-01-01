@@ -97,6 +97,7 @@ select public.fake_answer(200, '<html>real</html>', 500);
 select public.system_health_check();
 select public.check_that(pg_temp.last_mail()->>'alert_type' = 'system_recovered', 'run 6 sends a recovery');
 select public.check_that(jsonb_array_length(pg_temp.last_mail()->'lines') = 2, 'run 6 recovery lists both');
+select public.check_that((select bool_and(l ~ ' works again\. It had failed since \d\d/\d\d/\d{4} \d\d:\d\d\.$') from jsonb_array_elements_text(pg_temp.last_mail()->'lines') l), 'run 6 each says since when it had failed');
 select public.check_that((pg_temp.state('price_sync:medichecks')).alert_count = 0 and (pg_temp.state('price_sync:medichecks')).failing_since is null, 'run 6 the problem is closed');
 select pg_temp.mails() as before6 \gset
 select public.fake_answer(200, '<html>real</html>', 500);
