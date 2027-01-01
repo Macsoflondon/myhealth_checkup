@@ -16,6 +16,16 @@ const HIDDEN_PREFIXES = [
   "/providers",
 ];
 
+/**
+ * Steps with no page of their own. The crumb leads to the page that does the
+ * job, as the category landing pages' own trail has it: until 01/01/2027 the
+ * blood tests hub gave search engines /tests, which answers 404.
+ */
+const STEP_PAGES: Record<string, string> = {
+  "/tests": "/test-categories",
+  "/test": "/test-categories",
+};
+
 const SLUG_LABELS: Record<string, string> = {
   compare: "Compare tests",
   "compare-by-symptom": "By symptom",
@@ -56,16 +66,6 @@ const SLUG_LABELS: Record<string, string> = {
   notifications: "Notifications",
   sitemap: "Sitemap",
   locations: "Locations",
-};
-
-/**
- * Steps with no page of their own. The crumb leads to the page that does the
- * job, as the category landing pages' own trail has it: until 01/01/2027 the
- * blood tests hub gave search engines /tests, which answers 404.
- */
-const STEP_PAGES: Record<string, string> = {
-  "/tests": "/test-categories",
-  "/test": "/test-categories",
 };
 
 const humanise = (slug: string) =>
