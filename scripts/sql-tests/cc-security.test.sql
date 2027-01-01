@@ -332,7 +332,16 @@ create function t.history() returns text language sql as $$
   from public.soc_incident_events where actor_id = '00000000-0000-4000-8000-0000000000a1' $$;
 select t.sign_in(:'admin');
 select t.ok(t.change('acknowledged') is null and t.change('assigned') is null
-  and t.change('resolved', ' The page was fixed ') is null, 'an admin acknowledges, takes and resolves an incident');
+  and t.change('assigned') = 'Nothing changed: this incident is already assigned.'
+  and t.change('resolved', ' The page was fixed ') is null, 'an admin acknowledges, takes once and resolves an incident');
+select t.as_owner();
+insert into public.soc_incidents (cluster_key, source, severity) values ('x::1', 'csp', 'high');
+select t.sign_in(:'admin');
+select t.ok(t.change('reopened', 'It is back') like 'Nothing changed: a newer incident with the same cause is open.%',
+  'an incident whose cause has a newer open one is not reopened, and the answer says why');
+select t.as_owner();
+delete from public.soc_incidents where cluster_key = 'x::1' and id <> :'one';
+select t.sign_in(:'admin');
 select t.ok(t.change('acknowledged') = 'Nothing changed: this incident is now resolved.',
   'an incident closed since the list was read is not opened again by a press on Acknowledge');
 select t.ok(t.change('reopened', ' a ') = 'Say why, in at least 3 characters.', 'a reopening needs its reason');
@@ -342,7 +351,8 @@ select t.ok((select status = 'resolved' and assignee_id = :'admin' and acknowled
   and resolved_at is not null and resolution_note = 'The page was fixed' from public.soc_incidents where id = :'one'),
   'the incident holds who did what');
 select t.sign_in(:'admin');
-select t.ok(t.change('reopened', 'It is back') is null and t.change('unassigned') is null, 'it is reopened and let go');
+select t.ok(t.change('reopened', 'It is back') is null and t.change('unassigned') is null
+  and t.change('unassigned') = 'Nothing changed: nobody is assigned to this incident.', 'it is reopened and let go once');
 select t.as_owner();
 select t.ok((select status = 'open' and assignee_id is null and resolved_at is null and resolved_by is null
   and resolution_note is null from public.soc_incidents where id = :'one'), 'a reopened incident is not resolved by anyone');
@@ -354,6 +364,10 @@ select t.ok(t.change('acknowledged') is not null, 'a change whose line cannot be
 select t.as_owner();
 select t.ok((select status = 'open' from public.soc_incidents where id = :'one'), 'does not happen');
 alter table public.soc_incident_events drop constraint closed;
+select t.sign_in(:'admin');
+select t.ok(t.change('resolved', repeat('long ', 2000)) is null and t.change('reopened', repeat('x', 10000)) is null,
+  'a reason of 10,000 characters is kept');
+select t.as_owner();
 select t.sign_in(:'admin', 'aal1');
 select t.ok(t.change('acknowledged') = 'Admin role required', 'an admin without two-step sign-in cannot change one');
 select t.sign_in(:'member');

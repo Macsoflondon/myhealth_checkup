@@ -32,6 +32,7 @@ declare
   v_uid uuid := auth.uid();
   v_note text := btrim(coalesce(p_note, ''));
   v_status text;
+  v_assignee uuid;
 begin
   if public.has_role(v_uid, 'admin'::public.app_role) is distinct from true then
     raise exception 'Admin role required' using errcode = '42501';
@@ -48,7 +49,8 @@ begin
   end if;
 
   -- Locked, so soc-cluster or another admin cannot change it in between.
-  select i.status into v_status from public.soc_incidents i where i.id = p_id for update;
+  select i.status, i.assignee_id into v_status, v_assignee
+  from public.soc_incidents i where i.id = p_id for update;
   if not found then
     raise exception 'This incident no longer exists.' using errcode = '22023';
   end if;
@@ -58,6 +60,13 @@ begin
        else v_status in ('open', 'acknowledged')
      end) then
     raise exception 'Nothing changed: this incident is now %.', v_status using errcode = '22023';
+  end if;
+  -- A stale list must not take an incident over, or add a line for no change.
+  if p_change = 'assigned' and v_assignee is not null then
+    raise exception 'Nothing changed: this incident is already assigned.' using errcode = '22023';
+  end if;
+  if p_change = 'unassigned' and v_assignee is null then
+    raise exception 'Nothing changed: nobody is assigned to this incident.' using errcode = '22023';
   end if;
 
   update public.soc_incidents i
@@ -81,6 +90,9 @@ begin
       when 'resolved' then jsonb_build_object('note', v_note)
       when 'reopened' then jsonb_build_object('reason', v_note)
       else '{}'::jsonb end);
+-- Only one incident of a cluster is active at a time (soc_incidents_active_cluster_uq).
+exception when unique_violation then
+  raise exception 'Nothing changed: a newer incident with the same cause is open. Work on that one.' using errcode = '22023';
 end;
 $$;
 comment on function public.admin_change_incident(uuid, text, text) is

@@ -353,6 +353,8 @@ create table public.soc_incidents (
   assignee_id uuid, acknowledged_at timestamptz, acknowledged_by uuid,
   resolved_at timestamptz, resolved_by uuid, resolution_note text
 );
+create unique index soc_incidents_active_cluster_uq on public.soc_incidents (cluster_key)
+  where status in ('open', 'acknowledged');
 create table public.soc_incident_events (
   id uuid primary key default gen_random_uuid(),
   incident_id uuid not null references public.soc_incidents (id) on delete cascade,
