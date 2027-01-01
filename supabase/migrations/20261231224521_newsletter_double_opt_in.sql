@@ -42,6 +42,10 @@
 --   - The hash of a link whose email was refused stays until its end. Nobody
 --     holds its token, so nothing can use it.
 --
+-- An unsubscribed row keeps what honours the opt-out (the address, its status,
+-- the date and the token of its link) and loses the network address and the
+-- browser's name that came with the consent.
+--
 -- Live rows (30/12/2026): 2, both active, both lower case, none unsubscribed.
 -- They stay active. Each gets its own unsubscribe token. confirmed_at stays
 -- empty for them: they signed up before confirmation existed.
@@ -110,7 +114,7 @@ comment on column public.newsletter_subscribers.unsubscribe_token is
 comment on column public.newsletter_subscribers.confirm_requests_count is
   'Sign-ups naming this address since confirm_requests_since. Five in 24 hours is the limit.';
 comment on column public.newsletter_subscribers.consent_ip is
-  'The address the consent came from: the sign-up before 31/12/2026, the confirmation since.';
+  'The address the consent came from: the sign-up before 31/12/2026, the confirmation since. Empty once the person unsubscribed.';
 
 -- A sign-up. Returns the address's unsubscribe token for the email, or null
 -- when the address has had its five sign-ups in the last 24 hours: nothing
@@ -210,6 +214,10 @@ begin
      set status = 'unsubscribed',
          unsubscribed_at = case when s.status = 'unsubscribed'
                                 then coalesce(s.unsubscribed_at, now()) else now() end,
+         -- What keeps the opt-out is the address, its status and its date.
+         -- The record of a consent that has ended is not needed for that.
+         consent_ip = null,
+         consent_user_agent = null,
          -- A confirmation link sent before this must not undo it.
          confirm_links = '{}'::jsonb,
          confirm_expires_at = null
