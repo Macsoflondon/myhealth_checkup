@@ -85,6 +85,7 @@ describe("provider page metadata", () => {
     ]);
     expect(validateJsonLd(graph[0], { expectedUrl: url })).toEqual([]);
     expect(validateJsonLd(graph[1])).toEqual([]);
+    expect(graph[1].itemListElement[0].name).toBe("Providers we compare");
   });
 
   it("omits aggregateRating when no ratings exist", () => {
@@ -130,6 +131,11 @@ describe("test detail metadata", () => {
     expect(graph[1].offers.seller.name).toBe("Medichecks");
     expect(graph[1].offers.availability).toBeUndefined();
     expect(graph[2].itemListElement).toHaveLength(3);
+    // The name the page itself has at /trusted-providers.
+    expect(graph[2].itemListElement[0]).toMatchObject({
+      name: "Providers we compare",
+      item: `${SITE}/trusted-providers`,
+    });
   });
 
   it("drops the offer when no price is known rather than shipping an empty field", () => {
