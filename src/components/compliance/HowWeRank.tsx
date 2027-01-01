@@ -4,7 +4,6 @@ import { Link } from "@/lib/router-compat";
 import SponsoredBadge from "@/components/compliance/SponsoredBadge";
 import {
   TrendingUp,
-  MapPin,
   Clock,
   Beaker,
   RefreshCw,
@@ -31,9 +30,9 @@ type Item = {
 
 const SORT_OPTIONS: readonly Item[] = [
   {
-    icon: MapPin,
-    title: "Nearest clinic",
-    body: "Providers with collection options closest to your postcode.",
+    icon: TrendingUp,
+    title: "Price",
+    body: "Lowest first or highest first.",
   },
   {
     icon: Clock,
@@ -180,17 +179,18 @@ const HowWeRank = () => {
           <SectionHeading
             eyebrow="Ranking"
             title="How results are ordered"
-            intro="By default, comparison results are ordered by total price: the advertised test price plus any mandatory fees we are aware of, such as required phlebotomy or GP consultation costs. Optional fees are excluded from the default sort and shown on the test card instead."
+            intro="Our compare page starts with the lowest total price: the advertised test price plus any mandatory fees we are aware of, such as required phlebotomy or GP consultation costs. Optional fees are excluded from that order and shown on the test card instead. Category pages start with the tests we mark as popular, and search starts with the closest match."
           />
           <p className="mb-4 text-sm font-semibold text-[#081129]">
-            You can re-sort any comparison by:
+            Where a page lets you change the order, you can choose from orders
+            such as:
           </p>
           <TileGrid items={SORT_OPTIONS} />
           <p className="mt-6 text-sm leading-relaxed text-muted-foreground">
-            The default sort is price-led because price is the most consistently
-            verifiable comparison axis. It is not a recommendation, and the
-            cheapest test for a panel is not necessarily the most appropriate
-            test for you.
+            The compare page starts with price because price is the most
+            consistently verifiable comparison axis. It is not a recommendation,
+            and the cheapest test for a panel is not necessarily the most
+            appropriate test for you.
           </p>
         </section>
 
