@@ -3,6 +3,7 @@ import type { CompareTestData } from "@/types";
 import { baseTestId } from "@/lib/collectionVariants";
 import { isUuid } from "@/lib/is-uuid";
 import { priceHeadline, wholePrice } from "@/lib/collection-routes";
+import { searchFilters } from "@/lib/search-term";
 import { priceRows } from "@/lib/viewPricing";
 import { allRows } from "../../supabase/functions/_shared/all-rows";
 import { soldOutTestIdSet } from "./sold-out-tests";
@@ -194,13 +195,16 @@ export class CompareService {
     providers: string[] = ["all"],
     category?: string,
   ): Promise<CompareTestData[]> {
-    const build = () =>
-      TestQueryBuilder.buildSearchQuery(searchTerm, providers, category);
-    const first = build();
-    if (!first) return [];
-    const rows = await allRows<UnpricedTestRow>((from, to) =>
-      (from === 0 ? first : build()!).range(from, to),
-    );
-    return TestDataTransformer.transformMultiple(await priceRows(rows));
+    for (const filter of searchFilters(searchTerm)) {
+      const rows = await allRows<UnpricedTestRow>((from, to) =>
+        TestQueryBuilder.buildSearchQuery(filter, providers, category).range(
+          from,
+          to,
+        ),
+      );
+      if (rows.length > 0)
+        return TestDataTransformer.transformMultiple(await priceRows(rows));
+    }
+    return [];
   }
 }

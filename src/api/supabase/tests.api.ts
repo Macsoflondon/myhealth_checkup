@@ -1,5 +1,5 @@
 import type { SearchTestRow } from "@/lib/universalTestAdapter";
-import { sanitiseSearchTerm } from "@/lib/search-term";
+import { searchFilters } from "@/lib/search-term";
 import { priceRows } from "@/lib/viewPricing";
 import { allRows } from "../../../supabase/functions/_shared/all-rows";
 import { ApiResponse } from "./base";
@@ -15,29 +15,26 @@ class TestsApi {
    */
   async searchTests(searchTerm: string): Promise<ApiResponse<SearchTestRow[]>> {
     try {
-      const safe = sanitiseSearchTerm(searchTerm);
-      if (!safe) return { data: [], error: null };
       type Row = Omit<SearchTestRow, "collection_routes">;
-      const rows = await allRows<Row>((from, to) =>
-        supabase
-          .from("provider_tests")
-          .select(
-            "id, test_name, provider_id, category, canonical_category, description, biomarkers_list, biomarker_count, price, url, url_verified, image_url, sample_type, measurement_type, turnaround_days_text, home_kit_available, clinic_visit_available, is_addon, purchase_notes, source_section_label",
-          )
-          .eq("is_active", true)
-          .or(
-            [
-              `test_name.ilike.%${safe}%`,
-              `description.ilike.%${safe}%`,
-              `category.ilike.%${safe}%`,
-              `canonical_category.ilike.%${safe}%`,
-            ].join(","),
-          )
-          .order("price", { ascending: true })
-          .order("id", { ascending: true })
-          .range(from, to),
-      );
-      return { data: await priceRows(rows), error: null };
+      const read = (filter: string) =>
+        allRows<Row>((from, to) =>
+          supabase
+            .from("provider_tests")
+            .select(
+              "id, test_name, provider_id, category, canonical_category, description, biomarkers_list, biomarker_count, price, url, url_verified, image_url, sample_type, measurement_type, turnaround_days_text, home_kit_available, clinic_visit_available, is_addon, purchase_notes, source_section_label",
+            )
+            .eq("is_active", true)
+            .or(filter)
+            .order("price", { ascending: true })
+            .order("id", { ascending: true })
+            .range(from, to),
+        );
+      for (const filter of searchFilters(searchTerm)) {
+        const rows = await read(filter);
+        if (rows.length > 0)
+          return { data: await priceRows(rows), error: null };
+      }
+      return { data: [], error: null };
     } catch (error) {
       return { data: null, error: error as Error };
     }

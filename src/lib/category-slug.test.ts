@@ -21,6 +21,7 @@ vi.mock("@/integrations/supabase/client", () => ({
         },
         order: () => query,
         limit: () => query,
+        range: () => query,
         in: () => query,
         ilike: () => query,
         or: (filter: string) => {
@@ -37,6 +38,7 @@ vi.mock("@/integrations/supabase/client", () => ({
 }));
 
 import { isSafeCategorySlug } from "./category-slug";
+import { CompareService } from "@/services/CompareService";
 import { TestQueryBuilder } from "@/services/queryBuilders/testQueryBuilder";
 import { providersByCategoryQueryOptions } from "@/hooks/queries/useProvidersByTestType";
 import { testsApi } from "@/api/supabase/tests.api";
@@ -139,18 +141,25 @@ describe("category slug guard", () => {
 
   it("every search box strips what a filter cannot hold", async () => {
     const typed = 'iron",price.gt.0)*%\\';
-    TestQueryBuilder.buildSearchQuery(typed);
+    await CompareService.searchTests(typed);
     await testsApi.searchTests(typed);
-    expect(calls.or).toHaveLength(2);
+    // Nothing is found where a word starts, so each box looks anywhere too.
+    const atWordStart = "test_name.imatch.\\miron[^a-z0-9]+price\\.gt\\.0";
+    const anywhere = "test_name.ilike.%iron price.gt.0%";
+    expect(calls.or.map((filter) => filter.split(",")[0])).toEqual([
+      atWordStart,
+      anywhere,
+      atWordStart,
+      anywhere,
+    ]);
     for (const filter of calls.or) {
       expect(filter.split(",")).toHaveLength(4);
-      expect(filter).not.toMatch(/["()*\\]/);
-      expect(filter).toContain("test_name.ilike.%iron price.gt.0%");
+      expect(filter).not.toMatch(/["()*]/);
     }
   });
 
   it("a search of nothing but such characters matches nothing", async () => {
-    expect(TestQueryBuilder.buildSearchQuery('(",%')).toBeNull();
+    expect(await CompareService.searchTests('(",%_')).toEqual([]);
     expect(await testsApi.searchTests('(",%')).toEqual({
       data: [],
       error: null,
