@@ -1,4 +1,7 @@
 import { DefaultChatTransport, type UIMessage } from "ai";
+import { aiToolFetch } from "@/lib/ai/ai-consent";
+
+const send = aiToolFetch("anthropic");
 
 /** The newest messages of a chat that the assistant reads. */
 export const ASSISTANT_MAX_HISTORY = 20;
@@ -20,7 +23,7 @@ export class AssistantRefusedError extends Error {
 }
 
 export const assistantChatFetch: typeof fetch = async (input, init) => {
-  const response = await fetch(input, init);
+  const response = await send(input, init);
   if (response.ok) return response;
   if (
     response.status === 400 &&
