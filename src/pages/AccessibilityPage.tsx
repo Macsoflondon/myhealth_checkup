@@ -63,10 +63,9 @@ const AccessibilityPage = () => {
                 </CardHeader>
                 <CardContent>
                   <ul className="space-y-2 text-sm">
-                    <li>• Captions for videos</li>
-                    <li>• Audio descriptions available</li>
-                    <li>• No auto-playing media</li>
-                    <li>• Volume controls provided</li>
+                    <li>• One video, on the home page, with no sound</li>
+                    <li>• It starts on its own</li>
+                    <li>• A button pauses it</li>
                   </ul>
                 </CardContent>
               </Card>
