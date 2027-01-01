@@ -131,12 +131,57 @@ describe("reads of the whole catalogue", () => {
     expect(found.data).toHaveLength(1001);
     expect(found.data?.at(-1)?.price).toBe(1010);
     for (const calls of stub.queries
-      .filter(({ calls }) => argsOf(calls, "range").length > 0)
+      .filter(
+        ({ table, calls }) =>
+          table === "provider_tests" && argsOf(calls, "range").length > 0,
+      )
       .map((query) => query.calls))
       // Two tests at one price keep their places from page to page.
       expect(argsOf(calls, "order").at(-1)).toEqual([
         "id",
         { ascending: true },
       ]);
+  });
+
+  it("a search finds the tests that measure the biomarker, not only those that say so", async () => {
+    // Of 101 tests that list ferritin, 65 name it in no text of their own, so
+    // a library link "38 tests" opened on two (SELECT, 01/01/2027).
+    const said = { id: "b", test_name: "Ferritin", price: 30 };
+    const measures = { id: "a", test_name: "Well Woman", price: 20 };
+    const named = { id: "c", test_name: "Iron Check", price: 40 };
+    for (const search of [
+      async (words: string) => (await testsApi.searchTests(words)).data,
+      (words: string) => CompareService.searchTests(words, ["medichecks"]),
+    ]) {
+      stub = queryStub((table, calls) => {
+        if (table === "provider_test_biomarkers")
+          return { data: [{ provider_test_id: "a" }], error: null };
+        if (table === "biomarker_provider_comparison")
+          return {
+            data: [{ provider_test_id: "b" }, { provider_test_id: "c" }],
+            error: null,
+          };
+        if (argsOf(calls, "range").length > 0 && table === "provider_tests")
+          return { data: [said], error: null };
+        return serve([measures, named, said])(table, calls);
+      });
+      db.from = stub.from;
+      const found = await search("Ferritin (iron stores)");
+      expect(found?.map((row) => row.id)).toEqual(["a", "b", "c"]);
+      expect(
+        argsOf(stub.callsOn("biomarker_provider_comparison"), "filter"),
+      ).toEqual([
+        ["biomarker_name", "imatch", String.raw`\mFerritin \(iron stores\)`],
+      ]);
+    }
+    // The biomarker's tests keep to the chosen provider.
+    const byId = stub.queries.find(
+      ({ table, calls }) =>
+        table === "provider_tests" && argsOf(calls, "range").length === 0,
+    );
+    expect(argsOf(byId!.calls, "in")).toContainEqual([
+      "provider_id",
+      ["medichecks"],
+    ]);
   });
 });

@@ -1,14 +1,15 @@
 import type { SearchTestRow } from "@/lib/universalTestAdapter";
 import { sanitiseSearchTerm } from "@/lib/search-term";
 import { priceRows } from "@/lib/viewPricing";
+import { withTestsNamingBiomarker } from "@/services/tests-naming-biomarker";
 import { allRows } from "../../../supabase/functions/_shared/all-rows";
 import { ApiResponse } from "./base";
 import { supabase } from "@/integrations/supabase/client";
 
 class TestsApi {
   /**
-   * Search active provider_tests by name, description, category and
-   * canonical category. Prices and collection routes come from
+   * Search active provider_tests by name, description, category, canonical
+   * category and the biomarkers each test measures. Prices and collection routes come from
    * unified_provider_tests. Every match is read: the 600 cheapest alone left
    * 37 of the 637 tests for "blood" out, and "price: high to low" opened on
    * the wrong one (31/12/2026).
@@ -18,24 +19,30 @@ class TestsApi {
       const safe = sanitiseSearchTerm(searchTerm);
       if (!safe) return { data: [], error: null };
       type Row = Omit<SearchTestRow, "collection_routes">;
-      const rows = await allRows<Row>((from, to) =>
+      const listed = () =>
         supabase
           .from("provider_tests")
           .select(
             "id, test_name, provider_id, category, canonical_category, description, biomarkers_list, biomarker_count, price, url, url_verified, image_url, sample_type, measurement_type, turnaround_days_text, home_kit_available, clinic_visit_available, is_addon, purchase_notes, source_section_label",
           )
           .eq("is_active", true)
-          .or(
-            [
-              `test_name.ilike.%${safe}%`,
-              `description.ilike.%${safe}%`,
-              `category.ilike.%${safe}%`,
-              `canonical_category.ilike.%${safe}%`,
-            ].join(","),
-          )
           .order("price", { ascending: true })
-          .order("id", { ascending: true })
-          .range(from, to),
+          .order("id", { ascending: true });
+      const rows = await withTestsNamingBiomarker(
+        searchTerm,
+        allRows<Row>((from, to) =>
+          listed()
+            .or(
+              [
+                `test_name.ilike.%${safe}%`,
+                `description.ilike.%${safe}%`,
+                `category.ilike.%${safe}%`,
+                `canonical_category.ilike.%${safe}%`,
+              ].join(","),
+            )
+            .range(from, to),
+        ),
+        (ids) => listed().in("id", ids),
       );
       return { data: await priceRows(rows), error: null };
     } catch (error) {

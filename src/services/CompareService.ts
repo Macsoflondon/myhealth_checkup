@@ -5,6 +5,7 @@ import { isUuid } from "@/lib/is-uuid";
 import { priceHeadline, wholePrice } from "@/lib/collection-routes";
 import { priceRows } from "@/lib/viewPricing";
 import { allRows } from "../../supabase/functions/_shared/all-rows";
+import { withTestsNamingBiomarker } from "./tests-naming-biomarker";
 import { soldOutTestIdSet } from "./sold-out-tests";
 import { TestDataTransformer } from "./transformers/testDataTransformer";
 
@@ -202,8 +203,12 @@ export class CompareService {
       TestQueryBuilder.buildSearchQuery(searchTerm, providers, category);
     const first = build();
     if (!first) return [];
-    const rows = await allRows<UnpricedTestRow>((from, to) =>
-      (from === 0 ? first : build()!).range(from, to),
+    const rows = await withTestsNamingBiomarker(
+      searchTerm,
+      allRows<UnpricedTestRow>((from, to) =>
+        (from === 0 ? first : build()!).range(from, to),
+      ),
+      (ids) => TestQueryBuilder.buildIdsQuery(ids, providers, category),
     );
     return TestDataTransformer.transformMultiple(await priceRows(rows));
   }
