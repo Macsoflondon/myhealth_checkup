@@ -20,6 +20,8 @@ export const wordStartPattern = (words: string): string => {
  * tests from the same two records, so a link from it opens on that many.
  */
 async function idsNamingBiomarker(words: string): Promise<string[]> {
+  // Signs alone name nothing, and an empty pattern matches every test.
+  if (!/[\p{L}\p{N}]/u.test(words)) return [];
   const pattern = wordStartPattern(words);
   type Link = { provider_test_id: string | null };
   const [byLabel, byLibraryName] = await Promise.all([

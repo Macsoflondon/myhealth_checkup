@@ -13,6 +13,7 @@ import { CANCER_SEARCH_TERMS } from "@/data/compare/cancerBiomarkers";
 import { fetchLibraryCategories } from "@/services/BiomarkerLibraryService";
 import { CANCER_FILTER, getCancerTests } from "@/services/cancer-tests";
 import { CompareService } from "@/services/CompareService";
+import { withTestsNamingBiomarker } from "@/services/tests-naming-biomarker";
 import { getSimilarCatalogueTests } from "@/services/educational-test-catalogue";
 
 const argsOf = (calls: StubCall[], method: string) =>
@@ -183,5 +184,14 @@ describe("reads of the whole catalogue", () => {
       "provider_id",
       ["medichecks"],
     ]);
+  });
+
+  it("a search for signs alone asks for no biomarker, so it never lists everything", async () => {
+    expect(
+      await withTestsNamingBiomarker(" () ", Promise.resolve([]), () => {
+        throw new Error("no test may be read");
+      }),
+    ).toEqual([]);
+    expect(stub.queries).toHaveLength(0);
   });
 });
