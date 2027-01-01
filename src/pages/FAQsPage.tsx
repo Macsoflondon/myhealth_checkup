@@ -303,7 +303,7 @@ const faqCategories = [
       },
       {
         q: "Do you share data with third parties?",
-        a: "We do not sell your personal data. We share it with the companies that run this website for us, such as our hosting and analytics services. Some of our tools send what you type to an AI service run by Anthropic or Google, and our privacy policy lists what each tool sends. You buy a test from the provider on its own website, so the provider receives your order.",
+        a: "We do not sell your personal data. We share it with the companies that run this website for us, such as our hosting, database and email services. Some of our tools send what you type to an AI service run by Anthropic or Google, and our privacy policy lists what each tool sends. You buy a test from the provider on its own website, so the provider receives your order.",
       },
       {
         q: "Is my data encrypted?",
