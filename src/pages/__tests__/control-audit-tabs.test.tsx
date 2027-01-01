@@ -304,24 +304,35 @@ describe("Audit console", () => {
     ).toBeInTheDocument();
   });
 
-  it("warns when a download could not be logged", async () => {
+  it("saves no copy of the trail that the change log did not record", async () => {
     URL.createObjectURL = vi.fn(() => "blob:x");
     URL.revokeObjectURL = vi.fn();
-    stub((table) =>
+    let refused = true;
+    const q = stub((table) =>
       table === "admin_activity_log"
-        ? { error: { message: "refused" } }
+        ? { error: refused ? { message: "refused" } : null }
         : { data: [row("audit_logs", 1)], error: null, count: 1 },
     );
     renderControl(<AdminAuditConsolePage />);
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Download 5 rows" }),
-    );
+    const button = await screen.findByRole("button", {
+      name: "Download 5 rows",
+    });
+    fireEvent.click(button);
     await waitFor(() =>
       expect(db.toastError).toHaveBeenCalledWith(
-        expect.stringContaining("the change log did not record it"),
+        "No file was saved: the change log could not record it",
         { description: "refused" },
       ),
     );
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
+    refused = false;
+    // Two presses before the row is written are one download.
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalledTimes(1));
+    expect(
+      q.queries.filter(({ table }) => table === "admin_activity_log"),
+    ).toHaveLength(2);
   });
 });
 
