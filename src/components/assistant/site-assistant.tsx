@@ -19,9 +19,17 @@ const ChatPanel = lazy(() =>
  */
 // The launcher sits beside the dock (to its left) at the same baseline, so it
 // only needs one row of page-bottom clearance at every width.
-const LAUNCHER_POSITION = "bottom-4 right-[64px] sm:bottom-6 sm:right-[76px]";
-/** Page-end clearance so the last links and fields scroll clear of the launcher. */
-export const LAUNCHER_PAGE_CLEARANCE = "pb-[84px] sm:pb-[100px]";
+// Both stand on the comparison tray while it is open: the launcher covered the
+// tray's Compare button.
+export const LAUNCHER_POSITION =
+  "bottom-[calc(1rem+var(--compare-tray-h,0px))] right-[64px] sm:bottom-[calc(1.5rem+var(--compare-tray-h,0px))] sm:right-[76px]";
+/**
+ * Page-end clearance so the last links and fields scroll clear of the launcher.
+ * A variable, because styles.css sets the body's padding for the tray as well,
+ * and that rule beats a padding class.
+ */
+export const LAUNCHER_PAGE_CLEARANCE =
+  "[--launcher-h:84px] sm:[--launcher-h:100px]";
 
 export const SiteAssistant = () => {
   const [open, setOpen] = useState(false);
