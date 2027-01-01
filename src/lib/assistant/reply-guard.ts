@@ -46,7 +46,7 @@ const BARE_AMOUNT =
 const OTHER_MONEY = /(?!£)\p{Sc}|\b(?:euros?|dollars?)\b/iu;
 /** A sentence about how long results take. */
 const ABOUT_TIMES =
-  /\bresults?\b|\bturnaround\b|\bhear back\b|\breports? back\b|\blab(?:oratory)? takes?\b|\bget(?:s|ting)? back to you\b|\bdeliver(?:y|ed|s)?\b|\bkits?\b[^.!?]{0,20}\b(?:arrives?|comes?|lands?|reach(?:es)?|with you)\b|\bdispatch\w*|\binbox\b/i;
+  /\bresults?\b|\bturnaround\b|\bhear back\b|\breports? back\b|\bexpress\b|\blab(?:oratory)? takes?\b|\bget(?:s|ting)? back to you\b|\bdeliver(?:y|ed|s)?\b|\bkits?\b[^.!?]{0,20}\b(?:arrives?|comes?|lands?|reach(?:es)?|with you)\b|\bdispatch\w*|\binbox\b/i;
 const NUMBERS: Record<string, number> = {
   a: 1,
   an: 1,
@@ -62,7 +62,7 @@ const NUMBERS: Record<string, number> = {
   ten: 10,
 };
 const TIME =
-  /\b(\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)(?:(?: ?- ?| to | or | and )(\d+|one|two|three|four|five|six|seven|eight|nine|ten))?[ -]?(?:working |business |calendar )?(hour|hr|day|week)s?\b|\bwithin the (?:day|week)\b|\b\d+h\b|\b(?:next|same|this)[ -](?:(?:working |business )?day|week)\b|\b(?:tomorrow|tonight|by (?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/gi;
+  /\b(\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)(?:(?: ?- ?| to | or | and )(\d+|one|two|three|four|five|six|seven|eight|nine|ten))?[ -]?(?:working |business |calendar )?(hour|hr|day|week)s?\b|\bwithin the (?:day|week)\b|\b\d+h\b|\b(?:next|same|this)[ -](?:(?:working |business )?day|week)\b|\b(?:tomorrow|tonight|(?:the )?(?:morning|day) after|by (?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/gi;
 /** Words that offer a test, for a chat about someone under 18. */
 const OFFER =
   /\b(?:order|buy|book|purchase|choose|compare)\w*\b[^.!?\n]{0,60}\b(?:tests?|kits?|profiles?|panels?)\b|\b(?:tests?|kits?|profiles?|panels?)\b[^.!?\n]{0,40}\b(?:costs?|priced?|cheap\w*|from [a-z]+ (?:health|clinic))\b/i;
@@ -75,7 +75,7 @@ const BARE_ADDRESS =
   /(?<![\w/.@-])(?:[a-z0-9-]+\.)+(?:com|co|org|net|uk|io|eu|info|health)\b(?:\/[^\s)<>\]]*)?/gi;
 /** The site never ranks providers on quality. "Which is the best" is fine. */
 const RANKING =
-  /(?<!\b(?:which|who|what|there) )\b(?:is|are) (?:the |our |a )?(?:best|most trusted|leading|top|most reliable|most accurate) (?:\w+ )?(?:provider|company|clinic|lab|laboratory|test on the market)s?\b|\b(?:has|have|offers?) the best\b|\bbest (?:value|deals?)\b|\bis (?:the|a) better (?:choice|option|provider|company)\b|\b(?:faster|quicker|slower|better|worse|more (?:accurate|reliable|thorough)) than (?:the )?(?:other|most|any|all)\b/i;
+  /(?<!\b(?:which|who|what|there) )\b(?:is|are) (?:the |our |a )?(?:best|most trusted|leading|top|most reliable|most accurate) (?:\w+ )?(?:provider|company|clinic|lab|laboratory|test on the market)s?\b|\b(?:has|have|offers?) the best\b|\bbest (?:value|deals?)\b|\bis the (?:quickest|fastest|slowest)\b|\bis (?:the|a) better (?:choice|option|provider|company)\b|\b(?:faster|quicker|slower|better|worse|more (?:accurate|reliable|thorough)) than (?:the )?(?:other|most|any|all)\b/i;
 const TEST_PAGE = /\/provider\/[\w-]+\/tests\/[\w%.-]+/g;
 const SITE = "https://myhealthcheckup.co.uk";
 
