@@ -29,7 +29,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { supabase } from "@/integrations/supabase/client";
 import { refusalSentence } from "@/lib/function-refusal";
 import { logger } from "@/lib/logger";
-import { RETENTION } from "@/data/retention-periods";
+import { RETENTION } from "../../supabase/functions/_shared/retention-periods";
 
 const CATEGORIES = [
   { value: "complaint", label: "Complaint about a listing or experience" },

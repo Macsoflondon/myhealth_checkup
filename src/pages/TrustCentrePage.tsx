@@ -91,8 +91,8 @@ const TrustCentrePage = () => {
                 </CardHeader>
                 <CardContent className="text-sm text-muted-foreground">
                   Our forms take your name, your email address, your message
-                  and, if you give it, your phone number. We do not store test
-                  results, biomarker readings or health scores.
+                  and, if you give it, your phone number. Your account does not
+                  store test results, biomarker readings or health scores yet.
                 </CardContent>
               </Card>
 

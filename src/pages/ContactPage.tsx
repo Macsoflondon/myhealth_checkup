@@ -1,10 +1,9 @@
 import { useState, useEffect, useRef } from "react";
 import { Helmet } from "react-helmet-async";
-import { useSearchParams } from "@/lib/router-compat";
+import { Link, useSearchParams } from "@/lib/router-compat";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 
-import { Link } from "@/lib/router-compat";
 import { StandardPageHero } from "@/components/layout/StandardPageHero";
 import QuizCTABanner from "@/components/sections/QuizCTABanner";
 import SupportSLA from "@/components/compliance/SupportSLA";

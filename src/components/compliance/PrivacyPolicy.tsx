@@ -1,7 +1,7 @@
 import { Mail, FileText } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { RETENTION } from "@/data/retention-periods";
+import { RETENTION } from "../../../supabase/functions/_shared/retention-periods";
 import { Link } from "@/lib/router-compat";
 
 const PrivacyPolicy = () => {

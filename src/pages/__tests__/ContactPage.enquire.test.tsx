@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { render, screen, waitFor } from "@testing-library/react";
 import { HelmetProvider } from "react-helmet-async";
 import { expect, it, vi } from "vitest";
@@ -9,6 +10,9 @@ const world = vi.hoisted(() => ({
   answer: { data: null, error: null } as unknown,
 }));
 vi.mock("@/lib/router-compat", () => ({
+  Link: ({ to, children }: { to: string; children: ReactNode }) => (
+    <a href={to}>{children}</a>
+  ),
   useSearchParams: () => [new URLSearchParams(world.address), () => {}],
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: () => vi.fn() }));

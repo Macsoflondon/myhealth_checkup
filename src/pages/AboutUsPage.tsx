@@ -118,8 +118,8 @@ const AboutUsPage = () => {
               <p>
                 This capability would be a UK first. Nothing equivalent exists
                 in the private diagnostics market today. We are building it to
-                align with the NHS Long Term Plan and NHS England's plan,
-                Reforming elective care for patients.
+                align with the NHS Long Term Plan and NHS England's plan
+                “Reforming elective care for patients”.
               </p>
             </div>
           </section>
