@@ -245,7 +245,7 @@ Deno.serve(
             verdict_reason = `${totalEncrypted} encrypted value(s) exist but the active encryption key cannot decrypt them. Restore the original key before rotating, or this data becomes unreadable.`;
           } else {
             rotation_safety = "data_at_risk";
-            verdict_reason = `${totalEncrypted} encrypted value(s) are currently readable with the active key. Rotating the key will make this data unreadable unless you decrypt and re-encrypt first.`;
+            verdict_reason = `${totalEncrypted} encrypted value(s) exist. The active key reads the one that was tried. Rotating the key will make this data unreadable unless you decrypt and re-encrypt first.`;
           }
 
           // Plaintext leakage warning (sensitive fields stored unencrypted)

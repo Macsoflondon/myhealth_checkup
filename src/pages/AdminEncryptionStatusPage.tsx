@@ -323,7 +323,8 @@ const AdminEncryptionStatusPage: React.FC = () => {
                       {data.decryption_probe.sample_table}.
                       {data.decryption_probe.sample_column}
                     </code>{" "}
-                    decrypted cleanly. The active key matches the data on disk.
+                    decrypted cleanly with the active key. The other values were
+                    not tried.
                   </AlertDescription>
                 </Alert>
               ) : (
