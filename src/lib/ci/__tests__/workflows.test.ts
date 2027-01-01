@@ -223,6 +223,20 @@ describe("GitHub workflows", () => {
     expect(early).toEqual([]);
   });
 
+  it("runs no other owner's action before a step that holds a secret", () => {
+    // Such an action is named by a tag that its owner can move, and it can put
+    // its own node or psql on the path. GitHub's own are `actions/`.
+    const early = workflows.flatMap(({ file, code }) =>
+      code.split(/^ {2}(?=[\w-]+:\n {4})/m).flatMap((job) => {
+        const last = job.lastIndexOf("${{ secrets.");
+        return [...job.matchAll(/\buses: (?!actions\/)(\S+)/g)]
+          .filter((action) => action.index < last)
+          .map((action) => `${file}: ${action[1]}`);
+      }),
+    );
+    expect(early).toEqual([]);
+  });
+
   it("uploads and shows nothing that is not public already", () => {
     // Anyone signed in to GitHub can read a public repository's job logs and
     // artifacts. Each upload is listed here with what makes it safe. A new one
