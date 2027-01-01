@@ -255,6 +255,19 @@ describe("the language alternates of a page", () => {
 });
 
 describe("the words of a page's head", () => {
+  it("gives each article its data once, in the route's head", () => {
+    // buildArticleHead holds the Article and the breadcrumb. Until 01/01/2027
+    // the testosterone page sent both a second time, in other words.
+    const again = readdirSync("src/pages")
+      .filter((file) => file.endsWith(".tsx"))
+      .filter((file) =>
+        /"@type": "(?:Article|BlogPosting)"/.test(
+          readFileSync(`src/pages/${file}`, "utf8"),
+        ),
+      );
+    expect(again).toEqual([]);
+  });
+
   it("hold no em dash", () => {
     const files = [
       ...readdirSync("src/routes").map((file) => `src/routes/${file}`),

@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Check } from "lucide-react";
 import type { CompareTestData } from "@/types";
 import { canBookDirect } from "@/lib/booking-link-state";
+import { bookingWords } from "@/lib/booking-words";
 import { SoldOutNotice } from "@/components/tests/SoldOutNotice";
 import { useSoldOutTests } from "@/hooks/queries/useSoldOutTests";
 import { PROVIDER_LOGOS } from "@/constants/providers";
@@ -249,19 +250,27 @@ const ReviewLine = ({
 const BookCell = ({ test }: { test: CompareTestData }) => {
   const soldOut = useSoldOutTests().isSoldOut(test.id);
   if (soldOut) return <SoldOutNotice className="whitespace-nowrap" />;
+  const words = bookingWords(test, {
+    providerName: test.provider,
+    testName: test.name,
+    standalone: {
+      text: "Book now",
+      name: `Book now ${test.name} with ${test.provider} (opens in a new tab)`,
+    },
+  });
   return canBookDirect(test.url, test.url_verified) ? (
     <a
       href={test.url}
       {...externalLinkProps}
       data-affiliate-placement="comparison"
       data-affiliate-test-id={test.id}
-      className="inline-block whitespace-nowrap rounded-full bg-brand-pink px-4 py-2.5 text-center font-heading text-[13px] font-bold text-white transition-colors hover:bg-[#c40a5a]"
+      aria-label={words.name}
+      className={cn(
+        "inline-block rounded-full bg-brand-pink px-4 py-2.5 text-center font-heading text-[13px] font-bold text-white transition-colors hover:bg-[#c40a5a]",
+        words.isAddon ? "min-w-36" : "whitespace-nowrap",
+      )}
     >
-      Book now
-      <span className="sr-only">
-        {" "}
-        {test.name} with {test.provider} (opens in a new tab)
-      </span>
+      {words.text}
     </a>
   ) : (
     <button
@@ -403,7 +412,7 @@ export const ProviderComparisonTable = ({
                 scope="col"
                 className={cn(HEAD_CELL, "rounded-tr-[15px] sm:w-[9%]")}
               >
-                <span className="sr-only">Book</span>
+                <span className="sr-only">Link to the provider</span>
               </th>
             </tr>
           </thead>

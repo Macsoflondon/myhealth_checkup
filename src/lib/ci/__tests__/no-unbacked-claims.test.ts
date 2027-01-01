@@ -170,6 +170,64 @@ describe("claims no record backs", () => {
     expect(found).toEqual([]);
   });
 
+  /**
+   * The same promise in a shape the rule above does not know: one number, a
+   * number in words, hours, or the time before the word "results".
+   */
+  const NUMBER =
+    "(?:\\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|twelve|a few|several)";
+  const SPAN = `${NUMBER}(?:\\s?(?:-|\u2013|to|or)\\s?${NUMBER})?[\\s-](?:working |business |calendar )?(?:hours?|days?|weeks?)\\b`;
+  const TYPED_TIME = new RegExp(
+    [
+      `\\b(?:results?|turnaround|reports?|delivery|delivered|kits? (?:arrives?|comes?))\\b[^.?\u00a3]{0,90}\\b${SPAN}(?! before)`,
+      `\\b${SPAN} (?:results?|turnaround|delivery)\\b`,
+      "\\b(?:same|next)[- ]day (?:results?|turnaround|delivery)",
+    ].join("|"),
+    "i",
+  );
+
+  it("types no result time in any other shape or place, emails and the guide for AI readers included", () => {
+    const found = [
+      ...stating(TYPED_TIME),
+      ...readFileSync("src/discovery/llms.txt", "utf8")
+        .split("\n")
+        .filter((text) => TYPED_TIME.test(text))
+        .map((text) => ({ file: "src/discovery/llms.txt", line: 0, text })),
+    ]
+      .filter(
+        ({ file }) =>
+          !/^src\/(?:test|integrations|components\/(?:control|admin))\//.test(
+            file,
+          ) &&
+          !/^src\/pages\/Admin/.test(file) &&
+          // The syncs, which read a provider's own words for its time.
+          !/^supabase\/functions\/(?:mhc-|_shared\/scrape\/|[\w-]*scrape)/.test(
+            file,
+          ),
+      )
+      // A sentence over two lines has lost its comment mark: read the line.
+      .filter(({ file, line, text }) => {
+        const source = lines.find((l) => l.file === file && l.line === line);
+        return !/^\s*(?:\/\/|\*|\/\*|\{\/\*)/.test(source?.text ?? text);
+      })
+      .map(({ file, line, text }) => `${file}:${line} ${text.trim()}`);
+    expect(found).toEqual([]);
+  });
+
+  it.each([
+    ["Results within 5 days", true],
+    ["Your report is ready in two working days", true],
+    ["`Turnaround: 48 hours`", true],
+    ["2-day results", true],
+    ["Next-day results", true],
+    ["aria-label={`Kit arrives in a few days`}", true],
+    ["Prices are checked every six hours", false],
+    ["Each test's page gives the provider's own result time", false],
+    ["Stop biotin two days before the test, or the result can change", false],
+  ])("reads %j as a typed time: %j", (text, typed) => {
+    expect(TYPED_TIME.test(text)).toBe(typed);
+  });
+
   it("claims no vetting of providers and no complete market", () => {
     // The home page said both until 01/01/2027. We list providers that publish
     // their prices, two with no accreditation shown, and leave some tests out.

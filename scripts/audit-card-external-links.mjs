@@ -78,6 +78,17 @@ const BOOK_WORD_RE = /book/i;
 const BOOKING_LINK_RE =
   /<ProviderBookingLink\b([\s\S]*?)(?:\/>|<\/ProviderBookingLink>)/g;
 
+// The one place that words a booking control (src/lib/booking-words.ts). Its
+// unit test holds both wordings: "Book ..." and "See this add-on at ...". The
+// text and the name must both come from it.
+const SHARED_TEXT_RE = /\{\w*words\.text\}/i;
+const SHARED_NAME_RE = /aria-label=\{\w*words\.name\}/i;
+const usesSharedWords = (text, element) =>
+  /from ["']@\/lib\/booking-words["']/.test(text) &&
+  /\bbookingWords\(/.test(text) &&
+  SHARED_TEXT_RE.test(element) &&
+  SHARED_NAME_RE.test(element);
+
 /** What a visitor reads or hears: the text inside, or an aria-label. */
 function linkWords(element) {
   const label = /aria-label=(?:"([^"]*)"|\{`([^`]*)`\})/.exec(element);
@@ -150,6 +161,7 @@ for (const path of componentFiles("src")) {
   const text = readFileSync(path, "utf8");
   for (const match of text.matchAll(BOOKING_LINK_RE)) {
     bookingLinks++;
+    if (usesSharedWords(text, match[1])) continue;
     if (/\bbook\b/i.test(linkWords(match[1]))) continue;
     failures++;
     const line = text.slice(0, match.index).split("\n").length;

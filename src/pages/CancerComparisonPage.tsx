@@ -1,8 +1,10 @@
 import { measuredLabel } from "@/lib/measured-label";
 import { ReadFailed } from "@/components/common/ReadFailed";
 import { priceHeadline } from "@/lib/collection-routes";
+import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import { openAffiliateUrl } from "@/lib/affiliate/affiliate-tracking";
 import { canBookDirect } from "@/lib/booking-link-state";
+import { bookingWords } from "@/lib/booking-words";
 import { useSoldOutTests } from "@/hooks/queries/useSoldOutTests";
 import { SoldOutNotice } from "@/components/tests/SoldOutNotice";
 import { useState, useMemo } from "react";
@@ -266,6 +268,9 @@ export default function CancerComparisonPage() {
                 </Card>
               )}
 
+              {/* How we are paid, before the first Book button. */}
+              <AffiliateCommissionNote />
+
               {/* Test Grid */}
               {isLoading ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -301,6 +306,17 @@ export default function CancerComparisonPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   {filteredTests.map((test) => {
                     const selected = isTestSelected(test.id);
+                    const words = bookingWords(
+                      { is_addon: test.is_addon, provider_id: test.providerId },
+                      {
+                        providerName: test.provider,
+                        testName: test.testName,
+                        standalone: {
+                          text: "Book",
+                          name: `Book ${test.testName} on ${test.provider}'s website (opens in a new tab)`,
+                        },
+                      },
+                    );
                     return (
                       <Card
                         key={test.id}
@@ -387,12 +403,12 @@ export default function CancerComparisonPage() {
                                 <Button
                                   variant="default"
                                   size="sm"
-                                  aria-label={`Book ${test.testName} on ${test.provider}'s website (opens in a new tab)`}
+                                  aria-label={words.name}
                                   onClick={() => handleBookTest(test)}
                                 >
                                   <ExternalLink className="h-4 w-4" />
                                   <span className="sr-only sm:not-sr-only sm:ml-1">
-                                    Book
+                                    {words.text}
                                   </span>
                                 </Button>
                               )
@@ -427,6 +443,7 @@ export default function CancerComparisonPage() {
                     onRemoveTest={removeFromComparison}
                     onBookTest={handleBookTest}
                   />
+                  <AffiliateCommissionNote />
 
                   <CancerBiomarkerGroup
                     selectedTests={selectedTests}

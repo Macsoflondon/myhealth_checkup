@@ -74,7 +74,8 @@ describe("transformRawTestToEnhanced honesty", () => {
       ...baseRow,
       turnaround_days_text: "Results in 2-3 working days",
     });
-    expect(result.turnaroundDays).toBe(3);
+    // Three working days take just over four by the calendar.
+    expect(result.turnaroundDays).toBe(4.2);
   });
 
   it("returns null home-kit/clinic availability instead of defaulting to true/false on a null flag", () => {

@@ -71,6 +71,8 @@ export const turnaroundInDays = (
   if (/\bh(?:ou)?rs?\b/i.test(text)) return longest / 24;
   if (/\bweeks?\b/i.test(text)) return longest * 7;
   if (/\bmonths?\b/i.test(text)) return longest * 30;
+  // Five working days are a week: "6 working days" is not before "7 days".
+  if (/\b(?:working|business) days?\b/i.test(text)) return (longest * 7) / 5;
   return longest;
 };
 

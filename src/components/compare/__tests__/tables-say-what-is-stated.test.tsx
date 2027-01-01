@@ -119,7 +119,9 @@ describe("the price table on a test page", () => {
     );
     expect(screen.getByText("2 tests from 1 UK provider")).toBeTruthy();
     const table = within(screen.getByRole("table"));
-    expect(table.getByRole("link", { name: /Complete Allergy/ })).toBeTruthy();
+    expect(
+      table.getByRole("link", { name: "Complete Allergy Blood Test" }),
+    ).toBeTruthy();
     // The booking link names its own test to the provider.
     const booking = table
       .getAllByRole("link", { name: /Book/ })

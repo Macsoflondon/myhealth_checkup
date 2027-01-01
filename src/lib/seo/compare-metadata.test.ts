@@ -151,6 +151,13 @@ describe("compare detail structured data", () => {
     ),
   ];
 
+  it("calls no test a way to diagnose, and no goal a medical condition", () => {
+    // No source says either, and the page shows neither to a visitor.
+    expect(JSON.stringify(cases)).not.toMatch(
+      /usedToDiagnose|MedicalCondition|commonly used/,
+    );
+  });
+
   it.each(cases.map((graph, index) => [index, graph] as const))(
     "graph %i describes the page, breadcrumbs and compared tests",
     (_index, graph) => {

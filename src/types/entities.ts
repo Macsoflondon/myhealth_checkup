@@ -21,6 +21,8 @@ interface TestFeatures {
 
 export interface CompareTestData extends Test {
   features: TestFeatures;
+  /** The provider's id. `provider` is its name, which is no id for two of them. */
+  providerId?: string;
   providerLogo: string;
   dataSource?: "live" | "cache" | "database";
   lastUpdated?: string;

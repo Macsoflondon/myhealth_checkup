@@ -182,6 +182,8 @@ interface TestSchemaInput {
   readonly inStock?: boolean | null;
   /** The provider's own words for it, such as "Up to 150 biomarkers". */
   readonly biomarkerLabel?: string | null;
+  /** An add-on is sold only with a main test, so it is never a product. */
+  readonly isAddon?: boolean;
 }
 
 /** MedicalTest, source-priced Product and BreadcrumbList for a test page. */
@@ -196,6 +198,7 @@ export const buildTestSchema = ({
   biomarkerCount,
   inStock,
   biomarkerLabel,
+  isAddon = false,
 }: TestSchemaInput): readonly JsonLdNode[] => {
   const test: JsonLdNode = {
     "@context": "https://schema.org",
@@ -233,7 +236,12 @@ export const buildTestSchema = ({
   }
 
   let offers: JsonLdNode | null = null;
-  if (priceGbp != null && Number.isFinite(priceGbp) && priceGbp > 0) {
+  if (
+    !isAddon &&
+    priceGbp != null &&
+    Number.isFinite(priceGbp) &&
+    priceGbp > 0
+  ) {
     offers = {
       "@type": "Offer",
       price: priceGbp.toFixed(2),

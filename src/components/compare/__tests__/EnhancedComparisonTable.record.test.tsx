@@ -132,6 +132,21 @@ describe("a sold-out test in the side-by-side comparison", () => {
   });
 });
 
+describe("a test with no working link in the side-by-side comparison", () => {
+  it.each([
+    { url: null },
+    { url: "https://www.clinilabs.co.uk/products/a", urlVerified: false },
+  ])("links its own page, with no button that does nothing: %j", (link) => {
+    table([], [], [{ ...two[0]!, ...link }, two[1]!]);
+    expect(
+      screen.getAllByRole("button", { name: /^Book this test/ }),
+    ).toHaveLength(1);
+    expect(
+      screen.getByRole("link", { name: "View details" }).getAttribute("href"),
+    ).toBe("/provider/clinilabs/tests/a");
+  });
+});
+
 describe("a comparison column", () => {
   it("shows a price of 0 as missing", () => {
     table(
@@ -167,6 +182,27 @@ describe("which test wins cheapest, fastest and widest", () => {
       fastestResults: "cheap",
       mostComprehensive: "cheap",
     });
+  });
+
+  it("does not call six working days faster than seven days", () => {
+    // Medical Diagnosis and Randox, 01/01/2027.
+    const listed = (id: string, turnaround_days_text: string) =>
+      transformRawTestToEnhanced({
+        id,
+        turnaround_days_text,
+        collection_routes: null,
+      });
+    const fastest = (working: string, calendar: string) =>
+      comparisonAwards([listed("working", working), listed("days", calendar)])
+        .fastestResults;
+    expect(
+      fastest("Results in 6 working days", "Results typically within 7 days"),
+    ).toBe("days");
+    // Five working days and seven days can end on the same day.
+    expect(
+      fastest("Results in 5 working days", "Results typically within 7 days"),
+    ).toBeNull();
+    expect(fastest("Results in 2 working days", "5 Days")).toBe("working");
   });
 
   it("gives a sold-out test no award", () => {

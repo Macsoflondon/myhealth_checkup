@@ -127,7 +127,7 @@ describe("a sold-out test in the grouped table on a category page", () => {
       </TestProviders>,
     );
     getByRole("button", { name: "Expand all" }).click();
-    return screen.findAllByRole("link", { name: "Order" }).then((orders) => {
+    return screen.findAllByRole("link", { name: /^Order / }).then((orders) => {
       expect(orders).toHaveLength(1);
       expect(orders[0]).toHaveAttribute(
         "href",

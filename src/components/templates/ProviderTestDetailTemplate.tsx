@@ -49,6 +49,7 @@ import {
   getProviderFallbackUrl,
 } from "@/lib/booking-link-state";
 import { ProviderBookingLink } from "@/components/booking/ProviderBookingLink";
+import { addonPurchaseLine, bookingWords } from "@/lib/booking-words";
 import { externalLinkProps } from "@/utils/urlTracking";
 import { layOutDescription } from "@/lib/provider-description";
 import { sanitiseProviderProse } from "../../../supabase/functions/_shared/scrape/prose";
@@ -229,9 +230,13 @@ const BookingButton = ({
   testUrl,
   urlVerified,
   providerConfig,
+  isAddon,
+  testName,
 }: {
   testId: string;
   testUrl: string;
+  isAddon: boolean;
+  testName: string;
   /** provider_tests.url_verified: null = never checked, true = passed, false = last check failed. */
   urlVerified?: boolean | null;
   providerConfig: ProviderConfig;
@@ -244,7 +249,9 @@ const BookingButton = ({
     return (
       <div className="space-y-3">
         <p className="text-xs text-center text-muted-foreground">
-          We do not have a working booking link for this test.
+          {isAddon
+            ? "We do not have a working link to this add-on."
+            : "We do not have a working booking link for this test."}
         </p>
         {fallbackUrl && (
           <Button
@@ -267,24 +274,43 @@ const BookingButton = ({
     );
   }
 
+  const words = bookingWords(
+    { is_addon: isAddon },
+    {
+      providerName: providerConfig.name,
+      testName,
+      standalone: {
+        text: "Book",
+        name: `Book ${testName} (opens in a new tab)`,
+      },
+    },
+  );
+
   return (
     <div className="space-y-3">
-      <Button size="lg" className="w-full" asChild>
+      <Button
+        size="lg"
+        className="h-auto min-h-12 w-full whitespace-normal py-2 text-center"
+        asChild
+      >
         <ProviderBookingLink
           url={testUrl}
           providerId={providerConfig.id}
           testId={testId}
           placement="detail"
           className="flex items-center justify-center"
+          aria-label={words.name}
         >
-          Book
-          <ExternalLink className="w-4 h-4 ml-2" />
+          {words.text}
+          <ExternalLink className="ml-2 h-4 w-4 shrink-0" aria-hidden="true" />
         </ProviderBookingLink>
       </Button>
 
       <AffiliateCommissionNote className="text-center" />
       <p className="text-xs text-center text-muted-foreground">
-        You book on the {providerConfig.name} website.
+        {isAddon
+          ? addonPurchaseLine(testName, providerConfig.name)
+          : `You book on the ${providerConfig.name} website.`}
       </p>
 
       {/* Fallback option */}
@@ -750,6 +776,14 @@ export default function ProviderTestDetailTemplate({
     providerConfig.logo || getProviderLogo(providerConfig.id);
   const isAddon = isTestAddon({ ...test, provider_id: providerConfig.id });
   const priced = { ...test, is_addon: isAddon };
+  const ctaWords = bookingWords(priced, {
+    providerName: providerConfig.name,
+    testName: displayName,
+    standalone: {
+      text: "Book this test",
+      name: `Book this test: ${displayName} (opens in a new tab)`,
+    },
+  });
   const headline = priceHeadline(priced);
   const others = otherRoutes(priced);
 
@@ -958,7 +992,9 @@ export default function ProviderTestDetailTemplate({
               {/* Booking Card */}
               <Card className="sticky top-6">
                 <CardHeader>
-                  <CardTitle>Book this test</CardTitle>
+                  <CardTitle>
+                    {isAddon ? "This add-on" : "Book this test"}
+                  </CardTitle>
                   <p className="text-sm text-muted-foreground">
                     {test.category}
                   </p>
@@ -1030,6 +1066,8 @@ export default function ProviderTestDetailTemplate({
                       testUrl={test.url}
                       urlVerified={test.url_verified}
                       providerConfig={providerConfig}
+                      isAddon={isAddon}
+                      testName={displayName}
                     />
                   )}
                 </CardContent>
@@ -1108,26 +1146,43 @@ export default function ProviderTestDetailTemplate({
           <Card className="bg-primary/5 border-primary/20">
             <CardContent className="py-8 text-center">
               <SectionHeading
-                title={soldOut ? SOLD_OUT_LABEL : "Book this test"}
-                gradientText={soldOut ? "" : ` with ${providerConfig.name}`}
+                title={
+                  soldOut
+                    ? SOLD_OUT_LABEL
+                    : isAddon
+                      ? "See this add-on"
+                      : "Book this test"
+                }
+                gradientText={
+                  soldOut
+                    ? ""
+                    : ` ${isAddon ? "at" : "with"} ${providerConfig.name}`
+                }
                 className="mb-4"
               />
               <p className="text-muted-foreground mb-6 max-w-2xl mx-auto">
                 {soldOut
                   ? `${providerConfig.name} lists ${test.test_name} as sold out.`
-                  : `Book your ${test.test_name} on the ${providerConfig.name} website. We check prices and availability against its own pages.`}
+                  : isAddon
+                    ? addonPurchaseLine(test.test_name, providerConfig.name)
+                    : `Book your ${test.test_name} on the ${providerConfig.name} website. We check prices and availability against its own pages.`}
               </p>
               {soldOut ? (
                 <SoldOutNotice className="px-6 py-3 text-sm" />
               ) : bookable ? (
-                <Button size="lg" asChild>
+                <Button
+                  size="lg"
+                  className="h-auto min-h-12 whitespace-normal py-2 text-center"
+                  asChild
+                >
                   <ProviderBookingLink
                     url={test.url}
                     providerId={providerConfig.id}
                     testId={test.id}
                     placement="detail"
+                    aria-label={ctaWords.name}
                   >
-                    Book this test
+                    {ctaWords.text}
                   </ProviderBookingLink>
                 </Button>
               ) : providerWebsite ? (

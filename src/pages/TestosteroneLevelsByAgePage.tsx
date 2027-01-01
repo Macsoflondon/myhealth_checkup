@@ -6,15 +6,6 @@ import { MainLayout } from "@/layouts/MainLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { BASE_URL } from "@/lib/seo";
-
-const SLUG = "testosterone-levels-by-age";
-const TITLE = "Testosterone levels by age";
-const DESCRIPTION =
-  "An independent UK guide to how testosterone changes with age, what UK doctors call low, and how to compare private testosterone tests on YourHealth Checkup.";
-const CANONICAL = `${BASE_URL}/blog/${SLUG}`;
-const PUBLISHED = "2026-06-19";
-const UPDATED = "2027-01-01";
 
 const faqs = [
   {
@@ -39,24 +30,6 @@ const faqs = [
   },
 ];
 
-const articleJsonLd = {
-  "@context": "https://schema.org",
-  "@type": "Article",
-  headline: TITLE,
-  description: DESCRIPTION,
-  url: CANONICAL,
-  inLanguage: "en-GB",
-  datePublished: PUBLISHED,
-  dateModified: UPDATED,
-  isAccessibleForFree: true,
-  author: { "@type": "Organization", name: "YourHealth Checkup" },
-  publisher: {
-    "@type": "Organization",
-    name: "YOURHEALTH CHECKUP LTD",
-    url: BASE_URL,
-  },
-};
-
 const faqJsonLd = {
   "@context": "https://schema.org",
   "@type": "FAQPage",
@@ -67,39 +40,14 @@ const faqJsonLd = {
   })),
 };
 
-const breadcrumbJsonLd = {
-  "@context": "https://schema.org",
-  "@type": "BreadcrumbList",
-  itemListElement: [
-    { "@type": "ListItem", position: 1, name: "Home", item: BASE_URL },
-    {
-      "@type": "ListItem",
-      position: 2,
-      name: "Health Resource Hub",
-      item: `${BASE_URL}/blog`,
-    },
-    {
-      "@type": "ListItem",
-      position: 3,
-      name: "Testosterone Levels by Age",
-      item: CANONICAL,
-    },
-  ],
-};
-
 const TestosteroneLevelsByAgePage = () => {
   return (
     <MainLayout>
       <Helmet>
-        {/* The route's head() owns the title, description, canonical address
-            and share tags, so the server's HTML carries them once. */}
-        <script type="application/ld+json">
-          {JSON.stringify(articleJsonLd)}
-        </script>
+        {/* The route's head() owns the title, description, canonical address,
+            share tags and the article and breadcrumb data, so the server's
+            HTML carries them once. */}
         <script type="application/ld+json">{JSON.stringify(faqJsonLd)}</script>
-        <script type="application/ld+json">
-          {JSON.stringify(breadcrumbJsonLd)}
-        </script>
       </Helmet>
 
       <article className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10 lg:py-16 text-[#081129]">

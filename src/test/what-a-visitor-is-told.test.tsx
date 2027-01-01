@@ -241,7 +241,7 @@ describe.each(Object.entries(SURFACES))("%s", (_name, surface) => {
       expect(text).not.toMatch(wrongUnit);
       // A heading over the names uses the unit of the count beside it.
       if (/^\d+ (?:cancer|condition|allergen)/.test(words))
-        expect(text).not.toMatch(/biomarkers tested/i);
+        expect(text).not.toMatch(/biomarkers (?:tested|included)/i);
       if (/up to/i.test(words)) {
         const bare = text.replace(/up to 150/gi, "");
         expect(bare).not.toContain("150");

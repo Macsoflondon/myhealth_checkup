@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useFailedImages } from "@/hooks/use-failed-images";
 import { cn } from "@/lib/utils";
 import { isPromotionalImage } from "@/lib/promotional-images";
 import { productImageSrcSet, productImageUrl } from "@/lib/shopify-image";
@@ -47,8 +47,8 @@ export function TestCardImage({
 }: TestCardImageProps) {
   const trimmed = imageUrl?.trim() || null;
   const source = trimmed && !isPromotionalImage(trimmed) ? trimmed : null;
-  const [failedSource, setFailedSource] = useState<string | null>(null);
-  const showImage = source !== null && source !== failedSource;
+  const { hasFailed, watch } = useFailedImages();
+  const showImage = source !== null && !hasFailed(source);
 
   return (
     <div
@@ -61,6 +61,7 @@ export function TestCardImage({
     >
       {showImage ? (
         <img
+          {...watch(source)}
           src={productImageUrl(
             source,
             displayWidth <= CARD_MAX_DISPLAY_WIDTH
@@ -80,7 +81,6 @@ export function TestCardImage({
           fetchPriority={priority === true ? "high" : "auto"}
           decoding="async"
           className="h-full w-full object-contain object-center"
-          onError={() => setFailedSource(source)}
         />
       ) : (
         <div
