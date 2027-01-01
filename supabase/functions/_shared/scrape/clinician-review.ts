@@ -16,9 +16,10 @@ const REVIEW_NOUN = String.raw`(?:GP|doctor['’]?s?|clinician['’]?s?)\s+(?:re
 const STATED: readonly RegExp[] = [
   new RegExp(String.raw`\b${REVIEW_NOUN}\b`, "i"),
   // "reviewed by a doctor", "reviewed by a UK-registered doctor", "reviewed
-  // with you by our consultant oncologist".
+  // with you by our consultant oncologist". Never "your GP", who is not the
+  // provider's.
   new RegExp(
-    String.raw`\breviewed (?:with you )?by (?:a|an|our|your|the)\s+(?:[\w-]+\s+){0,2}${CLINICIAN}s?\b`,
+    String.raw`\breviewed (?:with you )?by (?:a|an|our|the)\s+(?:[\w-]+\s+){0,2}${CLINICIAN}s?\b`,
     "i",
   ),
   new RegExp(String.raw`\b${CLINICIAN}-reviewed\b`, "i"),
@@ -30,10 +31,16 @@ const STATED: readonly RegExp[] = [
   /\bexplained by a (?:Goodbody )?clinician\b/i,
 ];
 
-/** The words that deny it must stand right before, or right after, the review. */
+/**
+ * The words that deny it must stand right before, or right after, the review.
+ * One word may describe it: "does not include a separate doctor review" on Lola
+ * Health's microbiome tests was read as a review until 01/01/2027.
+ */
+const KIND_OF_REVIEW =
+  "(?:separate|additional|individual|personal|personalised|bespoke|written|full|formal|free|specific)";
 const DENIED: readonly RegExp[] = [
   new RegExp(
-    String.raw`\b(?:no|without|excludes?|excluding|(?:does not|doesn['’]t|do not|don['’]t|not) (?:include|come with|have)s?)\s+(?:an?\s+|any\s+|the\s+|your\s+)?${REVIEW_NOUN}\b`,
+    String.raw`\b(?:no|without|excludes?|excluding|(?:does not|doesn['’]t|do not|don['’]t|not) (?:include|come with|have)s?)\s+(?:an?\s+|any\s+|the\s+|your\s+)?(?:${KIND_OF_REVIEW}\s+)?${REVIEW_NOUN}\b`,
     "i",
   ),
   new RegExp(
