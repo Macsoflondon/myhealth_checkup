@@ -66,3 +66,4 @@ at_once "select public.newsletter_unsubscribe(unsubscribe_token) ${row}" "$(pres
 left="$(one "select status ${row}")"
 [ "${first_said}${second}${left}" = "tfunsubscribed" ] || { echo "FAIL: a link pressed while unsubscribing left '${left}'"; exit 1; }
 echo "ok: a link pressed while the person unsubscribes subscribes nobody"
+echo "ALL PASSED"

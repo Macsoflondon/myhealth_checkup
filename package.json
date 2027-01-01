@@ -19,6 +19,7 @@
     "security:check": "bash scripts/check-secrets.sh && node scripts/check-rls-grants.mjs",
     "audit:card-links": "node scripts/audit-card-external-links.mjs",
     "format": "prettier --write .",
+    "checks": "bash scripts/checks.sh",
     "seo:structured-data": "npx tsx scripts/validate-structured-data.mjs",
     "sitemap": "npx tsx scripts/generate-sitemap.ts"
   },

@@ -66,11 +66,12 @@ None are needed to run the site. The committed `.env` holds the public Supabase 
 ## Checks before you push
 
 ```sh
-npx tsc --noEmit -p tsconfig.json
-npm run lint
-npx vitest run
-npm run build
+npm run checks                # every check GitHub runs that needs no secret
+npm run checks -- types unit  # the ones you name
+npm run checks -- --list      # their names
 ```
+
+The workflows call the same script, `scripts/checks.sh`. `functions` needs Deno, `sql` a throwaway PostgreSQL 16, `database` PostgreSQL 17 or nix. A check that cannot run counts as failed.
 
 The build also writes `src/routeTree.gen.ts` and `supabase/functions/mcp/index.ts`. Commit them when they change. Browser tests: `tests/e2e/README.md`. Database changes: `docs/MIGRATION_HISTORY.md`.
 

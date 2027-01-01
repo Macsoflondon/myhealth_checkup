@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -172,7 +173,11 @@ describe("GitHub workflows", () => {
   it("no step hides its own failure", () => {
     // `test -f x || ls` passes whatever is there. Writing a report file for a
     // later upload is the one allowed use: the check itself is another step.
-    const hidden = workflows.flatMap(({ file, code }) =>
+    const checks = {
+      file: "checks.sh",
+      code: readFileSync("scripts/checks.sh", "utf8"),
+    };
+    const hidden = [...workflows, checks].flatMap(({ file, code }) =>
       code
         .split("\n")
         .filter((line) =>
@@ -180,7 +185,7 @@ describe("GitHub workflows", () => {
             line,
           ),
         )
-        .filter((line) => !/=\$\(|bun audit --json/.test(line))
+        .filter((line) => !/="?\$\(|bun audit --json/.test(line))
         .map((line) => `${file}: ${line.trim()}`),
     );
     expect(hidden).toEqual([]);
@@ -276,6 +281,80 @@ describe("GitHub workflows", () => {
     ).toEqual([]);
   });
 
+  it("runs its checks through scripts/checks.sh, and every check of it", () => {
+    // Three pushes failed in one night on a suite nobody had run before the
+    // push. One script holds the commands, so that the two cannot drift.
+    const listed = spawnSync("bash", ["scripts/checks.sh", "--list"], {
+      encoding: "utf8",
+    })
+      .stdout.trim()
+      .split("\n");
+    const script = readFileSync("scripts/checks.sh", "utf8");
+    const defined = [...script.matchAll(/^check_([\w-]+)\(\)/gm)].map(
+      (match) => match[1]!,
+    );
+    const called = workflows.flatMap(({ code }) =>
+      [...code.matchAll(/bash scripts\/checks\.sh (.+)$/gm)].map(
+        (match) => match[1]!,
+      ),
+    );
+    expect(listed.length).toBeGreaterThan(10);
+    expect([...defined].sort()).toEqual([...listed].sort());
+    expect([...new Set(called)].sort()).toEqual([...listed].sort());
+
+    // What a workflow may still run by itself.
+    const own = [
+      // It tests the rule beside the step that uses it. `unit` runs it too.
+      "npx vitest run src/lib/ci/__tests__/migration-parity.test.ts",
+      // These need a secret, or the browsers and the server of their job.
+      "node scripts/check-remote-migration-parity.mjs",
+      "node scripts/check-types-match-live.mjs",
+      "REQUIRE_SB_SECRET=1 node scripts/check-supabase-service-key.mjs",
+      'node scripts/check-security-scan.mjs scan.json "$RUNNER_TEMP/stored-scan.json"',
+      "node scripts/browser-test-verdict.mjs bunx playwright test --project=${{ matrix.project }}",
+    ];
+    const beside = workflows.flatMap(({ file, code }) =>
+      code
+        .split("\n")
+        .map((line) => line.trim().replace(/^(?:- )?run: /, ""))
+        .filter((line) =>
+          /^(?:\w+=\S+ )?(?:npx|node|deno|npm|bash|bun run|bunx)\s(?!scripts\/checks\.sh )/.test(
+            line,
+          ),
+        )
+        .filter((line) => !own.includes(line))
+        .map((line) => `${file}: ${line}`),
+    );
+    expect(beside).toEqual([
+      "e2e.yml: bun run dev > dev-server.log 2>&1 &",
+      "e2e.yml: bunx playwright install --with-deps chromium",
+    ]);
+  });
+
+  it("runs every SQL file that holds tests", () => {
+    // The loop runs each run-*.sh. A test file that none of them names would
+    // be read by nobody, and a runner that goes would leave its file behind.
+    const folder = "scripts/sql-tests";
+    const files = readdirSync(folder);
+    const runners = files
+      .filter((file) => /^run-.*\.sh$/.test(file))
+      .map((file) => readFileSync(join(folder, file), "utf8"))
+      .join("\n");
+    const tests = files.filter((file) => file.endsWith(".test.sql"));
+    expect(tests.length).toBeGreaterThan(30);
+    expect(
+      tests.filter((file) => {
+        if (runners.includes(file)) return false;
+        // for name in a b c; do ... "${name}.test.sql"
+        const name = file.replace(".test.sql", "");
+        return !new RegExp(
+          `^\\s*for \\w+ in [^\\n]*\\b${name}\\b[^\\n]*; do$`,
+          "m",
+        ).test(runners);
+      }),
+    ).toEqual([]);
+  });
+
   it("asks the whole database its rules, on every pull request and on main", () => {
     // Only the whole schema can say that no function is open to everyone and
     // that every table a visitor may read has row level security. Until
@@ -284,8 +363,9 @@ describe("GitHub workflows", () => {
     expect(checks.code).toMatch(/^ {2}pull_request:\n/m);
     expect(checks.code).toMatch(/^ {2}push:\n {4}branches: \[main\]/m);
     const job = checks.code.split(/^ {2}whole-database:\n/m)[1]!;
-    expect(job).toMatch(
-      /run: bash scripts\/sql-tests\/run-preview-replay\.sh\n/,
+    expect(job).toMatch(/run: bash scripts\/checks\.sh database\n/);
+    expect(readFileSync("scripts/checks.sh", "utf8")).toContain(
+      "check_database() { bash scripts/sql-tests/run-preview-replay.sh; }",
     );
     expect(job).toMatch(/PREVIEW_REPLAY_APT: \/\n/);
     // The server with the stand-ins, so nothing can be sent, and no secret.

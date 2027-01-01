@@ -6,6 +6,7 @@ on:
   pull_request:
     paths:
       - "supabase/migrations/**"
+      - "scripts/checks.sh"
       - "scripts/check-migration-parity.mjs"
       - "scripts/check-remote-migration-parity.mjs"
       - "scripts/lib/migration-parity-core.mjs"
@@ -40,7 +41,7 @@ jobs:
         with: { node-version: "22" }
 
       - name: Local filesystem parity
-        run: node scripts/check-migration-parity.mjs
+        run: bash scripts/checks.sh migrations
 
       - name: Install psql
         if: ${{ env.HAS_DB_URL == 'true' }}

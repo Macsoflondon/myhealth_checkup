@@ -8,6 +8,7 @@ on:
       - "src/data/goalPages.ts"
       - "src/data/biomarkerGuides.ts"
       - "src/lib/seo/sitemap.ts"
+      - "scripts/checks.sh"
       - "scripts/generate-sitemap.ts"
       - "scripts/validate-sitemap.mjs"
       - ".github/workflows/sitemap-validation.yml"
@@ -28,5 +29,4 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with: { bun-version: "1.4.4" }
       - run: bun install --frozen-lockfile
-      - run: npx tsx scripts/generate-sitemap.ts
-      - run: node scripts/validate-sitemap.mjs
+      - run: bash scripts/checks.sh sitemap
