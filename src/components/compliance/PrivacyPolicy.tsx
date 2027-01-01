@@ -324,7 +324,9 @@ const PrivacyPolicy = () => {
         <h2 className="text-xl font-semibold mb-4">AI tools</h2>
         <p className="text-brand-navy mb-4">
           Some of our tools send what you type to an AI service run by another
-          company. This is what each tool sends, and who receives it.
+          company. This is what each tool sends, and who receives it. Each tool
+          below asks you to agree before it sends anything, except page
+          translation.
         </p>
         <h3 className="font-medium mb-2">Sent to Anthropic (Claude)</h3>
         <ul className="list-disc space-y-2 pl-5 text-brand-navy mb-4">
