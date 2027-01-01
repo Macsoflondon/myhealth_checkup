@@ -28,6 +28,10 @@ const files = execFileSync(
       existsSync(file),
   );
 
+/** A score beside the word, with no "out of 5". */
+const NAMED =
+  /\brated (?:at )?[1-5]\.\d\b|\bTrustpilot (?:score|rating)(?: of|:)? [1-5]\.\d\b/i;
+
 const holding = (pattern: RegExp): string[] =>
   files.filter((file) => pattern.test(readFileSync(file, "utf8")));
 
@@ -35,6 +39,9 @@ describe("ratings", () => {
   it("are not typed into the code", () => {
     expect(holding(/\b[1-5]\.\d\s?\/\s?5\b/)).toEqual([]);
     expect(holding(/\b[1-5]\.\d (?:out of (?:5|five)|stars?)\b/i)).toEqual([]);
+    expect(holding(NAMED)).toEqual([]);
+    for (const claim of ["Rated 4.7 on Trustpilot", "Trustpilot score: 4.5"])
+      expect(NAMED.test(claim), claim).toBe(true);
     // A property, an attribute or a structured data field.
     expect(
       holding(

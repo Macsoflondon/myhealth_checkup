@@ -26,6 +26,13 @@ function files(dir: string): string[] {
   });
 }
 
+/** What stands between two amounts that are added: "?? 0", brackets, "row.". */
+const ADDED = "[\\s)?0]{0,8}\\+\\s*\\(?(?:Number\\()?\\(?(?:\\w+\\??\\.)?";
+const FEE = "(?:clinic|collection|phlebotomy|review|clinical_?review)_?fee";
+const FEE_ADDED = new RegExp(
+  `price${ADDED}${FEE}|${FEE}${ADDED}\\w*price`,
+  "i",
+);
 const FORBIDDEN: Array<[string, RegExp]> = [
   [
     "raw route cost",
@@ -37,13 +44,22 @@ const FORBIDDEN: Array<[string, RegExp]> = [
     "second price column",
     /\bbase_price\b/,
   ],
-  [
-    "clinic fee arithmetic",
-    /price\s*\+\s*(clinicFee|clinic_fee)|(clinicFee|clinic_fee)\s*\+\s*\w*price/i,
-  ],
+  ["fee arithmetic", FEE_ADDED],
 ];
 
 describe("price source guard", () => {
+  it("knows a fee added to a price, by either name and in either order", () => {
+    for (const sum of [
+      "price + clinicFee",
+      "test.price + test.collection_fee",
+      "(row.price ?? 0) + (row.collection_fee ?? 0)",
+      "clinical_review_fee + base.price",
+      "Number(price) + Number(collectionFee)",
+    ])
+      expect(FEE_ADDED.test(sum), sum).toBe(true);
+    expect(FEE_ADDED.test("price, collection_fee")).toBe(false);
+  });
+
   it("no raw route costs, second price column or clinic fee arithmetic outside the two helpers", () => {
     const hits: string[] = [];
     for (const f of files(ROOT)) {
