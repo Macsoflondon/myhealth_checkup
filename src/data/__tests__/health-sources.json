@@ -85,7 +85,7 @@
     "source": "https://www.nhs.uk/conditions/male-menopause/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "Testosterone falls about 1% a year from around age 30 to 40, which is unlikely to cause problems. Late-onset hypogonadism is uncommon and not a normal part of ageing."
+    "says": "Testosterone falls about 1% a year from around age 30 to 40, which by itself is unlikely to cause problems. Late-onset hypogonadism, a testosterone deficiency that starts later in life, is uncommon and not a normal part of ageing."
   },
   {
     "file": "src/data/biomarkerGuides.ts",
@@ -93,7 +93,7 @@
     "source": "https://www.nhs.uk/conditions/male-menopause/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "Testosterone falls about 1% a year from around age 30 to 40, which is unlikely to cause problems. Late-onset hypogonadism is uncommon and not a normal part of ageing."
+    "says": "Testosterone falls about 1% a year from around age 30 to 40, which by itself is unlikely to cause problems. Late-onset hypogonadism, a testosterone deficiency that starts later in life, is uncommon and not a normal part of ageing."
   },
   {
     "file": "src/data/biomarkerGuides.ts",
@@ -253,7 +253,7 @@
     "source": "https://www.nice.org.uk/guidance/ng145/chapter/recommendations",
     "body": "NICE (NG145)",
     "read": "2027-01-01",
-    "says": "Offer TSH alone first to most adults, add FT4 or FT3 when it is out of range, and consider TSH every 3 months until stable, then yearly. Biotin can falsify results."
+    "says": "Consider TSH alone first for most adults. Add FT4 when TSH is high, and FT4 and FT3 when TSH is low."
   },
   {
     "file": "src/data/biomarkerGuides.ts",
@@ -293,7 +293,7 @@
     "source": "https://labtestsonline.org.uk/tests/liver-blood-tests",
     "body": "Lab Tests Online UK",
     "read": "2027-01-01",
-    "says": "Low albumin has other causes besides liver disease, such as kidney disease, poor nutrition, inflammation and serious illness."
+    "says": "Low albumin can mean long-standing liver disease. It has other causes too, such as kidney disease, poor nutrition, inflammation and serious illness."
   },
   {
     "file": "src/data/biomarkerGuides.ts",
@@ -445,7 +445,7 @@
     "source": "https://thebms.org.uk/wp-content/uploads/2026/09/09-NEW-BMS-TfC-NICE-Menopause-Menopause-identification-and-management-%E2%80%93-from-guideline-to-practice-SEPT2026-D.pdf",
     "body": "British Menopause Society",
     "read": "2027-01-01",
-    "says": "From 45, blood tests are rarely needed to diagnose perimenopause or menopause. FSH varies. Consider it at 40 to 45 with symptoms."
+    "says": "From 45, doctors diagnose perimenopause and menopause from age, symptoms and history, and blood tests are rarely needed. FSH levels rise and fall. Consider an FSH test at 40 to 45 with symptoms."
   },
   {
     "file": "src/data/biomarkerGuides.ts",
@@ -469,7 +469,7 @@
     "source": "https://thebms.org.uk/wp-content/uploads/2026/09/09-NEW-BMS-TfC-NICE-Menopause-Menopause-identification-and-management-%E2%80%93-from-guideline-to-practice-SEPT2026-D.pdf",
     "body": "British Menopause Society",
     "read": "2027-01-01",
-    "says": "From 45, blood tests are rarely needed to diagnose perimenopause or menopause. FSH varies. Consider it at 40 to 45 with symptoms."
+    "says": "From 45, doctors diagnose perimenopause and menopause from age, symptoms and history, and blood tests are rarely needed. FSH levels rise and fall. Consider an FSH test at 40 to 45 with symptoms."
   },
   {
     "file": "src/data/biomarkerGuides.ts",
@@ -477,7 +477,7 @@
     "source": "https://thebms.org.uk/wp-content/uploads/2026/09/09-NEW-BMS-TfC-NICE-Menopause-Menopause-identification-and-management-%E2%80%93-from-guideline-to-practice-SEPT2026-D.pdf",
     "body": "British Menopause Society",
     "read": "2027-01-01",
-    "says": "From 45, blood tests are rarely needed to diagnose perimenopause or menopause. FSH varies. Consider it at 40 to 45 with symptoms."
+    "says": "From 45, doctors diagnose perimenopause and menopause from age, symptoms and history, and blood tests are rarely needed. FSH levels rise and fall. Consider an FSH test at 40 to 45 with symptoms."
   },
   {
     "file": "src/data/bloodTestsHubContent.ts",
@@ -486,6 +486,14 @@
     "body": "NHS",
     "read": "2027-01-01",
     "says": "HbA1c shows your average blood sugar over the last 2 to 3 months."
+  },
+  {
+    "file": "src/data/bloodTestsHubContent.ts",
+    "text": "A lipid profile measures the fats in your blood, and HbA1c reflects your average blood sugar over two to three months.",
+    "source": "https://labtestsonline.org.uk/tests/lipid-profile",
+    "body": "Lab Tests Online UK",
+    "read": "2027-01-01",
+    "says": "A lipid profile measures cholesterol and triglycerides, the fats in the blood."
   },
   {
     "file": "src/data/bloodTestsHubContent.ts",
@@ -613,7 +621,7 @@
     "source": "https://thebms.org.uk/wp-content/uploads/2026/09/09-NEW-BMS-TfC-NICE-Menopause-Menopause-identification-and-management-%E2%80%93-from-guideline-to-practice-SEPT2026-D.pdf",
     "body": "British Menopause Society",
     "read": "2027-01-01",
-    "says": "From 45, blood tests are rarely needed to diagnose perimenopause or menopause. FSH varies. Consider it at 40 to 45 with symptoms."
+    "says": "From 45, doctors diagnose perimenopause and menopause from age, symptoms and history, and blood tests are rarely needed. FSH levels rise and fall. Consider an FSH test at 40 to 45 with symptoms."
   },
   {
     "file": "src/data/categoryContent.ts",
@@ -621,7 +629,7 @@
     "source": "https://www.nhs.uk/conditions/infertility/diagnosis/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "See a GP after a year of trying, or sooner at 36 or over. Fertility problems can affect either partner or both."
+    "says": "See a GP after a year of trying, or sooner for a woman aged 36 or over. Fertility problems can affect either partner or both."
   },
   {
     "file": "src/data/categoryContent.ts",
@@ -629,7 +637,7 @@
     "source": "https://www.nhs.uk/conditions/infertility/diagnosis/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "See a GP after a year of trying, or sooner at 36 or over. Fertility problems can affect either partner or both."
+    "says": "See a GP after a year of trying, or sooner for a woman aged 36 or over. Fertility problems can affect either partner or both."
   },
   {
     "file": "src/data/categoryContent.ts",
@@ -741,7 +749,7 @@
     "source": "https://www.nhs.uk/conditions/infertility/diagnosis/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "See a GP after a year of trying, or sooner at 36 or over. Fertility problems can affect either partner or both."
+    "says": "See a GP after a year of trying, or sooner for a woman aged 36 or over. Fertility problems can affect either partner or both."
   },
   {
     "file": "src/data/categoryContent.ts",
@@ -1213,7 +1221,7 @@
     "source": "https://bssm.org.uk/wp-content/uploads/2023/02/BSSM-Practical-Guide-High-Res-single-pp-view-final.pdf",
     "body": "British Society for Sexual Medicine",
     "read": "2027-01-01",
-    "says": "Acute and long-term illness, obesity and some medicines go with low testosterone, which can lower sexual desire."
+    "says": "Low sexual desire is one of the most common symptoms of low testosterone in men."
   },
   {
     "file": "src/data/symptomPages.ts",
@@ -1317,7 +1325,7 @@
     "source": "https://thebms.org.uk/wp-content/uploads/2026/09/09-NEW-BMS-TfC-NICE-Menopause-Menopause-identification-and-management-%E2%80%93-from-guideline-to-practice-SEPT2026-D.pdf",
     "body": "British Menopause Society",
     "read": "2027-01-01",
-    "says": "From 45, blood tests are rarely needed to diagnose perimenopause or menopause. FSH varies. Consider it at 40 to 45 with symptoms."
+    "says": "From 45, doctors diagnose perimenopause and menopause from age, symptoms and history, and blood tests are rarely needed. FSH levels rise and fall. Consider an FSH test at 40 to 45 with symptoms."
   },
   {
     "file": "src/data/symptomPages.ts",
@@ -1805,7 +1813,7 @@
     "source": "https://www.nice.org.uk/guidance/ng145/chapter/recommendations",
     "body": "NICE (NG145)",
     "read": "2027-01-01",
-    "says": "Offer TSH alone first to most adults, add FT4 or FT3 when it is out of range, and consider TSH every 3 months until stable, then yearly. Biotin can falsify results."
+    "says": "A high intake of biotin from supplements may make thyroid results falsely high or falsely low."
   },
   {
     "file": "src/pages/FAQsPage.tsx",
@@ -1837,7 +1845,7 @@
     "source": "https://thebms.org.uk/wp-content/uploads/2026/09/09-NEW-BMS-TfC-NICE-Menopause-Menopause-identification-and-management-%E2%80%93-from-guideline-to-practice-SEPT2026-D.pdf",
     "body": "British Menopause Society",
     "read": "2027-01-01",
-    "says": "From 45, blood tests are rarely needed to diagnose perimenopause or menopause. FSH varies. Consider it at 40 to 45 with symptoms."
+    "says": "From 45, doctors diagnose perimenopause and menopause from age, symptoms and history, and blood tests are rarely needed. FSH levels rise and fall. Consider an FSH test at 40 to 45 with symptoms."
   },
   {
     "file": "src/pages/FertilityTestsPage.tsx",
@@ -2021,7 +2029,7 @@
     "source": "https://www.nhs.uk/conditions/male-menopause/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "Testosterone falls about 1% a year from around age 30 to 40, which is unlikely to cause problems. Late-onset hypogonadism is uncommon and not a normal part of ageing."
+    "says": "Testosterone falls about 1% a year from around age 30 to 40, which by itself is unlikely to cause problems. Late-onset hypogonadism, a testosterone deficiency that starts later in life, is uncommon and not a normal part of ageing."
   },
   {
     "file": "src/pages/TestosteroneLevelsByAgePage.tsx",
@@ -2029,7 +2037,7 @@
     "source": "https://www.nhs.uk/conditions/male-menopause/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "Testosterone falls about 1% a year from around age 30 to 40, which is unlikely to cause problems. Late-onset hypogonadism is uncommon and not a normal part of ageing."
+    "says": "Testosterone falls about 1% a year from around age 30 to 40, which by itself is unlikely to cause problems. Late-onset hypogonadism, a testosterone deficiency that starts later in life, is uncommon and not a normal part of ageing."
   },
   {
     "file": "src/pages/TestosteroneLevelsByAgePage.tsx",
@@ -2037,7 +2045,7 @@
     "source": "https://www.nhs.uk/conditions/male-menopause/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "Testosterone falls about 1% a year from around age 30 to 40, which is unlikely to cause problems. Late-onset hypogonadism is uncommon and not a normal part of ageing."
+    "says": "Testosterone falls about 1% a year from around age 30 to 40, which by itself is unlikely to cause problems. Late-onset hypogonadism, a testosterone deficiency that starts later in life, is uncommon and not a normal part of ageing."
   },
   {
     "file": "src/pages/TestosteroneLevelsByAgePage.tsx",
@@ -2045,7 +2053,7 @@
     "source": "https://www.nhs.uk/conditions/male-menopause/",
     "body": "NHS",
     "read": "2027-01-01",
-    "says": "Testosterone falls about 1% a year from around age 30 to 40, which is unlikely to cause problems. Late-onset hypogonadism is uncommon and not a normal part of ageing."
+    "says": "Testosterone falls about 1% a year from around age 30 to 40, which by itself is unlikely to cause problems. Late-onset hypogonadism, a testosterone deficiency that starts later in life, is uncommon and not a normal part of ageing."
   },
   {
     "file": "src/pages/TestosteroneLevelsByAgePage.tsx",
