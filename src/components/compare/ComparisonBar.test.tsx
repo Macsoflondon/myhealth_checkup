@@ -96,6 +96,19 @@ describe("the comparison tray", () => {
     );
   });
 
+  it("cannot be reached while the home page keeps it out of sight", async () => {
+    const anchor = document.createElement("div");
+    anchor.id = "comparison-anchor";
+    document.body.append(anchor);
+    await open();
+    const tray = () => screen.getByLabelText("Comparison tray");
+    expect(tray()).toHaveAttribute("inert");
+    cleanup();
+    anchor.remove();
+    await open();
+    expect(tray()).not.toHaveAttribute("inert");
+  });
+
   it("can be put in order from the keyboard", async () => {
     await open();
     fireEvent.keyDown(screen.getByRole("button", { name: /^Move Test a/ }), {
