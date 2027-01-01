@@ -29,7 +29,9 @@ begin
   left join public.provider_accreditations a using (provider_id, scheme)
   where (a.status, a.is_shown, a.reference, a.checked_on)
       is distinct from ('verified', w.shown, w.reference, date '2026-12-31')
-    or a.holder_name is null or a.holder_is_partner is null or a.scope_note is null
+    -- "Uses a UKAS-accredited partner laboratory": Medichecks alone.
+    or a.holder_is_partner is distinct from (w.provider_id = 'medichecks')
+    or a.holder_name is null or a.scope_note is null
     or a.register_url is null or a.evidence_url is null
     -- The register number of the address is the one in the reference.
     or position(substring(a.register_url from '(1-[0-9]+|[0-9]{4,5})') in a.reference) = 0;

@@ -116,12 +116,16 @@ reset role;
 insert into public.os_plugin_sync_log (plugin_id, trigger, status, started_at) values
   ('search_console', 'test', 'ok', now() - interval '60 days'),
   ('search_console', 'test', 'error', now() - interval '70 days'),
+  ('search_console', 'cron', 'error', now() - interval '5 hours'),
   ('search_console', 'cron', 'ok', now() - interval '2 hours'),
   ('search_console', 'manual', 'ok', now() - interval '3 hours');
 set role authenticated;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a', 'aal2');
 select pg_temp.eq('last runs: one sync and one test, however old',
   (select string_agg(trigger || '/' || status, ',' order by trigger) from public.os_plugin_last_runs() where plugin_id = 'search_console'), 'cron/ok,test/ok');
+select pg_temp.eq('a visitor cannot ask for the runs, and has no right on the cap rows',
+  has_function_privilege('anon', 'public.os_plugin_last_runs()', 'execute')
+  or has_table_privilege('anon', 'public.affiliate_click_cap_hits', 'select, truncate, references, trigger'), false);
 select pg_temp.expect_error('the browser cannot claim a sync', $q$select * from public.os_begin_plugin_sync('ga4', 'cron', 120, 60)$q$, '42501');
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b', 'aal2');
 select pg_temp.eq('a member sees no runs', (select count(*) from public.os_plugin_last_runs()), 0::bigint);
