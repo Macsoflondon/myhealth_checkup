@@ -11,6 +11,7 @@ import {
   noFacts,
   replyGuard,
 } from "../reply-guard";
+import sentences from "./fixtures/chat-sentences.json";
 
 const PAGE = "/provider/medichecks/tests/abc-1";
 
@@ -367,5 +368,20 @@ describe("what no search states", () => {
       guard.push(`${text} `);
       expect(guard.leftOut.other, text).toBe(true);
     }
+  });
+
+  /** What the search and the visitor gave the chat in these sentences. */
+  const said = (sentence: string) => {
+    const facts = noFacts();
+    addFacts(facts, "£49.00 and £59.00, 2 to 4 working days");
+    addSaidAmounts(facts, "My budget is £60");
+    const guard = replyGuard(facts);
+    return (guard.push(`${sentence} `) + guard.finish()).trim();
+  };
+  it.each(sentences.refused)("leaves out %j", (sentence) => {
+    expect(said(sentence)).toBe("");
+  });
+  it.each(sentences.shown)("shows %j", (sentence) => {
+    expect(said(sentence)).toBe(sentence);
   });
 });

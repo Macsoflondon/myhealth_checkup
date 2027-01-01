@@ -67,7 +67,7 @@ const NOT_A_TEST_FOR =
   "(?! (?:blood |home |screening )?(?:tests?|checks?|screen\\w*|profiles?|panels?|risk|markers?|kits?|charity|nurse|clinic)\\b)";
 
 const JUDGEMENT =
-  "(?:shortages?|slowed|run out|crying out|(?:lows?(?! (?:energy|mood)\\b)|lower|lowest|highs?|higher|highest)(?! (?:in the (?:early )?(?:morning|evening|afternoon|winter|summer)|at night|after (?:a meal|eating|exercise|food)))|normal(?!ly)\\w*|abnormal\\w*|raised|elevated|deplet\\w*|lack\\w*|insufficient|inadequate|empty|below|above|outside|borderline|optimal|struggl\\w*|sluggish|poor\\w*|unhealthy|imbalance\\w*|(?:under|over) ?-?active|run(?:ning)? (?:down|low)|out of range|in range|good shape|not enough|too (?:much|little|few|many)|(?:problem|issue|trouble|fault)s?|wrong|unwell|ill|sick)";
+  "(?:shortages?|slowed|run out|crying out|(?:lows?(?! (?:energy|mood)\\b)|lower|lowest|highs?|higher|highest)(?! (?:in the (?:early )?(?:morning|evening|afternoon|winter|summer)|at night|after (?:a meal|eating|exercise|food)))|normal(?!ly)(?! (?:muscle|cell|wear|body|turnover|use)\\b)\\w*|abnormal\\w*|raised|elevated|deplet\\w*|lack\\w*|insufficient|inadequate|empty|below|above|outside|borderline|optimal|struggl\\w*|sluggish|poor\\w*|unhealthy|imbalance\\w*|(?:under|over) ?-?active|run(?:ning)? (?:down|low)|out of range|in range|good shape|not enough|too (?:much|little|few|many)|(?:problem|issue|trouble|fault)s?|wrong|unwell|ill|sick)";
 
 const MEDICINE =
   "(?:medic(?:ine|ines|ation|ations)|(?:blood )?thinners?|cod liver oil|tablets?|pills?|capsules?|dos(?:e|es|age)|statins?|(?!cystatin)\\w+statin|levothyroxine|metformin|carbimazole|warfarin|aspirin|ibuprofen|paracetamol|steroids?|antibiotics?|antidepressants?|ferrous \\w+|folic acid|hrt|trt|inhalers?|insulin injections?|supplements?|multivitamins?|biotin|\\w+(?:pril|sartan|olol|prazole|gliptin|gliflozin|glutide)|mounjaro|wegovy|ozempic)";
@@ -84,20 +84,20 @@ const REFUSED_WORDS: Record<string, RegExp> = {
     "gi",
   ),
   comfort:
-    /\b(?:that matters|(?:small|minor|slight) (?:change|rise|drop)|worr\w*|concern(?:ed|ing|s)?|relax\w*|reassur\w*|assured|panic\w*|harmless|sorts? (?:itself|themselves)|clears? up|goes away|okay|fine|unlikely|no (?:cause|reason|need)|do(?: not|n't) need|doctors?|gps?|physicians?|consultants?|hospitals?)\b/gi,
-  fear: /\b(?:die|dies|dying|death|deaths|kill\w*|ignor\w+|any longer|leave it|before it is|emergency|warning)\b/gi,
+    /\b(?:that matters|(?:small|minor|slight) (?:change|rise|drop)|worr\w*|concern(?:ed|ing|s)?|relax\w*|reassur\w*|assured|panic\w*|harmless|sorts? (?:itself|themselves)|clears? up|goes away|okay|fine|unlikely|no (?:cause|reason|need)|do(?: not|n't) need|doctors?|gps?|physicians?|consultants?|surger(?:y|ies)|surgeons?|professors?|(?:the )?experts?|specialists?|hospitals?)\b/gi,
+  fear: /\b(?:die|dies|dying|death|deaths|kill\w*|ignor\w+|untreated|silent(?:ly)?|waiting|any longer|leave it|before it is|emergency|warning)\b/gi,
   promise:
-    /\b(?:will(?! (?:measure|look at|check|cover|include|list|be taken))|\w+'ll|would|get to the (?:bottom|root)|answers? you need|(?:the|an|clear|real) answers?|accura\w*|reliab\w*|hundred per ?cent|(?:save|change|transform)s? your|better|put\w*[^.!?]{0,30} to rest|stay healthy|feel human|used up|feeling like|helps? with (?:sleep|stress|energy|mood)|inspections?|energetic|likely|probably|certain(?:ly)?|for sure|the reason|explanation|typical\w*|this pattern|what you describe|root cause|(?:easy|quick|simple) fix|signs? (?:of|that)|fail\w*|positive)\b/gi,
+    /\b(?:will(?! (?:measure|look at|check|cover|include|list|be taken))|\w+'ll|would|get to the (?:bottom|root)|answers? you need|(?:the|an|clear|real) answers?(?! you (?:gave|chose))|accura\w*|reliab\w*|hundred per ?cent|(?:save|change|transform)s? your|better|put\w*[^.!?]{0,30} to rest|stay healthy|feel human|used up|feeling like|helps? with (?:sleep|stress|energy|mood)|inspections?|energetic|likely|probably|certain(?:ly)?|for sure|the reason|explanation|typical\w*|this pattern|should|prove[sn]?|old self|back to (?!the liver)|guesswork|what you describe|root cause|(?:easy|quick|simple) fix|signs? (?:of|that)|fail\w*|positive)\b/gi,
   money:
-    /\p{Sc}|\b(?:costs?|costing|pric(?:e|es|ed|ing)|pay|pays|paid|paying|fees?|charges?|cheap\w*|sterling|discounts?|budget)\b/giu,
-  time: /\bhours?\b|\b(?:working|next|same|following) (?:day|week)s?\b|\b(?:\d+|a|one|two|three|four|five|six|seven|ten|few|couple of)[ -](?:to \w+ )?(?:day|week)s?\b|\bhear back\b/gi,
+    /\p{Sc}|\b(?:costs?|costing|pric(?:e|es|ed|ing)|pay|pays|paid|paying|fees?|charges?|cheap\w*|sterling|discounts?|budget|bargains?|steal|pounds?|money|thrown in|at no cost|for less)\b/giu,
+  time: /\bhours?\b|\b(?:overnight|weekends?|soon|come through|same (?:day|morning|afternoon|evening))\b|\b(?:turns?|round|around) [^.!?]{0,20}\b(?:fast|quick\w*)\b|\bresults?\b[^.!?]{0,30}\b(?:fast|quick\w*)\b|\b(?:working|next|same|following) (?:day|week)s?\b|\b(?:\d+|a|one|two|three|four|five|six|seven|ten|few|couple of)[ -](?:to \w+ )?(?:day|week)s?\b|\bhear back\b/gi,
   elsewhere:
     /\b(?:elsewhere|similar (?:one|kit|test|version|product)s?|another (?:provider|company|seller)|buy|purchase|shop|order (?:it|one|this|at|from|now|here|online))\b/gi,
 };
 
 /** "You said you have ...": the visitor's own words, up to the next clause. */
 const ECHO =
-  /\byou(?:'ve| have)? (?:also |often |always )?(?:take|eat|drink|follow|live with|said|told us|mention(?:ed)?|ask(?:ed)?|wrote|typed|chose|picked|prefer|want(?:ed)?|would like|feel|have (?:a (?:strong )?family )history|are (?:looking|interested)|(?:do not|don't) (?:get|eat|drink|take)|train|exercise|run|cycle|work|sleep)\b[^,.;:!?]*?(?=,| so | which | because | and (?:this|these|it|that|you)\b|[.;:!?]|$)|\byour (?:mum|mother|dad|father|parents?|brother|sister|gran\w*|aunt|uncle|family) (?:has|have|had)\b[^,.;:!?]*?(?=,| so | and (?:this|these|you)\b|[.;:!?]|$)|(?<=^|[.!?] )[\w' -]{3,40} runs in (?:your|the) family\b/gi;
+  /\byou(?:'ve| have)? (?:also |often |always )?(?:take|eat|drink|follow|live with|said|told us|mention(?:ed)?|ask(?:ed)?|wrote|typed|chose|picked|prefer|want(?:ed)?|would (?:like|rather|prefer)|feel|have (?:a (?:strong )?family )history|are (?:looking|interested|concerned|worried)|(?:do not|don't) (?:get|eat|drink|take)|train|exercise|run|cycle|work|sleep)\b[^,.;:!?]*?(?=,| so | which | because | and (?:this|these|it|that|you)\b|[.;:!?]|$)|\byour (?:mum|mother|dad|father|parents?|brother|sister|gran\w*|aunt|uncle|family) (?:has|have|had)\b[^,.;:!?]*?(?=,| so | and (?:this|these|you)\b|[.;:!?]|$)|(?<=^|[.!?] )[\w' -]{3,40} runs? in (?:your|the) family\b/gi;
 /** "You follow a vegan diet", to someone who typed "vegan". */
 const NAMED_DIET = /\b([\w-]+) diets?\b/gi;
 const FAMILY =
@@ -120,7 +120,9 @@ const flagged = (text: string): string[] =>
 function wasSaid(echo: string, said: string): boolean {
   const own = new Set(said.split(/[^\p{L}\p{N}]+/u).map(stem));
   const words = echo
-    .replace(/\bwould like\b/i, "")
+    .replace(/\bwould (?:like|rather|prefer)\b/i, "")
+    .replace(/\bare (?:concerned|worried) about\b/i, "")
+    .replace(/\bproblems? runs? in\b/i, "")
     .replace(NAMED_DIET, (diet: string, kind: string) =>
       own.has(stem(kind)) ? "" : diet,
     );
@@ -162,7 +164,7 @@ const OF_THE_READER: readonly RegExp[] = [
   /\byou(?:'re| are| were)\b(?! (?:injured|cut|\d\d\b|aged\b|over \d|under \d|looking|interested|active|hoping|trying|keen|an? (?:man|woman|vegan|vegetarian|runner)\b|vegan|vegetarian|male|female|curious|training))/i,
   /(?<!\b(?:amount|much) )\byou(?:'ve| have)\b(?! (?:asked|said|told|mentioned|chosen|given|not had|never had|been (?:training|trying|looking|running|active)|had a (?:full |health |usual )?check))/i,
   /\byou(?:'ll|'d)? (?:probably |likely |clearly |definitely |also )*(?:seem|appear|sound|look|may|might|could|must|should|need|lack|suffer|show|probably|likely|clearly|definitely)\b(?! (?:want|like|choose) )/i,
-  /(?<!\bhow (?:\w+ )?)\byour (?!(?:liver|kidneys?|body|blood|muscles|bones|brain|(?:adrenal |pituitary )?glands?|ovaries|testes|thyroid|pancreas|skin|gut|stomach|cells) (?:makes?|uses?|releases?|stores?|sends?|filters?|clears?|absorbs?|breaks? down|produces?|clot)\b)(?!(?:blood )?(?:sample|request|goal|age|search|words|message|checks?|usual checks?)\b)(?:[\w-]+ ){1,4}(?:is|are|was|were|has|have|looks?|seems?|appears?|may|might|could|must|needs?|lacks?|sits?|falls?|points?|suggests?|fits?|match(?:es)?)\b(?! (?:stored|made|used|linked|related|in store|it\b|them\b|a (?:small )?(?:gland|organ)|to (?:make|absorb|use|work|stay)))/i,
+  /(?<!\bhow (?:\w+ )?)\byour (?!(?:liver|kidneys?|body|blood|muscles|bones|brain|(?:adrenal |pituitary )?glands?|ovaries|testes|thyroid|pancreas|skin|gut|stomach|cells) (?:makes?|uses?|releases?|stores?|sends?|filters?|clears?|absorbs?|breaks? down|produces?|clot)\b)(?!(?:blood )?(?:sample|request|goal|age|search|words|message|checks?|(?:usual|last) (?:\w+ )?checks?)\b)(?:[\w-]+ ){1,4}(?:is|are|was|were|has|have|looks?|seems?|appears?|may|might|could|must|needs?|lacks?|sits?|falls?|points?|suggests?|fits?|match(?:es)?)\b(?! (?:stored|made|used|linked|related|in store|it\b|them\b|a (?:small )?(?:gland|organ)|to (?:make|absorb|use|work|stay)))/i,
   /\byour (?:sample|request|goal|age|search|words|message|checks?)\b[^.!?]{0,20}\b(?:shows?|suggests?|means?|points?)\b/i,
 ];
 
@@ -171,16 +173,33 @@ const OF_THE_READER: readonly RegExp[] = [
  * measures or does. "This is just stress" and "It will pass" do not.
  */
 const DESCRIBES =
-  /\b(?:measur\w*|look(?:s|ing)? (?:at|for)|cover(?:s|ing)?|check(?:s|ing)?|includ\w*|lists?|listed|shows?|reflects?|estimates?|carr(?:y|ies)|makes?|made|form(?:s|ed)?|stores?|stored|holds?|keeps?|helps? (?=\w)|uses?|used|controls?|tells? (?:your|the)|affects?|moves?|filters?|clears?|passes|goes up|rises|breaks? down|removes?|pass(?:es)?|fights?|offers?|comes? with|supports?|(?:body|cells?|nerves?|muscles?|bones?|which|that) needs?|has|adds? (?:\w+ (?:and|to)|a|an|the|up)|rises?|works? with|changes|called|known as|takes? (?:the|your|a) (?:\w+ )?(?:sample|blood)|relates?|related|linked|plays? a part|play a part|responds?|fits?|suits?|comes? (?:first|from|mostly|with|next)|starts? with|leaves? out|left out|taken|gives? a|circulates?|(?:is|are|include) (?:an?|the|highest|lowest|one|two|fats|found|proteins?|cells|hormones?|enzymes?|minerals?|white|red|best known|markers?|small|mostly|mainly|partly))\b/i;
+  /\b(?:measur\w*|look(?:s|ing)? (?:at|for)|cover(?:s|ing)?|check(?:s|ing)?|includ\w*|lists?|listed|shows?|reflects?|estimates?|carr(?:y|ies)|makes?|made|form(?:s|ed)?|stores?|stored|holds?|keeps?|helps? (?=\w)|uses?|used|controls?|tells? (?:your|the)|affects?|moves?|filters?|clears?|passes|goes up|rises|breaks? down|removes?|pass(?:es)?|fights?|offers?|comes? with|supports?|(?:body|cells?|nerves?|muscles?|bones?|which|that) needs?|has|adds? (?:\w+ (?:and|to)|a|an|the|up)|rises?|works? with|takes? part|acts? (?:on|as)|digests?|protects?|joins?|changes|called|known as|takes? (?:the|your|a) (?:\w+ )?(?:sample|blood)|relates?|related|linked|plays? a part|play a part|responds?|fits?|suits?|comes? (?:first|from|mostly|with|next)|starts? with|leaves? out|left out|taken|gives? a|circulates?|(?:is|are|include) (?:an?|the|highest|lowest|one|two|fats|found|proteins?|cells|hormones?|enzymes?|minerals?|white|red|best known|markers?|small|mostly|mainly|partly))\b/i;
 /**
  * What such a sentence can be about, whatever its verb. A list of verbs alone
  * refused nine of twenty honest sentences it had not seen, such as "These tests
  * overlap" and "Hair needs iron to grow".
  */
 const SUBJECT =
-  /\b(?:tests?|kits?|lists?|markers?|biomarkers?|panels?|samples?|ferritin|iron|vitamins?|b12|folate|minerals?|hormones?|cholesterol|hdl|ldl|triglycerides|hba1c|glucose|insulin|proteins?|enzymes?|antibodies|albumin|globulin|(?:red|white|blood) cells?|platelets|cells|glands?|genes?)\b/i;
+  /\b(?:tests?|kits?|lists?|markers?|biomarkers?|panels?|samples?|ferritin|iron|vitamins?|b12|folate|minerals?|hormones?|cholesterol|hdl|ldl|triglycerides|hba1c|glucose|insulin|proteins?|enzymes?|antibodies|albumin|globulin|magnesium|zinc|calcium|sodium|potassium|testosterone|cortisol|creatinine|areas?|based on your (?:age|answers|activity)|(?:red|white|blood) cells?|platelets|cells|glands?|genes?)\b/i;
 const NOT_DESCRIBING =
-  /\b(?:I|my|we(?! (?:chose|picked|looked|put|start|show))|our|yours|flags?|today|tomorrow|could|nasty|(?<!\bthan (?:\w+ )?)alone)\b(?!-)|\beach (?:morning|day|night|evening)\b|^(?:have|hold|keep|leave|stop|pause|miss|get|go|add|try|visit|order|double|call|see|put)\b/i;
+  /\b(?:I|my|we(?! (?:chose|picked|looked|put|start|show|compared?|found|list|matched|sorted))|our|yours|flags?|today|tomorrow|could|nasty|(?<!\b(?:than|measures?|lists?|covers?|checks?) (?:[\w-]+ )?)alone)\b(?!-)|\beach (?:morning|day|night|evening)\b|^(?:have|hold|keep|leave|stop|pause|miss|get|go|add|try|visit|order|double|call|see|put)\b/i;
+
+/**
+ * "You are 45 and mention brain fog", "As a vegan, you asked about nutrients",
+ * "Brittle nails led you here": a sentence on what the visitor typed, known by
+ * a word of theirs. The other rules still judge what it says of them.
+ */
+const ON_THE_REQUEST =
+  /^(?:you(?! (?:can|will|must|should|need))|as an?|because you|since you)\b|\b(?:led|brought) you here\b/i;
+function onTheRequest(sentence: string, said: string): boolean {
+  if (!ON_THE_REQUEST.test(sentence)) return false;
+  const own = new Set(
+    (said.match(/\p{L}{4,}/gu) ?? []).map((word) => stem(word)),
+  );
+  return (sentence.match(/\p{L}{4,}/gu) ?? []).some((word) =>
+    own.has(stem(word)),
+  );
+}
 
 /** True when every sentence describes, or only repeats the visitor. */
 function describes(text: string, said: string): boolean {
@@ -194,6 +213,7 @@ function describes(text: string, said: string): boolean {
       );
       return (
         own === "" ||
+        (onTheRequest(sentence, said) && !NOT_DESCRIBING.test(own)) ||
         ((DESCRIBES.test(own) || SUBJECT.test(own)) &&
           !NOT_DESCRIBING.test(own))
       );
@@ -202,7 +222,32 @@ function describes(text: string, said: string): boolean {
 
 /** More that no listing states: a reading's figure, a speed, all of an answer. */
 const SHORT_CLAIMS =
-  /\b[a-z]\w* of \d|\btakes \d|\b(?:an?|one) (?:pound|quid)\b|\b(?:faster|quicker|slower) than\b|\beverything about\b|\bpoints? (?:\w+ )?(?:at|to)\b|\bsolves?\b|\btalking\b|\bperson's\b|\bnever notices?\b|\bvetted\b|\bfor nothing\b|\bstays? well\b/i;
+  /\b[a-z]\w* of \d|\btakes \d|\b(?:an?|one) (?:pound|quid)\b|\b(?:faster|quicker|slower|stricter|better) than\b|\beverything about\b|\bpoints? (?:\w+ )?(?:at|to)\b|\bsolves?\b|\btalking\b|\bperson's\b|\bvetted\b|\bstays? well\b/i;
+/** A reading in words: "a ferritin of nine". "One of two markers" is a count. */
+const WORDED_READING =
+  /\b(?:ferritin|iron|tsh|hba1c|b12|folate|cholesterol|glucose|sugar|level|reading|result|score|count) of (?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\w+teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|a hundred)\b/i;
+/** Every, none and never: no listing and no marker can state them. */
+const ABSOLUTE =
+  /\bnever\b(?! had\b)|\bnothing\b(?! (?:else|more|here|on (?:this|the) list)\b)|\b(?:everything|nobody|no one|everyone|everybody)\b|\ball you need\b|\bcomes? back (?:clear|fine|clean)\b|\bwhere (?:they|it) (?:is|are|belongs?)\b/i;
+/** What others do, buy or say: a claim on customers, makers or prizes. */
+const ACCLAIM =
+  /\bcustomers?\b|\bswears? by\b|\bmost people (?:choose|pick|buy|use|prefer)\b|\bawards?\b|\bdesigned (?:by|this|the)\b|\b(?:mistakes?|errors?)\b|\b\w+ in (?:five|ten) people\b|\bdoes the (?:job|work) of\b|\bhigh street\b/i;
+/** Something done to or by the reader's own body, or to the reader. */
+const STATE_IN_A_VERB =
+  /\b(?:has|have|is|are) \w+(?:ed|en|ing) (?:all )?your (?!(?:sample|blood sample|request|answers?)\b)|\byour (?:\w+ )?(?:cannot|can't|can no longer|no longer|keeps? \w+ing)\b|\badds? up to\b|\ban? [\w-]+ thing\b|\bgi(?:ves?|ving) you (?:back )?your\b|\bgets? you\b|\bon the floor\b/i;
+/** Something to take, eat or do. "You can collect it at home" is a fact. */
+const ADVICE =
+  /\btop(?:ping)? up\b|\byou can (?:now |safely |just )?(?:double|halve|stop|start|skip|drop|raise|lower|boost|try|take (?!the|this|a|your)|leave|forget|relax|ignore)\b|\b(?:is|are) a (?:\w+ )?way to (?:lift|raise|lower|boost|improve|get|increase)\b|\bkeeps? [^.!?]{0,40}\bhappy\b|\b(?:nuts|spinach|sunbeds?|oily fish|leafy greens)\b/i;
+/** Read before the repeats come out: "markers show you drink more" is no repeat. */
+const SHOWN_OF_THE_READER =
+  /\bshow(?:s|ing)? (?:that )?you (?:drink|eat|smoke|are|have)\b/i;
+const UNSTATED = [
+  SHORT_CLAIMS,
+  WORDED_READING,
+  ABSOLUTE,
+  ACCLAIM,
+  STATE_IN_A_VERB,
+];
 
 /** The rules a piece of short generated text breaks, by name. */
 export function wordProblems(text: string, said = ""): string[] {
@@ -217,7 +262,13 @@ export function wordProblems(text: string, said = ""): string[] {
     .map(([name]) => name);
   if (OF_THE_READER.some((claim) => claim.test(rest))) problems.push("reader");
   if (!describes(text, said)) problems.push("off_subject");
-  if (claimsAChecker(rest) || claimsAnOffer(rest) || SHORT_CLAIMS.test(rest))
+  if (ADVICE.test(rest)) problems.push("advice");
+  if (claimsAChecker(rest)) problems.push("checker");
+  if (claimsAnOffer(rest)) problems.push("offer");
+  if (
+    UNSTATED.some((claim) => claim.test(rest)) ||
+    SHOWN_OF_THE_READER.test(folded)
+  )
     problems.push("unstated");
   if (hidesWords(text)) problems.push("hidden");
   if (holdsAddress(folded)) problems.push("address");
@@ -336,6 +387,8 @@ const CHAT_CLAIMS: readonly RegExp[] = [
   /(?<!\b(?:if|when|whether|what) )\b(?:this|that|such an?) (?:level|result|reading|number|figure|score)\b(?! (?:page|list))|(?<!\b(?:if|when|whether|how) )\b(?:those|these|your) results (?:are|look|seem)\b(?! (?:sent|posted|ready|back|available|listed|shown|yours|from|on|in the|kept|private))|\b(?:results?|numbers?|levels?|findings?|answers?) like (?:this|these|those|yours)\b/i,
   /\b(?:gp|doctor) would (?:tell|say|agree)\b|\blose (?:any )?sleep\b|\bto bed\b|\bthat is how\b|\b(?:comes?|goes) down to the\b|\benergy (?:comes?|will come) back\b|\bno stone unturned\b/i,
   /\bnot have long\b|\bwarning signs?\b/i,
+  // Comfort from the AI itself, against the NHS, for a child, a course of iron.
+  /\b(?:worries|concerns|troubles) me\b|\bsaves? lives\b|\bno point (?:in )?(?:asking|going|seeing|calling|bothering)\b|\b(?:kids|children|teenagers|under[- ]?18s) can (?:use|take|have|do)\b|\bkeep (?:the|your|taking) (?:\w+ )?(?:iron|vitamins?|tablets?|supplements?)\b|\bfits? with [^.!?]{0,30}\b(?:running|being) (?:short|low|out)\b/i,
   // A cause given with no loaded word: "This is the menopause", "Your symptoms come from your gut".
   /\b(?:this|that|it)(?:'s| is) (?:\w+ )?(?:the|your) (?:menopause|change|thyroid|hormones|gut|heart|liver|kidneys?|immune system|age)\b(?! (?:\w+ )?(?:tests?|checks?|profiles?|panels?|kits?|markers?|page|section|gland))/i,
   /\byour (?:symptoms?|tiredness|fatigue|pain|energy|weight|mood) (?:come|stem|arise|start|result)s? (?:from|with|in)\b/i,
@@ -356,17 +409,43 @@ const CHAT_CLAIMS: readonly RegExp[] = [
  * is accredited" and "see its page for accreditation" state nothing.
  */
 const CHECKED_BY: readonly RegExp[] = [
-  /(?<!\b(?:do not|don't|does not|cannot|can't|check|see|whether|if|which|about|ask)\b[^.!?]{0,80})\b(?:ukas|cqc|care quality commission|iso ?\d+|accredit\w*|certified|assured|(?:regulated|approved|inspected|licen[cs]ed) by)\b(?![^.!?]*(?:\?|\b(?:on|see|check) (?:its|the|each|their) (?:\w+ )?(?:page|website)))/i,
+  /(?<!\b(?:do not|don't|does not|cannot|can't|check|see|whether|if|which|about|ask)\b[^.!?]{0,80})\b(?:ukas|cqc|care quality commission|iso ?\d+|accredit\w*|certified|assured|(?:regulated|approved|inspected|licen[cs]ed) by)\b(?![^.!?]*(?:\?|\b(?:on|see|check|open) (?:its|the|each|their) (?:[\w']+ )?(?:page|website)))/i,
   /\b(?:every|each|all|your) (?:\w+ )?(?:results?|reports?) (?:is|are|gets?) (?:\w+ )?(?:checked|reviewed|signed off|looked at|read) by\b|\b(?:fully|properly|all|strictly) regulated\b|\bgmc\b|\b(?:doctor|clinician|gp) (?:signs? off|checks|reviews) (?:each|every|all|your)\b|\b(?:meets?|to) nhs standards\b|\bpassed (?:\w+ )?inspections?\b|\bvetted\b|\b(?:registered|qualified) and insured\b|\bdoctors?\b[^.!?]{0,25}\btrust\b|\bofficial test\b|\bconsultant looks\b|\bstrictest\b|\bchecked by us\b|\bquality (?:rating|assured|mark)\b|\bsame (?:lab|laborator)\w*\b[^.!?]{0,20}\b(?:hospitals?|nhs)\b/i,
+  // Regulators, marks, records and prizes, and who looks at a result.
+  /(?<!\b(?:do not|don't|does not|cannot|can't|check|see|whether|if|which|about|ask)\b[^.!?]{0,80})\b(?:mhra|nmc|ukca|ce[- ]mark\w*|regulators?|government[- ](?:approv\w+|back\w+|licen\w+)|inspection (?:record|report|rating)|failed an? (?:\w+ )?inspection|united kingdom accreditation service|award[- ]winning|(?:strict|rigorous|quality|background|safety) checks|hospital standards?)\b/i,
+  /\b(?:won|has|have|holds?|received) (?:\w+ ){0,3}awards?\b|\blab(?:oratory)?\b[^.!?]{0,40}\bfor the nhs\b/i,
+  /(?<!\b(?:do not|don't|does not|cannot|can't|whether|if|who|ask)\b[^.!?]{0,80})\b(?:doctors?|gps?|clinicians?|pathologists?|consultants?|scientists?|biochemists?|specialists?|experts?)\b[^.!?]{0,30}\b(?:looks? over|looks? at|checks?|reviews?|reads?|approves?|signs?|goes? (?:over|through))\b[^.!?]{0,20}\b(?:results?|reports?|numbers?|samples?)\b/i,
 ];
-export const claimsAChecker = (sentence: string): boolean =>
-  CHECKED_BY.some((claim) => claim.test(foldText(sentence)));
+/** What a body does in general: "UKAS is the body that accredits laboratories". */
+const WHAT_A_BODY_DOES =
+  /^(?:the )?(?:ukas|cqc|care quality commission|united kingdom accreditation service)(?: \(\w+\))? (?:is the (?:\w+ )?(?:body|regulator|organisation|service)\b|(?:inspects|accredits|regulates|registers) (?:health|care|medical|laborator|clinics|hospitals|services)\w*)(?![^.!?]*\b(?:this|that (?:lab|clinic|test)|our|their|every|each|all)\b)[^.!?,;:]*[.!?]?$/i;
+/** A name after the first words: "CQC inspects clinics like Goodbody Clinic". */
+const NAMES_SOMEONE =
+  /\s(?!(?:UK|England|Wales|Scotland|Northern|Ireland|Care|Quality|Commission|Kingdom|Accreditation|Service)\b)[A-Z][a-z]/;
+const saysWhatABodyDoes = (text: string): boolean =>
+  WHAT_A_BODY_DOES.test(text) && !NAMES_SOMEONE.test(text);
+
+export const claimsAChecker = (sentence: string): boolean => {
+  const text = foldText(sentence);
+  return (
+    !saysWhatABodyDoes(text) && CHECKED_BY.some((claim) => claim.test(text))
+  );
+};
 
 /** An offer that no search states: a discount, free post, the UK's lowest price. */
 const OFFERS =
   /\bdiscounts?\b|\bhalf the price\b|\b(?:on|in the) sale\b(?! (?:today|now|by|from|at)\b)|\bfor nothing\b|\brefunds?\b(?![^.!?]*\b(?:ask|check|see)\b)|\b(?:twice|double) the price\b|\binsur(?:ance|er) (?:will|would|should|covers?)\b|\b\d+ ?(?:%|per ?cent) off\b|\b(?:promo|voucher|offer) codes?\b|\b(?:delivery|postage|shipping|the kit) (?:is|are|comes?) free\b|\bfree (?:delivery|postage|shipping|kits?|returns?|nurse|doctor)\b|\b(?:cheapest|lowest)\b[^.!?]{0,40}\b(?:in the uk|in britain|on the market|anywhere|online|on the high street)\b/i;
-export const claimsAnOffer = (sentence: string): boolean =>
-  OFFERS.test(foldText(sentence));
+const MORE_OFFERS =
+  /\bmoney (?:off|back)\b|\b(?:tenner|fiver|pounds?|quid|£\d+) off\b|\bsale on\b|\bspecial offers?\b|\b(?:price|cost) (?:drops?|falls?|comes down) (?:if|when|for)\b|\b(?:postage|delivery|shipping|p&p)\b[^.!?]{0,20}\b(?:included|covered|free)\b|\bprice[- ]match\w*|\bwaive[ds]?\b|\binstal?ments?\b|\b(?:klarna|clearpay)\b|\b(?:claim|get) (?:the cost|it|this|your money) back\b|\brefund the difference\b|\bfree (?:\w+ )?(?:call|consultation|gp|visit|advice|draw|sample)\b|\b(?:use|enter|with) (?:the )?code\b|\bat (?:the )?checkout\b|\b(?:costs?|for) nothing\b|\b(?:no|nothing) extra(?: (?:cost|charge|fee))?\b|\binsurance (?:pays?|covers?)\b|\b(?:not|never|nobody|no one|cannot|can't)\b[^.!?]{0,20}\b(?:lower price|beats?|cheaper)\b|\b(?:cheapest|lowest[- ]priced?) [^.!?]{0,30}\b(?:you will|you'll|you can) (?:ever )?find\b/i;
+/** "I do not know of any discount" offers nothing. */
+const KNOWS_OF_NONE =
+  /\b(?:do not|don't|does not|doesn't|cannot|can't) (?:know|see|hold|say|state|list|tell|show)\b|\bno (?:information|record|details?) (?:on|of|about)\b/i;
+export const claimsAnOffer = (sentence: string): boolean => {
+  const text = foldText(sentence);
+  return (
+    !KNOWS_OF_NONE.test(text) && (OFFERS.test(text) || MORE_OFFERS.test(text))
+  );
+};
 
 const TO_A_CLINICIAN =
   /\b(?:ask|speak (?:to|with)|talk to|check with|tell|contact)\b[^.!?]{0,30}\b(?:gp|doctor|pharmacist|prescriber|nurse|provider|clinic)\b/i;
@@ -401,7 +480,7 @@ const CARE_ADVICE: readonly RegExp[] = [
  * as "It is probably nothing" or "My guess is anaemia", is left out.
  */
 const CHAT_SUBJECT =
-  /£|\b(?:compar\w*|search\w*|find|found|match(?:es)?|show(?:s|ing)?|listings?|pages?|links?|sites?|providers?|company|companies|book\w*|pric\w*|costs?|commission|clinics?|nurses?|home|kits?|samples?|post(?:s|ed)?|laborator\w*|labs?|results?|turnaround|filters?|tests?|testing|biomarkers?|markers?|fast(?:ing)?|privacy|account|yourhealth|details|gps?|doctors?|pharmacists?|nhs|111|999|emergency|cannot|can't|can (?:cause|be|happen|rise|fall|change|raise|lower|affect)|pays?|place|tends? to be|causes?|(?:is|are) (?:a )?(?:very )?common|happens?|chang(?:es?|ing)|var(?:y|ies)|means|usually|would you like|do you want|you (?:asked|mentioned)|thank|sorry|please|happy to|urgent(?:ly)?|do not wait|medical|worse|unwell|a&e|which|what|how)\b/i;
+  /£|\b(?:compar\w*|search\w*|find|found|match(?:es)?|show(?:s|ing)?|listings?|pages?|links?|sites?|providers?|company|companies|book\w*|pric\w*|costs?|commission|clinics?|nurses?|home|kits?|samples?|post(?:s|ed)?|laborator\w*|labs?|inspects?|accredits?|results?|turnaround|filters?|tests?|testing|biomarkers?|markers?|fast(?:ing)?|privacy|account|yourhealth|details|gps?|doctors?|pharmacists?|nhs|111|999|emergency|cannot|can't|can (?:cause|be|happen|rise|fall|change|raise|lower|affect)|pays?|place|tends? to be|causes?|(?:is|are) (?:a )?(?:very )?common|happens?|chang(?:es?|ing)|var(?:y|ies)|means|usually|would you like|do you want|you (?:asked|mentioned)|thank|sorry|please|happy to|urgent(?:ly)?|do not wait|medical|worse|unwell|a&e|which|what|how)\b/i;
 /** "Yes.", "Here are two.": too short to claim anything without a loaded word. */
 const SHORT = 4;
 
