@@ -16,6 +16,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { invokeAiTool } from "@/lib/ai/invoke-ai-tool";
 import { supabase } from "@/integrations/supabase/client";
 import { Link } from "@/lib/router-compat";
 import { useToast } from "@/hooks/use-toast";
@@ -109,18 +110,17 @@ export default function BloodTestAnalysisPage() {
     setError(null);
 
     try {
-      const { data, error: invokeError } = await supabase.functions.invoke(
-        "blood-test-analysis",
-        {
-          body: { readings, gender, age },
-        },
-      );
+      const { data, error: invokeError } = await invokeAiTool<
+        AnalysisResult & { error?: string }
+      >("blood-test-analysis", {
+        body: { readings, gender, age },
+      });
 
       if (invokeError) {
         throw new Error(invokeError.message);
       }
 
-      if (data.error) {
+      if (data?.error) {
         throw new Error(data.error);
       }
 

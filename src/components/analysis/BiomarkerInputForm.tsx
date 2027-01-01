@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { AiConsentBox, AiConsentReason } from "@/components/ai/ai-consent-box";
+import { useAiConsent } from "@/hooks/use-ai-consent";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -108,6 +110,8 @@ export function BiomarkerInputForm({
     isError: isLibraryError,
   } = useBiomarkersLibrary();
 
+  const consent = useAiConsent("google");
+
   const addEntry = () => {
     setEntries([...entries, { biomarkerName: "", value: "", unit: "" }]);
   };
@@ -151,6 +155,7 @@ export function BiomarkerInputForm({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLoading || !consent.maySend()) return;
 
     const validEntries = entries
       .filter(
@@ -367,10 +372,13 @@ export function BiomarkerInputForm({
           </div>
 
           {/* Submit */}
+          <AiConsentBox consent={consent} />
+          <AiConsentReason consent={consent} />
           <Button
             type="submit"
-            disabled={!isValid || isLoading}
-            className="w-full"
+            aria-disabled={!isValid || isLoading || undefined}
+            {...consent.sendProps}
+            className="w-full aria-disabled:opacity-60"
           >
             {isLoading ? (
               <>
