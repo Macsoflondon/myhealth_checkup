@@ -71,7 +71,8 @@ export const resolvePolicyHost = (
 
 const SUPABASE = "https://clvuioagsgfadynuvodj.supabase.co";
 const SUPABASE_WS = "wss://clvuioagsgfadynuvodj.supabase.co";
-const COOKIEBOT = [
+/** The consent tool: the one third party a public page loads code from. */
+export const COOKIEBOT = [
   "https://consent.cookiebot.com",
   "https://consentcdn.cookiebot.com",
 ];

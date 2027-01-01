@@ -5,6 +5,8 @@ import Footer from "@/components/layout/Footer";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import PageBanner from "@/components/sections/PageBanner";
+import { BROWSER_STORAGE } from "@/data/browser-storage";
+import { COOKIEBOT, IMAGE_SOURCES } from "@/lib/security-headers";
 import { hasStoredSession } from "@/lib/stored-session";
 
 /** Cookiebot CMP API, present on window once uc.js has loaded. */
@@ -15,6 +17,15 @@ interface CookiebotApi {
 
 const getCookiebot = (): CookiebotApi | undefined =>
   (window as Window & { Cookiebot?: CookiebotApi }).Cookiebot;
+
+const hostsOf = (sources: readonly string[]): string[] => [
+  ...new Set(sources.map((source) => new URL(source).hostname)),
+];
+
+/** Where the security policy lets a page load a picture from, besides us. */
+const PICTURE_HOSTS = hostsOf(IMAGE_SOURCES).filter(
+  (host) => !host.endsWith(".supabase.co"),
+);
 
 const CookiePolicyPage = () => {
   const [problem, setProblem] = useState<string | null>(null);
@@ -33,6 +44,8 @@ const CookiePolicyPage = () => {
             <div className="text-center mb-8">
               <p className="text-sm text-muted-foreground">
                 Effective Date: 01/08/2025
+                <br />
+                Last updated: 1 January 2027
               </p>
               <div className="bg-blue-50 p-4 rounded-lg mt-4 text-left max-w-md mx-auto">
                 <p className="text-sm text-brand-navy">
@@ -52,102 +65,68 @@ const CookiePolicyPage = () => {
               </CardHeader>
               <CardContent>
                 <p className="mb-4">
-                  Cookies are small text files stored on your device when you
-                  visit a website. They allow us to recognise your device and
-                  improve your experience.
+                  Cookies are small text files that a website keeps on your
+                  device. Your browser can also keep small records for a
+                  website, called local storage and session storage. This page
+                  lists both.
                 </p>
                 <p className="text-sm text-muted-foreground">
-                  By using the Website, you agree to the use of cookies as
-                  described in this cookie policy.
+                  A cookie banner asks for your choice on your first visit. If
+                  you do not answer it, we treat that as a no. Some items below
+                  do not wait for your answer, and we say which.
                 </p>
               </CardContent>
             </Card>
 
             <Card className="mb-8">
               <CardHeader>
-                <CardTitle>Types of cookies we use</CardTitle>
+                <CardTitle>What we keep on your device</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-6">
-                <div className="border-l-4 border-green-500 pl-4">
-                  <h3 className="font-semibold text-green-800 mb-2">
-                    Strictly necessary cookies
-                  </h3>
-                  <p className="text-sm text-muted-foreground mb-2">
-                    Required for Website functionality (e.g., login, security).
-                  </p>
-                  <ul className="text-sm space-y-1">
-                    <li>• Authentication and security</li>
-                    <li>• Website functionality</li>
-                    <li>• Form submissions</li>
-                    <li>• Load balancing</li>
-                  </ul>
-                </div>
-                <div className="border-l-4 border-blue-500 pl-4">
-                  <h3 className="font-semibold text-blue-800 mb-2">
-                    Performance & analytics cookies
-                  </h3>
-                  <p className="text-sm text-muted-foreground mb-2">
-                    Help us understand how visitors use our Website.
-                  </p>
-                  <ul className="text-sm space-y-1">
-                    <li>• Google Analytics</li>
-                    <li>• Page view tracking</li>
-                    <li>• User journey analysis</li>
-                    <li>• Performance monitoring</li>
-                  </ul>
-                </div>
-                <div className="border-l-4 border-purple-500 pl-4">
-                  <h3 className="font-semibold text-purple-800 mb-2">
-                    Functional cookies
-                  </h3>
-                  <p className="text-sm text-muted-foreground mb-2">
-                    Remember preferences (e.g., saved tests).
-                  </p>
-                  <ul className="text-sm space-y-1">
-                    <li>• Language preferences</li>
-                    <li>• Theme settings</li>
-                    <li>• Saved test preferences</li>
-                    <li>• Accessibility options</li>
-                  </ul>
-                </div>
-                <div className="border-l-4 border-orange-500 pl-4">
-                  <h3 className="font-semibold text-orange-800 mb-2">
-                    Marketing cookies
-                  </h3>
-                  <p className="text-sm text-muted-foreground mb-2">
-                    Used for personalised advertising (only with your consent).
-                  </p>
-                  <ul className="text-sm space-y-1">
-                    <li>• Social media integration</li>
-                    <li>• Advertising networks</li>
-                    <li>• Retargeting campaigns</li>
-                    <li>• Conversion tracking</li>
-                  </ul>
-                </div>
+              <CardContent className="space-y-8">
+                {BROWSER_STORAGE.map((group) => (
+                  <section key={group.title}>
+                    <h3 className="font-semibold mb-2">{group.title}</h3>
+                    <p className="text-sm text-muted-foreground mb-3">
+                      {group.intro}
+                    </p>
+                    <ul className="space-y-3 text-sm">
+                      {group.items.map((item) => (
+                        <li
+                          key={item.name}
+                          className="border-l-4 border-brand-turquoise pl-4"
+                        >
+                          <code
+                            className="font-semibold wrap-anywhere"
+                            data-no-translate="true"
+                          >
+                            {item.name}
+                          </code>{" "}
+                          ({item.kind.toLowerCase()})<p>{item.purpose}</p>
+                          <p className="text-muted-foreground">
+                            Set: {item.when.charAt(0).toLowerCase()}
+                            {item.when.slice(1)}.
+                          </p>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ))}
               </CardContent>
             </Card>
 
             <Card className="mb-8">
               <CardHeader>
-                <CardTitle>Cookie duration</CardTitle>
+                <CardTitle>How long they stay</CardTitle>
               </CardHeader>
-              <CardContent>
-                <div className="grid md:grid-cols-2 gap-4">
-                  <div>
-                    <h4 className="font-semibold mb-2">Session cookies</h4>
-                    <p className="text-sm text-muted-foreground">
-                      Deleted when you close your browser. Used for essential
-                      site functionality.
-                    </p>
-                  </div>
-                  <div>
-                    <h4 className="font-semibold mb-2">Persistent cookies</h4>
-                    <p className="text-sm text-muted-foreground">
-                      Remain on your device for a set period (typically 1-24
-                      months) for preferences and analytics.
-                    </p>
-                  </div>
-                </div>
+              <CardContent className="space-y-3 text-sm">
+                <p>
+                  <strong>Session storage:</strong> your browser deletes it when
+                  you close the tab.
+                </p>
+                <p>
+                  <strong>Local storage:</strong> it has no end date. It stays
+                  until this website removes it or you clear it in your browser.
+                </p>
               </CardContent>
             </Card>
 
@@ -157,14 +136,14 @@ const CookiePolicyPage = () => {
               </CardHeader>
               <CardContent>
                 <p className="mb-4">
-                  You can control and delete cookies in several ways:
+                  You can change your choice here or in your browser:
                 </p>
                 <div className="space-y-4">
                   <div className="bg-primary/5 p-4 rounded-lg">
                     <h4 className="font-semibold mb-2">Our cookie settings</h4>
                     <p className="text-sm text-muted-foreground mb-3">
-                      Use our cookie preference centre to control which types of
-                      cookies you accept.
+                      Open the cookie banner again to change or withdraw your
+                      choice.
                     </p>
                     <Button
                       onClick={() => {
@@ -195,9 +174,9 @@ const CookiePolicyPage = () => {
                   <div>
                     <h4 className="font-semibold mb-2">Browser settings</h4>
                     <p className="text-sm text-muted-foreground">
-                      Most browsers allow you to control cookies through their
-                      settings. Note that disabling cookies may affect website
-                      functionality.
+                      You can clear cookies and site data in your browser's
+                      settings. You then lose what this website kept for you,
+                      such as the tests you picked to compare.
                     </p>
                   </div>
                 </div>
@@ -206,30 +185,39 @@ const CookiePolicyPage = () => {
 
             <Card className="mb-8">
               <CardHeader>
-                <CardTitle>Third-party cookies</CardTitle>
+                <CardTitle>Other companies</CardTitle>
               </CardHeader>
-              <CardContent>
-                <p className="mb-4">
-                  We may use third-party services that set their own cookies:
+              <CardContent className="space-y-4 text-sm">
+                <p>
+                  <strong>Cookiebot</strong> runs our cookie banner and keeps
+                  your answer. Your browser loads the banner from{" "}
+                  <span data-no-translate="true">
+                    {hostsOf(COOKIEBOT).join(" and ")}
+                  </span>
+                  . We do not load it while you are signed in.
                 </p>
-                <ul className="space-y-2 text-sm">
-                  <li>
-                    • <strong>Google Analytics:</strong> Website performance and
-                    user behaviour analysis
-                  </li>
-                  <li>
-                    • <strong>Payment Processors:</strong> Secure payment
-                    processing
-                  </li>
-                  <li>
-                    • <strong>Customer Support:</strong> Live chat and help desk
-                    functionality
-                  </li>
-                  <li>
-                    • <strong>Social Media:</strong> Social sharing and
-                    integration features
-                  </li>
+                <p>
+                  <strong>Lovable</strong> hosts this website. It adds a script
+                  of its own to each page, and we cannot take it out.
+                </p>
+                <p>
+                  <strong>Pictures:</strong> some pictures come straight from a
+                  provider's website or from a picture service. Your browser
+                  then sends that company your IP address, as it does for any
+                  website. A page can load pictures from these addresses:
+                </p>
+                <ul
+                  className="list-disc pl-5 space-y-1 wrap-anywhere"
+                  data-no-translate="true"
+                >
+                  {PICTURE_HOSTS.map((host) => (
+                    <li key={host}>{host}</li>
+                  ))}
                 </ul>
+                <p>
+                  We load no advertising, social media or analytics code from
+                  another company.
+                </p>
               </CardContent>
             </Card>
 
