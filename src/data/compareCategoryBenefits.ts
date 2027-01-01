@@ -1,3 +1,4 @@
+import { ownEntry } from "@/lib/own-entry";
 import {
   Heart,
   Baby,
@@ -448,7 +449,7 @@ export function getCompareHeader(slug?: string | null): CompareHeader {
       benefits: FALLBACK_BENEFITS,
     };
   }
-  const hit = MAP[slug];
+  const hit = ownEntry(MAP, slug);
   if (hit) return hit;
   const display = getCategoryDisplayName(slug);
   return {

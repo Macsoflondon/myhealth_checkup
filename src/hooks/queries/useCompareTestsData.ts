@@ -15,6 +15,7 @@ import {
   type CollectionRouteKey,
 } from "@/lib/collection-routes";
 import { describeSampleType } from "@/lib/sampleType";
+import { inMatchOrder } from "@/lib/search-match";
 import { soldOutLast } from "@/lib/stock";
 import { useSoldOutTests } from "@/hooks/queries/useSoldOutTests";
 
@@ -41,7 +42,7 @@ export const defaultFilters: CompareFilters = {
   selectedCategory: "",
   sampleMethod: "all",
   fastingRequired: "any",
-  sortBy: "price-asc",
+  sortBy: "relevance",
 };
 
 /** The price each card shows, so filters and order agree with what you see. */
@@ -115,7 +116,11 @@ function sortTests(
         (a, b) => (a.turnaroundDays ?? 999) - (b.turnaroundDays ?? 999),
       );
     default:
-      return sorted.sort((a, b) => shownPrice(a) - shownPrice(b));
+      // "relevance": a search answers best match first. A list nobody searched
+      // has no match to order by, so it goes by price.
+      return sorted.some((test) => test.searchMatch)
+        ? sorted
+        : sorted.sort((a, b) => shownPrice(a) - shownPrice(b));
   }
 }
 
@@ -156,9 +161,12 @@ export function useCompareTestsData(filters: CompareFilters) {
     if (!testsQuery.data) return [];
     const clean = testsQuery.data.filter((test) => !isJunkTestName(test.name));
     const filtered = applyLocalFilters(clean, filters);
-    return soldOutLast(sortTests(filtered, filters.sortBy), (test) =>
+    const ordered = soldOutLast(sortTests(filtered, filters.sortBy), (test) =>
       isSoldOut(test.id),
     );
+    return filters.sortBy === "relevance"
+      ? inMatchOrder(ordered, (test) => test.searchMatch)
+      : ordered;
   }, [testsQuery.data, filters, isSoldOut]);
 
   return {

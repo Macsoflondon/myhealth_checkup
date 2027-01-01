@@ -16,6 +16,9 @@ vi.mock("@/hooks/queries/useTestsQuery", () => ({
 vi.mock("@/hooks/queries/useActiveTestCount", () => ({
   useActiveTestCount: () => ({ data: 765 }),
 }));
+vi.mock("@/hooks/queries/useSoldOutTests", () => ({
+  useSoldOutTests: () => ({ isSoldOut: (id: string) => id === "sold" }),
+}));
 vi.mock("@/components/cards/UniversalTestCard", () => ({
   // The card reads more of its own. Its name is all this test needs.
   UniversalTestCard: ({ test }: { test: { test_name?: string } }) => (
@@ -58,6 +61,44 @@ describe("a search on the search page", () => {
     expect(screen.getAllByText(/Ferritin Blood Test/).length).toBeGreaterThan(
       0,
     );
+  });
+
+  it("puts the tests under the reason each was found, and drops it for a price order", () => {
+    const row = (id: string, price: number, search_match: string) => ({
+      id,
+      provider_id: "medichecks",
+      test_name: id,
+      price,
+      search_match,
+    });
+    search.answer = {
+      data: [
+        row("sold", 10, "name"),
+        row("named", 39, "name"),
+        row("panel", 20, "measures"),
+        row("other", 5, "mentions"),
+      ],
+      isFetching: false,
+      isError: false,
+    };
+    render(<IntelligentSearch />);
+    const cards = () =>
+      screen.getAllByRole("article").map((card) => card.textContent);
+    expect(cards()).toEqual(["named", "sold", "panel", "other"]);
+    expect(
+      screen
+        .getAllByRole("heading", { level: 3 })
+        .map((heading) => heading.textContent),
+    ).toEqual([
+      "Tests with “ferritin” in the name",
+      "Tests that list “ferritin” among what they measure",
+      "Tests with “ferritin” in the description or category",
+    ]);
+    fireEvent.change(screen.getByRole("combobox"), {
+      target: { value: "price-low" },
+    });
+    expect(cards()).toEqual(["other", "panel", "named", "sold"]);
+    expect(screen.queryAllByRole("heading", { level: 3 })).toEqual([]);
   });
 
   it("can start from a popular search with the keyboard", () => {

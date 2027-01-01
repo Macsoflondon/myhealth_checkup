@@ -14,6 +14,36 @@ export function sanitiseSearchTerm(term: string): string {
     .trim();
 }
 
+/** Any signs between two words: "anti tpo" finds "Anti-TPO". */
+const GAP = "[^a-z0-9]+";
+
+/**
+ * A Postgres pattern for these words where a word starts: "ALT" is not
+ * "Cobalt". A space, a dash or a bracket between two words stands for any
+ * signs, so "lipoprotein a" finds "Lipoprotein(a)" and "omega-3" finds "Omega
+ * 3". Every other sign is matched as typed. Empty when no letter or digit is
+ * left, because an empty pattern matches every test.
+ */
+export function wordStartPattern(words: string): string {
+  const parts = words
+    .trim()
+    .slice(0, 80)
+    .split(/[\s()[\]{},:;/\u2010-\u2015-]+/)
+    .filter(Boolean)
+    .map((part) => part.replace(/[\\^$.|?*+]/g, "\\$&"));
+  if (!/[\p{L}\p{N}]/u.test(parts.join(""))) return "";
+  return `${/^[a-z0-9]/i.test(parts[0]!) ? "\\m" : ""}${parts.join(GAP)}`;
+}
+
+/** Whether a text holds the words, by the rule of wordStartPattern(). */
+export function holdsWords(text: string, words: string): boolean {
+  const pattern = wordStartPattern(words);
+  if (!pattern) return false;
+  return new RegExp(pattern.replace(/^\\m/, "(?:^|[^a-z0-9_])"), "i").test(
+    text,
+  );
+}
+
 /** Where the site looks for a visitor's words. */
 const SEARCHED = ["test_name", "description", "category", "canonical_category"];
 
@@ -28,16 +58,9 @@ const SEARCHED = ["test_name", "description", "category", "canonical_category"];
 export function searchFilters(term: string): string[] {
   const safe = sanitiseSearchTerm(term);
   if (!safe) return [];
-  // A gap between two words stands for any signs between them, so the name
-  // "Vitamin B12 (Total)" finds its test. With the signs out and the gap left
-  // plain, 179 of the 180 listed names that hold such a sign found nothing.
-  // The backslash is in the list although the step above has taken every one
-  // out: an escape that leaves the escape sign itself alone is safe only
-  // while another function holds, and GitHub's code scan refuses it.
-  const pattern = safe
-    .replace(/[\\.+?^$|[\]]/g, "\\$&")
-    .replaceAll(" ", "[^a-z0-9]+");
-  return [`imatch.\\m${pattern}`, `ilike.%${safe}%`].map((match) =>
+  const pattern = wordStartPattern(safe);
+  const anywhere = `ilike.%${safe}%`;
+  return (pattern ? [`imatch.${pattern}`, anywhere] : [anywhere]).map((match) =>
     SEARCHED.map((column) => `${column}.${match}`).join(","),
   );
 }

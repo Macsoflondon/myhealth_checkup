@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ComponentType, ReactNode } from "react";
 import { HelmetProvider } from "react-helmet-async";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { queryStub } from "@/test/query-stub";
 
 const address = vi.hoisted(() => ({ current: "" }));
@@ -172,5 +172,36 @@ describe("provider comparison", () => {
     expect(await screen.findByText("Ferritin (venous)")).toBeTruthy();
     for (const price of ["£30.00", "£45.00", "£40.00"])
       expect(document.body.textContent).toContain(price);
+  });
+});
+
+describe("the blog's dates", () => {
+  const zone = process.env["TZ"];
+  afterEach(() => {
+    if (zone === undefined) delete process.env["TZ"];
+    else process.env["TZ"] = zone;
+  });
+
+  it("are the day the provider gave, wherever the reader is", async () => {
+    // West of London a date with no time is still the day before.
+    process.env["TZ"] = "America/New_York";
+    expect(new Date("2026-12-18").getDate()).toBe(17);
+    rows = {
+      articles: [
+        {
+          title: "An article",
+          excerpt: "",
+          url: "https://medichecks.com/blogs/a",
+          image: "",
+          provider: "Medichecks",
+          category: "Nutrition",
+          date: "2026-12-18",
+          checkedAt: "2026-12-31T23:30:00Z",
+        },
+      ],
+    };
+    show(HealthBlogPage);
+    expect(await screen.findByText("18 December 2026")).toBeTruthy();
+    expect(screen.getByText("Last checked 31/12/2026")).toBeTruthy();
   });
 });

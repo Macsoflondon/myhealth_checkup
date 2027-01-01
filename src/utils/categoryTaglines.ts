@@ -1,3 +1,4 @@
+import { ownEntry } from "@/lib/own-entry";
 import { capitaliseFirst } from "@/lib/display-label";
 
 /**
@@ -46,7 +47,7 @@ const categoryDisplayNames: Record<string, string> = {
 export function getCategoryDisplayName(category: string): string {
   const normalised = category.toLowerCase().trim();
   return (
-    categoryDisplayNames[normalised] ||
+    ownEntry(categoryDisplayNames, normalised) ||
     capitaliseFirst(category.split("-").join(" ").toLowerCase())
   );
 }

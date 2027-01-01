@@ -4,6 +4,7 @@ import type { CategoryTestItem } from "@/components/category/CategoryPageLayout"
 import type { RouteOffer } from "@/lib/collection-routes";
 import { categoryMenuIconFor } from "@/components/header/menuIcons";
 import { mentionsHomeSample } from "@/lib/sampleType";
+import type { SearchMatch } from "@/lib/search-match";
 import { isTestAddon } from "@/lib/test-addon-status";
 
 const resolvedCategoryColor = (category?: string | null): string =>
@@ -41,6 +42,8 @@ export interface SearchTestRow {
   purchase_notes?: string | null;
   source_section_label?: string | null;
   collection_routes: readonly RouteOffer[];
+  /** Why the search found it. */
+  search_match?: SearchMatch;
 }
 
 /** Adapter: search result row → UniversalTestData */

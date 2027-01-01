@@ -2,7 +2,7 @@
 
 > Independent comparison platform for UK private blood tests and cancer screening. We compare prices, biomarkers, sample methods and turnaround times across UK providers so you can choose a test with the full facts in front of you. Your Health. Your Choice. One Trusted Platform.
 
-YourHealth Checkup (YOURHEALTH CHECKUP LTD) compares private health tests in the United Kingdom. We record prices from each provider's own website and re-check them on a six-hour cycle. Our data feeds give the date of the last check with every price. Default ordering is by price. Providers cannot pay to rank higher.
+YourHealth Checkup (YOURHEALTH CHECKUP LTD) compares private health tests in the United Kingdom. We record prices from each provider's own website and re-check them on a six-hour cycle. Our data feeds give the date of the last check with every price. Default ordering is by price. A search starts with the tests named for its words. Providers cannot pay to rank higher.
 
 YourHealth Checkup is not a medical provider. We do not diagnose or treat. Confirm the final price on the provider's page before you buy.
 
@@ -47,7 +47,6 @@ How to read the data:
 - [Cancer biomarkers reference](/cancer-biomarkers-reference): Tumour markers and screening biomarkers.
 - [Cancer screening compare](/cancer-screening-compare): Compare private cancer screening panels.
 - [Test finder](/find-test): Guided questions to narrow down which tests to compare.
-- [Blood test analysis](/blood-test-analysis): What each marker on a blood test report measures. It does not judge a result.
 - [Health Resource Hub](/blog): Guides on private health testing.
 - [How it works](/how-it-works): How YourHealth Checkup compares providers.
 - [How we rank](/how-we-rank): Our ordering and editorial method.
@@ -65,7 +64,7 @@ How to read the data:
 - [Diabetes](/tests/diabetes): HbA1c, glucose and insulin resistance tests.
 - [Heart](/tests/heart): Cholesterol, lipids and cardiac risk markers.
 - [Cancer](/tests/cancer): PSA, CA125, CEA and other tumour markers.
-- [Fertility](/tests/fertility): AMH, FSH, LH and reproductive hormone tests.
+- [Fertility](/fertility-tests): AMH, FSH, LH and reproductive hormone tests.
 - [Men's health](/tests/mens-health): Testosterone, PSA and male health panels.
 - [Women's health](/tests/womens-health): Hormone, fertility and menopause tests.
 - [Gut health](/tests/gut): Microbiome, inflammation and digestive health tests.

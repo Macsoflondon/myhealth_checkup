@@ -1,3 +1,5 @@
+import { ownEntry } from "@/lib/own-entry";
+import { serializeJsonLd } from "@/lib/seo/json-ld";
 import { useLocation, useSearchParams } from "@/lib/router-compat";
 import { Helmet } from "react-helmet-async";
 import { findSubcategoryBySlug } from "@/config/subcategoryMap";
@@ -58,9 +60,18 @@ const SLUG_LABELS: Record<string, string> = {
   locations: "Locations",
 };
 
+/** The words of an address as typed: one with a broken escape stays as it is. */
+const decoded = (slug: string): string => {
+  try {
+    return decodeURIComponent(slug);
+  } catch {
+    return slug;
+  }
+};
+
 const humanise = (slug: string) =>
-  SLUG_LABELS[slug] ??
-  decodeURIComponent(slug)
+  ownEntry(SLUG_LABELS, slug) ??
+  decoded(slug)
     .replace(/-/g, " ")
     .replace(/^\w/, (c) => c.toUpperCase());
 
@@ -117,7 +128,7 @@ const SiteBreadcrumb = () => {
   // Structured data only — the visible breadcrumb strip was removed by design.
   return (
     <Helmet>
-      <script type="application/ld+json">{JSON.stringify(jsonLd)}</script>
+      <script type="application/ld+json">{serializeJsonLd(jsonLd)}</script>
     </Helmet>
   );
 };

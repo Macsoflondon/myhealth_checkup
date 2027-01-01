@@ -6,6 +6,7 @@ import {
   turnaroundInDays,
   resolveCollection,
 } from "@/lib/resolve-test-fields";
+import type { SearchMatch } from "@/lib/search-match";
 import { formatFeeAmount } from "@/lib/comparisonFormat";
 import { routeSummary, type RouteOffer } from "@/lib/collection-routes";
 
@@ -50,6 +51,8 @@ export interface LiveTestRow {
   /** Provider product-packaging image (or on-brand stock photo). */
   image_url?: string | null;
   image_is_stock?: boolean | null;
+  /** Why a search found it. Absent outside a search. */
+  search_match?: SearchMatch;
 }
 
 const COLLECTION_FEE_TYPES = [
@@ -135,6 +138,7 @@ export class TestDataTransformer {
       name: test.test_name,
       provider: PROVIDER_NAMES[test.provider_id] || test.provider_id,
       providerId: test.provider_id,
+      searchMatch: test.search_match,
       price: test.price,
       collection_routes: test.collection_routes,
       is_addon: test.is_addon ?? null,

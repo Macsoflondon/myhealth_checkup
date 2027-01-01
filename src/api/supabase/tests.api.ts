@@ -1,24 +1,22 @@
 import type { SearchTestRow } from "@/lib/universalTestAdapter";
-import { searchFilters } from "@/lib/search-term";
-import { priceRows } from "@/lib/viewPricing";
-import { withTestsNamingBiomarker } from "@/services/tests-naming-biomarker";
-import { allRows } from "../../../supabase/functions/_shared/all-rows";
+import { searchListedTests } from "@/services/search-listed-tests";
 import { ApiResponse } from "./base";
 import { supabase } from "@/integrations/supabase/client";
 
 class TestsApi {
   /**
-   * Search active provider_tests by name, description, category, canonical
-   * category and the biomarkers each test measures. Prices and collection routes come from
-   * unified_provider_tests. Every match is read: the 600 cheapest alone left
+   * Search active provider_tests by provider, name, description, category and
+   * the biomarkers each test measures, best match first. Prices and collection
+   * routes come from unified_provider_tests. Every match is read: the 600 cheapest alone left
    * 37 of the 637 tests for "blood" out, and "price: high to low" opened on
    * the wrong one (31/12/2026).
    */
   async searchTests(searchTerm: string): Promise<ApiResponse<SearchTestRow[]>> {
     try {
-      type Row = Omit<SearchTestRow, "collection_routes">;
-      if (searchFilters(searchTerm).length === 0)
-        return { data: [], error: null };
+      type Row = Omit<
+        SearchTestRow,
+        "collection_routes" | "count_label" | "search_match"
+      >;
       const listed = () =>
         supabase
           .from("provider_tests")
@@ -28,22 +26,10 @@ class TestsApi {
           .eq("is_active", true)
           .order("price", { ascending: true })
           .order("id", { ascending: true });
-      // The words in a test's own text: where a word starts, and inside words
-      // only when that finds nothing.
-      const byText = async (): Promise<Row[]> => {
-        for (const filter of searchFilters(searchTerm)) {
-          const rows = await allRows<Row>((from, to) =>
-            listed().or(filter).range(from, to),
-          );
-          if (rows.length > 0) return rows;
-        }
-        return [];
+      return {
+        data: await searchListedTests<Row>(searchTerm, listed),
+        error: null,
       };
-      // With the tests that measure a biomarker of that name.
-      const rows = await withTestsNamingBiomarker(searchTerm, byText(), (ids) =>
-        listed().in("id", ids),
-      );
-      return { data: await priceRows(rows), error: null };
     } catch (error) {
       return { data: null, error: error as Error };
     }

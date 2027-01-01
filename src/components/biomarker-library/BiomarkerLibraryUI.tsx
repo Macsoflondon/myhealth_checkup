@@ -1,3 +1,4 @@
+import { ReadFailed } from "@/components/common/ReadFailed";
 import { useEffect, useMemo, useState } from "react";
 import { labelMidSentence, toSentenceCase } from "@/lib/display-label";
 import {
@@ -440,6 +441,14 @@ const ProviderLinks = ({ entry }: { entry: LibraryEntry }) => {
       </p>
     );
   }
+  if (q.isError)
+    return (
+      <ReadFailed
+        message="We could not load the providers just now."
+        busy={q.isFetching}
+        onRetry={() => void q.refetch()}
+      />
+    );
   if (providers.length === 0) return null;
   return (
     <div style={{ marginBottom: 16 }}>
@@ -746,6 +755,11 @@ export default function BiomarkerLibraryUI() {
       ? pinnedQ.data
       : null;
 
+  const nothingFound =
+    pages.isSuccess &&
+    loaded.length === 0 &&
+    (Boolean(category) || (otherPages.isSuccess && otherLoaded.length === 0));
+
   const grouped = useMemo(() => {
     const g = new Map<string, LibraryEntry[]>();
     loaded.forEach((e) => {
@@ -926,9 +940,11 @@ export default function BiomarkerLibraryUI() {
           </p>
         )}
         {pages.isError && (
-          <p style={{ color: COLORS.high, fontSize: 14 }}>
-            The biomarker library could not be loaded. Please try again.
-          </p>
+          <ReadFailed
+            message="We could not load the biomarker library just now."
+            busy={pages.isFetching}
+            onRetry={() => void pages.refetch()}
+          />
         )}
         {grouped.map(([cat, items]) => (
           <div key={cat} style={{ marginBottom: 48 }}>
@@ -1002,6 +1018,13 @@ export default function BiomarkerLibraryUI() {
             )}
           </div>
         )}
+        {otherPages.isError && otherLoaded.length === 0 && (
+          <ReadFailed
+            message="We could not load the allergens and infection markers just now."
+            busy={otherPages.isFetching}
+            onRetry={() => void otherPages.refetch()}
+          />
+        )}
         {pages.hasNextPage && (
           <div style={{ textAlign: "center" }}>
             <button
@@ -1022,7 +1045,9 @@ export default function BiomarkerLibraryUI() {
             </button>
           </div>
         )}
-        {pages.isSuccess && loaded.length === 0 && (
+        {/* A search for an allergen finds no biomarker and one allergen: that
+            is not "none found". Nor is it while that list loads or fails. */}
+        {nothingFound && (
           <div style={{ textAlign: "center", padding: "80px 20px" }}>
             <div style={{ fontSize: 56, marginBottom: 16 }}>🔬</div>
             <h3

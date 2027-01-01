@@ -85,9 +85,10 @@ const PriceWithRoute = ({ test }: { test: EnhancedTestData }) => {
 
 export default function CancerComparisonPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [activeCancerType, setActiveCancerType] = useState(
-    searchParams.get("type") || "all",
-  );
+  // The address alone says which type is shown. Kept in state as well, the
+  // back button changed the address and left the page as it was.
+  const activeCancerType =
+    getCancerTypeById(searchParams.get("type") ?? "")?.id ?? "all";
   const [activeTab, setActiveTab] = useState<string>("browse");
 
   const {
@@ -127,7 +128,6 @@ export default function CancerComparisonPage() {
   }, [cancerTests, activeCancerType]);
 
   const handleCancerTypeChange = (type: string) => {
-    setActiveCancerType(type);
     setSearchParams({ type });
   };
 
@@ -185,6 +185,7 @@ export default function CancerComparisonPage() {
                       key={type.id}
                       variant={isActive ? "default" : "outline"}
                       size="sm"
+                      aria-pressed={isActive}
                       onClick={() => handleCancerTypeChange(type.id)}
                       className="flex items-center gap-2 whitespace-nowrap shrink-0"
                     >
