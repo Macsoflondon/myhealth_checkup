@@ -35,7 +35,11 @@ export const AI_TOOLS: readonly AiTool[] = [
     job: "hidden-gap-detector",
     count: "texts_replaced",
   },
-  { name: "Blood report", job: null },
+  {
+    name: "Blood report",
+    job: "blood-test-analysis",
+    count: "texts_replaced",
+  },
 ];
 
 export interface AiLeftOut {

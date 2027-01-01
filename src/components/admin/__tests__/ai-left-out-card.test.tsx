@@ -32,11 +32,9 @@ describe("how often words were left out", () => {
     }));
     db.from.mockImplementation(stub.from);
     const tools = await readAiLeftOut(NOW);
+    // All four tools log, the blood report since 01/01/2027.
     expect(tools.map((tool) => tool.figures?.leftOut)).toEqual([
-      37,
-      37,
-      37,
-      undefined,
+      37, 37, 37, 37,
     ]);
     for (const { table, calls } of stub.queries) {
       expect(table).toBe("ai_operation_logs");
@@ -68,11 +66,13 @@ describe("how often words were left out", () => {
     }
   });
 
-  it("reads the notes each tool writes, and the blood report writes none", () => {
+  it("reads the notes each tool writes, and every tool that logs is counted", () => {
     const source: Record<string, string> = {
       "site-assistant": "src/lib/assistant/reply.server.ts",
       "ai-human-context": "supabase/functions/ai-human-context/index.ts",
       "hidden-gap-detector": "supabase/functions/hidden-gap-detector/index.ts",
+      // Logs since pass 4 of the public functions (01/01/2027).
+      "blood-test-analysis": "supabase/functions/blood-test-analysis/index.ts",
     };
     for (const { job, count, flags = [] } of AI_TOOLS) {
       if (job === null) continue;
@@ -80,10 +80,11 @@ describe("how often words were left out", () => {
       for (const note of count ? [count] : flags)
         expect(text, `${job} ${note}`).toContain(`${note}:`);
     }
-    // When it starts to log, give it its job in AI_TOOLS.
-    expect(
-      readFileSync("supabase/functions/blood-test-analysis/index.ts", "utf8"),
-    ).not.toMatch(/public-ai\.ts|writeAiLog/);
+    // No tool is left as "keeps no log" once its function writes one.
+    expect(AI_TOOLS.filter(({ job }) => job === null)).toEqual([]);
+    expect(Object.keys(source).sort()).toEqual(
+      AI_TOOLS.map(({ job }) => job).sort(),
+    );
   });
 
   it("tells no reply, nothing recorded and none left out apart", async () => {
