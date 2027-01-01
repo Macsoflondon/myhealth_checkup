@@ -584,6 +584,39 @@ describe("Security diff", () => {
   });
 });
 
+describe("Security diff, once the scans have stopped", () => {
+  it.each([
+    [10, "Every change has been reviewed"],
+    [180, /^The scans have stopped/],
+  ])("with a last scan %i minutes old", async (minutes, title) => {
+    const scanned_at = new Date(Date.now() - minutes * 60_000).toISOString();
+    stub((_, calls) =>
+      has(calls, "eq", "has_diff", true)
+        ? none
+        : {
+            data: [
+              {
+                id: "s",
+                scanned_at,
+                total_findings: 0,
+                error_count: 0,
+                warn_count: 0,
+                findings: [],
+                added_findings: [],
+                removed_findings: [],
+                modified_findings: [],
+                has_diff: false,
+                acknowledged_at: null,
+              },
+            ],
+            error: null,
+          },
+    );
+    renderControl(<AdminSecurityDiffPage />);
+    expect(await screen.findByText(title)).toBeInTheDocument();
+  });
+});
+
 describe("Alerts", () => {
   const alert = {
     id: "a1",
