@@ -21,7 +21,7 @@ const BENEFITS = [
   {
     icon: Activity,
     title: "Symptom-led matching",
-    description: "See the tests commonly used to investigate this symptom",
+    description: "Compare the tests listed for this symptom",
   },
   {
     icon: Shield,

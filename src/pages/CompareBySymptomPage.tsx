@@ -10,8 +10,7 @@ const BENEFITS = [
   {
     icon: Activity,
     title: "Symptom-led matching",
-    description:
-      "Start with what you're feeling and see the tests commonly used to investigate it",
+    description: "Start with what you feel and compare the tests listed for it",
   },
   {
     icon: Shield,
@@ -46,7 +45,7 @@ const CompareBySymptomPage = () => {
 
       <StandardPageHero
         title="Compare by symptom"
-        strapline="Start with what you're experiencing and see the tests and biomarkers commonly used to investigate it."
+        strapline="Choose a symptom and compare the tests listed for it. See your GP first about any symptom."
         stats={[`${symptomPages.length} symptoms covered`]}
       />
 

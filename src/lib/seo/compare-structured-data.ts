@@ -4,6 +4,9 @@
  * Search engines cannot infer what a comparison page compares from prose alone,
  * so each detail page emits a schema.org @graph describing the page itself, the
  * ordered list of compared test panels, and the biomarkers each panel covers.
+ *
+ * It says no more than the page: until 01/01/2027 it named each test as "used
+ * to diagnose" the symptom, which no source says and the page never showed.
  */
 
 const SITE_URL = "https://myhealthcheckup.co.uk";
@@ -53,10 +56,6 @@ export const buildCompareDetailStructuredData = ({
       name: test.name,
       description: test.why,
       url: `${SITE_URL}/compare?search=${test.searchQuery}`,
-      usedToDiagnose:
-        kind === "symptom"
-          ? { "@type": "MedicalSignOrSymptom", name }
-          : undefined,
       additionalProperty: test.keyBiomarkers.map((biomarker) => ({
         "@type": "PropertyValue",
         name: "Biomarker",
@@ -83,7 +82,8 @@ export const buildCompareDetailStructuredData = ({
         about:
           kind === "symptom"
             ? { "@type": "MedicalSignOrSymptom", name }
-            : { "@type": "MedicalCondition", name },
+            : // A goal such as "Longevity" is no medical condition.
+              { "@type": "Thing", name },
         mainEntity: { "@id": `${pageUrl}#tests` },
       },
       {
@@ -109,7 +109,7 @@ export const buildCompareDetailStructuredData = ({
         "@type": "ItemList",
         "@id": `${pageUrl}#tests`,
         name: `Test panels compared for ${name}`,
-        description: `Private blood test panels commonly used for ${name.toLowerCase()}, with the key biomarkers each panel covers.`,
+        description: `Blood tests to compare for ${name.toLowerCase()}, with the key biomarkers of each.`,
         itemListOrder: "https://schema.org/ItemListOrderAscending",
         numberOfItems: tests.length,
         itemListElement,

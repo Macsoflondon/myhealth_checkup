@@ -295,8 +295,7 @@ const CompareTests = () => {
                   </h2>
                   <p className="text-sm sm:text-base text-[#081129]/80 mt-1.5">
                     Pick tiredness, low mood, weight change or another symptom,
-                    and see the tests and biomarkers commonly used to
-                    investigate it.
+                    and compare the tests listed for it.
                   </p>
                   <span className="inline-flex items-center gap-1 text-sm font-semibold text-[#e70d69] group-hover:text-[#22c0d4] transition-colors mt-3">
                     Browse symptoms{" "}
