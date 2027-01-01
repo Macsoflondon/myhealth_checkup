@@ -31,8 +31,11 @@ export function searchFilters(term: string): string[] {
   // A gap between two words stands for any signs between them, so the name
   // "Vitamin B12 (Total)" finds its test. With the signs out and the gap left
   // plain, 179 of the 180 listed names that hold such a sign found nothing.
+  // The backslash is in the list although the step above has taken every one
+  // out: an escape that leaves the escape sign itself alone is safe only
+  // while another function holds, and GitHub's code scan refuses it.
   const pattern = safe
-    .replace(/[.+?^$|[\]]/g, "\\$&")
+    .replace(/[\\.+?^$|[\]]/g, "\\$&")
     .replaceAll(" ", "[^a-z0-9]+");
   return [`imatch.\\m${pattern}`, `ilike.%${safe}%`].map((match) =>
     SEARCHED.map((column) => `${column}.${match}`).join(","),

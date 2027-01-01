@@ -43,3 +43,11 @@ it("sends no sign that a filter reads as its own", () => {
   for (const filter of searchFilters('iron",price.gt.0)*%_\\'))
     expect(filter.replaceAll("\\", "")).not.toMatch(/[()"*]/);
 });
+
+it("lets no backslash of the visitor's into the pattern", () => {
+  // The only backslashes are the code's own: the word start, once a column.
+  const [starts, anywhere] = searchFilters("iron\\d\\");
+  expect(starts!.split("\\")).toHaveLength(5);
+  expect(starts).toContain("test_name.imatch.\\miron[^a-z0-9]+d,");
+  expect(anywhere).not.toContain("\\");
+});
