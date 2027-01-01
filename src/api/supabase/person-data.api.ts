@@ -25,7 +25,7 @@ export interface Person {
 /** What each table holds, in an admin's words. */
 export const HELD_LABELS: Record<string, string> = {
   ai_operation_logs: "Records of AI requests",
-  audit_logs: "Copies of the profile in the audit trail",
+  audit_logs: "Copies of the person's rows in the audit trail",
   consumer_complaints: "Complaints and feedback",
   data_sharing_grants: "Records shared by or with the person",
   fhir_export_jobs: "Health record exports",
@@ -38,6 +38,7 @@ export const HELD_LABELS: Record<string, string> = {
   organisation_members: "Organisation memberships",
   recommendation_history: "Saved recommendations",
   revenue_events: "Commissions, kept without the person's ids",
+  sign_in_log: "Lines in the sign-in log",
   user_events: "Page events",
   user_sessions: "Visits",
 };

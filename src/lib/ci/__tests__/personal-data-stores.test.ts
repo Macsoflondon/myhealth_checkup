@@ -59,7 +59,7 @@ const KEPT: Record<string, string> = {
   affiliate_click_rate_limits: "A keyed code that names nobody. 3 hours.",
   api_rate_limits: "Keyed codes that name nobody. 2 days at most.",
   audit_logs:
-    "400 days. The erasure clears the profile copies it holds. The actor is set to null with the account.",
+    "400 days. The erasure clears the copies of the person's rows it holds. The actor is set to null with the account.",
   clinical_review_comments:
     "The clinician who wrote it. The comment leaves with the person's record.",
   csp_reports: "A keyed code of the network. 30 days.",
@@ -172,7 +172,7 @@ describe("an erasure request reaches every table that names a person", () => {
 
   it("the panel has words for every table the erasure counts", () => {
     expect(Object.keys(HELD_LABELS).sort()).toEqual(
-      [...erased(), "audit_logs"].sort(),
+      [...erased(), "audit_logs", "sign_in_log"].sort(),
     );
   });
 

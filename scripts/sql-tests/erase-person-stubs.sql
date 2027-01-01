@@ -1,7 +1,7 @@
 -- The tables admin_erase_person() reaches, on top of supabase-stubs.sql. Only
 -- the columns it reads, with production's types and delete rules (01/01/2027).
 -- Used by run-erase-person.sh only.
-alter table auth.users add column email text;
+alter table auth.users add column email text, add column raw_user_meta_data jsonb;
 create table auth.audit_log_entries (id uuid primary key default gen_random_uuid(), payload json, ip_address varchar not null default '');
 create table auth.sessions (id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users (id) on delete cascade);
 create schema storage;
@@ -35,6 +35,9 @@ create table public.organisation_members (id serial primary key, user_id uuid no
 create table public.notification_events (id serial primary key, user_id uuid not null);
 create table public.notification_channel_preferences (id serial primary key, user_id uuid not null);
 create table public.user_profiles (id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users (id) on delete cascade, first_name text);
+-- created_by is the one key to an account without a delete rule on production.
+-- It stands first here, so its check runs before the cascade of user_id.
+create table public.health_insights (id serial primary key, created_by uuid references auth.users (id), user_id uuid not null references auth.users (id) on delete cascade, title text);
 
 create table private.record_purge_queue (
   id bigint generated always as identity primary key, user_id uuid not null,
