@@ -129,7 +129,8 @@ describe("the verdict on a browser test run", () => {
       ALTER TABLE tests ADD COLUMN IF NOT EXISTS Price_Read numeric;
       alter table tests rename column old_one to new_one;
       create function public.counts(p_from date) returns table (day date, total int)
-        language plpgsql as $$ declare hidden int; begin select wrong into hidden; end $$;
+        language plpgsql as $$ declare hidden int; begin select wrong into hidden;
+          create temp table passing (wrong int); create table made_when_called (hidden int); end $$;
       do $$ begin
         if true then alter table tests add column guarded int; end if;
         execute 'create view public.dynamic as select 1 as made_up';
@@ -140,7 +141,8 @@ describe("the verdict on a browser test run", () => {
       expect(names).toContain(name);
     for (const name of ["guarded", "dynamic", "made_up"])
       expect(names).toContain(name);
-    for (const name of ["hidden", "wrong"]) expect(names).not.toContain(name);
+    for (const name of ["hidden", "wrong", "made_when_called"])
+      expect(names).not.toContain(name);
   });
 
   it("fails when a test never ran, and lets a chosen skip pass", () => {
