@@ -78,7 +78,7 @@ export function EnhancedComparisonTable({
   const { tests, bestValue, fastestResults, mostComprehensive } = result;
   const { badgesFor } = useProviderAccreditations();
   const { isSoldOut } = useSoldOutTests();
-  const { reviewOf } = useReviewFacts(tests.map((test) => test.id));
+  const { reviewOf, unread } = useReviewFacts(tests.map((test) => test.id));
 
   const getBadges = (test: EnhancedTestData) => {
     const badges = [];
@@ -271,7 +271,12 @@ export function EnhancedComparisonTable({
               const review = clinicalReviewCell(reviewOf(test.id));
               return (
                 <div key={test.id} className="p-4 text-center text-sm">
-                  {!review ? (
+                  {unread ? (
+                    // Not "not stated": the provider may have stated it.
+                    <span className="text-muted-foreground">
+                      {unread === "failed" ? "Not loaded" : "Checking"}
+                    </span>
+                  ) : !review ? (
                     <NotStated />
                   ) : review.included ? (
                     <span className="text-green-700 inline-flex items-center gap-1">
