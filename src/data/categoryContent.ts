@@ -257,7 +257,7 @@ const categoryContent: Record<string, CategoryContent> = {
       {
         question: "How often should I have a general health check?",
         answer:
-          "No rule fits everyone. In England the NHS offers a free NHS Health Check every five years to adults aged 40 to 74. If you have a condition or a risk factor, ask your GP how often to test.",
+          "No rule fits everyone. In England the NHS invites adults aged 40 to 74 to a free NHS Health Check every five years. The invitation leaves out people who take statins or already have certain conditions, such as diabetes or heart disease. If you have a condition or a risk factor, ask your GP how often to test.",
       },
       {
         question: "What do abnormal results mean?",
@@ -380,9 +380,9 @@ const categoryContent: Record<string, CategoryContent> = {
         icon: "Zap",
       },
       {
-        title: "Prostate screening",
+        title: "PSA tests",
         description:
-          "PSA can rise with prostate cancer and with harmless conditions. Talk to your GP before you choose a PSA test.",
+          "PSA can rise with prostate cancer and with other conditions. Talk to your GP before you choose a PSA test.",
         icon: "Shield",
       },
       {
@@ -417,9 +417,9 @@ const categoryContent: Record<string, CategoryContent> = {
           "Total testosterone below 8 nmol/L is generally considered low. Levels between 8-12 nmol/L may be borderline. However, symptoms matter too - some men with 'normal' levels still experience symptoms. Free testosterone is also important.",
       },
       {
-        question: "When should men start PSA testing?",
+        question: "Can I ask for a PSA test?",
         answer:
-          "The UK has no PSA screening programme. Men aged 50 and over can ask their GP about a test. If prostate cancer runs in your family, or you are Black, speak to your GP earlier.",
+          "Men, and anyone with a prostate, can ask a GP about a PSA test. The GP explains the benefits and risks first. If you are over 45 and you are Black, or your father or brother has had prostate cancer, speak to your GP about your risk.",
       },
       {
         question: "Is morning testing important for testosterone?",
@@ -518,7 +518,7 @@ const categoryContent: Record<string, CategoryContent> = {
       {
         question: "Should my partner also be tested?",
         answer:
-          "Yes, male factor contributes to around 40-50% of fertility issues. Male fertility tests check sperm count, motility, and morphology.",
+          "Yes. A fertility problem can affect either partner, or both. Male fertility tests measure hormones in the blood or look at a sperm sample. Each test's page lists what it measures.",
       },
     ],
     relatedCategories: ["womens-health", "hormones", "mens-health", "pcos"],
@@ -602,7 +602,7 @@ const categoryContent: Record<string, CategoryContent> = {
       {
         question: "How often should I test heart health markers?",
         answer:
-          "For those at average risk, every 4-6 years is typical. Those with elevated risk, existing conditions, or on medication should test more frequently - often annually.",
+          "Ask your GP. In England the NHS Health Check includes a cholesterol test every five years for adults aged 40 to 74. It leaves out people who take statins or already have certain conditions, and their GP decides how often to test.",
       },
     ],
     relatedCategories: [
@@ -721,7 +721,7 @@ const categoryContent: Record<string, CategoryContent> = {
     heroSubtitle:
       "Identify nutritional deficiencies that could be affecting your energy, mood, and overall health",
     introduction:
-      "Vitamins and minerals are essential for hundreds of bodily functions, yet deficiencies are surprisingly common in the UK. Low vitamin D affects around 1 in 5 adults, while B12 deficiency is common in vegetarians and older adults. A blood test can identify deficiencies causing symptoms like fatigue, brain fog, or poor immunity, enabling targeted supplementation.",
+      "Your body needs small amounts of vitamins and minerals. A national survey from 2019 to 2023 found low vitamin D in 18% of UK adults aged 19 to 64. Vegans can run low on vitamin B12 if they eat no fortified food and take no supplement. A blood test measures your levels. Ask your GP or a pharmacist before you take a supplement.",
     benefits: [
       {
         title: "Identify deficiencies",
@@ -738,7 +738,7 @@ const categoryContent: Record<string, CategoryContent> = {
       {
         title: "Look into tiredness",
         description:
-          "Low iron, vitamin B12 or vitamin D can cause tiredness. So can many other things, so see your GP.",
+          "Low iron, vitamin B12 or folate can cause tiredness. So can many other things, so see your GP.",
         icon: "Zap",
       },
     ],
@@ -838,7 +838,6 @@ const categoryContent: Record<string, CategoryContent> = {
       "Those with strong family history of specific cancers",
       "People experiencing concerning symptoms",
       "Post-treatment cancer patients (monitoring)",
-      "Men over 50 for PSA screening",
       "Those wanting baseline readings",
       "Individuals with genetic predisposition",
     ],
@@ -851,7 +850,7 @@ const categoryContent: Record<string, CategoryContent> = {
       {
         question: "What is PSA testing?",
         answer:
-          "PSA (Prostate-Specific Antigen) is a protein produced by the prostate. Elevated levels may indicate prostate cancer, but also benign conditions like enlarged prostate. The UK has no PSA screening programme. Men aged 50 and over can ask their GP about a test.",
+          "PSA (Prostate-Specific Antigen) is a protein produced by the prostate. Elevated levels may indicate prostate cancer, but also benign conditions like enlarged prostate. Men, and anyone with a prostate, can ask a GP about a PSA test.",
       },
       {
         question: "What does CA125 test for?",
@@ -861,7 +860,7 @@ const categoryContent: Record<string, CategoryContent> = {
       {
         question: "How often should I test cancer markers?",
         answer:
-          "No UK programme screens people without symptoms with tumour marker tests. If you have had cancer, your hospital team decides which markers to test and when.",
+          "Ask your GP before you book one. If you have had cancer, your hospital team decides which markers to test and when.",
       },
     ],
     relatedCategories: [

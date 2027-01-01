@@ -207,6 +207,6 @@ export const goalPages: GoalPageData[] = [
       },
     ],
     topTip:
-      "If you are 40 to 74 and live in England, ask your GP surgery about the free NHS Health Check first.",
+      "If you are 40 to 74 and live in England, ask your GP surgery about the free NHS Health Check first. It leaves out people who take statins or already have certain conditions, such as diabetes or heart disease.",
   },
 ];
