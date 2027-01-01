@@ -184,6 +184,27 @@ describe("which test wins cheapest, fastest and widest", () => {
     });
   });
 
+  it("does not call six working days faster than seven days", () => {
+    // Medical Diagnosis and Randox, 01/01/2027.
+    const listed = (id: string, turnaround_days_text: string) =>
+      transformRawTestToEnhanced({
+        id,
+        turnaround_days_text,
+        collection_routes: null,
+      });
+    const fastest = (working: string, calendar: string) =>
+      comparisonAwards([listed("working", working), listed("days", calendar)])
+        .fastestResults;
+    expect(
+      fastest("Results in 6 working days", "Results typically within 7 days"),
+    ).toBe("days");
+    // Five working days and seven days can end on the same day.
+    expect(
+      fastest("Results in 5 working days", "Results typically within 7 days"),
+    ).toBeNull();
+    expect(fastest("Results in 2 working days", "5 Days")).toBe("working");
+  });
+
   it("gives a sold-out test no award", () => {
     expect(comparisonAwards([dear, cheap], (id) => id === "cheap")).toEqual({
       bestValue: "dear",
