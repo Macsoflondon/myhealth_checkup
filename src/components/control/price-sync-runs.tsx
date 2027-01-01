@@ -1,5 +1,6 @@
 import { DataTable, Panel, StatusPill } from "@/components/os/ui";
 import { usePriceSyncRuns } from "@/hooks/os/use-run-log";
+import { runProblem } from "@/lib/admin/price-sync-message";
 import { formatDateTime, formatInt, providerName } from "@/lib/os/format";
 import { ReadState } from "./read-state";
 
@@ -13,24 +14,6 @@ const RESULT: Record<
   failed: { tone: "error", label: "Failed" },
   running: { tone: "idle", label: "Running" },
 };
-
-/** "2 problems. First: the page answered HTTP 503", or null. */
-function problemText(errors: unknown): string | null {
-  if (!Array.isArray(errors) || errors.length === 0) return null;
-  const first: unknown = errors[0];
-  const message =
-    typeof first === "string"
-      ? first
-      : first !== null &&
-          typeof first === "object" &&
-          "message" in first &&
-          typeof first.message === "string"
-        ? first.message
-        : "no reason stored";
-  return errors.length === 1
-    ? message
-    : `${errors.length} problems. First: ${message}`;
-}
 
 /** The newest runs of the price syncs, scheduled or started by hand. */
 export function PriceSyncRuns() {
@@ -57,7 +40,7 @@ export function PriceSyncRuns() {
                 tone: "idle" as const,
                 label: run.status,
               };
-              const problem = problemText(run.errors);
+              const problem = runProblem(run.errors);
               return {
                 key: run.id,
                 cells: {

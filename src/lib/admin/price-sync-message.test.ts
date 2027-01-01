@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeCycle } from "./price-sync-message";
+import { describeCycle, runProblem } from "./price-sync-message";
 
 const cycle = {
   status: "success",
@@ -25,5 +25,21 @@ describe("describeCycle", () => {
     expect(describeCycle({ ...cycle, tests_seen: 1 })).toBe(
       "1 test read, 0 new tests",
     );
+  });
+});
+
+describe("runProblem", () => {
+  const held = "9 of 9 prices: so no price was written and no test was added";
+  it("names a run that held its prices back before a page it could not read", () => {
+    expect(runProblem([{ message: "HTTP 503" }, { message: held }])).toBe(
+      `2 problems. The main one: ${held}`,
+    );
+    expect(runProblem([{ message: held }])).toBe(held);
+  });
+  it("gives the first of the others, and copes with what old runs stored", () => {
+    expect(runProblem(["a", { message: "b" }])).toBe("2 problems. First: a");
+    expect(runProblem([{ url: "x" }])).toBe("no reason stored");
+    expect(runProblem([])).toBeNull();
+    expect(runProblem(null)).toBeNull();
   });
 });

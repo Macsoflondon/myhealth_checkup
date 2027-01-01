@@ -167,6 +167,14 @@ select pg_temp.check(pg_temp.cycle_status('medichecks') = 'partial', 'a partial 
 create function pg_temp.cycle(p text) returns jsonb language sql as $$
   select x -> 'last_cycle' from jsonb_array_elements(public.admin_price_sync_status()) x where x ->> 'provider_id' = p
 $$;
+select pg_temp.check(pg_temp.cycle('medichecks') ->> 'problem' = 'one' and pg_temp.cycle('lola-health') -> 'problem' = 'null',
+  'the status says what went wrong, and nothing when nothing did');
+-- The sync wrote no price, and says so after a page it could not read.
+insert into public.scrape_runs (provider_id, scraper_function, status, started_at, finished_at, tests_seen, errors, metadata) values
+  ('randox', 'mhc-randox-scrape', 'partial', now() - interval '2 minutes', now(), 14, '[{"message": "the page answered HTTP 503"}]', '{"page": 1}'),
+  ('randox', 'mhc-randox-scrape', 'partial', now() - interval '1 minute', now(), 14, '[{"message": "a page gave nothing"}, {"message": "4 of 7 prices are over 3 times higher or lower than the ones we hold: their format may have changed, so no price was written and no test was added"}]', '{"page": 2}');
+select pg_temp.check(pg_temp.cycle('randox') ->> 'problem' like '4 of 7 prices%no price was written%' and (pg_temp.cycle('randox') ->> 'errors')::int = 3,
+  'a sync that held its prices back says that before anything else');
 delete from public.scrape_runs;
 insert into public.scrape_runs (provider_id, scraper_function, status, started_at, finished_at, tests_seen, tests_updated, tests_new, metadata) values
   ('london-medical-laboratory', 'mhc-lml-scrape', 'success', now() - interval '60 minutes', now() - interval '59 minutes', 36, 35, 1, '{"offset": 0}'),

@@ -235,7 +235,7 @@ begin
       and q.started_at > v_now - interval '30 days'
   ) s on true
   left join lateral (
-    select left(q.errors #>> '{0,message}', 300) as reason from public.scrape_runs q
+    select left(private.sync_problem(q.errors), 300) as reason from public.scrape_runs q
     where q.provider_id = p.provider_id and q.status = 'partial'
       and q.scraper_function like 'mhc-%' and q.scraper_function <> 'mhc-image-sync'
     order by q.started_at desc limit 1

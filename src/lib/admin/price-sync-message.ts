@@ -33,6 +33,26 @@ export function describeSyncRequest(result: PriceSyncRequestResult): {
   return { ok: queued.length > 0, message: lines.join(" ") };
 }
 
+/**
+ * What went wrong in a run, from its stored problems: the count, and the one to
+ * know first. A run that held its prices back says so after the pages it could
+ * not read, as in private.sync_problem().
+ */
+export function runProblem(errors: unknown): string | null {
+  if (!Array.isArray(errors) || errors.length === 0) return null;
+  const messages = errors.map((entry: unknown) => {
+    const message =
+      entry !== null && typeof entry === "object" && "message" in entry
+        ? entry.message
+        : entry;
+    return typeof message === "string" ? message : "no reason stored";
+  });
+  const held = messages.find((text) => text.includes("no price was written"));
+  const main = held ?? messages[0];
+  if (messages.length === 1) return main;
+  return `${formatInt(messages.length)} problems. ${held ? "The main one" : "First"}: ${main}`;
+}
+
 /** "37 tests read, 2 prices changed, 1 new test". */
 export function describeCycle(
   cycle: NonNullable<PriceSyncStatusRow["last_cycle"]>,

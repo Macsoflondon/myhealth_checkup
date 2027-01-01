@@ -18,6 +18,8 @@ interface PriceSyncCycle {
   runs: number;
   /** Listed prices that moved in this sync. Absent until migration 20261231224531 has run. */
   prices_changed?: number;
+  /** What went wrong, the gravest first. Absent until the same migration has run. */
+  problem?: string | null;
 }
 
 export interface PriceSyncStatusRow {

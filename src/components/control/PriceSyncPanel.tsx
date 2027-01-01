@@ -104,6 +104,11 @@ function ProviderRow({
             ? ` · next scheduled ${formatTime(row.next_scheduled_at)}`
             : ""}
         </p>
+        {cycle?.problem && (
+          <p className="break-words text-xs text-muted-foreground">
+            {cycle.errors > 1 ? "Main problem" : "Problem"}: {cycle.problem}
+          </p>
+        )}
         {row.last_request_failure && (
           <p className="text-xs text-destructive">
             Last manual sync: {row.last_request_failed_jobs} of its requests
