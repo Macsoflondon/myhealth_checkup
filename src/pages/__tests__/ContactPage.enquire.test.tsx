@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { HelmetProvider } from "react-helmet-async";
 import { expect, it, vi } from "vitest";
 import { queryStub } from "@/test/query-stub";
@@ -8,6 +8,7 @@ const ID = "ef460159-82b6-4407-bca1-467ebad44d1f";
 const world = vi.hoisted(() => ({
   address: "",
   answer: { data: null, error: null } as unknown,
+  sent: [] as { data: Record<string, unknown> }[],
 }));
 vi.mock("@/lib/router-compat", () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => (
@@ -15,7 +16,12 @@ vi.mock("@/lib/router-compat", () => ({
   ),
   useSearchParams: () => [new URLSearchParams(world.address), () => {}],
 }));
-vi.mock("@tanstack/react-start", () => ({ useServerFn: () => vi.fn() }));
+vi.mock("@tanstack/react-start", () => ({
+  useServerFn: () => async (message: { data: Record<string, unknown> }) => {
+    world.sent.push(message);
+    return { ok: true, reference: "MHC-1", acknowledged: false };
+  },
+}));
 vi.mock("@/lib/contact/contact.functions", () => ({
   submitContactMessage: vi.fn(),
 }));
@@ -58,4 +64,30 @@ it("leaves the subject empty for a test we do not list, and asks nothing for rub
   page.unmount();
   open("test=<script>");
   expect(stub.queries).toHaveLength(0);
+});
+
+it("tells the server what a robot put in the field no person can reach", async () => {
+  const { container } = open("");
+  const trap = container.querySelector<HTMLInputElement>('[name="company"]')!;
+  // Not drawn, so not for the eye, the keyboard, a screen reader or autofill.
+  expect(trap.className).toBe("hidden");
+  expect(trap.tabIndex).toBe(-1);
+  expect(trap.getAttribute("aria-hidden")).toBe("true");
+  for (const [label, value] of [
+    ["First Name", "Alex"],
+    ["Last Name", "Example"],
+    ["Email Address", "alex@example.test"],
+    ["Subject", "A question"],
+    ["Message", "Is this test sold as a home kit?"],
+  ] as const)
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  const send = () =>
+    fireEvent.click(screen.getByRole("button", { name: "Send Message" }));
+  trap.value = "Robots Ltd";
+  send();
+  await waitFor(() => expect(world.sent).toHaveLength(1));
+  expect(world.sent[0]!.data).toMatchObject({
+    hp: "Robots Ltd",
+    firstName: "Alex",
+  });
 });

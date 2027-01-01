@@ -210,6 +210,8 @@ export const ComparisonBar = ({
         "fixed bottom-0 left-0 right-0 z-40 compare-tray-active animate-slideUp transition-all duration-500 ease-out",
         revealClass,
       )}
+      // Out of the tab order while it cannot be seen.
+      inert={!hasReached}
 
       role="region"
       aria-label="Comparison tray"

@@ -24,6 +24,8 @@ vi.mock("@/integrations/supabase/client", () => ({
         range: () => query,
         in: () => query,
         ilike: () => query,
+        // The search also reads which tests measure a biomarker of that name.
+        filter: () => query,
         or: (filter: string) => {
           calls.or.push(filter);
           return query;
@@ -141,8 +143,12 @@ describe("category slug guard", () => {
 
   it("every search box strips what a filter cannot hold", async () => {
     const typed = 'iron",price.gt.0)*%\\';
-    await CompareService.searchTests(typed);
-    await testsApi.searchTests(typed);
+    // Each answers: a read that threw inside would show here as an error.
+    expect(await CompareService.searchTests(typed)).toEqual([]);
+    expect(await testsApi.searchTests(typed)).toEqual({
+      data: [],
+      error: null,
+    });
     // Nothing is found where a word starts, so each box looks anywhere too.
     const atWordStart = "test_name.imatch.\\miron[^a-z0-9]+price\\.gt\\.0";
     const anywhere = "test_name.ilike.%iron price.gt.0%";

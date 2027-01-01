@@ -4,9 +4,11 @@ import { describe, expect, it, vi } from "vitest";
 const search = vi.hoisted(() => ({
   answer: {} as Record<string, unknown>,
   refetch: vi.fn(),
+  address: "q=ferritin",
+  go: vi.fn(),
 }));
 vi.mock("@/lib/router-compat", () => ({
-  useSearchParams: () => [new URLSearchParams("q=ferritin"), vi.fn()],
+  useSearchParams: () => [new URLSearchParams(search.address), search.go],
 }));
 vi.mock("@/hooks/queries/useTestsQuery", () => ({
   useSearchTestsQuery: () => ({ refetch: search.refetch, ...search.answer }),
@@ -56,6 +58,16 @@ describe("a search on the search page", () => {
     expect(screen.getAllByText(/Ferritin Blood Test/).length).toBeGreaterThan(
       0,
     );
+  });
+
+  it("can start from a popular search with the keyboard", () => {
+    search.answer = { data: undefined, isFetching: false, isError: false };
+    search.address = "";
+    render(<IntelligentSearch />);
+    // A button, so Tab reaches it and Enter presses it.
+    fireEvent.click(screen.getByRole("button", { name: "Vitamin D" }));
+    expect(String(search.go.mock.lastCall?.[0])).toBe("q=Vitamin+D");
+    search.address = "q=ferritin";
   });
 
   it("that found nothing says that", () => {

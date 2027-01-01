@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { ReactNode } from "react";
 import { expect, it, vi } from "vitest";
@@ -29,4 +30,9 @@ it("the site map page names every page of sitemap.xml, and the footer names it",
       .filter((path) => !links.has(path)),
   ).toEqual([]);
   expect(links.has("/sitemap")).toBe(true);
+});
+
+it("promises no more than it lists: a provider's own pages are one step on", () => {
+  const head = readFileSync("src/routes/sitemap.tsx", "utf8");
+  expect(head).not.toMatch(/every page/i);
 });

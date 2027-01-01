@@ -128,11 +128,23 @@ export class TestQueryBuilder {
     providers: string[] = ["all"],
     category?: string,
   ) {
+    return this.listedIn(providers, category).or(searchFilter);
+  }
+
+  /** These tests, within the same providers and category as a search. */
+  static buildIdsQuery(
+    ids: string[],
+    providers: string[] = ["all"],
+    category?: string,
+  ) {
+    return this.listedIn(providers, category).in("id", ids);
+  }
+
+  private static listedIn(providers: string[], category?: string) {
     let query = supabase
       .from("provider_tests")
       .select(COMPARE_SELECT)
       .eq("is_active", true)
-      .or(searchFilter)
       .order("price", { ascending: true })
       .order("id", { ascending: true });
 
@@ -140,13 +152,9 @@ export class TestQueryBuilder {
       const listed = categoryListingFilter(category);
       if (listed) query = query.or(listed);
     }
-
-    if (!providers.includes("all")) {
-      query = query.in("provider_id", providers);
-    } else {
-      query = query.in("provider_id", getSupportedProviderIds());
-    }
-
-    return query;
+    return query.in(
+      "provider_id",
+      providers.includes("all") ? getSupportedProviderIds() : providers,
+    );
   }
 }

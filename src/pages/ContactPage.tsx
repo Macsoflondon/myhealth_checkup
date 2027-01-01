@@ -49,6 +49,9 @@ const ContactPage = () => {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [searchParams] = useSearchParams();
   const formCardRef = useRef<HTMLDivElement>(null);
+  // A field no person can see or reach. A robot that fills every field is
+  // refused by the server.
+  const trapRef = useRef<HTMLInputElement>(null);
   const sendContact = useServerFn(submitContactMessage);
 
   const form = useForm<ContactFormData>({
@@ -105,7 +108,9 @@ const ContactPage = () => {
     setIsSubmitting(true);
     setSubmitError(null);
     try {
-      const result = await sendContact({ data: { ...data, hp: "" } });
+      const result = await sendContact({
+        data: { ...data, hp: trapRef.current?.value ?? "" },
+      });
       toast({
         title: "Message sent",
         description: `Your reference is ${result.reference}. ${result.acknowledged ? "We have emailed it to you. " : ""}We aim to reply within two business days.`,
@@ -180,6 +185,15 @@ const ContactPage = () => {
                         onSubmit={form.handleSubmit(onSubmit)}
                         className="space-y-6"
                       >
+                        <input
+                          ref={trapRef}
+                          type="text"
+                          name="company"
+                          tabIndex={-1}
+                          autoComplete="off"
+                          aria-hidden="true"
+                          className="hidden"
+                        />
                         <div className="grid md:grid-cols-2 gap-4">
                           <FormField
                             control={form.control}

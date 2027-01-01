@@ -5,7 +5,7 @@ import { Search, TrendingUp, X } from "lucide-react";
 import { useSearchParams } from "@/lib/router-compat";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { badgeVariants } from "@/components/ui/badge";
 import { useSearchTestsQuery } from "@/hooks/queries/useTestsQuery";
 import { useActiveTestCount } from "@/hooks/queries/useActiveTestCount";
 import {
@@ -164,17 +164,20 @@ const IntelligentSearch = () => {
           </div>
           <div className="flex flex-wrap gap-2">
             {POPULAR_SEARCHES.map((s) => (
-              <Badge
+              <button
                 key={s}
-                variant="outline"
-                className="px-3 py-2 cursor-pointer hover:bg-health-50 hover:border-health-200"
+                type="button"
+                className={badgeVariants({
+                  variant: "outline",
+                  className: "cursor-pointer px-3 py-2",
+                })}
                 onClick={() => {
                   setSearchTerm(s);
                   runSearch(s);
                 }}
               >
                 {s}
-              </Badge>
+              </button>
             ))}
           </div>
         </div>

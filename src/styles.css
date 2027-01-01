@@ -172,9 +172,20 @@ body {
   max-width: 100vw;
 }
 
-/* Space for the fixed compare tray while it is visible (set by ComparisonBar) */
+/* Space at the page's end for the fixed compare tray while it is visible (set
+   by ComparisonBar) and for the assistant's button (set by PageBody) */
 body {
-  padding-bottom: var(--compare-tray-h, 0px);
+  padding-bottom: calc(var(--compare-tray-h, 0px) + var(--launcher-h, 0px));
+}
+
+/* Text for screen readers is placed absolutely. Inside a box that scrolls
+   sideways it belongs to that box only when the box is positioned: without
+   this, a wide table made the whole page 910px wide on a phone. */
+@layer base {
+  .overflow-x-auto,
+  .overflow-auto {
+    position: relative;
+  }
 }
 
 /* Hide scrollbar but keep scroll functionality */
