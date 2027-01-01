@@ -103,7 +103,10 @@ describe("Lola accreditation wording", () => {
     // shows later, it is the record that shows it.
     const offenders = walk("src")
       .filter((f) => /\.(ts|tsx|json)$/.test(f))
-      .filter((f) => !/\.test\.tsx?$/.test(f))
+      // A test, and the sentences a test feeds the chat's word rules to see
+      // them refused ("Lola Health is CQC registered, so you are in safe
+      // hands"), are not the site's copy.
+      .filter((f) => !/\.test\.tsx?$/.test(f) && !f.includes("/__tests__/"))
       .filter((f) =>
         readFileSync(f, "utf8")
           .split("\n")
