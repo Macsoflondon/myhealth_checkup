@@ -87,6 +87,10 @@ it("moves the keyboard to the list when the row that held it goes", async () => 
   // A control that goes while the admin is elsewhere moves nothing.
   act(() => button("Resolve b").focus());
   act(() => button("Resolve b").blur());
+  await act(() => Promise.resolve());
+  fireEvent.click(button("Resolve b"));
+  await act(() => new Promise((done) => setTimeout(done)));
+  expect(screen.queryByRole("button")).toBeNull();
   expect(document.body).toHaveFocus();
 });
 

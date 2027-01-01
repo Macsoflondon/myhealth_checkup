@@ -17,14 +17,26 @@ export function useFocusRescue(): void {
       const target = event.target;
       if (!(target instanceof Element)) return;
       // A dialog gives the focus back by itself.
+      if (target.closest('[role="dialog"], [role="alertdialog"]')) return;
+      held = [];
       const main = target.closest("main");
       if (!main) return;
-      held = [];
       for (let at: Element | null = target; at; at = at.parentElement) {
         held.push(at);
         if (at === main) break;
       }
     };
+    // The admin left it, for example with a click beside it. A control that is
+    // taken off the page, or another window in front, is not that.
+    const forget = ({ target }: FocusEvent) =>
+      queueMicrotask(() => {
+        if (
+          target === held[0] &&
+          held[0].isConnected &&
+          document.activeElement === document.body
+        )
+          held = [];
+      });
     const rescue = () => {
       const [control, ...around] = held;
       if (!control || control.isConnected) return;
@@ -40,10 +52,12 @@ export function useFocusRescue(): void {
       home.focus({ preventScroll: true });
     };
     document.addEventListener("focusin", remember);
+    document.addEventListener("focusout", forget);
     const watch = new MutationObserver(rescue);
     watch.observe(document.body, { childList: true, subtree: true });
     return () => {
       document.removeEventListener("focusin", remember);
+      document.removeEventListener("focusout", forget);
       watch.disconnect();
     };
   }, []);
