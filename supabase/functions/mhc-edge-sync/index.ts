@@ -33,6 +33,7 @@ import { readRetired } from "../_shared/scrape/listing-writes.ts";
 import {
   type PricePair,
   pricesInDoubt,
+  sameNameKey,
 } from "../_shared/scrape/listing-rules.ts";
 import { readMarkerEntries } from "../_shared/scrape/normaliseBiomarkers.ts";
 import { ReviewItems } from "../_shared/scrape/review-items.ts";
@@ -145,6 +146,8 @@ Deno.serve(
     const started = Date.now();
     const startedAt = new Date(started).toISOString();
     const errors: string[] = [];
+    /** What a run left alone, and why: the run is "partial". */
+    const doubts: string[] = [];
     const rows: ProviderTestRow[] = [];
     /** The tests that are new, or whose page says something else than we hold. */
     const changed: ProviderTestRow[] = [];
@@ -241,14 +244,41 @@ Deno.serve(
         );
       const comingBack: ExistingRow[] = [];
       const prices: PricePair[] = [];
+      const read: Array<{ row: ProviderTestRow; match?: ExistingRow }> = [];
+      const onSale = new Set(urls.map(productPath));
+      /** Stored tests whose own address is no longer in EDGE's list. */
+      const left = stored.filter(
+        ({ url: held }) => held && !onSale.has(productPath(held)),
+      );
       for (const sourceUrl of urls) {
         const html = await fetchPage(sourceUrl);
         stopped = `The page has no test name or no price: ${sourceUrl}`;
         const product = parseEdgeProduct(html, sourceUrl);
         stopped = null;
-        const match = stored.find(
-          (row) => row.url && productPath(row.url) === productPath(sourceUrl),
+        // The address decides which test a page is. At an address we do not
+        // hold, the same name in full is the test that left its own: it keeps
+        // its id, its alerts and the decision of who switched it off.
+        const named = left.filter(
+          (row) => sameNameKey(row.test_name) === sameNameKey(product.name),
         );
+        const match =
+          stored.find(
+            (row) => row.url && productPath(row.url) === productPath(sourceUrl),
+          ) ??
+          named.find((row) => row.is_active) ??
+          named[0];
+        if (match && left.includes(match)) {
+          left.splice(left.indexOf(match), 1);
+          if (match.is_active)
+            review.add({
+              kind: "listing",
+              message:
+                "The provider moved this test to a new address. We followed it.",
+              url: sourceUrl,
+              test_id: match.id,
+              test_name: match.test_name,
+            });
+        }
         const slug = new URL(sourceUrl).pathname
           .split("/")
           .filter(Boolean)
@@ -320,6 +350,9 @@ Deno.serve(
               }),
         };
         rows.push(row);
+        read.push({ row, ...(match ? { match } : {}) });
+      }
+      for (const { row, match } of read) {
         const { provider_id: _provider, ...columns } = row;
         if (match && !changedColumns(match, columns)) unchanged.push(match.id);
         else changed.push(row);
@@ -360,7 +393,7 @@ Deno.serve(
 
       // Only a fully read and written catalogue may remove a listing, and only
       // when its own page confirms removal. A missing index link is not proof.
-      if (!errors.length) {
+      if (!errors.length && !doubts.length) {
         const sourceIds = new Set(rows.map((r) => r.provider_test_id));
         for (const row of stored) {
           if (
@@ -401,20 +434,23 @@ Deno.serve(
       );
     }
 
-    if (dry) return json({ dry: true, errors }, errors.length ? 502 : 200);
+    /** What a person reads: what stopped the run, then what it left alone. */
+    const told = [...errors, ...doubts];
+    if (dry)
+      return json({ dry: true, errors: told }, errors.length ? 502 : 200);
 
     const { error: logError } = await supabase.from("scrape_runs").insert({
       provider_id: PROVIDER_ID,
       scraper_function: "mhc-edge-sync",
       started_at: startedAt,
       finished_at: new Date().toISOString(),
-      status: errors.length ? "error" : "success",
+      status: errors.length ? "error" : doubts.length ? "partial" : "success",
       tests_seen: rows.length,
       tests_new: errors.length ? 0 : testsNew,
       tests_updated: testsUpdated,
       tests_deactivated: testsDeactivated,
       tests_unchanged: unchanged.length,
-      errors: errors.map((message) => ({ message })),
+      errors: told.map((message) => ({ message })),
       metadata: review.metadata(),
     });
     if (logError)
@@ -428,7 +464,7 @@ Deno.serve(
         tests_new: errors.length ? 0 : testsNew,
         tests_updated: testsUpdated,
         tests_deactivated: testsDeactivated,
-        errors,
+        errors: told,
         // The call log keeps this one sentence, and the health check emails it.
         ...(errors[0] ? { error: errors[0] } : {}),
       },

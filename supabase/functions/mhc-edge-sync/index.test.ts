@@ -579,3 +579,56 @@ Deno.test(
     );
   },
 );
+
+Deno.test(
+  "a test at a new address is followed, never added twice",
+  async () => {
+    const MOVED = "/blood-tests/running/runner-male/";
+    const named = (extra: FakeRow = {}) =>
+      stored(RUNNER, {
+        test_name: "Male Runners",
+        provider_test_id: `${PROVIDER}-blood-test-for-male-runners`,
+        ...extra,
+      });
+    // The old address may answer, as a redirect does, or be gone.
+    for (const old of [404, 200]) {
+      const { tests, body, database } = await run(
+        {
+          [MOVED]: productPage("Male Runners", "£129"),
+          [REDS]: productPage("RED-S", "£129"),
+          [RUNNER]: old,
+        },
+        [named(), stored(REDS)],
+      );
+      assertEquals(
+        tests.map((row) => [row["id"], row["url"], row["is_active"]]),
+        [
+          [RUNNER, ORIGIN + MOVED, true],
+          [REDS, ORIGIN + REDS, true],
+        ],
+      );
+      assertEquals(
+        [tests[0]?.["test_name"], body.tests_new],
+        ["Male Runners", 0],
+      );
+      assertEquals(database.tables["product_change_log"], []);
+    }
+    // A person's decision goes with it.
+    const off = await run({ [MOVED]: productPage("Male Runners", "£129") }, [
+      named({ is_active: false }),
+    ]);
+    assertEquals(
+      off.tests.map((row) => [row["is_active"], row["price"]]),
+      [[false, 100]],
+    );
+    // A test that is still at its own address keeps it: this is another one.
+    const both = await run(
+      {
+        [RUNNER]: productPage("Male Runners", "£100"),
+        [MOVED]: productPage("Male Runners", "£129"),
+      },
+      [named()],
+    );
+    assertEquals([both.tests.length, both.tests[0]?.["price"]], [2, 100]);
+  },
+);
