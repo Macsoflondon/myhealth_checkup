@@ -24,7 +24,10 @@ import { UniversalTestCard } from "@/components/cards/UniversalTestCard";
 import { useResolvedRecommendations } from "@/hooks/queries/useResolvedRecommendations";
 import { priceHeadline } from "@/lib/collection-routes";
 import { PERSONAL_HEALTH_RECORDS_ENABLED } from "@/lib/personal-health-records";
-import { AiNotice } from "./ai-notice";
+import { useAiConsent } from "@/hooks/use-ai-consent";
+import { AiConsentRequiredError } from "@/lib/ai/ai-consent";
+import { invokeAiTool } from "@/lib/ai/invoke-ai-tool";
+import { AiConsentBox, AiConsentReason } from "./ai-consent-box";
 
 interface QueryHistoryItem {
   id?: string;
@@ -268,6 +271,8 @@ const RecommendationEngine = ({
   const [showHistory, setShowHistory] = useState(false);
   const [queryHistory, setQueryHistory] = useState<QueryHistoryItem[]>([]);
 
+  const consent = useAiConsent("anthropic");
+
   const showDemographics = symptoms.trim().length >= 3;
 
   useEffect(() => {
@@ -321,6 +326,7 @@ const RecommendationEngine = ({
   };
 
   const generateRecommendations = async () => {
+    if (isLoading || !consent.maySend()) return;
     if (!symptoms.trim()) {
       toast.error("Please enter your symptoms or health goals");
       return;
@@ -330,7 +336,7 @@ const RecommendationEngine = ({
     setAnalysisResult(null);
 
     try {
-      const { data, error } = await supabase.functions.invoke(
+      const { data, error } = await invokeAiTool<AIAnalysisResult>(
         "ai-human-context",
         {
           body: {
@@ -353,6 +359,10 @@ const RecommendationEngine = ({
         loadQueryHistory(user.id);
       }
     } catch (error) {
+      if (error instanceof AiConsentRequiredError) {
+        toast.error(error.message);
+        return;
+      }
       logger.error("Error getting AI recommendations:", error);
       toast.error("Unable to generate recommendations. Please try again.");
       setAnalysisResult({
@@ -514,7 +524,6 @@ const RecommendationEngine = ({
             maxLength={2400}
             aria-describedby="wellness-goals-notice"
           />
-          <AiNotice id="wellness-goals-notice" className="mt-1" />
           <p className="text-xs text-muted-foreground mt-1">
             If you have symptoms or a medical concern, please speak to your GP.
           </p>
@@ -562,10 +571,17 @@ const RecommendationEngine = ({
           </div>
         )}
 
+        <AiConsentBox
+          consent={consent}
+          id="wellness-goals-notice"
+          className="mb-4"
+        />
+        <AiConsentReason consent={consent} className="mb-2" />
         <Button
           onClick={generateRecommendations}
-          disabled={isLoading || !symptoms.trim()}
-          className="w-full"
+          aria-disabled={isLoading || !symptoms.trim() || undefined}
+          {...consent.sendProps}
+          className="w-full aria-disabled:opacity-60"
         >
           {isLoading ? (
             <>
