@@ -14,6 +14,8 @@ const formatDate = (dateStr: string) =>
     day: "numeric",
     month: "long",
     year: "numeric",
+    // The same day on the server and in every browser.
+    timeZone: "Europe/London",
   });
 
 interface FeaturedCardProps {
@@ -217,7 +219,7 @@ const HealthBlogPage: React.FC = () => {
             `${allProviders.length} providers`,
             `${categories.length - 1} topics`,
             checkedAt
-              ? `Last checked ${new Date(checkedAt).toLocaleDateString("en-GB")}`
+              ? `Last checked ${new Date(checkedAt).toLocaleDateString("en-GB", { timeZone: "Europe/London" })}`
               : "Last check unavailable",
           ]}
         />

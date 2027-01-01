@@ -113,6 +113,44 @@ describe("copy on member pages", () => {
     ).toEqual([]);
   });
 
+  // "—" alone stands for a missing value in a table cell.
+  it("no public page or component holds an em dash", () => {
+    const shared = ["src/pages", "src/components", "src/data", "src/constants"];
+    const all = shared.flatMap((dir) =>
+      readdirSync(dir, { recursive: true, encoding: "utf8" })
+        .map((name) => join(dir, name).replaceAll("\\", "/"))
+        .filter(
+          (file) =>
+            /\.tsx?$/.test(file) &&
+            !/\.test\.|__tests__/.test(file) &&
+            // Crux Control, which only an admin reads.
+            !/\/(?:Admin[^/]*|ControlPage\.tsx|admin|control|os|security)(?:\/|$)/.test(
+              file,
+            ),
+        ),
+    );
+    expect(all.length).toBeGreaterThan(250);
+    expect(
+      all.flatMap((file) =>
+        shownWords(file, readFileSync(file, "utf8"))
+          .filter((words) => words.includes("—") && words !== "—")
+          .map((words) => `${file}: ${words}`),
+      ),
+    ).toEqual([]);
+  });
+
+  it("no public page prints today's date as the day it was updated", () => {
+    expect(
+      readdirSync("src/pages").filter(
+        (name) =>
+          name.endsWith(".tsx") &&
+          /updated[^<]{0,80}new Date\(\)/is.test(
+            readFileSync(join("src/pages", name), "utf8"),
+          ),
+      ),
+    ).toEqual([]);
+  });
+
   // The page once said saved questions were encrypted and could be deleted
   // at any time. It offers no delete, and nothing here can show encryption.
   it("the recommendations page promises nothing about how questions are kept", () => {

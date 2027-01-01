@@ -82,6 +82,15 @@ describe("how many reads a test address costs", () => {
     expect(await find("-")).toBeNull();
   });
 
+  it.each(['a",b', '"iron"', "iron\\", "iron\u0000"])(
+    "never sends the database an address it cannot read: %j",
+    async (address) => {
+      expect(await find(address)).toBeNull();
+      const sent = stub.queries.flatMap(({ calls }) => argsOf(calls, "in"));
+      expect(JSON.stringify(sent)).not.toMatch(/\\"|\\\\|u0000/);
+    },
+  );
+
   it("throws when a read fails: that is not a missing test", async () => {
     fails = true;
     await expect(find(ID)).rejects.toThrow("timeout");

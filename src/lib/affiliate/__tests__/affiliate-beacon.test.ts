@@ -88,6 +88,58 @@ function harness(decision: ClickDecision, page = "/compare") {
   return { rows, get, post };
 }
 
+describe("a test that is delisted or cannot be read", () => {
+  const world = (lookupTest: AffiliateBeaconDeps["lookupTest"]) => {
+    const rows: AffiliateClickRow[] = [];
+    const deps: AffiliateBeaconDeps = {
+      lookupTest,
+      admit: async () => "ok",
+      insert: async (row) => (rows.push(row), true),
+    };
+    const url = "http://x/api/public/affiliate-click";
+    return {
+      rows,
+      get: () =>
+        handleAffiliateRedirectWith(
+          new Request(`${url}?test=${TEST_ID}`),
+          deps,
+        ),
+      post: () =>
+        handleAffiliateBeacon(
+          new Request(url, {
+            method: "POST",
+            body: JSON.stringify({ ...base, test_id: TEST_ID }),
+          }),
+          deps,
+        ),
+    };
+  };
+
+  it("counts a booking from a page opened before the test was delisted, and redirects nobody to it", async () => {
+    const w = world(async (id) => ({
+      id,
+      provider_id: base.provider_id,
+      url: "https://www.medichecks.com/products/x",
+      is_active: false,
+    }));
+    expect((await w.post()).status).toBe(204);
+    expect(w.rows[0]?.test_id).toBe(TEST_ID);
+    const answer = await w.get();
+    expect(answer.status).toBe(404);
+    expect(await answer.text()).toMatch(/no longer listed/);
+  });
+
+  it("does not call a test unknown when the read failed", async () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    const w = world(() => Promise.reject(new Error("down")));
+    const answer = await w.get();
+    expect(answer.status).toBe(503);
+    expect(await answer.text()).toMatch(/try again/);
+    expect((await w.post()).status).toBe(503);
+    quiet.mockRestore();
+  });
+});
+
 describe("click limits", () => {
   beforeEach(() => vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test-secret"));
   afterEach(() => vi.unstubAllEnvs());

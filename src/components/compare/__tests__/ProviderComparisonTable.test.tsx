@@ -72,7 +72,6 @@ const tests: CompareTestData[] = [
     available: false,
     biomarkerCount: 99,
   }),
-  make({ id: "e", provider: "Alpha", name: "Second Alpha test", price: 1 }),
 ];
 
 const providerOrder = (): string[] =>
@@ -112,14 +111,38 @@ describe("ProviderComparisonTable", () => {
     expect(providerOrder()).toEqual(["Charlie", "Alpha", "Bravo", "Delta"]);
   });
 
-  it("shows one row per provider, no placeholders, and marks unavailable tests", () => {
+  it("shows every chosen test, two of one provider included", () => {
+    render(
+      <ProviderComparisonTable
+        tests={[
+          ...tests,
+          make({
+            id: "e",
+            provider: "Alpha",
+            name: "Second Alpha test",
+            price: 300,
+            url: "https://provider.example/e",
+          }),
+        ]}
+      />,
+      { wrapper: TestProviders },
+    );
+    expect(screen.getAllByRole("rowheader")).toHaveLength(5);
+    expect(screen.getByText("Alpha panel")).toBeTruthy();
+    expect(screen.getByText("Second Alpha test")).toBeTruthy();
+    // Two links for one provider say which test each books.
+    expect(
+      screen.getByRole("link", { name: /Second Alpha test with Alpha/ }),
+    ).toBeTruthy();
+  });
+
+  it("shows one row per test, no placeholders, and marks unavailable tests", () => {
     render(<ProviderComparisonTable tests={tests} />, {
       wrapper: TestProviders,
     });
     expect(screen.getAllByRole("rowheader")).toHaveLength(4);
     expect(screen.queryByText("Select a test")).toBeNull();
     expect(screen.queryByText("Add test")).toBeNull();
-    expect(screen.queryByText("Second Alpha test")).toBeNull();
     expect(screen.getByText("Alpha panel")).toBeTruthy();
     const delta = screen.getByText("Delta").closest("tr");
     expect(delta).not.toBeNull();

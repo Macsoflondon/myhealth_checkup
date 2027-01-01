@@ -57,7 +57,7 @@ const biomarkerData = [
       "Regular monitoring is recommended for men over 50, or earlier with family history",
     ],
     limitations: [
-      "Elevated PSA doesn't always mean cancer—BPH, prostatitis, and recent ejaculation can raise levels",
+      "Elevated PSA doesn't always mean cancer: BPH, prostatitis and recent ejaculation can raise levels",
       "Some prostate cancers don't cause elevated PSA",
       "False positives can lead to unnecessary biopsies",
     ],
@@ -260,9 +260,9 @@ const biomarkerData = [
       "Part of the NHS Bowel Cancer Screening Programme",
     ],
     limitations: [
-      "Detects blood, not cancer directly—positive results require colonoscopy",
+      "Detects blood, not cancer directly. A positive result needs a colonoscopy",
       "Can miss cancers that don't bleed at the time of testing",
-      "Not 100% sensitive—regular repeat testing improves detection",
+      "Not 100% sensitive. Regular repeat testing improves detection",
       "Does not detect all polyps",
     ],
     whoShouldConsider: [
@@ -335,14 +335,15 @@ const CancerBiomarkersReferencePage = () => {
                         Understanding tumour markers
                       </h2>
                       <p className="text-muted-foreground text-sm leading-relaxed">
-                        Tumour markers are substances—usually proteins—produced
-                        by cancer cells or by the body in response to cancer.
-                        They can be found in blood, urine, or tissue samples.
-                        While tumour markers can be helpful in detecting,
-                        diagnosing, and monitoring cancer, they are rarely
-                        definitive on their own and should always be interpreted
-                        alongside other diagnostic tests and clinical
-                        examination by a qualified healthcare professional.
+                        Tumour markers are substances, usually proteins,
+                        produced by cancer cells or by the body in response to
+                        cancer. They can be found in blood, urine, or tissue
+                        samples. While tumour markers can be helpful in
+                        detecting, diagnosing, and monitoring cancer, they are
+                        rarely definitive on their own and should always be
+                        interpreted alongside other diagnostic tests and
+                        clinical examination by a qualified healthcare
+                        professional.
                       </p>
                     </div>
                   </div>

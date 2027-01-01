@@ -1,3 +1,9 @@
+import { ReadFailed } from "@/components/common/ReadFailed";
+import {
+  providerListingLines,
+  summariseProviderListing,
+} from "@/services/provider-listing-facts";
+import { countLabel } from "@/lib/count-label";
 import { measuredLabel } from "@/lib/measured-label";
 import {
   COLLECTION_NOT_STATED,
@@ -62,6 +68,7 @@ interface ProviderTestRow {
   collection_method: string | null;
   turnaround_days_text: string | null;
   turnaround_raw: string | null;
+  location_options: unknown;
 }
 
 type ProviderTestData = ProviderTestRow & ViewPricingFields;
@@ -85,16 +92,29 @@ interface ProviderStats {
   avg_price: number | null;
 }
 
-/** Most frequently occurring non-empty value across a provider's live rows. */
-const modeValue = (values: Array<string | null | undefined>): string | null => {
-  const counts = new Map<string, number>();
-  values.forEach((value) => {
-    const clean = (value ?? "").trim();
-    if (!clean) return;
-    counts.set(clean, (counts.get(clean) ?? 0) + 1);
-  });
-  if (counts.size === 0) return null;
-  return [...counts.entries()].sort((a, b) => b[1] - a[1])[0][0];
+const VARIES = "Varies by test";
+
+/**
+ * What a provider's tests say about their result time: the one time they all
+ * state, or that it varies. The most common time used to stand here as if it
+ * were the provider's own.
+ */
+const sharedTurnaround = (rows: readonly ProviderTestRow[]): string => {
+  const times = new Set(
+    rows.flatMap(
+      (row) =>
+        (row.turnaround_days_text ?? "").trim() ||
+        (row.turnaround_raw ?? "").trim() ||
+        [],
+    ),
+  );
+  if (times.size === 0) return TURNAROUND_NOT_STATED;
+  const unstated = rows.some(
+    (row) =>
+      !(row.turnaround_days_text ?? "").trim() &&
+      !(row.turnaround_raw ?? "").trim(),
+  );
+  return times.size === 1 && !unstated ? [...times][0] : VARIES;
 };
 
 /** Lowercase alphanumeric tokens, so "Vitamin D (25-OH)" matches "vitamin d". */
@@ -152,13 +172,19 @@ export default function ProviderComparisonPage() {
   const { isSoldOut } = useSoldOutTests();
 
   // Fetch all standalone (non add-on) provider tests
-  const { data: allTests, isLoading } = useQuery({
+  const {
+    data: allTests,
+    isLoading,
+    isError: testsFailed,
+    isFetching: readingTests,
+    refetch: readTests,
+  } = useQuery({
     queryKey: ["provider-comparison-tests"],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("provider_tests")
         .select(
-          "id, provider_id, test_name, price, category, biomarker_count, home_kit_available, clinic_visit_available, sample_type, collection_method, turnaround_days_text, turnaround_raw",
+          "id, provider_id, test_name, price, category, biomarker_count, home_kit_available, clinic_visit_available, sample_type, collection_method, turnaround_days_text, turnaround_raw, location_options",
         )
         .eq("is_active", true)
         .or("is_addon.is.null,is_addon.eq.false")
@@ -170,7 +196,12 @@ export default function ProviderComparisonPage() {
   });
 
   // Cross-provider comparable groups, computed in the database
-  const { data: comparisonGroups } = useQuery({
+  const {
+    data: comparisonGroups,
+    isError: groupsFailed,
+    isFetching: readingGroups,
+    refetch: readGroups,
+  } = useQuery({
     queryKey: ["comparison-test-groups"],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -189,6 +220,14 @@ export default function ProviderComparisonPage() {
       );
     },
   });
+
+  // A read that failed is not a provider without tests.
+  const readFailed =
+    (testsFailed && !allTests) || (groupsFailed && !comparisonGroups);
+  const readAgain = () => {
+    if (testsFailed) void readTests();
+    if (groupsFailed) void readGroups();
+  };
 
   const testsById = useMemo(() => {
     const map = new Map<string, ProviderTestData>();
@@ -244,29 +283,20 @@ export default function ProviderComparisonPage() {
     return stats;
   }, [allTests, isSoldOut]);
 
-  /** Real per-test values rolled up per provider, with the static list only as a fallback. */
   const providerFacts = useMemo(() => {
-    const facts: Record<string, { turnaround: string; collection: string }> =
+    const facts: Record<string, { turnaround: string; collection: string[] }> =
       {};
-
     providers.forEach((provider) => {
       const rows = (allTests ?? []).filter(
         (t) => t.provider_id === provider.id,
       );
-
-      const turnaround =
-        modeValue(rows.map((t) => t.turnaround_days_text)) ??
-        modeValue(rows.map((t) => t.turnaround_raw)) ??
-        TURNAROUND_NOT_STATED;
-
-      const collection =
-        modeValue(rows.map((t) => t.collection_method)) ??
-        modeValue(rows.map((t) => t.sample_type)) ??
-        COLLECTION_NOT_STATED;
-
-      facts[provider.id] = { turnaround, collection };
+      facts[provider.id] = {
+        turnaround: sharedTurnaround(rows),
+        collection:
+          providerListingLines(summariseProviderListing(rows))?.collection ??
+          [],
+      };
     });
-
     return facts;
   }, [allTests, providers]);
 
@@ -290,7 +320,7 @@ export default function ProviderComparisonPage() {
       {
         label: string;
         names: string[];
-        byProvider: Record<string, ProviderTestData>;
+        byProvider: Record<string, ProviderTestData[]>;
       }
     >();
 
@@ -303,13 +333,14 @@ export default function ProviderComparisonPage() {
       const existing = groups.get(row.group_key) ?? {
         label: row.test_name,
         names: [] as string[],
-        byProvider: {} as Record<string, ProviderTestData>,
+        byProvider: {} as Record<string, ProviderTestData[]>,
       };
       // Prefer the shortest name in the group as the display label
       if (row.test_name.length < existing.label.length)
         existing.label = row.test_name;
       existing.names.push(row.test_name);
-      existing.byProvider[row.provider_id] = test;
+      // A provider can sell two tests of one kind: both are shown.
+      (existing.byProvider[row.provider_id] ??= []).push(test);
       groups.set(row.group_key, existing);
     });
 
@@ -446,7 +477,11 @@ export default function ProviderComparisonPage() {
                     `}
                   >
                     <div className="flex items-start gap-3">
-                      <Checkbox checked={isSelected} className="mt-1" />
+                      <Checkbox
+                        checked={isSelected}
+                        aria-label={`Compare ${provider.name}`}
+                        className="mt-1"
+                      />
                       <div className="flex-1 min-w-0">
                         <img
                           width={160}
@@ -460,9 +495,11 @@ export default function ProviderComparisonPage() {
                         </p>
                         {isLoading ? (
                           <Skeleton className="h-4 w-16 mt-1" />
-                        ) : (
+                        ) : allTests === undefined ? null : (
                           <p className="text-xs text-muted-foreground">
-                            {stats?.test_count || 0} tests
+                            {stats
+                              ? countLabel(stats.test_count, "test")
+                              : "No tests listed"}
                           </p>
                         )}
                       </div>
@@ -474,7 +511,13 @@ export default function ProviderComparisonPage() {
           </CardContent>
         </Card>
 
-        {selectedProviders.length >= 2 ? (
+        {readFailed ? (
+          <ReadFailed
+            message="We could not load the providers' tests just now."
+            busy={readingTests || readingGroups}
+            onRetry={readAgain}
+          />
+        ) : selectedProviders.length >= 2 ? (
           <>
             {/* Tabs for Overview vs Test Comparison */}
             <Tabs
@@ -609,7 +652,7 @@ export default function ProviderComparisonPage() {
                         <td className="p-4 font-medium">
                           <div className="flex items-center gap-2">
                             <Clock className="h-4 w-4 text-primary" />
-                            Turnaround Time
+                            Result times
                           </div>
                         </td>
                         {selectedProviders.map((providerId) => (
@@ -627,14 +670,21 @@ export default function ProviderComparisonPage() {
                         <td className="p-4 font-medium">
                           <div className="flex items-center gap-2">
                             <MapPin className="h-4 w-4 text-primary" />
-                            Collection Method
+                            Where you give a sample
                           </div>
                         </td>
                         {selectedProviders.map((providerId) => (
                           <td key={providerId} className="p-4 text-center">
                             <span className="text-sm">
-                              {providerFacts[providerId]?.collection ||
-                                COLLECTION_NOT_STATED}
+                              {providerFacts[providerId]?.collection.length
+                                ? providerFacts[providerId].collection.map(
+                                    (line) => (
+                                      <span key={line} className="block">
+                                        {line}
+                                      </span>
+                                    ),
+                                  )
+                                : COLLECTION_NOT_STATED}
                             </span>
                           </td>
                         ))}
@@ -764,23 +814,37 @@ export default function ProviderComparisonPage() {
                               <span className="font-medium">{group.label}</span>
                             </td>
                             {selectedProviders.map((providerId) => {
-                              const test = group.byProvider[providerId];
+                              const tests = group.byProvider[providerId] ?? [];
                               return (
                                 <td
                                   key={providerId}
                                   className="p-4 text-center"
                                 >
-                                  {test ? (
-                                    <div className="space-y-1">
-                                      <RoutePrices
-                                        test={test}
-                                        priceClassName="text-primary"
-                                      />
-                                      <div className="text-xs text-muted-foreground">
-                                        {measuredLabel(test) ??
-                                          "Biomarkers not stated"}
-                                      </div>
-                                      {isSoldOut(test.id) && <SoldOutNotice />}
+                                  {tests.length > 0 ? (
+                                    <div className="space-y-4">
+                                      {tests.map((test) => (
+                                        <div
+                                          key={test.id}
+                                          className="space-y-1"
+                                        >
+                                          {tests.length > 1 && (
+                                            <div className="text-sm font-medium">
+                                              {test.test_name}
+                                            </div>
+                                          )}
+                                          <RoutePrices
+                                            test={test}
+                                            priceClassName="text-primary"
+                                          />
+                                          <div className="text-xs text-muted-foreground">
+                                            {measuredLabel(test) ??
+                                              "Biomarkers not stated"}
+                                          </div>
+                                          {isSoldOut(test.id) && (
+                                            <SoldOutNotice />
+                                          )}
+                                        </div>
+                                      ))}
                                     </div>
                                   ) : (
                                     <div className="flex items-center justify-center">

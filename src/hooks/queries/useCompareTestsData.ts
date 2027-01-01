@@ -5,7 +5,6 @@
 
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useLocation } from "@/lib/router-compat";
 import {
   CompareService,
   type CompareTestData,
@@ -121,23 +120,13 @@ function sortTests(
 }
 
 export function useCompareTestsData(filters: CompareFilters) {
-  const location = useLocation();
   const { isSoldOut } = useSoldOutTests();
-
-  // Get category from URL on mount
-  const urlCategory = useMemo(() => {
-    const params = new URLSearchParams(location.search);
-    return params.get("category") || "";
-  }, [location.search]);
-
-  // Use URL category if no filter category is set
-  const effectiveCategory = filters.selectedCategory || urlCategory;
 
   // A failed read stays an error: the page must never call an outage "no
   // tests".
   const testsQuery = useQuery({
     queryKey: compareQueryKeys.tests(
-      effectiveCategory,
+      filters.selectedCategory,
       filters.selectedProvider,
       filters.searchQuery,
     ),
@@ -150,10 +139,10 @@ export function useCompareTestsData(filters: CompareFilters) {
         ? CompareService.searchTests(
             filters.searchQuery,
             providerFilter,
-            effectiveCategory || undefined,
+            filters.selectedCategory || undefined,
           )
         : CompareService.getTestsByCategory(
-            effectiveCategory || "all",
+            filters.selectedCategory || "all",
             providerFilter,
           );
     },
@@ -174,7 +163,6 @@ export function useCompareTestsData(filters: CompareFilters) {
 
   return {
     tests: processedTests,
-    urlCategory,
     isLoading: testsQuery.isLoading,
     /** True when the tests could not be read, which is not the same as none. */
     isError: testsQuery.isError,

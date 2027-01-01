@@ -5,6 +5,7 @@ import type { EducationalProvider } from "@/services/educational-test-catalogue"
 
 const provider: EducationalProvider = {
   id: "a",
+  providerId: "medichecks",
   name: "Clinilabs",
   testName: "Iron",
   headline: {

@@ -9,11 +9,12 @@ import {
   useParams as tsParams,
   useRouter,
   Link as TSLink,
-  Navigate as TSNavigate,
 } from "@tanstack/react-router";
 import {
+  useEffect,
   useMemo,
   useCallback,
+  useRef,
   forwardRef,
   type ComponentProps,
   type ReactNode,
@@ -77,7 +78,8 @@ export function useLocation() {
   return useMemo(
     () => ({
       pathname: loc.pathname,
-      search: loc.searchStr ? `?${loc.searchStr}` : "",
+      // searchStr already starts with "?".
+      search: loc.searchStr ?? "",
       hash: loc.hash ?? "",
       state: (loc.state ?? null) as unknown,
       key: loc.pathname + (loc.searchStr ?? ""),
@@ -99,6 +101,24 @@ export function useParams<
 
 // ---------- useSearchParams (@/lib/router-compat compat) ----------
 
+/**
+ * The address's parameters as plain text. The router writes a text that reads
+ * as JSON in quotes (a search for "25" becomes q=%2225%22), so the values are
+ * taken from what it parsed, not from the address.
+ */
+function toSearchParams(search: unknown): URLSearchParams {
+  const params = new URLSearchParams();
+  if (search && typeof search === "object")
+    for (const [name, value] of Object.entries(search))
+      for (const one of Array.isArray(value) ? value : [value])
+        if (one !== undefined)
+          params.append(
+            name,
+            one && typeof one === "object" ? JSON.stringify(one) : String(one),
+          );
+  return params;
+}
+
 export function useSearchParams(): [
   URLSearchParams,
   (
@@ -112,10 +132,7 @@ export function useSearchParams(): [
   const loc = tsLocation();
   const nav = tsNavigate();
   const router = useRouter();
-  const params = useMemo(
-    () => new URLSearchParams(loc.searchStr ?? ""),
-    [loc.searchStr],
-  );
+  const params = useMemo(() => toSearchParams(loc.search), [loc.search]);
   const setParams = useCallback(
     (
       init:
@@ -128,7 +145,7 @@ export function useSearchParams(): [
       // snapshot — react-router passes call-time params, and chained updates
       // within one tick must see each other's writes.
       const live = router.state.location;
-      const current = new URLSearchParams(live.searchStr ?? "");
+      const current = toSearchParams(live.search);
       const next =
         typeof init === "function"
           ? init(current)
@@ -181,6 +198,11 @@ export const Link = forwardRef<HTMLAnchorElement, LinkProps>(function Link(
 
 // ---------- Navigate ----------
 
+/**
+ * Moves on once for each address. The router's own Navigate moves again on
+ * every render that gives it new props, and these props are built on each
+ * render: a page that also reads the location then never settled.
+ */
 export function Navigate({
   to,
   replace,
@@ -190,16 +212,12 @@ export function Navigate({
   replace?: boolean;
   state?: unknown;
 }) {
-  const { pathname, search, hash } = parseTo(to);
-  return (
-    <TSNavigate
-      to={pathname as never}
-      search={search as never}
-      hash={hash}
-      state={state as never}
-      replace={replace}
-    />
-  );
+  const navigate = useNavigate();
+  const options = useRef({ replace, state });
+  useEffect(() => {
+    navigate(to, options.current);
+  }, [navigate, to]);
+  return null;
 }
 
 // ---------- Outlet ----------

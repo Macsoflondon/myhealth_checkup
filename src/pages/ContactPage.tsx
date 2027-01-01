@@ -25,7 +25,13 @@ import {
   contactFormSchema,
   type ContactFormData,
 } from "@/lib/contact/contact.shared";
-import { getProviderWebsite, providers } from "@/constants/providers";
+import {
+  getProviderName,
+  getProviderWebsite,
+  providers,
+} from "@/constants/providers";
+import { supabase } from "@/integrations/supabase/client";
+import { isUuid } from "@/lib/is-uuid";
 import { getProviderContact } from "@/constants/providerContacts";
 import { externalLinkProps } from "@/utils/urlTracking";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -68,6 +74,32 @@ const ContactPage = () => {
       }, 100);
     }
   }, [searchParams, form]);
+
+  // "Enquire" on a test card links here with the test's id. The message to
+  // support then names the test, and the visitor can change it.
+  const testId = searchParams.get("test");
+  useEffect(() => {
+    if (!isUuid(testId ?? "")) return;
+    let left = false;
+    void supabase
+      .from("unified_provider_tests")
+      .select("test_name, provider_id")
+      .eq("id", testId as string)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (left || !data?.test_name || form.getValues("subject")) return;
+        form.setValue(
+          "subject",
+          `${data.test_name} from ${getProviderName(data.provider_id ?? "")}`.slice(
+            0,
+            200,
+          ),
+        );
+      });
+    return () => {
+      left = true;
+    };
+  }, [testId, form]);
 
   const onSubmit = async (data: ContactFormData) => {
     setIsSubmitting(true);
@@ -130,7 +162,7 @@ const ContactPage = () => {
       <main className="flex-grow bg-[#081129] md:bg-white">
         <StandardPageHero
           title="Contact us"
-          strapline="Whether you're testing for the first time or proactively monitoring your health, we're here to support you every step of the way."
+          strapline="Send us a question about the site or a test we list. For a test you have booked, ask the provider."
         />
         <div className="container mx-auto px-4 py-12 bg-white">
           <div className="max-w-6xl mx-auto">

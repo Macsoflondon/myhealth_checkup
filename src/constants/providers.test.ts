@@ -4,6 +4,7 @@ import {
   getProviderDetails,
   getProviderLogo,
   getProviderName,
+  normalizeProviderId,
   providers,
 } from "./providers";
 import { HOMEPAGE_PROVIDER_IDS } from "@/lib/homepage-provider-selection";
@@ -40,4 +41,10 @@ describe("nine-provider roster", () => {
         "website",
       ]);
   });
+});
+
+it("reads an address as a provider id only, never as a name every object has", () => {
+  for (const id of ["constructor", "toString", "__proto__"])
+    expect(normalizeProviderId(id)).toBe(id.toLowerCase());
+  expect(normalizeProviderId("Randox Health")).toBe("randox");
 });

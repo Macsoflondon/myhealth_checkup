@@ -111,6 +111,7 @@ const SURFACES: Record<string, (row: ListedRow) => ReactElement | null> = {
     <EducationalProviderDetails
       provider={{
         id: row.id,
+        providerId: "clinilabs",
         name: "Clinilabs",
         testName: row.test_name,
         headline: {} as never,

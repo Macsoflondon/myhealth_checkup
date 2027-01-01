@@ -12,6 +12,9 @@ import {
   EducationalProviderPrice,
 } from "./educational-provider-details";
 import type { EducationalProvider } from "@/services/educational-test-catalogue";
+import { getTestDetailUrl } from "@/utils/providerRoutes";
+import { TestLinksWithoutScript } from "@/components/common/TestLinksWithoutScript";
+import { Link } from "@/lib/router-compat";
 import { externalLinkProps } from "@/utils/urlTracking";
 
 export function ProviderPriceComparison({
@@ -52,7 +55,12 @@ export function ProviderPriceComparison({
                   {provider.name}
                 </h4>
                 <p className="mb-2 text-sm text-on-dark-muted break-words">
-                  {provider.testName}
+                  <Link
+                    to={getTestDetailUrl(provider.providerId, provider.id)}
+                    className="underline underline-offset-2 hover:text-on-dark"
+                  >
+                    {provider.testName}
+                  </Link>
                 </p>
                 <EducationalProviderDetails provider={provider} />
               </div>
@@ -67,6 +75,11 @@ export function ProviderPriceComparison({
                 >
                   <a href={provider.bookingUrl} {...externalLinkProps}>
                     Book
+                    <span className="sr-only">
+                      {" "}
+                      {provider.testName} with {provider.name} (opens in a new
+                      tab)
+                    </span>
                     <ExternalLink className="ml-1 h-3 w-3" />
                   </a>
                 </Button>
@@ -80,6 +93,11 @@ export function ProviderPriceComparison({
           controls={listId}
           onMore={showMore}
           className="text-on-dark-muted"
+        />
+        <TestLinksWithoutScript
+          tests={providers
+            .slice(shown)
+            .map((test) => ({ ...test, name: test.testName }))}
         />
         <AffiliateCommissionNote className="mt-4 text-on-dark-muted" />
       </CardContent>

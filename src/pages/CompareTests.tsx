@@ -1,5 +1,5 @@
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
-import { useState, useCallback, useEffect, useRef } from "react";
+import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { useSearchParams, useNavigate, Link } from "@/lib/router-compat";
 import { compareResultsPath } from "@/lib/compareUrl";
 import { useCompareItems } from "@/stores/compareStore";
@@ -58,43 +58,35 @@ const SEARCH_DELAY_MS = 300;
 
 const CompareTests = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  // Seed the category from the URL on first render so we never fire an
-  // unscoped "all tests" query before the effect syncs it.
-  const [filters, setFilters] = useState<CompareFilters>(() => ({
-    ...defaultFilters,
-    selectedCategory: searchParams.get("category") || "",
-    // Goal/symptom "Compare prices" links arrive as /compare?search=vitamin+d,
-    // so the URL seeds the same search field the toolbar input drives.
-    searchQuery: searchParams.get("search") || "",
-    // Biomarker library provider links arrive as ?provider=<provider_id>.
-    selectedProvider: searchParams.get("provider") || "all",
-  }));
+  // The address alone says what is listed, so the back button, a menu link
+  // and a shared link all show what they name. Kept in state, a category
+  // stayed on the page after a link to the whole list was followed.
+  const queryCategory = searchParams.get("category") || "";
+  // Goal and symptom pages link here with ?search=, the biomarker library
+  // with ?provider=<provider_id>.
+  const querySearch = searchParams.get("search") || "";
+  const queryProvider = searchParams.get("provider") || "all";
+  const filters = useMemo<CompareFilters>(
+    () => ({
+      ...defaultFilters,
+      selectedCategory: queryCategory,
+      searchQuery: querySearch,
+      selectedProvider: queryProvider,
+    }),
+    [queryCategory, querySearch, queryProvider],
+  );
 
   const navigate = useNavigate();
 
   const selectedTests = useCompareItems();
 
-  const { tests, isLoading, isError, isFetching, refetch, urlCategory } =
+  const { tests, isLoading, isError, isFetching, refetch } =
     useCompareTestsData(filters);
 
-  // The ?category= slug drives the whole browse view; read it directly so the
-  // first render is already scoped to the category.
-  const queryCategory = searchParams.get("category") || "";
-  const effectiveCategory =
-    filters.selectedCategory ||
-    urlCategory ||
-    queryCategory ||
-    "general-health";
+  const effectiveCategory = queryCategory || "general-health";
   const recommended = useRecommendedTests(effectiveCategory, 8);
   const recommendedTests = recommended.data ?? [];
   const isLoadingRecommended = recommended.isLoading;
-
-  useEffect(() => {
-    const next = urlCategory || queryCategory;
-    if (next && filters.selectedCategory !== next) {
-      setFilters((prev) => ({ ...prev, selectedCategory: next }));
-    }
-  }, [urlCategory, queryCategory, filters.selectedCategory]);
 
   useEffect(() => {
     if (searchParams.get("openCompare") === "1") {
@@ -121,14 +113,24 @@ const CompareTests = () => {
   );
   useEffect(() => () => clearTimeout(searchTimer.current), []);
 
-  // Keep the search and the ?search= param in step, so the view stays shareable.
+  // The last search this box sent. Any other ?search= came from a link or
+  // the back button, and the box then shows that one.
+  const sentSearch = useRef(querySearch);
+  useEffect(() => {
+    if (querySearch === sentSearch.current) return;
+    sentSearch.current = querySearch;
+    clearTimeout(searchTimer.current);
+    setSearchText(querySearch);
+  }, [querySearch]);
+
   const applySearch = useCallback(
     (value: string) => {
-      setFilters((prev) => ({ ...prev, searchQuery: value }));
+      const search = value.trim() ? value : "";
+      sentSearch.current = search;
       setSearchParams(
         (prev: URLSearchParams) => {
           const next = new URLSearchParams(prev);
-          if (value.trim()) next.set("search", value);
+          if (search) next.set("search", search);
           else next.delete("search");
           return next;
         },
@@ -149,14 +151,12 @@ const CompareTests = () => {
     [applySearch],
   );
   // A category page browses the full category; the bare /compare hub shows a curated row.
-  const isCategoryView = Boolean(
-    filters.selectedCategory || urlCategory || searchParams.get("category"),
-  );
+  const isCategoryView = queryCategory !== "";
 
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
-  }, [filters.selectedCategory, filters.searchQuery, urlCategory]);
+  }, [filters]);
 
   // A search that matches nothing falls back to the unfiltered list rather than
   // stranding the user on an empty page.

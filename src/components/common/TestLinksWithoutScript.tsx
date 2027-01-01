@@ -14,8 +14,10 @@ interface LinkedTest {
  */
 export function TestLinksWithoutScript({
   tests,
+  title = "More tests",
 }: {
   tests: readonly LinkedTest[];
+  title?: string;
 }) {
   if (tests.length === 0) return null;
   // A test sold two ways has two cards and one page.
@@ -24,7 +26,7 @@ export function TestLinksWithoutScript({
   );
   return (
     <noscript>
-      <h2>More tests</h2>
+      <h2>{title}</h2>
       <ul>
         {[...pages].map(([id, test]) => (
           <li key={id}>
