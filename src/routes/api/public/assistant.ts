@@ -137,7 +137,8 @@ async function handle(request: Request): Promise<Response> {
     );
     return json(400, "Invalid request.", { "X-Chat-Restart": "true" });
   }
-  const question = latestQuestion(sanitised.messages);
+  const { messages, aboutUnder18 } = sanitised;
+  const question = latestQuestion(messages);
   if (!question?.trim()) return json(400, "Invalid request.");
 
   const leaving = new AbortController();
@@ -146,7 +147,7 @@ async function handle(request: Request): Promise<Response> {
     createUIMessageStreamResponse({
       headers: NO_STORE,
       stream: toStream(chunks, () => leaving.abort()).pipeThrough(
-        signAssistantStream(signingSecret),
+        signAssistantStream(signingSecret, aboutUnder18),
       ),
     });
   if (urgentAdvice(question)?.level === "crisis")
@@ -177,7 +178,7 @@ async function handle(request: Request): Promise<Response> {
     );
   }
 
-  const reply = await startReply(toConversation(sanitised.messages), {
+  const reply = await startReply(toConversation(messages, aboutUnder18), {
     access,
     search: (input) =>
       searchTests(input, () => readCatalogue({ url, key: catalogueKey })),

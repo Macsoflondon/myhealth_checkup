@@ -13,7 +13,6 @@ import {
   type OpenClaudeTurn,
 } from "../../../supabase/functions/_shared/claude-stream";
 import { removeIdentifiers } from "../../../supabase/functions/_shared/health-text";
-import { isForUnder18 } from "../../../supabase/functions/_shared/under-age";
 import { ASSISTANT_INSTRUCTIONS, ASSISTANT_MODEL } from "./assistant-prompt";
 import {
   addAmounts,
@@ -60,7 +59,7 @@ async function within(
 
 /** What Claude is told when it searches in a chat about a child. */
 export const NOT_FOR_A_CHILD =
-  "No search was made. The tests listed are for adults, and this one would be for someone under 18. Name no test, price or provider. Say that a GP is the right first step.";
+  "No search was made. The tests listed are for adults, and this conversation is about someone under 18. Name no test, price or provider. Say that a GP is the right first step. If the visitor now asks about an adult, say that they can start a new conversation for that.";
 
 const textOf = ({ parts }: UIMessage) =>
   parts.flatMap((part) => (part.type === "text" ? [part.text] : []));
@@ -78,33 +77,6 @@ const isRecent = ({ metadata }: UIMessage): boolean =>
   typeof metadata.issuedAt === "number" &&
   Date.now() - metadata.issuedAt < PRICE_HOLDS_MS;
 
-const ADULT =
-  "(?:me|myself|an adult|my (?:husband|wife|partner|mum|mother|dad|father|parents?))";
-/**
- * The visitor is now asking for a grown-up: "and one for me", "a test for my
- * husband", "I am 40". "Find the cheapest for me" is a favour, not a patient,
- * and "is it ok for my partner to take him" is still about the child.
- */
-const FOR_AN_ADULT = new RegExp(
-  `\\b(?:tests?|kits?|an? (?:\\w+ )?check|profiles?|panels?|something) (?:for|about) ${ADULT}\\b(?! to\\b)|(?:^|[.,?!]|\\b(?:and|now|but|or|about)) *(?:one )?for ${ADULT}\\b(?! to\\b)|\\b(?:it|this)(?:['\u2019]s| is| would be) for ${ADULT}\\b|\\b(?:i am|i['\u2019]?m) (?:1[89]|[2-9]\\d)\\b`,
-  "i",
-);
-
-/**
- * True when the chat is about a test for someone under 18. The newest message
- * that says who the test is for decides, so "how much is it?" after "for my 5
- * year old" is still about the child.
- */
-export function isAboutUnder18(messages: readonly UIMessage[]): boolean {
-  for (const message of [...messages].reverse()) {
-    if (message.role !== "user") continue;
-    const words = textOf(message).join("\n");
-    if (isForUnder18(words)) return true;
-    if (FOR_AN_ADULT.test(words)) return false;
-  }
-  return false;
-}
-
 export interface Conversation {
   messages: ClaudeMessage[];
   facts: ReplyFacts;
@@ -118,7 +90,10 @@ export interface Conversation {
  * Prices and pages in an earlier reply were checked when it was written, so a
  * recent one can be repeated. An older price has to be searched for again.
  */
-export function toConversation(messages: readonly UIMessage[]): Conversation {
+export function toConversation(
+  messages: readonly UIMessage[],
+  noTests = false,
+): Conversation {
   const facts = noFacts();
   const out: ClaudeMessage[] = [];
   for (const message of messages) {
@@ -130,7 +105,7 @@ export function toConversation(messages: readonly UIMessage[]): Conversation {
     else if (isRecent(message)) addFacts(facts, content);
     out.push({ role: mine ? "assistant" : "user", content });
   }
-  return { messages: out, facts, noTests: isAboutUnder18(messages) };
+  return { messages: out, facts, noTests };
 }
 
 export interface ReplyDeps {
@@ -265,7 +240,11 @@ async function* writeReply(
             return Promise.resolve({ error: "There is no such tool." });
           if (index >= SEARCHES_AT_ONCE)
             return Promise.resolve({ error: "Too many searches at once." });
-          if (noTests) return Promise.resolve({ error: NOT_FOR_A_CHILD });
+          if (noTests) {
+            // The closing note says why, and how to ask for an adult.
+            guard.leftOut.tests = true;
+            return Promise.resolve({ error: NOT_FOR_A_CHILD });
+          }
           searches++;
           return within(deps.search(input), SEARCH_WITHIN_MS);
         }),

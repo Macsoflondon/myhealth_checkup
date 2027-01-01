@@ -195,7 +195,7 @@ export const PRICE_NOTE =
   "I left out a price that I could not match to our list. Please check the price on the test's own page.";
 /** In place of any test when it would be for someone under 18. */
 export const UNDER_AGE_NOTE =
-  "I have not looked for any tests. The tests listed here are for adults. For a child or anyone under 18, a GP is the right first step.";
+  "I have not looked for any tests. The tests listed here are for adults. For a child or anyone under 18, a GP is the right first step. To look for a test for an adult, start a new conversation.";
 export const EMPTY_NOTE =
   "I can only help with YourHealth Checkup: the tests we compare, their prices, what they measure and how the site works.";
 

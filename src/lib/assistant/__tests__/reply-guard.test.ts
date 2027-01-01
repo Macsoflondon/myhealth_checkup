@@ -10,7 +10,6 @@ import {
   noFacts,
   replyGuard,
 } from "../reply-guard";
-import { isAboutUnder18 } from "../reply.server";
 
 const PAGE = "/provider/medichecks/tests/abc-1";
 
@@ -246,37 +245,5 @@ describe("replyGuard", () => {
       "A GP is the right first step for a child. Ferritin shows iron stores.";
     expect(guard.push(sound) + guard.finish()).toBe(sound);
     expect(guard.closing()).toBeNull();
-  });
-});
-
-describe("a chat about a child", () => {
-  const chat = (...texts: string[]) =>
-    texts.map((text) => ({
-      id: "1",
-      role: "user" as const,
-      parts: [{ type: "text" as const, text }],
-    }));
-  const CHILD = "a blood test for my 5 year old";
-
-  it("stays about the child when the visitor asks for a favour", () => {
-    for (const next of [
-      "find the cheapest for me please",
-      "look it up for me",
-      "can you check for me",
-      "is it ok for my husband to take him",
-      "how much is it?",
-    ])
-      expect(isAboutUnder18(chat(CHILD, next)), next).toBe(true);
-  });
-
-  it("is about an adult once the visitor says so", () => {
-    for (const next of [
-      "And one for me? I am 40.",
-      "now a test for me",
-      "what about for my husband",
-      "for me",
-      "this is for my mum",
-    ])
-      expect(isAboutUnder18(chat(CHILD, next)), next).toBe(false);
   });
 });
