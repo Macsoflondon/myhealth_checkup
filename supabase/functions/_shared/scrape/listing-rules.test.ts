@@ -1,7 +1,6 @@
 import { assertEquals } from "jsr:@std/assert@1.0.19";
 import {
   automaticallyRetired,
-  inOtherUnit,
   notATestTitle,
   pricesInDoubt,
   providerRename,
@@ -131,22 +130,53 @@ Deno.test(
   },
 );
 
+/** So many tests, each held at one price and read at another. */
+const pairs = (count: number, held: number, next: number) =>
+  Array.from({ length: count }, () => ({ held, next }));
+
 Deno.test("prices in another unit are seen in both directions", () => {
   // Held in pounds and read in pence, and the other way round.
-  assertEquals([inOtherUnit(49, 4900), inOtherUnit(4900, 49)], [true, true]);
+  for (const [held, next] of [
+    [49, 4900],
+    [4900, 49],
+  ] as const)
+    assertEquals(
+      typeof pricesInDoubt(pairs(4, held, next)),
+      "string",
+      `${held} to ${next}`,
+    );
   // Three times is still a price of the same test. No price is no move.
-  assertEquals([inOtherUnit(50, 150), inOtherUnit(150, 50)], [false, false]);
-  assertEquals([inOtherUnit(0, 49), inOtherUnit(49, 0)], [false, false]);
+  for (const [held, next] of [
+    [50, 150],
+    [150, 50],
+    [0, 49],
+    [49, 0],
+  ] as const)
+    assertEquals(
+      pricesInDoubt(pairs(4, held, next)),
+      null,
+      `${held} to ${next}`,
+    );
 });
 
 Deno.test(
-  "prices are doubted when more than three, and most, have moved",
+  "prices are doubted when most have moved, and they are more than three or each plainly in another unit",
   () => {
-    assertEquals(pricesInDoubt(3, 3), null);
-    assertEquals(pricesInDoubt(4, 8), null);
+    const moved = (count: number) => pairs(count, 40, 160);
+    const still = (count: number) => pairs(count, 40, 45);
+    assertEquals(pricesInDoubt(moved(3)), null);
+    assertEquals(pricesInDoubt([...moved(4), ...still(4)]), null);
     assertEquals(
-      pricesInDoubt(4, 7),
-      "4 of 7 prices are over 3 times higher or lower than the ones we hold: their format may have changed, so these tests were left as they are",
+      pricesInDoubt([...moved(4), ...still(3)]),
+      "4 of 7 prices are over 3 times higher or lower than the ones we hold: their format may have changed, so no price was written and no test was added",
     );
+    // Pounds read as pence: three tests, or one, need no more proof.
+    assertEquals(typeof pricesInDoubt(pairs(3, 49, 4900)), "string");
+    assertEquals(typeof pricesInDoubt(pairs(1, 49, 4900)), "string");
+    // One such price among three is one test sold in another form.
+    assertEquals(pricesInDoubt([...pairs(1, 49, 4900), ...still(2)]), null);
+    // Fifty times is the limit of "plainly".
+    assertEquals(pricesInDoubt(pairs(3, 10, 500)), null);
+    assertEquals(typeof pricesInDoubt(pairs(3, 10, 510)), "string");
   },
 );
