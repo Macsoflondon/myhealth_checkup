@@ -207,18 +207,29 @@ function lmlTurnaround(text: string): string | null {
 
 /**
  * The sample the options take. The shop's home kit is a finger-prick kit
- * unless the page asks for saliva. A test that also needs a swab or urine is
- * left as not stated: the options alone cannot say it.
+ * unless the page asks for saliva. Two sexual health tests need "a blood sample
+ * and a self-swab" or "a blood and urine sample", and the sample says both. Any
+ * other mention of a swab or urine is left as not stated: the options alone
+ * cannot say it.
  */
+const SECOND_SAMPLE: ReadonlyArray<[RegExp, string]> = [
+  [/\bblood(?: sample)? and (?:a )?(?:self-)?swab\b/i, "a swab"],
+  [/\bblood(?: sample)? and (?:a )?urine sample\b/i, "urine"],
+];
+
 function lmlSample(
   routes: CollectionRoutes,
   description: string,
   text: string,
 ): string | null {
+  const blood = bloodSampleType(routes);
+  const second = SECOND_SAMPLE.find(([words]) => words.test(description))?.[1];
+  if (second && blood)
+    return `${blood.replace(/venous$/i, "$& blood")}, and ${second}`;
   if (/\bswab\b|\burine sample\b/i.test(description)) return null;
   if (routes.kit !== undefined && /\bsaliva sample\b/i.test(text))
     return "Saliva";
-  return bloodSampleType(routes);
+  return blood;
 }
 
 /** Reads a product page, or null when it carries no product record. */

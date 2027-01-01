@@ -24,6 +24,13 @@ describe("describeSampleType", () => {
     expect(describeSampleType("Venous blood and urine or swab").label).toBe(
       "Blood and urine or swab",
     );
+    // London Medical Laboratory's two sexual health tests.
+    expect(
+      describeSampleType("Finger-prick or venous blood, and a swab").label,
+    ).toBe("Blood and swab");
+    expect(
+      describeSampleType("Finger-prick or venous blood, and urine").label,
+    ).toBe("Blood and urine");
     expect(describeSampleType("multiple").label).toBe("Multiple sample types");
     expect(describeSampleType("buccal_swab").label).toBe("Cheek swab");
   });

@@ -119,7 +119,8 @@ const saysOnlyBlood = (text: string): boolean =>
 /**
  * The sample type to store, or null to leave the stored one alone. Wording
  * that says the same thing ("Venous blood") or more ("... and cheek swab") is
- * never replaced. A bare "Blood" gives way to anything, and replaces nothing.
+ * never replaced. A bare "Blood" gives way to anything, and replaces nothing. A swab or
+ * urine that the stored wording leaves out is always written.
  */
 export function sampleTypeChange(
   stored: string | null | undefined,
@@ -129,7 +130,11 @@ export function sampleTypeChange(
   if (!stored?.trim()) return provided;
   if (saysOnlyBlood(provided)) return null;
   if (saysOnlyBlood(stored)) return provided;
-  return takesFingerPrick(stored) === takesFingerPrick(provided) &&
+  const leftOut = [/swab/i, /urine/i].some(
+    (second) => second.test(provided) && !second.test(stored),
+  );
+  return !leftOut &&
+    takesFingerPrick(stored) === takesFingerPrick(provided) &&
     takesBloodDraw(stored) === takesBloodDraw(provided)
     ? null
     : provided;

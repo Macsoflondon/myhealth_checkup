@@ -69,6 +69,11 @@ Deno.test(
     for (const [stored, provided, expected] of [
       ["Venous blood", "Venous", null],
       ["Venous blood (mother) and cheek swab (father)", "Venous", null],
+      [
+        "Finger-prick or venous",
+        "Finger-prick or venous blood, and a swab",
+        "Finger-prick or venous blood, and a swab",
+      ],
       ["Venous blood", "Finger-prick or venous", "Finger-prick or venous"],
       ["Finger-prick", "Venous", "Venous"],
       ["Finger-prick or venous", "Venous", "Venous"],
