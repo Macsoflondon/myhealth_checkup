@@ -152,13 +152,17 @@ select '/provider/swept', now() - interval '20 minutes' + n * interval '5 second
 -- Nine clicks on another page inside a minute stay: a sweep starts at ten.
 insert into public.affiliate_clicks (source_page, clicked_at)
 select '/tests/thyroid', now() - interval '30 minutes' + n * interval '6 seconds' from generate_series(0, 8) n;
+-- Ten clicks over exactly 120 seconds are a sweep, and over 121 they are not.
+insert into public.affiliate_clicks (source_page, clicked_at)
+select v.page, now() - interval '40 minutes' + n * v.length / 9
+from (values ('/ten-in-120', interval '120 seconds'), ('/ten-in-121', interval '121 seconds')) v(page, length), generate_series(0, 9) n;
 -- Outside the hour.
 insert into public.affiliate_clicks (source_page, clicked_at) values ('/compare', now() - interval '61 minutes');
 do $$
 declare l jsonb := public.admin_live_metrics();
 begin
-  perform pg_temp.check_that((l ->> 'provider_clicks')::int = 10,
-    'provider clicks of the last hour leave out a page sweep and a click marked on arrival, got ' || (l ->> 'provider_clicks'));
+  perform pg_temp.check_that((l ->> 'provider_clicks')::int = 20,
+    'provider clicks of the last hour leave out a page sweep of up to 120 seconds and a click marked on arrival, got ' || (l ->> 'provider_clicks'));
   perform pg_temp.check_that((l ->> 'limited_requests')::int = 5 and (l ->> 'limited_callers')::int = 1
     and (l ->> 'function_failures')::int = 2
     and (l ->> 'function_refusals')::int = 1, 'the last hour');
