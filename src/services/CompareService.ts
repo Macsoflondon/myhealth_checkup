@@ -135,10 +135,7 @@ export class CompareService {
    * "Compare all providers" CTA — no new data, just a narrowed view of the
    * existing catalogue.
    */
-  static async getPanelTests(
-    panelSlug: string,
-    limit = 8,
-  ): Promise<CompareTestData[]> {
+  static async getPanelTests(panelSlug: string): Promise<CompareTestData[]> {
     const panel = getComparePanel(panelSlug.trim());
     if (!panel) return [];
 
@@ -168,12 +165,11 @@ export class CompareService {
         cheapestByProvider.set(key, test);
     }
 
-    const listed = Array.from(cheapestByProvider.values())
-      .sort(better)
-      .slice(0, limit);
+    const listed = Array.from(cheapestByProvider.values()).sort(better);
 
     // Show every provider we cover: those without an equivalent listing get
-    // an explicit "not listed" column rather than being silently hidden.
+    // an explicit "not listed" column rather than being silently hidden. A
+    // limit of eight hid the ninth, EDGE, until 01/01/2027.
     const covered = new Set(listed.map((t) => t.provider.toLowerCase()));
     const unlisted: CompareTestData[] = coreProviders
       .filter((p) => !covered.has(p.name.toLowerCase()))
@@ -190,7 +186,7 @@ export class CompareService {
         features: { turnaround: "", collection: "" },
       }));
 
-    return [...listed, ...unlisted].slice(0, Math.max(limit, listed.length));
+    return [...listed, ...unlisted];
   }
 
   static async searchTests(
