@@ -23,6 +23,10 @@ vi.mock("@/integrations/supabase/client", () => ({
   },
 }));
 
+import { toUniversalTest } from "@/components/sections/HeroPopularTests";
+import SimilarTestsSection from "@/components/tests/SimilarTestsSection";
+import { LiveCatalogueComparison } from "@/design-system/live-catalogue-comparison";
+import { mapHeroRows } from "@/hooks/queries/useHeroPopularTests";
 import {
   UniversalTestCard,
   UniversalTestDetailModal,
@@ -36,8 +40,10 @@ import ProviderTestDetailTemplate, {
 } from "@/components/templates/ProviderTestDetailTemplate";
 import { getProviderConfig } from "@/constants/providerTestPageConfig";
 import { mapProviderTestRow } from "@/lib/categoryTestMapper";
+import { statesACount } from "@/lib/count-wording";
 import { countLabel } from "@/lib/count-label";
 import {
+  describeBiomarkers,
   resolveTurnaround,
   statedBiomarkerCount,
 } from "@/lib/resolve-test-fields";
@@ -56,7 +62,8 @@ import {
   listedRow,
   type ListedRow,
 } from "@/test/hard-rows";
-import { TestProviders } from "@/test/test-providers";
+import { seededQueryClient, TestProviders } from "@/test/test-providers";
+import { QueryClientProvider } from "@tanstack/react-query";
 
 /** Every surface that shows a test, given one listed row. */
 const SURFACES: Record<string, (row: ListedRow) => ReactElement | null> = {
@@ -76,6 +83,16 @@ const SURFACES: Record<string, (row: ListedRow) => ReactElement | null> = {
   "test dialog": (row) => (
     <UniversalTestDetailModal
       test={fromProviderTest(row as never)}
+      onClose={() => undefined}
+    />
+  ),
+  // Lists read no measurement type, and their dialog holds the names.
+  "category page dialog": (row) => (
+    <UniversalTestDetailModal
+      test={fromCategoryTestItem({
+        ...mapProviderTestRow(row as never, "#22c0d4"),
+        biomarkers: row.biomarkers_list ?? [],
+      })}
       onClose={() => undefined}
     />
   ),
@@ -128,6 +145,49 @@ const SURFACES: Record<string, (row: ListedRow) => ReactElement | null> = {
       }}
     />
   ),
+  "hero card on the home page": (row) => (
+    <UniversalTestCard
+      test={toUniversalTest(mapHeroRows([row as never])[0]!)}
+    />
+  ),
+  "price panel on the home page": (row) => {
+    const markers = describeBiomarkers(row);
+    return (
+      <LiveCatalogueComparison
+        panel={{
+          slug: "x",
+          name: "x",
+          methodLabel: "x",
+          rows: [
+            {
+              id: row.id,
+              provider: "Clinilabs",
+              testName: row.test_name,
+              price: row.price ?? 0,
+              priceText: "Price not stated",
+              biomarkers: markers.count,
+              biomarkerLabel: markers.label,
+              turnaround: row.turnaround_days_text,
+              priceCheckedAt: row.price_checked_at,
+            },
+          ],
+        }}
+      />
+    );
+  },
+  "similar tests": (row) => {
+    const client = seededQueryClient();
+    client.setDefaultOptions({ queries: { staleTime: Infinity } });
+    client.setQueryData(
+      ["similar-catalogue-tests", "general-health", undefined, undefined],
+      [row],
+    );
+    return (
+      <QueryClientProvider client={client}>
+        <SimilarTestsSection category="general-health" />
+      </QueryClientProvider>
+    );
+  },
   "structured data": (row) => (
     <pre>
       {JSON.stringify(
@@ -166,6 +226,12 @@ describe.each(Object.entries(SURFACES))("%s", (_name, surface) => {
       const text = textOf(element);
       if (words === null) return expect(text).not.toMatch(ANY_COUNT);
       expect(text).toContain(words);
+      // A list that names a panel is not a number of anything.
+      if (!statesACount(words)) {
+        expect(text).not.toMatch(ANY_COUNT);
+        expect(text).not.toMatch(/tested \(\d+\)|lists full/i);
+        return;
+      }
       // Nor is the number given a second unit, or shorn of its word.
       const [number] = /\d+/.exec(words) ?? [];
       const wrongUnit = new RegExp(
@@ -173,6 +239,9 @@ describe.each(Object.entries(SURFACES))("%s", (_name, surface) => {
         "i",
       );
       expect(text).not.toMatch(wrongUnit);
+      // A heading over the names uses the unit of the count beside it.
+      if (/^\d+ (?:cancer|condition|allergen)/.test(words))
+        expect(text).not.toMatch(/biomarkers tested/i);
       if (/up to/i.test(words)) {
         const bare = text.replace(/up to 150/gi, "");
         expect(bare).not.toContain("150");
@@ -202,6 +271,12 @@ describe("a name that is a group of things is not one biomarker", () => {
   });
 });
 
+const WITHOUT_SOLD_OUT = [
+  "guide comparison",
+  "price panel on the home page",
+  "similar tests",
+];
+
 const VISIBLE = Object.entries(SURFACES).filter(
   ([name]) => name !== "structured data",
 );
@@ -221,8 +296,9 @@ describe.each(VISIBLE)("%s, for a row with little in it", (name, surface) => {
   });
 
   it("shows a sold-out test as sold out and gives it no booking link", () => {
-    // A guide leaves a sold-out test out of its list before this component.
-    if (name === "guide comparison") return;
+    // These leave a sold-out test out of their list before this component
+    // (withoutSoldOut in their services).
+    if (WITHOUT_SOLD_OUT.includes(name)) return;
     const row = listedRow({ in_stock: false, biomarker_count: 5 });
     render(<TestProviders soldOut={[row.id]}>{surface(row)}</TestProviders>);
     expect(document.body.textContent).toContain("Sold out at the provider");

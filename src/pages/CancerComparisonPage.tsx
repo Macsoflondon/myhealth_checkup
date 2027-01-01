@@ -11,7 +11,6 @@ import { getCancerTests } from "@/services/cancer-tests";
 import { TestCardImage } from "@/components/tests/test-card-image";
 import QuizCTABanner from "@/components/sections/QuizCTABanner";
 import { useSearchParams, Link } from "@/lib/router-compat";
-import { Helmet } from "react-helmet-async";
 import {
   Shield,
   Activity,
@@ -143,8 +142,6 @@ export default function CancerComparisonPage() {
 
   return (
     <>
-      <Helmet></Helmet>
-
       <Header />
 
       {/* Disclaimer Banner */}
@@ -234,7 +231,7 @@ export default function CancerComparisonPage() {
                             variant="secondary"
                             className="flex items-center gap-1"
                           >
-                            {test.provider}
+                            {test.provider}: {test.testName}
                             <button
                               type="button"
                               onClick={() => removeFromComparison(test.id)}

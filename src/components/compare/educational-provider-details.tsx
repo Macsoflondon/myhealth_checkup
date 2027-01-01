@@ -1,4 +1,4 @@
-import { measuredLabel } from "@/lib/measured-label";
+import { measuredLabel, measuredNoun } from "@/lib/measured-label";
 import { BiomarkerChipList } from "@/components/tests/BiomarkerChipList";
 import {
   COLLECTION_NOT_STATED,
@@ -71,6 +71,7 @@ export function EducationalProviderDetails({
           biomarkers={provider.biomarkerNames}
           publishedCount={provider.biomarkers}
           countLabel={provider.countLabel}
+          noun={measuredNoun({ count_label: provider.countLabel }).plural}
         />
       </details>
       <p>

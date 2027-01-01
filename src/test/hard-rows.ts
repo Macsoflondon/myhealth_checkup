@@ -20,6 +20,7 @@ const BASE = {
   biomarker_count_qualifier: null as string | null,
   measurement_type: "biomarkers" as string | null,
   food_count: null as number | null,
+  panel_label: null as string | null,
   biomarkers_list: null as string[] | null,
   sample_type: null as string | null,
   sample_type_raw: null as string | null,
@@ -66,6 +67,14 @@ export const LONG_NAME =
 const names = (n: number) =>
   Array.from({ length: n }, (_, i) => `Name ${i + 1}`);
 
+const PANEL_OF_FIVE = [
+  "Full Blood Count (FBC)",
+  "Ferritin",
+  "Iron",
+  "Vitamin B12",
+  "Folate",
+];
+
 export const HARD_ROWS = {
   empty: listedRow({ price: null, url: null, url_verified: null }),
   zeroPrice: listedRow({ price: 0, biomarker_count: 0 }),
@@ -99,6 +108,26 @@ export const HARD_ROWS = {
     biomarker_count: 1,
     biomarkers_list: ["Total IgE"],
   }),
+  /** Medical Diagnosis, 31/12/2026: a list that names a panel. */
+  panelOfFive: listedRow({
+    biomarker_count: 5,
+    biomarkers_list: PANEL_OF_FIVE,
+    panel_label: "5 tests listed, including 1 panel",
+  }),
+  panelNames: listedRow({
+    biomarker_count: 2,
+    biomarkers_list: ["Full Blood Count (FBC) + Differential", "ESR"],
+    panel_label: "Full Blood Count (FBC) + Differential + ESR",
+  }),
+  /** The same rows as a card holds them before the names load. */
+  panelOfFiveUnread: listedRow({
+    biomarker_count: 5,
+    panel_label: "5 tests listed, including 1 panel",
+  }),
+  panelNamesUnread: listedRow({
+    biomarker_count: 2,
+    panel_label: "Full Blood Count (FBC) + Differential + ESR",
+  }),
   longName: listedRow({ test_name: LONG_NAME, biomarker_count: 5 }),
 };
 
@@ -112,5 +141,9 @@ export const MEASURED: Record<keyof typeof HARD_ROWS, string | null> = {
   conditions: "3 conditions",
   allergens: "295 allergens",
   allergyMarker: "1 biomarker",
+  panelOfFive: "5 tests listed, including 1 panel",
+  panelNames: "Full Blood Count (FBC) + Differential + ESR",
+  panelOfFiveUnread: "5 tests listed, including 1 panel",
+  panelNamesUnread: "Full Blood Count (FBC) + Differential + ESR",
   longName: "5 biomarkers",
 };

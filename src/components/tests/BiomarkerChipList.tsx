@@ -1,6 +1,6 @@
 import { countLabel } from "@/lib/count-label";
 import { inSentence, namesHeading } from "@/lib/measured-label";
-import { panelWording } from "@/lib/resolve-test-fields";
+import { panelText } from "@/lib/resolve-test-fields";
 import { useId, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -41,6 +41,20 @@ export function BiomarkerChipList({
   const listId = useId();
 
   const title = `${noun.charAt(0).toUpperCase()}${noun.slice(1)} tested`;
+  // A list that names a panel is worded as the card words it, never counted.
+  const panel = panelText({
+    count_label: words,
+    biomarker_count: publishedCount,
+    biomarkers_list: biomarkers,
+  });
+
+  if (biomarkers.length === 0 && panel)
+    return (
+      <div className={className}>
+        <Heading>{title}</Heading>
+        <p className="text-sm leading-relaxed text-[#081129]/80">{panel}</p>
+      </div>
+    );
 
   if (biomarkers.length === 0) {
     // A published count with no stored names is our capture gap, not a gap in
@@ -60,11 +74,6 @@ export function BiomarkerChipList({
     );
   }
 
-  // A list that names a panel is not a number of biomarkers.
-  const panel = panelWording({
-    biomarker_count: publishedCount,
-    biomarkers_list: biomarkers,
-  });
   const headingLabel = panel
     ? `${title}: ${panel}`
     : namesHeading({

@@ -211,6 +211,8 @@ export function CategoryPageLayout({
     return soldOutLast(sorted, (test) => isSoldOut(String(test.id)));
   }, [hydratedTests, sort, getRating, isSoldOut]);
 
+  const priced = filtered.filter((t) => (t.priceNum ?? 0) > 0);
+
   return (
     <>
       <Helmet>
@@ -239,7 +241,9 @@ export function CategoryPageLayout({
             mainEntity: {
               "@type": "ItemList",
               numberOfItems: filtered.length,
-              itemListElement: filtered.slice(0, 50).map((t, i) => ({
+              // Google refuses a product with no offer, so an unpriced test
+              // is counted but not described here.
+              itemListElement: priced.slice(0, 50).map((t, i) => ({
                 "@type": "ListItem",
                 position: i + 1,
                 item: {
@@ -250,22 +254,18 @@ export function CategoryPageLayout({
                     ? { category: categoryLabel(t.category) }
                     : {}),
                   brand: { "@type": "Brand", name: t.provider },
-                  ...(t.priceNum != null && t.priceNum > 0
-                    ? {
-                        offers: {
-                          "@type": "Offer",
-                          price: t.priceNum,
-                          priceCurrency: "GBP",
-                          // The collection route this price buys.
-                          description: t.price,
-                          ...offerAvailability(
-                            isSoldOut(String(t.id)) ? false : t.inStock,
-                          ),
-                          seller: { "@type": "Organization", name: t.provider },
-                          ...(t.url ? { url: t.url } : {}),
-                        },
-                      }
-                    : {}),
+                  offers: {
+                    "@type": "Offer",
+                    price: t.priceNum,
+                    priceCurrency: "GBP",
+                    // The collection route this price buys.
+                    description: t.price,
+                    ...offerAvailability(
+                      isSoldOut(String(t.id)) ? false : t.inStock,
+                    ),
+                    seller: { "@type": "Organization", name: t.provider },
+                    ...(t.url ? { url: t.url } : {}),
+                  },
                 },
               })),
             },

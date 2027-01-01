@@ -12,9 +12,8 @@ vi.mock("@/components/sections/CategoryPageBottom", () => ({
 vi.mock("../CategoryStandardHero", () => ({
   CategoryStandardHero: () => null,
 }));
-vi.mock("../CategoryFilters", () => ({ CategoryFilters: () => null }));
 vi.mock("@/hooks/queries/useProviderRatings", () => ({
-  useProviderRatings: () => ({ getRating: () => undefined }),
+  useProviderRatings: () => ({ getRating: () => null }),
 }));
 vi.mock("@/hooks/queries/useTestDetailsByIds", () => ({
   useTestDetailsByIds: () => ({}),
@@ -124,5 +123,16 @@ describe("a sold-out test on a category page", () => {
       ["absent", undefined],
       ["sold out on its own row", "https://schema.org/SoldOut"],
     ]);
+  });
+});
+
+describe("a test with no price on a category page", () => {
+  it("is shown, and is not a product in the structured data", () => {
+    const { order, offers } = page(
+      [],
+      [item("priced", 10, true), { ...item("unpriced", 0), priceNum: null }],
+    );
+    expect(order).toEqual(["priced", "unpriced"]);
+    expect(offers).toEqual([["priced", "https://schema.org/InStock"]]);
   });
 });

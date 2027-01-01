@@ -48,8 +48,8 @@ const HERO_BENEFITS = [
   },
   {
     icon: Clock,
-    title: "Fast online results",
-    description: "Typical turnaround in a few days, delivered securely online",
+    title: "Result times",
+    description: "Each test shows the time its provider states",
   },
 ] as const;
 

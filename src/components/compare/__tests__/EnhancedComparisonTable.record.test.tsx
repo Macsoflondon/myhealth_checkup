@@ -17,6 +17,7 @@ import {
   toShownAccreditations,
   type AccreditationRow,
 } from "@/lib/provider-accreditation";
+import { formatPrice } from "@/lib/comparisonFormat";
 import { TestProviders } from "@/test/test-providers";
 import type { ComparisonResult, EnhancedTestData } from "@/types/comparison";
 
@@ -128,6 +129,21 @@ describe("a sold-out test in the side-by-side comparison", () => {
     expect(
       screen.getAllByRole("button", { name: /^Book this test/ }),
     ).toHaveLength(1);
+  });
+});
+
+describe("a comparison column", () => {
+  it("shows a price of 0 as missing", () => {
+    table(
+      [],
+      [],
+      two.map((t) => ({ ...t, basePrice: 0, totalExpectedCost: null })),
+    );
+    const label = screen.getByText("Test price");
+    expect(label.parentElement!.textContent).toBe(
+      "Test price—Not stated—Not stated",
+    );
+    expect(formatPrice(0)).toBe("—");
   });
 });
 

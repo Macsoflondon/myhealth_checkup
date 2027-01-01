@@ -48,7 +48,7 @@ const TrustedProvidersPage = () => {
             page renders. None is typed, and a count of none is left out. */}
         <StandardPageHero
           title="Providers we compare"
-          strapline="Each provider's rating, tests and prices, with any accreditation the public registers confirm."
+          strapline="Each provider's tests and prices, with any accreditation the public registers confirm."
           stats={accreditationCountLines(counts)}
         />
         <main className="flex-1">

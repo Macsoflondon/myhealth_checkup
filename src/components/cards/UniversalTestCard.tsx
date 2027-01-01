@@ -1,4 +1,4 @@
-import { measuredLabel, measurementNoun } from "@/lib/measured-label";
+import { measuredLabel, measuredNoun } from "@/lib/measured-label";
 import { normaliseMedicalAcronyms } from "@/lib/medical-acronyms";
 import { isExcludedListing } from "@/lib/excluded-listings";
 import { isTestAddon } from "@/lib/test-addon-status";
@@ -248,7 +248,7 @@ export const UniversalTestDetailModal: React.FC<{
   const inCompare = compareItems.some((c) => c.id === baseTestId(test.id));
   const compareFull = !inCompare && compareItems.length >= MAX_COMPARE_IDS;
   const handleCompareToggle = () => compareStore.toggle(toCompareData(test));
-  const noun = measurementNoun(test.measurement_type);
+  const noun = measuredNoun(test);
   const headline = priceHeadline(test);
   const others = otherRoutes(test);
   const hasAccreditation = useHasAccreditation(test.provider_id);
@@ -734,7 +734,7 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
     CATEGORY_TINT,
   );
   const CategoryIcon = categoryMeta.Icon;
-  const noun = measurementNoun(test.measurement_type);
+  const noun = measuredNoun(test);
   const summary = summaryFor(test, meta.displayName);
   const shownPrice = priceHeadline(test);
   const others = otherRoutes(test);

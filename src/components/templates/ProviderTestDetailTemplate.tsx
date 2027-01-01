@@ -5,6 +5,7 @@ import { priceRows } from "@/lib/viewPricing";
 import type { CollectionFeeType } from "@/lib/comparisonFormat";
 import {
   describeBiomarkers,
+  panelText,
   resolveTurnaround,
   statedBiomarkerCount,
 } from "@/lib/resolve-test-fields";
@@ -341,21 +342,21 @@ const BiomarkersSection = ({
   // list at all shows no section, never a count of zero.
   if (chips.length === 0) return null;
 
-  const panel = describeBiomarkers({
+  // The listing's words come before the names' own order, which can differ.
+  const panel = panelText({
+    count_label: countLabel,
+    biomarker_count: biomarkerCount,
     biomarkers_list: chips.map((c) => c.label),
-    // These are the names we hold, so the names are what is counted here.
-    biomarker_count: chips.length,
   });
   const noun = measurementNoun(measurementType).plural;
-  const heading =
-    panel.count === null && (biomarkerCount ?? 0) <= chips.length
-      ? `Biomarkers tested: ${panel.label}`
-      : namesHeading({
-          noun,
-          named: chips.length,
-          stated: biomarkerCount,
-          countLabel,
-        });
+  const heading = panel
+    ? `Biomarkers tested: ${panel}`
+    : namesHeading({
+        noun,
+        named: chips.length,
+        stated: biomarkerCount,
+        countLabel,
+      });
   const visibleChips = showAll ? chips : chips.slice(0, 5);
   const hiddenCount = chips.length - 5;
   const chipClass =
@@ -939,8 +940,8 @@ export default function ProviderTestDetailTemplate({
                 </CardHeader>
                 <CardContent>
                   <p className="text-muted-foreground">
-                    See how many tests we list from {providerConfig.name}, how
-                    you can give a sample and what its rating is.
+                    See how many tests we list from {providerConfig.name} and
+                    how you can give a sample.
                   </p>
                   <Link
                     to={`/provider/${providerConfig.id}`}

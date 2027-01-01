@@ -314,7 +314,7 @@ export const HealthDataHub = () => {
                   </div>
                 </div>
                 <div className="flex items-start gap-4 p-4 bg-muted/50 rounded-lg">
-                  <div className="w-8 h-8 bg-brand-turquoise rounded-full flex items-center justify-center text-white font-semibold flex-shrink-0">
+                  <div className="w-8 h-8 bg-brand-turquoise rounded-full flex items-center justify-center text-brand-navy font-semibold flex-shrink-0">
                     2
                   </div>
                   <div>

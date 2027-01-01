@@ -130,5 +130,11 @@ describe("the price table on a test page", () => {
       "Essential Allergy Test",
       "Complete Allergy Blood Test",
     ]);
+    // Nor is a click counted for another row's test.
+    expect(
+      table
+        .getAllByRole("link", { name: /Book/ })
+        .map((link) => link.dataset.affiliateTestId),
+    ).toEqual(["one", "two"]);
   });
 });

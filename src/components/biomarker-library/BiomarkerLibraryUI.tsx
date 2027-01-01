@@ -988,7 +988,7 @@ export default function BiomarkerLibraryUI() {
                   disabled={otherPages.isFetchingNextPage}
                   style={{
                     background: COLORS.accent,
-                    color: "#fff",
+                    color: "#081129",
                     border: "none",
                     borderRadius: 10,
                     padding: "12px 28px",
@@ -1010,7 +1010,7 @@ export default function BiomarkerLibraryUI() {
               disabled={pages.isFetchingNextPage}
               style={{
                 background: COLORS.accent,
-                color: "#fff",
+                color: "#081129",
                 border: "none",
                 borderRadius: 10,
                 padding: "12px 28px",
@@ -1044,7 +1044,7 @@ export default function BiomarkerLibraryUI() {
               style={{
                 marginTop: 20,
                 background: COLORS.accent,
-                color: "#fff",
+                color: "#081129",
                 border: "none",
                 borderRadius: 10,
                 padding: "12px 24px",
