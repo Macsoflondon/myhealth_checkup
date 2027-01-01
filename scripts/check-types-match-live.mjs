@@ -45,14 +45,16 @@ const differences = compareColumns(
   partitions,
 );
 if (differences.length > 0) {
-  console.error(
-    `✗ The generated types and the database differ in ${differences.length} places:`,
-  );
   const lines =
     process.env["GITHUB_ACTIONS"] === "true"
       ? publicDifferences(differences)
       : differences;
-  for (const line of lines) console.error(`  ${line}`);
-  process.exit(1);
-}
-console.log(`✓ The types match all ${live.size} tables and views.`);
+  console.error(
+    [
+      `✗ The generated types and the database differ in ${differences.length} places:`,
+      ...lines.map((line) => `  ${line}`),
+    ].join("\n"),
+  );
+  // Not process.exit(): on a busy machine that cut the end of the list off.
+  process.exitCode = 1;
+} else console.log(`✓ The types match all ${live.size} tables and views.`);
