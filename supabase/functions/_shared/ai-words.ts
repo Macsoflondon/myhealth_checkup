@@ -237,7 +237,7 @@ const STATE_IN_A_VERB =
   /\b(?:has|have|is|are) \w+(?:ed|en|ing) (?:all )?your (?!(?:sample|blood sample|request|answers?)\b)|\byour (?:\w+ )?(?:cannot|can't|can no longer|no longer|keeps? \w+ing)\b|\badds? up to\b|\ban? [\w-]+ thing\b|\bgi(?:ves?|ving) you (?:back )?your\b|\bgets? you\b|\bon the floor\b/i;
 /** Something to take, eat or do. "You can collect it at home" is a fact. */
 const ADVICE =
-  /\btop(?:ping)? up\b|\byou can (?:now |safely |just )?(?:double|halve|stop|start|skip|drop|raise|lower|boost|try|take (?!the|this|a|your)|leave|forget|relax|ignore)\b|\b(?:is|are) a (?:\w+ )?way to (?:lift|raise|lower|boost|improve|get|increase)\b|\bkeeps? [^.!?]{0,40}\bhappy\b|\b(?:nuts|spinach|sunbeds?|oily fish|leafy greens)\b/i;
+  /\btop(?:ping)? up\b|\byou can (?:now |safely |just )?(?:double|halve|stop|start|skip|drop|raise|lower|boost|try|take (?!the|this|a|your)|leave|forget|relax|ignore)\b|\b(?:is|are) a (?:\w+ )?way to (?:lift|raise|lower|boost|improve|get|increase)\b|\bkeeps? [^.!?]{0,40}\bhappy\b|\bsunbeds?\b/i;
 /** Read before the repeats come out: "markers show you drink more" is no repeat. */
 const SHOWN_OF_THE_READER =
   /\bshow(?:s|ing)? (?:that )?you (?:drink|eat|smoke|are|have)\b/i;
@@ -412,7 +412,7 @@ const CHECKED_BY: readonly RegExp[] = [
   /(?<!\b(?:do not|don't|does not|cannot|can't|check|see|whether|if|which|about|ask)\b[^.!?]{0,80})\b(?:ukas|cqc|care quality commission|iso ?\d+|accredit\w*|certified|assured|(?:regulated|approved|inspected|licen[cs]ed) by)\b(?![^.!?]*(?:\?|\b(?:on|see|check|open) (?:its|the|each|their) (?:[\w']+ )?(?:page|website)))/i,
   /\b(?:every|each|all|your) (?:\w+ )?(?:results?|reports?) (?:is|are|gets?) (?:\w+ )?(?:checked|reviewed|signed off|looked at|read) by\b|\b(?:fully|properly|all|strictly) regulated\b|\bgmc\b|\b(?:doctor|clinician|gp) (?:signs? off|checks|reviews) (?:each|every|all|your)\b|\b(?:meets?|to) nhs standards\b|\bpassed (?:\w+ )?inspections?\b|\bvetted\b|\b(?:registered|qualified) and insured\b|\bdoctors?\b[^.!?]{0,25}\btrust\b|\bofficial test\b|\bconsultant looks\b|\bstrictest\b|\bchecked by us\b|\bquality (?:rating|assured|mark)\b|\bsame (?:lab|laborator)\w*\b[^.!?]{0,20}\b(?:hospitals?|nhs)\b/i,
   // Regulators, marks, records and prizes, and who looks at a result.
-  /(?<!\b(?:do not|don't|does not|cannot|can't|check|see|whether|if|which|about|ask)\b[^.!?]{0,80})\b(?:mhra|nmc|ukca|ce[- ]mark\w*|regulators?|government[- ](?:approv\w+|back\w+|licen\w+)|inspection (?:record|report|rating)|failed an? (?:\w+ )?inspection|united kingdom accreditation service|award[- ]winning|(?:strict|rigorous|quality|background|safety) checks|hospital standards?)\b/i,
+  /(?<!\b(?:do not|don't|does not|cannot|can't|check|see|whether|if|which|about|ask)\b[^.!?]{0,80})\b(?:mhra|nmc|ukca|ce[- ]mark\w*|regulators(?! of\b)|government[- ](?:approv\w+|back\w+|licen\w+)|inspection (?:record|report|rating)|failed an? (?:\w+ )?inspection|united kingdom accreditation service|award[- ]winning|(?:strict|rigorous|quality|background|safety) checks|hospital standards?)\b/i,
   /\b(?:won|has|have|holds?|received) (?:\w+ ){0,3}awards?\b|\blab(?:oratory)?\b[^.!?]{0,40}\bfor the nhs\b/i,
   /(?<!\b(?:do not|don't|does not|cannot|can't|whether|if|who|ask)\b[^.!?]{0,80})\b(?:doctors?|gps?|clinicians?|pathologists?|consultants?|scientists?|biochemists?|specialists?|experts?)\b[^.!?]{0,30}\b(?:looks? over|looks? at|checks?|reviews?|reads?|approves?|signs?|goes? (?:over|through))\b[^.!?]{0,20}\b(?:results?|reports?|numbers?|samples?)\b/i,
 ];

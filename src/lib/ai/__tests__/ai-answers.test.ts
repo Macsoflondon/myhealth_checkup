@@ -207,6 +207,8 @@ describe("the library's description beside a reading", () => {
   it("keeps facts that only a model could not be trusted with", () => {
     for (const text of [
       "Measures sodium in a spot urine sample or a 24-hour urine collection.",
+      "A trace element found in fruits, vegetables, nuts, and wine.",
+      "A cytokine that is the key upstream regulator of the Th17 axis.",
       "RANTES (CCL5) draws white cells to a site of inflammation.",
     ])
       expect(beside(text)).toBe(`${text}${RANGE}`);
