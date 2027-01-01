@@ -335,7 +335,7 @@ Deno.test(
       ],
     );
     assert.match(
-      body.known_limitations.join(" "),
+      body.meta.known_limitations.join(" "),
       /Do not read null as no review/,
     );
   },

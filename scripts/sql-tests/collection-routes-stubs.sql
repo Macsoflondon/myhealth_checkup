@@ -35,6 +35,7 @@ create table public.provider_tests (
   clinic_phlebotomy_cost numeric(10,2) default 0.00,
   clinical_review_type text,
   clinical_review_fee numeric(6,2),
+  gp_review_included boolean,
   total_expected_cost numeric(10,2),
   biomarker_count integer,
   biomarkers_list jsonb,
