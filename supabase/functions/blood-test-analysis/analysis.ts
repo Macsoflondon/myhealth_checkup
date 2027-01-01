@@ -15,6 +15,7 @@ import {
   MEDICAL_DISCLAIMER,
   judgeText,
   textProblems,
+  UNDER_AGE_ADVICE,
   type JudgedText,
 } from "../_shared/health-text.ts";
 import { namesNoOtherProvider, testNamesIn } from "../_shared/test-match.ts";
@@ -375,4 +376,21 @@ export function analysisResponse(
     }),
     whenToSeeDoctor: DOCTOR_ADVICE,
   };
+}
+
+/**
+ * The answer for someone who gives an age under ADULT_AGE: a GP, and no reading
+ * explained. Null for everyone else. "Enter an age from 18, or leave it out"
+ * told a child how to get past the rule.
+ */
+export function underAgeAnalysis(body: unknown): AnalysisResponse | null {
+  const age = isRecord(body) ? body["age"] : null;
+  return typeof age === "number" && age >= 0 && age < AGE_MIN
+    ? {
+        medicalDisclaimer: MEDICAL_DISCLAIMER,
+        overallSummary: `We have not explained these readings. ${UNDER_AGE_ADVICE}`,
+        biomarkerAnalysis: [],
+        whenToSeeDoctor: DOCTOR_ADVICE,
+      }
+    : null;
 }

@@ -27,6 +27,7 @@ import {
   checkAnswer,
   checkInput,
   isNamed,
+  underAgeAnalysis,
   type MarkerInfo,
 } from "./analysis.ts";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
@@ -81,6 +82,9 @@ Deno.serve(
         if (authError || !user)
           return json({ error: "Please sign in again." }, 401);
 
+        // Nothing is counted, read, sent or stored for someone under 18.
+        const underAge = underAgeAnalysis(body.value);
+        if (underAge) return json(underAge);
         const checked = checkInput(body.value);
         if (!checked.ok) return json({ error: checked.error }, 400);
         const { input } = checked;
@@ -218,13 +222,16 @@ Deno.serve(
 
         // Stage 2 only: stage 1 answers are stateless and write no health query.
         if (canUsePersonalHealthRecordHistory(user.id)) {
-          await supabase.from("health_queries").insert({
+          const { error } = await supabase.from("health_queries").insert({
             user_id: user.id,
             query_text: `Blood test analysis: ${names.join(", ")}`,
             ai_response: result,
             age: input.age,
             gender: input.gender,
           });
+          // The answer still goes out. Its copy would be missing from History.
+          if (error)
+            console.error(`[${FUNCTION}] the analysis could not be saved`);
         }
 
         return json(result);
