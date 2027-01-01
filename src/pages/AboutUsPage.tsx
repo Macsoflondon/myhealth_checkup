@@ -3,6 +3,7 @@ import QuizCTABanner from "@/components/sections/QuizCTABanner";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import { StandardPageHero } from "@/components/layout/StandardPageHero";
+import { providers } from "@/constants/providers";
 
 const AboutUsPage = () => {
   return (
@@ -43,10 +44,11 @@ const AboutUsPage = () => {
               <p>
                 YourHealth Checkup is an independent comparison platform for
                 private health testing in the UK. No paid rankings. No in-house
-                lab promotions. No financial incentive to push you towards any
-                particular provider. Just transparent, biomarker-level
-                comparison across blood tests, cancer screening, wellness
-                panels, hormone testing, and longevity diagnostics.
+                lab promotions. Some providers pay us a commission when you book
+                through our links. It never changes the order of results. Just
+                transparent, biomarker-level comparison across blood tests,
+                cancer screening, wellness panels, hormone testing, and
+                longevity diagnostics.
               </p>
               <p>
                 Our platform lists private diagnostic providers from across the
@@ -72,10 +74,8 @@ const AboutUsPage = () => {
                 Too many people wait until symptoms appear before taking action
                 on their health. Long NHS waiting lists, complex referral
                 pathways, and a lack of accessible information make that worse.
-                The NHS waiting list stood at 7.3 million patients in late 2025.
-                Median waits for consultant-led referrals are running at over 13
-                weeks. People are being left behind, and they are increasingly
-                turning to private diagnostics to take back control.
+                People are being left behind, and they are increasingly turning
+                to private diagnostics to take back control.
               </p>
               <p>
                 YourHealth Checkup puts that control in your hands. No GP
@@ -118,9 +118,8 @@ const AboutUsPage = () => {
               <p>
                 This capability would be a UK first. Nothing equivalent exists
                 in the private diagnostics market today. We are building it to
-                align with the NHS Long Term Plan, the 2024 Elective Reform
-                Plan, and the UK Government's Major Conditions Strategy, which
-                all set aims for earlier diagnosis and prevention.
+                align with the NHS Long Term Plan and NHS England's plan,
+                Reforming elective care for patients.
               </p>
             </div>
           </section>
@@ -156,9 +155,9 @@ const AboutUsPage = () => {
               <p>
                 YourHealth Checkup launched in 2025 and is currently in
                 late-stage platform development, with public launch targeted for
-                July 2026. We have onboarded six trusted UK provider partners
-                including Medichecks, Randox Health, London Medical Laboratory,
-                and Goodbody Clinic, with further integrations in progress.
+                July 2026. We list {providers.length} UK providers, including
+                Medichecks, Randox Health, London Medical Laboratory, and
+                Goodbody Clinic, with further integrations in progress.
               </p>
               <p>
                 YourHealth Checkup currently helps you compare private tests and
@@ -176,9 +175,8 @@ const AboutUsPage = () => {
                 requires.
               </p>
               <p>
-                The private diagnostics market in the UK is worth over £500
-                million and growing at 10 to 15 per cent annually. No
-                independent aggregator has owned it yet. We intend to.
+                No independent aggregator has owned the UK private diagnostics
+                market yet. We intend to.
               </p>
             </div>
           </section>

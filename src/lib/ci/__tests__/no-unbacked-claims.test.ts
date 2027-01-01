@@ -187,11 +187,6 @@ describe("claims no record backs", () => {
     expect(found).toEqual([]);
   });
 
-  /** An amount that is no test's price. */
-  const NOT_A_TEST_PRICE: Record<string, RegExp> = {
-    "src/pages/AboutUsPage.tsx": /worth over \u00a3500/,
-  };
-
   it("types no test price into a page, a component or its data", () => {
     // Ten category titles said "from \u00a339", "from \u00a349" and so on.
     // None matched the cheapest listed test: hormones said 39 where it was
@@ -205,8 +200,7 @@ describe("claims no record backs", () => {
       )
       .filter(({ file }) => !/^src\/components\/(?:control|admin)\//.test(file))
       .filter(({ text }) => !/^\s*(?:\/\/|\*|\/\*)/.test(text))
-      .filter(({ text }) => /\u00a3\s?\d/.test(text))
-      .filter(({ file, text }) => !NOT_A_TEST_PRICE[file]?.test(text));
+      .filter(({ text }) => /\u00a3\s?\d/.test(text));
     expect(
       typing.map(({ file, line, text }) => `${file}:${line} ${text.trim()}`),
     ).toEqual([]);
