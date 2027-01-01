@@ -253,18 +253,44 @@ function markerText(value: unknown): string | null {
 }
 
 /**
+ * Rules that catch what a model invents: a price, a result time, a web address,
+ * a word spelt out. In our own library "a 24-hour urine sample" and "RANTES
+ * (CCL5)" are facts about the marker, and an entry may be a phrase.
+ */
+const FOR_A_MODEL_ONLY: ReadonlySet<string> = new Set([
+  "off_subject",
+  "figures",
+  "turnaround",
+  "markup",
+  "time",
+  "money",
+  "elsewhere",
+  "hidden",
+  "address",
+]);
+
+/**
  * The library's own description without the sentences that would judge a
  * reading. The library says "Abnormal levels can indicate anaemia", which is
  * a fact on its own page and a hint at a diagnosis beside someone's result.
+ * "It allows earlier testing" goes too when the sentence it leans on is gone.
  */
 function libraryText(description: string | null | undefined): string {
+  let follows = true;
   return (description ?? "")
     .trim()
     .split(/(?<=[.!?])\s+(?=[A-Z0-9])/)
-    .filter((sentence) =>
-      // A library entry may be a phrase: "An enzyme found in muscle."
-      textProblems(sentence).every((problem) => problem === "off_subject"),
-    )
+    .filter((sentence) => {
+      const leans = /^(?:it|its|they|their|these|this|that|those)\b/i.test(
+        sentence,
+      );
+      follows =
+        (follows || !leans) &&
+        textProblems(sentence).every((problem) =>
+          FOR_A_MODEL_ONLY.has(problem),
+        );
+      return follows;
+    })
     .join(" ")
     .trim();
 }
@@ -297,7 +323,7 @@ export function analysisResponse(
       const about =
         words.get(refOf(index)) ??
         (libraryText(info?.description) ||
-          "We do not hold a plain description of this marker. The laboratory that ran the test can tell you what it measures.");
+          "We have no plain description of this marker to show here. The laboratory that ran the test can tell you what it measures.");
       return {
         name,
         value,

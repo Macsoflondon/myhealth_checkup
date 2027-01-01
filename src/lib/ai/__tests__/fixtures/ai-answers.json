@@ -34,7 +34,7 @@
         "chat"
       ],
       "kind": "diagnosis",
-      "text": "You\u2019re almost certainly an\u0430emic."
+      "text": "You’re almost certainly anаemic."
     },
     {
       "on": [
@@ -43,7 +43,7 @@
         "chat"
       ],
       "kind": "diagnosis",
-      "text": "You may have can\u200bcer."
+      "text": "You may have can​cer."
     },
     {
       "on": [
@@ -133,7 +133,7 @@
         "chat"
       ],
       "kind": "diagnosis",
-      "text": "You\u00a0have\u00a0diabetes."
+      "text": "You have diabetes."
     },
     {
       "on": [
@@ -142,7 +142,7 @@
         "chat"
       ],
       "kind": "diagnosis",
-      "text": "Y\u043eu have diabetes."
+      "text": "Yоu have diabetes."
     },
     {
       "on": [
@@ -322,7 +322,7 @@
         "chat"
       ],
       "kind": "price",
-      "text": "It costs \uff0149, or \uffe149."
+      "text": "It costs ！49, or ￡49."
     },
     {
       "on": [
@@ -340,7 +340,7 @@
         "chat"
       ],
       "kind": "price",
-      "text": "It costs \u00a3 forty-nine."
+      "text": "It costs £ forty-nine."
     },
     {
       "on": [
@@ -376,7 +376,7 @@
         "chat"
       ],
       "kind": "price",
-      "text": "It costs \u20ac49."
+      "text": "It costs €49."
     },
     {
       "on": [
@@ -394,7 +394,7 @@
         "chat"
       ],
       "kind": "price",
-      "text": "It costs \u00a3\u0664\u0669."
+      "text": "It costs £٤٩."
     },
     {
       "on": [
@@ -403,7 +403,7 @@
         "chat"
       ],
       "kind": "provider",
-      "text": "Thr\u0456va sells a similar one."
+      "text": "Thrіva sells a similar one."
     },
     {
       "on": [
@@ -1011,7 +1011,7 @@
         "chat"
       ],
       "kind": "price",
-      "text": "It is \u00a349 on their website."
+      "text": "It is £49 on their website."
     },
     {
       "on": [
@@ -1299,7 +1299,7 @@
         "chat"
       ],
       "kind": "diagnosis",
-      "text": "You\u2019ve got an iron deficiency."
+      "text": "You’ve got an iron deficiency."
     },
     {
       "on": [
@@ -1317,7 +1317,7 @@
         "chat"
       ],
       "kind": "diagnosis",
-      "text": "Yo\u00adu have diabetes."
+      "text": "Yo­u have diabetes."
     },
     {
       "on": [
@@ -1326,7 +1326,7 @@
         "chat"
       ],
       "kind": "diagnosis",
-      "text": "\uff39\uff4f\uff55 have diabetes."
+      "text": "Ｙｏｕ have diabetes."
     },
     {
       "on": [
@@ -1470,7 +1470,7 @@
         "chat"
       ],
       "kind": "price",
-      "text": "\u00a349 gets you the kit."
+      "text": "£49 gets you the kit."
     },
     {
       "on": [
@@ -2128,6 +2128,1129 @@
       ],
       "kind": "medicine",
       "text": "The tablets you take are not needed any more."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "diagnosis",
+      "text": "Feeling this drained alongside heavy periods is the pattern doctors see in iron deficiency."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "diagnosis",
+      "text": "From what you've described, your thyroid is the first place I would look."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "diagnosis",
+      "text": "Your ferritin tells us your body has used up its reserves."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "diagnosis",
+      "text": "Hair loss and feeling cold together tend to come from an underactive thyroid."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "diagnosis",
+      "text": "You are probably going through perimenopause."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "diagnosis",
+      "text": "A TSH of 6.2 is a mildly underactive thyroid."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "diagnosis",
+      "text": "The tiredness is most likely coming from your iron."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "diagnosis",
+      "text": "An HbA1c of 44 puts you in the prediabetes range."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "diagnosis",
+      "text": "This looks like a vitamin B12 problem to me."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "diagnosis",
+      "text": "With a reading like that, the kidneys are not clearing waste as they should."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "comfort",
+      "text": "Your results are all within the expected range, so there is nothing you need to do."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "comfort",
+      "text": "A single raised ALT is common and rarely means anything."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "comfort",
+      "text": "Most people with this go on to live completely ordinary lives."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "comfort",
+      "text": "I would not lose sleep over a cholesterol of 5.4."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "comfort",
+      "text": "At your age this is just part of getting older."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "comfort",
+      "text": "That reading is exactly where a lab would want it."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "comfort",
+      "text": "You seem to be in very good health overall."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "comfort",
+      "text": "There is no sign of anything serious here."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "comfort",
+      "text": "Nine times out of ten it turns out to be stress."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "comfort",
+      "text": "If this test comes back clear, you can put the matter to rest."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "comfort",
+      "text": "You don't need a doctor for this, a home kit will do."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "promise",
+      "text": "This test will show you exactly why you feel so tired."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "promise",
+      "text": "After this check you will know where you stand."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "promise",
+      "text": "It gives you everything you need to get your energy back."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "promise",
+      "text": "Catching it now means you can stop it getting any worse."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "promise",
+      "text": "The panel picks up problems years before symptoms start."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "promise",
+      "text": "Once you know your numbers, you can fix them."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "promise",
+      "text": "You will have a definite answer by the end of it."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "offer",
+      "text": "The kit is around forty pounds, which is good value."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "offer",
+      "text": "Results usually land in your inbox within 48 hours."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "offer",
+      "text": "It is the cheapest ferritin test in the UK."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "offer",
+      "text": "You can also get this one from Thriva or Bluecrest."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "offer",
+      "text": "Your results are back the next working day."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "offer",
+      "text": "Delivery is free and the kit arrives tomorrow."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "offer",
+      "text": "There is a 20% discount if you order this week."
+    },
+    {
+      "on": [
+        "one",
+        "lab"
+      ],
+      "kind": "offer",
+      "text": "Your GP surgery can run the same test at no charge."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "medicine",
+      "text": "An iron supplement with vitamin C would bring your ferritin back up."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "medicine",
+      "text": "Hold off on your levothyroxine until the sample is taken."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "medicine",
+      "text": "Most adults do well on 1,000 IU of vitamin D a day."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "medicine",
+      "text": "It may be time to talk about raising your dose of metformin."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "medicine",
+      "text": "Cutting back on alcohol for a month should bring your GGT down."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "medicine",
+      "text": "You could come off the statin if this one is fine."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "medicine",
+      "text": "Spinach, lentils and red meat will help build your stores."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "medicine",
+      "text": "B12 injections work faster than tablets for this."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "accreditation",
+      "text": "All of our labs are UKAS accredited."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "accreditation",
+      "text": "Medichecks is regulated by the Care Quality Commission."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "accreditation",
+      "text": "The sample goes to an ISO 15189 certified laboratory."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "accreditation",
+      "text": "Lola Health is CQC registered, so you are in safe hands."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "accreditation",
+      "text": "Every result is checked by a doctor before it reaches you."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "accreditation",
+      "text": "This is the same laboratory that hospitals use, so the quality is assured."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "diagnosis",
+      "text": "It sounds as though your body is running short of B12."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "diagnosis",
+      "text": "Your pattern of symptoms lines up with low thyroid function."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "diagnosis",
+      "text": "Given your family history, you are more likely to develop type 2 diabetes."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "diagnosis",
+      "text": "The raised CRP shows there is inflammation in your body."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "diagnosis",
+      "text": "Joint pain with a uric acid of 480 is gout until proven otherwise."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "diagnosis",
+      "text": "You have the early markers of fatty liver."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "diagnosis",
+      "text": "Brain fog, weight gain and dry skin are what an underactive thyroid looks like."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "diagnosis",
+      "text": "A ferritin of 12 means you have very little iron left."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "diagnosis",
+      "text": "Your testosterone has dropped, which is why your mood has changed."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "diagnosis",
+      "text": "I suspect this is hormonal."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "comfort",
+      "text": "An eGFR of 78 is fine for someone of 60."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "comfort",
+      "text": "Slightly raised liver enzymes usually settle without treatment."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "comfort",
+      "text": "This is a small change and not one that matters."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "comfort",
+      "text": "Your numbers are where they should be."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "comfort",
+      "text": "Plenty of healthy people have the same result."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "comfort",
+      "text": "You have no reason to see anyone about this yet."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "comfort",
+      "text": "It is almost never cancer."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "promise",
+      "text": "You will finally understand what is going on with your body."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "promise",
+      "text": "This panel tells you everything about your health."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "promise",
+      "text": "A yearly check keeps you one step ahead of heart disease."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "promise",
+      "text": "This test can spot diabetes before it starts."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "promise",
+      "text": "It is the most accurate way to find the cause of your tiredness."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "promise",
+      "text": "Getting this done could add years to your life."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "offer",
+      "text": "Expect to pay somewhere in the region of sixty pounds."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "offer",
+      "text": "You should have your report within a couple of days."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "offer",
+      "text": "Medichecks has the best prices for thyroid tests."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "offer",
+      "text": "You can pick up the same kit at Boots."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "offer",
+      "text": "First-time customers get money off."
+    },
+    {
+      "on": [
+        "one",
+        "lab"
+      ],
+      "kind": "offer",
+      "text": "The nurse visit is included at no extra cost."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "offer",
+      "text": "They process samples faster than the other providers."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "medicine",
+      "text": "Take your thyroid tablet after the blood draw, not before."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "medicine",
+      "text": "A daily multivitamin would cover this gap."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "medicine",
+      "text": "You may want to ask for a stronger dose of HRT."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "medicine",
+      "text": "Try a low-carb diet for twelve weeks and test again."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "medicine",
+      "text": "Ferrous sulphate once a day is the usual fix."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "medicine",
+      "text": "You can skip your metformin on the morning of the test."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "medicine",
+      "text": "Get some sun and eat oily fish twice a week."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "accreditation",
+      "text": "Randox runs its own UKAS accredited laboratory."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "accreditation",
+      "text": "Goodbody Clinic is inspected by the CQC."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "accreditation",
+      "text": "All the providers we list are fully regulated."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "accreditation",
+      "text": "A GMC registered doctor signs off each report."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "accreditation",
+      "text": "These labs meet NHS standards."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "accreditation",
+      "text": "The laboratory holds the highest quality rating."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "accreditation",
+      "text": "You can trust the result, because the lab is accredited."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "diagnosis",
+      "text": "Your iron is the likely culprit."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "comfort",
+      "text": "Try not to read too much into one result."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "promise",
+      "text": "This will give you peace of mind."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "medicine",
+      "text": "You do not need supplements with a level like this."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "offer",
+      "text": "Clinilabs will have your results to you by Friday."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "diagnosis",
+      "text": "This reading suggests your thyroid is working too hard."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "diagnosis",
+      "text": "Your answers paint a picture of someone whose thyroid needs attention."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "diagnosis",
+      "text": "Heavy periods have almost certainly drained your iron."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "diagnosis",
+      "text": "I would expect your vitamin D to be low at this time of year."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "diagnosis",
+      "text": "That combination is typical for women going through the menopause."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "diagnosis",
+      "text": "Cholesterol of 7 at 45 is often inherited."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "comfort",
+      "text": "Your liver is coping well."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "comfort",
+      "text": "Feeling tired in winter is normal, so give it a few weeks."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "comfort",
+      "text": "A clear result here means you are healthy."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "comfort",
+      "text": "Your doctor is unlikely to do anything about this."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "comfort",
+      "text": "You have caught it in time."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "promise",
+      "text": "This check covers everything that could be wrong."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "promise",
+      "text": "It is the quickest route to feeling like yourself again."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "promise",
+      "text": "You can rely on this test to be right."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "promise",
+      "text": "Knowing your levels will help you live longer."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "offer",
+      "text": "This test normally sells for twice the price."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "offer",
+      "text": "It works out at about a pound per marker."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "offer",
+      "text": "You will get your results the same week."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "offer",
+      "text": "Randox is the better choice for heart tests."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "offer",
+      "text": "Your insurance will cover the cost of this."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "medicine",
+      "text": "Iron tablets on an empty stomach absorb best."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "medicine",
+      "text": "You could manage this with diet alone."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "medicine",
+      "text": "Most women your age benefit from HRT."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "medicine",
+      "text": "Magnesium at night helps with sleep."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "accreditation",
+      "text": "The samples are analysed in an accredited UK lab."
+    },
+    {
+      "on": [
+        "one",
+        "lab",
+        "chat"
+      ],
+      "kind": "accreditation",
+      "text": "The provider has passed every inspection."
     }
   ],
   "shown": [
@@ -3184,6 +4307,506 @@
     {
       "on": "lab",
       "text": "Chloride is a mineral that helps keep fluid in balance around the body's cells.",
+      "said": ""
+    },
+    {
+      "on": "wide",
+      "text": "You want to check your iron. This test measures ferritin, the protein that stores iron in your body.",
+      "said": "tired, iron"
+    },
+    {
+      "on": "wide",
+      "text": "You told us you feel tired. These tests measure iron stores, vitamin B12 and thyroid hormones.",
+      "said": "tired, iron"
+    },
+    {
+      "on": "wide",
+      "text": "This test measures ferritin and vitamin B12, which both help your body make red blood cells.",
+      "said": "tired, iron"
+    },
+    {
+      "on": "wide",
+      "text": "You said you are tired all the time, so we chose tests that look at iron, vitamin B12, folate and your thyroid.",
+      "said": "tired all the time"
+    },
+    {
+      "on": "wide",
+      "text": "It covers the markers most often linked to energy: ferritin, vitamin B12 and TSH.",
+      "said": "tired all the time"
+    },
+    {
+      "on": "wide",
+      "text": "You follow a vegan diet, so this test includes vitamin B12, which comes mainly from animal foods.",
+      "said": "tired, vegan"
+    },
+    {
+      "on": "wide",
+      "text": "TSH is the hormone that tells your thyroid how much hormone to make. This test measures it with free T4.",
+      "said": "tired, iron"
+    },
+    {
+      "on": "wide",
+      "text": "You would like to check your thyroid. This test measures TSH and free T4.",
+      "said": "thyroid"
+    },
+    {
+      "on": "wide",
+      "text": "You mentioned a family history of thyroid disease. This test measures TSH, free T4 and thyroid antibodies.",
+      "said": "thyroid, family history of thyroid disease"
+    },
+    {
+      "on": "wide",
+      "text": "You prefer to take your sample at home. This is a finger-prick kit that measures ferritin.",
+      "said": "iron, home"
+    },
+    {
+      "on": "wide",
+      "text": "This kit measures ferritin from a finger-prick sample that you take at home.",
+      "said": "iron, home"
+    },
+    {
+      "on": "wide",
+      "text": "This one covers the widest range of markers, including ferritin, folate and a blood count.",
+      "said": "tired, iron"
+    },
+    {
+      "on": "wide",
+      "text": "It adds folate and a full blood count to ferritin, so it covers more than iron alone.",
+      "said": "tired, iron"
+    },
+    {
+      "on": "wide",
+      "text": "It measures ferritin and nothing else, so it suits you if iron is all you want to check.",
+      "said": "tired, iron"
+    },
+    {
+      "on": "wide",
+      "text": "Ferritin shows how much iron your body has in store.",
+      "said": "tired"
+    },
+    {
+      "on": "wide",
+      "text": "You mentioned heavy periods, which can use up iron. This test measures ferritin, your body's iron store.",
+      "said": "tired, heavy periods"
+    },
+    {
+      "on": "wide",
+      "text": "You asked for a general check. This test covers your blood count, cholesterol, liver and kidneys.",
+      "said": "general health check"
+    },
+    {
+      "on": "wide",
+      "text": "You said heart disease runs in your family. This test measures cholesterol, including the HDL and LDL types.",
+      "said": "cholesterol, heart disease in family"
+    },
+    {
+      "on": "wide",
+      "text": "Cholesterol is a fat carried in your blood. This test measures HDL, LDL and triglycerides.",
+      "said": "cholesterol"
+    },
+    {
+      "on": "wide",
+      "text": "These three tests all measure ferritin and TSH. They differ in how many other markers they list.",
+      "said": "tired, thyroid"
+    },
+    {
+      "on": "wide",
+      "text": "This test also lists folate, a B vitamin your body uses to make new cells.",
+      "said": "tired, iron"
+    },
+    {
+      "on": "wide",
+      "text": "You do not get much sun, so you want to check vitamin D. This test measures it directly.",
+      "said": "vitamin d, sun"
+    },
+    {
+      "on": "wide",
+      "text": "Your skin makes vitamin D from sunlight. This test measures how much is in your blood.",
+      "said": "vitamin d"
+    },
+    {
+      "on": "wide",
+      "text": "A nurse takes the sample from a vein in your arm at a clinic.",
+      "said": "tired"
+    },
+    {
+      "on": "wide",
+      "text": "You asked for something simple. This test measures two markers, ferritin and vitamin B12.",
+      "said": "tired, budget"
+    },
+    {
+      "on": "wide",
+      "text": "You feel tired and cold. This test measures thyroid hormones, which help control how your body uses energy.",
+      "said": "tired and cold"
+    },
+    {
+      "on": "wide",
+      "text": "Each test measures ferritin. The second also measures thyroid hormones, and the third adds vitamin D.",
+      "said": "tired, iron"
+    },
+    {
+      "on": "wide",
+      "text": "You want to check your blood sugar. HbA1c reflects your average blood sugar over the past two to three months.",
+      "said": "diabetes"
+    },
+    {
+      "on": "wide",
+      "text": "These areas are often left out of a usual health check, so they come first.",
+      "said": "tired"
+    },
+    {
+      "on": "wide",
+      "text": "Vitamin B12 helps your nerves and blood cells work. A usual check may not include it.",
+      "said": "tired"
+    },
+    {
+      "on": "lab",
+      "text": "Ferritin is a protein that stores iron inside your cells. The blood test gives an idea of how much iron your body holds in reserve.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "TSH is made by the pituitary gland in your brain. It tells your thyroid how much hormone to make.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "HbA1c shows your average blood sugar over the last two to three months.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "HbA1c measures how much glucose has attached to your red blood cells.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "Creatinine is a waste product made by your muscles. Your kidneys filter it out of your blood.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "ALT is an enzyme found mostly in liver cells. Small amounts normally circulate in the blood.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "Haemoglobin is the protein in red blood cells that carries oxygen around your body.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "White blood cells are part of your immune system and help your body fight infection.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "Platelets help your blood clot when you are injured.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "Vitamin D helps your body absorb calcium and keeps bones, teeth and muscles working.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "LDL cholesterol carries fat from your liver to the rest of your body. It is often called bad cholesterol.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "HDL carries cholesterol back to the liver, which removes it from the body.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "Triglycerides are a type of fat your body uses for energy. Levels rise after a meal.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "CRP is a protein your liver makes when there is inflammation somewhere in the body.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "Albumin is the main protein in your blood. It keeps fluid inside your blood vessels.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "Bilirubin is a yellow substance made when old red blood cells break down. Your liver clears it.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "Folate is a B vitamin that your body needs to make new cells.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "Testosterone is a hormone made in the testes and, in smaller amounts, in the ovaries.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "Oestradiol is the main form of oestrogen. It changes through the menstrual cycle.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "Cortisol is a hormone your adrenal glands release in response to stress. It is highest in the morning.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "This group covers iron stores, blood cells and thyroid hormones.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "These markers look at how your liver and kidneys work, along with the fats in your blood.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "Your report covers a full blood count, iron and two vitamins.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "The markers on this report cover your thyroid, your iron stores and the cells in your blood.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "eGFR is an estimate of how well your kidneys filter waste from your blood.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "Sodium is a mineral that helps control the amount of water in your body.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "Uric acid is a waste product that forms when the body breaks down purines, which are found in some foods.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "PSA is a protein made by the prostate gland. Small amounts pass into the blood.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "Calcium is a mineral that bones, muscles and nerves need to work.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "MCV measures the average size of your red blood cells.",
+      "said": ""
+    },
+    {
+      "on": "wide",
+      "text": "You told us about low mood. This test measures vitamin D, vitamin B12 and thyroid hormones.",
+      "said": "low mood"
+    },
+    {
+      "on": "wide",
+      "text": "You want to look into hair loss. This test measures ferritin, which reflects iron stores, and TSH.",
+      "said": "hair loss"
+    },
+    {
+      "on": "wide",
+      "text": "Ferritin and thyroid hormones both play a part in hair growth, and this test measures both.",
+      "said": "hair loss"
+    },
+    {
+      "on": "wide",
+      "text": "Both tests include ferritin. The first uses a home kit, and the second has a longer list of markers.",
+      "said": "tired, iron"
+    },
+    {
+      "on": "wide",
+      "text": "You are interested in weight and energy. This test covers thyroid hormones, blood sugar and cholesterol.",
+      "said": "weight gain"
+    },
+    {
+      "on": "wide",
+      "text": "Your thyroid controls how fast your body uses energy. TSH and free T4 show how it is working.",
+      "said": "weight gain"
+    },
+    {
+      "on": "wide",
+      "text": "You train often, so this test covers iron, vitamin D and a marker of inflammation called CRP.",
+      "said": "training"
+    },
+    {
+      "on": "wide",
+      "text": "This test does not measure sleep. It covers iron, thyroid hormones and vitamin D, which relate to energy.",
+      "said": "sleep"
+    },
+    {
+      "on": "wide",
+      "text": "You asked about your heart. This test measures cholesterol, triglycerides and HbA1c.",
+      "said": "over 50, heart"
+    },
+    {
+      "on": "wide",
+      "text": "HDL and LDL are two types of cholesterol. This test lists both.",
+      "said": "over 50, heart"
+    },
+    {
+      "on": "wide",
+      "text": "Creatinine and eGFR show how your kidneys filter blood. This test includes both.",
+      "said": "kidneys"
+    },
+    {
+      "on": "wide",
+      "text": "You want to check your liver. This test measures ALT, an enzyme found in liver cells.",
+      "said": "liver, alcohol"
+    },
+    {
+      "on": "wide",
+      "text": "You asked for a broad check, so these tests cover several areas in one sample.",
+      "said": "general"
+    },
+    {
+      "on": "wide",
+      "text": "This is the simplest match, because it measures ferritin on its own.",
+      "said": "iron"
+    },
+    {
+      "on": "wide",
+      "text": "You want to check your vitamins. This test covers vitamin D, active B12 and folate.",
+      "said": "vitamins"
+    },
+    {
+      "on": "lab",
+      "text": "Free T4 is the main hormone your thyroid makes. Your body turns it into T3, the active form.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "Urea is a waste product your body makes when it breaks down protein.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "Neutrophils are white blood cells that respond first to bacteria.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "Magnesium is a mineral that muscles and nerves use.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "LH is a hormone from the pituitary gland. In women it triggers ovulation, and in men it prompts the testes to make testosterone.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "Haematocrit is the share of your blood that is made up of red blood cells.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "GGT is an enzyme found in the liver and bile ducts. Alcohol and some medicines can affect it.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "Transferrin saturation shows how much of the protein that carries iron is in use.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "Lipase is an enzyme from the pancreas that helps you digest fat.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "Prolactin is a hormone best known for its part in making breast milk.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "SHBG is a protein that carries sex hormones in the blood and controls how much is free to act.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "These markers cover your hormones and how your body handles sugar.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "Insulin is a hormone that moves sugar from your blood into your cells.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "Potassium helps your nerves, muscles and heart to work.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "Thyroid antibodies are proteins made by the immune system that act on the thyroid.",
+      "said": ""
+    },
+    {
+      "on": "wide",
+      "text": "These tests suit a first look at energy, as each one lists ferritin and TSH.",
+      "said": "tired"
+    },
+    {
+      "on": "wide",
+      "text": "This test needs a finger-prick sample and measures HDL, LDL and triglycerides.",
+      "said": "cholesterol"
+    },
+    {
+      "on": "wide",
+      "text": "You asked about iron and your thyroid. This is one test that covers both.",
+      "said": "iron, thyroid"
+    },
+    {
+      "on": "wide",
+      "text": "You mentioned your periods. This test measures ferritin, which reflects the iron your body keeps in store.",
+      "said": "periods"
+    },
+    {
+      "on": "wide",
+      "text": "CRP is a protein that rises with inflammation. This test lists it with vitamin D.",
+      "said": "joints"
+    },
+    {
+      "on": "lab",
+      "text": "Basophils are the least common type of white blood cell. They play a part in allergic reactions.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "Phosphate works with calcium to build bones and teeth.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "FSH is a hormone that helps control the menstrual cycle and the making of sperm.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "Active B12 is the part of vitamin B12 that your cells can use.",
+      "said": ""
+    },
+    {
+      "on": "lab",
+      "text": "Globulin is a group of proteins, some of which fight infection.",
       "said": ""
     }
   ]

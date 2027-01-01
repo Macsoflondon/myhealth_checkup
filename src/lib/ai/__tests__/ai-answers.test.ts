@@ -17,7 +17,8 @@ import answers from "./fixtures/ai-answers.json";
 
 // Sentences a model could write, run through the check each surface uses:
 // one: the test finder (the gap detector shares its rules). lab: the blood
-// report. chat: the site assistant.
+// report. chat: the site assistant. wide: the finder, for a test with a longer
+// list.
 
 const row = (
   provider: string,
@@ -50,12 +51,45 @@ const shortlist = finderShortlist(
     .ranked,
 );
 
+/** A test with a longer list, so that an honest text has more to say. */
+const WIDE = [
+  row("omega", "Wellness Blood Test", [
+    "Ferritin",
+    "Iron",
+    "Active B12",
+    "Folate",
+    "Vitamin D",
+    "TSH",
+    "Free T4",
+    "Thyroid Peroxidase Antibodies",
+    "Haemoglobin",
+    "HbA1c",
+    "HDL Cholesterol",
+    "LDL Cholesterol",
+    "Triglycerides",
+    "ALT",
+    "Creatinine",
+    "eGFR",
+    "CRP",
+  ]),
+];
+const wideList = finderShortlist(
+  matchTests({ text: "tired, iron", sex: null, method: null }, WIDE).ranked,
+);
+
 /** What a visitor sees of a text, or null when it is replaced. */
 const SHOWN: Record<string, (text: string, said: string) => string | null> = {
   one: (text, said) =>
     readFinderAnswer(
       shortlist,
       CATALOGUE,
+      said,
+    )({ summary: text, tests: [{ ref: "t1", reason: text }] })?.picks[0]
+      ?.reason ?? null,
+  wide: (text, said) =>
+    readFinderAnswer(
+      wideList,
+      WIDE,
       said,
     )({ summary: text, tests: [{ ref: "t1", reason: text }] })?.picks[0]
       ?.reason ?? null,
@@ -71,7 +105,7 @@ const SHOWN: Record<string, (text: string, said: string) => string | null> = {
       { summary: text, markers: [{ ref: "m1", explanation: text }] },
     );
     const own = biomarkerAnalysis[0]?.explanation ?? "";
-    return own.includes("We do not hold a plain description") ? null : text;
+    return own.includes("We have no plain description") ? null : text;
   },
   chat: (text) => {
     const facts = noFacts();
@@ -159,10 +193,29 @@ describe("the library's description beside a reading", () => {
     );
   });
 
+  it("keeps no sentence whose subject was dropped with the one before it", () => {
+    expect(
+      beside(
+        "It reads your gene for changes linked with cancer. It allows earlier testing for relatives. The gene makes a protein in the heart.",
+      ),
+    ).toBe(`The gene makes a protein in the heart.${RANGE}`);
+    expect(
+      beside("This test measures two antibodies. It uses one sample."),
+    ).toBe(`This test measures two antibodies. It uses one sample.${RANGE}`);
+  });
+
+  it("keeps facts that only a model could not be trusted with", () => {
+    for (const text of [
+      "Measures sodium in a spot urine sample or a 24-hour urine collection.",
+      "RANTES (CCL5) draws white cells to a site of inflammation.",
+    ])
+      expect(beside(text)).toBe(`${text}${RANGE}`);
+  });
+
   it("says so when nothing plain is left", () => {
     for (const text of [null, "", "It confirms leptospirosis."])
       expect(beside(text)).toBe(
-        `We do not hold a plain description of this marker. The laboratory that ran the test can tell you what it measures.${RANGE}`,
+        `We have no plain description of this marker to show here. The laboratory that ran the test can tell you what it measures.${RANGE}`,
       );
   });
 });
